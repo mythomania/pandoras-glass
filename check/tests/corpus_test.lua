@@ -22,7 +22,8 @@ for index = 3, #arg do
 		end
 		local file = { name = arg[index], source = source, chunk = chunk, parts = parts }
 		files[#files + 1] = file
-		if #source < 8000 then
+		-- An edit may not make an annotation, which only the parser would read, so there can be none to begin with.
+		if #source < 8000 and not source:find("--:", 1, true) then
 			small[#small + 1] = file
 		end
 	else
