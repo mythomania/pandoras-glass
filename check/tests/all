@@ -1,10 +1,9 @@
 #!/bin/sh
-# Runs all tests. SEED and COUNT choose the random sources and how many; the corpus is run-game's Lua files.
+# Runs all tests. SEED and COUNT choose the random sources and how many; the corpus is the repository's Lua files.
 set -eu
 check=$(cd "$(dirname "$0")/.." && pwd)
-: "${RUN_GAME:=$(cd "$check/../../run-game" && pwd)}"
-export RUN_GAME
+root=$(cd "$check/.." && pwd)
 "$check/run" tests/syntax_test.lua
 "$check/run" tests/generated_test.lua "${SEED:-1}" "${COUNT:-20000}"
-git -C "$RUN_GAME" ls-files -z '*.lua' | sed -z "s|^|$RUN_GAME/|" |
+git -C "$root" ls-files -z '*.lua' | sed -z "s|^|$root/|" |
 	xargs -0 -x "$check/run" tests/corpus_test.lua "${SEED:-1}" "${COUNT:-20000}"

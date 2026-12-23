@@ -1,0 +1,118 @@
+-- Drawing onto a surface (draw.raster) and display lists (draw.list).
+local bit = require("bit")
+local layout = require("text.layout")
+local list = require("draw.list")
+local raster = require("draw.raster")
+local support = require("support")
+
+local eq = support.eq
+
+local BLACK, WHITE = 0xff000000, 0xffffffff
+
+local function surface(w, h)
+	local s = raster.new(support.memory, w, h)
+	raster.fill(s, 0, 0, w, h, BLACK)
+	return s
+end
+
+-- How white pixel (x, y) is, 0 to 1.
+local function at(s, x, y) return bit.band(s.px[y * s.stride + x], 0xff) / 255 end
+
+-- The distance from (px, py) to the segment (x0, y0)-(x1, y1).
+local function distance(px, py, x0, y0, x1, y1)
+	local dx, dy = x1 - x0, y1 - y0
+	local l = dx * dx + dy * dy
+	local t = l > 0 and math.max(0, math.min(1, ((px - x0) * dx + (py - y0) * dy) / l)) or 0
+	return math.sqrt((px - x0 - t * dx) ^ 2 + (py - y0 - t * dy) ^ 2)
+end
+
+local T = {}
+
+function T.a_polyline_covers_what_is_near_it()
+	local points = { 5, 5, 40, 12, 38, 30, 8, 33, 8, 33, 20, 3 }
+	local s = surface(48, 40)
+	raster.stroke(s, points, 5, WHITE)
+	for y = 0, 39 do
+		for x = 0, 47 do
+			local d = math.huge
+			for i = 1, #points - 3, 2 do
+				d = math.min(d, distance(x + 0.5, y + 0.5, points[i], points[i + 1], points[i + 2], points[i + 3]))
+			end
+			local want = math.max(0, math.min(1, 3 - d))
+			assert(math.abs(at(s, x, y) - want) < 0.02, ("pixel %d,%d: %.3f, expected %.3f"):format(x, y, at(s, x, y), want))
+		end
+	end
+end
+
+function T.a_polyline_without_length_is_a_dot()
+	for _, points in ipairs({ { 10, 10, 10, 10 }, { 10, 10 }, { 10, 10, 10, 10, 10, 10 } }) do
+		local s = surface(20, 20)
+		raster.stroke(s, points, 8, WHITE)
+		eq(at(s, 10, 10), 1, "its middle") eq(at(s, 7, 10), 1) eq(at(s, 3, 10), 0) eq(at(s, 10, 17), 0)
+	end
+end
+
+-- A plot of thousands of segments takes time by what it covers, not by
+-- segments times pixels (hundreds of millions of distances here).
+function T.a_long_polyline_is_fast()
+	local s = surface(1000, 500)
+	local points = {}
+	for i = 0, 5000 do
+		points[#points + 1] = i / 5
+		points[#points + 1] = 250 + 240 * math.sin(i / 300)
+	end
+	local started = os.clock()
+	raster.stroke(s, points, 2, WHITE)
+	local took = os.clock() - started
+	eq(at(s, 0, 250), 1)
+	assert(took < 0.5, took .. " s")
+end
+
+function T.replay_skips_text_outside_the_clip()
+	local style = support.style(16)
+	local text = layout.new(("word "):rep(40) .. ("\nanother line"):rep(500), style)
+	local real, asked = support.glyphs(), 0
+	local glyphs = { get = function(...)
+		asked = asked + 1
+		return real.get(...)
+	end }
+	local l = list.new()
+	l:text(text, 10, 10, WHITE)
+	l:text(text, 10, 50000, WHITE)
+	local whole = surface(300, 200)
+	l:replay(whole, 0, 0, 1, glyphs)
+	local all_lines = asked
+	assert(all_lines < 300, all_lines .. " glyphs for a 300 x 200 surface")
+	-- Repainting part gives the same pixels as painting it all.
+	asked = 0
+	local part = surface(300, 200)
+	raster.clip(part, 40, 60, 110, 90)
+	l:replay(part, 0, 0, 1, glyphs)
+	assert(asked > 0 and asked < 40, asked .. " glyphs for 70 x 30 pixels")
+	for y = 60, 89 do
+		for x = 40, 109 do eq(part.px[y * 300 + x], whole.px[y * 300 + x], "pixel " .. x .. "," .. y) end
+	end
+	raster.clip(part, 0, 0, 5, 5)
+	asked = 0
+	l:replay(part, 0, 0, 1, glyphs)
+	eq(asked, 0, "glyphs for a corner without text")
+end
+
+function T.bounds_hold_what_is_drawn()
+	local l = list.new()
+	eq(l:bounds(0, 0, 1), nil)
+	l:text(layout.new("fjÅ", support.style(30)), 20, 20, WHITE)
+	l:stroke({ 70, 60, 90, 60 }, 6, WHITE)
+	for _, scale in ipairs({ 1, 1.25, 1.5, 2 }) do
+		local s = surface(240, 200)
+		l:replay(s, 3, 2, scale, support.glyphs())
+		local x0, y0, x1, y1 = l:bounds(3, 2, scale)
+		for y = 0, 199 do
+			for x = 0, 239 do
+				assert(at(s, x, y) == 0 or (x >= x0 and x < x1 and y >= y0 and y < y1), x .. "," .. y .. " at " .. scale)
+			end
+		end
+	end
+end
+
+return T

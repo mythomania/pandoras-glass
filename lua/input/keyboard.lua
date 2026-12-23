@@ -1,0 +1,184 @@
+-- Keyboard input: keymap, modifier state, compose and a window's `key`
+-- events (see window.window).
+--
+--   keyboard.from_text(keymap_text, load_compose) -> kb, or nil and why
+--     (wl_keyboard.keymap); load_compose() -> input.compose table or nil,
+--     called on the first press
+--   kb:set_state(depressed, latched, locked, group) (wl_keyboard.modifiers)
+--   kb:press(keycode) -> event or nil: { key, text, shift, ctrl, alt, super,
+--     keysym } (keysym before compose); nil when the press does nothing
+--     (no keysym, a modifier, or a key taken into or canceling a
+--     compose/dead-key sequence)
+--   kb:repeats(keycode) -> boolean
+--   kb:keysym(keycode) -> keysym (0 when none) and kb:mods_mask() -> the
+--     effective real modifiers, for forwarding a key to an input method
+--   kb:modifiers() -> shift, ctrl, alt, super
+--   kb:keysym_event(keysym, state) -> event or nil: the event for a keysym
+--     with X-style real modifiers (an input method's forwarded key), with
+--     no keycode and no compose
+--
+-- Keycodes are the keymap's own (evdev + 8). Dead keys compose by
+-- input.compose's dead-key rules where the compose table has no sequence,
+-- or when there is none.
+local bit = require("bit")
+local compose = require("input.compose")
+local keysyms = require("input.keysyms")
+local xkb = require("input.xkb")
+
+local band, bnot, bor = bit.band, bit.bnot, bit.bor
+
+local M = {}
+local Kb = {}
+Kb.__index = Kb
+
+local SHIFT, LOCK, CONTROL, MOD1, MOD4 = 1, 2, 4, 8, 64
+
+-- Names of keys that type no character, by keysym; keypad keysyms name
+-- their main-keyboard equivalents.
+local NAMES = {
+	[0xff09] = "tab", [0xfe20] = "tab", [0xff89] = "tab",
+	[0xff0d] = "enter", [0xff8d] = "enter",
+	[0x20] = "space", [0xff80] = "space",
+	[0xff1b] = "escape", [0xff08] = "backspace",
+	[0xffff] = "delete", [0xff9f] = "delete", [0xff63] = "insert", [0xff9e] = "insert",
+	[0xff51] = "left", [0xff52] = "up", [0xff53] = "right", [0xff54] = "down",
+	[0xff96] = "left", [0xff97] = "up", [0xff98] = "right", [0xff99] = "down",
+	[0xff55] = "page_up", [0xff9a] = "page_up", [0xff56] = "page_down", [0xff9b] = "page_down",
+	[0xff50] = "home", [0xff95] = "home", [0xff57] = "end", [0xff9c] = "end",
+	[0xff67] = "menu",
+}
+for i = 1, 24 do NAMES[0xffbd + i] = "f" .. i end -- F1..F24
+for i = 1, 4 do NAMES[0xff90 + i] = "f" .. i end -- KP_F1..KP_F4
+
+local function control(cp)
+	return cp < 0x20 or (cp >= 0x7f and cp <= 0x9f)
+end
+
+-- The text of keysyms, or nil when one has none or it holds a control
+-- character.
+local function text_of(syms)
+	local parts = {}
+	for i, s in ipairs(syms) do
+		local cp = keysyms.to_utf32(s)
+		if not cp or cp == 0 or control(cp) then return nil end
+		parts[i] = keysyms.utf8(cp)
+	end
+	return table.concat(parts)
+end
+
+-- s, or nil when it holds a control character.
+local function without_controls(s)
+	if not s then return nil end
+	for c in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+		local b = c:byte(1)
+		if b < 0x20 or b == 0x7f or (b == 0xc2 and c:byte(2) <= 0x9f) then return nil end
+	end
+	return s
+end
+
+-- The printable ASCII character of a keysym, lowercased, or nil.
+local function ascii(sym)
+	local cp = sym and keysyms.to_utf32(sym)
+	if cp and cp > 0x20 and cp < 0x7f then return string.char(cp):lower() end
+end
+
+local function new(keymap, load_compose)
+	local self = setmetatable({ keymap = keymap, load_compose = load_compose, mods = 0, group = 0 }, Kb)
+	local alt, super = keymap:vmod_mask("Alt"), keymap:vmod_mask("Super")
+	self.alt_mask = (alt and alt ~= 0) and alt or MOD1
+	self.super_mask = (super and super ~= 0) and super or MOD4
+	return self
+end
+
+function M.from_text(text, load_compose)
+	local keymap, err = xkb.parse(text)
+	if not keymap then return nil, err end
+	return new(keymap, load_compose)
+end
+
+function Kb:set_state(depressed, latched, locked, group)
+	self.mods = self.keymap:effective(depressed, latched, locked)
+	self.group = self.keymap:wrap_group(group or 0)
+end
+
+function Kb:modifiers()
+	local m = self.mods
+	return band(m, SHIFT) ~= 0, band(m, CONTROL) ~= 0, band(m, self.alt_mask) ~= 0, band(m, self.super_mask) ~= 0
+end
+
+function Kb:mods_mask()
+	return band(self.keymap:resolve(self.mods), 0xff)
+end
+
+function Kb:repeats(code)
+	local key = self.keymap.keys[code]
+	return key and key.repeats or false
+end
+
+function Kb:keysym(code)
+	local syms = self.keymap:lookup(code, self.mods, self.group)
+	return syms and syms[1] or 0
+end
+
+function Kb:compose_state()
+	if not self.compose then self.compose = compose.state(self.load_compose()) end
+	return self.compose
+end
+
+-- The shortcut character of a key: what it types with the current state
+-- but without Shift and Lock, if ASCII, else the same from the first group
+-- where it is.
+function Kb:shortcut(code)
+	local keymap = self.keymap
+	local mods = band(self.mods, bnot(bor(SHIFT, LOCK)))
+	local syms = keymap:lookup(code, mods, self.group)
+	local c = syms and ascii(syms[1])
+	if c then return c end
+	local key = keymap.keys[code]
+	for g = 0, #key.groups - 1 do
+		syms = keymap:lookup(code, mods, g)
+		c = syms and ascii(syms[1])
+		if c then return c end
+	end
+end
+
+function Kb:event(key, text, keysym)
+	if not key and not text then return nil end
+	local shift, ctrl, alt, super = self:modifiers()
+	return { key = key, text = text, shift = shift, ctrl = ctrl, alt = alt, super = super, keysym = keysym }
+end
+
+function Kb:press(code)
+	local syms = self.keymap:lookup(code, self.mods, self.group)
+	if not syms then return nil end
+	local sym = syms[1]
+	local text
+	local state = self:compose_state()
+	if #syms == 1 then
+		local status, ctext = state:feed(sym)
+		if status == "composing" or status == "canceled" then return nil end
+		if status == "composed" then
+			text = ctext ~= "" and without_controls(ctext) or nil
+		else
+			text = text_of(syms)
+		end
+	else
+		state:reset()
+		text = text_of(syms)
+	end
+	local key = NAMES[sym]
+	if not key and text then key = self:shortcut(code) end
+	return self:event(key, text, sym)
+end
+
+function Kb:keysym_event(sym, state)
+	local saved = self.mods
+	self.mods = band(state, 0xff)
+	local text = text_of({ sym })
+	local key = NAMES[sym] or (text and ascii(keysyms.to_lower(sym)))
+	local ev = self:event(key, text, sym)
+	self.mods = saved
+	return ev
+end
+
+return M

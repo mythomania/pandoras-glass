@@ -1,0 +1,176 @@
+-- Pointer images from the desktop's cursor theme, found and read as
+-- libXcursor and libwayland-cursor do, for compositors without
+-- cursor-shape-v1.
+--
+--   new(getenv, read_file) -> image(shape, scale) -> image or nil: shape in
+--     the desktop's theme, or its default shape, at scale times the
+--     desktop's cursor size. read_file(path) -> bytes or nil
+--   settings(getenv) -> theme name, size (logical pixels): XCURSOR_THEME
+--     and XCURSOR_SIZE, else "default" and 24.
+--   search_path(getenv) -> directories that hold themes, in the order
+--     they are searched: XCURSOR_PATH (colon-separated), else
+--     $XDG_DATA_HOME/icons, ~/.icons, each of $XDG_DATA_DIRS/icons and
+--     /usr/share/pixmaps.
+--   load(read_file, shape, theme, size, dirs) -> image or nil: the image of the
+--     nominal size nearest size for the first of shape's names (see NAMES)
+--     a theme has, looking in theme, the themes it inherits from (Inherits
+--     in its index.theme, depth first), then the default theme. image: {
+--     width, height, xhot, yhot, pixels (width × height 32-bit
+--     premultiplied ARGB, little-endian, rows top to bottom) }. Animated
+--     cursors give their first frame.
+--   parse(bytes, size) -> image or nil: the image of an Xcursor file.
+local path = require("system.path")
+
+local M = {}
+
+-- The file names each shape goes by in themes, the CSS name first, then
+-- the X11 core cursor names and other legacy ones themes still ship, as
+-- GTK's backends fall back to them.
+M.NAMES = {
+	default = { "default", "left_ptr", "arrow", "top_left_arrow" },
+	context_menu = { "context-menu", "left_ptr" },
+	help = { "help", "question_arrow", "whats_this", "left_ptr_help" },
+	pointer = { "pointer", "hand2", "pointing_hand", "hand1", "hand" },
+	progress = { "progress", "left_ptr_watch", "half-busy" },
+	wait = { "wait", "watch" },
+	cell = { "cell", "plus" },
+	crosshair = { "crosshair", "cross", "tcross" },
+	text = { "text", "xterm", "ibeam" },
+	vertical_text = { "vertical-text", "xterm" },
+	alias = { "alias", "dnd-link", "link" },
+	copy = { "copy", "dnd-copy" },
+	move = { "move", "dnd-move", "fleur" },
+	no_drop = { "no-drop", "dnd-none", "dnd-no-drop" },
+	not_allowed = { "not-allowed", "crossed_circle", "forbidden", "circle" },
+	grab = { "grab", "openhand", "hand1" },
+	grabbing = { "grabbing", "closedhand", "fleur" },
+	all_scroll = { "all-scroll", "fleur" },
+	col_resize = { "col-resize", "sb_h_double_arrow", "split_h", "h_double_arrow" },
+	row_resize = { "row-resize", "sb_v_double_arrow", "split_v", "v_double_arrow" },
+	n_resize = { "n-resize", "top_side" },
+	e_resize = { "e-resize", "right_side" },
+	s_resize = { "s-resize", "bottom_side" },
+	w_resize = { "w-resize", "left_side" },
+	ne_resize = { "ne-resize", "top_right_corner" },
+	nw_resize = { "nw-resize", "top_left_corner" },
+	se_resize = { "se-resize", "bottom_right_corner" },
+	sw_resize = { "sw-resize", "bottom_left_corner" },
+	ew_resize = { "ew-resize", "sb_h_double_arrow", "h_double_arrow", "size_hor" },
+	ns_resize = { "ns-resize", "sb_v_double_arrow", "v_double_arrow", "size_ver" },
+	nesw_resize = { "nesw-resize", "fd_double_arrow", "size_bdiag" },
+	nwse_resize = { "nwse-resize", "bd_double_arrow", "size_fdiag" },
+	zoom_in = { "zoom-in", "zoom_in" },
+	zoom_out = { "zoom-out", "zoom_out" },
+}
+
+function M.settings(getenv)
+	local theme = getenv("XCURSOR_THEME")
+	local size = tonumber(getenv("XCURSOR_SIZE") or "")
+	if not theme or theme == "" then theme = "default" end
+	if not size or size <= 0 then size = 24 end
+	return theme, size
+end
+
+local function split(s, seps)
+	local out = {}
+	for part in s:gmatch("[^" .. seps .. "]+") do out[#out + 1] = part end
+	return out
+end
+
+function M.search_path(getenv)
+	local listed = getenv("XCURSOR_PATH")
+	if listed and listed ~= "" then return split(listed, ":") end
+	local home = getenv("HOME") or ""
+	local dirs = {}
+	local data_home = getenv("XDG_DATA_HOME")
+	if not data_home or data_home == "" then data_home = home ~= "" and path.join(home, ".local/share") or nil end
+	if data_home then dirs[#dirs + 1] = path.join(data_home, "icons") end
+	if home ~= "" then dirs[#dirs + 1] = path.join(home, ".icons") end
+	local data_dirs = getenv("XDG_DATA_DIRS")
+	if not data_dirs or data_dirs == "" then data_dirs = "/usr/local/share:/usr/share" end
+	for _, d in ipairs(split(data_dirs, ":")) do dirs[#dirs + 1] = path.join(d, "icons") end
+	dirs[#dirs + 1] = "/usr/share/pixmaps"
+	return dirs
+end
+
+local function u32(s, o)
+	local a, b, c, d = s:byte(o + 1, o + 4)
+	return a + b * 256 + c * 65536 + d * 16777216
+end
+
+local MAGIC, IMAGE = 0x72756358, 0xfffd0002
+
+function M.parse(bytes, size)
+	if #bytes < 16 or u32(bytes, 0) ~= MAGIC then return nil end
+	local header, ntoc = u32(bytes, 4), u32(bytes, 12)
+	if #bytes < header + ntoc * 12 then return nil end
+	local best
+	for i = 0, ntoc - 1 do
+		local o = header + i * 12
+		if u32(bytes, o) == IMAGE then
+			local nominal = u32(bytes, o + 4)
+			if not best or math.abs(nominal - size) < math.abs(best - size) then best = nominal end
+		end
+	end
+	if not best then return nil end
+	for i = 0, ntoc - 1 do
+		local o = header + i * 12
+		if u32(bytes, o) == IMAGE and u32(bytes, o + 4) == best then
+			local at = u32(bytes, o + 8)
+			if #bytes < at + 36 or u32(bytes, at + 4) ~= IMAGE then return nil end
+			local w, h = u32(bytes, at + 16), u32(bytes, at + 20)
+			local start = at + u32(bytes, at)
+			if w == 0 or h == 0 or w > 0x7fff or h > 0x7fff or #bytes < start + w * h * 4 then return nil end
+			return { width = w, height = h, xhot = math.min(u32(bytes, at + 24), w - 1),
+				yhot = math.min(u32(bytes, at + 28), h - 1), pixels = bytes:sub(start + 1, start + w * h * 4) }
+		end
+	end
+	return nil
+end
+
+-- The themes theme inherits from, by its index.theme in the first
+-- directory that has one.
+local function inherits(read_file, theme, dirs)
+	for _, d in ipairs(dirs) do
+		local text = read_file(path.join(d, theme, "index.theme"))
+		if text then
+			local list = text:match("\n%s*Inherits%s*=%s*([^\r\n]*)") or text:match("^%s*Inherits%s*=%s*([^\r\n]*)")
+			return list and split(list, ",; \t") or {}
+		end
+	end
+	return {}
+end
+
+local function find(read_file, theme, names, size, dirs, seen)
+	if seen[theme] then return nil end
+	seen[theme] = true
+	for _, name in ipairs(names) do
+		for _, d in ipairs(dirs) do
+			local bytes = read_file(path.join(d, theme, "cursors", name))
+			local image = bytes and M.parse(bytes, size)
+			if image then return image end
+		end
+	end
+	for _, parent in ipairs(inherits(read_file, theme, dirs)) do
+		local image = find(read_file, parent, names, size, dirs, seen)
+		if image then return image end
+	end
+	return nil
+end
+
+function M.load(read_file, shape, theme, size, dirs)
+	local names = M.NAMES[shape]
+	if not names then return nil end
+	local seen = {}
+	return find(read_file, theme, names, size, dirs, seen) or find(read_file, "default", names, size, dirs, seen)
+end
+
+function M.new(getenv, read_file)
+	return function(shape, scale)
+		local theme, size = M.settings(getenv)
+		local dirs = M.search_path(getenv)
+		return M.load(read_file, shape, theme, size * scale, dirs) or M.load(read_file, "default", theme, size * scale, dirs)
+	end
+end
+
+return M

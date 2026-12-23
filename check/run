@@ -1,14 +1,8 @@
 #!/bin/sh
-# run <script.lua> [argument]...: runs a script of this directory with the LuaJIT that run-game bundles for Linux.
-# RUN_GAME is the run-game repository; by default it is next to this one.
+# run <script.lua> [argument]...: runs a script of this directory with the repository's LuaJIT.
 set -eu
 CHECK=$(cd "$(dirname "$0")" && pwd)
 export CHECK
-: "${RUN_GAME:=$CHECK/../../run-game}"
 script=$1
 shift
-case "$(uname -m)" in
-	aarch64 | arm64) loader=ld-musl-aarch64.so.1 luajit=luajit-aarch64-bin ;;
-	*) loader=ld-musl-x86_64.so.1 luajit=luajit-bin ;;
-esac
-exec "$RUN_GAME/bin/$loader" "$RUN_GAME/bin/$luajit" "$CHECK/$script" "$@"
+exec "$CHECK/../bin/luajit" "$CHECK/$script" "$@"
