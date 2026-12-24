@@ -5,7 +5,7 @@
 local outside = ...
 local ffi, root, native = outside.ffi, outside.root, outside.native
 
-local M = { root = root, clock = outside.clock, collectgarbage = outside.collectgarbage, sandbox = outside.sandbox,
+local M = { root = root, clock = outside.clock, collectgarbage = outside.collectgarbage, jit_flush = outside.jit_flush, sandbox = outside.sandbox,
 	bytecode = outside.bytecode, library = outside.library, library_files = outside.library_files,
 	read = outside.read }
 

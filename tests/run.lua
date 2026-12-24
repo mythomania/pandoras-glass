@@ -36,7 +36,7 @@ end
 
 local arch = ({ x64 = "x86_64", arm64 = "aarch64" })[jit.arch]
 local support = modules.load(here .. "/support.lua")({
-	root = root, ffi = ffi, jit_off = jit.off, clock = os.clock, collectgarbage = collectgarbage,
+	root = root, ffi = ffi, jit_off = jit.off, jit_flush = jit.flush, clock = os.clock, collectgarbage = collectgarbage,
 	native = function(name) return ffi.load(root .. "/native/linux-" .. arch .. "/" .. name) end,
 	library = library.require, compile = loadstring, architecture = arch,
 	read = function(path)

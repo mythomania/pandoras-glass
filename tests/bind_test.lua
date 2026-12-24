@@ -55,7 +55,9 @@ local function refused(text, f, ...)
 	end
 end
 
+-- Compiled code keeps objects that it has seen alive.
 local function clean()
+	support.jit_flush()
 	for _ = 1, 4 do
 		collectgarbage()
 		bind.count()
