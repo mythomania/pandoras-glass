@@ -1,11 +1,12 @@
 -- The window's frames: one picture, which is drawn into, and a few
--- shared-memory buffers (XRGB8888) that the compositor reads. Each keeps
+-- shared-memory buffers that the compositor reads. Each keeps
 -- what changed in the picture since it was last written; when it is
 -- presented, only those rows are.
 --
---   buffers(conn, shm, new, shared_memory, on_release) -> pool
+--   buffers(conn, shm, new, shared_memory, translucent, on_release) -> pool
 --     conn: window.connection; shm: its wl_shm; new: bind.memory
 --     shared_memory(size) -> as linux.descriptors' function of that name
+--     translucent: whether what is behind shows where the picture isn't opaque
 --     on_release(): called when the compositor lets go of a buffer
 local libc = require("c.libc")
 local descriptors = require("linux.descriptors")
@@ -59,7 +60,7 @@ function Pool:add(w, h)
 		end
 	end)
 	conn:send(self.shm, 0, u32(pool) .. u32(shared.size), { shared.fd }) -- create_pool
-	conn:send(pool, 0, u32(id) .. u32(0) .. u32(w) .. u32(h) .. u32(w * 4) .. u32(1)) -- create_buffer XRGB8888
+	conn:send(pool, 0, u32(id) .. u32(0) .. u32(w) .. u32(h) .. u32(w * 4) .. u32(self.translucent and 0 or 1)) -- create_buffer ARGB8888, XRGB8888
 	conn:destroy(pool, 1)
 	self.list[#self.list + 1] = b
 	return b
@@ -114,10 +115,11 @@ function Pool:close()
 	self.list = {}
 end
 
-return function(conn, shm, new, shared_memory, on_release)
+return function(conn, shm, new, shared_memory, translucent, on_release)
 	--: is(conn, Connection)
 	--: is(new, memory.Memory)
+	--: is(translucent, Boolean)
 	--: is(shared_memory, Function({ Number }, { Optional(SharedMemory), Optional(String) }))
-	return setmetatable({ conn = conn, shm = shm, new = new, shared_memory = shared_memory, on_release = on_release,
+	return setmetatable({ conn = conn, shm = shm, new = new, shared_memory = shared_memory, translucent = translucent, on_release = on_release,
 		list = {}, picture = nil }, Pool)
 end

@@ -24,6 +24,7 @@ return {
 		["lua/sandbox.lua"] = true,
 		["tests/bind/run.lua"] = true,
 		["tests/conformance.lua"] = true,
+		["tests/looks/compare.lua"] = true,
 		["tests/run.lua"] = true,
 		["tools/claims/keep.lua"] = true,
 		["tools/claims/write.lua"] = true,

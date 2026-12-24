@@ -1,9 +1,9 @@
 -- Glyph outlines to anti-aliased coverage: the exact area each pixel
--- covers, accumulated per line segment as in font-rs (Raph Levien),
--- without oversampling, after vertical hinting for text. Outlines come
+-- covers (draw.area), after vertical hinting for text. Outlines come
 -- from text.harfbuzz's Font:outline, glyf, CFF and CFF2 alike.
 --
 --   outline(memory) -> { coverage, mask }; memory: bind.memory
+local area = require("draw.area")
 local fonts = require("text.fonts")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
@@ -13,6 +13,7 @@ local floor, ceil, min, max, abs, sqrt = math.floor, math.ceil, math.min, math.m
 --: local Contour = harfbuzz.Contour
 --: local Affine = harfbuzz.Affine
 --: local Floats = memories.Floats
+--: local Shape = area.Shape
 --: local Doubles = memories.Doubles
 -- An image of a glyph: its top-left corner in whole pixels from the whole
 -- pixel on the baseline where the glyph is, and either alpha, its coverage, to
@@ -20,180 +21,9 @@ local floor, ceil, min, max, abs, sqrt = math.floor, math.ceil, math.min, math.m
 -- it is; neither if it is empty. fg: whether some of px was drawn in the text
 -- color.
 --: Image = { w = Number, h = Number, left = Number, top = Number, alpha = Optional(memories.Bytes), px = Optional(memories.UInt32s), fg = Optional(Boolean) }
--- An outline: `at` has x, y and kind (as Font:outline's) of each point, and
--- each contour is `size` points of it, from point `from`.
---: Ring = { from = Number, size = Number }
---: Shape = { at = Doubles, rings = List(Ring) }
-
--- The points that keep(kind) wants; contours without any are left out.
-local function shape_of(memory, contours, keep)
-	--: is(memory, memories.Memory)
-	--: is(contours, List(Contour))
-	--: is(keep, Function({ Number }, { Boolean }))
-	local most = 0
-	for _, contour in ipairs(contours) do most = most + #contour end
-	local at, rings, count = memory.Doubles(3 * most), {}, 0
-	for _, contour in ipairs(contours) do
-		local from = count
-		for _, p in ipairs(contour) do
-			if keep(p[3]) then
-				at:set(3 * count, p[1])
-				at:set(3 * count + 1, p[2])
-				at:set(3 * count + 2, p[3])
-				count = count + 1
-			end
-		end
-		local ring = { from = from, size = count - from }
-		--: is(ring, Ring)
-		if ring.size > 0 then rings[#rings + 1] = ring end
-	end
-	return { at = at, rings = rings }
-end
---: is_function(shape_of, { memories.Memory, List(Contour), Function({ Number }, { Boolean }) }, { Shape })
-
-local function every() return true end
 -- An implied point follows the hinted control points around it, so hinting
 -- sees outlines without them.
 local function explicit(kind) return kind ~= 3 end
-
--- Accumulation buffers hold each row in w + 2 cells: the w pixels, and the
--- cells a segment at the right edge (x = w) writes to, which come after
--- every pixel of the row in the running sum. A closed outline's cells in a
--- row add up to nothing, so the sum carries nothing into the next row.
-local function stride(w) return w + 2 end
-
--- Adds the signed area of segment (x0,y0)-(x1,y1) to acc, a buffer of h
--- rows of w pixels (font-rs's accumulation rasterizer). Parts of the
--- segment outside the buffer count as on its edge: left of it they cover
--- the whole row, right of it nothing.
-local function line(acc, w, h, x0, y0, x1, y1)
-	--: is(acc, Floats)
-	if y0 == y1 then return end
-	local dir = 1
-	if y0 > y1 then
-		dir = -1
-		x0, y0, x1, y1 = x1, y1, x0, y0
-	end
-	local dxdy = (x1 - x0) / (y1 - y0)
-	local x = x0
-	if y0 < 0 then x = x - y0 * dxdy end
-	for y = max(0, floor(y0)), min(h, ceil(y1)) - 1 do
-		local row = y * stride(w)
-		local dy = min(y + 1, y1) - max(y, y0)
-		local xnext = x + dxdy * dy
-		local d = dy * dir
-		local xa, xb = min(max(min(x, xnext), 0), w), min(max(max(x, xnext), 0), w)
-		local xa_floor = floor(xa)
-		local xai = xa_floor
-		local xb_ceil = ceil(xb)
-		local xbi = xb_ceil
-		if xbi <= xai + 1 then
-			local xmf = 0.5 * (xa + xb) - xa_floor
-			acc:set(row + xai, acc:get(row + xai) + d - d * xmf)
-			acc:set(row + xai + 1, acc:get(row + xai + 1) + d * xmf)
-		else
-			local s = 1 / (xb - xa)
-			local xaf = xa - xa_floor
-			local a0 = 0.5 * s * (1 - xaf) * (1 - xaf)
-			local xbf = xb - xb_ceil + 1
-			local am = 0.5 * s * xbf * xbf
-			acc:set(row + xai, acc:get(row + xai) + d * a0)
-			if xbi == xai + 2 then
-				acc:set(row + xai + 1, acc:get(row + xai + 1) + d * (1 - a0 - am))
-			else
-				local a1 = s * (1.5 - xaf)
-				acc:set(row + xai + 1, acc:get(row + xai + 1) + d * (a1 - a0))
-				for xi = xai + 2, xbi - 2 do acc:set(row + xi, acc:get(row + xi) + d * s) end
-				local a2 = a1 + (xbi - xai - 3) * s
-				acc:set(row + xbi - 1, acc:get(row + xbi - 1) + d * (1 - a2 - am))
-			end
-			acc:set(row + xbi, acc:get(row + xbi) + d * am)
-		end
-		x = xnext
-	end
-end
-
-local function quad(acc, w, h, x0, y0, x1, y1, x2, y2)
-	--: is(acc, Floats)
-	local ddx, ddy = x0 - 2 * x1 + x2, y0 - 2 * y1 + y2
-	local devsq = ddx * ddx + ddy * ddy
-	if devsq < 0.333 then
-		line(acc, w, h, x0, y0, x2, y2)
-		return
-	end
-	local n = 1 + floor(sqrt(sqrt(3 * devsq)))
-	local px, py = x0, y0
-	for i = 1, n do
-		local t = i / n
-		local u = 1 - t
-		local nx = u * u * x0 + 2 * u * t * x1 + t * t * x2
-		local ny = u * u * y0 + 2 * u * t * y1 + t * t * y2
-		line(acc, w, h, px, py, nx, ny)
-		px, py = nx, ny
-	end
-end
-
-local function cubic(acc, w, h, x0, y0, x1, y1, x2, y2, x3, y3)
-	--: is(acc, Floats)
-	local ax, ay = x0 - 2 * x1 + x2, y0 - 2 * y1 + y2
-	local bx, by = x1 - 2 * x2 + x3, y1 - 2 * y2 + y3
-	local devsq = max(ax * ax + ay * ay, bx * bx + by * by)
-	if devsq < 0.037 then
-		line(acc, w, h, x0, y0, x3, y3)
-		return
-	end
-	-- Uniform steps keep the chord error of a cubic within 3/4 of its
-	-- largest second difference over n squared; this n bounds it as
-	-- quad's bounds a quadratic's.
-	local n = 1 + floor(sqrt(sqrt(27 * devsq)))
-	local px, py = x0, y0
-	for i = 1, n do
-		local t = i / n
-		local u = 1 - t
-		local a, b, c, d = u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t
-		local nx = a * x0 + b * x1 + c * x2 + d * x3
-		local ny = a * y0 + b * y1 + c * y2 + d * y3
-		line(acc, w, h, px, py, nx, ny)
-		px, py = nx, ny
-	end
-end
-
--- Accumulates the area of a shape in buffer coordinates (x right, y down, in
--- pixels) into acc.
-local function fill(acc, w, h, shape)
-	--: is(acc, Floats)
-	--: is(shape, Shape)
-	local at = shape.at
-	for _, ring in ipairs(shape.rings) do
-		local o = 3 * ring.from
-		local sx, sy = at:get(o), at:get(o + 1)
-		local cx, cy = sx, sy
-		-- The control points since the last point on the curve: how many, and
-		-- where. After the last point the curve goes back to the first.
-		local controls, ax, ay, bx, by = 0, 0, 0, 0, 0
-		for i = 1, ring.size do
-			local x, y, kind = sx, sy, 1
-			if i < ring.size then
-				local p = o + 3 * i
-				x, y, kind = at:get(p), at:get(p + 1), at:get(p + 2)
-			end
-			if kind == 1 or kind == 3 then
-				if controls == 0 then
-					line(acc, w, h, cx, cy, x, y)
-				elseif controls == 1 then
-					quad(acc, w, h, cx, cy, ax, ay, x, y)
-				else
-					cubic(acc, w, h, cx, cy, ax, ay, bx, by, x, y)
-				end
-				cx, cy, controls = x, y, 0
-			elseif controls == 0 then
-				ax, ay, controls = x, y, 1
-			else
-				bx, by, controls = x, y, 2
-			end
-		end
-	end
-end
 
 -- Vertical hinting, after FreeType's light autohinter (Werner Lemberg,
 -- "The FreeType auto-hinter", and src/autofit/aflatin.c): only y moves.
@@ -344,7 +174,7 @@ local function measure(memory, face)
 			local gid = cp and face.font:glyph(cp)
 			local contours = gid and face.font:outline(gid)
 			if contours then
-				local segs = segments(shape_of(memory, contours, explicit), eps)
+				local segs = segments(area.shape(memory, contours, explicit), eps)
 				local best
 				for _, sg in ipairs(segs) do
 					if sg.top == b.top and (not best or (b.top and sg.y > best.y) or (not b.top and sg.y < best.y)) then
@@ -468,10 +298,6 @@ return function(memory)
 	--: is(memory, memories.Memory)
 	local M = {}
 
-	local function new_acc(w, h)
-		return memory.Floats(stride(w) * h)
-	end
-
 	local ALPHA = memory.Bytes(256)
 	for i = 0, 255 do ALPHA:set(i, floor(255 * (i / 255) ^ (1 / GAMMA) + 0.5)) end
 
@@ -479,33 +305,9 @@ return function(memory)
 	local measured = weak_map()
 	--: is(measured, Map(fonts.Face, Blues))
 
-	-- The coverage of an outline in a w x h buffer: w * h values from 0 to 1,
-	-- row by row from the top. by: from outline coordinates to the buffer's
-	-- (pixels, y down).
-	function M.coverage(contours, w, h, by)
-		--: is(contours, List(Contour))
-		--: is(by, Affine)
-		local shape = shape_of(memory, contours, every)
-		local at = shape.at
-		for o = 0, at:size() - 3, 3 do
-			local x, y = at:get(o), at:get(o + 1)
-			at:set(o, by.a * x + by.c * y + by.e)
-			at:set(o + 1, by.b * x + by.d * y + by.f)
-		end
-		local acc = new_acc(w, h)
-		fill(acc, w, h, shape)
-		local out = memory.Floats(w * h)
-		local sum = 0
-		for y = 0, h - 1 do
-			local row = y * stride(w)
-			for x = 0, w - 1 do
-				sum = sum + acc:get(row + x)
-				out:set(y * w + x, min(1, abs(sum)))
-			end
-			sum = sum + acc:get(row + w) + acc:get(row + w + 1)
-		end
-		return out
-	end
+	-- draw.area's, for whoever is handed this.
+	function M.coverage(contours, w, h, by) return (area.coverage(memory, contours, w, h, by)) end
+	--: is_function(M.coverage, { List(Contour), Number, Number, Affine }, { Floats })
 
 	-- The coverage of glyph gid of face at `px` pixels per em with its origin dx
 	-- pixels (0 <= dx < 1) right of a whole pixel, hinted vertically: an Image.
@@ -519,8 +321,8 @@ return function(memory)
 			blues = measure(memory, face)
 			measured[face] = blues
 		end
-		local hy = hint_y(face, blues, shape_of(memory, contours, explicit), s)
-		local shape = shape_of(memory, contours, every)
+		local hy = hint_y(face, blues, area.shape(memory, contours, explicit), s)
+		local shape = area.shape(memory, contours, area.every)
 		local at = shape.at
 		local x_min, y_min, x_max, y_max = math.huge, math.huge, -math.huge, -math.huge
 		for o = 0, at:size() - 3, 3 do
@@ -550,12 +352,12 @@ return function(memory)
 			at:set(o, at:get(o) - left)
 			at:set(o + 1, top - at:get(o + 1))
 		end
-		local acc = new_acc(w, h)
-		fill(acc, w, h, shape)
+		local acc = memory.Floats(area.stride(w) * h)
+		area.fill(acc, w, h, shape, 1)
 		local alpha = memory.Bytes(w * h)
 		local sum = 0
 		for y = 0, h - 1 do
-			local row = y * stride(w)
+			local row = y * area.stride(w)
 			for x = 0, w - 1 do
 				sum = sum + acc:get(row + x)
 				alpha:set(y * w + x, ALPHA:get(min(255, floor(abs(sum) * 255 + 0.5))))

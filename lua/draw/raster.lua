@@ -1,15 +1,20 @@
 -- Drawing into a pixel surface: fills, rounded rectangles with borders,
 -- strokes, glyph coverage masks, images and copies within the surface,
--- all clipped to the surface's clip rectangle.
+-- all clipped to the surface's clip rectangle; and what draw.cover and
+-- draw.paint say row by row.
 --
--- A surface is { px, w, h, stride, x0, y0, x1, y1, nearest }: px the memory
--- of rows of stride pixels, opaque 0xAARRGGBB with alpha 0xff, and
--- [x0, x1) x [y0, y1) the clip rectangle in whole pixels. nearest: what
--- stroke knows of the row it draws: the squared distances from the centers of
--- its pixels to the nearest segment. Coordinates are
+-- A surface is made with raster.new: px is the memory of rows of stride pixels,
+-- premultiplied 0xAARRGGBB, and [x0, x1) x [y0, y1) the clip rectangle in
+-- whole pixels. nearest: what stroke knows of the row it draws: the squared
+-- distances from the centers of its pixels to the nearest segment. covers,
+-- colors: the row being painted. spares: surfaces of the same size
+-- that groups are drawn with (raster.spare). Coordinates are
 -- device pixels. Colors are 0xAARRGGBB with straight (not premultiplied)
 -- alpha; an alpha below 0xff blends.
 local bit = require("bit")
+local blends = require("draw.blend")
+local covers = require("draw.cover")
+local paints = require("draw.paint")
 local memory = require("bind.memory")
 
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
@@ -17,7 +22,7 @@ local floor, ceil, min, max, sqrt, abs = math.floor, math.ceil, math.min, math.m
 local huge = math.huge
 
 --: local Pixels = memory.UInt32s
---: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles }
+--: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.Cover, new = memory.Memory, spares = Map(Number, Surface) }
 --: Image = { px = Pixels, w = Number, h = Number }
 
 local M = {}
@@ -26,10 +31,44 @@ local M = {}
 -- functions.
 function M.new(new, w, h)
 	--: is(new, memory.Memory)
-	local s = { px = new.UInt32s(w * h), w = w, h = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w) }
+	local spares = {}
+	--: is(spares, Map(Number, Surface))
+	local s = { px = new.UInt32s(w * h), w = w, h = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w),
+		covers = new.Doubles(w), colors = new.UInt32s(w), cover = covers.new(new, w), new = new, spares = spares }
 	--: is(s, Surface)
 	return s
 end
+
+-- The painters of each memory: what they keep of a paint or an image serves
+-- all its surfaces.
+local painters = weak_map()
+--: is(painters, Map(memory.Memory, paints.Paints))
+
+function M.paints(s)
+	--: is(s, Surface)
+	local p = painters[s.new]
+	if not p then
+		p = paints.new(s.new)
+		painters[s.new] = p
+	end
+	return p
+end
+--: is_function(M.paints, { Surface }, { paints.Paints })
+
+-- The depth-th surface as large as s, with whatever it had before, for as long as
+-- a group is drawn that is in depth - 1 others. Its pixels lie at the same places,
+-- so that what is drawn there comes out the same to the pixel.
+function M.spare(s, depth)
+	--: is(s, Surface)
+	local spare = s.spares[depth]
+	if not spare then
+		spare = M.new(s.new, s.w, s.h)
+		spare.spares = s.spares
+		s.spares[depth] = spare
+	end
+	return spare
+end
+--: is_function(M.spare, { Surface, Number }, { Surface })
 
 -- Sets the clip to the intersection of the surface and the rectangle
 -- [x0, x1) x [y0, y1) (whole pixels); returns the previous clip.
@@ -41,15 +80,27 @@ function M.clip(s, x0, y0, x1, y1)
 	return a, b, c, d
 end
 
--- Pixel d with color c (0xRRGGBB part used) over it at coverage a
--- (0..255).
-local function blend(d, c, a)
+-- a 255ths of pixel c and the rest of pixel d, both premultiplied.
+local function mix(d, c, a)
 	local ia = 255 - a
 	local rb = band(c, 0xff00ff) * a + band(d, 0xff00ff) * ia + 0x800080
 	rb = band(rshift(rb + band(rshift(rb, 8), 0xff00ff), 8), 0xff00ff)
-	local g = band(c, 0xff00) * a + band(d, 0xff00) * ia + 0x8000
-	g = band(rshift(g + band(rshift(g, 8), 0xff00), 8), 0xff00)
-	return bor(0xff000000, rb, g)
+	local ag = band(rshift(c, 8), 0xff00ff) * a + band(rshift(d, 8), 0xff00ff) * ia + 0x800080
+	return bor(rb, band(ag + band(rshift(ag, 8), 0xff00ff), 0xff00ff00))
+end
+
+-- Pixel d with color c (0xRRGGBB part used) over it at coverage a
+-- (0..255).
+local function blend(d, c, a) return mix(d, bor(c, 0xff000000), a) end
+
+-- Pixel d with pixel c over it, both premultiplied: c + d * (1 - its alpha).
+local function over(d, c)
+	local ia = 255 - rshift(c, 24)
+	local rb = band(d, 0xff00ff) * ia + 0x800080
+	rb = band(rshift(rb + band(rshift(rb, 8), 0xff00ff), 8), 0xff00ff)
+	local ag = band(rshift(d, 8), 0xff00ff) * ia + 0x800080
+	ag = band(ag + band(rshift(ag, 8), 0xff00ff), 0xff00ff00)
+	return bor(band(c, 0xff00ff) + rb, band(c, 0xff00ff00) + ag)
 end
 
 local function alpha(color)
@@ -298,14 +349,155 @@ function M.image(s, src, w, h, x, y)
 			if a == 255 then
 				px:set(dst + xx, c)
 			elseif a > 0 then
-				-- Premultiplied over: c + d * (1 - a).
-				local d = px:get(dst + xx)
-				local ia = 255 - a
-				local rb = band(d, 0xff00ff) * ia + 0x800080
-				rb = band(rshift(rb + band(rshift(rb, 8), 0xff00ff), 8), 0xff00ff)
-				local g = band(d, 0xff00) * ia + 0x8000
-				g = band(rshift(g + band(rshift(g, 8), 0xff00), 8), 0xff00)
-				px:set(dst + xx, bor(0xff000000, band(c, 0xffffff) + rb + g))
+				px:set(dst + xx, over(px:get(dst + xx), c))
+			end
+		end
+	end
+end
+
+-- What source (draw.cover) covers within the rectangle [x0, x1) x [y0, y1) of whole pixels, in color, or with rows
+-- (draw.paint) in theirs.
+function M.paint(s, source, x0, y0, x1, y1, color, rows)
+	--: is(s, Surface)
+	--: is(source, covers.Source)
+	--: is(rows, Optional(paints.Source))
+	x0, y0, x1, y1 = max(s.x0, x0), max(s.y0, y0), min(s.x1, x1), min(s.y1, y1)
+	local ca = alpha(color)
+	if x0 >= x1 or y0 >= y1 or not rows and ca == 0 then return end
+	local px, stride, out, colors = s.px, s.stride, s.covers, s.colors
+	for y = y0, y1 - 1 do
+		local a, b, m0, m1, v = source:row(y, out, x0, x1)
+		local row = y * stride
+		if a >= b then
+			-- Nothing in this row.
+		elseif rows then
+			rows:row(y, colors, a, b)
+			for x = a, b - 1 do
+				local c = colors:get(x)
+				local k = floor((x >= m0 and x < m1 and v or out:get(x)) * 255 + 0.5)
+				if k < 255 then c = mix(0, c, k) end
+				if rshift(c, 24) == 255 then px:set(row + x, c) elseif c ~= 0 then px:set(row + x, over(px:get(row + x), c)) end
+			end
+		else
+			for x = a, m0 - 1 do
+				local k = floor(out:get(x) * ca + 0.5)
+				if k > 0 then px:set(row + x, blend(px:get(row + x), color, k)) end
+			end
+			local k = floor(v * ca + 0.5)
+			if k == 255 then
+				px:fill(row + m0, m1 - m0, bor(color, 0xff000000))
+			elseif k > 0 then
+				for x = row + m0, row + m1 - 1 do px:set(x, blend(px:get(x), color, k)) end
+			end
+			for x = m1, b - 1 do
+				local e = floor(out:get(x) * ca + 0.5)
+				if e > 0 then px:set(row + x, blend(px:get(row + x), color, e)) end
+			end
+		end
+	end
+end
+
+-- Groups -----------------------------------------------------------------------
+
+-- Makes the rectangle wholly transparent.
+function M.clear(s, x0, y0, x1, y1)
+	--: is(s, Surface)
+	x0, y0, x1, y1 = max(s.x0, x0), max(s.y0, y0), min(s.x1, x1), min(s.y1, y1)
+	if x0 >= x1 then return end
+	for y = y0, y1 - 1 do s.px:fill(y * s.stride + x0, x1 - x0, 0) end
+end
+
+-- Keeps in the surface `before` what M.lessen needs afterwards. The rectangle lies within the clip.
+function M.keep(s, before, source, solid, x0, y0, x1, y1)
+	--: is(s, Surface)
+	--: is(before, Surface)
+	--: is(source, Optional(covers.Source))
+	local px, to = s.px, before.px
+	for y = y0, y1 - 1 do
+		local row, m0, m1 = y * s.stride, x1, x1
+		if source and solid >= 1 then
+			local _, _, from, till, v = source:row(y, s.covers, x0, x1)
+			if v >= 1 and from < till then m0, m1 = from, till end
+		end
+		if m0 > x0 then to:copy(row + x0, px, row + x0, m0 - x0) end
+		if x1 > m1 then to:copy(row + m1, px, row + m1, x1 - m1) end
+	end
+end
+
+-- Leaves of what was drawn since M.keep only what source covers, `solid` of it, and lets the rest be as
+-- it was. That is what drawing it on a surface of its own and that one onto s
+-- would come to.
+function M.lessen(s, before, source, solid, x0, y0, x1, y1)
+	--: is(s, Surface)
+	--: is(before, Surface)
+	--: is(source, Optional(covers.Source))
+	local px, from, out = s.px, before.px, s.covers
+	for y = y0, y1 - 1 do
+		local row = y * s.stride
+		local a, b, m0, m1, v = x0, x1, x0, x1, 1
+		if source then a, b, m0, m1, v = source:row(y, out, x0, x1) end
+		if a >= b then a, b, m0, m1 = x1, x1, x1, x1 end
+		if a > x0 then px:copy(row + x0, from, row + x0, a - x0) end
+		if x1 > b then px:copy(row + b, from, row + b, x1 - b) end
+		for x = a, m0 - 1 do px:set(row + x, mix(from:get(row + x), px:get(row + x), floor(out:get(x) * solid * 255 + 0.5))) end
+		local k = floor(v * solid * 255 + 0.5)
+		if k < 255 then
+			for x = row + m0, row + m1 - 1 do px:set(x, mix(from:get(x), px:get(x), k)) end
+		end
+		for x = m1, b - 1 do px:set(row + x, mix(from:get(row + x), px:get(row + x), floor(out:get(x) * solid * 255 + 0.5))) end
+	end
+end
+
+-- A component of the two and of what mode makes of both, each by how much is seen of it.
+local function part(only_s, s, only_b, b, both, m)
+	return floor((only_s * s + only_b * b + both * max(0, min(1, m))) * 255 + 0.5)
+end
+
+-- Compositing 1, 5.1 and 9: what mode makes of the layer's pixel c, k (0 to 1) of it, over d.
+local function composed(d, c, k, separable, whole)
+	--: is(separable, Optional(blends.Separable))
+	--: is(whole, Optional(blends.Whole))
+	local ac, ad = rshift(c, 24), rshift(d, 24)
+	if ac == 0 or k <= 0 then return d end
+	local rs, gs, bs = band(rshift(c, 16), 255) / ac, band(rshift(c, 8), 255) / ac, band(c, 255) / ac
+	local rb, gb, bb = 0, 0, 0
+	if ad > 0 then rb, gb, bb = band(rshift(d, 16), 255) / ad, band(rshift(d, 8), 255) / ad, band(d, 255) / ad end
+	local r, g, b = rs, gs, bs
+	if separable then
+		r, g, b = separable(rb, rs), separable(gb, gs), separable(bb, bs)
+	elseif whole then
+		r, g, b = whole(rb, gb, bb, rs, gs, bs)
+	end
+	local as, ab = ac / 255 * k, ad / 255
+	local only_s, only_b, both = as * (1 - ab), ab * (1 - as), as * ab
+	return bor(lshift(floor((as + ab - as * ab) * 255 + 0.5), 24), lshift(part(only_s, rs, only_b, rb, both, r), 16),
+		lshift(part(only_s, gs, only_b, gb, both, g), 8), part(only_s, bs, only_b, bb, both, b))
+end
+
+-- Puts the rectangle of layer onto s, as far as source covers it, `solid` of it. mode: as draw.blend
+-- names it, or "normal".
+function M.compose(s, layer, mode, source, solid, x0, y0, x1, y1)
+	--: is(s, Surface)
+	--: is(layer, Surface)
+	--: is(mode, String)
+	--: is(source, Optional(covers.Source))
+	local px, from, out = s.px, layer.px, s.covers
+	local separable, whole = blends.separable[mode], blends.whole[mode]
+	local normal = not separable and not whole
+	for y = y0, y1 - 1 do
+		local row = y * s.stride
+		local a, b, m0, m1, v = x0, x1, x0, x1, 1
+		if source then a, b, m0, m1, v = source:row(y, out, x0, x1) end
+		for x = a, b - 1 do
+			local c = from:get(row + x)
+			if c ~= 0 then
+				local k = (x >= m0 and x < m1 and v or out:get(x)) * solid
+				if normal then
+					local e = floor(k * 255 + 0.5)
+					px:set(row + x, over(px:get(row + x), e < 255 and mix(0, c, e) or c))
+				else
+					px:set(row + x, composed(px:get(row + x), c, k, separable, whole))
+				end
 			end
 		end
 	end

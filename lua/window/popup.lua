@@ -23,9 +23,10 @@ local u32, read_i32 = wire.u32, wire.read_i32
 
 --: local Surface = surfaces.Surface
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
---: Place = { rect = Rect, w = Number, h = Number, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), adjust = Optional(List(String)), grab = Optional(Boolean) }
+--: Place = { rect = Rect, w = Number, h = Number, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), adjust = Optional(List(String)), grab = Optional(Boolean), translucent = Optional(Boolean), margin = Optional(Margin) }
+--: Margin = { top = Number, right = Number, bottom = Number, left = Number }
 --: Wm = { id = Number, version = Number }
--- Logical pixels, from the parent's top-left.
+-- Logical pixels, from the top-left of the parent without its margin.
 --: Configured = { x = Number, y = Number, w = Number, h = Number }
 
 local Popups = {}
@@ -61,16 +62,33 @@ local function inside(from, to, scale, size)
 end
 --: is_function(inside, { Number, Number, Number, Number }, { Number, Number })
 
--- An xdg_positioner of place, for a popup of surface on. The caller destroys it.
-function Popups:positioner(on, place)
+local NONE = { top = 0, right = 0, bottom = 0, left = 0 }
+--: is(NONE, Margin)
+
+-- A margin in whole logical pixels.
+local function logical_margin(m, scale)
+	--: is(m, Optional(Margin))
+	if not m then return NONE end
+	local function whole(v) return max(0, ceil(v / scale - 1e-6)) end
+	return { top = whole(m.top), right = whole(m.right), bottom = whole(m.bottom), left = whole(m.left) }
+end
+--: is_function(logical_margin, { Optional(Margin), Number }, { Margin })
+
+-- An xdg_positioner of place, for a popup of surface on, whose margin is around in logical
+-- pixels. The caller destroys it.
+function Popups:positioner(on, around, place)
 	--: is(on, Surface)
+	--: is(around, Margin)
 	--: is(place, Place)
 	local conn, wm, scale, r = self.shared.conn, self.wm, on.scale, place.rect
+	-- Its window geometry, which the protocol counts from.
+	local w, h = (on.shown_w or on.logical_w) - around.left - around.right, (on.shown_h or on.logical_h) - around.top - around.bottom
+	local x, y = r.x - around.left * scale, r.y - around.top * scale
 	local anchor, gravity = named(SIDES, place.anchor, "anchor"), named(SIDES, place.gravity, "gravity")
 	local adjust = 0
 	for _, name in ipairs(place.adjust or {}) do adjust = bit.bor(adjust, named(ADJUSTMENTS, name, "adjustment")) end
-	local x0, x1 = inside(r.x, r.x + r.w, scale, on.shown_w or on.logical_w)
-	local y0, y1 = inside(r.y, r.y + r.h, scale, on.shown_h or on.logical_h)
+	local x0, x1 = inside(x, x + r.w, scale, w)
+	local y0, y1 = inside(y, y + r.h, scale, h)
 	local id = conn:new_id()
 	conn:send(wm.id, 1, u32(id)) -- create_positioner
 	conn:send(id, 1, u32(logical(place.w, scale)) .. u32(logical(place.h, scale))) -- set_size
@@ -102,20 +120,30 @@ function Popups:open(parent, place)
 		if parent and not parent.grab then error("a popup with a grab can't belong to one without", 0) end
 		if top ~= parent then error("another popup has the grab; it has to be closed first", 0) end
 	end
-	local positioner = self:positioner(on, place)
-	local surface = surfaces(shared, logical(place.w, on.scale), logical(place.h, on.scale), on.scale)
+	local positioner = self:positioner(on, parent and parent.around or NONE, place)
+	local around = logical_margin(place.margin, on.scale)
+	local surface = surfaces(shared, logical(place.w, on.scale) + around.left + around.right,
+		logical(place.h, on.scale) + around.top + around.bottom, on.scale, place.translucent or place.margin ~= nil)
 	local xdg_surface = conn:new_id()
 	conn:send(self.wm.id, 2, u32(xdg_surface) .. u32(surface.id)) -- get_xdg_surface
 	local id = conn:new_id()
 	conn:send(xdg_surface, 2, u32(id) .. u32(parent and parent.xdg_surface or self.xdg_surface) .. u32(positioner)) -- get_popup
 	conn:destroy(positioner, 0)
 	-- x, y: from the parent's top-left, in logical pixels; pending: until a
-	-- configure; later: where to move it once it's shown.
+	-- configure; later: where to move it once it's shown. around: its margin in
+	-- logical pixels; told_w, told_h: the size that the compositor knows its window
+	-- geometry for.
 	local popup = setmetatable({ popups = self, parent = parent, surface = surface, xdg_surface = xdg_surface, id = id,
 		grab = place.grab or false, w = surface.w, h = surface.h, scale = surface.scale, x = 0, y = 0, configured = false,
-		closed = false, pending = nil, later = nil }, Popup)
+		closed = false, pending = nil, later = nil, around = around, margin = NONE, told_w = nil, told_h = nil }, Popup)
+	local function measure()
+		local scale = surface.scale
+		popup.w, popup.h, popup.scale = surface.w, surface.h, scale
+		popup.margin = { top = around.top * scale, right = around.right * scale, bottom = around.bottom * scale, left = around.left * scale }
+	end
+	measure()
 	surface:adopt(function(what)
-		popup.w, popup.h, popup.scale = surface.w, surface.h, surface.scale
+		measure()
 		-- Its size is known with the first configure only.
 		if popup.configured then tell(what, popup) end
 	end)
@@ -157,7 +185,8 @@ function Popup:configure(m)
 	local w, h = surface.logical_w, surface.logical_h
 	if p then
 		self.x, self.y = p.x, p.y
-		if p.w > 0 and p.h > 0 then w, h = p.w, p.h end
+		local around = self.around
+		if p.w > 0 and p.h > 0 then w, h = p.w + around.left + around.right, p.h + around.top + around.bottom end
 	end
 	if first then
 		surface.logical_w, surface.logical_h = w, h
@@ -177,7 +206,24 @@ function Popup:offset()
 	while above do
 		x, y, above = x + above.x, y + above.y, above.parent
 	end
-	return x, y
+	return x - self.around.left, y - self.around.top
+end
+
+-- Its margin is neither a part of it, so that it's placed without, nor does a
+-- press there arrive. Both take effect with the next commit.
+function Popup:tell_margin()
+	local surface, around, shared = self.surface, self.around, self.popups.shared
+	local w, h, conn = surface.logical_w, surface.logical_h, shared.conn
+	if around == NONE or w == self.told_w and h == self.told_h then return end
+	self.told_w, self.told_h = w, h
+	local inner = u32(around.left) .. u32(around.top) .. u32(max(1, w - around.left - around.right))
+		.. u32(max(1, h - around.top - around.bottom))
+	conn:send(self.xdg_surface, 3, inner) -- set_window_geometry
+	local region = conn:new_id()
+	conn:send(shared.compositor, 1, u32(region)) -- create_region
+	conn:send(region, 1, inner) -- add
+	conn:send(surface.id, 5, u32(region)) -- set_input_region
+	conn:destroy(region, 0)
 end
 
 function Popup:position()
@@ -195,6 +241,7 @@ end
 
 function Popup:present(rects)
 	if self.closed then return end
+	self:tell_margin()
 	self.surface:present(rects)
 	local later = self.later
 	if later and self.surface.shown_w then
@@ -214,7 +261,7 @@ function Popup:move(place)
 		self.later = place
 		return true
 	end
-	local positioner = popups:positioner(parent and parent.surface or popups.surface, place)
+	local positioner = popups:positioner(parent and parent.surface or popups.surface, parent and parent.around or NONE, place)
 	popups.shared.conn:send(self.id, 2, u32(positioner) .. u32(0)) -- reposition
 	popups.shared.conn:destroy(positioner, 0)
 	return true

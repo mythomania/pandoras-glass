@@ -1,8 +1,9 @@
 -- A surface of the compositor that shows pictures, the window's or a popup's:
 -- its size, its scale and its frames.
 --
---   surface(shared, w, h, scale) -> surface; w, h: logical pixels; scale: until
---     the compositor says one
+--   surface(shared, w, h, scale, translucent) -> surface; w, h: logical pixels;
+--     scale: until the compositor says one; translucent: what is behind shows
+--     where the picture isn't opaque, which it isn't at all at first
 --     shared, what all surfaces of a connection have in common: { conn
 --       (window.connection), compositor, compositor_version, shm (bound globals),
 --       fractional, viewporter (theirs, or nil if either is missing), outputs (by
@@ -162,8 +163,9 @@ function Surface:close()
 	conn:destroy(self.id, 0)
 end
 
-return function(shared, w, h, scale)
+return function(shared, w, h, scale, translucent)
 	--: is(shared, Shared)
+	--: is(translucent, Boolean)
 	local conn = shared.conn
 	local id = conn:new_id()
 	conn:send(shared.compositor, 0, u32(id)) -- create_surface
@@ -180,7 +182,7 @@ return function(shared, w, h, scale)
 	end
 	local frames = { handler = nobody, starved = false }
 	--: is(frames, Frames)
-	local pool = buffers(conn, shared.shm, shared.memory, shared.shared_memory, function()
+	local pool = buffers(conn, shared.shm, shared.memory, shared.shared_memory, translucent, function()
 		if frames.starved then
 			frames.starved = false
 			frames.handler("frame")

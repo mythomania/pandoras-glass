@@ -70,11 +70,19 @@
 --       grab: true for a menu: a press outside of the program closes it. It has to
 --         answer a press of a button, key or finger, and belong to the window or
 --         to the newest popup with a grab.
+--       translucent: true if what is behind it shows where its picture isn't
+--         opaque; the picture is wholly transparent at first, and
+--         raster.clear makes it so again
+--       margin: { top, right, bottom, left }, how much there is around it for a
+--         shadow. It's translucent then. rect, w and h don't count it, and a press
+--         there goes to what lies below.
 --   close()
 --
 -- A popup:
 --   w, h, scale, ready(), buffer(), present(rects): as the window's. ready() is
---     false until its first "resize", which says how large it is.
+--     false until its first "resize", which says how large it is, with its
+--     margin.
+--   margin: { top, right, bottom, left } as it came out, in device pixels
 --   position() -> x, y: its top-left from the window's, in the window's device
 --     pixels
 --   open_popup(place): one that belongs to it, with rect in it
@@ -256,7 +264,7 @@ local function setup(conn, system, opts)
 	local shared = { conn = conn, compositor = compositor, compositor_version = compositor_version, shm = shm,
 		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory }
 	--: is(shared, surfaces.Shared)
-	local surface = surfaces(shared, opts.width, opts.height, 1)
+	local surface = surfaces(shared, opts.width, opts.height, 1, false)
 	local xdg_surface = conn:new_id()
 	conn:send(wm_base, 2, u32(xdg_surface) .. u32(surface.id)) -- get_xdg_surface
 	local above = popups(shared, { id = wm_base, version = wm_version }, surface, xdg_surface, function(what, popup)

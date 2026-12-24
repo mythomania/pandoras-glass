@@ -89,6 +89,34 @@ function T.the_compositor_moves_and_shrinks_it()
 	eq(popup:buffer().h, 90)
 end
 
+function T.a_margin_for_a_shadow()
+	local comp, win = shown()
+	eq(read_u32(comp:find("wl_shm_pool", 0).payload, 20), 1, "the window is opaque")
+	local place = below({ grab = true })
+	place.margin = { top = 4, right = 12, bottom = 20, left = 8 }
+	local popup = win:open_popup(place)
+	local p = comp.popups[1]
+	eq(ints(p.placed[1]), "60 200", "placed without it") eq(ints(p.placed[2]), "10 5 30 20")
+	eq(pick(win:poll(-1), "resize").w, 80)
+	eq(popup.w, 80) eq(popup.h, 224) eq(popup.margin.left, 8) eq(popup.margin.bottom, 20)
+	local s = popup:buffer()
+	eq(s.px:get(0), 0, "nothing of it is there yet")
+	popup:present({ { 0, 0, 80, 224 } })
+	eq(read_u32(comp:find("wl_shm_pool", 0).payload, 20), 0, "ARGB8888")
+	eq(ints(comp:find("xdg_surface", 3).payload), "8 4 60 200") eq(ints(comp:find("wl_region", 1).payload), "8 4 60 200")
+	assert(comp:find("wl_surface", 5))
+	comp:frame()
+	win:poll(-1)
+	comp:place(p, 30, 40, 60, 200)
+	win:poll(0)
+	local x, y = popup:position()
+	eq(x, 22) eq(y, 36)
+	-- What belongs to it is counted from it without its margin.
+	place = below({ grab = true, rect = { x = 18, y = 14, w = 30, h = 20 } })
+	assert(popup:open_popup(place))
+	eq(ints(comp.popups[2].placed[2]), "10 10 30 20")
+end
+
 function T.moving_it()
 	local comp, win = shown()
 	local popup = win:open_popup(below())

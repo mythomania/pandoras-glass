@@ -100,6 +100,123 @@ picture less often. A large blur that moves won't be smooth on a CPU, whoever dr
 
 I tried one effect only, and only operations that everyone rounds nearly alike. Reading from pictures between two pixels needs a test of its own.
 
+### What the window draws today
+
+A look (`web.md`, section 3) can say many things. In `draw/list.lua` all of them come from two operations, which came to the
+existing ones (fill, round rectangle, stroke, text, image) without changing those by a pixel.
+
+| Operation | What it is |
+|---|---|
+| **`list:shape(shape, paint)`** | how much of each pixel a shape covers, times the color there |
+| **`list:group(list, as)`** | another list as a whole: moved, turned, scaled, skewed (`map`); cut to a shape (`cut`); let through (`solid`); mixed with what is behind it (`blend`) |
+
+- **A shape** (`draw/shape.lua`) is a box with corners, or an outline of lines and curves (`path`). It may be only its `border`, may be blurred
+  (`blur`), and may have a `hole`, another shape.
+- **A paint** (`draw/paint.lua`) is a color, a gradient (linear, radial, conic, repeating or not), or a picture (in a box, tiled, or cut in nine).
+
+| A look says | It's drawn as |
+|---|---|
+| layers behind and in front | shapes, one after the other |
+| border, ring around the focus | a shape with `border`, or with the box as its `hole` |
+| shadow | the box, moved, larger by the spread (`list.inset`) and blurred; its hole is the box itself |
+| shadow inside | the box, whose hole is the blurred one |
+| picture that fills | a paint whose box is larger than the shape |
+| how solid, turned, scaled, blended, cut to a shape, round corners that cut the content | a group |
+
+**What comes later has its place:** an outline that somebody computed is a `path`; a picture that somebody computed is a picture. Colors
+per point become one more kind of paint. All of it is plain data without functions, so the GPU can draw the same list.
+
+#### What each has to look like
+
+Taken from the specifications, where they say something:
+
+| | |
+|---|---|
+| gradients | colors are mixed premultiplied and in sRGB as they are ([CSS Images 3](https://www.w3.org/TR/css-images-3/), 3.4.2) |
+| blending, letting through | also in sRGB as it is ([Compositing 1](https://www.w3.org/TR/compositing-1/), 5.1, 9, 10) |
+| shadows | a Gaussian with half the blur radius as its deviation; each pixel may miss it by 5% ([Backgrounds 3](https://www.w3.org/TR/css-backgrounds-3/), 6.1.2). Ours is the Gaussian itself, not three box blurs |
+| corners that are too large, corners of a spread shadow | the factors of Backgrounds 3, 4.5 and 6.1.1 |
+| antialiasing, pictures made smaller or larger | no specification says. Ours: the exact area of the pixel that is covered; the mean of the area that a pixel stands for; between four pixels |
+
+**The tolerance is how far browsers are from each other.** `tests/looks/all` draws 63 cases (4 of them text) here, in Chromium 158 with its CPU and
+its GPU drawing, and in Firefox 160, and compares them pixel by pixel. A case is marked if the nearest browser is further from us than the
+browsers are from each other (or than 3 of 255, for rounding). A fixed number would be wrong: along a round corner Chromium's own two
+ways differ by up to 58 of 255. The largest difference of a channel, at scale 1 [T]:
+
+| | to the nearest browser | among the browsers |
+|---|---|---|
+| gradients | 1 | 1 |
+| round corners, borders, cuts, turned edges | 0–27 | 18–155 |
+| shadows | 1–9 | 4–96 |
+| pictures, larger, tiled or turned | 0–8 | 0–68 |
+| pictures, smaller | 16–27 | 27–47 |
+| the 15 ways of blending | 2–9 | 3–15 |
+
+At scales 1, 1.5 and 2 all agree by that measure but two things:
+
+- **At scale 1.5 what cuts a group isn't where `clip-path` is**, by up to half a pixel. We round every box to whole pixels, also one that cuts, so
+  that it fits the one that it cuts. Browsers round boxes too, but not `clip-path`.
+- **Text can't be compared by pixels.** Its shapes look the same, but Chromium, Firefox and we each round the line's height differently, by a pixel.
+
+**Something solid has to reach over what lies under it.** Where an edge covers half a pixel and what is below it ends at the same edge,
+a quarter of the background shines through, as a light line around a turned box with a shadow. Browsers avoid it, and `list.inset(box, 1)` is there for it: for
+the hole of a shadow under a solid box, and for the filling under a solid border.
+
+#### Turned, and larger
+
+- **Shapes are computed anew** where they come to lie, not bent as pictures, so edges stay sharp at any size. Outside of a `map`, boxes lie on whole
+  pixels; inside of one they lie exactly where it puts them. Chromium does that too; Firefox rounds what is only moved or scaled.
+- **Text is drawn anew from its outlines** at the new size and angle. Only larger or smaller, it's drawn as at any other scale, fitted to the lines of
+  pixels. Turned or skewed it isn't fitted, as there are no such lines any more. Browsers do the same.
+- **Pictures, and glyphs that are pictures (emoji), are bent.** So are blurred shapes, which have nothing sharp to lose.
+- **A stroke stays equally wide** when it's skewed. In a browser it would get wider in one direction. [guess: nobody will see it]
+
+#### Groups, and surfaces that let through
+
+- **A group is drawn where it belongs, and then what was there before comes back** as far as it's cut or let through. That gives the same as a surface of
+  its own, and needs only the corners where something is cut. A surface of its own is only needed for blending.
+- **What blends sees only its own group.** In CSS that also holds for a turned or translucent element, but not for one that only cuts (`overflow`).
+- **Pixels have an alpha now.** Drawing onto an opaque surface gives what it gave before. The window stays opaque; only a popup that
+  asks for it gets a translucent buffer.
+- **A popup's shadow lies in its `margin`.** It isn't counted when the popup is placed, and a press there goes to what is below. Both are what `xdg_surface` and
+  `wl_surface` have for it. Tried in a hidden sway at scale 1.5. [T]
+
+#### What didn't change stays untouched
+
+Each entry knows the box that it stays within: a shadow reaches 1.5 times its blur beyond its shape, and a turned box has a larger one around it. The tree
+already draws anew only the parts whose boxes changed. That needs one thing of the drawing: **a part drawn by itself has to be
+the same as that part of the whole**, or its edge would show. 2,000 random lists with groups in groups were drawn whole and in four parts, and
+no pixel differed. [T] Rounding a coordinate by where the part begins was enough to break it.
+
+#### What it costs
+
+One thread, 3840×2160 at scale 2, on a machine that was busy otherwise, so give or take a quarter. [T]
+
+| All of the screen | ms | | ms |
+|---|---|---|---|
+| color | 3 | photo of 4000×3000 | 27 (first time 290) |
+| translucent color | 25 | small picture enlarged | 96 |
+| gradient downward, aslant | 14, 27 | multiplied | 103 |
+| radial, conic | 44, 150 | blended by hue, saturation, color, luminosity | 270 |
+
+| A frame | ms |
+|---|---|
+| 24 cards with border and text, as was possible before | 38 (before: the same) |
+| gradient, 24 cards with shadow, picture, round corners, translucent border, button, text | 160 |
+| the same, only one card and its shadow | 16 |
+| the same, half solid as a whole | 190 |
+| the same, turned as a whole | 1,700 |
+| shadow of a dialog of 800×600, blur 60 | 21; turned 100 |
+
+- **Still pictures and small changes are fine on the CPU.** A card that lights up under the pointer fits into a frame at 60 Hz.
+- **What waits for the GPU at 4K:** anything that moves or fades over the whole screen, scrolling where all behind it is drawn anew, and turning something large with
+  shadows and text. Without it these jerk, but come out the same.
+- **Memory:** each group within a group that is cut, let through or blended takes one more picture of the window's size (32 MB at 4K), once it's
+  used for the first time.
+
+**Left out:** blurring what is behind (glass) and other filters, perspective, dashed borders and sides of different colors, gradients in other color spaces, and
+pictures enlarged without smoothing.
+
 ## 2. The way to the driver
 
 A driver has two parts: one in the kernel, and a library that turns drawing commands and shaders into the GPU's own
@@ -420,8 +537,10 @@ there's no room below, one in it, moving it, one higher than the screen, presses
 under a pointer that lies still, sway tells of no movement until it moves. **No finger was tried**, as no hidden
 compositor here sends touch; the tests make up the messages. Nor was Mutter or KWin tried, only read.
 
-**What it can't do:** a popup is an opaque rectangle. Round corners and shadows need pixels that let through what is
-behind, and `draw/raster.lua` only makes opaque ones. And X11, Windows and macOS each have ways of their own.
+**With `margin` or `translucent` it lets through what is behind**, for round corners and shadows (section 1, "What the window
+draws today").
+
+**What it can't do:** X11, Windows and macOS each have ways of their own.
 
 ### Step 2: other programs' windows inside
 

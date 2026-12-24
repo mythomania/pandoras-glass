@@ -40,7 +40,7 @@ Compositor.__index = Compositor
 -- byte offset of its id }.
 local MAKES = {
 	wl_display = { [0] = { "wl_callback", 0 }, { "wl_registry", 0 } },
-	wl_compositor = { [0] = { "wl_surface", 0 } },
+	wl_compositor = { [0] = { "wl_surface", 0 }, { "wl_region", 0 } },
 	wl_shm = { [0] = { "wl_shm_pool", 0 } },
 	wl_shm_pool = { [0] = { "wl_buffer", 0 } },
 	wl_surface = { [3] = { "wl_callback", 0 } },
@@ -55,7 +55,7 @@ local MAKES = {
 }
 local DESTROYS = {
 	wl_shm_pool = 1, wl_buffer = 0, wl_pointer = 1, wl_keyboard = 0, wl_output = 0, wl_data_source = 1, wl_data_offer = 2,
-	wl_surface = 0, wl_touch = 0, xdg_positioner = 0, xdg_surface = 0, xdg_popup = 0, wp_fractional_scale_v1 = 0, wp_viewport = 0,
+	wl_surface = 0, wl_region = 0, wl_touch = 0, xdg_positioner = 0, xdg_surface = 0, xdg_popup = 0, wp_fractional_scale_v1 = 0, wp_viewport = 0,
 }
 
 local GLOBALS = { wl_compositor = 6, wl_shm = 1, xdg_wm_base = 2 }
