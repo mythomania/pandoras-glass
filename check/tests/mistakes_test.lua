@@ -11,7 +11,7 @@ local FILES = { "annotations", "assigned", "checker", "definitions", "library", 
 	"types", "walk" }
 -- The quick tests first, as the first that fails ends it.
 local TESTS = {
-	{ "known" }, { "attack" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
+	{ "known" }, { "attack" }, { "facts" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
 	{ "fields", 80 }, { "routes", 80 }, { "order", 12 }, { "random", 2 }, { "growth" }, { "hostile" },
 }
 local NAMES = { "names", outside.directory .. ".." }

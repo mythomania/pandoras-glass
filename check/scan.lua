@@ -5,7 +5,7 @@
 --   locals: { [declaration] = { is_ref, is_late, count } }
 --     is_ref: a function inside captures it, and it is assigned after its declaration. Such a local has one type
 --     is_late: `local f` without a value, and a function is assigned to it further down in the same block and nowhere else
---     count: of assignments after the declaration
+--     count: of assignments after the declaration; assigned_at: where the first of them is, or nil
 --   later: { [declaration] = { [key] = Index } }: the functions that are defined as fields of a local, `function M.f`
 --   maps: { [declaration] = Index }: a place where a local's table is assigned with a key that isn't written there, t[k] = v
 --   assigned: { [loop] = declaration[] }: the locals from outside of the loop that are assigned in it
@@ -30,6 +30,7 @@ return function(chunk, declarations)
 			return
 		end
 		info.count = info.count + 1
+		info.assigned_at = info.assigned_at or name.from
 		info.captured = info.captured or depth > info.depth
 		for index = info.loops + 1, #loops do
 			local list = assigned[loops[index]]

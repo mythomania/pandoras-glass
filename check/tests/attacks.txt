@@ -1449,11 +1449,11 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 5: 'M.x' is possibly nil again after 'set()'
    help: test a local instead, which nothing else can change: local x = M.x
 == 18 fields of a table that is a list as well
-4: argument #1 to 'ipairs' contains String, but only Number is allowed
+4: argument #1 to 'ipairs' has a key that is String, but only Number is allowed
 4: cannot call 'upper' on 'x' (Number): it needs String
 5: cannot call 'upper' on 'x' (Number): it needs String
 == 18 a record that becomes a list
-4: argument #1 to 'ipairs' contains String, but only Number is allowed
+4: argument #1 to 'ipairs' has a key that is String, but only Number is allowed
 4: cannot call 'upper' on 'x' (Number): it needs String
 == 18 an instance that becomes a list of two kinds
 11: cannot call 'upper' on 'x' (Number): it needs String
@@ -2652,7 +2652,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
    help: test it first, as in: if to[1] then
 == 31 found by a search, 68
 1: 'seen' is not declared
-1: argument #1 to 'table.remove' contains String, but only Number is allowed
+1: argument #1 to 'table.remove' has a key that is String, but only Number is allowed
 == 31 found by a search, 69
 1: bad argument #1 to 'table.sort' (List expected, but '(nil)' is possibly nil)
    help: put it in a local and test that, as in: local value = (nil)
@@ -3055,3 +3055,23 @@ b.lua:3: '+' needs Number, but 'M.y' is String
    help: write (some(true)) in parentheses, which gives nil then
 == 40 a call as the last argument of a method
 8: argument #2 to 'add' is missing (Number expected)
+== 41 a set with a wrong key and wrong values
+2: cannot use '1' (Number) as a key of 'seen', which takes String
+3: cannot use 'false' as true or nil in assignment to 'seen.a'
+4: cannot use '"b"' as true or nil in assignment to 'seen.b'
+5: 'seen.a' is Boolean, which has no field 'b'
+7: argument #1 to 'f' contains Number, but only true is allowed
+8: argument #1 to 'f' has a key that is Number, but only String is allowed
+== 41 a set of tables
+7: no field 'nam' on type Song
+   help: did you mean 'name'?
+8: the key 'songs[1]' is possibly nil
+   help: test it first, as in: if songs[1] then
+== 41 a set and a map
+8: argument #1 to 'set' contains Boolean, but only true is allowed
+9: bad argument #1 to 'map' (true or nil expected, got Boolean)
+== 41 Set with two types
+1: 'Set' needs 1 type in parentheses
+   help: write it as in Set(String)
+2: 'Set' needs 1 type in parentheses
+   help: write it as in Set(String)

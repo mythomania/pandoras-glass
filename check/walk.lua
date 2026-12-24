@@ -5,8 +5,8 @@
 --
 -- walker(state, types, annotations, library) -> walk
 -- walk(file, chunk, names, found, require_file) -> the type of what the file returns
---   file: { path, source }. Gets `type_named(name)`: a type for the annotations of other files, or nil; and
---     `refused`: the annotations that are none
+--   file: { path, source, kept? }. Gets `type_named(name)`: a type for the annotations of other files, or nil;
+--     `refused`: the annotations that are none; and in `kept` what facts.lua tells
 --   names: the result of check/names.lua; found: that of scan.lua; require_file(path, node) -> its type, its file.
 --     node: the call
 local deep = require("deep")
@@ -33,8 +33,8 @@ return function(state, types, annotations, library)
 		METAMETHODS["__" .. name] = true
 	end
 	-- The types that annotations have by themselves.
-	local WORDS = { Number = true, String = true, Boolean = true, Optional = true, List = true, Map = true, Function = true,
-		OneOf = true }
+	local WORDS = { Number = true, String = true, Boolean = true, Optional = true, List = true, Map = true, Set = true,
+		Function = true, OneOf = true }
 	return function(file, chunk, names, found, require_file)
 		local declarations, locals = names.declarations, found.locals
 		-- env[declaration]: the type of a local here. modules[declaration]: the file that it stands for. aliases: the types
@@ -60,6 +60,18 @@ return function(state, types, annotations, library)
 		local resolved, mistakes, excused = {}, 0, {}
 		-- untyped: what parameters.lua finds, to be reported when all types are known
 		local untyped = {}
+		local kept = file.kept
+		local function keep(what, node, type)
+			if kept then
+				kept[what][node] = type
+			end
+		end
+		local function keep_held(id, type)
+			if kept and locals[id] then
+				kept.held[id] = kept.held[id] or {}
+				table.insert(kept.held[id], type)
+			end
+		end
 		local function find_untyped(first)
 			for index = #parameters, first, -1 do
 				local param = table.remove(parameters)
@@ -112,6 +124,7 @@ return function(state, types, annotations, library)
 			end
 			changes.assigned[declaration] = changes.assigned[declaration] or is_assignment
 			env[declaration] = type
+			keep_held(declaration, type)
 		end
 
 		-- The key of an Index if it is known, or nil.
@@ -443,6 +456,7 @@ return function(state, types, annotations, library)
 		local function object_type(node)
 			local type = node.type == "Name" and locals[declarations[node]] and env[declarations[node]]
 			if type and type.kind == "table" and type.open and type.frame == returns then
+				keep("types", node, not is_dead and type or nil)
 				return type
 			end
 			return expression(node)
@@ -566,6 +580,7 @@ return function(state, types, annotations, library)
 		end
 
 		local function table_literal(node, wanted)
+			keep("wanted", node, wanted and types.expected(wanted))
 			local result = types.new_table(node, file.path, returns, here)
 			local goal = goal_of(node, wanted)
 			local position = 0
@@ -887,6 +902,7 @@ return function(state, types, annotations, library)
 				end
 				if func then
 					local called = func
+					keep("called", node, func)
 					func = function_of(func, node, 1)
 					local args = arguments(func, node.args, name, object, node.object)
 					table.insert(args, 1, object)
@@ -927,12 +943,15 @@ return function(state, types, annotations, library)
 				return results, "nothing"
 			end
 			local name, called = text(node.callee), func
+			keep("called", node, func)
 			func = function_of(func, node, 0)
 			local args = arguments(func, node.args, name)
 			return call_with(func, args, node, node.callee, name), effect_of(called, args)
 		end
 		function call(node)
+			local is_unreached = is_dead
 			local results, effect = results_of(node)
+			keep("results", node, not is_unreached and results or nil)
 			if effect ~= "nothing" then
 				lose(node, function(path)
 					return effect ~= "items" or paths.reaches(path, nil, true)
@@ -1144,7 +1163,10 @@ return function(state, types, annotations, library)
 		-- The type of an expression. A scheme stays one, for what gives it another name. wanted?: the type of the place that
 		-- it is written at. Only literals ask for it, and what can hold one: bidirectional checking (Pierce, Turner 2000).
 		scheme = deep(function(node, wanted)
-			return expression_of[node.type](node, wanted)
+			local is_unreached = is_dead
+			local type = expression_of[node.type](node, wanted)
+			keep("types", node, not is_unreached and type or nil)
+			return type
 		end)
 		function expression(node, wanted)
 			return types.instantiate(scheme(node, wanted))
@@ -1202,11 +1224,13 @@ return function(state, types, annotations, library)
 			if self then
 				func.params[1] = self_type or var()
 				env[self] = func.params[1]
+				keep_held(self, func.params[1])
 			end
 			for index, param in ipairs(node.params) do
 				local type = var()
 				func.params[#func.params + 1] = type
 				env[param] = type
+				keep_held(param, type)
 				local given = goal and (goal.params[#func.params] or goal.params.rest)
 				if given then
 					types.constrain(given, type, site("value", param))
@@ -1238,6 +1262,7 @@ return function(state, types, annotations, library)
 			returns.is_left = true
 			function_results(func, node)
 			returns, rest, loop, is_dead = outer_returns, outer_rest, outer_loop, outer_dead
+			keep("functions", node, func)
 			return func
 		end
 
@@ -1317,6 +1342,7 @@ return function(state, types, annotations, library)
 				set_type(id, { kind = "definition" })
 			elseif info.is_ref then
 				env[id] = var()
+				keep_held(id, env[id])
 				info.frame, info.is_unset = returns, not value
 				if value then
 					types.constrain(type, env[id], site("value", value))
@@ -1329,6 +1355,7 @@ return function(state, types, annotations, library)
 				if type.kind == "table" and type.open and not type.label then
 					type.label, type.later = id.name, found.later[id] or type.later
 					own_types[id.name] = type
+					keep("tables", id, type)
 					if found.maps[id] then
 						at_site(site("value", type.node), types.index_of, type, true)
 						type.later = {}
@@ -1459,6 +1486,7 @@ return function(state, types, annotations, library)
 				elseif value.type == "Call" and required[value] then
 					local type, other = require_file(required[value], value)
 					modules[id] = other
+					keep("modules", id, other.path)
 					declare(id, type)
 					return
 				end
@@ -1476,6 +1504,7 @@ return function(state, types, annotations, library)
 			local wanted = type_behind(id)
 			if locals[id].is_ref then
 				env[id] = var()
+				keep_held(id, env[id])
 				types.constrain(walk_function(node.func, nil, nil, wanted), env[id], site("value", id))
 				return
 			end
@@ -1722,6 +1751,10 @@ return function(state, types, annotations, library)
 			return declared[name_node]
 		end
 
+		if kept then
+			kept.type_of = type_named
+		end
+
 		-- The type that a name stands for, or with is_constructor whether it is one that annotations have by themselves.
 		-- is_called: it has types in parentheses
 		local function named(node, is_constructor, is_called)
@@ -1872,6 +1905,9 @@ return function(state, types, annotations, library)
 				local name = call_node and call_node.callee and call_node.callee.name
 				local of, type = stated_type(statement)
 				if of then
+					if kept then
+						kept.says[#kept.says + 1] = { statement = statement, of = of, type = type }
+					end
 					state_type(of, type)
 				elseif name == "extends" and #call_node.args == 2 then
 					state_extends(call_node)
@@ -1882,6 +1918,7 @@ return function(state, types, annotations, library)
 						local value = statement.values[index]
 						if required[value] then
 							modules[id] = select(2, require_file(required[value], value))
+							keep("modules", id, modules[id].path)
 						else
 							aliases[id] = resolve(value)
 						end

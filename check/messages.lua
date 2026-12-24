@@ -80,6 +80,11 @@ function messages.takes(position, callee, what, wanted, got)
 	return function_named(position, callee, what) .. " takes " .. wanted .. ", but it "
 		.. (got == "nil" and "may be called with nil" or "is called with " .. got)
 end
+-- wanted, got: the types of the keys
+function messages.contains_key(position, callee, what, wanted, got)
+	return (position and "argument #" .. position .. " to " .. quoted(callee) or this(what, "this table"))
+		.. " has a key that is " .. got .. ", but only " .. wanted .. " is allowed"
+end
 function messages.contains(what, wanted, got)
 	return this(what, "this table") .. " contains " .. got .. ", but only " .. wanted .. " is allowed"
 end

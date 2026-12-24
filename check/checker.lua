@@ -1,13 +1,16 @@
 -- Checks files, each once: parses them, finds their names, and walks them. What a file requires is checked where it is
 -- required, so its types are known there.
 --
--- checker(repository, inside, files, read) -> check. The first three as names.lua wants them; read(path) -> its source
+-- checker(repository, inside, files, read, on_checked) -> check. The first three as names.lua wants them; read(path) -> its
+-- source; on_checked(path)?: called as soon as a file is checked, before the one that requires it goes on
 -- check(path); check.errors() -> all errors so far, in the form of check/source_file.lua, sorted
+-- check.facts(path): see facts.lua. Only if there is an on_checked: otherwise nothing is kept for it
 local new_assigned = require("assigned")
 local new_names = require("names")
 local new_types = require("types")
 local new_definitions = require("definitions")
 local new_errors = require("errors")
+local read_facts = require("facts")
 local messages = require("messages")
 local new_annotations = require("annotations")
 local new_walker = require("walk")
@@ -87,7 +90,7 @@ local function read_library(state, types, annotations)
 	return globals
 end
 
-return function(repository, inside, files, read)
+return function(repository, inside, files, read, on_checked)
 	local state = { level = 0, assigned = new_assigned() }
 	local types = new_types(state)
 	state.use = new_definitions(state, types).use
@@ -169,6 +172,7 @@ return function(repository, inside, files, read)
 			return result.type or types.var(0), result.file
 		end
 		result = { file = { path = path, source = read(path), type_named = function() end } }
+		result.file.kept = on_checked and read_facts.new() or nil
 		results[path] = result
 		local chunk, problem = syntax.parse(result.file.source)
 		if not chunk then
@@ -182,14 +186,22 @@ return function(repository, inside, files, read)
 		state.level = 0
 		checking[#checking + 1] = path
 		local found = scan(chunk, names.declarations)
+		if on_checked then
+			result.facts = read_facts.read(result.file, chunk, names, found)
+		end
 		result.type = walk(result.file, chunk, names, found, check)
 		checking[#checking] = nil
 		state.level, state.site = level, site
 		report_names(result.file, errors, found.annotations)
+		if on_checked then
+			on_checked(path)
+		end
 		return result.type, result.file
 	end
 
-	return setmetatable({ errors = function()
+	return setmetatable({ facts = function(path)
+		return results[path] and results[path].facts
+	end, errors = function()
 		table.sort(problems, function(a, b)
 			if a.file ~= b.file then
 				return a.file < b.file

@@ -82,6 +82,7 @@ main.lua:3:22: error: parameter 'song' needs a type
 | `Optional(T)` | a `T` or `nil` |
 | `List(T)` | a table with the keys 1, 2, 3 ... |
 | `Map(K, V)` | a table with any keys of type `K` |
+| `Set(K)` | a table that only says which keys of type `K` are in it: each value is `true`. `set[key] = nil` takes one out |
 | `Function({ A, B }, { R })` | its parameters and its results |
 | `OneOf(A, B)` | one of several types, see below |
 | `{ name = String }` | a table with these fields |
@@ -379,6 +380,10 @@ main.lua:5:19: error: cannot use 'found' as String: it can be String or Number, 
 | types with parameters of their own, such as a declared `Stack(T)` | a type for each; functions can be generic without any annotation |
 | C pointers, `ffi` | |
 
+What a file's own code leaves open about its values, such as an empty list that only other files fill, is decided by all
+files that are checked together. Two files can each be right with it and contradict each other: the error then shows up
+when a program that uses both is checked, in the one that is checked later.
+
 Also not known: that an index is within a list, so `names[i]` can be `nil` even in `for i = 1, #names`; and that two
 results are `nil` together, so each needs its own test. The captures of a literal pattern are the exception.
 
@@ -436,6 +441,7 @@ an identity, or tests; and nobody has proven the combination of the rules above.
 - `random_test`, `fields_test`, `routes_test`: random programs. Those that are accepted run, and may not use a value of
   the wrong kind; planted mistakes have to be found
 - `variants_test`: the programs of the first two with random changes
+- `facts_test`: what `facts.lua` tells the compiler to JavaScript about a file
 - `patterns_test`: all short formats and patterns, compared with what LuaJIT makes of them
 - `library_test`: right and wrong uses of each library function, and random calls with unusual arguments. What the
   checker says of them has to hold in LuaJIT

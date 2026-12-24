@@ -93,17 +93,19 @@ return function(types)
 			return func
 		end
 
+		-- shape: "list", "map" or "set", what it was written as
+		local function map_of(shape, key, value)
+			local map = types.map(key, value, types.optional(value))
+			map.shape = shape
+			return map
+		end
+
 		-- Constructors: the number of arguments, and what makes the type.
 		local constructors = {
 			Optional = { 1, function(node) return types.optional(resolve(node.args[1])) end },
-			List = { 1, function(node)
-				local value = resolve(node.args[1])
-				return types.map(types.NUMBER, value, types.optional(value))
-			end },
-			Map = { 2, function(node)
-				local value = resolve(node.args[2])
-				return types.map(resolve(node.args[1]), value, types.optional(value))
-			end },
+			List = { 1, function(node) return map_of("list", types.NUMBER, resolve(node.args[1])) end },
+			Map = { 2, function(node) return map_of("map", resolve(node.args[1]), resolve(node.args[2])) end },
+			Set = { 1, function(node) return map_of("set", resolve(node.args[1]), types.literal(true)) end },
 			Reads = { 2, function(node)
 				return types.map(resolve(node.args[1]), resolve(node.args[2]), false)
 			end },

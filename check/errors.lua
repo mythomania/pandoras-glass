@@ -48,6 +48,9 @@ local function show(type, depth)
 		if #names > 1 and depth == DEPTH and not has_nil then
 			return table.concat(names, " or ")
 		end
+		if #names == 1 and has_nil and depth == DEPTH and type.base and type.base.kind == "literal" and shows_literals then
+			return names[1] .. " or nil"
+		end
 		local text = #names > 1 and "OneOf(" .. table.concat(names, ", ") .. ")" or names[1] or "nil"
 		return has_nil and "Optional(" .. text .. ")" or text
 	elseif kind == "function" then
@@ -60,7 +63,9 @@ local function show(type, depth)
 			local entry = type.index
 			local key, value = entry.key.get or entry.key.set, entry.value.get or entry.value.set
 			local of, item = key and show(key, depth - 1) or "Number", show(value, depth - 1)
-			if of == "Number" then
+			if type.shape == "set" then
+				return "Set(" .. of .. ")"
+			elseif of == "Number" then
 				return item == "..." and "List" or "List(" .. item .. ")"
 			end
 			return of == "..." and "table" or "Map(" .. of .. ", " .. item .. ")"
@@ -304,8 +309,13 @@ local function errors(source_of)
 			end
 			return messages.cannot_use(what, got, wants, messages.place.field(inside.key, inside.owner.name))
 		elseif whole_type and (kind == "kind" or kind == "untyped") then
-			local entry = whole_type.index.value
+			local entry, keys = whole_type.index.value, whole_type.index.key
+			if kind == "kind" and rhs == (keys.get or keys.set) and rhs ~= (entry.get or entry.set) then
+				return messages.contains_key(position and position > 0 and position or nil, site.callee, what, wanted, got)
+			end
+			shows_literals = whole_type.shape == "set"
 			local items = show(entry.get or entry.set)
+			shows_literals = false
 			items = other or (items == "..." or rhs.kind == "ordered") and wanted or items
 			if kind == "untyped" then
 				return messages.contains_untyped(what, items, is_place(site.node) and show(whole_type))

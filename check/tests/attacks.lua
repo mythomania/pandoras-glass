@@ -7476,4 +7476,52 @@ local function two() return 1, 2 end
 local function one() return 1 end
 List.new():add(two()):add(1, one())
 List.new():add(one())]] },
+{ "41 a set", "passes", [[
+local function f(seen, key) --: is(seen, Set(String)); is(key, String)
+	if seen[key] then return true end
+	seen[key] = true
+	seen[key] = nil
+	for one, is_in in pairs(seen) do local x = one:upper() if is_in then return true end end
+	return false
+end
+local a = {} --: is(a, Set(String))
+f(a, "a")
+f({ a = true, b = true }, "a")
+f({}, "a")]] },
+{ "41 a set with a wrong key and wrong values", "refused", [[
+local function f(seen) --: is(seen, Set(String))
+	seen[1] = true
+	seen.a = false
+	seen.b = "b"
+	return seen.a.b
+end
+f({ a = 1 })
+f({ "a" })]] },
+{ "41 a set of tables", "refused", [==[
+--: Song = { name = String }
+local function f(songs) --: is(songs, List(Song))
+	local seen = {} --: is(seen, Set(Song))
+	for _, song in ipairs(songs) do
+		if not seen[song] then seen[song] = true end
+	end
+	for song in pairs(seen) do local x = song.nam end
+	seen[songs[1]] = true
+end
+return f]==] },
+{ "41 a set and a map", "refused", [[
+local function set(s) --: is(s, Set(String))
+	s.a = true
+end
+local function map(m) --: is(m, Map(String, Boolean))
+	m.a = false
+end
+local function f(s, m) --: is(s, Set(String)); is(m, Map(String, Boolean))
+	set(m)
+	map(s)
+end
+return f]] },
+{ "41 Set with two types", "refused", [[
+local a = {} --: is(a, Set(String, Number))
+local b = {} --: is(b, Set)
+return a, b]] },
 }

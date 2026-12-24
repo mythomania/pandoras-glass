@@ -42,6 +42,7 @@
 --     site that sets it. definition: of a function, see definitions.lua. completed: the site where the table is first used
 --     for more than its fields. From there on it has all of them, as `self` in an initializer of Swift; later: the
 --     functions that are defined in it further down, by name
+--   shape: "list", "map" or "set", if it is a List, Map or Set of an annotation. file: that declares it or makes it
 --   copy_of: what it was instantiated from, for errors.
 --   instances: on a class, the type of its instances; class: on that one, the class. literals: what instances are made of
 local deep = require("deep")
@@ -94,7 +95,7 @@ return function(state)
 		return #members == 1 and members[1] or { kind = "union", members = members }
 	end
 
-	-- Each type has one Optional, so that it is recognized when it comes again.
+	-- Each type has one Optional, so that it is recognized when it comes again. Its `base` is the type.
 	local optionals = setmetatable({}, { __mode = "k" })
 	function types.optional(type)
 		if type == NIL or type.kind == "top" then
@@ -105,8 +106,9 @@ return function(state)
 				types.finish_union(type, type)
 			end
 		end
-		optionals[type] = optionals[type] or type.optional or types.union({ type, NIL })
-		return optionals[type]
+		local result = optionals[type] or type.optional or types.union({ type, NIL })
+		optionals[type], result.base = result, type
+		return result
 	end
 
 	-- A declared OneOf whose cases aren't known yet, as they can contain it. finish_union(union, type): it is that type.

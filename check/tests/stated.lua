@@ -108,7 +108,9 @@ return function(sources)
 				break
 			end
 			local wrong = name == "List" and type(key) ~= "number" and "the key " .. tostring(key)
-				or name == "Map" and holds(file, args[1], key, level - 1) or holds(file, args[#args], item, level - 1)
+				or name ~= "List" and holds(file, args[1], key, level - 1)
+				or name == "Set" and item ~= true and tostring(item) .. " instead of true"
+				or name ~= "Set" and holds(file, args[#args], item, level - 1)
 			if wrong then
 				return "[" .. tostring(key) .. "]: " .. wrong
 			end
