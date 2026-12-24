@@ -1,11 +1,15 @@
 # The basic UI layer
 
-A design, with a prototype outside the repository. It is what lies between the window, drawing and text that exist and a
-program: elements, layout, scrolling, focus, selection, controls. It says nothing about how a UI should look or feel.
+It is what lies between the window, drawing and text that exist and a program: elements, layout, scrolling, focus,
+selection, controls. It says nothing about how a UI should look or feel.
 
-How each statement is known: **[T]** tried with the prototype, **[R]** read in the source named, **[C]** concluded,
-**[M]** from memory and not looked up. Measured on a Ryzen 9 9900X with the drawing code as it is now (on the CPU), one
-thread, while other work ran. The code shown passes `check2/`; code marked *not built* is a sketch.
+**Built** in `lua/ui/` are steps 1 to 3 of section 13: elements and groups; input, focus, button, checkbox and text
+field; the list. `examples/songs.lua` uses them. What was only tried in the prototype before that, outside the
+repository, says *prototype*.
+
+How each statement is known: **[T]** tried, here or with the prototype, **[R]** read in the source named, **[C]**
+concluded, **[M]** from memory and not looked up. Measured on a Ryzen 9 9900X with the drawing code as it is now (on the
+CPU), one thread, while other work ran. The code shown passes the checker; code marked *not built* is a sketch.
 
 ## The short version
 
@@ -15,14 +19,15 @@ thread, while other work ran. The code shown passes `check2/`; code marked *not 
   shown, only how much is done for it. A program that is one single part works just as well.
 - **Things don't know about UIs.** A song list says "this was read" and "this was written" to an object it is handed.
   Any number of UIs can hang on to that.
-- **What belongs only to the UI is kept by name:** scroll position, focus, a half-typed title. So it survives when its
-  element is scrolled away, wrapped in something else, or removed and brought back. [T]
+- **What belongs only to the UI is kept by name:** scroll position, focus, what is chosen, a half-typed title with its
+  caret and undo. So it survives when its element is scrolled away, wrapped in something else, or removed and brought
+  back, and when the program is started again. [T]
 - **A long list has no total height.** The view knows one item and where that stands, and fills up from there. So
   nothing jumps when heights turn out different, and 100,000 items cost as much as 30. [T]
 - **What a control does is one record**, from which keyboard, pointer, focus and the screen reader's tree are all made.
   What it looks like is somewhere else entirely. A bar and a dial share one slider. [T]
-- **One change among 100,000 songs takes 0.02 to 0.2 ms**, plus 0.05 ms of drawing. Scrolling takes 0.7 ms per frame.
-  The UI needs 6 MB at the start, and had 10 to 11 MB after all measurements; what grows there is still open. [T]
+- **One change among 100,000 songs takes 0.03 to 0.3 ms**, plus 0.1 to 0.2 ms of drawing. Scrolling takes 1 ms per
+  frame. The UI needs 2.4 MB at the start and stays below 5 MB, or 6 to 7 while all 100,000 are chosen. [T]
 
 ## 1. What an element is
 
@@ -62,31 +67,31 @@ The test for a sixth kind: can't it be written as a function that returns the fi
 --: Items = { count = Number, at = Function({ Number }, { Child }) }
 --: Arrange = { widths = Function({ Items }, { Number, Number }), place = Function({ Items, Room }, { Number, Number }) }
 
--- What a view shows: things in an order, by key. index_of: nil if it isn't there. name: what a screen reader and typing
--- find it by, without making its element.
---: Source = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Optional(Number) }), name = Function({ String }, { String }) }
+-- What a view shows: things in an order, by key.
+--   index_of(key) -> index, there: if it isn't there, the index of the one that took its place, which can be one more than
+--   there are. name(key): what typing finds it by, without making its element.
+--: Source = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Number, Boolean }), name = Function({ String }, { String }) }
 
--- Where a view stands: the item key has its start at offset from the view's. index: where it was last.
---: At = { key = Optional(String), index = Number, offset = Number }
--- fill: places the items that are seen, and gives the first of them and its offset. by: for Key; the last is how many are
--- seen.
+-- fill(items, room, index, offset): places the items that are seen, and gives the first of them and its offset.
+-- by(key, room, seen): for Key; seen: how many are.
 --: Fill = { fill = Function({ Items, Room, Number, Number }, { Number, Number }), by = Function({ String, Room, Number }, { Optional(Number) }) }
 
--- How a place changes over time: value(t) and speed(t), at rest from ends on. Milliseconds.
---: Movement = { value = Function({ Number }, { Number }), speed = Function({ Number }, { Number }), ends = Number }
+-- What the nearest element around a drawing that has an `is` is at the moment. by_key: it got the focus by Tab.
+--: Status = { focused = Boolean, by_key = Boolean, hovered = Boolean, pressed = Boolean }
 
--- Fields that every kind has:
---   key: who it is among its siblings; without one, its place among them is.
---   moves(from, before, now): how it gets from one place to another: along x or y, with the movement that it is in.
---: Text = { kind = "text", key = Optional(String), is = Optional(Is), moves = Optional(Moves), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), selection = Optional(Number), selected = Optional(Number), caret = Optional(Number) }
---: Moves = Function({ Number, Optional(Movement), Number }, { Movement })
--- draw(list, w, h, args): called again only if draw or args differ, or the size.
---: Draw = Function({ display.DisplayList, Number, Number, List(Number) }, {})
---: Drawing = { kind = "drawing", key = Optional(String), is = Optional(Is), moves = Optional(Moves), draw = Draw, args = List(Number), w = Number, h = Number }
---: Group = { kind = "group", key = Optional(String), is = Optional(Is), moves = Optional(Moves), children = List(Element), arrange = Arrange }
---: View = { kind = "view", key = Optional(String), is = Optional(Is), moves = Optional(Moves), source = Source, item = Function({ String }, { Element }), fill = Fill }
+-- key: who it is among its siblings; its scroll position and focus are kept under that. Without one, its place among them
+-- counts for the moment, and nothing is kept.
+-- editor: shows its text, selection and caret, on one line; stamp: another number if anything in it is different.
+--: Text = { kind = "text", key = Optional(String), is = Optional(Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), selection = Optional(Number), caret = Optional(Number) }
+-- draw(list, w, h, args, status): called again only if draw, args, the size or status differ. So it must not be a function
+-- that is made in the part. w, h: 0 for as large as there is room.
+--: Draw = Function({ display.DisplayList, Number, Number, List(Number), Status }, {})
+--: Drawing = { kind = "drawing", key = Optional(String), is = Optional(Is), draw = Draw, args = List(Number), w = Number, h = Number }
+--: Group = { kind = "group", key = Optional(String), is = Optional(Is), children = List(Element), arrange = Arrange }
+-- place: where it stands, from ui.kept, for views that share that; without it, it has one of its own.
+--: View = { kind = "view", key = Optional(String), is = Optional(Is), place = Optional(place.Place), source = Source, item = Function({ String }, { Element }), fill = Fill }
 -- make(given): called again only if it is another function, given differs, or something that it read has changed.
---: Part = { kind = "part", key = Optional(String), is = Optional(Is), moves = Optional(Moves), make = Function({ String }, { Element }), given = String }
+--: Part = { kind = "part", key = Optional(String), is = Optional(Is), make = Function({ String }, { Element }), given = String }
 --: Element = OneOf(Text, Drawing, Group, View, Part)
 ```
 
@@ -97,125 +102,41 @@ checker, not at run time. [T]
 
 ### The small program
 
-A list of songs with a search field, a selection, a rename in place, and undo. This is all of it, except for its colors
-(`look`), the songs with their undo, and their index (below).
+`examples/songs.lua`: a list of songs with a search field, a selection, a rename in place, deleting, and undo that says
+what it would take back. The songs, their look and the UI are three sections of one file; the UI is about 150 lines. Two
+of its parts:
 
 ```lua
-local arrange = require("ui.arrange")
-local behaviors = require("ui.behaviors")
-local elements = require("ui.elements")
-local index = require("things.index")
-local look = require("programs.look")
-local motion = require("ui.motion")
-local songs = require("things.songs")
-
-local part = elements.part
-
-return function(person, now_ms, library)
-	--: is(person, elements.Person)
-	--: is(now_ms, Function({}, { Number }))
-	--: is(library, songs.Songs)
-	local shown, choice = index.new(library), behaviors.choice()
-	local body, small, title = person.style(16), person.style(13), person.style(22)
-	local search = behaviors.field(person, 16, "", now_ms, function(text) shown:find(text) end)
-
-	-- Half-typed titles, by song: they are there as long as the song's rename is open, seen or not.
-	local renames = behaviors.choice()
-	local drafts = {}
-	--: is(drafts, Map(String, behaviors.Field))
-
-	local source = {
-		count = function() return shown:count() end,
-		key_at = function(i) return shown:key_at(i) end,
-		index_of = function(id) return shown:index_of(id) end,
-		name = function(id)
-			local song = library:get(id)
-			return song and song.title .. ", " .. song.artist or ""
-		end,
-	}
-	--: is(source, elements.Source)
-	local function open(id)
-		local song = library:get(id)
-		if not song then return end
-		local field = behaviors.field(person, 16, song.title, now_ms, function() end)
-		field.editor:select_all()
-		drafts[id] = field
-		renames:toggle(id)
+local function title(id)
+	local song = songs:get(id)
+	if renames:has(id) then
+		local field = title_field(id)
+		return { kind = "text", key = "rename", text = field.editor.text, style = body, color = INK, editor = field.editor,
+			stamp = field:shown(), selection = SOFT, caret = CARET, is = behaviors.edit({ name = "Title", field = field,
+			undo = behaviors.typing(field), done = function(save) close(id, save) end }) }
 	end
-	local list = { name = "Songs", source = source, choice = choice, open = open }
-	--: is(list, behaviors.ListOptions)
-
-	local function title_of(id)
-		local song = library:get(id)
-		if not song then return { kind = "text", text = "", style = body, color = look.INK } end
-		local field = renames:has(id) and drafts[id]
-		if field then
-			return { kind = "text", key = "rename", text = field.editor.text, style = body, color = look.INK,
-				editor = field.editor, stamp = field:shown(), selection = look.SOFT, caret = look.CARET,
-				is = behaviors.edit({ name = "Title", field = field, starts = true, done = function(save)
-					drafts[id] = nil
-					renames:toggle(id)
-					if save then library:rename(id, field.editor.text) end
-				end }) }
-		end
-		return { kind = "text", text = song.title, style = body, color = look.INK }
-	end
-	--: is_function(title_of, { String }, { elements.Element })
-
-	local row, plain = arrange.row(12, { 1 }), arrange.behind(12, 6)
-	local glide = motion.gliding(0.02)
-	local function song_row(id)
-		local song = library:get(id)
-		return { kind = "group", arrange = plain, is = behaviors.option(list, id), moves = glide, children = {
-			{ kind = "drawing", w = 0, h = 0, args = { choice:has(id) and 1 or 0, choice:is_active(id) and 1 or 0 },
-				draw = look.mark },
-			{ kind = "group", arrange = row, children = {
-				part("title", title_of, id),
-				{ kind = "text", text = song and song.artist or "", style = small, color = look.PALE },
-				{ kind = "text", text = look.time(song and song.seconds or 0), style = small, color = look.PALE },
-			} },
-		} }
-	end
-	--: is_function(song_row, { String }, { elements.Element })
-
-	local function search_field()
-		return look.on(0xffffffff, 8, 1, 10, 6, { kind = "text", key = "field", text = search.editor.text, style = body,
-			color = look.INK, editor = search.editor, stamp = search:shown(), selection = look.SOFT, caret = look.CARET,
-			is = behaviors.edit({ name = "Search", field = search }) })
-	end
-	--: is_function(search_field, { String }, { elements.Element })
-
-	local function how_many()
-		return { kind = "text", text = source.count() .. " songs", style = title, color = look.INK }
-	end
-	--: is_function(how_many, { String }, { elements.Element })
-
-	local function songs_list()
-		-- What was found is another list, with a place of its own; the whole one is where it was when one comes back.
-		return { kind = "view", key = shown.wanted == "" and "songs" or "found " .. shown.wanted, source = source,
-			item = song_row, fill = arrange.lines, is = behaviors.list(list) }
-	end
-	--: is_function(songs_list, { String }, { elements.Element })
-
-	local function root()
-		return look.on(0xfff4f5f8, 0, 0, 16, 16, { kind = "group", arrange = arrange.column(12, { 0, 0, 1 }),
-			is = { role = "application", name = "Songs", key = function(e)
-				if not e.ctrl or e.key ~= "z" then return false end
-				local id = e.shift and library:redo() or not e.shift and library:undo()
-				if id then choice:only(id) end
-				return true
-			end },
-			children = { part("how many", how_many), part("search", search_field), part("list", songs_list) } })
-	end
-	--: is_function(root, { String }, { elements.Element })
-	return root, { list = list, search = search, shown = shown, open = open }
+	return { kind = "text", text = song and song.title or "", style = body, color = INK }
 end
+--: is_function(title, { String }, { elements.Element })
+
+local function song_row(id)
+	local song = songs:get(id)
+	return { kind = "group", arrange = ROW, is = list:option(id), children = {
+		{ kind = "drawing", w = 0, h = 0, draw = mark, args = { choice:has(id) and 1 or 0, list:active(id) and 1 or 0 } },
+		{ kind = "group", arrange = SIDE, children = {
+			part("title", title, id),
+			{ kind = "text", text = song and song.artist or "", style = small, color = PALE },
+			{ kind = "text", text = time(song and song.seconds or 0), style = small, color = PALE },
+		} },
+	} }
+end
+--: is_function(song_row, { String }, { elements.Element })
 ```
 
-What the program doesn't mention, because it comes with `behaviors` and the layer: arrow keys, Page Up, Home and End,
+What the program doesn't mention, because it comes with the layer: arrow keys, Page Up, Home and End,
 Shift and Ctrl for the selection, Ctrl+A, Tab, double press, tap, the caret, moving by words, scrolling to what is
-active, the focus going back to the list after Enter, right to left, large fonts, what a screen reader hears. Input
-methods are connected but weren't tried with a real one.
+active, the focus going back to the list after Enter, right to left, large fonts, copying and pasting, the middle
+click, the title bar where the compositor draws none. Input methods are connected but weren't tried with a real one.
 
 ### What a thing has to do
 
@@ -228,21 +149,21 @@ end
 self.changes:wrote(id)
 ```
 
-`changes` is a small module of its own (140 lines) and knows nothing of UIs. There are two ways to use it, as there are
+`things/changes.lua` is a small module of its own and knows nothing of UIs. There are two ways to use it, as there are
 two kinds of users:
 
 - **Whoever uses little** (a part of a UI) is noted at each `read`, and told once when one of these is written.
-- **Whoever uses much** asks `since(version)`: which keys were written since? The index of all songs in the order of
-  their titles does that. So one renamed song means taking one out and putting it in elsewhere, not looking at 100,000.
-  If too much has happened, the answer is `nil`, and it looks at everything.
+- **Whoever uses much** asks `since(version)`: which keys were written since? `things/sorted.lua`, the songs in the
+  order of their titles, does that. So one renamed song means taking one out and putting it in elsewhere, not looking at
+  100,000. If too much has happened, the answer is `nil`, and it looks at everything.
 
 Nobody has to unsubscribe. A part that goes away is taken out of the notes, and the note goes with its last reader. The
 first version left empty notes behind, 17 MB after some use, which I only noticed by measuring. [T]
 
 ### Four ways, the same program
 
-I wrote the program four times. A, B and C run on the same layer and pass the same 14 tests; D has a small runtime of
-its own and was only measured, not tested.
+This was measured with the prototype; only B was built. I wrote the program four times. A, B and C run on the same layer
+and pass the same 14 tests; D has a small runtime of its own and was only measured, not tested.
 
 | | A: describe all | **B: in parts** | C: signals | D: immediate |
 |---|---|---|---|---|
@@ -308,8 +229,9 @@ What follows from that:
 
 **So B**, and in such a way that A is the special case with one part. One can begin without thinking about parts, and
 divide where measuring says so. That doesn't alter the result, and this can be checked: `UI:missed()` makes every part
-once more and compares, as descriptions are plain data. The tests do that after each of 1,200 random steps. When I kept
-one `read` from being noted on purpose, it was found. [T]
+once more and compares, as descriptions are plain data. `ui/trial.lua`, with which
+programs are tested without a window, asks it after every step, and also whether two elements have the same name. So no
+test has to think of that. [T]
 
 **Against B:**
 - A thing that forgets a `read` leaves something old on the screen. The check finds that only where a test goes.
@@ -324,10 +246,50 @@ the UI.
 
 | what | who holds it | until when |
 |---|---|---|
-| scroll position, focus, a running gesture or movement | the layer, by name | the UI ends; gestures and movements end with their element |
-| which items are chosen, which one is active | a `Choice`, which whoever builds the UI makes | that lets go of it |
-| a half-typed text with its undo and caret | a `Field`, in a table by the id of the song | the rename ends |
-| the title of a song and its undo | the songs | |
+| scroll position, focus | `ui.kept`, by name | forever, unless it is at the start |
+| which items are chosen, which one is active | a `Choice` from `ui.kept` | the program lets go of it |
+| a half-typed text with its undo and caret | a `Field` from `ui.kept`, by the id of the song | the rename ends |
+| a running gesture | the layer | the gesture or its element ends |
+| the title of a song, and what was done to it | the songs | |
+
+**After a restart** everything is as it was. `kept:out()` gives all of it as plain data, and `kept.new(saved)` takes it
+back. The layer never writes a file; that is up to the program. The songs add what was done to them, and
+`things/plain.lua` turns both into text that a person can read. A test takes the state out in the middle of a rename,
+starts a new UI with it, and compares the two pictures: they are the same to the pixel. Undo then takes back what was
+typed before the restart. [T] What it looks like, shortened:
+
+```lua
+{
+	["songs"] = {
+		["done"] = { { ["kind"] = "rename", ["says"] = "rename “Winter Garden 21883” to “Zebra”", ["ids"] = { "s21883" },
+			["before"] = "Winter Garden 21883", ["after"] = "Zebra" } },
+		["undone"] = {},
+	},
+	["ui"] = {
+		["focus"] = { [""] = "/list/found winter/s22147/title/rename" },
+		["places"] = { ["/list/found winter"] = { ["key"] = "s22147", ["index"] = 102, ["offset"] = 111.76 } },
+		["choices"] = { ["songs"] = { ["active"] = "s22147", ["from"] = "s22147", ["keys"] = { "s22147" } },
+			["renames"] = { ["keys"] = { "s22147" } } },
+		["fields"] = {
+			["search"] = { ["text"] = "winter", ... },
+			["rename/s22147"] = { ["text"] = "Half a ti", ["anchor"] = 9, ["caret"] = 9, ["affinity"] = "down",
+				["done"] = { ... }, ["undone"] = {} },   -- three steps: “Half ”, “a ”, “ti”
+		},
+	},
+}
+```
+
+Passwords are never in it, and neither is a text that an input method is still composing.
+
+**The same in another form, or a second view?** Only the program knows which one is meant, and it says so by the name:
+
+```lua
+local choice, place = kept:choice("songs"), kept:place("songs")    -- another form of the same: chosen songs and place come along
+local second = kept:under("second")                                -- a second view: everything in it starts fresh
+local choice, place = second:choice("songs"), second:place("songs")
+```
+
+Two UIs that share a place and are both seen go along when somebody scrolls in one of them. [T]
 
 **Who somebody is follows from names alone.** An element with a `key` has the path of the named ones around it. Those
 without a name don't count. I first counted all of them. Then putting a frame around a list made it another list, and it
@@ -339,13 +301,14 @@ What happens then, tried except where marked:
 |---|---|
 | **Its item is scrolled out of sight** | Without the focus, the element is dropped, and what is kept by name stays. With the focus, it stays made and still gets the keys. |
 | **It moves elsewhere in the list** | Same name, so it's the same one, with everything. |
-| **It disappears while it has the focus** | The focus goes back to where it came from, or else to the nearest around it that can have it. In a list the item next to it should become the active one (*not built*: the prototype has no deleting). |
-| **It comes back** | A view stands where it stood. A deleted song brought back by undo would have the same id, so also its half-typed title (*not built*). |
+| **It disappears while it has the focus** | The focus goes back to where it came from, or else to the nearest around it that can have it. |
+| **The active item of a list is deleted, or a search leaves it out** | The one that took its place stands in for it, so Delete can be pressed again and again. This isn't written anywhere, but follows from who is there. |
+| **It comes back** | A view stands where it stood. A deleted song that undo brings back is chosen and active again, as nobody had changed that. |
 | **The UI is another list now** | It gets another name. In the program, what a search found is `"found mirrors"` and begins at the top. Clear the search, and `"songs"` stands where it was. |
 
-**Against it:** names have to be given, and be different. Two of the same name would share what's kept. `missed()`
-reports it, but only when asked. And what is kept for a name that never comes back stays until the UI ends. For places
-of views that's a few dozen bytes each; drafts are cleared by the program.
+**Against it:** names have to be given, and be different. Two of the same name would share what's kept. The layer
+notices when it makes the second one, and says so. And what is kept for a name that never comes back stays until the UI
+ends. For places of views that's a few dozen bytes each; drafts are cleared by the program.
 
 ## 4. Layout
 
@@ -369,7 +332,7 @@ put(x, y)      -- stand here
   version a child had a `share`, and it went wrong at once: the same number meant the width to one and the height to the
   next.
 - **Right to left:** arrangements get it as part of the room, and mirror. What a drawing paints it has to mirror itself.
-- **Large fonts:** all sizes of text go through the person's scale. Nothing else has a fixed height. Tried at 1.8. [T]
+- **Large fonts:** all sizes of text go through the person's scale. Nothing else has a fixed height. Tried at 2. [T]
 
 **Not a constraint solver.** Cassowary keeps linear relations true, even if they are given in any order. But the height
 of wrapped text isn't linear in its width, conflicts only show while running, and what a change costs can't be seen from
@@ -392,7 +355,9 @@ until the view is full, and what comes before.
 - **The scroll bar** can only show "item 30,000 of 100,000". With very uneven heights it moves unevenly, and there is no
   "5,000 pixels from the start".
 - **An item taller than the view** is only held at its start. A long article has to be a view of paragraphs.
-- **Scrolling far in one step** makes every row on the way: 7 ms for 5,000 pixels. Jumping to an item doesn't.
+- **Scrolling further than one view in one step** takes the rows on the way to be as high as those before them. Nothing
+  that was seen is seen afterwards, so nobody can tell; but scrolling the same way back can end a few pixels off if the
+  heights differ a lot. The prototype made every row on the way: 7 ms for 5,000 pixels instead of 2.6.
 
 ### Above the others (*not built*)
 
@@ -406,9 +371,11 @@ that.
 | | who gets it |
 |---|---|
 | **a press** | the innermost one that takes presses, when it's let go. If the pointer has left it, or it has gone, nobody. |
-| **a drag** | the innermost one that takes drags, once the pointer moved 4 pixels (finger: 10). From then on nobody was pressed. |
+| **a drag** | the innermost one that takes drags, once the pointer moved 4 pixels (finger: 10). From then on nobody was pressed. *Built* only for choosing text and for scrolling by finger; the rest *prototype*. |
 | **a finger that moves** | whatever comes first from the inside out: something that can be dragged, or a view, if it's more down than across |
 | **the wheel** | the innermost view that can still go there. It keeps it until there's a pause of 150 ms, so what's around doesn't take off at its end. |
+| **copy, cut, paste** | from who has the focus outward, the first that has something to copy or takes text |
+| **undo, redo** | from who has the focus outward, the first that says what undo means there; below |
 | **a key** | the input method first, then who has the focus, then whoever is around it, step by step. Tab last. |
 
 **When the UI changes during a gesture:** a gesture belongs to a name, not to an element of that moment. Three rules
@@ -423,7 +390,13 @@ came out of tests, and each was wrong before. [T]
 One more from the real window: a press gave the list the focus, the list then made its first song active, scrolled
 there, and the pressed song was gone. So the one who gets the focus is told whether it came by a key.
 
-**Selection.** Of items: a `Choice`, a set of ids. Choosing 100,000 takes 15 ms and is still right after sorting. "From
+**Undo.** The layer only asks; what undo means is said by whoever builds the UI, in `is.undo`: what it would take back,
+in words, and how. The song program says: in a text field, the typing; in the list and everywhere else, the songs. Its
+buttons show the words before one presses, "Undo rename “Blue Garden 108” to “New title”". They leave the focus where it
+is, as that decides what undo means. Afterwards the songs that changed are chosen and in view, even if that takes
+clearing the search. The words come from the songs, not from the UI, so that every UI says the same. [T]
+
+**Selection.** Of items: a `Choice`, a set of ids. Choosing 100,000 takes 20 ms and is still right after sorting. "From
 here to there" would be quicker, but mean other songs after a rename. Of text **across elements** (*not built*): two
 positions, each `{ path, byte, side }`, held by the group within which one can select. The order is that of the
 description. The text of items that aren't made comes from the source of the view, so copying works beyond what is seen.
@@ -435,6 +408,9 @@ tiles.
 Touch was tried through the input layer only, as the window has no touch events yet.
 
 ## 6. What a control does, apart from its look
+
+Built are `button`, `checkbox` (also with a third state) and `edit` in `ui/behaviors.lua`, and `ui/list.lua`. The slider
+here is from the *prototype*; it needs drags, which come with step 7.
 
 A behavior is a function that returns the record for `is`. It draws nothing and knows no element.
 
@@ -536,13 +512,16 @@ hands over the same `behaviors.list` and got all the keys, now in two directions
 [T]
 
 **The rule for the line between them:** a behavior may ask the look for geometry (`at`), never decide it. If a look
-needs to know something about what's going on (pressed, focused), it reads it from the same state.
+needs to know whether its control is focused, by Tab or not, hovered or pressed, its drawing is told when it is drawn.
+Then only that drawing is made again, and not the part.
 
-**Against it:** `Is` has 19 fields, and a control needs a handful of them. This is the place where a list could grow at
+**Against it:** `Is` has 20 fields, and a control needs a handful of them. This is the place where a list could grow at
 random after all. So it has a rule too: a field is added only if AT-SPI has a word for it, or if input can't be decided
 without it.
 
 ## 7. What a screen reader sees
+
+*Prototype.* Built are only the descriptions that it would be made from.
 
 The same description, nothing extra. Every element with an `is`, and every text, is a node; groups without one are left
 out, and their children take their place.
@@ -561,13 +540,15 @@ out, and their children take their place.
   `input/dbus.lua` can call others, but not yet be called.
 
 AccessKit goes the other way: the program pushes its whole tree, then all changes, and says itself that this needs ids
-that stay the same. GNOME's Newton does so per frame, and expects trouble with the speed of large documents. [R] Being asked is a better
-fit for long lists; pushing would save round trips. The tree above can serve both.
+that stay the same. GNOME's Newton does so per frame, and expects trouble with the speed of large documents. [R] Being
+asked is a better fit for long lists; pushing would save round trips. The tree above can serve both.
 
 **Against it:** a drawing says nothing by itself. Who paints a chart has to say what's in it, or have elements lie on
 it. The layer can find drawings that take input and have no name, and should refuse them.
 
 ## 8. Motion
+
+*Prototype.*
 
 - **The display is in charge of time.** It says when a frame will be *seen*, and what moves is computed for that moment.
 - **The layout is always at the goal.** A movement is only an offset in drawing, from where it was to where it is, going
@@ -598,6 +579,8 @@ What disappears could still be shown on its way out, as a picture without input 
 
 ## 9. What the layer has for changing the UI itself
 
+*Prototype*, except for the last one.
+
 Not how that's done, only what it needs:
 
 - **From a point to its origin:** `UI:drawn_at(x, y)` gives the path. Its beginnings are the parts it's in, and each
@@ -612,32 +595,48 @@ Not how that's done, only what it needs:
 
 ## 10. What it costs, and what speaks against it
 
-Times of B in milliseconds, with drawing. [T]
+In milliseconds, with drawing, 100,000 songs, 900 × 1200 pixels. [T] Drawing itself has become slower since the
+prototype was measured, as the pixels are now checked memory.
 
-| | median | 95% are below |
-|---|---|---|
-| one change, 100,000 songs | 0.05–0.25 | 0.4 |
-| scrolling by 60 pixels, 6,000 frames | 0.7 | 2.9 (longest 6.6) |
-| the same at double density | 1.8 | 4.3 (longest 8.8) |
-| scrolling by 5,000 pixels at once | 6.8 | 57 |
-| start: index 90, first two frames 81 (mostly fonts) | | |
+| | median | 95% are below | without drawing |
+|---|---|---|---|
+| another song chosen | 0.12 | 0.4 | 0.03 |
+| a seen song renamed | 0.48 | 0.8 | 0.30 |
+| a song far away renamed | 0.17 | 0.3 | 0.09 |
+| one song deleted | 1.8 | 3.6 | 0.44 |
+| scrolling by 60 pixels, 6,000 frames | 1.0 | 4.4 (longest 11) | 0.16 |
+| the same at double density | 3.1 | 5.9 (longest 12) | |
+| scrolling by 5,000 pixels at once | 2.6 | 16 to 19 (longest 35) | 1.5 |
+| all chosen (Ctrl+A) | 20 | 43 | 19 |
+| first, second letter of a search | 13, 6 | 17, 10 | 11, 5 |
+| start: songs and index 200, first two frames 27 | | | |
 
-- **The garbage collector.** A short laid out text makes 15 KB of garbage, a whole row about 75. At normal scrolling
-  that's no problem. When making 140 rows in every frame, there were pauses of 50 to 110 ms; with the collector off they
-  were gone. `text.layout` is the first place to look, then my own nodes.
-- **Search and "choose all" take longer than a frame** at 120 Hz: 15 ms for 100,000. It's the scan, not the UI, and is
-  the same in all four ways. For a million it has to be cut into pieces or be a real index.
+- **Memory:** 2.4 MB for the UI at the start, without the picture of the window (4.1 MB at this size), which the first
+  version of this document counted with it. What grew by 4 MB while measuring was mostly the set of chosen songs: after
+  Ctrl+A it held 100,000, and a Lua table never gets smaller. It is a new table now whenever other songs are chosen, so
+  all chosen is 6.1 MB, and then one chosen 3.1. The rest is lists that have a limit: what changed lately (0.4 MB), the
+  steps of undo in the search field, pictures of letters. In 16 rounds of 3,000 changes and 30 searches each it went up
+  to 4.5 MB, stayed there from the 13th on, and then fell to 3. What isn't limited is what was done to the songs, as
+  long as it can be undone. [T]
+- **The garbage collector** is behind the slowest frames: without it, 95% of the 5,000-pixel steps take less than 3.7
+  ms. A short laid out text makes 22 KB of garbage, a row about 75, of which 58 are its three texts. When measured
+  apart, 9 of 24 KB are from handing the text to HarfBuzz and back (2.6 of that for a table per letter), 3 from finding
+  the font of each letter, 2 from where a line may break. So that is where to save, and not in the UI.
+- **Search and "choose all" take longer than a frame** at 120 Hz: 13 to 20 ms for 100,000. It's the scan, not the UI,
+  and was the same in all four ways. For a million it has to be cut into pieces or be a real index.
 - **With 24,000 elements, a frame takes 5 ms even if nothing in it changed**, as all are walked through. A frame is only
   drawn when something happened, but this can be better.
-- **Conventions a checker can't see:** noting reads, giving names, making drawing functions outside. Two are found by
-  `missed()`, the third as well, but only if somebody runs it.
-- **2,000 lines** so far, with the big pieces still missing.
+- **Conventions a checker can't see:** noting reads, giving names, making drawing functions outside. All three are found
+  by `ui/trial.lua`, where a test goes.
+- **2,600 lines** so far, with the big pieces still missing.
 
-**Not tried at all:** `foreign`, menus, tables, text selection across elements, views within views, a real input method,
-a real screen reader, touch from the window, drawing by the GPU.
+**Not tried at all:** `foreign`, menus, tables, text of several lines in a field, text selection across elements, views
+within views, a real input method, a real screen reader, touch from the window, drawing by the GPU.
 
-**In a window:** the program ran in a private headless sway with a virtual mouse and keyboard: scrolling, double click,
-renaming to "Zebra ひ é", undo, searching. The longest frame took 14 ms.
+**In a window:** the program ran in a private headless sway with a virtual mouse and keyboard, also with text at double
+size and from right to left: searching, scrolling, double click, renaming, deleting, closing in the middle of a rename,
+starting again, going on typing, undo. The title bar for compositors that draw none was tried on the tests' own
+compositor.
 
 ## 11. What others solved, and what they're stuck with
 
@@ -682,12 +681,12 @@ earlier runs in a browser. Their tests: 357 pass, 2 fail because Firefox and Web
 | **Modules to take** | moving among items, typing to find, steps of values, dragging and reordering, where a popup goes and when it closes, trees that fold |
 | **Not to take** | their windowing and scroll anchor (the view does that with much less), text editing (we have an editor), everything about the DOM |
 
-What is worth most are the tables of keys and the test cases, as data. The code has to be written anew for `check2/`.
+What is worth most are the tables of keys and the test cases, as data. The code has to be written anew for the checker.
 One find for its own tests: a button that is let go elsewhere still counts as pressed there, and no test notices.
 
 ## 13. In which order
 
-After each step there's something to try.
+After each step there's something to try. **1 to 3 are built**, except that a source can't say "not here yet" (below).
 
 1. **`changes`, elements, tree, `text`, `drawing`, `group`.** *To try:* a window with a heading and a clock; make it
    narrow and the text wraps.
@@ -704,26 +703,43 @@ After each step there's something to try.
    copy.
 9. **Changing the UI itself,** on section 9. This needs its own design first.
 
-Asynchronous work belongs in step 3: a source has to be able to say "not here yet".
+Asynchronous work belongs in step 3: a source has to be able to say "not here yet". *Not built:* the songs are all
+there, so nothing would have tried it.
 
-The prototype was made to measure with. Steps 1 to 3 can begin from it, but should be read through again first.
+Also left out of the list: typing the start of a name to get there, and a scroll bar.
 
-## 14. Questions for the user
+## 14. What the user decided
 
-1. **If you look at the same songs in another UI, should what you've chosen come along?** And where you were? If yes,
-   the `Choice` belongs to something of its own between the thing and its UIs ("what I'm doing with it"), and each UI
-   has to be able to show it. If no, it stays with the UI, as now.
-2. **Should everything be as you left it after a restart, even a half-typed title?** If yes, what's kept by name has to
-   be data that can be saved from the first step on, with the undo of texts. That's hard to add later.
-3. **What does undo take back: the last thing you did anywhere, or in what you're in right now?** Now it's the second:
-   in a text field the typing, in the list the rename. For the first, all things need a common history.
+What I asked, what they said, and what the one who coordinates this work concluded from it. The conclusions are not the
+user's words.
+
+1. **If you look at the same songs in another UI, should what you've chosen come along? And where you were?** *They
+   said:* "yes depends on ***INTENT***". *Concluded:* showing the same view in another form and opening a second view
+   are two different actions. The first keeps selection and place, the second starts fresh. The layer makes both easy,
+   and never guesses which one was meant.
+2. **Should everything be as you left it after a restart, even a half-typed title?** *They said:* yes. *Concluded:* the
+   example saves its state and restores it at the next start. The layer gives the state out and takes it back; where
+   it's kept is the program's business.
+3. **What does undo take back: the last thing you did anywhere, or in what you're in right now?** *They said:* "depends
+   on intent, ideally should be obvious what is being undone". *Concluded:* each change says in words what it did, and
+   where. The example shows what undo would take back before it's pressed, and afterwards brings the place where it
+   happened into view. In a text field, undo is about the typing; in the list, about the songs.
 
 ## Where it is
 
-The prototype, the four programs, tests and measurements are in `/tmp/claude-1000/s/208316410056/scratchpad/ui-design/`.
-That directory is temporary. Whoever wants to build on it has to copy it first. `uitest.lua` runs the tests, `bench.lua`
-the measurements, `box.sh` the window in its private compositor. `tryout.lua` and `in_window.lua` there, which connect
-it to tests and to a window, are the only files without types.
+| | |
+|---|---|
+| `lua/ui/elements.lua` | the types: what a UI is described with |
+| `lua/ui/arrange.lua` | column, row, one behind the other, lines of a view |
+| `lua/ui/tree.lua` | from one description to the next, sizes, drawing, scrolling |
+| `lua/ui/input.lua` | who gets a press, a key, the wheel |
+| `lua/ui/behaviors.lua`, `list.lua` | what controls do |
+| `lua/ui/kept.lua`, `choice.lua`, `field.lua`, `place.lua`, `here.lua` | what belongs only to the UI |
+| `lua/ui/window.lua`, `person.lua` | a UI in a window; what the person asked for |
+| `lua/ui/trial.lua` | a UI without a window, for tests |
+| `lua/things/` | for things, without any UI: what changed, keys in order, plain data as text |
+| `examples/songs.lua` | the program; `bin/luajit examples/run.lua songs` |
+| `tests/ui_test.lua`, `ui_window_test.lua`, `songs_test.lua`, `things_test.lua` | |
 
 Sources: the pages named are [Xilem's design](https://raphlinus.github.io/rust/gui/2022/05/07/ui-architecture.html),
 [the next dozen GUIs](https://raphlinus.github.io/rust/gui/2022/07/15/next-dozen-guis.html), [Druid's reactive

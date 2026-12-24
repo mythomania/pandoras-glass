@@ -1,0 +1,351 @@
+-- The layer (lua/ui/): elements, focus, controls, views and what is kept by name.
+local arrange = require("ui.arrange")
+local behaviors = require("ui.behaviors")
+local changes = require("things.changes")
+local elements = require("ui.elements")
+local fields = require("ui.field")
+local images = require("text.glyphs")
+local inputs = require("ui.input")
+local keeping = require("ui.kept")
+local layouts = require("text.layout")
+local lists = require("ui.list")
+local memory = require("bind.memory")
+local trials = require("ui.trial")
+
+--: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory }
+local support = ... or error("tests/run.lua runs this", 0)
+--: is(support, Support)
+
+local part = elements.part
+local INK = 0xff000000
+local glyphs = support.glyphs()
+
+local function eq(got, want, what)
+	--: is(what, Optional(String))
+	if got ~= want then error((what or "") .. ": expected " .. tostring(want) .. ", got " .. tostring(got), 2) end
+end
+
+local styles = {}
+--: is(styles, Map(Number, layouts.Wanted))
+local function person(rtl)
+	--: is(rtl, Boolean)
+	return { rtl = rtl, style = function(size)
+		local style = styles[size] or support.style(size)
+		styles[size] = style
+		return style
+	end }
+end
+--: is_function(person, { Boolean }, { elements.Person })
+local body = person(false).style(16)
+
+--: Root = Function({ String }, { elements.Element })
+local function start(root, kept, w, h, rtl)
+	--: is(root, Root)
+	--: is(kept, Optional(keeping.Kept))
+	--: is(w, Optional(Number))
+	--: is(h, Optional(Number))
+	--: is(rtl, Optional(Boolean))
+	return trials.new({ person = person(rtl or false), glyphs = glyphs, memory = support.memory, kept = kept or keeping.new(nil),
+		root = root, w = w or 300, h = h or 400, clock = { now = 0 } })
+end
+
+local function words(text)
+	--: is(text, String)
+	return { kind = "text", text = text, style = body, color = INK }
+end
+--: is_function(words, { String }, { elements.Element })
+
+local function box(list, w, h, _, status)
+	list:fill(0, 0, w, h, status.pressed and 0xff0000ff or status.focused and 0xff00ff00 or status.hovered and 0xffff0000 or 0xffcccccc)
+end
+--: is(box, elements.Draw)
+
+local COLUMN = arrange.column(4)
+local function column(children)
+	--: is(children, List(elements.Element))
+	return { kind = "group", arrange = COLUMN, children = children }
+end
+--: is_function(column, { List(elements.Element) }, { elements.Element })
+
+local function control(key, is)
+	--: is(key, String)
+	--: is(is, elements.Is)
+	return { kind = "drawing", key = key, draw = box, args = {}, w = 80, h = 20, is = is }
+end
+--: is_function(control, { String, elements.Is }, { elements.Element })
+
+local function field_element(key, field, done)
+	--: is(key, String)
+	--: is(field, fields.Field)
+	--: is(done, Optional(Function({ Boolean }, {})))
+	return { kind = "text", key = key, text = field.editor.text, style = body, color = INK, editor = field.editor,
+		stamp = field:shown(), selection = 0xff8888ff, caret = 0xffff0000,
+		is = behaviors.edit({ name = key, field = field, undo = behaviors.typing(field), done = done }) }
+end
+--: is_function(field_element, { String, fields.Field, Optional(Function({ Boolean }, {})) }, { elements.Element })
+
+local function zero() return 0 end
+
+-- count items called b1, b2 and so on, of heights that can be set later.
+--: Boxes = { root = Root, set = Function({ String, Number }, {}) }
+local function boxes(count, kept, place)
+	--: is(count, Number)
+	--: is(kept, keeping.Kept)
+	--: is(place, Optional(String))
+	local heights, noted = {}, changes.new()
+	--: is(heights, Map(String, Number))
+	local source = {
+		count = function() return count end,
+		key_at = function(i) return "b" .. i end,
+		index_of = function(key) return tonumber(key:sub(2)) or 1, true end,
+		name = function(key) return key end,
+	}
+	--: is(source, elements.Source)
+	local function item(key)
+		noted:read(key)
+		if heights[key] == -1 then error("broken", 0) end
+		return { kind = "drawing", draw = box, args = {}, w = 0, h = heights[key] or 40 }
+	end
+	--: is_function(item, { String }, { elements.Element })
+	local view = { kind = "view", key = "v", source = source, item = item, fill = arrange.lines,
+		place = place and kept:place(place) }
+	--: is(view, elements.View)
+	local made = { root = function() return view end, set = function(key, height)
+		heights[key] = height
+		noted:wrote(key)
+	end }
+	--: is(made, Boxes)
+	return made
+end
+
+-- The first item seen, and where it starts.
+local function top(t)
+	--: is(t, trials.Trial)
+	local view = t.ui.hub.by_path["/v"]
+	local first = view and view.nodes[1]
+	return first and first.key .. " " .. first.y
+end
+
+local T = {}
+
+function T.a_button_by_mouse_and_keyboard()
+	local pressed, off = 0, false
+	local noted = changes.new()
+	local t = start(function()
+		noted:read("off")
+		return column({ control("b", behaviors.button({ name = "Go", disabled = off, press = function() pressed = pressed + 1 end })) })
+	end)
+	t:press("button", "Go") eq(pressed, 1, "mouse")
+	eq(t.ui.hub.focus, "/b") t:key("space") t:key("enter") eq(pressed, 3, "keys")
+	t.input:key({ key = "enter", shift = false, ctrl = false, alt = false, super = false, again = true })
+	eq(pressed, 3, "a held key")
+	t.input:down(10, 10, "left", { device = "mouse", shift = false, ctrl = false })
+	eq(t.ui.hub.pressed, "/b")
+	t.input:move(200, 200) eq(t.ui.hub.pressed, nil, "away from it")
+	t.input:up(200, 200) t:settle() eq(pressed, 3, "let go elsewhere")
+	off = true
+	noted:wrote("off") t:settle()
+	t:press("button", "Go") t:key("enter") eq(pressed, 3, "disabled")
+end
+
+function T.a_checkbox_with_three_states()
+	local checked, noted = "mixed", changes.new()
+	local t = start(function()
+		noted:read("")
+		return column({ control("c", behaviors.checkbox({ name = "All", checked = checked, set = function(on)
+			checked = on and "true" or "false"
+			noted:wrote("")
+		end })) })
+	end)
+	t:press("checkbox", "All") eq(checked, "true")
+	t:key("space") eq(checked, "false")
+	eq(t:key("enter"), false, "Enter isn't its key")
+	eq(checked, "false")
+	local is = t:need("checkbox", "All").el.is
+	eq(is and is.checked, "false")
+end
+
+function T.tab_goes_through_what_can_be_used()
+	local kept = keeping.new(nil)
+	local field = kept:field("f", { style = body, now_ms = zero })
+	local function none() end
+	local t = start(function()
+		return column({
+			control("a", behaviors.button({ name = "a", press = none })),
+			control("off", behaviors.button({ name = "off", press = none, disabled = true })),
+			field_element("f", field),
+			control("c", behaviors.checkbox({ name = "c", checked = "true", set = none })),
+		})
+	end, kept)
+	local seen = {}
+	--: is(seen, List(String))
+	for _ = 1, 4 do
+		t:key("tab")
+		seen[#seen + 1] = t.ui.hub.focus or ""
+	end
+	eq(table.concat(seen, " "), "/a /f /c /a")
+	eq(t.ui.hub.by_key, true)
+	t:key("tab", "shift") eq(t.ui.hub.focus, "/c")
+	t:press("button", "a") eq(t.ui.hub.by_key, false)
+end
+
+-- Something was typed into it, some of that chosen, copied, cut and pasted.
+function T.a_text_field()
+	local kept, saved = keeping.new(nil), {}
+	--: is(saved, List(String))
+	local field = kept:field("f", { style = body, text = "one", now_ms = zero,
+		changed = function(text) saved[#saved + 1] = text end })
+	local t = start(function() return column({ field_element("f", field) }) end, kept)
+	t:key("tab") t:type(" two")
+	eq(field.editor.text, "one two") eq(saved[#saved], "one two") eq(#saved, 4)
+	t:key("left", "ctrl shift") t:key("c", "ctrl") eq(t.copied.clipboard, "two")
+	t:key("x", "ctrl") eq(field.editor.text, "one ")
+	t:key("v", "ctrl") t:key("v", "ctrl") eq(field.editor.text, "one twotwo")
+	eq(field:says(), "pasting “two”")
+	t:key("z", "ctrl") eq(field.editor.text, "one two")
+	t:key("z", "ctrl shift") eq(field.editor.text, "one twotwo")
+	t:double("textbox", "f") eq(field.editor:selected_text(), "twotwo", "a word") eq(t.copied.primary, "twotwo")
+end
+
+function T.selecting_with_the_mouse_is_shown()
+	local kept = keeping.new(nil)
+	local field = kept:field("f", { style = body, text = "some words", now_ms = zero })
+	local t = start(function() return column({ field_element("f", field) }) end, kept)
+	local mouse = { device = "mouse", shift = false, ctrl = false }
+	--: is(mouse, inputs.How)
+	t.input:down(1, 10, "left", mouse) t:settle()
+	local stamp = field.stamp
+	t.input:move(60, 10)
+	assert(field.stamp > stamp, "told that it is another")
+	t:settle()
+	t.input:up(60, 10) t:settle()
+	assert((field.editor:selected_text() or ""):find("^some"))
+	-- The middle button puts it where one presses.
+	field.editor:move_end(false)
+	t.input:down(290, 10, "middle", mouse) t:settle()
+	eq(field.editor.text, "some words" .. (t.copied.primary or "nothing"))
+end
+
+-- The caret is seen at the end of a text longer than the field, and a press there hits what one sees.
+function T.a_long_text_slides()
+	for _, rtl in ipairs({ false, true }) do
+		local kept = keeping.new(nil)
+		local field = kept:field("f", { style = body, text = ("long "):rep(30), now_ms = zero })
+		local t = start(function() return column({ field_element("f", field) }) end, kept, 200, 60, rtl)
+		t:key("tab")
+		local node, x = t:need("textbox", "f"), field.editor:caret_rect()
+		assert(x and x - node.slide <= 200 and x - node.slide >= 0, "the caret is seen")
+		assert(node.slide > 100)
+		t:press_at(node.sx + 198, node.sy + 8)
+		assert(field.editor.caret > 140, "caret " .. field.editor.caret)
+		t:key("home") eq(node.slide, 0, "back to the start")
+	end
+end
+
+function T.a_password_is_kept_from_everybody()
+	local kept = keeping.new(nil)
+	local field = kept:field("f", { style = body, password = true, now_ms = zero })
+	local t = start(function() return column({ field_element("f", field) }) end, kept)
+	t:key("tab") t:type("secret") t:key("a", "ctrl") t:key("c", "ctrl")
+	eq(field.editor.text, "secret") eq(t.copied.clipboard, "")
+	local is = t:need("textbox", "f").el.is
+	eq(is and is.value, "")
+	eq(kept:out().fields.f, nil)
+	eq(field:says(), "typing in the password")
+end
+
+function T.sizes_that_come_later_move_nothing_that_is_seen()
+	local kept = keeping.new(nil)
+	local made = boxes(1000, kept)
+	local t = start(made.root, kept)
+	t:wheel(100, 100, 4010)
+	eq(top(t), "b101 -10")
+	for i = 60, 101 do made.set("b" .. i, 170) end
+	t:settle()
+	eq(top(t), "b101 -140", "b102 is still where it was")
+	for _ = 1, 100 do
+		local view = t.ui.hub.by_path["/v"]
+		local first = view and view.nodes[1]
+		assert(first)
+		local before = first.sy
+		t:wheel(100, 100, -30)
+		if first.parent then eq(first.sy, before + 30, "scrolling back up") end
+	end
+end
+
+function T.a_part_that_fails_keeps_what_it_showed()
+	local kept = keeping.new(nil)
+	local made = boxes(1000, kept)
+	local t = start(made.root, kept)
+	made.set("b3", -1) made.set("b2", 60)
+	t.ui:update()
+	eq(#t.ui:take_errors(), 1)
+	local b3 = t.ui.hub.by_path["/v/b3"]
+	eq(b3 and b3.y, 100, "below the one that is higher now") eq(b3 and b3.h, 40)
+	made.set("b3", 50) t:settle()
+	eq(b3 and b3.h, 50)
+end
+
+function T.a_trial_finds_names_used_twice_and_what_wasnt_noted()
+	local ok, why = attempt(function()
+		start(function() return column({ part("a", words, "x"), part("a", words, "y") }) end)
+		return true
+	end)
+	eq(ok, nil) assert((why or ""):find("two elements are called /a", 1, true), why)
+	local text = "before"
+	local function shows() return words(text) end
+	--: is_function(shows, { String }, { elements.Element })
+	local t = start(function() return column({ part("p", shows) }) end)
+	text = "after"
+	ok, why = attempt(function()
+		t:settle()
+		return true
+	end)
+	eq(ok, nil) assert((why or ""):find("not shown: ", 1, true), why)
+end
+
+-- Two UIs show the same place, or each its own; only the program says which.
+function T.places_shared_or_not()
+	local kept = keeping.new(nil)
+	local one = start(boxes(1000, kept, "where").root, kept:under("one"))
+	one:wheel(100, 100, 1234)
+	local other = start(boxes(1000, kept, "where").root, kept:under("other"), 300, 200)
+	eq(top(other), top(one), "it starts where the other is")
+	other:wheel(100, 100, 500) one:settle()
+	eq(top(one), top(other), "and they go along")
+	local second = start(boxes(1000, kept:under("second"), "where").root, kept:under("second"))
+	eq(top(second), "b1 0", "a second view starts fresh")
+	second:wheel(100, 100, 77) one:settle()
+	eq(top(one), top(other)) eq(top(second), "b2 -37")
+end
+
+function T.what_is_chosen_shared_or_not()
+	local kept = keeping.new(nil)
+	local source = { count = function() return 5 end, key_at = function(i) return "k" .. i end,
+		index_of = function(key) return tonumber(key:sub(2)) or 1, true end, name = function(key) return key end }
+	--: is(source, elements.Source)
+	local function ui(in_kept, name)
+		--: is(in_kept, keeping.Kept)
+		--: is(name, String)
+		local choice = in_kept:choice("songs")
+		local list = lists.new({ name = "List", source = source, choice = choice, open = function() end })
+		local function row(key)
+			return { kind = "drawing", key = "row", draw = box, args = { choice:has(key) and 1 or 0, list:active(key) and 1 or 0 },
+				w = 0, h = 20, is = list:option(key) }
+		end
+		--: is_function(row, { String }, { elements.Element })
+		return start(function()
+			return { kind = "view", key = "v", source = source, item = row, fill = arrange.lines, is = list:is() }
+		end, kept:under(name)), choice
+	end
+	local one, choice = ui(kept, "one")
+	local other = ui(kept, "other")
+	local second, its_own = ui(kept:under("second"), "second")
+	one:press("option", "k3") other:settle() second:settle()
+	other:key("tab") other:key("down", "shift") one:settle()
+	eq(choice.count, 2) eq(choice.active, "k4") eq(its_own.count, 0) eq(its_own.active, nil)
+	local saved = keeping.new(kept:out())
+	eq(saved:choice("songs").active, "k4") eq(saved:under("one"):focus(), "/v")
+end
+
+return T

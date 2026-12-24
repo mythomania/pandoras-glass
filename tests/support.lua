@@ -6,7 +6,7 @@ local root = outside.root
 
 local M = { root = root, clock = outside.clock, collectgarbage = outside.collectgarbage, jit_flush = outside.jit_flush, sandbox = outside.sandbox,
 	bytecode = outside.bytecode, library = outside.library, library_files = outside.library_files,
-	read = outside.read, remove = outside.remove }
+	read = outside.read, remove = outside.remove, example = outside.example }
 
 M.architecture = outside.architecture
 M.HARFBUZZ = root .. "/native/linux-" .. outside.architecture .. "/libharfbuzz.so"
@@ -69,6 +69,12 @@ function M.test_font(name) return root .. "/tests/fonts/" .. name end
 function M.style(size)
 	local fonts = M.fonts()
 	return { fonts = fonts.list({ assert(fonts.face(M.BUNDLED)) }), size = size or 16 }
+end
+
+-- What becomes of plain data that is written down and read again.
+function M.through_text(value)
+	local plain = require("things.plain")
+	return assert(plain.read(plain.write(value)))
 end
 
 function M.eq(got, want, what)

@@ -1,0 +1,126 @@
+-- What changed in a thing, for whoever wants to know; it knows of no UI. A thing calls read(key) where it gives something
+-- out and wrote(key) where it changes something. Two ways to use it:
+--
+--   A reader that uses little (a part of a UI) runs inside changes.reading(reader, f). It is told once when something it
+--   read there is written: reader.changed becomes true, and reader.told(reader) is called.
+--   One that uses much (an index of all songs) keeps a version and asks since(version) which keys were written after it.
+--
+-- Keys are the thing's own words, such as the id of a song. Whoever reads "*" is told of any write.
+local M = {}
+
+-- As many writes are remembered; who asks for older ones gets nil and has to look at everything.
+local REMEMBERED = 4096
+
+local Changes = {}
+Changes.__index = Changes
+
+-- Who reads the key; of: where that is found by key. It goes with the last reader, so that what nobody shows costs nothing.
+--: Noted = { by = Map(Reader, Boolean), count = Number, key = String, of = Map(String, Noted) }
+-- reads: where the reader is noted, to take it out before it runs again.
+--: Reader = { changed = Boolean, reads = List(Noted), told = Function({ Reader }, {}) }
+
+local current = nil
+--: is(current, Optional(Reader))
+
+function M.new()
+	local log, readers = {}, {}
+	--: is(log, Map(Number, String))
+	--: is(readers, Map(String, Noted))
+	return setmetatable({ version = 0, log = log, readers = readers }, Changes)
+end
+
+function M.reader(told)
+	--: is(told, Function({ Reader }, {}))
+	local reads = {}
+	--: is(reads, List(Noted))
+	return { changed = false, reads = reads, told = told }
+end
+--: is_function(M.reader, { Function({ Reader }, {}) }, { Reader })
+
+function M.forget(reader)
+	--: is(reader, Reader)
+	for _, noted in ipairs(reader.reads) do
+		if noted.by[reader] then
+			noted.by[reader], noted.count = nil, noted.count - 1
+			if noted.count == 0 and noted.of[noted.key] == noted then noted.of[noted.key] = nil end
+		end
+	end
+	reader.reads = {}
+end
+
+-- Runs f; what it reads is what reader depends on from here on. Gives f's result, or nil and why it failed.
+function M.reading(reader, f)
+	--: is(reader, Reader)
+	M.forget(reader)
+	reader.changed = false
+	local before = current
+	current = reader
+	local result, why = attempt(f)
+	current = before
+	return result, why
+end
+
+-- Runs f so that nobody depends on what it reads.
+function M.aside(f)
+	local before = current
+	current = nil
+	local result, why = attempt(f)
+	current = before
+	if result == nil then error(why or "nothing was returned", 0) end
+	return result
+end
+
+function Changes:read(key)
+	--: is(key, String)
+	local reader = current
+	if not reader then return end
+	local noted = self.readers[key]
+	if not noted then
+		local by = {}
+		--: is(by, Map(Reader, Boolean))
+		noted = { by = by, count = 0, key = key, of = self.readers }
+		--: is(noted, Noted)
+		self.readers[key] = noted
+	end
+	if not noted.by[reader] then
+		noted.by[reader], noted.count = true, noted.count + 1
+		reader.reads[#reader.reads + 1] = noted
+	end
+end
+
+local function tell(self, key)
+	--: is(self, Changes)
+	--: is(key, String)
+	local noted = self.readers[key]
+	if not noted then return end
+	-- Whoever runs again notes itself anew, so the old note goes, and no key keeps a place that nobody reads.
+	self.readers[key] = nil
+	for reader in pairs(noted.by) do
+		if not reader.changed then
+			reader.changed = true
+			reader.told(reader)
+		end
+	end
+end
+
+function Changes:wrote(key)
+	--: is(key, String)
+	self.version = self.version + 1
+	self.log[self.version] = key
+	self.log[self.version - REMEMBERED] = nil
+	tell(self, key)
+	tell(self, "*")
+end
+
+function Changes:since(version)
+	--: is(version, Number)
+	if version < self.version - REMEMBERED then return nil end
+	local keys = {}
+	--: is(keys, List(String))
+	for v = version + 1, self.version do keys[#keys + 1] = self.log[v] end
+	return keys
+end
+
+M.Changes = Changes
+
+return M

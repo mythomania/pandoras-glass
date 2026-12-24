@@ -1,0 +1,156 @@
+-- What belongs only to the UI, by name: which items are chosen, where views stand, half-typed texts, the focus. It isn't in
+-- the elements, so it doesn't matter whether these are there.
+--
+--   kept.new(saved) -> kept; saved: what out() gave some time, or nil
+--   kept:out() -> all of it as plain data: tables, strings, numbers and booleans. Whether that is written somewhere is up
+--     to whoever asks. Texts of passwords aren't in it.
+--   kept:choice(name), kept:place(name), kept:field(name, options): always the same one for a name; made when first asked for
+--   kept:under(name) -> kept: the same store, where every name means another one
+--   kept:forget(name): what was kept under this name, or under names inside it, begins anew
+--
+-- Showing the same in another form: give the other UI the same names. It has what is chosen and where one was.
+-- A second view of the same: kept:under("second"), which starts fresh. Which one is meant, only the program knows.
+local choices = require("ui.choice")
+local fields = require("ui.field")
+local spots = require("ui.place")
+
+local M = {}
+
+--: Saved = { choices = Map(String, choices.Saved), places = Map(String, spots.At), fields = Map(String, fields.Saved), focus = Map(String, String) }
+
+-- saved: what nobody has asked for yet since the start.
+--: Store = { saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, String) }
+
+local Kept = {}
+Kept.__index = Kept
+
+local function empty()
+	local by_choice, by_place, by_field, by_focus = {}, {}, {}, {}
+	--: is(by_choice, Map(String, choices.Saved))
+	--: is(by_place, Map(String, spots.At))
+	--: is(by_field, Map(String, fields.Saved))
+	--: is(by_focus, Map(String, String))
+	local saved = { choices = by_choice, places = by_place, fields = by_field, focus = by_focus }
+	--: is(saved, Saved)
+	return saved
+end
+
+function M.new(saved)
+	--: is(saved, Optional(Saved))
+	local waiting, by_choice, by_place, by_field, by_focus = empty(), {}, {}, {}, {}
+	--: is(by_choice, Map(String, choices.Choice))
+	--: is(by_place, Map(String, spots.Place))
+	--: is(by_field, Map(String, fields.Field))
+	--: is(by_focus, Map(String, String))
+	if saved then
+		for name, value in pairs(saved.choices) do waiting.choices[name] = value end
+		for name, value in pairs(saved.places) do waiting.places[name] = value end
+		for name, value in pairs(saved.fields) do waiting.fields[name] = value end
+		for name, value in pairs(saved.focus) do by_focus[name] = value end
+	end
+	local store = { saved = waiting, choices = by_choice, places = by_place, fields = by_field, focus = by_focus }
+	--: is(store, Store)
+	return setmetatable({ store = store, inside = "" }, Kept)
+end
+
+function Kept:under(name)
+	--: is(name, String)
+	return setmetatable({ store = self.store, inside = self.inside .. name .. "/" }, Kept)
+end
+
+function Kept:choice(name)
+	--: is(name, String)
+	local store = self.store
+	name = self.inside .. name
+	local choice = store.choices[name]
+	if not choice then
+		choice = choices.new(store.saved.choices[name])
+		store.choices[name], store.saved.choices[name] = choice, nil
+	end
+	return choice
+end
+
+function Kept:place(name)
+	--: is(name, String)
+	local store = self.store
+	name = self.inside .. name
+	local place = store.places[name]
+	if not place then
+		place = spots.new(store.saved.places[name])
+		store.places[name], store.saved.places[name] = place, nil
+	end
+	return place
+end
+
+-- The view is gone; where it stood is only worth keeping if that isn't the start.
+function Kept:let_go(name)
+	--: is(name, String)
+	name = self.inside .. name
+	local place = self.store.places[name]
+	if place and place:at_start() then self.store.places[name] = nil end
+end
+
+-- options count only when it is made; its text only if there is none kept.
+function Kept:field(name, options)
+	--: is(name, String)
+	--: is(options, fields.Options)
+	local store = self.store
+	name = self.inside .. name
+	local field = store.fields[name]
+	if not field then
+		field = fields.new(options, store.saved.fields[name])
+		store.fields[name], store.saved.fields[name] = field, nil
+	end
+	return field
+end
+
+-- The path of the element that has the focus.
+function Kept:focus() return self.store.focus[self.inside] end
+
+function Kept:set_focus(path)
+	--: is(path, Optional(String))
+	self.store.focus[self.inside] = path
+end
+
+local function forget_in(map, name)
+	--: is(name, String)
+	local gone = {}
+	--: is(gone, List(String))
+	for other in pairs(map) do
+		if other == name or other:sub(1, #name + 1) == name .. "/" then gone[#gone + 1] = other end
+	end
+	for _, other in ipairs(gone) do map[other] = nil end
+end
+
+function Kept:forget(name)
+	--: is(name, String)
+	name = self.inside .. name
+	local store = self.store
+	forget_in(store.choices, name)
+	forget_in(store.places, name)
+	forget_in(store.fields, name)
+	forget_in(store.focus, name)
+	forget_in(store.saved.choices, name)
+	forget_in(store.saved.places, name)
+	forget_in(store.saved.fields, name)
+end
+
+function Kept:out()
+	local store, out = self.store, empty()
+	for name, value in pairs(store.saved.choices) do out.choices[name] = value end
+	for name, value in pairs(store.saved.places) do out.places[name] = value end
+	for name, value in pairs(store.saved.fields) do out.fields[name] = value end
+	for name, choice in pairs(store.choices) do
+		if choice.active or choice.count > 0 then out.choices[name] = choice:out() end
+	end
+	for name, place in pairs(store.places) do
+		if not place:at_start() then out.places[name] = place:out() end
+	end
+	for name, field in pairs(store.fields) do out.fields[name] = field:out() end
+	for name, path in pairs(store.focus) do out.focus[name] = path end
+	return out
+end
+
+M.Kept = Kept
+
+return M

@@ -1,0 +1,165 @@
+-- A UI without a window, for the tests of programs: it is used as a person would use it, by where things are and what
+-- they are called. After each step it asks whether the UI shows what it should (tree's missed), and whether something
+-- went wrong, and raises an error if so. So no test has to think of that.
+--
+--   trial.new(options) -> trial; what each does is settled when it returns.
+--   trial:press(role, name, how), trial:double(role, name): presses the middle of the element of this role and name
+--   trial:press_at(x, y, how), trial:key(key, mods), trial:type(text), trial:wheel(x, y, dy)
+--   trial:find(role, name) -> node, or nil; trial:need(role, name) -> node, or an error that says what there is
+--   trial:settle(): after anything that was done past the trial
+--   trial.now: the clock (ms), which only the test moves. trial.clipboard, trial.primary: what was copied
+local elements = require("ui.elements")
+local here = require("ui.here")
+local images = require("text.glyphs")
+local inputs = require("ui.input")
+local keeping = require("ui.kept")
+local memory = require("bind.memory")
+local raster = require("draw.raster")
+local tree = require("ui.tree")
+
+local M = {}
+
+-- clock: as the program needs one before there is a trial: { now }, which now_ms of the program reads.
+--: Clock = { now = Number }
+--: Options = { person = elements.Person, glyphs = images.M, memory = memory.Memory, kept = keeping.Kept, here = Optional(here.Here), root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Optional(Number), clock = Clock }
+--: How = { shift = Optional(Boolean), ctrl = Optional(Boolean), touch = Optional(Boolean) }
+
+local Trial = {}
+Trial.__index = Trial
+
+function M.new(o)
+	--: is(o, Options)
+	local scale, clock = o.scale or 1, o.clock
+	local ui = tree.new({ person = o.person, glyphs = o.glyphs, kept = o.kept, here = o.here, root = o.root, w = o.w, h = o.h,
+		scale = scale })
+	ui:resize(o.w, o.h, scale)
+	local copied = { clipboard = "", primary = "" }
+	--: is(copied, Map(String, String))
+	local input = inputs.new(ui, function() return clock.now end, {
+		set = function(which, text) copied[which] = text end,
+		get = function(which, fn) fn(copied[which]) end,
+	})
+	local self = setmetatable({ ui = ui, input = input, clock = clock, copied = copied,
+		surface = raster.new(o.memory, math.ceil(o.w * scale), math.ceil(o.h * scale)) }, Trial)
+	self:settle()
+	return self
+end
+
+function Trial:settle()
+	self.ui:draw(self.surface)
+	self.input:hover()
+	self.ui:draw(self.surface)
+	local wrong = self.ui:take_errors()
+	for _, missed in ipairs(self.ui:missed()) do wrong[#wrong + 1] = "not shown: " .. missed end
+	if #wrong > 0 then error(table.concat(wrong, "\n"), 0) end
+end
+
+local function search(node, role, name, seen)
+	--: is(node, tree.Node)
+	--: is(role, String)
+	--: is(name, String)
+	--: is(seen, List(String))
+	if node.y == -math.huge then return nil end
+	local is = node.el.is
+	if is then
+		if is.role == role and is.name == name then return node end
+		seen[#seen + 1] = is.role .. " " .. (is.name or "")
+	end
+	for _, child in ipairs(node.nodes) do
+		local found = search(child, role, name, seen)
+		if found then return found end
+	end
+	return nil
+end
+--: is_function(search, { tree.Node, String, String, List(String) }, { Optional(tree.Node) })
+
+function Trial:find(role, name)
+	--: is(role, String)
+	--: is(name, String)
+	return search(self.ui.root, role, name, {})
+end
+
+function Trial:need(role, name)
+	--: is(role, String)
+	--: is(name, String)
+	local seen = {}
+	--: is(seen, List(String))
+	return search(self.ui.root, role, name, seen)
+		or error("there is no " .. role .. " " .. name .. " but: " .. table.concat(seen, ", "), 0)
+end
+
+function Trial:press_at(x, y, how)
+	--: is(x, Number)
+	--: is(y, Number)
+	--: is(how, Optional(How))
+	local with = { device = how and how.touch and "touch" or "mouse", shift = how and how.shift or false,
+		ctrl = how and how.ctrl or false }
+	--: is(with, inputs.How)
+	self.input:down(x, y, "left", with)
+	self:settle()
+	self.input:up(x, y)
+	self:settle()
+end
+
+function Trial:press(role, name, how)
+	--: is(role, String)
+	--: is(name, String)
+	--: is(how, Optional(How))
+	local node = self:need(role, name)
+	-- Not a second press of the one before.
+	self.clock.now = self.clock.now + 1000
+	self:press_at(node.sx + node.w / 2, node.sy + node.h / 2, how)
+end
+
+function Trial:double(role, name)
+	--: is(role, String)
+	--: is(name, String)
+	local node = self:need(role, name)
+	local x, y = node.sx + node.w / 2, node.sy + node.h / 2
+	self.clock.now = self.clock.now + 1000
+	self:press_at(x, y)
+	self:press_at(x, y)
+end
+
+local function send(self, key, text, shift, ctrl)
+	--: is(self, Trial)
+	--: is(key, String)
+	--: is(text, Optional(String))
+	--: is(shift, Boolean)
+	--: is(ctrl, Boolean)
+	local e = { key = key, text = text, shift = shift, ctrl = ctrl, alt = false, super = false, again = false }
+	--: is(e, elements.Key)
+	local took = self.input:key(e)
+	self:settle()
+	return took
+end
+
+-- mods: "ctrl", "shift" or "ctrl shift"
+function Trial:key(key, mods)
+	--: is(key, String)
+	--: is(mods, Optional(String))
+	local held = mods or ""
+	local ctrl, shift = held:find("ctrl", 1, true) ~= nil, held:find("shift", 1, true) ~= nil
+	local text = key == "space" and " " or #key == 1 and not ctrl and key or nil
+	return send(self, key, text, shift, ctrl)
+end
+
+function Trial:type(text)
+	--: is(text, String)
+	for c in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+		send(self, c, c, false, false)
+	end
+end
+
+function Trial:wheel(x, y, dy)
+	--: is(x, Number)
+	--: is(y, Number)
+	--: is(dy, Number)
+	local moved = self.input:wheel(x, y, dy)
+	self:settle()
+	return moved
+end
+
+M.Trial = Trial
+
+return M
