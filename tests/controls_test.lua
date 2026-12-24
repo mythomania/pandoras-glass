@@ -1,0 +1,216 @@
+-- What is above the others: menus, selects and dialogs, in examples/controls.lua.
+local elements = require("ui.elements")
+local images = require("text.glyphs")
+local keeping = require("ui.kept")
+local layouts = require("text.layout")
+local memory = require("bind.memory")
+local trials = require("ui.trial")
+
+--: Program = { root = Function({ String }, { elements.Element }), kept = keeping.Kept, out = Function({}, { Saved }) }
+--: Values = { wrap = Boolean, size = String, number = String, naming = Boolean }
+--: Saved = { values = Values, ui = keeping.Saved }
+--: Options = { person = elements.Person, now_ms = Function({}, { Number }), saved = Optional(Saved) }
+--: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, example = Function({ String }, { Function({ Options }, { Program }) }), through_text = Function({ Saved }, { Saved }) }
+local support = ... or error("tests/run.lua runs this", 0)
+--: is(support, Support)
+
+local styles, glyphs = {}, support.glyphs()
+--: is(styles, Map(Number, layouts.Wanted))
+
+local function eq(got, want, what)
+	--: is(what, Optional(String))
+	if got ~= want then error((what or "") .. ": expected " .. tostring(want) .. ", got " .. tostring(got), 2) end
+end
+
+--: Started = { trial = trials.Trial, program = Program }
+local function start(saved, rtl)
+	--: is(saved, Optional(Saved))
+	--: is(rtl, Optional(Boolean))
+	local clock = { now = 0 }
+	--: is(clock, trials.Clock)
+	local person = { rtl = rtl or false, style = function(size)
+		local style = styles[size] or support.style(size)
+		styles[size] = style
+		return style
+	end }
+	--: is(person, elements.Person)
+	local program = support.example("controls")({ person = person, now_ms = function() return clock.now end, saved = saved })
+	return { program = program, trial = trials.new({ person = person, glyphs = glyphs, memory = support.memory, kept = program.kept,
+		root = program.root, w = 700, h = 500, clock = clock }) }
+end
+--: is_function(start, { Optional(Saved), Optional(Boolean) }, { Started })
+
+local function last(t)
+	--: is(t, trials.Trial)
+	local node = t.ui.hub.by_path["/last"]
+	while node and node.el.kind ~= "text" do node = node.nodes[1] end
+	local el = node and node.el
+	return el and el.kind == "text" and el.text or ""
+end
+--: is_function(last, { trials.Trial }, { String })
+
+-- The name of what has the focus.
+local function focus(t)
+	--: is(t, trials.Trial)
+	local path = t.ui.hub.focus
+	local node = path and t.ui.hub.by_path[path]
+	local is = node and node.el.is
+	return is and is.role .. " " .. (is.name or "") or "nobody"
+end
+--: is_function(focus, { trials.Trial }, { String })
+
+local T = {}
+
+-- ARIA Authoring Practices, menu button and menu.
+function T.a_menu_by_keys()
+	local t = start().trial
+	t:key("tab")
+	eq(focus(t), "button File")
+	t:key("enter") eq(focus(t), "menuitem New")
+	t:key("up") eq(focus(t), "menuitem Print", "round the end")
+	t:key("home") eq(focus(t), "menuitem New")
+	t:key("escape") eq(focus(t), "button File") eq(t:find("menu", "File"), nil)
+	t:key("up") eq(focus(t), "menuitem Print", "up opens it with the last one")
+	-- It has the focus, but does nothing.
+	t:key("enter") eq(focus(t), "menuitem Print") eq(last(t), "Nothing yet")
+	t:key("home") t:key("enter")
+	eq(last(t), "New") eq(focus(t), "button File")
+end
+
+function T.a_submenu_by_keys()
+	local t = start().trial
+	t:key("tab") t:key("enter") t:key("down")
+	t:key("right") eq(focus(t), "menuitem As text")
+	t:key("left") eq(focus(t), "menuitem Share")
+	t:key("enter") t:key("escape") eq(focus(t), "menuitem Share", "one menu for each Escape")
+	t:key("right") t:key("down") t:key("enter")
+	eq(last(t), "As picture") eq(focus(t), "button File") eq(t:find("menu", "File"), nil)
+	-- From right to left it is the other way round.
+	t = start(nil, true).trial
+	t:key("tab") t:key("enter") t:key("down")
+	t:key("left") eq(focus(t), "menuitem As text")
+	local sub, item = t:need("menu", "Share"), t:need("menuitem", "Share")
+	eq(sub.sx < item.sx, true, "it opens to the left")
+end
+
+function T.letters_and_space_in_a_menu()
+	local started = start()
+	local t = started.trial
+	t:key("tab") t:key("enter")
+	t:key("w") eq(focus(t), "menuitemcheckbox Wrap")
+	t.clock.now = t.clock.now + 2000
+	t:key("space") eq(t:need("menuitemcheckbox", "Wrap").el.is ~= nil, true) eq(focus(t), "menuitemcheckbox Wrap", "it stays open")
+	eq(started.program.out().values.wrap, false)
+	t:key("enter") eq(started.program.out().values.wrap, true) eq(t:find("menu", "File"), nil)
+	-- Tab leaves it, and goes on from its button.
+	t:key("enter") t:key("tab")
+	eq(t:find("menu", "File"), nil) eq(focus(t), "combobox Size")
+end
+
+function T.a_menu_by_pointer()
+	local t = start().trial
+	t:press("button", "File")
+	t:press("menuitem", "Share")
+	t:press("menuitem", "By mail")
+	eq(last(t), "By mail") eq(t:find("menu", "File"), nil)
+	-- In this example a press beside it only closes it.
+	t:press("button", "File")
+	local box = t:need("checkbox", "Wrap")
+	t:press_at(box.sx + 5, box.sy + 5)
+	eq(t:find("menu", "File"), nil) eq(last(t), "By mail")
+	t:press_at(box.sx + 5, box.sy + 5)
+	eq(last(t), "Wrap is off")
+end
+
+function T.a_context_menu()
+	local t = start().trial
+	local place = t:need("group", "A place")
+	t.input:down(place.sx + 50, place.sy + 10, "right", { device = "mouse", shift = false, ctrl = false })
+	t:settle()
+	local menu = t:need("menu", "For this place")
+	eq(menu.sx, place.sx + 50) eq(menu.sy, place.sy + 10)
+	t:press("menuitem", "Leave it")
+	eq(last(t), "Leave it")
+	for _ = 1, 6 do t:key("tab") end
+	eq(focus(t), "group A place")
+	t:key("f10", "shift") eq(focus(t), "menuitem Look at it")
+	t:key("escape") eq(focus(t), "group A place")
+	t:key("menu") eq(focus(t), "menuitem Look at it")
+end
+
+-- ARIA Authoring Practices, select-only combobox.
+function T.a_select_by_keys()
+	local started = start()
+	local t = started.trial
+	t:key("tab") t:key("tab")
+	eq(focus(t), "combobox Size")
+	t:key("down") eq(focus(t), "listbox Size") eq(started.program.out().values.size, "Medium", "opening it changes nothing")
+	t:key("down") t:key("escape")
+	eq(started.program.out().values.size, "Medium") eq(focus(t), "combobox Size")
+	t:key("enter") t:key("down") t:key("enter")
+	eq(last(t), "Size is Large") eq(focus(t), "combobox Size")
+	t:key("s") eq(focus(t), "listbox Size") t:key("enter") eq(last(t), "Size is Small")
+	-- Tab takes it, and goes on.
+	t:key("space") t:key("end") t:key("tab")
+	eq(last(t), "Size is Large") eq(focus(t), "combobox Number")
+end
+
+function T.a_long_select()
+	local t = start().trial
+	t:press("combobox", "Number")
+	local list = t:need("listbox", "Number")
+	eq(list.h <= 240, true, "it has the room that it was given")
+	-- What is chosen is in view.
+	local item = t:need("option", "50")
+	eq(item.sy >= list.sy and item.sy + item.h <= list.sy + list.h, true)
+	t:key("1") t:key("9") t:key("7")
+	t:press("option", "197")
+	eq(last(t), "Number is 197") eq(t:find("listbox", "Number"), nil)
+end
+
+function T.a_dialog()
+	local started = start()
+	local t = started.trial
+	t:press("button", "Rename…")
+	eq(focus(t), "textbox Name", "its first control has the focus")
+	-- Tab stays inside, in both directions.
+	t:key("tab") eq(focus(t), "button Cancel")
+	t:key("tab") t:key("tab") eq(focus(t), "textbox Name")
+	t:key("tab", "shift") eq(focus(t), "button Rename")
+	-- Nothing outside can be used.
+	local box = t:need("checkbox", "Wrap")
+	t:press_at(box.sx + 5, box.sy + 5)
+	eq(started.program.out().values.wrap, true) eq(focus(t), "button Rename")
+	eq(#t.input:at(box.sx + 5, box.sy + 5), 0)
+	t:key("escape")
+	eq(t:find("dialog", "Rename"), nil) eq(focus(t), "button Rename…")
+	t:key("enter") t:type("d") t:press("button", "Rename")
+	eq(last(t), "It is called “Untitledd”")
+end
+
+-- A half-typed name in an open dialog is still there after a restart.
+function T.an_open_dialog_is_kept()
+	local started = start()
+	started.trial:press("button", "Rename…")
+	started.trial:type(" two")
+	started = start(support.through_text(started.program.out()))
+	local t = started.trial
+	eq(focus(t), "textbox Name")
+	t:type("!")
+	t:press("button", "Rename")
+	eq(last(t), "It is called “Untitled two!”")
+	eq(focus(t), "button Rename…")
+end
+
+-- What is too large or too far to the side is moved to where there is room.
+function T.where_there_is_room()
+	local t = start().trial
+	t.ui:resize(700, 180, 1)
+	t:settle()
+	t:press("button", "File")
+	local menu = t:need("menu", "File")
+	eq(menu.sy >= 0 and menu.sy + menu.h <= 180, true)
+	eq(t:need("menuitem", "New").sy >= 0, true)
+end
+
+return T

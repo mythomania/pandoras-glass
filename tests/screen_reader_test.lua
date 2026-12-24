@@ -1,0 +1,326 @@
+-- What a screen reader is told (ui.meaning, ui.atspi), over a connection (input.dbus) whose sender is its own receiver.
+local arrange = require("ui.arrange")
+local atspi = require("ui.atspi")
+local behaviors = require("ui.behaviors")
+local choices = require("ui.choice")
+local dbus = require("input.dbus")
+local elements = require("ui.elements")
+local fields = require("ui.field")
+local images = require("text.glyphs")
+local keeping = require("ui.kept")
+local layouts = require("text.layout")
+local lists = require("ui.list")
+local memory = require("bind.memory")
+local sockets = require("linux.sockets")
+local trials = require("ui.trial")
+local v = require("input.dbus_value")
+
+--: Support = { style = Function({ Number }, { layouts.Wanted }), socket_pair = Function({}, { sockets.Socket, sockets.Socket }), glyphs = Function({}, { images.M }), memory = memory.Memory }
+local support = ... or error("tests/run.lua runs this", 0)
+--: is(support, Support)
+
+local SPI, BASE = "org.a11y.atspi.", "/org/a11y/atspi/accessible/"
+local style = support.style(16)
+local ROW, COLUMN = arrange.row(0), arrange.column(0, { [4] = 1 })
+
+local function eq(got, want, what)
+	--: is(what, Optional(String))
+	if got ~= want then error((what or "") .. ": expected " .. tostring(want) .. ", got " .. tostring(got), 2) end
+end
+
+-- "OK", then the answer to Hello, by the bytes: a METHOD_RETURN for serial 1 that names the connection ":1.7".
+local WELCOME = "OK 1\r\n"
+local NAMED = "l\2\0\1\9\0\0\0\1\0\0\0\15\0\0\0\5\1u\0\1\0\0\0\8\1g\0\1s\0\0\4\0\0\0:1.7\0"
+
+--: Loop = { conn = dbus.Conn, far = sockets.Socket }
+local function loop()
+	local near, far = support.socket_pair()
+	far:send(WELCOME)
+	local named = false
+	local bus = dbus({ uid = 1000, memory = support.memory, watch = function() end, connect = function() return near end,
+		now_ms = function()
+			-- It first asks for the time when it waits for its name.
+			if not named then far:send(NAMED) end
+			named = true
+			return 0
+		end })
+	local conn, why = bus.connect("unix:path=/loop", 1000)
+	if not conn then error(why) end
+	far:recv(65536, 0)
+	return { conn = conn, far = far }
+end
+--: is_function(loop, {}, { Loop })
+
+-- What was sent arrives.
+local function turn(l)
+	--: is(l, Loop)
+	local got = l.far:recv(65536, 0)
+	if got and got.data ~= "" then l.far:send(got.data) end
+	while l.conn:pump(0) do end
+end
+
+local NAMES = { "Ada", "Bert", "Cleo", "Dora", "Emil", "Fay", "Gus", "Hal", "Ida", "Jon", "Kim", "Lea" }
+
+-- A field, a button, a disabled button and a list of people of which three fit in.
+--: Shown = { trial = trials.Trial, loop = Loop, reader = atspi.Reader, choice = choices.Choice, heard = List(String), pressed = List(String), field = fields.Field }
+local function start(listening, password)
+	--: is(listening, Boolean)
+	--: is(password, Optional(Boolean))
+	local kept, choice, pressed = keeping.new(nil), choices.new(nil), {}
+	--: is(pressed, List(String))
+	local source = {
+		count = function() return #NAMES end, key_at = function(i) return NAMES[i] end,
+		index_of = function(key)
+			for i, name in ipairs(NAMES) do
+				if name == key then return i, true end
+			end
+			return 1, false
+		end,
+		name = function(key) return key .. " Lind" end,
+	}
+	--: is(source, elements.Source)
+	local clock = { now = 0 }
+	--: is(clock, trials.Clock)
+	local list = lists.new({ name = "People", source = source, choice = choice, now_ms = function() return clock.now end,
+		open = function() end })
+	local field = kept:field("find", { style = style, password = password, now_ms = function() return clock.now end })
+	local function button(name, disabled)
+		--: is(name, String)
+		--: is(disabled, Boolean)
+		return { kind = "group", key = name, arrange = ROW,
+			is = { role = "button", name = name, disabled = disabled, focusable = true, press = function() pressed[#pressed + 1] = name end },
+			children = { { kind = "text", text = name, style = style, color = 0xff000000 } } }
+	end
+	--: is_function(button, { String, Boolean }, { elements.Element })
+	local function item(key)
+		--: is(key, String)
+		return { kind = "group", arrange = ROW, is = list:option(key),
+			children = { { kind = "text", text = key, style = style, color = 0xff000000 } } }
+	end
+	--: is_function(item, { String }, { elements.Element })
+	local function root()
+		local children = {
+			{ kind = "text", key = "field", text = field.editor.text, style = style, color = 0xff000000, editor = field.editor,
+				stamp = field:shown(), selection = 0xff8888ff, caret = 0xffff0000,
+				is = behaviors.edit({ name = "Find", field = field, done = nil }) },
+			button("Go", false), button("Stop", true),
+			{ kind = "view", key = "people", fill = arrange.lines, source = source, item = item, is = list:is() },
+		}
+		--: is(children, List(elements.Element))
+		return { kind = "group", arrange = COLUMN, children = children }
+	end
+	--: is_function(root, {}, { elements.Element })
+	local person = { rtl = false, style = function() return style end }
+	--: is(person, elements.Person)
+	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, root = root,
+		w = 200, h = 160, clock = clock })
+	local l, heard = loop(), {}
+	local conn = l.conn
+	--: is(heard, List(String))
+	for _, member in ipairs({ "StateChanged", "ChildrenChanged", "PropertyChange", "TextChanged", "TextCaretMoved", "TextSelectionChanged",
+		"SelectionChanged", "Activate" }) do
+		conn:subscribe({ sender = nil, interface = nil, member = member }, function(body)
+			--: is(body, List(v.Value))
+			heard[#heard + 1] = member .. " " .. (v.as_text(body[1]) or "") .. " " .. (v.as_number(body[2]) or "") .. " "
+				.. (v.as_text(v.as_variant(body[4])) or "")
+		end)
+	end
+	local reader = atspi.new(conn, "Test")
+	reader:add(trial.ui, "People of mine")
+	if listening then
+		conn:signal("/org/a11y/atspi/registry", SPI .. "Registry", "EventListenerRegistered", "", {})
+		turn(l)
+	end
+	return { trial = trial, loop = l, reader = reader, choice = choice, heard = heard, pressed = pressed, field = field }
+end
+--: is_function(start, { Boolean, Optional(Boolean) }, { Shown })
+
+local function told(shown)
+	--: is(shown, Shown)
+	shown.trial:settle()
+	shown.reader:sync()
+	turn(shown.loop)
+	table.sort(shown.heard)
+	local all = table.concat(shown.heard, ", ")
+	for i = #shown.heard, 1, -1 do shown.heard[i] = nil end
+	return all
+end
+--: is_function(told, { Shown }, { String })
+
+-- What a client gets when it asks; values as text, lists in brackets.
+local function plain(value)
+	--: is(value, Optional(v.Value))
+	if not value then return "nothing" end
+	if value.type == "items" then
+		local parts = {}
+		--: is(parts, List(String))
+		for _, one in ipairs(value.items) do parts[#parts + 1] = plain(one) end
+		return "[" .. table.concat(parts, " ") .. "]"
+	elseif value.type == "variant" then return plain(value.value)
+	elseif value.type == "text" then return value.text
+	elseif value.type == "number" then return tostring(value.number)
+	else return tostring(value.flag) end
+end
+--: is_function(plain, { Optional(v.Value) }, { String })
+
+local function ask(shown, path, interface, member, args)
+	--: is(shown, Shown)
+	--: is(path, String)
+	--: is(interface, String)
+	--: is(member, String)
+	--: is(args, List(v.Value))
+	local server = shown.loop.conn.server or error("nothing answers")
+	local answer = server({ path = BASE .. path, interface = interface, member = member, body = args, sender = nil })
+	if answer.error then return "error " .. (answer.error:match("[^.]*$") or "") end
+	local parts = {}
+	--: is(parts, List(String))
+	for _, one in ipairs(answer.body) do parts[#parts + 1] = plain(one) end
+	return table.concat(parts, " ")
+end
+--: is_function(ask, { Shown, String, String, String, List(v.Value) }, { String })
+
+local function get(shown, path, interface, name)
+	--: is(shown, Shown)
+	--: is(path, String)
+	--: is(interface, String)
+	--: is(name, String)
+	return ask(shown, path, "org.freedesktop.DBus.Properties", "Get", { v.text(SPI .. interface), v.text(name) })
+end
+--: is_function(get, { Shown, String, String, String }, { String })
+
+local function call(shown, path, member, numbers)
+	--: is(shown, Shown)
+	--: is(path, String)
+	--: is(member, String)
+	--: is(numbers, List(Number))
+	local interface, name = member:match("^(%a+)%.(%a+)$")
+	if not interface or not name then error(member) end
+	local args = {}
+	--: is(args, List(v.Value))
+	for i, n in ipairs(numbers) do args[i] = v.number(n) end
+	return ask(shown, path, SPI .. interface, name, args)
+end
+--: is_function(call, { Shown, String, String, List(Number) }, { String })
+
+local FIELD, LIST = "1/_2ffield", "1/_2fpeople"
+local FAR = LIST .. "_2fKim"
+
+local function has_state(shown, path, bit)
+	--: is(shown, Shown)
+	--: is(path, String)
+	--: is(bit, Number)
+	local low, high = call(shown, path, "Accessible.GetState", {}):match("^%[(%d+) (%d+)%]$")
+	local word = tonumber(bit < 32 and low or high) or 0
+	return math.floor(word / 2 ^ (bit % 32)) % 2 == 1
+end
+--: is_function(has_state, { Shown, String, Number }, { Boolean })
+
+local T = {}
+
+function T.what_there_is_and_what_it_is_called()
+	local shown = start(false)
+	eq(get(shown, "root", "Accessible", "Name"), "Test")
+	eq(call(shown, "root", "Accessible.GetChildAtIndex", { 0 }), "[:1.7 " .. BASE .. "1]")
+	eq(get(shown, "1", "Accessible", "Name"), "People of mine")
+	eq(get(shown, "1", "Accessible", "ChildCount"), "4")
+	eq(call(shown, "1", "Accessible.GetChildAtIndex", { 3 }), "[:1.7 " .. BASE .. LIST .. "]")
+	eq(call(shown, FIELD, "Accessible.GetRoleName", {}), "entry")
+	eq(call(shown, LIST, "Accessible.GetRole", {}), "98")
+	eq(get(shown, LIST, "Accessible", "ChildCount"), "12")
+	eq(call(shown, LIST, "Accessible.GetIndexInParent", {}), "3")
+	eq(call(shown, "1/_2fStop", "Accessible.GetIndexInParent", {}), "2")
+	-- A button is called what is written on it; that isn't said twice.
+	eq(get(shown, "1/_2fGo", "Accessible", "ChildCount"), "0")
+	eq(has_state(shown, "1/_2fGo", 24), true, "sensitive") eq(has_state(shown, "1/_2fStop", 24), false, "sensitive")
+	eq(get(shown, "1/_2fnowhere", "Accessible", "Name"), "error UnknownObject")
+	eq(call(shown, FIELD, "Accessible.DoSomething", {}), "error UnknownMethod")
+end
+
+function T.an_item_that_is_not_made()
+	local shown = start(false)
+	eq(call(shown, LIST, "Accessible.GetChildAtIndex", { 10 }), "[:1.7 " .. BASE .. FAR .. "]")
+	eq(get(shown, FAR, "Accessible", "Name"), "Kim Lind")
+	eq(call(shown, FAR, "Accessible.GetIndexInParent", {}), "10")
+	eq(get(shown, FAR, "Accessible", "Parent"), "[:1.7 " .. BASE .. LIST .. "]")
+	eq(has_state(shown, FAR, 25), false, "showing")
+	eq(call(shown, FAR, "Component.ScrollTo", { 6 }), "true")
+	shown.trial:settle()
+	eq(has_state(shown, FAR, 25), true, "showing after it was scrolled to")
+	eq(call(shown, FAR, "Action.DoAction", { 0 }), "true")
+	eq(shown.choice:has("Kim"), true)
+	eq(has_state(shown, FAR, 23), true, "selected")
+end
+
+function T.pressing()
+	local shown = start(false)
+	eq(call(shown, "1/_2fGo", "Action.DoAction", { 0 }), "true")
+	eq(call(shown, "1/_2fStop", "Action.DoAction", { 0 }), "false")
+	eq(table.concat(shown.pressed, " "), "Go")
+	eq(call(shown, "1/_2fGo", "Component.GrabFocus", {}), "true")
+	eq(shown.trial.ui.hub.focus, "/Go")
+	eq(call(shown, "1/_2fStop", "Component.GrabFocus", {}), "false")
+end
+
+function T.what_is_chosen()
+	local shown = start(false)
+	eq(call(shown, LIST, "Selection.SelectChild", { 10 }), "true")
+	eq(call(shown, LIST, "Selection.SelectChild", { 1 }), "true")
+	eq(get(shown, LIST, "Selection", "NSelectedChildren"), "2")
+	eq(call(shown, LIST, "Selection.GetSelectedChild", { 1 }), "[:1.7 " .. BASE .. FAR .. "]")
+	eq(call(shown, LIST, "Selection.DeselectChild", { 10 }), "true")
+	eq(get(shown, LIST, "Selection", "NSelectedChildren"), "1")
+	eq(call(shown, LIST, "Selection.SelectAll", {}), "true")
+	eq(shown.choice.count, 12)
+end
+
+function T.text_by_characters_words_and_lines()
+	local shown = start(false)
+	shown.trial:press("textbox", "Find")
+	shown.trial:type("Zoë läuft weg")
+	eq(call(shown, FIELD, "Text.GetText", { 0, -1 }), "Zoë läuft weg")
+	eq(get(shown, FIELD, "Text", "CharacterCount"), "13") eq(get(shown, FIELD, "Text", "CaretOffset"), "13")
+	eq(call(shown, FIELD, "Text.GetStringAtOffset", { 2, 0 }), "ë 2 3")
+	eq(call(shown, FIELD, "Text.GetStringAtOffset", { 5, 1 }), "läuft  4 10")
+	eq(call(shown, FIELD, "Text.GetStringAtOffset", { 3, 1 }), "Zoë  0 4")
+	eq(call(shown, FIELD, "Text.GetStringAtOffset", { 5, 3 }), "Zoë läuft weg 0 13")
+	eq(call(shown, FIELD, "Text.SetSelection", { 0, 0, 4 }), "true")
+	eq(call(shown, FIELD, "Text.GetSelection", { 0 }), "0 4")
+	eq(call(shown, FIELD, "EditableText.DeleteText", { 0, 4 }), "true")
+	eq(shown.field.editor.text, "läuft weg")
+end
+
+function T.a_password_is_not_told()
+	local shown = start(true, true)
+	shown.trial:press("textbox", "Find")
+	told(shown)
+	shown.trial:type("ab")
+	local all = told(shown)
+	eq(all:find("TextChanged insert 0 ••", 1, true) ~= nil, true, all)
+	eq(call(shown, FIELD, "Text.GetText", { 0, -1 }), "••")
+	eq(call(shown, FIELD, "Text.GetCharacterAtOffset", { 0 }), "8226")
+	eq(call(shown, FIELD, "Accessible.GetRoleName", {}), "password text")
+end
+
+function T.what_happens_is_told_to_who_listens()
+	local shown = start(true)
+	shown.trial:press("textbox", "Find")
+	eq(told(shown):find("StateChanged focused 1 ", 1, true) ~= nil, true)
+	shown.trial:type("ab")
+	eq(told(shown), "TextCaretMoved  2 , TextChanged insert 0 ab")
+	-- The focus is said to be on the active item. Only what somebody asked about is told of beyond that.
+	shown.trial:key("tab") shown.trial:key("tab")
+	eq(told(shown), "StateChanged focused 0 , StateChanged focused 1 ")
+	eq(has_state(shown, LIST .. "_2fBert", 23), false)
+	eq(get(shown, LIST, "Selection", "NSelectedChildren"), "0")
+	shown.trial:key("down")
+	eq(told(shown), "SelectionChanged  0 , StateChanged focused 0 , StateChanged focused 1 , StateChanged selected 1 ")
+end
+
+function T.nothing_is_told_while_nobody_listens()
+	local shown = start(false)
+	shown.trial:press("textbox", "Find")
+	shown.trial:type("ab")
+	eq(told(shown), "")
+end
+
+return T

@@ -3,27 +3,35 @@
 local choices = require("ui.choice")
 local elements = require("ui.elements")
 local fields = require("ui.field")
-local heres = require("ui.here")
+local histories = require("things.history")
 local images = require("text.glyphs")
 local keeping = require("ui.kept")
 local layouts = require("text.layout")
 local memory = require("bind.memory")
 local persons = require("ui.person")
+local bars = require("ui.bar")
+local song_view = require("example.song_view")
+local songs_of = require("example.songs")
 local sorted = require("things.sorted")
 local tree = require("ui.tree")
 local trials = require("ui.trial")
 
---: Song = { title = String, artist = String }
---: Songs = { get = Method({ String }, { Optional(Song) }), rename = Method({ String, String }, {}), delete = Method({ List(String) }, {}) }
---: Done = { says = String }
---: Saved = { songs = { done = List(Done), undone = List(Done) }, ui = keeping.Saved }
---: Program = { root = Function({ String }, { elements.Element }), kept = keeping.Kept, here = heres.Here, songs = Songs, shown = sorted.Sorted, search = fields.Field, choice = choices.Choice, out = Function({}, { Saved }) }
---: Options = { person = elements.Person, count = Number, saved = Optional(Saved), now_ms = Function({}, { Number }) }
---: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, example = Function({ String }, { Function({ Options }, { Program }) }), through_text = Function({ Saved }, { Saved }) }
+--: Shape = { name = String, form = String }
+--: Saved = { songs = songs_of.Saved, history = histories.Saved, ui = keeping.Saved, windows = List(Shape) }
+--: Root = Function({ String }, { elements.Element })
+--: Look = Function({ elements.Person, song_view.View }, { Root })
+--: Window = { name = String, root = Root, kept = keeping.Kept, view = song_view.View, closed = Function({}, {}) }
+--: Program = { songs = songs_of.Songs, windows = List(Window), out = Function({}, { Saved }) }
+--: Options = { person = elements.Person, count = Number, saved = Optional(Saved), now_ms = Function({}, { Number }), looks = Map(String, Look), open = Function({ Window }, {}) }
+-- What a test uses: the program, what is in its first window, and all that were opened.
+--: Used = { songs = songs_of.Songs, out = Function({}, { Saved }), kept = keeping.Kept, bar = bars.Bar, shown = sorted.Sorted, search = fields.Field, choice = choices.Choice, trials = List(trials.Trial), windows = List(Window) }
+--: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, example = Function({ String }, { Function({ Options }, { Program }) }), look = Function({ String }, { Look }), through_text = Function({ Saved }, { Saved }) }
 local support = ... or error("tests/run.lua runs this", 0)
 --: is(support, Support)
 
 local new_program = support.example("songs")
+local looks_of = { list = support.look("songs_list"), tiles = support.look("songs_tiles") }
+--: is(looks_of, Map(String, Look))
 local glyphs, fonts = support.glyphs(), support.style(16).fonts
 
 local function eq(got, want, what)
@@ -31,7 +39,7 @@ local function eq(got, want, what)
 	if got ~= want then error((what or "") .. ": expected " .. tostring(want) .. ", got " .. tostring(got), 2) end
 end
 
--- One at a time, with a window of 640 x 480.
+-- Windows are of 640 x 480.
 local function start(count, saved, scale, rtl)
 	--: is(count, Number)
 	--: is(saved, Optional(Saved))
@@ -39,12 +47,23 @@ local function start(count, saved, scale, rtl)
 	--: is(rtl, Optional(Boolean))
 	local clock, person = { now = 0 }, persons.new(fonts, scale or 1, rtl or false)
 	--: is(clock, trials.Clock)
-	local p = new_program({ person = person, count = count, saved = saved, now_ms = function() return clock.now end })
-	local t = trials.new({ person = person, glyphs = glyphs, memory = support.memory, kept = p.kept, here = p.here, root = p.root,
-		w = 640, h = 480, clock = clock })
-	return t, p
+	local opened, windows = {}, {}
+	--: is(opened, List(trials.Trial))
+	--: is(windows, List(Window))
+	local p = new_program({ person = person, count = count, saved = saved, now_ms = function() return clock.now end, looks = looks_of,
+		open = function(one)
+			windows[#windows + 1] = one
+			opened[#opened + 1] = trials.new({ person = person, glyphs = glyphs, memory = support.memory, kept = one.kept,
+				root = one.root, w = 640, h = 480, clock = clock })
+		end })
+	local t, one = opened[1] or error("no window was opened", 0), windows[1] or error("no window", 0)
+	local view = one.view
+	local used = { songs = p.songs, out = p.out, kept = one.kept, bar = view.bar, shown = view.shown,
+		search = view:search(person.style(16)), choice = view.choice, trials = opened, windows = windows }
+	--: is(used, Used)
+	return t, used
 end
---: is_function(start, { Number, Optional(Saved), Optional(Number), Optional(Boolean) }, { trials.Trial, Program })
+--: is_function(start, { Number, Optional(Saved), Optional(Number), Optional(Boolean) }, { trials.Trial, Used })
 
 local function list(t)
 	--: is(t, trials.Trial)
@@ -66,7 +85,7 @@ local function item(t, id)
 end
 
 local function title(p, id)
-	--: is(p, Program)
+	--: is(p, Used)
 	--: is(id, String)
 	local song = p.songs:get(id)
 	return song and song.title or "none"
@@ -98,8 +117,9 @@ function T.rename_and_undo_say_what_they_do()
 	hit(t, shown(t, 3)) t:key("f2")
 	eq(button(t, "Undo"), "Undo", "nothing was typed yet")
 	t:type("New title")
-	eq(button(t, "Undo"), "Undo typing “title”", "in the field it is about the typing")
-	t:key("enter")
+	t:key("z", "ctrl") t:key("z", "ctrl")
+	eq(t:need("textbox", "Title").el.kind, "text")
+	t:key("a", "ctrl") t:type("New title") t:key("enter")
 	eq(title(p, id), "New title") eq(t.ui.hub.focus, list(t).path, "the list has the focus again")
 	eq(button(t, "Undo"), "Undo rename “" .. before .. "” to “New title”")
 	-- Far away from there
@@ -117,7 +137,6 @@ function T.undo_shows_what_a_search_had_left_out()
 	local id = shown(t, 2).key
 	hit(t, shown(t, 2)) t:key("delete")
 	t:press("textbox", "Search") t:type("winter")
-	eq(button(t, "Undo"), "Undo typing “winter”")
 	-- From the list, undo is about the songs.
 	hit(t, shown(t, 1)) t:key("z", "ctrl")
 	eq(p.search.editor.text, "") eq(p.choice.active, id) assert(item(t, id), "it is seen")
@@ -129,7 +148,7 @@ function T.escape_and_going_elsewhere()
 	local before = title(p, id)
 	t:double("option", before .. ", " .. (p.songs:get(id) or { artist = "" }).artist)
 	t:type("Not this") t:key("escape") eq(title(p, id), before)
-	t:key("enter") t:type("But this") t:press("textbox", "Search")
+	eq(p.choice.count, 1) t:key("enter") t:type("But this") t:press("textbox", "Search")
 	eq(title(p, id), "But this") eq(t.ui.hub.focus, "/search/field")
 end
 
@@ -153,15 +172,14 @@ function T.everything_is_as_it_was_after_a_restart()
 	hit(t, shown(t, 2)) t:key("delete")
 	t:press("textbox", "Search") t:type("winter")
 	t:wheel(300, 300, 700)
-	hit(t, shown(t, 4)) hit(t, shown(t, 6), { shift = true })
-	t:key("f2") t:type("Half a tit") t:key("left") t:key("left", "shift")
+	hit(t, shown(t, 6)) t:key("f2") t:type("Half a tit") t:key("left") t:key("left", "shift")
 	local id = p.choice.active or ""
 	local w, h = t.surface.w, t.surface.h
 	local picture = t.surface.px:bytes():text(0, w * h * 4)
 	local place = item(t, id)
 
 	local t2, p2 = start(1000, support.through_text(p.out()))
-	eq(t2.ui.hub.focus, t.ui.hub.focus, "focus") eq(p2.choice.count, 3, "chosen")
+	eq(t2.ui.hub.focus, t.ui.hub.focus, "focus") eq(p2.choice.count, 1, "chosen")
 	local same = item(t2, id)
 	eq(same and same.y, place and place.y, "place")
 	assert(t2.surface.px:bytes():text(0, w * h * 4) == picture, "it looks the same, to the pixel")
@@ -172,6 +190,15 @@ function T.everything_is_as_it_was_after_a_restart()
 	t2:key("escape") eq(button(t2, "Undo"), button(t2, "Undo"))
 	local count = p2.shown:count()
 	t2:key("z", "ctrl") eq(p2.search.editor.text, "", "the deleted song has no winter in it") assert(p2.shown:count() > count)
+end
+
+function T.the_focus_came_by_keyboard_also_after_a_restart()
+	local t, p = start(300)
+	hit(t, shown(t, 1)) t:key("delete") t:press("textbox", "Search") t:key("tab")
+	eq(t.ui.hub.focus, "/undo/button") eq(t.ui.hub.by_key, true)
+	local w, h = t.surface.w, t.surface.h
+	local t2 = start(300, support.through_text(p.out()))
+	assert(t2.surface.px:bytes():text(0, w * h * 4) == t.surface.px:bytes():text(0, w * h * 4), "with its frame")
 end
 
 function T.where_the_keys_act_after_a_restart()
@@ -199,8 +226,8 @@ function T.after_deleting_the_next_one_is_where_the_keys_act()
 	local is = list(t).el.is
 	eq(is and is.active, third, "the next one")
 	t:key("delete")
-	is = list(t).el.is
-	eq(is and is.active, fourth, "and again, without choosing anything")
+	assert(p.songs:get(third), "it is not chosen, so nothing is deleted")
+	t:key("down") eq(p.choice.active, fourth) t:key("up") t:key("delete") eq(p.songs:get(third), nil)
 	t:key("z", "ctrl") t:key("z", "ctrl")
 	is = list(t).el.is
 	eq(is and is.active, second, "it is back, and the keys act on it") eq(p.choice:has(second), true)
@@ -264,14 +291,134 @@ function T.a_finger_scrolls_and_presses_nothing_and_a_tap_presses()
 	hit(t, shown(t, 4), { touch = true }) eq(p.choice.count, 1)
 end
 
+-- What a person did: three chosen, one of them taken out again, Delete.
+function T.delete_is_about_what_is_chosen()
+	local t, p = start(300)
+	local first, second, third = shown(t, 1).key, shown(t, 2).key, shown(t, 3).key
+	hit(t, shown(t, 1)) hit(t, shown(t, 3), { shift = true }) hit(t, shown(t, 2), { ctrl = true })
+	eq(p.choice.count, 2) eq(p.choice.active, second)
+	t:key("delete")
+	eq(p.songs:get(first), nil) eq(p.songs:get(third), nil) assert(p.songs:get(second), "it was taken out")
+end
+
+function T.the_menu_of_a_song()
+	local t, p = start(300)
+	local first, second, fifth = shown(t, 1).key, shown(t, 2).key, shown(t, 5).key
+	local function ask(node)
+		--: is(node, tree.Node)
+		t.input:down(node.sx + 30, node.sy + 5, "right", { device = "mouse", shift = false, ctrl = false })
+		t:settle()
+	end
+	hit(t, shown(t, 1)) hit(t, shown(t, 2), { shift = true })
+	-- On one of the chosen it is about all of them, elsewhere about the one under the pointer.
+	ask(shown(t, 2))
+	eq(t:need("menuitem", "Rename").el.is ~= nil, true) eq(p.choice.count, 2)
+	t:key("escape")
+	ask(shown(t, 5))
+	eq(p.choice.count, 1) eq(p.choice:has(fifth), true)
+	t:press("menuitem", "Delete")
+	eq(p.songs:get(fifth), nil) assert(p.songs:get(first) and p.songs:get(second), "they weren't chosen any more")
+	-- By keyboard, for the active song. The keys of the list don't work while it is open.
+	hit(t, shown(t, 2))
+	t:key("f10", "shift")
+	local menu, song = t:need("menu", "Songs"), shown(t, 2)
+	eq(menu.sy, song.sy + song.h)
+	t:key("delete") eq(p.shown:count(), 299)
+	t:key("enter")
+	eq(p.choice.active, second) assert(t:find("textbox", "Title"), "it is being renamed")
+end
+
+function T.with_nothing_chosen_nothing_is_done()
+	local t, p = start(300)
+	local id = shown(t, 2).key
+	hit(t, shown(t, 2)) hit(t, shown(t, 2), { ctrl = true })
+	eq(p.choice.count, 0) eq(p.choice.active, id)
+	for _, key in ipairs({ "delete", "enter", "f2" }) do
+		t:key(key) eq(p.shown:count(), 300, key) eq(t:find("textbox", "Title"), nil, key)
+	end
+end
+
+-- With several chosen there is no single one to rename, and the active one that isn't chosen isn't it.
+function T.f2_is_about_what_is_chosen()
+	local t, p = start(300)
+	local second = shown(t, 2).key
+	hit(t, shown(t, 1)) hit(t, shown(t, 2), { ctrl = true })
+	t:key("f2") eq(t:find("textbox", "Title"), nil)
+	hit(t, shown(t, 1), { ctrl = true }) eq(p.choice.active, shown(t, 1).key)
+	t:key("f2") t:type("Second") t:key("enter") eq(title(p, second), "Second")
+end
+
+-- What is drawn behind a song: whether it is chosen, and whether the keys go on from there.
+local function looks(t, i)
+	--: is(t, trials.Trial)
+	--: is(i, Number)
+	local node, px, w = shown(t, i), t.surface.px, t.surface.w
+	local y = math.floor(node.sy + node.h / 2)
+	local edge, inside = px:get(y * w + math.floor(node.sx)) % 0x1000000, px:get(y * w + math.floor(node.sx) + 5) % 0x1000000
+	return (inside == 0xdbe7ff and "chosen" or "") .. (edge == 0x2f6fde and " active" or "")
+end
+
+function T.one_sees_what_is_chosen_and_what_is_active()
+	local t = start(300)
+	hit(t, shown(t, 1)) hit(t, shown(t, 3), { shift = true }) hit(t, shown(t, 2), { ctrl = true })
+	eq(looks(t, 1), "chosen") eq(looks(t, 2), " active") eq(looks(t, 3), "chosen") eq(looks(t, 4), "")
+	t:key("down", "ctrl") eq(looks(t, 2), "") eq(looks(t, 3), "chosen active")
+	t:press("textbox", "Search") eq(looks(t, 3), "chosen", "the keys go elsewhere")
+end
+
+function T.typing_goes_to_a_name()
+	local t, p = start(300)
+	t:key("tab") t:key("tab") t:key("tab")
+	local function at() return title(p, p.choice.active or ""):match("^%a+ %a+") or "" end
+	--: is_function(at, {}, { String })
+	t:type("wi") eq(at():match("^%a+"), "Winter")
+	local first = p.choice.active
+	t:type("nter r") eq(at(), "Winter River", "with the space in it")
+	t.clock.now = t.clock.now + 2000
+	t:type("s") eq(at():sub(1, 1), "S") eq(p.choice.count, 1)
+	local s = p.choice.active
+	t:type("s") assert(p.choice.active ~= s, "the same letter goes on to the next")
+	t.clock.now = t.clock.now + 2000
+	t:key("home") t:type("w") eq(p.choice.active, first, "around the end")
+end
+
+function T.the_scroll_bar()
+	local t, p = start(1000)
+	local bar = t:need("scrollbar", "Songs")
+	eq(p.bar.from, 0)
+	local x, y = bar.sx + bar.w / 2, bar.sy
+	t:drag(x, y + 5, x, y + 5 + (bar.h - 28) / 2)
+	assert(math.abs(p.bar.from + p.bar.to - 1) < 0.002, "the middle: " .. p.bar.from)
+	assert(math.abs((list(t).seen or { first = 0 }).first - 500) < 8)
+	t:drag(x, y + bar.h / 2, x + 300, y + 3000)
+	eq(p.bar.to, 1) eq(shown(t, #list(t).nodes).key, p.shown:key_at(1000))
+	local from = p.bar.from
+	t:wheel(x, y + 40, -200) assert(p.bar.from < from, "a wheel over the bar")
+	t:press_at(x, y + 2) assert(p.bar.from < 0.01, "a press beside the thumb")
+	t:drag(x, y + bar.h / 2, x, y + bar.h) eq(p.bar.to, 1, "which holds it from then on")
+	eq(t.ui.hub.focus, "/search/field", "the focus stays")
+	t:type("winter salt") eq(p.bar.to - p.bar.from, 1, "all is seen")
+end
+
+function T.the_bar_and_the_list_say_the_same()
+	local t, p = start(300, nil, 1.5)
+	for i = 0, 40 do
+		p.bar:go(i / 50) t:settle()
+		assert(math.abs(p.bar.from - i / 50) < 1e-6, "asked for " .. i / 50 .. ", got " .. p.bar.from)
+	end
+end
+
 function T.keys_in_the_list()
 	local t, p = start(300)
-	t:key("tab") eq(t.ui.hub.focus, list(t).path) eq(p.choice.active, p.shown:key_at(1))
+	t:key("tab") t:key("tab") t:key("tab") eq(t.ui.hub.focus, list(t).path) eq(p.choice.active, p.shown:key_at(1))
 	t:key("down") t:key("down", "shift") eq(p.choice.count, 1 + 1)
 	t:key("end") eq(p.choice.active, p.shown:key_at(300))
 	local last = item(t, p.shown:key_at(300) or "")
 	assert(last and last.y + last.h <= list(t).h + 0.01, "the end is seen")
-	t:key("page_up") t:key("down", "ctrl") t:key("space") eq(p.choice.count, 2)
+	t:key("page_up") t:key("down", "ctrl") t:key("space", "ctrl") eq(p.choice.count, 2)
+	t:key("down", "ctrl") t:key("space") eq(p.choice.count, 1)
+	eq(p.choice:has(p.choice.active or ""), true)
+	t:key("down", "ctrl") t:key("down", "ctrl") t:key("space", "shift") eq(p.choice.count, 3)
 	t:key("a", "ctrl") eq(p.choice.count, 300)
 end
 
@@ -285,6 +432,59 @@ function T.a_search_starts_at_its_start_and_back_one_is_where_one_was()
 	eq(shown(t, 1).key, p.shown:key_at(1))
 	t:key("a", "ctrl") t:key("backspace")
 	eq(p.shown:count(), 300) eq(shown(t, 1).key, key)
+end
+
+-- The same view in another form: everything goes along but the looks.
+function T.as_tiles_it_is_the_same_view()
+	local t, p = start(1000)
+	t:type("r") t:wheel(300, 300, 900)
+	hit(t, shown(t, 3)) hit(t, shown(t, 5), { shift = true })
+	local first, active, count = shown(t, 3).key, p.choice.active, p.shown:count()
+	local place = t.ui.hub.by_path[list(t).path]
+	local at = place and place.seen and place.seen.at.key
+	t:press("button", "Tiles")
+	eq(p.search.editor.text, "r") eq(p.shown:count(), count) eq(p.choice.count, 3) eq(p.choice.active, active)
+	eq(p.kept:place(list(t).path).key, at, "it stands at the same song")
+	assert(item(t, first), "which is seen") eq(t:find("button", "Undo"), nil, "this look has no such button")
+	-- The keys go by its arrangement.
+	hit(t, shown(t, 1)) t:key("right") eq(p.choice.active, shown(t, 2).key)
+	t:key("down") eq(item(t, p.choice.active or "") and p.shown:index_of(p.choice.active or ""), p.shown:index_of(shown(t, 2).key) + 3)
+	t:key("delete") eq(p.shown:count(), count - 1) t:key("z", "ctrl") eq(p.shown:count(), count)
+	t:press("button", "List") eq(p.choice.count, 1) assert(item(t, p.choice.active or ""))
+end
+
+function T.a_half_typed_title_goes_along_to_the_other_look()
+	local t, p = start(300)
+	local id = shown(t, 4).key
+	hit(t, shown(t, 4)) t:key("f2") t:type("Half")
+	-- As with a key that switches, so that the field keeps the focus.
+	local view = (p.windows[1] or error("no window", 0)).view
+	view:show_as("tiles") t:settle()
+	t:type(" way") t:key("z", "ctrl") t:key("z", "ctrl shift") view:show_as("list") t:settle()
+	t:type("!") t:key("enter")
+	eq(title(p, id), "Half way!") eq(t.ui.hub.focus, list(t).path)
+end
+
+-- A second window begins anew, shows the same songs, and is there again after a restart.
+function T.a_second_window()
+	local t, p = start(300)
+	t:type("winter") hit(t, shown(t, 2)) t:press("button", "Tiles") t:press("button", "New window")
+	local second = p.trials[2] or error("there is no second one", 0)
+	eq(second:need("textbox", "Search").el.kind == "text", true)
+	eq((p.windows[2] or p.windows[1] or error("", 0)).view.choice.count, 0, "nothing is chosen there")
+	eq(#list(second).nodes > 0 and list(second).el.is ~= nil, true)
+	local id = shown(second, 1).key
+	hit(second, shown(second, 1)) second:key("f2") second:type("Winter in both") second:key("enter")
+	t:settle() assert(item(t, id), "the first one shows it too") eq(p.choice.count, 1, "and keeps what is chosen")
+	second:key("z", "ctrl") t:settle() eq(item(t, id), nil)
+
+	local t2, p2 = start(300, support.through_text(p.out()))
+	eq(#p2.trials, 2) eq(p2.search.editor.text, "winter") eq(t2:find("button", "Undo"), nil, "the first is tiles")
+	local other = p2.trials[2]
+	assert(other and other:find("button", "Undo"))
+	local closing = p2.windows[2]
+	if closing then closing.closed() end
+	eq(#p2.out().windows, 1) eq(p2.out().ui.choices["2/songs"], nil, "and nothing of it is kept")
 end
 
 local KEYS = { "down", "up", "page_down", "page_up", "home", "end", "f2", "enter", "escape", "backspace", "tab", "delete", "space" }
@@ -316,7 +516,7 @@ local function use_at_random(scale, rtl, seed)
 			for _ = 1, 40 do p.songs:rename(id(), id() .. "x") end
 		else
 			local saved = support.through_text(p.out())
-			eq(#saved.songs.done, #p.out().songs.done)
+			eq(#saved.history.done, #p.out().history.done)
 			p.search.editor:set_text("") p.search:touched()
 		end
 		t:settle()

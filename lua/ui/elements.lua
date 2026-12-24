@@ -1,9 +1,9 @@
 -- What a UI is described with: plain data. Four kinds of elements, and parts, which stand for an element that is made when
 -- it is needed. docs/ui.md says why these.
+local bars = require("ui.bar")
 local display = require("draw.list")
 local editor = require("text.editor")
 local field = require("ui.field")
-local here = require("ui.here")
 local layouts = require("text.layout")
 local place = require("ui.place")
 
@@ -19,13 +19,23 @@ local M = {}
 -- Where, in the element's own coordinates; device: "mouse", "touch" or "pen".
 --: Press = { x = Number, y = Number, w = Number, h = Number, count = Number, shift = Boolean, ctrl = Boolean, device = String }
 
+-- A pointer that was put down on an element and is held. start: it was put down just now. x, y: also outside of it.
+--: Drag = { x = Number, y = Number, w = Number, h = Number, start = Boolean, device = String }
+
+-- What is chosen in a view, for those who can't see it. many: any number can be. keys(): in the order of the view.
+--: Chosen = { many = Boolean, keys = Function({}, { List(String) }), choose = Function({ List(String) }, {}) }
+
 -- What an element is for the person, and what it takes. It says nothing of looks.
---   role: ARIA's names. checked: "true", "false" or "mixed". active: the key of the item that stands for the focus inside;
+--   role: ARIA's names. checked: "true", "false" or "mixed". choice: of the items
+--   inside. expanded: whether what it opens is open; popup: the role of that. modal: nothing else can be
+--   used while it is there. active: the key of the item that stands for the focus inside;
 --   it is brought into view when active or asked is another.
 --   focusable: Tab stops here. asks: it wants the focus, now. stays: a press leaves the focus where it is, for controls
---   that act on what has it. key(e): whether it took the key. copy(cut): the text to copy, or nil. undo: what undo means
---   in here. focused(got, by_key): the focus came or went, and whether by Tab.
---: Is = { role = String, name = Optional(String), value = Optional(String), selected = Optional(Boolean), checked = Optional(String), disabled = Optional(Boolean), active = Optional(String), asked = Optional(Number), focusable = Optional(Boolean), asks = Optional(Boolean), stays = Optional(Boolean), press = Optional(Function({ Press }, {})), key = Optional(Function({ Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), edit = Optional(field.Field), undo = Optional(here.Undo), focused = Optional(Function({ Boolean, Boolean }, {})) }
+--   that act on what has it. key(e): whether it took the key. copy(cut): the text to copy, or nil. context: a menu was asked for, by the right button, the
+--   menu key or Shift+F10. entered(): the pointer moved over it. drag: instead of
+--   press. bar: a wheel over it scrolls the view of that bar. focused(got, by_key): the focus came or went, and whether by
+--   Tab.
+--: Is = { role = String, name = Optional(String), value = Optional(String), selected = Optional(Boolean), checked = Optional(String), disabled = Optional(Boolean), choice = Optional(Chosen), expanded = Optional(Boolean), popup = Optional(String), modal = Optional(Boolean), active = Optional(String), asked = Optional(Number), focusable = Optional(Boolean), asks = Optional(Boolean), stays = Optional(Boolean), press = Optional(Function({ Press }, {})), context = Optional(Function({ Press }, {})), entered = Optional(Function({}, {})), drag = Optional(Function({ Drag }, {})), bar = Optional(bars.Bar), key = Optional(Function({ Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), edit = Optional(field.Field), focused = Optional(Function({ Boolean, Boolean }, {})) }
 
 -- An arrangement asks its children how wide they'd be, gives each a room, and puts them somewhere.
 --: Room = { w = Number, h = Optional(Number), rtl = Boolean }
@@ -35,28 +45,43 @@ local M = {}
 --: Arrange = { widths = Function({ Items }, { Number, Number }), place = Function({ Items, Room }, { Number, Number }) }
 
 -- What a view shows: things in an order, by key.
+--   key_at(index): nil if there is one but it isn't here yet. Being asked is the time to get it; when it is here, the source
+--   changes in what count or key_at reads.
 --   index_of(key) -> index, there: if it isn't there, the index of the one that took its place, which can be one more than
 --   there are. name(key): what typing finds it by, without making its element.
 --: Source = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Number, Boolean }), name = Function({ String }, { String }) }
 
 -- fill(items, room, index, offset): places the items that are seen, and gives the first of them and its offset.
--- by(key, room, seen): for Key; seen: how many are.
---: Fill = { fill = Function({ Items, Room, Number, Number }, { Number, Number }), by = Function({ String, Room, Number }, { Optional(Number) }) }
+-- by(key, room, seen, index, count): for Key; seen: how many are; index: of the active item, 0 for none.
+--: Fill = { fill = Function({ Items, Room, Number, Number }, { Number, Number }), by = Function({ String, Room, Number, Number, Number }, { Optional(Number) }) }
 
--- What the nearest element around a drawing that has an `is` is at the moment. by_key: it got the focus by Tab.
+-- What the nearest element around a drawing that has an `is` is at the moment. focused: also the active item
+-- of a view that has the focus. by_key: it got the focus by Tab.
 --: Status = { focused = Boolean, by_key = Boolean, hovered = Boolean, pressed = Boolean }
+
+--: Box = { x = Number, y = Number, w = Number, h = Number }
+-- For a group that is drawn above everything else, and takes no room where it is described: a menu is described in its
+-- button, and so has its focus, keys and place in the order from there. The arrangement around it doesn't count it.
+--   put(child, around, room): measures it and puts it at a place in the UI. around: the box there of the nearest around it
+--   that has an `is`. room: the UI's.
+--   away(): something outside of it was pressed; whether what lies there gets the press.
+--   With away, or if it is modal, nobody outside of it gets anything from the pointer, and Tab stays inside. Keys that nobody
+--   inside takes never go on to what is around it.
+--: Above = { put = Function({ Child, Box, Room }, {}), away = Optional(Function({}, { Boolean })) }
 
 -- key: who it is among its siblings; its scroll position and focus are kept under that. Without one, its place among them
 -- counts for the moment, and nothing is kept.
--- editor: shows its text, selection and caret, on one line; stamp: another number if anything in it is different.
+-- editor: shows its text, selection and caret, on one line, or broken into lines if it is of several, for which a view
+-- goes around it (arrange.whole); stamp: another number if anything in it is different.
 --: Text = { kind = "text", key = Optional(String), is = Optional(Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), selection = Optional(Number), caret = Optional(Number) }
 -- draw(list, w, h, args, status): called again only if draw, args, the size or status differ. So it must not be a function
 -- that is made in the part. w, h: 0 for as large as there is room.
 --: Draw = Function({ display.DisplayList, Number, Number, List(Number), Status }, {})
 --: Drawing = { kind = "drawing", key = Optional(String), is = Optional(Is), draw = Draw, args = List(Number), w = Number, h = Number }
---: Group = { kind = "group", key = Optional(String), is = Optional(Is), children = List(Element), arrange = Arrange }
--- place: where it stands, from ui.kept, for views that share that; without it, it has one of its own.
---: View = { kind = "view", key = Optional(String), is = Optional(Is), place = Optional(place.Place), source = Source, item = Function({ String }, { Element }), fill = Fill }
+--: Group = { kind = "group", key = Optional(String), is = Optional(Is), children = List(Element), arrange = Arrange, above = Optional(Above) }
+-- place: where it stands, from ui.kept, for views that share that; without it, it has one of its own. bar: told what is
+-- seen of the whole. waiting(index): what stands for an item that isn't here yet, for sources that have such.
+--: View = { kind = "view", key = Optional(String), is = Optional(Is), place = Optional(place.Place), bar = Optional(bars.Bar), waiting = Optional(Function({ String }, { Element })), source = Source, item = Function({ String }, { Element }), fill = Fill }
 -- make(given): called again only if it is another function, given differs, or something that it read has changed.
 --: Part = { kind = "part", key = Optional(String), is = Optional(Is), make = Function({ String }, { Element }), given = String }
 --: Element = OneOf(Text, Drawing, Group, View, Part)

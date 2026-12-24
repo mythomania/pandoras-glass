@@ -5,11 +5,11 @@
 --   trial.new(options) -> trial; what each does is settled when it returns.
 --   trial:press(role, name, how), trial:double(role, name): presses the middle of the element of this role and name
 --   trial:press_at(x, y, how), trial:key(key, mods), trial:type(text), trial:wheel(x, y, dy)
+--   trial:drag(x, y, to_x, to_y): with the mouse, in one move
 --   trial:find(role, name) -> node, or nil; trial:need(role, name) -> node, or an error that says what there is
 --   trial:settle(): after anything that was done past the trial
 --   trial.now: the clock (ms), which only the test moves. trial.clipboard, trial.primary: what was copied
 local elements = require("ui.elements")
-local here = require("ui.here")
 local images = require("text.glyphs")
 local inputs = require("ui.input")
 local keeping = require("ui.kept")
@@ -21,7 +21,7 @@ local M = {}
 
 -- clock: as the program needs one before there is a trial: { now }, which now_ms of the program reads.
 --: Clock = { now = Number }
---: Options = { person = elements.Person, glyphs = images.M, memory = memory.Memory, kept = keeping.Kept, here = Optional(here.Here), root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Optional(Number), clock = Clock }
+--: Options = { person = elements.Person, glyphs = images.M, memory = memory.Memory, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Optional(Number), clock = Clock }
 --: How = { shift = Optional(Boolean), ctrl = Optional(Boolean), touch = Optional(Boolean) }
 
 local Trial = {}
@@ -30,7 +30,7 @@ Trial.__index = Trial
 function M.new(o)
 	--: is(o, Options)
 	local scale, clock = o.scale or 1, o.clock
-	local ui = tree.new({ person = o.person, glyphs = o.glyphs, kept = o.kept, here = o.here, root = o.root, w = o.w, h = o.h,
+	local ui = tree.new({ person = o.person, glyphs = o.glyphs, kept = o.kept, root = o.root, w = o.w, h = o.h,
 		scale = scale })
 	ui:resize(o.w, o.h, scale)
 	local copied = { clipboard = "", primary = "" }
@@ -98,6 +98,22 @@ function Trial:press_at(x, y, how)
 	self.input:down(x, y, "left", with)
 	self:settle()
 	self.input:up(x, y)
+	self:settle()
+end
+
+function Trial:drag(x, y, to_x, to_y)
+	--: is(x, Number)
+	--: is(y, Number)
+	--: is(to_x, Number)
+	--: is(to_y, Number)
+	self.clock.now = self.clock.now + 1000
+	local how = { device = "mouse", shift = false, ctrl = false }
+	--: is(how, inputs.How)
+	self.input:down(x, y, "left", how)
+	self:settle()
+	self.input:move(to_x, to_y)
+	self:settle()
+	self.input:up(to_x, to_y)
 	self:settle()
 end
 

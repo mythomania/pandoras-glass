@@ -11,15 +11,18 @@
 -- Showing the same in another form: give the other UI the same names. It has what is chosen and where one was.
 -- A second view of the same: kept:under("second"), which starts fresh. Which one is meant, only the program knows.
 local choices = require("ui.choice")
+local editor = require("text.editor")
 local fields = require("ui.field")
 local spots = require("ui.place")
 
 local M = {}
 
---: Saved = { choices = Map(String, choices.Saved), places = Map(String, spots.At), fields = Map(String, fields.Saved), focus = Map(String, String) }
+-- The element that has the focus, by its path; by_key: it came there by Tab, so that is shown.
+--: Focus = { path = String, by_key = Boolean }
+--: Saved = { choices = Map(String, choices.Saved), places = Map(String, spots.At), fields = Map(String, editor.Saved), focus = Map(String, Focus) }
 
 -- saved: what nobody has asked for yet since the start.
---: Store = { saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, String) }
+--: Store = { saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus) }
 
 local Kept = {}
 Kept.__index = Kept
@@ -28,8 +31,8 @@ local function empty()
 	local by_choice, by_place, by_field, by_focus = {}, {}, {}, {}
 	--: is(by_choice, Map(String, choices.Saved))
 	--: is(by_place, Map(String, spots.At))
-	--: is(by_field, Map(String, fields.Saved))
-	--: is(by_focus, Map(String, String))
+	--: is(by_field, Map(String, editor.Saved))
+	--: is(by_focus, Map(String, Focus))
 	local saved = { choices = by_choice, places = by_place, fields = by_field, focus = by_focus }
 	--: is(saved, Saved)
 	return saved
@@ -41,7 +44,7 @@ function M.new(saved)
 	--: is(by_choice, Map(String, choices.Choice))
 	--: is(by_place, Map(String, spots.Place))
 	--: is(by_field, Map(String, fields.Field))
-	--: is(by_focus, Map(String, String))
+	--: is(by_focus, Map(String, Focus))
 	if saved then
 		for name, value in pairs(saved.choices) do waiting.choices[name] = value end
 		for name, value in pairs(saved.places) do waiting.places[name] = value end
@@ -90,7 +93,8 @@ function Kept:let_go(name)
 	if place and place:at_start() then self.store.places[name] = nil end
 end
 
--- options count only when it is made; its text only if there is none kept.
+-- options.text counts only if there is none kept. Whoever asks last says its style and who hears of changes, so a field
+-- goes on in another form of the same UI.
 function Kept:field(name, options)
 	--: is(name, String)
 	--: is(options, fields.Options)
@@ -100,16 +104,21 @@ function Kept:field(name, options)
 	if not field then
 		field = fields.new(options, store.saved.fields[name])
 		store.fields[name], store.saved.fields[name] = field, nil
+	else
+		field:adopt(options)
 	end
 	return field
 end
 
--- The path of the element that has the focus.
+-- Who has the focus, or nil.
 function Kept:focus() return self.store.focus[self.inside] end
 
-function Kept:set_focus(path)
+function Kept:set_focus(path, by_key)
 	--: is(path, Optional(String))
-	self.store.focus[self.inside] = path
+	--: is(by_key, Boolean)
+	local focus = path and { path = path, by_key = by_key } or nil
+	--: is(focus, Optional(Focus))
+	self.store.focus[self.inside] = focus
 end
 
 local function forget_in(map, name)
@@ -147,7 +156,7 @@ function Kept:out()
 		if not place:at_start() then out.places[name] = place:out() end
 	end
 	for name, field in pairs(store.fields) do out.fields[name] = field:out() end
-	for name, path in pairs(store.focus) do out.focus[name] = path end
+	for name, focus in pairs(store.focus) do out.focus[name] = { path = focus.path, by_key = focus.by_key } end
 	return out
 end
 

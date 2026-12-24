@@ -6,7 +6,7 @@ local root = outside.root
 
 local M = { root = root, clock = outside.clock, collectgarbage = outside.collectgarbage, jit_flush = outside.jit_flush, sandbox = outside.sandbox,
 	bytecode = outside.bytecode, library = outside.library, library_files = outside.library_files,
-	read = outside.read, remove = outside.remove, example = outside.example }
+	read = outside.read, remove = outside.remove, example = outside.example, look = outside.example }
 
 M.architecture = outside.architecture
 M.HARFBUZZ = root .. "/native/linux-" .. outside.architecture .. "/libharfbuzz.so"
@@ -51,6 +51,11 @@ function M.connections(log)
 		return sockets.socket(assert(one)), sockets.socket(other)
 	end
 	return sockets, descriptors, pair
+end
+
+function M.socket_pair()
+	local _, _, pair = M.connections(error)
+	return pair()
 end
 
 function M.is_close_on_exec(fd) return c.fcntl_F_GETFD(fd) == c.FD_CLOEXEC end

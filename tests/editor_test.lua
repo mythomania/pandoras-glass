@@ -206,4 +206,20 @@ function T.a_long_selection_costs_the_lines_shown()
 	eq(#shown.selection, 40, "each line's words and its break")
 end
 
+-- What it gives out is all there is to it, and is its own.
+function T.out_and_back()
+	local now = 0
+	local style = support.style(20)
+	local ed = editor.new({ text = "one", style = style, now_ms = function() return now end })
+	ed:type(" two") now = 5000 ed:type(" three") ed:undo() ed:move_left(true)
+	local saved = ed:out()
+	ed:type("X") ed:undo() ed:undo()
+	local other = editor.new({ text = "not this", style = style, now_ms = function() return 0 end, saved = saved })
+	eq(other.text, "one two") eq(other:selected_text(), "o")
+	other:redo() eq(other.text, "one two three")
+	other:type("!") other:undo() eq(other.text, "one two three", "not joined to typing before")
+	other:undo() other:undo() eq(other.text, "one")
+	eq(editor.new({ style = style, password = true, now_ms = function() return 0 end }):out(), nil)
+end
+
 return T

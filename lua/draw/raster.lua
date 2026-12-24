@@ -27,7 +27,9 @@ local M = {}
 -- functions.
 function M.new(new, w, h)
 	--: is(new, memory.Memory)
-	return { px = new.UInt32s(w * h), w = w, h = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w) }
+	local s = { px = new.UInt32s(w * h), w = w, h = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w) }
+	--: is(s, Surface)
+	return s
 end
 
 -- Sets the clip to the intersection of the surface and the rectangle

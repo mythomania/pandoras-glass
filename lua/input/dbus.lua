@@ -1,8 +1,8 @@
 -- A D-Bus client on a Unix socket, spoken to over the wire protocol
 -- directly ("D-Bus Specification", freedesktop.org): SASL EXTERNAL
 -- authentication, little-endian marshaling of the basic and container
--- types, method calls answered through callbacks, and signals. No file
--- descriptor passing.
+-- types, method calls answered through callbacks, answering those of others,
+-- and signals both ways. No file descriptor passing.
 --
 --   dbus(opts) -> { connect(address, timeout_ms) -> connection, or nil and
 --     why }; address: a bus address list ("unix:path=..." or
@@ -31,6 +31,11 @@ local floor = math.floor
 --: Match = { sender = Optional(String), path = Optional(String), interface = Optional(String), member = Optional(String), args = Optional(List(String)) }
 --: Listener = Function({ List(value.Value) }, {})
 --: Subscription = { match = Match, fn = Listener }
+-- What somebody else calls, and what is answered; error: the name of what
+-- went wrong, which body then explains.
+--: Call = { path = String, interface = Optional(String), member = String, body = List(value.Value), sender = Optional(String) }
+--: Answer = { signature = String, body = List(value.Value), error = Optional(String) }
+--: Server = Function({ Call }, { Answer })
 
 local Conn = {}
 Conn.__index = Conn
@@ -278,13 +283,16 @@ function Reader:values(sig)
 	return out
 end
 
--- body: what comes with it. The rest of its header, each where it has it.
---: Message = { kind = Number, body = List(value.Value), path = Optional(String), interface = Optional(String), member = Optional(String), error = Optional(String), serial = Optional(Number), sender = Optional(String) }
+-- body: what comes with it. id: its own serial, serial: that of the call
+-- which it answers. silent: no answer is wanted. The rest of its header, each where it has it.
+--: Message = { kind = Number, body = List(value.Value), path = Optional(String), interface = Optional(String), member = Optional(String), error = Optional(String), id = Number, silent = Boolean, serial = Optional(Number), sender = Optional(String) }
 
 local function read_message(memory, message)
 	local r = reader(memory, message, 1)
 	local kind = r:integer(1)
-	r.pos = 12
+	local silent = r:integer(1) % 2 == NO_REPLY_EXPECTED
+	r.pos = 8
+	local id = r:integer(4)
 	local fields = {}
 	--: is(fields, Map(Number, value.Value))
 	local stop = r:array("(yv)")
@@ -295,7 +303,7 @@ local function read_message(memory, message)
 	end
 	r:align(8)
 	local sig = value.as_text(fields[SIGNATURE])
-	return { kind = kind, body = r:values(sig or ""), path = value.as_text(fields[PATH]),
+	return { kind = kind, id = id, silent = silent, body = r:values(sig or ""), path = value.as_text(fields[PATH]),
 		interface = value.as_text(fields[INTERFACE]), member = value.as_text(fields[MEMBER]),
 		error = value.as_text(fields[ERROR_NAME]), serial = value.as_number(fields[REPLY_SERIAL]),
 		sender = value.as_text(fields[SENDER]) }
@@ -326,10 +334,12 @@ local function authenticate(opts, socket, timeout_ms)
 	--: is(waiting, Map(Number, Function({ Reply }, {})))
 	--: is(subscriptions, List(Subscription))
 	local conn = setmetatable({ opts = opts, socket = socket, input = "", serial = 0, waiting = waiting,
-		subscriptions = subscriptions, dead = nil }, Conn)
+		subscriptions = subscriptions, name = "", server = nil, dead = nil }, Conn)
 	local hello = { answered = false, named = false }
 	conn:call(BUS, BUS_PATH, BUS, "Hello", "", {}, function(reply)
-		hello.answered, hello.named = true, reply.ok and value.as_text(reply.body[1]) ~= nil
+		local name = reply.ok and value.as_text(reply.body[1]) or nil
+		conn.name = name or ""
+		hello.answered, hello.named = true, name ~= nil
 	end)
 	conn:pump_until(function() return hello.answered end, timeout_ms)
 	if not hello.named then return nil, "the bus did not answer Hello" end
@@ -367,38 +377,88 @@ local function connect(opts, address, timeout_ms)
 	return nil, #errors > 0 and table.concat(errors, "; ") or "empty bus address"
 end
 
+-- fields: of the header, by their codes.
+local function send(self, kind, flags, fields, sig, args)
+	--: is(self, Conn)
+	--: is(fields, Map(Number, String))
+	--: is(sig, String)
+	--: is(args, List(value.Value))
+	self.serial = self.serial + 1
+	local memory = self.opts.memory
+	local body = writer(memory, 0)
+	body:values(sig, args)
+	local list = {}
+	--: is(list, List(value.Value))
+	local function field(code, t)
+		--: is(t, String)
+		local text = fields[code]
+		if text then list[#list + 1] = value.items({ value.number(code), value.variant(t, value.text(text)) }) end
+	end
+	field(PATH, "o")
+	field(INTERFACE, "s")
+	field(MEMBER, "s")
+	field(ERROR_NAME, "s")
+	field(DESTINATION, "s")
+	local answered = tonumber(fields[REPLY_SERIAL])
+	if answered then list[#list + 1] = value.items({ value.number(REPLY_SERIAL), value.variant("u", value.number(answered)) }) end
+	if sig ~= "" then list[#list + 1] = value.items({ value.number(SIGNATURE), value.variant("g", value.text(sig)) }) end
+	local head = writer(memory, 0)
+	head:integer(LITTLE_ENDIAN, 1)
+	head:integer(kind, 1)
+	head:integer(flags, 1)
+	head:integer(1, 1) -- the version of the protocol
+	head:integer(body.n, 4)
+	head:integer(self.serial, 4)
+	head:value("a(yv)", value.items(list))
+	head:align(8)
+	local ok, err = self.socket:send(head:string() .. body:string())
+	if not ok then self.dead = err end
+end
+
 -- Calls a method; on_reply({ ok, body, error }) runs when the answer
 -- arrives. Without on_reply no answer is asked for.
 function Conn:call(dest, path, iface, member, sig, args, on_reply)
 	--: is(sig, String)
 	--: is(args, List(value.Value))
 	--: is(on_reply, Optional(Function({ Reply }, {})))
-	self.serial = self.serial + 1
-	local memory = self.opts.memory
-	local body = writer(memory, 0)
-	body:values(sig, args)
-	local fields = {}
-	--: is(fields, List(value.Value))
-	local function field(code, t, text)
-		fields[#fields + 1] = value.items({ value.number(code), value.variant(t, value.text(text)) })
+	self.waiting[self.serial + 1] = on_reply
+	send(self, METHOD_CALL, on_reply and 0 or NO_REPLY_EXPECTED,
+		{ [PATH] = path, [INTERFACE] = iface, [MEMBER] = member, [DESTINATION] = dest }, sig, args)
+end
+
+-- Tells everybody who listens for it.
+function Conn:signal(path, iface, member, sig, args)
+	--: is(sig, String)
+	--: is(args, List(value.Value))
+	send(self, SIGNAL, NO_REPLY_EXPECTED, { [PATH] = path, [INTERFACE] = iface, [MEMBER] = member }, sig, args)
+end
+
+-- server(call) answers what others call from now on. If it fails, they are
+-- told so.
+function Conn:serve(server)
+	--: is(server, Server)
+	self.server = server
+end
+
+local function answer(self, message)
+	--: is(self, Conn)
+	--: is(message, Message)
+	local server, sender = self.server, message.sender
+	local call = { path = message.path or "", interface = message.interface, member = message.member or "", body = message.body,
+		sender = sender }
+	--: is(call, Call)
+	local said, why = nil, "nothing is served here"
+	if server then said, why = attempt(function() return server(call) end) end
+	if message.silent or not sender then return end
+	local fields = { [DESTINATION] = sender, [REPLY_SERIAL] = tostring(message.id) }
+	--: is(fields, Map(Number, String))
+	if not said then
+		fields[ERROR_NAME] = BUS .. (server and ".Error.Failed" or ".Error.UnknownObject")
+		send(self, ERROR, NO_REPLY_EXPECTED, fields, "s", { value.text(why or "") })
+	else
+		fields[ERROR_NAME] = said.error
+		send(self, said.error and ERROR or METHOD_RETURN, NO_REPLY_EXPECTED, fields, said.signature, said.body)
 	end
-	field(PATH, "o", path)
-	field(INTERFACE, "s", iface)
-	field(MEMBER, "s", member)
-	field(DESTINATION, "s", dest)
-	if sig ~= "" then field(SIGNATURE, "g", sig) end
-	local head = writer(memory, 0)
-	head:integer(LITTLE_ENDIAN, 1)
-	head:integer(METHOD_CALL, 1)
-	head:integer(on_reply and 0 or NO_REPLY_EXPECTED, 1)
-	head:integer(1, 1) -- the version of the protocol
-	head:integer(body.n, 4)
-	head:integer(self.serial, 4)
-	head:value("a(yv)", value.items(fields))
-	head:align(8)
-	self.waiting[self.serial] = on_reply
-	local ok, err = self.socket:send(head:string() .. body:string())
-	if not ok then self.dead = err end
 end
 
 -- Has the bus route the signals that match here (method "AddMatch") or not
@@ -465,6 +525,8 @@ function Conn:dispatch(bytes)
 		local reply = { ok = kind == METHOD_RETURN, body = message.body, error = message.error }
 		--: is(reply, Reply)
 		if fn then fn(reply) end
+	elseif kind == METHOD_CALL then
+		answer(self, message)
 	elseif kind == SIGNAL then
 		for _, sub in ipairs({ unpack(self.subscriptions) }) do
 			if matches(sub.match, message) then sub.fn(message.body) end

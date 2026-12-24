@@ -94,6 +94,12 @@ local function set_all(self, wanted)
 	end
 end
 
+-- Those that are chosen, in no order.
+function Choice:all()
+	self.changes:read("*")
+	return self.keys
+end
+
 -- Chooses these and no others.
 function Choice:choose(chosen)
 	--: is(chosen, List(String))

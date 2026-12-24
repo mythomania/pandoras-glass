@@ -1,13 +1,12 @@
--- Shows a UI in a window: turns the window's events into those of ui.input, and draws when something is different.
+-- Shows UIs in windows: turns a window's events into those of ui.input, and draws when something is different.
 --
---   window.run(system, options): until the person closes the window; -> true, or nil and why there is none
---     system: what linux.system gives. options: as below.
-local arrange = require("ui.arrange")
-local behaviors = require("ui.behaviors")
+--   window.new(system, reader) -> windows; system: what linux.system gives. reader: ui.atspi's, or nil
+--   windows:open(options) -> true, or nil and why there is none; also while they run. options: as below
+--   windows:run(): until the person has closed the last of them
+local atspi = require("ui.atspi")
 local changes = require("things.changes")
 local editor = require("text.editor")
 local elements = require("ui.elements")
-local here = require("ui.here")
 local images = require("text.glyphs")
 local inputs = require("ui.input")
 local keeping = require("ui.kept")
@@ -15,55 +14,24 @@ local text_input = require("window.text_input")
 local tree = require("ui.tree")
 local windows = require("window.window")
 
+
+local ceil, max, min = math.ceil, math.max, math.min
+
 local M = {}
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number) }
 --: System = { now_ms = Function({}, { Number }), glyphs = images.M, open_window = Function({ Wanted }, { Optional(windows.Window), Optional(String) }) }
--- paused(): the person goes to another window, or closes this one: a good time to save. log: told what goes wrong.
---: Options = { title = String, person = elements.Person, kept = keeping.Kept, here = Optional(here.Here), root = Function({ String }, { elements.Element }), paused = Function({}, {}), log = Function({ String }, {}) }
+-- frame(program, close): the program with a title bar, for compositors that draw none. A press on an element there of the
+--   role "title bar" moves the window.
+-- paused(): the person goes to another window: a good time to save. closed(): the window is gone. log: told what goes wrong.
+--: Options = { title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}) }, { elements.Element }), paused = Function({}, {}), closed = Function({}, {}), log = Function({ String }, {}) }
 
 -- How far a wheel step scrolls, logical pixels.
 local STEP = 108
--- How near to its edge a window without borders of the compositor's is resized, and how high its title bar is.
-local EDGE, BAR = 6, 34
+-- How near to its edge a window without borders of the compositor's is resized.
+local EDGE = 6
 local BUTTONS = { "left", "middle", "right" }
 --: is(BUTTONS, List(String))
-
-local function plate(list, w, h, args)
-	list:fill(0, 0, w, h, args[1] or 0)
-end
---: is(plate, elements.Draw)
-
-local function cross(list, w, h, _, status)
-	if status.hovered or status.focused and status.by_key then list:fill(0, 0, w, h, status.pressed and 0xffa9afbb or 0xffc9ced8) end
-	local x, y = w / 2, h / 2
-	list:stroke({ x - 5, y - 5, x + 5, y + 5 }, 1.5, 0xff20242b)
-	list:stroke({ x - 5, y + 5, x + 5, y - 5 }, 1.5, 0xff20242b)
-end
---: is(cross, elements.Draw)
-
-local bar_row, window_column, on_plate = arrange.row(8, { 1 }), arrange.column(0, { 0, 1 }), arrange.behind(0, 0)
-
--- The program below a title bar, for compositors that draw none.
-local function framed(o, close)
-	--: is(o, Options)
-	--: is(close, Function({}, {}))
-	local program = elements.part("program", o.root)
-	program.key = nil
-	local style = o.person.style(14)
-	return { kind = "group", arrange = window_column, children = {
-		{ kind = "group", arrange = on_plate, children = {
-			{ kind = "drawing", draw = plate, args = { 0xffdfe3ea }, w = 0, h = 0 },
-			{ kind = "group", arrange = bar_row, children = {
-				{ kind = "text", text = "   " .. o.title, style = style, color = 0xff20242b },
-				{ kind = "drawing", key = "close window", draw = cross, args = {}, w = BAR + 8, h = BAR,
-					is = behaviors.button({ name = "Close", press = close, stays = true }) },
-			} },
-		} },
-		program,
-	} }
-end
---: is_function(framed, { Options, Function({}, {}) }, { elements.Element })
 
 -- The edge or corner at x, y, or nil.
 local function edge_at(x, y, w, h)
@@ -89,7 +57,19 @@ local function update_of(e)
 	return update
 end
 
-function M.run(system, o)
+-- And the window's own for where text is typed.
+local function field_of(on)
+	--: is(on, editor.Input)
+	local r = on.rect
+	return { text = on.text, cursor = on.cursor, anchor = on.anchor, rect = { x = r.x, y = r.y, w = r.w, h = r.h },
+		multiline = on.multiline, purpose = on.purpose }
+end
+--: is_function(field_of, { editor.Input }, { windows.Field })
+
+-- show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
+--: Shown = { ui = tree.UI, win = windows.Window, show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}) }
+
+local function open_one(system, o)
 	--: is(system, System)
 	--: is(o, Options)
 	local opened, why = system.open_window({ title = o.title, width = 720, height = 640, min_width = 320, min_height = 240 })
@@ -100,10 +80,14 @@ function M.run(system, o)
 	local function root(given)
 		--: is(given, String)
 		frame:read("")
-		if win.csd then return framed(o, close) end
+		if win.csd then
+			local program = elements.part("program", o.root)
+			program.key = nil
+			return o.frame(program, close)
+		end
 		return o.root(given)
 	end
-	local ui = tree.new({ person = o.person, glyphs = system.glyphs, kept = o.kept, here = o.here, root = root,
+	local ui = tree.new({ person = o.person, glyphs = system.glyphs, kept = o.kept, root = root,
 		w = win.w / win.scale, h = win.h / win.scale, scale = win.scale })
 	local input = inputs.new(ui, system.now_ms, {
 		set = function(which, text) win:set_clipboard(which, text) end,
@@ -129,7 +113,9 @@ function M.run(system, o)
 		if win.csd and e.down and name == "left" then
 			local edge = edge_at(x, y, ui.w, ui.h)
 			if edge then return win:begin_resize(edge) end
-			if y < BAR and #input:at(x, y) == 0 then return win:begin_move() end
+			local under = input:at(x, y)[1]
+			local is = under and under.el.is
+			if is and is.role == "title bar" then return win:begin_move() end
 		end
 		if e.down then input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl })
 		elseif name == "left" then input:up(x, y) end
@@ -182,16 +168,71 @@ function M.run(system, o)
 		end
 		for _, message in ipairs(ui:take_errors()) do o.log(message) end
 		local field, x, y = input:field()
-		win:set_text_input(field and field.editor:text_input(x * win.scale, y * win.scale, win.scale) or nil)
+		win:set_text_input(field and field_of(field.editor:text_input(x * win.scale, y * win.scale, win.scale)) or nil)
 	end
-	while open do
-		show()
+	local shown = { ui = ui, win = win, show = show, closed = o.closed,
+		handle = function(events)
+			for _, e in ipairs(events) do handle(e) end
+			return open
+		end,
 		-- What hovering changed is drawn with the next frame, which an event announces.
-		for _, e in ipairs(win:poll(ui.hub.stale and win:ready() and 0 or -1)) do handle(e) end
-	end
-	o.paused()
-	win:close()
-	return true
+		waits = function() return not (ui.hub.stale and win:ready()) end }
+	--: is(shown, Shown)
+	return shown, nil
 end
+--: is_function(open_one, { System, Options }, { Optional(Shown), Optional(String) })
+
+local Windows = {}
+Windows.__index = Windows
+
+function M.new(system, reader)
+	--: is(system, System)
+	--: is(reader, Optional(atspi.Reader))
+	local all = {}
+	--: is(all, List(Shown))
+	return setmetatable({ system = system, reader = reader, all = all }, Windows)
+end
+
+function Windows:open(o)
+	--: is(o, Options)
+	local shown, why = open_one(self.system, o)
+	if not shown then return nil, why end
+	self.all[#self.all + 1] = shown
+	if self.reader then self.reader:add(shown.ui, o.title) end
+	return true, nil
+end
+--: is_function(Windows.open, { Windows, Options }, { Optional(Boolean), Optional(String) })
+
+function Windows:run()
+	while #self.all > 0 do
+		-- What one of them changed, another may show.
+		for _, shown in ipairs(self.all) do shown.show() end
+		if self.reader then self.reader:sync() end
+		-- Waiting for one wakes up for the others too, but not for the times when they have something to do.
+		local wait, now = -1, self.system.now_ms()
+		for _, shown in ipairs(self.all) do
+			local at = shown.win:deadline()
+			if not shown.waits() then wait = 0 elseif at then
+				local left = max(0, ceil(at - now))
+				wait = wait < 0 and left or min(wait, left)
+			end
+		end
+		-- ipairs also comes to those that are opened meanwhile.
+		local left = {}
+		--: is(left, List(Shown))
+		for i, shown in ipairs(self.all) do
+			if shown.handle(shown.win:poll(i == 1 and wait or 0)) then
+				left[#left + 1] = shown
+			else
+				if self.reader then self.reader:remove(shown.ui) end
+				shown.closed()
+				shown.win:close()
+			end
+		end
+		self.all = left
+	end
+end
+
+M.Windows = Windows
 
 return M

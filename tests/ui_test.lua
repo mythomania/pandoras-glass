@@ -1,5 +1,6 @@
 -- The layer (lua/ui/): elements, focus, controls, views and what is kept by name.
 local arrange = require("ui.arrange")
+local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
 local changes = require("things.changes")
 local elements = require("ui.elements")
@@ -77,12 +78,12 @@ end
 local function field_element(key, field, done)
 	--: is(key, String)
 	--: is(field, fields.Field)
-	--: is(done, Optional(Function({ Boolean }, {})))
+	--: is(done, Optional(Function({ String }, {})))
 	return { kind = "text", key = key, text = field.editor.text, style = body, color = INK, editor = field.editor,
 		stamp = field:shown(), selection = 0xff8888ff, caret = 0xffff0000,
-		is = behaviors.edit({ name = key, field = field, undo = behaviors.typing(field), done = done }) }
+		is = behaviors.edit({ name = key, field = field, done = done }) }
 end
---: is_function(field_element, { String, fields.Field, Optional(Function({ Boolean }, {})) }, { elements.Element })
+--: is_function(field_element, { String, fields.Field, Optional(Function({ String }, {})) }, { elements.Element })
 
 local function zero() return 0 end
 
@@ -201,7 +202,6 @@ function T.a_text_field()
 	t:key("left", "ctrl shift") t:key("c", "ctrl") eq(t.copied.clipboard, "two")
 	t:key("x", "ctrl") eq(field.editor.text, "one ")
 	t:key("v", "ctrl") t:key("v", "ctrl") eq(field.editor.text, "one twotwo")
-	eq(field:says(), "pasting “two”")
 	t:key("z", "ctrl") eq(field.editor.text, "one two")
 	t:key("z", "ctrl shift") eq(field.editor.text, "one twotwo")
 	t:double("textbox", "f") eq(field.editor:selected_text(), "twotwo", "a word") eq(t.copied.primary, "twotwo")
@@ -251,7 +251,78 @@ function T.a_password_is_kept_from_everybody()
 	local is = t:need("textbox", "f").el.is
 	eq(is and is.value, "")
 	eq(kept:out().fields.f, nil)
-	eq(field:says(), "typing in the password")
+end
+
+-- A text of several lines in a view: the caret stays in sight, keys move by lines, and what isn't seen isn't drawn.
+function T.a_text_of_several_lines()
+	local kept = keeping.new(nil)
+	local field = kept:field("f", { style = body, text = ("a line\n"):rep(5000), multiline = true, now_ms = zero })
+	local source = { count = function() return 1 end, key_at = function() return "text" end,
+		index_of = function() return 1, true end, name = function() return "" end }
+	--: is(source, elements.Source)
+	local bar = bars.new()
+	local function item() return field_element("f", field) end
+	--: is_function(item, { String }, { elements.Element })
+	local view = { kind = "view", key = "v", source = source, item = item, fill = arrange.whole, bar = bar }
+	--: is(view, elements.View)
+	local t = start(function() return view end, kept)
+	t:key("tab")
+	local node = t:need("textbox", "f")
+	eq(bar.to, 1, "the caret is at the end, and seen")
+	assert(node.list and #node.list.ops < 100, "drawn: " .. (node.list and #node.list.ops or 0))
+	t:key("page_up") t:key("page_up")
+	local _, y = field.editor:caret_rect()
+	assert(y and node.sy + y >= 0 and node.sy + y < 400, "it is seen")
+	assert(bar.to < 1)
+	t:wheel(100, 100, -1e6) eq(bar.from, 0, "a wheel leaves the caret behind")
+	t:type("x") assert(bar.from > 0.9, "typing goes back to it")
+	t:key("home", "ctrl") eq(bar.from, 0)
+	t:key("enter") eq(field.editor.text:sub(1, 2), "\na") t:key("up") eq(field.editor.caret, 0)
+	-- Down to the last line, seen all the way.
+	for _ = 1, 40 do
+		t:key("down")
+		_, y = field.editor:caret_rect()
+		assert(y and node.sy + y >= 0 and node.sy + y <= 400 - 16)
+	end
+	-- With less text than room, a press below it still goes to it.
+	field.editor:set_text("short") field:touched() t:settle()
+	t:press_at(100, 390) eq(field.editor.caret, 5)
+end
+
+-- Items that come later: something stands for them, and nothing seen moves when they come.
+function T.items_that_are_not_here_yet()
+	local here, noted, asked = 100, changes.new(), {}
+	--: is(asked, Map(Number, Boolean))
+	local source = { count = function() return 1000 end, key_at = function(i)
+		noted:read("")
+		if i <= here then return "k" .. i end
+		asked[i] = true
+		return nil
+	end, index_of = function(key) return tonumber(key:sub(2)) or 1, true end, name = function(key) return key end }
+	--: is(source, elements.Source)
+	local function item() return { kind = "drawing", draw = box, args = {}, w = 0, h = 40 } end
+	--: is_function(item, { String }, { elements.Element })
+	local function waiting(index) return words("item " .. index .. " is on its way") end
+	--: is_function(waiting, { String }, { elements.Element })
+	local view = { kind = "view", key = "v", source = source, item = item, waiting = waiting, fill = arrange.lines }
+	--: is(view, elements.View)
+	local t = start(function() return view end)
+	eq(next(asked), nil)
+	t:wheel(100, 100, 39 * 100) t:wheel(100, 100, 95)
+	local node = t.ui.hub.by_path["/v"] or error("no view", 0)
+	local seen = node.seen
+	assert(asked[101] and not asked[300], "only what is seen is asked for")
+	local first, y = node.nodes[1], (node.nodes[1] or { y = 0 }).y
+	here = 1000
+	noted:wrote("") t:settle()
+	eq(node.nodes[1], first) eq((node.nodes[1] or { y = 1 }).y, y)
+	for _, child in ipairs(node.nodes) do eq(child.key:sub(1, 1), "k") end
+	-- Where only absent ones are seen, it holds on to the index.
+	here = 100 noted:wrote("") t:settle()
+	t:wheel(100, 100, 4000)
+	local index = seen and seen.first
+	here = 1000 noted:wrote("") t:settle()
+	eq(seen and seen.first, index)
 end
 
 function T.sizes_that_come_later_move_nothing_that_is_seen()
@@ -328,9 +399,10 @@ function T.what_is_chosen_shared_or_not()
 		--: is(in_kept, keeping.Kept)
 		--: is(name, String)
 		local choice = in_kept:choice("songs")
-		local list = lists.new({ name = "List", source = source, choice = choice, open = function() end })
+		local list = lists.new({ name = "List", source = source, choice = choice, now_ms = function() return 0 end,
+			open = function() end })
 		local function row(key)
-			return { kind = "drawing", key = "row", draw = box, args = { choice:has(key) and 1 or 0, list:active(key) and 1 or 0 },
+			return { kind = "drawing", key = "row", draw = box, args = { choice:has(key) and 1 or 0 },
 				w = 0, h = 20, is = list:option(key) }
 		end
 		--: is_function(row, { String }, { elements.Element })
@@ -345,7 +417,9 @@ function T.what_is_chosen_shared_or_not()
 	other:key("tab") other:key("down", "shift") one:settle()
 	eq(choice.count, 2) eq(choice.active, "k4") eq(its_own.count, 0) eq(its_own.active, nil)
 	local saved = keeping.new(kept:out())
-	eq(saved:choice("songs").active, "k4") eq(saved:under("one"):focus(), "/v")
+	eq(saved:choice("songs").active, "k4")
+	local focus, by_key = saved:under("one"):focus(), saved:under("other"):focus()
+	eq(focus and focus.path, "/v") eq(focus and focus.by_key, false) eq(by_key and by_key.by_key, true)
 end
 
 return T

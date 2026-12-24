@@ -1,10 +1,15 @@
 -- What controls do, without what they look like. Each returns what goes in an element's `is`.
+--
+-- Where the keys come from: ARIA Authoring Practices for buttons, checkboxes and lists; for text fields what GTK, Qt and
+-- browsers do alike on Linux.
+local bars = require("ui.bar")
 local editor = require("text.editor")
 local elements = require("ui.elements")
 local field = require("ui.field")
-local here = require("ui.here")
 
 local M = {}
+
+local max, min = math.max, math.min
 
 -- stays: pressing it leaves the focus where it is.
 --: ButtonOptions = { name = String, press = Function({}, {}), disabled = Optional(Boolean), stays = Optional(Boolean) }
@@ -42,6 +47,20 @@ function M.checkbox(o)
 end
 --: is_function(M.checkbox, { CheckboxOptions }, { elements.Is })
 
+-- A dialog that has to be answered before anything else can be used. Its first control gets the focus unless another one
+-- asks for it. close(): Escape.
+--: DialogOptions = { name = String, close = Function({}, {}) }
+
+function M.dialog(o)
+	--: is(o, DialogOptions)
+	return { role = "dialog", name = o.name, modal = true, key = function(e)
+		if e.key ~= "escape" then return false end
+		if not e.again then o.close() end
+		return true
+	end }
+end
+--: is_function(M.dialog, { DialogOptions }, { elements.Is })
+
 --: Move = Function({ editor.Editor, Boolean }, {})
 local PLAIN = {
 	left = function(on, extend) on:move_left(extend) end,
@@ -58,24 +77,47 @@ local WORDS = {
 }
 --: is(WORDS, Map(String, Move))
 
--- A text field of one line. undo: what undo means in it; M.typing for the typing. done(save): Enter and going elsewhere
--- save, Escape doesn't; without it, those keys go to whoever is around the field.
---: FieldOptions = { name = String, field = field.Field, undo = Optional(here.Undo), done = Optional(Function({ Boolean }, {})) }
+-- bar: the one that the view was given. least: how small the thumb gets, as it is drawn (bar.thumb). track(from, before):
+-- the track was pressed beside the thumb. from: where the view would begin with the thumb's middle there; before: whether
+-- that is before the thumb. Desktops differ in what this does, so it is up to the program.
+-- It says whether the pointer holds the thumb by its middle from then on.
+--: BarOptions = { name = String, bar = bars.Bar, least = Number, track = Function({ Number, Boolean }, { Boolean }) }
 
--- Undo is about what was typed in this field.
-function M.typing(of)
-	--: is(of, field.Field)
-	of:shown()
-	local back, forth = of:says()
-	return { back = back, forth = forth, run = function(redo) of:undo(redo) end }
+function M.scroll_bar(o)
+	--: is(o, BarOptions)
+	local bar = o.bar
+	return {
+		role = "scrollbar", name = o.name, bar = bar, stays = true,
+		drag = function(d)
+			local from, to = bar.from, bar.to
+			local seen = to - from
+			if seen >= 1 then return end
+			local start, size = bars.thumb(from, to, d.h, o.least)
+			local free = max(1e-9, d.h - size)
+			if d.start then
+				bar.held = nil
+				if d.y >= start and d.y < start + size then bar.held = d.y - start
+				elseif o.track(max(0, min((d.y - size / 2) / free, 1)) * (1 - seen), d.y < start) then bar.held = size / 2 end
+			else
+				local held = bar.held
+				if held then bar:go(max(0, min((d.y - held) / free, 1)) * (1 - seen)) end
+			end
+		end,
+	}
 end
---: is_function(M.typing, { field.Field }, { here.Undo })
+--: is_function(M.scroll_bar, { BarOptions }, { elements.Is })
+
+-- A text field, of one line or several, as its editor is. done(how): "enter" (only of one line), "escape", or "left" when the focus goes elsewhere; only the first of them.
+-- Without it, those keys go to whoever is around the field.
+--: FieldOptions = { name = String, field = field.Field, done = Optional(Function({ String }, {})) }
 
 local function edit_key(on, e)
 	--: is(on, editor.Editor)
 	--: is(e, elements.Key)
 	local move = (e.ctrl and WORDS or PLAIN)[e.key or ""]
 	if move then move(on, e.shift)
+	elseif e.by and on.multiline and not e.ctrl then on:move_lines(e.by, e.shift)
+	elseif e.key == "enter" and on.multiline and not e.ctrl then on:type("\n")
 	elseif e.key == "backspace" then on:delete(-1, e.ctrl and "word" or "char")
 	elseif e.key == "delete" then on:delete(1, e.ctrl and "word" or "char")
 	elseif e.ctrl and e.key == "a" then on:select_all()
@@ -91,27 +133,28 @@ function M.edit(o)
 	local of, done = o.field, o.done
 	local on, over = of.editor, false
 	of:shown()
-	local function finish(save)
-		--: is(save, Boolean)
+	local function finish(how)
+		--: is(how, String)
 		if done and not over then
 			over = true
-			done(save)
+			done(how)
 		end
 	end
 	return {
 		role = "textbox", name = o.name, value = on.password and "" or on.text, focusable = true, edit = of, asks = of.asks,
-		undo = o.undo,
 		focused = function(got)
 			of.asks = false
 			if not got then
 				on:drop_preedit()
-				finish(true)
+				finish("left")
 			end
 			of:touched()
 		end,
 		key = function(e)
-			if done and e.key == "enter" and not e.again then finish(true)
-			elseif done and e.key == "escape" then finish(false)
+			if done and e.key == "enter" and not on.multiline and not e.again then finish("enter")
+			elseif done and e.key == "escape" then finish("escape")
+			elseif e.ctrl and not e.alt and not e.super and (e.key == "z" or e.key == "y") then
+				if e.shift or e.key == "y" then on:redo() else on:undo() end
 			elseif not edit_key(on, e) then return false end
 			of:touched()
 			return true

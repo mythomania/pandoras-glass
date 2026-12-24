@@ -1,4 +1,5 @@
 -- A UI in a window (ui.window), on the tests' own compositor, which draws no title bar.
+local arrange = require("ui.arrange")
 local behaviors = require("ui.behaviors")
 local elements = require("ui.elements")
 local images = require("text.glyphs")
@@ -23,6 +24,23 @@ local function box(list, w, h) list:fill(0, 0, w, h, 0xff336699) end
 --: is(box, elements.Draw)
 
 local T = {}
+
+local function plain(list, w, h) list:fill(0, 0, w, h, 0xffdddddd) end
+--: is(plain, elements.Draw)
+
+-- 34 px high, with a button at its end.
+local down, across = arrange.column(0, { 0, 1 }), arrange.row(0, { 1 })
+local function frame(program, close)
+	return { kind = "group", arrange = down, children = {
+		{ kind = "group", arrange = across, is = { role = "title bar" }, children = {
+			{ kind = "drawing", draw = plain, args = {}, w = 0, h = 34 },
+			{ kind = "drawing", key = "close", draw = box, args = {}, w = 34, h = 34,
+				is = behaviors.button({ name = "Close", press = close, stays = true }) },
+		} },
+		program,
+	} }
+end
+--: is_function(frame, { elements.Element, Function({}, {}) }, { elements.Element })
 
 function T.a_title_bar_where_the_compositor_draws_none()
 	local comp = support.compositor.new({ globals = { wl_seat = 8 } })
@@ -75,10 +93,12 @@ function T.a_title_bar_where_the_compositor_draws_none()
 	local system = { now_ms = function() return comp.now end, glyphs = support.glyphs(),
 		open_window = function() return comp:open({ width = 300, height = 200 }) end }
 	--: is(system, shows.System)
-	local ok = shows.run(system, { title = "Test", person = persons.new(support.style(16).fonts, 1, false),
-		kept = keeping.new(nil), root = function() return button end, paused = function() paused = paused + 1 end,
-		log = function(message) error(message, 0) end })
-	assert(ok and pressed == 1 and paused == 1 and at == #steps)
+	local shown, closed = shows.new(system), 0
+	local ok = shown:open({ title = "Test", person = persons.new(support.style(16).fonts, 1, false), kept = keeping.new(nil),
+		root = function() return button end, frame = frame, paused = function() paused = paused + 1 end,
+		closed = function() closed = closed + 1 end, log = function(message) error(message, 0) end })
+	shown:run()
+	assert(ok and pressed == 1 and paused == 0 and closed == 1 and at == #steps)
 end
 
 return T

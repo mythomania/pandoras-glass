@@ -19,11 +19,15 @@
 --     glyphs: text.glyphs, for draw.list's replay
 --     decode_png(data) -> a surface (draw.raster), or nil and why (draw.png)
 --     open_window(opts) -> window.window, or nil and why; opts: { title,
---       width, height, min_width, min_height } (logical pixels)
+--       width, height, min_width, min_height } (logical pixels). What
+--       arrives for one window ends the wait of another's poll
+--     accessibility_bus() -> a connection (input.dbus) to the bus of screen
+--       readers, for the caller to close; nil if there is none
 local c_harfbuzz = require("c.harfbuzz")
 local compose_files = require("input.compose_files")
 local cursor_theme = require("window.cursor_theme")
 local dbus = require("input.dbus")
+local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
 local font_file = require("text.font_file")
@@ -114,6 +118,31 @@ return function(opts)
 
 	local function read_file(p) return (file.read_file(p)) end
 
+	local bus = dbus({ connect = socket.connect, watch = function(fd, handler) socket.watch(fd, handler) end,
+		uid = process.uid(), now_ms = process.now_ms, memory = memory })
+	local function connect_bus(address)
+		--: is(address, Optional(String))
+		return address and (bus.connect(address, BUS_MS))
+	end
+	--: is_function(connect_bus, { Optional(String) }, { Optional(dbus.Conn) })
+	local function session_bus() return connect_bus(env("DBUS_SESSION_BUS_ADDRESS")) end
+
+	-- The session bus knows its address, unless the environment has another.
+	local function accessibility_bus()
+		local address = env("AT_SPI_BUS_ADDRESS")
+		local session = not address and session_bus()
+		if session then
+			local answered = false
+			session:call("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", "", {}, function(reply)
+				--: is(reply, dbus.Reply)
+				answered, address = true, reply.ok and dbus_value.as_text(reply.body[1]) or nil
+			end)
+			session:pump_until(function() return answered end, BUS_MS)
+			session:close()
+		end
+		return connect_bus(address)
+	end
+
 	local function open_window(o)
 		--: is(o, WindowOptions)
 		local name = env("WAYLAND_DISPLAY")
@@ -125,16 +154,11 @@ return function(opts)
 		end
 		local connection, err = socket.connect(name)
 		if not connection then return nil, err end
+		-- poll reads its own socket; this is for the polls of other windows.
+		if connection.fd then socket.watch(connection.fd, function() end) end
 		local compose = compose_files({ locale = locale, read_file = read_file,
 			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
 			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
-		local bus = dbus({ connect = socket.connect, watch = function(fd, handler) socket.watch(fd, handler) end,
-			uid = process.uid(), now_ms = process.now_ms, memory = memory })
-		local function connect_bus(address)
-			--: is(address, Optional(String))
-			return address and (bus.connect(address, BUS_MS))
-		end
-		--: is_function(connect_bus, { Optional(String) }, { Optional(dbus.Conn) })
 		return window.open({
 			socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
 			read_keymap = function(text)
@@ -149,7 +173,7 @@ return function(opts)
 			input_method = function(callbacks)
 				return input_method.new({
 					program = opts.app_id, now_ms = process.now_ms,
-					session_bus = function() return connect_bus(env("DBUS_SESSION_BUS_ADDRESS")) end,
+					session_bus = session_bus,
 					ibus = function()
 						local vars = variables("IBUS_ADDRESS IBUS_ADDRESS_FILE WAYLAND_DISPLAY XDG_CONFIG_HOME HOME")
 						return connect_bus(ibus_address(vars, file.read_file, process.alive))
@@ -167,5 +191,6 @@ return function(opts)
 		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
 		decode_png = images.decode,
 		open_window = open_window,
+		accessibility_bus = accessibility_bus,
 	}
 end

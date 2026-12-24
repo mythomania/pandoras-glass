@@ -4,7 +4,8 @@
 -- caret() give, and scrolls.
 --
 --   editor.new(opts) -> ed; opts: { text (default ""), style (text.layout's),
---     multiline, password, now_ms() }
+--     multiline, password, now_ms(), saved (what out() gave some time, which
+--     counts instead of text) }
 --     Without multiline, line breaks in what is put in become spaces. A
 --     password shows a bullet per character (see restyle), is never handed
 --     out as selected_text, and input methods are told of its purpose and
@@ -15,6 +16,9 @@
 --
 --   Positions on the screen are in the layout's coordinates: logical pixels
 --   from the top left of the first line.
+--
+--   ed:out() -> text, selection and what can be undone, as plain data that
+--     nothing done to ed changes; without a preedit. nil for a password.
 --
 --   ed:set_width(width): wraps lines at width; nil: not at all.
 --   ed:restyle(style, revealed): lays the text out in another style;
@@ -87,6 +91,7 @@ local SURROUNDING = 4000
 -- An edit of the text at pos. before, after: the selection. at: when, in
 -- now_ms'.
 --: Selection = { anchor = Number, caret = Number }
+--: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(Edit), undone = List(Edit) }
 --: Edit = { kind = String, pos = Number, removed = String, inserted = String, before = Selection, after = Selection, at = Number }
 -- first, last: what was selected by the unit where the pointer went down.
 --: Pressed = { unit = String, first = Number, last = Number }
@@ -208,6 +213,18 @@ function Masked:paragraph_at() return 0, #self.value end
 local Editor = {}
 Editor.__index = Editor
 
+local function copied(edits)
+	--: is(edits, List(Edit))
+	local copy = {}
+	--: is(copy, List(Edit))
+	for i, e in ipairs(edits) do
+		copy[i] = { kind = e.kind, pos = e.pos, removed = e.removed, inserted = e.inserted, at = e.at,
+			before = { anchor = e.before.anchor, caret = e.before.caret },
+			after = { anchor = e.after.anchor, caret = e.after.caret } }
+	end
+	return copy
+end
+
 -- What shows text, and the layout that is drawn.
 local function lay_out(text, style, hidden)
 	--: is(text, String)
@@ -223,17 +240,26 @@ end
 --: is_function(lay_out, { String, layout.Wanted, Boolean }, { Shown, layout.Layout })
 
 function M.new(opts)
-	--: Options = { text = Optional(String), style = layout.Wanted, multiline = Optional(Boolean), password = Optional(Boolean), now_ms = Function({}, { Number }) }
+	--: Options = { text = Optional(String), style = layout.Wanted, multiline = Optional(Boolean), password = Optional(Boolean), now_ms = Function({}, { Number }), saved = Optional(Saved) }
 	--: is(opts, Options)
-	local text, multiline, password = opts.text or "", opts.multiline or false, opts.password or false
+	local saved = opts.saved
+	local text, multiline, password = saved and saved.text or opts.text or "", opts.multiline or false, opts.password or false
 	if not multiline then text = one_line(text) end
 	local tl, drawn = lay_out(text, opts.style, password)
-	local done, undone = {}, {}
-	--: is(done, List(Edit))
-	--: is(undone, List(Edit))
-	return setmetatable({ text = text, anchor = #text, caret = #text, affinity = "down", multiline = multiline,
+	local done, undone = copied(saved and saved.done or {}), copied(saved and saved.undone or {})
+	-- Closed, as the times of saved edits are of another clock.
+	return setmetatable({ text = text, anchor = saved and saved.anchor or #text, caret = saved and saved.caret or #text,
+		affinity = saved and saved.affinity or "down", multiline = multiline,
 		password = password, now_ms = opts.now_ms, tl = tl, layout = drawn, width = nil, done = done, undone = undone,
-		closed = false, preedit = nil, goal_x = nil, pressed = nil }, Editor)
+		closed = true, preedit = nil, goal_x = nil, pressed = nil }, Editor)
+end
+
+function Editor:out()
+	if self.password then return nil end
+	local saved = { text = self.text, anchor = self.anchor, caret = self.caret, affinity = self.affinity,
+		done = copied(self.done), undone = copied(self.undone) }
+	--: is(saved, Saved)
+	return saved
 end
 
 function Editor:restyle(style, revealed)
@@ -302,9 +328,13 @@ function Editor:caret_rect()
 	return caret_place(self)
 end
 
+-- cursor, anchor: byte offsets in text. rect: the caret, device pixels.
+--: Rect = { x = Number, y = Number, w = Number, h = Number }
+--: Input = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String) }
 function Editor:text_input(ox, oy, scale)
 	local x, y, h = caret_place(self)
 	local rect = { x = ox + x * scale, y = oy + y * scale, w = scale, h = h * scale }
+	--: is(rect, Rect)
 	if self.password then return { text = "", cursor = 0, anchor = 0, rect = rect, purpose = "password" } end
 	local text = self.text
 	local a = boundary_before(text, self.caret - SURROUNDING / 2)
@@ -312,6 +342,7 @@ function Editor:text_input(ox, oy, scale)
 	return { text = text:sub(a + 1, b), cursor = self.caret - a, anchor = min(max(self.anchor, a), b) - a, rect = rect,
 		multiline = self.multiline }
 end
+--: is_function(Editor.text_input, { Editor, Number, Number, Number }, { Input })
 
 -- Moving and selecting ----------------------------------------------------------
 

@@ -1,0 +1,283 @@
+-- What a UI says apart from its looks: a tree made of its description when somebody asks, for screen readers. Nothing is
+-- computed as long as nobody does. It knows of no protocol; ui.atspi speaks one.
+--
+--   meaning.new(ui) -> meaning. An id is a text: "" for the whole UI, else the path of an element. What can be chosen in a
+--   view with an `is` has the path of its item, whether it is made or not.
+--   meaning:about(id) -> About, or nil if there is no such element any more
+--   meaning:child(id, i) -> id, or nil if it isn't here yet; meaning:parent(id) -> id, index
+--   meaning:focus() -> the id of what has the focus; in a view that of the active item
+--   meaning:at(x, y) -> the id of the innermost there
+--   meaning:press(id), meaning:show(id), meaning:take_focus(id) -> whether that was possible
+local changes = require("things.changes")
+local elements = require("ui.elements")
+local tree = require("ui.tree")
+
+local M = {}
+
+local huge = math.huge
+
+-- In logical pixels of the UI.
+--: Box = { x = Number, y = Number, w = Number, h = Number }
+-- box: nil if it isn't on the screen. count: of children; many: they are items of a view, of which most aren't made.
+--: About = { is = elements.Is, focused = Boolean, box = Optional(Box), count = Number, many = Boolean }
+
+-- What these are called says all there is in them (ARIA's "children presentational", and menu items).
+local WHOLE = { button = true, checkbox = true, radio = true, option = true, menuitem = true, menuitemcheckbox = true,
+	menuitemradio = true, scrollbar = true, slider = true, separator = true, switch = true, tab = true, img = true }
+--: is(WHOLE, Map(String, Boolean))
+
+local Meaning = {}
+Meaning.__index = Meaning
+
+function M.new(ui)
+	--: is(ui, tree.UI)
+	return setmetatable({ ui = ui }, Meaning)
+end
+
+local function is_text(node)
+	--: is(node, tree.Node)
+	return node.el.kind == "text"
+end
+
+-- Whether node is an item of a view that says what it is.
+local function is_item(node)
+	--: is(node, tree.Node)
+	local above = node.parent
+	return above ~= nil and above.seen ~= nil and above.el.is ~= nil
+end
+
+-- The element that speaks for an item: the first with an `is`, from the outside in.
+local function speaker(node)
+	--: is(node, tree.Node)
+	if node.el.is then return node end
+	for _, child in ipairs(node.nodes) do
+		local found = speaker(child)
+		if found then return found end
+	end
+	return nil
+end
+--: is_function(speaker, { tree.Node }, { Optional(tree.Node) })
+
+-- The nearest below node that say something, in the order of the description.
+local function collect(node, whole, found)
+	--: is(node, tree.Node)
+	--: is(whole, Boolean)
+	--: is(found, List(tree.Node))
+	for _, child in ipairs(node.nodes) do
+		if child.el.is or is_text(child) and not whole then found[#found + 1] = child else collect(child, whole, found) end
+	end
+end
+--: is_function(collect, { tree.Node, Boolean, List(tree.Node) }, {})
+
+local function below(node)
+	--: is(node, tree.Node)
+	local found, is = {}, node.el.is
+	--: is(found, List(tree.Node))
+	collect(node, is ~= nil and WHOLE[is.role] == true, found)
+	return found
+end
+
+local function view_of(node)
+	--: is(node, tree.Node)
+	local el = node.el
+	if el.kind == "view" and el.is then return el end
+	return nil
+end
+--: is_function(view_of, { tree.Node }, { Optional(elements.View) })
+
+-- The `is` in a description, without making an element.
+local function is_in(el)
+	--: is(el, elements.Element)
+	for _ = 1, 10 do
+		if el.is then return el.is end
+		if el.kind == "part" then
+			el = el.make(el.given)
+		elseif el.kind == "group" and #el.children == 1 then
+			el = el.children[1] or el
+		else return nil end
+	end
+	return nil
+end
+--: is_function(is_in, { elements.Element }, { Optional(elements.Is) })
+
+-- An item that isn't made: the view and its key.
+local function unmade(self, id)
+	--: is(self, Meaning)
+	--: is(id, String)
+	local above, last = id:match("^(.*)/([^/]*)$")
+	local node = above and self.ui.hub.by_path[above]
+	local view = node and view_of(node)
+	if not node or not view or not last then return nil, nil, nil end
+	local key = tree.key_of(last)
+	local _, there = view.source.index_of(key)
+	if not there then return nil, nil, nil end
+	return node, view, key
+end
+--: is_function(unmade, { Meaning, String }, { Optional(tree.Node), Optional(elements.View), Optional(String) })
+
+-- The node that an id stands for: the part of an item, or the element itself.
+local function node_of(self, id)
+	--: is(self, Meaning)
+	--: is(id, String)
+	if id == "" then return self.ui.root end
+	local node = self.ui.hub.by_path[id]
+	if node and node.parent then return node end
+	return nil
+end
+--: is_function(node_of, { Meaning, String }, { Optional(tree.Node) })
+
+local function box_of(node)
+	--: is(node, tree.Node)
+	if node.y == -huge or node.sx == -huge or not node.drawn and #node.nodes == 0 then return nil end
+	return { x = node.sx, y = node.sy, w = node.w, h = node.h }
+end
+--: is_function(box_of, { tree.Node }, { Optional(Box) })
+
+function Meaning:about(id)
+	--: is(id, String)
+	local node = node_of(self, id)
+	local focused = self:focus() == id
+	if not node then
+		local _, view, key = unmade(self, id)
+		if not view or not key then return nil end
+		local is = changes.aside(function()
+			local said = is_in(view.item(key)) or { role = "option", name = view.source.name(key) }
+			--: is(said, elements.Is)
+			return said
+		end)
+		local about = { is = is, focused = focused, box = nil, count = 0, many = false }
+		--: is(about, About)
+		return about
+	end
+	if id == "" then
+		local is = { role = "window" }
+		--: is(is, elements.Is)
+		return { is = is, focused = false, box = { x = 0, y = 0, w = self.ui.w, h = self.ui.h }, count = #below(node), many = false }
+	end
+	local said = node
+	if is_item(node) then said = speaker(node) or node end
+	local el, view = said.el, view_of(said)
+	local is = el.is or { role = "text", name = el.kind == "text" and el.text or nil }
+	--: is(is, elements.Is)
+	return { is = is, focused = focused, box = box_of(node), many = view ~= nil,
+		count = view and changes.aside(function() return view.source.count() end) or #below(said) }
+end
+--: is_function(Meaning.about, { Meaning, String }, { Optional(About) })
+
+function Meaning:child(id, i)
+	--: is(id, String)
+	--: is(i, Number)
+	local node = node_of(self, id)
+	if not node then return nil end
+	if id ~= "" and is_item(node) then node = speaker(node) or node end
+	local view = view_of(node)
+	if view then
+		local key = changes.aside(function() return view.source.key_at(i) or "" end)
+		return key ~= "" and node.path .. "/" .. tree.step(key) or nil
+	end
+	local child = below(node)[i]
+	return child and child.path
+end
+
+function Meaning:parent(id)
+	--: is(id, String)
+	if id == "" then return nil, 0 end
+	local node = node_of(self, id)
+	if not node then
+		local above, view, key = unmade(self, id)
+		if not above or not view or not key then return nil, 0 end
+		return above.path, (view.source.index_of(key))
+	end
+	local above = node.parent
+	if above and is_item(node) then
+		local view = view_of(above)
+		return above.path, view and (view.source.index_of(node.key)) or 0
+	end
+	while above and above.parent and not above.el.is do above = above.parent end
+	if not above then return nil, 0 end
+	local index = 0
+	for i, child in ipairs(below(above)) do
+		if child == node then index = i end
+	end
+	if not above.parent then return "", index end
+	-- What speaks for an item goes by the name of the item.
+	local item = above
+	while item and not is_item(item) do item = item.parent end
+	if item and speaker(item) == above then return item.path, index end
+	return above.path, index
+end
+--: is_function(Meaning.parent, { Meaning, String }, { Optional(String), Number })
+
+function Meaning:focus()
+	local path = self.ui.hub.focus
+	local node = path and self.ui.hub.by_path[path]
+	local is = node and node.el.is
+	if path and is and is.active and node and node.seen then return path .. "/" .. tree.step(is.active) end
+	return path
+end
+
+function Meaning:at(x, y)
+	--: is(x, Number)
+	--: is(y, Number)
+	local id = ""
+	local function into(node)
+		--: is(node, tree.Node)
+		if node.sx == -huge or node.y == -huge then return end
+		for i = #node.nodes, 1, -1 do
+			local child = node.nodes[i]
+			if child and not tree.above_of(child.el) and x >= child.sx and y >= child.sy and x < child.sx + child.w and y < child.sy + child.h then
+				local is = child.el.is
+				if is_item(child) then id = child.path elseif is or is_text(child) then id = child.path end
+				if not is or not WHOLE[is.role] then into(child) end
+				return
+			end
+		end
+	end
+	--: is_function(into, { tree.Node }, {})
+	local tops = self.ui.hub.tops
+	for i = #tops, 1, -1 do
+		local top = tops[i]
+		if id == "" and top and top.y ~= -huge and x >= top.sx and y >= top.sy and x < top.sx + top.w and y < top.sy + top.h then
+			id = top.path
+			into(top)
+		end
+	end
+	if id == "" then into(self.ui.root) end
+	-- What speaks for an item, and the texts in it, go by its name.
+	local node = self.ui.hub.by_path[id]
+	while node do
+		if is_item(node) then return node.path end
+		node = node.parent
+	end
+	return id
+end
+
+function Meaning:press(id)
+	--: is(id, String)
+	local about = self:about(id)
+	local press = about and about.is.press
+	local node = node_of(self, id)
+	if not about or not press or about.is.disabled or node and not self.ui:in_reach(node) then return false end
+	local box = about.box
+	press({ x = box and box.w / 2 or 0, y = box and box.h / 2 or 0, w = box and box.w or 0, h = box and box.h or 0, count = 1,
+		shift = false, ctrl = false, device = "reader" })
+	return true
+end
+
+function Meaning:show(id)
+	--: is(id, String)
+	return self.ui:show(id)
+end
+
+function Meaning:take_focus(id)
+	--: is(id, String)
+	local about = self:about(id)
+	local node = node_of(self, id)
+	if not about or not about.is.focusable or about.is.disabled or not node or not self.ui:in_reach(node) then return false end
+	self.ui:set_focus(id, true)
+	return true
+end
+
+M.Meaning = Meaning
+
+return M

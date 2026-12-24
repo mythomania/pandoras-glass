@@ -3,7 +3,7 @@ local elements = require("ui.elements")
 
 local M = {}
 
-local floor, max, min, huge = math.floor, math.max, math.min, math.huge
+local ceil, floor, max, min, huge = math.ceil, math.floor, math.max, math.min, math.huge
 
 -- shares: how much of the room that is left over each child gets, by number; those without one get what they need.
 
@@ -172,6 +172,55 @@ local function lines(items, room, index, offset)
 end
 --: is_function(lines, { elements.Items, elements.Room, Number, Number }, { Number, Number })
 
+-- For a view: items side by side, in as many columns of at least `width` as there is room for, all `height` high.
+function M.tiles(width, height)
+	--: is(width, Number)
+	--: is(height, Number)
+	local function columns(room)
+		--: is(room, elements.Room)
+		return max(1, floor(room.w / width))
+	end
+	return {
+		fill = function(items, room, index, offset)
+			local n, count, seen = columns(room), items.count, room.h or 0
+			if count == 0 then return 1, 0 end
+			local w, rows = room.w / n, ceil(count / n)
+			local row = floor((index - 1) / n)
+			-- Every place can be computed, so how far it is doesn't matter.
+			local top = max(0, min(row * height - offset, rows * height - seen))
+			row = floor(top / height)
+			for i = row * n + 1, min(count, ceil((top + seen) / height) * n) do
+				local child, column = items.at(i), (i - 1) % n
+				child:measure(w, height)
+				child:put((room.rtl and n - 1 - column or column) * w, floor((i - 1) / n) * height - top)
+			end
+			return row * n + 1, row * height - top
+		end,
+		-- Up and down stay in their column, as in GTK's grids.
+		by = function(key, room, seen, index, count)
+			local n = columns(room)
+			if key == "right" then return room.rtl and -1 or 1 elseif key == "left" then return room.rtl and 1 or -1 end
+			local rows = max(1, floor(seen / n) - 1)
+			local by = key == "down" and 1 or key == "up" and -1 or key == "page_down" and rows or key == "page_up" and -rows or nil
+			if not by then return nil end
+			if index == 0 then return 1 end
+			return max(-floor((index - 1) / n), min(by, floor((count - index) / n))) * n
+		end,
+	}
+end
+--: is_function(M.tiles, { Number, Number }, { elements.Fill })
+
+-- For a view of one thing that can be larger than the view, such as a text: at least as high as the view.
+M.whole = { fill = function(items, room, _, offset)
+	if items.count == 0 then return 1, 0 end
+	local child, height = items.at(1), room.h or 0
+	local _, h = child:measure(room.w, room.h)
+	offset = max(min(offset, 0), min(0, height - h))
+	child:put(0, offset)
+	return 1, offset
+end, by = function() return nil end }
+--: is(M.whole, elements.Fill)
+
 local LINES = { up = -1, down = 1 }
 --: is(LINES, Map(String, Number))
 
@@ -179,5 +228,70 @@ M.lines = { fill = lines, by = function(key, _, seen)
 	return LINES[key] or key == "page_down" and max(1, seen - 1) or key == "page_up" and -max(1, seen - 1) or nil
 end }
 --: is(M.lines, elements.Fill)
+
+-- For groups above the others: where they go. Too large for the UI, they get as much of it as there is.
+
+local function put_at(child, w, h, x, y, room)
+	--: is(child, elements.Child)
+	--: is(w, Number)
+	--: is(h, Number)
+	--: is(x, Number)
+	--: is(y, Number)
+	--: is(room, elements.Room)
+	child:put(max(0, min(x, room.w - w)), max(0, min(y, (room.h or 0) - h)))
+end
+
+local function size(child, least, room)
+	--: is(child, elements.Child)
+	--: is(least, Number)
+	--: is(room, elements.Room)
+	local _, wide = child:widths()
+	local w = min(room.w, max(least, wide))
+	local cw, ch = child:measure(w, nil)
+	if room.h and ch > room.h then cw, ch = child:measure(w, room.h) end
+	return cw, ch
+end
+--: is_function(size, { elements.Child, Number, elements.Room }, { Number, Number })
+
+-- Below, or above if there is only room there; at least as wide as what it belongs to.
+function M.below(child, around, room)
+	--: is(child, elements.Child)
+	--: is(around, elements.Box)
+	--: is(room, elements.Room)
+	local w, h = size(child, around.w, room)
+	local y, high = around.y + around.h, room.h or 0
+	if y + h > high and around.y - h >= 0 then y = around.y - h end
+	put_at(child, w, h, room.rtl and around.x + around.w - w or around.x, y, room)
+end
+
+-- After it, in the direction of reading, or before it if there is only room there: for submenus.
+function M.beside(child, around, room)
+	--: is(child, elements.Child)
+	--: is(around, elements.Box)
+	--: is(room, elements.Room)
+	local w, h = size(child, 0, room)
+	local left, right = around.x - w, around.x + around.w
+	local x = right
+	if room.rtl and left >= 0 or right + w > room.w and left >= 0 then x = left end
+	put_at(child, w, h, x, around.y, room)
+end
+
+-- With its corner at a place in what it belongs to: for menus that were asked for there.
+function M.at(x, y)
+	--: is(x, Number)
+	--: is(y, Number)
+	return function(child, around, room)
+		local w, h = size(child, 0, room)
+		put_at(child, w, h, around.x + x - (room.rtl and w or 0), around.y + y, room)
+	end
+end
+--: is_function(M.at, { Number, Number }, { Function({ elements.Child, elements.Box, elements.Room }, {}) })
+
+function M.middle(child, _, room)
+	--: is(child, elements.Child)
+	--: is(room, elements.Room)
+	local w, h = size(child, 0, room)
+	put_at(child, w, h, (room.w - w) / 2, ((room.h or 0) - h) / 2, room)
+end
 
 return M

@@ -1,30 +1,29 @@
--- A list of which any number of items can be chosen: ARIA's listbox, with the keys of its Authoring Practices for one of
--- many. What it looks like isn't its business.
+-- A list of which any number of items can be chosen: ARIA's listbox, with the keys of its Authoring Practices, of which it
+-- takes the way where moving also chooses, as file managers do. What it looks like isn't its business.
 --
 --   list.new(options) -> list; make one for each UI, outside its parts
 --   list:is(): for the view; list:option(key): for the element of an item
---   list:active(key): whether this item is where the keys act. If the one that was is gone, it is the one that took its
---     place, until that one comes back or the person goes elsewhere.
-local changes = require("things.changes")
+--   Keys move the active item, which has the focus as far as drawings are told, chosen or not. If it is gone, the one that
+--   took its place is active, until it comes back or the person goes elsewhere.
+--   What is done is done to the chosen items, never to one that is only active. list:chosen() -> the keys of the chosen items that are in the list as it is now, in its order
 local choices = require("ui.choice")
 local elements = require("ui.elements")
-local here = require("ui.here")
+local type_ahead = require("ui.type_ahead")
 
 local M = {}
 
 local min, max = math.min, math.max
 
--- open(key): Enter, F2 or a double press. remove(keys): Delete; only of items that are in the list as it is now, so not of
--- chosen ones that a search leaves out. undo: what undo means in the list.
---: Options = { name = String, source = elements.Source, choice = choices.Choice, open = Function({ String }, {}), remove = Optional(Function({ List(String) }, {})), undo = Optional(Function({}, { here.Undo })) }
+-- open(keys): Enter, with the chosen items, if there are any; or a double press, with the one under it. key(e): a key that a
+-- list has no use for; whether it was taken.
+--: Options = { name = String, source = elements.Source, choice = choices.Choice, now_ms = Function({}, { Number }), open = Function({ List(String) }, {}), key = Optional(Function({ elements.Key }, { Boolean })) }
 
 local ListBox = {}
 ListBox.__index = ListBox
 
--- stands: the item that stands in for the active one while that isn't there.
 function M.new(o)
 	--: is(o, Options)
-	return setmetatable({ o = o, stands = nil, changes = changes.new() }, ListBox)
+	return setmetatable({ o = o, ahead = type_ahead.new(o.now_ms) }, ListBox)
 end
 
 local function active_now(self)
@@ -36,22 +35,6 @@ local function active_now(self)
 end
 --: is_function(active_now, { ListBox }, { Optional(String) })
 
-function ListBox:active(key)
-	--: is(key, String)
-	self.changes:read(key)
-	return self.stands == key or self.o.choice:is_active(key)
-end
-
-local function stand_in(self, key)
-	--: is(self, ListBox)
-	--: is(key, Optional(String))
-	local before = self.stands
-	if before == key then return end
-	self.stands = key
-	if before then self.changes:wrote(before) end
-	if key then self.changes:wrote(key) end
-end
-
 local function go(self, e, index)
 	--: is(self, ListBox)
 	--: is(e, elements.Key)
@@ -62,16 +45,11 @@ local function go(self, e, index)
 	if e.shift then choice:up_to(source, key) elseif e.ctrl then choice:activate(key) else choice:only({ key }) end
 end
 
--- Those of the chosen ones that are in the list, in its order, if the active one is among them; or else that one.
-local function meant(self, active)
-	--: is(self, ListBox)
-	--: is(active, String)
+function ListBox:chosen()
 	local source, keys, at = self.o.source, {}, {}
 	--: is(keys, List(String))
 	--: is(at, Map(String, Number))
-	local chosen = self.o.choice.keys
-	if not chosen[active] then return { active } end
-	for key in pairs(chosen) do
+	for key in pairs(self.o.choice:all()) do
 		local index, there = source.index_of(key)
 		if there then keys[#keys + 1], at[key] = key, index end
 	end
@@ -82,40 +60,49 @@ local function meant(self, active)
 	end)
 	return keys
 end
---: is_function(meant, { ListBox, String }, { List(String) })
+--: is_function(ListBox.chosen, { ListBox }, { List(String) })
 
 local function key_down(self, e)
 	--: is(self, ListBox)
 	--: is(e, elements.Key)
 	local o = self.o
-	local source, choice, active, by, remove = o.source, o.choice, active_now(self), e.by, o.remove
-	if by then
+	local source, choice, active, by, other, typed = o.source, o.choice, active_now(self), e.by, o.key, type_ahead.typed(e)
+	if by == 0 then return true
+	elseif by then
 		go(self, e, (active and source.index_of(active) or 0) + by)
 	elseif e.key == "home" then go(self, e, 1)
 	elseif e.key == "end" then go(self, e, source.count())
 	elseif e.ctrl and e.key == "a" then
 		local all = {}
 		--: is(all, List(String))
-		for i = 1, source.count() do all[i] = source.key_at(i) or "" end
+		for i = 1, source.count() do all[#all + 1] = source.key_at(i) end
 		choice:choose(all)
-	elseif active and e.text == " " then choice:toggle(active)
-	elseif active and (e.key == "enter" or e.key == "f2") and not e.again then o.open(active)
-	elseif active and e.key == "delete" and remove then remove(meant(self, active))
+	elseif e.key == "enter" and not e.again then
+		local keys = self:chosen()
+		if #keys > 0 then o.open(keys) end
+	elseif e.text == " " and (e.ctrl or e.shift or not self.ahead:going()) then
+		if active then
+			if e.shift then choice:up_to(source, active) elseif e.ctrl then choice:toggle(active) else choice:only({ active }) end
+		end
+	elseif other and other(e) then return true
+	elseif typed then
+		local found = self.ahead:find(source, typed, active)
+		if found then choice:only({ found }) end
 	else return false end
 	return true
 end
 
 function ListBox:is()
 	local o = self.o
-	local source, choice, undo = o.source, o.choice, o.undo
-	local wanted, asked = choice:the_active()
+	local source, choice = o.source, o.choice
+	local _, asked = choice:the_active()
 	local active = active_now(self)
-	stand_in(self, active ~= wanted and active or nil)
 	return {
-		role = "listbox", name = o.name, focusable = true, active = active, asked = asked, undo = undo and undo(),
+		role = "listbox", name = o.name, focusable = true, active = active, asked = asked,
+		choice = { many = true, keys = function() return self:chosen() end, choose = function(keys) choice:choose(keys) end },
 		-- Only for keys: whoever presses an item has chosen where to start, and the list mustn't move under the pointer.
 		focused = function(got, by_key)
-			if got and by_key and not choice.active then choice:activate(source.key_at(1)) end
+			if got and by_key and not choice.active then choice:activate(self:chosen()[1] or source.key_at(1)) end
 		end,
 		key = function(e) return key_down(self, e) end,
 	}
@@ -129,9 +116,9 @@ function ListBox:option(key)
 	return {
 		role = "option", name = source.name(key), selected = choice:has(key),
 		press = function(p)
-			if p.count == 2 then o.open(key)
+			if p.count == 2 and not p.shift and not p.ctrl then o.open({ key })
 			elseif p.shift then choice:up_to(source, key)
-			elseif p.ctrl or p.device == "touch" and choice.count > 1 then choice:toggle(key)
+			elseif p.ctrl then choice:toggle(key)
 			else choice:only({ key }) end
 		end,
 	}
