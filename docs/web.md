@@ -11,24 +11,26 @@ How each statement is known: **[T]** tried with a throwaway prototype, in Chromi
 
 - **A description says what there is:** a heading, a button, a field, a table. Not where it is, and nothing of shapes. Each kind
   is one that HTML has too.
-- **Looks are rules, as data,** in few words that each have an exact meaning. The window computes with them. The page gets a
-  style sheet from them. A look can't call anything, so it can't mean one thing here and another there.
+- **Looks are rules, as data.** The window computes with them, the page gets a style sheet from them. A state can change anything, size and arrangement too.
+- **What the words don't have, anybody adds,** without touching the layer: an arrangement, a shape, a movement is a small function of numbers, written once. The window runs it, the page runs
+  the same, translated. Notes like bricks with torn edges agreed within 0.13 pixels. [T]
+- **Things carry numbers** where a place is what is said: maps, notes, nodes. Dragging and zooming happen in the page at once; physics sends only numbers.
 - **The program runs where it is.** The page gets HTML, then what changed, and tells what was done. What a browser does
   by itself, it does: typing, caret, spelling, scrolling, zoom, focus, finding.
 - **It works for the song program.** One description gave a window and a live page. At five widths and in both directions, 33 to 53 texts each,
   positions agreed within 1.7 pixels, except for three texts, which showed a real difference (section 8). A second look, as tiles, was only
   tried as a page. [T]
-- **What the window loses:** arrangements and backgrounds that are any function. They stay possible where a place *is* what
-  is said, as on a map, and in drawings.
-- **The price:** elements, arrangements and examples are written anew, about 1,700 lines, and about 1,900 come in addition for the
-  page. The tree, the lists and the screen reader's side stay, 4,800 lines.
+- **Ten real pages** from Neocities and Carrd to a piano roll can be described, with a few more kinds (section 12). The window's drawing is what's furthest behind.
+- **The price:** elements, arrangements and examples are written anew, about 1,700 lines. About 3,000 come in addition for the
+  page, and about 1,300 for what the window can't draw yet. The tree, the lists and the screen reader's side stay, 4,800 lines.
 
 ## 1. What stands in the way
 
 The suspicion was: arrangements and drawings are functions that compute positions, and no CSS follows from those. **That's
 right**, and there's no way around it. An arrangement asks its children for sizes, compares, and decides. From outside one only sees
 the numbers for one width. Running it in the browser gives boxes at fixed places, which is what was
-rejected. [C]
+rejected. [C] The functions of numbers in section 3 run in the browser as well, but only where no CSS says it. The page around them keeps
+its meaning, and they run again with the browser's own sizes of text.
 
 There is more, and `ui.md`, section 16, doesn't name it either:
 
@@ -89,7 +91,7 @@ what they mean in one sentence each.
 | `section` | `section`, named by its heading | *not in the prototype* |
 | `menu`, `dialog` | `menu popover`, `dialog` | *the dialog isn't in the prototype* |
 | `drawing` | `svg` with a title | shapes from `draw.list`; *not in the prototype* |
-| `placed` | elements at places | where the place says something (below) |
+| `picture`, `figure`, `unfold`, `quote`, `code`, `sound`, `film` | `img`, `figure`, `details`, `blockquote`, `pre`, `audio`, `video` | *from section 12, not in the prototype* |
 | `part` | nothing | as in `ui.md` |
 
 The test for another kind: does HTML have it, or do the ARIA practices describe it? If neither does, it's put together
@@ -100,9 +102,33 @@ beforehand which keys are taken. Only a drawing still gets places of the pointer
 
 ### Looks
 
-A rule has a name, and the name becomes the class. A rule named like a kind holds for all things of that kind and needs no class.
+A rule has a name, and the name becomes the class. A rule named like a kind holds for all things of that kind and needs no class; a named rule lies over it.
+A look is data. What it can say is in three layers, and only the first one is a fixed set of words:
 
-**Arrangements** are four, and each has one sentence:
+1. **Basic words** for what a box is, below.
+2. **Conditions.** Under a condition, a rule can change *anything* it can say, its arrangement and size too.
+3. **Functions of numbers,** which anybody can add: another arrangement, shape, color per point, or movement. They're written once, and both sides
+   run the same one (next part).
+
+**The basic words:**
+
+| | |
+|---|---|
+| room | inside, for each side; between; least and most width and height; a part of the room; a ratio of width to height |
+| place | in the arrangement around it; `pinned` to sides or at numbers, over the others; staying in sight while scrolling; how high in the pile |
+| text | font, size, weight, slant, room between letters and lines, at which edge lines begin, capitals, decoration |
+| behind and in front | any number of layers: a color, a gradient, a picture (whole, filling, tiled, or cut in nine for frames), a shape, a color function |
+| all of it | color, border, corners, shadows, how solid, turned, scaled, moved, blended, cut to a shape |
+| pointer | which form it has, also a picture |
+
+Pictures are named and handed over by the program. A look never holds an address, so a look from somebody else can't tell its author who uses it.
+
+**The conditions:** `hovered`, `pressed`, `chosen`, `active`, `off`; any *state of the program's own*, such as `playing`; the same of a named thing around
+it (`within = "card", hovered = true`); room below or above a width, any number of them; dark; less movement wished; no pointer that hovers. They stand in a list,
+and *a later one wins*. In CSS, a selector with `:hover` would win over a later one for the width. Where two conditions
+say different things about the same word, the translator therefore writes `:where(:hover)`, which has no weight. [C] *Not built;* the example below doesn't need it.
+
+**Ready arrangements** are the four from before. They're now ordinary modules, of the same form as anybody's own:
 
 | | meaning | CSS |
 |---|---|---|
@@ -116,29 +142,308 @@ like, and the rest to those with a `share`.* `row` in `ui.arrange` shares otherw
 no exact word for that, so the rule changes. In a long table there's no `fit`, as nobody knows what is in the
 lines that aren't made. [C]
 
-**The rest:** room inside, room between, color, border, corners, size of text, and six states: `off`, `hovered`, `pressed`, `chosen`, `active`, in
-this order, a later one wins; and `narrow`, for less room than a given width. A state can change colors, not the arrangement, so nothing jumps under
-the pointer.
-
 **What of CSS is left out,** since it's what goes wrong there:
 
-- *Which rule wins* is never computed. A thing has one rule, and states have a fixed order.
-- *Only size and color of text are passed on* to what is inside. Nothing else is.
-- *No margins,* only room inside and between, so none that collapse.
+- *Which rule wins* is never a matter of counting selectors: the list says it.
+- *Only what concerns text is passed on* to what is inside. Nothing else is.
+- *No margins,* only room inside and between, so none that collapse. To overlap, something is pinned or moved.
 - *Lengths go by the text,* 1 is the height of the person's text. So large text and zoom are the same thing in both.
 - *Sharing is said by the arrangement,* not by the child (`ui.md`, section 4).
 - *A border takes up room.* Today it's painted over the edge. That is a difference of a pixel that nobody would find.
 
+### Why "nothing jumps under the pointer" is no rule any more
+
+It was my taste, written as a law. A card that opens when one points at it is a choice, and a common one. What the layer has to promise is only that nothing
+gets stuck: what lies under the pointer is found out again once per frame, never in a loop. If a look moves a thing away from the pointer, it flickers. A
+browser does the same: in Chromium such a thing changed its place about 60 times a second, without the pointer moving. [T] That is visible at once to
+whoever writes the look, and the layer doesn't forbid it.
+
+### How somebody adds to it
+
+Three ways were compared:
+
+| | who can do it | where it ends as HTML nobody would write |
+|---|---|---|
+| **A new word with its meaning for both sides,** and a test that they agree | whoever knows the layout of our window *and* CSS, for each word | nowhere, if the author is good. But two meanings are written by hand, and only the test holds them together. That's what drifted in run-game |
+| **More basic words,** from which others are built | everybody, within what they give | when a word is missing, boxes are put around boxes to get it. Shadows, turning and layers are worth having as words. Bricks can't be built from any number of them |
+| **The program computes places** | everybody | `left: 213px; top: 1048px` on each element. Breaks with zoom or another font, comes a trip late, and is empty until the program has been told each size. Right only where the places *are* the content |
+
+**The way out: one meaning, as a function of numbers, that both sides run.** It's the small language that `screens.md` has for effects: checked Lua with
+numbers, `if`, lists of numbers and `for` from one number to another. No `while`, no text, nothing from outside. The window runs it as it is. For the page it is
+translated, once, to a few lines of JavaScript, which read the same. The translator has 170 lines [T].
+
+| what | gets | gives | in the page |
+|---|---|---|---|
+| arrangement | the room, how high each child is at a width | where each goes, and how high it all is | a function in the page's script |
+| place of one thing | its number, how many there are, the room, its own numbers | x, y | `calc()` in the style sheet, no script |
+| shape | width and height | points | `clip-path`, or a path in an `svg` |
+| color per point | the point, the time, values | a color | a picture drawn by the browser's GPU. *Not tried* |
+| movement | the time, from, to | a number | a curve in the style sheet, or the script. *Not tried* |
+
+**CSS that says the same is allowed in addition,** as a file next to it. It's never needed, so there's never a word that only one side has. The test runs the
+function and the CSS in the same browser and compares. This is how `across` works, and in Chromium and Firefox both gave the same places, to 0.00 pixels. [T] The browsers will soon
+have a word for bricks: Safari has `grid-lanes`, the two tried here don't [R, T]. Then somebody adds three lines of CSS, and no description changes.
+
+**What this isn't:** a compiler for programs, which was so bad in run-game. Nothing that a program does is translated, only functions from numbers to numbers. The one trap was
+that 0 is false in JavaScript and true in Lua, so conditions have to be comparisons. It refuses everything it doesn't know: `os.time()`, strings,
+`while` and calling itself were refused in the trial. [T]
+
+**One can take such a look from a stranger.** It can't read, send, or run on without end. The number of rounds has to be limited: in the trial, a missing number made
+a loop to infinity and the page hung. [T] The prototype now limits each loop; the layer has to limit all of one run together. It can still lie, and make Delete look like Cancel.
+
+### One example in full
+
+Notes on a board: a new arrangement, a new shape, and a state that changes a size, so that everything makes room. Nobody touched the layer
+for it. These files were checked with 0 errors and ran on both sides. [T] The arrangement:
+
+```lua
+-- Notes of different heights, each at the end of the column that is the shortest so far.
+--: Options = { gap = Number, least = Number }
+--: Room = { w = Number, h = Number }
+--: Kids = { count = Number, height = Function({ Number, Number }, { Number }), put = Function({ Number, Number, Number, Number, Number }, {}) }
+
+return function(o, room, kids)
+	--: is(o, Options)
+	--: is(room, Room)
+	--: is(kids, Kids)
+	local columns = math.max(1, math.floor((room.w + o.gap) / (o.least + o.gap)))
+	local w = (room.w - (columns - 1) * o.gap) / columns
+	local ends = {}
+	--: is(ends, List(Number))
+	for c = 1, columns do ends[c] = 0 end
+	for i = 1, kids.count do
+		local best = 1
+		for c = 2, columns do
+			if (ends[c] or 0) < (ends[best] or 0) then best = c end
+		end
+		local y, h = ends[best] or 0, kids.height(i, w)
+		kids.put(i, (best - 1) * (w + o.gap), y, w, h)
+		ends[best] = y + h + o.gap
+	end
+	local high = 0
+	for c = 1, columns do high = math.max(high, (ends[c] or 0) - o.gap) end
+	return high
+end
+```
+
+The shape:
+
+```lua
+-- Paper with torn edges: along each side a point about every step, up to deep inside of the edge.
+--: Options = { step = Number, deep = Number }
+--: Room = { w = Number, h = Number }
+--: Path = { to = Function({ Number, Number }, {}) }
+
+return function(o, room, path)
+	--: is(o, Options)
+	--: is(room, Room)
+	--: is(path, Path)
+	for side = 0, 3 do
+		local long = side % 2 == 0 and room.w or room.h
+		local count = math.max(1, math.floor(long / o.step + 0.5))
+		for i = 0, count - 1 do
+			local along = long * i / count
+			-- The same roughness each time: far digits of a sine.
+			local far = math.sin(i * 12.9898 + side * 78.233) * 43758.5453
+			local into = o.deep * (far - math.floor(far))
+			if side == 0 then path.to(along, into)
+			elseif side == 1 then path.to(room.w - into, along)
+			elseif side == 2 then path.to(room.w - along, room.h - into)
+			else path.to(into, room.h - along) end
+		end
+	end
+end
+```
+
+What there is, and the look:
+
+```lua
+-- Notes on a board: what there is.
+local rules = require("ui.looks")
+
+--: Look = { page = rules.Rule, heading = rules.Rule, notes = rules.Rule, note = rules.Rule }
+--: Note = { id = String, text = String, pinned = Boolean }
+--: Item = { key = String, look = rules.Rule, text = String, states = Map(String, Boolean) }
+--: Page = { title = String, look = rules.Rule, heading = { look = rules.Rule, text = String }, list = { key = String, look = rules.Rule, items = List(Item) } }
+
+return function(notes, look)
+	--: is(notes, List(Note))
+	--: is(look, Look)
+	local items = {}
+	--: is(items, List(Item))
+	for i, note in ipairs(notes) do
+		items[i] = { key = note.id, look = look.note, text = note.text, states = { pinned = note.pinned } }
+	end
+	return { title = "Notes", look = look.page, heading = { look = look.heading, text = "Notes" },
+		list = { key = "notes", look = look.notes, items = items } }
+end
+```
+
+```lua
+-- Torn paper on dark felt.
+local rules = require("ui.looks")
+local notes_page = require("example.notes_page")
+
+local felt, ink, cream = rules.color("felt", 0xff2d4a3e), rules.color("ink", 0xff2b2118), rules.color("cream", 0xfff6ecd2)
+local gold = rules.color("gold", 0xffffd45e)
+
+local look = {
+	page = { fill = felt, color = cream, across = 1, down = 1 },
+	heading = { size = 2, down = 0.5 },
+	notes = { lay = { by = "bricks", with = { gap = 0.75, least = 11 } } },
+	note = {
+		fill = cream, color = ink, across = 1, down = 0.875,
+		shape = { by = "torn", with = { step = 0.5, deep = 0.25 } },
+		when = {
+			{ state = "pinned", fill = gold },
+			{ hovered = true, size = 1.25 },
+			{ below = 30, across = 0.75, down = 0.75 },
+		},
+	},
+}
+--: is(look, notes_page.Look)
+
+return look
+```
+
+The page:
+
+```html
+<body>
+	<h1>Notes</h1>
+	<ul id="notes" class="notes">
+		<li id="n1" class="note">Buy strings, the thin ones break first</li>
+		<li id="n2" class="note">Garden at six</li>
+		<li id="n3" class="note">The bridge of the third song needs another chord before the last line, maybe a minor one, and less reverb</li>
+		<li id="n4" class="note pinned">Call Ines</li>
+		<li id="n5" class="note">Window order: paper, glass, copper, and somebody who can carry it all up to the fourth floor</li>
+		<li id="n6" class="note">River walk on Sunday if it does not rain</li>
+		<li id="n7" class="note">Lantern</li>
+		<li id="n8" class="note">Ask Yuki about the old tape machine and whether it still runs</li>
+		<li id="n9" class="note">Two more verses</li>
+	</ul>
+</body>
+</html>
+```
+
+The style sheet (left out: the same colors as variables, and what is the same for all pages):
+
+```css
+@property --arrange { syntax: "*"; inherits: false; }
+@property --deep { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --gap { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --least { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --shape { syntax: "*"; inherits: false; }
+@property --step { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+body {
+	padding: 1rem 1rem;
+	color: var(--cream);
+	background: var(--felt);
+}
+
+h1 {
+	padding: .5rem 0rem;
+	font-size: 2rem;
+}
+
+.notes {
+	--arrange: bricks;
+	--gap: .75rem;
+	--least: 11rem;
+}
+
+.note {
+	--shape: torn;
+	--deep: .25rem;
+	--step: .5rem;
+	padding: .875rem 1rem;
+	color: var(--ink);
+	background: var(--cream);
+
+	&.pinned {
+		background: var(--gold);
+	}
+
+	&:hover {
+		font-size: 1.25rem;
+	}
+
+	@media (width < 30rem) {
+		padding: .75rem .75rem;
+	}
+}
+```
+
+And what the page runs, translated from the first file (`rounds` is the limit for loops):
+
+```js
+export const bricks = (o, room, kids) => {
+	let columns = Math.max(1, Math.floor((room.w + o.gap) / (o.least + o.gap)));
+	let w = (room.w - (columns - 1) * o.gap) / columns;
+	let ends = [];
+	for (let c = 1, end_c = rounds(c, columns); c <= end_c; c += 1) {
+		ends[c] = 0;
+	}
+	for (let i = 1, end_i = rounds(i, kids.count); i <= end_i; i += 1) {
+		let best = 1;
+		for (let c = 2, end_c = rounds(c, columns); c <= end_c; c += 1) {
+			if ((ends[c] ?? 0) < (ends[best] ?? 0)) {
+				best = c;
+			}
+		}
+		let y = (ends[best] ?? 0), h = kids.height(i, w);
+		kids.put(i, (best - 1) * (w + o.gap), y, w, h);
+		ends[best] = y + h + o.gap;
+	}
+	let high = 0;
+	for (let c = 1, end_c = rounds(c, columns); c <= end_c; c += 1) {
+		high = Math.max(high, ((ends[c] ?? 0)) - o.gap);
+	}
+	return high;
+};
+```
+
+**The comparison** [T]: nine notes, each its left, top, width and height, in the window and the page. The largest difference was 0.13 pixels in Chromium (390, 900 and 1280 wide,
+one of them from right to left, one with a real pointer over a note) and 0.04 in Firefox (900 and 1280).
+
+- **How the page does it:** 33 lines, the same for all, read `--arrange` and `--shape` and run the function of that name when a size changes. The HTML stays clean. The places are set in the
+  browser, as any library for this does.
+- **What it costs:** a thousand notes took 40 to 90 ms in Chromium, 48 to 64 in Firefox. [T] Long lists are arranged in groups of 100, so bricks have a
+  seam at each group. If the places were written between two measurements, it took 2.4 seconds the first time; the script writes them at the end.
+- **Without the script** the notes lie one below the other. Until it has run, one may see that for a moment. *Not measured.*
+- **The arrow keys** in an arrangement that the layer doesn't know go to the nearest one in that direction, computed from the places. *Not built.*
+
+**A place from a number** needs no script at all. A ring of nine things, written as `room.w / 2 + r * math.cos(angle)`, became `left: calc(…)` with
+`sibling-index()`, and was right to 0.02 pixels in both browsers. [T] All current browsers have that, Firefox since August 2026. [R] What CSS can't say, the translator
+notices, and gives the function instead.
+
 ### Where a place is what is said
 
-On a map, a time line or a graph, positions aren't layout but content. For these there is `placed`: children with `x`, `y`, `w`, `h`,
-computed by any function in the program. Somebody writing by hand would place them just the same. In the page, the function is told of
-a new width when it changes, so it is one trip late. Its children are ordinary things. It isn't for layout, and the test in section 8 asks whether
-each text in it is a whole one.
+On a map, in a piano roll or among nodes, positions aren't layout but content. **A thing can carry numbers:** a note has `start`, `long` and `pitch`, and the look says
+what they mean, `x = start * zoom`. In the page they are `style="--start: 4; --long: 1"`, and zooming changes one variable. Somebody writing by hand would do the same.
+
+`placed`, whose positions the program computed, isn't needed any more. How numbers move is in section 5.
+
+### Which edge a line of text begins at
+
+- **The order within a text** comes from the text itself, on both sides. In the page: `unicode-bidi: plaintext`.
+- **The edge** comes from the page's direction, and a look can say another one.
+
+With that, 31 of the 34 texts at 390 pixels from right to left were right in the page, and "100000 songs" stays that. [T] The other three were second lines of wrapped texts. There the
+page is right and *the window is wrong*: it puts lines at the left of their box. `text.layout` needs an edge for lines.
+
+### A field in something to choose
+
+ARIA allows no controls in an `option`, but does in a `gridcell`. So:
+
+- **A table with things to choose is a grid,** and its cells can hold fields and buttons. The songs already are one in the page. In the window `ui/list` says `listbox` and
+  `option` today, and has to say grid, row and cell.
+- **A list to choose from holds only text** and is a `listbox`. A field described in it is an error.
 
 ### The song program
 
-This is what ran in both, unabridged, checked with 0 errors. Four mistakes put in on purpose were all reported: a kind
+This is from the first round, when conditions were called `narrow` and had fixed names; now they stand in `when`, as above. It ran in both, unabridged, checked with 0 errors. Four mistakes put in on purpose were all reported: a kind
 that doesn't exist, two misspelled rules, and a word that an arrangement doesn't have. [T] What there is:
 
 ```lua
@@ -481,8 +786,18 @@ could follow it, or the page could be brought to do what the window does. That i
 
 **In the program's own place, not in the browser.** The songs, files and other programs are there. Running it in the
 browser would work without a connection and answer at once, but needs two copies of the songs that are brought together again, and Lua in the
-browser: a compiler, which they had in run-game and didn't want, or an interpreter. **If a UI has to work without its computer, this is the
-wrong design,** and it has to be known before anything is built (section 12).
+browser: a compiler, which they had in run-game and didn't want, or an interpreter.
+
+**When the computer can't be reached,** its UI can't be used. On a phone the program can instead run on the phone itself, in Termux, with the page in the phone's own
+browser. For the page nothing is different: the line is just short. What it needs:
+
+- **The program has to run without a window,** and so without fonts, HarfBuzz or a GPU. Today a field needs a text style with fonts, as text and its layout are one thing in `text.editor`. They have to come apart.
+- **It can end at any moment.** Android ends processes in the background, by a limit of 32 for all apps together or for using much processor time; since Android 14 a switch in the developer settings turns that off. [R] So `ui.kept` saves
+  after a change, not at the end, the program starts no helpers, and does nothing while nothing happens.
+- **The page can be thrown away as well.** Loaded again, it's where it was. Its connection comes back by itself.
+- **A key is needed there too:** every app on the phone can reach a port of the phone. And browsers don't separate cookies by port, so each program gets a name of its own, such as
+  `songs.localhost`. *Not tried on a phone.*
+- **No HTTPS is needed there,** as browsers trust the machine itself. [R]
 
 - **Down:** first a whole page, 75 KB, 6 KB packed. Then only what changed: 200 bytes for the median, as `{ id, attributes }`, `{ id, text }` or
   new lines. The program compares descriptions as it does today; it needs 6 ms for the median, 70 to 150 at most in different runs. [T]
@@ -501,8 +816,48 @@ wrong design,** and it has to be known before anything is built (section 12).
 | choosing a line | at once: the script shows what will most likely happen, 1 ms. When the answer comes, it takes its guess back, applies what is true, and guesses anew for what is still unanswered |
 | everything else | after one trip. *Pressing and right after it F2 took 420 ms*, two trips, as the prototype waits for the first before it sends the second. Sent one after the other without waiting, it's one |
 
-What is typed right after F2, before the field is there, goes to the list today. The script has to hold it back until the
-answer comes. *Not built.*
+### Numbers that move
+
+Three cases, and in each the question is who has the number.
+
+**Dragged by the person: the page has it.** A slider, a node, the zoom, a note's length. The description says which number a gesture changes and how: `drag = { x = "start", step = 0.25 }`,
+or a function of numbers. While it is held, the page changes the variable and nothing waits. The program is told on the way, only the newest value. After letting go,
+the page keeps its value until the program has answered; the answer counts, also if it says no.
+
+- A *wire* between two nodes is a drawing that is given the boxes of the things it names, so it follows in the page as well: 0.03 ms. [T]
+- Zooming 5,000 notes with one variable took 30 to 35 ms [T], too long for each frame. So notes too have to be there only when they are near, as lines of a table are.
+
+**Computed by the program all the time: only numbers cross.** Physics, a playing position, a level meter. Any library may compute them, Box2D as well. A thing says that its `x`, `y` and `turn` come
+from a stream. What crosses is one time and three numbers for each thing.
+
+| 100 thrown boxes, 20 times a second, a line of 100 to 180 ms [T] | shown at once | 60 ms late | 120 ms late |
+|---|---|---|---|
+| frames without anything new to go to | all | half | 6 of 242 |
+| how far a step is off, median / 95% | 2.0 / 4.1 pixels | 1.7 / 4.1 | **0.0 / 0.4** |
+
+- **How much:** 604 bytes a time, 12 KB a second.
+- **Between two answers** the page goes evenly from one to the next, and so shows everything a little late. That's what makes it smooth; showing at once jerks. How late follows from how unevenly they
+  come.
+- **At a bounce** it cuts the corner, by up to 3.4 pixels here. Whoever minds sends more often.
+- **When nothing comes** it stands still. Guessing further would let things go through walls.
+- **Pushing one of the boxes** shows an effect only after the trip and that delay. A game with quick hands needs its physics in the page, and that isn't possible here (section 11).
+- **In the window** the same numbers arrive without a line in between, and none of it is needed.
+
+**Known beforehand: a movement.** A curve, from where to where, how long, or a function of time. That crosses once and runs in the page. A playing position is this, not a stream: "at 12.4 seconds, going on".
+
+The program doesn't describe anew for each of these numbers. They go past `changes`, right to what shows them.
+
+### What is typed before the field is there
+
+F2 asks the program for a field, and the first letters used to go to the list. At 200 ms, "Blue Aardvark" became "dvark". Both ways out were built and worked in Chromium
+and Firefox, typed quickly and slowly [T]:
+
+1. **For every key that a program has taken,** the script holds what is typed next until the answer comes. Then it goes into the new field, or to the list if there is none. Nothing is lost, but nothing is seen for 200 ms.
+2. **For a text that says it can be edited in place,** the page opens the field itself, at once. The program is told and agrees, or takes it away again. The answer must not
+   replace the field, so lines are changed piece by piece instead of being swapped.
+
+The second is what a rename should be described as, and the first is there for all else. Phones decide it: Safari opens the keyboard only if the field gets the focus within
+the touch itself, not a trip later. [R] *Not tried on a phone.* While keys are held, an input method can't compose; there only the second way helps.
 
 **When the connection is lost:** the text stays in the field, and more can be typed. When it's back, both sides tell what the other
 missed; tried with a search typed while cut off. [T] Presses are different: whoever pressed Delete, saw nothing and went away doesn't want it to happen ten
@@ -514,8 +869,7 @@ had saved.
 change by one shows in the other. [T] A device that wants to go on where the other is takes its name, and then they share all of it. Both have to be possible, as what
 is meant depends on what one is up to (`ui.md`, section 14).
 
-*Undo is shared today:* Ctrl+Z on the second device took back what the first one had just done, and chose that song on the second. That
-follows from "the songs, wherever". With two windows on one screen one sees it happen. With two devices one doesn't.
+*Undo is shared today:* Ctrl+Z on the second device took back what the first one had just done. Whether it should is the program's to say (section 13).
 
 **One connection, a WebSocket.** The prototype used Server-Sent Events, which come back by themselves, and a request for each thing done. But browsers
 allow only six connections to one address without HTTP/2, over all tabs, and won't change that [R]. With seven windows open, the seventh
@@ -550,7 +904,9 @@ words, and they come afterwards.
 
 ## 7. Who may connect
 
-**What is handed out is one UI,** not the machine and not the program. By default there is nothing to connect to: no port is open. Somebody says at the
+**What is handed out is a description,** not the machine and not the program. It can be the whole UI or less: one list, one button, the same without anything to press. A program describes it like any other.
+
+**Nothing knows who holds a link,** the person themselves or somebody else. So there's no such distinction. Whoever has the key can do what is in that description, until it's taken back. By default there is nothing to connect to: no port is open. Somebody says at the
 computer "show this on another device". Then:
 
 1. The window shows a link and the same as a picture to scan. In it is a random word that works once and for a few minutes. It stands after the `#`, so it isn't sent
@@ -558,8 +914,7 @@ computer "show this on another device". Then:
 2. The device opens it and gets a key of its own: a cookie of 32 random bytes that scripts can't read and other pages can't use. The program keeps only its hash.
 3. The computer shows who is connected and since when, and can end it for each one.
 
-What such a device can do is what the UI offers, no more: press what is shown, type into what is shown. "Only look" is the same without the way
-up. *What a program lets one do with files, it lets a connected device do as well*, so "this UI" has to be named when it's handed out.
+What such a device can do is what the description offers, no more: press what is shown, type into what is shown. The program checks that for each thing done (section 5), so leaving a button out is enough. *What a program lets one do with files, it lets a connected device do as well*, so what is handed out has to be shown when it's handed out.
 
 **On top of that,** as is usual: only requests for its own name are answered (otherwise any web page could reach it through a name that it
 points at this address), only those from its own page, and the page runs no script but ours, which `Content-Security-Policy` says. Programs send
@@ -597,7 +952,7 @@ another one in front, and the program listens only on this machine.
 What's on one side can't be missing on the other if there's no place to write it only once:
 
 1. **The checker.** A thing is one of the kinds. A translator that leaves one out isn't accepted. Looks are data with fixed names, so a word that only
-   one side understands can't be written.
+   one side understands can't be written. The names of a function's options are compared with those that the function reads, when a look is loaded. *Not built.*
 2. **The same positions.** A test shows random descriptions and looks both ways, with the same font, and compares where each text and box is. Tried with
    the song list, at 390, 500, 640, 900 and 1280 pixels, from left to right and from right to left [T]:
 
@@ -610,28 +965,26 @@ What's on one side can't be missing on the other if there's no place to write it
 
    At 390 pixels from right to left, three texts were off by up to 257 pixels.
 
-   It found two mistakes on its first day. *My window put columns at the wrong edge from right to left;* corrected. And *the direction of a text,* the
-   reason for those three: the window takes it from the text itself, the page from the page. So lines of a longer text begin at another edge, and
-   "100000 songs" became "songs 100000", which the comparison didn't notice, only the picture. The text itself is right, so the page
-   has to say `unicode-bidi: plaintext`, and the look at which edge lines begin. Without a given height of lines, browsers round
+   It found two mistakes on its first day. *My window put columns at the wrong edge from right to left;* corrected. And *the direction of a text,* now settled in section 3. Without a given height of lines, browsers round
    it to whole pixels, Chromium down, Firefox up, and after 20 songs that is 13 pixels.
+
+   **Each function of numbers** gets the same test without anybody writing it: random children and rooms, once as Lua, once in the browser, and once as its CSS if it has some.
 3. **The same meaning.** What `ui/meaning.lua` says about the UI is compared with the tree that the browser makes for screen readers. The
    browser's tree has the grid, the lines, the column headings, what is chosen and which keys there are. [T] The comparison itself isn't written.
 4. **The same steps.** A test of a program is written once, in the words of `ui/trial.lua`: press the button Undo, type, press a key. It runs in the trial and in
    Chromium and Firefox. The prototype did twelve such steps in both browsers, among them the user's own with Ctrl+click and Delete. [T]
-5. **The page as somebody writes it.** No style in an element but the number of missing lines, nothing placed but `placed`, no `div` without a name, each
+5. **The page as somebody writes it.** No style in an element but its own numbers, nothing placed by the program, no `div` without a name, each
    control has a label, `axe-core` finds nothing. run-game has such a test already. [R]
 
-**What this can't promise:** how glyphs are drawn, native selects and scroll bars, effects that bend things (`screens.md`). A color function could be translated for the browser's GPU, as it only
-has numbers, `if` and loops [C]. But no browser lets a real button be bent and still be pressed where one sees it. If that is used,
+**What this can't promise:** how glyphs are drawn, native selects and scroll bars, effects that bend things (`screens.md`). But no browser lets a real button be bent and still be pressed where one sees it. If that is used,
 the page shows the UI unbent.
 
 ## 9. What runs in the browser
 
 One script, the same for all programs, written by hand in JavaScript. The prototype's has **167 lines, 3.2 KB packed**: tell what was done, 30; show what
-changed, 60; fetch lines, 15; keys and choosing in a grid, 60. The finished one will have about 400 to 600, with menus, waiting, and drawings. [C]
+changed, 60; fetch lines, 15; keys and choosing in a grid, 60. This round added 31 for typing after F2 and 33 for running functions. The finished one will have about 900, with menus, gestures, streams and drawings. [C]
 
-- **Not compiled from Lua.** Nothing of a program runs there, so there's nothing to compile. What the list does is decided by `ui/list.lua` alone. The script only guesses the
+- **No program is compiled from Lua.** Only the functions of numbers of a look are translated (section 3); they came to 0.7 KB packed for bricks and torn paper. What the list does is decided by `ui/list.lua` alone. The script only guesses the
   simplest case, and the answer replaces the guess.
 - **Against it:** the browser has to know which keys move by how many lines, which is said twice now. The steps in section 8 run on both sides to catch that. And our checker doesn't
   read JavaScript.
@@ -663,22 +1016,29 @@ other.
 - **Section 5:** keys are said beforehand. A list of things to choose from is a grid, with the same keys.
 - **Section 6:** controls are kinds. `at(x, y)` stays for drawings.
 - **Section 7:** stays; roles follow from kinds.
-- **Section 8:** a movement would have to be data as well, such as a spring's stiffness, that CSS can take as a curve. *Not worked out.*
+- **Section 8:** a movement would have to be data as well, such as a spring's stiffness, that CSS can take as a curve, or a function of the time (section 3).
 - **Section 9:** "changes on top" become easier, as looks are data.
 - **Section 13:** the steps below come before 7.
 - **Section 15:** what browsers decide by themselves (section 4 here), and what "back" and the address of a page mean. A window has neither.
 - **Section 16:** is replaced by this.
+- **In `ui/list`:** a table to choose from says grid, row and cell; `listbox` is only for plain texts.
 
-**What the window loses:** see the short version, and in full:
+**What the window loses:**
 
-- Arrangements that are any function, outside of `placed`. Of those in use, three can't be said: how `row` shares, "as high as its content, but at most
-  240" for selects, which becomes a word, and `whole`, which goes away.
-- Backgrounds that are any function. A pattern or a glow needs a drawing behind, which has a word: the rule's `behind`. In a page that's a picture for the size of the
-  element, one trip late after a change of size.
-- States that change something else than colors.
+- Arrangements that read or do something else than numbers. Of those in use, `whole` goes away and "as high as its content, but at most 240" becomes a word.
+- Backgrounds that are any drawing code. A shape or color function takes their place.
 - Columns as wide as their content in long tables.
 
-**What it gets:** a test for right to left and for narrow windows for free, two looks without two descriptions, tables.
+**What still can't be done,** on either side or only one:
+
+- *Bent real buttons in a page* (section 8). The page shows them unbent.
+- *A program that draws each frame itself,* such as a game's picture. That would be a video over the network, or the program in the browser. A canvas for it isn't part of this.
+- *Quick games over a slow line.* What a push does is seen a trip later.
+- *Another site within ours:* a page could, the window would need a browser. So it isn't offered.
+- *Text around pictures, in columns, broken at syllables:* CSS can, our text layout can't. Until it can, the words don't exist, or the two would differ.
+- *An arrangement by function in a table of 100,000,* without seams at each group of 100.
+
+**What it gets:** shapes, layers, movement, a test for right to left and for narrow windows for free, two looks without two descriptions, tables.
 
 ### How much has to be written anew
 
@@ -692,33 +1052,90 @@ Lines today, estimated from the prototype. [C]
 | examples and their parts | 1,500 | new, about 800. The two looks of the songs had 314 lines, and have 116 with what they describe |
 | tests of these | | the steps stay, what they look for by role changes |
 | **new:** description to HTML and CSS, what changed | | about 500 (prototype: 302) |
-| **new:** the script | | 400 to 600 (prototype: 167) |
+| **new:** the script | | about 900 (prototypes: 231) |
+| **new:** functions of numbers: translator, limits, `calc()` | | about 400 (prototype: 170) |
+| **new:** numbers of things, gestures, streams | | about 300 |
+| **new in the window:** filled shapes, gradients, tiled, stretched and cut pictures, shadows | | about 500 |
+| **new in the window:** turning and scaling, text too; or it waits for the GPU (`screens.md`) | | about 400 |
+| **new in the window:** lines at an edge, room between letters, movement by a clock | | about 200 |
+| **new in the window:** boxes that scroll within, sticking, carrying things | | about 200 |
+| *later:* text around pictures, columns, large first letters | | about 600, and the hardest of these |
 | **new:** HTTP, WebSocket, listening | | about 600; run-game has an HTTP server to start from |
 | **new:** handing out, keys, who is connected | | about 300 |
 
-**In which order,** each with something to try: 1. The words and the window, with the song program; nothing else is different. 2. The page as a file, and the comparison of
-positions. 3. The live page on this machine. 4. All controls. 5. Handing out, and other devices. 6. Drawings and `placed`.
+**In which order,** each with something to try. Sizes are lines with their tests left out, [C]:
+
+| | | |
+|---|---|---|
+| 1 | Rules with conditions, the ready arrangements as modules, the song program as a window. Grid in `ui/list`, lines at an edge | 1,300 |
+| 2 | The page as a file, and the comparison of positions | 500 |
+| 3 | Functions of numbers: arrangements and shapes on both sides, the notes from section 3 | 600 |
+| 4 | The live page on this machine: WebSocket, what changed, typing, editing in place | 1,100 |
+| 5 | All kinds and controls | 600 |
+| 6 | Numbers, dragging, streams, by area: a piano roll and nodes to try it | 500 |
+| 7 | Handing out, other devices, running in Termux | 400 |
+| 8 | Layers, pictures, turning, movement in the window | 1,000 |
+
+3 comes this early as it's what the rest of the words depend on. Whatever a function can say needn't become a word.
 
 ### What speaks against it
 
-- **A fixed set of words.** Sooner or later one is missing, and then it has to be found for both sides. That's slower than writing a function. It is also what keeps them the same.
+- **The basic words are still a fixed set.** What concerns text, above all, can't be added by a function.
+- **A function's arrangement needs the script** in the page, and CSS of the same meaning is the better page. Most people won't write it.
+- **A second, very small language.** It's a part of Lua, but somebody will want a string in it.
 - **Two engines for layout,** and only tests say that they agree. Each new word has to be tried in three browsers. Safari wasn't.
 - **The page is as good as the program's names.** Whoever calls a rule `x1` gets a class `x1`.
 - **It depends on new things in browsers:** nested rules, `popover`, `hidden="until-found"`. An old phone gets less.
 - **Each press takes a trip.** Good over a network at home, noticeable from far away.
 - **A port that can be reached** is a danger that a window isn't.
-- **What the prototype didn't try:** the menu in the page, switching the look while connected, the tiles in a window, touch, Safari, a real phone, a screen reader in the page, drawings,
-  dialogs, selects, access and encryption.
+- **What the prototype didn't try:** the menu in the page, switching the look while connected, the tiles in a window, touch, Safari, a real phone, Termux, a screen reader in the page,
+  dialogs, selects, access and encryption; layers, movement, color functions, dragging with a real pointer. The streams ran in Chromium only.
 
-## 12. What only the user can say
+## 12. Ten real pages
 
-1. **Must a UI also work when its computer can't be reached,** in a tunnel or when it's off? This design says no. A yes makes it another one.
-2. **Is it only for your own devices, or do you want to give a UI to other people as well?** With others, "who did that" and "only look" come first.
-3. **If you press undo on the phone, should it take back what you last did at the computer?** Today it would, and you wouldn't see it happen there.
-4. **Do you have a domain name of your own, and do you mind if the names of your machines become public?** That decides which way to HTTPS comes first.
+Opened in a private Chromium at 1280 × 860 and counted what each uses. [T] Whether they can be described is concluded, not tried, except where it says so. [C] "Window" means: the word exists, but today's window can't draw it.
+
+| | what it consists of | described? | as HTML | what's missing |
+|---|---|---|---|---|
+| **Neocities, [alice](https://aliceinavocadoland.neocities.org)** | 55 elements. Photos in torn frames and texts lie anywhere on crumpled paper; pointing at a photo shows a word | yes: pictures, `pinned`, `hovered` of what is around | better than now: `figure`, `details` instead of `div`s with script | kinds for a picture and for something that unfolds |
+| **Neocities, [linwood](https://linwood.neocities.org)** | 91 elements, 4 framed pages, 4 boxes that scroll. Painted signs as navigation, tiled forest, two columns | nearly all | `nav`, `main`, `section`. The navigation is a part, not a framed page | boxes that scroll inside the page; *another site's page within ours* can't be in the window. Window: tiled and stretched pictures |
+| **[Melonking](https://melonking.net)** | 31 elements, almost all by looks: turning rings, masks, blending, a canvas, sound | the looks yes, with functions; the canvas no | short, with a real `a` for "enter" | sound; free drawing by the program for each frame. Window: turning, masks, blending |
+| **Carrd, [a profile](https://caycepollard-demo.carrd.co)** | 56 elements: a card with picture, name, text, six icons | yes, all | `main`, `img`, `h1`, `p`, `ul` with named links | links with a drawing and a name |
+| **Carrd, [Benesumi](https://benesumi.com)** | 1,494 elements, 48 animated, 341 with transitions, sections that replace each other | yes | `section`s, `dialog` for the large picture | which section is shown has to be in the address, so that "back" works |
+| **Map, [OpenStreetMap](https://www.openstreetmap.org)** | 25 pictures at places, buttons and a field above them | yes, with numbers | pictures with `--x --y`, the zoom on the map | pinching; things that come by area rather than by line. A map drawn from shapes needs too many elements |
+| **Piano roll, [Signal](https://signalmidi.app)** | 217 elements and 4 canvases. The notes are in a canvas, so no screen reader finds them | yes, and better | a `ul` of notes, each with `--start --long --pitch` | as above: by area. *Tried: 5,000 notes and zoom* |
+| **Nodes, [React Flow](https://reactflow.dev/examples/nodes/custom-node)** | nodes as elements at places, wires as `svg`, a small overview | yes | nearly the same | dragging from one thing to another; how a wire is said to somebody who can't see it. *Tried: a node with its wire* |
+| **Inventory, [Minecraft recipes](https://crafting.thedestruc7i0n.ca)** | 1,115 elements, 254 pictures, 780 at places by hand, 523 with a style of their own | yes | a grid of cells with picture, name and number | dragging as above, also by keys; pictures enlarged without blur; one cut from a sheet |
+| **Magazine, [Quanta](https://www.quantamagazine.org)** | 1,593 elements. A picture over the whole width, large headings, things that float | yes, but for the flow of text | `article`, `figure`, `h2` | text around a picture, in columns, and a large first letter. CSS has them; the window's text can't do any of it |
+
+**What follows from it:**
+
+- **Nothing failed for lack of an arrangement.** With functions and numbers, all ten can be arranged. That was different with four words.
+- **The kinds were too few:** `picture`, `figure`, `unfold` (`details`), `quote`, `code`, `sound`, `film`; and `nav` and `article` as sorts of `section`. The test for a new kind stays: does HTML have it?
+- **Two gestures are missing:** carrying one thing to another, and pinching.
+- **Two of them need things by area,** a source that is asked "what is between here and there".
+- **The window is behind, not the page.** Today it draws colors, rounded boxes, lines, text and whole pictures. Pages like these need much more (section 11).
+
+## 13. What programs and looks decide
+
+These aren't questions for the design. The layer makes each possible and chooses none:
+
+- **Undo on several devices:** what each device did or what was done last anywhere. The history says who did it; the program picks. As before, the button says what it would take back.
+- **Whether something moves or grows** when it's pointed at.
+- **What a page shows when the connection is gone,** and where.
+- **Whether two devices share search, choice and place.**
+- **What the controls of a browser do otherwise than the window** (section 4).
+- **What "back" means,** and what is in the address.
+
+Not decided here, as they get designs of their own: bringing the same things together on several devices, and the certificate for HTTPS.
 
 ## Sources
 
+[Numbers of siblings in CSS](https://web.dev/blog/web-platform-08-2026) ·
+[grid lanes](https://caniuse.com/css-grid-lanes) ·
+[Safari's keyboard and focus](https://bugs.webkit.org/show_bug.cgi?id=195884) ·
+Android ending processes: [Termux](https://github.com/termux/termux-app/issues/2366), [explained](https://github.com/agnostic-apollo/Android-Docs/blob/master/en/docs/apps/processes/phantom-cached-and-empty-processes.md) ·
+[grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/) ·
 [ARIA practices, list box](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) ·
 LiveView: [syncing changes](https://phoenix-live-view.hexdocs.pm/syncing-changes.html), [forms](https://phoenix-live-view.hexdocs.pm/form-bindings.html), [forum](https://elixirforum.com/t/shortcomings-in-liveview-are-there-any-i-should-look-out-for/31831) ·
 Turbo: [morphing](https://fly.io/ruby-dispatch/8-turbo-8-gotchas.md), [focus](https://github.com/hotwired/turbo/pull/436) ·
@@ -736,5 +1153,5 @@ Broadway: [in GTK 4](https://blogs.gnome.org/alexl/2019/03/29/broadway-adventure
 [Chrome and HTTP](https://www.searchenginejournal.com/chrome-to-warn-users-before-loading-http-sites-starting-next-year/559583/) ·
 Tailscale: [serve](https://tailscale.com/kb/1312/serve), [HTTPS](https://tailscale.com/kb/1153/enabling-https) ·
 [Jupyter](https://jupyter-server.readthedocs.io/en/latest/operators/security.html). For Blazor, Turbo, the largest elements, the
-support tables and Chrome I read what a search or a reader gave, not the whole pages. run-game: `docs/ui.md`, `web.md`, `appearance.md`, `web/`,
+support tables, Android, Safari's keyboard and Chrome I read what a search or a reader gave, not the whole pages. run-game: `docs/ui.md`, `web.md`, `appearance.md`, `web/`,
 commits `69793b0` and `ee498bb`.
