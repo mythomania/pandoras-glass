@@ -237,6 +237,7 @@ function T.a_touchpad_scrolls_by_distance_and_tells_the_end()
 	comp:event(pointer, 4, u32(0) .. u32(0) .. fixed(2.25))
 	comp:event(pointer, 5)
 	local e = pick(win:poll(-1), "scroll")
+	eq(e.time, 0)
 	eq(e.source, "finger") eq(e.dy, 2.25) eq(e.steps_y, nil) eq(e.stop_y, nil)
 	comp:event(pointer, 6, u32(1))
 	comp:event(pointer, 7, u32(0) .. u32(0))
@@ -249,8 +250,12 @@ function T.resizing_and_moving_by_mouse()
 	local comp, win, pointer = with_pointer(8, { decoration = 1 })
 	win:begin_resize("se")
 	eq(comp:find("xdg_toplevel", 6), nil, "without a press there is nothing to follow")
-	comp:event(pointer, 3, u32(42) .. u32(0) .. u32(0x110) .. u32(1))
-	eq(pick(win:poll(-1), "pointer_button").button, 1)
+	comp:event(pointer, 2, u32(1234) .. fixed(3) .. fixed(4))
+	comp:event(pointer, 3, u32(42) .. u32(1240) .. u32(0x110) .. u32(1))
+	local events = win:poll(-1)
+	eq(pick(events, "pointer_move").time, 1234)
+	local press = pick(events, "pointer_button")
+	eq(press.button, 1) eq(press.time, 1240)
 	for edge, value in pairs({ n = 1, s = 2, w = 4, nw = 5, sw = 6, e = 8, ne = 9, se = 10 }) do
 		win:begin_resize(edge)
 		local r = comp:find("xdg_toplevel", 6).payload
@@ -389,12 +394,27 @@ function T.dead_keys_compose_without_a_compose_table()
 	eq(e.text, "á") eq(e.key, "a")
 end
 
+function T.a_key_that_waited_has_the_time_of_its_press()
+	local comp, win, _, kb = with_keyboard()
+	comp:event(kb, 3, u32(4) .. u32(70) .. u32(30) .. u32(1))
+	comp.now = 500
+	eq(pick(win:poll(-1), "key").time, 70)
+	eq(pick(win:poll(-1), "key").time, 670, "a repeat is due after the delay")
+	-- The second was due at 1140, and the program is late.
+	comp.now = 2000
+	local times = {}
+	for _, e in ipairs(win:poll(-1)) do
+		if e.type == "key" then times[#times + 1] = e.time end
+	end
+	eq(table.concat(times, " "), "710 1530 1570", "when each was due, without those that nobody read in time")
+end
+
 function T.a_held_key_repeats()
 	local comp, win, key = with_keyboard()
 	key(38, true)
 	win:poll(-1)
 	local e = pick(win:poll(-1), "key")
-	eq(e["repeat"], true) eq(e.text, "a")
+	eq(e["repeat"], true) eq(e.text, "a") eq(e.time, 600)
 	assert(comp.now >= 600 and comp.now < 602, "after the delay: " .. comp.now)
 	win:poll(-1)
 	assert(comp.now >= 640 and comp.now < 642, "then at the rate: " .. comp.now)

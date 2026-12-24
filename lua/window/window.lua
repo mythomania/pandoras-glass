@@ -93,7 +93,9 @@
 --   closed: whether it is, by close() or a "popup_done"
 --
 -- Events (positions in device pixels from the top-left of the window, or of the
--- popup in the field popup, which those of a popup have):
+-- popup in the field popup, which those of a popup have; time: when the
+-- compositor says that it happened, however late the program reads it, in ms
+-- from an unknown beginning, and from 0 again after 2^32):
 --   { type = "resize", w, h }: everything needs drawing
 --   { type = "scale", scale }: a resize follows
 --   { type = "frame" }: ready() may have become true
@@ -103,25 +105,26 @@
 --   { type = "focus", focused }: the window gained or lost the keyboard
 --   { type = "popup_done", popup }: the compositor closed the popup; those in it
 --     come before it
---   { type = "pointer_move", x, y }, { type = "pointer_leave" }
+--   { type = "pointer_move", x, y, time (nil when the pointer only came in) },
+--     { type = "pointer_leave" }
 --   { type = "pointer_button", button (1 left, 2 middle, 3 right), down, x, y,
---     shift, ctrl, alt, super (modifiers held) }
+--     time, shift, ctrl, alt, super (modifiers held) }
 --   { type = "scroll", x, y (the pointer), dx, dy (how far, right and down
 --     positive), steps_x, steps_y (wheel steps, fractions for
 --     high-resolution wheels; nil when the device has none), source
 --     ("wheel", "finger", "continuous", "wheel_tilt" or nil), stop_x, stop_y
---     (true when fingers on a touchpad ended scrolling that way) }
+--     (true when fingers on a touchpad ended scrolling that way), time }
 --   { type = "touch_down", id, x, y, time, shift, ctrl, alt, super }: a finger
---     touches; id is its number until it goes, and another's afterwards; time
---     is in ms, from an unknown beginning
+--     touches; id is its number until it goes, and another's afterwards
 --   { type = "touch_move", id, x, y, time }: also outside of the window or popup
 --     that the finger came down on, whose it stays
 --   { type = "touch_up", id, x, y, time, shift, ctrl, alt, super }
 --   { type = "touch_cancel", id }: the finger is gone, and nothing was meant
 --     by it, as the compositor took it for something of its own. Fingers that
 --     move or go at the same time come from one poll.
---   { type = "key", key, text, shift, ctrl, alt, super, repeat }: a key press,
---     or a repeat of one (repeat true)
+--   { type = "key", key, text, time, shift, ctrl, alt, super, repeat }: a key
+--     press, or a repeat of one (repeat true), whose time is when it was due.
+--     One that an input method makes up has the time of the last real one
 --     key: tab, enter, space, escape, backspace, delete, insert, left, right,
 --       up, down, page_up, page_down, home, end, menu, f1..f24 for keys that
 --       type no character (keypad keys as their main keyboard equivalents);
@@ -186,11 +189,11 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: Close = { type = "close" }
 --: Decoration = { type = "decoration", csd = Boolean }
 --: Focus = { type = "focus", focused = Boolean }
---: PointerMove = { type = "pointer_move", x = Number, y = Number, popup = Optional(Popup) }
+--: PointerMove = { type = "pointer_move", x = Number, y = Number, time = Optional(Number), popup = Optional(Popup) }
 --: PointerLeave = { type = "pointer_leave", popup = Optional(Popup) }
---: PointerButton = { type = "pointer_button", button = Number, down = Boolean, x = Number, y = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, popup = Optional(Popup) }
---: Scroll = { type = "scroll", x = Number, y = Number, dx = Number, dy = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), popup = Optional(Popup) }
---: Key = { type = "key", key = Optional(String), text = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, ["repeat"] = Optional(Boolean) }
+--: PointerButton = { type = "pointer_button", button = Number, down = Boolean, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, popup = Optional(Popup) }
+--: Scroll = { type = "scroll", x = Number, y = Number, dx = Number, dy = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number), popup = Optional(Popup) }
+--: Key = { type = "key", key = Optional(String), text = Optional(String), time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, ["repeat"] = Optional(Boolean) }
 --: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, PointerMove, PointerLeave, PointerButton, Scroll, touches.Down, touches.Up, touches.Move, touches.Cancel, Key, text_input.Event)
 
 -- What poll has to return and to run.
@@ -198,13 +201,13 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: Seat = { id = Number, version = Number, selections = selections.Selections, text_input = Optional(text_input.TextInput) }
 -- A state of the keyboard, as wl_keyboard.modifiers gives it.
 --: Modifiers = { depressed = Number, latched = Number, locked = Number, group = Number }
--- The key held: when it was last taken to be pressed, in the compositor's
--- time, and when it repeats next, in now_ms'.
---: Held = { code = Number, time = Number, at = Number }
+-- The key held: when it repeats next, in now_ms' time, and how much later it is
+-- in the compositor's.
+--: Held = { code = Number, at = Number, ahead = Number }
 -- The size that the compositor asks for in the next configure.
 --: Pending = { w = Number, h = Number, constrained = Boolean }
 -- Scrolling since the last wl_pointer frame, in logical pixels.
---: Scrolling = { any = Boolean, x = Number, y = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean) }
+--: Scrolling = { any = Boolean, x = Number, y = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number) }
 -- What the pointer is on; popup: nil for the window.
 --: Target = { surface = Surface, popup = Optional(Popup) }
 
@@ -322,7 +325,7 @@ local function setup(conn, system, opts)
 		-- the id of the surface that has the keyboard; field: that of the
 		-- input method.
 		wants_touch = opts.touch or false, touch = nil, fingers = nil, on = nil, keyboard_on = nil, field = nil,
-		pointer = nil, pointer_x = 0, pointer_y = 0, scrolling = no_scrolling(), input_serial = 0, button_serial = nil,
+		pointer = nil, pointer_x = 0, pointer_y = 0, scrolling = no_scrolling(), input_serial = 0, button_serial = nil, key_time = 0,
 		keyboard = nil, kb = nil, mods = nil, focused = nil, held = nil, repeat_rate = 0, repeat_delay = 0, im = nil }, Window)
 
 	conn:adopt(wm_base, function(opcode, m)
@@ -541,12 +544,14 @@ function Window:pointer_position(on)
 	return self.pointer_x * on.surface.scale, self.pointer_y * on.surface.scale
 end
 
-function Window:pointer_moved(m, o)
+-- time: nil if the compositor gives none
+function Window:pointer_moved(m, o, time)
+	--: is(time, Optional(Number))
 	self.pointer_x, self.pointer_y = read_fixed(m, o), read_fixed(m, o + 4)
 	local on = self:pointed()
 	if not on then return end
 	local x, y = self:pointer_position(on)
-	push(self.queue, { type = "pointer_move", x = x, y = y, popup = on.popup })
+	push(self.queue, { type = "pointer_move", x = x, y = y, time = time, popup = on.popup })
 end
 
 function Window:pointer_event(seat, opcode, m)
@@ -562,13 +567,13 @@ function Window:pointer_event(seat, opcode, m)
 			self.on = on
 		end
 		self.cursor:entered(read_u32(m, 0))
-		self:pointer_moved(m, 8)
+		self:pointer_moved(m, 8, nil)
 	elseif opcode == 1 then
 		local on = self:pointed()
 		self.on = nil
 		if on then push(self.queue, { type = "pointer_leave", popup = on.popup }) end
 	elseif opcode == 2 then
-		self:pointer_moved(m, 4)
+		self:pointer_moved(m, 4, read_u32(m, 0))
 	elseif opcode == 3 then
 		local down = read_u32(m, 12) == 1
 		self.input_serial = read_u32(m, 0)
@@ -577,11 +582,11 @@ function Window:pointer_event(seat, opcode, m)
 		if button and on then
 			local x, y = self:pointer_position(on)
 			local shift, ctrl, alt, super = self:modifiers()
-			push(self.queue, { type = "pointer_button", button = button, down = down, x = x, y = y, shift = shift,
-				ctrl = ctrl, alt = alt, super = super, popup = on.popup })
+			push(self.queue, { type = "pointer_button", button = button, down = down, x = x, y = y, time = read_u32(m, 4),
+				shift = shift, ctrl = ctrl, alt = alt, super = super, popup = on.popup })
 		end
 	elseif opcode == 4 then -- axis
-		scrolling.any = true
+		scrolling.any, scrolling.time = true, read_u32(m, 0)
 		if read_u32(m, 4) == 0 then
 			scrolling.y = scrolling.y + read_fixed(m, 8)
 		else
@@ -594,7 +599,7 @@ function Window:pointer_event(seat, opcode, m)
 	elseif opcode == 6 then -- axis_source
 		scrolling.source = SOURCES[read_u32(m, 0)]
 	elseif opcode == 7 then -- axis_stop
-		scrolling.any = true
+		scrolling.any, scrolling.time = true, read_u32(m, 0)
 		if read_u32(m, 4) == 0 then scrolling.stop_y = true else scrolling.stop_x = true end
 	elseif opcode == 8 or opcode == 9 then -- axis_discrete (steps), axis_value120 (120ths of one)
 		local steps = read_i32(m, 4) / (opcode == 9 and 120 or 1)
@@ -617,7 +622,7 @@ function Window:scrolled()
 	local scale = on.surface.scale
 	push(self.queue, { type = "scroll", x = x, y = y, dx = s.x * scale, dy = s.y * scale, popup = on.popup,
 		steps_x = s.steps_x, steps_y = s.steps_y, source = s.source, stop_x = s.stop_x,
-		stop_y = s.stop_y })
+		stop_y = s.stop_y, time = s.time })
 end
 
 function Window:set_cursor(shape) self.cursor:set(shape) end
@@ -659,7 +664,8 @@ function Window:keyboard_event(opcode, m, fd)
 		if pressed then
 			self:route_key(code, time, true, false)
 			if self.kb and self.kb:repeats(code) and self.repeat_rate > 0 then
-				self.held = { code = code, time = time, at = self.system.now_ms() + self.repeat_delay }
+				local now = self.system.now_ms()
+				self.held = { code = code, at = now + self.repeat_delay, ahead = time - now }
 			end
 		else
 			if self.held and self.held.code == code then self.held = nil end
@@ -704,6 +710,7 @@ end
 -- the input method answers after they changed.
 function Window:route_key(code, time, pressed, is_repeat)
 	local kb = self.kb
+	self.key_time = time
 	if not kb then return end
 	local mods = self.mods
 	local function deliver()
@@ -712,7 +719,7 @@ function Window:route_key(code, time, pressed, is_repeat)
 		if mods ~= now and mods then set_modifiers(kb, mods) end
 		local e = kb:press(code)
 		if mods ~= now and now then set_modifiers(kb, now) end
-		if e then self:push_key(e, is_repeat) end
+		if e then self:push_key(e, time, is_repeat) end
 	end
 	local im = self.im
 	if im then
@@ -725,10 +732,10 @@ function Window:route_key(code, time, pressed, is_repeat)
 	end
 end
 
-function Window:push_key(e, is_repeat)
+function Window:push_key(e, time, is_repeat)
 	--: is(e, keyboards.Event)
-	push(self.queue, { type = "key", key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super,
-		["repeat"] = is_repeat or nil })
+	push(self.queue, { type = "key", key = e.key, text = e.text, time = time, shift = e.shift, ctrl = e.ctrl, alt = e.alt,
+		super = e.super, ["repeat"] = is_repeat or nil })
 end
 
 -- Repeats the held key for every interval that has passed, dropping those
@@ -737,9 +744,9 @@ function Window:run_repeat(now)
 	local held = self.held
 	while held and now >= held.at do
 		local interval = 1000 / self.repeat_rate
-		held.time = held.time + interval
+		local time = floor(held.at + held.ahead) % 2 ^ 32
 		held.at = max(held.at + interval, now - interval)
-		self:route_key(held.code, floor(held.time), true, true)
+		self:route_key(held.code, time, true, true)
 		held = self.held
 	end
 end
@@ -768,7 +775,7 @@ function Window:set_text_input(state)
 			end,
 			on_forward = function(keysym, mods, release)
 				local e = not release and self.kb and self.kb:keysym_event(keysym, mods)
-				if e then self:push_key(e, false) end
+				if e then self:push_key(e, self.key_time, false) end
 			end,
 		}
 		--: is(callbacks, Callbacks)
