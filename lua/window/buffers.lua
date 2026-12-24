@@ -19,7 +19,7 @@ local u32 = wire.u32
 
 --: local Descriptor = libc.Descriptor
 --: local SharedMemory = descriptors.SharedMemory
---: Connection = { new_id = Method({}, { Number }), adopt = Method({ Number, Function({ Number }, {}) }, {}), send = Method({ Number, Number, String, Optional(List(Descriptor)) }, {}), destroy = Method({ Number, Number }, {}) }
+--: Connection = { new_id = Method({ Optional(Function({ Number, String }, {})), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Function({ Number }, {}) }, {}), send = Method({ Number, Number, String, Optional(List(Descriptor)) }, {}), destroy = Method({ Number, Number }, {}) }
 -- stale: what changed in the picture since it was last written.
 --: Buffer = { id = Number, w = Number, h = Number, memory = SharedMemory, busy = Boolean, stale = List(region.Rect) }
 

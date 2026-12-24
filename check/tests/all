@@ -21,13 +21,16 @@ split() {
 	split tests/order_test.lua "$programs"
 	split tests/fields_test.lua "$((programs * 20))"
 	split tests/routes_test.lua "$((programs * 20))"
-	for test in attack known messages document deep hostile growth syntax; do
+	split tests/variants_test.lua "$((programs * 8))"
+	split tests/library_test.lua "$((programs * 10))"
+	for test in runner attack known patterns messages document deep hostile growth syntax; do
 		echo "tests/${test}_test.lua"
 	done
 	echo "tests/names_test.lua $root"
 	echo "tests/generated_test.lua $seed $count"
 	echo "corpus"
 	echo "names"
+	echo "mistakes"
 } | here=$here root=$root seed=$seed count=$count xargs -P "$((($(nproc) + 3) / 4))" -I{} sh -c '
 	set -- {}
 	if [ "$1" = corpus ]; then
@@ -35,6 +38,8 @@ split() {
 			xargs -0 -x "$here/run" tests/corpus_test.lua "$seed" "$count" 2>&1)
 	elif [ "$1" = names ]; then
 		printed=$("$root/check/all" 2>&1)
+	elif [ "$1" = mistakes ]; then
+		printed=$("$here/tests/mistakes" 24 "$seed" 2>&1)
 	else
 		printed=$("$here/run" "$@" 2>&1)
 	fi

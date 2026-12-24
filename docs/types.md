@@ -119,6 +119,11 @@ return find({ single }, "One")
 - `Song = ...` declares a type for the whole file. It may contain itself: `Tree = { left = Optional(Tree) }`.
 - `extends(A, B)`: from there on, an `A` can be used as a `B`. It is an error if `A` lacks something that `B` has.
 - `is(x, T)` and `is_function(f, parameters, results)` say what something is. They are checked, never just believed.
+- A function that returns more than its type says doesn't fit it, since `{ f() }` and `g(f())` pass everything on. Only
+  `Function({}, {})` takes a function with any results, and then they can't be used.
+- A function can have fewer parameters than its type, but not more, not even optional ones: `tonumber` isn't a
+  `Function({ String }, { Optional(Number) })`, as something else could arrive where it expects a base.
+  `|text| -> tonumber(text)` is one.
 
 Declared types are told apart by name. Two with the same fields are different until `extends` says otherwise:
 
@@ -425,10 +430,19 @@ The type of a list doesn't say whether it has a gap, as when `list[1]`, `list[2]
 Nothing is proven. The paper sketches why Simple-sub is right, but for a language without assignment, `nil`, tables with
 an identity, or tests; and nobody has proven the combination of the rules above. The tests are in `check/tests/`:
 
-- `attack_test`: programs written to get past the checker, and good ones that are easily refused
+- `attack_test`: programs written to get past the checker, and good ones that are easily refused. The errors that they
+  should have are in `attacks.txt`, as a program can also be refused for a wrong reason
 - `known_test`, `messages_test`, `document_test`: programs with a known outcome or message
 - `random_test`, `fields_test`, `routes_test`: random programs. Those that are accepted run, and may not use a value of
   the wrong kind; planted mistakes have to be found
+- `variants_test`: the programs of the first two with random changes
+- `patterns_test`: all short formats and patterns, compared with what LuaJIT makes of them
+- `library_test`: right and wrong uses of each library function, and random calls with unusual arguments. What the
+  checker says of them has to hold in LuaJIT
+- `runner_test`: whether the other tests notice when a program uses a wrong value. When an accepted program runs, each
+  `is` in it is compared with the value that is there, and any error counts that isn't known to be harmless
+- `mistakes`: plants mistakes in the checker, such as a condition that always holds or a type swapped with another, and
+  prints those that none of these tests notices. `mistakes all` plants every one, `harmless.txt` has those that can stay
 - `order_test`: moving definitions changes nothing
 - `hostile_test`, `growth_test`, `deep_test`: the checker ends soon, also for programs made to prevent it
 

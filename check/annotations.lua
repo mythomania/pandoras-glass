@@ -34,7 +34,9 @@ return function(types)
 			local list = {}
 			for index, item in ipairs(node.items) do
 				local value = item.value
-				if value.type == "Call" and value.callee.type == "Name" and value.callee.name == "Rest" then
+				if item.key then
+					fail(item, messages.type_list())
+				elseif value.type == "Call" and value.callee.type == "Name" and value.callee.name == "Rest" then
 					if #value.args ~= 1 or index < #node.items then
 						fail(value, messages.rest())
 						return {}
@@ -44,7 +46,7 @@ return function(types)
 					list[index] = resolve(value)
 				end
 			end
-			list.inexact = list.rest ~= nil
+			list.is_stated = true
 			return list
 		end
 
@@ -80,8 +82,15 @@ return function(types)
 			return fail(node, messages.same_cases(cases[1].name, cases[2].name))
 		end
 
+		-- With results, a function gives those and no more, as in Luau. Without, what it gives isn't known, as with `void` in
+		-- TypeScript. It can always get more arguments than its type states. Of the library all is known.
 		local function function_type(args, results)
-			return { kind = "function", params = pack(args), results = pack(results) }
+			local func = { kind = "function", params = pack(args), results = pack(results) }
+			if text then
+				func.params.is_partial, func.results.is_exact = true, #func.results > 0
+				func.results.rest = func.results.rest or #func.results == 0 and types.UNKNOWN or nil
+			end
+			return func
 		end
 
 		-- Constructors: the number of arguments, and what makes the type.
@@ -180,9 +189,9 @@ return function(types)
 				end
 				local value, entry = item.value, nil
 				if value.type == "Call" and value.callee.name == "Method" then
-					local params, results = pack(value.args[1]), pack(value.args[2])
-					table.insert(params, 1, types.TOP)
-					entry = { get = { kind = "function", params = params, results = results }, is_method = true }
+					local method = function_type(value.args[1], value.args[2])
+					table.insert(method.params, 1, types.TOP)
+					entry = { get = method, is_method = true }
 				else
 					local type = resolve(value)
 					local tag = type.kind == "literal" and type.value or nil

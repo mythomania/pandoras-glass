@@ -23,8 +23,10 @@
 --   split     { test, yes, no }: in a demand. What passes the test has to fit `yes`, what doesn't `no`
 --   ordered   { level, base? }: in a demand. Numbers only or strings only
 --   handled   { key, is_impossible? }: in a demand. No case of a OneOf, told apart by `key`, may arrive, or nothing at all
--- pack: a list of types, and `rest`?: the type of any number of further ones. In results, `inexact`: some of the values
---   may not be there at all, rather than be nil. is_never: the function doesn't return.
+-- pack: a list of types, and `rest`?: the type of any number of further ones. sure?: so many of the values are there; the
+--   others may be missing, rather than be nil. is_stated: it is from an annotation. is_partial: as parameters, there can be
+--   more that it doesn't tell of. is_exact: as results, there are none but these and those of `rest`. is_never: the
+--   function doesn't return.
 --
 -- table { fields = { [key] = entry }, index?, ... }. An entry has `get`, the type that is read, and `set`, what may be
 -- written, or no `set` if nothing may. A value has both, a demand usually one, or `call`: a
@@ -33,7 +35,8 @@
 -- what can be read and written with any key. What is read by `index` may always be missing, so its `get` leaves out nil.
 --   declared: a type with a `name` from an annotation. parents: the types it extends
 --   open: made by a table literal, or the instances of a class. It has an identity and gets fields as they are used.
---     level: of the place where it is made. frame, branch: the function and the branch that make it, for walk.lua
+--     level: of the place where it is made. frame, branch: the function and the branch that make it, for walk.lua;
+--     frame.is_left: that is done
 --     bound: the declared type that an annotation or the place of the literal gives it
 --     A field that is set after the literal has a `value`, its type where it surely is set (assigned.lua). set_at: the
 --     site that sets it. definition: of a function, see definitions.lua. completed: the site where the table is first used
@@ -52,6 +55,11 @@ return function(state)
 	types.BOOLEAN = { kind = "prim", name = "Boolean" }
 	types.NIL = { kind = "nil" }
 	types.TOP = { kind = "top" }
+	-- What a function gives whose type states no results, and what it gets after the parameters that its type states.
+	types.UNKNOWN = { kind = "top", unstated = "result" }
+	local UNKNOWN_ARGUMENT = { kind = "top", unstated = "argument" }
+	-- In a demand: nothing may arrive.
+	local NOTHING = { kind = "nothing" }
 	types.SOME = { kind = "some" }
 	local NUMBER, STRING, BOOLEAN, NIL = types.NUMBER, types.STRING, types.BOOLEAN, types.NIL
 
@@ -122,6 +130,28 @@ return function(state)
 		result.packs, result.items = {}, {}
 		return result
 	end
+	-- There may be nothing at this place of a `rest`, nor after it. Its variable keeps that as `ends`, for what arrives
+	-- later.
+	local function end_rest(rest, place, to)
+		if not rest.packs then
+			return rest ~= NIL and constrain(rest, NOTHING, state.site, to)
+		elseif rest.ends and rest.ends.place <= place then
+			return
+		end
+		rest.ends = { place = place, to = to }
+		for _, one in ipairs(rest.packs) do
+			types.end_pack(one.pack, one.count + place, one.from, to)
+		end
+	end
+	function types.end_pack(pack, place, from, to)
+		for index = place, #pack do
+			constrain(pack[index], NOTHING, from, to)
+		end
+		if pack.rest then
+			end_rest(pack.rest, math.max(1, place - #pack), to)
+		end
+	end
+
 	-- A pack arrives at such a variable, without the first `count`. site?: where nil comes from if the pack is too short
 	function types.add_pack(tail, pack, count, from, site)
 		tail.packs[#tail.packs + 1] = { pack = pack, count = count, from = from, site = site }
@@ -133,6 +163,9 @@ return function(state)
 		end
 		for place, item in in_order(tail.items) do
 			constrain(at(pack, count + place), item, count + place > #pack and site or from, from)
+		end
+		if tail.ends then
+			types.end_pack(pack, count + tail.ends.place, from, tail.ends.to)
 		end
 	end
 
@@ -383,7 +416,8 @@ return function(state)
 		local copy
 
 		local function copy_pack(pack)
-			local result = { inexact = pack.inexact, is_never = pack.is_never, rest = pack.rest and copy(pack.rest) }
+			local result = { sure = pack.sure, is_stated = pack.is_stated, is_partial = pack.is_partial, is_exact = pack.is_exact,
+				is_never = pack.is_never, rest = pack.rest and copy(pack.rest) }
 			local changed = result.rest ~= pack.rest
 			for index = 1, #pack do
 				result[index] = copy(pack[index])
@@ -440,7 +474,7 @@ return function(state)
 					result.upper[index], result.upper_from[index] = copy(bound), type.upper_from[index]
 				end
 				if type.packs then
-					result.packs, result.items = {}, {}
+					result.packs, result.items, result.ends = {}, {}, type.ends
 					for index, one in ipairs(type.packs) do
 						result.packs[index] = { pack = copy_pack(one.pack), count = one.count, from = one.from, site = one.site }
 					end
@@ -710,29 +744,50 @@ return function(state)
 		return type == NUMBER or type.kind == "var" and type.lower[1] == NUMBER
 	end
 
-	-- The one of the types of a library function that takes so many arguments.
-	function types.form(func, count)
+	-- The one of the types of a library function that takes so many arguments. can_be_more: at least so many
+	function types.form(func, count, can_be_more)
 		if not func.forms then
 			return func
 		end
-		local found = func.forms[count < func.forms[1].count and 1 or #func.forms]
+		local found = func.forms[count < func.forms[1].count and not can_be_more and 1 or #func.forms]
 		for _, form in ipairs(func.forms) do
-			found = form.count == count and form or found
+			found = form.count == count and not can_be_more and form or found
 		end
 		return instantiate(found.type)
 	end
 
+	local function is_nilable(type)
+		for _, member in ipairs(type.kind == "union" and type.members or { type }) do
+			if member.kind == "nil" or member.kind == "top" then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- So many of the values of a pack are there, if only as nil.
+	function types.sure(pack)
+		if pack.sure then
+			return pack.sure
+		end
+		local count = #pack
+		while pack.is_stated and count > 0 and is_nilable(pack[count]) do
+			count = count - 1
+		end
+		return count
+	end
+
 	local function constrain_function(lhs, rhs, from, to)
-		lhs = types.form(lhs, #rhs.params)
+		local facts = lhs.facts or {}
+		lhs = types.form(lhs, #rhs.params, rhs.params.rest or rhs.params.is_partial)
 		local params, args = lhs.params, rhs.params
 		local site = state.site
 		local function hand(arg, param, index, is_missing)
 			local origin = to
 			if rhs.direct then
-				local where = rhs.direct
-				origin = { file = where.file, node = (rhs.sites[index] or rhs.sites.rest).node, kind = "argument",
-					callee = where.callee, position = index, is_method = where.is_method, func = lhs, is_missing = is_missing,
-					wanted = param }
+				local where, given = rhs.direct, rhs.sites[index] or rhs.sites.rest
+				origin = { file = where.file, node = given.node, kind = "argument", callee = where.callee, position = index,
+					is_method = where.is_method, func = lhs, is_missing = is_missing or given.is_missing, wanted = param }
 				-- Unless it is about the function, as that is an argument itself.
 				state.site = site.kind == "argument" and site or origin
 			end
@@ -742,11 +797,19 @@ return function(state)
 		for index = 1, math.max(#params, #args) do
 			local param = params[index] or params.rest
 			if param then
-				hand(at(args, index), param, index, not args[index])
+				local is_unstated = index > #args and args.is_partial and not args.rest
+				hand(is_unstated and UNKNOWN_ARGUMENT or at(args, index), param, index, not args[index])
 			end
 		end
 		if params.rest and args.rest then
 			hand(args.rest, params.rest, math.max(#params, #args) + 1)
+		end
+		if not rhs.is_counted then
+			if types.sure(args) < (facts.counts or 0) then
+				state.fail("too few", lhs, rhs, from, to, facts.counts)
+			elseif facts.is_exact and (args.rest or args.is_partial or #args > #params) then
+				state.fail("too many", lhs, rhs, from, to, #params)
+			end
 		end
 		state.site = site
 		local was_inner = state.is_inner
@@ -761,6 +824,8 @@ return function(state)
 		end
 		if is_open then
 			types.add_pack(wanted.rest, given, #wanted, from, lhs.site)
+		elseif wanted.is_exact and not wanted.rest then
+			types.end_pack(given, #wanted + 1, from, to)
 		elseif given.rest and wanted.rest then
 			constrain(given.rest, wanted.rest, from, to)
 		end
@@ -785,19 +850,31 @@ return function(state)
 		state.site = before
 	end
 
+	-- Whether a field may not be set yet where the program is. What left the function that made it has all of them.
+	local function is_unset(table, entry)
+		local is_left = table.completed and (not table.frame or table.frame.is_left)
+		return entry.value and not is_left and not state.assigned.has(entry)
+	end
+
 	-- A table is used for something else than reading and setting its fields. All of them have to be set by then, as those
 	-- of an object in Swift before its initializer may use `self`.
 	function types.complete(table)
-		if not table.open or table.class or table.completed then
+		if not table.open or table.class then
 			return
 		end
-		table.completed = state.site
-		local missing
+		if table.completed and not table.may_lack then
+			return
+		end
+		-- Again, as it can have been complete on another path only.
+		local is_first, missing = not table.completed, nil
+		table.completed = table.completed or state.site
 		for key, entry in in_order(table.fields) do
 			if entry.value and entry.definition then
-				state.use(entry.definition)
-			elseif entry.value and not state.assigned.has(entry) then
-				if type(key) == "number" or table.index then
+				if is_first then
+					state.use(entry.definition)
+				end
+			elseif is_unset(table, entry) then
+				if is_first and (type(key) == "number" or table.index) then
 					-- An item of a list or a map, which may be missing.
 					table.fields[key] = nil
 					constrain_key(key, table)
@@ -808,15 +885,15 @@ return function(state)
 			end
 		end
 		if missing ~= nil then
-			types.incomplete(table, missing, table.fields[missing].set_at)
+			types.incomplete(table, missing, table.fields[missing].set_at, state.site)
 		end
 	end
 
-	-- Says that a table was used before this field was set. set_at?: where that happens
-	function types.incomplete(table, key, set_at)
+	-- Says that a table was used before this field was set. set_at?: where that happens. used_at?: where it is first used
+	function types.incomplete(table, key, set_at, used_at)
 		local before = state.site
-		state.site = table.completed
-		state.fail("incomplete", table, nil, table.completed, set_at or table.completed, key)
+		state.site = used_at or table.completed
+		state.fail("incomplete", table, nil, state.site, set_at or state.site, key)
 		state.site = before
 	end
 
@@ -824,7 +901,7 @@ return function(state)
 	local function read_entry(table, entry, key)
 		if entry.definition then
 			return state.use(entry.definition)
-		elseif entry.value and not table.completed and not state.assigned.has(entry) then
+		elseif is_unset(table, entry) then
 			state.fail("unset", table, nil, state.site, entry.set_at or state.site, key)
 			return var()
 		end
@@ -832,8 +909,9 @@ return function(state)
 	end
 
 	-- A field of the instances, which this one of the literals that they are made of doesn't have.
-	function types.is_absent(literal_table, entry)
-		local origin = { file = literal_table.file, node = literal_table.node, kind = "literal" }
+	function types.is_absent(literal_table, entry, instances)
+		local origin = { file = literal_table.file, node = literal_table.node, kind = "literal", instances = instances,
+			entry = entry }
 		constrain(NIL, entry.get, origin, origin)
 	end
 
@@ -861,7 +939,7 @@ return function(state)
 			end
 			return { get = table.index.value.get and optional(table.index.value.get), set = table.index.value.set }, table
 		elseif not table.open or table.bound or not table.class and (table.completed or not is_set)
-			or not is_set and (table.class or table).later[key] then
+			or not is_set and table.class.later[key] then
 			return nil
 		end
 		local value = var(table.level)
@@ -869,15 +947,11 @@ return function(state)
 			entry = { get = value, set = value }
 			for _, one in ipairs(table.literals) do
 				if not one.fields[key] then
-					types.is_absent(one, entry)
+					types.is_absent(one, entry, table)
 				end
 			end
 		else
-			entry = { value = value, set = value }
-			if table.index then
-				constrain_key(key, table)
-				constrain(value, table.index.value.set, state.site, state.site)
-			end
+			entry = { value = value, set = value, table = table }
 		end
 		table.fields[key] = entry
 		return entry, table
@@ -890,7 +964,7 @@ return function(state)
 		if later then
 			state.fail("early", table, wanted, from, later, key)
 			return nil
-		elseif not entry or not entry.get and not entry.value then
+		elseif not entry then
 			local kind = table.open and not table.class and not table.completed and "unset" or "no field"
 			state.fail(kind, table, wanted, from, to, key)
 			return nil
@@ -908,7 +982,7 @@ return function(state)
 		if not entry and is_followed and table.open and not table.class and not table.bound then
 			types.incomplete(table, key, state.site)
 			local value = var(table.level)
-			entry, owner = { value = value, set = value }, table
+			entry, owner = { value = value, set = value, table = table }, table
 			table.fields[key] = entry
 		end
 		if not entry then
@@ -946,7 +1020,8 @@ return function(state)
 			table.index = { key = { get = key, set = key }, value = { get = value, set = value } }
 			for name, entry in in_order(table.fields) do
 				constrain(literal(name), key, state.site, state.site)
-				constrain(entry.value or entry.get, value, state.site, state.site)
+				constrain(entry.definition and state.use(entry.definition) or entry.value or entry.get, value, state.site,
+					state.site)
 			end
 		end
 		if is_written and not table.is_map then
@@ -1035,8 +1110,9 @@ return function(state)
 	-- The demand of a call with one more argument, before the others. origin: where that comes from
 	function types.with_self(call, self, origin)
 		local params, sites = { self, unpack(call.params) }, { origin, unpack(call.sites) }
-		params.rest, params.inexact, sites.rest = call.params.rest, call.params.inexact, call.sites.rest
-		return { kind = "function", params = params, results = call.results, sites = sites, direct = call.direct }
+		params.rest, params.sure, sites.rest = call.params.rest, types.sure(call.params) + 1, call.sites.rest
+		return { kind = "function", params = params, results = call.results, sites = sites, direct = call.direct,
+			is_counted = call.is_counted }
 	end
 
 	-- receiver?: what a method is called on, if it isn't lhs: a string

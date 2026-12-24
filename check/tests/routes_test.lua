@@ -33,4 +33,4 @@ for number = seed, seed + count - 1 do
 	end
 end
 outside.print(("%d programs: %d wrong ones accepted, %d right ones refused, %d failures"):format(count, lost, refused, failures))
-return lost + failures == 0
+return lost + refused + failures == 0

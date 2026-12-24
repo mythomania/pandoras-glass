@@ -574,7 +574,14 @@ return function(state, types, annotations, library)
 				local entry = goal and goal.fields[key == nil and NONE or key] or goal and goal.index and goal.index.value
 				return expression(value, entry and (entry.set or entry.get))
 			end
+			local function add_unknown(key, type, item)
+				types.constrain(result, { kind = "table", fields = {}, index = { key = { set = key }, value = { set = type } } },
+					site("value", item))
+			end
 			local function add(key, given, item)
+				if result.is_map then
+					return add_unknown(types.literal(key), given, item)
+				end
 				local entry = result.fields[key]
 				if not entry then
 					local slot = var()
@@ -583,10 +590,6 @@ return function(state, types, annotations, library)
 				end
 				entry.tag = item.value.type == "String" and item.value.value or nil
 				types.constrain(given, entry.set, site("value", item.value))
-			end
-			local function add_unknown(key, type, item)
-				types.constrain(result, { kind = "table", fields = {}, index = { key = { set = key }, value = { set = type } } },
-					site("value", item))
 			end
 			for index, item in ipairs(node.items) do
 				local value = item.value
@@ -689,9 +692,9 @@ return function(state, types, annotations, library)
 						pack[#pack + 1] = type
 						pack.sites[#pack] = site("value", node)
 					end
-					pack.rest, pack.inexact, pack.is_open = results.rest, results.inexact, true
+					pack.rest, pack.sure, pack.is_open = results.rest, index - 1 + types.sure(results), true
 				elseif index == #list and node.type == "Vararg" then
-					pack.rest, pack.inexact, pack.is_open = rest or NIL, true, true
+					pack.rest, pack.sure, pack.is_open = rest or NIL, index - 1, true
 				else
 					local type_of = with_schemes and is_path(node) and scheme or expression
 					pack[index], pack.sites[index] = type_of(node, expected and expected(index, pack)), site("value", node)
@@ -704,7 +707,7 @@ return function(state, types, annotations, library)
 		-- The demand of a call of something that isn't known to be a function yet.
 		local function unknown_call(args, where)
 			args.sites.rest = args.sites.rest or where
-			local results = { var(), rest = types.tail(), inexact = true }
+			local results = { var(), rest = types.tail(), sure = 0 }
 			return { kind = "function", params = args, results = results, sites = args.sites, direct = where }
 		end
 
@@ -730,7 +733,7 @@ return function(state, types, annotations, library)
 					if earlier.kind ~= "prim" then
 						local is_self = position <= offset
 						local where = site("argument", is_self and self_node or nodes[position - offset], { callee = name,
-							position = position, is_method = offset == 1, func = known })
+							position = position, is_method = offset == 1, func = known, wanted = earlier })
 						types.constrain(is_self and self or before[position - offset], earlier, where)
 					end
 				end
@@ -747,10 +750,14 @@ return function(state, types, annotations, library)
 				return called.results
 			end
 			local facts = func.facts or {}
-			func = types.form(func, #args)
-			if facts.counts and (#args < facts.counts or args.inexact and #args == facts.counts) then
-				local last = node.args[#node.args]
-				last = last and text(last) ~= "this" and text(last) or nil
+			local last = node.args[#node.args]
+			last = last and text(last) ~= "this" and text(last) or nil
+			func = types.form(func, #args, args.rest)
+			if facts.is_exact and args.is_open and (args.rest or #args > #func.params) then
+				report(node, messages.too_many_values(name, last))
+				args.rest = nil
+			end
+			if types.sure(args) < (facts.counts or 0) then
 				local position = math.min(#args + 1, facts.counts) - (callee == node.method and 1 or 0)
 				report(node, messages.value_expected(position, name, args.is_open, last))
 			end
@@ -766,7 +773,8 @@ return function(state, types, annotations, library)
 			for index = #args + 1, #func.params do
 				args.sites[index] = args.is_open and args.sites.rest or site("value", node)
 			end
-			types.constrain(func, { kind = "function", params = args, results = {}, sites = args.sites, direct = where }, where)
+			types.constrain(func, { kind = "function", params = args, results = {}, sites = args.sites, direct = where,
+				is_counted = true }, where)
 			if facts.ends then
 				is_dead = true
 			end
@@ -806,7 +814,7 @@ return function(state, types, annotations, library)
 			instances.literals[#instances.literals + 1] = made
 			for key, entry in in_order(instances.fields) do
 				if not made.fields[key] then
-					at_site(site("value", literal), types.is_absent, made, entry)
+					at_site(site("value", literal), types.is_absent, made, entry, instances)
 				end
 			end
 			return instances
@@ -857,7 +865,7 @@ return function(state, types, annotations, library)
 		-- The results of a Call or a MethodCall, as a pack; and its effect.
 		local function results_of(node)
 			if node.type == "Chain" then
-				local results, found = { rest = types.tail(), inexact = true }, call(node.expr)
+				local results, found = { rest = types.tail(), sure = 0 }, call(node.expr)
 				for index = 1, math.max(1, #found) do
 					results[index] = optional(at(found, index))
 				end
@@ -883,6 +891,7 @@ return function(state, types, annotations, library)
 					local args = arguments(func, node.args, name, object, node.object)
 					table.insert(args, 1, object)
 					table.insert(args.sites, 1, site("value", node.object))
+					args.sure = args.sure and args.sure + 1
 					return call_with(func, args, node, node.method, name), effect_of(called, args)
 				end
 				-- Its type is only needed for the literals among the arguments.
@@ -1071,7 +1080,8 @@ return function(state, types, annotations, library)
 					if type.definition then
 						return state.use(type.definition)
 					end
-					report(node, messages.undefined_yet(node.name))
+					local message, help = messages.undefined_yet(node.name, true)
+					report(node, message, help)
 					return var()
 				elseif info and info.is_unset and not assigned.has(info) then
 					local message, help = messages.unassigned(node.name, true)
@@ -1147,9 +1157,9 @@ return function(state, types, annotations, library)
 			for _, pack in ipairs(returns) do
 				count = math.max(count, #pack)
 			end
-			local results, inexact, rests = {}, false, {}
+			local results, sure, rests = {}, count, {}
 			for _, pack in ipairs(returns) do
-				inexact = inexact or pack.inexact or #pack ~= count
+				sure = math.min(sure, types.sure(pack))
 				if pack.rest then
 					rests[#rests + 1] = pack.rest
 				end
@@ -1173,7 +1183,7 @@ return function(state, types, annotations, library)
 					types.add_pack(results.rest, pack, count, site("value", pack.node), site("missing", pack.node))
 				end
 			end
-			results.inexact, results.is_never = inexact, returns.is_never
+			results.sure, results.is_never = sure, returns.is_never
 			func.results = results
 		end
 
@@ -1225,6 +1235,7 @@ return function(state, types, annotations, library)
 					func.facts, returns.is_never = { ends = true }, true
 				end
 			end)
+			returns.is_left = true
 			function_results(func, node)
 			returns, rest, loop, is_dead = outer_returns, outer_rest, outer_loop, outer_dead
 			return func
@@ -1641,9 +1652,19 @@ return function(state, types, annotations, library)
 			end
 			local iterator, control = at(pack, 1), var()
 			types.constrain(at(pack, 3), control, site("value", node.values[#node.values]))
-			types.constrain(results[1], control, site("value", node.values[1]))
-			types.constrain(iterator, { kind = "function", params = { at(pack, 2), control }, results = results },
-				site("call", node.values[1], { callee = text(node.values[1]) }))
+			-- The loop ends when the first one is nil.
+			local function present(result, where)
+				return select(2, types.split(result, IS_NIL, where))
+			end
+			types.constrain(present(results[1], site("value", node.values[1])), control, site("value", node.values[1]))
+			local where = site("call", node.values[1], { callee = text(node.values[1]) })
+			local sites = { rest = where }
+			for index = 1, 2 do
+				sites[index] = site("value", node.values[index + 1] or node.values[#node.values],
+					{ is_missing = not pack[index + 1] and not pack.rest })
+			end
+			types.constrain(iterator, { kind = "function", params = { at(pack, 2), control }, results = results, sites = sites,
+				direct = where }, where)
 			loop_over(node, function()
 				branch(nothing_said(), function()
 					-- The iterator is called.
@@ -1651,9 +1672,8 @@ return function(state, types, annotations, library)
 						lose_all(node.values[1])
 					end
 					for index, id in ipairs(node.vars) do
-						-- The loop ends when the first one is nil.
 						local can_be_nil = index > (iterator.present_together or 1)
-						declare(id, can_be_nil and results[index] or select(2, types.split(results[index], IS_NIL, site("value", id))), id)
+						declare(id, can_be_nil and results[index] or present(results[index], site("value", id)), id)
 					end
 					statements(node.body)
 					go_round()
@@ -1783,8 +1803,11 @@ return function(state, types, annotations, library)
 		local function state_type(node, wanted)
 			local where = site("is", node, { wanted = wanted })
 			local declaration = node.type == "Name" and declarations[node]
-			local definition = definition_of(node)
-			if not locals[declaration] and node.type ~= "Index" then
+			local definition, root = definition_of(node), node
+			while root.type == "Index" do
+				root = root.object
+			end
+			if not locals[declaration] and node.type ~= "Index" or found.declared_types[declarations[root]] then
 				report(node, messages.is_target())
 			elseif definition then
 				stated[declaration or NONE] = wanted
@@ -1833,7 +1856,7 @@ return function(state, types, annotations, library)
 				if wanted.is_method then
 					local func = wanted.get
 					local params = { lower, unpack(func.params, 2) }
-					params.rest = func.params.rest
+					params.rest, params.is_partial, params.is_stated = func.params.rest, func.params.is_partial, true
 					wanted = { is_method = true, get = { kind = "function", params = params, results = func.results } }
 				end
 				types.constrain(lower, types.demand(key, wanted), site("field", node.args[1], { key = key, extended = upper }))

@@ -10,6 +10,23 @@ local circles = require("tests.circles")
 local shrink = require("tests.shrink")
 local written = require("tests.written")
 
+-- Faults that can be right where they stand: what they use was just assigned or tested there, isn't changed after all, or
+-- an argument too many goes to a value, which does no harm. If one is wrong, it shows when it runs. Any other has to be
+-- refused wherever it is reached.
+local CAN_BE_RIGHT = {}
+for _, feature in ipairs({ "field", "index", "match", "attempt" }) do
+	for _, use in ipairs({ "", ", in arithmetic", ", tested before", ", with a method", ", called", ", captured",
+		", assigned after the test", ", assigned later in a loop", ", used where the test fails", ", after `or` in a test" }) do
+		CAN_BE_RIGHT[feature .. use] = true
+	end
+end
+for _, feature in ipairs({ "a value of two types", "a value after a computed key", "a constant after a computed key",
+	"a call without results as a value", "a method as a value", "no such field", "a tag assigned", "a case left out",
+	"a Boolean in arithmetic", "a String in arithmetic", "a function compared", "false where it can arrive",
+	"the second capture", "nil as a key", "an argument too many" }) do
+	CAN_BE_RIGHT[feature] = true
+end
+
 local WILDNESS = { 0, 0, 0.003, 0.01, 0.03 }
 local seed, count = tonumber(outside.arguments[1]), tonumber(outside.arguments[2])
 local accepted, unwritten, failures, planted, missed, reasons = 0, 0, 0, 0, {}, {}
@@ -79,13 +96,18 @@ for number = seed, seed + count - 1 do
 				changed[name] = text
 			end
 			local from, to = source:find(fault.marker, 1, true)
-			changed[fault.name] = source:sub(1, from - 1) .. fault.text .. source:sub(to + 1)
-			local result = run(changed)
+			local function run_with(text)
+				changed[fault.name] = source:sub(1, from - 1) .. text .. source:sub(to + 1)
+				return run(changed)
+			end
+			local result = run_with(fault.text)
 			if #result.errors == 0 then
 				local name = fault.feature .. (result.crash and ", CRASH" or "")
-				failures = failures + (result.crash and 1 or 0)
+				local is_failure = result.crash
+					or not CAN_BE_RIGHT[fault.feature] and run_with("local _ = nil + 1").crash ~= nil
+				failures = failures + (is_failure and 1 or 0)
 				missed[name] = (missed[name] or 0) + 1
-				if outside.arguments[3] == "missed" then
+				if is_failure or outside.arguments[3] == "missed" then
 					outside.print("== " .. name .. ": " .. number .. " " .. fault.name .. ": " .. fault.text .. "  " .. (result.crash or ""))
 				end
 			end

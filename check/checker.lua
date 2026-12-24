@@ -44,9 +44,11 @@ local function read_library(state, types, annotations)
 		local type = resolve(chunk.body[1].values[1])
 		if type.kind == "function" then
 			type.facts, type.is_library = signatures.facts[path], true
-			-- An iterator that it gives.
-			if type.results[1] and type.results[1].kind == "function" then
-				type.results[1].is_library = true
+			local facts = type.facts or {}
+			type.results.sure, type.present_together = facts.gives, facts.present_together
+			local iterator = type.results[1]
+			if iterator and iterator.kind == "function" then
+				iterator.is_library, iterator.present_together = true, #iterator.results
 			end
 		end
 		return types.generalize({ type }, 0)[1]
@@ -89,8 +91,8 @@ return function(repository, inside, files, read)
 	local state = { level = 0, assigned = new_assigned() }
 	local types = new_types(state)
 	state.use = new_definitions(state, types).use
-	state.iteration = { kind = "table", declared = true, name = "Iteration", fields = {}, order = {} }
-	state.format = { kind = "table", declared = true, name = "format that is written there", fields = {}, order = {} }
+	state.iteration = { kind = "prim", name = "Iteration" }
+	state.format = { kind = "prim", name = "format that is written there" }
 	local annotations = new_annotations(types)
 	local library = { globals = read_library(state, types, annotations), instead = signatures.instead }
 	state.string_library = { kind = "table", declared = true, name = "String", fields = library.globals.string.fields,

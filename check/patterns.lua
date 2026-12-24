@@ -54,12 +54,13 @@ return function(types)
 		end
 		if name == "find" then
 			-- With `true` as the fourth argument the pattern is plain text, and what would be captures are missing.
-			return func({ STRING, STRING, start, optional(types.BOOLEAN) }, { start, start, inexact = true, rest = found.rest, unpack(found) })
+			return func({ STRING, STRING, start, optional(types.BOOLEAN) },
+				{ start, start, sure = 1, rest = found.rest, unpack(found) })
 		elseif name == "match" then
-			found.inexact = true
+			found.sure = 1
 			return func({ STRING, STRING, start }, found)
 		elseif name == "gmatch" then
-			found.inexact = true
+			found.sure = 0
 			local iterator = func({ rest = types.TOP }, found)
 			-- One match has all captures, so none is nil unless the first is.
 			iterator.present_together = found[1] and #found
@@ -69,19 +70,26 @@ return function(types)
 		return func({ STRING, STRING, replacement, start }, { STRING, NUMBER })
 	end
 
-	-- lj_strfmt.c: the options that take a number. `%s` and `%q` take any value, but not none.
+	-- lj_strfmt.c: a width and a precision have two digits at most. NUMBERS: the options that take a number. `%s` and `%q`
+	-- take any value, but not none.
 	local NUMBERS = "^[diuoxXcaAeEfFgG]$"
 
 	local function format(text)
 		local list = {}
-		for flags, option in text:gsub("%%%%", ""):gmatch("%%([-+ #0]*%d*%.?%d*)(.?)") do
+		local position = text:find("%", 1, true)
+		while position do
+			local flags, after = text:match("^([-+ #0]*%d?%d?)()", position + 1)
+			local precision = text:match("^%.%d?%d?", after) or ""
+			flags, after = flags .. precision, after + #precision
+			local option = text:sub(after, after)
 			if option:find(NUMBERS) then
 				list[#list + 1] = NUMBER
 			elseif option == "s" or option == "q" or option == "p" then
 				list[#list + 1] = types.TOP
-			else
+			elseif flags .. option ~= "%" then
 				return nil, messages.format_option("%" .. flags .. option)
 			end
+			position = text:find("%", after + 1, true)
 		end
 		return list
 	end

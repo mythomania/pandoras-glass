@@ -1,0 +1,197 @@
+== 12 longest, unwritten
+2: what is in 'songs' needs a type
+   help: write --: is(songs, List(Song))
+== 12 patch
+6: cannot assign to 'api.close' because it is read-only
+== 12 later
+5: 'name' is possibly nil again when this function runs
+   help: test a local instead, which nothing else can change: local name = name
+== 12 play
+4: 'song' is used as Song, but has no declared type
+   help: write --: is(song, Song) directly below this
+== 12 why
+6: 'why' is possibly nil
+== 12 title
+7: parameter 'x' needs a type
+   help: write one of --: is(x, Gun), is(x, Named), is(x, Song)
+== 12 press
+6: this 'if' has no branch for ScrollEvent, which 'event' can also be
+   help: add a branch for ScrollEvent, or 'else'
+== 1/01
+4: 's' is possibly nil
+   help: test it first, as in: if s then
+== 1/02
+6: missing field 'name' in Song
+== 1/02b
+2: missing field 'name' in Song
+== 1/02c
+3: missing field 'name' in Song
+== 1/03
+5: missing field 'name' in Song
+== 1/04 generic
+1: parameter 'anys' needs a type
+   help: write what it is after the parameters, as in --: is(anys, List(String))
+== 1/04b
+1: 'Anything' is not declared
+== 1/04c
+6: 'why' is possibly nil
+== 1/05
+5: metamethod '__eq' is not supported
+   help: write a function with a name of its own, and call it
+5: parameter 'a' needs a type
+   help: write one of --: is(a, Node), is(a, Nodes)
+5: parameter 'b' needs a type
+   help: write one of --: is(b, Node), is(b, Nodes)
+== 1/05b
+3: metamethod '__newindex' is not supported
+   help: write a function with a name of its own, and call it
+== 1/06
+3: metamethod '__mode' is not supported
+   help: use weak_map(), a table that doesn't keep its entries alive
+== 1/07
+12: bad argument #1 to 'add' (Queue expected, got table)
+== 1/07b
+3: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+== 1/07c
+8: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+== 1/07c, set together
+2: 'A' is used before its field '__index' is assigned
+2: 'B' is used before its field '__index' is assigned
+3: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+== 1/09
+4: argument #1 to 'up' is missing (String expected)
+== 1/09b
+1: '...' needs a type
+   help: write what it is after the parameters, as in --: Item = { upper = ... }; is_function(f, { Rest(Item) }, { ... })
+1: 's' is possibly nil
+   help: test it first, as in: if s then
+== 1/10
+5: 'a.b.c' is possibly nil again after 'a.b'
+   help: test a local instead, which nothing else can change: local c = a.b.c
+== 1/11
+3: 'm.a' is possibly nil again after 'm[k]'
+   help: test a local instead, which nothing else can change: local a = m.a
+== 1/12
+7: 'a.x' is possibly nil again after 'step'
+   help: test a local instead, which nothing else can change: local x = a.x
+== 1/13
+6: bad argument #1 to 'id' (Number expected, got String)
+== 1/14
+3: metamethod '__tostring' is not supported
+   help: write a function with a name of its own, and call it
+== 1/15
+4: missing field 'name' in Song
+== 1/16
+1: 'pcall' is not supported
+   help: use 'attempt' instead
+== 1/18
+1: 'select' is not supported
+   help: use a list instead
+== 1/19
+4: Queue is the class itself, but an instance is needed (Queue expected)
+   help: make one with setmetatable({ ... }, Queue)
+== 1/19 callback
+1: argument #2 to 'gsub' takes table, but it may be called with nil
+1: parameter 'b' needs a type
+   help: write --: is(b, String)
+== 1/W(W)
+1: 'x(x)' is possibly nil
+   help: put it in a local and test that, as in: local value = x(x)
+== 1/a list in itself
+4: cannot use 'y' (List(Number)) as Optional(Number)
+== 2/01
+2: 'M' is used as Api, but has no declared type
+   help: write --: is(M, Api) directly below this
+== 2/01b
+2: 'M' is used as Api, but has no declared type
+   help: write --: is(M, Api) directly below this
+== 2/01c
+10: C is the class itself, but an instance is needed (Api expected)
+   help: make one with setmetatable({ ... }, C)
+== 2/01d
+2: 'M' is used as Api, but has no declared type
+   help: write --: is(M, Api) directly below this
+== 2/01d without a type
+6: cannot assign to 'N.id' because it is read-only
+== 2/mod
+ids.lua:1: 'M' is used as Api, but has no declared type
+   help: write --: is(M, Api) directly below this
+== 2/02
+7: cannot assign to 'self.limit': 'limit' belongs to the class Stream
+   help: write Stream.limit = ... to change it for all instances, or give the instances another field
+== 2/14
+4: 'W.title' is used before its definition
+5: the class W and its instances both have a field 'title'
+   help: give one of them another name
+== 2/03
+3: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+== 2/04
+5: bad argument #2 to 'pad' (Optional(Number) expected, got String)
+== 2/05
+6: no field 'seconds' on type Named
+8: cannot use 's' (Named) as Song
+== 2/08
+2: cannot use this table as Shape: only a class can have the method 'area'
+   help: make it with setmetatable({ ... }, C), where C has function C:area()
+== 2/09
+3: A and B in OneOf cannot be told apart
+   help: give each a field with its own text, as in kind = "circle"
+5: no field 'n' on type B
+== 2/09 with a tag
+5: no field 'n' on type B
+== 2/10
+12: '+' needs Number, but 'v' is String
+== 2/13 as a list
+2: 'xs[1]' is possibly nil
+   help: test it first, as in: if xs[1] then
+== 2/P6
+1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+2: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+3: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+4: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+5: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+6: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+7: 'P6' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 2/?. on a ref
+4: 'x' is possibly nil again after 'g()'
+   help: test a local instead, which nothing else can change: local x = x
+== gap: results of ?.
+8: bad argument #2 to 'pad' (Optional(Number) expected, got String)
+== gap: math.log
+2: bad argument #2 to 'math.log' (Number expected, but 'bases[1]' is possibly nil)
+   help: test it first, as in: if bases[1] then
+== gap: tostring of no value
+4: 'f(false)' may give no value, but 'tostring' needs one
+   help: write (f(false)) in parentheses, which gives nil then
+== not all cases
+6: this 'if' has no branch for C, which 'e' can also be
+   help: add a branch for C, or 'else'
+== all cases, but one only sometimes
+5: this 'if' has no branch for B, which 'e' can also be
+   help: add a branch for B, or 'else'
+== a field of an unwritten parameter
+2: parameter 'x' needs a type
+   help: write --: is(x, Song)
+== a tag test tells two types apart
+7: parameter 'e' needs a type
+   help: write one of --: is(e, E), is(e, F)
+== once: a missing argument, used in several functions
+6: argument #1 to 'line' is missing (Number expected)
+== once: a field that isn't there at first
+6: 'self.size' is possibly nil
+== once: reads of one list
+2: 'xs[1]' is possibly nil
+   help: test it first, as in: if xs[1] then
+2: 'xs[2]' is possibly nil
+   help: test it first, as in: if xs[2] then
+== once: two swapped arguments
+4: bad argument #1 to 'pad' (String expected, got Number)
+4: bad argument #2 to 'pad' (Number expected, got String)
+== once: a local of the wrong type
+2: 'n' is Number, which has no field 'x'
+2: 'n' is Number, which has no field 'x'

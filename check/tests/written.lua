@@ -12,10 +12,12 @@ function written.find(sources)
 		local function walk(node)
 			if node.type == "Annotation" then
 				for _, statement in ipairs(node.statements) do
-					if statement.type == "CallStatement" and statement.call.callee.name == "is" then
+					local call = statement.type == "CallStatement" and statement.call
+					if call and call.callee and call.callee.name == "is" and #call.args == 2 then
 						list[#list + 1] = { file = file, from = statement.from, to = statement.to, annotation = node.from,
 							count = #node.statements, target = statement.call.args[1],
-							type_from = statement.call.args[2].from, type_to = statement.call.args[2].to }
+							type_from = statement.call.args[2].from, type_to = statement.call.args[2].to,
+							type_node = statement.call.args[2] }
 					end
 				end
 				return
@@ -31,7 +33,10 @@ function written.find(sources)
 				end
 			end
 		end
-		walk(parse(source))
+		local chunk = parse(source)
+		if chunk then
+			walk(chunk)
+		end
 	end
 	table.sort(list, function(a, b)
 		if a.file ~= b.file then

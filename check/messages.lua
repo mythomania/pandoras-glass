@@ -68,6 +68,18 @@ function messages.argument_contains(position, callee, wanted, got)
 	return "argument #" .. position .. " to " .. quoted(callee) .. " contains " .. got .. ", but only " .. wanted
 		.. " is allowed"
 end
+-- For a function, `what` or an argument. wanted, got: the types of its result, or of one of its parameters
+local function function_named(position, callee, what)
+	return position and "argument #" .. position .. " to " .. quoted(callee) or this(what, "this function")
+end
+function messages.returns(position, callee, what, wanted, got)
+	return function_named(position, callee, what) .. (got == "nil" and " may return nil" or " returns " .. got)
+		.. ", but it has to return " .. wanted
+end
+function messages.takes(position, callee, what, wanted, got)
+	return function_named(position, callee, what) .. " takes " .. wanted .. ", but it "
+		.. (got == "nil" and "may be called with nil" or "is called with " .. got)
+end
 function messages.contains(what, wanted, got)
 	return this(what, "this table") .. " contains " .. got .. ", but only " .. wanted .. " is allowed"
 end
@@ -84,11 +96,40 @@ function messages.value_expected(position, callee, is_call, last)
 	end
 	return "argument #" .. position .. " to " .. quoted(callee) .. " is missing"
 end
+-- last?: the call that gives them
+function messages.too_many_values(callee, last)
+	return this(last, "this call") .. " may give more values than " .. quoted(callee) .. " takes",
+		last and "write (" .. last .. ") in parentheses, which gives only the first" or nil
+end
+-- A result that the type of a function doesn't tell of. source?: the call
+function messages.unstated(what, source)
+	local call = source and source:find("%)$") and source or nil
+	return this(call or what, "this call") .. " can give more values than the type of its function says",
+		call and "write (" .. call .. ") in parentheses, which gives only the first" or nil
+end
+function messages.too_many_results(what)
+	return this(what, "this function") .. " may return more values than its type says"
+end
+-- method_wants?: of a method, the type of that argument
+function messages.unstated_argument(what, is_optional, method_wants)
+	return this(what, "this function") .. " takes " .. (is_optional and "an optional" or "an")
+			.. " argument that its type here doesn't have",
+		method_wants and "add " .. method_wants .. " to the parameters that its type has"
+		or what and is_optional and "write a function around it that leaves it out, as in |x| -> " .. what .. "(x)" or nil
+end
+-- As a value: what calls it doesn't fit it.
+function messages.count_passed(what, takes, gets)
+	return this(what, "this function") .. " takes " .. count_of(takes, "argument") .. ", but can get " .. gets .. " here"
+end
 -- TS 2554: Expected 1 arguments, but got 2.
 function messages.too_many_arguments(callee, takes, gets)
 	return "expected " .. count_of(takes, "argument") .. " to " .. quoted(callee) .. ", but got " .. gets
 end
 
+-- value: a string or a boolean, the only one that a type has
+function messages.literal(value)
+	return type(value) == "string" and '"' .. value .. '"' or tostring(value)
+end
 function messages.operand(op, what, wanted, got)
 	return quoted(op) .. " needs " .. wanted .. ", but " .. this(what) .. " " .. is(got)
 end
@@ -114,7 +155,8 @@ end
 -- Go: cannot use x (variable of type T) as U value in assignment
 -- place?: "assignment to 'x'"
 function messages.cannot_use(what, type, wanted, place)
-	return "cannot use " .. of_type(what, type) .. " as " .. wanted .. (place and " in " .. place or "")
+	return "cannot use " .. (what == type and quoted(what) or of_type(what, type)) .. " as " .. wanted
+		.. (place and " in " .. place or "")
 end
 messages.place = {
 	set = function(target) return "assignment to " .. quoted(target) end,
@@ -255,8 +297,9 @@ function messages.unassigned(name, is_local)
 		is_local and "if it can be nil, write local " .. name .. " = nil" or nil
 end
 -- TS 2448: Block-scoped variable 'f' used before its declaration.
-function messages.undefined_yet(name)
-	return quoted(name) .. " is used before its definition"
+function messages.undefined_yet(name, is_local)
+	return quoted(name) .. " is used before its definition",
+		is_local and "if it can be nil, write local " .. name .. " = nil" or nil
 end
 -- is_sometimes: it is only assigned in some branches
 function messages.incomplete(name, key, is_captured, is_sometimes)

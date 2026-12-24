@@ -1,0 +1,3057 @@
+== a closure before the field is set
+2: no field 'x' on 't'
+== a definition used before it is there
+2: 'M.b' is used before its definition
+== the same through a local
+2: 'M.b' is used before its definition
+== the same through sort
+2: 'M.b' is used before its definition
+== the same through a string method
+2: 'M.b' is used before its definition
+== the same through for
+2: 'M.b' is used before its definition
+== a field set in one branch
+3: 't.x' is used before being assigned
+== a field set in a loop
+3: 't.x' is used before being assigned
+== a field set in a function that isn't called
+3: 't.x' is used before being assigned
+== a field removed through an alias
+4: 't.x' is possibly nil
+   help: test it first, as in: if t.x then
+== a field removed in a function
+2: parameter 'any' needs a type
+   help: write what it is after the parameters, as in --: Any = { x = ... }; is(any, Any)
+== a field removed later, in a loop
+3: 't.x' is possibly nil
+   help: test it first, as in: if t.x then
+== a field changed to another kind
+2: parameter 'any' needs a type
+   help: write what it is after the parameters, as in --: Any = { x = ... }; is(any, Any)
+== a list as a table with fields
+3: 't[2]' is possibly nil
+   help: test it first, as in: if t[2] then
+== a field removed by a computed key
+4: 't.a' is possibly nil
+   help: test it first, as in: if t.a then
+== a field changed by a computed key
+3: '+' needs Number, but 't.a' is String
+== a field changed after an insert
+3: '+' needs Number, but 't[1]' is String
+== a generic function that keeps its argument
+2: 'kept' is used before being assigned
+   help: if it can be nil, write local kept = nil
+== a table shared by calls of a generic function
+6: '+' needs Number, but 'v' is String
+== a table made outside of the function
+7: '+' needs Number, but 'v' is String
+== a generic function in a field
+4: bad argument #1 to 't.f' (Number expected, got String)
+== a definition replaced
+3: cannot assign to 'M.f' because it is read-only
+4: bad argument #1 to 'M.f' (Number expected, got String)
+== a definition replaced by a computed key
+2: 'M' cannot have both the function 'f' and items with computed keys
+   help: write M.f = function, if it is an item like the others, or put the items in another table
+5: 'M.f' is possibly nil
+   help: test it first, as in: if M.f then
+== a definition replaced by a computed key first
+4: 'M' cannot have both the function 'f' and items with computed keys
+   help: write M.f = function, if it is an item like the others, or put the items in another table
+6: cannot call 'M.f': it is Number, not a function
+== a tag changed
+4: cannot assign to 'x.type': it is always "a" here
+   help: make a new table with the other value
+== a tag of an unwritten table changed after a test
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { type = ... }; is(x, X)
+7: 'f(t)' is Number, which has no method 'upper'
+== a tag of an unwritten table changed before the test
+3: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { type = ... }; is(x, X)
+== a case with the tag of another
+6: no field 's' on type A
+== a Gun for a Song
+7: bad argument #1 to 'play' (Song expected, got Gun)
+   help: if the one may be used as the other, write --: extends(Gun, Song)
+== one table as two types
+3: 't' is used as Song, but has no declared type
+   help: write --: is(t, Song) directly below this
+== an Optional field of a literal set through its type
+5: 't' is used as Song, but has no declared type
+   help: write --: is(t, Song) directly below this
+7: no field 'next' on 't'
+== a list of a subtype
+8: bad argument #1 to 'add' (Optional(Song) expected, got Named)
+== a function on a subtype
+4: cannot use 's' (Named) as Song
+7: 'f' takes Song, but it is called with Named
+== a captured local assigned later
+2: 'x' is possibly nil
+   help: test it first, as in: if x then
+== a tested local assigned in a function
+3: 'x' is possibly nil again after 'clear()'
+   help: test a local instead, which nothing else can change: local x = x
+== a local assigned in a loop
+3: 'x' is possibly nil
+   help: test it first, as in: if x then
+== a local after continue
+4: 'x' is possibly nil
+   help: test it first, as in: if x then
+== a local after break
+7: 'x' is possibly nil
+   help: test it first, as in: if x then
+== a local in repeat
+3: 'x' is possibly nil
+   help: test it first, as in: if x then
+== a test in a function
+1: parameter 't' needs a type
+   help: write what it is after the parameters, as in --: T = { x = ... }; is(t, T)
+3: 't.x' is possibly nil
+   help: test it first, as in: if t.x then
+== and, or
+1: '(a and b or nil)' is possibly nil
+   help: put it in a local and test that, as in: local value = (a and b or nil)
+== false isn't nil
+3: 'y' is possibly nil
+   help: test it first, as in: if y then
+== not enough results
+3: 'b' is possibly nil
+== results of an unknown function
+1: 'b' is possibly nil
+   help: test it first, as in: if b then
+== arguments of an unknown function
+2: argument #1 to 'call' takes Number, but it may be called with nil
+== varargs
+1: 'a' is possibly nil
+   help: test it first, as in: if a then
+== varargs in a table
+1: 't[1]' is possibly nil
+   help: test it first, as in: if t[1] then
+== a method with a dot
+5: argument #1 to 'c.get' is missing (C expected)
+== a method on another table
+4: bad argument #1 to 'C.get' (C expected, got table)
+== a field that one instance lacks
+3: 'self.x' is possibly nil
+== a field that one instance lacks, made in a function
+5: 'self.x' is possibly nil
+== a method used before it is defined
+3: 'C' is used before its field 'go' is assigned
+4: 'c.go' is used before its definition
+== an instance made before the class is one
+2: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+2: 'C' is used before its field 'go' is assigned
+== a class in a function, instances of two calls
+8: '+' needs Number, but 'b:get()' is String
+== comparing kinds
+2: bad argument #2 to 'less' (Number expected, got String)
+== comparing kinds through a list
+2: argument #1 to 'table.sort' contains String, but only Number is allowed
+== a nil key
+2: the key 'k' is possibly nil
+   help: test it first, as in: if k then
+== a missing key
+3: the key 'ks[i]' is possibly nil
+   help: test it first, as in: if ks[i] then
+== string arithmetic
+1: '+' needs Number, but '('a')' is String
+== a literal that calls what isn't there
+2: 'M.f' is used before its definition
+== a recursive type that nobody states
+1: parameter 't' needs a type
+   help: write what it is after the parameters, as in --: T = { next = ... }; is(t, T)
+== gmatch
+1: 'v' is possibly nil
+   help: test it first, as in: if v then
+== gmatch with two and three
+1: 'w' is possibly nil
+   help: test it first, as in: if w then
+== pairs on a declared type
+3: the key in [...] has to be the name of a field of Song
+   help: write the name, as in s.name, or give 's' a type such as Map(String, Number)
+== pairs on a table that got more
+5: 't' is used as Song, but has no declared type
+   help: write --: is(t, Song) directly below this
+== assert on a field
+3: 't.x' is possibly nil
+   help: test it first, as in: if t.x then
+== a field tested, then used
+4: 't.x' is possibly nil again after 'clear()'
+   help: test a local instead, which nothing else can change: local x = t.x
+== next
+2: 'k' is possibly nil
+   help: test it first, as in: if k then
+== the iterator of pairs
+2: argument #1 to 'f' is missing (Iteration expected)
+== a weak map
+4: 'v' is possibly nil
+   help: test it first, as in: if v then
+== a changed loop variable
+1: 'i' is possibly nil
+   help: test it first, as in: if i then
+== a file's table changed in a function of another type
+2: parameter 'm' needs a type
+   help: write what it is after the parameters, as in --: M = { limit = ... }; is(m, M)
+== attempt gives nil
+1: 'attempt(function() error('x') return 1 end)' is possibly nil
+   help: put it in a local and test that, as in: local value = attempt(function() error('x') return 1 end)
+== attempt undoes nothing
+3: 'x.y' is possibly nil
+   help: test it first, as in: if x.y then
+== assigned in attempt
+3: 'x' is possibly nil
+   help: test it first, as in: if x then
+== a definition in a branch
+3: 'f' is possibly nil
+   help: test it first, as in: if f then
+== a definition in a function that isn't called
+3: 'f' is used before being assigned
+   help: if it can be nil, write local f = nil
+== a position from a pattern
+2: 'at' is Number, which has no method 'upper'
+== unpack
+2: 'a' is possibly nil
+   help: test it first, as in: if a then
+== a value of an instance's list part
+3: 'self[#self]' is possibly nil
+   help: put it in a local and test that, as in: local value = self[#self]
+== a string's length as a field
+1: '+' needs Number, but '('a').len' is a Function
+== type() of a generic value
+2: bad argument #1 to 'f' (Number expected, got String)
+== a definition table through another name
+2: 'M' is used before its field 'f' is assigned
+4: cannot assign to 'N.f' because it is read-only
+== a number as a key of an instance
+5: cannot use 'k' (String) as a key of 'c', which takes Number
+== a local function assigned later
+2: 'f' is possibly nil
+   help: test it first, as in: if f then
+== a parameter assigned in a closure
+4: 'x' is possibly nil
+   help: test it first, as in: if x then
+== a swap
+3: '+' needs Number, but 'a' is String
+== a function that gets out before the field is set
+3: no field 'x' on 't'
+== the same by an error
+4: no field 'x' on 't'
+9: 'kept' is used before being assigned
+   help: if it can be nil, write local kept = nil
+== the same by an error of the library
+4: no field 'x' on 't'
+9: 'kept' is used before being assigned
+   help: if it can be nil, write local kept = nil
+== the same by break
+4: no field 'x' on 't'
+== a local function that gets out before it is defined
+3: 'f' is used before its definition
+   help: if it can be nil, write local f = nil
+== a field of the class behind one of the instance
+4: 'C' is used before its field 'x' is assigned
+5: the class C and its instances both have a field 'x'
+   help: give one of them another name
+== a constant of a class, set after its use
+3: 'self.limit' is Number, which has no method 'upper'
+== a computed key, then a declared type
+2: 't' is used as Song, but has no declared type
+   help: write --: is(t, Song) directly below this
+== a declared type, then a computed key
+2: 't' is used as Song, but has no declared type
+   help: write --: is(t, Song) directly below this
+== a definition after a loop over the table
+2: 'M' is used before its field 'f' is assigned
+== a loop over definitions
+2: '+' needs Number, but 'f(1)' is String
+== an instance as a list, read as another kind
+8: '+' needs Number, but 'x' is String
+== a function whose parameter is a table that it changes
+1: parameter 't' needs a type
+   help: write what it is after the parameters, as in --: T = { x = ... }; is(t, T)
+== two variables that must be one
+1: parameter 'from' needs a type
+   help: write what it is after the parameters, as in --: From = { x = ... }; is(from, From)
+1: parameter 'to' needs a type
+   help: write what it is after the parameters, as in --: To = { x = ... }; is(to, To)
+== a compared parameter
+2: bad argument #3 to 'between' (Number expected, got String)
+== a callback stored in a class
+5: parameter 'x' needs a type
+   help: write --: is(x, String)
+6: bad argument #1 to 'run' (Number expected, got String)
+== a table in a table in itself, changed inside
+2: 't' is used before its field 'me' is assigned
+5: '+' needs Number, but 't.x' is String
+== a nested function's result kept and changed
+4: 'b.v' is possibly nil
+   help: test it first, as in: if b.v then
+== the same table from a generic function twice
+4: '+' needs Number, but 'same(t).x' is String
+== an entry of a list of tables
+3: 'list[1].x' is possibly nil
+   help: test it first, as in: if list[1].x then
+== a string method that isn't there
+1: no method 'trim' on type String
+== a field named like a string method
+1: parameter 'x' needs a type
+   help: write --: is(x, String)
+== an argument that isn't there
+2: 'f()' may give no value, but 'tostring' needs one
+   help: write (f()) in parentheses, which gives nil then
+== ?. on what isn't there
+3: 'y' is possibly nil
+   help: test it first, as in: if y then
+== an unset field of a declared type
+3: 's.next' is possibly nil
+   help: test it first, as in: if s.next then
+== a function's result, with a method after it
+4: '+' needs Number, but 'm.f()' is String
+== a function's parameter, with a method after it
+4: bad argument #1 to 'm.f' (Number expected, got String)
+== a function in a function, with a method after it
+7: '+' needs Number, but 'make("a").f()' is String
+== a function of a class, with an instance passed on
+7: '+' needs Number, but 'setmetatable({}, C):again().name()' is String
+== a function made for each call, kept by a method
+7: bad argument #1 to 'go' (Number expected, got String)
+== a table of functions, passed to a generic function
+4: '+' needs Number, but 'use(m).f()' is String
+== a method that gives its self a generic function
+4: '+' needs Number, but 'm:give()("a")' is String
+== a module table passed to a function, then extended
+3: parameter 't' needs a type
+   help: write what it is after the parameters, as in --: T = { f = ... }; is(t, T)
+4: 'm' is used before its field 'g' is assigned
+5: '+' needs Number, but 'm.f()' is String
+== a generic function in a list
+4: '+' needs Number, but 'f(1)' is String
+4: '#' needs String or table, but 'f(2)' is Number
+== a closure over a generic parameter
+3: '+' needs Number, but 'b()' is String
+== a cell made by a generic function
+4: '+' needs Number, but 'c.get()' is String
+== a function nested in a generic one that keeps its argument
+8: '+' needs Number, but 'kept.v' is String
+== a parameter used by an inner definition at two types
+5: argument #1 to 'outer' takes Number, but it is called with String
+== a method defined after an instance is used generically
+6: bad argument #1 to 'new' (Number expected, got String)
+== a field that a method widens
+7: bad argument #1 to 'set' (Number expected, got String)
+== a recursive function that changes its argument's field
+1: parameter 't' needs a type
+   help: write what it is after the parameters, as in --: T = { x = ... }; is(t, T)
+== a module function assigned through self
+3: cannot assign to 'self.f' because it is read-only
+== 1 only a field
+2: parameter 'x' needs a type
+   help: write --: is(x, Song)
+== 1 a typo in a function that nobody calls
+2: parameter 'x' needs a type
+   help: did you mean 'name'?
+== 1 a method
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { draw = ... }; is(x, X)
+== 1 a field that is assigned
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+== 1 the elements of a list
+1: what is in 'xs' needs a type
+   help: write what it is after the parameters, as in --: Item = { name = ... }; is(xs, List(Item))
+== 1 the elements of a list, by index
+1: parameter 'xs' needs a type
+   help: write what it is after the parameters, as in --: is(xs, List(String))
+== 1 after a test for nil
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+== 1 after another local
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+== 1 a table by its test
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { n = ... }; is(x, X)
+== 1 self with a dot
+3: parameter 'self' needs a type
+   help: write --: is(self, C)
+== 1 a callback with a typo
+3: no field 'secs' on type Song
+== 1 a callback of a function that gets it from its own parameter: asked once, there
+1: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { name = ... }; is(a, A)
+1: parameter 'b' needs a type
+   help: write what it is after the parameters, as in --: B = { name = ... }; is(b, B)
+== 1 a callback that nobody gives anything
+2: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+== 1 what a callback gives
+1: the result of 'make' needs a type
+   help: write what it is after the parameters, as in --: Item = { name = ... }; is(make, Function({ ... }, { Item }))
+== 1 a returned function
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+== 1 a local that holds a function
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+== 1 a local that holds a function later
+3: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+== 1 a field that holds a function
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+== 1 varargs
+1: '...' needs a type
+   help: write what it is after the parameters, as in --: Item = { name = ... }; is_function(f, { Rest(Item) }, { ... })
+== 1 a call of itself says nothing
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { done = ... }; is(x, X)
+== 2 bound to a local first
+5: 'song' is used as Song, but has no declared type
+   help: write --: is(song, Song) directly below this
+== 2 the order of uses
+9: 't' is used as A, but has no declared type
+   help: write --: is(t, A) directly below this
+== 2 stated as two types
+3: 't' is used as A, but has no declared type
+   help: write --: is(t, A) directly below this
+== 2 field by field, stated too early
+4: missing field 'seconds' in Song
+== 2 field by field, not on each path
+3: 'song.name' is used before being assigned
+== 2 a field too many
+2: no field 'nmae' on type Song
+   help: did you mean 'name'?
+== 3 in repeat, after break
+3: 't.x' is used before being assigned
+== 3 in while
+3: 't.x' is used before being assigned
+== 3 made anew in each round, set at its end
+5: 't' is used before its field 'x' is assigned
+== 3 made anew in each round, but not set in each
+4: no field 'x' on 't'
+== 1 a number as a key counts as a field
+1: parameter 'xs' needs a type
+   help: write what it is after the parameters, as in --: is(xs, List(String))
+== 3 kept by another before it is set
+2: 'kept' is used before being assigned
+   help: if it can be nil, write local kept = nil
+5: 't' is used before its field 'x' is assigned
+== 3 kept by another before it is set, used by a function made later
+4: 't' is used before its field 'x' is assigned
+5: 'hook' is used before its definition
+   help: if it can be nil, write local hook = nil
+5: 'hook' is used before its definition
+   help: if it can be nil, write local hook = nil
+9: 'kept' is used before being assigned
+   help: if it can be nil, write local kept = nil
+== 3 made by a function, extended by who called it
+4: no field 'x' on 't'
+   help: write x = nil in the table where it is made, and assign it here
+== 3 a class whose instances get out before a method is defined
+5: 'C' is used before its field 'b' is assigned
+6: 'hook' is used before its definition
+   help: if it can be nil, write local hook = nil
+6: 'hook' is used before its definition
+   help: if it can be nil, write local hook = nil
+10: 'kept' is used before being assigned
+   help: if it can be nil, write local kept = nil
+== 4 match with a position as text
+2: 'at' is Number, which has no method 'upper'
+== 4 gmatch with a position as text
+1: 'at' is Number, which has no method 'upper'
+== 4 find with a position as text
+2: 'at' is Number, which has no method 'upper'
+== 4 gsub with a position as text
+1: 'at' is Number, which has no method 'upper'
+== 4 gsub with a map by position
+2: bad argument #2 to 'gsub' (String expected, got Number)
+== 4 a pattern that isn't known
+3: cannot use 'x' as String: it can be String or Number, depending on the pattern
+   help: test it first, as in: if type(x) == "string" then
+== 4 a format that wants a Number
+1: bad argument #1 to 'format' (Number expected, got String)
+== 4 a format with nil for a Number
+1: bad argument #2 to 'string.format' (Number expected, got nil)
+== 4 a format with too few values
+1: argument #2 to 'format' is missing
+== 4 a format with a call that gives nothing
+2: 'f()' may give no value, but 'format' needs one
+   help: write (f()) in parentheses, which gives nil then
+== 4 a format that isn't known
+1: cannot call 'format' on 's' (String): it needs format that is written there
+== 4 concat beyond the list
+1: expected 2 arguments to 'table.concat', but got 4
+== 2 a stated local is assigned something else
+2: cannot use '"a"' (String) as Number
+== 2 a stated local is assigned another table
+3: this table is used as T, but has no declared type
+   help: write --: is_function(other, { ... }, { T }) directly below the function
+== 5 a result in a circle, used wrongly
+4: 'M.a(3)' is Number, which has no method 'upper'
+== 5 an argument in a circle, given wrongly
+4: bad argument #1 to 'M.a' (Number expected, got String)
+== 5 a generic circle, used wrongly
+4: '+' needs Number, but 'M.b(3, "x")' is String
+== 5 code between that uses one too early
+2: 'M.b' is used before its definition
+== 5 code between that uses a local one too early
+2: 'b' is used before its definition
+   help: if it can be nil, write local b = nil
+== 5 code between that only uses what is there
+4: 'M.y' is used before its definition
+== 5 one used in a branch before the other is there
+2: 'M.b' is used before its definition
+== 5 a field that is only set in the branch that calls
+2: 'limit' is used before being assigned
+   help: if it can be nil, write local limit = nil
+== 5 a method that an instance made between calls
+3: 'self.b' is used before its definition
+4: 'C' is used before its field 'b' is assigned
+== 5 handed to a library function before the other is there
+2: 'M.b' is used before its definition
+== 5 two names for one before the other is there
+2: 'M.b' is used before its definition
+== 5 three in overlapping circles
+5: '+' needs Number, but 'M.a(9, 1)' is String
+== 5 a stated function further down
+2: '+' needs Number, but 'M.b()' is String
+3: 'M.b' returns String, but it has to return Number
+== 5 a tested local that the function captures
+1: '({ 1 })[2]' is possibly nil
+== 6 passed on before a field is set
+3: 't' is used before its field 'b' is assigned
+== 6 returned before a field is set on every path
+1: 't' is used before its field 'x' is assigned
+== 6 stored before a field is set
+3: 't' is used before its field 'x' is assigned
+== 6 captured before a field is set
+2: a function uses 't' before its field 'x' is assigned
+== 6 captured by a callback before a field is set
+2: no field 'x' on 't'
+== 6 another name before a field is set
+2: 't' is used before its field 'x' is assigned
+== 6 a field that is added elsewhere
+2: no field 'running' on 'M'
+   help: write running = nil in the table where it is made, and assign it here
+== 7 is on a table that another name holds
+2: 'a' is used as T, but has no declared type
+   help: write --: is(a, T) directly below this
+== 7 is on a table that a list holds
+2: 'a' is used as T, but has no declared type
+   help: write --: is(a, T) directly below this
+== 7 is on a table that a function holds
+2: 'a' is used as T, but has no declared type
+   help: write --: is(a, T) directly below this
+== 7 is after its field was read
+5: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 7 is after a test of its tag
+5: cannot assign to 't.kind': it is always "a" here
+   help: make a new table with the other value
+6: cannot use 't' as T: its field 'kind' doesn't say which
+   help: write it in the table, as in kind = "a"
+== 7 is after two branches made it
+3: 'a' is used as T, but has no declared type
+   help: write --: is(a, T) directly below this
+3: 'a' is used as T, but has no declared type
+   help: write --: is(a, T) directly below this
+== 5 a result that only the circle gives
+4: 'M.b(3)' is Number, which has no method 'upper'
+== 5 the same, used in another function
+4: 'M.b(1)' is Number, which has no method 'upper'
+== 5 two circles that share one function, found last
+6: 'M.d(3)' is Number, which has no method 'upper'
+6: 'M.c(1)' is Number, which has no method 'upper'
+== 5 an argument that only the circle uses
+4: bad argument #2 to 'M.b' (Number expected, got String)
+== 5 a result used inside of its own circle
+4: 'M.b(n - 1)' is Number, which has no method 'upper'
+== 5 the same, through circles that turn out to be one
+5: 'M.d(n - 1)' is Number, which has no method 'upper'
+== 8 is_function, called with something else
+3: bad argument #1 to 'g' (Number expected, got String)
+== 8 is_function, for a function that gives something else
+2: 'g' returns String, but it has to return Number
+== 8 the same with a position
+1: parameter 'text' needs a type
+   help: write --: is(text, String)
+== 8 a key of the wrong type
+4: cannot use '3' (Number) as a key of 'sizes', which takes String
+== 9 a function that clears it
+9: 'song.album' is possibly nil again after 'clear(song)'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared directly
+9: 'song.album' is possibly nil
+   help: test it first, as in: if song.album then
+== 9 cleared by another name
+9: 'song.album' is possibly nil again after 'more.album'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared by a local of the same table
+10: 'song.album' is possibly nil again after 'same.album'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared inside of what it leads through
+9: 'song.album.next' is possibly nil again after 'song.album'
+   help: test a local instead, which nothing else can change: local next = song.album.next
+14: 's.album' is possibly nil
+   help: test it first, as in: if s.album then
+14: this table is used as Album, but has no declared type
+   help: put it in a local, and write --: is(<local>, Album) directly below that
+== 9 cleared in one branch
+9: 'song.album' is possibly nil
+   help: test it first, as in: if song.album then
+== 9 cleared at the end of a round
+9: 'song.album' is possibly nil
+   help: test it first, as in: if song.album then
+== 9 cleared by a call at the end of a round
+10: 'song.album' is possibly nil again after 'clear(song)'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared before continue
+11: 'song.album' is possibly nil
+   help: test it first, as in: if song.album then
+== 9 cleared before break
+11: 'song.album' is possibly nil
+   help: test it first, as in: if song.album then
+== 9 the deeper field in a loop
+9: 'song.album.next' is possibly nil again after 'song.album'
+   help: test a local instead, which nothing else can change: local next = song.album.next
+16: 's.album' is possibly nil
+   help: test it first, as in: if s.album then
+16: this table is used as Album, but has no declared type
+   help: put it in a local, and write --: is(<local>, Album) directly below that
+== 9 a local that goes on in a loop
+10: 'at.next' is possibly nil
+   help: test it first, as in: if at.next then
+17: 's.album' is possibly nil
+   help: test it first, as in: if s.album then
+17: this table is used as Album, but has no declared type
+   help: put it in a local, and write --: is(<local>, Album) directly below that
+== 9 the table is another one now
+9: 'song.album' is possibly nil again after 'song'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 used in a function that runs later
+8: 'song.album' is possibly nil again when this function runs
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 used in a function literal that runs later
+9: 'song.album' is possibly nil again when this function runs
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared by a closure
+10: 'song.album' is possibly nil again after 'drop()'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared by a function in the condition
+8: 'song.album' is possibly nil again after 'drop()'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared by a function after the test in a condition
+8: 'song.album' is possibly nil again after 'drop()'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared in the test of a later branch
+9: 'song.album' is possibly nil again after 'drop()'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared on the right of ??
+10: 'song.album' is possibly nil again after 'drop()'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared by an argument
+10: 'song.album' is possibly nil again after 'drop()'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared by the function of gsub
+9: 'song.album' is possibly nil again, as it may have changed since
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared by the function of sort
+9: 'song.album' is possibly nil again, as it may have changed since
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared by the function of attempt
+9: 'song.album' is possibly nil again after 'attempt(function() song.album = nil return 1 end)'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared by an iterator
+10: 'song.album' is possibly nil again after 'each'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared by an iterator, used in the loop
+10: 'song.album' is possibly nil again after 'each'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared by a method
+13: 'song.album' is possibly nil again after 'c:go()'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 cleared by several assignments
+9: 'song.album' is possibly nil
+   help: test it first, as in: if song.album then
+== 9 swapped
+9: 'song.album' is possibly nil
+   help: test it first, as in: if song.album then
+== 9 an assigned nil counts
+8: 'song.album' is possibly nil
+   help: test it first, as in: if song.album then
+== 9 a map by a tested key, cleared by an unknown one
+10: 'names.a' is possibly nil again after 'names[key]'
+   help: test a local instead, which nothing else can change: local a = names.a
+== 9 the same, with another key now
+10: 'names[key]' is possibly nil again after 'key'
+   help: test a local instead, which nothing else can change: local value = names[key]
+== 9 the same, cleared by a written key
+10: 'names[key]' is possibly nil again after 'names.a'
+   help: test a local instead, which nothing else can change: local value = names[key]
+== 9 the same, cleared by another key
+10: 'names[key]' is possibly nil again after 'names[other]'
+   help: test a local instead, which nothing else can change: local value = names[key]
+== 9 an item of a list, cleared by its number
+9: 'list[1]' is possibly nil again after 'list[#list]'
+   help: test a local instead, which nothing else can change: local value = list[1]
+== 9 an item of a list, removed
+9: 'list[1]' is possibly nil again after 'table.remove(list)'
+   help: test a local instead, which nothing else can change: local value = list[1]
+== 9 an item of a list by a key that a loop changes
+10: 'list[i]' is possibly nil
+   help: test it first, as in: if list[i] then
+== 9 the same, cleared by a call
+6: 'cache' is possibly nil
+   help: test it first, as in: if cache then
+== 9 a local that is read after a later operand clears it
+5: 'x' is possibly nil again after 'drop()'
+   help: test a local instead, which nothing else can change: local x = x
+== 9 the same with a key
+5: 'x' is possibly nil again after 'drop()'
+   help: test a local instead, which nothing else can change: local x = x
+== 9 the same in a comparison
+5: 'x' is possibly nil again after 'drop()'
+   help: test a local instead, which nothing else can change: local x = x
+== 9 the same as an assigned table
+5: 'x' is possibly nil again after 'drop()'
+   help: test a local instead, which nothing else can change: local x = x
+== 9 the same as a key of an assigned table
+6: the key 'x' is possibly nil
+   help: test a local instead, which nothing else can change: local x = x
+== 9 the same as a key in a table
+5: the key 'x' is possibly nil
+   help: test a local instead, which nothing else can change: local x = x
+== 9 a circle of tables
+6: 'a.next' is possibly nil again after 'a.next.next'
+   help: test a local instead, which nothing else can change: local next = a.next
+== 9 a circle, assigned through itself
+6: 'a.next' is possibly nil again after 'a.next.next'
+   help: test a local instead, which nothing else can change: local next = a.next
+== 9 a case of a field, exchanged
+6: no field 'key' on type Scroll
+== 9 a case of a field, exchanged by a call
+9: no field 'key' on type Scroll
+== 9 map: an item isn't known to be there
+4: 't.a' is possibly nil
+   help: test it first, as in: if t.a then
+== 9 map: an item of another type
+4: '+' needs Number, but '(t.a or 0)' is String
+== 9 map: an item of another type, written further down
+5: '+' needs Number, but '(t[key] or 0)' is String
+== 9 map: a function before it
+3: 't' cannot have both the function 'f' and items with computed keys
+   help: write t.f = function, if it is an item like the others, or put the items in another table
+== 9 map: a function after it
+4: 't' cannot have both the function 'f' and items with computed keys
+   help: write t.f = function, if it is an item like the others, or put the items in another table
+== 9 map: written by a function that gets it
+4: 't.a' is possibly nil
+   help: test it first, as in: if t.a then
+== 9 map: a declared type
+4: 't' is used as Song, but has no declared type
+   help: write --: is(t, Song) directly below this
+== 9 two names in one assignment, nil stored last
+5: 'a.next' is possibly nil again after 'b.next'
+   help: test a local instead, which nothing else can change: local next = a.next
+== 9 a local twice in one assignment
+3: 'a' is possibly nil
+   help: test it first, as in: if a then
+== 9 a circle, assigned through itself, and tested again
+6: 'a.next.next' is possibly nil
+   help: test it first, as in: if a.next.next then
+== 10 a loop that uses the table before a definition
+3: parameter 'm' needs a type
+   help: write what it is after the parameters, as in --: M = { f = ... }; is(m, M)
+4: 'M' is used before its field 'f' is assigned
+== 10 a field that a loop loses
+9: 'box.at' is possibly nil again after 'clear(box)'
+   help: test a local instead, which nothing else can change: local at = box.at
+== 10 a field with the name of a keyword, of the wrong type
+2: cannot use '1' (Number) as Boolean in field 'repeat' of Key
+== 10 a type that contains itself, wrong deep inside
+8: cannot use '"x"' (String) as Number in field 'v' of Int
+== 10 a type that contains itself, a case forgotten
+6: no field 'v' on type Unary
+== 10 a type that contains itself, its Optional used without a test
+5: bad argument #1 to 'eval' (Expr expected, but 'e.a' is possibly nil)
+   help: test it first, as in: if e.a then
+== 10 lists of themselves are different types
+4: cannot use 'b' (String) as B
+== 10 lists that differ further inside
+5: cannot use 'c' (record) as Optional(C)
+== 10 a map of itself
+8: bad argument #1 to 'sum' (Optional(Json) expected, got Boolean)
+== 10 a function that takes itself
+6: argument #1 to 'run' returns String, but it has to return F
+== 10 a type that is only itself
+1: type 'A' is declared as itself
+   help: give it fields, as in A = { next = Optional(A) }
+== 10 a type that is its own Optional
+1: type 'A' is declared as itself
+   help: give it fields, as in A = { next = Optional(A) }
+== 10 two types that are only each other
+2: type 'A' is declared as itself
+   help: give it fields, as in A = { next = Optional(A) }
+== 10 a OneOf in itself by way of Optional
+1: type 'A' is declared as itself
+   help: give it fields, as in A = { next = Optional(A) }
+== 10 cases that contain the OneOf and can't be told apart
+1: Int and Unary in OneOf cannot be told apart
+   help: give each a field with its own text, as in kind = "circle"
+== 10 a class in a type that contains itself
+10: bad argument #1 to 'set' (Optional(Q) expected, got Number)
+== 11 a second result that isn't there
+10: 'second' is possibly nil
+   help: test it first, as in: if second then
+== 11 a second result of the wrong type, of a function that is handed over
+3: '+' needs Number, but 'b' is String
+== 11 a second result that only one of two functions has
+9: 'b' is possibly nil
+   help: test it first, as in: if b then
+== 11 a second result on one path only
+6: 'b' is possibly nil
+== 11 results behind others, one too far
+3: 'c' is possibly nil
+   help: test it first, as in: if c then
+== 11 all results as arguments
+1: 'b' is possibly nil
+   help: test it first, as in: if b then
+== 11 results of a call after ?.
+1: parameter 'object' needs a type
+   help: write what it is after the parameters, as in --: Object = { two = ... }; is(object, Object)
+3: 'a' is possibly nil
+   help: test it first, as in: if a then
+3: 'b' is possibly nil
+   help: test it first, as in: if b then
+== 11 a function that hands on its own results
+6: 'b' is possibly nil
+== 11 results used in one place, and more of them in another
+4: '+' needs Number, but 'c' is String
+== 11 a pattern that isn't a literal
+5: cannot use 'a' as Number: it can be String or Number, depending on the pattern
+   help: test it first, as in: if type(a) == "number" then
+== 11 a pattern that isn't a literal, all methods
+5: cannot use 'b' as String: it can be String or Number, depending on the pattern
+   help: test it first, as in: if type(b) == "string" then
+== 11 a replacement for a pattern that isn't a literal
+4: argument #2 to 'gsub' takes String, but it may be called with nil
+4: cannot use 'a' as String: it can be String or Number, depending on the pattern
+   help: test it first, as in: if type(a) == "string" then
+== 12 a wrong value among a stated Rest
+8: bad argument #2 to 'f' (Item expected, got Number)
+== 12 nil among a stated Rest
+8: bad argument #2 to 'f' (Item expected, got nil)
+== 12 a stated Rest that the function contradicts
+3: 'b' is Number, which has no method 'upper'
+== 12 something after Rest
+2: 'Rest' must be last in a list of types, with one type in parentheses
+   help: write it as in { String, Rest(Number) }
+== 12 Rest without a type
+2: 'Rest' must be last in a list of types, with one type in parentheses
+   help: write it as in { String, Rest(Number) }
+== 13 unpack of a list with a gap, to the library
+5: bad argument #1 to 'string.char' (Number expected, but 'unpack(list)' is possibly nil)
+   help: put it in a local and test that, as in: local value = unpack(list)
+== 13 unpack of a list with a gap, to a function
+13: bad argument #1 to 'add' (Number expected, but 'unpack(list)' is possibly nil)
+   help: put it in a local and test that, as in: local value = unpack(list)
+== 14 a return for one case
+10: 'f({ kind = "key", key = "a" })' is possibly nil
+== 14 a kind of value is left
+9: 'text' is possibly nil
+   help: test it first, as in: if text then
+== 14 nil is left
+9: 'text' is possibly nil
+   help: test it first, as in: if text then
+== 14 the kinds of a value that callers choose
+8: 'text' is possibly nil
+   help: test it first, as in: if text then
+== 14 the case changes between two tests
+12: this 'if' has no branch for Key, which 'box.event' can also be
+   help: add a branch for Key, or 'else'
+19: 'text' is possibly nil
+   help: test it first, as in: if text then
+== 14 a captured case changes between two tests
+11: this 'if' has no branch for Key, which 'event' can also be
+   help: add a branch for Key, or 'else'
+18: 'text' is possibly nil
+   help: test it first, as in: if text then
+== 14 the same case twice
+7: this 'if' has no branch for Scroll, which 'event' can also be
+   help: add a branch for Scroll, or 'else'
+12: 'text' is possibly nil
+   help: test it first, as in: if text then
+== 14 a test that is only half about the case
+7: this 'if' has no branch for Key, which 'event' can also be
+   help: add a branch for Key, or 'else'
+12: 'text' is possibly nil
+   help: test it first, as in: if text then
+== 15 no result where the type says Optional
+3: 'f()' may give no value, but 'tostring' needs one
+   help: write (f()) in parentheses, which gives nil then
+== 15 a result more than the type says, passed on
+1: 'bad' may return more values than its type says
+== 15 a result more than the type says, in a list
+1: 'bad' may return more values than its type says
+== 15 a result more than is_function says
+1: 'f' may return more values than its type says
+== 15 what a function without results gives
+3: 't.f()' can give more values than the type of its function says
+   help: write (t.f()) in parentheses, which gives only the first
+== 15 how many arguments a call gives isn't known
+2: bad argument #2 to 'byte' (Optional(Number) expected, got String)
+== 15 tostring without an argument, as a value
+2: 'tostring' takes 1 argument, but can get fewer here
+== 15 a type for type() without a parameter
+1: 'f' takes 1 argument, but can get fewer here
+== 15 a type for type() with an optional parameter
+1: 'f' takes 1 argument, but can get fewer here
+== 15 table.insert with one argument, as a value
+3: 'table.insert' takes 2 arguments, but can get fewer here
+== 15 table.insert with four arguments, as a value
+3: 'table.insert' takes 3 arguments, but can get more here
+== 15 table.insert with all results of a call
+2: 'f' may return more values than its type says
+== 15 assert without an argument, as a value
+2: 'assert' takes 1 argument, but can get fewer here
+== 15 two results or none
+4: 'f(false)' may give no value, but 'tostring' needs one
+   help: write (f(false)) in parentheses, which gives nil then
+== 15 string.byte beyond the end gives nothing
+1: '(""):byte()' may give no value, but 'tostring' needs one
+   help: write ((""):byte()) in parentheses, which gives nil then
+== 15 table.remove of an empty list gives nothing
+2: 'table.remove(t)' may give no value, but 'tostring' needs one
+   help: write (table.remove(t)) in parentheses, which gives nil then
+== 15 an argument more than the type says
+3: 'f' takes an optional argument that its type here doesn't have
+   help: write a function around it that leaves it out, as in |x| -> f(x)
+== 15 an argument more than the type says, through a parameter
+3: 'f' takes an optional argument that its type here doesn't have
+   help: write a function around it that leaves it out, as in |x| -> f(x)
+== 15 an argument more than the type says, through another type
+3: 'f' takes an optional argument that its type here doesn't have
+   help: write a function around it that leaves it out, as in |x| -> f(x)
+== 15 the iterator of pairs, called at the end
+3: 'v' is possibly nil
+   help: test it first, as in: if v then
+== 15 the iterator of ipairs, called at the end
+3: 'v' is possibly nil
+   help: test it first, as in: if v then
+== 15 the iterator of ipairs gives nothing at the end
+2: 'f(s, 1)' may give no value, but 'tostring' needs one
+   help: write (f(s, 1)) in parentheses, which gives nil then
+== 15 tonumber of no value
+2: 'none()' may give no value, but 'tonumber' needs one
+   help: write (none()) in parentheses, which gives nil then
+== 15 a result too many through a function that calls itself
+5: 'f' may return more values than its type says
+== 15 a result too many through a call that is returned
+2: this function may return more values than its type says
+== 15 a result too many from a parameter
+5: this function may return more values than its type says
+== 15 gsub gives two results
+1: 'f' may return more values than its type says
+== 15 a function without results as one with
+2: 'g' can give more values than the type of its function says
+== 15 tonumber where it could get a base
+4: 'tonumber' takes an optional argument that its type here doesn't have
+   help: write a function around it that leaves it out, as in |x| -> tonumber(x)
+== 15 a table as a format
+1: bad argument #1 to 'string.format' (format that is written there expected, got table)
+== 15 a table as what ipairs hands over
+1: bad argument #1 to 'f' (Iteration expected, got table)
+== 15 table.concat with all results of a call
+2: 'w()' may give more values than 'table.concat' takes
+   help: write (w()) in parentheses, which gives only the first
+== 15 tonumber of a table with a base
+1: bad argument #1 to 'tonumber' (String or Number expected, got table)
+== 16 a table used as a whole in one branch
+6: 't.x' is used before being assigned
+== 16 the same, handed on afterwards
+6: 't' is used before its field 'x' is assigned
+== 16 the same in a loop that ends early
+6: 't.x' is used before being assigned
+== 16 an item after a computed key
+2: 'xs' contains table, but only String is allowed
+== 16 a named entry after a computed key
+2: 'xs' contains Number, but only String is allowed
+== 16 a method with an argument more than its type says
+8: 'C:go' takes an optional argument that its type here doesn't have
+   help: add Optional(String) to the parameters that its type has
+== 16 a method with a result more than its type says
+6: 'C:go' may return more values than its type says
+== 16 a method without the result that may be nil
+8: 't:go()' may give no value, but 'tostring' needs one
+   help: write (t:go()) in parentheses, which gives nil then
+== 16 what a method without results gives
+8: 't:go()' can give more values than the type of its function says
+   help: write (t:go()) in parentheses, which gives only the first
+== 16 is on a field of a type
+2: 'is' needs a local or a field, as in is(song, Song)
+== 16 the iterator of ipairs, given something else
+2: bad argument #2 to 'f' (Number expected, got String)
+== 16 a loop over a table in a circle of its functions
+3: '+' needs Number, but 'f' is a Function
+== 17 two functions in a OneOf
+1: OneOf cannot have more than one Function
+   help: put each in a table with a field that names it, as in { kind = "first", value = ... }
+== 17 a list and a map in a OneOf
+1: OneOf cannot have more than one List or Map
+   help: put each in a table with a field that names it, as in { kind = "first", value = ... }
+== 17 a list, a function and tables with a tag in a OneOf
+8: bad argument #1 to 'f' (Number expected, got String)
+== 17 two cases with the same tag
+3: B and C in OneOf cannot be told apart
+   help: give each a field with its own text, as in kind = "circle"
+== 17 a circle of OneOfs with two lists
+1: OneOf cannot have more than one List or Map
+   help: put each in a table with a field that names it, as in { kind = "first", value = ... }
+== 17 the wrong number of types
+1: 'List' needs 1 type in parentheses
+   help: write it as in List(String)
+2: 'Map' needs 2 types in parentheses
+   help: write it as in Map(String, Number)
+3: 'Optional' needs 1 type in parentheses
+   help: write it as in Optional(String)
+== 17 a type with other keys than names
+1: expected a name for each field, as in { x = Number }
+2: expected a name for each field, as in { x = Number }
+3: expected a name for each field, as in { x = Number }
+== 17 a type with items
+3: '+' needs Number, but 'a[2]' is String
+== 17 values where types belong
+1: 'false' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+2: '5' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+3: '("a")()' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+4: 'a.b()' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 17 a capture after a set with a bracket
+2: '+' needs Number, but 'a' is String
+== 17 a capture after a set without some characters
+2: '+' needs Number, but 'b' is String
+== 17 captures inside of sets and after a percent sign
+2: '+' needs Number, but 'b' is String
+== 17 a frontier and a set with a range
+2: 'b' is Number, which has no method 'upper'
+== 17 the whole match
+2: '+' needs Number, but 'a' is String
+== 17 string.find as a value
+4: bad argument #1 to 'find' (String expected, got Number)
+5: bad argument #2 to 'find' (String expected, got Number)
+6: bad argument #3 to 'find' (Optional(Number) expected, got String)
+7: bad argument #4 to 'find' (Optional(Boolean) expected, got Number)
+8: 'c' is possibly nil
+   help: test it first, as in: if c then
+== 17 string.gmatch as a value
+3: bad argument #2 to 'gmatch' (String expected, got Number)
+4: bad argument #1 to 'gmatch' (String expected, got Number)
+== 17 string.match as a value
+4: bad argument #3 to 'match' (Optional(Number) expected, got String)
+== 17 string.gsub as a value
+5: bad argument #3 to 'gsub' (Optional(OneOf(String, Number)) expected, got Boolean)
+6: bad argument #4 to 'gsub' (Optional(Number) expected, got String)
+== 17 assert gives all that it gets
+3: '+' needs Number, but 'b' is String
+== 17 assert as a value
+3: '+' needs Number, but 'check(x)' is String
+== 17 tonumber with a base
+4: 'f(8)' is possibly nil
+   help: put it in a local and test that, as in: local value = f(8)
+== 17 setmetatable of something else
+1: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+2: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+== 17 table.move into a list that was tested
+4: 'to[1]' is possibly nil again after 'table.move(from, 1, 1, 1, to)'
+   help: test a local instead, which nothing else can change: local value = to[1]
+== 17 table.move gives the list that it fills
+3: 'x' is Number, which has no method 'upper'
+== 17 table.remove and a list that was tested
+4: 'to[1]' is possibly nil again after 'table.remove(to, 1)'
+   help: test a local instead, which nothing else can change: local value = to[1]
+== 17 table.sort and a list that was tested
+4: 'to[1]' is possibly nil again after 'table.sort(to, |a, b| -> a > b)'
+   help: test a local instead, which nothing else can change: local value = to[1]
+== 17 table.insert and a list that was tested
+4: 'to[1]' is possibly nil again after 'table.insert(to, 1, 5)'
+   help: test a local instead, which nothing else can change: local value = to[1]
+== 17 a function that changes a list while it is sorted
+4: 'other.x' is possibly nil again, as it may have changed since
+   help: test a local instead, which nothing else can change: local x = other.x
+== 17 what isn't there
+1: 'rawget' is not supported
+   help: use 't[k]' instead
+2: 'rawset' is not supported
+   help: use 't[k] = v' instead
+3: 'rawequal' is not supported
+   help: use '==' instead
+4: 'pcall' is not supported
+   help: use 'attempt' instead
+4: 'print' is not declared
+5: 'xpcall' is not supported
+   help: use 'attempt' instead
+6: 'select' is not supported
+   help: use a list instead
+== 17 a type that is only fitting with a method
+7: parameter 'a' needs a type
+   help: write --: is(a, C)
+8: parameter 'b' needs a type
+   help: write what it is after the parameters, as in --: B = { name = ..., x = ... }; is(b, B)
+9: parameter 'c' needs a type
+   help: write --: is(c, C)
+== 17 a parameter with a field that no type has
+3: parameter 'a' needs a type
+   help: did you mean 'seconds'?
+4: parameter 'a' needs a type
+   help: did you mean 'title'?
+5: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { zzz = ... }; is(a, A)
+== 17 a parameter with the tag of some cases
+4: parameter 'a' needs a type
+   help: write --: is(a, A)
+5: parameter 'a' needs a type
+   help: write --: is(a, B)
+== 17 further parameters with fields
+1: '...' needs a type
+   help: write what it is after the parameters, as in --: Item = { name = ... }; is_function(f, { Rest(Item) }, { ... })
+3: 'a' is possibly nil
+   help: test it first, as in: if a then
+== 17 a parameter with fields in a function inside
+1: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { name = ... }; is(a, A)
+== 17 a parameter with a called field at its end
+1: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { name = ... }; is(a, A)
+2: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { go = ... }; is(a, A)
+3: the result of 'a' needs a type
+   help: write what it is after the parameters, as in --: Item = { x = ... }; is(a, Function({ ... }, { Item }))
+== 17 an assignment with an optional chain
+3: 't[key]' is possibly nil
+   help: test it first, as in: if t[key] then
+== 17 a map that is made with += alone
+3: 't[key]' is possibly nil
+   help: test it first, as in: if t[key] then
+4: 't.a' is possibly nil
+   help: test it first, as in: if t.a then
+== 17 a map that is made with a computed key
+4: 't.a' is possibly nil
+   help: test it first, as in: if t.a then
+== 17 a local captured by the target of a function
+2: no field 'g' on 'M'
+   help: write g = nil in the table where it is made, and assign it here
+== 17 two functions assigned at once
+4: 'f()' is Number, which has no method 'upper'
+== 17 a function and something else assigned at once
+4: '+' needs Number, but 'h()' is String
+== 17 a late function without the others
+2: cannot call 'f': it is Number, not a function
+== 17 the first of two definitions
+4: 'M.g' is defined multiple times
+== 17 paths with keys that change
+5: 't[k]' is possibly nil again after 'k'
+   help: test a local instead, which nothing else can change: local value = t[k]
+== 17 paths with keys that functions change
+5: 't[k]' is possibly nil
+   help: test it first, as in: if t[k] then
+== 17 paths through two keys
+5: 't[k]' is possibly nil again after 't[l][k]'
+   help: test a local instead, which nothing else can change: local value = t[k]
+== 17 a computed key can be that of a map's field
+4: 'm.name' is possibly nil again after 'm[k]'
+   help: test a local instead, which nothing else can change: local name = m.name
+== 17 a computed number and a key that is a name
+5: 'm[1]' is possibly nil again after 'm[i]'
+   help: test a local instead, which nothing else can change: local value = m[1]
+== 17 what may be nil, optional once more
+6: 'f("a")' is possibly nil
+   help: put it in a local and test that, as in: local value = f("a")
+== 17 one function given to two types with other results
+7: this function may return more values than its type says
+== 17 the third result through a function
+7: 'go(function() return 1, 2, 3 end)' is Number, which has no method 'upper'
+== 17 the second result of a parameter in a function inside
+5: 'h()' is Number, which has no method 'upper'
+== 17 a function that makes generic ones
+8: '+' needs Number, but 'm.id("a")' is String
+== 17 a generic function in one that keeps its parameter
+10: '+' needs Number, but 'c' is String
+== 17 lists with items of a generic type
+4: '+' needs Number, but 'c' is String
+== 17 a class that a function makes
+10: '+' needs Number, but 'b:get()' is String
+== 17 a string or a number, tested
+3: 'x' is Number, which has no method 'upper'
+5: bad argument #1 to 'f' ("left" or "right" or Number expected, got "up")
+== 17 a literal where one of two strings belongs
+3: cannot use '"up"' as "left" or "right"
+== 17 a table literal for one of many cases
+5: no field 'nmae' on type Song
+   help: did you mean 'name'?
+== 17 an instance for one of many cases
+8: bad argument #1 to 'f' (Song or Number expected, got C)
+   help: if the one may be used as the other, write --: extends(C, Song)
+== 17 a method called on one of two classes
+8: no method 'got' on type A
+   help: did you mean 'get'?
+== 17 a list of numbers as a sorted one
+4: argument #1 to 'table.sort' contains Number, but only String is allowed
+6: argument #1 to 'table.sort' contains table, but only Number or String is allowed
+== 17 comparing what a function is given
+2: bad argument #2 to 'less' (Number expected, got String)
+2: bad argument #1 to 'less' (Number or String expected, got table)
+2: bad argument #2 to 'less' (Number or String expected, got table)
+== 17 concat of what a function is given
+2: bad argument #2 to 'both' (String or Number expected, got nil)
+== 17 a callback with parameters that aren't used
+6: this function takes an argument that its type here doesn't have
+== 17 a library function where another belongs
+7: 'string.rep' takes an argument that its type here doesn't have
+== 17 a function with any arguments for a type
+4: argument #1 to 'go' may return nil, but it has to return Number
+6: argument #1 to 'go' may return nil, but it has to return Number
+== 17 a type with any number of results
+7: argument #1 to 'go' returns String, but it has to return Number
+== 17 any number of results into any number
+7: argument #1 to 'go' returns String, but it has to return Number
+== 17 any number of arguments into any number
+7: argument #1 to 'go' takes Number, but it is called with String
+== 17 a table used before all of its fields
+2: 't' is used before its field 'b' is assigned
+== 17 a table with items, then handed on
+4: 't[1]' is possibly nil
+   help: test it first, as in: if t[1] then
+== 17 a map with a field that only one branch sets
+3: 't.a' is possibly nil
+   help: test it first, as in: if t.a then
+== 17 a field that only one branch sets
+3: 't.a' is used before being assigned
+== 17 two fields that aren't set yet
+2: no field 'a' on 't'
+2: no field 'b' on 't'
+== 17 a number as a key of an instance
+11: '+' needs Number, but 'c[1]' is String
+== 17 a list of a class and its names
+6: the key in [...] has to be the name of a field of C
+   help: write the name, as in c.name, or give 'c' a type such as Map(String, Number)
+6: '+' needs Number, but 'x:upper()' is String
+7: the key in [...] has to be the name of a field of C
+   help: write the name, as in c.name, or give 'c' a type such as Map(String, Number)
+== 17 a field that instances don't get
+5: 'self.n' is possibly nil
+5: 'self.m' is possibly nil
+== 17 a field that only a method sets
+5: 'self.m' is possibly nil
+== 17 a table that is a class and a map
+2: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+3: 'C' cannot have both the function 'new' and items with computed keys
+   help: write C.new = function, if it is an item like the others, or put the items in another table
+3: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+== 17 a map made of a declared table
+4: the key in 'song[k]' has to be the name of a field of Song
+   help: write the name, as in song.name, or give 'song' a type such as Map(String, Number)
+== 17 a map made of a table with functions
+2: 'M' cannot have both the function 'f' and items with computed keys
+   help: write M.f = function, if it is an item like the others, or put the items in another table
+== 17 what is read before a table becomes a map
+7: '+' needs Number, but 'get()' is String
+== 17 a field that tells cases apart, changed
+5: this 'if' has no branch for C, which 'a' can also be
+   help: add a branch for C, or 'else'
+5: cannot assign to 'a.kind': it is always "b" here
+   help: make a new table with the other value
+6: this 'if' has no branch for C, which 'a' can also be
+   help: add a branch for C, or 'else'
+6: cannot assign to 'a.kind': it is always "b" here
+   help: make a new table with the other value
+== 17 a field that would be read-only
+4: cannot use 's' (Tagged) as Song
+   help: if the one may be used as the other, write --: extends(Tagged, Song)
+5: cannot assign to 'kind': it is always "a" here
+   help: make a new table with the other value
+== 17 a declared field that the table defines as a function
+2: 'M' is used as Go, but has no declared type
+   help: write --: is(M, Go) directly below this
+== 17 a method where a field is meant
+3: 'name' is a method, so it can only be called
+   help: write s:name(), or function() return s:name() end to pass it on
+4: 'name' is a method, so it can only be called
+   help: write s:name(), or function() return s:name() end to pass it on
+== 17 a table bound to a type with a missing field
+4: missing field 'size' in Song
+8: no field 'other' on type Song
+9: cannot use '1' (Number) as String in field 'name' of Song
+== 17 a table bound twice
+4: cannot use 'b' (Song) as Other
+   help: if the one may be used as the other, write --: extends(Song, Other)
+== 17 a list in a declared type
+5: cannot use '1' (Number) as Optional(String) in assignment to 'a.names[3]'
+6: cannot use '"c"' (String) as Optional(Number) in assignment to 'a.sizes.c'
+7: cannot use 'x' (String) as a key of 'a.names', which takes Number
+8: cannot use '1' (Number) as a key of 'a.sizes', which takes String
+== 17 keys of a list and a map
+3: cannot use '"a"' (String) as a key of 'list', which takes Number
+4: cannot use '1' (Number) as a key of 'map', which takes String
+5: cannot use '{}' (table) as a key of 'list', which takes Number
+== 17 a large table
+2: '+' needs Number, but 't' is a table
+== 17 a number with an ending as a key
+2: 't[1.5]' is possibly nil
+== 17 a local that gets another type in a branch
+5: '+' needs Number, but 'x' is String
+== 17 two modules that need each other
+b.lua:1: these files require each other: a.lua -> b.lua -> a.lua
+== 17 a module that needs itself
+1: this file requires itself: main.lua -> main.lua
+== 17 a module that can't be read
+a.lua:1: <name> expected near '='
+3: '+' needs Number, but 'nil' is nil
+== 17 errors in three files
+a.lua:2: '+' needs Number, but '{}' is a table
+b.lua:3: '+' needs Number, but 'M.y' is String
+3: '+' needs Number, but 'a.x' is String
+3: '+' needs Number, but 'nil' is nil
+== 17 a module that is required inside of a function
+5: '+' needs Number, but 'f("a")' is String
+== 17 types of another file
+4: cannot use '1' (Number) as String in field 'name' of Song
+5: no field 'nam' on type Song
+   help: did you mean 'name'?
+6: there is no type 'a.Sogn'
+== 17 a name in an annotation that isn't there
+1: 'Strng' is not declared
+   help: did you mean 'String'?
+2: 'Sonk' is not declared
+   help: did you mean 'Song'?
+3: 'Albun' is not declared
+   help: did you mean 'Album'?
+3: 'is' needs a local or a field, as in is(song, Song)
+4: 'c' is not declared
+6: 'String' is not declared for code: only annotations have it
+== 17 a type declared twice
+2: the type 'Song' is declared twice
+3: 'List' can only be declared as a table or OneOf, as in List = { x = Number }
+== 18 library functions as values with their results
+8: cannot use 'function(a, b) return match(a, b) end' as Optional(Number): it can be String or Number, depending on the pattern
+9: argument #1 to 'use' returns String, but it has to return Optional(Number)
+== 18 find, as something else
+4: argument #1 to 'use' returns Number, but it has to return Optional(String)
+== 18 find handed on
+3: argument #1 to 'use' takes String, but it is called with Number
+== 18 match handed on
+3: argument #1 to 'use' takes String, but it is called with Number
+== 18 gmatch handed on
+3: argument #1 to 'use' takes String, but it is called with Number
+9: argument #1 to 'use3' returns String, but it has to return Number
+== 18 all that find gives, from a value
+3: argument #1 to 'use' returns String, but it has to return Number
+6: argument #1 to 'use2' returns Number, but it has to return String
+12: 'string.find' may return more values than its type says
+== 18 assert handed on
+6: argument #1 to 'use2' returns String, but it has to return Number
+== 18 table.move with other items in its source
+2: argument #1 to 'table.move' contains String, but only Optional(Number) is allowed
+== 18 the control of pairs is never nil in the loop
+5: 'first' is possibly nil
+   help: test it first, as in: if first then
+== 18 a parameter used by type
+1: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { name = ... }; is(a, A)
+== 18 a parameter that is a string, a list or a call
+2: what is in 'a' needs a type
+   help: write what it is after the parameters, as in --: Item = { name = ... }; is(a, List(Item))
+3: the key of 'a' needs a type
+   help: write what it is after the parameters, as in --: Item = { name = ... }; is(a, Map(Item, String))
+4: the result of 'a' needs a type
+   help: write what it is after the parameters, as in --: Item = { name = ... }; is(a, Function({ ... }, { Item }))
+5: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { name = ... }; is(a, A)
+5: no field 'name' on '(a or {})'
+== 18 a parameter for a type of cases
+4: parameter 'a' needs a type
+   help: write one of --: is(a, Album), is(a, Any), is(a, Song)
+5: parameter 'a' needs a type
+   help: did you mean 'name'?
+6: parameter 'a' needs a type
+   help: did you mean 'songs'?
+== 18 more types than can be shown
+6: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { name = ... }; is(a, A)
+== 18 four types that fit
+5: parameter 'a' needs a type
+   help: write one of --: is(a, A1), is(a, A2), is(a, A3), is(a, A4)
+== 18 a parameter with fields that are set
+1: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { name = ... }; is(a, A)
+2: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { x = ... }; is(a, A)
+3: what is in 'a' needs a type
+   help: write what it is after the parameters, as in --: Item = { z = ... }; is(a, Map(String, Item))
+3: 'a[k]' is possibly nil
+   help: test it first, as in: if a[k] then
+== 18 the last expression of a function uses a parameter
+1: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { name = ... }; is(a, A)
+== 18 a function with fields handed to one that wants them
+1: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { name = ... }; is(a, A)
+== 18 a chain with a key that isn't written there
+5: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 18 functions and values assigned together
+2: cannot call 'f': it is Number, not a function
+== 18 a sum assigned to an item before it is a map
+3: 't[k]' is possibly nil
+   help: test it first, as in: if t[k] then
+5: 't.a' is possibly nil
+   help: test it first, as in: if t.a then
+7: 't.c' is possibly nil
+   help: test it first, as in: if t.c then
+== 18 the third result, of a function that gives any number
+7: '+' needs Number, but 'c' is Boolean
+== 18 a function that adds arguments
+2: argument #1 to 'with' takes Number, but it may be called with nil
+2: bad argument #2 to 'with' (Number expected, got String)
+== 18 a function that takes results apart
+4: '+' needs Number, but 'x' is String
+4: cannot call 'upper' on 'z' (Number): it needs String
+4: cannot call 'upper' on 'y' (Number): it needs String
+== 18 a class with a table that is given
+11: 'a.x' is Number, which has no method 'upper'
+11: 'a.v' is Number, which has no method 'upper'
+== 18 a test in a circle
+5: 'f(true, 1)' is Number, which has no method 'upper'
+== 18 one local tested in two ways
+7: '+' needs Number, but 'a' is Boolean
+== 18 a list of numbers and a key
+3: '+' needs Number, but 'x' is String
+6: 'list[1]' is Number, which has no method 'upper'
+== 18 a function that may be given nothing
+2: bad argument #1 to 'x' (Optional(Number) expected, got String)
+5: 'a' is possibly nil
+   help: test it first, as in: if a then
+== 18 a function that gives any number, where one is needed
+7: this function may return more values than its type says
+== 18 two instances in a loop
+10: 'last.next' is possibly nil
+   help: test it first, as in: if last.next then
+== 18 a table made again and again that gets a field
+9: '+' needs Number, but 's.b' is String
+== 18 a field set in a function, before the literal has it
+5: 'M.x' is possibly nil again after 'set()'
+   help: test a local instead, which nothing else can change: local x = M.x
+== 18 fields of a table that is a list as well
+4: argument #1 to 'ipairs' contains String, but only Number is allowed
+4: cannot call 'upper' on 'x' (Number): it needs String
+5: cannot call 'upper' on 'x' (Number): it needs String
+== 18 a record that becomes a list
+4: argument #1 to 'ipairs' contains String, but only Number is allowed
+4: cannot call 'upper' on 'x' (Number): it needs String
+== 18 an instance that becomes a list of two kinds
+11: cannot call 'upper' on 'x' (Number): it needs String
+== 18 a declared list with names
+4: cannot use '3' (Number) as String in assignment to 'r[2]'
+5: no field '3' on type Row
+7: the key in 'r[i]' has to be the name of a field of Row
+   help: write the name, as in r.name, or give 'r' a type such as Map(String, Number)
+7: no field 'x' on type Row
+== 18 a literal with a tag that changes
+6: cannot assign to 's.kind': it is always "a" here
+   help: make a new table with the other value
+== 18 tags and a field set to the same
+6: cannot assign to 't.kind': it is always "b" here
+   help: make a new table with the other value
+7: no field 'y' on type B
+== 18 a function defined in a table and called with a colon
+4: '+' needs Number, but 'M:g("a")' is String
+== 18 a stated table with fields before it
+5: cannot assign to 'go' because it is read-only
+6: cannot use 'nil' as String: it is possibly nil
+8: 'function() return "a" end' returns String, but it has to return Number
+== 18 a map that is stated
+8: cannot use String as Map(String, Number) in field 'all' of Songs
+== 18 a map where a record belongs
+3: 't' is used as Song, but has no declared type
+   help: write --: is(t, Song) directly below this
+== 18 a list with a computed item where a tuple belongs
+2: 't' is used as Pair, but has no declared type
+   help: write --: is(t, Pair) directly below this
+== 18 a library as a value
+2: 'm.floor(1.5)' is Number, which has no method 'upper'
+== 18 fields of a library, set and declared
+2: cannot use 'm' (math) as Math
+== 18 a function called before it is a method
+7: argument #1 to 'inc' is missing (Number expected)
+8: bad argument #1 to 'inc' (Number expected, got String)
+10: argument #2 to 'C.inc' is missing (Number expected)
+10: bad argument #1 to 'C.inc' (C expected, got Number)
+11: argument #2 to 'c.inc' is missing (Number expected)
+11: bad argument #1 to 'c.inc' (C expected, got Number)
+== 18 a method that needs its argument, through a type
+9: argument #1 to 'show' is missing (Number expected)
+10: bad argument #1 to 'show' (Number expected, got String)
+11: '+' needs Number, but 's:show(1)' is String
+== 18 a field and a method read together
+2: '+' needs Number, but 'one.name:upper()' is String
+2: no field 'size' on type record
+5: cannot use '1' (Number) as String in field 'name' of record
+== 18 a long list as an example
+3: bad argument #1 to 'f' (String expected, got table)
+4: bad argument #1 to 'f' (String expected, got table)
+== 18 which value gave a local its type
+3: '+' needs Number, but 'x' is String
+== 18 a table from another branch
+1: 't' is used before its field 'b' is assigned
+2: 't' is used before its field 'b' is assigned
+3: '+' needs Number, but 't.a' is String
+== 18 further results of a wrong type
+1: 'f' returns String, but it has to return Number
+== 19 a list of all results, with a wrong second one
+4: '+' needs Number, but 'x' is String
+== 19 a list item that one branch sets, read after it
+7: 't[1]' is possibly nil again after 'use(t)'
+   help: test a local instead, which nothing else can change: local value = t[1]
+== 19 a field written to what a function made
+3: '+' needs Number, but 't.v' is String
+== 19 a method defined after a field of an instance
+10: no field 'z' on 'C'
+   help: write z = nil in the table where it is made, and assign it here
+== 19 a method defined after a field of an instance, in one function
+3: a function uses 'C' before its field 'z' is assigned
+== 19 a function with one parameter for any number
+5: argument #1 to 'go' takes Number, but it may be called with nil
+== 19 table.concat with arguments from elsewhere
+2: argument #1 to 'call' takes List(OneOf(String, Number)), but it may be called with nil
+2: bad argument #2 to 'call' (Optional(String) expected, got List(String))
+2: bad argument #3 to 'call' (List(OneOf(String, Number)) expected, got String)
+== 19 table.concat with one argument too many
+2: 'table.concat' takes 2 arguments, but can get more here
+== 19 table.concat where a caller can add arguments
+5: 'table.concat' takes 2 arguments, but can get more here
+== 19 two fields that are missing
+2: 't' is used before its field 'b' is assigned
+== 19 a tag set again, and one that changes
+6: cannot call 's': it is a table, not a function
+== 19 a class that becomes a map after it has instances
+5: 'C' has named functions or a declared type, so it cannot have items with computed keys
+   help: put the items in another table
+== 19 a declared table that another function fills
+4: the key in [...] has to be the name of a field of Song
+   help: write the name, as in song.name, or give 'song' a type such as Map(String, Number)
+== 19 a table with a tag that another function fills
+4: 't' has named functions or a declared type, so it cannot have items with computed keys
+   help: put the items in another table
+== 19 a table with functions that another function fills
+4: 'M' has named functions or a declared type, so it cannot have items with computed keys
+   help: put the items in another table
+== 19 a table that another function fills with other values
+5: '+' needs Number, but 'get()' is String
+== 19 a table with two types stated
+3: cannot use 'a' (Song) as Other
+   help: if the one may be used as the other, write --: extends(Song, Other)
+== 19 a table with two types stated, one after the other
+5: cannot use 'a' (Song) as Other
+   help: if the one may be used as the other, write --: extends(Song, Other)
+== 19 a pair that was filled with a computed key
+2: 't' is used as Pair, but has no declared type
+   help: write --: is(t, Pair) directly below this
+== 19 a capture right behind a set
+2: '+' needs Number, but 'b' is String
+== 19 two locals and one function
+2: 'g' is possibly nil
+   help: test it first, as in: if g then
+== 19 string.find as a function with two arguments
+3: 'string.find' may return more values than its type says
+== 19 string.match with a start, as a function
+6: argument #1 to 'use2' takes Optional(Number), but it is called with String
+9: argument #1 to 'use3' takes String, but it is called with Number
+== 19 a parameter that is one of two things
+1: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { x = ... }; is(a, A)
+5: the result of 'a' needs a type
+   help: write what it is after the parameters, as in --: Item = { y = ... }; is(a, Function({ ... }, { Item }))
+5: the result of 'c' needs a type
+   help: write what it is after the parameters, as in --: Item = { y = ... }; is(c, Function({ ... }, { Item }))
+== 19 what is assigned to something wrong
+2: 'missing' is not declared
+6: '+' needs Number, but 'a' is String
+== 19 a value handed to what has an error
+2: 'missing' is not declared
+2: bad argument #2 to 'f' (Number expected, got String)
+== 19 a key with an ending
+2: '1LL' is a 64-bit integer, which is not supported
+   help: write 1, a Number
+2: '2i' is a complex number, which is not supported
+   help: write 2, a Number
+== 19 two inner functions that share a result
+8: 'middle()' is Number, which has no method 'upper'
+== 19 a function defined again and again in a loop
+2: a function uses 'M' before its field 'a' is assigned
+== 19 fields set after a table is read with any key
+7: '+' needs Number, but 'x' is String
+== 20 a name set in a list after it was read
+2: 't' is used before its field 'n' is assigned
+== 20 a name set in a list by a function
+2: no field 'n' on 't'
+   help: write n = nil in the table where it is made, and assign it here
+== 20 a name set in a list by a function that gets it
+2: parameter 'l' needs a type
+   help: write what it is after the parameters, as in --: L = { n = ... }; is(l, L)
+== 20 a name set in a map that was read
+2: 't' is used before its field 'b' is assigned
+== 20 a name set in a map that a branch read
+2: 't' is used before its field 'b' is assigned
+== 20 a name set in a loop in what the loop reads
+3: 't' is used before its field 'b' is assigned
+== 20 a name set in what a function reads as a map
+2: '+' needs Number, but 'x' is String
+== 20 a method of a library in a variable
+8: 'go' is a method, so it can only be called
+   help: write t:go(), or function() return t:go() end to pass it on
+== 20 a method in a condition
+3: 'go' is a method, so it can only be called
+   help: write t:go(), or function() return t:go() end to pass it on
+4: 'go' is a method, so it can only be called
+   help: write t:go(), or function() return t:go() end to pass it on
+== 20 a method in a loop over a declared table
+3: the key in [...] has to be the name of a field of T
+   help: write the name, as in t.name, or give 't' a type such as Map(String, Number)
+== 21 a value in parentheses, changed later in the expression
+4: '(x)' is possibly nil again after 'f()'
+   help: test a local instead, which nothing else can change: local x = (x)
+== 21 a method of a local that its arguments change
+3: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 21 a list that its key changes
+3: 't' is possibly nil again after 'f()'
+   help: test a local instead, which nothing else can change: local t = t
+== 21 a list that its value changes
+3: 't' is possibly nil again after 'f()'
+   help: test a local instead, which nothing else can change: local t = t
+== 21 a key that its value changes
+3: the key 'k' is possibly nil
+   help: test a local instead, which nothing else can change: local k = k
+== 21 a key in a literal that its value changes
+3: the key 'k' is possibly nil
+   help: test a local instead, which nothing else can change: local k = k
+== 21 one of two tests is enough
+2: 'a' is possibly nil
+   help: test it first, as in: if a then
+== 21 a test that is known, or another
+6: 'a' is possibly nil
+   help: test it first, as in: if a then
+== 21 a place that one branch loses
+5: 't.x' is possibly nil
+   help: test it first, as in: if t.x then
+17: 't.x' is possibly nil
+   help: test it first, as in: if t.x then
+== 21 a place that one branch learns, where the others end
+8: 't.x' is possibly nil
+   help: test it first, as in: if t.x then
+== 21 a place with a local of a branch
+11: 'l[i]' is possibly nil
+   help: test it first, as in: if l[i] then
+== 21 what an argument of and loses
+4: 't.x' is possibly nil again after 'clear()'
+   help: test a local instead, which nothing else can change: local x = t.x
+5: 't.x' is possibly nil again after 'clear()'
+   help: test a local instead, which nothing else can change: local x = t.x
+== 21 what an argument of ?? loses
+6: 't.x' is possibly nil again after 'clear()'
+   help: test a local instead, which nothing else can change: local x = t.x
+== 21 what a part of ?: loses
+6: 't.x' is possibly nil again after 'clear()'
+   help: test a local instead, which nothing else can change: local x = t.x
+== 21 what the value of a compound assignment loses
+6: 't.x' is possibly nil again after 'clear()'
+   help: test a local instead, which nothing else can change: local x = t.x
+== 21 ?? with an end on the right
+3: 'y' is Number, which has no method 'upper'
+== 21 ?? and its right side
+2: '+' needs Number, but '(x ?? "a")' is String
+== 21 and with an end on the right
+3: 'y' is possibly nil
+   help: test it first, as in: if y then
+== 21 comparing with a text on the left
+8: no field 'x' on type C
+== 21 type of a number, compared with a number
+2: cannot call 'upper' on 'a' (Number): it needs String
+== 21 a union in a union by a branch
+4: '+' needs Number, but 'a' is String
+== 21 a stated local that gets one of its types
+2: '+' needs Number, but 'a' is String
+6: 'a' is Number, which has no method 'upper'
+== 21 a stated local that gets nil
+3: 'a' is possibly nil
+   help: test it first, as in: if a then
+== 21 a stated captured local that gets nil
+6: 'a' is possibly nil again after 'f()'
+   help: test a local instead, which nothing else can change: local a = a
+== 21 a captured local that isn't set yet
+5: 'a' is used before being assigned
+   help: if it can be nil, write local a = nil
+== 21 assert of a call
+5: 'b' is possibly nil
+   help: test it first, as in: if b then
+5: '+' needs Number, but 'b' is String
+== 21 assert of a method
+2: 'b' is possibly nil
+   help: test it first, as in: if b then
+2: 'b' is Number, which has no method 'upper'
+== 21 assert of a comparison
+3: 'x' is Number, which has no method 'upper'
+== 21 attempt of what isn't known to be a function
+4: 't.x' is possibly nil again after 'attempt(run)'
+   help: test a local instead, which nothing else can change: local x = t.x
+== 21 gsub with a table, a text and a function
+7: 'by' can give more values than the type of its function says
+8: 't.x' is possibly nil again after '("a"):gsub("a", by)'
+   help: test a local instead, which nothing else can change: local x = t.x
+== 21 a call with more arguments than can be
+2: expected 1 argument to 'f', but got 3
+7: expected 1 argument to 'go', but got 3
+8: argument #1 to 'go' is missing (Number expected)
+== 21 a table given to a function that wants its fields
+6: cannot use '"a"' (String) as Number in field 'x' of P
+6: 'a' is Number, which has no method 'upper'
+== 21 a list of tables in a literal
+2: cannot use '"a"' (String) as Number in field 'x' of P
+3: no field 'y' on type P
+== 21 items after a named one in a literal
+2: 't[2]' is Number, which has no method 'upper'
+== 21 the last items of a literal are results
+3: '+' needs Number, but 't[3]' is String
+== 21 a list as an instance
+3: an instance of C cannot have list items
+   help: put the list in a field, as in { items = { ... } }
+4: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+6: an instance of C cannot have list items
+   help: put the list in a field, as in { items = { ... } }
+== 21 a class made by another name
+2: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+5: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+== 21 a class in a function, with a field of its own
+7: '+' needs Number, but 'make("a").x' is String
+== 21 a function given another name in a table
+7: '+' needs Number, but 'M.same("a")' is String
+== 21 a function given another name after that is read
+2: a function uses 'M' before its field 'h' is assigned
+6: '+' needs Number, but 'M.h("a")' is String
+== 21 a function with a map in its table
+3: 'M' is used before its field 'g' is assigned
+3: '+' needs Number, but 'v' is a Function
+== 21 a function that a table has for any name
+5: '+' needs Number, but 'f()' is String
+== 21 a module that is no name
+1: bad argument #2 to 'require("bit").band' (Number expected, got String)
+3: 'b.band(1, 2)' is Number, which has no method 'upper'
+== 21 a name in a loop that a test leaves
+7: 'last' is possibly nil
+   help: test it first, as in: if last then
+== 21 what a loop loses in the end
+8: 't.x' is possibly nil
+   help: test it first, as in: if t.x then
+12: 't.x' is possibly nil
+   help: test it first, as in: if t.x then
+16: 't.x' is possibly nil
+   help: test it first, as in: if t.x then
+== 21 a loop with a path through a local key
+5: 'l[k]' is possibly nil
+   help: test it first, as in: if l[k] then
+15: 't.next' is possibly nil
+   help: test it first, as in: if t.next then
+== 21 calls through a chain
+7: 'a' is possibly nil
+   help: test it first, as in: if a then
+== 21 a chain with a call at its end
+5: 't.x' is possibly nil again after 'go?.()'
+   help: test a local instead, which nothing else can change: local x = t.x
+== 21 methods with a literal for an argument
+9: no field 'y' on type P
+== 21 a method called on what a function is given, with a literal
+5: cannot use '"a"' (String) as Number in field 'x' of P
+== 21 an unknown type of a module
+3: there is no type 'a.Sing'
+== 21 a type with the name of a local
+3: 'Song' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+6: 'List' is a local here, which hides the type 'List'
+   help: give the local another name
+6: 'List' is a local here, which hides the type 'List'
+   help: give the local another name
+== 21 types for a parameter from another file
+2: parameter 's' needs a type
+   help: write --: is(s, a.Song)
+3: parameter 's' needs a type
+   help: did you mean 'name'?
+4: parameter 'c' needs a type
+   help: write --: is(c, a.C)
+== 21 extends with something else
+7: A cannot extend B, as B already extends A
+8: 'extends' needs a declared type or a class, and then a declared type, as in extends(Dog, Animal)
+9: 'extends' needs a declared type or a class, and then a declared type, as in extends(Dog, Animal)
+10: 'n' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+11: 'extends' needs a declared type or a class, and then a declared type, as in extends(Dog, Animal)
+13: A cannot extend A, as A already extends A
+== 21 extends in steps
+11: A cannot extend C, as C already extends A
+== 21 a wrong annotation reported once
+1: 'Lst' is not declared
+   help: did you mean 'List'?
+3: 'Foo' is not declared
+4: '+' needs Number, but 'y' is List(String)
+== 21 is on a captured local
+4: 'x' is possibly nil again after 'f()'
+   help: test a local instead, which nothing else can change: local x = x
+== 21 is on a field
+5: 't.g' returns Number, but it has to return String
+6: 'a' is possibly nil
+   help: test it first, as in: if a then
+== 21 more wrong things after a dead end
+3: 'x' is possibly nil
+   help: test it first, as in: if x then
+7: '+' needs Number, but 'nil' is nil
+== 22 a parameter with a type that is called with a colon
+2: no method 'b' on type String
+== 22 a parameter with one field in several places
+1: parameter 't' needs a type
+   help: write what it is after the parameters, as in --: T = { a = ..., kind = ..., x = ... }; is(t, T)
+== 22 a function by itself
+1: 's' is not declared
+== 22 a long name of a type
+2: 'this' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+3: '5' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 22 branches that end and one that doesn't
+5: 'M.a()' is possibly nil
+   help: put it in a local and test that, as in: local value = M.a()
+== 22 two conditions, one of them never true
+2: 'a' is Number, which has no method 'upper'
+== 22 all arguments in a list
+8: '+' needs Number, but 'l' is List
+8: '+' needs Number, but 'm' is List
+8: '+' needs Number, but 'n' is a table
+== 22 parameters that are used in ways that say what they are
+3: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+5: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+6: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+7: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+8: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { kind = ... }; is(x, X)
+== 22 parameters that hold others
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: is(x, List(String))
+2: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: is(x, List(String))
+3: what is in 'x' needs a type
+   help: write what it is after the parameters, as in --: Item = { name = ... }; is(x, Map(String, Item))
+3: parameter 'k' needs a type
+   help: write what it is after the parameters, as in --: K = { id = ... }; is(k, K)
+4: what is in 'x' needs a type
+   help: write what it is after the parameters, as in --: Item = { name = ... }; is(x, List(List(Item)))
+5: the result of 'x' needs a type
+   help: write what it is after the parameters, as in --: Item = { name = ... }; is(x, Function({ ... }, { Function({ ... }, { Item }) }))
+6: parameter 'y' needs a type
+   help: write what it is after the parameters, as in --: Y = { name = ... }; is(y, Y)
+7: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { all = ... }; is(x, X)
+== 22 a literal function whose parameter is given a type
+8: argument #2 to 'each' takes table, but it is called with Number
+9: parameter 's' needs a type
+   help: write --: is(s, Song)
+== 22 a parameter that is only ever nil
+2: argument #1 to 'f' takes table, but it may be called with nil
+2: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { name = ... }; is(a, A)
+== 22 a parameter with fields of a class and its instances
+6: parameter 'c' needs a type
+   help: write --: is(c, C)
+7: parameter 'c' needs a type
+   help: did you mean 'size'?
+8: parameter 'c' needs a type
+   help: write one of --: is(c, C), is(c, Row)
+9: parameter 'c' needs a type
+   help: write what it is after the parameters, as in --: CType = { x = ..., zz = ... }; is(c, CType)
+== 22 names that are far from each other
+3: no field 'nmae' on type Song
+   help: did you mean 'name'?
+3: no field 'naem' on type Song
+   help: did you mean 'name'?
+3: no field 'nam' on type Song
+   help: did you mean 'name'?
+3: no field 'names' on type Song
+   help: did you mean 'name'?
+3: no field 'xame' on type Song
+   help: did you mean 'name'?
+3: no field 'i' on type Song
+3: no field 'idd' on type Song
+   help: did you mean 'id'?
+3: no field 'zz' on type Song
+3: no field 'secnods' on type Song
+   help: did you mean 'seconds'?
+3: no field 'sceonds' on type Song
+   help: did you mean 'seconds'?
+3: no field 'n' on type Song
+== 22 a method of a class that is misspelled
+6: no method 'sise' on type C
+   help: did you mean 'size'?
+6: no field 'neu' on 'C'
+== 22 names of annotations and code
+3: 'String' is a local here, which hides the type 'String'
+   help: give the local another name
+4: '1' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+6: 'Other' is not declared
+6: 'y' is not declared for code: only an annotation of level 1 declares it
+7: 'Unknown' is not declared
+== 22 names in inner blocks and annotations
+7: 'a' is not declared
+9: 'is' needs a local or a field, as in is(song, Song)
+== 22 what libraries can't do
+1: cannot assign to 'math.pi' because it is read-only
+2: no field 'new' on type math
+3: 'string' can't be assigned to: Lua provides it
+5: cannot assign to 'm.pi' because it is read-only
+6: 'm' can't be assigned to: it stands for the library 'math'
+7: no field 'uper' on type string
+   help: did you mean 'upper'?
+8: 'require' is not supported
+9: the argument of 'require' must be one literal string
+10: 'nothing' is not a module that this file can require
+11: 'os' is not declared
+12: 'io' is not declared
+13: 'print' is not declared
+14: no field 'dump' on type string
+15: '_G' is not declared
+== 22 every way to use a name that isn't there
+1: 'a1' is not declared
+2: 'a2' is not declared
+2: 'a3' is not declared
+2: 'a4' is not declared
+3: 'a5' is not declared
+4: 'a6' is not declared
+5: 'a7' is not declared
+6: 'a8' is not declared
+6: 'a9' is not declared
+6: 'b1' is not declared
+7: 'b2' is not declared
+7: 'b3' is not declared
+7: 'b4' is not declared
+7: 'b5' is not declared
+8: 'b6' is not declared
+9: 'b7' is not declared
+9: 'b8' is not declared
+9: 'b9' is not declared
+10: 'c1' is not declared
+11: 'c3' is not declared
+12: 'c4' is not declared
+12: 'c5' is not declared
+12: 'c6' is not declared
+12: 'c7' is not declared
+12: 'c9' is not declared
+12: 'd1' is not declared
+12: 'd2' is not declared
+12: 'd3' is not declared
+12: 'd4' is not declared
+== 22 a misspelled method, and one that some instances have
+5: no method 'sizz' on type C
+   help: did you mean 'size'?
+7: no method 'sise' on type C
+   help: did you mean 'size'?
+8: 'go' is possibly nil
+9: cannot call 'x': it is Number, not a function
+== 23 an inner block's function in a circle
+4: 'M.b()' is a Function, which has no method 'upper'
+== 23 circles through two inner blocks
+7: cannot call 'upper' on 'M.c("a")' (Number): it needs String
+7: bad argument #1 to 'M.c' (Number expected, got String)
+== 23 removing from what isn't a list
+3: the key in [...] has to be the name of a field of Pair
+   help: write the name, as in p.name, or give 'p' a type such as Map(String, Number)
+6: 't[1]' is possibly nil
+   help: test it first, as in: if t[1] then
+== 23 a field set by a function that isn't called
+4: 't.x' is used before being assigned
+== 23 a class's own value, set in an instance
+6: cannot assign to 'c.count': 'count' belongs to the class C
+   help: write C.count = ... to change it for all instances, or give the instances another field
+8: cannot assign to 'c.count': 'count' belongs to the class C
+   help: write C.count = ... to change it for all instances, or give the instances another field
+== 23 a text that a type makes any text
+3: cannot call 't': it is Rec, not a function
+7: cannot call 's': it is Rec, not a function
+== 23 a table around a parameter isn't generic
+8: bad argument #1 to 'outer' (table expected, got Number)
+== 23 an instance around a parameter isn't generic
+10: bad argument #1 to 'outer' (table expected, got Number)
+== 23 a function around a parameter isn't generic
+6: cannot call 'len' on 'c' (Number): it needs String
+== 23 a field set after the table, in a generic function
+7: '+' needs Number, but 'b.v' is String
+== 23 a captured table with a field that is set later
+7: '+' needs Number, but 'make("a")()' is String
+== 23 a function read a field before another fills the table
+4: '+' needs Number, but 'get()' is String
+== 23 a map literal for a type
+6: this table is used as Song, but has no declared type
+   help: put it in a local, and write --: is(<local>, Song) directly below that
+7: this table is used as Song, but has no declared type
+   help: put it in a local, and write --: is(<local>, Song) directly below that
+== 23 calling what is no constructor
+2: 'Song' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+3: 'foo' is not declared
+5: 'n' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+6: 'List' needs 1 type in parentheses
+   help: write it as in List(String)
+== 23 functions written wrongly in types
+1: expected a list of types, as in { String, Number }
+2: expected a list of types, as in { String, Number }
+3: expected a list of types, as in { String, Number }
+4: 'Rest' must be last in a list of types, with one type in parentheses
+   help: write it as in { String, Rest(Number) }
+5: 'Function' needs 2 types in parentheses
+   help: write it as in Function({ String }, { Number })
+7: expected a list of types, as in { String, Number }
+8: expected a list of types, as in { String, Number }
+== 23 string.find as a function that always finds
+3: argument #1 to 'use' may return nil, but it has to return Number
+6: argument #1 to 'use2' may return nil, but it has to return Number
+== 23 string.find as a function with a capture
+3: argument #1 to 'use' may return nil, but it has to return String or Number
+== 23 what is used as two declared types
+12: missing field 'y' in B
+== 23 a number where text or a table belongs
+2: bad argument #1 to 'f' (String or table expected, got Number)
+2: bad argument #1 to 'f' (String or table expected, got nil)
+2: bad argument #1 to 'f' (String or table expected, got Boolean)
+4: no field 'x' on type String
+6: no field '1' on type String
+== 23 a boolean, nil and any value in tests
+8: '+' needs Number, but 'x' is Boolean
+== 23 a declared type compared with a list
+5: the key in [...] has to be the name of a field of Song
+   help: write the name, as in song.name, or give 'song' a type such as Map(String, Number)
+6: the key in [...] has to be the name of a field of Song
+   help: write the name, as in song.name, or give 'song' a type such as Map(String, Number)
+7: '#' needs String or table, but 'song' is Song
+== 23 a circle of declared types
+1: 'A' can only be declared as a table or OneOf, as in A = { x = Number }
+2: type 'B' is declared as itself
+   help: give it fields, as in B = { next = Optional(B) }
+4: type 'C' is declared as itself
+   help: give it fields, as in C = { next = Optional(C) }
+== 23 deep types in a message
+2: '+' needs Number, but 'x' is List(List(table))
+2: '+' needs Number, but '{ x }' is a table
+2: '+' needs Number, but 'x' is List(List(table))
+== 24 a branch assigns a local and asserts it
+7: '+' needs Number, but 'x' is String
+== 24 a branch assigns a field and asserts it
+8: '+' needs Number, but 't.x' is String
+== 24 a generic function of a table, by another name
+4: '+' needs Number, but 'f("a")' is String
+== 24 a captured local set by a function that isn't called
+3: 'x' is used before being assigned
+   help: if it can be nil, write local x = nil
+== 24 a captured local set by one that is called
+4: 'x' is used before being assigned
+   help: if it can be nil, write local x = nil
+== 24 the names of functions in a circle
+3: '+' needs Number, but 'k' is String
+== 24 another name for a function in a circle
+3: '+' needs Number, but 'g(x)' is String
+== 24 no arguments to pass on
+1: '...' may give no value, but 'tostring' needs one
+   help: write (...) in parentheses, which gives nil then
+== 24 further arguments for table.concat
+1: '...' may give more values than 'table.concat' takes
+   help: write (...) in parentheses, which gives only the first
+== 24 setmetatable with one argument more
+3: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+4: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+== 24 a field of an instance with the name of a method
+4: the class C and its instances both have a field 'go'
+   help: give one of them another name
+5: '+' needs Number, but 'C.new().go' is a Function
+== 24 instances of a class with any value
+5: '+' needs Number, but 'b.x' is String
+== 24 instances of a class with any value in two fields
+9: '+' needs Number, but 'a.x' is String
+9: 'a.y' is possibly nil
+== 24 a format that doesn't exist
+1: invalid option '%y' to 'format'
+1: invalid option '%' to 'format'
+1: invalid option '%5' to 'format'
+1: invalid option '%123' to 'format'
+== 24 an item that the round before took away
+5: 'l[k]' is possibly nil again after 'l["b"]'
+   help: test a local instead, which nothing else can change: local value = l[k]
+== 24 a function field set to another function
+5: 'M.a' is possibly nil again after 'M.f()'
+   help: test a local instead, which nothing else can change: local a = M.a
+== 24 three cases, the second of which returns
+7: this 'if' has no branch for D, which 'a' can also be
+   help: add a branch for D, or 'else'
+== 24 fields of a parameter whose type is misspelled
+3: 'Sonk' is not declared
+   help: did you mean 'Song'?
+6: there is no type 'a.Sonk'
+9: '5' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+10: 's[1]' is possibly nil
+   help: test it first, as in: if s[1] then
+== 24 a module that only annotations need
+2: 'require' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+2: 'nothing' is not a module that this file can require
+4: '+' needs Number, but 's.name' is String
+== 24 types that aren't declared rightly
+1: 'Song' can only be declared as a table or OneOf, as in Song = { x = Number }
+2: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+3: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+6: 'x' can only be declared as a table or OneOf, as in x = { x = Number }
+7: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+8: 'is' is written as in is(song, Song)
+9: 'extends' is written as in extends(Dog, Animal)
+10: 'is_function' is written as in is_function(f, { String }, { Number })
+11: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+== 24 assigning inside of a library
+1: no field 'x' on type string
+2: 'string.format' is a Function, which has no field 'y'
+5: cannot assign to 's.upper' because it is read-only
+== 24 a number and a text as keys at once
+2: '+' needs Number, but 't["1"]' is String
+== 24 a table in a loop that a branch makes a class
+2: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+3: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+== 24 a list in what a function returns or nil
+4: this table is used as P, but has no declared type
+   help: put it in a local, and write --: is(<local>, P) directly below that
+4: this table is used as P, but has no declared type
+   help: put it in a local, and write --: is(<local>, P) directly below that
+7: no field 'y' on type P
+== 25 widths and precisions of formats
+2: invalid option '%123' to 'format'
+3: invalid option '%5.123' to 'format'
+4: invalid option '%0123' to 'format'
+5: invalid option '%5%' to 'format'
+6: invalid option '%1.2.' to 'format'
+== 26 a field assigned twice in one branch
+6: 't.x' is used before being assigned
+== 26 a captured local that a loop assigns
+2: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 26 a field that is set twice in a parameter
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+== 26 a type that is called in itself
+1: 'Node' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+2: '(Album)()' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 26 a method handed to a type that isn't there
+6: 'Two' is not declared
+9: bad argument #2 to 'use' (Optional(String) expected, got Function)
+== 26 a wrong word among the cases
+1: 'is' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 26 a field that no case has, compared with a text
+3: no field 'kind' on type Box
+== 26 a table with a wrong part for a type that isn't there
+1: 'Expr' is not declared
+2: 'e.v' is possibly nil
+   help: test it first, as in: if e.v then
+4: 't' is not declared
+== 26 a local that may be nil, called twice
+3: 'f' is possibly nil
+   help: test it first, as in: if f then
+== 26 cases, one of which isn't there
+2: 'A' is not declared
+== 26 functions for a function without parameters
+2: expected 0 arguments to 'f', but got 3
+3: expected 0 arguments to 'f', but got 2
+3: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { y = ... }; is(x, X)
+== 26 table.concat of what isn't there
+1: 'missing()' may give more values than 'table.concat' takes
+   help: write (missing()) in parentheses, which gives only the first
+1: 'missing' is not declared
+2: 'missing()' may give more values than 'table.concat' takes
+   help: write (missing()) in parentheses, which gives only the first
+== 26 calls without arguments
+1: argument #1 to 'tostring' is missing
+2: argument #1 to 'assert' is missing
+3: argument #1 to 'type' is missing
+4: argument #2 to 'table.insert' is missing
+5: argument #1 to 'tonumber' is missing
+== 26 setmetatable as a metamethod
+2: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+== 26 words of annotations with parentheses
+2: 'f' may return nil, but it has to return Number
+2: 'String' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+2: '(Number)' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+3: expected a list of types, as in { String, Number }
+4: 'a' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+5: 'is' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+6: parameter 'event' needs a type
+   help: write what it is after the parameters, as in --: Event = { kind = ... }; is(event, Event)
+9: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+== 27 a class that a function makes, with a field set later
+14: 'x' is Number, which has no method 'upper'
+== 27 an item that a branch sets, in a loop over the list
+3: '+' needs Number, but 'x' is String
+== 27 an item that a branch sets, in a loop over the map
+3: '+' needs Number, but 'x' is String
+== 27 the first of no arguments
+3: 'n' is possibly nil
+   help: test it first, as in: if n then
+== 27 the first of some arguments
+3: '(...)' is possibly nil
+   help: put it in a local and test that, as in: local value = (...)
+== 27 an item of one kind that a loop changes to another
+4: '+' needs Number, but 'l[k]' is String
+== 27 a field of a field that a loop changes
+6: 't.a.b' is possibly nil again after 't.a'
+   help: test a local instead, which nothing else can change: local b = t.a.b
+14: 't.a.b' is possibly nil
+   help: test it first, as in: if t.a.b then
+== 27 a parameter kept in a function outside
+4: 'kept()' is Number, which has no method 'upper'
+== 27 a parameter kept in a list outside
+4: 'kept[1]' is Number, which has no method 'upper'
+== 27 a parameter kept in a field outside
+7: 'kept.f(1)' is Number, which has no method 'upper'
+8: 'kept.l[1].v' is Number, which has no method 'upper'
+== 28 a unary minus, 'not' and a length of wrong values
+2: '-' needs Number, but '{}' is a table
+3: no field 'nome' on type String
+== 28 minus as a statement's part, of a boolean
+1: '-' needs Number, but 'true' is Boolean
+2: '-' needs Number, but 'nil' is nil
+== 28 the parts of a 'for'
+1: 'for' needs Number, but '"a"' is String
+2: 'for' needs Number, but '{}' is a table
+3: 'for' needs Number, but 'true' is Boolean
+4: 'for' needs Number, but 'nil' is nil
+== 28 a captured local with a first value
+2: 'x' is Number, which has no method 'upper'
+== 28 a captured compound assignment
+4: '+' needs Number, but 'y' is String
+== 28 a captured local that a compound assignment changes to a text
+2: '+' needs Number, but 'x' is String
+== 28 a loop with a compound assignment to a text
+3: '+' needs Number, but 'x' is String
+== 28 a hand-written iterator with a wrong first control value
+5: bad argument #2 to 'next_one' (Number expected, got String)
+== 28 a hand-written iterator without a control value
+5: argument #2 to 'next_one' is missing (Number expected)
+== 28 a hand-written iterator that gives another kind than it takes
+2: '+' needs Number, but 'i' is String
+== 28 a wrong list passed on by '...'
+6: 'a' is Number, which has no method 'upper'
+== 28 '...' of two functions
+1: '...' needs a type
+   help: write what it is after the parameters, as in --: Item = { upper = ... }; is_function(f, { Rest(Item) }, { ... })
+== 28 '...' of two functions, the second value
+1: '...' needs a type
+   help: write what it is after the parameters, as in --: Item = { upper = ... }; is_function(f, { Rest(Item) }, { ... })
+== 28 '...' of two functions, by select
+1: parameter 'y' needs a type
+   help: write --: is(y, String)
+== 28 what can't be written in a library
+1: no field 'foo' on type string
+2: cannot assign to 'math.pi' because it is read-only
+4: the key in [...] has to be the name of a field of math
+   help: write the name, as in math.name, or give 'math' a type such as Map(String, Number)
+== 28 writing by any key in a text
+2: no field '1' on type String
+== 28 writing by any key in a type with fields only
+3: the key in 'song[key]' has to be the name of a field of Song
+   help: write the name, as in song.name, or give 'song' a type such as Map(String, Number)
+4: the key in 'song[key]' has to be the name of a field of Song
+   help: write the name, as in song.name, or give 'song' a type such as Map(String, Number)
+== 28 table.remove of a list with holes
+2: argument #1 to 'table.remove' contains Number, but only String is allowed
+== 28 unpack of a list, then used
+2: 'a' is possibly nil
+   help: test it first, as in: if a then
+== 28 pcall gives the results of the function, then used
+1: 'pcall' is not supported
+   help: use 'attempt' instead
+== 28 an item before a use as a list, of another kind
+4: cannot call 'upper' on 'x' (Number): it needs String
+== 28 a safe call of a method that isn't there
+2: function arguments expected near '?'
+== 28 a table with functions, a field set in a function defined later
+2: '+' needs Number, but 'M.n' is String
+== 28 a map with a name set by a field and a number key
+4: '+' needs Number, but 'k' is String
+== 28 a branch after an operand that never returns
+7: 'y' is possibly nil
+   help: test it first, as in: if y then
+== 28 goto
+1: 'goto' is not supported
+   help: use 'break', 'continue', or a function with 'return' instead
+== 29 a method that may be missing, called safely
+4: 'x' is possibly nil
+   help: test it first, as in: if x then
+7: bad argument #1 to 'go' (Number expected, got String)
+== 29 a local function that another replaces
+4: 'f' is possibly nil
+   help: test it first, as in: if f then
+== 29 a captured function that is defined again
+2: 'f' is possibly nil
+   help: test it first, as in: if f then
+5: 'x' is Number, which has no method 'upper'
+== 29 a captured local that is a function of another kind later
+2: '+' needs Number, but 'f' is a Function
+== 29 annotations in annotations
+4: 'b.b.a' is Number, which has no method 'upper'
+== 29 a captured local only used as a key that is written to
+7: 't.a' is possibly nil
+   help: test it first, as in: if t.a then
+== 29 a list item kept by a compound assignment
+2: '+' needs Number, but 't.n' is String
+5: '+' needs Number, but 't.n' is String
+== 29 a path that a closure changes between the test and the use
+5: 't.a' is possibly nil again after 'one.a'
+   help: test a local instead, which nothing else can change: local a = t.a
+== 29 two tests of the same field in nested loops
+8: 't.a' is possibly nil
+   help: test it first, as in: if t.a then
+== 29 a tag told apart in both parts of 'and' and 'or'
+7: no field 'b' on type C
+12: no field 'b' on type A
+== 29 a tag told apart by a local that isn't changed
+7: cannot assign to 'x.type': it is always "b" here
+   help: make a new table with the other value
+== 29 a map with parts of a wrong kind after a use
+5: '+' needs Number, but 'v' is String
+== 29 a class of a class in a field, set later
+8: 'self.a:get()' is Number, which has no method 'upper'
+== 29 a method on a class whose instance lacks a field in one place
+5: 'self.n' is possibly nil
+== 29 the same function used with two kinds of lists
+1: parameter 'l' needs a type
+   help: write what it is after the parameters, as in --: is(l, List(String))
+== 29 a function in a table, used with two kinds
+2: parameter 'l' needs a type
+   help: write what it is after the parameters, as in --: is(l, List(String))
+== 29 a function that keeps what it gets, used with two kinds
+5: '+' needs Number, but 'x' is String
+== 30 writing by a key into what isn't a table
+3: cannot use 'f[k]': 'f' is a Function, not a list or map
+5: cannot use 'n[k]': 'n' is Number, not a list or map
+7: cannot use 's[k]': 's' is String, not a list or map
+9: 't' is possibly nil
+   help: test it first, as in: if t then
+11: cannot use 'b[k]': 'b' is Boolean, not a list or map
+== 30 writing by a key into what may not be a table
+4: cannot use 'M[k]': 'M' is Number, not a list or map
+== 30 writing a wrong value by a key
+2: cannot use '"a"' (String) as Optional(Number) in assignment to 'm[k]'
+3: cannot use '"a"' (String) as Optional(Number) in assignment to 'l[#l + 1]'
+4: cannot use 'k' (String) as a key of 'l', which takes Number
+5: 'o' is possibly nil
+   help: test it first, as in: if o then
+6: cannot use '{ 1 }' (table) as Optional(Number) in assignment to 'm[k]'
+== 30 writing by a key into a parameter that gets another thing
+2: bad argument #1 to 'set' (Map(value, Number) expected, got Number)
+3: bad argument #1 to 'set' (Map(value, Number) expected, got nil)
+4: bad argument #2 to 'set' (value expected, got nil)
+== 30 a local for a function, used in a function that a table holds
+2: 'hook' is used before its definition
+   help: if it can be nil, write local hook = nil
+2: 'hook' is used before its definition
+   help: if it can be nil, write local hook = nil
+== 31 found by a search, 1
+1: 'v' is not declared
+1: 'self' is not declared
+== 31 found by a search, 2
+1: 'f' is not declared
+1: parameter 't' needs a type
+   help: write what it is after the parameters, as in --: T = { a = ... }; is(t, T)
+1: 'never' is not declared
+1: 'is' is written as in is(song, Song)
+== 31 found by a search, 3
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+1: 'Song' is not declared
+== 31 found by a search, 4
+1: 'never' is not declared
+1: 'add' is not declared
+1: 'x' is not declared
+1: 'list' is Number, which has no field '1'
+== 31 found by a search, 5
+1: 'Song' is not declared
+3: 'f' is not declared
+== 31 found by a search, 6
+1: 'count' is not declared
+2: 'key' is not declared
+== 31 found by a search, 7
+1: 'use' is not declared
+1: 'is' is not declared for code: only annotations have it
+1: 'Number' is not declared for code: only annotations have it
+3: argument #1 to 'string.find' is missing (String expected)
+== 31 found by a search, 8
+1: bad argument #1 to 'gmatch' (String expected, got Function)
+1: 'v' is not declared
+== 31 found by a search, 9
+2: no field 'a' on 'M'
+   help: write a = nil in the table where it is made, and assign it here
+2: 'x' is not declared
+2: 'M.a' is used before its definition
+== 31 found by a search, 10
+1: 'make' is not declared
+2: 'C' is not declared
+4: 'hook' is used before its definition
+   help: if it can be nil, write local hook = nil
+4: 'hook' is used before its definition
+   help: if it can be nil, write local hook = nil
+== 31 found by a search, 12
+1: 'C' is not declared
+== 31 found by a search, 13
+8: 'f(g())' is possibly nil
+   help: put it in a local and test that, as in: local value = f(g())
+8: bad argument #1 to 'f' (A expected, got B)
+== 31 found by a search, 14
+4: 'kept' is possibly nil
+   help: test it first, as in: if kept then
+4: cannot call 'kept[1]': it is Number, not a function
+== 31 found by a search, 15
+1: 'f' is not declared
+1: '(((String)))' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 31 found by a search, 16
+1: 'f' is not declared
+== 31 found by a search, 17
+1: 'f' is not declared
+3: 'event' is not declared
+5: 'text' is possibly nil
+   help: test it first, as in: if text then
+== 31 found by a search, 18
+1: 'f' is not declared
+2: 'b' is Number, which has no field 'kind'
+== 31 found by a search, 19
+1: 'words' is not declared
+2: 'table.concat' takes 2 arguments, but can get more here
+== 31 found by a search, 20
+2: 'b' is not declared
+2: no field 'c' on 'M'
+4: 'Mc' is not declared
+4: a function uses 'M' before its field 'a' is assigned
+== 31 found by a search, 21
+2: cannot compare String with Number
+2: 'use' is not declared
+3: 't' is used before its field '1' is assigned
+== 31 found by a search, 22
+2: cannot compare String with Number
+2: 'l' is not declared
+2: no method 't' on type String
+== 31 found by a search, 23
+2: cannot compare String with Number
+2: 'l' is not declared
+3: cannot call 't': it is String, not a function
+== 31 found by a search, 24
+2: 'i' is not declared
+== 31 found by a search, 25
+2: argument #1 to 'ipairs' is missing (List expected)
+2: no field '1' on type Row
+4: no field '3' on type Row
+== 31 found by a search, 26
+7: bad argument #1 to 'use' (Two expected, got C)
+   help: if the one may be used as the other, write --: extends(C, Two)
+== 31 found by a search, 27
+6: 'kept.f()' is possibly nil
+   help: put it in a local and test that, as in: local value = kept.f()
+== 31 found by a search, 28
+4: 'g' is not declared
+5: this 'if' has no branch for C, which 'a' can also be
+   help: add a branch for C, or 'else'
+6: 'z' is not declared
+== 31 found by a search, 29
+1: 'Album' can only be declared as a table or OneOf, as in Album = { x = Number }
+1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+== 31 found by a search, 30
+1: 'f' is not declared
+3: 'l' is not declared
+4: 'x' is not declared
+4: 't[k]' is possibly nil again after 't[l]'
+   help: test a local instead, which nothing else can change: local value = t[k]
+== 31 found by a search, 31
+5: '_' is not declared
+== 31 found by a search, 32
+4: 'g' is not declared
+4: 'is' is written as in is(song, Song)
+4: 'is' is written as in is(song, Song)
+5: this 'if' has no branch for C, which 'a' can also be
+   help: add a branch for C, or 'else'
+== 31 found by a search, 33
+1: '({ })' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+1: the type 'A' is declared twice
+== 31 found by a search, 34
+1: '(Album)' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+2: 'M' is not declared
+4: 'f' is not declared
+== 31 found by a search, 35
+1: 'M' is not declared
+1: parameter 'song' needs a type
+   help: write what it is after the parameters, as in --: Song = { album = ... }; is(song, Song)
+4: 'song.album.title' is used before being assigned
+== 31 found by a search, 36
+1: 'sum' is not declared
+2: cannot call 'type({ x })': it is String, not a function
+2: 'x' is not declared
+== 31 found by a search, 37
+1: 'f' is not declared
+1: cannot call '{ ... }': it is List(nil), not a function
+== 31 found by a search, 38
+3: expected 0 arguments to 's', but got 1
+4: cannot use 's' (Function) as Rec
+== 31 found by a search, 39
+2: 'Ma' is not declared
+2: cannot call 'M': it is a table, not a function
+2: 's' is not declared
+3: 'M.b' is defined multiple times
+== 31 found by a search, 40
+2: 'b' is not declared
+== 31 found by a search, 41
+2: 'm[k]' is possibly nil
+   help: test it first, as in: if m[k] then
+3: no field 'a' on 't'
+== 31 found by a search, 42
+5: 'queue' is not declared
+5: cannot call 'push' on 'new()' (Queue): it needs table
+== 31 found by a search, 43
+2: 't' is a Function, which has no field '2'
+3: argument #1 to 'ipairs' is missing (List expected)
+3: 'y' is not declared
+3: cannot use 'x()' (Function) as table
+== 31 found by a search, 44
+1: 'f' is not declared
+2: 't' is not declared
+3: 'a' is not declared
+3: 'd' is possibly nil
+   help: test it first, as in: if d then
+== 31 found by a search, 45
+1: 'f' is not declared
+2: '(...)' is possibly nil
+   help: put it in a local and test that, as in: local value = (...)
+== 31 found by a search, 46
+3: 'Cnew' is not declared
+3: a function uses 'C' before its field 'go' is assigned
+5: 't' is not declared
+6: 'i' is not declared
+== 31 found by a search, 47
+1: cannot compare String with Number
+1: 'x' is not declared
+== 31 found by a search, 48
+2: 'e' is not declared
+3: 'eval()' is possibly nil
+== 31 found by a search, 49
+7: missing field 'x' in B
+8: bad argument #1 to 'f' (A expected, got B)
+== 31 found by a search, 50
+2: 't' is possibly nil
+   help: test it first, as in: if t then
+2: '(Number)' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 31 found by a search, 51
+3: cannot use 'f[k]': 'f' is a Function, not a list or map
+== 31 found by a search, 52
+1: 'f' is not declared
+1: 'is' is written as in is(song, Song)
+3: 'for' needs Number, but 'type' is a Function
+3: 'a' is not declared
+3: cannot call 'l[k]': it is Number, not a function
+== 31 found by a search, 53
+1: 'f' is not declared
+3: 'next_one' is not declared
+4: 'x' is not declared
+== 31 found by a search, 54
+3: cannot use 'M[k]': 'M' is a Function, not a list or map
+3: 'k' is not declared
+== 31 found by a search, 55
+2: 'C' is used before its field 'new' is assigned
+3: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+== 31 found by a search, 56
+1: 'M' is possibly nil
+   help: test it first, as in: if M then
+1: parameter 'song' needs a type
+   help: write what it is after the parameters, as in --: Song = { album = ... }; is(song, Song)
+4: 'M' is possibly nil
+   help: test it first, as in: if M then
+4: no field 'album' on this table
+== 31 found by a search, 57
+1: 'm[k]' is possibly nil
+   help: test it first, as in: if m[k] then
+2: bad argument #1 to 'fill' (Map(value, table) expected, got String)
+== 31 found by a search, 58
+1: 'for' needs Number, but 'pairs' is a Function
+== 31 found by a search, 59
+1: 'map' is not declared
+1: 'is' needs a local or a field, as in is(song, Song)
+1: 'list' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 31 found by a search, 60
+1: 'use' is not declared
+1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+== 31 found by a search, 61
+1: no field '' on type record
+== 31 found by a search, 62
+1: argument #1 to 'unpack' is missing (List expected)
+== 31 found by a search, 63
+2: 'Key' is not declared
+== 31 found by a search, 64
+1: 'M' is not declared
+== 31 found by a search, 65
+2: 'B' is not declared
+4: 'tn' is not declared
+4: 'tkind' is not declared
+5: missing field '1' in A
+== 31 found by a search, 66
+1: the type 'Song' is declared twice
+2: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+== 31 found by a search, 67
+1: 'is' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+4: 'to[1]' is possibly nil
+   help: test it first, as in: if to[1] then
+== 31 found by a search, 68
+1: 'seen' is not declared
+1: argument #1 to 'table.remove' contains String, but only Number is allowed
+== 31 found by a search, 69
+1: bad argument #1 to 'table.sort' (List expected, but '(nil)' is possibly nil)
+   help: put it in a local and test that, as in: local value = (nil)
+== 31 found by a search, 70
+2: cannot call '({ })': it is a table, not a function
+== 31 found by a search, 71
+1: 'clear' is not declared
+1: parameter 'x' needs a type
+   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
+== 31 found by a search, 72
+1: 'Node' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+2: 'M' is not declared
+== 31 found by a search, 73
+1: 'make' is not declared
+2: 't' is not declared
+3: 'hook' is used before its definition
+   help: if it can be nil, write local hook = nil
+3: 'hook' is used before its definition
+   help: if it can be nil, write local hook = nil
+== 31 found by a search, 74
+4: 'is' is written as in is(song, Song)
+6: 'Two' is not declared
+9: bad argument #2 to 'use' (Optional(String) expected, got Function)
+== 31 found by a search, 75
+1: 'is' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 31 found by a search, 76
+4: 'list' is not declared
+4: 't' is used before its field 'x' is assigned
+== 31 found by a search, 77
+6: no field 'kind' on type Box
+== 31 found by a search, 78
+1: '(Album)()' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+2: 'M' is not declared
+== 31 found by a search, 79
+1: 'Expr' is not declared
+2: 'e.v' is possibly nil
+   help: test it first, as in: if e.v then
+3: 't' is not declared
+== 31 found by a search, 80
+3: 'f' is possibly nil
+   help: test it first, as in: if f then
+== 31 found by a search, 81
+2: 'A' is not declared
+3: this 'if' has no branch for C, which 'e' can also be
+   help: add a branch for C, or 'else'
+== 31 found by a search, 82
+2: expected 0 arguments to 'f', but got 3
+== 31 found by a search, 83
+1: 'w()' may give more values than 'table.concat' takes
+   help: write (w()) in parentheses, which gives only the first
+1: 'w' is not declared
+== 31 found by a search, 84
+1: 's' is not declared
+1: argument #1 to 'tostring' is missing
+== 31 found by a search, 85
+1: 'f' is not declared
+1: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 31 found by a search, 86
+2: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+== 31 found by a search, 87
+1: 'use2' is not declared
+1: 'is' needs a local or a field, as in is(song, Song)
+1: 'String' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+1: '(Number)' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 31 found by a search, 88
+2: cannot use 'a' as Song: it is possibly nil
+   help: test it first, as in: if a then
+2: 'a' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 31 found by a search, 89
+1: 'is' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+2: parameter 'event' needs a type
+   help: write what it is after the parameters, as in --: Event = { kind = ... }; is(event, Event)
+== 31 found by a search, 90
+1: 'clear' is not declared
+1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+== 31 found by a search, 91
+1: 'use2' is not declared
+1: 'use3' is not declared
+1: 'is' needs a local or a field, as in is(song, Song)
+1: expected a list of types, as in { String, Number }
+== 31 found by a search, 92
+1: 'f' is not declared
+2: 'to' is not declared
+3: 'from' is not declared
+3: bad argument #5 to 'table.move' (Optional(List) expected, got table)
+== 32 a literal type given a wrong case
+7: no field 'm' on type T
+8: cannot use '{ k = "c", m = 1 }' as T or U: its field 'k' doesn't say which
+   help: write it in the table, as in k = "a"
+9: cannot use '{ m = 1 }' as T or U: its field 'k' doesn't say which
+   help: write it in the table, as in k = "a"
+11: cannot use '{ k = k, n = 1 }' as T or U: its field 'k' doesn't say which
+   help: write it in the table, as in k = "a"
+== 32 cases told apart by a flag
+1: 'true' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+2: 'false' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+3: T and U in OneOf cannot be told apart
+   help: give each a field with its own text, as in kind = "circle"
+7: T and U in OneOf cannot be told apart
+   help: give each a field with its own text, as in kind = "circle"
+11: no field 'why' on this table
+== 32 a table in a table with a declared type
+6: cannot use '"a"' (String) as Number in field 'n' of In
+7: cannot use '"a"' (String) as Number in field 'n' of In
+8: cannot use '"a"' (String) as Number in field 'n' of In
+9: cannot use '{ [1] = { n = 1 } }' (Number) as Map(String, In) in field 'by' of Out
+10: no field 'more' on type Out
+11: missing field 'by' in Out
+== 32 a type with more fields for one with fewer
+7: bad argument #1 to 'a' (A expected, got B)
+   help: if the one may be used as the other, write --: extends(B, A)
+== 32 a function for one that takes less
+5: this function takes an argument that its type here doesn't have
+6: argument #1 to 'run' returns String, but it has to return Number
+7: this function may return more values than its type says
+8: argument #1 to 'run' may return nil, but it has to return Number
+== 32 a list of one kind for a list of more
+5: bad argument #1 to 'add' (Optional(Number) expected, got String)
+== 32 a map read by a key of another kind
+2: cannot use '1' (Number) as a key of 'm', which takes String
+3: '+' needs Number, but 'k' is String
+4: argument #1 to 'ipairs' contains Number, but only String is allowed
+== 32 a value that comes back changed from '??' and a ternary
+2: '+' needs Number, but '(x ?? "a")' is String
+3: '(x ?? y)' is possibly nil
+   help: put it in a local and test that, as in: local value = (x ?? y)
+== 32 nil from a loop that may not run
+3: 'last' is possibly nil
+   help: test it first, as in: if last then
+6: 'first' is possibly nil
+   help: test it first, as in: if first then
+== 32 a repeat whose condition reads a local of the body
+11: 'y' is possibly nil
+   help: test it first, as in: if y then
+== 32 a while that ends only by break
+12: 'z' is possibly nil
+   help: test it first, as in: if z then
+== 32 returns of several counts
+7: 'b' is possibly nil
+== 32 methods of texts and of numbers
+3: 's:len()' is Number, which has no method 'upper'
+4: '(5)' is Number, which has no method 'upper'
+5: bad argument #1 to 'rep' (Number expected, got String)
+6: bad argument #1 to '("a").upper' (String expected, got Number)
+7: no method 'nope' on type String
+== 32 varargs in the middle and at the end
+5: 'b' is possibly nil
+   help: test it first, as in: if b then
+6: '+' needs Number, but 'u[2]' is String
+== 32 a recursive type, one part of which is wrong
+6: cannot use '"a"' (String) as Number in field 'value' of Tree
+7: 'sum(nil)' is Number, which has no field 'x'
+== 33 library functions as iterators
+1: argument #1 to 'string.rep' is missing (String expected)
+2: bad argument #2 to 'string.rep' (Number expected, got String)
+2: '+' needs Number, but 'word' is String
+4: '+' needs Number, but 'a' is String
+6: 'a' is Number, which has no method 'upper'
+7: argument #3 to '("a").gsub' is missing (String or Number or table or Function expected)
+7: argument #2 to '("a").gsub' is missing (String expected)
+== 33 functions with several parameters as iterators
+2: argument #3 to 'three' is missing (Number expected)
+6: argument #3 to 'three' is missing (Number expected)
+7: cannot call 'two()': it is Number, not a function
+== 34 a parameter kept outside in a table, passed two kinds
+5: '+' needs Number, but 'b.f()' is String
+5: '+' needs Number, but 'b.r' is String
+== 34 a parameter kept outside, whose result is returned
+3: 'put(function() return 1 end)' is Number, which has no method 'upper'
+== 34 a parameter kept outside, an item of which is returned
+2: parameter 'l' needs a type
+   help: write what it is after the parameters, as in --: is(l, List(String))
+== 34 a parameter kept outside that is called with what another gets
+3: bad argument #2 to 'put' (table expected, got Number)
+== 34 a parameter kept outside, called later with another kind
+3: parameter 's' needs a type
+   help: write --: is(s, String)
+4: bad argument #1 to 'kept' (table expected, got Number)
+== 34 a list kept outside that is written to later
+2: parameter 'l' needs a type
+   help: write what it is after the parameters, as in --: is(l, List(String))
+== 34 a function in a function, whose list is outside
+8: '+' needs Number, but 'x' is String
+== 34 a function of two levels that gives what the outer one gets
+5: parameter 's' needs a type
+   help: write --: is(s, String)
+6: bad argument #1 to 'a' (table expected, got Number)
+== 34 a result of two levels
+5: 'outer(function() return 1 end)()' is Number, which has no method 'upper'
+== 34 a table of two levels
+6: 't.g()' is Number, which has no method 'upper'
+== 34 a local of the outer function that the inner one tests
+9: 'outer(function() return 1 end)()' is Number, which has no method 'upper'
+== 34 what all arguments give, two levels
+5: argument #1 to 'outer' takes Number, but it may be called with nil
+5: bad argument #2 to 'outer(function(a, b) return a + b end)' (Number expected, got String)
+== 34 a local function made in a loop and kept
+8: bad argument #1 to 'add(function(n) return n + 2 end)' (Number expected, got String)
+== 34 all kept ones called with a wrong kind
+8: bad argument #1 to 'f' (Number expected, got String)
+== 34 a table with a function kept in a table
+8: 'a.last' is Number, which has no method 'upper'
+== 34 a function that gives itself
+2: 'f(function(self, x) return x end)(1)' is Number, which has no method 'upper'
+== 35 a parameter kept in a table outside, whose result is returned
+3: 'put(function() return 1 end)' is Number, which has no method 'upper'
+== 35 a parameter kept in a function outside, whose result is returned
+3: 'put(function() return 1 end)' is Number, which has no method 'upper'
+== 35 a parameter kept in a table outside, called with another's argument
+3: bad argument #2 to 'put' (Number expected, got String)
+== 35 a parameter kept in a table outside, whose results are packed
+4: 'x' is Number, which has no method 'upper'
+== 35 a parameter kept in a table outside, all of whose results are returned
+4: 'b' is Number, which has no method 'upper'
+== 35 a parameter kept in a table outside, called with all arguments
+3: bad argument #3 to 'put' (Number expected, got String)
+== 35 a parameter kept in a table outside that is tested
+7: cannot call 'upper' on 'put(1)' (Number): it needs String
+== 35 a parameter kept in a table outside, or another value
+9: '+' needs Number, but 'a.x' is String
+== 35 a function kept in a table outside that has another's result
+5: 'a.run()' is Number, which has no method 'upper'
+== 35 a generic function kept in a table outside
+9: 'a.give()' is Number, which has no method 'upper'
+== 35 a function of a function kept in a table outside
+7: bad argument #1 to 'put(function(n) return n + 1 end)' (Number expected, got String)
+== 35 a list of a parameter kept outside
+5: '+' needs Number, but 'x' is String
+== 36 a repeat that sets a local to nil for the next round
+3: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 36 a repeat that sets a local to another kind for the next round
+3: '+' needs Number, but 'x' is String
+== 36 a repeat that takes a field away for the next round
+5: 't.a' is possibly nil
+   help: test it first, as in: if t.a then
+== 36 a repeat whose test tells something for the next round
+4: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 36 a captured local function used as another kind
+3: 'f()' is Number, which has no method 'upper'
+== 36 an if over cases after a new one is added
+6: this 'if' has no branch for C, which 'x' can also be
+   help: add a branch for C, or 'else'
+12: this 'if' has no branch for A, which 'x' can also be
+   help: add a branch for A, or 'else'
+== 36 a library in a map and written to by any key
+4: the key in [...] has to be the name of a field of string
+   help: write the name, as in string.name, or give 'string' a type such as Map(String, Number)
+6: the key in [...] has to be the name of a field of math
+   help: write the name, as in m.name, or give 'm' a type such as Map(String, Number)
+7: cannot assign to 'm["pi"]' because it is read-only
+9: the key in 'm[k]' has to be the name of a field of math
+   help: write the name, as in m.name, or give 'm' a type such as Map(String, Number)
+== 36 statement about a field of what isn't a table
+2: 'n' is Number, which has no field 'x'
+5: cannot use '"a"' (String) as Optional(Number) in assignment to 't.x'
+6: 't.y' is used before being assigned
+7: cannot assign to 'math.pi' because it is read-only
+7: cannot use 'math.pi' (Number) as String
+== 36 a tag of texts by another key with the same text
+4: cannot call 'upper' on 'x.name' (Number): it needs String
+== 37 two locals, only one of which gets a function
+2: 'g' is possibly nil
+   help: test it first, as in: if g then
+== 37 two locals, one function, both used
+2: 'g' is possibly nil
+   help: test it first, as in: if g then
+== 37 two locals and one result
+3: 'b' is possibly nil
+   help: test it first, as in: if b then
+== 37 two locals of one value, not captured
+3: 'b' is possibly nil
+   help: test it first, as in: if b then
+== 38 found again by a search, 1
+2: 'is' needs a local or a field, as in is(song, Song)
+2: T and record in OneOf cannot be told apart
+   help: give each a field with its own text, as in kind = "circle"
+== 38 found again by a search, 2
+1: 'make' is not declared
+2: 'hook' is used before being assigned
+   help: if it can be nil, write local hook = nil
+== 38 found again by a search, 3
+1: 'C' is not declared
+3: 'g' is not declared
+3: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { kind = ... }; is(a, A)
+5: 'z' is not declared
+== 38 found again by a search, 4
+4: cannot compare String with Number
+4: argument #1 to 'use' contains Function, but only Number is allowed
+== 38 found again by a search, 5
+1: what is in 'songs' needs a type
+   help: write what it is after the parameters, as in --: Item = { seconds = ... }; is(songs, List(Item))
+4: 'best' is possibly nil
+   help: test it first, as in: if best then
+== 38 found again by a search, 6
+3: argument #1 to 'use' takes String, but it may be called with nil
+3: argument #2 to 'string.find' is missing (String expected)
+== 38 found again by a search, 8
+6: C is the class itself, but an instance is needed (Song or Number expected)
+   help: make one with setmetatable({ ... }, C)
+== 38 found again by a search, 9
+4: 'n' is not declared
+4: 'x' is not declared
+5: no method 'first' on type C
+== 38 found again by a search, 10
+1: 'drop' is not declared
+1: 'later' is not declared
+== 38 found again by a search, 11
+2: 'A' is not declared
+3: this 'if' has no branch for B, which 'e' can also be
+   help: add a branch for B, or 'else'
+== 38 found again by a search, 12
+2: 'a' is used as Other, but has no declared type
+   help: write --: is(a, Other) directly below this
+2: 'Song' is not declared
+4: cannot use 'a' (String) as Other
+== 38 found again by a search, 13
+2: cannot compare String with Number
+2: 't' is used before its field 'b' is assigned
+== 38 found again by a search, 14
+2: 'xs' contains table, but only String is allowed
+== 38 found again by a search, 15
+1: bad argument #1 to 'format' (Number expected, got nil)
+1: bad argument #2 to 'format' (Number expected, got String)
+1: invalid option '% %' to 'format'
+== 38 found again by a search, 16
+1: 'f' is not declared
+3: bad argument #2 to 'table.sort' (Function expected, got Number)
+== 38 found again by a search, 17
+2: 's' is used as Rec, but has no declared type
+   help: write --: is(s, Rec) directly below this
+3: cannot call 's': it is a table, not a function
+== 38 found again by a search, 18
+1: 'f' is not declared
+3: 't[l]' is possibly nil
+   help: test it first, as in: if t[l] then
+3: 'l' is not declared
+4: 'x' is not declared
+4: 't[k]' is possibly nil again after 't[l] {}'
+   help: test a local instead, which nothing else can change: local value = t[k]
+== 38 found again by a search, 19
+1: '__index' can only be the class itself
+   help: write C.__index = C right after local C = {}
+1: 'a' is not declared
+1: 'B' is not declared
+1: 'A' is not declared
+== 38 found again by a search, 20
+1: 'outer' is not declared
+5: 'middle()' is possibly nil
+   help: put it in a local and test that, as in: local value = middle()
+== 38 found again by a search, 21
+1: 'clear' is not declared
+4: expected 0 arguments to 'M.f', but got 2
+4: 's' is not declared
+== 38 found again by a search, 22
+2: 'f()' is possibly nil
+   help: put it in a local and test that, as in: local value = f()
+== 38 found again by a search, 23
+2: 'Scroll' is not declared
+== 38 found again by a search, 24
+1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+2: 'M' is not declared
+== 38 found again by a search, 25
+1: 'names' is not declared
+1: there is no type 'names[1]'
+2: 'name' is not declared for code: only an annotation of level 1 declares it
+== 38 found again by a search, 26
+1: 'longest' is not declared
+2: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+== 38 found again by a search, 27
+3: 'f' is not declared
+3: parameter 'a' needs a type
+   help: write what it is after the parameters, as in --: A = { name = ... }; is(a, A)
+== 38 found again by a search, 28
+3: 'Mb' is not declared
+3: cannot call 'M': it is a table, not a function
+== 38 found again by a search, 29
+1: argument #2 to '("").gsub' is missing (String expected)
+== 40 a call that gives too few values for a format
+4: 'none()' may give no value, but 'format' needs one
+   help: write (none()) in parentheses, which gives nil then
+5: 'one()' may give no value, but 'format' needs one
+   help: write (one()) in parentheses, which gives nil then
+6: 'one()' may give no value, but 'string.format' needs one
+   help: write (one()) in parentheses, which gives nil then
+7: 'some(true)' may give no value, but 'format' needs one
+   help: write (some(true)) in parentheses, which gives nil then
+== 40 a call as the last argument of a method
+8: argument #2 to 'add' is missing (Number expected)

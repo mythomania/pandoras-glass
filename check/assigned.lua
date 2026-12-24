@@ -4,6 +4,7 @@
 -- for the functions of a block see definitions.lua.
 --
 -- assigned() -> { add, has, mark, since, undo, meet }. An entry is any table that stands for a field or a local.
+--   That of a field has the `table` it is in, whose may_lack says that there are paths without one of its fields.
 --   add(entry); has(entry)
 --   mark() -> where we are; since(mark) -> what was added after it; undo(mark) takes that back
 --   meet(lists): adds what is in each of the lists: paths meet here, and these are what each has assigned
@@ -32,7 +33,11 @@ return function()
 	end
 	function assigned.undo(mark)
 		for index = #trail, mark + 1, -1 do
-			certain[trail[index]] = nil
+			local entry = trail[index]
+			certain[entry] = nil
+			if entry.table then
+				entry.table.may_lack = true
+			end
 			trail[index] = nil
 		end
 	end

@@ -321,11 +321,11 @@ local function pick(u, song, use) --: is(u, Gun) is(song, Song) is(use, Boolean)
 end
 return pick({ name = "g", range = 3 }, { name = "s", seconds = 1 }, true), shown]] },
 { "1/W(W)", "refused", [[
---: local function W(x) x(x)(x) end
---: W(W)]] },
-{ "1/a parameter that is called", "refused", [[
---: local function W(x) x(x) end
---: W(W)]] },
+local function W(x) x(x)(x) end
+W(W)]] },
+{ "1/a parameter that is called", "fails: stack overflow", [[
+local function W(x) x(x) end
+W(W)]] },
 { "1/a list in itself", "refused", [[
 local x = { [1] = 1 } --: is(x, List(Number))
 for i = 1, 3 do
@@ -496,10 +496,10 @@ return xs[1]:upper()]] },
 --: Pair = { String, String }
 local xs = { "a", "b" } --: is(xs, Pair)
 return xs[1]:upper()]] },
-{ "2/W(W) with id", "refused", [[
---: local function id(x) return x end
---: local function W(x) id(x)(x) end
---: W(W)]] },
+{ "2/W(W) with id", "fails: endless", [[
+local function id(x) return x end
+local function W(x) id(x)(x) end
+W(W)]] },
 { "2/P6", "refused", [[
 --: local function P1(x) return Function({ x }, { x }) end
 --: local function P2(x) return P1(P1(x)) end

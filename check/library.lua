@@ -19,10 +19,13 @@ return {
 		error = "Function({ Top, Optional(Number) }, {})",
 		tostring = "Function({ Top }, { String })",
 		type = "Function({ Top }, { String })",
-		tonumber = "Function({ Top, Optional(Number) }, { Optional(Number) })",
+		tonumber = { "Function({ Top }, { Optional(Number) })",
+			"Function({ OneOf(String, Number), Optional(Number) }, { Optional(Number) })" },
 		next = "Function({ Reads(a, b), Optional(a) }, { Optional(a), Optional(b) })",
-		pairs = "Function({ Reads(a, b) }, { Function({ Iteration, Top }, { Optional(a), b }), Iteration, Top })",
-		ipairs = "Function({ Reads(Number, b) }, { Function({ Iteration, Top }, { Optional(Number), b }), Iteration, Top })",
+		pairs = [[Function({ Reads(a, b) },
+			{ Function({ Iteration, Optional(a) }, { Optional(a), Optional(b) }), Iteration, Optional(a) })]],
+		ipairs = [[Function({ Reads(Number, b) },
+			{ Function({ Iteration, Number }, { Optional(Number), Optional(b) }), Iteration, Number })]],
 		-- The list can have gaps.
 		unpack = "Function({ Reads(Number, a), Optional(Number), Optional(Number) }, { Rest(Optional(a)) })",
 		setmetatable = "Function({ Top, Top }, { Top })",
@@ -67,19 +70,24 @@ return {
 	-- What a type can't say.
 	--   ends: it never returns. asserts: after it, its first argument passes as a condition. makes_instance: it makes an
 	--     instance of its second argument, a class. counts: it fails if fewer than so many arguments are passed, also where
-	--     nil would do. runs: the argument that is a function which it may call. changes_items: it assigns items of a list.
-	--     Any other leaves all tables as they are. pattern, format: its second or its first argument is one, see patterns.lua
+	--     nil would do. is_exact: further arguments aren't ignored. gives: so many results are there, if only as nil.
+	--     present_together: if the first is there, so are the others up to this one. runs: the argument that is a function
+	--     which it may call. changes_items: it assigns items of a list. Any other leaves all tables as they are. pattern,
+	--     format: its second or its first argument is one, see patterns.lua
 	facts = {
 		error = { ends = true },
 		assert = { asserts = true, counts = 1 },
 		setmetatable = { makes_instance = true },
 		tostring = { counts = 1 },
+		tonumber = { counts = 1, gives = 1 },
+		next = { gives = 1, present_together = 2 },
 		type = { counts = 1 },
-		["table.insert"] = { counts = 2, changes_items = true },
+		["table.concat"] = { is_exact = true },
+		["table.insert"] = { counts = 2, is_exact = true, changes_items = true },
 		["table.move"] = { changes_items = true },
 		["table.remove"] = { changes_items = true },
 		["table.sort"] = { changes_items = true, runs = 2 },
-		attempt = { runs = 1 },
+		attempt = { runs = 1, gives = 1 },
 		["string.find"] = { pattern = "find" },
 		["string.match"] = { pattern = "match" },
 		["string.gmatch"] = { pattern = "gmatch" },

@@ -78,7 +78,7 @@ local SURROUNDING = 4000
 
 -- Where the text shows, in positions in the text itself: a layout, or what
 -- hides a password behind one.
---: Shown = { line_at_y = Method({ Number }, { layout.Line }), line_of = Method({ Number, Optional(String) }, { layout.Line }), line_direction = Method({ layout.Line }, { String }), caret_rect = Method({ Number, Optional(String) }, { Number, Number, Number, Number }), hit_test = Method({ Number, Number }, { Number, String }), selection_rects = Method({ Number, Number, Optional(Number), Optional(Number) }, { List(layout.Rect) }), move_logical = Method({ Number, Number }, { Number }), move_visual = Method({ Number, String, Number }, { Number, String }), move_word = Method({ Number, Number, String }, { Number }), line_bounds = Method({ Number, String }, { Number, String, Number, String }), word_at = Method({ Number }, { Number, Number }), paragraph_at = Method({ Number }, { Number, Number }), replace = Method({ Number, Number, String }, {}), set_width = Method({ Optional(Number) }, {}) }
+--: Shown = { line_at_y = Method({ Number }, { layout.Line }), line_of = Method({ Number, Optional(String) }, { layout.Line }), line_direction = Method({ layout.Line }, { String }), caret_rect = Method({ Number, Optional(String), Optional(Number) }, { Number, Number, Number, Number }), hit_test = Method({ Number, Number }, { Number, String }), selection_rects = Method({ Number, Number, Optional(Number), Optional(Number) }, { List(layout.Rect) }), move_logical = Method({ Number, Number }, { Number }), move_visual = Method({ Number, String, Number }, { Number, String }), move_word = Method({ Number, Number, String }, { Number }), line_bounds = Method({ Number, String }, { Number, String, Number, String }), word_at = Method({ Number }, { Number, Number }), paragraph_at = Method({ Number }, { Number, Number }), replace = Method({ Number, Number, String }, {}), set_width = Method({ Optional(Number), Optional(Number) }, {}) }
 
 -- What an input method composes. cursor: nil hides the caret. Byte offsets in
 -- text.
@@ -164,7 +164,7 @@ end
 
 function Masked:to_text(m) return self.bounds[floor(m / #MASK) + 1] or #self.value end
 
-function Masked:set_width(w) self.shown:set_width(w) end
+function Masked:set_width(w, box) self.shown:set_width(w, box) end
 
 function Masked:replace(a, b, s) self:take(self.value:sub(1, a) .. s .. self.value:sub(b + 1)) end
 

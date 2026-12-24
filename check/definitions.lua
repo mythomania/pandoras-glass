@@ -57,6 +57,9 @@ return function(state, types)
 		for index = definition.low, #stack do
 			if stack[index].block == definition.block then
 				stack[index].low = math.min(stack[index].low, definition.low)
+			else
+				-- Only those of one block get their schemes together, so what the others share with it can't be generic.
+				types.adjust(definition.inner, stack[index].level)
 			end
 		end
 		return definition.inner

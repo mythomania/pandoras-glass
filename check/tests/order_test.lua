@@ -23,7 +23,7 @@ local function pieces(source)
 				kind = statement.type == "Assign" and not text:find("%f[%w]C%d") and not text:find("m%d%.")
 					and kind or nil
 			end
-		elseif node.type == "LocalFunction" or node.type == "FunctionStatement" or node.type == "Function" then
+		elseif node.type == "LocalFunction" or node.type == "FunctionDecl" then
 			kind, name = "function", text:match("^local function ([%w_]+)") or text:match("^function [%w_]+[.:]([%w_]+)")
 		end
 		local last = list[#list]
@@ -103,8 +103,10 @@ for number = seed, seed + count - 1 do
 		fail(number, (#before.errors == 0 and "only after moving: " or "only before moving: ") .. problem.message)
 	elseif #before.errors == 0 then
 		passes = passes + 1
-		if after.crash then
-			fail(number, after.crash)
+		if before.crash or after.crash then
+			fail(number, before.crash or after.crash)
+		elseif tostring(before.failed):gsub(":%d+:", "") ~= tostring(after.failed):gsub(":%d+:", "") then
+			fail(number, "it ends with " .. tostring(before.failed) .. ", and with " .. tostring(after.failed) .. " after moving")
 		end
 	end
 	::next::

@@ -1,0 +1,160 @@
+-- mistakes_test.lua list                  prints the mistakes that there are to plant, each with its number
+-- mistakes_test.lua <number> [<seed>]     plants one, and prints it if no test notices. 0: none, and no test may fail
+-- mistakes_test.lua choose <count> <seed>  prints the numbers of so many, chosen at random; see tests/mistakes
+-- mistakes_test.lua <number> <seed> find  looks for a program that has other errors with it, and prints the smallest
+-- Do the tests notice when the checker is wrong? A mistake is planted in the checker as it is loaded, the files stay as
+-- they are. tests/mistakes runs many of them.
+local outside = ...
+local mistakes = require("tests.mistakes")
+
+local FILES = { "annotations", "assigned", "checker", "definitions", "library", "names", "parameters", "paths", "patterns", "scan",
+	"types", "walk" }
+-- The quick tests first, as the first that fails ends it.
+local TESTS = {
+	{ "known" }, { "attack" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
+	{ "fields", 80 }, { "routes", 80 }, { "order", 12 }, { "random", 2 }, { "growth" }, { "hostile" },
+}
+local NAMES = { "names", outside.directory .. ".." }
+
+local all = {}
+for _, file in ipairs(FILES) do
+	local source = outside.read(outside.directory .. file .. ".lua")
+	for _, one in ipairs(mistakes(source, file .. ".lua")) do
+		one.file, one.source = file, source
+		all[#all + 1] = one
+	end
+end
+-- What it is, without the line, as that changes with every edit above it.
+local function name_of(one)
+	return "check/" .. one.file .. ".lua: " .. one.what:gsub("%s+", " ")
+end
+local function describe(one)
+	return (name_of(one):gsub(":", ":" .. one.line .. ":", 1))
+end
+if outside.arguments[1] == "list" then
+	for number, one in ipairs(all) do
+		outside.print(number .. " " .. describe(one))
+	end
+	return true
+end
+
+if outside.arguments[1] == "choose" then
+	local harmless = {}
+	for line in outside.read(outside.directory .. "tests/harmless.txt"):gmatch("[^\n]+") do
+		harmless[line] = true
+	end
+	local wanted = outside.arguments[2]
+	local left, random = {}, outside.random(tonumber(outside.arguments[3]))
+	for number, one in ipairs(all) do
+		if (wanted == "harmless") == (harmless[name_of(one)] or false) then
+			left[#left + 1] = number
+		end
+	end
+	for _ = 1, tonumber(wanted) and math.min(tonumber(wanted), #left) or #left do
+		outside.print(tostring(table.remove(left, random(#left))))
+	end
+	return true
+end
+
+local planted, seed = all[tonumber(outside.arguments[1])], outside.arguments[2] or "1"
+local NOTICED = {}
+-- Modules of their own for a test, with the mistake or without -> require, and what loads a file
+local function modules(planted)
+	local loaded = {}
+	local globals = outside.globals()
+	local function load(name)
+		local path = name:gsub("%.", "/")
+		local source = planted and planted.file == name and planted.source:sub(1, planted.from - 1) .. planted.text
+			.. planted.source:sub(planted.to + 1) or outside.read(outside.directory .. path .. ".lua")
+		return outside.load_text(source, name, setmetatable({}, { __index = globals }))
+	end
+	function globals.require(name)
+		if name == "bit" then
+			return require("bit")
+		elseif loaded[name] == nil then
+			local result = load(name)()
+			loaded[name] = result == nil or result
+		end
+		return loaded[name]
+	end
+	return globals.require, load
+end
+
+local function run(test)
+	local _, load = modules(planted)
+	local given = {}
+	for name, value in pairs(outside) do
+		given[name] = value
+	end
+	given.arguments = type(test[2]) == "number" and { seed, tostring(test[2]) } or { test[2] }
+	local printed = {}
+	function given.print(text)
+		printed[#printed + 1] = text
+		-- Only the last line of a test that found nothing has this.
+		if planted and not (text:find(" 0 failures") or text:find("^%s*%d+ missed: ") or text:find("^%s*%d+ refused without ")) then
+			error(NOTICED, 0)
+		end
+	end
+	local ran, result = pcall(load("tests." .. test[1] .. "_test"), given)
+	return ran and result == true, table.concat(printed, "\n") .. (ran and "" or tostring(result))
+end
+
+-- The errors of a program as text, with the mistake or without.
+local function errors_of(planted)
+	local ran, check = pcall(function()
+		return (modules(planted))("tests.runner")(outside)
+	end)
+	return function(source)
+		if not ran then
+			return check
+		end
+		local worked, outcome = pcall(check, { main = source }, true)
+		if not worked then
+			return "fails: " .. tostring(outcome)
+		end
+		local list = {}
+		for index, one in ipairs(outcome.errors) do
+			list[index] = one.from .. ": " .. one.message .. (one.help and "\n   help: " .. one.help or "")
+		end
+		return (outcome.broken or "") .. table.concat(list, "\n")
+	end
+end
+
+if outside.arguments[3] == "find" then
+	local right, wrong = errors_of(nil), errors_of(planted)
+	local next_variant = require("tests.variants")(outside.random(tonumber(seed)))
+	for _ = 1, 4000 do
+		local source = next_variant()
+		if source and right(source) ~= wrong(source) then
+			source = require("tests.shrink")({ main = source }, function(sources)
+				return require("syntax").parse(sources.main) and right(sources.main) ~= wrong(sources.main)
+			end).main
+			outside.print("==== " .. describe(planted) .. "\n" .. source .. "\n---- right\n" .. right(source) .. "\n---- wrong\n"
+				.. wrong(source))
+			return true
+		end
+	end
+	outside.print("none " .. describe(planted))
+	return true
+end
+
+-- That one tests nothing else.
+if not planted or planted.file == "names" then
+	table.insert(TESTS, 1, NAMES)
+end
+for _, test in ipairs(TESTS) do
+	local passes, printed = run(test)
+	if not passes and planted then
+		if outside.arguments[3] then
+			outside.print("noticed by " .. test[1] .. "\n" .. printed)
+		end
+		return true
+	elseif not passes then
+		outside.print("FAIL without a mistake: " .. test[1] .. "\n" .. printed)
+		return false
+	end
+end
+if planted then
+	outside.print(outside.arguments[1] .. " " .. describe(planted))
+end
+return true

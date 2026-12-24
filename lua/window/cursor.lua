@@ -14,7 +14,7 @@ local wire = require("window.wire")
 
 local u32 = wire.u32
 
---: Connection = { new_id = Method({}, { Number }), send = Method({ Number, Number, Optional(String), Optional(List(libc.Descriptor)) }, {}), destroy = Method({ Number, Number }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number }, { Number, Number }) }
+--: Connection = { new_id = Method({ Optional(Function({ Number, String }, {})), Optional(Map(Number, Boolean)) }, { Number }), send = Method({ Number, Number, Optional(String), Optional(List(libc.Descriptor)) }, {}), destroy = Method({ Number, Number }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number, Optional(Function({ Number, String }, {})) }, { Number, Number }) }
 --: local Image = cursor_theme.Image
 --: Options = { compositor = Number, compositor_version = Number, shm = Number, image = Function({ String, Number }, { Optional(Image) }), memory = memory.Memory, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }) }
 

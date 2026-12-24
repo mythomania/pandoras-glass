@@ -1,5 +1,5 @@
--- Programs written to get past the checker: { name, outcome, source }. outcome: "refused", or "passes", for good programs
--- that are easily refused; or "hole": accepted although it uses a value as the wrong kind.
+-- Programs written to get past the checker: { name, outcome, source }. source: of main.lua, or { main, [module] }.
+-- outcome: "refused", or "passes", for good programs that are easily refused; or "hole": accepted although it uses a value as the wrong kind.
 return {
 { "a closure before the field is set", "refused", [[
 local t = {}
@@ -3057,4 +3057,4423 @@ local function f(event, flag)
 	return text:upper()
 end
 return f({ kind = "key", key = "a" }, false)]] },
+{ "15 no result where the type says Optional", "refused", [[
+local function none() end
+local f = none --: is(f, Function({}, { Optional(Number) }))
+local s = tostring(f())]] },
+{ "15 a result more than the type says, passed on", "refused", [[
+local bad = function() return 1, 2 end --: is(bad, Function({}, { Number }))
+local function h(a, b) --: is(a, Number); is(b, Optional(String))
+	if b then b:upper() end
+end
+h(bad())]] },
+{ "15 a result more than the type says, in a list", "refused", [[
+local bad = function() return 1, "a" end --: is(bad, Function({}, { Number }))
+local list = { bad() } --: is(list, List(Number))]] },
+{ "15 a result more than is_function says", "refused", [[
+local function f() return 1, "a" end --: is_function(f, {}, { Number })
+local t = { f() } --: is(t, List(Number))]] },
+{ "15 what a function without results gives", "refused", [[
+--: T = { f = Function({}, {}) }
+local t = { f = function() return "a" end } --: is(t, T)
+local s = tonumber(5, t.f())]] },
+{ "15 how many arguments a call gives isn't known", "refused", [[
+local function h(cb)
+	return ("a"):byte(cb())
+end
+h(function() return 1, "a" end)]] },
+{ "15 tostring without an argument, as a value", "refused", [[
+local function g(f) return f() end
+local s = g(tostring)]] },
+{ "15 a type for type() without a parameter", "refused", [[
+local f = type --: is(f, Function({}, { String }))
+local s = f()]] },
+{ "15 a type for type() with an optional parameter", "refused", [[
+local f = type --: is(f, Function({ Optional(Number) }, { String }))
+local s = f()]] },
+{ "15 table.insert with one argument, as a value", "refused", [[
+local t = {} --: is(t, List(Number))
+local function g(f) f(t) end
+g(table.insert)]] },
+{ "15 table.insert with four arguments, as a value", "refused", [[
+local t = {} --: is(t, List(Number))
+local function h(k) k(t, 1, 3, 3) end
+h(table.insert)]] },
+{ "15 table.insert with all results of a call", "refused", [[
+local t = {} --: is(t, List(Number))
+local f = function() return 1, 2, 3 end --: is(f, Function({}, { Number }))
+table.insert(t, f())]] },
+{ "15 assert without an argument, as a value", "refused", [[
+local function g(f) f() end
+g(assert)]] },
+{ "15 two results or none", "refused", [[
+local function f(x) --: is(x, Boolean)
+	if x then return 1, 2 end
+end
+local s = tostring(f(false))]] },
+{ "15 string.byte beyond the end gives nothing", "refused", [[
+local s = tostring((""):byte())]] },
+{ "15 table.remove of an empty list gives nothing", "refused", [[
+local t = {} --: is(t, List(Number))
+local s = tostring(table.remove(t))]] },
+{ "15 an argument more than the type says", "refused", [[
+local f = function(a, b) --: is(a, Number); is(b, Optional(String))
+	if b then b:upper() end
+end --: is(f, Function({ Number }, {}))
+local function two() return 1, 2 end
+f(two())]] },
+{ "15 an argument more than the type says, through a parameter", "refused", [[
+local f = function(a, b) --: is(a, Number); is(b, Optional(String))
+	if b then b:upper() end
+end --: is(f, Function({ Number }, {}))
+local function g(k) k(1, 2) end
+g(f)]] },
+{ "15 an argument more than the type says, through another type", "refused", [[
+local f = function(a, b) --: is(a, Number); is(b, Optional(String))
+	if b then b:upper() end
+end --: is(f, Function({ Number }, {}))
+local g = f --: is(g, Function({ Number, Number }, {}))
+g(1, 2)]] },
+{ "15 the iterator of pairs, called at the end", "refused", [[
+local f, s, c = pairs({ a = 1 })
+local k, v = f(s, "a")
+local x = v + 1]] },
+{ "15 the iterator of ipairs, called at the end", "refused", [[
+local f, s, c = ipairs({ 1 })
+local k, v = f(s, 1)
+local x = v + 1]] },
+{ "15 the iterator of ipairs gives nothing at the end", "refused", [[
+local f, s, c = ipairs({ 1 })
+local x = tostring(f(s, 1))]] },
+{ "15 tonumber of no value", "refused", [[
+local function none() end
+local x = tonumber(none())]] },
+{ "15 results through a function that calls itself", "passes", [[
+local function a(x) --: is(x, Number)
+	if x > 3 then return 1, "a" end
+	return a(x + 1)
+end
+local f = a --: is(f, Function({ Number }, { Number, String }))
+local n, s = f(1)
+s:upper()]] },
+{ "15 a result too many through a function that calls itself", "refused", [[
+local function a(x) --: is(x, Number)
+	if x > 3 then return 1, "a", 3 end
+	return a(x + 1)
+end
+local f = a --: is(f, Function({ Number }, { Number, String }))
+local l = { f(1) }]] },
+{ "15 the results of a call returned", "passes", [[
+local function thru(cb) return cb() end
+local f = function() return thru(function() return 1 end) end --: is(f, Function({}, { Number }))
+local l = { f() } --: is(l, List(Number))]] },
+{ "15 a result too many through a call that is returned", "refused", [[
+local function thru(cb) return cb() end
+local f = function() return thru(function() return 1, "a" end) end --: is(f, Function({}, { Number }))
+local l = { f() } --: is(l, List(Number))]] },
+{ "15 a result too many from a parameter", "refused", [[
+local function use(cb)
+	local f = function() return cb() end --: is(f, Function({}, { Number }))
+	return { f() }
+end
+for _, x in ipairs(use(function() return 1, "a" end)) do local y = x + 1 end]] },
+{ "15 gsub gives two results", "refused", [[
+local f = function(s) return s:gsub("a", "b") end --: is(f, Function({ String }, { String }))
+local l = { f("a") } --: is(l, List(String))]] },
+{ "15 a function without results as one with", "refused", [[
+local f = function() return "a" end --: is(f, Function({}, {}))
+local g = f --: is(g, Function({}, { Number }))
+local x = g() + 1]] },
+{ "15 a function whose results nobody uses", "passes", [[
+local f = function() return "a" end --: is(f, Function({}, {}))
+local g = f --: is(g, Function({}, {}))
+g()]] },
+{ "15 tonumber where it could get a base", "refused", [[
+local function map(list, f) --: is(list, List(String)); is(f, Function({ String }, { Optional(Number) }))
+	for _, x in ipairs(list) do f(x) end
+end
+map({ "1" }, tonumber)
+map({ "1" }, |x| -> tonumber(x))]] },
+{ "15 a function that ignores an argument", "passes", [[
+local f = function(a) return a + 1 end --: is(f, Function({ Number }, { Number }))
+local g = f --: is(g, Function({ Number, String }, { Number }))
+g(1, "a")]] },
+{ "15 a table as a format", "refused", [[
+local s = string.format({})]] },
+{ "15 a table as what ipairs hands over", "refused", [[
+local f = pairs({}) local s = f({})]] },
+{ "15 table.concat with all results of a call", "refused", [[
+local function w() return "a", "b" end
+local s = table.concat({ 1, 2 }, w())]] },
+{ "15 table.insert with exactly the results of a call", "passes", [[
+local function w() return 1, 2 end
+local t = {} --: is(t, List(Number))
+table.insert(t, w())
+table.insert(t, 5)
+local x = table.concat(t, ("a"):upper())]] },
+{ "15 tonumber of a table with a base", "refused", [[
+return tonumber({}, 16)]] },
+{ "16 a table used as a whole in one branch", "refused", [[
+local t = {}
+if #"a" == 2 then
+	t.x = 1
+	local s = { t }
+end
+return t.x + 1]] },
+{ "16 the same, handed on afterwards", "refused", [[
+local t = {}
+if #"a" == 2 then
+	t.x = 1
+	local s = { t }
+end
+local list = { t }
+for _, one in ipairs(list) do
+	local y = one.x + 1
+end]] },
+{ "16 the same in a loop that ends early", "refused", [[
+local t = {}
+repeat
+	if #"a" == 1 then break end
+	t.x = 1
+until tostring(t) == ""
+return t.x + 1]] },
+{ "16 a table used as a whole in both branches", "passes", [[
+local t = {}
+if #"a" == 2 then
+	t.x = 1
+	local s = { t }
+else
+	t.x = 2
+end
+return t.x + 1]] },
+{ "16 a table made after an early return", "passes", [[
+local function make(n) --: is(n, Number)
+	if n < 0 then return nil end
+	local file = {}
+	file.size = n
+	function file.close() return n end
+	return file
+end
+local file = make(1)
+if file then return file.close() + file.size end]] },
+{ "16 an item after a computed key", "refused", [[
+local k = 1
+local xs = { [k] = "a", { 1 } } --: is(xs, List(String))]] },
+{ "16 a named entry after a computed key", "refused", [[
+local k = "k"
+local xs = { [k] = "a", x = 1 } --: is(xs, Map(String, String))]] },
+{ "16 next in a loop", "passes", [[
+local sum, m = 0, { a = 1 } --: is(m, Map(String, Number))
+for key, value in next, m do
+	sum += value + #key
+end
+return sum]] },
+{ "16 a method with an argument more than its type says", "refused", [[
+local C = {}
+C.__index = C
+--: Two = { go = Method({ Number }, {}) }
+function C.new() return setmetatable({}, C) end
+function C:go(a, b) --: is(a, Number); is(b, Optional(String))
+	if b then local x = b:upper() end
+end
+--: extends(C, Two)
+local function use(t, f) --: is(t, Two)
+	t:go(f())
+end
+use(C.new(), function() return 1, 2 end)]] },
+{ "16 a method with a result more than its type says", "refused", [[
+local C = {}
+C.__index = C
+--: Two = { go = Method({}, { Number }) }
+function C.new() return setmetatable({}, C) end
+function C:go() return 1, "a" end
+--: extends(C, Two)
+local function use(t) --: is(t, Two)
+	local l = { t:go() } --: is(l, List(Number))
+end
+use(C.new())]] },
+{ "16 a method without the result that may be nil", "refused", [[
+local C = {}
+C.__index = C
+--: Two = { go = Method({}, { Optional(Number) }) }
+function C.new() return setmetatable({}, C) end
+function C:go() end
+--: extends(C, Two)
+local function use(t) --: is(t, Two)
+	local l = tostring(t:go())
+end
+use(C.new())]] },
+{ "16 what a method without results gives", "refused", [[
+local C = {}
+C.__index = C
+--: Two = { go = Method({}, {}) }
+function C.new() return setmetatable({}, C) end
+function C:go() return 5 end
+--: extends(C, Two)
+local function use(t, s) --: is(t, Two); is(s, String)
+	local l = s:sub(1, t:go())
+end
+use(C.new(), "a")]] },
+{ "16 is on a field of a type", "refused", [[
+--: Song = { name = String }
+--: is(Song.name, Number)]] },
+{ "16 the iterator of ipairs, given something else", "refused", [[
+local f, list = ipairs({ 1 })
+f(list, "a")]] },
+{ "16 a loop over a table in a circle of its functions", "refused", [[
+local M = {}
+local function all()
+	for _, f in pairs(M) do return f + 1 end
+end
+function M.f() return all end
+all()]] },
+{ "17 two functions in a OneOf", "refused", [[
+--: A = OneOf(Function({}, {}), Function({ String }, {}))]] },
+{ "17 a list and a map in a OneOf", "refused", [[
+--: A = OneOf(List(String), Map(String, Number))]] },
+{ "17 a list, a function and tables with a tag in a OneOf", "refused", [[
+--: B = { kind = "b", x = Number }
+--: C = { kind = "c", y = Number }
+--: A = OneOf(List(String), Function({}, {}), B, C, Number)
+local function f(a) --: is(a, A)
+	if type(a) == "number" then return a + 1 end
+	return nil
+end
+return f(1), f({ kind = "b", x = 1 })]] },
+{ "17 two cases with the same tag", "refused", [[
+--: B = { kind = "b", x = Number }
+--: C = { kind = "b", y = Number }
+--: A = OneOf(B, C)]] },
+{ "17 a circle of OneOfs with two lists", "refused", [[
+--: A = OneOf(C, List(A), {})
+--: C = OneOf(String, List(C))]] },
+{ "17 the wrong number of types", "refused", [[
+--: A = { a = List(String, Number) }
+--: B = { b = Map(String) }
+--: C = { c = Optional() }]] },
+{ "17 a type with other keys than names", "refused", [[
+--: A = { ["a".."b"] = Number }
+--: B = { [1] = Number }
+--: C = { [true] = Number }]] },
+{ "17 a type with a key in brackets", "passes", [[
+--: A = { ["a b"] = Number }
+local a = { ["a b"] = 1 } --: is(a, A)
+return a["a b"] + 1]] },
+{ "17 a type with items", "refused", [[
+--: A = { Number, String }
+local a = { 1, "a" } --: is(a, A)
+return a[1] + 1, a[2]:upper(), a[2] + 1]] },
+{ "17 values where types belong", "refused", [[
+--: A = { false }
+--: B = { 5 }
+--: C = { ("a")() }
+--: D = { a.b() }]] },
+{ "17 a capture after a set with a bracket", "refused", [[
+local a, b = ("x]y"):match("([]x])()")
+if a and b then return b + 1, a:upper(), a + 1 end]] },
+{ "17 a capture after a set without some characters", "refused", [==[
+local a, b = ("x]y"):match("[^]x]()([%]]+)")
+if a and b then return a + 1, b:upper(), b + 1 end]==] },
+{ "17 captures inside of sets and after a percent sign", "refused", [[
+local a, b = ("x(y"):match("[()]()%((%b())")
+if a and b then return a + 1, b:upper(), b + 1 end]] },
+{ "17 a frontier and a set with a range", "refused", [[
+local a, b = ("x(y"):match("%f[(]()[a-z(]*()")
+if a and b then return a + 1, b + 1, b:upper() end]] },
+{ "17 the whole match", "refused", [[
+local a = ("x"):match("x")
+if a then return a:upper(), a + 1 end]] },
+{ "17 string.find as a value", "refused", [[
+local find = string.find
+local a, b, c = find("abc", "(b)", 1, true)
+if a and b then a = a + b end
+find(1, "a")
+find("a", 1)
+find("a", "a", "a")
+find("a", "a", 1, 1)
+return c:upper()]] },
+{ "17 string.gmatch as a value", "refused", [[
+local gmatch = string.gmatch
+for a in gmatch("abc", "%a") do local x = a .. "b" end
+for a in gmatch("abc", 1) do end
+for a in gmatch(1, "a") do end
+local f = gmatch("a", "a")
+f(1, 2)]] },
+{ "17 string.match as a value", "refused", [[
+local match = string.match
+local a = match("abc", "%a", 1)
+if a then a = a .. "b" end
+match("abc", "a", "b")]] },
+{ "17 string.gsub as a value", "refused", [[
+local gsub = string.gsub
+local a, n = gsub("abc", "%a", "b", 1)
+a = a:upper() n = n + 1
+a = gsub("abc", "a", { a = 1 })
+gsub("abc", "a", { a = true })
+gsub("abc", "a", "b", "c")]] },
+{ "17 assert gives all that it gets", "refused", [[
+local a, b, c = assert(1, "a", nil)
+a = a + 1 b = b:upper()
+return b + 1]] },
+{ "17 assert with something that may be nil", "passes", [[
+local function f(x) --: is(x, Optional(String))
+	local y = assert(x, "none")
+	return y:upper()
+end
+return f("a")]] },
+{ "17 assert as a value", "refused", [[
+local check = assert
+local function f(x) --: is(x, Optional(String))
+	return check(x):upper(), check(x) + 1
+end
+return f("a")]] },
+{ "17 tonumber with a base", "refused", [[
+local function f(base) --: is(base, Optional(Number))
+	return tonumber("12", base)
+end
+return f(8) + 1]] },
+{ "17 setmetatable of something else", "refused", [[
+local t = setmetatable({}, {})
+local s = setmetatable("a", {})]] },
+{ "17 table.move into a list that was tested", "refused", [[
+local function f(from, to) --: is(from, List(Number)); is(to, List(Number))
+	if to[1] then
+		table.move(from, 1, 1, 1, to)
+		return to[1] + 1
+	end
+	return 0
+end
+return f({}, { 1 })]] },
+{ "17 table.move gives the list that it fills", "refused", [[
+local b = table.move({ 1 }, 1, 1, 2, {})
+local x = b[1]
+if x then return x + 1, x:upper() end]] },
+{ "17 table.remove and a list that was tested", "refused", [[
+local function f(to) --: is(to, List(Number))
+	if to[1] then
+		table.remove(to, 1)
+		return to[1] + 1
+	end
+	return 0
+end
+return f({ 1 })]] },
+{ "17 table.sort and a list that was tested", "refused", [[
+local function f(to) --: is(to, List(Number))
+	if to[1] then
+		table.sort(to, |a, b| -> a > b)
+		return to[1] + 1
+	end
+	return 0
+end
+return f({ 1 })]] },
+{ "17 table.insert and a list that was tested", "refused", [[
+local function f(to) --: is(to, List(Number))
+	if to[1] then
+		table.insert(to, 1, 5)
+		return to[1] + 1
+	end
+	return 0
+end
+return f({ 1 })]] },
+{ "17 a function that changes a list while it is sorted", "refused", [[
+local function f(to, other) --: is(to, List(Number)); is(other, { x = Optional(Number) })
+	if other.x then
+		table.sort(to, function(a, b) other.x = nil return a < b end)
+		return other.x + 1
+	end
+	return 0
+end
+return f({ 1, 2 }, { x = 1 })]] },
+{ "17 what isn't there", "refused", [[
+rawget({}, 1)
+rawset({}, 1, 2)
+rawequal(1, 2)
+pcall(print)
+xpcall(print)
+select(1, 2)]] },
+{ "17 a type that is only fitting with a method", "refused", [[
+--: Song = { name = String }
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ x = 1 }, C) end
+function C:play() end
+function C:stop() end
+local function f(a) a:play() a:stop() end
+local function g(b) return b.name, b.x end
+local function h(c) return c.x end
+f(C.new())]] },
+{ "17 a parameter with a field that no type has", "refused", [[
+--: Song = { name = String, seconds = Number }
+--: Album = { title = String }
+local function f(a) return a.name, a.secnds end
+local function g(a) return a.titel end
+local function h(a) return a.zzz end
+return f, g, h]] },
+{ "17 a parameter with the tag of some cases", "refused", [[
+--: B = { kind = "b", x = Number }
+--: C = { kind = "c", y = Number }
+--: A = OneOf(B, C)
+local function f(a) return a.kind == "b" and a.x end
+local function g(a) return a.x end
+return f, g]] },
+{ "17 further parameters with fields", "refused", [[
+local function f(...)
+	local a = ...
+	return a.name
+end
+return f]] },
+{ "17 a parameter that is only used by another function", "passes", [[
+--: Song = { name = String }
+local function name(song) --: is(song, Song)
+	return song.name
+end
+local function f(a) return name(a) end
+local function g(list) for _, one in ipairs(list) do name(one) end end
+f({ name = "a" })
+g({ { name = "a" } })]] },
+{ "17 a parameter with fields in a function inside", "refused", [[
+local function f(a)
+	return function() return a.name end
+end
+return f]] },
+{ "17 a parameter with a called field at its end", "refused", [[
+local function f(a) return a.name end
+local function g(a) a.go() end
+local function h(a) return a() .. a().x end
+return f, g, h]] },
+{ "17 an assignment with an optional chain", "refused", [[
+local t = {} --: is(t, Map(String, Number))
+local key = "a"
+t[key] += 1]] },
+{ "17 a map that is made with += alone", "refused", [[
+local function f(key) --: is(key, String)
+	local t = { a = 1 }
+	t[key] += 1
+	return t.a + 1
+end
+return f("a")]] },
+{ "17 a map that is made with a computed key", "refused", [[
+local function f(key) --: is(key, String)
+	local t = { a = 1 }
+	t[key] = 1
+	return t.a + 1
+end
+return f("a")]] },
+{ "17 a local captured by the target of a function", "refused", [[
+local M = { x = 1 }
+local function f() function M.g() return 1 end end
+M = { x = 2 }
+f()
+return M.g() + 1]] },
+{ "17 two functions assigned at once", "refused", [[
+local f, g
+local function h() return f() end
+f, g = function() return 1 end, function() return 2 end
+return h() + g(), f():upper()]] },
+{ "17 a function and something else assigned at once", "refused", [[
+local f, g
+local function h() return f() end
+f, g = function() return "a" end, 1
+return h() + g]] },
+{ "17 a late function without the others", "refused", [[
+local f, g
+local function h() return f() end
+f, g = 1, 2
+return h()]] },
+{ "17 the first of two definitions", "refused", [[
+local M = {}
+local function f() return M.g() end
+function M.g() return 1 end
+function M.g() return "a" end
+return f() + 1]] },
+{ "17 paths with keys that change", "refused", [[
+local function f(t, k) --: is(t, Map(String, Number)); is(k, String)
+	if t[k] then
+		local x = t[k] + 1
+		k = "b"
+		return t[k] + 1
+	end
+end
+return f({}, "a")]] },
+{ "17 paths with keys that functions change", "refused", [[
+local function f(t, k) --: is(t, Map(String, Number)); is(k, String)
+	local function next_one() k = k .. "b" end
+	if t[k] then
+		next_one()
+		return t[k] + 1
+	end
+end
+return f({ a = 1 }, "a")]] },
+{ "17 paths through two keys", "refused", [[
+local function f(t, k, l) --: is(t, Map(String, Map(String, Number))); is(k, String); is(l, String)
+	if t[k] and t[k][l] and t[l] then
+		local x = t[k][l] + 1
+		t[l][k] = 5
+		x = t[k][l] + 1
+		t[l] = {}
+		x = t[k][l] + 1
+	end
+end
+return f({}, "a", "b")]] },
+{ "17 a list doesn't change the fields of a record", "passes", [[
+--: Song = { name = Optional(String), list = List(String) }
+local function f(song, i) --: is(song, Song); is(i, Number)
+	if song.name then
+		song.list[i] = "a"
+		return song.name:upper()
+	end
+end
+return f({ list = {} }, 1)]] },
+{ "17 a computed key can be that of a map's field", "refused", [[
+local function f(m, k) --: is(m, Map(String, Number)); is(k, String)
+	if m.name then
+		m[k] = nil
+		return m.name + 1
+	end
+end
+return f({ name = 1 }, "name")]] },
+{ "17 a computed number and a key that is a name", "refused", [[
+local function f(m, k, i) --: is(m, Map(OneOf(String, Number), Number)); is(k, String); is(i, Number)
+	if m.name and m[1] then
+		m[i] = nil
+		local x = m.name + 1
+		return m[1] + 1
+	end
+end
+return f({ name = 1 }, "name", 1)]] },
+{ "17 what may be nil, optional once more", "refused", [[
+local function f(x) --: is(x, Optional(Optional(String)))
+	if x == nil then return nil end
+	return x:upper()
+end
+local a = f(nil)
+return f("a"):upper()]] },
+{ "17 one function given to two types with other results", "refused", [[
+local function go(f)
+	local g = function() return f() end
+	--: is(g, Function({}, { String, Optional(String) }))
+	--: is(g, Function({}, { String }))
+	return g
+end
+go(function() return "a", "b" end)]] },
+{ "17 the third result through a function", "refused", [[
+local function go(f)
+	local g = function() return f() end
+	local a, b, c = g()
+	return c
+end
+local x = go(function() return 1, 2, "a" end) .. "b"
+return go(function() return 1, 2, 3 end):upper()]] },
+{ "17 the second result of a parameter in a function inside", "refused", [[
+local function go(f)
+	local function g() return f() end
+	local function h() local a, b = g() return b end
+	local x = h() + 1
+	return h():upper()
+end
+return go(function() return 1, 2 end)]] },
+{ "17 a function that makes generic ones", "refused", [[
+local function make()
+	local M = {}
+	function M.id(x) return x end
+	return M
+end
+local m = make()
+local a, b = m.id(1) + 1, m.id("a"):upper()
+return m.id("a") + 1]] },
+{ "17 a generic function in one that keeps its parameter", "refused", [[
+local function make(first)
+	local M = {}
+	function M.pair(x) return first, x end
+	return M
+end
+local m, n = make(1), make("a")
+local a, b = m.pair("b")
+local c, d = n.pair(1)
+local e = a + 1 .. b .. c .. d + 1
+return c + 1]] },
+{ "17 lists with items of a generic type", "refused", [[
+local function wrap(x) return { { x }, first = nil } end
+local a, b = wrap(1), wrap("a")
+local c = b[1][1]
+return a[1][1] + 1, c:upper(), c + 1]] },
+{ "17 a class that a function makes", "refused", [[
+local function make(value)
+	local C = {}
+	C.__index = C
+	function C.new() return setmetatable({ x = value }, C) end
+	function C:get() return self.x end
+	return C
+end
+local A, B = make(1), make("a")
+local a, b = A.new(), B.new()
+return a:get() + 1, b:get():upper(), b:get() + 1]] },
+{ "17 a string or a number, tested", "refused", [[
+local function f(x) --: is(x, OneOf("left", "right", Number))
+	if type(x) == "string" then return x:upper() end
+	return x + 1, x:upper()
+end
+return f("left"), f(1), f("up")]] },
+{ "17 a literal where one of two strings belongs", "refused", [[
+local side = "left" --: is(side, OneOf("left", "right"))
+side = "right"
+side = "up"]] },
+{ "17 a table literal for one of many cases", "refused", [[
+--: Song = { name = String }
+local function f(x) --: is(x, OneOf(Song, Number))
+	return type(x) == "table" and x.name
+end
+return f({ name = "a" }), f(1), f({ nmae = "a" })]] },
+{ "17 an instance for one of many cases", "refused", [[
+--: Song = { name = String }
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ name = "a" }, C) end
+local function f(x) --: is(x, OneOf(Song, Number))
+	return x
+end
+return f(C.new())]] },
+{ "17 a method called on one of two classes", "refused", [[
+local A = {}
+A.__index = A
+function A.new() return setmetatable({ kind = "a", x = 1 }, A) end
+function A:get() return self.x end
+local s = A.new()
+s.x = 2
+s.kind = "b"
+return s:get() + 1, s:got()]] },
+{ "17 a list of numbers as a sorted one", "refused", [[
+local t = { 3, 1 }
+table.sort(t)
+local s = { "b", 1 }
+table.sort(s)
+local u = { {}, {} }
+table.sort(u)]] },
+{ "17 comparing what a function is given", "refused", [[
+local function less(a, b) return a < b end
+return less(1, 2), less("a", "b"), less(1, "b"), less({}, {})]] },
+{ "17 concat of what a function is given", "refused", [[
+local function both(a, b) return a .. b end
+return both(1, "a"), both("a", nil)]] },
+{ "17 a callback with parameters that aren't used", "refused", [[
+local function go(f) --: is(f, Function({ Number, String }, {}))
+	f(1, "a")
+end
+go(function() end)
+go(function(a) local x = a + 1 end)
+go(function(a, b, c) if c then local x = c:upper() end end)]] },
+{ "17 a library function where another belongs", "refused", [[
+local function go(f) --: is(f, Function({ String }, { Optional(String) }))
+	return f("a")
+end
+go(string.upper)
+go(tostring)
+go(type)
+go(string.rep)]] },
+{ "17 a function with any arguments for a type", "refused", [[
+local function go(f) --: is(f, Function({ Number }, { Number }))
+	return f(1)
+end
+go(function(...) return ... end)
+go(math.max)
+go(function(...) local a, b = ... return b end)]] },
+{ "17 a type with any number of results", "refused", [[
+local function go(f) --: is(f, Function({}, { Rest(Number) }))
+	local a, b = f()
+	return { f() }
+end
+go(function() return 1, 2 end)
+go(function() end)
+go(function() return 1, "a" end)]] },
+{ "17 any number of results into any number", "refused", [[
+local function go(f) --: is(f, Function({}, { Rest(Number) }))
+	return { f() }
+end
+local function words(...) --: is_function(words, { Rest(String) }, { Rest(String) })
+	return ...
+end
+go(function() return words("a") end)]] },
+{ "17 any number of arguments into any number", "refused", [[
+local function sum(...) --: is_function(sum, { Rest(Number) }, { Number })
+	return math.max(1, ...)
+end
+local function go(f) --: is(f, Function({ Rest(String) }, { Number }))
+	return f("a")
+end
+go(sum)]] },
+{ "17 a table used before all of its fields", "refused", [[
+local t = { a = 1 }
+local list = { t }
+t.b = 1
+return list[1].b]] },
+{ "17 a table with items, then handed on", "refused", [[
+local t = {}
+if #"a" > 0 then t[1] = "a" end
+local l = t --: is(l, List(String))
+return t[1]:upper()]] },
+{ "17 a map with a field that only one branch sets", "refused", [[
+local t = {} --: is(t, Map(String, Number))
+if #"a" > 1 then t.a = 1 end
+return t.a + 1]] },
+{ "17 a field that only one branch sets", "refused", [[
+local t = {}
+if #"a" > 1 then t.a = 1 end
+return t.a + 1]] },
+{ "17 two fields that aren't set yet", "refused", [[
+local t = {}
+local function f() return t.a + t.b end
+f()
+t.a = 1
+t.b = 2]] },
+{ "17 a number as a key of an instance", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ n = 0 }, C) end
+function C:add(x) self.n = self.n + 1 self[self.n] = x end
+function C:first() return self[1] end
+local c = C.new()
+c:add("a")
+local x = c:first()
+if x then x = x:upper() end
+c[2] = "b"
+return c[1] + 1]] },
+{ "17 a list of a class and its names", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ n = 0 }, C) end
+local c = C.new()
+c[1] = "a"
+for i, x in ipairs(c) do local y = x:upper() + i end
+for k, v in pairs(c) do end]] },
+{ "17 a field that instances don't get", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ n = 0 }, C) end
+function C.other() return setmetatable({ m = 0 }, C) end
+function C:sum() return self.n + self.m end
+return C.new():sum()]] },
+{ "17 a field that only a method sets", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ n = 0 }, C) end
+function C:set() self.m = 1 end
+function C:get() return self.m + 1 end
+return C.new():get()]] },
+{ "17 a table that is a class and a map", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ n = 0 }, C) end
+local function f(k) --: is(k, String)
+	C[k] = 1
+end
+f("a")]] },
+{ "17 a map made of a declared table", "refused", [[
+--: Song = { name = String }
+local song = { name = "a" } --: is(song, Song)
+local function f(k) --: is(k, String)
+	song[k] = "b"
+end
+f("a")]] },
+{ "17 a map made of a table with functions", "refused", [[
+local M = {}
+function M.f() end
+local function g(k) --: is(k, String)
+	M[k] = 1
+end
+g("a")]] },
+{ "17 what is read before a table becomes a map", "refused", [[
+local t = { a = 1 }
+local function get() return t.a end
+local function set(k) --: is(k, String)
+	t[k] = "x"
+end
+set("a")
+return get() + 1]] },
+{ "17 a field that tells cases apart, changed", "refused", [[
+--: B = { kind = "b", x = Number }
+--: C = { kind = "c", y = Number }
+--: A = OneOf(B, C)
+local function f(a) --: is(a, A)
+	if a.kind == "b" then a.kind = "c" end
+	if a.kind == "b" then a.kind = "b" end
+	return a.kind == "c" and a.y or 0
+end
+return f({ kind = "b", x = 1 })]] },
+{ "17 a field that would be read-only", "refused", [[
+--: Song = { kind = String }
+--: Tagged = { kind = "a" }
+local t = { kind = "a" } --: is(t, Tagged)
+local s = t --: is(s, Song)
+--: extends(Tagged, Song)
+s.kind = "b"]] },
+{ "17 a declared field that the table defines as a function", "refused", [[
+--: Go = { go = Function({}, { Number }) }
+local M = {}
+function M.go() return 1 end
+local g = M --: is(g, Go)
+g.go = function() return 2 end
+return g.go() + 1]] },
+{ "17 a method where a field is meant", "refused", [[
+--: Song = { name = Method({}, { String }) }
+local function f(s) --: is(s, Song)
+	local n = s.name
+	return s:name():upper() .. s.name()
+end
+return f]] },
+{ "17 a table bound to a type with a missing field", "refused", [[
+--: Song = { name = String, size = Number }
+local a = {}
+a.name = "a"
+--: is(a, Song)
+local b = { name = "b" }
+b.size = 1
+--: is(b, Song)
+local c = { name = "c", size = 1, other = 2 } --: is(c, Song)
+local d = { name = 1, size = 1 } --: is(d, Song)]] },
+{ "17 a table bound twice", "refused", [[
+--: Song = { name = String }
+--: Other = { name = String }
+local a = { name = "a" } --: is(a, Song)
+local b = a --: is(b, Other)]] },
+{ "17 a list in a declared type", "refused", [[
+--: Song = { names = List(String), sizes = Map(String, Number) }
+local a = { names = { "a" }, sizes = { a = 1 } } --: is(a, Song)
+a.names[2] = "b"
+a.sizes.b = 2
+a.names[3] = 1
+a.sizes.c = "c"
+a.names.x = "a"
+a.sizes[1] = 1]] },
+{ "17 keys of a list and a map", "refused", [==[
+local list = { "a" } --: is(list, List(String))
+local map = { a = 1 } --: is(map, Map(String, Number))
+local x = list["a"]
+local y = map[1]
+local z = list[{}]]==] },
+{ "17 a large table", "refused", [[
+local t = { a1 = 1, a2 = 2, a3 = 3, a4 = 4, a5 = 5, a6 = 6 }
+return t + 1]] },
+{ "17 a number with an ending as a key", "refused", [==[
+local t = { "a" }
+return t[1]:upper(), t[1.5]]==] },
+{ "17 a local that gets another type in a branch", "refused", [[
+local x = 1
+if #"a" > 0 then x = "a" end
+local y = x
+if type(y) == "string" then y = y:upper() else y = y + 1 end
+return x + 1]] },
+{ "17 a table for each round of a loop", "passes", [==[
+local list = {}
+for i = 1, 3 do
+	local t = {}
+	t.x = i
+	list[i] = t
+end
+local one = { x = 1 }
+for i = 1, 3 do
+	one.y = i
+	list[i] = one
+end
+return list[1]]==] },
+{ "17 a field set to what is a map there", "passes", [[
+local function f(k) --: is(k, String)
+	local M = {}
+	M[k] = 1
+	M.a = 2
+	M.b = "b"
+	return M
+end
+return f("a")]] },
+{ "17 two modules that need each other", "refused", { main = [[
+local a = require("a")
+return a]], a = [[
+local b = require("b")
+return b]], b = [[
+local a = require("a")
+return a]] } },
+{ "17 a module that needs itself", "refused", { main = [[
+local main = require("main")
+return main]] } },
+{ "17 a module that can't be read", "refused", { main = [[
+local a = require("a")
+local x = a.b + 1
+return 1 + nil]], a = [[
+local = 1]] } },
+{ "17 errors in three files", "refused", { main = [[
+local function f() return require("b") end
+local a = require("a")
+return a.x + 1, a.x:upper(), 1 + nil, f]], a = [[
+local b = require("b")
+local x = 1 + {}
+return { x = b.y }]], b = [[
+local M = {}
+M.y = "a"
+local z = M.y + 1
+return M]] } },
+{ "17 a module that is required inside of a function", "refused", { main = [[
+local function f(x)
+	local a = require("a")
+	return a.id(x), a.id(1) + 1
+end
+return f("a"):upper(), f(1) + 1, f("a") + 1]], a = [[
+local M = {}
+function M.id(x) return x end
+return M]] } },
+{ "17 types of another file", "refused", { main = [[
+local a = require("a")
+local s = { name = "a" } --: is(s, a.Song)
+a.play(s)
+a.play({ name = 1 })
+a.play({ nam = "a" })
+local t = s --: is(t, a.Sogn)]], a = [[
+--: Song = { name = String }
+local M = {}
+function M.play(song) --: is(song, Song)
+	return song.name
+end
+return M]] } },
+{ "17 a name in an annotation that isn't there", "refused", [[
+--: Song = { name = Strng }
+--: Album = { song = Sonk }
+local function f(a) --: is(a, Albun); is(b, Song)
+	return a, c
+end
+return f, c, String]] },
+{ "17 a type declared twice", "refused", [[
+--: Song = { name = String }
+--: Song = { name = Number }
+--: List = { name = Number }
+local a = { name = "a" } --: is(a, Song)]] },
+{ "18 a function that is only handed on, by name", "passes", [[
+local function all(f) f(1) f("a", 2) end
+all(tostring)
+all(assert)]] },
+{ "18 library functions as values with their results", "refused", [[
+local tests = { ("a"):find("a") }
+local find, match, gmatch = string.find, string.match, string.gmatch
+local function use(f) --: is(f, Function({ String, String }, { Optional(Number), Optional(Number), Rest(OneOf(String, Number)) }))
+	local a, b, c = f("a", "a")
+	return c
+end
+use(function(a, b) return find(a, b) end)
+use(function(a, b) return match(a, b) end)
+use(function(a, b) return a, b end)]] },
+{ "18 find, as something else", "refused", [[
+local function use(f) --: is(f, Function({ String, String }, { Optional(String) }))
+	return f("a", "a")
+end
+use(function(a, b) return (string.find(a, b)) end)]] },
+{ "18 find handed on", "refused", [[
+local function use(f) --: is(f, Function({ String, Number }, { Optional(Number), Optional(Number), Rest(OneOf(String, Number)) }))
+end
+use(string.find)]] },
+{ "18 match handed on", "refused", [[
+local function use(f) --: is(f, Function({ Number, String }, { Rest(OneOf(String, Number)) }))
+end
+use(string.match)]] },
+{ "18 gmatch handed on", "refused", [[
+local function use(f) --: is(f, Function({ String, Number }, { Function({}, { Rest(OneOf(String, Number)) }) }))
+end
+use(string.gmatch)
+local function use2(f) --: is(f, Function({ String, String }, { Function({ Number, Number }, { Rest(OneOf(String, Number)) }) }))
+end
+use2(string.gmatch)
+local function use3(f) --: is(f, Function({ String, String }, { Function({ Number, Number }, { Rest(Number) }) }))
+end
+use3(string.gmatch)]] },
+{ "18 all that find gives, from a value", "refused", [[
+local function use(f) --: is(f, Function({ String, String, Optional(Number), Optional(Boolean) }, { Optional(Number), Optional(Number), Rest(Number) }))
+end
+use(string.find)
+local function use2(f) --: is(f, Function({ String, String, Optional(Number), Optional(Boolean) }, { Optional(Number), Optional(Number), Rest(String) }))
+end
+use2(string.find)
+local function use3(f) --: is(f, Function({ String, String, Optional(Number), Optional(Boolean) }, { Optional(Number), Optional(Number), Rest(OneOf(String, Number)) }))
+end
+use3(string.find)
+local function use4(f) --: is(f, Function({ String, String, Optional(Number), Boolean }, { Optional(Number) }))
+end
+use4(string.find)]] },
+{ "18 assert handed on", "refused", [[
+local function use(f) --: is(f, Function({ Optional(Number), String }, { Number, Rest(String) }))
+end
+use(assert)
+local function use2(f) --: is(f, Function({ Optional(Number), String }, { Number, Rest(Number) }))
+end
+use2(assert)]] },
+{ "18 table.move with other items in its source", "refused", [[
+local a, b = {}, {} --: is(a, List(Number)); is(b, List(OneOf(String, Number)))
+table.move(a, 1, 2, 3, b)]] },
+{ "18 the control of pairs is never nil in the loop", "refused", [[
+local f, state, first = pairs({ a = 1 })
+local k = f(state, first)
+if k then k = k:upper() end
+local x = f(state, "a")
+return first:upper()]] },
+{ "18 a parameter used by type", "refused", [[
+local function f(a)
+	if type(a) == "string" then return a:upper() end
+	if type(a) == "table" then return a.name end
+	return a
+end
+return f("a")]] },
+{ "18 a parameter that is a string, a list or a call", "refused", [[
+local function f(a) return #a end
+local function g(a) for _, x in ipairs(a) do local y = x.name end end
+local function h(a) for k, x in pairs(a) do local y = k.name end end
+local function i(a) return a().name end
+local function j(a) return (a or {}).name end
+return f, g, h, i, j]] },
+{ "18 a parameter for a type of cases", "refused", [[
+--: Song = { kind = "song", name = String, size = Number }
+--: Album = { kind = "album", name = String, songs = List(Song) }
+--: Any = OneOf(Song, Album)
+local function f(a) return a.name end
+local function g(a) return a.nmae end
+local function h(a) return a.name, a.songz end
+return f, g, h]] },
+{ "18 more types than can be shown", "refused", [[
+--: A1 = { name = String }
+--: A2 = { name = String }
+--: A3 = { name = String }
+--: A4 = { name = String }
+--: A5 = { name = String }
+local function f(a) return a.name end
+return f]] },
+{ "18 four types that fit", "refused", [[
+--: A1 = { name = String }
+--: A2 = { name = String }
+--: A3 = { name = String }
+--: A4 = { name = String }
+local function f(a) return a.name end
+return f]] },
+{ "18 a parameter with fields that are set", "refused", [[
+local function f(a) a.name = "b" end
+local function g(a) a.x.y = 1 end
+local function h(a, k) a[k].z = 1 end
+return f, g, h]] },
+{ "18 the last expression of a function uses a parameter", "refused", [[
+return |a| -> a.name]] },
+{ "18 a function with fields handed to one that wants them", "refused", [[
+local function inner(a) return a.name end
+local function outer(b) return inner(b), b end
+return outer]] },
+{ "18 a chain with a key that isn't written there", "refused", [[
+local function f(t, k) --: is(t, Optional(Map(String, Number))); is(k, String)
+	return t?.[k]
+end
+local x = f(nil, "a")
+return x + 1]] },
+{ "18 a captured local and a function that sets it", "passes", [[
+local x = nil
+local function f() return x end
+function x() return 1 end
+return f()]] },
+{ "18 functions and values assigned together", "refused", [[
+local f
+local function h() return f(1) end
+f = 1, function() end
+return h()]] },
+{ "18 a function assigned late, in the same block", "passes", [[
+local f
+local function h() return f() end
+do f = function() return 1 end end
+return h() + 1]] },
+{ "18 a sum assigned to an item before it is a map", "refused", [[
+local t = { a = 1, b = 2 }
+local function f(k) --: is(k, String)
+	t[k] += 1
+end
+local x = t.a + 1
+f("c")
+return t.c + 1]] },
+{ "18 the third result, of a function that gives any number", "refused", [[
+local function go(f)
+	local a = { f() }
+	local b, c, d = f()
+	return b, c, d
+end
+local a, b, c = go(function() return 1, "a", true end)
+return a + 1, b:upper(), c + 1]] },
+{ "18 a function that adds arguments", "refused", [[
+local function with(f, ...) return f(1, ...) end
+return with(function(a, b) return a + b end, 2) + 1, with(function(a, b) return a + b end, "a")]] },
+{ "18 a function that takes results apart", "refused", [[
+local function rest(a, ...) return ... end
+local x = rest(1, 2, "a")
+local y, z = rest(1, 2, "a")
+return x + 1, z:upper(), y:upper()]] },
+{ "18 a class with a table that is given", "refused", [[
+local function make(value)
+	local C = {}
+	C.__index = C
+	function C.new(x) return setmetatable({ x = x, v = value }, C) end
+	return C
+end
+local A = make(1)
+local a = A.new("a")
+a.x = 5
+a.y = 1
+return a.x:upper(), a.v + 1, a.v:upper()]] },
+{ "18 a test in a circle", "refused", [[
+local function f(a, n)
+	if a then return f(a, n - 1) end
+	return n
+end
+return f(nil, 1) + 1, f(true, 1):upper()]] },
+{ "18 one local tested in two ways", "refused", [[
+local function f(a) --: is(a, Optional(OneOf(String, Number, Boolean)))
+	if a and type(a) ~= "boolean" then
+		if type(a) == "number" then return a + 1 end
+		return a:upper()
+	end
+	if a == nil then return 0 end
+	return a + 1
+end
+return f(1)]] },
+{ "18 a list of numbers and a key", "refused", [[
+local list = {}
+for i = 1, 3 do list[i] = i * 2 end
+for i in ipairs(list) do local x = list[i] if x then x = x + 1 end end
+list[1.5] = 1
+list[#list + 1] = "a"
+return list[1]:upper()]] },
+{ "18 a function that may be given nothing", "refused", [[
+local function f(x) --: is(x, Function({ Optional(Number) }, {}))
+	x() x(1) x(nil) x("a")
+end
+f(function() end)
+f(function(a) return a + 1 end)]] },
+{ "18 a function that gives any number, where one is needed", "refused", [[
+local function use(f) --: is(f, Function({}, { Optional(Number) }))
+	return f()
+end
+local function any(...) return ... end
+use(function() return any() end)
+use(any)
+use(function() return any(1, 2) end)
+use(function() return (any(1, 2)) end)]] },
+{ "18 two instances in a loop", "refused", [[
+local C = {}
+C.__index = C
+function C.new(n) return setmetatable({ n = n, next = nil }, C) end
+local last
+for i = 1, 3 do
+	local c = C.new(i)
+	c.next = last
+	last = c
+end
+if last then return last.next.n end]] },
+{ "18 a table made again and again that gets a field", "refused", [[
+local function make(a)
+	local t = {}
+	t.a = a
+	t.f = function() return t.a, t.b end
+	t.b = a
+	return t
+end
+local t, s = make(1), make("a")
+return t.a + 1, s.b:upper(), s.b + 1]] },
+{ "18 a field set in a function, before the literal has it", "refused", [[
+local M = {}
+local function set() M.x = 1 end
+M.x = nil
+set()
+return M.x + 1]] },
+{ "18 fields of a table that is a list as well", "refused", [[
+local t = { "a", "b", n = 2 }
+t[3] = "c"
+t.n = t.n + 1
+for i, x in ipairs(t) do local y = x:upper() end
+for k, x in pairs(t) do local y = x:upper() end]] },
+{ "18 a record that becomes a list", "refused", [[
+local t = { n = 0 }
+t[1] = "a"
+t[2] = 5
+for i, x in ipairs(t) do local y = x:upper() end
+return t[1]:upper(), t.n + 1]] },
+{ "18 an instance that becomes a list of two kinds", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ n = 0 }, C) end
+function C:add(x, i) self[i] = x end
+local c = C.new()
+c:add("a", 1)
+c:add(1, 2)
+c[3] = "b"
+c.n = 1
+local x = c[1]
+return x and x:upper()]] },
+{ "18 a class with a list in it", "passes", [[
+local C = { "a" }
+C.__index = C
+function C.new() return setmetatable({ n = 0 }, C) end
+return C.new()[1]:upper()]] },
+{ "18 a declared list with names", "refused", [[
+--: Row = { Number, String }
+local r = { 1, "a" } --: is(r, Row)
+r[1] = 2
+r[2] = 3
+r[3] = 1
+local i = 1
+return r[i], r.x]] },
+{ "18 a literal with a tag that changes", "refused", [[
+local t = { kind = "a" }
+t.kind = "b"
+if t.kind == "a" then t.kind = "c" end
+local s = { kind = "a" }
+if s.kind == "a" then local x = 1 end
+s.kind = "b"]] },
+{ "18 tags and a field set to the same", "refused", [[
+--: B = { kind = "b", x = Number }
+--: C = { kind = "c", y = Number }
+--: A = OneOf(B, C)
+local t = { kind = "b", x = 1 } --: is(t, B)
+local a = t --: is(a, A)
+t.kind = "b"
+if a.kind == "b" then return a.x + 1, a.y else return a.y + 1 end]] },
+{ "18 a function defined in a table and called with a colon", "refused", [[
+local M = {}
+function M.f(self, a) return a end
+function M:g(a) return self.f(self, a) end
+return M:f(1) + 1, M:g("a"):upper(), M:g("a") + 1]] },
+{ "18 a stated table with fields before it", "refused", [[
+--: Song = { name = String, go = Optional(Function({}, { Number })), list = List(Number) }
+local s = { list = {} }
+s.name = "a"
+s.go = function() return 1 end
+--: is(s, Song)
+s.name = nil
+s.go = nil
+s.go = function() return "a" end]] },
+{ "18 a map that is stated", "refused", [[
+--: Songs = { all = Map(String, Number) }
+local function f(k) --: is(k, String)
+	local t = {}
+	t[k] = 1
+	--: is(t, Map(String, Number))
+	local s = { all = t } --: is(s, Songs)
+	local u = {}
+	u[k] = "a"
+	local v = { all = u } --: is(v, Songs)
+	return s
+end
+return f("a")]] },
+{ "18 a map where a record belongs", "refused", [[
+--: Song = { name = String }
+local function f(k) --: is(k, String)
+	local t = {}
+	t[k] = "a"
+	--: is(t, Song)
+	return t
+end
+return f("a")]] },
+{ "18 a list with a computed item where a tuple belongs", "refused", [[
+--: Pair = { Number, Number }
+local t = { 1, 2 }
+local x = t[1]
+for i = 1, 2 do x = t[i] end
+local p = t --: is(p, Pair)]] },
+{ "18 a library as a value", "refused", [[
+local s, m = string, math
+return s.upper("a"), m.floor(1.5):upper()]] },
+{ "18 fields of a library, set and declared", "refused", [[
+--: Math = { pi = Number }
+local m = math --: is(m, Math)
+return m.pi]] },
+{ "18 a function called before it is a method", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ n = 1 }, C) end
+function C:inc(by) self.n = self.n + by return self end
+local c = C.new()
+c:inc(1):inc(2)
+c:inc()
+c:inc("a")
+C.inc(c, 1)
+C.inc(1)
+c.inc(1)]] },
+{ "18 a method that needs its argument, through a type", "refused", [[
+local C = {}
+C.__index = C
+--: Shown = { show = Method({ Number }, { String }) }
+function C.new() return setmetatable({ n = 1 }, C) end
+function C:show(by) return tostring(self.n + by) end
+--: extends(C, Shown)
+local function f(s) --: is(s, Shown)
+	s:show(1):upper()
+	s:show()
+	s:show("a")
+	return s:show(1) + 1
+end
+f(C.new())]] },
+{ "18 a field and a method read together", "refused", [[
+local function all(list) --: is(list, List({ name = String }))
+	for _, one in ipairs(list) do local x = one.name:upper() + one.size end
+end
+all({ { name = "a" } })
+all({ { name = 1 } })]] },
+{ "18 a long list as an example", "refused", [[
+local function f(x) --: is(x, String)
+end
+f({ "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" })
+f({
+	1,
+})]] },
+{ "18 which value gave a local its type", "refused", [[
+local x = 1
+if #"a" > 0 then x = "a" elseif #"b" > 1 then x = {} end
+return x + 1]] },
+{ "18 a table from another branch", "refused", [[
+local t = { a = 1 }
+if #"a" > 0 then t = { a = "a" } t.b = 1 else t.b = 2 end
+return t.a + 1, t.b + 1]] },
+{ "18 further results of a wrong type", "refused", [[
+local function f() --: is_function(f, {}, { Number, String })
+	if #"a" > 1 then return 1 end
+	if #"a" > 2 then return 1, "a", 2 end
+	return "a", 1
+end
+return f]] },
+{ "19 a list of all results, with a wrong second one", "refused", [[
+local function go(f) return { f() } end
+local l = go(function() return 1, "a" end)
+local x = l[2]
+if x then return x + 1 end]] },
+{ "19 a list item that one branch sets and uses", "passes", [[
+local function use(l) --: is(l, List(String))
+	return #l
+end
+local t = {}
+if #"a" > 0 then t[1] = "a" use(t) end
+return use(t)]] },
+{ "19 a map item that one branch sets and uses", "passes", [[
+local function use(l) --: is(l, Map(String, Number))
+	return l.a
+end
+local t = {}
+if #"a" > 0 then t.a = 1 use(t) end
+return use(t)]] },
+{ "19 a list item that one branch sets, read after it", "refused", [[
+local function use(l) --: is(l, List(String))
+	return #l
+end
+local t = {}
+if #"a" > 1 then t[1] = "a" use(t) end
+use(t)
+return t[1]:upper()]] },
+{ "19 a field written to what a function made", "refused", [[
+local function make()
+	local t = { v = 1 }
+	t.f = function() return t.v + 1 end
+	return t
+end
+local t = make()
+t.v = "a"
+t.f()]] },
+{ "19 a method defined after a field of an instance", "refused", [[
+local function make(value)
+	local C = {}
+	C.__index = C
+	function C.new() return setmetatable({ x = value }, C) end
+	return C
+end
+local A = make(1)
+local a, b = A.new(), A.new()
+a.z = 1
+function A.z() end
+if b.z then return b.z + 1 end]] },
+{ "19 a method defined after a field of an instance, in one function", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ x = 1 }, C) end
+local a, b = C.new(), C.new()
+a.z = 1
+function C.z() end
+if b.z then return b.z + 1 end]] },
+{ "19 a function with one parameter for any number", "refused", [[
+local function go(f) --: is(f, Function({ Rest(Number) }, {}))
+	f(1, 2)
+end
+go(function(a) if a then local x = a + 1 end end)
+go(function(a) local x = a + 1 end)]] },
+{ "19 table.concat through another function", "passes", [[
+local function call(f, t) return f(t) end
+return call(table.concat, { "a" }):upper()]] },
+{ "19 table.concat with arguments from elsewhere", "refused", [[
+local function call(f, ...) return f(...) end
+return call(table.concat, { "a" }, ",")]] },
+{ "19 table.concat with one argument too many", "refused", [[
+local function call(f, t) return f(t, "a", "b") end
+return call(table.concat, { "a" })]] },
+{ "19 table.concat where a caller can add arguments", "refused", [[
+local function words() return "a", "b" end
+local function go(f) --: is(f, Function({ List(String), Optional(String) }, { String }))
+	return f({}, words())
+end
+return go(table.concat)]] },
+{ "19 two fields that are missing", "refused", [[
+local t = {}
+local l = { t }
+t.b = 1
+t.a = 1
+return l]] },
+{ "19 a tag set to what it is", "passes", [[
+local t = { kind = "a" }
+if t.kind == "a" then local x = 1 end
+t.kind = "a"
+return t]] },
+{ "19 a tag set again, and one that changes", "refused", [[
+local t = { kind = "a" }
+if #"a" > 1 then t.kind = "a" end
+if t.kind == "b" then t() end
+local s = { kind = "a" }
+if #"a" > 1 then s.kind = "b" end
+if s.kind == "b" then s() end]] },
+{ "19 a class that becomes a map after it has instances", "refused", [[
+local C = {}
+C.__index = C
+local c = setmetatable({ x = 1 }, C)
+local function fill(m, k) m[k] = 1 end
+fill(C, "x")]] },
+{ "19 a declared table that another function fills", "refused", [[
+--: Song = { name = String }
+local song = { name = "a" } --: is(song, Song)
+local function fill(m, k) m[k] = 1 end
+fill(song, "name")]] },
+{ "19 a table with a tag that another function fills", "refused", [[
+local t = { kind = "a" }
+if t.kind == "a" then local x = 1 end
+local function fill(m, k) m[k] = "b" end
+fill(t, "kind")]] },
+{ "19 a table with functions that another function fills", "refused", [[
+local M = {}
+function M.f() return 1 end
+local function fill(m, k) m[k] = 1 end
+fill(M, "f")
+return M.f()]] },
+{ "19 a table that another function fills with other values", "refused", [[
+local t = { a = 1 }
+local function get() return t.a end
+local function fill(m, k) m[k] = "x" end
+fill(t, "a")
+return get() + 1]] },
+{ "19 a table that another function fills, read there before", "passes", [[
+local t = { a = 1 }
+local x = { t.a }
+local function fill(m, k, v) m[k] = v end
+fill(t, "b", 2)
+fill(t, "c", "c")
+return t.a]] },
+{ "19 a table with two types stated", "refused", [[
+--: Song = { name = String }
+--: Other = { name = String }
+local a = { name = "a" } --: is(a, Song); is(a, Other)]] },
+{ "19 a table with two types stated, one after the other", "refused", [[
+--: Song = { name = String }
+--: Other = { name = String }
+local a = { name = "a" } --: is(a, Song)
+a.name = "b"
+--: is(a, Other)]] },
+{ "19 a pair that was read with a computed key", "passes", [[
+--: Pair = { Number, Number }
+local t = { 1, 2 }
+local i = #"a"
+local x = t[i]
+--: is(t, Pair)
+return t[1] + 1]] },
+{ "19 a pair that was filled with a computed key", "refused", [[
+--: Pair = { Number, Number }
+local t = {}
+for i = 1, 2 do t[i] = i end
+--: is(t, Pair)
+return t[1] + 1]] },
+{ "19 a capture right behind a set", "refused", [[
+local a, b = ("xy"):match("[x]()%a(.)")
+if a and b then return a + 1, b:upper(), b + 1 end]] },
+{ "19 an assignment through an optional chain", "passes", [[
+local function f(t, k) --: is(t, Optional(Map(String, Number))); is(k, String)
+	t?.[k] = 1
+	t?.a = 1
+end
+return f]] },
+{ "19 a function and a value more", "passes", [[
+local f
+local function h() return f() end
+f = function() return 1 end, 2
+return h() + 1]] },
+{ "19 two locals and one function", "refused", [[
+local f, g
+local function h() return f() + g() end
+f, g = function() return 1 end
+return h()]] },
+{ "19 string.find as a function with two arguments", "refused", [[
+local function use(f) --: is(f, Function({ String, String, Optional(Number), Optional(Boolean) }, { Optional(Number), Optional(Number) }))
+end
+use(string.find)]] },
+{ "19 string.match with a start, as a function", "refused", [[
+local function use(f) --: is(f, Function({ String, String, Optional(Number) }, { Rest(OneOf(String, Number)) }))
+end
+use(string.match)
+local function use2(f) --: is(f, Function({ String, String, Optional(String) }, { Rest(OneOf(String, Number)) }))
+end
+use2(string.match)
+local function use3(f) --: is(f, Function({ String, Number, Optional(Number) }, { Rest(OneOf(String, Number)) }))
+end
+use3(string.match)]] },
+{ "19 a parameter that is one of two things", "refused", [[
+local function f(a)
+	local b = a or { x = 1 }
+	return b.x
+end
+local function g(a, c)
+	local b = c and a or |x| -> { y = x }
+	return b(1).y
+end
+return f, g]] },
+{ "19 what is assigned to something wrong", "refused", [[
+local t = { x = 1 }
+missing.x = t.x
+missing.y.z = nil
+local a = missing.w + 1
+a = "b"
+missing(a, 1 + a)]] },
+{ "19 a value handed to what has an error", "refused", [[
+local function f(g, x) g(x) return x + 1 end
+f(missing, "a")
+f(function() end, 1)
+missing = f(missing, 1)]] },
+{ "19 a key with an ending", "refused", [==[
+local t = { a = 1 }
+return t[1LL], t[2i]]==] },
+{ "19 two inner functions that share a result", "refused", [[
+local function outer(f)
+	local function middle()
+		local function inner() return f() end
+		local a, b = inner()
+		return b
+	end
+	local x = middle() + 1
+	return middle():upper()
+end
+return outer(function() return 1, 2 end)]] },
+{ "19 a function defined again and again in a loop", "refused", [[
+local M = {}
+for _ = 1, 2 do function M.a() return M end end
+return M.a]] },
+{ "19 an item of a number that is known through a local", "passes", [==[
+local list, n = {}, 1
+local function add(x) list[n] = x n = n + 1 end
+add("a")
+local i = n
+local x = list[i - 1]
+return x and x:upper(), list["a"]]==] },
+{ "19 fields set after a table is read with any key", "refused", [[
+local t = { a = 1 }
+local function read(k) --: is(k, String)
+	return t[k]
+end
+t.b = "b"
+local x = read("a")
+if x then return x + 1 end]] },
+{ "20 a name set in a list after it was read", "refused", [[
+local t = { "a" }
+for _, x in ipairs(t) do local y = x:upper() end
+t.n = 1
+return t.n + 1]] },
+{ "20 a name set in a list by a function", "refused", [[
+local t = { "a" }
+local function f() t.n = 1 end
+for _, x in ipairs(t) do local y = x:upper() end
+f()
+for _, x in ipairs(t) do local y = x:upper() end]] },
+{ "20 a name set in a list by a function that gets it", "refused", [[
+local t = { "a" }
+local function f(l) l.n = 1 end
+for _, x in ipairs(t) do local y = x:upper() end
+f(t)]] },
+{ "20 a name set in a map that was read", "refused", [[
+local t = { a = 1 }
+for k, x in pairs(t) do local y = x + 1 end
+t.b = "b"
+for k, x in pairs(t) do local y = x + 1 end]] },
+{ "20 a name set in a map that a branch read", "refused", [[
+local t = { a = 1 }
+if #"a" > 0 then for k, x in pairs(t) do local y = x + 1 end end
+t.b = "b"
+return t.b:upper()]] },
+{ "20 a name set in a loop in what the loop reads", "refused", [[
+local t = { a = 1 }
+for _ = 1, 2 do
+	for k, x in pairs(t) do local y = x + 1 end
+	t.b = "b"
+end]] },
+{ "20 a name set in what a function reads as a map", "refused", [[
+local t = { a = 1 }
+local function read() for k, x in pairs(t) do local y = x + 1 end end
+t.b = "b"
+read()]] },
+{ "20 a method of a library in a variable", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ x = 1 }, C) end
+function C:go() return self.x end
+--: T = { go = Method({}, { Number }) }
+--: extends(C, T)
+local function f(t) --: is(t, T)
+	return t.go
+end
+return f(C.new())]] },
+{ "20 a method in a condition", "refused", [[
+--: T = { go = Method({}, { Number }) }
+local function f(t) --: is(t, T)
+	if t.go then return t:go() + 1 end
+	return t.go == nil
+end
+return f]] },
+{ "20 a method in a loop over a declared table", "refused", [[
+--: T = { go = Method({}, { Number }) }
+local function f(t) --: is(t, T)
+	for k, v in pairs(t) do local x = v + 1 end
+end
+return f]] },
+{ "21 a value in parentheses, changed later in the expression", "refused", [[
+local x = nil
+local function f() x = nil return 1 end
+x = 1
+return (x) + f()]] },
+{ "21 a method of a local that its arguments change", "refused", [[
+local x = "a"
+local function f() x = nil return 1 end
+if #"a" > 0 then return x:sub(f()) end]] },
+{ "21 a list that its key changes", "refused", [[
+local t = { 1 }
+local function f() t = nil return 1 end
+if t then return t[f()] end]] },
+{ "21 a list that its value changes", "refused", [[
+local t = { 1 }
+local function f() t = nil return 1 end
+if t then t[1] = f() end]] },
+{ "21 a key that its value changes", "refused", [[
+local t, k = { a = 1 }, "a"
+local function f() k = nil return 1 end
+if k then t[k] = f() end]] },
+{ "21 a key in a literal that its value changes", "refused", [[
+local k = "a"
+local function f() k = nil return 1 end
+if k then local t = { [k] = f() } end]] },
+{ "21 what both branches say", "passes", [[
+local function f(a, b) --: is(a, Optional(String)); is(b, Optional(String))
+	if not a or not b then return "" end
+	if a and b then return a .. b end
+	return a:upper()
+end
+return f("a", nil)]] },
+{ "21 one of two tests is enough", "refused", [[
+local function f(a, b) --: is(a, Optional(String)); is(b, Optional(String))
+	if a or b then return a:upper() end
+	return ""
+end
+return f("a", nil)]] },
+{ "21 a test that is known, or another", "refused", [[
+local function f(a) --: is(a, Optional(String))
+	if a and true then a = a:upper() end
+	if false or a then a = a:upper() end
+	if a or false then a = a:upper() end
+	if not (not a or false) then a = a:upper() end
+	if true or a then return a:upper() end
+end
+return f("a")]] },
+{ "21 cases of a test with something else", "passes", [[
+--: B = { kind = "b", x = Number }
+--: C = { kind = "c", y = Number }
+--: A = OneOf(B, C)
+local function f(a, z) --: is(a, A); is(z, Boolean)
+	if a.kind == "b" and z then return a.x
+	elseif z and a.kind == "c" then return a.y
+	elseif a.kind == "c" then return a.y
+	end
+end
+local function g(a, z) --: is(a, A); is(z, Boolean)
+	if (a.kind == "b") then return a.x
+	elseif z then return 1 end
+end
+return f, g]] },
+{ "21 a place that one branch loses", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(t, z) --: is(t, T); is(z, Boolean)
+	if t.x then
+		if z then t.x = nil end
+		return t.x + 1
+	end
+end
+local function g(t, z) --: is(t, T); is(z, Boolean)
+	if not t.x then
+		if z then t.x = 1 else t.x = 2 end
+		return t.x + 1
+	end
+end
+local function h(t, z) --: is(t, T); is(z, Boolean)
+	if not t.x then
+		if z then t.x = 1 end
+		return t.x + 1
+	end
+end
+return f, g, h]] },
+{ "21 a place that one branch learns, where the others end", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(t) --: is(t, T)
+	if not t.x then return 0 end
+	return t.x + 1
+end
+local function g(t, z) --: is(t, T); is(z, Boolean)
+	if z then return 0 elseif t.x then local a = 1 end
+	return t.x + 1
+end
+return f, g]] },
+{ "21 a place with a local of a branch", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(l, z) --: is(l, List(T)); is(z, Boolean)
+	if z then
+		local i = 1
+		if l[i] and l[i].x then l[i].x = 5 end
+	else
+		local t = l[1]
+		if t then t.x = 5 end
+	end
+	local i = 1
+	return l[i].x
+end
+return f]] },
+{ "21 what an argument of and loses", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(t) --: is(t, T)
+	local function clear() t.x = nil return true end
+	if t.x and clear() then return t.x + 1 end
+	if t.x and (t.x > 1 or clear()) then return t.x + 1 end
+end
+return f]] },
+{ "21 what an argument of ?? loses", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(t, y) --: is(t, T); is(y, Optional(Number))
+	local function clear() t.x = nil return 1 end
+	if t.x then
+		local z = y ?? clear()
+		return t.x + 1
+	end
+end
+return f]] },
+{ "21 what a part of ?: loses", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(t, y) --: is(t, T); is(y, Boolean)
+	local function clear() t.x = nil return 1 end
+	if t.x then
+		local z = y ? clear() : 1
+		return t.x + 1
+	end
+end
+return f]] },
+{ "21 what the value of a compound assignment loses", "refused", [[
+--: T = { x = Optional(Number), y = Number }
+local function f(t) --: is(t, T)
+	local function clear() t.x = nil return 1 end
+	if t.x then
+		t.y += clear()
+		return t.x + 1
+	end
+end
+local function g(t) --: is(t, T)
+	local function clear() t.x = nil return 1 end
+	if t.x then
+		t.x += clear()
+		return t.x + 1
+	end
+end
+return f, g]] },
+{ "21 ?? with an end on the right", "refused", [[
+local function f(x) --: is(x, Optional(Number))
+	local y = x ?? error("none")
+	return y + 1, y:upper()
+end
+return f(1)]] },
+{ "21 ?? and its right side", "refused", [[
+local function f(x) --: is(x, Optional(Number))
+	return (x ?? "a") + 1
+end
+return f(1)]] },
+{ "21 and with an end on the right", "refused", [[
+local function f(x) --: is(x, Optional(Number))
+	local y = x and error("some")
+	return y + 1
+end
+local function g(x) --: is(x, Optional(Number))
+	local y = x or error("none")
+	return y + 1
+end
+return f(1)]] },
+{ "21 comparing with a text on the left", "refused", [[
+--: B = { kind = "b", x = Number }
+--: C = { kind = "c", y = Number }
+--: A = OneOf(B, C)
+local function f(a, b) --: is(a, A); is(b, Optional(Number))
+	if "b" == a.kind then return a.x end
+	if nil ~= b then return a.y + b end
+	if "number" == type(b) then return b + 1 end
+	return a.x
+end
+return f]] },
+{ "21 type of a number, compared with a number", "refused", [[
+local function f(a) --: is(a, OneOf(Number, String))
+	if type(a) == 1 then return a:upper() end
+	if type(a) == type("a") then return a:upper() end
+end
+return f]] },
+{ "21 a union in a union by a branch", "refused", [[
+local function f(z) --: is(z, Boolean)
+	local a = nil --: is(a, Optional(OneOf(Number, String)))
+	if z then a = 1 end
+	if a then return a + 1 end
+end
+return f]] },
+{ "21 a stated local that gets one of its types", "refused", [[
+local a = 1 --: is(a, OneOf(Number, String))
+local b = a + 1
+a = "a"
+b = a:upper()
+a = 1
+return a:upper()]] },
+{ "21 a stated local that gets nil", "refused", [[
+local a = 1 --: is(a, Optional(Number))
+a = nil
+return a + 1]] },
+{ "21 a stated captured local that gets nil", "refused", [[
+local a = 1 --: is(a, Optional(Number))
+local function f() a = nil end
+a = 2
+local b = a + 1
+f()
+return a + 1]] },
+{ "21 a captured local that isn't set yet", "refused", [[
+local a
+local function f() return a + 1 end
+local function g() a = 1 end
+g()
+return a + f()]] },
+{ "21 assert of a call", "refused", [[
+local function f() return nil, "why" end
+local function g() return 1, "a" end
+local a, b = assert(g())
+local c = assert(f())
+return a + 1, b:upper(), b + 1]] },
+{ "21 assert of a method", "refused", [[
+local a, b = assert(("a"):gsub("a", "b"))
+return a:upper(), b + 1, b:upper()]] },
+{ "21 assert with nothing true", "passes", [[
+local function f(x) --: is(x, Number)
+	if x > 1 then return 1 end
+	assert(false, "none")
+end
+return f(1) + 1]] },
+{ "21 assert of a comparison", "refused", [[
+local function f(x) --: is(x, OneOf(Number, String))
+	assert(type(x) == "number", "none")
+	return x + 1, x:upper()
+end
+return f(1)]] },
+{ "21 attempt of what isn't known to be a function", "refused", [[
+local function f(run, t) --: is(t, { x = Optional(Number) })
+	if t.x then
+		attempt(run)
+		return t.x + 1
+	end
+end
+return f]] },
+{ "21 gsub with a table, a text and a function", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(t, by) --: is(t, T); is(by, Function({ OneOf(String, Number) }, {}))
+	if t.x then
+		local a = ("a"):gsub("a", { a = "b" })
+		local b = ("a"):gsub("a", "b")
+		local c = t.x + 1
+		local d = ("a"):gsub("a", by)
+		return t.x + 1
+	end
+end
+return f]] },
+{ "21 a call with more arguments than can be", "refused", [[
+local function f(a) return a end
+f(1, 2, 3)
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ x = 1 }, C) end
+function C:go(a) return self.x + a end
+C.new():go(1, 2, 3)
+C.new():go()]] },
+{ "21 a table given to a function that wants its fields", "refused", [[
+--: P = { x = Number, go = Function({ Number }, {}) }
+local function f(p) --: is(p, P)
+	p.go(p.x)
+end
+f({ x = 1, go = function(a) local b = a + 1 end })
+f({ x = "a", go = function(a) local b = a:upper() end })]] },
+{ "21 a list of tables in a literal", "refused", [[
+--: P = { x = Number }
+local l = { { x = 1 }, { x = 2 }, { x = "a" } } --: is(l, List(P))
+local m = { a = { x = 1 }, b = { y = 1 } } --: is(m, Map(String, P))]] },
+{ "21 items after a named one in a literal", "refused", [[
+local t = { "a", n = 1, 5, "c" }
+return t[1]:upper(), t[2] + 1, t[3]:upper(), t.n + 1, t[2]:upper()]] },
+{ "21 the last items of a literal are results", "refused", [[
+local function f() return 1, "a" end
+local t = { true, f() }
+return t[2] + 1, t[3]:upper(), t[3] + 1]] },
+{ "21 a list as an instance", "refused", [[
+local C = {}
+C.__index = C
+local a = setmetatable({ 1, 2 }, C)
+local b = setmetatable({ x = 1, __index = 1 }, C)
+local k = "a" .. "b"
+local c = setmetatable({ [k] = 1 }, C)]] },
+{ "21 a class made by another name", "refused", [[
+local C, D = {}, {}
+D.__index = C
+local E = {}
+E.__index = E
+E.__index = E]] },
+{ "21 a class in a function, with a field of its own", "refused", [[
+local function make(x)
+	local C = {}
+	C.__index = C
+	function C.new() return setmetatable({ x = x }, C) end
+	return C.new()
+end
+return make(1).x + 1, make("a").x:upper(), make("a").x + 1]] },
+{ "21 a function given another name in a table", "refused", [[
+local function id(x) return x end
+local M = {}
+M.id = id
+M.same = M.id
+local a = M.id(1) + 1
+local b = M.same("a"):upper()
+return M.same("a") + 1]] },
+{ "21 a function given another name after that is read", "refused", [[
+local M = {}
+local function f() return M.g(1) + 1 end
+M.g = function(x) return x end
+f()
+M.h = M.g
+return M.h("a") + 1]] },
+{ "21 a function with a map in its table", "refused", [[
+local M = {}
+function M.f() return 1 end
+for k, v in pairs(M) do local x = v + 1 end
+function M.g() return 2 end]] },
+{ "21 a function that a table has for any name", "refused", [[
+local M = { a = function() return 1 end }
+local k = "a" .. ""
+local f = M[k]
+M.b = function() return "b" end
+if f then return f() + 1 end]] },
+{ "21 a module that is no name", "refused", [[
+local a = require("bit").band(1, "a")
+local b = require("bit")
+return b.band(1, 2):upper()]] },
+{ "21 a name in a loop that a test leaves", "refused", [[
+local function f(l) --: is(l, List(Number))
+	local last = nil
+	for _, x in ipairs(l) do
+		if x > 1 then last = x break end
+		last = nil
+	end
+	return last + 1
+end
+return f({ 2 })]] },
+{ "21 what a loop loses in the end", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(t) --: is(t, T)
+	while t.x do
+		local a = t.x + 1
+		if a > 1 then break end
+		t.x = nil
+	end
+	return t.x + 1
+end
+local function g(t) --: is(t, T)
+	while not t.x do t.x = 1 end
+	return t.x + 1
+end
+local function h(t) --: is(t, T)
+	repeat t.x = nil until t.x
+	return t.x + 1
+end
+return f, g, h]] },
+{ "21 a loop with a path through a local key", "refused", [[
+--: T = { next = Optional(T), x = Number }
+local function f(l, k) --: is(l, Map(String, T)); is(k, String)
+	if l[k] then
+		for _ = 1, 3 do
+			local a = l[k].x + 1
+			l[k] = l[k].next
+		end
+	end
+end
+local function g(t) --: is(t, T)
+	while t.next do
+		local a = t.next.x
+		t.next = t.next.next
+	end
+	return t.next.x
+end
+return f, g]] },
+{ "21 calls through a chain", "refused", [[
+--: T = { go = Optional(Function({ Number }, { Number, String })), name = String }
+local function f(t) --: is(t, Optional(T))
+	local a, b = t?.go?.(1)
+	local c = t?.name
+	local d = t?.name:upper()
+	if a and b and c and d then return a + 1, b .. c .. d end
+	return a + 1
+end
+return f]] },
+{ "21 a chain with a call at its end", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(t, go) --: is(t, T); is(go, Optional(Function({}, {})))
+	if t.x then
+		go?.()
+		return t.x + 1
+	end
+end
+return f]] },
+{ "21 methods with a literal for an argument", "refused", [[
+--: P = { x = Number }
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ n = 1 }, C) end
+function C:add(p) --: is(p, P)
+	return p.x + self.n
+end
+local function f(c) --: is(c, C)
+	return c:add({ x = 1 }) + c:add({ y = 1 })
+end
+return f(C.new())]] },
+{ "21 a method called on what a function is given, with a literal", "refused", [[
+--: P = { x = Number }
+--: T = { add = Method({ P }, { Number }) }
+local function f(t) --: is(t, Optional(T))
+	local u = t
+	if u then return u:add({ x = 1 }), u:add({ x = "a" }) end
+end
+return f]] },
+{ "21 an unknown type of a module", "refused", { main = [[
+local a = require("a")
+--: local Song = a.Song
+--: local Sing = a.Sing
+local function f(s, t) --: is(s, Song); is(t, a.Song)
+	return s.name:upper() .. t.name
+end
+return f({ name = "a" }, { name = "b" })]], a = [[
+--: Song = { name = String }
+return {}]] } },
+{ "21 a type with the name of a local", "refused", [[
+local Song = 1
+--: is(Song, Number)
+local function f(s) --: is(s, Song)
+	return s
+end
+local function g(List) --: is(List, List(Number)); is(List, List)
+	return List[1]
+end
+return f, g]] },
+{ "21 types for a parameter from another file", "refused", { main = [[
+local a = require("a")
+local function f(s) return s.name, s.size end
+local function g(s) return s.nme end
+local function h(c) return c.count end
+return f, g, h, a]], a = [[
+--: Song = { name = String, size = Number }
+--: Other = OneOf(Song, String)
+local M = { }
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ count = 1 }, C) end
+M.C = C
+return M]] } },
+{ "21 extends with something else", "refused", [[
+--: A = { x = Number }
+--: B = { x = Number, y = Number }
+--: C = OneOf(A, String)
+local t = { x = 1 }
+local n = 1
+--: extends(B, A)
+--: extends(A, B)
+--: extends(C, A)
+--: extends(A, C)
+--: extends(n, A)
+--: extends(A, t)
+--: extends(t, A)
+--: extends(A, A)]] },
+{ "21 extends in steps", "refused", [[
+--: A = { x = Number }
+--: B = { x = Number, y = Number }
+--: C = { x = Number, y = Number, z = Number }
+--: extends(B, A)
+--: extends(C, B)
+local function f(a) --: is(a, A)
+	return a.x
+end
+local c = { x = 1, y = 1, z = 1 } --: is(c, C)
+f(c)
+--: extends(A, C)]] },
+{ "21 a wrong annotation reported once", "refused", [[
+local x = {} --: is(x, Lst(Number))
+x[1] = "a"
+local y = x --: is(y, Foo)
+return y + 1]] },
+{ "21 is on a captured local", "refused", [[
+local x = 1 --: is(x, Optional(Number))
+local function f() x = nil end
+f()
+return x + 1]] },
+{ "21 is on a field", "refused", [[
+local t = { x = nil, f = function() return 1 end }
+t.x = 1 --: is(t.x, Optional(Number))
+local a = t.x
+t.x = nil
+function t.g() return 1 end --: is(t.g, Function({}, { String }))
+return a + 1]] },
+{ "21 an if with all cases that ends in each", "passes", [[
+local function f(x) --: is(x, OneOf(Number, String))
+	if type(x) == "number" then return 1
+	elseif type(x) == "string" then return 2 end
+end
+return f(1) + 1]] },
+{ "21 an if where one case can't be", "passes", [[
+local function f(x) --: is(x, OneOf(Number, String))
+	if type(x) == "number" then return 1
+	elseif type(x) == "string" then return 2
+	else return x:foo() end
+end
+return f(1) + 1]] },
+{ "21 a function that ends always", "passes", [[
+local function fail() error("a") end
+local function f(x) --: is(x, Optional(Number))
+	if not x then fail() end
+	return x + 1
+end
+return f(1)]] },
+{ "21 more wrong things after a dead end", "refused", [[
+local function f(x) --: is(x, Optional(Number))
+	do return 1 end
+	return x + 1
+end
+local function g()
+	while true do end
+	return nil + 1
+end
+return f, g]] },
+{ "22 a parameter with a type that is called with a colon", "refused", [[
+local function f(b) --: is(b, Optional(String))
+	if b then b:b() end
+end
+return f]] },
+{ "22 a parameter with one field in several places", "refused", [[
+return function(t)
+	if t.x then t.x "" end
+	t.kind = t.x
+	t.a = 1
+end]] },
+{ "22 a function by itself", "refused", [[
+function s() end
+function s.a() end
+s = function() end]] },
+{ "22 a long name of a type", "refused", [[
+local x = 1
+--: is(x, (x("left", "right", Number))("left", "right", Number))
+--: is(x, 5)]] },
+{ "22 branches that end and one that doesn't", "refused", [[
+local M = {}
+function M.a()
+	if 0 then elseif function() end then return M end
+end
+return M.a() .. ""]] },
+{ "22 two conditions, one of them never true", "refused", [[
+local function f(a) --: is(a, Optional(Number))
+	if a and nil then return a:upper() end
+	if a and nil or not a then return 0 end
+	return a + 1
+end
+return f(1)]] },
+{ "22 all arguments in a list", "refused", [[
+local function f(...)
+	local l = { ... }
+	local m = { 1, ... }
+	local n = { (...) }
+	return l, m, n
+end
+local l, m, n = f("a", "b")
+return l + 1, m + 1, n + 1]] },
+{ "22 parameters that are used in ways that say what they are", "refused", [[
+local function a(x) return x .. "", x.name end
+local function b(x) return x + 1, x.name end
+local function c(x) return x == "a", x.name end
+local function d(x) if type(x) == "string" then return x.name end return 1 end
+local function e(x) if type(x) == "table" then return x.name end return 1 end
+local function f(x) if x then return x.name end return 1 end
+local function g(x) if x == nil then return 1 end return x.name end
+local function h(x) if x.kind == "a" then return x.name end return 1 end
+return a, b, c, d, e, f, g, h]] },
+{ "22 parameters that others say the type of", "passes", [[
+--: Song = { name = String }
+local function play(song) --: is(song, Song)
+	return song.name
+end
+local function either(x) --: is(x, OneOf(Song, String))
+	return x
+end
+local function a(x) play(x) return x.name end
+local function b(x) either(x) return x.name end
+local function c(x) either(x) if type(x) == "table" then return x.name end end
+local function d(x) either(x) return x.nmae end
+return a, b, c, d]] },
+{ "22 parameters that hold others", "refused", [[
+local function a(x) x[1].name = 1 end
+local function b(x) return x[1] and x[1].name end
+local function c(x, k) return x[k] and x[k].name, k.id end
+local function d(x) for i, y in ipairs(x) do for j, z in ipairs(y) do local n = z.name end end end
+local function e(x) return x()().name end
+local function f(x) return x(1, |y| -> y.name) end
+local function g(x) x.all[1].name = 1 end
+return a, b, c, d, e, f, g]] },
+{ "22 a literal function whose parameter is given a type", "refused", [[
+--: Song = { name = String }
+local songs = {} --: is(songs, List(Song))
+table.sort(songs, |a, b| -> a.name < b.name)
+local function each(list, f)
+	for _, one in ipairs(list) do f(one) end
+end
+each(songs, |s| -> s.name:upper())
+each({ 1 }, |s| -> s.name)
+each({}, |s| -> s.name)]] },
+{ "22 a parameter that is only ever nil", "refused", [[
+local function f(g) return g(nil) end
+return f(|a| -> a.name)]] },
+{ "22 a parameter with fields of a class and its instances", "refused", [[
+--: Row = { size = Number }
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ x = 1, y = 2 }, C) end
+function C:size() return self.x end
+local function a(c) return c:size() + c.x end
+local function b(c) return c:sise() end
+local function c(c) return c.size end
+local function d(c) return c.x, c.zz end
+return a, b, c, d]] },
+{ "22 names that are far from each other", "refused", [[
+--: Song = { name = String, id = Number, seconds = Number }
+local function f(s) --: is(s, Song)
+	return s.nmae, s.naem, s.nam, s.names, s.xame, s.i, s.idd, s.zz, s.secnods, s.sceonds, s.n
+end
+return f]] },
+{ "22 a method of a class that is misspelled", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ x = 1 }, C) end
+function C:size() return self.x end
+local c = C.new()
+return c:sise(), C.neu(), c.y]] },
+{ "22 names of annotations and code", "refused", [[
+local String = 1
+local x = String + 1
+--: is(x, String)
+--: local y = 1
+--: Other = { x = Number }
+local z = Other, y
+--: is(z, Unknown)]] },
+{ "22 names in inner blocks and annotations", "refused", [[
+do
+	--: Song = { name = String }
+	local a = 1
+end
+local s = { name = "a" } --: is(s, Song)
+local function f(p) --: is(p, Number)
+	return a, p
+end
+--: is(p, Number)
+return f]] },
+{ "22 what libraries can't do", "refused", [[
+math.pi = 1
+math.new = 1
+string = 1
+local m = math
+m.pi = 2
+m = 1
+local s = string.uper("a")
+local r = require
+local t = require(s)
+local u = require("nothing")
+os.exit()
+io.write("a")
+print("a")
+local v = string.dump(s)
+return m, v, _G]] },
+{ "22 every way to use a name that isn't there", "refused", [[
+a1.b.c = 1
+a2[a3] = a4
+a5 += 1
+function a6.b() end
+function a7() end
+local x = { a8, [a9] = 1, y = b1 }
+for i = b2, b3, b4 do b5() end
+for _ in b6 do end
+if b7 then elseif b8 then else b9() end
+while c1 do end
+repeat local c2 = 1 until c3 and c2
+return -c4, c5 ? c6 : c7, function(c8) return c8, c9 end, d1:go(d2), d3?.x, (d4)]] },
+{ "22 a misspelled method, and one that some instances have", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ x = 1 }, C) end
+function C.other() return setmetatable({ x = 1, go = function(self) end }, C) end
+function C:size() return self:sizz() end
+local c = C.new()
+c:sise()
+c:go()
+c:x()]] },
+{ "23 an inner block's function in a circle", "refused", [[
+local M = {}
+function M.a() return M.b end
+do function M.b() return M.a() end end
+M.b():upper()]] },
+{ "23 circles through two inner blocks", "refused", [[
+local M = {}
+function M.a(x) if #"a" > 1 then return M.b(x) end return x end
+do
+	function M.b(x) return M.c(x) end
+	do function M.c(x) return M.a(x) end end
+end
+return M.a(1) + 1, M.c("a"):upper()]] },
+{ "23 removing from what isn't a list", "refused", [[
+--: Pair = { Number, Number }
+local p = { 1, 2 } --: is(p, Pair)
+table.remove(p)
+local t = { 1, 2 }
+table.remove(t)
+return t[1] + 1]] },
+{ "23 a field set by a function that isn't called", "refused", [[
+local t = {}
+if #"a" > 1 then t.x = 1 end
+local function f() t.x = 2 end
+return t.x + 1]] },
+{ "23 a class's own value, set in an instance", "refused", [[
+local C = {}
+C.__index = C
+C.count = 0
+function C.new() return setmetatable({ x = 1 }, C) end
+local c = C.new()
+c.count = 5
+C.count = 1
+c.count = "a"]] },
+{ "23 a text that a type makes any text", "refused", [[
+--: Rec = { kind = String }
+local t = { kind = "a" } --: is(t, Rec)
+if t.kind == "b" then t() end
+local s = {}
+s.kind = "a"
+--: is(s, Rec)
+if s.kind == "b" then s() end]] },
+{ "23 a type given after a function took the table", "passes", [[
+--: A = { x = Number }
+--: B = { x = Number, y = Number }
+--: extends(B, A)
+local function f(a) --: is(a, A)
+	return a.x
+end
+local t = {}
+t.x = 1
+t.y = 2
+local function g() return t end
+--: is(t, B)
+return f(g()), f(t)]] },
+{ "23 a table around a parameter isn't generic", "refused", [[
+local function outer(x)
+	local t = { v = x, l = { x } }
+	local function get() return t.v end
+	local function first() return t.l[1] end
+	local a, b = get() + 1, first()
+	return get():upper(), b
+end
+return outer(1)]] },
+{ "23 an instance around a parameter isn't generic", "refused", [[
+local function outer(x)
+	local C = {}
+	C.__index = C
+	function C.new() return setmetatable({ v = x }, C) end
+	local c = C.new()
+	local function get() return c.v end
+	local a = get() + 1
+	return get():upper()
+end
+return outer(1)]] },
+{ "23 a function around a parameter isn't generic", "refused", [[
+local function outer(x)
+	local function get(y) return x, y end
+	local M = { get = get }
+	local a = M.get(1) + 1
+	local b, c = M.get("a")
+	return b + c:len(), b:upper()
+end
+return outer]] },
+{ "23 a field set after the table, in a generic function", "refused", [[
+local function make(x)
+	local t = {}
+	t.v = x
+	return t
+end
+local a, b = make(1), make("a")
+return a.v + 1, b.v:upper(), b.v + 1]] },
+{ "23 a captured table with a field that is set later", "refused", [[
+local function make(x)
+	local t = {}
+	t.v = x
+	local function get() return t.v end
+	return get
+end
+return make(1)() + 1, make("a")():upper(), make("a")() + 1]] },
+{ "23 table.concat with all of its arguments through another", "passes", [[
+local function call(f, a, b) return f(a, b) end
+return call(table.concat, { "a" }, ","):upper()]] },
+{ "23 a function read a field before another fills the table", "refused", [[
+local t = { a = 1 }
+local function get() return t.a end
+local function fill(m, k) m[k] = "x" end
+local before = get() + 1
+fill(t, "a")
+return get() + before]] },
+{ "23 a map literal for a type", "refused", [[
+--: Song = { name = String }
+local function f(s) --: is(s, Song)
+	return s.name:upper()
+end
+local k = "na" .. "me"
+f({ [k] = 1 })
+local s = { [k] = 1 } --: is(s, Song)]] },
+{ "23 calling what is no constructor", "refused", [[
+--: Song = { name = String }
+--: A = { x = Song(Number) }
+--: B = { x = foo(Number) }
+local n = 1
+--: C = { x = n(Number) }
+--: D = { x = List }]] },
+{ "23 functions written wrongly in types", "refused", [[
+--: A = { f = Function(Number, { String }) }
+--: B = { f = Function({}, Number) }
+--: C = { f = Function({ a = Number }, {}) }
+--: D = { f = Function({ Rest(Number), String }, {}) }
+--: E = { f = Function({}) }
+local function f() end
+--: is_function(f, Number, {})
+--: is_function(f, {}, { x = Number })]] },
+{ "23 string.find as a function that always finds", "refused", [[
+local function use(f) --: is(f, Function({ String, String, Optional(Number), Optional(Boolean) }, { Number, Optional(Number), Rest(OneOf(String, Number)) }))
+end
+use(string.find)
+local function use2(f) --: is(f, Function({ String, String, Optional(Number), Optional(Boolean) }, { Optional(Number), Number, Rest(OneOf(String, Number)) }))
+end
+use2(string.find)]] },
+{ "23 string.find as a function with a capture", "refused", [[
+local function use(f) --: is(f, Function({ String, String, Optional(Number), Optional(Boolean) }, { Optional(Number), Optional(Number), OneOf(String, Number) }))
+end
+use(string.find)]] },
+{ "23 what is used as two declared types", "refused", [[
+--: A = { x = Number }
+--: B = { x = Number, y = Number }
+--: extends(B, A)
+local function a(t) --: is(t, A)
+end
+local function b(t) --: is(t, B)
+end
+local function both(t) a(t) b(t) return t.x end
+local function both2(t) b(t) a(t) return t.y end
+both({ x = 1, y = 2 })
+both2({ x = 1, y = 2 })
+both({ x = 1 })]] },
+{ "23 a number where text or a table belongs", "refused", [==[
+local function f(x) return #x end
+f(1) f("a") f({}) f(nil) f(true)
+local s = "a"
+local t = s.x
+s.x = 1
+local u = s[1]]==] },
+{ "23 a boolean, nil and any value in tests", "refused", [[
+local function f(a, b, c) --: is(a, Boolean); is(b, Optional(Boolean))
+	if a == true then return 1 end
+	if b then return b end
+	if b == nil then return a end
+	return not c
+end
+local x = f(true, nil, 1)
+if x then return x + 1 end]] },
+{ "23 a declared type compared with a list", "refused", [[
+--: Song = { name = String }
+local song = { name = "a" } --: is(song, Song)
+local function f(l) --: is(l, List(String))
+end
+f(song)
+for _, x in ipairs(song) do end
+local n = #song]] },
+{ "23 a circle of declared types", "refused", [[
+--: A = A
+--: B = OneOf(B, String)
+--: C = OneOf(D, String)
+--: D = OneOf(C, Number)
+--: E = List(E)]] },
+{ "23 deep types in a message", "refused", [[
+local x = { { { { 1 } } } } --: is(x, List(List(List(List(Number)))))
+return x + 1, { x } + 1, |a| -> a + x]] },
+{ "24 a branch assigns a local and asserts it", "refused", [[
+local function f(z) --: is(z, Boolean)
+	local x = 1
+	if z then
+		x = "a"
+		assert(x)
+	end
+	return x + 1
+end
+return f(true)]] },
+{ "24 a branch assigns a field and asserts it", "refused", [[
+--: T = { x = Optional(OneOf(Number, String)) }
+local function f(t, z) --: is(t, T); is(z, Boolean)
+	t.x = 1
+	if z then
+		t.x = "a"
+		assert(t.x)
+	end
+	return t.x + 1
+end
+return f({}, true)]] },
+{ "24 a generic function of a table, by another name", "refused", [[
+local M = {}
+function M.id(x) return x end
+local f = M.id
+return f(1) + 1, f("a"):upper(), f("a") + 1]] },
+{ "24 a captured local set by a function that isn't called", "refused", [[
+local x
+local function f() x = 1 end
+return x + 1]] },
+{ "24 a captured local set by one that is called", "refused", [[
+local x
+local function f() x = 1 end
+f()
+return x + 1]] },
+{ "24 the names of functions in a circle", "refused", [[
+local M = {}
+function M.f()
+	for k in pairs(M) do return k + 1 end
+end
+M.f()]] },
+{ "24 another name for a function in a circle", "refused", [[
+local M = {}
+function M.f(x)
+	for _, g in pairs(M) do return g(x) + 1 end
+end
+M.g = function(x) return x end
+M.h = M.g
+local id = function(x) return "a" end
+M.i = id
+M.f(1)]] },
+{ "24 no arguments to pass on", "refused", [[
+local function f(...) return tostring(...) end
+f(1)
+f()]] },
+{ "24 further arguments for table.concat", "refused", [[
+local function f(...) return table.concat({ "a" }, ...) end
+return f(",", "a")]] },
+{ "24 setmetatable with one argument more", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ x = 1 }, C, 1) end
+function C.other() return setmetatable({ x = 1 }) end
+return C.new()]] },
+{ "24 a field of an instance with the name of a method", "refused", [[
+local C = {}
+C.__index = C
+function C.go() end
+function C.new() return setmetatable({ go = 1 }, C) end
+return C.new().go + 1]] },
+{ "24 instances of a class with any value", "refused", [[
+local C = {}
+C.__index = C
+function C.new(x) return setmetatable({ x = x }, C) end
+local a, b = C.new(1), C.new("a")
+return b.x + 1]] },
+{ "24 instances of a class with any value in two fields", "refused", [[
+local C = {}
+C.__index = C
+function C.new(x, y)
+	local self = setmetatable({ x = x }, C)
+	self.y = y
+	return self
+end
+local a, b = C.new(1, "a"), C.new("a", 1)
+return a.x + 1, a.y:upper()]] },
+{ "24 a format that doesn't exist", "refused", [[
+return ("%y"):format(1), ("%d %"):format(1), ("%5"):format(1), string.format("%123d", 1), ("%%"):format()]] },
+{ "24 a list set while a field of the instance is known", "passes", [[
+--: T = { x = Optional(Number), list = List(Number) }
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ next = nil, list = {}, x = 1 }, C) end
+function C:go(i, t) --: is(i, Number); is(t, T)
+	if self.next and t.x then
+		self.list[i] = 1
+		t.list[i] = 1
+		return self.next.x + t.x
+	end
+	self.next = C.new()
+	return 0
+end
+return C.new():go(1, { list = {} })]] },
+{ "24 an item that the round before took away", "refused", [[
+--: T = { x = Number }
+local function f(l, k) --: is(l, Map(String, T)); is(k, String)
+	if l[k] then
+		for _ = 1, 2 do
+			local a = l[k].x + 1
+			l["b"] = nil
+		end
+	end
+end
+return f({ b = { x = 1 } }, "b")]] },
+{ "24 a loop without an end that returns", "passes", [[
+local function f()
+	while true do return 1 end
+end
+local function g()
+	repeat return 1 until false
+end
+return f() + 1, g() + 1]] },
+{ "24 a function field set to another function", "refused", [[
+local M = { a = nil }
+function M.f() return 1 end
+M.a = M.f
+M.a = M.f
+return M.f() + 1, M.a() + 1]] },
+{ "24 three cases, the second of which returns", "refused", [[
+--: B = { kind = "b", x = Number }
+--: C = { kind = "c", y = Number }
+--: D = { kind = "d", z = Number }
+--: A = OneOf(B, C, D)
+local function f(a) --: is(a, A)
+	local x = 0
+	if a.kind == "b" then x = 1
+	elseif a.kind == "c" then return 1 end
+	return x
+end
+local function g(a) --: is(a, A)
+	if a.kind == "b" then return 1
+	elseif a.kind == "c" then return 1 end
+	return a.z
+end
+return f, g]] },
+{ "24 fields of a parameter whose type is misspelled", "refused", { main = [[
+local a = require("a")
+--: Song = { name = String }
+local function f(s) --: is(s, Sonk)
+	return s.name
+end
+local function g(s) --: is(s, a.Sonk)
+	return s.name
+end
+local function h(s) --: is(s, List(5))
+	return s[1].name
+end
+local function i(s) --: is(s, a.Song)
+	return s.name
+end
+return f, g, h, i]], a = [[
+--: Song = { name = String }
+return {}]] } },
+{ "24 a module that only annotations need", "refused", { main = [[
+--: local a = require("a")
+--: local b = require("nothing")
+local function f(s) --: is(s, a.Song)
+	return s.name + 1
+end
+return f]], a = [[
+--: Song = { name = String }
+return {}]] } },
+{ "24 types that aren't declared rightly", "refused", [[
+--: Song = 5
+--: a.b = { x = Number }
+--: a, b = {}, {}
+--: Song = String
+local x = 1
+--: x = { y = Number }
+--: if x then end
+--: is(x)
+--: extends(x)
+--: is_function(x, {})
+--: foo(x)]] },
+{ "24 assigning inside of a library", "refused", [[
+string.x.y = 1
+string.format.y = 1
+local s = string
+s.x.y = 1
+s.upper = nil]] },
+{ "24 a number and a text as keys at once", "refused", [[
+local t = { ["1"] = "a", [1] = 1 }
+return t[1] + 1, t["1"]:upper(), t["1"] + 1]] },
+{ "24 a table in a loop that a branch makes a class", "refused", [[
+local C = {}
+if #"a" > 0 then C.__index = C end
+function C.new() return setmetatable({}, C) end]] },
+{ "24 a condition with something that always ends", "passes", [[
+local function f(x) --: is(x, Optional(Number))
+	if x or error("a") then return x + 1 end
+end
+local function g(x) --: is(x, Optional(Number))
+	local y = (x and 1) or (not x and error("a")) or 2
+	return y + 1
+end
+return f(1), g(1)]] },
+{ "24 a list in what a function returns or nil", "refused", [[
+--: P = { x = Number }
+local function f() --: is_function(f, {}, { Optional(List(P)) })
+	if #"a" > 1 then return nil end
+	return { { x = 1 }, { x = "a" } }
+end
+local g = nil --: is(g, Optional(Function({ P }, { P })))
+g = function(p) return { x = p.x, y = 1 } end
+return f, g]] },
+{ "25 widths and precisions of formats", "refused", [[
+local a = ("%5d %-5.2f %05.1f %.3s %0000005d %99d %.99f"):format(1, 1, 1, "a", 1, 1, 1)
+local b = ("%123d"):format(1)
+local c = ("%5.123f"):format(1)
+local d = ("%0123d"):format(1)
+local e = ("%5%"):format(1)
+local f = ("%1.2.3d"):format(1)]] },
+{ "26 a field assigned twice in one branch", "refused", [[
+local t = {}
+if "" == 2 then
+	t.x = 1
+	t.x = 1
+end
+return t.x + 1]] },
+{ "26 a captured local that a loop assigns", "refused", [[
+local x = ""
+local function f() return x:upper() end
+for _ = 1, 2 do x = nil end
+return f()]] },
+{ "26 a parameter that may be of a type, stated in a loop", "passes", [[
+--: T = {}
+local function f(t)
+	for _ = 1, 2 do --: is(t, Optional(T))
+	end
+	if t then t:add({}) end
+end
+return f]] },
+{ "26 a field that is set twice in a parameter", "refused", [[
+return function(x) x.name = nil x.name = nil end]] },
+{ "26 a type that is called in itself", "refused", [[
+--: Node = { next = Node() }
+--: Album = { next = (Album)() }
+local a = {}
+for _ = 1, 2 do --: is(a, Album)
+end
+a.next = a]] },
+{ "26 a method handed to a type that isn't there", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({}, C) end
+function C:go(b) --: is(b, Optional(String))
+end
+local function use(t, f) --: is(t, Two)
+	t:go(f)
+end
+use(C.new(), function() end)]] },
+{ "26 a wrong word among the cases", "refused", [[
+local function f(x) --: is(x, OneOf(is, String))
+	if type(x) == "string" then local y = x:upper() end
+end
+return f]] },
+{ "26 a field that no case has, compared with a text", "refused", [[
+--: Box = {}
+local function f(box) --: is(box, Box)
+	if box.kind == "" then return 1 end
+end
+return f]] },
+{ "26 a table with a wrong part for a type that isn't there", "refused", [[
+local function eval(e) --: is(e, Expr)
+	return e.v + 1
+end
+eval({ t {} })]] },
+{ "26 a local that may be nil, called twice", "refused", [[
+local f = nil
+if {} == 2 then f = function() end end
+f()
+f()]] },
+{ "26 cases, one of which isn't there", "refused", [[
+--: C = { type = "c" }
+local function f(e) --: is(e, OneOf(A, C))
+	if e.type == "a" then return 1 elseif nil == "" then return 2 end
+end
+return f]] },
+{ "26 functions for a function without parameters", "refused", [[
+local function f() end
+f(1, 2, function(...) return ... end)
+f({}, |x| -> x.y)]] },
+{ "26 table.concat of what isn't there", "refused", [[
+table.concat(missing())
+table.concat({ "a" }, missing())]] },
+{ "26 calls without arguments", "refused", [[
+tostring()
+assert()
+type()
+table.insert({})
+tonumber()]] },
+{ "26 setmetatable as a metamethod", "refused", [[
+local Node = {}
+Node.__index = setmetatable({})]] },
+{ "26 words of annotations with parentheses", "refused", [[
+local function f() end
+--: is_function(f, { String() }, { (Number), Number })
+--: is_function(f, { String }, { Function({}, (OneOf)) })
+local a --: is(a, a)
+--: Event = is()
+local function g(event) --: is(event, Event)
+	return event.kind
+end
+--: song.album = nil
+return g]] },
+{ "27 assert as a value with more texts", "passes", [[
+local check = assert
+local a = check(1, "a", "b") + 1
+return check(1, "a", 2)]] },
+{ "27 a class that a function makes, with a field set later", "refused", [[
+local function class()
+	local C = {}
+	C.__index = C
+	function C.new() return setmetatable({}, C) end
+	return C
+end
+local function outer()
+	local C = class()
+	local c = C.new()
+	local function set(v) c.y = v end
+	local function get() return c.y end
+	set(1)
+	local x = get()
+	if x then return x:upper() end
+end
+return outer()]] },
+{ "27 an item that a branch sets, in a loop over the list", "refused", [[
+local t = {}
+if #"a" > 0 then t[1] = "a" end
+for _, x in ipairs(t) do local y = x + 1 end]] },
+{ "27 an item that a branch sets, in a loop over the map", "refused", [[
+local t = { b = 1 }
+if #"a" > 0 then t[1] = "a" end
+for k, x in pairs(t) do local y = x + 1 end
+return t.b + 1]] },
+{ "27 the first of no arguments", "refused", [[
+local function f(...)
+	local n = (...)
+	return n + 1
+end
+return f()]] },
+{ "27 the first of some arguments", "refused", [[
+local function f(...) --: is_function(f, { Rest(Number) }, { Number })
+	local n, m = ...
+	return (...) + 1
+end
+return f(1)]] },
+{ "27 an item of one kind that a loop changes to another", "refused", [[
+local function f(l, k) --: is(l, Map(String, OneOf(Number, String))); is(k, String)
+	if type(l[k]) == "number" then
+		for _ = 1, 2 do
+			local a = l[k] + 1
+			l["b"] = "a"
+		end
+	end
+end
+return f({ b = 1 }, "b")]] },
+{ "27 a field of a field that a loop changes", "refused", [[
+--: B = { b = Optional(Number) }
+--: T = { a = Optional(B) }
+local function f(t) --: is(t, T)
+	if t.a and t.a.b then
+		for _ = 1, 2 do
+			local x = t.a.b + 1
+			t.a = { b = nil }
+		end
+	end
+end
+local function g(t) --: is(t, T)
+	if t.a and t.a.b then
+		for _ = 1, 2 do
+			local x = t.a.b + 1
+			t.a.b = nil
+		end
+	end
+end
+return f, g]] },
+{ "27 a parameter kept in a function outside", "refused", [[
+local kept = nil
+local function put(v) kept = function() return v end end
+put(1)
+if kept then kept():upper() end]] },
+{ "27 a parameter kept in a list outside", "refused", [[
+local kept = nil
+local function put(v) kept = { v } end
+put(1)
+if kept and kept[1] then kept[1]:upper() end]] },
+{ "27 a parameter kept in a field outside", "refused", [[
+local kept = { f = nil, l = {} }
+local function put(v)
+	kept.f = |x| -> v
+	kept.l[1] = { v = v }
+end
+put(1)
+if kept.f then kept.f(1):upper() end
+if kept.l[1] then kept.l[1].v:upper() end]] },
+{ "27 a loop until a local is there", "passes", [[
+local function f(next_one) --: is(next_one, Function({}, { Optional(Number) }))
+	local x = nil
+	repeat x = next_one() until x
+	local y = nil
+	while not y do y = next_one() end
+	return x + y
+end
+return f(|| -> 1)]] },
+{ "27 a loop that goes on while a local isn't there", "passes", [[
+local function f(next_one) --: is(next_one, Function({}, { Optional(Number) }))
+	local x = 1
+	repeat
+		local y = x + 1
+		x = next_one()
+	until not x
+	return x
+end
+return f(|| -> nil)]] },
+{ "28 a unary minus, 'not' and a length of wrong values", "refused", [[
+local function f(s) --: is(s, String)
+	local a = -{}
+	local b = not s.nome
+	return a, b
+end
+return f]] },
+{ "28 minus as a statement's part, of a boolean", "refused", [[
+local x = -true
+local y = -nil
+return x, y]] },
+{ "28 the parts of a 'for'", "refused", [[
+for i = "a", 2 do end
+for i = 1, {} do end
+for i = 1, 2, true do end
+for i = nil, 2 do end]] },
+{ "28 a captured local with a first value", "refused", [[
+local x = 1
+local function f() return x:upper() end
+local function g() x = "a" end
+return f, g]] },
+{ "28 a captured compound assignment", "refused", [[
+local x = 1
+local function f() x += 1 return x end
+local y = "a"
+local function g() y += 1 return y end
+return f, g]] },
+{ "28 a captured local that a compound assignment changes to a text", "refused", [[
+local x = 1
+local function show() return x + 1 end
+x ..= "a"
+return show()]] },
+{ "28 a loop with a compound assignment to a text", "refused", [[
+local x = 1
+for _ = 1, 2 do
+	local y = x + 1
+	x ..= "a"
+end]] },
+{ "28 a hand-written iterator with a wrong first control value", "refused", [[
+local function next_one(limit, i)
+	if i < limit then return i + 1 end
+	return nil
+end
+for i in next_one, 3, "a" do local x = i + 1 end]] },
+{ "28 a hand-written iterator without a control value", "refused", [[
+local function next_one(limit, i)
+	if i < limit then return i + 1 end
+	return nil
+end
+for i in next_one, 3 do local x = i + 1 end]] },
+{ "28 a hand-written iterator that gives another kind than it takes", "refused", [[
+local function next_one(limit, i)
+	if i + 0 < limit then return "a" end
+	return nil
+end
+for i in next_one, 3, 0 do local x = i end]] },
+{ "28 a right hand-written iterator", "passes", [[
+local function next_one(limit, i)
+	if i < limit then return i + 1 end
+	return nil
+end
+for i in next_one, 3, 0 do local x = i + 1 end]] },
+{ "28 a wrong list passed on by '...'", "refused", [[
+local function each(f) --: is(f, Function({ Rest(Number) }, {}))
+	f(1, 2)
+end
+each(function(...)
+	local a = ...
+	if a then a:upper() end
+end)]] },
+{ "28 '...' of two functions", "refused", [[
+local function b(...)
+	local x = ...
+	if x then return x:upper() end
+end
+local function a(...) return b(...) end
+return a(1)]] },
+{ "28 '...' of two functions, the second value", "refused", [[
+local function b(x, ...)
+	local y = ...
+	if y then return y:upper() end
+end
+local function a(...) return b("a", ...) end
+return a(1)]] },
+{ "28 '...' of two functions, by select", "refused", [[
+local function b(x, y)
+	return y:upper()
+end
+local function a(...) return b(...) end
+return a("a", 1)]] },
+{ "28 what can't be written in a library", "refused", [[
+string["foo"] = 1
+math.pi = 3
+local function set(t, k) t[k] = 1 end
+set(math, "pi")]] },
+{ "28 writing by any key in a text", "refused", [[
+local s = "a"
+s[1] = "b"
+return s[1] ]] },
+{ "28 writing by any key in a type with fields only", "refused", [[
+--: Song = { name = String }
+local function f(song, key) --: is(song, Song); is(key, String)
+	song[key] = 1
+	return song[key]
+end
+return f]] },
+{ "28 nil and wrong values in a list, by insert", "passes", [[
+local l = { 1 }
+table.insert(l, nil)
+table.insert(l, 1, nil)
+return l[1] ]] },
+{ "28 nil in a list of a type, by insert", "passes", [[
+local function f(l) --: is(l, List(Number))
+	table.insert(l, nil)
+end
+local function g(l) --: is(l, List(Number))
+	table.insert(l, 1, nil)
+end
+return f, g]] },
+{ "28 table.remove of a list with holes", "refused", [[
+local function f(l) --: is(l, Map(String, Number))
+	return table.remove(l)
+end
+return f]] },
+{ "28 the comparison of a sort gets no nil", "passes", [[
+local l = { { n = 1 }, { n = 2 } }
+table.sort(l, |a, b| -> a.n < b.n)
+return l]] },
+{ "28 unpack of a list, then used", "refused", [[
+local a = unpack({ "a" })
+return a:upper()]] },
+{ "28 pcall gives the results of the function, then used", "refused", [[
+local ok, a = pcall(function() return 1 end)
+if ok then return a:upper() end]] },
+{ "28 an item before a use as a list, of another kind", "refused", [[
+local t = {}
+t[1] = "a"
+if #"a" > 1 then t[2] = 1 end
+for _, x in ipairs(t) do local y = x:upper() end]] },
+{ "28 a safe call of a method that isn't there", "refused", [[
+local function f(s) --: is(s, String)
+	return s:shout?()
+end
+return f]] },
+{ "28 a table with functions, a field set in a function defined later", "refused", [[
+local M = {}
+function M.a() return M.n + 1 end
+M.n = "a"
+return M]] },
+{ "28 a map with a name set by a field and a number key", "refused", [[
+local t = {}
+t[1] = 1
+t.a = 2
+for k in pairs(t) do local x = k + 1 end]] },
+{ "28 a branch after an operand that never returns", "refused", [[
+local function f(x) --: is(x, Optional(Number))
+	local y = x or error("no number")
+	return y + 1
+end
+local function g(x) --: is(x, Optional(Number))
+	local y = x and error("a number")
+	return y + 1
+end
+return f, g]] },
+{ "28 break and continue end the block", "passes", [[
+local function f(l) --: is(l, List(Optional(Number)))
+	for i = 1, 3 do
+		local x = l[i]
+		if not x then break end
+		local y = x + 1
+	end
+	for i = 1, 3 do
+		local x = l[i]
+		if not x then continue end
+		local y = x + 1
+	end
+end
+return f]] },
+{ "28 goto", "refused", [[
+do goto done end
+::done::]] },
+{ "29 a method that may be missing, called safely", "refused", [[
+--: T = { go = Optional(Function({ T, Number }, { Number })) }
+local function f(t) --: is(t, T)
+	local x = t:go?.(1)
+	return x + 1
+end
+local function g(t) --: is(t, T)
+	local x = t:go?.("a")
+	if x then return x + 1 end
+end
+return f, g]] },
+{ "29 a local function that another replaces", "refused", [[
+local function f() return 1 end
+local function g() f = nil end
+g()
+return f()]] },
+{ "29 a captured function that is defined again", "refused", [[
+local f = nil
+local function use() return f() end
+function f() return 1 end
+local x = use()
+return x:upper()]] },
+{ "29 a captured local that is a function of another kind later", "refused", [[
+local f = 1
+local function use() if f then return f + 1 end end
+function f() return 1 end
+return use()]] },
+{ "29 annotations in annotations", "refused", [[
+--: A = { a = Number }
+--: B = { b = A }
+local function f(b) --: is(b, B)
+	return b.b.a:upper()
+end
+return f]] },
+{ "29 a captured local only used as a key that is written to", "refused", [[
+local k = "a"
+local t = { a = 1 }
+local function f() t[k] = 2 end
+k = 3
+f()
+for x in pairs(t) do local y = x .. "" end
+return t.a + 1]] },
+{ "29 a list item kept by a compound assignment", "refused", [[
+local t = { n = 1, l = { 1 } }
+t.n += 1
+t.n ..= "a"
+t.l[1] += 1
+return t.n + 1]] },
+{ "29 a path that a closure changes between the test and the use", "refused", [[
+--: T = { a = Optional(Number) }
+local function f(t, l) --: is(t, T); is(l, List(T))
+	if t.a then
+		for _, one in ipairs(l) do one.a = nil end
+		return t.a + 1
+	end
+end
+return f]] },
+{ "29 two tests of the same field in nested loops", "refused", [[
+--: T = { a = Optional(Number), n = Optional(T) }
+local function f(t) --: is(t, T)
+	while t.n do
+		while t.a do
+			local x = t.a + 1
+			t.a = nil
+		end
+		local y = t.a + 1
+		t = t.n
+	end
+end
+return f]] },
+{ "29 a tag told apart in both parts of 'and' and 'or'", "refused", [[
+--: A = { type = "a", a = Number }
+--: B = { type = "b", b = Number }
+--: C = { type = "c" }
+local function f(x, y) --: is(x, OneOf(A, B, C)); is(y, Boolean)
+	if x.type == "a" or x.type == "b" then return 1 end
+	if x.type == "a" and y then return x.a end
+	return x.b
+end
+local function g(x, y) --: is(x, OneOf(A, B, C)); is(y, Boolean)
+	if y and x.type == "a" then return x.a
+	elseif y and x.type == "b" then return x.b end
+	return x.b
+end
+return f, g]] },
+{ "29 a tag told apart by a local that isn't changed", "refused", [[
+--: A = { type = "a", a = Number }
+--: B = { type = "b", b = Number }
+local function f(x) --: is(x, OneOf(A, B))
+	if x.type == "a" then
+		return x.a
+	else
+		x.type = "a"
+		return x.b
+	end
+end
+return f]] },
+{ "29 a map with parts of a wrong kind after a use", "refused", [[
+local t = {}
+local function add(k, v) t[k] = v end
+add("a", 1)
+add(2, "b")
+for k, v in pairs(t) do local x = v + 1 end]] },
+{ "29 a class of a class in a field, set later", "refused", [[
+local A = {}
+A.__index = A
+function A.new() return setmetatable({ n = 1 }, A) end
+function A:get() return self.n end
+local B = {}
+B.__index = B
+function B.new() return setmetatable({ a = A.new() }, B) end
+function B:get() return self.a:get():upper() end
+return B]] },
+{ "29 a method on a class whose instance lacks a field in one place", "refused", [[
+local A = {}
+A.__index = A
+function A.new() return setmetatable({ n = 1 }, A) end
+function A.other() return setmetatable({}, A) end
+function A:get() return self.n + 1 end
+return A.other():get()]] },
+{ "29 the same function used with two kinds of lists", "refused", [[
+local function first(l) return l[1] end
+local a = first({ 1 })
+local b = first({ "a" })
+if a and b then return b:upper(), a:upper() end]] },
+{ "29 a function in a table, used with two kinds", "refused", [[
+local M = {}
+function M.first(l) return l[1] end
+local a = M.first({ 1 })
+local b = M.first({ "a" })
+if a and b then return b:upper(), a:upper() end]] },
+{ "29 a function that keeps what it gets, used with two kinds", "refused", [[
+local kept = {}
+local function keep(x) kept[#kept + 1] = x end
+keep(1)
+keep("a")
+for _, x in ipairs(kept) do local y = x + 1 end]] },
+{ "29 a function that makes a list, used with two kinds", "passes", [[
+local function make(x) local l = {} l[1] = x return l end
+local a = make(1)
+local b = make("a")
+a[1] = "b"
+return b[1] ]] },
+{ "29 a function that makes functions, used with two kinds", "passes", [[
+local function counter(x)
+	local n = x
+	return { get = function() return n end, set = function(v) n = v end }
+end
+local a = counter(1)
+local b = counter("a")
+b.set("b")
+a.set("c")
+return a.get()]] },
+{ "30 writing by a key into what isn't a table", "refused", [[
+local f = function() end
+local k = "a"
+f[k] = 1
+local n = 1
+n[k] = 1
+local s = "a"
+s[k] = 1
+local t = nil
+t[k] = 1
+local b = true
+b[k] = f]] },
+{ "30 writing by a key into what may not be a table", "refused", [[
+local M = {}
+local k = "a"
+if #k > 1 then M = 2 end
+M[k] = 1]] },
+{ "30 writing a wrong value by a key", "refused", [[
+local function f(m, l, o, k) --: is(m, Map(String, Number)); is(l, List(Number)); is(o, Optional(List(Number))); is(k, String)
+	m[k] = "a"
+	l[#l + 1] = "a"
+	l[k] = 1
+	o[1] = 1
+	m[k] = { 1 }
+end
+return f]] },
+{ "30 writing by a key into a parameter that gets another thing", "refused", [[
+local function set(t, k) t[k] = 1 end
+set(1, 2)
+set(nil, 2)
+set({}, nil)]] },
+{ "30 a local for a function, used in a function that a table holds", "refused", [[
+local hook
+local M = { f = function() if hook then hook() end end }
+hook = function() end
+return M]] },
+{ "31 found by a search, 1", "refused", [[
+function v() return self end]] },
+{ "31 found by a search, 2", "refused", [[
+ function f(t) function never() --: is(t, Optional(Map(String, Number))) is()
+ end
+	t.a = 1
+end]] },
+{ "31 found by a search, 3", "refused", [[
+local function get() return function(x) return x.name end end --: is(get, Function({}, { Function({ Song }, { }) }))]] },
+{ "31 found by a search, 4", "refused", [==[
+local list = 1 function never() function add(x) list = x list = 1 end end x = list[ 1]]==] },
+{ "31 found by a search, 5", "refused", [[
+local function name(song) --: is(song, Song)
+	return song.name
+end function f(a) name(a) end]] },
+{ "31 found by a search, 6", "refused", [[
+ function count(t) if t then end
+t[key] = function() end end]] },
+{ "31 found by a search, 7", "refused", [[
+ function use() is(({(( Number)) }))
+end
+string.find()]] },
+{ "31 found by a search, 8", "refused", [[
+for k in (''):gmatch(function(...) return ... end) do return k .. v end]] },
+{ "31 found by a search, 9", "refused", [[
+local M = {}
+attempt(function() function M.a() end end) x = M.a
+function M.y() end]] },
+{ "31 found by a search, 10", "refused", [[
+local kept, hook function make()
+	for _ = 1, 2 do C {}
+ end
+	if hook then hook() end
+end
+hook = function() end]] },
+{ "31 found by a search, 11", "passes", [[
+--: C = { }
+--: A = OneOf(C, C)]] },
+{ "31 found by a search, 12", "refused", [[
+--: A = OneOf( C)]] },
+{ "31 found by a search, 13", "refused", [[
+--: A = { }
+--: B = { }
+local function f(a) --: is(a, A)
+end
+local t = {}
+local function g() return t end
+ --: is(t, B)
+return f(g())()]] },
+{ "31 found by a search, 14", "refused", [[
+local kept = nil
+local function put(v) kept = { v } end
+put(1)
+if kept[1] then kept[1]() end]] },
+{ "31 found by a search, 15", "refused", [[
+ function f(a) --: is(a, Optional(OneOf((((String))), Number, Boolean)))
+	if a and type(a) ~= "boolean" then
+		if type(a) == "number" then return end a:upper()
+	end
+end]] },
+{ "31 found by a search, 16", "refused", [[
+ function f(a) --
+	if a then return a:upper() end
+	return a + 1
+end]] },
+{ "31 found by a search, 17", "refused", [[
+ function f()
+	local text
+	if event "" then
+		text = ""
+	end text:upper()
+end]] },
+{ "31 found by a search, 18", "refused", [[
+ function f( b) --: is(b, Optional(Number))
+	if "" == b.kind then end
+end]] },
+{ "31 found by a search, 19", "refused", [[
+local function go(f) f( words())
+end go(table.concat)]] },
+{ "31 found by a search, 20", "refused", [[
+local M = {}
+for _ = 1, 2 do function M.a()b(M.c()) end end
+function M.b() M.a() end
+function Mc() M.b() end]] },
+{ "31 found by a search, 21", "refused", [[
+local t = {}
+if"" > 1 then t[1] = "" use(t) end
+use(t)]] },
+{ "31 found by a search, 22", "refused", [[
+local t = {}
+if"" > 0 then t[1] = "" end l = t t[1]:t()]] },
+{ "31 found by a search, 23", "refused", [[
+local t = {}
+if"" > 0 then t[1] = "" end l = t --
+return t:t()]] },
+{ "31 found by a search, 24", "refused", [[
+local r = { } 
+return r[i], r.x]] },
+{ "31 found by a search, 25", "refused", [[
+--: Row = { }
+local r = { 1, "" } for _ in ipairs do --: is(r, Row)
+ end
+r[3] = 1]] },
+{ "31 found by a search, 26", "refused", [[
+local C = {}
+C.__index = C
+--: Two = { }
+function C.new() return setmetatable({}, C) end
+local function use(t) --: is(t, Two)
+end
+use(C.new())]] },
+{ "31 found by a search, 27", "refused", [[
+local kept = { f = nil }
+local function put(v)
+	kept.f = || -> v
+end
+put()
+if kept.f then kept.f()() end]] },
+{ "31 found by a search, 28", "refused", [[
+--: C = { kind = "" }
+--: A = OneOf( C)
+local function f()
+end function g(a) --: is(a, A)
+	if (a.kind == "b") then 
+	elseif z then end
+end]] },
+{ "31 found by a search, 29", "refused", [[
+--: Album = more Song {(Album) }
+local function clear() --
+end]] },
+{ "31 found by a search, 30", "refused", [[
+ function f(t, k)
+	if t[k] then
+		if not nil then t[l] = 5 end
+		x = t[k] + 1
+	end
+end]] },
+{ "31 found by a search, 31", "refused", [[
+local last
+for i = 1, 3 do
+	local t = {}
+	t.x = i
+	if last then _ () end
+	last = t
+end
+if last then  end]] },
+{ "31 found by a search, 32", "refused", [[
+--: C = { kind = "" }
+--: A = OneOf( C)
+local function f()
+end function g(a, z) --: is() is(a, A) is()
+	if (a.kind == "b") then 
+	elseif z then end
+end]] },
+{ "31 found by a search, 33", "refused", [[
+--: A = OneOf(({ })) function never() A = OneOf(({})) end]] },
+{ "31 found by a search, 34", "refused", [[
+--: Album = { next = Optional(Album),(Album) }
+function M(a) --: is(a, Album)
+	if a.next then
+		a.next.next =f()
+	end
+end]] },
+{ "31 found by a search, 35", "refused", [[
+function M(song) 
+if song then
+	song.album = { "" }
+	return song.album.title
+end
+end]] },
+{ "31 found by a search, 36", "refused", [[
+ function sum()
+	if type({ x }) "" then end
+end]] },
+{ "31 found by a search, 37", "refused", [[
+ function f(...) for x in { ... } do
+ end end]] },
+{ "31 found by a search, 38", "refused", [[
+--: Rec = { }
+local s = function() end
+s ""
+--: is(s, Rec)]] },
+{ "31 found by a search, 39", "refused", [[
+local M = {}
+function Ma() M() end s ()
+function M.b() end function M.b() end]] },
+{ "31 found by a search, 40", "refused", [[
+local function inner()  end
+local function outer() return inner(), b end]] },
+{ "31 found by a search, 41", "refused", [[
+local t = { }
+local function fill(m, k) m[k] "" end
+fill(t, t.a)]] },
+{ "31 found by a search, 42", "refused", [[
+local Queue = {}
+function Queue:push(item)
+end
+Queue.__index = Queue
+local function new() return setmetatable({ }, Queue) end queue = new():push({ "", seconds = 61 })]] },
+{ "31 found by a search, 43", "refused", [[
+local t = ipairs
+t[2] = 5
+for i, x in ipairs() do y = x() end]] },
+{ "31 found by a search, 44", "refused", [[
+ function f()
+	local d t?.()
+	if nil and d then return a .. d end
+end]] },
+{ "31 found by a search, 45", "refused", [[
+ function f(...) --
+	return (...) + 1
+end]] },
+{ "31 found by a search, 46", "refused", [[
+local C = {}
+C.__index = C
+function Cnew() setmetatable({ }, C) end
+function C:go() --
+	if self.next and t then
+		t[i] = 1
+		return self.next.x
+	end
+end]] },
+{ "31 found by a search, 47", "refused", [[
+if"" > 0 then if nil then x(not nil) end elseif 1 then end]] },
+{ "31 found by a search, 48", "refused", [[
+local function eval() --
+	if e == "" then
+	elseif e then return -eval()
+	end
+end]] },
+{ "31 found by a search, 49", "refused", [[
+--: A = { x = Number }
+--: B = { x = Number }
+local function f(a) --: is(a, A)
+end
+local t = {}
+local function g() return t end
+ --: is(t, B)
+return f(g())]] },
+{ "31 found by a search, 50", "refused", [[
+local t
+ --: is(t.x,(Number))]] },
+{ "31 found by a search, 51", "refused", [[
+local t, k = { }, ""
+local function f() k = nil end
+if k then f[k] = f end]] },
+{ "31 found by a search, 52", "refused", [[
+ function f(l, k) --: is(l, Map(String, OneOf(Number, String))) is()
+	if type(l[k]) == "" then
+		for _ = type, 2 do a = l[k] ""
+		end
+	end
+end]] },
+{ "31 found by a search, 53", "refused", [[
+ function f()
+	local y
+	while not y do y = next_one end
+	return x + y
+end]] },
+{ "31 found by a search, 54", "refused", [[
+local M = {}
+function M() end
+M[k] = 1]] },
+{ "31 found by a search, 55", "refused", [[
+local C = { "" }
+C.new = C
+function C.new() setmetatable({ }, C) end]] },
+{ "31 found by a search, 56", "refused", [[
+local M function M.f(song) --
+if song.album then
+end
+end M.f( { "" }, { })]] },
+{ "31 found by a search, 57", "refused", [[
+local function fill(m, k, v) m[k][k] = v end
+fill( "", 2)]] },
+{ "31 found by a search, 58", "refused", [[
+for _ = 1, pairs do
+end]] },
+{ "31 found by a search, 59", "refused", [[
+ function map(list) --: is(list, List(String)) is(f, Function({ }, { list }))
+end]] },
+{ "31 found by a search, 60", "refused", [[
+ function use() --: t:go()
+end]] },
+{ "31 found by a search, 61", "refused", [[
+local a = { [""] = 1 } --: is(a, { })]] },
+{ "31 found by a search, 62", "refused", [[
+return(unpack())]] },
+{ "31 found by a search, 63", "refused", [[
+local key = { [""] = 1 }
+--: is(key, Key)]] },
+{ "31 found by a search, 64", "refused", [[
+--: is_function(M.f, { }, { })]] },
+{ "31 found by a search, 65", "refused", [[
+--: A = { { } }
+--: T = OneOf(A, B)
+local t = { }
+if tn then tkind "" end
+--: is(t, T)]] },
+{ "31 found by a search, 66", "refused", [[
+--: Song = { } Song = { name = String }
+local function shout(x) x.name:upper() end function shout() return {} end]] },
+{ "31 found by a search, 67", "refused", [[
+local function f(to) --: is(to, is)
+	if to[1] then
+		table.remove(to)
+		return to[1] + 1
+	end
+end f({ 1 })]] },
+{ "31 found by a search, 68", "refused", [[
+ do seen = table.remove({ x = 1 }) end]] },
+{ "31 found by a search, 69", "refused", [[
+table.sort((nil), function() end)]] },
+{ "31 found by a search, 70", "refused", [[
+--: T = { }
+local function f(t) for one in({ }) do --: is(t, Optional(T))
+ end
+	local u = t
+	if u then u:add({ }) end
+end]] },
+{ "31 found by a search, 71", "refused", [[
+ function clear(x) x.name = nil x.name = nil end]] },
+{ "31 found by a search, 72", "refused", [[
+--: Node = { Node() }
+function M()
+end]] },
+{ "31 found by a search, 73", "refused", [[
+local kept, hook function make()
+	for _ = 1, 2 do kept = t end
+	if hook then hook() end
+end
+hook = function() end]] },
+{ "31 found by a search, 74", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({}, C) end
+function C:go( b) --: is() is(b, Optional(String))
+end
+local function use(t, f) --: is(t, Two)
+	t:go(f)
+end
+use(C.new(), function() end)]] },
+{ "31 found by a search, 75", "refused", [[
+local function f(x) --: is(x, OneOf(is, String))
+	if type(x) == "string" then end
+end f()]] },
+{ "31 found by a search, 76", "refused", [[
+local t = {}
+if"" == 2 then
+	t.x = 1 t.x = 1
+end list { t }]] },
+{ "31 found by a search, 77", "refused", [[
+--: Box = { }
+local function f(box)
+	--: is(box, Box)
+	local function change()
+	end
+	if box.kind == "" then
+	end
+end]] },
+{ "31 found by a search, 78", "refused", [[
+--: Album = { next =(Album)() }
+function M() --
+end
+local a = { }
+for _ = 1, 2 do --: is(a, Album)
+ end
+a.next = a]] },
+{ "31 found by a search, 79", "refused", [[
+local function eval(e) --: is(e, Expr)
+	return e.v + 1
+end eval({ t { } })]] },
+{ "31 found by a search, 80", "refused", [[
+local f
+if { x = 1 } == 2 then f = function() end end
+f() f()]] },
+{ "31 found by a search, 81", "refused", [[
+--: C = { type = "" }
+local function f(e) --: is(e, OneOf(A, C))
+	if e.type == "a" then elseif (nil) == "" then end
+end]] },
+{ "31 found by a search, 82", "refused", [[
+local function f() end
+f(1, 2, function(...) return ... end)]] },
+{ "31 found by a search, 83", "refused", [[
+ table.concat( w())]] },
+{ "31 found by a search, 84", "refused", [[
+ s(tostring())]] },
+{ "31 found by a search, 85", "refused", [[
+local x = "" function f() x:upper() end
+for _ = 1, 2 do x = nil end]] },
+{ "31 found by a search, 86", "refused", [[
+local Node = {}
+Node.__index = setmetatable({ })]] },
+{ "31 found by a search, 87", "refused", [[
+ function use2() --: is(f, Function({ String() }, {(Number) }))
+end]] },
+{ "31 found by a search, 88", "refused", [[
+--: Song = { }
+local a --: is(a, Song) is(a, a)]] },
+{ "31 found by a search, 89", "refused", [[
+--: Event = is()
+local function f(event)
+	--: is(event, Event)
+	if event.kind "" then
+	end
+end]] },
+{ "31 found by a search, 90", "refused", [[
+ function clear() --: song.album = nil
+end]] },
+{ "31 found by a search, 91", "refused", [[
+ function use2() use3() --: is(f, Function({ }, { Function({ },(OneOf)) }))
+end]] },
+{ "31 found by a search, 92", "refused", [[
+ function f() --
+	if to[1] then
+		table.move(from, 1, 1, 1, table)
+	end
+end]] },
+{ "32 a literal type given a wrong case", "refused", [[
+--: T = { k = "a", n = Number }
+--: U = { k = "b", m = Number }
+local function f(x) --: is(x, OneOf(T, U))
+	if x.k == "a" then return x.n end
+	return x.m
+end
+f({ k = "a", m = 1 })
+f({ k = "c", m = 1 })
+f({ m = 1 })
+local k = "a"
+return f({ k = k, n = 1 })]] },
+{ "32 cases told apart by a flag", "refused", [[
+--: T = { ok = true, n = Number }
+--: U = { ok = false, why = String }
+local function f(x) --: is(x, OneOf(T, U))
+	if x.ok then return x.n end
+	return x.why:upper()
+end
+local function g(x) --: is(x, OneOf(T, U))
+	if x.ok == false then return x.n end
+	return x.why
+end
+return f({ ok = true, n = 1 }), g]] },
+{ "32 a table in a table with a declared type", "refused", [[
+--: In = { n = Number }
+--: Out = { list = List(In), one = Optional(In), by = Map(String, In) }
+local function f(o) --: is(o, Out)
+	return o
+end
+f({ list = { { n = 1 }, { n = "a" } }, by = {} })
+f({ list = {}, one = { n = "a" }, by = {} })
+f({ list = {}, by = { a = { n = "a" } } })
+f({ list = {}, by = { [1] = { n = 1 } } })
+f({ list = {}, by = {}, more = 1 })
+f({ list = {} })]] },
+{ "32 a type with more fields for one with fewer", "refused", [[
+--: A = { a = Number }
+--: B = { a = Number, b = Number }
+local function a(x) --: is(x, A)
+	return x.a
+end
+local function f(b) --: is(b, B)
+	return a(b)
+end
+return f]] },
+{ "32 a function for one that takes less", "refused", [[
+local function run(f) --: is(f, Function({ Number }, { Number }))
+	return f(1)
+end
+run(function() return 1 end)
+run(function(a, b) return a + b end)
+run(function(a) return "a" end)
+run(function(a) return a, 1 end)
+run(function(a) end)]] },
+{ "32 a list of one kind for a list of more", "refused", [[
+local function add(l) --: is(l, List(OneOf(Number, String)))
+	l[#l + 1] = "a"
+end
+local n = { 1 } --: is(n, List(Number))
+add(n)]] },
+{ "32 a map read by a key of another kind", "refused", [[
+local function f(m) --: is(m, Map(String, Number))
+	local x = m[1]
+	for k, v in pairs(m) do local y = k + v end
+	for i, v in ipairs(m) do local y = v end
+	return #m
+end
+return f]] },
+{ "32 a value that comes back changed from '??' and a ternary", "refused", [[
+local function f(x, y) --: is(x, Optional(Number)); is(y, Optional(Number))
+	local a = (x ?? "a") + 1
+	local b = (x ?? y) + 1
+	local c = (x ? x : y) + 1
+	local d = (x ? x : 1) + 1
+	return a + b + c + d
+end
+return f]] },
+{ "32 nil from a loop that may not run", "refused", [[
+local last = nil
+for _, x in ipairs({ 1 }) do last = x end
+local y = last + 1
+local first
+for _, x in ipairs({ 1 }) do first = x break end
+return first + 1]] },
+{ "32 a repeat whose condition reads a local of the body", "refused", [[
+local n = 0
+repeat
+	local x = nil
+	n = n + 1
+	if n > 1 then x = n end
+until x and x > 1
+repeat
+	local y = nil
+	n = n + 1
+	if n > 1 then y = n end
+until y > 1]] },
+{ "32 a while that ends only by break", "refused", [[
+local x = nil
+while true do
+	x = 1
+	if x then break end
+end
+local y = x + 1
+local z = nil
+while true do
+	if y > 1 then break end
+	z = 1
+end
+return z + 1]] },
+{ "32 returns of several counts", "refused", [[
+local function f(x)
+	if x then return 1, "a" end
+	return 2
+end
+local a, b = f(true)
+local c = a + 1
+return b:upper()]] },
+{ "32 methods of texts and of numbers", "refused", [[
+local s = "a"
+local a = s:upper():len() + 1
+local b = s:len():upper()
+local c = (5):upper()
+local d = s:rep("a")
+local e = ("a").upper(1)
+return s.upper(s):nope()]] },
+{ "32 varargs in the middle and at the end", "refused", [[
+local function f(...) --: is_function(f, { Rest(Number) }, { Number })
+	local a, b = 1, ...
+	local t = { ..., "a" }
+	local u = { "a", ... }
+	local c = a + b
+	return u[2] + 1
+end
+return f]] },
+{ "32 a recursive type, one part of which is wrong", "refused", [[
+--: Tree = { value = Number, left = Optional(Tree), right = Optional(Tree) }
+local function sum(t) --: is(t, Optional(Tree))
+	if not t then return 0 end
+	return t.value + sum(t.left) + sum(t.right)
+end
+sum({ value = 1, left = { value = 2, left = { value = "a" } } })
+return sum(nil).x]] },
+{ "33 library functions as iterators", "refused", [[
+for word in string.rep do end
+for word in string.rep, "a", 2 do local x = word + 1 end
+for a in next, {} do end
+for a, b in next, { x = 1 }, nil do local c = a + b end
+for a in tostring do end
+for a in math.max, 1, 2 do local b = a:upper() end
+for a in ("a").gsub, "a" do end]] },
+{ "33 functions with several parameters as iterators", "refused", [[
+local function three(a, b, c) return a + b + c end
+for x in three, 1, 2 do local y = x end
+local function none() return nil end
+for x in none, 1, 2 do local y = x end
+local function two() return 1, 2 end
+for x in three, two() do local y = x end
+for x in two() do local y = x end]] },
+{ "34 a parameter kept outside, passed two kinds", "passes", [[
+local kept = nil
+local function put(f) kept = f return f() end
+local a = put(function() return 1 end)
+local b = put(function() return "a" end)
+return a + 1]] },
+{ "34 a parameter kept outside in a table, passed two kinds", "refused", [[
+local kept = {}
+local function put(f) kept[#kept + 1] = { f = f, r = f() } return kept[1] end
+put(function() return 1 end)
+local b = put(function() return "a" end)
+if b then return b.f() + 1, b.r + 1 end]] },
+{ "34 a parameter kept outside, whose result is returned", "refused", [[
+local kept = nil
+local function put(f) kept = f return f() end
+return put(function() return 1 end):upper()]] },
+{ "34 a parameter kept outside, an item of which is returned", "refused", [[
+local kept = {}
+local function put(l) kept[#kept + 1] = l return l[1] end
+local x = put({ 1 })
+if x then return x:upper() end]] },
+{ "34 a parameter kept outside that is called with what another gets", "refused", [[
+local kept = nil
+local function put(f, x) kept = f f(x) return x end
+put(function(s) return s:upper() end, 1)]] },
+{ "34 a parameter kept outside, called later with another kind", "refused", [[
+local kept = nil
+local function put(f) kept = f end
+put(function(s) return s:upper() end)
+if kept then kept(1) end]] },
+{ "34 a list kept outside that is written to later", "refused", [[
+local kept = nil
+local function keep(l, x) kept = l l[1] = x return l end
+local a = keep({}, 1)
+local b = keep({}, "a")
+for _, x in ipairs(a) do local y = x + 1 end]] },
+{ "34 a function in a function, whose list is outside", "refused", [[
+local function outer(x)
+	local l = {}
+	local function add(v) l[#l + 1] = v return l end
+	add(x)
+	add("a")
+	return l
+end
+for _, x in ipairs(outer(1)) do local y = x + 1 end]] },
+{ "34 a function of two levels that gives what the outer one gets", "refused", [[
+local function outer(f)
+	local function inner(x) return f(x) end
+	return inner
+end
+local a = outer(function(s) return s:upper() end)
+return a(1)]] },
+{ "34 a result of two levels", "refused", [[
+local function outer(f)
+	local function inner() return f() end
+	return inner
+end
+return outer(function() return 1 end)():upper()]] },
+{ "34 a table of two levels", "refused", [[
+local function outer(f)
+	local function inner() return { f(), g = f } end
+	return inner
+end
+local t = outer(function() return 1 end)()
+return t.g():upper()]] },
+{ "34 two uses of a function of two levels don't mix", "passes", [[
+local function outer(f)
+	local function inner() return f() end
+	return inner
+end
+local a = outer(function() return 1 end)() + 1
+return outer(function() return "a" end)():upper()]] },
+{ "34 a local of the outer function that the inner one tests", "refused", [[
+local function outer(f)
+	local x = f()
+	local function inner()
+		if type(x) == "string" then return x:upper() end
+		return x
+	end
+	return inner
+end
+return outer(function() return 1 end)():upper()]] },
+{ "34 what all arguments give, two levels", "refused", [[
+local function outer(f)
+	local function inner(...) return f(...) end
+	return inner
+end
+outer(function(a, b) return a + b end)(1, "a")]] },
+{ "34 a local function made in a loop and kept", "refused", [[
+local all = {}
+local function add(f)
+	local g = function(x) return f(x) end
+	all[#all + 1] = g
+	return g
+end
+add(function(n) return n + 1 end)
+add(function(n) return n + 2 end)("a")]] },
+{ "34 all kept ones called with a wrong kind", "refused", [[
+local all = {}
+local function add(f)
+	local g = function(x) return f(x) end
+	all[#all + 1] = g
+	return g
+end
+add(function(n) return n + 1 end)
+for _, f in ipairs(all) do f("a") end]] },
+{ "34 a table with a function kept in a table", "refused", [[
+local all = {}
+local function add(name, f)
+	all[name] = { run = f, last = f(1) }
+	return all[name]
+end
+add("a", function(n) return n + 1 end)
+local a = all.a
+if a then return a.last:upper() end]] },
+{ "34 a function that gives itself", "refused", [[
+local function f(g) return function(x) return g(g, x) end end
+return f(function(self, x) return x end)(1):upper()]] },
+{ "35 a parameter kept in a table outside, whose result is returned", "refused", [[
+local kept = {}
+local function put(f) kept[#kept + 1] = { f = f } return f() end
+return put(function() return 1 end):upper()]] },
+{ "35 a parameter kept in a function outside, whose result is returned", "refused", [[
+local kept = nil
+local function put(f) kept = function() return f end return f() end
+return put(function() return 1 end):upper()]] },
+{ "35 a parameter kept in a table outside, called with another's argument", "refused", [[
+local kept = {}
+local function put(f, x) kept[#kept + 1] = { f = f } f(x) return x end
+put(function(n) return n + 1 end, "a")]] },
+{ "35 a parameter kept in a table outside, whose results are packed", "refused", [[
+local kept = {}
+local function put(f) kept[#kept + 1] = { f = f } local t = { f() } return t end
+local t = put(function() return 1, 2 end)
+for _, x in ipairs(t) do x:upper() end]] },
+{ "35 a parameter kept in a table outside, all of whose results are returned", "refused", [[
+local kept = {}
+local function put(f) kept[#kept + 1] = { f = f } return f() end
+local a, b = put(function() return "a", 1 end)
+return b:upper()]] },
+{ "35 a parameter kept in a table outside, called with all arguments", "refused", [[
+local kept = {}
+local function put(f, ...) kept[#kept + 1] = { f = f } return f(...) end
+put(function(a, b) if b then return b + 1 end end, 1, "a")]] },
+{ "35 a parameter kept in a table outside that is tested", "refused", [[
+local kept = {}
+local function put(v)
+	kept[#kept + 1] = { v = v }
+	if type(v) == "string" then return "a" end
+	return v
+end
+return put(1):upper()]] },
+{ "35 a parameter kept in a table outside, or another value", "refused", [[
+local kept = {}
+local function put(v, w)
+	local x = v ?? w
+	kept[#kept + 1] = { x = x }
+	return x
+end
+put(nil, "a")
+local a = kept[1]
+if a and a.x then return a.x + 1 end]] },
+{ "35 a function kept in a table outside that has another's result", "refused", [[
+local kept = {}
+local function put(f) kept[#kept + 1] = { run = function() return f() end } return f end
+put(function() return 1 end)
+local a = kept[1]
+if a then return a.run():upper() end]] },
+{ "35 a generic function kept in a table outside", "refused", [[
+local kept = {}
+local function put(v)
+	local function give() return v end
+	kept[#kept + 1] = { give = give }
+	return give
+end
+put(1)
+local a = kept[1]
+if a then return a.give():upper() end]] },
+{ "35 a function of a function kept in a table outside", "refused", [[
+local kept = {}
+local function put(f)
+	local function with(x) return f(x) end
+	kept[#kept + 1] = { with = with }
+	return with
+end
+put(function(n) return n + 1 end)("a")]] },
+{ "35 a list of a parameter kept outside", "refused", [[
+local kept = {}
+local function put(v) local l = { v } kept[#kept + 1] = l return l end
+local l = put(1)
+l[#l + 1] = "a"
+for _, one in ipairs(kept) do for _, x in ipairs(one) do local y = x + 1 end end]] },
+{ "36 a repeat that sets a local to nil for the next round", "refused", [[
+local x = 1
+repeat
+	local y = x + 1
+	x = nil
+until y > 5]] },
+{ "36 a repeat that sets a local to another kind for the next round", "refused", [[
+local x = 1
+repeat
+	local y = x + 1
+	x = "a"
+until y > 5]] },
+{ "36 a repeat that takes a field away for the next round", "refused", [[
+--: T = { a = Optional(Number) }
+local function f(t) --: is(t, T)
+	if not t.a then return end
+	repeat
+		local y = t.a + 1
+		t.a = nil
+	until y > 5
+end
+return f]] },
+{ "36 a repeat whose test tells something for the next round", "refused", [[
+local function f(get) --: is(get, Function({}, { Optional(Number) }))
+	local x = get()
+	repeat
+		local y = x + 1
+		x = get()
+	until x
+	return x + 1
+end
+return f]] },
+{ "36 a captured local function used as another kind", "refused", [[
+local function f() return 1 end
+local function g() f = nil end
+if f then return f():upper() end]] },
+{ "36 an else for what no case is left for", "passes", [[
+--: A = { type = "a", a = Number }
+--: B = { type = "b", b = Number }
+local function f(x) --: is(x, OneOf(A, B))
+	if x.type == "a" then return x.a
+	elseif x.type == "b" then return x.b
+	else return x.a end
+end
+return f]] },
+{ "36 an if over cases after a new one is added", "refused", [[
+--: A = { type = "a", a = Number }
+--: B = { type = "b", b = Number }
+--: C = { type = "c", c = Number }
+local function f(x) --: is(x, OneOf(A, B, C))
+	local r = 0
+	if x.type == "a" then r = x.a
+	elseif x.type == "b" then r = x.b end
+	return r
+end
+local function g(x) --: is(x, Optional(OneOf(A, B)))
+	local r = 0
+	if type(x) == "nil" then r = 1
+	elseif x.type == "b" then r = x.b end
+	return r
+end
+return f, g]] },
+{ "36 a library in a map and written to by any key", "refused", [[
+local function set(t, k) --: is(k, String)
+	t[k] = 1
+end
+set(string, "a")
+local m = math
+for k, v in pairs(m) do local x = v + 1 end
+m["pi"] = 3
+local k = "pi"
+m[k] = 3]] },
+{ "36 statement about a field of what isn't a table", "refused", [[
+local n = 1
+--: is(n.x, Number)
+local t = { x = nil }
+--: is(t.x, Optional(Number))
+t.x = "a"
+--: is(t.y, Number)
+math.pi = 3 --: is(math.pi, String)]] },
+{ "36 a tag of texts by another key with the same text", "refused", [[
+--: A = { type = "a", name = String }
+--: B = { type = "b", name = Number }
+local function f(x) --: is(x, OneOf(A, B))
+	if x.name == "a" then return x.name:upper() end
+	return x.type
+end
+return f({ type = "a", name = "a" })]] },
+{ "37 two locals, only one of which gets a function", "refused", [[
+local f, g
+local function h() return g() end
+f, g = function() return 1 end
+return h()]] },
+{ "37 two locals, one function, both used", "refused", [[
+local f, g
+local function h() return f() + g() end
+f, g = function() return 1 end
+return h()]] },
+{ "37 two locals and one result", "refused", [[
+local function one() return 1 end
+local a, b = nil, nil
+local function h() return b + 1 end
+a, b = one()
+return h()]] },
+{ "37 two locals of one value, not captured", "refused", [[
+local a, b
+a, b = 1
+return b + 1]] },
+{ "38 found again by a search, 1", "refused", [[
+ --: T = { }
+local function f() --: is(x, OneOf(T, { }))
+end]] },
+{ "38 found again by a search, 2", "refused", [[
+local kept, hook function make()
+	if hook then end
+end
+hook = function() if kept then end end hook = function() end]] },
+{ "38 found again by a search, 3", "refused", [[
+--: A = OneOf( C)
+local function f()
+end function g(a) 
+	if (a.kind == "") then 
+	elseif z then end
+end]] },
+{ "38 found again by a search, 4", "refused", [[
+local function use(l) --: is(l, Map(String, Number))
+end
+local t = {}
+if"" > 0 then t.a = use use(t) end use(t)]] },
+{ "38 found again by a search, 5", "refused", [[
+local function longest(songs)
+	local best
+	for _, song in ipairs(songs) do
+		if best.seconds then best = song end
+	end
+	return best
+end]] },
+{ "38 found again by a search, 6", "refused", [[
+local function use(f) f("", use(function(a, b) end))
+end
+use(function(a, b) return (string.find( b)) end)]] },
+{ "38 found again by a search, 7", "passes", [[
+local function class()
+	local C = {}
+	C.__index = C
+	function C:get() return { } end
+	return setmetatable({ }, C)
+end class():get()]] },
+{ "38 found again by a search, 8", "refused", [[
+--: Song = { }
+local C = {}
+C.__index = C
+function C.new() return C end
+local function f(x) --: is(x, OneOf(Song, Number))
+end f(C.new())]] },
+{ "38 found again by a search, 9", "refused", [[
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ }, C) end
+function C:add() self = self self[n] = x end
+local c = C.new() x = c:first()]] },
+{ "38 found again by a search, 10", "refused", [[
+local x = nil function drop() x = nil end function later() if x then return x + drop() end end]] },
+{ "38 found again by a search, 11", "refused", [[
+--: B = { type = "" }
+local function f(e, x) --: is(e, OneOf(A, B))
+	if "" and x then elseif e.type == "" and x then end
+end]] },
+{ "38 found again by a search, 12", "refused", [[
+--: Other = { }
+local a = { "" } --: is(a, Song)
+a = ""
+--: is(a, Other)]] },
+{ "38 found again by a search, 13", "refused", [[
+local t = {}
+if"" > 0 then t = { } t.b = 0 end]] },
+{ "38 found again by a search, 14", "refused", [[
+local k = { }
+local xs = { [k] = function() end } --: is(xs, Map(String, String))]] },
+{ "38 found again by a search, 15", "refused", [[
+ (' %x %c'):format(nil, ('% %q %-5.2f %x %c'):format(nil, 1, 'a', 2, 3, 65))]] },
+{ "38 found again by a search, 16", "refused", [[
+ function f(to, other) --: is(other, { x = Optional(Number) })
+	if other.x then
+		table.sort(to, 1)
+		return other.x + 1
+	end
+end]] },
+{ "38 found again by a search, 17", "refused", [[
+ --: Rec = { }
+local s = { }
+s ""
+--: is(s, Rec)]] },
+{ "38 found again by a search, 18", "refused", [[
+ function f(t, k) --
+	if t[k] then
+		t[l] {}
+		local function never() x = t[k] + 1 end
+	end
+end]] },
+{ "38 found again by a search, 19", "refused", [[
+setmetatable(a, B)(a, B).__index = A]] },
+{ "38 found again by a search, 20", "refused", [[
+ function outer()
+	local function middle()
+		local a, b = function() end
+		return b
+	end middle():upper()
+end]] },
+{ "38 found again by a search, 21", "refused", [[
+local M = {} function clear() --
+end
+repeat function M.f() --
+end until M.f(s, { })]] },
+{ "38 found again by a search, 22", "refused", [[
+local f, g
+local function h() return f() + g() end
+f, g = function()  end]] },
+{ "38 found again by a search, 23", "refused", [[
+--: Key = { kind = "" }
+--: Event = OneOf(Key, Scroll)
+local function f(event)
+	--: is(event, Event)
+	if function() end then
+	elseif event.kind == "scroll" then
+	end
+end]] },
+{ "38 found again by a search, 24", "refused", [[
+--: Key { "" } Scroll = { type = "" } Holder = { event = OneOf( Scroll) }
+function M(h) --: is(h, Holder)
+	if h.event.type == "key" then  else end
+end]] },
+{ "38 found again by a search, 25", "refused", [[
+ names { } --: local name = names[1]
+if name then
+end]] },
+{ "38 found again by a search, 26", "refused", [[
+ function longest()
+	--: local best
+end]] },
+{ "38 found again by a search, 27", "refused", [[
+while true do 
+--: A4 = { name = String }
+ break end function f(a) return a.name end]] },
+{ "38 found again by a search, 28", "refused", [[
+local M = {}
+do
+	function Mb() end function M.b() M() end
+	do function M.c() end end
+end]] },
+{ "38 found again by a search, 29", "refused", [[
+ ("").gsub ""]] },
+{ "40 a call as the last argument of a format", "passes", [[
+local function hex(value) --: is(value, Number)
+	return ("#%06x"):format(value)
+end
+local function quoted(text) return (text:gsub("a", "b")) end
+--: is_function(quoted, { String }, { String })
+local function two() return "a", 1 end
+local a = ("%s %s"):format("a", hex(1))
+local b = ('%s="%s"'):format("a", quoted("b"))
+local c = ("%s"):format(hex(1)) .. string.format("%s", hex(1))
+local d = ("%s %d"):format(two()) .. string.format("%s %d", two())
+return a .. b .. c .. d]] },
+{ "40 a call that gives too few values for a format", "refused", [[
+local function none() end
+local function one() return "a" end
+local function some(x) if x then return "a" end end
+local a = ("%s"):format(none())
+local b = ("%s %s"):format(one())
+local c = string.format("%s %s", one())
+local d = ("%s"):format(some(true))]] },
+{ "40 a call as the last argument of a method", "refused", [[
+local List = {}
+List.__index = List
+function List.new() return setmetatable({ n = 0 }, List) end
+function List:add(a, b) self.n = self.n + a + b return self end
+local function two() return 1, 2 end
+local function one() return 1 end
+List.new():add(two()):add(1, one())
+List.new():add(one())]] },
 }
