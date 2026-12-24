@@ -1,29 +1,40 @@
 -- Paths as text; nothing here looks at the file system.
+
+-- What programs that are handed files tell of them.
+--
+-- Bytes; the time of the last change in seconds since the epoch, and the
+-- nanoseconds after that.
+--: Stat = { size = Number, mtime = Number, mtime_ns = Number }
+-- One of those in a directory. kind: "dir", "link" or "file" (anything else).
+--: Entry = { name = String, kind = String }
+
 local M = {}
 
 function M.is_abs(p)
+	--: is(p, String)
 	return p:sub(1, 1) == "/"
 end
 
--- The parts joined with "/"; an absolute part starts over.
-function M.join(...)
-	local out = ""
-	for i = 1, select("#", ...) do
-		local part = select(i, ...)
-		if part and part ~= "" then
-			if out == "" or M.is_abs(part) then
-				out = part
-			elseif out:sub(-1) == "/" then
-				out = out .. part
-			else
-				out = out .. "/" .. part
-			end
-		end
-	end
+local function add(p, part)
+	--: is(p, String)
+	--: is(part, String)
+	if part == "" then return p end
+	if p == "" or M.is_abs(part) then return part end
+	return p .. (p:sub(-1) == "/" and "" or "/") .. part
+end
+
+-- Two to four parts joined with "/"; an absolute part starts over.
+function M.join(a, b, c, d)
+	--: is(c, Optional(String))
+	--: is(d, Optional(String))
+	local out = add(a, b)
+	if c then out = add(out, c) end
+	if d then out = add(out, d) end
 	return out
 end
 
 local function split(p)
+	--: is(p, String)
 	local parts = {}
 	for part in p:gmatch("[^/]+") do parts[#parts + 1] = part end
 	return M.is_abs(p) and "/" or "", parts

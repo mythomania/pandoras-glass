@@ -5,6 +5,7 @@
 --   architecture: "x86_64" or "aarch64"
 -- library:derive(names, version) -> a Derived, see derive.lua. version?: which one is there, or "" if nothing says it.
 --   Without it, the one that the entry is for
+-- library:callable() -> the names of all functions, cases of functions, and structs that can be used
 -- library:teller() -> the function that says the library's version, and what stands before the number there, or nil
 -- library:problems(derived, file, places) -> what is missing, in the form of check/source_file.lua. file: the one that
 --   asks for the names, places: where each name is in it
@@ -88,6 +89,39 @@ end
 function Library:derive(names, version)
 	--: is(names, List(String)); is(version, Optional(String))
 	return derive({ header = self.header, claims = self.claims, version = version ?? self.entry.version, names = names })
+end
+
+-- All that somebody could ask for by name, but constants.
+function Library:names()
+	local seen, names = {}, {}
+	for name in pairs(self.header.functions) do
+		seen[name] = true
+	end
+	for _, claim in ipairs(self.claims) do
+		if claim.subject:find(".", 1, true) then
+			seen[claim.subject] = true
+		end
+	end
+	for name in pairs(seen) do
+		names[#names + 1] = name
+	end
+	table.sort(names)
+	return names
+end
+
+function Library:callable()
+	local derived = self:derive(self:names())
+	local is_missing, names = {}, {}
+	--: is(is_missing, Map(String, Boolean))
+	for _, missing in ipairs(derived.missing) do
+		is_missing[missing.name] = true
+	end
+	for _, name in ipairs(self:names()) do
+		if not is_missing[name] then
+			names[#names + 1] = name
+		end
+	end
+	return names
 end
 
 function Library:teller()

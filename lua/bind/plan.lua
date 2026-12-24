@@ -36,8 +36,10 @@
 --     wide: may exceed what a Number can hold
 --: Failure = { how = String, value = Number, name = String }
 --   how: "never", "value", "null", or "object": the one that the function `name` returns
---: Callback = { type = String, params = List(Param), answer = Number, result = Optional(Param), keeper = Number }
---   params: how C's arguments become Lua's. answer: C's result after an error. keeper: the parameter that keeps it
+--: Callback = { type = String, params = List(Param), answer = Number, result = Optional(Param), keeper = Number,
+--:     is_through = Boolean }
+--   params: how C's arguments become Lua's. answer: C's result after an error. keeper: the parameter that keeps it.
+--     is_through: C only calls it in calls that are given the keeper, or what is connected to that
 --: Call = { name = String, symbol = String, c_name = String, params = List(Param), results = List(Result),
 --:     failure = Failure, sets_errno = Boolean, arguments = Number }
 --: Field = { name = String, path = String, how = String, offset = Number, lo = Number, hi = Number, wide = Boolean,

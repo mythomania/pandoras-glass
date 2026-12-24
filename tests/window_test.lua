@@ -38,15 +38,55 @@ function T.frames_are_paced()
 	eq(win:ready(), true)
 end
 
+-- All that is presented reaches the compositor, whichever buffer it is shown
+-- in, and nothing changes in the one that it shows.
+function T.a_buffer_shows_the_picture()
+	local comp = compositor.new()
+	local win = comp:open({ width = 9, height = 7 })
+	local random = 1
+	local function pick_one(n)
+		random = random * 48271 % 2147483647
+		return random % n
+	end
+	for i = 1, 60 do
+		if i == 40 then comp:configure(5, 11) win:poll(0) end
+		local s = win:buffer()
+		if not s then
+			comp:release()
+			win:poll(0)
+			s = win:buffer()
+		end
+		local before, rects = comp:shown(), {}
+		local was = before and before:bytes():text(0, before:size() * 4)
+		for r = 1, i % 40 == 1 and 1 or pick_one(3) + 1 do
+			local x0, y0 = pick_one(s.w), pick_one(s.h)
+			local x1, y1 = x0 + 1 + pick_one(s.w - x0), y0 + 1 + pick_one(s.h - y0)
+			if i == 1 or i == 40 then x0, y0, x1, y1 = 0, 0, s.w, s.h end
+			rects[r] = { x0, y0, x1, y1 }
+			for y = y0, y1 - 1 do
+				for x = x0, x1 - 1 do s.px:set(y * s.stride + x, i * 1000 + pick_one(1000)) end
+			end
+		end
+		eq(before and before:bytes():text(0, before:size() * 4), was, "what is shown while frame " .. i .. " is drawn")
+		win:present(rects)
+		local shown = comp:shown()
+		assert(shown ~= before, "another buffer")
+		eq(shown:bytes():text(0, s.w * s.h * 4), s.px:bytes():text(0, s.w * s.h * 4), "frame " .. i)
+		comp:frame()
+		if pick_one(3) > 0 then comp:release() end
+		win:poll(0)
+	end
+end
+
 function T.a_buffer_holds_the_last_frame()
 	local comp = compositor.new()
 	local win = comp:open({ width = 10, height = 10 })
 	for i = 1, 6 do
 		local s = win:buffer()
 		if i > 1 then
-			for x = 0, i - 2 do eq(s.px[x], x + 1, "pixel " .. x .. " of frame " .. i) end
+			for x = 0, i - 2 do eq(s.px:get(x), x + 1, "pixel " .. x .. " of frame " .. i) end
 		end
-		s.px[i - 1] = i
+		s.px:set(i - 1, i)
 		win:present({ { i - 1, 0, i, 1 } })
 		comp:frame()
 		comp:release()

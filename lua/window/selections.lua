@@ -3,17 +3,18 @@
 --
 --   selections(conn, seat, pipes, later) -> selections
 --     conn: window.connection; seat: its wl_seat
---     pipes: system.descriptors' pipe, close, read_all and write_all
+--     pipes: linux.descriptors' pipe, close, read_all and write_all
 --     later(fn): runs fn from within the window's poll
+local descriptors = require("linux.descriptors")
 local latin1 = require("window.latin1")
+local libc = require("c.libc")
 local wire = require("window.wire")
 
 local u32, read_u32, read_string = wire.u32, wire.read_u32, wire.read_string
 
---: Handler = Function({ Number, String, Optional(Number) }, {})
---: Connection = { new_id = Method({ Optional(Handler), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Handler }, {}), send = Method({ Number, Number, String, Optional(List(Number)) }, {}), destroy = Method({ Number, Number }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number }, { Number, Number }) }
---: Pipe = { read = Number, write = Number }
---: Pipes = { pipe = Function({}, { Optional(Pipe), Optional(String) }), close = Function({ Number }, {}), read_all = Function({ Number, Function({ Optional(String) }, {}) }, {}), write_all = Function({ Number, String }, {}) }
+--: local Descriptor = libc.Descriptor
+--: Handler = Function({ Number, String, Optional(Descriptor) }, {})
+--: Connection = { new_id = Method({ Optional(Handler), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Handler }, {}), send = Method({ Number, Number, String, Optional(List(Descriptor)) }, {}), destroy = Method({ Number, Number }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number }, { Number, Number }) }
 
 --: Kind = { global = String, version = Number, set_selection = Number, receive = Number, offer_destroy = Number, ev_send = Number, ev_cancelled = Number, ev_selection = Number, ev_enter = Optional(Number) }
 -- offers: the mime types of each. offer: the one that is the selection now.
@@ -128,7 +129,7 @@ end
 
 return function(conn, seat, pipes, later)
 	--: is(conn, Connection)
-	--: is(pipes, Pipes)
+	--: is(pipes, descriptors.M)
 	--: is(later, Function({ Function({}, {}) }, {}))
 	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = {} }, Selections)
 	for which, k in pairs(KINDS) do

@@ -5,15 +5,18 @@
 --   cursor(conn, opts) -> cursor; conn: window.connection; opts:
 --     compositor, compositor_version, shm: the bound globals
 --     image(shape, scale) -> an image of window.cursor_theme, or nil
---     shared_memory(size), copy(dst, src, bytes): as window.buffers takes them
+--     memory: bind.memory; shared_memory(size): as window.buffers takes it
+local cursor_theme = require("window.cursor_theme")
+local descriptors = require("linux.descriptors")
+local libc = require("c.libc")
+local memory = require("bind.memory")
 local wire = require("window.wire")
 
 local u32 = wire.u32
 
---: Connection = { new_id = Method({}, { Number }), send = Method({ Number, Number, Optional(String), Optional(List(Number)) }, {}), destroy = Method({ Number, Number }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number }, { Number, Number }) }
---: Memory = { fd = Number, px = Map(Number, Number), free = Function({}, {}) }
---: Image = { width = Number, height = Number, xhot = Number, yhot = Number, pixels = String }
---: Options = { compositor = Number, compositor_version = Number, shm = Number, image = Function({ String, Number }, { Optional(Image) }), shared_memory = Function({ Number }, { Optional(Memory), Optional(String) }), copy = Function({ Map(Number, Number), String, Number }, {}) }
+--: Connection = { new_id = Method({}, { Number }), send = Method({ Number, Number, Optional(String), Optional(List(libc.Descriptor)) }, {}), destroy = Method({ Number, Number }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number }, { Number, Number }) }
+--: local Image = cursor_theme.Image
+--: Options = { compositor = Number, compositor_version = Number, shm = Number, image = Function({ String, Number }, { Optional(Image) }), memory = memory.Memory, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }) }
 
 local Cursor = {}
 Cursor.__index = Cursor
@@ -76,15 +79,18 @@ function Cursor:themed(shape)
 	self.images[key] = false
 	local image = self.opts.image(shape, scale)
 	if not image then return false end
-	local memory = self.opts.shared_memory(#image.pixels)
-	if not memory then return false end
-	self.opts.copy(memory.px, image.pixels, #image.pixels)
+	local shared = self.opts.shared_memory(#image.pixels)
+	if not shared then return false end
+	if not shared:write(0, self.opts.memory.view(image.pixels), 0, #image.pixels) then
+		shared:free()
+		return false
+	end
 	local pool, buffer = conn:new_id(), conn:new_id()
-	conn:send(self.opts.shm, 0, u32(pool) .. u32(#image.pixels), { memory.fd }) -- create_pool
+	conn:send(self.opts.shm, 0, u32(pool) .. u32(#image.pixels), { shared.fd }) -- create_pool
 	conn:send(pool, 0, u32(buffer) .. u32(0) .. u32(image.width) .. u32(image.height) .. u32(image.width * 4)
 		.. u32(0)) -- create_buffer ARGB8888
 	conn:destroy(pool, 1)
-	memory.free()
+	shared:free()
 	-- A buffer's size must be a multiple of its scale; an image whose isn't
 	-- shows at scale 1, larger than the theme's size.
 	local fits = image.width % scale == 0 and image.height % scale == 0

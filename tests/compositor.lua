@@ -1,6 +1,6 @@
 -- A Wayland compositor for the tests of window.window, which tests/run.lua
 -- hands them as support.compositor: it answers a socket object of
--- system.sockets' shape within the process, on a clock of its own, and is as
+-- linux.sockets' shape within the process, on a clock of its own, and is as
 -- strict about object ids as libwayland's server.
 --
 --   compositor.new(opts) -> comp; opts: { globals = { [interface] = version },
@@ -15,6 +15,7 @@
 --   comp:event(id, opcode, payload, fds)
 --   comp:frame(): answers the frame callbacks of what was committed
 --   comp:release(): lets go of all the buffers it holds but the last
+--   comp:shown() -> the pixels of the buffer committed last, bind.memory's
 --   comp.now: the clock (ms), moved on by waits that time out
 --   comp.waiting: called when the window waits with nothing to read; it may
 --     return true to have served another connection meanwhile
@@ -54,7 +55,7 @@ local GLOBALS = { wl_compositor = 6, wl_shm = 1, xdg_wm_base = 2 }
 
 function M.new(opts)
 	local self = setmetatable({ opts = opts or {}, requests = {}, objects = { "wl_display" }, last_id = 1, freed = {},
-		out = {}, input = "", now = 0, held = {}, callbacks = {}, globals = {}, names = 0 }, Compositor)
+		out = {}, input = "", now = 0, held = {}, fds = {}, pixels = {}, callbacks = {}, globals = {}, names = 0 }, Compositor)
 	for interface, version in pairs(self.opts.globals or {}) do self:add_global(interface, version) end
 	for interface, version in pairs(GLOBALS) do
 		if not (self.opts.globals or {})[interface] then self:add_global(interface, version) end
@@ -113,7 +114,13 @@ function Compositor:request(id, opcode, payload)
 	local interface = assert(self.objects[id], "a request on no object " .. id)
 	self.requests[#self.requests + 1] = { interface = interface, id = id, opcode = opcode, payload = payload }
 	local makes = (MAKES[interface] or {})[opcode]
-	if makes then self:make(read_u32(payload, makes[2]), makes[1]) end
+	if makes then
+		local made = read_u32(payload, makes[2])
+		self:make(made, makes[1])
+		-- A pool's descriptor is its memory here, and a buffer has the pool's.
+		if interface == "wl_shm" then self.pixels[made] = table.remove(self.fds, 1) end
+		if interface == "wl_shm_pool" then self.pixels[made] = self.pixels[id] end
+	end
 	if interface == "wl_display" and opcode == 0 then
 		local callback = read_u32(payload, 0)
 		self:event(callback, 0, u32(0))
@@ -158,6 +165,8 @@ function Compositor:release()
 	end
 end
 
+function Compositor:shown() return self.pixels[self.held[#self.held]] end
+
 function Compositor:find(interface, opcode)
 	for i = #self.requests, 1, -1 do
 		local r = self.requests[i]
@@ -176,8 +185,9 @@ end
 local function socket(self)
 	return {
 		fd = -1,
-		send = function(data)
+		send = function(_, data, fds)
 			self.input = self.input .. data
+			for _, fd in ipairs(fds or {}) do self.fds[#self.fds + 1] = fd end
 			while #self.input >= 8 do
 				local word = read_u32(self.input, 4)
 				local size = math.floor(word / 65536)
@@ -188,7 +198,7 @@ local function socket(self)
 			end
 			return true
 		end,
-		recv = function(_, timeout)
+		recv = function(_, _, timeout)
 			local served = false
 			if #self.out == 0 and timeout ~= 0 then
 				served = self.waiting and self.waiting(timeout) or false
@@ -207,13 +217,18 @@ end
 function Compositor:open(opts)
 	opts = opts or {}
 	return assert(window.open({
-		socket = socket(self), copy = support.memory.copy, now_ms = function() return self.now end,
+		socket = socket(self), memory = support.memory, now_ms = function() return self.now end,
 		log = function(message) error(message) end,
 		descriptors = {
 			shared_memory = function(_, size)
-				return { fd = 0, px = support.memory.pixels(size / 4), size = size, free = function() end }
+				local pixels = support.memory.UInt32s(size / 4)
+				local bytes = pixels:bytes()
+				return { fd = pixels, size = size, free = function() end, write = function(_, at, source, from, count)
+					bytes:copy(at, source, from, count)
+					return true
+				end }
 			end,
-			take_mapped = function(fd) return fd end,
+			take = function(fd) return fd end,
 			close = function() end,
 		},
 		read_keymap = opts.read_keymap, cursor_image = opts.cursor_image or function() end, input_method = opts.input_method,

@@ -4,17 +4,17 @@
 -- replaying it, and replaying skips what lies outside the clip.
 --
 -- Rectangles are x, y, w, h; colors 0xAARRGGBB.
+local fonts = require("text.fonts")
+local images = require("text.glyphs")
 local layouts = require("text.layout")
 local raster = require("draw.raster")
 
 local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, math.huge
 
---: Layout = { size = Number, lines = List(layouts.Line), ink = Method({}, { layouts.Box }) }
+--: Layout = { size = Number, lines = List(layouts.Line), ink = Method({}, { fonts.Box }) }
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
 --: Over = { color = Number, rects = List(Rect) }
--- Coverage or pixels, one of the two.
---: Image = { w = Number, h = Number, left = Number, top = Number, alpha = Optional(raster.Pixels), px = Optional(raster.Pixels) }
---: Glyphs = { get = Function({ layouts.Face, Number, Number, Number, Number }, { Image, Number }) }
+--: local Glyphs = images.M
 -- What is drawn, each within x0, y0, x1, y1.
 --: Fill = { kind = "fill", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, color = Number }
 --: RoundRect = { kind = "round_rect", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, r = Number, fill = Optional(Number), bw = Number, border = Optional(Number) }

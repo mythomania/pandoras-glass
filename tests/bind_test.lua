@@ -3,7 +3,7 @@
 local support = ...
 local eq = support.eq
 local bind, libraries = support.bind()
-local view = bind.view
+local view = bind.memory.view
 local collectgarbage = support.collectgarbage
 
 local function load(entry, names, path)
@@ -20,10 +20,10 @@ local function load(entry, names, path)
 	return functions, new, constants
 end
 
-local c, new, K = load(libraries.libc, [[open open.O_CREAT close read write lseek unlink mkdir getcwd stat access readlink
+local c, new, K = load(libraries.libc, [[open open.O_CREAT close read write pread pwrite lseek unlink mkdir getcwd stat access readlink
 	pipe2 socketpair sendmsg recvmsg memfd_create fcntl.F_GETFL fcntl.F_SETFL opendir readdir closedir getpid poll
 	clock_gettime sigemptyset sigaddset sigismember socket connect
-	O_RDONLY O_WRONLY O_RDWR O_CREAT O_EXCL O_TRUNC O_CLOEXEC O_DIRECTORY O_NONBLOCK O_TMPFILE O_DIRECT EEXIST ENOENT S_IFMT
+	O_RDONLY O_WRONLY O_RDWR O_CREAT O_EXCL O_TRUNC O_CLOEXEC O_DIRECTORY O_NONBLOCK O_TMPFILE O_DIRECT EEXIST ENOENT ECONNREFUSED EINVAL MFD_CLOEXEC S_IFMT
 	AF_UNIX SOCK_STREAM SOCK_CLOEXEC CLOCK_MONOTONIC POLLIN SIGTERM SIGINT]])
 
 local entry = {}
@@ -151,19 +151,45 @@ T["memory: a String can only be read"] = function()
 	refused("can only be read", c.read, fd, text:bytes())
 end
 
-T["structs check numbers and texts"] = function()
+T["structs check numbers"] = function()
 	local time = new.timespec(1)
 	refused("a whole number", time.set_tv_nsec, time, 0, 2 ^ 54)
 	refused("a whole number", time.set_tv_nsec, time, 0, 0.5)
-	local address = new.sockaddr_un(1)
-	eq(address:get_sun_family(0), K.AF_UNIX)
-	address:set_sun_path(0, ("x"):rep(107))
-	eq(address:get_sun_path(0), ("x"):rep(107))
-	address:set_sun_path(0, "short")
-	eq(address:get_sun_path(0), "short")
-	refused("at most 107 bytes", address.set_sun_path, address, 0, ("x"):rep(108))
-	refused("one of the values", address.set_sun_family, address, 0, 2)
-	refused("index ", address.set_sun_path, address, 1, "x")
+	refused("index ", time.set_tv_sec, time, 1, 0)
+end
+
+T["an address of a socket is bytes, and as long as they are"] = function()
+	local fd = assert(c.socket(K.AF_UNIX, K.SOCK_STREAM + K.SOCK_CLOEXEC, 0))
+	local ok, errno = c.connect(fd, view("\1\0/nowhere\0"))
+	eq(ok, false)
+	eq(errno, K.ENOENT)
+	ok, errno = c.connect(fd, view("\1\0\0bind_test." .. c.getpid()))
+	eq(ok, false)
+	eq(errno, K.ECONNREFUSED)
+	ok, errno = c.connect(fd, view(("x"):rep(1000)))
+	eq(ok, false)
+	eq(errno, K.EINVAL)
+	refused("Descriptor expected", c.connect, 3, view("\1\0/nowhere\0"))
+	assert(c.close(fd))
+	refused("one of the values", c.socket, 2, K.SOCK_STREAM, 0)
+end
+
+T["pread and pwrite leave the offset"] = function()
+	local fd = assert(c.memfd_create("bind_test", K.MFD_CLOEXEC))
+	eq(c.pwrite(fd, view("hello"), 3), 5)
+	local room = bind.memory.Bytes(10)
+	eq(c.pread(fd, room, 0), 8)
+	eq(room:text(0, 8), "\0\0\0hello")
+	eq(c.read(fd, room), 8)
+	eq(c.pread(fd, room, 8), 0)
+	local got, errno = c.pread(fd, room, -1)
+	eq(got, nil)
+	eq(errno, K.EINVAL)
+	refused("can only be read", c.pread, fd, view("abc"), 0)
+	assert(c.close(fd))
+	fd = assert(c.open("/dev/zero", K.O_RDONLY))
+	refused("", c.pwrite, fd, view("x"), 0)
+	assert(c.close(fd))
 end
 
 -- Files ----------------------------------------------------------------------------------------------------------------
@@ -353,7 +379,8 @@ local function open_font(path)
 	return h.hb_font_create(face), face, blob
 end
 
-T["harfbuzz shapes as before"] = function()
+-- And text.harfbuzz gives what HarfBuzz does.
+T["harfbuzz shapes"] = function()
 	local font = open_font(support.BUNDLED)
 	local text = "Hello, offline Tür (12½)"
 	local buffer = h.hb_buffer_create()
@@ -363,15 +390,16 @@ T["harfbuzz shapes as before"] = function()
 	h.hb_buffer_guess_segment_properties(buffer)
 	h.hb_shape(font, buffer, nil)
 	local infos, positions = h.hb_buffer_get_glyph_infos(buffer), h.hb_buffer_get_glyph_positions(buffer)
-	local old = support.hb
-	local out = { gid = {}, cluster = {}, adv = {}, dx = {}, dy = {}, unsafe = {} }
-	old.font(old.face(support.read(support.BUNDLED)), 1000):shape(text, 0, #text, false, nil, nil, out)
-	eq(infos:size(), out.n)
-	for index = 0, out.n - 1 do
-		eq(infos:get_codepoint(index), out.gid[index + 1])
-		eq(infos:get_cluster(index), out.cluster[index + 1])
-		eq(positions:get_x_advance(index), out.adv[index + 1])
-		eq(h.hb_glyph_info_get_glyph_flags(infos:part(index, 1)) % 2 == 1, out.unsafe[index + 1])
+	eq(infos:size(), 22, "24 characters, of which ffl is one glyph")
+	eq(infos:get_codepoint(0), (h.hb_font_get_nominal_glyph(font, 0x48)))
+	local face = support.hb.face(support.memory.view(support.read(support.BUNDLED)), 0)
+	local glyphs = support.hb.font(face, 1000):shape(text, 0, #text, false, nil, nil)
+	eq(#glyphs, infos:size())
+	for index, glyph in ipairs(glyphs) do
+		eq(glyph.gid, infos:get_codepoint(index - 1))
+		eq(glyph.cluster, infos:get_cluster(index - 1))
+		eq(glyph.adv, positions:get_x_advance(index - 1))
+		eq(glyph.unsafe, h.hb_glyph_info_get_glyph_flags(infos:part(index - 1, 1)) % 2 == 1)
 	end
 	-- They are copies, so changing the buffer doesn't matter.
 	local first = infos:get_codepoint(0)
@@ -507,6 +535,28 @@ T["callbacks: an image that is kept outlives its font"] = function()
 		-- The image needs all that the call had, so also the function above, which mentions the keeper.
 		h.hb_face_destroy(keeper)
 	end)
+end
+
+T["callbacks: all that is connected to one leads back to it"] = function()
+	local keeper, count = h.hb_face_builder_create(), 0
+	local function paint_once()
+		local font = image_font()
+		local functions = h.hb_paint_funcs_create()
+		h.hb_paint_funcs_set_image_func(functions, function(_, image)
+			count = count + 1
+			h.hb_face_builder_add_table(keeper, tag("tes" .. count), image)
+			return true
+		end)
+		eq(font.cell.leads_back, false)
+		eq(paint(font, functions, 0), true)
+		eq(keeper.cell.leads_back, true)
+		-- The image, which the keeper has now, needs the font as well as the callback.
+		eq(font.cell.leads_back, true)
+	end
+	paint_once()
+	-- Now the keeper leads back before it gets the next image.
+	paint_once()
+	eq(count, 2)
 end
 
 T["callbacks: a color line can only be used inside"] = function()
@@ -841,8 +891,8 @@ end
 
 -- Inflating ------------------------------------------------------------------------------------------------------------
 
-T["inflate gives what zlib gives"] = function()
-	local inflate = support.library("system.inflate")(new)
+T["inflate reads what is stored, and checks it"] = function()
+	local inflate = support.library("inflate")(bind.memory)
 	local png = support.read(support.root .. "/lua/bind/core.lua")
 	-- Stored, with zlib's header and checksum; and what the tests of images have.
 	local low, high = 1, 0
@@ -853,10 +903,11 @@ T["inflate gives what zlib gives"] = function()
 	local stored = "\120\1\1" .. string.char(5000 % 256, 5000 / 256, 255 - 5000 % 256, 255 - math.floor(5000 / 256))
 		.. png:sub(1, 5000) .. be16(high) .. be16(low)
 	eq(inflate.decompress(stored), png:sub(1, 5000))
-	eq(support.zlib.decompress(stored), png:sub(1, 5000))
 	eq(select(2, inflate.decompress(stored:sub(1, -2))), "compressed data is truncated")
 	eq(select(2, inflate.decompress(stored:sub(1, -2) .. "x")), "inflate: incorrect data check")
-	eq(inflate.crc32(0, png), tonumber(support.zlib.crc32(0, png)))
+	-- The check value of the CRC-32 that zlib uses, https://reveng.sourceforge.io/crc-catalogue/17plus.htm
+	eq(inflate.crc32(0, "123456789"), 0xCBF43926)
+	eq(inflate.crc32(inflate.crc32(0, "1234"), "56789"), 0xCBF43926)
 end
 
 return T

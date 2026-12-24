@@ -1,32 +1,60 @@
 -- Glyph outlines to anti-aliased coverage: the exact area each pixel
 -- covers, accumulated per line segment as in font-rs (Raph Levien),
 -- without oversampling, after vertical hinting for text. Outlines come
--- from system.harfbuzz's Font:outline, glyf, CFF and CFF2 alike.
+-- from text.harfbuzz's Font:outline, glyf, CFF and CFF2 alike.
 --
---   outline(memory) -> { coverage, mask }; memory: system.memory
+--   outline(memory) -> { coverage, mask }; memory: bind.memory
+local fonts = require("text.fonts")
+local harfbuzz = require("text.harfbuzz")
+local memories = require("bind.memory")
+
 local floor, ceil, min, max, abs, sqrt = math.floor, math.ceil, math.min, math.max, math.abs, math.sqrt
 
--- The outline without its implied points (kind 3), as hinting sees
--- outlines: an implied point follows the hinted control points around it.
-local function explicit(contours)
-	local out = {}
-	for i, c in ipairs(contours) do
-		local e = {}
-		for _, p in ipairs(c) do
-			if p[3] ~= 3 then e[#e + 1] = p end
-		end
-		out[i] = e
-	end
-	return out
-end
+--: local Contour = harfbuzz.Contour
+--: local Affine = harfbuzz.Affine
+--: local Floats = memories.Floats
+--: local Doubles = memories.Doubles
+-- An image of a glyph: its top-left corner in whole pixels from the whole
+-- pixel on the baseline where the glyph is, and either alpha, its coverage, to
+-- be drawn in the text color, or px, premultiplied 0xAARRGGBB, to be drawn as
+-- it is; neither if it is empty. fg: whether some of px was drawn in the text
+-- color.
+--: Image = { w = Number, h = Number, left = Number, top = Number, alpha = Optional(memories.Bytes), px = Optional(memories.UInt32s), fg = Optional(Boolean) }
+-- An outline: `at` has x, y and kind (as Font:outline's) of each point, and
+-- each contour is `size` points of it, from point `from`.
+--: Ring = { from = Number, size = Number }
+--: Shape = { at = Doubles, rings = List(Ring) }
 
--- Code points of an ASCII string.
-local function utf8_codes(s)
-	return function(_, i)
-		i = i + 1
-		if i <= #s then return i, s:byte(i) end
-	end, nil, 0
+-- The points that keep(kind) wants; contours without any are left out.
+local function shape_of(memory, contours, keep)
+	--: is(memory, memories.Memory)
+	--: is(contours, List(Contour))
+	--: is(keep, Function({ Number }, { Boolean }))
+	local most = 0
+	for _, contour in ipairs(contours) do most = most + #contour end
+	local at, rings, count = memory.Doubles(3 * most), {}, 0
+	for _, contour in ipairs(contours) do
+		local from = count
+		for _, p in ipairs(contour) do
+			if keep(p[3]) then
+				at:set(3 * count, p[1])
+				at:set(3 * count + 1, p[2])
+				at:set(3 * count + 2, p[3])
+				count = count + 1
+			end
+		end
+		local ring = { from = from, size = count - from }
+		--: is(ring, Ring)
+		if ring.size > 0 then rings[#rings + 1] = ring end
+	end
+	return { at = at, rings = rings }
 end
+--: is_function(shape_of, { memories.Memory, List(Contour), Function({ Number }, { Boolean }) }, { Shape })
+
+local function every() return true end
+-- An implied point follows the hinted control points around it, so hinting
+-- sees outlines without them.
+local function explicit(kind) return kind ~= 3 end
 
 -- Accumulation buffers hold each row in w + 2 cells: the w pixels, and the
 -- cells a segment at the right edge (x = w) writes to, which come after
@@ -39,6 +67,7 @@ local function stride(w) return w + 2 end
 -- segment outside the buffer count as on its edge: left of it they cover
 -- the whole row, right of it nothing.
 local function line(acc, w, h, x0, y0, x1, y1)
+	--: is(acc, Floats)
 	if y0 == y1 then return end
 	local dir = 1
 	if y0 > y1 then
@@ -60,31 +89,32 @@ local function line(acc, w, h, x0, y0, x1, y1)
 		local xbi = xb_ceil
 		if xbi <= xai + 1 then
 			local xmf = 0.5 * (xa + xb) - xa_floor
-			acc[row + xai] = acc[row + xai] + d - d * xmf
-			acc[row + xai + 1] = acc[row + xai + 1] + d * xmf
+			acc:set(row + xai, acc:get(row + xai) + d - d * xmf)
+			acc:set(row + xai + 1, acc:get(row + xai + 1) + d * xmf)
 		else
 			local s = 1 / (xb - xa)
 			local xaf = xa - xa_floor
 			local a0 = 0.5 * s * (1 - xaf) * (1 - xaf)
 			local xbf = xb - xb_ceil + 1
 			local am = 0.5 * s * xbf * xbf
-			acc[row + xai] = acc[row + xai] + d * a0
+			acc:set(row + xai, acc:get(row + xai) + d * a0)
 			if xbi == xai + 2 then
-				acc[row + xai + 1] = acc[row + xai + 1] + d * (1 - a0 - am)
+				acc:set(row + xai + 1, acc:get(row + xai + 1) + d * (1 - a0 - am))
 			else
 				local a1 = s * (1.5 - xaf)
-				acc[row + xai + 1] = acc[row + xai + 1] + d * (a1 - a0)
-				for xi = xai + 2, xbi - 2 do acc[row + xi] = acc[row + xi] + d * s end
+				acc:set(row + xai + 1, acc:get(row + xai + 1) + d * (a1 - a0))
+				for xi = xai + 2, xbi - 2 do acc:set(row + xi, acc:get(row + xi) + d * s) end
 				local a2 = a1 + (xbi - xai - 3) * s
-				acc[row + xbi - 1] = acc[row + xbi - 1] + d * (1 - a2 - am)
+				acc:set(row + xbi - 1, acc:get(row + xbi - 1) + d * (1 - a2 - am))
 			end
-			acc[row + xbi] = acc[row + xbi] + d * am
+			acc:set(row + xbi, acc:get(row + xbi) + d * am)
 		end
 		x = xnext
 	end
 end
 
 local function quad(acc, w, h, x0, y0, x1, y1, x2, y2)
+	--: is(acc, Floats)
 	local ddx, ddy = x0 - 2 * x1 + x2, y0 - 2 * y1 + y2
 	local devsq = ddx * ddx + ddy * ddy
 	if devsq < 0.333 then
@@ -104,6 +134,7 @@ local function quad(acc, w, h, x0, y0, x1, y1, x2, y2)
 end
 
 local function cubic(acc, w, h, x0, y0, x1, y1, x2, y2, x3, y3)
+	--: is(acc, Floats)
 	local ax, ay = x0 - 2 * x1 + x2, y0 - 2 * y1 + y2
 	local bx, by = x1 - 2 * x2 + x3, y1 - 2 * y2 + y3
 	local devsq = max(ax * ax + ay * ay, bx * bx + by * by)
@@ -127,37 +158,40 @@ local function cubic(acc, w, h, x0, y0, x1, y1, x2, y2, x3, y3)
 	end
 end
 
--- Accumulates the outline's area into acc, its points mapped to buffer
--- coordinates (x right, y down, in pixels) by tx and ty.
-local function fill(acc, w, h, contours, tx, ty)
-	for _, c in ipairs(contours) do
-		local n = #c
-		local sx, sy = tx(c[1][1], c[1][2]), ty(c[1][1], c[1][2])
+-- Accumulates the area of a shape in buffer coordinates (x right, y down, in
+-- pixels) into acc.
+local function fill(acc, w, h, shape)
+	--: is(acc, Floats)
+	--: is(shape, Shape)
+	local at = shape.at
+	for _, ring in ipairs(shape.rings) do
+		local o = 3 * ring.from
+		local sx, sy = at:get(o), at:get(o + 1)
 		local cx, cy = sx, sy
-		local i = 2
-		while i <= n do
-			local p = c[i]
-			local kind = p[3]
+		-- The control points since the last point on the curve: how many, and
+		-- where. After the last point the curve goes back to the first.
+		local controls, ax, ay, bx, by = 0, 0, 0, 0, 0
+		for i = 1, ring.size do
+			local x, y, kind = sx, sy, 1
+			if i < ring.size then
+				local p = o + 3 * i
+				x, y, kind = at:get(p), at:get(p + 1), at:get(p + 2)
+			end
 			if kind == 1 or kind == 3 then
-				local x, y = tx(p[1], p[2]), ty(p[1], p[2])
-				line(acc, w, h, cx, cy, x, y)
-				cx, cy = x, y
-				i = i + 1
-			elseif kind == 0 then
-				local q = c[i + 1] or c[1]
-				local x, y = tx(q[1], q[2]), ty(q[1], q[2])
-				quad(acc, w, h, cx, cy, tx(p[1], p[2]), ty(p[1], p[2]), x, y)
-				cx, cy = x, y
-				i = i + 2
+				if controls == 0 then
+					line(acc, w, h, cx, cy, x, y)
+				elseif controls == 1 then
+					quad(acc, w, h, cx, cy, ax, ay, x, y)
+				else
+					cubic(acc, w, h, cx, cy, ax, ay, bx, by, x, y)
+				end
+				cx, cy, controls = x, y, 0
+			elseif controls == 0 then
+				ax, ay, controls = x, y, 1
 			else
-				local q, r = c[i + 1], c[i + 2] or c[1]
-				local x, y = tx(r[1], r[2]), ty(r[1], r[2])
-				cubic(acc, w, h, cx, cy, tx(p[1], p[2]), ty(p[1], p[2]), tx(q[1], q[2]), ty(q[1], q[2]), x, y)
-				cx, cy = x, y
-				i = i + 3
+				bx, by, controls = x, y, 2
 			end
 		end
-		if cx ~= sx or cy ~= sy then line(acc, w, h, cx, cy, sx, sy) end
 	end
 end
 
@@ -182,13 +216,14 @@ local BLUES = {
 -- Ink lies to the right of a contour's direction in TrueType outlines
 -- (clockwise outer contours) and to the left in PostScript-derived ones.
 -- Returns 1 for the former; decided by the contour of largest area.
-local function orientation(contours)
-	local best, sign = 0, 1
-	for _, c in ipairs(contours) do
+local function orientation(shape)
+	--: is(shape, Shape)
+	local at, best, sign = shape.at, 0, 1
+	for _, ring in ipairs(shape.rings) do
 		local a = 0
-		for i = 1, #c do
-			local p, q = c[i], c[i % #c + 1]
-			a = a + (p[1] * q[2] - q[1] * p[2])
+		for i = 0, ring.size - 1 do
+			local p, q = 3 * (ring.from + i), 3 * (ring.from + (i + 1) % ring.size)
+			a = a + (at:get(p) * at:get(q + 1) - at:get(q) * at:get(p + 1))
 		end
 		if abs(a) > best then best, sign = abs(a), a < 0 and 1 or -1 end
 	end
@@ -196,45 +231,51 @@ local function orientation(contours)
 end
 
 -- Horizontal segments of an outline: runs of consecutive points at one y
--- and lone points where the contour turns vertically. Each is
--- { y, x0, x1, top, flat }, top meaning the ink is below it.
-local function segments(contours, eps)
+-- and lone points where the contour turns vertically. top means that the ink is
+-- below it; target is where hinting puts it, in pixels.
+--: Segment = { y = Number, x0 = Number, x1 = Number, top = Boolean, flat = Boolean, target = Optional(Number) }
+local function segments(shape, eps)
+	--: is(shape, Shape)
 	local out = {}
-	local orient = orientation(contours)
-	for _, c in ipairs(contours) do
-		local n = #c
+	--: is(out, List(Segment))
+	local at, orient = shape.at, orientation(shape)
+	for _, ring in ipairs(shape.rings) do
+		local n = ring.size
+		-- Where the point is that comes i after the first.
+		local function place(i) return 3 * (ring.from + i % n) end
 		if n >= 2 then
 			-- Start where y changes, so no run wraps around the end.
 			local start
-			for i = 1, n do
-				if abs(c[i][2] - c[(i - 2) % n + 1][2]) > eps then start = i break end
+			for i = 0, n - 1 do
+				if abs(at:get(place(i) + 1) - at:get(place(i - 1) + 1)) > eps then start = i break end
 			end
 			if start then
 				local i = 0
 				while i < n do
-					local first = (start + i - 1) % n + 1
-					local y = c[first][2]
+					local first = place(start + i)
+					local y = at:get(first + 1)
 					local k = i + 1
-					while k < n and abs(c[(start + k - 1) % n + 1][2] - y) <= eps do k = k + 1 end
-					local last = (start + k - 2) % n + 1
-					local prev, nxt = c[(first - 2) % n + 1], c[last % n + 1]
+					while k < n and abs(at:get(place(start + k) + 1) - y) <= eps do k = k + 1 end
+					local last, prev, nxt = place(start + k - 1), place(start + i - 1), place(start + k)
 					local x0, x1 = math.huge, -math.huge
 					for j = i, k - 1 do
-						local x = c[(start + j - 1) % n + 1][1]
+						local x = at:get(place(start + j))
 						x0, x1 = min(x0, x), max(x1, x)
 					end
-					local up, down = prev[2] > y and nxt[2] > y, prev[2] < y and nxt[2] < y
+					local prev_y, next_y = at:get(prev + 1), at:get(nxt + 1)
+					local up, down = prev_y > y and next_y > y, prev_y < y and next_y < y
 					-- Flat as FreeType has it: a straight run between on-curve
 					-- points; a run ending at a control point is a round top.
-					local flat = k - i >= 2 and x1 - x0 > eps and c[first][3] == 1 and c[last][3] == 1
 					local horizontal = k - i >= 2 and x1 - x0 > eps
+					local flat = horizontal and at:get(first + 2) == 1 and at:get(last + 2) == 1
 					if horizontal or up or down then
-						local dx = c[last][1] - c[first][1]
+						local dx = at:get(last) - at:get(first)
 						if not horizontal then
-							dx = nxt[1] - prev[1]
+							local prev_x, next_x = at:get(prev), at:get(nxt)
+							dx = next_x - prev_x
 							-- A round extremum covers its neighborhood.
-							x0 = min(x0, (prev[1] + x0) / 2, (nxt[1] + x0) / 2)
-							x1 = max(x1, (prev[1] + x1) / 2, (nxt[1] + x1) / 2)
+							x0 = min(x0, (prev_x + x0) / 2, (next_x + x0) / 2)
+							x1 = max(x1, (prev_x + x1) / 2, (next_x + x1) / 2)
 						end
 						if dx ~= 0 then
 							out[#out + 1] = { y = y, x0 = x0, x1 = x1, top = dx * orient > 0, flat = flat }
@@ -250,52 +291,60 @@ end
 
 -- Horizontal stems: a top edge paired with the nearest bottom edge below
 -- it that it overlaps, at most max_width apart, each edge in one stem,
--- narrowest first. Returns a list of { top, bottom, width }.
+-- narrowest first.
+--: Stem = { top = Segment, bottom = Segment, width = Number }
 local function stems(segs, max_width)
+	--: is(segs, List(Segment))
 	local cand = {}
+	--: is(cand, List(Stem))
 	for _, t in ipairs(segs) do
 		if t.top then
 			for _, b in ipairs(segs) do
 				if not b.top and b.y < t.y and t.y - b.y <= max_width and min(t.x1, b.x1) > max(t.x0, b.x0) then
-					cand[#cand + 1] = { t, b, t.y - b.y }
+					cand[#cand + 1] = { top = t, bottom = b, width = t.y - b.y }
 				end
 			end
 		end
 	end
-	table.sort(cand, function(p, q) return p[3] < q[3] end)
+	table.sort(cand, function(p, q) return p.width < q.width end)
 	local used, out = {}, {}
-	for _, c in ipairs(cand) do
-		if not used[c[1]] and not used[c[2]] then
-			used[c[1]], used[c[2]] = true, true
-			out[#out + 1] = c
+	--: is(used, Map(Segment, Boolean))
+	for _, stem in ipairs(cand) do
+		if not used[stem.top] and not used[stem.bottom] then
+			used[stem.top], used[stem.bottom] = true, true
+			out[#out + 1] = stem
 		end
 	end
 	return out
 end
 
 local function mean(t)
+	--: is(t, List(Number))
 	local sum = 0
 	for _, v in ipairs(t) do sum = sum + v end
 	return #t > 0 and sum / #t or nil
 end
 
--- Blue zones of a face (text.fonts) in font units, { top,
--- ref, shoot }: ref is where flat extremes of the reference characters
--- lie, shoot where round ones do. Also sets face.std_width, the median
--- horizontal stem width of those characters (FreeType's standard width).
-local function blue_zones(self)
-	if self.blues then return self.blues end
-	self.blues = {}
-	local eps = self.units / 1000
-	local widths = {}
+-- ref: where flat extremes of the reference characters lie, shoot: where round
+-- ones do, in font units.
+--: Zone = { top = Boolean, ref = Number, shoot = Number }
+-- std_width: the median horizontal stem width of those characters (FreeType's
+-- standard width), nil when they have none.
+--: Blues = { zones = List(Zone), std_width = Optional(Number) }
+
+local function measure(memory, face)
+	--: is(memory, memories.Memory)
+	--: is(face, fonts.Face)
+	local zones, widths, eps = {}, {}, face.units / 1000
+	--: is(zones, List(Zone))
 	for _, b in ipairs(BLUES) do
 		local flats, rounds = {}, {}
-		for _, cp in utf8_codes(b.chars) do
-			local gid = self.font:glyph(cp)
-			local contours = gid and self.font:outline(gid)
+		for char in b.chars:gmatch(".") do
+			local cp = char:byte()
+			local gid = cp and face.font:glyph(cp)
+			local contours = gid and face.font:outline(gid)
 			if contours then
-				contours = explicit(contours)
-				local segs = segments(contours, eps)
+				local segs = segments(shape_of(memory, contours, explicit), eps)
 				local best
 				for _, sg in ipairs(segs) do
 					if sg.top == b.top and (not best or (b.top and sg.y > best.y) or (not b.top and sg.y < best.y)) then
@@ -306,17 +355,17 @@ local function blue_zones(self)
 					local list = best.flat and flats or rounds
 					list[#list + 1] = best.y
 				end
-				for _, st in ipairs(stems(segs, self.units / 4)) do widths[#widths + 1] = st[3] end
+				for _, stem in ipairs(stems(segs, face.units / 4)) do widths[#widths + 1] = stem.width end
 			end
 		end
-		local ref, shoot = mean(flats), mean(rounds)
-		ref, shoot = ref or shoot, shoot or ref
-		if ref then self.blues[#self.blues + 1] = { top = b.top, ref = ref, shoot = shoot } end
+		local flat, round = mean(flats), mean(rounds)
+		local ref = flat or round
+		if ref then zones[#zones + 1] = { top = b.top, ref = ref, shoot = round or ref } end
 	end
 	table.sort(widths)
-	self.std_width = widths[floor((#widths + 1) / 2)]
-	return self.blues
+	return { zones = zones, std_width = widths[floor((#widths + 1) / 2)] }
 end
+--: is_function(measure, { memories.Memory, fonts.Face }, { Blues })
 
 -- A stem's hinted width in pixels from its scaled width w: light
 -- quantization as in FreeType's af_latin_compute_stem_width without
@@ -346,18 +395,20 @@ local function stem_width(w, round_edge, std)
 end
 
 -- A function mapping a y in font units to its hinted y in pixels (y up)
--- for the contours of a glyph of face at scale s pixels per unit.
-local function hint_y(self, contours, s)
-	local eps = self.units / 1000
-	local segs = segments(contours, eps)
-	local zones = blue_zones(self)
-	local std = self.std_width and self.std_width * s
-	local fuzz = min(self.units / 40, 0.5 / s)
+-- for a glyph of face, whose blue zones are given, at scale s pixels per unit.
+local function hint_y(face, blues, shape, s)
+	--: is(face, fonts.Face)
+	--: is(blues, Blues)
+	--: is(shape, Shape)
+	local eps = face.units / 1000
+	local segs = segments(shape, eps)
+	local std = blues.std_width and blues.std_width * s
+	local fuzz = min(face.units / 40, 0.5 / s)
 	local function round(v) return floor(v + 0.5) end
 	-- Edges in blue zones.
 	for _, sg in ipairs(segs) do
 		local best, dist
-		for _, z in ipairs(zones) do
+		for _, z in ipairs(blues.zones) do
 			if z.top == sg.top then
 				local lo, hi = min(z.ref, z.shoot) - fuzz, max(z.ref, z.shoot) + fuzz
 				local d = abs(sg.y - z.ref)
@@ -369,46 +420,42 @@ local function hint_y(self, contours, s)
 	-- A stem keeps its edge in a blue zone; a free stem below 1.5 pixels is
 	-- centered on a pixel row, a wider one has its lower edge rounded
 	-- (af_latin_hint_edges).
-	for _, st in ipairs(stems(segs, self.units / 4)) do
-		local t, b = st[1], st[2]
-		local w = stem_width(st[3] * s, not (t.flat and b.flat), std)
+	for _, stem in ipairs(stems(segs, face.units / 4)) do
+		local t, b = stem.top, stem.bottom
+		local w = stem_width(stem.width * s, not (t.flat and b.flat), std)
 		if t.target and not b.target then
 			b.target = t.target - w
 		elseif b.target and not t.target then
 			t.target = b.target + w
 		elseif not t.target then
-			if w < 1.5 then
-				local c = (t.y + b.y) / 2 * s
-				b.target = floor(c) + 0.5 - w / 2
-			else
-				b.target = round(b.y * s)
-			end
-			t.target = b.target + w
+			local lower = w < 1.5 and floor((t.y + b.y) / 2 * s) + 0.5 - w / 2 or round(b.y * s)
+			b.target, t.target = lower, lower + w
 		end
 	end
 	local fixed = {}
 	for _, sg in ipairs(segs) do
-		if sg.target then fixed[#fixed + 1] = { sg.y, sg.target } end
+		if sg.target then fixed[#fixed + 1] = { y = sg.y, target = sg.target } end
 	end
-	table.sort(fixed, function(p, q) return p[1] < q[1] end)
-	local ys, ts = {}, {}
+	table.sort(fixed, function(p, q) return p.y < q.y end)
+	-- Rising, and one for each y.
+	local knots, highest = {}, nil
+	--: is(highest, Optional({ y = Number, target = Number }))
 	for _, f in ipairs(fixed) do
-		local n = #ys
-		if n == 0 or f[1] > ys[n] then
-			ys[n + 1], ts[n + 1] = f[1], max(f[2], ts[n] or -math.huge)
+		if not highest or f.y > highest.y then
+			highest = { y = f.y, target = highest and max(f.target, highest.target) or f.target }
+			knots[#knots + 1] = highest
 		end
 	end
-	local n = #ys
-	if n == 0 then return function(y) return y * s end end
 	return function(y)
-		if y <= ys[1] then return ts[1] + (y - ys[1]) * s end
-		if y >= ys[n] then return ts[n] + (y - ys[n]) * s end
-		local lo, hi = 1, n
-		while hi - lo > 1 do
-			local mid = floor((lo + hi) / 2)
-			if ys[mid] <= y then lo = mid else hi = mid end
+		local below
+		for _, k in ipairs(knots) do
+			if y < k.y then
+				if not below then return k.target + (y - k.y) * s end
+				return below.target + (y - below.y) * (k.target - below.target) / (k.y - below.y)
+			end
+			below = k
 		end
-		return ts[lo] + (y - ys[lo]) * (ts[hi] - ts[lo]) / (ys[hi] - ys[lo])
+		return below and below.target + (y - below.y) * s or y * s
 	end
 end
 
@@ -418,79 +465,106 @@ end
 -- 1.2 stays close to the weight of FreeType's light rendering.
 local GAMMA = 1.2
 return function(memory)
+	--: is(memory, memories.Memory)
 	local M = {}
 
 	local function new_acc(w, h)
-		return memory.floats(stride(w) * h)
+		return memory.Floats(stride(w) * h)
 	end
 
-	local ALPHA = memory.bytes(256)
-	for i = 0, 255 do ALPHA[i] = floor(255 * (i / 255) ^ (1 / GAMMA) + 0.5) end
+	local ALPHA = memory.Bytes(256)
+	for i = 0, 255 do ALPHA:set(i, floor(255 * (i / 255) ^ (1 / GAMMA) + 0.5)) end
 
-	-- The coverage of an outline in a w x h buffer: a float array of w * h
-	-- values from 0 to 1, row by row from the top. tx(x, y) and ty(x, y) map
-	-- outline coordinates to the buffer's (pixels, y down).
-	function M.coverage(contours, w, h, tx, ty)
+	-- By face.
+	local measured = weak_map()
+	--: is(measured, Map(fonts.Face, Blues))
+
+	-- The coverage of an outline in a w x h buffer: w * h values from 0 to 1,
+	-- row by row from the top. by: from outline coordinates to the buffer's
+	-- (pixels, y down).
+	function M.coverage(contours, w, h, by)
+		--: is(contours, List(Contour))
+		--: is(by, Affine)
+		local shape = shape_of(memory, contours, every)
+		local at = shape.at
+		for o = 0, at:size() - 3, 3 do
+			local x, y = at:get(o), at:get(o + 1)
+			at:set(o, by.a * x + by.c * y + by.e)
+			at:set(o + 1, by.b * x + by.d * y + by.f)
+		end
 		local acc = new_acc(w, h)
-		fill(acc, w, h, contours, tx, ty)
-		local out = memory.floats(w * h)
+		fill(acc, w, h, shape)
+		local out = memory.Floats(w * h)
 		local sum = 0
 		for y = 0, h - 1 do
 			local row = y * stride(w)
 			for x = 0, w - 1 do
-				sum = sum + acc[row + x]
-				out[y * w + x] = min(1, abs(sum))
+				sum = sum + acc:get(row + x)
+				out:set(y * w + x, min(1, abs(sum)))
 			end
-			sum = sum + acc[row + w] + acc[row + w + 1]
+			sum = sum + acc:get(row + w) + acc:get(row + w + 1)
 		end
 		return out
 	end
 
-	-- The glyph of face (text.fonts) at `px` pixels per em with
-	-- its origin dx pixels (0 <= dx < 1) right of a whole pixel, hinted
-	-- vertically: { w, h, left, top, alpha } where alpha is a uint8 array of
-	-- w * h values and (left, top) is the bitmap's top-left corner relative
-	-- to that whole pixel on the baseline, in whole pixels.
+	-- The coverage of glyph gid of face at `px` pixels per em with its origin dx
+	-- pixels (0 <= dx < 1) right of a whole pixel, hinted vertically: an Image.
 	function M.mask(face, gid, px, dx)
-		dx = dx or 0
+		--: is(face, fonts.Face)
 		local contours = face.font:outline(gid)
 		if not contours or #contours == 0 then return { w = 0, h = 0, left = 0, top = 0 } end
 		local s = px / face.units
-		local hy = hint_y(face, explicit(contours), s)
+		local blues = measured[face]
+		if not blues then
+			blues = measure(memory, face)
+			measured[face] = blues
+		end
+		local hy = hint_y(face, blues, shape_of(memory, contours, explicit), s)
+		local shape = shape_of(memory, contours, every)
+		local at = shape.at
 		local x_min, y_min, x_max, y_max = math.huge, math.huge, -math.huge, -math.huge
-		for _, c in ipairs(contours) do
-			for _, pt in ipairs(c) do
-				if pt[3] ~= 3 then
-					pt[1], pt[2] = pt[1] * s + dx, hy(pt[2])
-					x_min, x_max = min(x_min, pt[1]), max(x_max, pt[1])
-					y_min, y_max = min(y_min, pt[2]), max(y_max, pt[2])
-				end
+		for o = 0, at:size() - 3, 3 do
+			if at:get(o + 2) ~= 3 then
+				local x, y = at:get(o) * s + dx, hy(at:get(o + 1))
+				at:set(o, x)
+				at:set(o + 1, y)
+				x_min, x_max = min(x_min, x), max(x_max, x)
+				y_min, y_max = min(y_min, y), max(y_max, y)
 			end
-			local n = #c
-			for i, pt in ipairs(c) do
-				if pt[3] == 3 then
-					local a, b = c[(i - 2) % n + 1], c[i % n + 1]
-					pt[1], pt[2] = (a[1] + b[1]) / 2, (a[2] + b[2]) / 2
+		end
+		for _, ring in ipairs(shape.rings) do
+			local n = ring.size
+			for i = 0, n - 1 do
+				local o = 3 * (ring.from + i)
+				if at:get(o + 2) == 3 then
+					local a, b = 3 * (ring.from + (i - 1) % n), 3 * (ring.from + (i + 1) % n)
+					at:set(o, (at:get(a) + at:get(b)) / 2)
+					at:set(o + 1, (at:get(a + 1) + at:get(b + 1)) / 2)
 				end
 			end
 		end
 		local left, top = floor(x_min), ceil(y_max)
 		local w = ceil(x_max) - left + 2
 		local h = top - floor(y_min) + 1
+		for o = 0, at:size() - 3, 3 do
+			at:set(o, at:get(o) - left)
+			at:set(o + 1, top - at:get(o + 1))
+		end
 		local acc = new_acc(w, h)
-		fill(acc, w, h, contours, function(x) return x - left end, function(_, y) return top - y end)
-		local alpha = memory.bytes(w * h)
+		fill(acc, w, h, shape)
+		local alpha = memory.Bytes(w * h)
 		local sum = 0
 		for y = 0, h - 1 do
 			local row = y * stride(w)
 			for x = 0, w - 1 do
-				sum = sum + acc[row + x]
-				alpha[y * w + x] = ALPHA[min(255, floor(abs(sum) * 255 + 0.5))]
+				sum = sum + acc:get(row + x)
+				alpha:set(y * w + x, ALPHA:get(min(255, floor(abs(sum) * 255 + 0.5))))
 			end
-			sum = sum + acc[row + w] + acc[row + w + 1]
+			sum = sum + acc:get(row + w) + acc:get(row + w + 1)
 		end
 		return { w = w, h = h, left = left, top = top, alpha = alpha }
 	end
+	--: is_function(M.mask, { fonts.Face, Number, Number, Number }, { Image })
 
 	return M
 end

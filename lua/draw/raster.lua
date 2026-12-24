@@ -2,37 +2,32 @@
 -- strokes, glyph coverage masks, images and copies within the surface,
 -- all clipped to the surface's clip rectangle.
 --
--- A surface is { px, w, h, stride, x0, y0, x1, y1 }: px a uint32_t pointer
--- to rows of stride pixels, opaque 0xAARRGGBB with alpha 0xff, and
--- [x0, x1) x [y0, y1) the clip rectangle in whole pixels. Coordinates are
+-- A surface is { px, w, h, stride, x0, y0, x1, y1, nearest }: px the memory
+-- of rows of stride pixels, opaque 0xAARRGGBB with alpha 0xff, and
+-- [x0, x1) x [y0, y1) the clip rectangle in whole pixels. nearest: what
+-- stroke knows of the row it draws: the squared distances from the centers of
+-- its pixels to the nearest segment. Coordinates are
 -- device pixels. Colors are 0xAARRGGBB with straight (not premultiplied)
 -- alpha; an alpha below 0xff blends.
 local bit = require("bit")
+local memory = require("bind.memory")
 
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 local floor, ceil, min, max, sqrt, abs = math.floor, math.ceil, math.min, math.max, math.sqrt, math.abs
 local huge = math.huge
 
---: Pixels = Map(Number, Number)
---: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number }
---: Mask = { w = Number, h = Number, alpha = Map(Number, Number) }
+--: local Pixels = memory.UInt32s
+--: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles }
+--: Mask = { w = Number, h = Number, alpha = memory.Bytes }
 --: Image = { px = Pixels, w = Number, h = Number }
 
 local M = {}
 
--- A surface over px (uint32_t *) of w x h pixels, rows stride pixels
--- apart, clipped to all of it.
-function M.surface(px, w, h, stride)
-	--: is(px, Pixels)
-	--: is(stride, Optional(Number))
-	return { px = px, w = w, h = h, stride = stride or w, x0 = 0, y0 = 0, x1 = w, y1 = h }
-end
-
--- A surface with memory of its own, from memory (system.memory).
-function M.new(memory, w, h)
-	--: Memory = { pixels = Function({ Number }, { Pixels }) }
-	--: is(memory, Memory)
-	return M.surface(memory.pixels(max(1, w * h)), w, h)
+-- A surface of w x h pixels, clipped to all of it. new: bind.memory's
+-- functions.
+function M.new(new, w, h)
+	--: is(new, memory.Memory)
+	return { px = new.UInt32s(w * h), w = w, h = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w) }
 end
 
 -- Sets the clip to the intersection of the surface and the rectangle
@@ -72,12 +67,12 @@ function M.fill(s, x, y, w, h, color)
 		local c = bor(color, 0xff000000)
 		for yy = y0, y1 - 1 do
 			local row = yy * stride
-			for xx = row + x0, row + x1 - 1 do px[xx] = c end
+			px:fill(row + x0, x1 - x0, c)
 		end
 	elseif a > 0 then
 		for yy = y0, y1 - 1 do
 			local row = yy * stride
-			for xx = row + x0, row + x1 - 1 do px[xx] = blend(px[xx], color, a) end
+			for xx = row + x0, row + x1 - 1 do px:set(xx, blend(px:get(xx), color, a)) end
 		end
 	end
 end
@@ -93,6 +88,7 @@ end
 -- One pixel of a rounded rectangle (see round_rect), at offsets qx, qy
 -- from the edges of its inner rectangle.
 local function edge_pixel(px, i, qx, qy, r, bw, fill, fa, border, ba)
+	--: is(px, Pixels)
 	-- Signed distance to the edge, negative inside.
 	local ox, oy = max(qx, 0), max(qy, 0)
 	local dist = sqrt(ox * ox + oy * oy) + min(max(qx, qy), 0) - r
@@ -101,11 +97,11 @@ local function edge_pixel(px, i, qx, qy, r, bw, fill, fa, border, ba)
 	local inner = bw > 0 and cover(dist + bw) or 1
 	if fa > 0 and inner > 0 then
 		local a = floor(inner * outer * fa + 0.5)
-		if a > 0 then px[i] = blend(px[i], fill, a) end
+		if a > 0 then px:set(i, blend(px:get(i), fill, a)) end
 	end
 	if ba > 0 and inner < 1 then
 		local a = floor((outer - inner * outer) * ba + 0.5)
-		if a > 0 then px[i] = blend(px[i], border, a) end
+		if a > 0 then px:set(i, blend(px:get(i), border, a)) end
 	end
 end
 
@@ -140,7 +136,7 @@ function M.round_rect(s, x, y, w, h, r, fill, bw, border)
 			sx0 = max(x0, ceil(cx - hx - lim - 0.5))
 			sx1 = max(sx0, min(x1, floor(cx + hx + lim - 0.5) + 1))
 			if fa > 0 then
-				for i = row + sx0, row + sx1 - 1 do px[i] = solid or blend(px[i], fill, fa) end
+				for i = row + sx0, row + sx1 - 1 do px:set(i, solid or blend(px:get(i), fill, fa)) end
 			end
 		end
 		for xx = x0, x1 - 1 do
@@ -181,9 +177,6 @@ local function reach(ax, ay, bx, by, r, y)
 	return lo, hi
 end
 
--- Squared distances from a row's pixel centers to the nearest segment.
-local nearest = {}
-
 -- top, bottom: of what it covers; first, last: the pixels of the row being
 -- drawn.
 --: Segment = { ax = Number, ay = Number, bx = Number, by = Number, top = Number, bottom = Number, first = Number, last = Number }
@@ -210,7 +203,7 @@ function M.stroke(s, points, t, color)
 		ax, ay = bx, by
 	end
 	table.sort(segs, function(a, b) return a.top < b.top end)
-	local px, stride = s.px, s.stride
+	local px, stride, nearest = s.px, s.stride, s.nearest
 	local ca = alpha(color)
 	local active, count = {}, 0 -- the first count segments were active
 	for yy = max(s.y0, floor(top)), min(s.y1, ceil(bottom)) - 1 do
@@ -240,7 +233,7 @@ function M.stroke(s, points, t, color)
 			active = rest
 		end
 		if x0 <= x1 then
-			for xx = x0, x1 do nearest[xx] = huge end
+			nearest:fill(x0, x1 - x0 + 1, huge)
 			for _, g in ipairs(active) do
 				local gx, gy = g.ax, g.ay
 				local dx, dy = g.bx - gx, g.by - gy
@@ -251,19 +244,19 @@ function M.stroke(s, points, t, color)
 					local u = max(0, min(1, ((fx - gx) * dx + (fy - gy) * dy) * inv))
 					local ex, ey = gx + u * dx - fx, gy + u * dy - fy
 					local d = ex * ex + ey * ey
-					if d < nearest[xx] then nearest[xx] = d end
+					if d < nearest:get(xx) then nearest:set(xx, d) end
 				end
 			end
 			local row = yy * stride
 			for xx = x0, x1 do
-				local a = floor(cover(sqrt(nearest[xx]) - t / 2) * ca + 0.5)
-				if a > 0 then px[row + xx] = blend(px[row + xx], color, a) end
+				local a = floor(cover(sqrt(nearest:get(xx)) - t / 2) * ca + 0.5)
+				if a > 0 then px:set(row + xx, blend(px:get(row + xx), color, a)) end
 			end
 		end
 	end
 end
 
--- A coverage mask { w, h, alpha (uint8 per pixel) } with its top-left at
+-- A coverage mask { w, h, alpha (a byte per pixel) } with its top-left at
 -- whole pixel (x, y).
 function M.mask(s, m, x, y, color)
 	--: is(s, Surface)
@@ -278,17 +271,17 @@ function M.mask(s, m, x, y, color)
 		local src = (yy - y) * mw - x
 		local dst = yy * stride
 		for xx = ax0, ax1 - 1 do
-			local a = cov[src + xx]
+			local a = cov:get(src + xx)
 			if a > 0 then
-				if ca < 255 then a = rshift(a * ca + 255, 8) end
-				px[dst + xx] = blend(px[dst + xx], color, a)
+				-- What it was, if ca is 255.
+				a = rshift(a * ca + 255, 8)
+				px:set(dst + xx, blend(px:get(dst + xx), color, a))
 			end
 		end
 	end
 end
 
--- An image { px (uint32_t premultiplied 0xAARRGGBB), w, h } with its
--- top-left at whole pixel (x, y), composited over the surface.
+-- An image { px (premultiplied 0xAARRGGBB), w, h } with its top-left at whole pixel (x, y), composited over the surface.
 function M.image(s, img, x, y)
 	--: is(s, Surface)
 	--: is(img, Image)
@@ -301,19 +294,19 @@ function M.image(s, img, x, y)
 		local so = (yy - y) * iw - x
 		local dst = yy * stride
 		for xx = ax0, ax1 - 1 do
-			local c = src[so + xx]
+			local c = src:get(so + xx)
 			local a = rshift(c, 24)
 			if a == 255 then
-				px[dst + xx] = c
+				px:set(dst + xx, c)
 			elseif a > 0 then
 				-- Premultiplied over: c + d * (1 - a).
-				local d = px[dst + xx]
+				local d = px:get(dst + xx)
 				local ia = 255 - a
 				local rb = band(d, 0xff00ff) * ia + 0x800080
 				rb = band(rshift(rb + band(rshift(rb, 8), 0xff00ff), 8), 0xff00ff)
 				local g = band(d, 0xff00) * ia + 0x8000
 				g = band(rshift(g + band(rshift(g, 8), 0xff00), 8), 0xff00)
-				px[dst + xx] = bor(0xff000000, band(c, 0xffffff) + rb + g)
+				px:set(dst + xx, bor(0xff000000, band(c, 0xffffff) + rb + g))
 			end
 		end
 	end
@@ -332,11 +325,7 @@ function M.copy(s, x, y, w, h, dx, dy)
 	if dy > 0 then first, last, step = sy1 - 1, sy0, -1 end
 	for yy = first, last, step do
 		local from, to = yy * stride, (yy + dy) * stride + dx
-		if dy == 0 and dx > 0 then
-			for xx = sx1 - 1, sx0, -1 do px[to + xx] = px[from + xx] end
-		else
-			for xx = sx0, sx1 - 1 do px[to + xx] = px[from + xx] end
-		end
+		px:copy(to + sx0, px, from + sx0, sx1 - sx0)
 	end
 end
 

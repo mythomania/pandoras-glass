@@ -346,6 +346,7 @@ function M.parse(text, opts)
 	if err then return nil, err end
 	return { root = root }
 end
+--: is_function(M.parse, { String, Options }, { Optional(Table), Optional(String) })
 
 -- Dead keys without a Compose sequence ----------------------------------
 -- As GTK's GtkIMContextSimple (gtk_check_algorithmically,

@@ -2,15 +2,16 @@
 -- the globals of its registry.
 --
 --   connection(socket, close_fd) -> conn
---     socket: a connected system.sockets socket; close_fd(fd)
+--     socket: a connected linux.sockets socket; close_fd(fd)
 --   conn.dead: why the connection ended, or nil while it works.
+local libc = require("c.libc")
+local sockets = require("linux.sockets")
 local wire = require("window.wire")
 
 local u32, read_u32, read_string = wire.u32, wire.read_u32, wire.read_string
 
---: Received = { data = String, fds = List(Number), served = Boolean }
---: Socket = { send = Function({ String, Optional(List(Number)) }, { Optional(Boolean), Optional(String) }), recv = Function({ Number, Number }, { Optional(Received), Optional(String) }), close = Function({}, {}) }
---: Handler = Function({ Number, String, Optional(Number) }, {})
+--: local Descriptor = libc.Descriptor
+--: Handler = Function({ Number, String, Optional(Descriptor) }, {})
 
 local Connection = {}
 Connection.__index = Connection
@@ -62,7 +63,7 @@ function Connection:send(obj, opcode, payload, fds)
 	--: is(payload, Optional(String))
 	if self.dead then return end
 	payload = payload or ""
-	local ok, err = self.socket.send(u32(obj) .. u32((8 + #payload) * 65536 + opcode) .. payload, fds)
+	local ok, err = self.socket:send(u32(obj) .. u32((8 + #payload) * 65536 + opcode) .. payload, fds)
 	if not ok then
 		-- A compositor that ended the connection said why before.
 		self.dead = err
@@ -72,9 +73,9 @@ end
 
 -- Reads and dispatches what arrives within timeout_ms (-1: until something
 -- does). Returns whether anything did, and whether descriptors watched by
--- system.sockets were served meanwhile.
+-- linux.sockets were served meanwhile.
 function Connection:dispatch(timeout_ms)
-	local got, why = self.socket.recv(65536, timeout_ms)
+	local got, why = self.socket:recv(65536, timeout_ms)
 	if not got then
 		self.dead = self.dead or why
 		return false, false
@@ -170,13 +171,13 @@ end
 function Connection:close()
 	for _, fd in ipairs(self.fds) do self.close_fd(fd) end
 	self.fds = {}
-	self.socket.close()
+	self.socket:close()
 	self.dead = self.dead or "closed"
 end
 
 return function(socket, close_fd)
-	--: is(socket, Socket)
-	--: is(close_fd, Function({ Number }, {}))
+	--: is(socket, sockets.Socket)
+	--: is(close_fd, Function({ Descriptor }, {}))
 	local self = setmetatable({ socket = socket, close_fd = close_fd, dead = nil, input = "", fds = {}, last_id = REGISTRY,
 		free_ids = {}, handlers = {}, fd_events = {}, globals = {}, watchers = {} }, Connection)
 	self.handlers[DISPLAY] = function(opcode, payload) self:display_event(opcode, payload) end

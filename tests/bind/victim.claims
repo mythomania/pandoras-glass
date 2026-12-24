@@ -161,6 +161,14 @@
 --:   keeps_nothing(group)
 --:   never_fails()
 --: end
+--: function c.v_group_drop_first(group, other)
+--:   from("victim 1", "victim.c")
+--:   is_always_ready(group)
+--:   keeps_nothing(group)
+--:   keeps_nothing(other)
+--:   only_reads(other)
+--:   never_fails()
+--: end
 --: function c.v_group_grow(group)
 --:   from("victim 1", "victim.c")
 --:   is_always_ready(group)
@@ -211,6 +219,7 @@
 --:   is_data_for(data, note)
 --:   is_data_for(note.data, note)
 --:   is_called_until(note, hooks)
+--:   is_called_through(note, hooks)
 --:   is_string(note.text)
 --:   is_valid_during(note.text, note)
 --:   is_length_of(note.count, note.items)

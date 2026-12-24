@@ -3,7 +3,7 @@
 -- tests/fonts/make.py).
 local support = ...
 
-local memory, outline, zlib = support.memory, support.outline, support.zlib
+local outline, zlib = support.outline, support.zlib
 local fonts, glyphs = support.fonts(), support.glyphs()
 
 local function font(name) return assert(fonts.face(name == "bundled" and support.BUNDLED or support.test_font(name))) end
@@ -15,7 +15,7 @@ local eq = support.eq
 -- Total coverage of a mask, in pixels.
 local function ink(m)
 	local sum = 0
-	for i = 0, m.w * m.h - 1 do sum = sum + m.alpha[i] end
+	for i = 0, m.w * m.h - 1 do sum = sum + m.alpha:get(i) end
 	return sum / 255
 end
 
@@ -23,7 +23,7 @@ end
 -- what the glyph paints.
 local function pixel(g, x, y)
 	if x < 0 or y < 0 or x >= g.w or y >= g.h then return 0, 0, 0, 0 end
-	local c = g.px[y * g.w + x]
+	local c = g.px:get(y * g.w + x)
 	return bit.rshift(c, 24), bit.band(bit.rshift(c, 16), 255), bit.band(bit.rshift(c, 8), 255), bit.band(c, 255)
 end
 
@@ -38,7 +38,7 @@ function T.bundled_masks_unchanged()
 		for _, px in ipairs({ 12, 13, 22 }) do
 			for sub = 0, 3 do
 				local m = outline.mask(f, glyph_of(f, cp), px, sub / 4)
-				crc = zlib.crc32(crc, ("%d %d %d %d "):format(m.w, m.h, m.left, m.top) .. memory.string(m.alpha, m.w * m.h))
+				crc = zlib.crc32(crc, ("%d %d %d %d "):format(m.w, m.h, m.left, m.top) .. m.alpha:text(0, m.w * m.h))
 			end
 		end
 	end
@@ -50,13 +50,13 @@ end
 function T.coverage_of_an_outline_past_the_edges()
 	local w, h = 4, 3
 	local rect = { { { -5, -1, 1 }, { 9, -1, 1 }, { 9, 5, 1 }, { -5, 5, 1 } } }
-	local id = function(x) return x end
-	local cov = outline.coverage(rect, w, h, id, function(_, y) return y end)
-	for i = 0, w * h - 1 do eq(cov[i], 1, "coverage of pixel " .. i) end
+	local as_it_is = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
+	local cov = outline.coverage(rect, w, h, as_it_is)
+	for i = 0, w * h - 1 do eq(cov:get(i), 1, "coverage of pixel " .. i) end
 	local right = { { { 2, 0, 1 }, { 9, 0, 1 }, { 9, 3, 1 }, { 2, 3, 1 } } }
-	cov = outline.coverage(right, w, h, id, function(_, y) return y end)
+	cov = outline.coverage(right, w, h, as_it_is)
 	for y = 0, h - 1 do
-		for x = 0, w - 1 do eq(cov[y * w + x], x >= 2 and 1 or 0, "right half at " .. x .. "," .. y) end
+		for x = 0, w - 1 do eq(cov:get(y * w + x), x >= 2 and 1 or 0, "right half at " .. x .. "," .. y) end
 	end
 end
 
@@ -166,7 +166,7 @@ function T.fractional_sizes_have_their_own_images()
 		for sub = 0, 3 do
 			local got, want = cache.get(f, g, px, sub / 4, 0), outline.mask(f, g, px, sub / 4)
 			eq(got.w .. "x" .. got.h, want.w .. "x" .. want.h, "size at " .. px .. " px, " .. sub .. "/4")
-			eq(memory.string(got.alpha, got.w * got.h), memory.string(want.alpha, want.w * want.h), "mask at " .. px .. " px")
+			eq(got.alpha:text(0, got.w * got.h), want.alpha:text(0, want.w * want.h), "mask at " .. px .. " px")
 		end
 	end
 end

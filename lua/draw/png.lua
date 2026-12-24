@@ -1,7 +1,7 @@
 -- PNG decoding to premultiplied 32-bit pixels.
 --
 -- decode(data [, max_pixels]) takes the file as a Lua string and returns
--- { w, h, px }: px a uint32_t[w * h] of premultiplied 0xAARRGGBB, rows top
+-- { w, h, px }: px the memory of w * h premultiplied 0xAARRGGBB, rows top
 -- to bottom. Otherwise nil and a message. Images over max_pixels (default
 -- MAX_PIXELS) are refused before anything is allocated for them.
 --
@@ -10,9 +10,12 @@
 -- Color-space chunks (gAMA, cHRM, sRGB, iCCP, ...) are ignored: samples
 -- are taken as they are stored.
 --
---   png(memory, zlib) -> { decode }; memory: system.memory; zlib:
---     system.zlib's functions
+--   png(new, zlib) -> { decode }; new: bind.memory; zlib: what inflate(new)
+--     returns
 local bit = require("bit")
+local inflate = require("inflate")
+local memory = require("bind.memory")
+local raster = require("draw.raster")
 
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 local floor, abs = math.floor, math.abs
@@ -21,11 +24,8 @@ local MAX_PIXELS = 2 ^ 24
 
 local SIGNATURE = "\137PNG\r\n\26\n"
 
--- Bytes or pixels in memory, from 0.
---: Memory = Map(Number, Number)
---: Allocator = { bytes = Function({ Number }, { Memory }), pixels = Function({ Number }, { Memory }), copy = Function({ Memory, String, Number }, {}) }
---: Decoder = { push = Method({ String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) }) }
---: Zlib = { crc32 = Function({ Number, String }, { Number }), decoder = Function({}, { Decoder }) }
+--: local Bytes = memory.Bytes
+--: local Pixels = memory.UInt32s
 
 -- Samples per pixel and allowed bit depths by color type.
 --: ColorType = { channels = Number, depths = Map(Number, Boolean) }
@@ -55,7 +55,7 @@ local WHOLE = { { 0, 0, 1, 1 } }
 -- What convert needs of an image: transparent, the gray or red, green and
 -- blue samples that stand for transparency, -1 for none; palette, of colors
 -- pixels.
---: Samples = { color = Number, depth = Number, gray = Number, r = Number, g = Number, b = Number, palette = Memory, colors = Number }
+--: Samples = { color = Number, depth = Number, gray = Number, r = Number, g = Number, b = Number, palette = Pixels, colors = Number }
 
 -- The number at byte o, or nil when s ends before.
 local function u16(s, o)
@@ -87,70 +87,77 @@ local function pack(r, g, b, a)
 	return bor(lshift(a, 24), lshift(r, 16), lshift(g, 8), b)
 end
 
--- Reverses the filter on n rows of rb bytes each starting at p (each row
--- preceded by its filter byte), bpp bytes per complete pixel (at least 1).
--- Returns why not, for a filter there isn't.
-local function unfilter(p, n, rb, bpp)
-	--: is(p, Memory)
-	local prev = nil
-	for _ = 1, n do
-		local f = p[0]
-		local r = p + 1
+-- Reverses the filter on n rows of rb bytes each in p, the first from byte
+-- at on (each row preceded by its filter byte), bpp bytes per complete pixel
+-- (at least 1). Returns why not, for a filter there isn't.
+local function unfilter(p, at, n, rb, bpp)
+	--: is(p, Bytes)
+	for row = 1, n do
+		local f = p:get(at)
+		-- The row's bytes, from its first complete pixel on, and its last.
+		local first, from, last = at + 1, at + 1 + bpp, at + rb
+		-- How far back the byte above is.
+		local up = row > 1 and rb + 1 or 0
 		if f == 1 then
-			for i = bpp, rb - 1 do r[i] = band(r[i] + r[i - bpp], 255) end
+			for i = from, last do p:set(i, band(p:get(i) + p:get(i - bpp), 255)) end
 		elseif f == 2 then
-			if prev then
-				for i = 0, rb - 1 do r[i] = band(r[i] + prev[i], 255) end
+			if up > 0 then
+				for i = first, last do p:set(i, band(p:get(i) + p:get(i - up), 255)) end
 			end
 		elseif f == 3 then
-			if prev then
-				for i = 0, bpp - 1 do r[i] = band(r[i] + rshift(prev[i], 1), 255) end
-				for i = bpp, rb - 1 do r[i] = band(r[i] + rshift(r[i - bpp] + prev[i], 1), 255) end
+			if up > 0 then
+				for i = first, from - 1 do p:set(i, band(p:get(i) + rshift(p:get(i - up), 1), 255)) end
+				for i = from, last do p:set(i, band(p:get(i) + rshift(p:get(i - bpp) + p:get(i - up), 1), 255)) end
 			else
-				for i = bpp, rb - 1 do r[i] = band(r[i] + rshift(r[i - bpp], 1), 255) end
+				for i = from, last do p:set(i, band(p:get(i) + rshift(p:get(i - bpp), 1), 255)) end
 			end
 		elseif f == 4 then
-			if prev then
-				for i = 0, bpp - 1 do r[i] = band(r[i] + prev[i], 255) end
-				for i = bpp, rb - 1 do
-					local a, b, c = r[i - bpp], prev[i], prev[i - bpp]
+			if up > 0 then
+				for i = first, from - 1 do p:set(i, band(p:get(i) + p:get(i - up), 255)) end
+				for i = from, last do
+					local a, b, c = p:get(i - bpp), p:get(i - up), p:get(i - up - bpp)
 					local pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - c - c)
-					local pred
-					if pa <= pb and pa <= pc then pred = a elseif pb <= pc then pred = b else pred = c end
-					r[i] = band(r[i] + pred, 255)
+					local pred = c
+					if pa <= pb and pa <= pc then pred = a elseif pb <= pc then pred = b end
+					p:set(i, band(p:get(i) + pred, 255))
 				end
 			else
 				-- With the row above all zero, Paeth predicts the left byte.
-				for i = bpp, rb - 1 do r[i] = band(r[i] + r[i - bpp], 255) end
+				for i = from, last do p:set(i, band(p:get(i) + p:get(i - bpp), 255)) end
 			end
 		elseif f ~= 0 then
 			return "unknown filter type " .. f
 		end
-		prev = r
-		p = p + rb + 1
+		at = at + rb + 1
 	end
 	return nil
 end
 
--- Writes the n pixels of one unfiltered row r into out at o, o + step, ...
--- Returns why not, for a palette index outside the palette.
-local function convert(samples, r, n, out, o, step)
+local function sample16(r, at)
+	--: is(r, Bytes)
+	return r:get(at) * 256 + r:get(at + 1)
+end
+
+-- Writes the n pixels of one unfiltered row, whose bytes start at `at` in r,
+-- into out at o, o + step, ... Returns why not, for a palette index outside
+-- the palette.
+local function convert(samples, r, at, n, out, o, step)
 	--: is(samples, Samples)
-	--: is(r, Memory)
-	--: is(out, Memory)
+	--: is(r, Bytes)
+	--: is(out, Pixels)
 	local ct, d = samples.color, samples.depth
 	if ct == 6 then
 		if d == 8 then
 			for i = 0, n - 1 do
-				local q = i * 4
-				out[o] = pack(r[q], r[q + 1], r[q + 2], r[q + 3])
+				local q = at + i * 4
+				out:set(o, pack(r:get(q), r:get(q + 1), r:get(q + 2), r:get(q + 3)))
 				o = o + step
 			end
 		else
 			for i = 0, n - 1 do
-				local q = i * 8
-				out[o] = pack(to8(r[q] * 256 + r[q + 1]), to8(r[q + 2] * 256 + r[q + 3]),
-					to8(r[q + 4] * 256 + r[q + 5]), to8(r[q + 6] * 256 + r[q + 7]))
+				local q = at + i * 8
+				out:set(o, pack(to8(sample16(r, q)), to8(sample16(r, q + 2)), to8(sample16(r, q + 4)),
+					to8(sample16(r, q + 6))))
 				o = o + step
 			end
 		end
@@ -158,32 +165,31 @@ local function convert(samples, r, n, out, o, step)
 		local tr, tg, tb = samples.r, samples.g, samples.b
 		if d == 8 then
 			for i = 0, n - 1 do
-				local q = i * 3
-				local R, G, B = r[q], r[q + 1], r[q + 2]
-				out[o] = (R == tr and G == tg and B == tb) and 0 or bor(0xff000000, lshift(R, 16), lshift(G, 8), B)
+				local q = at + i * 3
+				local R, G, B = r:get(q), r:get(q + 1), r:get(q + 2)
+				out:set(o, (R == tr and G == tg and B == tb) and 0 or bor(0xff000000, lshift(R, 16), lshift(G, 8), B))
 				o = o + step
 			end
 		else
 			for i = 0, n - 1 do
-				local q = i * 6
-				local R, G, B = r[q] * 256 + r[q + 1], r[q + 2] * 256 + r[q + 3], r[q + 4] * 256 + r[q + 5]
-				out[o] = (R == tr and G == tg and B == tb) and 0
-					or bor(0xff000000, lshift(to8(R), 16), lshift(to8(G), 8), to8(B))
+				local q = at + i * 6
+				local R, G, B = sample16(r, q), sample16(r, q + 2), sample16(r, q + 4)
+				out:set(o, (R == tr and G == tg and B == tb) and 0
+					or bor(0xff000000, lshift(to8(R), 16), lshift(to8(G), 8), to8(B)))
 				o = o + step
 			end
 		end
 	elseif ct == 4 then
 		if d == 8 then
 			for i = 0, n - 1 do
-				local v = r[i * 2]
-				out[o] = pack(v, v, v, r[i * 2 + 1])
+				local v = r:get(at + i * 2)
+				out:set(o, pack(v, v, v, r:get(at + i * 2 + 1)))
 				o = o + step
 			end
 		else
 			for i = 0, n - 1 do
-				local q = i * 4
-				local v = to8(r[q] * 256 + r[q + 1])
-				out[o] = pack(v, v, v, to8(r[q + 2] * 256 + r[q + 3]))
+				local v = to8(sample16(r, at + i * 4))
+				out:set(o, pack(v, v, v, to8(sample16(r, at + i * 4 + 2))))
 				o = o + step
 			end
 		end
@@ -191,8 +197,8 @@ local function convert(samples, r, n, out, o, step)
 		local key = samples.gray
 		if d == 16 then
 			for i = 0, n - 1 do
-				local v = r[i * 2] * 256 + r[i * 2 + 1]
-				out[o] = v == key and 0 or 0xff000000 + to8(v) * 0x10101
+				local v = sample16(r, at + i * 2)
+				out:set(o, v == key and 0 or 0xff000000 + to8(v) * 0x10101)
 				o = o + step
 			end
 		else
@@ -200,8 +206,8 @@ local function convert(samples, r, n, out, o, step)
 			local mask, scale = lshift(1, d) - 1, 255 / (lshift(1, d) - 1)
 			for i = 0, n - 1 do
 				local b = i * d
-				local v = band(rshift(r[rshift(b, 3)], 8 - d - band(b, 7)), mask)
-				out[o] = v == key and 0 or 0xff000000 + v * scale * 0x10101
+				local v = band(rshift(r:get(at + rshift(b, 3)), 8 - d - band(b, 7)), mask)
+				out:set(o, v == key and 0 or 0xff000000 + v * scale * 0x10101)
 				o = o + step
 			end
 		end
@@ -210,9 +216,9 @@ local function convert(samples, r, n, out, o, step)
 		local mask = lshift(1, d) - 1
 		for i = 0, n - 1 do
 			local b = i * d
-			local v = band(rshift(r[rshift(b, 3)], 8 - d - band(b, 7)), mask)
+			local v = band(rshift(r:get(at + rshift(b, 3)), 8 - d - band(b, 7)), mask)
 			if v >= npal then return "palette index out of range" end
-			out[o] = pal[v]
+			out:set(o, pal:get(v))
 			o = o + step
 		end
 	end
@@ -269,19 +275,19 @@ local function read_header(body, max_pixels)
 end
 --: is_function(read_header, { String, Number }, { Optional(Header), Optional(String) })
 
-return function(memory, zlib)
-	--: is(memory, Allocator)
-	--: is(zlib, Zlib)
+return function(new, zlib)
+	--: is(new, memory.Memory)
+	--: is(zlib, inflate.inflate)
 	local M = {}
 
 	-- The palette with the alpha of its first colors, if given.
 	local function palette_of(colors, alpha)
 		--: is(colors, String)
 		--: is(alpha, String)
-		local palette, i = memory.pixels(256), 0
+		local palette, i = new.UInt32s(256), 0
 		local r, g, b = colors:byte(1, 3)
 		while r and g and b do
-			palette[i] = pack(r, g, b, alpha:byte(i + 1) or 255)
+			palette:set(i, pack(r, g, b, alpha:byte(i + 1) or 255))
 			i = i + 1
 			r, g, b = colors:byte(3 * i + 1, 3 * i + 3)
 		end
@@ -296,6 +302,7 @@ return function(memory, zlib)
 		--: is(header, Optional(Header))
 		-- The passes' rows, the first filled bytes of them inflated.
 		local rows, filled = nil, 0
+		--: is(rows, Optional(Bytes))
 		local decoder = zlib.decoder()
 		local kind, body, at, previous = nil, nil, 9, nil
 		while kind ~= "IEND" do
@@ -334,13 +341,13 @@ return function(memory, zlib)
 			elseif kind == "IDAT" then
 				if rows and previous ~= "IDAT" then return fail("IDAT chunks not consecutive") end
 				if header.color == 3 and not colors then return fail("missing PLTE") end
-				local target, size = rows or memory.bytes(header.size), header.size
+				local target, size = rows or new.Bytes(header.size), header.size
 				rows = target
 				if filled < size then
 					local _, err = decoder:push(body, function(s)
 						local n = math.min(#s, size - filled)
 						if n > 0 then
-							memory.copy(target + filled, s, n)
+							target:put(filled, n < #s and s:sub(1, n) or s)
 							filled = filled + n
 						end
 					end)
@@ -360,20 +367,21 @@ return function(memory, zlib)
 			palette = palette_of(colors or "", header.color == 3 and transparency or ""), colors = #(colors or "") / 3 }
 		--: is(samples, Samples)
 		local bpp = math.max(1, rshift(header.bits, 3))
-		local out = memory.pixels(header.w * header.h)
-		local q = rows
+		local out = new.UInt32s(header.w * header.h)
+		local at = 0
 		for _, pass in ipairs(header.passes) do
-			local err = unfilter(q, pass.h, pass.row_bytes, bpp)
+			local err = unfilter(rows, at, pass.h, pass.row_bytes, bpp)
 			if err then return fail(err) end
 			local step = pass.step
 			for y = 0, pass.h - 1 do
-				err = convert(samples, q + 1, pass.w, out, (step[2] + y * step[4]) * header.w + step[1], step[3])
+				err = convert(samples, rows, at + 1, pass.w, out, (step[2] + y * step[4]) * header.w + step[1], step[3])
 				if err then return fail(err) end
-				q = q + pass.row_bytes + 1
+				at = at + pass.row_bytes + 1
 			end
 		end
 		return { w = header.w, h = header.h, px = out }
 	end
+	--: is_function(M.decode, { String, Optional(Number) }, { Optional(raster.Image), Optional(String) })
 
 	return M
 end

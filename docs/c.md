@@ -1,7 +1,7 @@
 # Calling C
 
-Built in `lua/bind/`, and tested by `tests/bind_test.lua` and `tests/bind/all`. The library in `lua/` doesn't use it
-yet. It replaces section 7 of `types.md`, and uses the words of that document. Section 9 has what is open, and section 10
+Built in `lua/bind/`, and tested by `tests/bind_test.lua` and `tests/bind/all`. The library in `lua/` calls C in no other
+way. It replaces section 7 of `types.md`, and uses the words of that document. Section 9 has what is open, and section 10
 what isn't built. Names of claims are first tries.
 Measured on a Ryzen 9 9900X with `bin/luajit`, medians, while the machine was busy with other work.
 
@@ -33,7 +33,8 @@ fixed notation, tables. Nothing there asks a model, and what's missing stays an 
 developed, agents and people may also look facts up, in the source code or in prose. They write them down as claims that
 ship with it, each with the place that shows it.
 
-**What it gives today.** The library uses 126 C functions, and needs 114 of them from C, and 7 more that name the
+**What it gives today.** All that the library uses can be called: 38 functions of the C library and 71 of HarfBuzz. The
+numbers here and in section 7 are from before it moved, when it used 126 C functions, needed 114 of them from C, and 7 more that name the
 objects by which HarfBuzz reports failure. With what programs read, 12 of these 121 are callable. With claims that were
 looked up, it's 118. The other three aren't needed (section 7). Neither number counts two questions that are answered
 once for a library or a type, not for a function: whether it has to be started, and whether there's an order. That took
@@ -55,7 +56,7 @@ Each question comes from the C type of a parameter or result. "Needed" says whet
 | | `is_list_of_strings(p)`°: addresses of texts, and NULL after the last | | | the same |
 | | `is_data_for(p, callback)` | | always NULL: a Lua function has its own data | C reads address 0 |
 | Is any content safe? | `takes_any(p)` for a text or an array, `takes_any(T)` or `takes_any(T.field)` for structs, or what is said about a number, for a field | yes, unless C only writes there | fields are checked just before each call, also those that C wrote | an array of indexes is as dangerous as an index |
-| Does it hold addresses? | `is_plain(p)` | yes, for `void *` | addresses inside a struct have no reader or writer in Lua | checked code can write an address, and C follows it |
+| Does it hold addresses? | `is_plain(p)`. For a struct that others start with, such as `sockaddr`, it means bytes of any length | yes, for `void *` | addresses inside a struct have no reader or writer in Lua | checked code can write an address, and C follows it |
 | Does C keep it? | `keeps_nothing(p)`; `is_kept_by(p, x)` with a handle or the result as `x`, and `takes_reference(p)` if `x` gets one of its own; `is_kept_forever(p)`° | yes, also for each address inside of a struct: `keeps_nothing(p.bytes)` | what is kept stays alive as long as `x`, and can't be written to, unless `may_change(p)`° | C uses memory that is freed |
 | Does the call end it? | `releases(p)`; `releases_on_success(p)`°, as for `realloc` | yes, as part of the question before | the handle is empty before C is called. Using it later raises an error. Only the function that `is_released_by` named for this very object may end it | freed twice, or used after that |
 | Does C write to it? | `only_reads(p)`. `const` in the header counts as this | no. Without it, a `String` can't go there | with it, memory that can't be written is accepted | a Lua string changes, also as a key in tables |
@@ -109,6 +110,7 @@ nobody had before. Without it, the handle can only be read (section 6).
 | Question | Claims | Needed | If the claim is false |
 |---|---|---|---|
 | When is it called? | `is_called_until(cb, x)`: as long as `x` lives; `is_called_during(cb)`°: only until this call returns | yes. `is_called_on_other_threads(cb)` is never callable | a call into a callback that is gone |
+| By which functions? | `is_called_through(cb, x)`: only by calls that are given `x`, or something connected to it | no. Without it, any function of the library may call it | a compiled loop calls C, which calls back, and the process ends; or an object changes while C uses it |
 | What does it get? | the claims above, for its own parameters, and `is_valid_during(p, cb)`: until the callback returns | yes | as above, the other way round |
 | Is an object it gets one that others use? | nothing to claim if Lua has a handle to it, as the core compares addresses. Otherwise `is_new(p)`: it was made for this call, nothing else depends on it, and it needs nothing but what the call was given and what the library's callbacks are connected to. All of that is kept with it | only to call something with it | C goes on with an object that was changed or freed |
 | What to answer after an error in Lua? | `is_answer_after_error(cb, 0)` | only if it has a result | C goes on with a wrong answer |
@@ -166,7 +168,7 @@ silently. Now:
   true claim which another one makes superfluous.
 - Claims that can't both be true are an error, also between a function and its cases, a type and a function, and this
   version and an older one.
-- Two tests try this out. One leaves out each of the shipped claims, one at a time: 857 times a function can't be called
+- Two tests try this out. One leaves out each of the shipped claims, one at a time: 888 times a function can't be called
   any more, and never one more. The other puts each word into each place of one function, in addition to what is true
   and instead of it. Somebody looked at each of the 128 ways that get through.
 - No rule may take the absence of a claim as an answer. Where that is tempting, the header has to say it (`const`).
@@ -180,7 +182,7 @@ In the order of the C parameters:
 | a length, the data of a callback | nothing |
 | a constant that is always the same | nothing |
 | `is_string` | `String` |
-| memory that C only reads | `View`: `get` and `size`, no `set` |
+| memory that C only reads | `View`: `get`, `size`, `text` and `view`, a part of it, but no `set` |
 | memory | `Bytes`, `Floats` and so on: one type for each C element type |
 | a struct, or several | the type of that struct, see section 3 |
 | a place for one number that C fills | another result |
@@ -216,6 +218,21 @@ function and calls it, so callbacks need nothing new.
 
 This is an argument, not a proof, and it rests on section 6.
 
+**The checker gets these types from an ordinary file**: `tools/claims/keep.lua` writes `lua/c/libc.lua` and
+`lua/c/harfbuzz.lua`, together with the wrappers and from the same plans. Each only declares types: `Library`, with a
+field for each function and constant that both architectures have, and one type for each struct and object. A file that
+uses C says so as it does for any other module, and is handed the library itself:
+
+```lua
+local libc = require("c.libc")
+return function(c, memory)
+	--: is(c, libc.Library)
+```
+
+So a wrong call is an error while writing, and the checker needs to know nothing about C. What it can't do is say *why* a
+function isn't there: `no field 'mmap' on type Library`. For that there's `tools/claims/keep.lua why libc mmap`, which
+lists the missing facts as below.
+
 **If a fact is missing**, the function still has a type: "can't be called, because". Mentioning it is the error, once
 for each place:
 
@@ -232,9 +249,10 @@ It lists all that's missing for that function, and never says which answer is li
 Only `lua/bind/core.lua` has `ffi`: memory, callbacks, and the loading of libraries. What `derive` decides is plain data
 (`lua/bind/plan.lua`), from which `lua/bind/wrappers.lua` writes one text of Lua for each function and each struct. They
 can be printed and read: `data/c/kept/` has those that ship. Which things live how long is in `lua/bind/cells.lua`, which
-knows no FFI and is checked. A part of the program is given the functions it uses, by
-name, with `bind.load(libraries.libc, { "open", "readlink" })`, by the file that starts it. Nobody gets a library, or
-`ffi.C`.
+knows no FFI and is checked. `lua/linux.lua`, which a program starts, opens both libraries with
+`bind.all(libraries.libc)`: all functions that can be called, and nothing else. It hands them to `lua/linux/`, which has
+files, sockets, descriptors and processes, and to `lua/text/harfbuzz.lua`. No other file gets them. For fewer functions,
+there's `bind.load(libraries.libc, { "open", "readlink" })`. Nobody gets `ffi.C`.
 
 ### What the rules assume
 
@@ -277,8 +295,8 @@ another type, that is an error. Numbers that stand for objects are told apart wi
    long as what keeps it. If that is borrowed, nobody knows how long it lives, so its owners keep. If it's owned, a claim
    has to say `is_new`: otherwise somebody else may have it as well, and go on with it after our reference is gone. What
    was only shown can only be kept by what `takes_reference`.
-7. *Awake.* If the library has any callback, C may call it from every function. LuaJIT can't be called back from compiled
-   code, so then calls aren't compiled.
+7. *Awake.* If the library has any callback, C may call it from every function, unless `is_called_through` says which
+   object it takes. LuaJIT can't be called back from compiled code, so calls that can lead to one aren't compiled.
 
 **After the call**, each result is one of these things, and exactly one claim says which.
 
@@ -372,7 +390,8 @@ an answer. The wrapper keeps an error, gives the claimed answer until C returns,
 
 - An error that goes through C ends the process ("PANIC: unprotected error in call to Lua API").
 - So does a compiled loop that calls C, which calls back ("bad callback"). So as long as a library has any callback of
-  ours, none of its calls is compiled, whatever the claims say about them.
+  ours, a call is only compiled if each callback has `is_called_through`, and nothing that the call is given is
+  connected to one.
 
 LuaJIT has room for some hundred callbacks at once; one more is an error. One that C keeps lives as long as what keeps
 it, also if another took its place. **If its function mentions the very handle that keeps it, neither is ever freed**:
@@ -380,10 +399,33 @@ LuaJIT holds on to the function, and that to the handle. Such a handle has to be
 
 ### Cost
 
-**Once a library has a callback of ours, each of its calls costs about 1.4 µs instead of 22 ns**: it isn't compiled, and all
-that is connected is marked. For a program that shapes text with HarfBuzz and also paints with callbacks, calls for each
-glyph are the ones to watch. Marking what has nothing to do with the callbacks could be left out if a claim said that a
-function never calls back. There is no such word yet.
+**A call that can lead to a callback of ours costs about 1.4 µs instead of 22 ns**: it isn't compiled, and all that is
+connected is marked. HarfBuzz only calls the ones it has through the object they were set on (`is_called_through`), so
+that only holds for drawing and painting a glyph. Without this word, it held for shaping and for looking up each
+character, too, as soon as one glyph had been drawn.
+
+**What checked memory costs in the library**, compiled, against the same code with pointers before. Pixels and bytes are
+the same:
+
+| | Before | Now |
+|---|---|---|
+| fill 1920×1080 | 390 µs | 395 µs |
+| blend a color over 1920×1080 | 3.2 to 3.6 ms | 3.6 ms |
+| one glyph of 12×16 pixels | 0.45 µs | 0.71 µs |
+| an image of 64×64 | 9.0 µs | 11.4 µs |
+| a rounded rectangle of 400×300 with a border | 133 µs | 188 µs |
+| a line through 200 points | 742 µs | 738 µs |
+| scroll 1920×1000 up; 800×800 to the right | 503 µs; 180 µs | 99 µs; 487 µs |
+| rasterize a glyph at 18 px, HarfBuzz's callbacks included | 12 µs | 30 µs |
+| a color glyph with a gradient, 60 px | 490 to 540 µs | 110 to 165 µs |
+| decode a PNG of 512×512, by filter | 1.6 to 10.7 ms | 5.6 to 17 ms |
+| decompress a font of 1.8 MB, zlib before | 5.4 ms | 18 ms |
+| draw a page of 5,000 letters | 0.8 to 0.9 ms | 1.1 to 1.4 ms |
+| lay it out | 1.4 to 1.5 ms | 1.8 ms |
+
+Each access is checked, also in these loops. Only whole rows are an operation of the core: `fill` and `copy`, which
+check once. Checking a row once before a loop over it needs an access without a check, and nothing would keep others
+from using that.
 
 | | Raw | Checked | |
 |---|---|---|---|
@@ -506,6 +548,10 @@ What a start costs, with all 118 functions, and with 11 of them (4 of the C libr
 | reading what is kept, and making what C needs | 6 ms | 5 ms |
 | the same with the version before, whose kept plans were data | 8 to 10 ms | 6 to 10 ms |
 | deriving everything, on a busy machine | 187 ms | |
+
+The library itself uses `bind.all` and has all functions of both libraries. Up to its first frame, the example takes
+126 ms of processor time instead of 51 ms. About 10 ms of that are for loading; the rest is mostly LuaJIT compiling more
+code, and fonts that are read whole.
 
 The machine was never idle, so these are upper limits. A wrapper is
 only compiled when it's called first, which costs that call about 0.1 ms.
@@ -703,7 +749,7 @@ structs, places for several numbers, and memory whose length is in another objec
 the right types, so it doesn't test the checker. And it shares my understanding of the words: if section 3 gives one a
 meaning that people who write claims don't have in mind, both are wrong together.
 
-`tests/bind/mistakes` puts 91 mistakes into `lua/bind/`, one at a time, and each is
+`tests/bind/mistakes` puts 96 mistakes into `lua/bind/`, one at a time, and each is
 noticed by one of the tests. 17 of them are the holes that the attack found, and only the random libraries count for
 those.
 
@@ -731,14 +777,16 @@ relies on it for every C library it compiles for, musl included.
 |---|---|
 | LuaJIT, the kernel, and each library do what they do when used as claimed | |
 | each claim is true, and means what section 3 says. 511 were looked up, and 264 of them only rest on code | |
-| **the type checker**, `check/`. The core trusts the types of its callers: a program that isn't checked, or a mistake in the checker, can pass a table that looks like memory | about 14,900 |
+| **the type checker**, `check2/`. The core trusts the types of its callers: a program that isn't checked, or a mistake in the checker, can pass a table that looks like memory | about 5,300 |
 | **the sandbox**, `lua/sandbox.lua`, which keeps `ffi`, `debug` and the rest away from checked code | 150 |
-| the core, `lua/bind/core.lua`: the only file with `ffi`. No type checker sees it | 870 |
-| `lua/bind/bind.lua`, which finds and loads files. The checker finds errors where it meets the core, which has no types | 220 |
-| which things live how long: `cells.lua`. Checked, but a wrong rule there is a hole | 440 |
+| the core, `lua/bind/core.lua`: the only file with `ffi`. No type checker sees it | 910 |
+| `lua/bind/bind.lua`, which finds and loads files. The checker finds errors where it meets the core, which has no types | 270 |
+| the types of memory, `lua/bind/memory.lua`: declared, as the core has none | 60 |
+| `lua/linux.lua`, which gives the core the FFI and opens the libraries | 40 |
+| which things live how long: `cells.lua`. Checked, but a wrong rule there is a hole | 490 |
 | checks of numbers and texts, and `struct cmsghdr`: `checks.lua`, `records.lua` | 150, checked |
-| what `derive` makes of claims and C types | 2,290, checked |
-| the text that `wrappers.lua` makes of that | 740, checked |
+| what `derive` makes of claims and C types | 2,310, checked |
+| the text that `wrappers.lua` makes of that | 750, checked |
 | the reader for headers. Its result can be compared with a compiler's by us, as above, though not on the user's machine | 2,350, checked |
 | the readers of sources. A mistake is a false claim | 530 |
 | what is kept between starts, `data/c/kept/`: Lua that runs as it is, made by the files above. A test makes it again and compares | 4 files |
@@ -751,8 +799,9 @@ relies on it for every C library it compiles for, musl included.
 The part that nothing checks was 1,740 lines and is half of that now. All of `lua/bind/` that a hole can be in, without
 the reader for headers, didn't get shorter: rules moved from the core into checked files, and there are more of them.
 
-**The connection to the checker isn't built.** Until it is, nothing makes sure that a program was checked with the types
-that `derive` gives, and all that is said here holds only for programs that somebody did check that way.
+**Nothing makes sure at runtime that a program was checked**: all that is said here holds for programs that somebody did
+check, with the types in `lua/c/`. `lua/system/`, which this replaced, had 1,440 lines in 8 files that used C without any
+check.
 
 **A checked program can still end the process**: with `kill` or `raise`, by using all memory, by an endless loop, or by
 going so deep in coroutines or callbacks that LuaJIT has no stack left. That is an end, and not memory that is read or
@@ -805,13 +854,14 @@ Reading is harmless in all of this: `/proc/self/mem` gives numbers, and there's 
 
 ## 7. Every C function the library uses
 
-126: 40 of the C library, 6 of zlib, 80 of HarfBuzz. 12 aren't needed from C:
+This is the count from before the library used `lua/bind/`, for which the claims were looked up: 126 functions, 40 of the
+C library, 6 of zlib, 80 of HarfBuzz. `pread`, `pwrite`, `realpath` and `strerror` came later, and can be called; `mmap` and
+`munmap` went. These weren't needed from C:
 
 | Functions | |
 |---|---|
-| `inflateInit2_`, `inflate`, `inflateReset`, `inflateEnd`, `crc32`, `zlibVersion` | **not needed from C.** `lua/system/inflate.lua` does the same in checked Lua, with the same errors: 60,000 damaged inputs were accepted or refused alike. It takes four times as long: 30 to 40 ms instead of 8 for a font of 1.8 MB. zlib and its two binaries go away once `lua/` uses it |
-| `realpath`, `free` | **not needed**: a loop over `readlink`, which is callable, about 30 lines. It is the only use of `free` |
-| `strerror` | **not needed**: a table of names, from the constants in `errno.h` |
+| `inflateInit2_`, `inflate`, `inflateReset`, `inflateEnd`, `crc32`, `zlibVersion` | **not needed from C.** `lua/inflate.lua` does the same in checked Lua, with the same errors: 60,000 damaged inputs were accepted or refused alike. It takes four times as long: 30 to 40 ms instead of 8 for a font of 1.8 MB. Nothing in `lua/` uses zlib's two binaries in `native/` any more |
+| `free` | **not needed**: `realpath` fills memory of ours |
 | `memmove` | **not needed**: the core has to have it for memory, with the ranges checked |
 | `hb_tag_from_string`, `hb_tag_to_string` | **not needed**: four bytes as a number, and back |
 
@@ -899,15 +949,20 @@ look, once a library that we build needs many more functions than now.
 
 | Function | What can't be said | Needed? |
 |---|---|---|
-| `mmap` | Whether the memory can be read or written depends on `prot`. Reading beyond the end of the file kills the process, and so does shortening the file later | no. Files can be read. Wayland's shared memory can be filled with `write`: 0.4 ms for 1920×1080. I haven't tried that with a compositor |
+| `mmap` | Whether the memory can be read or written depends on `prot`. Reading beyond the end of the file kills the process, and so does shortening the file later | no. Files can be read. Wayland's shared memory is filled with `pwrite`, only the rows that changed: 0.4 ms for 1920×1080. The picture that is drawn into stays in our own memory |
 | `hb_paint_funcs_set_push_clip_path_start_func` | The callback leaves a pointer in a place, and there's no name for what's in a place | no. HarfBuzz 15.2.0 never calls it when it paints a font |
 
 `munmap` isn't offered, as nothing would give it an argument.
 
 ### What changes for `everything`
 
-- `mmap` goes, see above.
-- `F_SETFL` gets what `F_GETFL` gave, plus `O_NONBLOCK`. That has other bits, which are refused now. They have to be
+All of this is done.
+
+- `mmap` is gone, see above. A font is read whole: 52 MB in 5 ms for the six that the example needs. They stay in our
+  memory, where only the parts that were used counted before, so the example takes 87 MB instead of 26. In exchange, a
+  file that another program changes can't harm us: HarfBuzz checks a font only once, so that could corrupt memory.
+- If a program asks for the clipboard with a file instead of a pipe, it gets nothing, see rule 2 of section 6.
+- `F_SETFL` gets what `F_GETFL` gave, plus `O_NONBLOCK`. That has other bits, which are refused, so they are
   taken out first.
 - Text and struct fields are read through the core, `language` in the font's names included.
 
@@ -1078,10 +1133,10 @@ vulkan.lua:3:15: libvulkan.so.1 needs libc.so.6, and this LuaJIT is built for mu
   `is_started_by`. Also structs with addresses that C keeps.
 - Libraries of the machine itself, see section 9, and unpacking Alpine's packages.
 - A reader of compiled code, and the others that section 7 compares.
-- **The connection to the type checker.** `derive` gives each function's type and the types it mentions as text, in the
-  notation of `types.md`; `tests/bind/all` checks that the checker reads them. What's left is that the checker takes
-  `bind.load(libraries.libc, { ... })` with constant names as a declaration of these types, and shows what's missing
-  there as its own errors. They already have its form.
+- **Missing facts as errors of the checker.** It only says that a function isn't there. What's missing has the form of its
+  errors already.
+- **`lua/bind/` in the new checker**, `check2/`: `cells`, `checks`, `records`, `wrappers`, `kept`, `memory`, `plan`,
+  `libraries`, `tokens` and `integers` have no errors there. The others are only checked by the first one, `check/`.
 
 ## 11. What changes in `types.md`
 

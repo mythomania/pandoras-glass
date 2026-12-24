@@ -438,6 +438,10 @@
 --:   only_reads(func.st)
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:96")
 --      @st: current draw state
+--:   is_called_through(func, dfuncs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.hh:70")
+--      { func.move_to (this, draw_data, &st,
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_draw_funcs_t *")
 --: end
 
 --: function c.hb_draw_funcs_set_line_to_func(dfuncs, func, user_data, destroy)
@@ -466,6 +470,10 @@
 --:   only_reads(func.st)
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:116")
 --      @st: current draw state
+--:   is_called_through(func, dfuncs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.hh:75")
+--      { func.line_to (this, draw_data, &st,
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_draw_funcs_t *")
 --: end
 
 --: function c.hb_draw_funcs_set_quadratic_to_func(dfuncs, func, user_data, destroy)
@@ -494,6 +502,10 @@
 --:   only_reads(func.st)
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:136")
 --      @st: current draw state
+--:   is_called_through(func, dfuncs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.hh:81")
+--      { func.quadratic_to (this, draw_data, &st,
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_draw_funcs_t *")
 --: end
 
 --: function c.hb_draw_funcs_set_cubic_to_func(dfuncs, func, user_data, destroy)
@@ -522,6 +534,10 @@
 --:   only_reads(func.st)
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:159")
 --      @st: current draw state
+--:   is_called_through(func, dfuncs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.hh:89")
+--      { func.cubic_to (this, draw_data, &st,
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_draw_funcs_t *")
 --: end
 
 --: function c.hb_draw_funcs_set_close_path_func(dfuncs, func, user_data, destroy)
@@ -550,6 +566,10 @@
 --:   only_reads(func.st)
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:185")
 --      @st: current draw state
+--:   is_called_through(func, dfuncs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.hh:95")
+--      { func.close_path (this, draw_data, &st,
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_draw_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_push_transform_func(funcs, func, user_data, destroy)
@@ -567,6 +587,10 @@
 --:   is_called_until(func, funcs)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:244")
 --      funcs->func.name = func;
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:87")
+--      func.push_transform (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_pop_transform_func(funcs, func, user_data, destroy)
@@ -584,6 +608,10 @@
 --:   is_called_until(func, funcs)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:244")
 --      funcs->func.name = func;
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:91")
+--      func.pop_transform (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_push_clip_glyph_func(funcs, func, user_data, destroy)
@@ -609,6 +637,10 @@
 --:   is_called_until(func, funcs)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:244")
 --      funcs->func.name = func;
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:103")
+--      func.push_clip_glyph (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_push_clip_rectangle_func(funcs, func, user_data, destroy)
@@ -626,6 +658,10 @@
 --:   is_called_until(func, funcs)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:244")
 --      funcs->func.name = func;
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:109")
+--      func.push_clip_rectangle (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_push_clip_path_start_func(funcs, func, user_data, destroy)
@@ -652,6 +688,10 @@
 --:   is_called_until(func, funcs)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:244")
 --      funcs->func.name = func;
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:114")
+--      func.push_clip_path_start (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_push_clip_path_end_func(funcs, func, user_data, destroy)
@@ -669,6 +709,10 @@
 --:   is_called_until(func, funcs)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:244")
 --      funcs->func.name = func;
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:117")
+--      func.push_clip_path_end (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_pop_clip_func(funcs, func, user_data, destroy)
@@ -686,6 +730,10 @@
 --:   is_called_until(func, funcs)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:244")
 --      funcs->func.name = func;
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:120")
+--      func.pop_clip (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_color_func(funcs, func, user_data, destroy)
@@ -703,6 +751,10 @@
 --:   is_called_until(func, funcs)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:244")
 --      funcs->func.name = func;
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:125")
+--      func.color (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_image_func(funcs, func, user_data, destroy)
@@ -758,6 +810,10 @@
 --:   only_reads(func.extents)
 --:     documented("harfbuzz 15.2.0", "src/hb-paint.h:491")
 --      @extents: (nullable): glyph extents for desired rendering
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:143")
+--      func.image (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_linear_gradient_func(funcs, func, user_data, destroy)
@@ -785,6 +841,10 @@
 --:   is_called_until(func, funcs)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:244")
 --      funcs->func.name = func;
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:151")
+--      func.linear_gradient (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_radial_gradient_func(funcs, func, user_data, destroy)
@@ -812,6 +872,10 @@
 --:   is_called_until(func, funcs)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:244")
 --      funcs->func.name = func;
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:158")
+--      func.radial_gradient (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_sweep_gradient_func(funcs, func, user_data, destroy)
@@ -839,6 +903,10 @@
 --:   is_called_until(func, funcs)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:244")
 --      funcs->func.name = func;
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:166")
+--      func.sweep_gradient (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_push_group_func(funcs, func, user_data, destroy)
@@ -856,6 +924,10 @@
 --:   is_called_until(func, funcs)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:244")
 --      funcs->func.name = func;
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:170")
+--      func.push_group (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_paint_funcs_set_pop_group_func(funcs, func, user_data, destroy)
@@ -873,6 +945,10 @@
 --:   is_called_until(func, funcs)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:244")
 --      funcs->func.name = func;
+--:   is_called_through(func, funcs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:179")
+--      func.pop_group (this, paint_data
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_paint_funcs_t *")
 --: end
 
 --: function c.hb_font_draw_glyph_or_fail(font, glyph, dfuncs, draw_data)

@@ -2,7 +2,7 @@
 -- the font directories, <selectfont> and the <match target="pattern"> rules
 -- (with <alias>), evaluated as fontconfig 2.18 does (fcxml.c, fccfg.c).
 -- <match target="font"> and target="scan" rules are parsed but not run.
-local path = require("system.path")
+local path = require("path")
 local utf8 = require("unicode.utf8")
 
 local M = {}
@@ -615,8 +615,7 @@ local BINDINGS = { weak = true, strong = true, same = true }
 local TARGETS = { pattern = true, font = true, scan = true }
 
 -- What is read from the file system.
---: Listed = { name = String }
---: Files = { read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(Listed)), Optional(String) }), kind = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String) }), is_link = Function({ String }, { Boolean }) }
+--: Files = { read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), kind = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), is_link = Function({ String }, { Boolean }) }
 
 local Config = {}
 Config.__index = Config
@@ -974,7 +973,8 @@ function Loader:filename(p, keep_relative)
 		p = home .. p:sub(2)
 	end
 	if path.is_abs(p) then return path.normalize(p) end
-	if keep_relative then return p end
+	-- There is no working directory when it was removed; no relative name is found then.
+	if keep_relative or not self.cwd then return p end
 	return path.normalize(self.cwd .. "/" .. p)
 end
 --: is_function(Loader.filename, { Loader, String, Optional(Boolean) }, { Optional(String) })
@@ -1082,7 +1082,7 @@ end
 -- What a pattern from outside has for an object: a value or a list of them;
 -- those of lang are language tags, "a|b" for a set.
 --: Plain = OneOf(String, Number, Boolean)
---: Given = Map(String, OneOf(String, Number, Boolean, List(Plain)))
+--: Given = Map(String, OneOf(String, Number, Boolean, List(String)))
 
 local function import_value(object, v)
 	--: is(v, Plain)
@@ -1097,11 +1097,13 @@ local function import(given)
 	local p = {}
 	--: is(p, Pattern)
 	for object, vs in pairs(given) do
-		local plain = type(vs) == "table" and vs or { vs }
-		--: is(plain, List(Plain))
 		local list = {}
 		--: is(list, List(Bound))
-		for i, v in ipairs(plain) do list[i] = { value = import_value(object, v), binding = "strong" } end
+		if type(vs) == "table" then
+			for i, v in ipairs(vs) do list[i] = { value = import_value(object, v), binding = "strong" } end
+		else
+			list[1] = { value = import_value(object, vs), binding = "strong" }
+		end
 		if #list > 0 then p[object] = list end
 	end
 	return p
@@ -1367,7 +1369,7 @@ end
 
 -- Loads the configuration as libfontconfig finds it: $FONTCONFIG_FILE,
 -- else fonts.conf; a relative name is looked for in $FONTCONFIG_PATH's
--- directories, then default_path. opts: getenv(name); files: system.files'
+-- directories, then default_path. opts: getenv(name); files: linux.files'
 -- read_file, list, kind, realpath and is_link; cwd: the working directory,
 -- for relative names; default_path: the last directory of
 -- $FONTCONFIG_PATH in a usual build of fontconfig, /etc/fonts.
@@ -1383,7 +1385,7 @@ end
 --             then uses its built-in fallback configuration instead
 --   warnings  invalid elements, which were skipped as fontconfig does
 function M.load(opts)
-	--: Options = { getenv = Function({ String }, { Optional(String) }), files = Files, cwd = String, default_path = String }
+	--: Options = { getenv = Function({ String }, { Optional(String) }), files = Files, cwd = Optional(String), default_path = String }
 	--: is(opts, Options)
 	-- rules: those for patterns.
 	local rules, accepted, rejected = {}, { globs = {}, patterns = {} }, { globs = {}, patterns = {} }

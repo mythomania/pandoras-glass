@@ -62,7 +62,7 @@ local function refused(data, pattern)
 end
 
 local function px_crc(img)
-	return zlib.crc32(0, support.memory.string(img.px, img.w * img.h * 4))
+	return zlib.crc32(0, img.px:bytes():text(0, img.w * img.h * 4))
 end
 
 local CASES = {
@@ -654,7 +654,8 @@ function T.reference_images()
 		assert(img.w == c.w and img.h == c.h, c.name .. ": size")
 		if c.px then
 			for i = 1, #c.px do
-				assert(img.px[i - 1] == c.px[i], ("%s: pixel %d is %08x, expected %08x"):format(c.name, i - 1, img.px[i - 1], c.px[i]))
+				local got = img.px:get(i - 1)
+				assert(got == c.px[i], ("%s: pixel %d is %08x, expected %08x"):format(c.name, i - 1, got, c.px[i]))
 			end
 		else
 			assert(px_crc(img) == c.crc, c.name .. ": pixels differ")
@@ -675,7 +676,7 @@ function T.premultiply_rounding()
 		for a = 0, 255 do
 			local v = a == 0 and 0 or floor(g * a / 255 + 0.5)
 			local want = a * 0x1000000 + v * 0x10101
-			assert(img.px[g * 256 + a] == want, ("g %d a %d: %08x"):format(g, a, img.px[g * 256 + a]))
+			assert(img.px:get(g * 256 + a) == want, ("g %d a %d: %08x"):format(g, a, img.px:get(g * 256 + a)))
 		end
 	end
 end
@@ -691,7 +692,7 @@ function T.sixteen_bit_rounding()
 	local img = decoded(file(ihdr(256, 256, 16, 0), chunk("IDAT", stored(table.concat(rows)))))
 	for v = 0, 65535 do
 		local want = 0xff000000 + floor(v / 257 + 0.5) * 0x10101
-		assert(img.px[v] == want, ("%d: %08x"):format(v, img.px[v]))
+		assert(img.px:get(v) == want, ("%d: %08x"):format(v, img.px:get(v)))
 	end
 end
 
@@ -699,7 +700,7 @@ function T.chunks_split_and_ancillary_skipped()
 	local z = stored("\0\1\2\3\4\5\6\7\8\0\10\20\30\255\40\50\60\255")
 	local img = decoded(file(ihdr(2, 2, 8, 6), chunk("abCD", "x"),
 		chunk("IDAT", z:sub(1, 5)), chunk("IDAT", ""), chunk("IDAT", z:sub(6))))
-	assert(img.px[3] == 0xff28323c, ("%08x"):format(img.px[3]))
+	assert(img.px:get(3) == 0xff28323c, ("%08x"):format(img.px:get(3)))
 end
 
 function T.refuses_bad_files()

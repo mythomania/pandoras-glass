@@ -28,6 +28,7 @@
 -- item's direction; otherwise the piece is shaped on its own, and line
 -- breaking measures that shaping. Each line is reordered by rules L1-L2
 -- into runs drawn left to right.
+local fonts = require("text.fonts")
 local bidi = require("unicode.bidi")
 local linebreak = require("unicode.linebreak")
 local script = require("unicode.script")
@@ -41,14 +42,9 @@ local LB = linebreak.classes
 local ALLOWED = linebreak.ALLOWED
 local EPS = 1e-6
 
--- What a font gives of a text, as parallel lists of n (system.harfbuzz).
---: Shaping = { n = Number, gid = List(Number), cluster = List(Number), adv = List(Number), dx = List(Number), dy = List(Number), unsafe = List(Boolean) }
---: Extents = { x_bearing = Number, y_bearing = Number, width = Number, height = Number }
---: Font = { shape = Method({ String, Number, Number, Boolean, Optional(String), Optional(String), Shaping }, {}), glyph_extents = Method({ Number }, { Optional(Extents) }) }
 -- x0 > x1 when there is nothing in it.
---: Box = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
--- ink: the ink boxes of glyphs asked for so far, in font units, y up.
---: Face = { units = Number, ascender = Number, descender = Number, line_gap = Number, font = Font, ink = Map(Number, Box) }
+--: local Box = fonts.Box
+--: local Face = fonts.Face
 --: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(Face) }) }
 --: Style = { fonts = Fonts, size = Number, direction = Optional(String), language = Optional(String) }
 
@@ -143,9 +139,6 @@ local function metrics(face, size)
 	return face.ascender * s, -face.descender * s, face.line_gap * s
 end
 
-local scratch = { n = 0, gid = {}, cluster = {}, adv = {}, dx = {}, dy = {}, unsafe = {} }
---: is(scratch, Shaping)
-
 -- A paragraph: its text; per code point its value (cps), byte offset (offs),
 -- line break class (cls), whether a line may break (brk) or a grapheme ends
 -- (gb) after it, the item it is in (item_at), the advance of the cluster it
@@ -172,24 +165,24 @@ function Para:shape(a, b, face, rtl, scr)
 	--: is(scr, Optional(String))
 	local style = self.style
 	local from = self:offset(a)
-	face.font:shape(self.text, from, self:offset(b + 1) - from, rtl, scr, style.language, scratch)
+	local shaped = face.font:shape(self.text, from, self:offset(b + 1) - from, rtl, scr, style.language)
 	local s = style.size / face.units
 	local glyphs, unsafe, width = {}, {}, 0
 	--: is(glyphs, List(Glyph))
 	--: is(unsafe, List(Number))
 	-- Clusters run up through a..b left to right and down right to left.
 	local q = rtl and b or a
-	for k = 1, scratch.n do
-		local c = scratch.cluster[k]
+	for k, one in ipairs(shaped) do
+		local c = one.cluster
 		if rtl then
 			while q > a and self:offset(q) > c do q = q - 1 end
 		else
 			while q < b and self:offset(q + 1) <= c do q = q + 1 end
 		end
-		local adv, dx, dy = scratch.adv[k] * s, scratch.dx[k], scratch.dy[k]
-		glyphs[k] = { gid = scratch.gid[k], cp = q - a, adv = adv,
+		local adv, dx, dy = one.adv * s, one.dx, one.dy
+		glyphs[k] = { gid = one.gid, cp = q - a, adv = adv,
 			shift = (dx ~= 0 or dy ~= 0) and { x = dx * s, y = -dy * s } or nil }
-		if scratch.unsafe[k] then unsafe[#unsafe + 1] = q - a end
+		if one.unsafe then unsafe[#unsafe + 1] = q - a end
 		width = width + adv
 	end
 	return { glyphs = glyphs, unsafe = unsafe, width = width }

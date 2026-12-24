@@ -10,13 +10,14 @@
 --   declare <name> <C>, kind <name> <number or address>, release <symbol> <C name>, empty <name> <C name>
 --   needs <name> <kind of line> <name>;...    what a function or struct needs besides itself
 --   call <name> <offset> <length>, layout <name> <offset> <length>    where its Lua is, after the first empty line
--- After all the Lua: constant <name> <number>, string <name> <text>
+--   values <offset>    where the constants start: constant <name> <number>, string <name> <text>
 --
 -- kept.describe(entry, architecture) -> what stands after `entry`
 -- kept.is_current(text, entry, architecture, digest) -> whether the entry and the inputs are what they were. digest(path):
 --   core.lua's
 -- kept.header(text, word) -> what stands after the word, or ""
 -- kept.select(text, names) -> Selected, or nil if a name isn't there
+-- kept.names(text) -> the names of all functions and structs. kept.constants(text) -> { numbers, strings }, each by name
 local wrappers = require("bind.wrappers")
 
 --: Entry = { name = String, version = String, headers = List(String), directories = List(String),
@@ -70,6 +71,30 @@ function kept.is_current(text, entry, architecture, digest)
 	return true
 end
 
+function kept.names(text)
+	--: is(text, String)
+	local names = {}
+	for name in text:sub(1, (text:find("\n\n", 1, true) or 1)):gmatch("\nneeds ([^\t]+)") do
+		names[#names + 1] = name
+	end
+	return names
+end
+
+function kept.constants(text)
+	--: is(text, String)
+	local numbers, strings = {}, {}
+	--: is(numbers, Map(String, Number)); is(strings, Map(String, String))
+	local from = (text:find("\n\n", 1, true) or 0) + 1 + (tonumber(kept.header(text, "values")) or 0)
+	for kind, name, value in text:sub(from):gmatch("\n(%l+) ([^\t]+)\t([^\n]*)") do
+		if kind == "constant" then
+			numbers[name or ""] = tonumber(value or "")
+		else
+			strings[name or ""] = value
+		end
+	end
+	return { numbers = numbers, strings = strings }
+end
+
 function kept.select(text, names)
 	--: is(text, String); is(names, List(String))
 	local stop = text:find("\n\n", 1, true) or 0
@@ -80,7 +105,7 @@ function kept.select(text, names)
 	end
 	local description = { declarations = {}, layouts = {}, calls = {}, kinds = {}, releases = {}, empties = {} }
 	--: is(description, Description)
-	local constants, strings = {}, {}
+	local constants, strings, values = {}, {}, nil
 	--: is(constants, Map(String, Number)); is(strings, Map(String, String))
 	local seen = {}
 	--: is(seen, Map(String, Boolean))
@@ -119,15 +144,9 @@ function kept.select(text, names)
 				end
 			end
 		else
-			-- There are thousands of them, so they aren't in the index.
-			local _, before = text:find("\nconstant " .. name .. "\t", stop + 1, true)
-			local number = before and tonumber(text:match("^[^\n]*", before + 1) or "")
-			local _, before_text = text:find("\nstring " .. name .. "\t", stop + 1, true)
-			if number then
-				constants[name] = number
-			elseif before_text then
-				strings[name] = text:match("^[^\n]*", before_text + 1)
-			else
+			values = values or kept.constants(text)
+			constants[name], strings[name] = values.numbers[name], values.strings[name]
+			if not constants[name] and not strings[name] then
 				return nil
 			end
 		end

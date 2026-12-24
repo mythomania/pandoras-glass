@@ -11,7 +11,6 @@
 -- tests/support.lua returns, which is made from what this file hands it.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 local root = here .. "/.."
-local ffi = require("ffi")
 local dump = string.dump
 local sandbox = dofile(root .. "/lua/sandbox.lua")
 local library = sandbox.modules(root .. "/lua/")
@@ -36,14 +35,16 @@ end
 
 local arch = ({ x64 = "x86_64", arm64 = "aarch64" })[jit.arch]
 local support = modules.load(here .. "/support.lua")({
-	root = root, ffi = ffi, jit_off = jit.off, jit_flush = jit.flush, clock = os.clock, collectgarbage = collectgarbage,
-	native = function(name) return ffi.load(root .. "/native/linux-" .. arch .. "/" .. name) end,
+	root = root, ffi = require("ffi"), jit_off = jit.off, jit_flush = jit.flush, clock = os.clock, collectgarbage = collectgarbage,
 	library = library.require, compile = loadstring, architecture = arch,
 	read = function(path)
 		local file = io.open(path, "rb")
 		local bytes = file and file:read("*a")
 		if file then file:close() end
 		return bytes
+	end,
+	remove = function(...)
+		for _, path in ipairs({ ... }) do assert(os.remove(path)) end
 	end,
 	library_files = lines('cd "$1" && find . -name "*.lua" ! -name linux.lua ! -name sandbox.lua', root .. "/lua"),
 	-- Modules whose files are { [path] = source }, and the bytecode of a source.

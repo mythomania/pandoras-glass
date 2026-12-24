@@ -124,7 +124,7 @@ end
 local actions = {
 	function() put("bytes", new.Bytes(random(4) == 0 and 0 or random(300))) end,
 	function() local size = odd() put("bytes", size ~= 1e9 and try(new.Bytes, size) or nil) end,
-	function() put("views", bind.view(WORDS[random(#WORDS) + 1])) end,
+	function() put("views", bind.memory.view(WORDS[random(#WORDS) + 1])) end,
 	function() put("items", new.v_item_t(random(5))) end,
 	function() put("floats", new.Floats(random(5))) end,
 	function() put("slices", new.v_slice_t(random(4))) end,
@@ -224,8 +224,8 @@ local actions = {
 
 local makers = {
 	{ pool = "bytes", make = function() return new.Bytes(8) end },
-	{ pool = "views", make = function() return bind.view("view") end },
-	{ pool = "boxes", make = function() return v.v_box_copy(bind.view("own")) end },
+	{ pool = "views", make = function() return bind.memory.view("view") end },
+	{ pool = "boxes", make = function() return v.v_box_copy(bind.memory.view("own")) end },
 	{ pool = "groups", make = v.v_group_create },
 	{ pool = "hooks", make = v.v_hooks_create },
 	{ pool = "items", make = function() return new.v_item_t(2) end },

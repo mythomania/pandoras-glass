@@ -1,0 +1,58 @@
+-- The types of the memory that lua/bind/core.lua makes, for everything that computes on pixels and bytes. A memory knows
+-- its size, and each access is checked: one outside of it is an error that says where. Indexes count elements from 0.
+-- There's no pointer and no pointer arithmetic: a function is given a memory and an index, or a `part`. LuaJIT frees it
+-- when nothing has it any more. docs/c.md, section 3, says what this costs.
+--
+-- memory(made) -> what core.lua made, with these types. made: its `memory`
+-- memory.UInt32s(size) and so on -> a new one, all zeros. memory.view(s) -> the bytes of a String, not copied, to read
+-- memory.words(s) -> a UInt32s with a copy of the bytes of a String. What is left after the last four is dropped
+--
+--   m:get(i), m:set(i, v). What is too large for the element's type is cut off, as in C
+--   m:fill(from, count, v): count elements from `from`
+--   m:copy(to, source, from, count): from another memory of the same type, or from itself, where they may overlap
+--   m:part(from, count) -> the same memory, seen from `from` on. It keeps the whole alive
+--   m:bytes() -> the same memory as Bytes, the lowest byte of an element first
+--   b:text(from, count) -> a String; b:put(to, s): writes one; b:view(from, count): a part, only to read
+-- While C has a memory, writing to it is an error.
+--: Int16s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
+--:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, Int16s, Number, Number }, {}),
+--:     part = Method({ Number, Number }, { Int16s }), bytes = Method({}, { Bytes }) }
+--: UInt16s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
+--:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, UInt16s, Number, Number }, {}),
+--:     part = Method({ Number, Number }, { UInt16s }), bytes = Method({}, { Bytes }) }
+--: Int32s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
+--:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, Int32s, Number, Number }, {}),
+--:     part = Method({ Number, Number }, { Int32s }), bytes = Method({}, { Bytes }) }
+--: UInt32s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
+--:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, UInt32s, Number, Number }, {}),
+--:     part = Method({ Number, Number }, { UInt32s }), bytes = Method({}, { Bytes }) }
+--: Int64s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
+--:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, Int64s, Number, Number }, {}),
+--:     part = Method({ Number, Number }, { Int64s }), bytes = Method({}, { Bytes }) }
+--: UInt64s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
+--:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, UInt64s, Number, Number }, {}),
+--:     part = Method({ Number, Number }, { UInt64s }), bytes = Method({}, { Bytes }) }
+--: Floats = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
+--:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, Floats, Number, Number }, {}),
+--:     part = Method({ Number, Number }, { Floats }), bytes = Method({}, { Bytes }) }
+--: Doubles = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
+--:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, Doubles, Number, Number }, {}),
+--:     part = Method({ Number, Number }, { Doubles }), bytes = Method({}, { Bytes }) }
+--: Bytes = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
+--:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, Bytes, Number, Number }, {}),
+--:     part = Method({ Number, Number }, { Bytes }), bytes = Method({}, { Bytes }),
+--:     text = Method({ Number, Number }, { String }), put = Method({ Number, String }, {}),
+--:     view = Method({ Number, Number }, { View }) }
+-- What can only be read.
+--: View = { size = Method({}, { Number }), get = Method({ Number }, { Number }), text = Method({ Number, Number }, { String }),
+--:     view = Method({ Number, Number }, { View }) }
+--: extends(Bytes, View)
+--: Memory = { Bytes = Function({ Number }, { Bytes }), Int16s = Function({ Number }, { Int16s }), UInt16s = Function({ Number }, { UInt16s }),
+--:     Int32s = Function({ Number }, { Int32s }), UInt32s = Function({ Number }, { UInt32s }), Int64s = Function({ Number }, { Int64s }),
+--:     UInt64s = Function({ Number }, { UInt64s }), Floats = Function({ Number }, { Floats }), Doubles = Function({ Number }, { Doubles }),
+--:     view = Function({ String }, { View }), words = Function({ String }, { UInt32s }) }
+
+return function(made)
+	--: is(made, Memory)
+	return made
+end

@@ -19,12 +19,13 @@ local refuse = require("bind.checks").refuse
 --: Kind = { name = String, is_number = Boolean, registry = Map(Number, Cell) }
 --: Cell = { pointer = Optional(Address), kind = Optional(Kind), key = Number, ending = Optional(Ending), count = Number,
 --:     blocked = Number, keeps = Map(Cell, Boolean), users = Map(Cell, Boolean), owners = List(Cell), is_new = Boolean,
---:     is_shown = Boolean, is_loose = Boolean, is_unknown = Boolean, is_writable = Boolean }
+--:     is_shown = Boolean, is_loose = Boolean, is_unknown = Boolean, is_writable = Boolean, leads_back = Boolean }
 --   ending: what ends it, if it's ours to end. blocked: how many running calls use it. keeps: what it needs. users: what
 --     needs it. owners: what it lies in, if it isn't ours to end
 --   is_new: the call that gave it made it, and nobody else has it. is_shown: only for the callback that runs, which ends it.
 --   is_loose: was shown before, and is only there as something took a reference. is_unknown: nothing says that a callback
---     may use it. is_writable: writing to where this descriptor leads harms nobody
+--     may use it. is_writable: writing to where this descriptor leads harms nobody.
+--   leads_back: a callback that C only calls through what a call was given is connected to it. Stays once it's true
 --: Guard = {}
 --: Shown = { cell = Cell, is_new = Boolean }
 
@@ -58,12 +59,37 @@ return function(outside)
 	function cells.new(pointer)
 		--: is(pointer, Optional(Address))
 		local cell = { pointer = pointer, key = 0, count = 0, blocked = 0, keeps = NONE, users = NONE, owners = NOBODY,
-			is_new = false, is_shown = false, is_loose = false, is_unknown = false, is_writable = false }
+			is_new = false, is_shown = false, is_loose = false, is_unknown = false, is_writable = false,
+			leads_back = false }
 		--: is(cell, Cell)
 		return cell
 	end
 
-	local function keep(keeper, kept)
+	-- Sets leads_back for all that is connected to a cell.
+	local function spread(cell)
+		--: is(cell, Cell)
+		cell.leads_back = true
+		local waiting = { cell }
+		--: is(waiting, List(Cell))
+		local function add(other)
+			--: is(other, Cell)
+			if not other.leads_back then
+				other.leads_back = true
+				waiting[#waiting + 1] = other
+			end
+		end
+		while #waiting > 0 do
+			local one = table.remove(waiting)
+			for other in pairs(one and one.keeps or NONE) do
+				add(other)
+			end
+			for other in pairs(one and one.users or NONE) do
+				add(other)
+			end
+		end
+	end
+
+	local function link(keeper, kept)
 		--: is(keeper, Cell); is(kept, Cell)
 		if keeper == kept or keeper.keeps[kept] then
 			return
@@ -76,6 +102,14 @@ return function(outside)
 		end
 		keeper.keeps[kept], kept.users[keeper] = true, true
 		kept.count = kept.count + 1
+	end
+
+	local function keep(keeper, kept)
+		--: is(keeper, Cell); is(kept, Cell)
+		link(keeper, kept)
+		if keeper.leads_back ~= kept.leads_back then
+			spread(keeper.leads_back and keeper or kept)
+		end
 	end
 	cells.keep = keep
 
@@ -159,13 +193,22 @@ return function(outside)
 		return false
 	end
 
-	-- Two arguments of a call that C doesn't only read.
-	function cells.apart(label, one, other)
-		--: is(label, String); is(one, Optional(Cell)); is(other, Optional(Cell))
+	-- Whether an object never ends, so that a call which writes to what needs it can't end it.
+	local function is_static(cell)
+		--: is(cell, Cell)
+		return cell.kind ~= nil and not cell.ending and #cell.owners == 0
+			and not (cell.is_shown or cell.is_loose or cell.is_unknown)
+	end
+
+	-- Two arguments of a call that C doesn't only read. one_writes, other_writes: whether it may write to them
+	function cells.apart(label, one, other, one_writes, other_writes)
+		--: is(label, String); is(one, Optional(Cell)); is(other, Optional(Cell)); is(one_writes, Boolean)
+		--: is(other_writes, Boolean)
 		if one and other then
 			if one == other then
 				error(label .. ": the same object twice in one call, which no claim is about", 3)
-			elseif reaches(one, other) or reaches(other, one) then
+			elseif reaches(one, other) and (other_writes or not is_static(other))
+				or reaches(other, one) and (one_writes or not is_static(one)) then
 				error(label .. ": one argument needs the other, which no claim is about", 3)
 			end
 		end
@@ -406,8 +449,10 @@ return function(outside)
 		if not cell then
 			cell = register(kind, pointer, key)
 			cell.is_unknown = not is_new
+			-- What it was given leads to it only if the callback makes C keep it, see `hide`.
 			for _, one in ipairs(given) do
-				keep(cell, one)
+				link(cell, one)
+				cell.leads_back = cell.leads_back or one.leads_back
 			end
 		end
 		cell.is_shown = not cell.ending and #cell.owners == 0
@@ -432,6 +477,9 @@ return function(outside)
 				end
 			end
 			cells.drop(cell)
+			if cell.leads_back and cell.count > 0 then
+				spread(cell)
+			end
 		end
 	end
 

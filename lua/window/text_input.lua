@@ -6,17 +6,17 @@
 --     emit(event): takes the window's ime events
 --   text_input:set(state): the focused text field, or nil; state: as the
 --     window's set_text_input takes it, with rect in logical pixels.
+local input_methods = require("input.input_method")
 local wire = require("window.wire")
 
 local u32, read_u32, read_i32, read_string = wire.u32, wire.read_u32, wire.read_i32, wire.read_string
 
 --: Connection = { new_id = Method({}, { Number }), adopt = Method({ Number, Function({ Number, String }, {}) }, {}), send = Method({ Number, Number, Optional(String) }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number }, { Number, Number }) }
---: Box = { x = Number, y = Number, w = Number, h = Number }
---: State = { text = String, cursor = Number, anchor = Number, rect = Box, multiline = Optional(Boolean), purpose = Optional(String) }
+--: State = { text = String, cursor = Number, anchor = Number, rect = input_methods.Rect, multiline = Optional(Boolean), purpose = Optional(String) }
 
---: Segment = { start = Number, finish = Number, style = String }
---: Preedit = { text = String, cursor_begin = Optional(Number), cursor_end = Optional(Number), segments = Optional(List(Segment)) }
---: Deletion = { before = Number, after = Number }
+--: local Preedit = input_methods.Preedit
+--: local Deletion = input_methods.Deletion
+--: local Segment = input_methods.Segment
 --: Event = { type = "ime", preedit = Optional(Preedit), commit = Optional(String), delete = Optional(Deletion) }
 
 -- What the compositor has of the state, as it was sent.

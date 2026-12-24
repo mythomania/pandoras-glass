@@ -1,17 +1,14 @@
 -- Decompression of zlib and gzip data, and CRC-32, without a C library. RFC 1950, 1951, 1952.
 --
---   inflate(memory) -> { decoder, crc32, decompress }. memory: makes memory of zeros, by size
+--   inflate(memory) -> { decoder, crc32, decompress }. memory: bind.memory
 --   decoder() -> d: d:push(data, emit) -> true, or nil and why: calls emit(chunk) for each decoded chunk;
 --     d:finish() -> true, or nil and why when the data ended early. Gzip members may follow each other.
 --   decompress(data) -> the whole of it decoded, or nil and why
 --   crc32(crc, data) -> crc (0 to start) continued over data
---
---: Bytes = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
---:     copy = Method({ Number, Bytes, Number, Number }, {}), text = Method({ Number, Number }, { String }) }
---: Numbers = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}) }
---: Memory = { Bytes = Function({ Number }, { Bytes }), UInt16s = Function({ Number }, { Numbers }),
---:     Int32s = Function({ Number }, { Numbers }) }
 local bit = require("bit")
+local memories = require("bind.memory")
+
+--: local Bytes = memories.Bytes
 local band, bor, bxor, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.lshift, bit.rshift
 
 -- How far back a match can reach, how much is decoded before it is emitted, and the longest match.
@@ -23,7 +20,7 @@ local HAS_CRC, HAS_EXTRA, HAS_NAME, HAS_COMMENT = 2, 4, 8, 16
 local NEXT = ""
 
 return function(memory)
-	--: is(memory, Memory)
+	--: is(memory, memories.Memory)
 	local new_bytes, new_shorts, new_integers = memory.Bytes, memory.UInt16s, memory.Int32s
 	local inflate = {}
 
@@ -68,7 +65,7 @@ return function(memory)
 	-- Fills codes, a table by the next `width` bits of the input: symbol * 16 + length of its code, or 0 for no symbol.
 	-- lengths: of the code of each symbol, count of them from `from`. Returns width, or nil if they are no code.
 	local function build(codes, lengths, from, count)
-		--: is(codes, Numbers); is(lengths, Bytes); is(from, Number); is(count, Number)
+		--: is(codes, memories.UInt16s); is(lengths, Bytes); is(from, Number); is(count, Number)
 		local counts, next_code = {}, {}
 		--: is(counts, List(Number)); is(next_code, List(Number))
 		for length = 1, 15 do

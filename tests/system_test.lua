@@ -1,8 +1,8 @@
--- What the system modules do with real descriptors, and that the library
+-- What linux/ does with real files and descriptors, and that the library
 -- needs nothing it isn't handed.
 local support = ...
 
-local eq = support.eq
+local eq, files = support.eq, support.files
 
 local log = {}
 local sockets, descriptors, pair = support.connections(function(message) log[#log + 1] = message end)
@@ -12,30 +12,33 @@ local T = {}
 function T.descriptors_received_are_close_on_exec()
 	local a, b = pair()
 	local memory = assert(descriptors.shared_memory("test", 4096))
-	memory.px[0] = 42
-	assert(a.send("x", { memory.fd }))
-	local got = b.recv(16, 1000)
+	assert(memory:write(1, support.memory.view("-*!"), 1, 1))
+	assert(a:send("x", { memory.fd }))
+	local got = b:recv(16, 1000)
 	eq(got.data, "x") eq(#got.fds, 1)
 	eq(support.is_close_on_exec(got.fds[1]), true)
-	eq(descriptors.take_mapped(got.fds[1], 4), "\42\0\0\0")
-	memory.free() a.close() b.close()
+	eq(descriptors.take(got.fds[1], 4), "\0\42\0\0")
+	-- The compositor says how long a keymap is.
+	assert(a:send("y", { memory.fd }))
+	eq(descriptors.take(b:recv(16, 1000).fds[1], 5000), nil)
+	memory:free() a:close() b:close()
 end
 
 function T.a_wait_ends_when_something_else_was_served()
 	local a, b = pair()
 	local c, d = pair()
 	local heard
-	sockets.watch(d.fd, function() heard = d.recv(16, 0).data end)
-	c.send("hello")
-	local got = b.recv(16, -1)
+	sockets.watch(d.fd, function() heard = d:recv(16, 0).data end)
+	c:send("hello")
+	local got = b:recv(16, -1)
 	eq(got.data, "") eq(#got.fds, 0) eq(got.served, true) eq(heard, "hello")
 	sockets.watch(d.fd, nil)
-	got = b.recv(16, 0)
+	got = b:recv(16, 0)
 	eq(got.data, "") eq(got.served, false)
-	a.close()
-	local ended, why = b.recv(16, -1)
+	a:close()
+	local ended, why = b:recv(16, -1)
 	eq(ended, nil) eq(why, "closed")
-	for _, s in ipairs({ b, c, d }) do s.close() end
+	for _, s in ipairs({ b, c, d }) do s:close() end
 end
 
 function T.text_through_a_pipe()
@@ -45,17 +48,87 @@ function T.text_through_a_pipe()
 	descriptors.write_all(pipe.write, text, function(ok) sent = ok end)
 	descriptors.read_all(pipe.read, function(data) got = data end)
 	local a, b = pair()
-	while not (sent and got) do b.recv(16, 1000) end
+	while not (sent and got) do b:recv(16, 1000) end
 	eq(#got, #text)
 	-- A reader that goes away ends the write.
 	pipe = descriptors.pipe()
 	sent = nil
 	descriptors.close(pipe.read)
 	descriptors.write_all(pipe.write, text, function(ok) sent = ok end)
-	while sent == nil do b.recv(16, 1000) end
+	while sent == nil do b:recv(16, 1000) end
 	eq(sent, false)
-	a.close() b.close()
+	-- A program can ask for the clipboard with a file, which may be this process's memory.
+	local memory = assert(descriptors.shared_memory("test", 10))
+	assert(a:send("x", { memory.fd }))
+	sent = nil
+	descriptors.write_all(b:recv(16, 1000).fds[1], text, function(ok) sent = ok end)
+	eq(sent, false)
+	memory:free()
+	a:close() b:close()
 	eq(#log, 0)
+end
+
+-- More than a socket holds at once goes through in parts and in order, with
+-- as many descriptors as Linux takes.
+function T.long_messages_with_descriptors()
+	local a, b = pair()
+	local memory = assert(descriptors.shared_memory("test", 10))
+	local many = {}
+	for i = 1, 253 do many[i] = memory.fd end
+	assert(a:send("m", many))
+	local got = b:recv(1000, 1000)
+	eq(got.data, "m") eq(#got.fds, 253)
+	for _, fd in ipairs(got.fds) do descriptors.close(fd) end
+	local text = {}
+	for i = 1, 30000 do text[i] = ("%08d"):format(i) end
+	text = table.concat(text)
+	-- The other end reads while this one waits to go on.
+	local parts, pipe = {}, descriptors.pipe()
+	descriptors.write_all(pipe.write, text)
+	for i = 0, 6 do assert(a:send(text:sub(i * 10000 + 1, (i + 1) * 10000), i == 3 and { pipe.read } or nil)) end
+	local length, fds = 0, {}
+	while length < 70000 do
+		got = b:recv(7001, 1000)
+		parts[#parts + 1] = got.data
+		length = length + #got.data
+		for _, fd in ipairs(got.fds) do fds[#fds + 1] = fd end
+	end
+	eq(table.concat(parts), text:sub(1, 70000)) eq(#fds, 1)
+	local through
+	descriptors.read_all(fds[1], function(data) through = data end)
+	while not through do b:recv(16, 1000) end
+	eq(through, text)
+	descriptors.close(pipe.read)
+	memory:free() a:close() b:close()
+	eq(#log, 0)
+end
+
+function T.files()
+	local dir = "/tmp/system_test." .. tostring({}):match("0x(%x+)")
+	eq(files.kind(dir), nil)
+	local p = dir .. "/a/b"
+	assert(files.replace_file(p, "first"))
+	assert(files.replace_file(p, ("second"):rep(20000)))
+	eq(files.read_file(p), ("second"):rep(20000))
+	eq(files.read_bytes(p):text(0, 6), "second")
+	eq(files.stat(p).size, 120000)
+	eq(files.kind(p), "file") eq(files.kind(dir), "dir") eq(files.is_link(p), false)
+	local f = assert(files.open(p))
+	assert(f:seek(119997))
+	eq(f:read(100), "ond") eq(f:read(100), "")
+	f:close()
+	eq(select(2, f:read(1)), "cannot read " .. p .. ": it is closed")
+	local listed = files.list(dir)
+	eq(#listed, 1) eq(listed[1].name, "a") eq(listed[1].kind, "dir")
+	eq(#files.list(dir .. "/a"), 1, "nothing else is left")
+	eq(files.realpath(dir .. "/a/../a/b"), p)
+	eq(select(2, files.read_file(dir .. "/none")), "cannot open " .. dir .. "/none: No such file or directory")
+	-- What a configuration can name but no file is called.
+	eq(files.kind(dir .. "\0"), nil) eq(files.read_file(p .. "\0x"), nil)
+	assert(files.replace_file(p, ""))
+	eq(files.read_file(p), "") eq(files.read_bytes(p):size(), 0)
+	support.remove(p, dir .. "/a", dir)
+	eq(files.kind(dir), nil)
 end
 
 function T.every_module_loads_with_nothing()

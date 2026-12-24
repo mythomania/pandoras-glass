@@ -1,0 +1,162 @@
+-- Everything the library uses of the system, for Linux, made of the C
+-- libraries and handed to each part that uses it. Whoever holds what this
+-- returns holds what that gives, and nothing else here gives any.
+--
+--   system(opts) -> sys; opts:
+--     c, hb: the C library and HarfBuzz (c.libc, c.harfbuzz)
+--     memory: bind.memory
+--     getenv(name) -> an environment variable, or nil
+--     root: the directory that holds native/ and data/
+--     app_id: the program's id, for the compositor and input methods
+--     shm_name: names the windows' shared memory in /proc/<pid>/fd
+--     font_cache: a file to keep what is known of the system's fonts in, or
+--       nil for none: each start then reads them all when it first needs them
+--     log(message): told of what goes wrong without stopping anything
+--   sys:
+--     now_ms(): a monotonic clock, milliseconds
+--     memory: bind.memory
+--     fonts: text.fonts; fonts.face reads any file it is given the path of
+--     glyphs: text.glyphs, for draw.list's replay
+--     decode_png(data) -> a surface (draw.raster), or nil and why (draw.png)
+--     open_window(opts) -> window.window, or nil and why; opts: { title,
+--       width, height, min_width, min_height } (logical pixels)
+local c_harfbuzz = require("c.harfbuzz")
+local compose_files = require("input.compose_files")
+local cursor_theme = require("window.cursor_theme")
+local dbus = require("input.dbus")
+local descriptors = require("linux.descriptors")
+local files = require("linux.files")
+local fontconfig = require("text.fontconfig")
+local fonts = require("text.fonts")
+local glyphs = require("text.glyphs")
+local harfbuzz = require("text.harfbuzz")
+local ibus_address = require("input.ibus_address")
+local inflate = require("inflate")
+local input_method = require("input.input_method")
+local keyboard = require("input.keyboard")
+local libc = require("c.libc")
+local memories = require("bind.memory")
+local outline = require("text.outline")
+local paint = require("text.paint")
+local path = require("path")
+local png = require("draw.png")
+local processes = require("linux.processes")
+local sockets = require("linux.sockets")
+local system_fonts = require("text.system_fonts")
+local window = require("window.window")
+
+-- Bytes of glyph images kept: several screens of text at high density.
+local GLYPH_BYTES = 32 * 1024 * 1024
+-- How long an input method's bus may take to answer (ms); the window waits.
+local BUS_MS = 250
+
+--: Options = { c = libc.Library, hb = c_harfbuzz.Library, memory = memories.Memory, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, shm_name = String, font_cache = Optional(String), log = Function({ String }, {}) }
+--: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number) }
+--: extends(files.File, system_fonts.File)
+
+return function(opts)
+	--: is(opts, Options)
+	local log, memory = opts.log, opts.memory
+	local process, file = processes(opts.c), files(opts.c, memory)
+	local socket = sockets(opts.c, memory, log)
+	local descriptor = descriptors(opts.c, memory, socket.watch)
+	local hb = harfbuzz(opts.hb, memory)
+	local unpacker = inflate(memory)
+	local images = png(memory, unpacker)
+	local outlines = outline(memory)
+
+	local function env(name)
+		local v = opts.getenv(name)
+		return v ~= "" and v or nil
+	end
+	-- getenv for the variables names (separated by spaces) alone.
+	local function variables(names)
+		--: is(names, String)
+		local allowed = {}
+		for name in names:gmatch("%S+") do allowed[name] = true end
+		return function(name)
+			if not allowed[name] then error(name .. " isn't one of " .. names) end
+			return opts.getenv(name)
+		end
+	end
+	-- The locale of characters and the language of the text shown.
+	local locale = env("LC_ALL") or env("LC_CTYPE") or env("LANG") or "C"
+
+	local config, config_error = fontconfig.load({ cwd = (file.cwd()), default_path = "/etc/fonts",
+		getenv = variables("FONTCONFIG_FILE FONTCONFIG_PATH HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS"),
+		files = { read_file = file.read_file, kind = file.kind, is_link = file.is_link, list = file.list,
+			realpath = file.realpath } })
+	local fonts_of_system = nil
+	if config then
+		local kept_in = opts.font_cache
+		fonts_of_system = system_fonts({ hb = hb, memory = memory, config = config,
+			files = { list = file.list, kind = file.kind, stat = file.stat, realpath = file.realpath,
+				open = function(p) return (file.open(p)) end },
+			cache = kept_in and {
+				read = function() return (file.read_file(kept_in)) end,
+				write = function(text)
+					local ok, err = file.replace_file(kept_in, text)
+					if not ok then log("cannot keep the font cache: " .. tostring(err)) end
+				end,
+			} })
+	else
+		log("no system fonts: " .. tostring(config_error))
+	end
+
+	local function read_file(p) return (file.read_file(p)) end
+
+	local function open_window(o)
+		--: is(o, WindowOptions)
+		local name = env("WAYLAND_DISPLAY")
+		if not name then return nil, "no Wayland compositor: WAYLAND_DISPLAY isn't set" end
+		if not path.is_abs(name) then
+			local dir = env("XDG_RUNTIME_DIR")
+			if not dir then return nil, "no Wayland compositor: XDG_RUNTIME_DIR isn't set" end
+			name = path.join(dir, name)
+		end
+		local connection, err = socket.connect(name)
+		if not connection then return nil, err end
+		local compose = compose_files({ locale = locale, read_file = read_file,
+			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
+			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
+		local bus = dbus({ connect = socket.connect, watch = function(fd, handler) socket.watch(fd, handler) end,
+			uid = process.uid(), now_ms = process.now_ms, memory = memory })
+		local function connect_bus(address)
+			--: is(address, Optional(String))
+			return address and (bus.connect(address, BUS_MS))
+		end
+		--: is_function(connect_bus, { Optional(String) }, { Optional(dbus.Conn) })
+		return window.open({
+			socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			read_keymap = function(text)
+				return keyboard.from_text(text, function()
+					local t, why = compose.load()
+					if not t then log("no Compose sequences: " .. tostring(why)) end
+					return t
+				end)
+			end,
+			cursor_image = cursor_theme.new(
+				variables("XCURSOR_THEME XCURSOR_SIZE XCURSOR_PATH HOME XDG_DATA_HOME XDG_DATA_DIRS"), read_file),
+			input_method = function(callbacks)
+				return input_method.new({
+					program = opts.app_id, now_ms = process.now_ms,
+					session_bus = function() return connect_bus(env("DBUS_SESSION_BUS_ADDRESS")) end,
+					ibus = function()
+						local vars = variables("IBUS_ADDRESS IBUS_ADDRESS_FILE WAYLAND_DISPLAY XDG_CONFIG_HOME HOME")
+						return connect_bus(ibus_address(vars, file.read_file, process.alive))
+					end,
+				}, callbacks)
+			end,
+		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height,
+			app_id = opts.app_id, shm_name = opts.shm_name })
+	end
+
+	return {
+		now_ms = process.now_ms,
+		memory = memory,
+		fonts = fonts({ hb = hb, read_file = file.read_bytes, locale = locale, system = fonts_of_system }),
+		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
+		decode_png = images.decode,
+		open_window = open_window,
+	}
+end

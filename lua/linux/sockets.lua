@@ -1,0 +1,186 @@
+-- Stream sockets in the Unix domain that carry file descriptors
+-- (SCM_RIGHTS), and the other descriptors served while waiting on one.
+--
+--   sockets(c, memory, log) -> { connect, socket, watch }; c: the C library
+--     (c.libc); memory: bind.memory; log(message) hears of a handler that
+--     failed, which is then no longer called.
+local libc = require("c.libc")
+local memories = require("bind.memory")
+
+-- Room for the descriptors of one recvmsg: more than any sender attaches
+-- (Linux allows 253).
+local MOST_DESCRIPTORS = 256
+
+--: local Descriptor = libc.Descriptor
+--: Handler = Function({}, {})
+-- served: whether watched descriptors were served meanwhile.
+--: Received = { data = String, fds = List(Descriptor), served = Boolean }
+
+return function(c, memory, log)
+	--: is(c, libc.Library)
+	--: is(memory, memories.Memory)
+	--: is(log, Function({ String }, {}))
+	local M = {}
+
+	-- reason: what C put in errno, or nil if it gave none.
+	local function message(what, reason)
+		--: is(what, String)
+		--: is(reason, Optional(Number))
+		return what .. ": " .. (reason and c.strerror(reason) or "no reason given")
+	end
+
+	local watched, events_of = {}, {}
+	--: is(watched, Map(Descriptor, Handler))
+	--: is(events_of, Map(Descriptor, Number))
+	local in_handler = false
+
+	-- Calls handler() whenever fd is readable (with mode "write", writable),
+	-- has hung up or failed, while a recv waits; handler nil stops it. A recv
+	-- inside a handler serves no others.
+	function M.watch(fd, handler, mode)
+		--: is(fd, Descriptor)
+		--: is(handler, Optional(Handler))
+		--: is(mode, Optional(String))
+		watched[fd] = handler
+		events_of[fd] = handler and (mode == "write" and c.POLLOUT or c.POLLIN) or nil
+	end
+
+	-- Waits until fd or a watched descriptor is ready, and serves the
+	-- watched ones. Returns whether fd is ready and whether any were served,
+	-- or nil, false and why.
+	local function wait(fd, timeout_ms)
+		--: is(fd, Descriptor)
+		local list = {}
+		--: is(list, List(Descriptor))
+		if not in_handler then
+			for other in pairs(watched) do
+				if other ~= fd then list[#list + 1] = other end
+			end
+		end
+		-- fd is behind the others.
+		local p = c.new.pollfd(#list + 1)
+		p:set_fd(#list, fd)
+		p:set_events(#list, c.POLLIN)
+		for i, other in ipairs(list) do
+			p:set_fd(i - 1, other)
+			p:set_events(i - 1, events_of[other] or 0)
+		end
+		local n, reason = c.poll(p, timeout_ms)
+		if not n then
+			if reason == c.EINTR then return false, false end
+			return nil, false, message("poll", reason)
+		end
+		local served = false
+		for i, other in ipairs(list) do
+			local handler = watched[other]
+			if p:get_revents(i - 1) ~= 0 and handler then
+				served = true
+				in_handler = true
+				local ok, err = attempt(function()
+					handler()
+					return true
+				end)
+				in_handler = false
+				if not ok then
+					M.watch(other, nil)
+					log(err or "a handler failed")
+				end
+			end
+		end
+		return p:get_revents(#list) ~= 0, served
+	end
+
+	local Socket = {}
+	Socket.__index = Socket
+
+	-- A connected descriptor as a socket. fd is nil once it's closed.
+	function M.socket(fd)
+		--: is(fd, Descriptor)
+		return setmetatable({ fd = fd }, Socket)
+	end
+
+	-- Sends all of data, with the descriptors fds (a list, or nil) attached to
+	-- its first byte. Returns true, or nil and why.
+	function Socket:send(data, fds)
+		--: is(data, String)
+		--: is(fds, Optional(List(Descriptor)))
+		local fd = self.fd
+		if not fd then return nil, "send: the socket is closed" end
+		local bytes, sent = memory.view(data), 0
+		while sent < #data do
+			local iov, msg = c.new.iovec(1), c.new.msghdr(1)
+			iov:set_iov_base(0, bytes:view(sent, #data - sent))
+			msg:set_msg_iov(0, iov)
+			if fds and #fds > 0 and sent == 0 then
+				local control = c.new.cmsghdr(#fds)
+				control:set_handles(fds)
+				msg:set_msg_control(0, control)
+			end
+			local n, reason = c.sendmsg(fd, msg, c.MSG_NOSIGNAL)
+			if n then
+				sent = sent + n
+			elseif reason ~= c.EINTR then
+				return nil, message("send", reason)
+			end
+		end
+		return true
+	end
+
+	-- What is available, at most max bytes, waiting at most timeout_ms (-1:
+	-- until something comes). data is "" when nothing came for this socket.
+	-- The descriptors received are close-on-exec and the caller's to close.
+	-- nil and why on an error; nil, "closed" at the end of the stream.
+	function Socket:recv(max, timeout_ms)
+		--: is(max, Number)
+		--: is(timeout_ms, Number)
+		local fd = self.fd
+		if not fd then return nil, "recv: the socket is closed" end
+		local ready, served, why = wait(fd, timeout_ms)
+		if ready == nil then return nil, why end
+		local none = { data = "", fds = {}, served = served }
+		--: is(none, Received)
+		if not ready then return none end
+		local buf, iov, msg = memory.Bytes(max), c.new.iovec(1), c.new.msghdr(1)
+		local control = c.new.cmsghdr(MOST_DESCRIPTORS)
+		iov:set_iov_base(0, buf)
+		msg:set_msg_iov(0, iov)
+		msg:set_msg_control(0, control)
+		local n, reason = c.recvmsg(fd, msg, c.MSG_DONTWAIT + c.MSG_CMSG_CLOEXEC)
+		if not n then
+			if reason == c.EINTR or reason == c.EAGAIN then return none end
+			return nil, message("recv", reason)
+		end
+		if n == 0 then return nil, "closed" end
+		return { data = buf:text(0, n), fds = control:get_handles(), served = served }
+	end
+	--: is_function(Socket.recv, { Socket, Number, Number }, { Optional(Received), Optional(String) })
+
+	function Socket:close()
+		local fd = self.fd
+		if not fd then return end
+		M.watch(fd, nil)
+		c.close(fd)
+		self.fd = nil
+	end
+
+	-- A socket connected to path, a socket file, or with abstract a name in the
+	-- abstract namespace. nil and why when that fails.
+	function M.connect(path, abstract)
+		--: is(path, String)
+		--: is(abstract, Optional(Boolean))
+		-- A struct sockaddr_un: the family in two bytes, which are in this order
+		-- on x86_64 and aarch64, then the path, which has room for 108 bytes.
+		local name = abstract and "\0" .. path or path .. "\0"
+		if #name > 108 then return nil, "socket path too long: " .. path end
+		local fd, reason = c.socket(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
+		if not fd then return nil, message("socket", reason) end
+		local ok, why = c.connect(fd, memory.view(string.char(c.AF_UNIX, 0) .. name))
+		if not ok then
+			c.close(fd)
+			return nil, message("cannot connect to " .. (abstract and "@" or "") .. path, why)
+		end
+		return M.socket(fd)
+	end
+
+	return M
+end

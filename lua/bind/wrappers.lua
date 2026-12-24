@@ -557,7 +557,7 @@ local function write_call(call, library)
 			if before and is_thing and was_thing and (param.how == "handle" or before.how == "handle")
 				and (param.writes or before.writes) then
 				body:add("core.apart(" .. quoted(call.name .. ", " .. before.label .. " and " .. param.label) .. ", " .. cell_of(other)
-					.. ", " .. cell_of(index) .. ")")
+					.. ", " .. cell_of(index) .. ", " .. tostring(before.writes) .. ", " .. tostring(param.writes) .. ")")
 			end
 		end
 		if param.how == "memory" then
@@ -642,7 +642,7 @@ local function write_call(call, library)
 		if callback then
 			write_callback(head, callback, label, "call_" .. own)
 			body:add("local " .. own .. "_cell = core.callback(library, " .. quoted(label) .. ", " .. quoted(callback.type) .. ", "
-				.. own .. ", call_" .. own .. ", " .. (callback.result and number(callback.answer) or "nil") .. ")")
+				.. own .. ", call_" .. own .. ", " .. (callback.result and number(callback.answer) or "nil") .. ", " .. tostring(callback.is_through) .. ")")
 			body:add("core.attach(" .. quoted(label) .. ", " .. cell_of(callback.keeper) .. ", " .. own .. "_cell)")
 			values[index] = own .. "_cell.pointer"
 		elseif param.keep == "param" then
@@ -652,7 +652,18 @@ local function write_call(call, library)
 	end
 
 	body:add("local call = C")
-	body:add("if library.callback_count > 0 then call = core.calling(library, C, core.list(" .. table.concat(given, ", ")
+	local back = { "library.callback_count > 0" }
+	--: is(back, List(String))
+	for index, param in ipairs(call.params) do
+		if has_links(param) then
+			back[#back + 1] = "library.through_count > 0"
+		elseif param.how == "handle" or param.how == "memory" then
+			local own = names[index] or ""
+			back[#back + 1] = index == releasing and "cell.leads_back" or (param.nullable and own .. " and " or "") .. own .. (param.how == "handle" and ".cell" or ".store")
+				.. ".leads_back"
+		end
+	end
+	body:add("if " .. table.concat(back, " or ") .. " then call = core.calling(library, C, core.list(" .. table.concat(given, ", ")
 		.. ")) end")
 	if call.sets_errno then
 		body:add("core.errno[0] = 0")

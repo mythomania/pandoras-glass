@@ -6,15 +6,14 @@
 --     of images to keep. Images are kept in two halves: when the newer is
 --     full, the older is dropped, but for what was used since it was the
 --     newer.
+local fonts = require("text.fonts")
+local outlines = require("text.outline")
+local paints = require("text.paint")
+
 local floor = math.floor
 
---: Pixels = Map(Number, Number)
--- fg: whether part of it was drawn in the text color.
---: Image = { w = Number, h = Number, left = Number, top = Number, alpha = Optional(Pixels), px = Optional(Pixels), fg = Optional(Boolean) }
---: Font = { color_kind = Method({ Number }, { Optional(String) }) }
---: Face = { color = Boolean, font = Font }
---: Outline = { mask = Function({ Face, Number, Number, Number }, { Image }) }
---: Paint = { glyph = Function({ Face, Number, Number, Number, Number }, { Optional(Image) }) }
+--: local Face = fonts.Face
+--: local Image = outlines.Image
 -- by_color: the images of a glyph drawn partly in the text color.
 --: Entry = { image = Image, by_color = Optional(Map(Number, Image)), bytes = Number }
 --: Half = Map(Face, Map(Number, Map(Number, Entry)))
@@ -30,8 +29,8 @@ local function size_of(image)
 end
 
 return function(outline, paint, budget)
-	--: is(outline, Outline)
-	--: is(paint, Paint)
+	--: is(outline, outlines.M)
+	--: is(paint, paints.M)
 	local M = {}
 
 	-- Images by face, then pixels per em, then glyph and subpixel position.

@@ -9,7 +9,7 @@ local outside = ...
 -- libraries have to find each. For each: the file, what stands in it once, and what
 -- stands there instead.
 local HOLES = {
-	{ "1: what a callback was shown outlives what it needs", "cells", "\t\t\tfor _, one in ipairs(given) do\n\t\t\t\tkeep(cell, one)\n\t\t\tend\n", "" },
+	{ "1: what a callback was shown outlives what it needs", "cells", "\t\t\t\tlink(cell, one)\n", "" },
 	{ "2: the memory inside of a struct isn't kept", "derive", "if not keeps or keeps.word ~= \"keeps_nothing\" then", "if not keeps then" },
 	{ "3: a claim about an older version vanishes", "derive", "if not order or order.word == \"needs_order\" and not ready then",
 		"if order and order.word == \"needs_order\" and not ready then" },
@@ -25,9 +25,10 @@ local HOLES = {
 		"\t\t\tfor other in pairs(cell and cell.keeps or NONE) do\n\t\t\t\tadd(other)\n\t\t\tend\n", "" },
 	{ "8: an object is free while what lies in it is in use", "cells",
 		"\t\t\tfor other in pairs(cell and cell.users or NONE) do\n\t\t\t\tadd(other)\n\t\t\tend\n", "" },
-	{ "8: an object and what lies in it in one call", "cells", "elseif reaches(one, other) or reaches(other, one) then", "elseif false then" },
-	{ "9: calls that get nothing can't call back", "wrappers", "\"if library.callback_count > 0 then call = ",
-		"\"if library.callback_count > 0 and core.list(\" .. table.concat(given, \", \") .. \")[1] then call = " },
+	{ "8: an object and what lies in it in one call", "cells", "elseif reaches(one, other) and (other_writes or not is_static(other))\n"
+		.. "\t\t\t\tor reaches(other, one) and (one_writes or not is_static(one)) then", "elseif false then" },
+	{ "9: calls that get nothing can't call back", "wrappers", "local back = { \"library.callback_count > 0\" }",
+		"local back = { \"library.callback_count > 0 and core.list(\" .. table.concat(given, \", \") .. \")[1]\" }" },
 	{ "10: a name stands for the numbers of two libraries", "core", "library.kinds[own_name] = { name = own_name, is_number = kind.is_number,\n"
 		.. "\t\t\t\t\tregistry = kind.is_number and {} or objects }", "objects[own_name] = objects[own_name] or { name = own_name, "
 		.. "is_number = kind.is_number, registry = kind.is_number and {} or objects }\n\t\t\t\tlibrary.kinds[own_name] = objects[own_name]" },
@@ -48,7 +49,7 @@ local OTHERS = {
 	{ "get takes NaN", "core", "function class:get(i)\n\t\t\tif not (i >= 0 and i < self.length) then",
 		"function class:get(i)\n\t\t\tif i < 0 or i >= self.length then" },
 	{ "a field takes any index", "core", "if not (index >= 0 and index < memory.length) then\n\t\t\tout_of_range", "if false then\n\t\t\tout_of_range" },
-	{ "set doesn't check whether C has the memory", "core", "and i < self.length and self.store.count == 0) then", "and i < self.length) then" },
+	{ "set doesn't check whether C has the memory", "core", "\t\t\tif self.store.count ~= 0 then\n\t\t\t\twritable(self)\n\t\t\tend\n", "" },
 	{ "what C has can be written", "core", "if memory.store.count ~= 0 then", "if false then" },
 	{ "ranges may start below 0", "core", "if not (from >= 0 and count >= 0 and", "if not (count >= 0 and" },
 	{ "ranges may have less than nothing", "core", "if not (from >= 0 and count >= 0 and", "if not (from >= 0 and" },
@@ -94,7 +95,15 @@ local OTHERS = {
 	{ "what is only shown can be kept", "cells", "if cell.is_shown and not refers then", "if false then" },
 	{ "what C may change can be kept", "cells", "elseif cell.pointer and not cell.kind then", "elseif false then" },
 	{ "two may keep each other", "cells", "if reaches(kept, keeper) or kept == keeper then", "if false then",
-		"cells", "elseif reaches(one, other) or reaches(other, one) then", "elseif false then" },
+		"cells", "elseif reaches(one, other) and (other_writes or not is_static(other))\n"
+			.. "\t\t\t\tor reaches(other, one) and (one_writes or not is_static(one)) then", "elseif false then" },
+	{ "what a call writes to may end what the other needs", "cells", "(other_writes or not is_static(other))", "other_writes",
+		"cells", "(one_writes or not is_static(one))", "one_writes" },
+	{ "a callback is connected to nothing", "core", "cell.leads_back, library.callbacks[cell] = is_through, not is_through or nil",
+		"library.callbacks[cell] = not is_through or nil" },
+	{ "what is connected later doesn't lead back", "cells", "if keeper.leads_back ~= kept.leads_back then", "if false then" },
+	{ "what is connected in a callback doesn't lead back", "cells", "if cell.leads_back and cell.count > 0 then", "if false then" },
+	{ "calls don't ask what leads back", "wrappers", ".. \".leads_back\"\n", ".. \".leads_back and false\"\n" },
 	{ "what somebody else has can keep", "cells", "if not keeper.is_new then", "if false then" },
 	{ "keeping counts nothing", "cells", "kept.count = kept.count + 1", "" },
 	{ "nothing is freed", "cells", "\t\t\t\t\t\tending.call(pointer)\n", "" },

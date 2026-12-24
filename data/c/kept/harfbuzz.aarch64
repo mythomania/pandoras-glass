@@ -3,7 +3,7 @@ version harfbuzz 15.2.0
 entry harfbuzz harfbuzz 15.2.0 aarch64 hb.h hb-ot.h ; data/c/harfbuzz/ data/c/libc/ARCH/ data/c/libc/ ; data/c/claims/harfbuzz/comments.claims data/c/claims/harfbuzz/looked-up.claims ; ;
 file 5281ea03d72cbee1
 input 478273cd7bb549a7 data/c/claims/harfbuzz/comments.claims
-input 696f61033e3045da data/c/claims/harfbuzz/looked-up.claims
+input a50398fe589a5dbd data/c/claims/harfbuzz/looked-up.claims
 input - data/c/harfbuzz/bits/alltypes.h
 input - data/c/harfbuzz/bits/stdint.h
 input - data/c/harfbuzz/features.h
@@ -49,23 +49,23 @@ input da561a739089be34 data/c/libc/features.h
 input 6721d52e69e4ed31 data/c/libc/inttypes.h
 input f0dab6ae717396b4 data/c/libc/stddef.h
 input d620fd436ccfcd1b data/c/libc/stdint.h
-input 1890ecbbe79b7e30 lua/bind/cells.lua
+input c63e13f0dbcdfe07 lua/bind/cells.lua
 input 4062ffba6c43437a lua/bind/checks.lua
 input b44271bf19212250 lua/bind/claims.lua
 input 09106c8484ead3a2 lua/bind/comments.lua
-input 39df7b712da2c302 lua/bind/core.lua
+input 8f44fa77a4e39f76 lua/bind/core.lua
 input 1d22f2e32eba051f lua/bind/declarations.lua
-input 23eb025ab0bddbae lua/bind/derive.lua
+input a0417a0739a140aa lua/bind/derive.lua
 input 50ed823757936e3c lua/bind/expressions.lua
 input 7eb1ec4c54e9ce02 lua/bind/integers.lua
-input e78a2fe38a6b9745 lua/bind/kept.lua
-input 577b159e09eef675 lua/bind/library.lua
-input 0cccc76e764c204e lua/bind/plan.lua
+input bc8653bc4a3fcd8d lua/bind/kept.lua
+input d67fcb89b89adce5 lua/bind/library.lua
+input 8257b7781a8b5a4e lua/bind/plan.lua
 input fab4eef61bfd7b37 lua/bind/preprocess.lua
 input 22266a8a33757514 lua/bind/records.lua
 input 09b0ffd515bc94ba lua/bind/tokens.lua
-input 547f62cbde202375 lua/bind/wrappers.lua
-input 8f750c7890cc8f65 tools/claims/keep.lua
+input 54d2bd26d88e9982 lua/bind/wrappers.lua
+input 67b218cd3aa61471 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -181,101 +181,101 @@ needs hb_style_get_value	declare hb_style_get_value;kind hb_font_t;
 needs hb_unicode_funcs_destroy	declare hb_unicode_funcs_destroy;kind hb_unicode_funcs_t;
 needs hb_variation_t	declare type_hb_variation_t;layout hb_variation_t;
 needs hb_version_string	declare hb_version_string;
-call hb_blob_create.HB_MEMORY_MODE_DUPLICATE	0 829
-call hb_blob_create.HB_MEMORY_MODE_READONLY	830 919
-call hb_blob_destroy	1750 444
-call hb_blob_get_data	2195 626
-call hb_blob_get_empty	2822 432
-call hb_buffer_add_utf8	3255 875
-call hb_buffer_allocation_successful	4131 457
-call hb_buffer_clear_contents	4589 366
-call hb_buffer_create	4956 502
-call hb_buffer_destroy	5459 464
-call hb_buffer_get_empty	5924 440
-call hb_buffer_get_glyph_infos	6365 619
-call hb_buffer_get_glyph_positions	6985 655
-call hb_buffer_guess_segment_properties	7641 396
-call hb_buffer_set_cluster_level	8038 593
-call hb_buffer_set_direction	8632 553
-call hb_buffer_set_language	9186 728
-call hb_buffer_set_script	9915 4276
-call hb_color_line_get_color_stops	14192 1350
-call hb_color_line_get_extend	15543 445
-call hb_direction_from_string	15989 513
-call hb_draw_funcs_create	16503 522
-call hb_draw_funcs_destroy	17026 488
-call hb_draw_funcs_get_empty	17515 456
-call hb_draw_funcs_make_immutable	17972 382
-call hb_draw_funcs_set_close_path_func	18355 910
-call hb_draw_funcs_set_cubic_to_func	19266 1018
-call hb_draw_funcs_set_line_to_func	20285 916
-call hb_draw_funcs_set_move_to_func	21202 916
-call hb_draw_funcs_set_quadratic_to_func	22119 990
-call hb_face_builder_add_table	23110 828
-call hb_face_builder_create	23939 508
-call hb_face_collect_unicodes	24448 532
-call hb_face_count	24981 449
-call hb_face_create	25431 725
-call hb_face_destroy	26157 444
-call hb_face_get_empty	26602 432
-call hb_face_get_glyph_count	27035 479
-call hb_face_get_upem	27515 385
-call hb_face_reference_table	27901 774
-call hb_font_create	28676 652
-call hb_font_destroy	29329 444
-call hb_font_draw_glyph_or_fail	29774 730
-call hb_font_funcs_destroy	30505 488
-call hb_font_get_empty	30994 432
-call hb_font_get_extents_for_direction	31427 833
-call hb_font_get_glyph_extents	32261 748
-call hb_font_get_nominal_glyph	33010 677
-call hb_font_paint_glyph_or_fail	33688 961
-call hb_font_set_scale	34650 521
-call hb_font_set_variations	35172 832
-call hb_glyph_info_get_glyph_flags	36005 509
-call hb_language_from_string	36515 645
-call hb_language_matches	37161 561
-call hb_language_to_string	37723 486
-call hb_map_destroy	38210 434
-call hb_ot_color_glyph_get_layers	38645 1420
-call hb_ot_color_glyph_has_paint	40066 519
-call hb_ot_color_glyph_reference_png	40586 811
-call hb_ot_color_has_layers	41398 418
-call hb_ot_color_has_paint	41817 415
-call hb_ot_color_has_png	42233 409
-call hb_ot_layout_get_horizontal_baseline_tag_for_script	42643 4309
-call hb_ot_meta_reference_entry	46953 891
-call hb_ot_name_get_utf8	47845 1401
-call hb_ot_name_list_names	49247 659
-call hb_ot_var_get_axis_infos	49907 1343
-call hb_paint_funcs_create	51251 527
-call hb_paint_funcs_destroy	51779 490
-call hb_paint_funcs_get_empty	52270 460
-call hb_paint_funcs_make_immutable	52731 381
-call hb_paint_funcs_set_color_func	53113 879
-call hb_paint_funcs_set_image_func	53993 1135
-call hb_paint_funcs_set_linear_gradient_func	55129 989
-call hb_paint_funcs_set_pop_clip_func	56119 819
-call hb_paint_funcs_set_pop_group_func	56939 837
-call hb_paint_funcs_set_pop_transform_func	57777 849
-call hb_paint_funcs_set_push_clip_glyph_func	58627 938
-call hb_paint_funcs_set_push_clip_path_end_func	59566 879
-call hb_paint_funcs_set_push_clip_rectangle_func	60446 933
-call hb_paint_funcs_set_push_group_func	61380 831
-call hb_paint_funcs_set_push_transform_func	62212 903
-call hb_paint_funcs_set_radial_gradient_func	63116 989
-call hb_paint_funcs_set_sweep_gradient_func	64106 999
-call hb_script_from_string	65106 501
-call hb_script_get_horizontal_direction	65608 4258
-call hb_set_create	69867 487
-call hb_set_destroy	70355 434
-call hb_set_get_empty	70790 428
-call hb_set_next_range	71219 776
-call hb_shape	71996 1053
-call hb_shape_plan_destroy	73050 504
-call hb_style_get_value	73555 663
-call hb_unicode_funcs_destroy	74219 506
-call hb_version_string	74726 298
+call hb_blob_create.HB_MEMORY_MODE_DUPLICATE	0 854
+call hb_blob_create.HB_MEMORY_MODE_READONLY	855 944
+call hb_blob_destroy	1800 463
+call hb_blob_get_data	2264 650
+call hb_blob_get_empty	2915 432
+call hb_buffer_add_utf8	3348 939
+call hb_buffer_allocation_successful	4288 483
+call hb_buffer_clear_contents	4772 392
+call hb_buffer_create	5165 502
+call hb_buffer_destroy	5668 483
+call hb_buffer_get_empty	6152 440
+call hb_buffer_get_glyph_infos	6593 645
+call hb_buffer_get_glyph_positions	7239 681
+call hb_buffer_guess_segment_properties	7921 422
+call hb_buffer_set_cluster_level	8344 619
+call hb_buffer_set_direction	8964 579
+call hb_buffer_set_language	9544 795
+call hb_buffer_set_script	10340 4302
+call hb_color_line_get_color_stops	14643 1440
+call hb_color_line_get_extend	16084 475
+call hb_direction_from_string	16560 537
+call hb_draw_funcs_create	17098 522
+call hb_draw_funcs_destroy	17621 507
+call hb_draw_funcs_get_empty	18129 456
+call hb_draw_funcs_make_immutable	18586 408
+call hb_draw_funcs_set_close_path_func	18995 942
+call hb_draw_funcs_set_cubic_to_func	19938 1050
+call hb_draw_funcs_set_line_to_func	20989 948
+call hb_draw_funcs_set_move_to_func	21938 948
+call hb_draw_funcs_set_quadratic_to_func	22887 1022
+call hb_face_builder_add_table	23910 888
+call hb_face_builder_create	24799 508
+call hb_face_collect_unicodes	25308 591
+call hb_face_count	25900 473
+call hb_face_create	26374 749
+call hb_face_destroy	27124 463
+call hb_face_get_empty	27588 432
+call hb_face_get_glyph_count	28021 503
+call hb_face_get_upem	28525 409
+call hb_face_reference_table	28935 798
+call hb_font_create	29734 676
+call hb_font_destroy	30411 463
+call hb_font_draw_glyph_or_fail	30875 792
+call hb_font_funcs_destroy	31668 507
+call hb_font_get_empty	32176 432
+call hb_font_get_extents_for_direction	32609 897
+call hb_font_get_glyph_extents	33507 812
+call hb_font_get_nominal_glyph	34320 701
+call hb_font_paint_glyph_or_fail	35022 1023
+call hb_font_set_scale	36046 545
+call hb_font_set_variations	36592 900
+call hb_glyph_info_get_glyph_flags	37493 534
+call hb_language_from_string	38028 669
+call hb_language_matches	38698 617
+call hb_language_to_string	39316 514
+call hb_map_destroy	39831 453
+call hb_ot_color_glyph_get_layers	40285 1494
+call hb_ot_color_glyph_has_paint	41780 543
+call hb_ot_color_glyph_reference_png	42324 835
+call hb_ot_color_has_layers	43160 442
+call hb_ot_color_has_paint	43603 439
+call hb_ot_color_has_png	44043 433
+call hb_ot_layout_get_horizontal_baseline_tag_for_script	44477 4309
+call hb_ot_meta_reference_entry	48787 915
+call hb_ot_name_get_utf8	49703 1516
+call hb_ot_name_list_names	51220 683
+call hb_ot_var_get_axis_infos	51904 1425
+call hb_paint_funcs_create	53330 527
+call hb_paint_funcs_destroy	53858 509
+call hb_paint_funcs_get_empty	54368 460
+call hb_paint_funcs_make_immutable	54829 406
+call hb_paint_funcs_set_color_func	55236 910
+call hb_paint_funcs_set_image_func	56147 1166
+call hb_paint_funcs_set_linear_gradient_func	57314 1020
+call hb_paint_funcs_set_pop_clip_func	58335 850
+call hb_paint_funcs_set_pop_group_func	59186 868
+call hb_paint_funcs_set_pop_transform_func	60055 880
+call hb_paint_funcs_set_push_clip_glyph_func	60936 969
+call hb_paint_funcs_set_push_clip_path_end_func	61906 910
+call hb_paint_funcs_set_push_clip_rectangle_func	62817 964
+call hb_paint_funcs_set_push_group_func	63782 862
+call hb_paint_funcs_set_push_transform_func	64645 934
+call hb_paint_funcs_set_radial_gradient_func	65580 1020
+call hb_paint_funcs_set_sweep_gradient_func	66601 1030
+call hb_script_from_string	67632 525
+call hb_script_get_horizontal_direction	68158 4258
+call hb_set_create	72417 487
+call hb_set_destroy	72905 453
+call hb_set_get_empty	73359 428
+call hb_set_next_range	73788 799
+call hb_shape	74588 1183
+call hb_shape_plan_destroy	75772 523
+call hb_style_get_value	76296 687
+call hb_unicode_funcs_destroy	76984 525
+call hb_version_string	77510 298
 declare callback_hb_draw_funcs_set_close_path_func_func	typedef void (*@callback_hb_draw_funcs_set_close_path_func_func)(void *, void *, void *, void *);
 declare callback_hb_draw_funcs_set_cubic_to_func_func	typedef void (*@callback_hb_draw_funcs_set_cubic_to_func_func)(void *, void *, void *, float, float, float, float, float, float, void *);
 declare callback_hb_draw_funcs_set_line_to_func_func	typedef void (*@callback_hb_draw_funcs_set_line_to_func_func)(void *, void *, void *, float, float, void *);
@@ -434,17 +434,17 @@ kind hb_paint_funcs_t	address
 kind hb_set_t	address
 kind hb_shape_plan_t	address
 kind hb_unicode_funcs_t	address
-layout hb_color_stop_t	75025 565
-layout hb_draw_state_t	75591 6208
-layout hb_feature_t	81800 1195
-layout hb_font_extents_t	82996 1542
-layout hb_glyph_extents_t	84539 642
-layout hb_glyph_info_t	85182 3484
-layout hb_glyph_position_t	88667 1272
-layout hb_ot_color_layer_t	89940 436
-layout hb_ot_name_entry_t	90377 1169
-layout hb_ot_var_axis_info_t	91547 1092
-layout hb_variation_t	92640 705
+layout hb_color_stop_t	77809 565
+layout hb_draw_state_t	78375 6208
+layout hb_feature_t	84584 1195
+layout hb_font_extents_t	85780 1542
+layout hb_glyph_extents_t	87323 642
+layout hb_glyph_info_t	87966 3484
+layout hb_glyph_position_t	91451 1272
+layout hb_ot_color_layer_t	92724 436
+layout hb_ot_name_entry_t	93161 1169
+layout hb_ot_var_axis_info_t	94331 1092
+layout hb_variation_t	95424 705
 release hb_blob_destroy	release_hb_blob_destroy
 release hb_buffer_destroy	release_hb_buffer_destroy
 release hb_draw_funcs_destroy	release_hb_draw_funcs_destroy
@@ -452,6 +452,7 @@ release hb_face_destroy	release_hb_face_destroy
 release hb_font_destroy	release_hb_font_destroy
 release hb_paint_funcs_destroy	release_hb_paint_funcs_destroy
 release hb_set_destroy	release_hb_set_destroy
+values 96130
 
 -- hb_blob_create.HB_MEMORY_MODE_DUPLICATE, which is C's hb_blob_create
 local core, library = ...
@@ -463,7 +464,7 @@ return function(data)
 	local length_size = data.length
 	core.whole("hb_blob_create.HB_MEMORY_MODE_DUPLICATE, length", length_size, 0, 4294967295)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(data)) end
+	if library.callback_count > 0 or data.store.leads_back then call = core.calling(library, C, core.list(data)) end
 	local result = call(data.p, length_size, 0, nil, nil)
 	if result == nil or result == library.empties.hb_blob_get_empty then
 		core.raise()
@@ -485,7 +486,7 @@ return function(data)
 	local length_size = data.length
 	core.whole("hb_blob_create.HB_MEMORY_MODE_READONLY, length", length_size, 0, 4294967295)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(data)) end
+	if library.callback_count > 0 or data.store.leads_back then call = core.calling(library, C, core.list(data)) end
 	local result = call(data.p, length_size, 1, nil, nil)
 	if result == nil or result == library.empties.hb_blob_get_empty then
 		core.raise()
@@ -505,7 +506,7 @@ return function(blob)
 	local cell = core.ending("hb_blob_destroy", blob, "hb_blob_destroy", true)
 	if not cell then return end
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(cell)) end
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
 	call(cell.pointer)
 	core.drop(cell)
 	core.raise()
@@ -521,7 +522,7 @@ return function(blob)
 	core.handle("hb_blob_get_data, blob", library.kinds.hb_blob_t, blob)
 	local length_place = new_length()
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(blob)) end
+	if library.callback_count > 0 or blob.cell.leads_back then call = core.calling(library, C, core.list(blob)) end
 	local result = call(blob.cell.pointer, length_place)
 	if result == nil then
 		core.raise()
@@ -556,11 +557,11 @@ return function(buffer, text, item_offset, item_length)
 	core.memory("hb_buffer_add_utf8, text", library.layouts.Bytes, text, 0)
 	core.whole("hb_buffer_add_utf8, item_offset", item_offset, 0, 4294967295)
 	core.whole("hb_buffer_add_utf8, item_length", item_length, -2147483648, 2147483647)
-	core.apart("hb_buffer_add_utf8, buffer and text", buffer.cell, text.store)
+	core.apart("hb_buffer_add_utf8, buffer and text", buffer.cell, text.store, true, false)
 	local text_length_size = text.length
 	core.whole("hb_buffer_add_utf8, text_length", text_length_size, -2147483648, 2147483647)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(buffer, text)) end
+	if library.callback_count > 0 or buffer.cell.leads_back or text.store.leads_back then call = core.calling(library, C, core.list(buffer, text)) end
 	call(buffer.cell.pointer, text.p, text_length_size, item_offset, item_length)
 	core.raise()
 end
@@ -572,7 +573,7 @@ local C = library.find("hb_buffer_allocation_successful")
 return function(buffer)
 	core.handle("hb_buffer_allocation_successful, buffer", library.kinds.hb_buffer_t, buffer)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(buffer)) end
+	if library.callback_count > 0 or buffer.cell.leads_back then call = core.calling(library, C, core.list(buffer)) end
 	local result = call(buffer.cell.pointer)
 	local o1 = result ~= 0 and result ~= false
 	core.raise()
@@ -586,7 +587,7 @@ local C = library.find("hb_buffer_clear_contents")
 return function(buffer)
 	core.handle("hb_buffer_clear_contents, buffer", library.kinds.hb_buffer_t, buffer)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(buffer)) end
+	if library.callback_count > 0 or buffer.cell.leads_back then call = core.calling(library, C, core.list(buffer)) end
 	call(buffer.cell.pointer)
 	core.raise()
 end
@@ -618,7 +619,7 @@ return function(buffer)
 	local cell = core.ending("hb_buffer_destroy", buffer, "hb_buffer_destroy", true)
 	if not cell then return end
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(cell)) end
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
 	call(cell.pointer)
 	core.drop(cell)
 	core.raise()
@@ -648,7 +649,7 @@ return function(buffer)
 	core.handle("hb_buffer_get_glyph_infos, buffer", library.kinds.hb_buffer_t, buffer)
 	local length_place = new_length()
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(buffer)) end
+	if library.callback_count > 0 or buffer.cell.leads_back then call = core.calling(library, C, core.list(buffer)) end
 	local result = call(buffer.cell.pointer, length_place)
 	local o1 = nil
 	if result ~= nil then o1 = core.copied(library.layouts.hb_glyph_info_t, result, tonumber(length_place[0])) end
@@ -665,7 +666,7 @@ return function(buffer)
 	core.handle("hb_buffer_get_glyph_positions, buffer", library.kinds.hb_buffer_t, buffer)
 	local length_place = new_length()
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(buffer)) end
+	if library.callback_count > 0 or buffer.cell.leads_back then call = core.calling(library, C, core.list(buffer)) end
 	local result = call(buffer.cell.pointer, length_place)
 	if result == nil then
 		core.raise()
@@ -683,7 +684,7 @@ local C = library.find("hb_buffer_guess_segment_properties")
 return function(buffer)
 	core.handle("hb_buffer_guess_segment_properties, buffer", library.kinds.hb_buffer_t, buffer)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(buffer)) end
+	if library.callback_count > 0 or buffer.cell.leads_back then call = core.calling(library, C, core.list(buffer)) end
 	call(buffer.cell.pointer)
 	core.raise()
 end
@@ -697,7 +698,7 @@ return function(buffer, cluster_level)
 	core.handle("hb_buffer_set_cluster_level, buffer", library.kinds.hb_buffer_t, buffer)
 	core.choice("hb_buffer_set_cluster_level, cluster_level", cluster_level, cluster_level_values)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(buffer)) end
+	if library.callback_count > 0 or buffer.cell.leads_back then call = core.calling(library, C, core.list(buffer)) end
 	call(buffer.cell.pointer, cluster_level)
 	core.raise()
 end
@@ -711,7 +712,7 @@ return function(buffer, direction)
 	core.handle("hb_buffer_set_direction, buffer", library.kinds.hb_buffer_t, buffer)
 	core.choice("hb_buffer_set_direction, direction", direction, direction_values)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(buffer)) end
+	if library.callback_count > 0 or buffer.cell.leads_back then call = core.calling(library, C, core.list(buffer)) end
 	call(buffer.cell.pointer, direction)
 	core.raise()
 end
@@ -724,10 +725,10 @@ return function(buffer, language)
 	core.handle("hb_buffer_set_language, buffer", library.kinds.hb_buffer_t, buffer)
 	core.handle("hb_buffer_set_language, language", library.kinds.hb_language_t, language)
 	core.keepable("hb_buffer_set_language, language", language.cell, false)
-	core.apart("hb_buffer_set_language, buffer and language", buffer.cell, language.cell)
+	core.apart("hb_buffer_set_language, buffer and language", buffer.cell, language.cell, true, false)
 	core.attach("hb_buffer_set_language, language", buffer.cell, language.cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(buffer, language)) end
+	if library.callback_count > 0 or buffer.cell.leads_back or language.cell.leads_back then call = core.calling(library, C, core.list(buffer, language)) end
 	call(buffer.cell.pointer, language.cell.pointer)
 	core.raise()
 end
@@ -741,7 +742,7 @@ return function(buffer, script)
 	core.handle("hb_buffer_set_script, buffer", library.kinds.hb_buffer_t, buffer)
 	core.choice("hb_buffer_set_script, script", script, script_values)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(buffer)) end
+	if library.callback_count > 0 or buffer.cell.leads_back then call = core.calling(library, C, core.list(buffer)) end
 	call(buffer.cell.pointer, script)
 	core.raise()
 end
@@ -758,13 +759,13 @@ return function(color_line, start, color_stops)
 		core.memory("hb_color_line_get_color_stops, color_stops", library.layouts.hb_color_stop_t, color_stops, 0)
 		core.writable(color_stops)
 	end
-	core.apart("hb_color_line_get_color_stops, color_line and color_stops", color_line.cell, (color_stops and color_stops.store))
+	core.apart("hb_color_line_get_color_stops, color_line and color_stops", color_line.cell, (color_stops and color_stops.store), true, true)
 	local count_size = (color_stops and color_stops.length or 0)
 	core.whole("hb_color_line_get_color_stops, count", count_size, 0, 4294967295)
 	local count_place = new_count()
 	count_place[0] = count_size
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(color_line, color_stops)) end
+	if library.callback_count > 0 or color_line.cell.leads_back or color_stops and color_stops.store.leads_back then call = core.calling(library, C, core.list(color_line, color_stops)) end
 	local result = call(color_line.cell.pointer, start, count_place, (color_stops and color_stops.p))
 	if tonumber(count_place[0]) > count_size then
 		error("hb_color_line_get_color_stops: C says it wrote more than there was room for", 2)
@@ -782,7 +783,7 @@ local C = library.find("hb_color_line_get_extend")
 return function(color_line)
 	core.handle("hb_color_line_get_extend, color_line", library.kinds.hb_color_line_t, color_line)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(color_line)) end
+	if library.callback_count > 0 or color_line.cell.leads_back then call = core.calling(library, C, core.list(color_line)) end
 	local result = call(color_line.cell.pointer)
 	local o1 = tonumber(result)
 	core.raise()
@@ -798,7 +799,7 @@ return function(str)
 	local len_size = str.length
 	core.whole("hb_direction_from_string, len", len_size, -2147483648, 2147483647)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(str)) end
+	if library.callback_count > 0 or str.store.leads_back then call = core.calling(library, C, core.list(str)) end
 	local result = call(str.p, len_size)
 	local o1 = tonumber(result)
 	core.raise()
@@ -832,7 +833,7 @@ return function(dfuncs)
 	local cell = core.ending("hb_draw_funcs_destroy", dfuncs, "hb_draw_funcs_destroy", true)
 	if not cell then return end
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(cell)) end
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
 	call(cell.pointer)
 	core.drop(cell)
 	core.raise()
@@ -860,7 +861,7 @@ local C = library.find("hb_draw_funcs_make_immutable")
 return function(dfuncs)
 	core.handle("hb_draw_funcs_make_immutable, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(dfuncs)) end
+	if library.callback_count > 0 or dfuncs.cell.leads_back then call = core.calling(library, C, core.list(dfuncs)) end
 	call(dfuncs.cell.pointer)
 	core.raise()
 end
@@ -875,10 +876,10 @@ end
 return function(dfuncs, func)
 	core.sweep()
 	core.handle("hb_draw_funcs_set_close_path_func, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
-	local func_cell = core.callback(library, "hb_draw_funcs_set_close_path_func, func", "@callback_hb_draw_funcs_set_close_path_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_draw_funcs_set_close_path_func, func", "@callback_hb_draw_funcs_set_close_path_func_func", func, call_func, nil, true)
 	core.attach("hb_draw_funcs_set_close_path_func, func", dfuncs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(dfuncs)) end
+	if library.callback_count > 0 or dfuncs.cell.leads_back then call = core.calling(library, C, core.list(dfuncs)) end
 	call(dfuncs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -893,10 +894,10 @@ end
 return function(dfuncs, func)
 	core.sweep()
 	core.handle("hb_draw_funcs_set_cubic_to_func, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
-	local func_cell = core.callback(library, "hb_draw_funcs_set_cubic_to_func, func", "@callback_hb_draw_funcs_set_cubic_to_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_draw_funcs_set_cubic_to_func, func", "@callback_hb_draw_funcs_set_cubic_to_func_func", func, call_func, nil, true)
 	core.attach("hb_draw_funcs_set_cubic_to_func, func", dfuncs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(dfuncs)) end
+	if library.callback_count > 0 or dfuncs.cell.leads_back then call = core.calling(library, C, core.list(dfuncs)) end
 	call(dfuncs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -911,10 +912,10 @@ end
 return function(dfuncs, func)
 	core.sweep()
 	core.handle("hb_draw_funcs_set_line_to_func, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
-	local func_cell = core.callback(library, "hb_draw_funcs_set_line_to_func, func", "@callback_hb_draw_funcs_set_line_to_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_draw_funcs_set_line_to_func, func", "@callback_hb_draw_funcs_set_line_to_func_func", func, call_func, nil, true)
 	core.attach("hb_draw_funcs_set_line_to_func, func", dfuncs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(dfuncs)) end
+	if library.callback_count > 0 or dfuncs.cell.leads_back then call = core.calling(library, C, core.list(dfuncs)) end
 	call(dfuncs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -929,10 +930,10 @@ end
 return function(dfuncs, func)
 	core.sweep()
 	core.handle("hb_draw_funcs_set_move_to_func, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
-	local func_cell = core.callback(library, "hb_draw_funcs_set_move_to_func, func", "@callback_hb_draw_funcs_set_move_to_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_draw_funcs_set_move_to_func, func", "@callback_hb_draw_funcs_set_move_to_func_func", func, call_func, nil, true)
 	core.attach("hb_draw_funcs_set_move_to_func, func", dfuncs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(dfuncs)) end
+	if library.callback_count > 0 or dfuncs.cell.leads_back then call = core.calling(library, C, core.list(dfuncs)) end
 	call(dfuncs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -947,10 +948,10 @@ end
 return function(dfuncs, func)
 	core.sweep()
 	core.handle("hb_draw_funcs_set_quadratic_to_func, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
-	local func_cell = core.callback(library, "hb_draw_funcs_set_quadratic_to_func, func", "@callback_hb_draw_funcs_set_quadratic_to_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_draw_funcs_set_quadratic_to_func, func", "@callback_hb_draw_funcs_set_quadratic_to_func_func", func, call_func, nil, true)
 	core.attach("hb_draw_funcs_set_quadratic_to_func, func", dfuncs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(dfuncs)) end
+	if library.callback_count > 0 or dfuncs.cell.leads_back then call = core.calling(library, C, core.list(dfuncs)) end
 	call(dfuncs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -964,10 +965,10 @@ return function(face, tag, blob)
 	core.whole("hb_face_builder_add_table, tag", tag, 0, 4294967295)
 	core.handle("hb_face_builder_add_table, blob", library.kinds.hb_blob_t, blob)
 	core.keepable("hb_face_builder_add_table, blob", blob.cell, true)
-	core.apart("hb_face_builder_add_table, face and blob", face.cell, blob.cell)
+	core.apart("hb_face_builder_add_table, face and blob", face.cell, blob.cell, true, true)
 	core.attach("hb_face_builder_add_table, blob", face.cell, blob.cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face, blob)) end
+	if library.callback_count > 0 or face.cell.leads_back or blob.cell.leads_back then call = core.calling(library, C, core.list(face, blob)) end
 	local result = call(face.cell.pointer, tag, blob.cell.pointer)
 	local o1 = result ~= 0 and result ~= false
 	core.raise()
@@ -999,9 +1000,9 @@ local C = library.find("hb_face_collect_unicodes")
 return function(face, out)
 	core.handle("hb_face_collect_unicodes, face", library.kinds.hb_face_t, face)
 	core.handle("hb_face_collect_unicodes, out", library.kinds.hb_set_t, out)
-	core.apart("hb_face_collect_unicodes, face and out", face.cell, out.cell)
+	core.apart("hb_face_collect_unicodes, face and out", face.cell, out.cell, true, true)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face, out)) end
+	if library.callback_count > 0 or face.cell.leads_back or out.cell.leads_back then call = core.calling(library, C, core.list(face, out)) end
 	call(face.cell.pointer, out.cell.pointer)
 	core.raise()
 end
@@ -1013,7 +1014,7 @@ local C = library.find("hb_face_count")
 return function(blob)
 	core.handle("hb_face_count, blob", library.kinds.hb_blob_t, blob)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(blob)) end
+	if library.callback_count > 0 or blob.cell.leads_back then call = core.calling(library, C, core.list(blob)) end
 	local result = call(blob.cell.pointer)
 	if result == 0 or result == false then
 		core.raise()
@@ -1034,7 +1035,7 @@ return function(blob, index)
 	core.keepable("hb_face_create, blob", blob.cell, true)
 	core.whole("hb_face_create, index", index, 0, 4294967295)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(blob)) end
+	if library.callback_count > 0 or blob.cell.leads_back then call = core.calling(library, C, core.list(blob)) end
 	local result = call(blob.cell.pointer, index)
 	if result == nil or result == library.empties.hb_face_get_empty then
 		core.raise()
@@ -1054,7 +1055,7 @@ return function(face)
 	local cell = core.ending("hb_face_destroy", face, "hb_face_destroy", true)
 	if not cell then return end
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(cell)) end
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
 	call(cell.pointer)
 	core.drop(cell)
 	core.raise()
@@ -1082,7 +1083,7 @@ local C = library.find("hb_face_get_glyph_count")
 return function(face)
 	core.handle("hb_face_get_glyph_count, face", library.kinds.hb_face_t, face)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face)) end
+	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
 	local result = call(face.cell.pointer)
 	if result == 0 or result == false then
 		core.raise()
@@ -1100,7 +1101,7 @@ local C = library.find("hb_face_get_upem")
 return function(face)
 	core.handle("hb_face_get_upem, face", library.kinds.hb_face_t, face)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face)) end
+	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
 	local result = call(face.cell.pointer)
 	local o1 = tonumber(result)
 	core.raise()
@@ -1117,7 +1118,7 @@ return function(face, tag)
 	core.keepable("hb_face_reference_table, face", face.cell, false)
 	core.whole("hb_face_reference_table, tag", tag, 0, 4294967295)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face)) end
+	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
 	local result = call(face.cell.pointer, tag)
 	if result == nil or result == library.empties.hb_blob_get_empty then
 		core.raise()
@@ -1137,7 +1138,7 @@ return function(face)
 	core.handle("hb_font_create, face", library.kinds.hb_face_t, face)
 	core.keepable("hb_font_create, face", face.cell, true)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face)) end
+	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
 	local result = call(face.cell.pointer)
 	if result == nil or result == library.empties.hb_font_get_empty then
 		core.raise()
@@ -1157,7 +1158,7 @@ return function(font)
 	local cell = core.ending("hb_font_destroy", font, "hb_font_destroy", true)
 	if not cell then return end
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(cell)) end
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
 	call(cell.pointer)
 	core.drop(cell)
 	core.raise()
@@ -1171,9 +1172,9 @@ return function(font, glyph, dfuncs)
 	core.handle("hb_font_draw_glyph_or_fail, font", library.kinds.hb_font_t, font)
 	core.whole("hb_font_draw_glyph_or_fail, glyph", glyph, 0, 4294967295)
 	core.handle("hb_font_draw_glyph_or_fail, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
-	core.apart("hb_font_draw_glyph_or_fail, font and dfuncs", font.cell, dfuncs.cell)
+	core.apart("hb_font_draw_glyph_or_fail, font and dfuncs", font.cell, dfuncs.cell, true, true)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(font, dfuncs)) end
+	if library.callback_count > 0 or font.cell.leads_back or dfuncs.cell.leads_back then call = core.calling(library, C, core.list(font, dfuncs)) end
 	local result = call(font.cell.pointer, glyph, dfuncs.cell.pointer, nil)
 	local o1 = result ~= 0 and result ~= false
 	core.raise()
@@ -1189,7 +1190,7 @@ return function(ffuncs)
 	local cell = core.ending("hb_font_funcs_destroy", ffuncs, "hb_font_funcs_destroy", true)
 	if not cell then return end
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(cell)) end
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
 	call(cell.pointer)
 	core.drop(cell)
 	core.raise()
@@ -1220,9 +1221,9 @@ return function(font, direction, extents)
 	core.choice("hb_font_get_extents_for_direction, direction", direction, direction_values)
 	core.memory("hb_font_get_extents_for_direction, extents", library.layouts.hb_font_extents_t, extents, 1)
 	core.writable(extents)
-	core.apart("hb_font_get_extents_for_direction, font and extents", font.cell, extents.store)
+	core.apart("hb_font_get_extents_for_direction, font and extents", font.cell, extents.store, true, true)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(font, extents)) end
+	if library.callback_count > 0 or font.cell.leads_back or extents.store.leads_back then call = core.calling(library, C, core.list(font, extents)) end
 	call(font.cell.pointer, direction, extents.p)
 	core.raise()
 end
@@ -1236,9 +1237,9 @@ return function(font, glyph, extents)
 	core.whole("hb_font_get_glyph_extents, glyph", glyph, 0, 4294967295)
 	core.memory("hb_font_get_glyph_extents, extents", library.layouts.hb_glyph_extents_t, extents, 1)
 	core.writable(extents)
-	core.apart("hb_font_get_glyph_extents, font and extents", font.cell, extents.store)
+	core.apart("hb_font_get_glyph_extents, font and extents", font.cell, extents.store, true, true)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(font, extents)) end
+	if library.callback_count > 0 or font.cell.leads_back or extents.store.leads_back then call = core.calling(library, C, core.list(font, extents)) end
 	local result = call(font.cell.pointer, glyph, extents.p)
 	local o1 = result ~= 0 and result ~= false
 	core.raise()
@@ -1255,7 +1256,7 @@ return function(font, unicode)
 	core.whole("hb_font_get_nominal_glyph, unicode", unicode, 0, 4294967295)
 	local glyph_place = new_glyph()
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(font)) end
+	if library.callback_count > 0 or font.cell.leads_back then call = core.calling(library, C, core.list(font)) end
 	local result = call(font.cell.pointer, unicode, glyph_place)
 	if result == 0 or result == false then
 		core.raise()
@@ -1276,9 +1277,9 @@ return function(font, glyph, pfuncs, palette_index, foreground)
 	core.handle("hb_font_paint_glyph_or_fail, pfuncs", library.kinds.hb_paint_funcs_t, pfuncs)
 	core.whole("hb_font_paint_glyph_or_fail, palette_index", palette_index, 0, 4294967295)
 	core.whole("hb_font_paint_glyph_or_fail, foreground", foreground, 0, 4294967295)
-	core.apart("hb_font_paint_glyph_or_fail, font and pfuncs", font.cell, pfuncs.cell)
+	core.apart("hb_font_paint_glyph_or_fail, font and pfuncs", font.cell, pfuncs.cell, true, true)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(font, pfuncs)) end
+	if library.callback_count > 0 or font.cell.leads_back or pfuncs.cell.leads_back then call = core.calling(library, C, core.list(font, pfuncs)) end
 	local result = call(font.cell.pointer, glyph, pfuncs.cell.pointer, nil, palette_index, foreground)
 	local o1 = result ~= 0 and result ~= false
 	core.raise()
@@ -1294,7 +1295,7 @@ return function(font, x_scale, y_scale)
 	core.whole("hb_font_set_scale, x_scale", x_scale, -1073741824, 1073741824)
 	core.whole("hb_font_set_scale, y_scale", y_scale, -1073741824, 1073741824)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(font)) end
+	if library.callback_count > 0 or font.cell.leads_back then call = core.calling(library, C, core.list(font)) end
 	call(font.cell.pointer, x_scale, y_scale)
 	core.raise()
 end
@@ -1306,12 +1307,12 @@ local C = library.find("hb_font_set_variations")
 return function(font, variations)
 	core.handle("hb_font_set_variations, font", library.kinds.hb_font_t, font)
 	core.memory("hb_font_set_variations, variations", library.layouts.hb_variation_t, variations, 0)
-	core.apart("hb_font_set_variations, font and variations", font.cell, variations.store)
+	core.apart("hb_font_set_variations, font and variations", font.cell, variations.store, true, false)
 	core.connect("hb_font_set_variations, variations", variations, true, core.none, library)
 	local variations_length_size = variations.length
 	core.whole("hb_font_set_variations, variations_length", variations_length_size, 0, 4294967295)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(font, variations)) end
+	if library.callback_count > 0 or font.cell.leads_back or variations.store.leads_back then call = core.calling(library, C, core.list(font, variations)) end
 	call(font.cell.pointer, variations.p, variations_length_size)
 	core.raise()
 end
@@ -1324,7 +1325,7 @@ return function(info)
 	core.memory("hb_glyph_info_get_glyph_flags, info", library.layouts.hb_glyph_info_t, info, 1)
 	core.connect("hb_glyph_info_get_glyph_flags, info", info, true, core.none, library)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(info)) end
+	if library.callback_count > 0 or info.store.leads_back then call = core.calling(library, C, core.list(info)) end
 	local result = call(info.p)
 	local o1 = tonumber(result)
 	core.raise()
@@ -1341,7 +1342,7 @@ return function(str)
 	local len_size = str.length
 	core.whole("hb_language_from_string, len", len_size, -2147483648, 2147483647)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(str)) end
+	if library.callback_count > 0 or str.store.leads_back then call = core.calling(library, C, core.list(str)) end
 	local result = call(str.p, len_size)
 	if result == nil then
 		core.raise()
@@ -1360,7 +1361,7 @@ return function(language, specific)
 	core.handle("hb_language_matches, language", library.kinds.hb_language_t, language)
 	core.handle("hb_language_matches, specific", library.kinds.hb_language_t, specific)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(language, specific)) end
+	if library.callback_count > 0 or language.cell.leads_back or specific.cell.leads_back then call = core.calling(library, C, core.list(language, specific)) end
 	local result = call(language.cell.pointer, specific.cell.pointer)
 	local o1 = result ~= 0 and result ~= false
 	core.raise()
@@ -1374,7 +1375,7 @@ local C = library.find("hb_language_to_string")
 return function(language)
 	core.handle("hb_language_to_string, language", library.kinds.hb_language_t, language)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(language)) end
+	if library.callback_count > 0 or language.cell.leads_back then call = core.calling(library, C, core.list(language)) end
 	local result = call(language.cell.pointer)
 	if result == nil then
 		core.raise()
@@ -1394,7 +1395,7 @@ return function(map)
 	local cell = core.ending("hb_map_destroy", map, "hb_map_destroy", true)
 	if not cell then return end
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(cell)) end
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
 	call(cell.pointer)
 	core.drop(cell)
 	core.raise()
@@ -1413,13 +1414,13 @@ return function(face, glyph, start_offset, layers)
 		core.memory("hb_ot_color_glyph_get_layers, layers", library.layouts.hb_ot_color_layer_t, layers, 0)
 		core.writable(layers)
 	end
-	core.apart("hb_ot_color_glyph_get_layers, face and layers", face.cell, (layers and layers.store))
+	core.apart("hb_ot_color_glyph_get_layers, face and layers", face.cell, (layers and layers.store), true, true)
 	local layer_count_size = (layers and layers.length or 0)
 	core.whole("hb_ot_color_glyph_get_layers, layer_count", layer_count_size, 0, 4294967295)
 	local layer_count_place = new_layer_count()
 	layer_count_place[0] = layer_count_size
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face, layers)) end
+	if library.callback_count > 0 or face.cell.leads_back or layers and layers.store.leads_back then call = core.calling(library, C, core.list(face, layers)) end
 	local result = call(face.cell.pointer, glyph, start_offset, layer_count_place, (layers and layers.p))
 	if tonumber(layer_count_place[0]) > layer_count_size then
 		error("hb_ot_color_glyph_get_layers: C says it wrote more than there was room for", 2)
@@ -1438,7 +1439,7 @@ return function(face, glyph)
 	core.handle("hb_ot_color_glyph_has_paint, face", library.kinds.hb_face_t, face)
 	core.whole("hb_ot_color_glyph_has_paint, glyph", glyph, 0, 4294967295)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face)) end
+	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
 	local result = call(face.cell.pointer, glyph)
 	local o1 = result ~= 0 and result ~= false
 	core.raise()
@@ -1455,7 +1456,7 @@ return function(font, glyph)
 	core.keepable("hb_ot_color_glyph_reference_png, font", font.cell, false)
 	core.whole("hb_ot_color_glyph_reference_png, glyph", glyph, 0, 4294967295)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(font)) end
+	if library.callback_count > 0 or font.cell.leads_back then call = core.calling(library, C, core.list(font)) end
 	local result = call(font.cell.pointer, glyph)
 	if result == nil or result == library.empties.hb_blob_get_empty then
 		core.raise()
@@ -1473,7 +1474,7 @@ local C = library.find("hb_ot_color_has_layers")
 return function(face)
 	core.handle("hb_ot_color_has_layers, face", library.kinds.hb_face_t, face)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face)) end
+	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
 	local result = call(face.cell.pointer)
 	local o1 = result ~= 0 and result ~= false
 	core.raise()
@@ -1487,7 +1488,7 @@ local C = library.find("hb_ot_color_has_paint")
 return function(face)
 	core.handle("hb_ot_color_has_paint, face", library.kinds.hb_face_t, face)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face)) end
+	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
 	local result = call(face.cell.pointer)
 	local o1 = result ~= 0 and result ~= false
 	core.raise()
@@ -1501,7 +1502,7 @@ local C = library.find("hb_ot_color_has_png")
 return function(face)
 	core.handle("hb_ot_color_has_png, face", library.kinds.hb_face_t, face)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face)) end
+	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
 	local result = call(face.cell.pointer)
 	local o1 = result ~= 0 and result ~= false
 	core.raise()
@@ -1534,7 +1535,7 @@ return function(face, meta_tag)
 	core.keepable("hb_ot_meta_reference_entry, face", face.cell, false)
 	core.choice("hb_ot_meta_reference_entry, meta_tag", meta_tag, meta_tag_values)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face)) end
+	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
 	local result = call(face.cell.pointer, meta_tag)
 	if result == nil or result == library.empties.hb_blob_get_empty then
 		core.raise()
@@ -1556,15 +1557,15 @@ return function(face, name_id, language, text)
 	core.handle("hb_ot_name_get_utf8, language", library.kinds.hb_language_t, language)
 	core.memory("hb_ot_name_get_utf8, text", library.layouts.Bytes, text, 0)
 	core.writable(text)
-	core.apart("hb_ot_name_get_utf8, face and language", face.cell, language.cell)
-	core.apart("hb_ot_name_get_utf8, face and text", face.cell, text.store)
-	core.apart("hb_ot_name_get_utf8, language and text", language.cell, text.store)
+	core.apart("hb_ot_name_get_utf8, face and language", face.cell, language.cell, true, false)
+	core.apart("hb_ot_name_get_utf8, face and text", face.cell, text.store, true, true)
+	core.apart("hb_ot_name_get_utf8, language and text", language.cell, text.store, false, true)
 	local p4_size = text.length
 	core.whole("hb_ot_name_get_utf8, text_size", p4_size, 0, 4294967295)
 	local p4_place = new_p4()
 	p4_place[0] = p4_size
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face, language, text)) end
+	if library.callback_count > 0 or face.cell.leads_back or language.cell.leads_back or text.store.leads_back then call = core.calling(library, C, core.list(face, language, text)) end
 	local result = call(face.cell.pointer, name_id, language.cell.pointer, p4_place, text.p)
 	if result == 0 or result == false then
 		core.raise()
@@ -1589,7 +1590,7 @@ return function(face)
 	core.handle("hb_ot_name_list_names, face", library.kinds.hb_face_t, face)
 	local num_entries_place = new_num_entries()
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face)) end
+	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
 	local result = call(face.cell.pointer, num_entries_place)
 	local o1 = nil
 	if result ~= nil then o1 = core.window(library.layouts.hb_ot_name_entry_t, result, tonumber(num_entries_place[0]), core.list(face.cell)) end
@@ -1609,13 +1610,13 @@ return function(face, start_offset, axes_array)
 		core.memory("hb_ot_var_get_axis_infos, axes_array", library.layouts.hb_ot_var_axis_info_t, axes_array, 0)
 		core.writable(axes_array)
 	end
-	core.apart("hb_ot_var_get_axis_infos, face and axes_array", face.cell, (axes_array and axes_array.store))
+	core.apart("hb_ot_var_get_axis_infos, face and axes_array", face.cell, (axes_array and axes_array.store), true, true)
 	local axes_count_size = (axes_array and axes_array.length or 0)
 	core.whole("hb_ot_var_get_axis_infos, axes_count", axes_count_size, 0, 4294967295)
 	local axes_count_place = new_axes_count()
 	axes_count_place[0] = axes_count_size
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(face, axes_array)) end
+	if library.callback_count > 0 or face.cell.leads_back or axes_array and axes_array.store.leads_back then call = core.calling(library, C, core.list(face, axes_array)) end
 	local result = call(face.cell.pointer, start_offset, axes_count_place, (axes_array and axes_array.p))
 	if tonumber(axes_count_place[0]) > axes_count_size then
 		error("hb_ot_var_get_axis_infos: C says it wrote more than there was room for", 2)
@@ -1653,7 +1654,7 @@ return function(funcs)
 	local cell = core.ending("hb_paint_funcs_destroy", funcs, "hb_paint_funcs_destroy", true)
 	if not cell then return end
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(cell)) end
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
 	call(cell.pointer)
 	core.drop(cell)
 	core.raise()
@@ -1681,7 +1682,7 @@ local C = library.find("hb_paint_funcs_make_immutable")
 return function(funcs)
 	core.handle("hb_paint_funcs_make_immutable, funcs", library.kinds.hb_paint_funcs_t, funcs)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer)
 	core.raise()
 end
@@ -1696,10 +1697,10 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_color_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_color_func, func", "@callback_hb_paint_funcs_set_color_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_color_func, func", "@callback_hb_paint_funcs_set_color_func_func", func, call_func, nil, true)
 	core.attach("hb_paint_funcs_set_color_func, func", funcs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -1716,10 +1717,10 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_image_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_image_func, func", "@callback_hb_paint_funcs_set_image_func_func", func, call_func, 0)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_image_func, func", "@callback_hb_paint_funcs_set_image_func_func", func, call_func, 0, true)
 	core.attach("hb_paint_funcs_set_image_func, func", funcs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -1734,10 +1735,10 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_linear_gradient_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_linear_gradient_func, func", "@callback_hb_paint_funcs_set_linear_gradient_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_linear_gradient_func, func", "@callback_hb_paint_funcs_set_linear_gradient_func_func", func, call_func, nil, true)
 	core.attach("hb_paint_funcs_set_linear_gradient_func, func", funcs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -1752,10 +1753,10 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_pop_clip_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_pop_clip_func, func", "@callback_hb_paint_funcs_set_pop_clip_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_pop_clip_func, func", "@callback_hb_paint_funcs_set_pop_clip_func_func", func, call_func, nil, true)
 	core.attach("hb_paint_funcs_set_pop_clip_func, func", funcs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -1770,10 +1771,10 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_pop_group_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_pop_group_func, func", "@callback_hb_paint_funcs_set_pop_group_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_pop_group_func, func", "@callback_hb_paint_funcs_set_pop_group_func_func", func, call_func, nil, true)
 	core.attach("hb_paint_funcs_set_pop_group_func, func", funcs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -1788,10 +1789,10 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_pop_transform_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_pop_transform_func, func", "@callback_hb_paint_funcs_set_pop_transform_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_pop_transform_func, func", "@callback_hb_paint_funcs_set_pop_transform_func_func", func, call_func, nil, true)
 	core.attach("hb_paint_funcs_set_pop_transform_func, func", funcs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -1806,10 +1807,10 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_push_clip_glyph_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_push_clip_glyph_func, func", "@callback_hb_paint_funcs_set_push_clip_glyph_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_push_clip_glyph_func, func", "@callback_hb_paint_funcs_set_push_clip_glyph_func_func", func, call_func, nil, true)
 	core.attach("hb_paint_funcs_set_push_clip_glyph_func, func", funcs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -1824,10 +1825,10 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_push_clip_path_end_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_push_clip_path_end_func, func", "@callback_hb_paint_funcs_set_push_clip_path_end_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_push_clip_path_end_func, func", "@callback_hb_paint_funcs_set_push_clip_path_end_func_func", func, call_func, nil, true)
 	core.attach("hb_paint_funcs_set_push_clip_path_end_func, func", funcs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -1842,10 +1843,10 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_push_clip_rectangle_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_push_clip_rectangle_func, func", "@callback_hb_paint_funcs_set_push_clip_rectangle_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_push_clip_rectangle_func, func", "@callback_hb_paint_funcs_set_push_clip_rectangle_func_func", func, call_func, nil, true)
 	core.attach("hb_paint_funcs_set_push_clip_rectangle_func, func", funcs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -1860,10 +1861,10 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_push_group_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_push_group_func, func", "@callback_hb_paint_funcs_set_push_group_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_push_group_func, func", "@callback_hb_paint_funcs_set_push_group_func_func", func, call_func, nil, true)
 	core.attach("hb_paint_funcs_set_push_group_func, func", funcs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -1878,10 +1879,10 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_push_transform_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_push_transform_func, func", "@callback_hb_paint_funcs_set_push_transform_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_push_transform_func, func", "@callback_hb_paint_funcs_set_push_transform_func_func", func, call_func, nil, true)
 	core.attach("hb_paint_funcs_set_push_transform_func, func", funcs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -1896,10 +1897,10 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_radial_gradient_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_radial_gradient_func, func", "@callback_hb_paint_funcs_set_radial_gradient_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_radial_gradient_func, func", "@callback_hb_paint_funcs_set_radial_gradient_func_func", func, call_func, nil, true)
 	core.attach("hb_paint_funcs_set_radial_gradient_func, func", funcs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -1914,10 +1915,10 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_sweep_gradient_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_sweep_gradient_func, func", "@callback_hb_paint_funcs_set_sweep_gradient_func_func", func, call_func, nil)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_sweep_gradient_func, func", "@callback_hb_paint_funcs_set_sweep_gradient_func_func", func, call_func, nil, true)
 	core.attach("hb_paint_funcs_set_sweep_gradient_func, func", funcs.cell, func_cell)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(funcs)) end
+	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
 	call(funcs.cell.pointer, func_cell.pointer, nil, nil)
 	core.raise()
 end
@@ -1931,7 +1932,7 @@ return function(str)
 	local len_size = str.length
 	core.whole("hb_script_from_string, len", len_size, -2147483648, 2147483647)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(str)) end
+	if library.callback_count > 0 or str.store.leads_back then call = core.calling(library, C, core.list(str)) end
 	local result = call(str.p, len_size)
 	local o1 = tonumber(result)
 	core.raise()
@@ -1980,7 +1981,7 @@ return function(set)
 	local cell = core.ending("hb_set_destroy", set, "hb_set_destroy", true)
 	if not cell then return end
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(cell)) end
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
 	call(cell.pointer)
 	core.drop(cell)
 	core.raise()
@@ -2014,7 +2015,7 @@ return function(set, last)
 	local last_place = new_last()
 	last_place[0] = last
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(set)) end
+	if library.callback_count > 0 or set.cell.leads_back then call = core.calling(library, C, core.list(set)) end
 	local result = call(set.cell.pointer, first_place, last_place)
 	if result == 0 or result == false then
 		core.raise()
@@ -2036,14 +2037,14 @@ return function(font, buffer, features)
 	if features ~= nil then
 		core.memory("hb_shape, features", library.layouts.hb_feature_t, features, 0)
 	end
-	core.apart("hb_shape, font and buffer", font.cell, buffer.cell)
-	core.apart("hb_shape, font and features", font.cell, (features and features.store))
-	core.apart("hb_shape, buffer and features", buffer.cell, (features and features.store))
+	core.apart("hb_shape, font and buffer", font.cell, buffer.cell, true, true)
+	core.apart("hb_shape, font and features", font.cell, (features and features.store), true, false)
+	core.apart("hb_shape, buffer and features", buffer.cell, (features and features.store), true, false)
 	if features then core.connect("hb_shape, features", features, true, core.none, library) end
 	local num_features_size = (features and features.length or 0)
 	core.whole("hb_shape, num_features", num_features_size, 0, 4294967295)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(font, buffer, features)) end
+	if library.callback_count > 0 or font.cell.leads_back or buffer.cell.leads_back or features and features.store.leads_back then call = core.calling(library, C, core.list(font, buffer, features)) end
 	call(font.cell.pointer, buffer.cell.pointer, (features and features.p), num_features_size)
 	core.raise()
 end
@@ -2057,7 +2058,7 @@ return function(shape_plan)
 	local cell = core.ending("hb_shape_plan_destroy", shape_plan, "hb_shape_plan_destroy", true)
 	if not cell then return end
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(cell)) end
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
 	call(cell.pointer)
 	core.drop(cell)
 	core.raise()
@@ -2072,7 +2073,7 @@ return function(font, style_tag)
 	core.handle("hb_style_get_value, font", library.kinds.hb_font_t, font)
 	core.choice("hb_style_get_value, style_tag", style_tag, style_tag_values)
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(font)) end
+	if library.callback_count > 0 or font.cell.leads_back then call = core.calling(library, C, core.list(font)) end
 	local result = call(font.cell.pointer, style_tag)
 	local o1 = tonumber(result)
 	core.raise()
@@ -2088,7 +2089,7 @@ return function(ufuncs)
 	local cell = core.ending("hb_unicode_funcs_destroy", ufuncs, "hb_unicode_funcs_destroy", true)
 	if not cell then return end
 	local call = C
-	if library.callback_count > 0 then call = core.calling(library, C, core.list(cell)) end
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
 	call(cell.pointer)
 	core.drop(cell)
 	core.raise()

@@ -5,22 +5,26 @@
 -- modification time is.
 --
 --   system_fonts(opts) -> { database, preferred }; opts:
---     hb: system.harfbuzz's functions
---     memory: system.memory
---     files: system.files' list, kind, stat, realpath and open
+--     hb: text.harfbuzz
+--     memory: bind.memory
+--     files: list, kind, stat, realpath and open, as linux.files has them
 --     config: the configuration (text.fontconfig), whose directories hold
 --       the fonts
 --     cache: { read() -> text or nil, write(text) }, or nil for none
 local describe = require("text.font_names")
+local fontconfig = require("text.fontconfig")
+local fonts = require("text.fonts")
+local harfbuzz = require("text.harfbuzz")
+local memories = require("bind.memory")
 local lang = require("text.language")
-local path = require("system.path")
+local path = require("path")
 
 local floor = math.floor
 
 -- Bump when what the cache holds, or how, changes.
 local CACHE_VERSION = 2
 
---: Axis = { tag = String, min = Number, default = Number, max = Number }
+--: local Axis = harfbuzz.Axis
 -- langs: "tag:strength,...". cover: the ranges of code points, see pack_ranges.
 --: Record = { index = Number, families = List(String), style = String, weight = Number, width = Number, italic = Boolean, langs = String, cover = String, color = Boolean, format = String, axes = List(Axis) }
 -- A font file as it was when its faces were read.
@@ -28,21 +32,11 @@ local CACHE_VERSION = 2
 --: Directory = { stamp = String, files = List(Scanned), subdirs = List(String) }
 --: Directories = Map(String, Directory)
 
---: HbFace = { upem = Number, axes = Method({}, { List(Axis) }), unicodes = Method({}, { List(Number) }), names = Method({}, { List(describe.Name) }), meta = Method({ String }, { Optional(String) }) }
---: extends(HbFace, describe.Face)
---: HbFont = { style = Method({ String }, { Number }) }
---: HarfBuzz = { face_from_tables = Function({ Map(String, String) }, { HbFace }), font = Function({ HbFace, Number }, { HbFont }) }
---: Memory = { words = Function({ String }, { Map(Number, Number) }) }
---: File = { seek = Method({ Number }, {}), read = Method({ Number }, { Optional(String) }), close = Method({}, {}) }
---: Listed = { name = String, kind = String }
---: Stat = { size = Number, mtime = Number, mtime_ns = Number }
---: Files = { list = Function({ String }, { Optional(List(Listed)) }), kind = Function({ String }, { Optional(String) }), stat = Function({ String }, { Optional(Stat) }), realpath = Function({ String }, { Optional(String) }), open = Function({ String }, { Optional(File) }) }
---: Properties = { file = String, family = List(String), style = List(String), fontformat = String, scalable = Boolean, color = Boolean, variable = Boolean }
---: Wanted = { family = List(String), lang = Optional(List(String)) }
---: Families = { family = Optional(List(String)) }
---: Config = { dirs = List(String), accept_filename = Method({ String }, { Boolean }), accept = Method({ Properties }, { Boolean }), substitute = Method({ Wanted }, { Families, Optional(Families) }) }
+--: File = { seek = Method({ Number }, { Optional(Boolean), Optional(String) }), read = Method({ Number }, { Optional(String), Optional(String) }), close = Method({}, {}) }
+--: local Stat = path.Stat
+--: Files = { list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), kind = Function({ String }, { Optional(String) }), stat = Function({ String }, { Optional(Stat), Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), open = Function({ String }, { Optional(File) }) }
 --: Cache = { read = Function({}, { Optional(String) }), write = Function({ String }, {}) }
---: Options = { hb = HarfBuzz, memory = Memory, files = Files, config = Config, cache = Optional(Cache) }
+--: Options = { hb = harfbuzz.M, memory = memories.Memory, files = Files, config = fontconfig.Config, cache = Optional(Cache) }
 
 -- Scanning --------------------------------------------------------------------
 
@@ -214,7 +208,6 @@ end
 
 return function(opts)
 	--: is(opts, Options)
-	local M = {}
 	local files, config, memory = opts.files, opts.config, opts.memory
 
 	local Face = {}
@@ -230,9 +223,9 @@ return function(opts)
 		local lo, hi = 0, #self.cover / 8 - 1
 		while lo <= hi do
 			local mid = floor((lo + hi) / 2)
-			if cp < r[2 * mid] then
+			if cp < r:get(2 * mid) then
 				hi = mid - 1
-			elseif cp > r[2 * mid + 1] then
+			elseif cp > r:get(2 * mid + 1) then
 				lo = mid + 1
 			else
 				return true
@@ -240,6 +233,7 @@ return function(opts)
 		end
 		return false
 	end
+	--: extends(Face, fonts.Record)
 
 	-- Describes face index of an open font file whose table directory starts
 	-- at off, or returns nil for one that can't be drawn.
@@ -382,6 +376,7 @@ return function(opts)
 	end
 
 	local database = nil
+	--: is(database, Optional(fonts.Database))
 
 	-- The system's faces, scanned when first asked for: { faces, by_family }. A
 	-- face is { file, index, families, style, weight, width, italic, langs
@@ -389,7 +384,7 @@ return function(opts)
 	-- charset }), color, format, axes (a list of { tag, min, default, max }) } with has(cp)
 	-- answering coverage; by_family[text.font_names' family_key(name)] is the
 	-- faces of a family.
-	function M.database()
+	local function read_database()
 		if database then return database end
 		local known = load_cache()
 		-- changed: whether a directory was read.
@@ -406,7 +401,7 @@ return function(opts)
 			for _, r in ipairs(records) do
 				local props = { file = file, family = r.families, style = { r.style }, fontformat = r.format,
 					scalable = true, color = r.color, variable = #r.axes > 0 }
-				--: is(props, Properties)
+				--: is(props, fontconfig.Given)
 				if config:accept(props) then
 					local langs = {}
 					for t, s in r.langs:gmatch("([^,:]+):(%d)") do langs[t] = tonumber(s) end
@@ -428,9 +423,12 @@ return function(opts)
 		local visited = {}
 		for _, dir in ipairs(config.dirs) do walk(dir, known, fresh, add, visited) end
 		if opts.cache and fresh.changed then opts.cache.write(serialize(fresh.directories)) end
-		database = { faces = faces, by_family = by_family }
-		return database
+		local read = { faces = faces, by_family = by_family }
+		--: is(read, fonts.Database)
+		database = read
+		return read
 	end
+	--: is_function(read_database, {}, { fonts.Database })
 
 	local preferences = {}
 
@@ -438,18 +436,24 @@ return function(opts)
 	-- (BCP 47, or nil): a list of { name, strong }, strong meaning the
 	-- configuration binds it strongly (it outranks the language a face is made
 	-- for).
-	function M.preferred(tag)
+	local function preferred(tag)
 		local key = tag or ""
 		local p = preferences[key]
 		if p then return p end
 		p = {}
+		--: is(p, List(fonts.Preference))
 		local fc_lang = tag and fontconfig_lang(tag)
 		local pattern, bindings = config:substitute({ family = { "sans-serif" }, lang = fc_lang and { fc_lang } or nil })
 		local bound = bindings and bindings.family or {}
-		for i, name in ipairs(pattern.family or {}) do p[#p + 1] = { name, bound[i] ~= "weak" } end
+		for i, name in ipairs(pattern.family or {}) do
+			-- A rule can add a family that is a number, which fontconfig ignores.
+			if type(name) == "string" then p[#p + 1] = { name, bound[i] ~= "weak" } end
+		end
 		preferences[key] = p
 		return p
 	end
 
+	local M = { database = read_database, preferred = preferred }
+	--: is(M, fonts.System)
 	return M
 end

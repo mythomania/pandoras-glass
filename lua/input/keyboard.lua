@@ -143,6 +143,8 @@ function Kb:event(key, text, keysym)
 	local shift, ctrl, alt, super = self:modifiers()
 	return { key = key, text = text, shift = shift, ctrl = ctrl, alt = alt, super = super, keysym = keysym }
 end
+--: Event = { key = Optional(String), text = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, keysym = Number }
+--: is_function(Kb.event, { Kb, Optional(String), Optional(String), Number }, { Optional(Event) })
 
 function Kb:press(code)
 	local syms = self.keymap:lookup(code, self.mods, self.group)

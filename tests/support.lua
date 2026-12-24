@@ -1,60 +1,63 @@
--- What the tests are handed: the library's parts, built from this process's
--- own memory and the native libraries, and the fonts in the repository. It is
--- itself handed what tests/run.lua has of the outside, and keeps the FFI from
--- the tests.
+-- What the tests are handed: the library's parts, built from the C libraries,
+-- and the fonts in the repository. It is itself handed what tests/run.lua has
+-- of the outside, and keeps the FFI from the tests.
 local outside = ...
-local ffi, root, native = outside.ffi, outside.root, outside.native
+local root = outside.root
 
 local M = { root = root, clock = outside.clock, collectgarbage = outside.collectgarbage, jit_flush = outside.jit_flush, sandbox = outside.sandbox,
 	bytecode = outside.bytecode, library = outside.library, library_files = outside.library_files,
-	read = outside.read }
+	read = outside.read, remove = outside.remove }
 
-M.memory = require("system.memory")(ffi)
-M.files = require("system.files")(ffi)
-M.zlib = require("system.zlib")(ffi, native("libz.so"))
-M.hb = require("system.harfbuzz")(ffi, native("libharfbuzz.so"), outside.jit_off)
+M.architecture = outside.architecture
+M.HARFBUZZ = root .. "/native/linux-" .. outside.architecture .. "/libharfbuzz.so"
+
+local function make_bind()
+	return require("bind.bind")({ ffi = outside.ffi, uncompiled = outside.jit_off, compile = outside.compile,
+		read = outside.read, require = outside.library, architecture = outside.architecture,
+		provided = { ["libc.musl-" .. outside.architecture .. ".so.1"] = true } })
+end
+M.libraries = require("bind.libraries")(root .. "/")
+
+local bind = make_bind()
+local function all(entry, path)
+	local library, problems = bind.all(entry, path)
+	return library or error(problems[1].file .. ": " .. problems[1].message)
+end
+local c, hb = all(M.libraries.libc), all(M.libraries.harfbuzz, M.HARFBUZZ)
+
+M.memory = bind.memory
+M.files = require("linux.files")(c, M.memory)
+M.zlib = require("inflate")(M.memory)
+M.hb = require("text.harfbuzz")(hb, M.memory)
 M.png = require("draw.png")(M.memory, M.zlib)
 M.outline = require("text.outline")(M.memory)
 M.paint = require("text.paint")(M.memory, M.outline, M.png)
 
--- lua/bind, made when first used, and the entries of its libraries.
+-- lua/bind for its own tests, another than the one the library's parts were
+-- built with, and the entries of its libraries.
 function M.bind()
-	if not M.made_bind then
-		M.made_bind = require("bind.bind")({ ffi = ffi, uncompiled = outside.jit_off, compile = outside.compile,
-			read = outside.read, require = outside.library, architecture = outside.architecture,
-			provided = { ["libc.musl-" .. outside.architecture .. ".so.1"] = true } })
-		M.libraries = require("bind.libraries")(root .. "/")
-		M.compile = outside.compile
-	end
+	M.made_bind = M.made_bind or make_bind()
+	M.compile = outside.compile
 	return M.made_bind, M.libraries
 end
-M.architecture = outside.architecture
-M.HARFBUZZ = root .. "/native/linux-" .. outside.architecture .. "/libharfbuzz.so"
 
-ffi.cdef([[ int socketpair(int domain, int type, int protocol, int fds[2]); ]])
-local C = require("system.libc")(ffi)
-
--- system.sockets and system.descriptors, which tell log what goes wrong.
+-- linux.sockets and linux.descriptors, which tell log what goes wrong.
 function M.connections(log)
-	local sockets = require("system.sockets")(ffi, log)
-	local descriptors = require("system.descriptors")(ffi, sockets.watch)
+	local sockets = require("linux.sockets")(c, M.memory, log)
+	local descriptors = require("linux.descriptors")(c, M.memory, sockets.watch)
 	-- Two connected sockets.
 	local function pair()
-		local fds = ffi.new("int[2]")
-		assert(C.socketpair(1, 1, 0, fds) == 0)
-		return sockets.socket(fds[0]), sockets.socket(fds[1])
+		local one, other = c.socketpair(c.AF_UNIX, c.SOCK_STREAM, 0)
+		return sockets.socket(assert(one)), sockets.socket(other)
 	end
 	return sockets, descriptors, pair
 end
 
-function M.is_close_on_exec(fd)
-	local F_GETFD, FD_CLOEXEC = 1, 1
-	return C.fcntl(fd, F_GETFD) % 2 == FD_CLOEXEC
-end
+function M.is_close_on_exec(fd) return c.fcntl_F_GETFD(fd) == c.FD_CLOEXEC end
 
 -- text.fonts for a user's locale, with system's fonts or none.
 function M.fonts(locale, system)
-	return require("text.fonts")({ hb = M.hb, map_file = M.files.map_file, locale = locale or "C", system = system })
+	return require("text.fonts")({ hb = M.hb, read_file = M.files.read_bytes, locale = locale or "C", system = system })
 end
 
 function M.glyphs(budget) return require("text.glyphs")(M.outline, M.paint, budget or 2 ^ 24) end

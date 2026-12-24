@@ -38,7 +38,7 @@ local function clean()
 	end
 end
 local function box(text)
-	return v.v_box_copy(bind.view(text))
+	return v.v_box_copy(bind.memory.view(text))
 end
 local function hooks_with(visit)
 	local hooks = v.v_hooks_create()
@@ -71,6 +71,14 @@ local CASES = {
 		v.v_group_grow(group)
 		refused("one argument needs the other", v.v_group_add, group, v.v_group_peek(group, 0))
 		refused("one argument needs the other", v.v_group_add, group, v.v_box_inner(v.v_group_peek(group, 0)))
+	end },
+	{ "what a call writes to isn't given with what it has", function()
+		local group, one = v.v_group_create(), box("one")
+		eq(v.v_group_add(group, one), true)
+		refused("one argument needs the other", v.v_group_drop_first, group, one)
+		eq(v.v_group_count(group), 1)
+		eq(v.v_group_drop_first(group, box("one")), v.v_box_sum(one))
+		eq(v.v_group_count(group), 0)
 	end },
 	{ "what is shown of an object can't be written, and keeps it", function()
 		local group = v.v_group_create()

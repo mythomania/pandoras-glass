@@ -14,9 +14,6 @@
 --:   seen_in_code("musl 1.2.6", "src/dirent/opendir.c:15")
 --    if (!(dir = calloc(1, sizeof *dir))) {
 
---: is_one_of(sockaddr_un.sun_family, AF_UNIX)
---:   documented("man-pages 6d4c5b67b948", "man7/unix.7:46")
---    A UNIX domain socket address is represented in the following structure:
 --: is_one_of(pollfd.events, 0)
 --:   documented("man-pages 6d4c5b67b948", "man2/poll.2:84")
 --    This field may be specified as zero,
@@ -64,9 +61,17 @@
 --:     seen_in_code("linux 7.3.5", "net/socket.c:255")
 --      if (copy_from_user(kaddr, uaddr, ulen))
 --:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
---:   points_to(addr, "struct sockaddr_un")
---:     documented("man-pages 6d4c5b67b948", "man7/unix.7:46")
---      A UNIX domain socket address is represented in the following structure:
+-- As bytes: the name in an abstract address is as long as len says, which no struct can.
+--:   is_plain(addr)
+--:     documented("man-pages 6d4c5b67b948", "man7/unix.7:46-55")
+--      A UNIX domain socket address is represented in the following structure: struct sockaddr_un {
+--:     documented("man-pages 6d4c5b67b948", "man7/unix.7:138-142")
+--      The socket's address is given by the additional bytes in sun_path that are covered by the specified length
+--:   takes_any(addr)
+--:     documented("man-pages 6d4c5b67b948", "man2/connect.2:133-136")
+--      The passed address didn't have the correct address family in its sa_family field.
+--:     documented("man-pages 6d4c5b67b948", "man7/unix.7:853-859")
+--      Invalid argument passed.
 --:   never_writes_to(fd)
 --:     documented("man-pages 6d4c5b67b948", "man2/connect.2:32-35")
 --      system call connects the socket referred to by the file descriptor sockfd to the address
@@ -238,6 +243,57 @@
 --      and allows using new-line characters.
 --: end
 
+--: function c.realpath(path, resolved_path)
+--:   is_string(path)
+--:     documented("man-pages 6d4c5b67b948", "man3/realpath.3:42-43")
+--      characters in the null-terminated string named by path
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man3/realpath.3:101-109")
+--      Too many symbolic links were encountered in translating the pathname.
+--:   keeps_nothing(path)
+--:     seen_in_code("musl 1.2.6", "src/misc/realpath.c:33")
+--      memcpy(stack+p, filename, l+1);
+--:   has_length(resolved_path, PATH_MAX)
+--:     documented("man-pages 6d4c5b67b948", "man3/realpath.3:45-50")
+--      up to a maximum of PATH_MAX bytes, in the buffer pointed to by resolved_path.
+--:   never_null(resolved_path)
+--:     documented("man-pages 6d4c5b67b948", "man3/realpath.3:45-50")
+--      in the buffer pointed to by resolved_path.
+--:   only_writes(resolved_path)
+--:     documented("man-pages 6d4c5b67b948", "man3/realpath.3:45-50")
+--      The resulting pathname is stored as a null-terminated string
+--:   keeps_nothing(resolved_path)
+--:     seen_in_code("musl 1.2.6", "src/misc/realpath.c:150")
+--      if (resolved) return memcpy(resolved, output, q+1);
+--:   is_string(result)
+--:     documented("man-pages 6d4c5b67b948", "man3/realpath.3:45-50")
+--      The resulting pathname is stored as a null-terminated string
+--:   is_same(result, resolved_path)
+--:     documented("man-pages 6d4c5b67b948", "man3/realpath.3:73-76")
+--      returns a pointer to the resolved_path.
+--:   is_failure(NULL)
+--:     documented("man-pages 6d4c5b67b948", "man3/realpath.3:78-83")
+--      Otherwise, it returns NULL
+--:   sets_errno()
+--:     documented("man-pages 6d4c5b67b948", "man3/realpath.3:78-83")
+--      errno is set to indicate the error.
+--: end
+
+--: function c.strerror(errnum)
+--:   takes_any(errnum)
+--:     documented("man-pages 6d4c5b67b948", "man3/strerror.3:184-191")
+--      or an "Unknown error nnn" message if the error number is unknown.
+--:   is_string(result)
+--:     documented("man-pages 6d4c5b67b948", "man3/strerror.3:72-76")
+--      function returns a pointer to a string that describes the error
+--:   is_valid_until(result, strerror)
+--:     documented("man-pages 6d4c5b67b948", "man3/strerror.3:85-90")
+--      the returned pointer will be invalidated on a subsequent call to strerror()
+--:   never_fails()
+--:     documented("man-pages 6d4c5b67b948", "man3/strerror.3:217-218")
+--      no function return value is reserved to indicate an error,
+--: end
+
 --: function c.readdir(dir)
 --:   keeps_nothing(dir)
 --:     seen_in_code("musl 1.2.6", "src/dirent/readdir.c:23")
@@ -359,6 +415,60 @@
 --      closes a file descriptor, so that it no longer refers to any file and may be reused.
 --: end
 
+--: function c.pread(fd, buf, count, offset)
+--:   is_handle(fd, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2/pread.2:47-50")
+--      reads up to count bytes from file descriptor fd
+--:   only_writes(buf)
+--:     documented("man-pages 6d4c5b67b948", "man2/pread.2:47-54")
+--      reads up to count bytes from file descriptor fd at offset offset (from the start of the file) into the buffer
+--:   is_plain(buf)
+--:     documented("man-pages 6d4c5b67b948", "man2/pread.2:47-54")
+--      reads up to count bytes from file descriptor fd at offset offset (from the start of the file) into the buffer
+--:   takes_any(offset)
+--:     documented("man-pages 6d4c5b67b948", "man2/pread.2:90-96")
+--      can fail and set errno to any error specified for read(2) or lseek(2).
+--:     documented("man-pages 6d4c5b67b948", "man2/lseek.2:174-175")
+--      the resulting file offset would be negative, or beyond the end of a seekable device.
+--:   never_writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/pread.2:47-55")
+--      reads up to ... The file offset is not changed.
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "fs/read_write.c:764")
+--      return vfs_read(fd_file(f), buf, count, &pos);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(buf)
+--:     seen_in_code("linux 7.3.5", "fs/read_write.c:764")
+--      return vfs_read(fd_file(f), buf, count, &pos);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+--: function c.pwrite(fd, buf, count, offset)
+--:   is_handle(fd, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2/pread.2:58-63")
+--      writes up to count bytes from the buffer starting at buf to the file descriptor fd
+--:   is_plain(buf)
+--:     documented("man-pages 6d4c5b67b948", "man2/pread.2:58-63")
+--      writes up to count bytes from the buffer starting at buf to the file descriptor fd
+--:   takes_any(buf)
+--:     documented("man-pages 6d4c5b67b948", "man2/pread.2:58-63")
+--      writes up to count bytes from the buffer starting at buf to the file descriptor fd
+--:   takes_any(offset)
+--:     documented("man-pages 6d4c5b67b948", "man2/pread.2:97-103")
+--      can fail and set errno to any error specified for write(2) or lseek(2).
+--:     documented("man-pages 6d4c5b67b948", "man2/lseek.2:174-175")
+--      the resulting file offset would be negative, or beyond the end of a seekable device.
+--:   writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/pread.2:58-63")
+--      writes up to count bytes from the buffer starting at buf to the file descriptor fd
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "fs/read_write.c:794")
+--      return vfs_write(fd_file(f), buf, count, &pos);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(buf)
+--:     seen_in_code("linux 7.3.5", "fs/read_write.c:794")
+--      return vfs_write(fd_file(f), buf, count, &pos);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
 --: function c.read(fd, buf, count)
 --:   never_writes_to(fd)
 --:     documented("man-pages 6d4c5b67b948", "man2/read.2:27-31")
@@ -394,12 +504,6 @@
 --: is_handle(pollfd.fd, Descriptor)
 --:   documented("man-pages 6d4c5b67b948", "man2/poll.2:63-66")
 --    contains a file descriptor for an open file.
---: is_string(sockaddr_un.sun_path)
---:   documented("man-pages 6d4c5b67b948", "man7/unix.7:101-104")
---    and sun_path contains the null-terminated pathname.
---: takes_any(sockaddr_un.sun_path)
---:   documented("man-pages 6d4c5b67b948", "man7/unix.7:88-91")
---    a UNIX domain socket can be bound to a null-terminated filesystem pathname using bind(2).
 --: is_length_of(iovec.iov_len, iovec.iov_base)
 --:   documented("man-pages 6d4c5b67b948", "man3type/iovec.3type:16-18")
 --    Size of the memory pointed to by iov_base.

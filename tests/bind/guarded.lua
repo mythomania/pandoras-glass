@@ -433,10 +433,10 @@ local function open_harfbuzz(path)
 	if not functions then
 		error(new[1].message)
 	end
-	local more = { Bytes = { bind.view("some text"), bind.view("\208\176\209\143 \227\130\162") } }
+	local more = { Bytes = { bind.memory.view("some text"), bind.memory.view("\208\176\209\143 \227\130\162") } }
 	local steady = { hb_face_t = {}, hb_font_t = {}, hb_buffer_t = {} }
 	for index, font in ipairs({ "/data/fonts/MPLUS1p-Regular.ttf", "/tests/fonts/colrv1.ttf", "/tests/fonts/var.ttf" }) do
-		more.Bytes[index + 2] = bind.view(read_text(font))
+		more.Bytes[index + 2] = bind.memory.view(read_text(font))
 		steady.hb_face_t[index] = functions.hb_face_create(functions.hb_blob_create_HB_MEMORY_MODE_READONLY(
 			more.Bytes[index + 2]), 0)
 		steady.hb_font_t[index] = functions.hb_font_create(steady.hb_face_t[index])

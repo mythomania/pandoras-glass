@@ -77,7 +77,7 @@ end
 outside.modules = sandbox.modules
 -- What tests/support.lua takes, for tests/bind_test.lua.
 function outside.for_tests(own_ffi, own_library)
-	return { root = root, ffi = own_ffi, jit_off = jit.off, clock = os.clock, collectgarbage = collectgarbage,
+	return { root = root, ffi = own_ffi, jit_off = jit.off, jit_flush = jit.flush, clock = os.clock, collectgarbage = collectgarbage,
 		native = function(name) return ffi.load(root .. "/native/linux-" .. architecture .. "/" .. name) end,
 		library = own_library.require, compile = loadstring, architecture = architecture, read = read }
 end

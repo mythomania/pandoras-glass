@@ -192,14 +192,33 @@ return function(outside)
 			if not (i >= 0 and i < self.length) then
 				out_of_range(self, i)
 			end
-			return exact and exact(self.p[i]) or not exact and self.p[i]
+			return self.p[i]
+		end
+		if exact then
+			function class:get(i)
+				if not (i >= 0 and i < self.length) then
+					out_of_range(self, i)
+				end
+				return exact(self.p[i])
+			end
 		end
 		function class:set(i, v)
-			if not (i >= 0 and i < self.length and self.store.count == 0) then
+			if self.store.count ~= 0 then
 				writable(self)
+			end
+			if not (i >= 0 and i < self.length) then
 				out_of_range(self, i)
 			end
 			self.p[i] = v
+		end
+		-- `count` elements from `from`, all to the same number.
+		function class:fill(from, count, v)
+			from, count = check_range(self, from, count)
+			writable(self)
+			local p = self.p
+			for i = from, from + count - 1 do
+				p[i] = v
+			end
 		end
 		function class:bytes()
 			return new_memory(bytes, cast(bytes.pointer, self.p), self.length * layout.size, self, self.store)
@@ -209,6 +228,8 @@ return function(outside)
 				from, count = check_range(self, from, count)
 				return C_string(self.p + from, count)
 			end
+			-- As a part, but its type in memory.lua is that of what can only be read, which can be a part of either.
+			class.view = class.part
 			function class:put(to, text)
 				if type(text) ~= "string" then
 					refuse("put", "a String", text)
@@ -466,12 +487,9 @@ return function(outside)
 	end
 	uncompiled(call_back)
 
-	-- The function to call for a C function: itself, or if this library has callbacks, one that is prepared for them. The
-	-- compiled code of LuaJIT can't be called back. given: a list of what C is given
+	-- What to call in place of a C function that may call back: LuaJIT's compiled code can't be. given: a list of what C is
+	-- given
 	function tools.calling(library, f, given)
-		if library.callback_count == 0 then
-			return f
-		end
 		return function(...)
 			return call_back(library, f, given, ...)
 		end
@@ -479,7 +497,8 @@ return function(outside)
 
 	-- A Lua function that C keeps, as a cell. convert(f, shown, ...) calls f with what C's arguments are in Lua, and returns
 	-- what C gets. answer: what it gets after an error
-	function tools.callback(library, label, type_, f, convert, answer)
+	-- is_through: C only calls it in calls that are given what it's connected to
+	function tools.callback(library, label, type_, f, convert, answer, is_through)
 		if type(f) ~= "function" then
 			refuse(label, "a function", f)
 		end
@@ -508,9 +527,11 @@ return function(outside)
 			error(label .. ": too many callbacks are kept at once", 3)
 		end
 		local cell = cells.new(pointer)
-		library.callbacks[cell], library.callback_count = true, library.callback_count + 1
+		local count = is_through and "through_count" or "callback_count"
+		library[count] = library[count] + 1
+		cell.leads_back, library.callbacks[cell] = is_through, not is_through or nil
 		cell.ending = { symbol = "", call = function()
-			library.callbacks[cell], library.callback_count = nil, library.callback_count - 1
+			library.callbacks[cell], library[count] = nil, library[count] - 1
 			pointer:free()
 		end }
 		return cell
@@ -756,7 +777,7 @@ return function(outside)
 	local function new_library(lib)
 		loads = loads + 1
 		local prefix = "bind" .. loads .. "_"
-		local library = { kinds = {}, layouts = {}, endings = {}, empties = {}, callbacks = {}, callback_count = 0,
+		local library = { kinds = {}, layouts = {}, endings = {}, empties = {}, callbacks = {}, callback_count = 0, through_count = 0,
 			texts = {} }
 		for name, layout in pairs(plain) do
 			library.layouts[name] = layout
@@ -864,6 +885,19 @@ return function(outside)
 		local store = cells.new()
 		store.count, store.anchor = 1, text
 		return new_memory(plain.Bytes, cast(plain.Bytes.pointer, text), #text, text, store)
+	end
+
+	-- What bind/memory.lua says.
+	core.memory = { view = core.view }
+	for name, layout in pairs(plain) do
+		core.memory[name] = function(size)
+			return allocate(layout, size)
+		end
+	end
+	function core.memory.words(text)
+		local memory = allocate(plain.UInt32s, math.floor(#text / 4))
+		copy(memory.p, text, memory.length * 4)
+		return memory
 	end
 
 	core.count = cells.count

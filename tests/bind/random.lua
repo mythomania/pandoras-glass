@@ -257,7 +257,7 @@ local function write_library(name)
 			"free(t->busy);" .. (is_new and "" or (" drop_%s(t->shown);"):format(U.name)))
 		local show = is_new and ("struct %s_s *u = make_%s(); u->source_%s = t;"):format(U.name, U.name, n)
 			or ("struct %s_s *u = t->shown;"):format(U.name)
-		local is_safe = chance(90)
+		local is_safe, is_through = chance(90), chance(50)
 		-- While it runs, C holds an address that anything that changes the object makes invalid.
 		local run = ([[if (t->call && depth < 6) { depth++; %s unsigned char *busy = t->busy, *needed[12]; for (int i = 0; i < 12; i++) needed[i] = deep_%s(t, i);
 			int r = t->call((void *)u, 3, t->data); seen += table[r%s]; sum(busy, 6); for (int i = 0; i < 12; i++) if (needed[i]) sum(needed[i], 1); look_%s(t); look_%s(u); %s depth--; }]]):format(show, n, is_safe and " & 15" or "", n, U.name,
@@ -265,17 +265,20 @@ local function write_library(name)
 		add("void", n .. "_on", { self(T), n .. "_call_t call", "void *data" }, on(T, "t->call = call; t->data = data;"),
 			{ "keeps_nothing(t_)", "is_called_until(call, t_)", "is_data_for(data, call)", "is_data_for(call.data, call)",
 				is_safe and "takes_any_answer(call)" or nil, "is_answer_after_error(call, 0)", "is_valid_during(call.it, call)",
-				is_new and "is_new(call.it)" or nil })
+				is_new and "is_new(call.it)" or nil,
+				is_through and "is_called_through(call, t_)" or nil })
 		library.functions[#library.functions].is_basic = true
 		add("void", n .. "_run", { self(T) }, on(T, run), { "keeps_nothing(t_)" })
 		add("void", n .. "_reset", { self(T) }, on(T, "free(t->busy); t->busy = calloc(1, 6);"), { "keeps_nothing(t_)" })
 		T.held = T.held or "t->busy"
 		T.stir = "free(t->busy); t->busy = calloc(1, 6);"
-		-- Any function may call back.
 		library.global = (library.global or "") .. ("static struct %s_s *last_%s;\n"):format(n, n)
 		T.stop[first] = ("if (last_%s == t) last_%s = 0; %s"):format(n, n, chance(30) and run:gsub("u%->source_[%w_]+ = t;", "") or "")
-		add("void", library.name .. "_" .. n .. "_work", { "unsigned rounds" },
-			("struct %s_s *t = last_%s; seen += rounds; if (t) { %s }"):format(n, n, run), { "takes_any(rounds)" })
+		-- Unless something says otherwise, any function may call back.
+		if not is_through then
+			add("void", library.name .. "_" .. n .. "_work", { "unsigned rounds" },
+				("struct %s_s *t = last_%s; seen += rounds; if (t) { %s }"):format(n, n, run), { "takes_any(rounds)" })
+		end
 	end
 	-- What another function has to prepare. No claim says that any order is right.
 	function PARTS.order(T, n)

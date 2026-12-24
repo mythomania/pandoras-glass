@@ -19,7 +19,7 @@
 --     premultiplied ARGB, little-endian, rows top to bottom) }. Animated
 --     cursors give their first frame.
 --   parse(bytes, size) -> image or nil: the image of an Xcursor file.
-local path = require("system.path")
+local path = require("path")
 
 --: Getenv = Function({ String }, { Optional(String) })
 --: ReadFile = Function({ String }, { Optional(String) })
@@ -76,17 +76,18 @@ function M.settings(getenv)
 	return theme, size
 end
 
-local function split(s, seps)
+-- The parts of s between colons.
+local function split(s)
 	--: is(s, String)
 	local out = {}
-	for part in s:gmatch("[^" .. seps .. "]+") do out[#out + 1] = part end
+	for part in s:gmatch("[^:]+") do out[#out + 1] = part end
 	return out
 end
 
 function M.search_path(getenv)
 	--: is(getenv, Getenv)
 	local listed = getenv("XCURSOR_PATH")
-	if listed and listed ~= "" then return split(listed, ":") end
+	if listed and listed ~= "" then return split(listed) end
 	local home = getenv("HOME") or ""
 	local dirs = {}
 	local data_home = getenv("XDG_DATA_HOME")
@@ -95,7 +96,7 @@ function M.search_path(getenv)
 	if home ~= "" then dirs[#dirs + 1] = path.join(home, ".icons") end
 	local data_dirs = getenv("XDG_DATA_DIRS")
 	if not data_dirs or data_dirs == "" then data_dirs = "/usr/local/share:/usr/share" end
-	for _, d in ipairs(split(data_dirs, ":")) do dirs[#dirs + 1] = path.join(d, "icons") end
+	for _, d in ipairs(split(data_dirs)) do dirs[#dirs + 1] = path.join(d, "icons") end
 	dirs[#dirs + 1] = "/usr/share/pixmaps"
 	return dirs
 end
@@ -146,7 +147,9 @@ local function inherits(read_file, theme, dirs)
 		local text = read_file(path.join(d, theme, "index.theme"))
 		if text then
 			local list = text:match("\n%s*Inherits%s*=%s*([^\r\n]*)") or text:match("^%s*Inherits%s*=%s*([^\r\n]*)")
-			return list and split(list, ",; \t") or {}
+			local themes = {}
+			for name in (list or ""):gmatch("[^,; \t]+") do themes[#themes + 1] = name end
+			return themes
 		end
 	end
 	return {}

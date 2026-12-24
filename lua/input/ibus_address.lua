@@ -4,7 +4,7 @@
 --
 --   ibus_address(getenv, read_file, alive) -> D-Bus address, or nil
 --     alive(pid): whether that process is there
-local path = require("system.path")
+local path = require("path")
 
 local function trim(s)
 	--: is(s, String)

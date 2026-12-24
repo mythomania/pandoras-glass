@@ -1,13 +1,17 @@
--- Derives everything that can be called from a library, for lua/bind/kept.lua, into data/c/kept:
+-- Derives everything that can be called from a library, for lua/bind/kept.lua, into data/c/kept, and its types, for the type
+-- checker, into lua/c:
 --
 --   bin/luajit tools/claims/keep.lua
 --
 -- Needed after each change of a header, a claim, a library, or lua/bind. tests/bind_test.lua says when it was forgotten.
 --
 --   bin/luajit tools/claims/keep.lua compare       only says whether they would be the same
+--   bin/luajit tools/claims/keep.lua why <library> <function>...       says what is missing to call these
 --
--- For a library of one's own: returns function(root, modules, core, entry, architecture, path, read) -> the text. core: of
--- lua/bind; path: of the library's file, or nil for the C library
+-- For a library of one's own: returns make and make_types. make(root, modules, core, entry, architecture, path, read) ->
+-- the text to keep, a Shape. core: of lua/bind; path: of the library's file, or nil for the C library
+-- make_types(entry, shapes) -> the file of types. shapes: one for each architecture
+--   A Shape has what the types are made from: signatures and texts are derive.lua's, constants: { [name] = value }
 local function sorted(map)
 	local keys = {}
 	for key in pairs(map) do
@@ -72,6 +76,7 @@ local function make(root, modules, core, entry, architecture, path, read)
 		end
 	end
 	local texts, needs, constants = {}, {}, {}
+	local shape = { signatures = {}, texts = {}, constants = {} }
 	local function note(kind, name, text)
 		local key = kind .. " " .. name
 		assert(not texts[key] or texts[key] == text, key)
@@ -84,6 +89,11 @@ local function make(root, modules, core, entry, architecture, path, read)
 			return {}
 		end
 		local own = wrappers.describe(derived.library)
+		for _, part in ipairs({ "signatures", "texts" }) do
+			for key, text in pairs(derived[part]) do
+				shape[part][key] = text
+			end
+		end
 		local list = {}
 		for _, text in ipairs(own.declarations) do
 			local label = text:match("@([%w_]+)")
@@ -127,8 +137,10 @@ local function make(root, modules, core, entry, architecture, path, read)
 				-- Not every macro is a value.
 			elseif derived.constants[name] then
 				constants[#constants + 1] = ("constant %s\t%.17g"):format(name, derived.constants[name])
+				shape.constants[name] = derived.constants[name]
 			elseif derived.strings[name] and not derived.strings[name]:find("\n", 1, true) then
 				constants[#constants + 1] = "string " .. name .. "\t" .. derived.strings[name]
+				shape.constants[name] = derived.strings[name]
 			end
 		end
 	end
@@ -149,11 +161,71 @@ local function make(root, modules, core, entry, architecture, path, read)
 			add(key, "\t", text)
 		end
 	end
-	return table.concat(lines, "\n") .. "\n\n" .. table.concat(body) .. "\n" .. table.concat(constants, "\n") .. "\n"
+	add("values ", offset)
+	return table.concat(lines, "\n") .. "\n\n" .. table.concat(body) .. "\n" .. table.concat(constants, "\n") .. "\n", shape
+end
+
+-- What is the same everywhere, so that a program that fits these types fits on each architecture.
+local function make_types(entry, shapes)
+	local first = shapes[1]
+	local function everywhere(part, name, is_same)
+		for _, shape in ipairs(shapes) do
+			local other = shape[part][name]
+			if other == nil or is_same and other ~= first[part][name] or type(other) ~= type(first[part][name]) then
+				return false
+			end
+		end
+		return true
+	end
+	local lines = { "-- Made by tools/claims/keep.lua from the headers and claims of " .. entry.version .. ": the types of all that can be",
+		"-- called, and of its constants, for the type checker. Why another function can't be called says",
+		"--   bin/luajit tools/claims/keep.lua why " .. entry.name .. " <function>...", "--",
+		"-- types(library) -> library, as a Library. library: what bind.all gives", "local memory = require(\"bind.memory\")", "" }
+	local function add(line)
+		lines[#lines + 1] = "--: " .. line
+	end
+	for name in ("View Bytes Int16s UInt16s Int32s UInt32s Int64s UInt64s Floats Doubles"):gmatch("%S+") do
+		add("local " .. name .. " = memory." .. name)
+	end
+	local fields, makers = {}, {}
+	for _, name in ipairs(sorted(first.texts)) do
+		if everywhere("texts", name) then
+			-- A field of a struct is a line.
+			local own = {}
+			for line in first.texts[name]:gmatch("[^\n]+") do
+				local is_common = true
+				for _, shape in ipairs(shapes) do
+					is_common = is_common and (("\n" .. shape.texts[name] .. "\n"):find("\n" .. line .. "\n", 1, true) ~= nil)
+				end
+				if is_common then
+					own[#own + 1] = line
+				end
+			end
+			add((table.concat(own, "\n--: ")))
+			if first.texts[name]:find("size = Method", 1, true) then
+				makers[#makers + 1] = name .. " = Function({ Number }, { " .. name .. " })"
+			end
+		end
+	end
+	add("New = { " .. table.concat(makers, ",\n--: \t") .. " }")
+	for _, name in ipairs(sorted(first.signatures)) do
+		if everywhere("signatures", name, true) then
+			fields[#fields + 1] = name:gsub("%.", "_") .. " = " .. first.signatures[name]:gsub("{  }", "{}")
+		end
+	end
+	for _, name in ipairs(sorted(first.constants)) do
+		if everywhere("constants", name) then
+			fields[#fields + 1] = name .. " = " .. (type(first.constants[name]) == "number" and "Number" or "String")
+		end
+	end
+	fields[#fields + 1] = "new = New"
+	add("Library = { " .. table.concat(fields, ",\n--: \t") .. " }")
+	lines[#lines + 1] = "\nreturn function(library)\n\t--: is(library, Library)\n\treturn library\nend\n"
+	return table.concat(lines, "\n")
 end
 
 if not arg or not arg[0]:find("keep%.lua$") then
-	return make
+	return make, make_types
 end
 
 local ROOT = arg[0]:match("^(.*)/tools/claims/[^/]*$") or "."
@@ -169,18 +241,36 @@ end
 local core = modules.require("bind.core")({ ffi = require("ffi"), uncompiled = jit.off, compile = loadstring,
 	require = modules.require })
 local libraries = modules.require("bind.libraries")(ROOT .. "/")
+if arg[1] == "why" then
+	local library, trouble = modules.require("bind.library")(assert(libraries[arg[2]], "no such library"), read, "x86_64")
+	assert(library, trouble and trouble.file .. ": " .. trouble.message)
+	local names = { unpack(arg, 3) }
+	for _, problem in ipairs(library:problems(library:derive(names), "", {})) do
+		print(problem.message)
+		for _, place in ipairs(problem.places) do
+			print("  " .. (place.text or "see") .. (place.file and "  (" .. place.file .. ")" or ""))
+		end
+		print("  " .. problem.text)
+	end
+	return
+end
+local function put(target, text)
+	if arg[1] == "compare" then
+		assert(text == read(target), target .. " would be another")
+	else
+		local file = assert(io.open(target, "wb"))
+		file:write(text)
+		file:close()
+	end
+	print(target, #text)
+end
 for name, entry in pairs(libraries) do
+	local shapes = {}
 	for _, architecture in ipairs({ "x86_64", "aarch64" }) do
 		local path = name ~= "libc" and ROOT .. "/native/linux-" .. architecture .. "/lib" .. name .. ".so" or nil
-		local text = make(ROOT .. "/", modules, core, entry, architecture, path, read)
-		local target = entry.kept:gsub("ARCH", architecture)
-		if arg[1] == "compare" then
-			assert(text == read(target), target .. " would be another")
-		else
-			local file = assert(io.open(target, "wb"))
-			file:write(text)
-			file:close()
-		end
-		print(target, #text)
+		local text, shape = make(ROOT .. "/", modules, core, entry, architecture, path, read)
+		shapes[#shapes + 1] = shape
+		put((entry.kept:gsub("ARCH", architecture)), text)
 	end
+	put(ROOT .. "/lua/c/" .. name .. ".lua", make_types(entry, shapes))
 end

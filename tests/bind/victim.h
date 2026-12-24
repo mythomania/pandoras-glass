@@ -32,6 +32,8 @@ v_bool_t v_group_add(v_group_t *group, v_box_t *box);
 v_box_t *v_group_get(v_group_t *group, unsigned index);
 v_box_t *v_group_peek(v_group_t *group, unsigned index);
 unsigned v_group_count(v_group_t *group);
+/* The sum of another box, after the first one of the group is gone. */
+unsigned v_group_drop_first(v_group_t *group, v_box_t *other);
 int v_group_finish(v_group_t *group);
 /* Adds a box that the group makes itself. */
 v_bool_t v_group_grow(v_group_t *group);

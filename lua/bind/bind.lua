@@ -1,6 +1,6 @@
 -- Calls C: from the headers and claims of a library to its functions.
 --
--- bind(outside) -> { load, view, count, library, core }. outside: what core.lua takes, and
+-- bind(outside) -> { load, all, memory, count, library, core }. outside: what core.lua takes, and
 --   read(path) -> the bytes of a file, or nil; architecture: "x86_64" or "aarch64"; provided: { [name] = true }, for the
 --   libraries that the process has, as others name them; require(name): for files that are only needed at times
 -- load(entry, names, path, asking) -> functions, new, constants; or nil and problems in the form of
@@ -9,7 +9,9 @@
 --   asking: { file, places }: who asks for the names, for problems: { [name] = { from, to } }
 --   functions: by name, with "_" for the "." of a case. new: what makes memory, by the name of the struct or "Bytes".
 --     constants: Numbers and Strings
--- view(s), count(): see core.lua, which is `core`. library(entry): library.lua's
+-- all(entry, path) -> all that can be called, in one table with the constants, and `new` in it; or nil and problems. It has
+--   the type that tools/claims/keep.lua writes for the library, so what isn't there is an error while writing
+-- memory, count(): see core.lua, which is `core`. library(entry): library.lua's
 --
 -- Nothing is derived if it was before, see kept.lua. So library.lua and what it needs are only loaded if they are used.
 --
@@ -32,7 +34,7 @@ local TOO_LATE = "libraries have to be loaded before the first call of C, which 
 
 return function(outside)
 	local core = make_core(outside)
-	local bind = { view = core.view, count = core.count, core = core }
+	local bind = { memory = core.memory, count = core.count, core = core }
 	-- Only the last one is held, as headers that were read take some 10 MB, and nobody needs them once everything is loaded.
 	local last_entry, last
 
@@ -218,6 +220,47 @@ return function(outside)
 			constants[name] = derived.constants[name] or derived.strings[name]
 		end
 		return functions, loaded.new, constants
+	end
+
+	function bind.all(entry, path)
+		local one, trouble = open_file(entry, path)
+		if not one then
+			return nil, trouble
+		end
+		local text = find_kept(entry, one)
+		local names, known = kept.names(text), nil
+		local function constant_of(name)
+			known = known or kept.constants(text)
+			return known.numbers[name] or known.strings[name]
+		end
+		if text == "" then
+			if core.is_in_use then
+				return nil, problem(path or "", 1, 1, TOO_LATE)
+			end
+			local library
+			library, trouble = bind.library(entry)
+			if not library then
+				return nil, trouble
+			end
+			names = library:callable()
+			constant_of = function(name)
+				local derived = library:derive({ name })
+				return derived.constants[name] or derived.strings[name]
+			end
+		end
+		local functions, new = bind.load(entry, names, path)
+		if not functions then
+			return nil, new
+		end
+		functions.new = new
+		return setmetatable(functions, { __index = function(_, name)
+			local value = constant_of(name)
+			if not value then
+				error("nothing in " .. entry.name .. " is called " .. tostring(name), 2)
+			end
+			functions[name] = value
+			return value
+		end })
 	end
 
 	return bind

@@ -4,41 +4,35 @@
 -- drawn with the first face that has a glyph for it.
 --
 --   fonts(opts) -> { face, system_face, family_face, list }; opts:
---     hb: system.harfbuzz's functions
---     map_file(p) -> { ptr, size }, or nil and why: a font file's bytes
+--     hb: text.harfbuzz's functions
+--     read_file(p) -> its bytes, or nil and why
 --     locale: the user's locale (a POSIX name or BCP 47 tag), whose
 --       language decides among fonts for text that has none of its own
 --     system: the system's fonts (text.system_fonts' database and
 --       preferred), or nil to do without
 local describe = require("text.font_names")
+local harfbuzz = require("text.harfbuzz")
 local lang = require("text.language")
 local presentation = require("unicode.presentation_data")
+local memory = require("bind.memory")
 local script = require("unicode.script")
 
 local huge = math.huge
 
---: Pixels = Map(Number, Number)
---: Colors = { paint = Boolean, layers = Boolean, png = Boolean }
---: HbFace = { upem = Number, glyph_count = Number, color = Colors, table = Method({ String }, { Optional(String) }), names = Method({}, { List(describe.Name) }), meta = Method({ String }, { Optional(String) }) }
---: extends(HbFace, describe.Face)
---: Extents = { ascender = Number, descender = Number, line_gap = Number }
---: Font = { glyph = Method({ Number }, { Optional(Number) }), extents = Method({ String }, { Extents }) }
---: Variations = Map(String, Number)
---: HarfBuzz = { face = Function({ Pixels, Number, Number }, { HbFace }), font = Function({ HbFace, Number, Optional(Variations) }, { Font }) }
+--: local Variations = harfbuzz.Variations
 --: Box = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
 -- langs: the languages it declares, as text.system_fonts has them; nil until
 -- asked for. has: whether it has a glyph for a code point, once asked. ink:
 -- the ink boxes of glyphs, once asked, in font units.
---: Face = { id = Number, file = String, index = Number, variations = Optional(Variations), hb = HbFace, font = Font, units = Number, ascender = Number, descender = Number, line_gap = Number, color = Boolean, has = Map(Number, Boolean), ink = Map(Number, Box), langs = Optional(Map(String, Number)) }
+--: Face = { id = Number, file = String, index = Number, variations = Optional(Variations), hb = harfbuzz.Face, font = harfbuzz.Font, units = Number, ascender = Number, descender = Number, line_gap = Number, color = Boolean, has = Map(Number, Boolean), ink = Map(Number, Box), langs = Optional(Map(String, Number)) }
 
---: Axis = { tag = String, min = Number, default = Number, max = Number }
+--: local Axis = harfbuzz.Axis
 --: Record = { file = String, index = Number, families = List(String), weight = Number, width = Number, italic = Boolean, langs = Map(String, Number), color = Boolean, axes = List(Axis), has = Method({ Number }, { Boolean }) }
 --: Database = { faces = List(Record), by_family = Map(String, List(Record)) }
 -- A family, and whether it is preferred strongly.
 --: Preference = { String, Boolean }
 --: System = { database = Function({}, { Database }), preferred = Function({ Optional(String) }, { List(Preference) }) }
---: Mapped = { ptr = Pixels, size = Number }
---: Options = { hb = HarfBuzz, map_file = Function({ String }, { Optional(Mapped), Optional(String) }), locale = String, system = Optional(System) }
+--: Options = { hb = harfbuzz.M, read_file = Function({ String }, { Optional(memory.View), Optional(String) }), locale = String, system = Optional(System) }
 
 local function variations_key(variations)
 	--: is(variations, Optional(Variations))
@@ -391,14 +385,14 @@ return function(opts)
 	end
 
 	local function open_face(data, index)
-		--: is(data, Mapped)
-		return attempt(function() return opts.hb.face(data.ptr, index, data.size) end)
+		--: is(data, memory.View)
+		return attempt(function() return opts.hb.face(data, index) end)
 	end
 
 	-- The face at index (from 0, default 0) of a font file (TrueType,
 	-- OpenType or a collection), at variation axis values variations (e.g.
 	-- { wght = 400 }, nil for the defaults): { id, file, index, variations,
-	-- hb (system.harfbuzz face), font (its font at one unit per font unit),
+	-- hb (text.harfbuzz face), font (its font at one unit per font unit),
 	-- units (per em), ascender, descender (negative), line_gap (font units),
 	-- color (whether it has color glyphs), has and ink (what is
 	-- known of its glyphs, by code point and glyph) }. Returns nil plus a
@@ -412,9 +406,9 @@ return function(opts)
 		if f then return f end
 		local data = files[file]
 		if not data then
-			local mapped, err = opts.map_file(file)
-			if not mapped then return nil, err end
-			data = mapped
+			local bytes, err = opts.read_file(file)
+			if not bytes then return nil, err end
+			data = bytes
 			files[file] = data
 		end
 		local hbface, why = open_face(data, at)

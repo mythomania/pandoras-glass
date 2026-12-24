@@ -12,10 +12,12 @@ local wrappers = require("bind.wrappers")
 
 -- What a function can still be called without. Each only lets it accept more, or makes a result say more: may_be_null and
 -- takes_reference allow an argument; is_flags allows more numbers; only_reads allows memory that can't be written;
--- without only_writes, what the memory holds is checked; is_new allows a use of an object; the others are about the type
+-- without only_writes, what the memory holds is checked; is_new allows a use of an object; without is_called_through, any
+-- call may call back; the others are about the type
 -- of a result.
 local HARMLESS = { may_be_null = true, takes_reference = true, is_flags = true, only_reads = true, only_writes = true,
-	is_new = true, never_null = true, sets_errno = true, is_boolean = true, is_zero_on_success = true, tells_version = true }
+	is_new = true, never_null = true, sets_errno = true, is_boolean = true, is_zero_on_success = true, tells_version = true,
+	is_called_through = true }
 -- Looked at one by one.
 local EXPECTED = {
 	-- A language lives forever, so nobody has to keep it.

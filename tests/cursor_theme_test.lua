@@ -1,5 +1,5 @@
 -- Cursor themes, read as libXcursor reads them (window.cursor_theme).
-local path = require("system.path")
+local path = require("path")
 local xcursor = require("window.cursor_theme")
 
 local T = {}

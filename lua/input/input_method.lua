@@ -30,17 +30,18 @@
 -- change that goes with it apply at once. Updates that arrive while no
 -- text field is focused are dropped: they have nowhere to go.
 local bit = require("bit")
+local dbus = require("input.dbus")
 local value = require("input.dbus_value")
 
 local as_number, as_text, as_flag, as_items = value.as_number, value.as_text, value.as_flag, value.as_items
 local as_variant = value.as_variant
 local number, text_value, items = value.number, value.text, value.items
 
---: Reply = { ok = Boolean, body = List(value.Value), error = Optional(String) }
+--: local Reply = dbus.Reply
 --: OnReply = Function({ Reply }, {})
---: Match = { sender = Optional(String), path = Optional(String), interface = Optional(String), member = Optional(String), args = Optional(List(String)) }
---: Listener = Function({ List(value.Value) }, {})
---: Bus = { dead = Optional(String), call = Method({ String, String, String, String, String, List(value.Value), Optional(OnReply) }, {}), subscribe = Method({ Match, Listener }, { Function({}, {}) }), watch = Method({ Function({}, {}) }, {}), pump = Method({ Number }, { Boolean }), close = Method({}, {}) }
+--: local Match = dbus.Match
+--: local Listener = dbus.Listener
+--: local Bus = dbus.Conn
 --: System = { program = String, now_ms = Function({}, { Number }), session_bus = Function({}, { Optional(Bus) }), ibus = Function({}, { Optional(Bus) }) }
 
 -- Byte offsets in the text.

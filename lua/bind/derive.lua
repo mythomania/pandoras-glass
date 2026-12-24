@@ -80,7 +80,7 @@ for word, question, shape in ([[
 	is_failure:failure:c never_fails:failure: is_failure_below:failure:v is_failure_if:failure:f has_reason:reason:f
 	is_zero_on_success:zero:s sets_errno:errno: is_written_on_failure:both:s
 	writes_to:leads:s never_writes_to:leads:s is_new:new:s is_new_or_kept_by:new:sp may_change:change:s may_be_used_during:use:s
-	is_called_during:called:s is_called_until:called:sp is_called_on_other_threads:called:s
+	is_called_through:through:sp is_called_during:called:s is_called_until:called:sp is_called_on_other_threads:called:s
 	is_answer_after_error:answer:sv takes_any_answer:answers:s is_followed_by:followed:skf
 	takes_any_order:order:s needs_order:order:s is_always_ready:ready:s is_ready_after:ready:sf
 	needs_no_start:start: is_started_by:start:f
@@ -114,6 +114,7 @@ for word, about, other in ([[
 	is_between:NMPA: takes_any:NMTPA: is_one_of:NMPA: is_flags:NMPA: is_boolean:NMPA:
 	is_released_by:OH: points_into:OMTH:OMT is_valid_until:OMTH: is_static:OMTHA: is_valid_during:OA:C
 	is_zero_on_success:N: writes_to:O: never_writes_to:O: is_new:OH: is_new_or_kept_by:O:O is_called_until:C:O
+	is_called_through:C:O
 	is_answer_after_error:C: takes_any_answer:C: takes_any_order:O: needs_order:O: is_always_ready:O:
 	is_always_same:O: tells_version:T:
 	]]):gmatch("([%w_]+):(%u*):(%u*)") do
@@ -1028,7 +1029,9 @@ local function layout_text(layout)
 	--: is(layout, Layout)
 	local lines = { "size = Method({}, { Number })" }
 	for _, field in ipairs(layout.element == "struct" and layout.fields or {}) do
-		local type = GET[field.how] or "Optional(" .. (field.how == "memory" and field.memory or field.kind) .. ")"
+		-- Which calls write to it depends on the call, so a field takes a View. `connect` checks.
+		local memory = field.memory == "Bytes" and "View" or field.memory
+		local type = GET[field.how] or "Optional(" .. (field.how == "memory" and memory or field.kind) .. ")"
 		if field.how ~= "null" then
 			lines[#lines + 1] = "get_" .. field.name .. " = Method({ Number" .. (field.how == "numbers" and ", Number" or "")
 				.. " }, { " .. type .. " })"
@@ -1109,7 +1112,10 @@ function Deriver:memory_name(to, target)
 	end
 	local resolved = resolve(to)
 	local record = resolved.record
-	if resolved.kind == "void" then
+	-- is_plain says of a struct, too, that C takes it as bytes, of whatever length: struct sockaddr.
+	if target and target.word == "is_plain" then
+		return "Bytes", ""
+	elseif resolved.kind == "void" then
 		return target and "Bytes" or nil, "nothing says whether there are addresses in what it points to"
 	elseif resolved.kind == "record" and record then
 		local shape, why = self:shape_of(record)
@@ -1215,7 +1221,7 @@ function Deriver:callback(type, subject)
 	local own = to and resolve(to)
 	local label = self:show(subject)
 	local answer = make.param("number", label)
-	local callback = { type = "", params = {}, answer = 0, keeper = 0 }
+	local callback = { type = "", params = {}, answer = 0, keeper = 0, is_through = false }
 	--: is(callback, Callback)
 	if not own then
 		return callback, ""
@@ -1339,6 +1345,12 @@ function Deriver:callback(type, subject)
 	if callback.keeper == 0 then
 		self:lack("nothing says how long C calls `" .. label .. "`", "is_called_until(it, ...) with the parameter that keeps it",
 			subject, nil)
+	end
+	local through = self:answer(subject, "through")
+	if through and index_in(through, 1) == callback.keeper then
+		callback.is_through = true
+	elseif through then
+		self:unsupported("C calls `" .. label .. "` through something else than what keeps it", subject)
 	end
 	for index, text in ipairs(types) do
 		if text == "" then
@@ -1566,7 +1578,8 @@ function Deriver:parameter(index, param)
 			local fact = self:answer(length.subject, "target")
 			local struct = fact ? fact.word == "points_to" ? fact.rest[1] : nil : nil
 			local pointed = struct and (self.header:type(struct.text) or self.header:type("struct " .. struct.text)) or memory
-			local size = pointed and declarations.size(pointed) or 1
+			local is_bytes = fact ~= nil and fact.word == "is_plain"
+			local size = pointed and not is_bytes and declarations.size(pointed) or 1
 			local scale = length.word == "is_size_of" and size or 1
 			local is_known = false
 			for _, one in ipairs(plan.sizes) do
@@ -1575,7 +1588,8 @@ function Deriver:parameter(index, param)
 			if not is_known then
 				plan.sizes[#plan.sizes + 1] = { of = of, scale = scale }
 			end
-			if length.word == "is_length_at" or length.word == "is_length_of" and struct then
+			if length.word == "is_length_at" or length.word == "is_length_of"
+				and (struct or is_bytes and memory and resolve(memory).kind == "record") then
 				self:unsupported("`" .. plan.label .. "` can't be the length that " .. claims.show(length.claim) .. " says", subject)
 			end
 		end
@@ -1686,7 +1700,8 @@ function Deriver:returned_pointer(type, params, failure)
 	local what, lives, same = self:answer(subject, "what"), self:answer(subject, "lives"), self:answer(subject, "same")
 	local first = lives and lives.rest[1]
 	local text = ""
-	if lives and lives.word == "is_released_by" and first then
+	-- Memory that it was given isn't C's, whatever ends what C makes without that.
+	if lives and lives.word == "is_released_by" and first and not same then
 		self:unsupported("Lua would have to end memory that C gave, which isn't built", subject)
 	end
 	if not to then
@@ -2105,6 +2120,9 @@ function Deriver:check_fit(call)
 			and not self:leads_to_void(fact.subject) and not self:is_struct_name((other or NO_ARGUMENT).text)
 			or fact.question == "order" and fact.tier < 3 and not fact.subject:find("^p%d+$") then
 			wrong = self:show(fact.subject)
+		elseif fact.word == "is_released_by" and self:answer(fact.subject, "same") then
+			-- Says what holds without the memory that was given, as with realpath.
+			wrong = ""
 		elseif fact.tier < 3 and fits then
 			if about ~= "" and not fits.about:find(about, 1, true) then
 				wrong = self:show(fact.subject)

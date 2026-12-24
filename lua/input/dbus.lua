@@ -9,19 +9,20 @@
 --     "unix:abstract=...", separated by ";"), of which the first usable one
 --     is taken; opts:
 --     connect(path, abstract) -> socket, watch(fd, handler): as
---       system.sockets has them
+--       linux.sockets has them
 --     uid: this process's user id, as which it authenticates
 --     now_ms()
---     memory: system.memory's from_double and to_double
+--     memory: bind.memory
 -- Values are those of input.dbus_value.
+local libc = require("c.libc")
+local memories = require("bind.memory")
+local sockets = require("linux.sockets")
 local value = require("input.dbus_value")
 
 local floor = math.floor
 
---: Doubles = { from_double = Function({ Number }, { String }), to_double = Function({ String }, { Number }) }
---: Received = { data = String }
---: Socket = { fd = Number, send = Function({ String }, { Optional(Boolean), Optional(String) }), recv = Function({ Number, Number }, { Optional(Received), Optional(String) }), close = Function({}, {}) }
---: Options = { connect = Function({ String, Boolean }, { Optional(Socket), Optional(String) }), watch = Function({ Number, Optional(Function({}, {})) }, {}), uid = Number, now_ms = Function({}, { Number }), memory = Doubles }
+--: local Socket = sockets.Socket
+--: Options = { connect = Function({ String, Boolean }, { Optional(Socket), Optional(String) }), watch = Function({ libc.Descriptor, Optional(Function({}, {})) }, {}), uid = Number, now_ms = Function({}, { Number }), memory = memories.Memory }
 
 -- error: the name of what went wrong, when not ok.
 --: Reply = { ok = Boolean, body = List(value.Value), error = Optional(String) }
@@ -95,7 +96,7 @@ Writer.__index = Writer
 
 -- n: the offset the writer starts at, which alignment is relative to.
 local function writer(memory, n)
-	--: is(memory, Doubles)
+	--: is(memory, memories.Memory)
 	local parts = {}
 	--: is(parts, List(String))
 	return setmetatable({ memory = memory, parts = parts, n = n }, Writer)
@@ -133,7 +134,9 @@ function Writer:value(t, v)
 	elseif c == "b" and v.type == "flag" then
 		self:integer(v.flag and 1 or 0, 4)
 	elseif c == "d" and v.type == "number" then
-		self:raw(self.memory.from_double(v.number))
+		local double = self.memory.Doubles(1)
+		double:set(0, v.number)
+		self:raw(double:bytes():text(0, 8))
 	elseif (c == "s" or c == "o") and v.type == "text" then
 		self:integer(#v.text, 4)
 		self:raw(v.text .. "\0")
@@ -181,7 +184,7 @@ local Reader = {}
 Reader.__index = Reader
 
 local function reader(memory, message, pos)
-	--: is(memory, Doubles)
+	--: is(memory, memories.Memory)
 	--: is(message, String)
 	return setmetatable({ memory = memory, message = message, pos = pos }, Reader)
 end
@@ -240,7 +243,9 @@ function Reader:value(t)
 	elseif c == "b" then
 		return value.flag(self:integer(4) ~= 0)
 	elseif c == "d" then
-		return value.number(self.memory.to_double(self:bytes(8)))
+		local double = self.memory.Doubles(1)
+		double:bytes():put(0, self:bytes(8))
+		return value.number(double:get(0))
 	elseif c == "s" or c == "o" then
 		return value.text(self:text(4))
 	elseif c == "g" then
@@ -295,7 +300,7 @@ local function read_message(memory, message)
 		error = value.as_text(fields[ERROR_NAME]), serial = value.as_number(fields[REPLY_SERIAL]),
 		sender = value.as_text(fields[SENDER]) }
 end
---: is_function(read_message, { Doubles, String }, { Message })
+--: is_function(read_message, { memories.Memory, String }, { Message })
 
 -- Connection ----------------------------------------------------------------
 
@@ -306,17 +311,17 @@ local function authenticate(opts, socket, timeout_ms)
 	--: is(socket, Socket)
 	local hex = {}
 	for digit in tostring(opts.uid):gmatch("%d") do hex[#hex + 1] = "3" .. digit end
-	local ok, err = socket.send("\0AUTH EXTERNAL " .. table.concat(hex) .. "\r\n")
+	local ok, err = socket:send("\0AUTH EXTERNAL " .. table.concat(hex) .. "\r\n")
 	if not ok then return nil, err end
 	local line = ""
 	while not line:find("\r\n") do
-		local got, why = socket.recv(512, timeout_ms)
+		local got, why = socket:recv(512, timeout_ms)
 		if not got then return nil, why end
 		if got.data == "" then return nil, "no answer to authentication" end
 		line = line .. got.data
 	end
 	if not line:find("^OK ") then return nil, "authentication refused: " .. line:gsub("%s+$", "") end
-	socket.send("BEGIN\r\n")
+	socket:send("BEGIN\r\n")
 	local waiting, subscriptions = {}, {}
 	--: is(waiting, Map(Number, Function({ Reply }, {})))
 	--: is(subscriptions, List(Subscription))
@@ -353,7 +358,7 @@ local function connect(opts, address, timeout_ms)
 				local conn
 				conn, why = authenticate(opts, socket, timeout_ms)
 				if conn then return conn end
-				socket.close()
+				socket:close()
 			end
 			err = why
 		end
@@ -392,7 +397,7 @@ function Conn:call(dest, path, iface, member, sig, args, on_reply)
 	head:value("a(yv)", value.items(fields))
 	head:align(8)
 	self.waiting[self.serial] = on_reply
-	local ok, err = self.socket.send(head:string() .. body:string())
+	local ok, err = self.socket:send(head:string() .. body:string())
 	if not ok then self.dead = err end
 end
 
@@ -470,7 +475,7 @@ end
 -- Reads what arrives within timeout_ms and dispatches complete messages.
 function Conn:pump(timeout_ms)
 	if self.dead then return false end
-	local got, why = self.socket.recv(65536, timeout_ms)
+	local got, why = self.socket:recv(65536, timeout_ms)
 	if not got then
 		self.dead = why
 		return false
@@ -509,11 +514,12 @@ end
 -- waits; nil stops it.
 function Conn:watch(handler)
 	--: is(handler, Optional(Function({}, {})))
-	self.opts.watch(self.socket.fd, handler)
+	local fd = self.socket.fd
+	if fd then self.opts.watch(fd, handler) end
 end
 
 function Conn:close()
-	self.socket.close()
+	self.socket:close()
 	self.dead = self.dead or "closed"
 end
 

@@ -210,6 +210,18 @@ v_box_t *v_group_peek(v_group_t *group, unsigned index)
 	return index < group->count ? group->boxes[index] : 0;
 }
 
+unsigned v_group_drop_first(v_group_t *group, v_box_t *other)
+{
+	check_group(group);
+	if (group->busy) fail("a group was changed while it is used");
+	if (group->count) {
+		v_box_destroy(group->boxes[0]);
+		group->count--;
+		for (unsigned i = 0; i < group->count; i++) group->boxes[i] = group->boxes[i + 1];
+	}
+	return v_box_sum(other);
+}
+
 unsigned v_group_count(v_group_t *group)
 {
 	check_group(group);

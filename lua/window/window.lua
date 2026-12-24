@@ -3,10 +3,9 @@
 --
 --   window.open(system, opts) -> window, or nil and why
 --     system, what the window uses of the system:
---       socket: a connection to the compositor (system.sockets)
---       descriptors: system.descriptors' shared_memory, take_mapped, close,
---         pipe, read_all and write_all
---       copy(dst, src, bytes)
+--       socket: a connection to the compositor (linux.sockets)
+--       descriptors: linux.descriptors
+--       memory: bind.memory
 --       now_ms()
 --       log(message)
 --       read_keymap(text) -> keyboard, or nil and why (input.keyboard)
@@ -30,8 +29,8 @@
 --     brought may need showing.
 --   ready() -> whether a frame can be drawn now. The compositor paces
 --     frames; a "frame" event follows once it may have become true again.
---   buffer() -> the next frame, a draw.raster surface of w x h pixels
---     holding the last one presented (nothing in particular after a
+--   buffer() -> the picture of the next frame, a draw.raster surface of
+--     w x h pixels holding the last one presented (nothing in particular after a
 --     resize), or nil when ready() is false.
 --   present(rects): shows the surface buffer() gave, of which rects
 --     ({ x0, y0, x1, y1 }, device pixels) were drawn.
@@ -91,39 +90,40 @@
 local buffers = require("window.buffers")
 local connection = require("window.connection")
 local cursor = require("window.cursor")
+local cursor_theme = require("window.cursor_theme")
+local descriptors = require("linux.descriptors")
+local input_methods = require("input.input_method")
+local keyboards = require("input.keyboard")
+local libc = require("c.libc")
+local memory = require("bind.memory")
 local raster = require("draw.raster")
 local region = require("draw.region")
 local selections = require("window.selections")
+local sockets = require("linux.sockets")
 local text_input = require("window.text_input")
 local wire = require("window.wire")
 
 local floor, ceil, max = math.floor, math.ceil, math.max
 local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i32, wire.read_fixed
 
---: Memory = { fd = Number, px = buffers.Pixels, size = Number, free = Function({}, {}) }
---: extends(Memory, buffers.Memory)
---: extends(Memory, cursor.Memory)
---: Descriptors = { shared_memory = Function({ String, Number }, { Optional(Memory), Optional(String) }), take_mapped = Function({ Number, Number }, { Optional(String) }), close = Function({ Number }, {}), pipe = Function({}, { Optional(selections.Pipe), Optional(String) }), read_all = Function({ Number, Function({ Optional(String) }, {}) }, {}), write_all = Function({ Number, String }, {}) }
---: extends(Descriptors, selections.Pipes)
 --: extends(connection.Connection, buffers.Connection)
 --: extends(connection.Connection, cursor.Connection)
 --: extends(connection.Connection, selections.Connection)
 --: extends(connection.Connection, text_input.Connection)
 
---: KeyEvent = { key = Optional(String), text = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }
---: Keyboard = { set_state = Method({ Number, Number, Number, Number }, {}), press = Method({ Number }, { Optional(KeyEvent) }), keysym_event = Method({ Number, Number }, { Optional(KeyEvent) }), repeats = Method({ Number }, { Boolean }), keysym = Method({ Number }, { Number }), mods_mask = Method({}, { Number }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }) }
 
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
 --: Field = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String) }
 -- In logical pixels; scale: device pixels in one.
---: LogicalField = { text = String, cursor = Number, anchor = Number, rect = text_input.Box, scale = Number, multiline = Optional(Boolean), purpose = Optional(String) }
+--: LogicalField = { text = String, cursor = Number, anchor = Number, rect = input_methods.Rect, scale = Number, multiline = Optional(Boolean), purpose = Optional(String) }
 --: extends(LogicalField, text_input.State)
---: Update = { preedit = Optional(text_input.Preedit), commit = Optional(String), delete = Optional(text_input.Deletion) }
---: Callbacks = { on_ime = Function({ Update }, {}), on_forward = Function({ Number, Number, Boolean }, {}) }
---: ForwardedKey = { keysym = Number, keycode = Number, state = Number, release = Boolean, time = Number, ["repeat"] = Boolean }
---: InputMethod = { focus = Method({ Boolean }, {}), key = Method({ ForwardedKey, Function({}, {}) }, {}), set_state = Method({ Optional(LogicalField) }, {}), deadline = Method({}, { Optional(Number) }), tick = Method({ Number }, {}), close = Method({}, {}) }
+--: extends(LogicalField, input_methods.Field)
+--: local Update = input_methods.Update
+--: local Callbacks = input_methods.Callbacks
+--: local Keyboard = keyboards.Kb
+--: local InputMethod = input_methods.IM
 
---: System = { socket = connection.Socket, descriptors = Descriptors, copy = Function({ buffers.Pixels, OneOf(String, buffers.Pixels), Number }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
+--: System = { socket = sockets.Socket, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
 --: Options = { title = String, app_id = String, shm_name = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number) }
 
 --: Resize = { type = "resize", w = Number, h = Number }
@@ -204,14 +204,14 @@ local function setup(conn, system, opts)
 	local queue = { events = {}, callbacks = {}, starved = false }
 	--: is(queue, Queue)
 	local function shared_memory(size) return system.descriptors.shared_memory(opts.shm_name, size) end
-	local pool = buffers(conn, shm, shared_memory, system.copy, function()
+	local pool = buffers(conn, shm, system.memory, shared_memory, function()
 		if queue.starved then
 			queue.starved = false
 			push(queue, { type = "frame" })
 		end
 	end)
 	local pointer_image = cursor(conn, { compositor = compositor, compositor_version = compositor_version, shm = shm,
-		image = system.cursor_image, shared_memory = shared_memory, copy = system.copy })
+		image = system.cursor_image, memory = system.memory, shared_memory = shared_memory })
 	local seat = nil
 	--: is(seat, Optional(Seat))
 	local seat_global = conn:global("wl_seat")
@@ -554,14 +554,14 @@ local function set_modifiers(kb, mods)
 end
 
 function Window:keyboard_event(opcode, m, fd)
-	--: is(fd, Optional(Number))
+	--: is(fd, Optional(libc.Descriptor))
 	if opcode == 0 then -- keymap
 		self.held = nil
 		if not fd then return end
-		local text = self.system.descriptors.take_mapped(fd, read_u32(m, 4))
+		local text = self.system.descriptors.take(fd, read_u32(m, 4))
 		-- Format 0, no keymap: a keyboard that has none, or not yet.
 		if read_u32(m, 0) ~= 1 then return end
-		if not text then return self.system.log("cannot read the compositor's keymap: it cannot be mapped") end
+		if not text then return self.system.log("cannot read the compositor's keymap: its file is too short") end
 		local kb, err = self.system.read_keymap((text:gsub("%z+$", "")))
 		if not kb then return self.system.log("cannot read the compositor's keymap: " .. tostring(err)) end
 		self.kb = kb
@@ -622,7 +622,7 @@ function Window:route_key(code, time, pressed, is_repeat)
 	if im then
 		local key = { keysym = kb:keysym(code), keycode = code, state = kb:mods_mask(), release = not pressed,
 			time = time, ["repeat"] = is_repeat }
-		--: is(key, ForwardedKey)
+		--: is(key, input_methods.Key)
 		im:key(key, deliver)
 	else
 		deliver()
@@ -630,7 +630,7 @@ function Window:route_key(code, time, pressed, is_repeat)
 end
 
 function Window:push_key(e, is_repeat)
-	--: is(e, KeyEvent)
+	--: is(e, keyboards.Event)
 	push(self.queue, { type = "key", key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super,
 		["repeat"] = is_repeat or nil })
 end
@@ -702,11 +702,11 @@ end
 
 function Window:buffer()
 	if self.frame_pending or self.conn.dead then return nil end
-	local b = self.pool:take(self.w, self.h)
+	local b, picture = self.pool:take(self.w, self.h)
 	self.queue.starved = not b
 	if not b then return nil end
 	self.back = { buffer = b, logical_w = self.logical_w, logical_h = self.logical_h, scale = self.scale }
-	return raster.surface(b.px, b.w, b.h)
+	return picture
 end
 
 function Window:present(damage)
@@ -726,6 +726,7 @@ function Window:present(damage)
 		conn:send(surface, 8, u32(back.scale)) -- set_buffer_scale
 		self.buffer_scale = back.scale
 	end
+	self.pool:present(back.buffer, rects)
 	conn:send(surface, 1, u32(back.buffer.id) .. u32(0) .. u32(0)) -- attach
 	for _, r in ipairs(rects) do
 		if version >= 4 then
@@ -745,7 +746,6 @@ function Window:present(damage)
 	conn:send(surface, 3, u32(callback)) -- frame
 	self.frame_pending = true
 	conn:send(surface, 6) -- commit
-	self.pool:presented(back.buffer, rects)
 end
 
 -- Running -------------------------------------------------------------------------
