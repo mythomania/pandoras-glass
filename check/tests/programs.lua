@@ -14,6 +14,19 @@ local function record(list, item)
 	return item
 end
 
+-- pairs() in an order that is the same each time, as programs have to be for a seed.
+local function by_name(map)
+	local names, index = {}, 0
+	for name in pairs(map) do
+		names[#names + 1] = name
+	end
+	table.sort(names)
+	return function()
+		index = index + 1
+		return names[index], map[names[index]]
+	end
+end
+
 return function(random)
 	local wildness, used, counter, sources, files, faults
 	local N, S, B = { k = "Number" }, { k = "String" }, { k = "Boolean" }
@@ -430,15 +443,15 @@ return function(random)
 			local joined = chance(0.5) and "and" or "or"
 			use(joined .. " in a test")
 			local inner = setmetatable({ scope = { unpack(ctx.scope) } }, { __index = ctx })
-			for name, known in pairs(joined == "and" and left.yes or left.no) do
+			for name, known in by_name(joined == "and" and left.yes or left.no) do
 				record(inner.scope, { name = name, type = known })
 			end
 			local right = condition(inner, depth - 1)
 			local both, none = {}, {}
-			for name, known in pairs(joined == "and" and left.yes or left.no) do
+			for name, known in by_name(joined == "and" and left.yes or left.no) do
 				both[name] = known
 			end
-			for name, known in pairs(joined == "and" and right.yes or right.no) do
+			for name, known in by_name(joined == "and" and right.yes or right.no) do
 				both[name] = known
 			end
 			return { text = "(" .. left.text .. " " .. joined .. " " .. right.text .. ")", yes = joined == "and" and both or none,
@@ -449,7 +462,7 @@ return function(random)
 
 	local function with(ctx, names, more)
 		local scope = { unpack(ctx.scope) }
-		for name, known in pairs(names) do
+		for name, known in by_name(names) do
 			record(scope, { name = name, type = known })
 		end
 		local inner = { scope = scope }
@@ -828,7 +841,7 @@ return function(random)
 				ending = ctx.loops > 0 and "break" or "do end"
 			end
 			use(ending:match("^%a+"))
-			for name, known in pairs(test.no) do
+			for name, known in by_name(test.no) do
 				record(ctx.scope, { name = name, type = known, let = true })
 			end
 			local line = "if " .. test.text .. " then " .. ending .. " end"

@@ -1,7 +1,8 @@
 -- The core of docs/types.md, section 2: its programs, and the check of them. It knows nothing of Lua or of how a
 -- program was made: whatever translate.lua claims about a value is checked again here.
 --
---   check(program) -> errors, a list of { message, at? }. at: that of the term
+--   check(file, others) -> errors, a list of { message, at? }; provided. at: that of the term
+--     others: { [name] = provided } of the files that it runs. provided: what it gives to those that run it
 --
 -- Types, compared with same(a, b):
 --   { kind = "Number" | "String" | "Boolean" | "Id" }     Id: what tells a record from another with the same contents
@@ -16,7 +17,8 @@
 --           { how = "entry", type }     a value that can't change
 --   { kind = "OneOf", cases = Named[] }         equal if the cases are the same, in any order
 --
--- A program is { body = term, results = type[] }: the body of a function without parameters.
+-- A program is several files, one of which is run. A file is { body = term, results? = type[] }: the body of a function
+-- without parameters. One without results ends with End, and then what is bound there goes on for those that ran it.
 -- A variable is { name, type, type_params? }, equal only to itself. type_params: Parameters it is generic in.
 -- An atom is a variable, or { constant = number | string | boolean }, or { none = type }: `None` of that Optional.
 --
@@ -33,6 +35,8 @@
 --   Switch { value = atom, cases = { type = Named, var, body = term }[] }
 --   If { test = atom, yes = term, no = term }
 --   Return { values = atom[] }     Fail { message = atom }
+--   File { file = name, body }     runs another file, unless it has run before. What that has bound at its end is bound
+--   End {}                         the end of a file
 -- Values of a Let:
 --   { kind = "Some", value }                            { kind = "Function", params = variable[], results = type[], body }
 --   { kind = "Ref", value }     { kind = "Get", ref }   { kind = "Read", record, key }
@@ -285,10 +289,33 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- The check
 
-function core.check(program)
+function core.check(file, others)
 	local errors = {}
 	-- What is in scope: variables, Parameters, and labels.
 	local scope = {}
+	-- What is bound by files that were run: { [variables of one file, a set] = how often it is in scope }, and in which
+	-- of these sets a variable is. provided: { own = set, others = set[] }
+	local from_files, set_of, provided = {}, {}, { own = {}, others = {} }
+
+	local function in_scope(var)
+		if scope[var] then
+			return true
+		elseif not set_of[var] then
+			for variables, count in pairs(from_files) do
+				if count > 0 and variables[var] then
+					set_of[var] = variables
+				end
+			end
+		end
+		return set_of[var] ~= nil and from_files[set_of[var]] > 0
+	end
+
+	local function count_files(given, by)
+		from_files[given.own] = (from_files[given.own] or 0) + by
+		for _, variables in ipairs(given.others) do
+			from_files[variables] = (from_files[variables] or 0) + by
+		end
+	end
 	-- In the functions of a group, a generic one of them is used only with its own Parameters.
 	local own_group = {}
 	local at
@@ -400,7 +427,7 @@ function core.check(program)
 			end
 			check_type(atom.none)
 			return atom.none
-		elseif not scope[atom] then
+		elseif not in_scope(atom) then
 			wrong("the variable '" .. tostring(atom.name) .. "' isn't in scope")
 			return nothing
 		end
@@ -903,10 +930,37 @@ function core.check(program)
 			term(node.no, results)
 		end,
 		Return = function(node, results)
+			if not results then
+				wrong("a file without results that returns")
+				return
+			end
 			expect_all(node.values, results, "result")
 		end,
 		Fail = function(node)
 			expect(node.message, core.string, "error")
+		end,
+		File = function(node, _, bound)
+			local given = others[node.file]
+			if not given then
+				wrong("no such file: " .. tostring(node.file))
+				return node.body
+			end
+			count_files(given, 1)
+			bound.files = bound.files or {}
+			table.insert(bound.files, given)
+			return node.body
+		end,
+		End = function(_, results)
+			if results then
+				wrong("a file with results that just ends")
+				return
+			end
+			for var in pairs(scope) do
+				provided.own[var] = true
+			end
+			for variables, count in pairs(from_files) do
+				provided.others[#provided.others + 1] = count > 0 and variables or nil
+			end
 		end,
 	}
 
@@ -927,13 +981,16 @@ function core.check(program)
 		for _, var in ipairs(bound) do
 			scope[var] = nil
 		end
+		for _, given in ipairs(bound.files or {}) do
+			count_files(given, -1)
+		end
 	end
 
-	for _, result in ipairs(program.results) do
+	for _, result in ipairs(file.results or {}) do
 		check_type(result)
 	end
-	term(program.body, program.results)
-	return errors
+	term(file.body, file.results)
+	return errors, provided
 end
 
 return core

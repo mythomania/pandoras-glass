@@ -21,6 +21,7 @@
 --   facts = { [Annotation] = facts }: see annotations.lua
 --   assigned = { [loop] = { [declaration] = true } }: what is assigned in it and declared outside of it
 local children = require("syntax").children
+local groups = require("groups")
 
 local function strip(node)
 	while node.type == "Paren" do
@@ -427,60 +428,50 @@ local function locals(file)
 		return uses
 	end
 
-	local uses = {}
-	for _, definition in ipairs(functions) do
-		uses[definition] = uses_of(definition)
-		definition.position = definition.index
-	end
-	local moved
-	repeat
-		moved = false
-		for _, definition in ipairs(functions) do
-			for _, used in ipairs(uses[definition]) do
-				local position = used.position or used.index
-				if used.list == definition.list and position > definition.position then
-					definition.position, moved = position, true
-				end
-			end
-		end
-	until not moved
-
-	-- Tarjan's algorithm: a group is found after all groups that it uses.
 	table.sort(functions, function(a, b)
 		return a.func.from < b.func.from
 	end)
-	local number, count, low, stack, on_stack = {}, 0, {}, {}, {}
-	local function connect(definition)
-		count = count + 1
-		number[definition], low[definition] = count, count
-		stack[#stack + 1], on_stack[definition] = definition, true
-		for _, used in ipairs(uses[definition]) do
-			if used.kind == "function" and used.list == definition.list and used.position == definition.position then
-				if not number[used] then
-					connect(used)
-					low[definition] = math.min(low[definition], low[used])
-				elseif on_stack[used] then
-					low[definition] = math.min(low[definition], number[used])
-				end
+	-- positions: where each last thing is that something uses, itself or through others, in the same list of statements
+	local uses, positions = {}, {}
+	for _, definition in ipairs(functions) do
+		uses[definition] = {}
+		positions[definition] = definition.index
+		for _, used in ipairs(uses_of(definition)) do
+			if used.list == definition.list and used.kind == "function" then
+				table.insert(uses[definition], used)
+			elseif used.list == definition.list then
+				positions[definition] = math.max(positions[definition], used.index)
 			end
 		end
-		if low[definition] == number[definition] then
-			local group = {}
-			repeat
-				local member = table.remove(stack)
-				on_stack[member] = nil
-				group[#group + 1] = member
-			until member == definition
-			local places = placed[definition.list] or {}
-			placed[definition.list] = places
-			places[definition.position] = places[definition.position] or {}
-			table.insert(places[definition.position], group)
+	end
+	for _, group in ipairs(groups.all(functions, uses)) do
+		local last = 0
+		for _, definition in ipairs(group) do
+			last = math.max(last, positions[definition])
+			for _, used in ipairs(uses[definition]) do
+				last = math.max(last, positions[used])
+			end
+		end
+		for _, definition in ipairs(group) do
+			positions[definition] = last
 		end
 	end
+	-- What is placed somewhere else is there already, and doesn't change the order here.
+	local together = {}
 	for _, definition in ipairs(functions) do
-		if not number[definition] then
-			connect(definition)
+		together[definition] = {}
+		for _, used in ipairs(uses[definition]) do
+			if positions[used] == positions[definition] then
+				table.insert(together[definition], used)
+			end
 		end
+	end
+	for _, group in ipairs(groups.all(functions, together)) do
+		local list, position = group[1].list, positions[group[1]]
+		local places = placed[list] or {}
+		placed[list] = places
+		places[position] = places[position] or {}
+		table.insert(places[position], group)
 	end
 end
 

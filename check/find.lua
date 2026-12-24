@@ -1,30 +1,44 @@
--- The types that a program doesn't write: section 5 of docs/types.md. This goes through the code and tells solve.lua
+-- The types that a file doesn't write: section 5 of docs/types.md. This goes through the code and tells solve.lua
 -- what it says; which paths there are and what a name leads to is as in translate.lua. What can be missing isn't
 -- found here but by the translation, which marks it in the `slots` of parameters and results.
 --
--- find_names(tools) -> find, raise, why. tools:
---   files: all files, prepared by translate.lua. mains: the paths of those that are run
---   parents: { [Named] = { [Named] = true } }, by `extends`. classes: { [Named] = table of locals.lua }
+-- find_types(file, tools) -> found. file: see prepare.lua; those that it requires are done, see seal.lua. tools:
 --   converts(a, b): whether a type goes where the other is wanted. unknown: the type for what has none after an error
---   file(): the file that is translated. report(file, node, message, more?): see translate.lua
--- find(role, node, file, key): see unwritten.lua
+--   report(node, message, more?): see translate.lua
+-- found: what is known about the file from then on, { find, raise, why, give, ... }.
+-- give: what others get of it, unknowns by solver.give. offer() -> what the file returns, { thing } or { one };
+--   state(thing), of a definition or an entry of a definition table, { one?, bound?, type_params?, thing? }: its type;
+--   that of a method without its first parameter; what it is generic in; what else it is a name for. field(class, key)
+-- find(role, node, key) -> what was found for a node, or nothing. In types, what may be missing is only marked as far as
+--   raise has said it. role:
+--   "function"     node: a Function. { params = type[], results?, slots?, type_params? }, with the types of core.lua
+--   "type_params"  key: a definition of locals.lua. The Parameters it is generic in
+--   "type_args"    node: where something generic is used. The type for each of its Parameters, or false for any type
+--   "parameter"    node: the Id of a parameter. Its type
+--   "table"        node: a Table. The type it is made as: a record or a Map
+--   "joined"       node: where paths meet; key: the declaration of a local, or "value". One type for what arrives
+--   "kept"         one type for all that is put in one place. node, key: a class and a field; a captured local and
+--                  "ref"; a loop and a local; a Function and the number of a result
+--   "value"        node: an expression whose value nothing is known about, and that is used. Its type
 -- raise(slot, only_ask, reason): says that `nil` may be where this slot is, a parameter or result of a function type, and
 --   why. Returns whether that is possible, which it isn't if the type is written or belongs to another file, and whether
 --   it is new
--- why: what decided about something, for messages, as { file, from, to, text }, or nothing.
+-- why: what decided about something in this file, for messages, as { file, from, to, text }, or nothing.
 --   param(func, index, wanted, found), result(the same): the type of a parameter or a result of a function that isn't
 --     written. Where only a part of `wanted` isn't as in `found`, about that
 --   field(class, key, wanted, found), kept(declaration, wanted, found): of a field, and of a captured local
 --   literal(node, named): of a Table that is made as this record
---   callee(node, file): a function that a local is, by which it was decided how many arguments it takes, and its node
---   value(node, file, found): of an expression that is a local
---   part(node, file, part, wanted, found): of the "key" or the "value" of the Map that an expression is
+--   callee(node): a function that a local is, by which it was decided how many arguments it takes, and its node
+--   value(node, found): of an expression that is a local
+--   part(node, part, wanted, found): of the "key" or the "value" of the Map that an expression is
 --   parameters(func, self): what says how many parameters a function has to have, if not itself, its
 --     node, and whether it is another function. self: 1 if the first isn't counted, or 0
 --   missing(slot): the `reason` that raise got
+-- is_raised(slot), and follow, keep, outdate for who keeps something that depends on answers: see solve.lua
 local core = require("core")
 local library = require("library")
 local locals = require("locals")
+local seal = require("seal")
 local solve = require("solve")
 local wording = require("wording")
 
@@ -44,11 +58,9 @@ end
 
 local a_key = wording.a_key
 
-return function(tools)
-	local parents, classes = tools.parents, tools.classes
+return function(file, tools)
+	local parents, required = file.parents, file.required
 	local solver
-	-- The file that is gone through, or nothing once the translation has started.
-	local walked
 	-- What was found for nodes: functions, tables and values are unknowns of solve.lua.
 	local functions, tables, joined, kept, mentions = {}, {}, {}, {}, {}
 	local values_of = {}  -- [declaration]: the unknown that a local gets first
@@ -56,25 +68,59 @@ return function(tools)
 	local states = {}  -- [definition or entry]: { one?, bound?, type_params?, in_group?, thing? }
 	local fields = {}  -- [class]: { [key] = unknown }
 	local parts = {}   -- [Named]: { [key] = unknown }
-	local exports = {} -- [file]: { thing?, one? }
-	local scopes = {}  -- [file]: the types that are in scope
+	local found = { part_of = part_of }
 
 	-----------------------------------------------------------------------------------------------------------------
 	-- What the solver asks
 
-	local context = { converts = tools.converts, failed = tools.unknown }
+	local context = { converts = tools.converts, failed = tools.unknown, own_file = file }
 
-	function context.file()
-		return walked or tools.file()
-	end
 	function context.report(node, message, more)
-		tools.report(context.file(), node or context.file().chunk, message, more)
+		tools.report(node or file.chunk, message, more)
 	end
 	function context.code(node)
-		return wording.code(node, context.file().source)
+		return wording.code(node, file.source)
+	end
+	-- The file of a node that another file, which this one requires, kept as a reason.
+	function context.file_of(node)
+		if not seal.has_looked() then
+			-- Then this has no nodes of others.
+			return nil
+		end
+		for _, other in ipairs(required) do
+			local at = other.found and other.found.file_of(node)
+			if at then
+				return at
+			end
+		end
+		return nil
+	end
+
+	-- What was found for a definition or an entry, also of another file.
+	local function state_of(thing)
+		if not states[thing] and thing.file and thing.file ~= file then
+			local theirs = thing.found
+			states[thing] = theirs and { one = theirs.one and solver.import(theirs.one),
+				bound = theirs.bound and solver.import(theirs.bound), type_params = theirs.type_params, thing = theirs.thing }
+		end
+		return states[thing]
+	end
+
+	-- The same for the fields of a class.
+	local function field_of(made, key)
+		local own = fields[made]
+		if not own then
+			own = {}
+			fields[made] = own
+		end
+		if not own[key] and made.file ~= file then
+			local theirs = made.field_types[key]
+			own[key] = theirs and solver.import(theirs)
+		end
+		return own[key]
 	end
 	function context.can_be_literal(name)
-		if classes[name] then
+		if name.made then
 			return false
 		end
 		for _, key in ipairs(name.keys) do
@@ -88,7 +134,7 @@ return function(tools)
 	-- What a declared type or the instances of a class have under a key: an unknown, and "field", "tag", "entry" or
 	-- "method". Nothing if there is no such thing; nothing and "later" if that isn't known yet.
 	function context.part(name, key)
-		local made = classes[name]
+		local made = name.made
 		if not made then
 			local part = name.parts[key]
 			if not part then
@@ -98,23 +144,24 @@ return function(tools)
 			parts[name][key] = parts[name][key] or (part.how == "tag" and solver.string() or solver.of(part.type))
 			return parts[name][key], part.how
 		elseif made.class then
-			for parent in pairs(parents[name] or {}) do
+			for _, parent in ipairs(parents[name] or {}) do
 				local part, how = context.part(parent, key)
 				if how == "field" or how == "tag" then
 					return part, how
 				end
 			end
-			if fields[made][key] then
-				return fields[made][key], "field"
+			local field = field_of(made, key)
+			if field then
+				return field, "field"
 			end
 			local entry = made.entries[key]
 			if entry and entry.method then
-				return states[entry].bound, "method"
+				return state_of(entry).bound, "method"
 			end
 			return nil
 		end
 		local entry = made.entries[key]
-		local state = entry and states[entry]
+		local state = entry and state_of(entry)
 		if not entry then
 			return nil
 		elseif not state or not state.one and not state.thing then
@@ -125,43 +172,31 @@ return function(tools)
 		return state.one, "entry"
 	end
 
+	-- [key]: the unknowns of the fields with that key of all classes of the file
+	local fields_by_key = {}
 	function context.class_fields(key)
-		local found = {}
-		for _, made in pairs(walked.tables) do
-			if made.class and fields[made][key] then
-				found[#found + 1] = fields[made][key]
-			end
-		end
-		return found
+		return fields_by_key[key] or {}
 	end
 
+	-- In the order of the text, since a message can depend on which comes first.
 	function context.in_scope()
-		local found = scopes[walked]
-		if found then
-			return found
+		if found.scope then
+			return found.scope
 		end
-		found = {}
-		scopes[walked] = found
-		local seen = {}
+		local scope, seen = {}, {}
+		found.scope = scope
 		local function add(name)
 			if name and not seen[name] and (name.kind == "Named" or name.kind == "OneOf") then
 				seen[name] = true
-				found[#found + 1] = name
+				scope[#scope + 1] = name
 			end
 		end
-		local function add_file(file)
-			for _, entry in ipairs(file.reader.declared) do
+		for _, one in ipairs({ file, unpack(required) }) do
+			for _, entry in ipairs(one.named or {}) do
 				add(entry.type)
 			end
-			for _, made in pairs(file.tables) do
-				add(made.type)
-			end
 		end
-		add_file(walked)
-		for _, file in pairs(walked.requires) do
-			add_file(file)
-		end
-		return found
+		return scope
 	end
 
 	local EXPRESSIONS = {}
@@ -181,13 +216,11 @@ return function(tools)
 		return wording.list(texts, word, 4)
 	end
 
-	-- What is reported where code comes from that is gone through twice.
-	local walked_too_large = {}  -- [node]: whether it was reported there
-
+	local reported_too_large = {}  -- [node]: whether it was reported there
 	local used_as_class = {}  -- [index]: an unknown that `setmetatable` gets as a class, and that is none
 
 	local function where(one)
-		return one.place or one.near or context.file().chunk
+		return one.place or one.near or file.chunk
 	end
 
 	-- What an unknown is called in the program.
@@ -206,9 +239,8 @@ return function(tools)
 
 	-- The place of a node that the solver kept. Of a call of a method, only what is before the arguments.
 	local function place_at(node, text)
-		local file = solver.file_of[node] or context.file()
-		return { file = file.path, from = node.from, to = node.type == "MethodCall" and node.method.to or node.to,
-			text = text }
+		return { file = (solver.file_of(node) or file).path, from = node.from,
+			to = node.type == "MethodCall" and node.method.to or node.to, text = text }
 	end
 
 	-- As much of a type as is known while it is looked for, to be written in an annotation.
@@ -263,7 +295,7 @@ return function(tools)
 			local has = {}
 			for _, key in ipairs(keys) do
 				has[key] = true
-				if name.kind == "Named" and name.parts[key] then
+				if name.kind == "Named" and not name.made and name.parts[key] then
 					shared = shared + 1
 				else
 					wrong, wrong_key, lacks = wrong + 1, key, true
@@ -401,7 +433,7 @@ return function(tools)
 		end
 		local name, key, is_lacking = nearest(keys, one.literals ~= nil)
 		if name then
-			local at = is_lacking and nodes[key] and (solver.file_of[nodes[key]] or walked) == walked and nodes[key] or node
+			local at = is_lacking and nodes[key] and (solver.file_of(nodes[key]) or file) == file and nodes[key] or node
 			local shown = wording.type(name)
 			context.report(at, is_lacking and (one.literals and what .. " has " .. a_key(key) .. ", which " .. shown .. " doesn't have"
 				or what .. " seems to be " .. shown .. ", which has no '" .. tostring(key) .. "'")
@@ -438,13 +470,14 @@ return function(tools)
 	end
 
 	function context.too_large(one)
-		if not walked_too_large[where(one)] then
-			walked_too_large[where(one)] = true
+		if not reported_too_large[where(one)] then
+			reported_too_large[where(one)] = true
 			context.report(where(one), "this type is too large: write the types of the parameters and results that it goes through")
 		end
 	end
 
 	solver = solve(context)
+	found.file_of = solver.file_of
 
 	local STRING, NUMBER, BOOLEAN = solver.string(), solver.number(), solver.boolean()
 	STRING.is_constant, NUMBER.is_constant, BOOLEAN.is_constant = true, true, true
@@ -454,10 +487,11 @@ return function(tools)
 
 	-- What a node says about a type, for the mark at it. is_used: about what goes there, not what comes from there
 	local function reason_at(node, shown, is_used)
+		local at = solver.file_of(node)
 		local function code(inner)
-			return wording.code(inner, solver.file_of[node].source)
+			return wording.code(inner, at.source)
 		end
-		local whole = part_of[node]
+		local whole = (at == file and found or at.found).part_of[node]
 		local text = shown .. (is_used and " is wanted here" or " here")
 		if whole and is_used then
 			local name = whole.type == "Call" and code(whole.callee)
@@ -495,7 +529,8 @@ return function(tools)
 		local chosen
 		for _, key in ipairs(keys) do
 			local is_only = true
-			for _, name in ipairs(scopes[solver.file_of[uses[key]]] or {}) do
+			local at = solver.file_of(uses[key])
+			for _, name in ipairs((at == file and found or at.found).scope or {}) do
 				is_only = is_only and (name == one.name or not part_fits(name, key))
 			end
 			chosen = chosen or is_only and key
@@ -508,23 +543,24 @@ return function(tools)
 		return node and place_at(node, "only " .. wording.show(one.name) .. " has " .. wording.list(texts, "and", 4))
 	end
 
-	-- wanted, found: types of core.lua. The reason is about the first part of `wanted` that isn't as in `found`.
-	local function reason_for(one, wanted, found)
+	-- wanted, given: types of core.lua. The reason is about the first part of `wanted` that isn't as in `given`.
+	local function reason_for(one, wanted, given)
 		one = solver.root(one)
 		local shape = solver.shape(one)
-		while wanted.kind == "Optional" or found and found.kind == "Optional" do
+		while wanted.kind == "Optional" or given and given.kind == "Optional" do
 			wanted = wanted.kind == "Optional" and wanted.of or wanted
-			found = found and found.kind == "Optional" and found.of or found
+			given = given and given.kind == "Optional" and given.of or given
 		end
-		if shape.kind == "Map" and wanted.kind == "Map" and found and found.kind == "Map" then
-			local part = core.same(wanted.key, found.key) and "value" or "key"
-			return reason_for(shape[part], wanted[part], found[part])
+		if shape.kind == "Map" and wanted.kind == "Map" and given and given.kind == "Map" then
+			local part = core.same(wanted.key, given.key) and "value" or "key"
+			return reason_for(shape[part], wanted[part], given[part])
 		elseif one.name and one.name ~= tools.unknown then
-			if one.said_by == "uses" then
+			local said_by = solver.said_by(one)
+			if said_by == "uses" then
 				return reason_by_uses(one)
-			elseif one.said_by == "ins" or one.said_by == "outs" then
-				local node, name = solver.where_said(one, one.said_by)
-				return node and reason_at(node, wording.type(name), one.said_by == "outs")
+			elseif said_by == "ins" or said_by == "outs" then
+				local node, name = solver.where_said(one, said_by)
+				return node and reason_at(node, wording.type(name), said_by == "outs")
 			end
 			return nil
 		elseif shape.why and not shape.is_exported and shape.kind ~= "Failed" then
@@ -534,23 +570,24 @@ return function(tools)
 	end
 
 	local why = { missing = solver.why_missing }
+	found.why = why
 
-	function why.param(func, index, wanted, found)
+	function why.param(func, index, wanted, given)
 		local shape = functions[func] and solver.shape(functions[func])
 		return shape and shape.kind == "Function" and shape.params[index]
-			and reason_for(shape.params[index], wanted, found)
+			and reason_for(shape.params[index], wanted, given)
 	end
-	function why.result(func, index, wanted, found)
+	function why.result(func, index, wanted, given)
 		local shape = functions[func] and solver.shape(functions[func])
 		return shape and shape.kind == "Function" and shape.results[index]
-			and reason_for(shape.results[index], wanted, found)
+			and reason_for(shape.results[index], wanted, given)
 	end
-	function why.field(class, key, wanted, found)
-		return fields[class] and fields[class][key] and reason_for(fields[class][key], wanted, found)
+	function why.field(class, key, wanted, given)
+		return fields[class] and fields[class][key] and reason_for(fields[class][key], wanted, given)
 	end
-	function why.kept(declaration, wanted, found)
+	function why.kept(declaration, wanted, given)
 		local one = kept[declaration] and kept[declaration].ref
-		return one and reason_for(one, wanted, found)
+		return one and reason_for(one, wanted, given)
 	end
 	function why.literal(node, named)
 		return tables[node] and reason_for(tables[node], named)
@@ -561,26 +598,27 @@ return function(tools)
 			return nil
 		end
 		local count = solver.count_params(shape)
-		local other = shape.counted_by and #shape.counted_by.params + self == count and shape.counted_by
-		local node = other or shape.widest
+		local counted_by = solver.node_of(shape.counted_by)
+		local other = counted_by and #counted_by.params + self == count and counted_by
+		local node = other or solver.node_of(shape.widest)
 		return node and node ~= func and place_at(node, (other and "takes " or "") .. wording.counted(count - self,
 			is_call(node) and "argument" or "parameter")) or nil, node, other ~= nil and other ~= func
 	end
-	function why.callee(node, file)
+	function why.callee(node)
 		local one = node.type == "Name" and values_of[file.declarations[node]]
-		local func = one and solver.shape(one).counted_by
+		local func = one and solver.node_of(solver.shape(one).counted_by)
 		return func and place_at(func, "takes " .. wording.counted(#func.params, "parameter")) or nil, func or nil
 	end
-	function why.value(node, file, found)
+	function why.value(node, given)
 		node = strip(node)
 		local one = node.type == "Name" and values_of[file.declarations[node]]
-		return one and reason_for(one, found) or nil
+		return one and reason_for(one, given) or nil
 	end
-	function why.part(node, file, part, wanted, found)
+	function why.part(node, part, wanted, given)
 		node = strip(node)
 		local one = tables[node] or node.type == "Name" and values_of[file.declarations[node]]
 		local shape = one and solver.shape(one)
-		return shape and shape.kind == "Map" and reason_for(shape[part], wanted, found)
+		return shape and shape.kind == "Map" and reason_for(shape[part], wanted, given)
 	end
 
 	-- What isn't written and gets things of two kinds has no type. Where something is written, or a parameter says by its
@@ -747,7 +785,7 @@ return function(tools)
 
 	local function start_loop(node)
 		local loop = { declarations = {}, ones = {} }
-		for declaration in pairs(walked.assigned[node]) do
+		for declaration in pairs(file.assigned[node]) do
 			local binding = now.env[declaration]
 			if binding and binding.origin then
 				loop.declarations[#loop.declarations + 1] = declaration
@@ -779,7 +817,7 @@ return function(tools)
 	-- Names
 
 	local function is_ref(declaration)
-		local found = walked.locals[declaration]
+		local found = file.locals[declaration]
 		return found and found.captured and #found.assigns > 0
 	end
 
@@ -804,34 +842,35 @@ return function(tools)
 	local function thing_of(node)
 		node = strip(node)
 		if node.type == "Name" then
-			local declaration = walked.declarations[node]
+			local declaration = file.declarations[node]
 			if type(declaration) == "string" then
 				return { kind = "library", name = declaration }
 			end
 			local binding = now.env[declaration]
-			return walked.definitions[declaration] or walked.tables[declaration] or binding and binding.thing
+			return file.definitions[declaration] or file.tables[declaration] or binding and binding.thing
 		elseif node.type == "Index" and not node.safe then
 			local object = thing_of(node.object)
 			local key = constant_key(node.key)
 			if object and object.kind == "table" and object.entries[key] then
 				local entry = object.entries[key]
-				return states[entry] and states[entry].thing or entry
+				local state = state_of(entry)
+				return state and state.thing or entry
 			elseif object and object.kind == "library" and library.tables[object.name] and key then
 				return { kind = "library", name = object.name .. "." .. key }
 			end
-		elseif node.type == "Call" and walked.declarations[node.callee] == "require" then
-			local file = walked.requires[node]
-			if not file and node.args[1] and node.args[1].value == "bit" then
+		elseif node.type == "Call" and file.declarations[node.callee] == "require" then
+			local other = file.requires[node]
+			if not other and node.args[1] and node.args[1].value == "bit" then
 				return { kind = "library", name = "bit" }
 			end
-			return file and exports[file] and exports[file].thing
+			return other and other.offer and other.offer.thing
 		end
 		return nil
 	end
 
 	local function binding_of(node)
 		node = strip(node)
-		return node.type == "Name" and now.env[walked.declarations[node]] or nil
+		return node.type == "Name" and now.env[file.declarations[node]] or nil
 	end
 
 	-- What an unknown is for one mention of a generic function or constant.
@@ -847,8 +886,8 @@ return function(tools)
 
 	-- A definition, for one use of it.
 	local function definition_of(definition, node)
-		local state = states[definition]
-		if not state or not state.one or definition.func.vararg then
+		local state = state_of(definition)
+		if not state or not state.one or definition.vararg then
 			return silent()
 		elseif state.type_params and #state.type_params > 0 and not state.in_group then
 			local one, list = solver.instance(state.one, state.type_params)
@@ -879,7 +918,7 @@ return function(tools)
 		end
 		-- What is an entry of this value has one type.
 		for _, key in ipairs(made.order) do
-			local state = states[made.entries[key]]
+			local state = state_of(made.entries[key])
 			if state and state.in_group then
 				solver.lower(state.one, 0)
 			end
@@ -891,7 +930,8 @@ return function(tools)
 		if thing.kind == "table" then
 			return table_of(thing)
 		elseif thing.kind == "value" then
-			return states[thing] and states[thing].one or silent()
+			local state = state_of(thing)
+			return state and state.one or silent()
 		elseif thing.kind == "function" then
 			return definition_of(thing, node)
 		end
@@ -935,7 +975,10 @@ return function(tools)
 						flow(one, param)
 					end
 				end, function()
-					return targets and targets(place) or {}
+					if targets then
+						return targets(place)
+					end
+					return {}
 				end)
 			else
 				local one, param = value(node), param_of(place)
@@ -962,7 +1005,7 @@ return function(tools)
 			flow(first, param_of(1))
 		end
 		arguments(nodes, first and 1 or 0, param_of, function(from)
-			return { unpack(solver.root(shape).params, from) }
+			return { unpack(solver.root(shape).params, from) }, solver.root(shape)
 		end, node)
 		return function(index)
 			return solver.result(solver.root(shape), index)
@@ -973,7 +1016,7 @@ return function(tools)
 	local function name_field(item, whole)
 		local one = tables[item.value] and solver.root(tables[item.value])
 		if one and not one.label then
-			one.label, one.in_table = tostring(constant_key(item.key)), walked.path .. " " .. whole.from
+			one.label, one.in_table = tostring(constant_key(item.key)), file.path .. " " .. whole.from
 		end
 	end
 
@@ -1062,8 +1105,9 @@ return function(tools)
 	end
 
 	function special.require(_, node)
-		local export = walked.requires[node] and exports[walked.requires[node]]
-		local one = export and (export.thing and thing_value(export.thing, node) or export.one) or silent()
+		local other = file.requires[node]
+		local export = other and other.offer
+		local one = export and (export.thing and thing_value(export.thing, node) or solver.import(export.one)) or silent()
 		return function()
 			return one
 		end, nil, 1
@@ -1087,7 +1131,7 @@ return function(tools)
 	function special.setmetatable(nodes)
 		local literal, class = nodes[1], nodes[2] and thing_of(nodes[2])
 		if #nodes ~= 2 or literal.type ~= "Table" or not class or class.kind ~= "table" or not class.class
-			or class.file ~= walked then
+			or class.file ~= file then
 			if literal and literal.type == "Table" and not tables[literal] then
 				tables[literal] = silent()
 				for _, item in ipairs(literal.items) do
@@ -1096,7 +1140,7 @@ return function(tools)
 			else
 				arguments(nodes, 0, function() end)
 			end
-			local declaration = nodes[2] and nodes[2].type == "Name" and walked.declarations[nodes[2]]
+			local declaration = nodes[2] and nodes[2].type == "Name" and file.declarations[nodes[2]]
 			if now.env[declaration] and now.env[declaration].one then
 				used_as_class[#used_as_class + 1] = now.env[declaration].one
 			end
@@ -1254,7 +1298,7 @@ return function(tools)
 			local binding = key and binding_of(left.object)
 			local one = value(node.left)
 			if binding and binding.origin then
-				local declaration, tag = walked.declarations[strip(left.object)], node.right.value
+				local declaration, tag = file.declarations[strip(left.object)], node.right.value
 				flow(one, STRING)
 				local function is_equal(case, one_of)
 					return not core.is_tag(one_of, key) or case.parts[key].value == tag
@@ -1350,7 +1394,8 @@ return function(tools)
 						flow(given, solver.shape(one).value)
 					end
 				end, function()
-					return solver.shape(one).kind == "Map" and { solver.shape(one).value } or {}
+					local shape = solver.shape(one)
+					return shape.kind == "Map" and { shape.value } or {}, shape
 				end)
 			else
 				position = position + 1
@@ -1486,10 +1531,10 @@ return function(tools)
 	-- Functions
 
 	-- What the annotations say about the type of a function.
-	local function written_type(definition, file)
+	local function written_type(definition)
 		local written = definition and file.written_functions[definition]
-		local found = written and file.reader.read(written)
-		return found and found.kind == "Function" and found or nil
+		local wanted = written and file.reader.read(written)
+		return wanted and wanted.kind == "Function" and wanted or nil
 	end
 
 	-- Goes through a function whose type is `one`. definition?: when it is one
@@ -1501,7 +1546,7 @@ return function(tools)
 		for _, param in ipairs(node.params) do
 			ids[#ids + 1] = param
 		end
-		local written = written_type(definition, walked)
+		local written = written_type(definition)
 		-- No place in the code is why something has a type that is written.
 		local place = solver.place
 		solver.place = nil
@@ -1515,9 +1560,9 @@ return function(tools)
 		if method then
 			equal(solver.of(definition.table.type), solver.param(shape, 1))
 		end
-		local types = walked.written_params(node.body)
+		local types = file.written_params(node.body)
 		for index, id in ipairs(ids) do
-			local type_written = types[id] and walked.reader.read(types[id])
+			local type_written = types[id] and file.reader.read(types[id])
 			if type_written then
 				equal(solver.param(shape, index), solver.of(type_written))
 				solver.fix(shape.param_slots[index], type_written.kind == "Optional")
@@ -1535,7 +1580,7 @@ return function(tools)
 		end
 		shape = solver.root(shape)
 		if not shape.nparams or shape.counted_by and not shape.is_exported and #ids > shape.nparams then
-			shape.nparams, shape.counted_by, solver.file_of[node] = #ids, node, walked
+			shape.nparams, shape.counted_by = #ids, solver.keep_reason(node)
 		end
 		shape.is_defined = shape.is_defined or definition ~= nil
 		statements(node.body)
@@ -1558,7 +1603,7 @@ return function(tools)
 				if func then
 					found.func = func
 					solver.spread(func, sink, function()
-						return { unpack(solver.root(shape).results, index) }
+						return { unpack(solver.root(shape).results, index) }, solver.root(shape)
 					end, one)
 				else
 					found.count = index - 1 + count
@@ -1604,7 +1649,7 @@ return function(tools)
 	-- Returns what takes a value for a target.
 	local function target_of(node)
 		if node.type == "Name" then
-			local declaration = walked.declarations[node]
+			local declaration = file.declarations[node]
 			return function(one)
 				local binding = now.env[declaration]
 				if binding and binding.ref then
@@ -1654,7 +1699,8 @@ return function(tools)
 		local state = {}
 		if is_own_thing(thing) then
 			state.thing = thing
-			if thing.kind == "function" and #(states[thing] and states[thing].type_params or {}) == 0
+			local other = state_of(thing)
+			if thing.kind == "function" and #(other and other.type_params or {}) == 0
 				or thing.kind == "table" and not thing.class
 				or thing.kind == "library" and core.library[thing.name] and not core.library[thing.name].type_params then
 				state.one = thing_value(thing, node)
@@ -1667,7 +1713,7 @@ return function(tools)
 
 	local function defined_entry(target)
 		local made = target.type == "Index" and target.object.type == "Name"
-			and walked.tables[walked.declarations[target.object]]
+			and file.tables[file.declarations[target.object]]
 		local entry = made and made.entries[constant_key(target.key)]
 		return entry and entry.target == target and entry, made
 	end
@@ -1676,7 +1722,7 @@ return function(tools)
 	local function is_defined_elsewhere(target)
 		local entry, made = defined_entry(target)
 		return entry and entry.kind == "function" or made and tostring(constant_key(target.key)):sub(1, 2) == "__"
-			or target.type == "Name" and walked.definitions[walked.declarations[target]] ~= nil
+			or target.type == "Name" and file.definitions[file.declarations[target]] ~= nil
 	end
 
 	local function loop_body(list, continue, leave)
@@ -1758,11 +1804,11 @@ return function(tools)
 
 	local statement_of = {
 		Annotation = function(node)
-			for _, fact in ipairs(walked.facts[node]) do
+			for _, fact in ipairs(file.facts[node]) do
 				local target = fact.op == "is" and fact.target
-				local declaration = target and target.type == "Name" and walked.declarations[target]
+				local declaration = target and target.type == "Name" and file.declarations[target]
 				local binding = declaration and now.env[declaration]
-				local wanted = binding and not binding.thing and walked.reader.read(fact.type)
+				local wanted = binding and not binding.thing and file.reader.read(fact.type)
 				if wanted then
 					local one = solver.of(wanted)
 					if binding.ref then
@@ -1776,15 +1822,15 @@ return function(tools)
 			end
 		end,
 		Local = function(node, list, index)
-			if walked.tables[node.names[1]] then
+			if file.tables[node.names[1]] then
 				return
 			end
 			local written, things, plain = {}, {}, true
 			for position, id in ipairs(node.names) do
-				local found = walked.written_after(list, index, id)
-				written[position] = found and walked.reader.read(found) or nil
+				local found = file.written_after(list, index, id)
+				written[position] = found and file.reader.read(found) or nil
 				local one = node.values[position]
-				if one and #walked.locals[id].assigns == 0 and not written[position] then
+				if one and #file.locals[id].assigns == 0 and not written[position] then
 					local thing = thing_of(one)
 					if is_own_thing(thing) then
 						things[position], plain = thing, false
@@ -1808,7 +1854,7 @@ return function(tools)
 			for position, id in ipairs(node.names) do
 				if things[position] then
 					now.env[id] = { thing = things[position] }
-				elseif not walked.definitions[id] then
+				elseif not file.definitions[id] then
 					local one = given[position] or solver.nothing(id)
 					local first = solver.root(one)
 					first.label = first.label or id.name
@@ -1817,7 +1863,7 @@ return function(tools)
 			end
 		end,
 		LocalFunction = function(node)
-			if not walked.definitions[node.name] then
+			if not file.definitions[node.name] then
 				now.env = copy(now.env)
 				bind(node.name, solver.nothing(node.name))
 				local one = functions[node.func] or solver.func(node.func)
@@ -1940,7 +1986,7 @@ return function(tools)
 	}
 
 	function statements(list)
-		local places = walked.placed[list] or {}
+		local places = file.placed[list] or {}
 		for index, node in ipairs(list) do
 			solver.place = node
 			statement_of[node.type](node, list, index)
@@ -1953,20 +1999,15 @@ return function(tools)
 	-----------------------------------------------------------------------------------------------------------------
 	-- Files
 
-	-- Makes the parts of the classes of a file, and tells the entries of tables what those they extend say.
-	local function prepare(file)
-		local list = {}
-		for _, made in pairs(file.tables) do
-			list[#list + 1] = made
-		end
-		table.sort(list, function(a, b)
-			return a.id.from < b.id.from
-		end)
-		for _, made in ipairs(list) do
+	-- Makes the parts of the classes, and tells the entries of tables what those they extend say.
+	local function prepare()
+		for _, made in ipairs(file.tables_in_order) do
 			fields[made] = {}
 			for _, key in ipairs(made.class and made.fields or {}) do
-				fields[made][key] = new(made.field_at[key] or made.id, made.name .. "." .. tostring(key))
-				fields[made][key].class = made.name
+				local one = new(made.field_at[key] or made.id, made.name .. "." .. tostring(key))
+				one.class, fields[made][key] = made.name, one
+				fields_by_key[key] = fields_by_key[key] or {}
+				table.insert(fields_by_key[key], one)
 			end
 			for _, key in ipairs(made.class and made.order or {}) do
 				local entry = made.entries[key]
@@ -1979,10 +2020,10 @@ return function(tools)
 				end
 			end
 		end
-		for _, made in ipairs(list) do
+		for _, made in ipairs(file.tables_in_order) do
 			for _, key in ipairs(made.order) do
 				local entry = made.entries[key]
-				for parent in pairs(entry.kind == "function" and parents[made.type] or {}) do
+				for _, parent in ipairs(entry.kind == "function" and parents[made.type] or {}) do
 					function entry.expected(one)
 						local part, how = context.part(parent, key)
 						if part and how == "method" and entry.method then
@@ -2002,7 +2043,7 @@ return function(tools)
 	end
 
 	-- What importers can use: whatever is still open there could be filled in by them.
-	local function check_exports(file)
+	local function check_exports()
 		local seen, waiting = {}, {}
 		local function add(one)
 			if one then
@@ -2010,12 +2051,12 @@ return function(tools)
 			end
 		end
 		local function add_type(name)
-			local made = classes[name]
+			local made = name.made
 			if seen[name] or not made or made.file ~= file then
 				return
 			end
 			seen[name] = true
-			for key in pairs(fields[made]) do
+			for _, key in ipairs(made.class and made.fields or {}) do
 				add((context.part(name, key)))
 			end
 			for _, key in ipairs(made.order) do
@@ -2026,11 +2067,12 @@ return function(tools)
 				end
 			end
 		end
-		local export = exports[file]
+		local export = found.export
 		if export.thing and export.thing.kind == "table" then
 			add_type(export.thing.type)
 		elseif export.thing and export.thing.kind == "function" then
-			add(states[export.thing] and states[export.thing].one)
+			local state = state_of(export.thing)
+			add(state and state.one)
 		end
 		add(export.one)
 		local open_ones = {}
@@ -2061,12 +2103,8 @@ return function(tools)
 		end
 	end
 
-	local walked_count = 0
-	local function walk_file(file)
-		walked = file
-		walked_count = walked_count + 1
-		file.order = walked_count
-		prepare(file)
+	local function walk_file()
+		prepare()
 		local whole = solver.func(file.chunk)
 		functions[file.chunk] = whole
 		local shape = solver.shape(whole)
@@ -2076,34 +2114,13 @@ return function(tools)
 		statements(file.chunk.body)
 		body.closed = true
 		solver.count(shape, body)
-		exports[file] = { thing = now.frame.thing, one = not now.frame.thing and (#body.returns > 0 and solver.result(shape, 1)
-			or BOOLEAN) or nil }
-		file.rounds = solver.solve()
-		check_exports(file)
+		found.export = { thing = now.frame.thing, one = not now.frame.thing
+			and (#body.returns > 0 and solver.result(shape, 1) or BOOLEAN) or nil }
+		solver.solve()
+		check_exports()
 		solver.finish()
-		walked = nil
 	end
-
-	local visited = {}
-	local function visit(file)
-		if not visited[file] then
-			visited[file] = true
-			local list = {}
-			for node, required in pairs(file.requires) do
-				list[#list + 1] = { from = node.from, file = required }
-			end
-			table.sort(list, function(a, b)
-				return a.from < b.from
-			end)
-			for _, one in ipairs(list) do
-				visit(one.file)
-			end
-			walk_file(file)
-		end
-	end
-	for _, path in ipairs(tools.mains) do
-		visit(tools.files[path])
-	end
+	walk_file()
 
 	-----------------------------------------------------------------------------------------------------------------
 	-- Answers
@@ -2138,7 +2155,24 @@ return function(tools)
 		return one and solver.type_of(one)
 	end
 
-	return function(role, node, _, key)
+	function found.find(role, node, key)
 		return roles[role] and roles[role](node, key)
-	end, solver.raise, why
+	end
+	found.raise, found.is_raised, found.follow, found.keep = solver.raise, solver.is_raised, solver.follow, solver.keep
+	found.outdate = solver.outdate
+
+	found.give = {
+		offer = function()
+			return { thing = found.export.thing, one = found.export.one and solver.give(found.export.one) }
+		end,
+		state = function(thing)
+			local state = states[thing]
+			return state and { one = state.one and solver.give(state.one), bound = state.bound and solver.give(state.bound),
+				type_params = state.type_params, thing = state.thing } or nil
+		end,
+		field = function(made, key)
+			return fields[made][key] and solver.give(fields[made][key])
+		end,
+	}
+	return found
 end

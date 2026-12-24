@@ -99,6 +99,10 @@ the three conversions become ordinary functions. So `≤` is equality, in what E
 `Failed s`: like `return`, it ends the path it is on. Whatever can fail at any time in Lua, such as a call that
 overflows the stack, is `may_fail` before it. So errors are plain sums, and the theorem covers them.
 
+**A program is several files,** each a term. `File f` runs `f` unless it has run before, and what `f` has bound at its
+end is bound from there on. So a program is the same as one term with each file at the place where it is first run, and
+that is what the theorem is about. But each file can be checked by itself, once, with what the files it runs have bound.
+
 ## 3. The translation
 
 ### Which Lua value stands for which core value
@@ -518,8 +522,9 @@ The rule is ours. It affects which programs pass, not whether a program that pas
 
 ### The algorithm
 
-1. **Files** in the order of `require`; a circle is an error. Collect the `extends` of the file and of everything it
-   requires, directly or not. Calls in other files have no influence.
+1. **Files** in the order of `require`; a circle is an error. All steps are done for one file before the next begins.
+   What is found out about a file depends on its text and on what it requires, never on who requires it. Collect the
+   `extends` of the file and of everything it requires, directly or not. Calls in other files have no influence.
 2. **Unfold** the shorthands. Give each parameter, result, joined variable, `ref`, field of a class, entry of a
    definition table, and key and value of a `Map` an unknown.
 3. **Each group of definitions**, those it uses first: unify all it says, by itself. An unknown becomes a type parameter
@@ -545,16 +550,19 @@ The rule is ours. It affects which programs pass, not whether a program that pas
       - An operation that stands for several constants (`..`, `<`, `#`, `x.f`, `x:m()`) waits for its operand.
    3. *Decide.* Take the groups that wait for each other and for nothing else undecided. In each, decide by the rule
       those records that a known name flows into; if there are none, all records of the group; if it has no records, the
-      numbers of results, as in section 3. Do this for all these groups at once, from what was known before. Records that
-      flow to each other in a circle are one unknown. The number of results of something that is only called, such as a
-      parameter, comes last, when no other group is left.
+      numbers of results, as in section 3. Do this for all these groups at once, from what was known before. Records
+      that flow to each other in a circle are one unknown. The number of results of something that is only called, such
+      as a parameter, comes last, when no other group is left.
    4. Operations that waited for something decided now add what they say.
+
+   Whatever is looked at to find out what waits for what keeps who has looked. When it changes, only those look again.
 5. **What is still open** is an error if the file gives it to importers, since two of them could fill it in differently.
    Otherwise nothing ever uses it, and any type will do. If only `..`, `<` or `#` uses it, it is a `String`. What a file
-   gives to importers doesn't change any more after this, not even if it had an error.
+   gives to importers doesn't change any more after this, not even if it had an error: each importer unifies with a copy
+   of its own.
 6. **Translate and check.** The translation also finds `Optional`: a joined variable, parameter, result, `ref` or class
    field is one if something that may be missing flows in. It starts without any and is repeated until none is added.
-   This is the least solution, so it's unique. Code that never runs adds none.
+   This is the least solution, so it's unique. Code that never runs adds none. How it is repeated is described below.
 
 A few things follow from what is written:
 
@@ -567,6 +575,51 @@ A few things follow from what is written:
   the table's value.
 - Types that two other files export aren't changed by meeting in a third. If they differ, that's an error there.
 - That another file passes `nil` is never found, by step 1. Such a parameter has to be written.
+
+**Repeating the translation.** What isn't written about a file is learned by going through it in passes: the results of
+its functions, its class fields, captured locals, what a loop carries. Each pass uses what is known so far and can only
+add to it. When a pass adds nothing, a last one makes the terms and the errors. If a parameter or a result turns out to
+be an `Optional` in the type of a function, what was learned may contain that type as it was. So all of it is forgotten
+and learned again. That can happen once for each parameter and each result.
+
+A definition doesn't have to be gone through again if it would say the same. That is decided as follows:
+
+- **All that can change between two passes is read through one module,** `check/learned.lua`, and nowhere else. It is:
+  what is known, the parts of the types of the file's classes and definition tables, what is bound around the
+  definition, and what step 5 answers. The translation doesn't hold these values. It has to ask for them, and asking
+  records the question with its answer. What a definition binds itself, and where its terms go, starts empty for each
+  definition. The rest, such as the syntax and other files, doesn't change.
+- **What a definition says is recorded too:** that something is learned, or that something may be missing.
+- So going through a definition is a function of the recorded answers. If all questions have the same answers as in an
+  earlier run, it would ask them again in the same order and say the same. Then that is said, without going through it.
+- **The same answer** means the same for whoever reads it. Two function types with equal parts aren't the same if their
+  parameters or results are different places, as finding out that one may be missing changes only one of them.
+- The passes stay as they are, in the same order. So it also stays the same what comes first, which messages name.
+
+**Checking again.** Whoever asks for errors, an editor or the command line, asks the same module, `check/typecheck.lua`.
+It keeps what it found for each file, and uses it if a new check would find the same. What is found for a file depends
+on:
+
+- its text, which files its `require`s mean, and which of them come later in a circle. The second changes when a file is
+  added, removed or renamed;
+- what is done with it: it is run, or it is required;
+- which of its `require`s aren't possible in this program, because the file would run there for the first time, or is
+  running. That is decided for the whole program, from what each file says about its calls. So such a file is checked
+  twice, before that is known and then again, and both results are kept;
+- what it reads of the files it requires.
+
+For the last, a file that is done is **sealed** (`check/seal.lua`). What it gives to others is plain data: types,
+definitions, what they are generic in. All else, such as its code or why a type is what it is, is behind a gate. Only
+messages need that. Whoever reads it is noted as having looked inside. When a file was checked again, the data of the
+two versions is compared, whatever is in it. If it is the same, a file that uses it stays as it is, unless it has looked
+inside. So nothing can be read that is neither compared nor noted. If something is behind the gate by mistake, a file is
+checked again without need, but the result is right.
+
+A type is only equal to itself. So before a file is checked again, all that it requires is made to refer to what is
+there now, also those files that could have stayed as they were.
+
+Errors in the syntax or the names of a file are found before all this. No types are looked for in that file or in those
+that require it.
 
 **It ends.** Unfolding does, see section 4. Unification with an occurs check ends. Each round of step 4 decides at least
 one thing, or marks it as an error: there are finitely many undecided things, so some group of them waits for nothing
@@ -583,25 +636,39 @@ doesn't depend on lines. The numbers of results are a least solution, which is u
 functions around gives the same result, as long as definitions still come before their use.
 
 **The cost.** Type inference for ML is DEXPTIME-complete (EMLTI, 10.6.11), because of generic functions in generic
-functions. The same remark cites linear time when sizes and nesting are bounded. That is about unification alone, not
-about step 4: a chain of `n` field reads takes `n` rounds, each of which looks at all that is still undecided, and "the
-only name in scope" looks at every type in scope. So long chains take quadratic time, and a `nil` through a chain nearly
-cubic. Measured on a Ryzen 9 9900X, with everything from parsing to the check of the core, by
-`check/tests/hostile_test.lua times`:
+functions. The same remark cites linear time when sizes and nesting are bounded. That is about unification alone. Two
+steps go beyond it:
+
+- Step 4 looks again only at what a change concerns. But "the only name in scope" looks at every type in scope.
+- Step 6 starts again whenever a parameter or a result turns out to be an `Optional`. Then each definition of the file
+  is asked whether something has changed for it, even if nothing has. So a file with `n` functions, of which `k` hand a
+  `nil` on to the next, takes time for `n × k` questions, at about 5 µs each: 0.2 s for a chain of 250, 4.7 s for one of
+  1,000.
+
+Both are limited by the size of one file or of what it requires itself. The time for a program grows with its size.
+`check/tests/growth_test.lua` fails if a program takes clearly more than its size, or an edit more than a few files. It
+counts instructions, not time, so a busy machine changes nothing. Measured on a Ryzen 9 9900X, with everything from
+parsing to the check of the core, by `check/tests/hostile_test.lua times`:
 
 | | Size | ms | Twice the size |
 |---|---|---|---|
-| field reads in one expression | 300 | 20 | over the limit |
-| a chain of functions, each calling the next | 400 | 520 | 1,900 |
-| the same with a `nil` that goes through all of them | 60 | 230 | 1,600 |
-| functions that all call each other | 40 | 80 | 310 |
-| a circle of functions | 400 | 480 | 1,800 |
-| types with the same fields, and a function for each | 400 | 310 | 1,300 |
-| fields of one class | 150 | 210 | 720 |
+| field reads in one expression | 300 | 14 | over the limit |
+| a chain of functions, each calling the next | 400 | 34 | 115 |
+| the same with a `nil` that goes through all of them | 60 | 31 | 51 |
+| functions that all call each other: four times the text | 40 | 53 | 245 |
+| a circle of functions | 400 | 87 | 197 |
+| types with the same fields, and a function for each | 400 | 88 | 295 |
+| fields of one class | 150 | 29 | 51 |
 
-The machine was busy with other work, so these are upper bounds. All of `lua/`, 55 files with 850 KB, took 2.2 s in one
-run when it was calmer, and `linux.lua` with the 651 KB it requires 1.6 s. The slowest is a `nil` through a long chain:
-each pass of step 6 carries it one function further. No file in `lua/` comes near that, so there is no worklist.
+Whole programs, in seconds, while other work ran on the machine:
+
+| | Files | KB | Lines | From scratch | After an edit |
+|---|---|---|---|---|---|
+| `lua/` without `bind/`, which has errors, so the core isn't asked | 55 | 850 | 17,000 | 1.2 | 0.06 to 0.5 |
+| a generated program without errors, `check/tests/growth_test.lua times` | 55 | 835 | 34,000 | 2.4 to 2.9 | 0.03 to 0.26 |
+
+An edit takes longest if it changes what a file exports that all others require. A file with errors is checked again more
+often, as its messages say something about the files it requires. If nothing has changed, asking again takes 2 ms.
 
 Shorthands can grow much faster than their text. If `P1(x)` mentions `x` twice and each `Pn(x)` is `Pn-1(Pn-1(x))`, then
 `P5` has 65,536 leaves and `P6` 4.3 billion. So one use may unfold to at most 10,000 calls, and is an error beyond that.
@@ -611,6 +678,7 @@ The number is a guess that no sensible shorthand comes near.
 found is the one that was there, or one that says less, or an error asks for it. `rule_test.lua` computes the rule a
 second time, the slow and plain way, and compares. `order_test.lua` moves declarations of types and functions, and
 checks a file with and without what requires it. `hostile_test.lua` has the programs that are made to take forever.
+`edit_test.lua` makes random edits, also of the files of `lua/`, and compares what is kept with a check from scratch.
 
 ### `extends`
 
@@ -780,7 +848,8 @@ Measured with `bin/luajit` on a Ryzen 9 9900X, small loops, median of 5 or 7 run
 4. **What is on trust for C**, above. There, a mistake can corrupt memory.
 5. **That section 5 ends, and doesn't depend on the order.** The arguments there are sketches, and tests look for
    programs that contradict them. A mistake would refuse or accept different programs, but step 6 would still check
-   them.
+   them. The same goes for what isn't gone through again. The last pass goes through everything, and fails if it learns
+   something.
 6. Nothing is machine-checked.
 
 Finalizers only exist in `bind/`, and must not run checked code.
@@ -905,13 +974,13 @@ Over all of `lua/`:
 
 These come from a script over the syntax tree that compares names and paths as text, so they are approximate too.
 
-**What the checker says.** Over all 55 files of `lua/` it reports 608 errors, without section 7:
+**What the checker says.** Over 55 files of `lua/`, all but those of `bind/`, it reports 604 errors, without section 7:
 
 | | |
 |---|---|
-| a value that may be missing is used | 199 |
+| a value that may be missing is used | 198 |
 | a record without a declared type | 160 |
-| a value of the wrong kind, or two kinds in one place | 78 |
+| a value of the wrong kind, or two kinds in one place | 75 |
 | nothing says what something is, for importers (20) or at all (46) | 66 |
 | a refused function or construct | 50 |
 | no such field, often of a C pointer, which is a `Number` until section 7 is built | 38 |

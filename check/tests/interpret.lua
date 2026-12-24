@@ -33,12 +33,18 @@ local function interpret(program, steps)
 		end
 		return { var = var, value = value, outer = env }
 	end
+	-- What files that have run had bound at their ends, and which these are.
+	local from_files, has_run = {}, {}
+
 	local function lookup(env, var)
 		while env do
 			if env.var == var then
 				return env.value
 			end
 			env = env.outer
+		end
+		if from_files[var] ~= nil then
+			return from_files[var]
 		end
 		wrong("the variable '" .. tostring(var.name) .. "' has no value")
 	end
@@ -599,6 +605,20 @@ local function interpret(program, steps)
 					results[index] = atom_value(atom, env)
 				end
 				return results
+			elseif kind == "File" then
+				if not has_run[term.file] then
+					has_run[term.file] = true
+					local ended, failed = execute(program.files[term.file].body, nil)
+					if not ended then
+						return nil, failed
+					end
+				end
+				term = term.body
+			elseif kind == "End" then
+				while env do
+					from_files[env.var], env = env.value, env.outer
+				end
+				return {}
 			elseif kind == "Fail" then
 				return nil, atom_value(term.message, env)
 			else
@@ -607,7 +627,7 @@ local function interpret(program, steps)
 		end
 	end
 
-	local ran, results, failed = pcall(execute, program.body, nil)
+	local ran, results, failed = pcall(execute, program.files[program.main].body, nil)
 	if not ran then
 		if type(results) == "table" then
 			outcome.wrong, outcome.endless = results.wrong, results.endless

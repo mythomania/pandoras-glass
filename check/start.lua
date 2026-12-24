@@ -6,6 +6,8 @@
 --   read(path): the bytes of a file
 --   print(text), print_error(text): one line
 --   clock(): the processor time used, in seconds
+--   steps(body): calls it, and returns how many thousands of instructions of the interpreter that took: a measure of time
+--     that doesn't depend on the machine or on what else it does
 --   load(path): a Lua file as a function, inside
 --   load_text(text, name, globals): a Lua source as a function that finds only these globals; name: for messages
 --   compile(source) -> its bytecode without debug information, the same for the same code; or nil and the message
@@ -14,6 +16,8 @@
 --   collectgarbage
 --   names: what exists inside, and `inside`: the same as found in a file; `luajit`: what this LuaJIT has. All as in
 --     sandbox.lua's names().
+-- All that runs here builds large trees once and rarely repeats a loop. Compiling costs it more than twice what it saves.
+jit.off()
 local directory = arg[0]:match("^(.*)/[^/]*$") or "."
 
 local function names_of(value, depth)
@@ -64,6 +68,15 @@ os.exit(program({
 	print = function(text) io.stdout:write(text, "\n") end,
 	print_error = function(text) io.stderr:write(text, "\n") end,
 	clock = os.clock,
+	steps = function(body)
+		local count = 0
+		debug.sethook(function()
+			count = count + 1
+		end, "", 1000)
+		body()
+		debug.sethook()
+		return count
+	end,
 	load = modules.load,
 	load_text = function(text, name, globals) return assert(load(text, "=" .. name, "t", globals)) end,
 	compile = function(source)

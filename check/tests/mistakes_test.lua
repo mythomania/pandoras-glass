@@ -1,9 +1,9 @@
 -- mistakes_test.lua <programs> [number]: puts mistakes into the type checker, one at a time (or only this one), and
 -- fails unless each is noticed: one in the translation by the random programs, right ones and ones with a fault, within
--- so many programs; one in what finds types that aren't written by the other tests.
+-- so many programs; one in what finds types that aren't written, or in what is kept, by the other tests. Number 0 is a
+-- copy without a mistake, in which nothing may be noticed.
 local outside = ...
 local both_with = require("tests.both")
-local generics = require("tests.generics")
 local programs = require("tests.programs")
 
 -- { what is wrong, file, the source it replaces, which has to be there exactly once, what it puts there }
@@ -49,7 +49,7 @@ local MISTAKES = {
 	{ "a loop learns no type from its rounds", "translate.lua",
 		"if not learn(loop.node, declaration, binding.type, loop.node, binding) then", "if false then" },
 	{ "a local after an `if` has the value of its first branch", "translate.lua",
-		"differs = differs or binding.atom ~= before.atom", "differs = false" },
+		"if before and before.atom and binding.atom ~= before.atom then", "if false then" },
 	{ "a branch hands on its locals in another order", "translate.lua",
 		"local value = values[index]\n", "local value = values[#edges - index + 1]\n" },
 	{ "targets are assigned from the first to the last", "translate.lua",
@@ -96,10 +96,10 @@ local MISTAKES = {
 	{ "`for` counts from its limit to its start", "translate.lua",
 		"local first, limit = number(node.start), number(node.limit)", "local limit, first = number(node.start), number(node.limit)" },
 	{ "a definition can be used before it is there", "translate.lua",
-		"\t\tif definition.var then\n\t\t\treturn true\n\t\tend\n", "\t\tdefinition.var = definition.var or new_var(definition.name, "
-			.. "definition_type(definition))\n\t\tif definition.var then\n\t\t\treturn true\n\t\tend\n" },
-	{ "a function runs where the file that defines it is required again", "translate.lua",
-		"elseif file.export then\n\t\t\treturn file.export\n", "elseif false then\n\t\t\treturn file.export\n" },
+		"\t\tif definition.var and is_there(definition) then\n\t\t\treturn true\n\t\tend\n", "\t\tdefinition.var = definition.var or "
+			.. "new_var(definition.name, definition_type(definition))\n\t\tif definition.var then\n\t\t\treturn true\n\t\tend\n" },
+	{ "a file doesn't run where it is required", "translate.lua",
+		"emit({ kind = \"File\", file = file.path })\n", "\n" },
 	{ "`..=` reads its local late", "translate.lua",
 		'elseif node.op == ".." then\n\t\t\t\t\tlocal atom', 'elseif false then\n\t\t\t\t\tlocal atom' },
 	{ "`..` reads a captured local late", "translate.lua",
@@ -119,7 +119,8 @@ local MISTAKES = {
 		"found.captured = found.captured or found.func ~= func", "found.captured = false" },
 }
 
--- The same for what finds types that aren't written. The tests in SHAPE_TESTS notice these.
+-- The same for what finds types that aren't written, and for what decides that something needn't be looked at again. The
+-- tests in SHAPE_TESTS notice these.
 local SHAPE_MISTAKES = {
 	{ "what is used of a record doesn't matter", "solve.lua",
 		"if not part_fits(name, key, how) then\n\t\t\t\treturn false\n\t\t\tend\n\t\tend\n\t\tfor _, wanted",
@@ -132,14 +133,14 @@ local SHAPE_MISTAKES = {
 	{ "the first of several names in scope wins", "solve.lua",
 		"if #fitting == 1 then\n\t\t\treturn fitting[1]", "if #fitting >= 1 then\n\t\t\treturn fitting[1]" },
 	{ "names are only seen directly beside", "solve.lua",
-		"waiting[#waiting + 1] = other\n\t\t\t\t\t\tfor key", "\n\t\t\t\t\t\tfor key" },
+		"add_names(further.names)\n", "\n" },
 	{ "a record doesn't wait for what flows into it", "solve.lua",
-		"for _, from in ipairs(one.ins) do\n\t\t\t\t\t\t\tflows[one]", "for _, from in ipairs({}) do\n\t\t\t\t\t\t\tflows[one]" },
+		"for _, from in ipairs(one.ins) do\n\t\t\tflows_in(from)", "for _, from in ipairs({}) do\n\t\t\tflows_in(from)" },
 	{ "a field doesn't wait for its record", "solve.lua",
-		"if owner then\n\t\t\t\t\tfor _, one in ipairs(op.gives or {}) do", "if false then\n\t\t\t\t\tfor _, one in ipairs(op.gives or {}) do" },
-	{ "a place waits for what only says where it goes", "solve.lua", "blank[one] = true\n", "local _ = one\n" },
+		"for _, one in ipairs(op.gives or {}) do\n\t\t\twait_for_owner(one, owner)", "for _, one in ipairs({}) do\n\t\t\twait_for_owner(one, owner)" },
+	{ "a place waits for what only says where it goes", "solve.lua", "return see(one.blank).value == \"yes\"", "return false" },
 	{ "records in a circle are decided one by one", "solve.lua", "if from ~= one and edges[from] then", "if false then" },
-	{ "nothing waits", "solve.lua", "if not leaves[group] then", "if true then" },
+	{ "nothing waits", "solve.lua", "local function wait(item, other)\n", "local function wait(item, other)\n\t\tif true then return end\n" },
 	{ "what an operation waits for may be generic", "solve.lua", "and not blocked[shape] then", "then" },
 	{ "what belongs to a function around may be generic", "solve.lua",
 		"if not shape.kind and shape.level > solver.level then\n\t\t\t\t\t\tvisit(shape)",
@@ -147,7 +148,7 @@ local SHAPE_MISTAKES = {
 	{ "every use of a generic function has the same types", "solve.lua", "given[made] = new()",
 		"made.shared = made.shared or new() given[made] = made.shared" },
 	{ "what tests leave doesn't matter", "solve.lua", "if left and not step_fits(left, item) then", "if false then" },
-	{ "names beside a literal don't matter", "solve.lua", '(names_along(to, "ins"))', "{}" },
+	{ "names beside a literal don't matter", "solve.lua", 'append(facts.beside, along(to, "ins").names)', "local _ = to" },
 	{ "a type fits if nothing is said", "solve.lua", "not says_anything(facts)", "false" },
 	{ "importers change the types of a file", "solve.lua",
 		"elseif not a.is_exported and (b.is_exported or b.is_written and not a.is_written) then", "elseif false then" },
@@ -168,23 +169,45 @@ local SHAPE_MISTAKES = {
 		"flow(value(one), solver.result(solver.root(shape), index))", "value(one)" },
 
 	{ "a field of a class and what is assigned to it differ", "find.lua",
-		'return fields[made][key], "field"', 'return solver.new(), "field"' },
+		'return field, "field"\n', 'return solver.new(), "field"\n' },
+
+	{ "what a change concerns isn't looked at again", "solve.lua", "if not source.is_stale then", "if false then" },
+	{ "a group that leads to one that waits is ready", "groups.lua", "elseif is_ready then\n\t\t\treturn stop()\n", "" },
+	{ "a definition isn't told that what it read has changed", "learned.lua", "\t\t\tunit.is_current = false\n\t\tend\n\t\tcell",
+		"\t\tend\n\t\tcell" },
+	{ "what a definition says isn't said again", "learned.lua", "said.what(unpack(said, 1, said.count))", "" },
+	{ "a definition says what it said, whatever it reads", "learned.lua", "if is_same_again(one) then", "if true then" },
+	{ "a type is kept when a slot in it is raised", "solve.lua", "\t\t\tforget_types(slot)\n", "" },
+
+	{ "a file that has looked inside another stays whatever that is", "typecheck.lua",
+		"return not entry.has_looked or is_up_to_date(entry, found)", "return true" },
+	{ "a file always shows the same", "typecheck.lua",
+		"if not entry.shows and seal.same(before.file, entry.file) then", "if not entry.shows then" },
+	{ "a file is checked with old versions of others", "typecheck.lua",
+		"if not is_up_to_date(found[path], found) then", "if false then" },
+	{ "what others show doesn't matter", "typecheck.lua",
+		"(before.entry and before.entry.shows) ~= (one.entry and one.entry.shows)", "false" },
+	{ "whether a `require` is refused doesn't matter", "typecheck.lua", " or entry.refused_key ~= refused_key", "" },
+	{ "a file that comes later in a circle is there already", "typecheck.lua", "place[one.file] < place[path]", "true" },
+	{ "only the last version of a file is kept", "typecheck.lua", "local MOST_ENTRIES = 2", "local MOST_ENTRIES = 1" },
+	{ "where a file is found is only looked up once", "typecheck.lua", "before.check_names == check_names", "true" },
 }
 
 -- { test, first number, how many }, the quick ones first
 local SHAPE_TESTS = {
-	{ "types_test" }, { "rule_test", 1, 1500 }, { "removal_test", 10000, 150 }, { "order_test", 150, 120 },
-	{ "rule_test", 538489, 20 },
+	{ "types_test" }, { "growth_test" }, { "rule_test", 1, 1500 }, { "removal_test", 10000, 150 }, { "order_test", 150, 120 },
+	{ "rule_test", 538489, 20 }, { "edit_test", 1, 60 },
 }
 
 local GLOBALS = { assert = assert, error = error, getmetatable = getmetatable, ipairs = ipairs, next = next, pairs = pairs,
-	pcall = pcall, select = select, setmetatable = setmetatable, tonumber = tonumber, tostring = tostring, type = type,
+	pcall = pcall, rawequal = rawequal, rawget = rawget, rawset = rawset, select = select, setmetatable = setmetatable,
+	tonumber = tonumber, tostring = tostring, type = type,
 	unpack = unpack, math = math, string = string, table = table, bit = bit }
 
 -- The files that no mistake is put into, so that all copies of the translation share them.
-local SHARED = { annotations = require("annotations"), core = require("core"), syntax = require("syntax"),
-	unwritten = require("unwritten") }
+local SHARED = { annotations = require("annotations"), core = require("core"), syntax = require("syntax") }
 
+-- mistake: one of the lists above, or nothing for a copy without any
 local function broken(mistake)
 	local loaded, globals = {}, {}
 	for name, value in pairs(GLOBALS) do
@@ -196,7 +219,7 @@ local function broken(mistake)
 		end
 		if not loaded[name] then
 			local source = outside.read(outside.directory .. "/" .. name .. ".lua")
-			if mistake[2] == name .. ".lua" then
+			if mistake and mistake[2] == name .. ".lua" then
 				local from, to = source:find(mistake[3], 1, true)
 				assert(from and not source:find(mistake[3], to + 1, true), "not there exactly once: " .. mistake[1])
 				source = source:sub(1, from - 1) .. mistake[4] .. source:sub(to + 1)
@@ -218,7 +241,7 @@ local function noticed(run, right, count)
 	for number = 1, count do
 		local random = outside.random(number)
 		local sources, _, faults = programs(random)(0, true)
-		local outcome = run(sources, generics)
+		local outcome = run(sources)
 		if outcome.crash then
 			return number, "crash: " .. outcome.crash
 		elseif outcome.difference then
@@ -231,13 +254,13 @@ local function noticed(run, right, count)
 			local fault = faults[random(#faults)]
 			local from, to = sources[fault.name]:find(fault.marker, 1, true)
 			sources[fault.name] = sources[fault.name]:sub(1, from - 1) .. fault.text .. sources[fault.name]:sub(to + 1)
-			outcome = run(sources, generics)
+			outcome = run(sources)
 			if outcome.passed then
 				return number, "a fault passes: " .. fault.feature
 			elseif outcome.core then
 				return number, "the core refuses a fault: " .. outcome.core
 			end
-		elseif not outcome.passed and refusals < 20 and right(sources, generics).passed then
+		elseif not outcome.passed and refusals < 20 and right(sources).passed then
 			refusals = refusals + 1
 			if refusals == 20 then
 				return number, "refuses 20 right programs, such as: " .. outcome.text
@@ -265,6 +288,14 @@ end
 local count, only = tonumber(outside.arguments[1]), tonumber(outside.arguments[2])
 local right = both_with(outside)
 local tried, missed = 0, 0
+if not only or only == 0 then
+	local after, how = noticed(both_with(outside, broken()), right, count)
+	local test, printed = noticed_by_tests(broken())
+	if after or test then
+		missed = missed + 1
+	end
+	outside.print((after or test) and "FAIL  0 without a mistake: " .. short(how or printed) or "ok    0 without a mistake")
+end
 for number, mistake in ipairs(MISTAKES) do
 	if not only or only == number then
 		tried = tried + 1

@@ -17,6 +17,14 @@ split() {
 	done
 }
 
+# All kinds of edits, each in some file of lua/: a line for each of three out of ten parts of its files, by the seed.
+# Without linux.lua, as that requires nearly all others, which would be checked from scratch for each edit.
+split_lua() {
+	(cd "$root" && git ls-files "lua/*.lua") | awk -v seed="$seed" '
+		$0 != "lua/linux.lua" { files[NR % 10] = files[NR % 10] " " $0 }
+		END { for (part = seed; part < seed + 3; part++) print "tests/edit_test.lua " part " 1" files[part % 10] }'
+}
+
 {
 	echo "corpus"
 	split tests/removal_test.lua "$programs"
@@ -24,18 +32,23 @@ split() {
 	split tests/run_test.lua "$programs"
 	split tests/fault_test.lua "$((programs / 4))"
 	split tests/rule_test.lua "$((programs * 10))"
+	split tests/edit_test.lua "$programs"
+	split_lua
 	echo "tests/syntax_test.lua"
 	echo "tests/names_test.lua $root"
 	echo "tests/generated_test.lua $seed $count"
 	echo "tests/types_test.lua"
 	echo "tests/document_test.lua"
 	echo "tests/hostile_test.lua"
+	echo "tests/growth_test.lua"
 	echo "all"
-} | check=$check root=$root seed=$seed count=$count xargs -P "$(($(nproc) / 2))" -I{} sh -c '
+} | check=$check root=$root seed=$seed count=$count xargs -P "$((($(nproc) + 3) / 4))" -I{} sh -c '
 	set -- {}
 	if [ "$1" = corpus ]; then
 		printed=$(git -C "$root" ls-files -z "*.lua" | sed -z "s|^|$root/|" |
 			xargs -0 -x "$check/run" tests/corpus_test.lua "$seed" "$count" 2>&1)
+	elif [ "$1" = tests/edit_test.lua ] && [ $# -gt 3 ]; then
+		printed=$(cd "$root" && git ls-files -z "*.lua" | "$check/run" "$@" 2>&1)
 	elif [ "$1" = all ]; then
 		printed=$("$check/all" 2>&1)
 	else

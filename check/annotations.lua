@@ -2,13 +2,12 @@
 --
 -- annotations(file, report) -> reader. file: { path, chunk, declarations, requires = { [Call] = file }, tables }, where
 -- `tables` = { [Id] = table } are the definition tables and classes that locals.lua found, each with its `type`; it
--- can be set after the call. A file that is required has a `reader` itself. report(node, message)
+-- can be set after the call. Of a file that is required only `named` is read, see seal.lua. report(node, message)
 --   reader.unfold(statement) -> facts: what a call in an annotation says, a list of
 --     { op = "is", target = node, type = written } and { op = "extends", from = written, to = written }
 --   reader.read(written) -> the type of core.lua that it means, or nothing after an error, which is reported once. A
 --     record and its parts have `at`, { file, from, to }: where they are declared
 --   reader.declared: the types that the file declares, { name, target = Name, type? }[], after read_declared()
---   reader.find(name) -> a type of the file by its name, or nothing and why there is none
 -- written: { node, given?, inside? }: an expression, what the parameters around it stand for, { [Id] = written }, and
 --   the shorthands and names that it is a part of, { [Id] = true }.
 local core = require("core")
@@ -20,6 +19,19 @@ local DEEPEST, DEEPEST_SHORTHANDS = 400, 80
 
 local constructors = { Optional = 1, Map = 2, List = 1, Function = 2, Method = 2, OneOf = true, Distinct = 1 }
 local plain = { Number = core.number, String = core.string, Boolean = core.boolean }
+
+-- The type that another file declares with that name, or nothing and why.
+local function find_in(file, name)
+	local found
+	for _, one in ipairs(file.named or {}) do
+		if one.name == name and found then
+			return nil, "that file has several types named '" .. name .. "'"
+		elseif one.name == name then
+			found = one.type
+		end
+	end
+	return found, "that file has no type '" .. name .. "'"
+end
 
 local function annotations(file, report)
 	local declarations = file.declarations
@@ -420,7 +432,7 @@ local function annotations(file, report)
 		elseif node.type == "Index" and node.key.type == "String" then
 			local module = module_of(node.object)
 			if module then
-				local found, why = module.reader.find(node.key.value)
+				local found, why = find_in(module, node.key.value)
 				return found or wrong(node, why)
 			end
 		elseif node.type == "Table" then
@@ -442,32 +454,6 @@ local function annotations(file, report)
 			read_declared(entry, entry.target)
 		end
 		check_tags()
-	end
-
-	function reader.find(name)
-		local found
-		local function add(candidate)
-			if found then
-				return false
-			end
-			found = candidate
-			return true
-		end
-		local unique = true
-		for _, entry in ipairs(reader.declared) do
-			if entry.name == name then
-				unique = add(read_declared(entry, entry.target)) and unique
-			end
-		end
-		for id, made in pairs(file.tables) do
-			if id.name == name then
-				unique = add(made.type) and unique
-			end
-		end
-		if not unique then
-			return nil, "that file has several types named '" .. name .. "'"
-		end
-		return found, "that file has no type '" .. name .. "'"
 	end
 
 	return reader

@@ -2,7 +2,7 @@
 --
 -- both(outside, typecheck?) -> run. typecheck: to use instead of typecheck.lua, as is outside.typecheck, by which
 --   mistakes_test.lua gives other tests a broken one
--- run(sources, find?) -> outcome. sources: { [name] = source }, with "main"; they require each other by name
+-- run(sources) -> outcome. sources: { [name] = source }, with "main"; they require each other by name
 --   passed; errors: those of typecheck.lua; text: the first of them as "line: message"
 --   difference: how LuaJIT and the interpreter disagree. crash: LuaJIT used a value as the wrong kind
 --   failed: the error that both ended with. skipped: why nothing was compared
@@ -114,7 +114,7 @@ return function(outside, typecheck)
 		side.globals.attempt, side.globals.weak_map = true, true
 	end
 
-	return function(sources, find)
+	return function(sources)
 		local paths = {}
 		for name in pairs(sources) do
 			paths[#paths + 1] = name .. ".lua"
@@ -124,7 +124,7 @@ return function(outside, typecheck)
 			module_roots = { { "", "" } }, outside = {} }, inside, paths)
 		local check = typecheck(check_names, function(path)
 			return sources[path:sub(1, -5)]
-		end, find)
+		end)
 		local ran, program, errors = pcall(check, "main.lua")
 		if not ran then
 			return { passed = false, broken = tostring(program), errors = {}, text = "the checker failed: " .. tostring(program) }

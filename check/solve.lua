@@ -8,8 +8,9 @@
 --     ins, outs: unknowns that flow into it, and that it flows into; in_at, out_at: the nodes where they do, or false
 --     uses: { [key] = "field" | "method" }; used_at: { [key] = node }, the first of each
 --     key_of, value_of: the node of the Map whose keys or values it is
---     said_by: what said its name, "ins", "outs", "beside" or "uses", if that is known
+--     said_by: what said its name, "ins", "outs", "beside" or "uses", if that is known: see solver.said_by
 --     narrowed: { unknown, keep }[]: what tests left of it. silent: an error elsewhere is why nothing is known
+--     origin: what another file gave, of which this is a copy
 --     label: what it is called in messages. class: the name of the class, if it is a field of one. near: where to look
 --     if there is no place. is_nil: it is always `nil`. is_written: its name is part of a written type
 --   shape = { kind?, level, ... }. kind: "Number", "String", "Boolean", "Record", "Map" with `key` and `value`,
@@ -20,16 +21,24 @@
 --     any_number: after an error, it isn't known how many results it has
 --     counted_by: the function in the program that said `nparams`
 --     is_defined: a function that is called by its name is among those of this shape
---     widest: the node that gave it as many parameters as it has
---   slot = { optional, fixed, file, why? }: whether a parameter or a result may be missing. The translation finds that
---     out, and why
+--     widest: the node that gave it as many parameters as it has. Both, and `place`, are for messages: see solver.node_of
+--   slot = { optional, fixed, owner, why? }: whether a parameter or a result may be missing. The translation finds that
+--     out, and why. owner: the solver of its file
 -- Of two that are found to be the same, one gets `same`, which leads to the other.
+-- What is undecided waits for other undecided things, and each round decides what waits for nothing else. What says so
+-- is a source: an unknown, an operation, or a function in the program. It keeps in `watched` of all it looks at that it
+-- does, and whoever changes something calls touch(). So a round only looks at the sources that a change concerns.
+--
+-- Each file has a solver of its own, and what it finds doesn't change once it is done. It gives others a copy of what
+-- they can use, solver.give, and each of them makes its own of that, solver.import, so whatever happens there stays
+-- there. Slots are shared, but only the solver of their file changes them.
 --
 -- solver.place: the node whose code is gone through, where messages go if there is no better place.
 --
 -- Operations wait until what they are done to is known. An error in the program isn't noticed here: what doesn't go
 -- together is left alone, as the translation says what is wrong.
 local core = require("core")
+local groups = require("groups")
 
 local ipairs, pairs, type = ipairs, pairs, type
 
@@ -41,29 +50,54 @@ local LARGEST, DEEPEST = 10000, 200
 --   failed, the type for what has none after an error; converts(a, b), whether a type goes where the other is wanted;
 --   part(named, key) -> unknown, how, or nothing;
 --   in_scope() -> types, those of the file; class_fields(key) -> unknowns; string_method(op), a call of a method of a
---   String; report(node, message, more?): see translate.lua; file(): the one that is looked at; code(node): what an
---   expression is called
+--   String; report(node, message, more?): see translate.lua; code(node): what an expression is called; own_file: the
+--   file; file_of(node): the file of a node that is a reason in another one
 return function(context)
 	local solver = {}
 	local FAILED = context.failed
 	-- The type for what nothing is known about, where any will do.
 	solver.any, solver.any_text = { kind = "Boolean", is_any = true }, { kind = "String", is_any = true }
-	solver.version, solver.level = 0, 0
+	solver.level = 0
 
-	-- [node]: the file of each node that is kept as a reason
-	solver.file_of = {}
+	-- [node]: whether it is kept as a reason
+	local reasons = {}
+	function solver.keep_reason(node)
+		if node then
+			reasons[node] = true
+		end
+		return node
+	end
+
+	-- The file of a node that is kept as a reason, here or in what this file uses.
+	function solver.file_of(node)
+		return reasons[node] and context.own_file or context.file_of(node)
+	end
 
 	-- The node whose code is gone through, to be kept as a reason.
 	local function this_place()
-		local place = solver.place
-		if place then
-			solver.file_of[place] = context.file()
-		end
-		return place
+		return solver.keep_reason(solver.place)
 	end
 
 	-- later: operations on a type that isn't known in full yet. functions: the shapes made for this file
+	-- pending, places: all operations that had to wait, and all unknowns
 	local queue, pending, places, later, functions = {}, {}, {}, {}, {}
+	-- counted: shapes with bodies. stale: sources to look at again
+	local counted, stale = {}, {}
+
+	-- Has to be called for whatever changes in an unknown, a shape or an operation that a source looks at: `same`, `name`,
+	-- `is_nil`, `ins`, `outs`, `uses`, `literals`, `narrowed`; `kind`, `is_table`, `has_uses`, `nresults`, `bodies` and
+	-- the parts of a shape; `done`; `silent` of an unknown and of a shape.
+	local function touch(item)
+		local watched = item.watched
+		if watched then
+			item.watched = nil
+			for source in pairs(watched) do
+				if not source.is_stale then
+					source.is_stale, stale[#stale + 1] = true, source
+				end
+			end
+		end
+	end
 
 	local function root(one)
 		local found = one
@@ -101,15 +135,32 @@ return function(context)
 		return made
 	end
 
+	local source  -- the one that is looking
+	local function see(item)
+		item.watched = item.watched or {}
+		item.watched[source] = true
+		return item
+	end
+
 	-- Unknowns and shapes -----------------------------------------------------------------------------------------
 
+	-- In the order in which they are made, which is that of the code.
+	local made_so_far = 0
+	local function new_id()
+		made_so_far = made_so_far + 1
+		return made_so_far
+	end
+	local function by_id(a, b)
+		return a.id < b.id
+	end
+
 	local function new_shape(kind)
-		return { kind = kind, level = solver.level, waiting = {}, members = {} }
+		return { id = new_id(), kind = kind, level = solver.level, waiting = {}, members = {} }
 	end
 
 	function solver.new(place, label, shape)
-		local made = { shape = shape or new_shape(), ins = {}, outs = {}, in_at = {}, out_at = {}, ops = {}, place = place,
-			near = solver.place, label = label }
+		local made = { id = new_id(), shape = shape or new_shape(), ins = {}, outs = {}, in_at = {}, out_at = {}, ops = {},
+			place = place, near = solver.place, label = label }
 		local members = root(made.shape).members
 		if members then
 			members[#members + 1] = made
@@ -125,6 +176,7 @@ return function(context)
 	solver.shape = shape_of
 
 	local function set_kind(shape, kind)
+		touch(shape)
 		shape.kind, shape.members = kind, nil
 		wake(shape.waiting)
 		shape.waiting = {}
@@ -139,7 +191,7 @@ return function(context)
 		return {}
 	end
 
-	-- Calls visit(unknown) for one and all that its type is made of.
+	-- Calls visit(unknown) for one and all that its type is made of. visit sees each before its parts are looked at.
 	local function each_part(one, visit)
 		local seen, waiting = {}, { one }
 		while #waiting > 0 do
@@ -162,11 +214,12 @@ return function(context)
 	end
 
 	local function new_slot(optional, fixed)
-		return { optional = optional or false, fixed = fixed or false, file = context.file() }
+		return { optional = optional or false, fixed = fixed or false, owner = solver }
 	end
 
 	local function param(shape, index)
 		if index > #shape.params then
+			touch(shape)
 			shape.widest = this_place()
 		end
 		for place = #shape.params + 1, index do
@@ -177,6 +230,9 @@ return function(context)
 		return shape.params[index]
 	end
 	local function result(shape, index)
+		if index > #shape.results then
+			touch(shape)
+		end
 		for place = #shape.results + 1, index do
 			shape.results[place], shape.result_slots[place] = new(), new_slot()
 			shape_of(shape.results[place]).level, shape_of(shape.results[place]).silent = shape.level, shape.silent
@@ -185,15 +241,20 @@ return function(context)
 	end
 	solver.param, solver.result = param, result
 
+	-- Whether a slot is one of this file. Those of others don't change.
+	local function is_own(slot)
+		return rawget(slot, "owner") == solver
+	end
+
 	local function join_slots(a, b)
 		a, b = root(a), root(b)
 		-- What another file gives doesn't change by how it is used, nor by being used in one place with what a third gives.
-		if a == b or a.file ~= b.file and a.file ~= context.file() and b.file ~= context.file() then
+		if a == b or not is_own(a) and not is_own(b) then
 			return
-		elseif b.file.order < a.file.order or b.file == a.file and b.fixed and not a.fixed then
+		elseif not is_own(b) or is_own(a) and b.fixed and not a.fixed then
 			a, b = b, a
 		end
-		if not a.fixed and a.file == b.file then
+		if not a.fixed and is_own(a) then
 			a.optional, a.why = a.optional or b.optional, a.why or b.why
 		end
 		b.same = a
@@ -255,6 +316,8 @@ return function(context)
 				end
 			end
 		end
+		touch(a)
+		touch(b)
 		b.same = a
 		-- If one of them is known, an error is no reason any more why the other isn't.
 		local is_open = not a.kind or a.kind == "Function" and not a.bodies and not a.nresults
@@ -317,6 +380,7 @@ return function(context)
 
 	local function set_name(one, name)
 		one = root(one)
+		touch(one)
 		one.name = name
 		local shape = shape_of(one)
 		if not shape.kind then
@@ -329,12 +393,17 @@ return function(context)
 
 	local function add_use(one, key, how, place)
 		if not one.uses then
+			touch(one)
 			one.uses, one.used_at = {}, {}
 		end
 		if not one.uses[key] then
 			one.uses[key], one.used_at[key] = how, place
 		end
-		shape_of(one).has_uses = true
+		local shape = shape_of(one)
+		if not shape.has_uses then
+			touch(shape)
+			shape.has_uses = true
+		end
 	end
 
 	function equal(a, b)
@@ -360,6 +429,8 @@ return function(context)
 			or b.name and not a.name and (kind == nil or kind == "Record") then
 			a, b = b, a
 		end
+		touch(a)
+		touch(b)
 		b.same = a
 		append(a.ins, b.ins)
 		append(a.outs, b.outs)
@@ -368,7 +439,7 @@ return function(context)
 		for key, how in pairs(b.uses or {}) do
 			add_use(a, key, how, b.used_at[key])
 		end
-		a.said_by = a.said_by or b.said_by
+		a.said_by, a.origin = a.said_by or b.said_by, a.origin or b.origin
 		a.literals = a.literals and b.literals and append(a.literals, b.literals) or a.literals or b.literals
 		a.narrowed = a.narrowed and b.narrowed and append(a.narrowed, b.narrowed) or a.narrowed or b.narrowed
 		if not a.label then
@@ -398,6 +469,8 @@ return function(context)
 		end
 		local kind = shape_of(from).kind
 		if (kind == nil or kind == "Record") and not (from.name and to.name) then
+			touch(from)
+			touch(to)
 			from.outs[#from.outs + 1], to.ins[#to.ins + 1] = to, from
 			local place = this_place() or false
 			from.out_at[#from.outs], to.in_at[#to.ins] = place, place
@@ -469,6 +542,93 @@ return function(context)
 		return new()
 	end
 
+	local SHAPE_FIELDS = { "kind", "silent", "is_written", "is_exported", "parameter", "is_any", "is_table", "nparams",
+		"nresults", "is_defined", "any_number", "endless", "want" }
+	local FIELDS = { "label", "name", "class", "silent", "is_nil", "is_written", "is_constant", "is_param" }
+
+	local function copy_fields(from, to, names)
+		for _, name in ipairs(names) do
+			to[name] = from[name]
+		end
+		return to
+	end
+
+	-- A copy of an unknown, or the same if there is one already. copies: { [unknown or shape] = its copy }
+	-- new_copy(one, shape?), new_copy_of_shape(shape): make one, without the parts
+	local function copy_one(one, copies, new_copy, new_copy_of_shape)
+		one = root(one)
+		if copies[one] then
+			return copies[one]
+		end
+		local theirs = shape_of(one)
+		local shape = copies[theirs]
+		local is_new = not shape
+		if is_new then
+			shape = copy_fields(theirs, new_copy_of_shape(theirs), SHAPE_FIELDS)
+			copies[theirs] = shape
+		end
+		local made = copy_fields(one, new_copy(one, shape), FIELDS)
+		copies[one] = made
+		local function copy_part(part)
+			return copy_one(part, copies, new_copy, new_copy_of_shape)
+		end
+		if is_new and theirs.kind == "Map" then
+			shape.key, shape.value = copy_part(theirs.key), copy_part(theirs.value)
+		elseif is_new and theirs.kind == "Function" then
+			shape.params, shape.results = {}, {}
+			shape.param_slots, shape.result_slots = append({}, theirs.param_slots), append({}, theirs.result_slots)
+			for _, list in ipairs({ "params", "results" }) do
+				for index, part in ipairs(theirs[list]) do
+					shape[list][index] = copy_part(part)
+				end
+			end
+		end
+		return made
+	end
+
+	-- What other files get of an unknown of this one: all that it is, without what it is made of. The rest is only for
+	-- messages. original: the unknown.
+	local given = {}
+	function solver.give(one)
+		return copy_one(one, given, function(original, shape)
+			return { shape = shape, original = original, said_by = original.said_by }
+		end, function(shape)
+			return { counted_by = shape.counted_by, widest = shape.widest, place = shape.place,
+				is_counted = shape.counted_by ~= nil, is_widened = shape.widest ~= nil, has_place = shape.place ~= nil }
+		end)
+	end
+
+	-- A node that belongs to another file, which nobody has asked for yet. behind: what the file gave
+	local function hidden_node(behind, field)
+		return { behind = behind, field = field }
+	end
+
+	-- The node that `counted_by`, `widest` or `place` of a shape is.
+	function solver.node_of(kept)
+		return kept and kept.behind and kept.behind[kept.field] or kept
+	end
+
+	-- An unknown that another file gave, for use in this one.
+	local imported = {}
+	function solver.import(one)
+		return copy_one(one, imported, function(theirs, shape)
+			local made = new(nil, nil, shape)
+			made.origin, made.said_by = theirs, theirs
+			return made
+		end, function(theirs)
+			return { id = new_id(), level = 0, waiting = {}, members = not theirs.kind and {} or nil,
+				counted_by = theirs.is_counted and hidden_node(theirs, "counted_by") or nil,
+				widest = theirs.is_widened and hidden_node(theirs, "widest") or nil,
+				place = theirs.has_place and hidden_node(theirs, "place") or nil }
+		end)
+	end
+
+	-- What said the name of an unknown. That of an imported one is asked for when it is needed.
+	function solver.said_by(one)
+		local by = root(one).said_by
+		return type(by) == "table" and by.said_by or type(by) ~= "table" and by or nil
+	end
+
 	-- Makes something a Map or a Function, if it can be one. Returns its shape, or nothing.
 	-- place?: the node of it
 	function solver.as_map(one, place)
@@ -494,7 +654,7 @@ return function(context)
 
 	-- op = { run, owner? or func?, gives? or takes?, targets?, soft? }. run(op): whether it is done. owner: the unknown it
 	-- is done to; func: the shape whose number of results it needs. gives, takes, targets(): unknowns that it will tell
-	-- something about.
+	-- something about. targets also returns the shape that they are parts of, if that can still get more.
 	-- soft: it doesn't keep its owner from becoming a type parameter
 	local function attempt(op)
 		op.queued = false
@@ -507,6 +667,7 @@ return function(context)
 			later[#later + 1] = op
 			return
 		elseif done then
+			touch(op)
 			op.done = true
 			return
 		end
@@ -538,6 +699,7 @@ return function(context)
 	local function make_table(one)
 		local shape = shape_of(one)
 		if not shape.kind and not shape.is_table then
+			touch(shape)
 			shape.is_table = true
 			local waiting = shape.waiting
 			shape.waiting = {}
@@ -568,6 +730,8 @@ return function(context)
 			each_part(one, function(part)
 				local shape = shape_of(part)
 				if not shape.is_written and not part.is_constant then
+					touch(part)
+					touch(shape)
 					part.silent = true
 					shape.silent = shape.silent or shape.kind == nil or shape.kind == "Function" and not shape.bodies
 				end
@@ -587,6 +751,7 @@ return function(context)
 		if owner.name == FAILED or owner.is_nil or is_silent(owner) and not owner.name then
 			if owner.is_nil and not shape_of(other).kind then
 				-- This never runs, which is no error, so what else this goes to still has to get a type.
+				touch(root(other))
 				root(other).is_nil = true
 				local waiting = shape_of(other).waiting
 				shape_of(other).waiting = {}
@@ -651,7 +816,7 @@ return function(context)
 			equal(one, result(now_inner, index))
 			join_slots(now_whole.result_slots[index], now_inner.result_slots[index])
 		end, function()
-			return root(inner).results
+			return root(inner).results, root(inner)
 		end, node)
 	end
 
@@ -681,6 +846,7 @@ return function(context)
 	function solver.narrow(from, to, keep)
 		join_shapes(root(from).shape, root(to).shape)
 		from = root(from)
+		touch(from)
 		from.narrowed = from.narrowed or {}
 		from.narrowed[#from.narrowed + 1] = { to, keep }
 		add({ owner = from, gives = { to }, run = function(op)
@@ -744,6 +910,7 @@ return function(context)
 	-- items: { key?, value, node, tag? }[], constant keys only. tag: the value, if it is a string literal
 	function solver.literal(one, items, node)
 		one = root(one)
+		touch(one)
 		one.literals = one.literals or {}
 		one.literals[#one.literals + 1] = items
 		make_table(one)
@@ -782,6 +949,7 @@ return function(context)
 	function solver.set_count(shape, count)
 		shape = root(shape)
 		if not shape.nresults then
+			touch(shape)
 			shape.nresults = count
 			local waiting = shape.waiting
 			shape.waiting = {}
@@ -793,6 +961,7 @@ return function(context)
 	function solver.write_count(shape, count)
 		solver.set_count(shape, count)
 		shape = root(shape)
+		touch(shape)
 		shape.nresults, shape.is_written = count, true
 	end
 
@@ -819,7 +988,9 @@ return function(context)
 	-- elsewhere can still say how many there are
 	function solver.count(shape, body, waits)
 		shape = root(shape)
+		touch(shape)
 		shape.bodies = append(shape.bodies or {}, { body })
+		counted[#counted + 1] = shape
 		local function try()
 			local whole = root(shape)
 			local count, final = count_returns(whole, known_count)
@@ -884,6 +1055,7 @@ return function(context)
 						free = free and (other.done or other.soft)
 					end
 					if free then
+						touch(op)
 						op.done, again = true, true
 						flow(op.owner, op.to)
 					end
@@ -1043,32 +1215,101 @@ return function(context)
 		return true
 	end
 
-	-- The names that are known where a value comes from, or where it goes to. on_the_way?: gets the uses of what has no
-	-- name yet
-	local function names_along(one, side, on_the_way)
-		local names, seen, waiting, failed = {}, { [one] = true }, { one }, false
-		while #waiting > 0 do
-			for _, other in ipairs(root(table.remove(waiting))[side]) do
-				other = root(other)
-				if not seen[other] then
-					seen[other] = true
-					if other.name == FAILED or is_silent(other) and not other.name then
-						failed = true
-					elseif other.name then
-						if not seen[other.name] then
-							seen[other.name] = true
-							names[#names + 1] = other.name
-						end
-					else
-						waiting[#waiting + 1] = other
-						for key, how in pairs(on_the_way and other.uses or {}) do
-							on_the_way[key] = on_the_way[key] or how
-						end
+	local NONE = {}
+
+	-- What some unknowns that lead to each other have on a side, from what each of them leads to there: a source, as
+	-- `along` returns it.
+	local function sum_up(group, side)
+		local field, made, is_member = "along_" .. side, { names = NONE, uses = NONE, failed = false }, {}
+		-- Most lead to one other, and then have the same tables as that.
+		local own_names, own_uses = nil, nil
+		local function add_names(more)
+			if #more == 0 or made.names == more then
+				return
+			elseif #made.names == 0 then
+				made.names = more
+				return
+			elseif not own_names then
+				own_names, made.names = {}, append({}, made.names)
+				for _, name in ipairs(made.names) do
+					own_names[name] = true
+				end
+			end
+			for _, name in ipairs(more) do
+				if not own_names[name] then
+					own_names[name], made.names[#made.names + 1] = true, name
+				end
+			end
+		end
+		local function add_uses(more)
+			if next(more) == nil or made.uses == more then
+				return
+			elseif next(made.uses) == nil then
+				made.uses = more
+				return
+			elseif not own_uses then
+				own_uses, made.uses = true, copy(made.uses)
+			end
+			for key, how in pairs(more) do
+				made.uses[key] = made.uses[key] or how
+			end
+		end
+		for _, one in ipairs(group) do
+			is_member[one] = true
+		end
+		local outer = source
+		source = made
+		for _, one in ipairs(group) do
+			for _, other in ipairs(see(one)[side]) do
+				other = see(root(other))
+				if other.name == FAILED or not other.name and (other.silent or see(shape_of(other)).silent) then
+					made.failed = true
+				elseif other.name then
+					add_names({ other.name })
+				else
+					add_uses(other.uses or NONE)
+					if not is_member[other] then
+						local further = see(other[field])
+						add_names(further.names)
+						add_uses(further.uses)
+						made.failed = made.failed or further.failed
 					end
 				end
 			end
 		end
-		return names, failed
+		source = outer
+		for _, one in ipairs(group) do
+			one[field] = made
+		end
+	end
+
+	-- What is known on a side, "ins" or "outs", up to the next names: { names, uses, failed }. uses:
+	-- of what has no name yet. failed: whether an error elsewhere may be why something isn't known. Each unknown keeps
+	-- its own, as long as nothing on that side changes: so a long chain isn't walked for each that is decided in it.
+	local function along(one, side)
+		local field = "along_" .. side
+		local function is_known(other)
+			return other[field] and not other[field].is_stale
+		end
+		if is_known(one) then
+			return one[field]
+		end
+		local list, leads_to = { one }, { [one] = {} }
+		for step in function() return table.remove(list) end do
+			for _, other in ipairs(step[side]) do
+				other = root(other)
+				if other ~= step and not other.name and not is_silent(other) and not is_known(other) then
+					table.insert(leads_to[step], other)
+					if not leads_to[other] then
+						leads_to[other], list[#list + 1] = {}, other
+					end
+				end
+			end
+		end
+		for _, group in ipairs(groups.all({ one }, leads_to)) do
+			sum_up(group, side)
+		end
+		return one[field]
 	end
 
 	local converts = context.converts
@@ -1092,24 +1333,28 @@ return function(context)
 	--   beside: for a literal, the names of what else flows to the same places: that of x in `x or {}`
 	--   narrowed: { one, keep, goes_to, uses, narrowed }[]. failed: an error elsewhere may be why something isn't known
 	local function facts_of(one)
-		local comes_from, failed = names_along(one, "ins")
-		local uses = copy(one.uses or {})
-		local goes_to, failed_after = names_along(one, "outs", uses)
-		local facts = { one = one, comes_from = comes_from, goes_to = goes_to, uses = uses, failed = failed or failed_after,
-			beside = {} }
+		local function uses_from(first)
+			local uses = copy(along(first, "outs").uses)
+			for key, how in pairs(first.uses or {}) do
+				uses[key] = how
+			end
+			return uses
+		end
+		local before, after = along(one, "ins"), along(one, "outs")
+		local facts = { one = one, comes_from = before.names, goes_to = after.names, uses = uses_from(one),
+			failed = before.failed or after.failed, beside = {} }
 		for _, to in ipairs(one.literals and one.outs or {}) do
 			to = root(to)
 			if not to.name then
-				append(facts.beside, (names_along(to, "ins")))
+				append(facts.beside, along(to, "ins").names)
 			end
 		end
 		local function add_narrowed(step)
 			step.narrowed = {}
 			for index, item in ipairs(step.one.narrowed or {}) do
 				local left = root(item[1])
-				local left_uses = copy(left.uses or {})
-				step.narrowed[index] = { one = left, keep = item[2], goes_to = names_along(left, "outs", left_uses),
-					uses = left_uses, narrowed = {} }
+				step.narrowed[index] = { one = left, keep = item[2], goes_to = along(left, "outs").names,
+					uses = uses_from(left), narrowed = {} }
 				if left ~= step.one then
 					add_narrowed(step.narrowed[index])
 				end
@@ -1223,10 +1468,17 @@ return function(context)
 
 	-- What waits for what -----------------------------------------------------------------------------------------
 
+	-- source = { unknown?, op?, shape?, blank?, waits, there, watched }, or what `along` returns. waits, there: what
+	-- `graph` has because of it, as a list of an item and what it waits for, one after the other, and a list of items.
+	-- blank: a record, see find_blank
+	local graph = groups.graph()
+	-- [record]: { count, watched }: how many waits it has because of something else than where it goes
+	local reasons_to_wait = {}
+
 	-- The undecided thing that an unknown belongs to: itself, if it is a record; its shape, if that may still be a Map.
 	local function undecided(one)
-		one = root(one)
-		local shape = shape_of(one)
+		one = see(root(one))
+		local shape = see(shape_of(one))
 		if one.name or one.is_nil then
 			return nil
 		elseif shape.kind == "Record" then
@@ -1239,189 +1491,266 @@ return function(context)
 		return nil
 	end
 
-	-- The records about which nothing is said but where they go: nothing else goes into them. They wait for that place,
-	-- and it doesn't for them. waits: without what is waited for because it goes somewhere
-	local function find_blank(records, waits)
-		local blank, left, ready = {}, {}, {}
-		for _, one in ipairs(records) do
-			if #one.outs > 0 and not (one.uses or one.literals or one.narrowed or next(waits[one])) then
-				left[one] = 0
-				for _, from in ipairs(one.ins) do
-					left[one] = left[one] + (root(from) ~= one and 1 or 0)
-				end
-				ready[#ready + 1] = left[one] == 0 and one or nil
-			end
+	local function there(item)
+		if item then
+			source.there[#source.there + 1] = item
+			graph.add(item)
 		end
-		while #ready > 0 do
-			local one = table.remove(ready)
-			blank[one] = true
-			for _, to in ipairs(one.outs) do
-				to = root(to)
-				if to ~= one and left[to] then
-					left[to] = left[to] - 1
-					ready[#ready + 1] = left[to] == 0 and to or nil
-				end
-			end
-		end
-		return blank
+		return item
 	end
 
-	local function find_waits()
-		local list, waits = {}, {}
-		local function vertex(found)
-			if found and not waits[found] then
-				waits[found] = {}
-				list[#list + 1] = found
-			end
-			return found
-		end
-		local function wait(one, owner)
-			owner = vertex(owner)
-			if owner then
-				each_part(one, function(part)
-					local found = vertex(undecided(part))
-					if found and found ~= owner then
-						waits[found][owner] = true
-					end
-				end)
-			end
-		end
-		-- records: those that aren't decided. flows: { [record] = what goes into it, or beside it if it is a literal }
-		local kept, records, flows = {}, {}, {}
-		for _, one in ipairs(places) do
-			if not one.same and not one.name then
-				local shape = shape_of(one)
-				if shape.kind == nil or shape.kind == "Record" or shape.kind == "Function" and not shape.nresults then
-					kept[#kept + 1] = one
-					local found = vertex(undecided(one))
-					if found == one then
-						records[#records + 1], flows[one] = one, {}
-						for _, from in ipairs(one.ins) do
-							flows[one][#flows[one] + 1] = vertex(undecided(from))
-						end
-						for _, to in ipairs(one.literals and one.outs or {}) do
-							to = root(to)
-							for _, from in ipairs(to.name and {} or to.ins) do
-								flows[one][#flows[one] + 1] = root(from) ~= to and vertex(undecided(from)) or nil
-							end
-						end
-					end
-				end
-			end
-		end
-		places = kept
-		kept = {}
-		for _, op in ipairs(pending) do
-			if not op.done then
-				kept[#kept + 1] = op
-				local owner = op.owner and undecided(op.owner)
-					or op.func and not root(op.func).nresults and root(op.func) or nil
-				if owner then
-					for _, one in ipairs(op.gives or {}) do
-						wait(one, owner)
-					end
-					for _, one in ipairs(op.takes or {}) do
-						wait(one, owner)
-					end
-					for _, one in ipairs(op.targets and op.targets() or {}) do
-						wait(one, owner)
-					end
-					if op.copy and not root(op.copy).nresults and root(op.copy) ~= owner then
-						waits[vertex(root(op.copy))][vertex(owner)] = true
-					end
-					for _, field in ipairs(op.key and op.takes and context.class_fields(op.key) or {}) do
-						wait(field, owner)
-					end
-				end
-			end
-		end
-		pending = kept
-		for index = 1, #list do
-			local shape = list[index]
-			for _, body in ipairs(shape.bodies or {}) do
-				for _, one in ipairs(body.returns) do
-					local other = one.func and root(one.func)
-					if other and not other.nresults and other ~= shape then
-						waits[shape][vertex(other)] = true
-					end
-				end
-			end
-		end
-		local blank = find_blank(records, waits)
-		for _, one in ipairs(records) do
-			for _, other in ipairs(flows[one]) do
-				if other ~= one and not blank[other] then
-					waits[one][other] = true
-				end
-			end
-			for _, to in ipairs(blank[one] and one.outs or {}) do
-				local other = undecided(to)
-				if other and other ~= one then
-					waits[one][vertex(other)] = true
-				end
-			end
-		end
-		return list, waits
+	local function wait(item, other)
+		source.waits[#source.waits + 1] = there(item)
+		source.waits[#source.waits + 1] = there(other)
+		graph.wait(item, other)
 	end
 
-	-- The groups in which each leads to each other: Tarjan's algorithm, without recursion, as chains can be long.
-	-- waits: { [item] = { [item] = true } }. Returns also { [item] = its group }
-	local function components(list, waits)
-		local number, low, on_stack, stack, count, groups = {}, {}, {}, {}, 0, {}
-		local group_of = {}
-		for _, first in ipairs(list) do
-			if not number[first] then
-				local path = { { first } }
-				count = count + 1
-				number[first], low[first], stack[#stack + 1], on_stack[first] = count, count, first, true
-				while #path > 0 do
-					local step = path[#path]
-					local one = step[1]
-					local other = next(waits[one], step[2])
-					step[2] = other
-					if other == nil then
-						path[#path] = nil
-						if low[one] == number[one] then
-							local group = {}
-							repeat
-								local member = table.remove(stack)
-								on_stack[member], group_of[member] = nil, group
-								group[#group + 1] = member
-							until member == one
-							groups[#groups + 1] = group
-						end
-						if #path > 0 then
-							local before = path[#path][1]
-							low[before] = math.min(low[before], low[one])
-						end
-					elseif not number[other] then
-						count = count + 1
-						number[other], low[other], stack[#stack + 1], on_stack[other] = count, count, other, true
-						path[#path + 1] = { other }
-					elseif on_stack[other] then
-						low[one] = math.min(low[one], number[other])
-					end
+	local function count_reason(item, by)
+		local reason = reasons_to_wait[item] or { count = 0 }
+		reasons_to_wait[item] = reason
+		reason.count = reason.count + by
+		if reason.count == 0 or reason.count == by then
+			touch(reason)
+		end
+	end
+
+	-- All that `one` consists of waits for owner.
+	local function wait_for_owner(one, owner)
+		there(owner)
+		each_part(one, function(part)
+			local found = there(undecided(part))
+			if found and found ~= owner then
+				wait(found, owner)
+			end
+		end)
+	end
+
+	-- Whether an operation can still say something. Then what it will say something about waits for its owner.
+	local function look_at_op(op)
+		see(op)
+		if op.done then
+			return
+		end
+		local func = op.func and see(root(op.func))
+		local owner = op.owner and undecided(op.owner) or func and not func.nresults and func or nil
+		if not owner then
+			return
+		end
+		for _, one in ipairs(op.gives or {}) do
+			wait_for_owner(one, owner)
+		end
+		for _, one in ipairs(op.takes or {}) do
+			wait_for_owner(one, owner)
+		end
+		if op.targets then
+			local list, whole = op.targets()
+			if whole then
+				see(whole)
+			end
+			for _, one in ipairs(list) do
+				wait_for_owner(one, owner)
+			end
+		end
+		local made = op.copy and see(root(op.copy))
+		if made and not made.nresults and made ~= owner then
+			wait(made, owner)
+		end
+		for _, field in ipairs(op.key and op.takes and context.class_fields(op.key) or {}) do
+			wait_for_owner(field, owner)
+		end
+	end
+
+	local function look_at_bodies(shape)
+		if shape.same or see(shape).nresults then
+			return
+		end
+		for _, body in ipairs(shape.bodies) do
+			for _, one in ipairs(body.returns) do
+				local other = one.func and see(root(one.func))
+				if other and not other.nresults and other ~= shape then
+					wait(shape, other)
 				end
 			end
 		end
-		return groups, group_of
 	end
 
-	-- The groups that wait for each other and for nothing else.
-	local function find_groups(list, waits)
-		local groups, group_of = components(list, waits)
-		local result_groups, leaves = {}, {}
-		for _, one in ipairs(list) do
-			for other in pairs(waits[one]) do
-				leaves[group_of[one]] = leaves[group_of[one]] or group_of[other] ~= group_of[one]
+	-- A record is blank if nothing is said about it but where it goes, and only blank ones go into it. It waits for that
+	-- place, and that place not for it. In a circle none is.
+	-- Finds that out for `one`, and for what goes into it as far as that decides: `value` of their sources, "yes", "no",
+	-- or "open" while it is looked for.
+	--   If it is "no" because of one that goes into it, that stays the reason as long as that one says "no". A circle
+	-- can't keep it up wrongly: one only stops being a circle by becoming a single unknown. But "yes" can end by a new
+	-- circle, in which each says "yes" because of the last, so whatever used a "yes" that is stale is stale too.
+	local function find_blank(one)
+		local function start(record)
+			local made = record.blank or { blank = record }
+			record.blank = made
+			made.before, made.value, made.is_stale = made.value, "open", nil
+			return made
+		end
+		local function known(record)
+			return record.blank and not record.blank.is_stale and record.blank.value
+		end
+		local outer = source
+		local path = known(one) and {} or { { start(one), 0 } }
+		while #path > 0 do
+			local step = path[#path]
+			source = step[1]
+			local record = source.blank
+			step[2] = step[2] + 1
+			local index, value = step[2], nil
+			if index == 1 then
+				local reason = reasons_to_wait[record] or { count = 0 }
+				reasons_to_wait[record] = reason
+				see(reason)
+				if undecided(record) ~= record or #record.outs == 0 or record.uses or record.literals or record.narrowed
+					or reason.count > 0 then
+					value = "no"
+				end
+			end
+			local from = record.ins[index]
+			if not value and not from then
+				value = "yes"
+			elseif not value then
+				from = see(root(from))
+				if from ~= record then
+					if undecided(from) ~= from then
+						value = "no"
+					elseif not known(from) then
+						path[#path + 1] = { start(from), 0 }
+						step[2] = index - 1
+					else
+						see(from.blank)
+						value = from.blank.value ~= "yes" and "no" or nil
+					end
+				end
+			end
+			if value then
+				source.value, path[#path] = value, nil
+				if source.before == "no" and value == "yes" then
+					touch(source)
+				end
 			end
 		end
-		for _, group in ipairs(groups) do
-			if not leaves[group] then
-				result_groups[#result_groups + 1] = group
+		source = outer
+	end
+
+	local function is_blank(one)
+		find_blank(one)
+		return see(one.blank).value == "yes"
+	end
+
+	local function look_at_unknown(one)
+		if one.same or one.name or see(one).is_nil or there(undecided(one)) ~= one then
+			return
+		end
+		local function flows_in(from)
+			local other = there(undecided(from))
+			if other and other ~= one and not (other.ins and is_blank(other)) then
+				wait(one, other)
 			end
 		end
-		return result_groups
+		for _, from in ipairs(one.ins) do
+			flows_in(from)
+		end
+		for _, to in ipairs(one.literals and one.outs or {}) do
+			to = see(root(to))
+			for _, from in ipairs(to.name and {} or to.ins) do
+				if root(from) ~= to then
+					flows_in(from)
+				end
+			end
+		end
+		for _, to in ipairs(is_blank(one) and one.outs or {}) do
+			local other = undecided(to)
+			if other and other ~= one then
+				wait(one, other)
+			end
+		end
+	end
+
+	-- Looks at a source again. What it said before goes after that, so that what stays the same is no change.
+	local function look_again(changed)
+		local before_there, before_waits = changed.there or {}, changed.waits or {}
+		source, changed.there, changed.waits, changed.is_stale = changed, {}, {}, nil
+		if changed.op then
+			look_at_op(changed.op)
+		elseif changed.shape then
+			look_at_bodies(changed.shape)
+		else
+			look_at_unknown(changed.unknown)
+		end
+		source = nil
+		if not changed.unknown then
+			for index = 1, #changed.waits, 2 do
+				count_reason(changed.waits[index], 1)
+			end
+			for index = 1, #before_waits, 2 do
+				count_reason(before_waits[index], -1)
+			end
+		end
+		for index = 1, #before_waits, 2 do
+			graph.unwait(before_waits[index], before_waits[index + 1])
+		end
+		for _, item in ipairs(before_there) do
+			graph.remove(item)
+		end
+	end
+
+	local function sort_groups(list)
+		for _, group in ipairs(list) do
+			table.sort(group, by_id)
+		end
+		table.sort(list, function(a, b)
+			return a[1].id < b[1].id
+		end)
+		return list
+	end
+
+	-- The groups that wait for each other and for nothing else, and didn't in the last round. They and what is in them
+	-- are in the order of the code, as that decides about places in messages.
+	local places_seen, pending_seen = 0, 0
+	local function find_groups()
+		for index = pending_seen + 1, #pending do
+			stale[#stale + 1] = { op = pending[index], is_stale = true }
+		end
+		for _, shape in ipairs(counted) do
+			stale[#stale + 1] = { shape = shape, is_stale = true }
+		end
+		counted = {}
+		-- Unknowns come last: what they wait for depends on whether others are blank, and that on the waits of the rest.
+		local unknowns = {}
+		for index = places_seen + 1, #places do
+			unknowns[#unknowns + 1] = { unknown = places[index], is_stale = true }
+		end
+		places_seen, pending_seen = #places, #pending
+		while #stale > 0 do
+			local list, blank = stale, {}
+			stale = {}
+			for _, changed in ipairs(list) do
+				if changed.unknown then
+					unknowns[#unknowns + 1] = changed
+				elseif changed.names or changed.value == "yes" then
+					touch(changed)
+				elseif not changed.blank then
+					look_again(changed)
+				else
+					blank[#blank + 1] = changed.blank
+				end
+			end
+			if #stale > 0 then
+				for _, one in ipairs(blank) do
+					stale[#stale + 1] = one.blank
+				end
+			end
+			for _, one in ipairs(#stale == 0 and blank or {}) do
+				find_blank(one)
+			end
+		end
+		for _, changed in ipairs(unknowns) do
+			look_again(changed)
+		end
+		return sort_groups(graph.ready())
 	end
 
 	-- The numbers of results in a group that has no records.
@@ -1496,12 +1825,12 @@ return function(context)
 			for _, from in ipairs(one.ins) do
 				from = root(from)
 				if from ~= one and edges[from] then
-					edges[one][from] = true
+					table.insert(edges[one], from)
 				end
 			end
 		end
 		local found = false
-		for _, circle in ipairs(components(records, edges)) do
+		for _, circle in ipairs(sort_groups(groups.all(records, edges))) do
 			for index = 2, #circle do
 				equal(circle[1], circle[index])
 				found = true
@@ -1588,31 +1917,35 @@ return function(context)
 		return true
 	end
 
-	-- Decides all that is undecided. Returns how many rounds it took.
+	-- Decides all that is undecided.
 	function solver.solve()
-		local rounds, waiting = 0, later
+		local waiting = later
 		later, solver.place = {}, nil
 		wake(waiting)
+		local last = {}  -- one of each group that is only called
 		while true do
 			run_queue()
-			local list, waits = find_waits()
-			if #list == 0 then
-				break
+			local ready = {}
+			for _, group in ipairs(find_groups()) do
+				local chosen = is_only_called(group) and last or ready
+				chosen[#chosen + 1] = chosen == last and group[1] or group
 			end
-			rounds = rounds + 1
-			local ready, groups, last = {}, {}, {}
-			for _, group in ipairs(find_groups(list, waits)) do
-				local chosen = is_only_called(group) and last or groups
-				chosen[#chosen + 1] = group
+			if #ready == 0 then
+				for _, one in ipairs(last) do
+					graph.look_at(one)
+				end
+				ready, last = sort_groups(graph.ready()), {}
 			end
-			for index, group in ipairs(#groups > 0 and groups or last) do
+			if #ready == 0 then
+				return
+			end
+			for index, group in ipairs(ready) do
 				ready[index] = decide(group)
 			end
 			for _, apply in ipairs(ready) do
 				apply()
 			end
 		end
-		return rounds
 	end
 
 	-- Ends a file, whose types can't change any more. Any type will do for what is still open, if it has the operators
@@ -1624,22 +1957,71 @@ return function(context)
 				set_kind(shape_of(op.owner), "String")
 			end
 		end
-		local rounds = solver.solve()
+		solver.solve()
 		for _, shape in ipairs(functions) do
 			shape = root(shape)
 			shape.nparams, shape.nresults = solver.count_params(shape), shape.nresults or shape.want or 0
 		end
-		pending, places, functions = {}, {}, {}
-		return rounds
+		pending, places, functions, counted, stale, graph, reasons_to_wait = {}, {}, {}, {}, {}, nil, nil
 	end
 
 	-- The result --------------------------------------------------------------------------------------------------
 
+	-- A shape keeps its type, and so does what solver.follow is called with. `shown_in` of a shape and of a slot are those
+	-- whose types it is part of. building: the one whose type is being made
+	local building
+	local function show_in(part)
+		if building then
+			part.shown_in = part.shown_in or {}
+			part.shown_in[building] = true
+		end
+	end
+
+	-- Calls get(a, b, c). When a slot is raised that the answer depends on, reader.type becomes nil.
+	function solver.follow(reader, get, a, b, c)
+		local outer = building
+		building = reader
+		local answer = get(a, b, c)
+		building = outer
+		return answer
+	end
+
+	-- Says that what solver.follow is getting can be different the next time.
+	function solver.outdate()
+		if building then
+			building.type = nil
+		end
+	end
+
+	-- The same for what is kept in reader.type until then. Who asks for it depends on what it depends on.
+	function solver.keep(reader, make, a)
+		show_in(reader)
+		if reader.type == nil then
+			reader.type = solver.follow(reader, make, a)
+		end
+		return reader.type
+	end
+
 	local function show_optional(found, slot)
+		slot = root(slot)
+		if is_own(slot) then
+			show_in(slot)
+		end
 		if found.kind == "Unknown" or found.kind == "Optional" then
 			return found
 		end
-		return root(slot).optional and core.optional(found) or found
+		return slot.optional and core.optional(found) or found
+	end
+
+	local function forget_types(part)
+		local waiting = { part }
+		while #waiting > 0 do
+			local next_one = table.remove(waiting)
+			for shape in pairs(next_one.shown_in or {}) do
+				shape.type, waiting[#waiting + 1] = nil, shape
+			end
+			next_one.shown_in = nil
+		end
 	end
 
 	local type_of, size_of
@@ -1697,17 +2079,20 @@ return function(context)
 		elseif shape.visiting then
 			if not shape.is_circular then
 				shape.is_circular = true
-				context.report(one.place or shape.place, "this type would have to contain itself")
+				context.report(one.place or solver.node_of(shape.place), "this type would have to contain itself")
 			end
 			return FAILED
-		elseif shape.type and shape.version == solver.version then
+		end
+		show_in(shape)
+		if shape.type then
 			return shape.type
 		end
 		if type_depth > DEEPEST then
 			context.too_large(one)
 			return FAILED
 		end
-		shape.visiting = true
+		local outer = building
+		building, shape.visiting = shape, true
 		type_depth = type_depth + 1
 		local made
 		if kind == "Map" then
@@ -1735,8 +2120,7 @@ return function(context)
 			end
 		end
 		type_depth = type_depth - 1
-		shape.visiting = nil
-		shape.type, shape.version = made, solver.version
+		building, shape.visiting, shape.type = outer, nil, made
 		return made
 	end
 	solver.type_of = type_of
@@ -1749,13 +2133,21 @@ return function(context)
 
 	-- Says that something may be missing where this slot is, unless only_ask. why: what a slot keeps of that. Returns
 	-- whether it can be, and whether that is new.
+	function solver.is_raised(slot)
+		slot = root(slot)
+		if is_own(slot) then
+			show_in(slot)
+		end
+		return slot.optional or false
+	end
+
 	function solver.raise(slot, only_ask, why)
 		slot = root(slot)
-		if slot.fixed or slot.file ~= context.file() then
+		if slot.fixed or not is_own(slot) then
 			return false
 		elseif not slot.optional and not only_ask then
 			slot.optional, slot.why = true, why
-			solver.version = solver.version + 1
+			forget_types(slot)
 			return true, true
 		end
 		return true
@@ -1769,17 +2161,21 @@ return function(context)
 		one = root(one)
 		local at, seen, waiting = side == "ins" and "in_at" or "out_at", { [one] = true }, { { one } }
 		for step in function() return table.remove(waiting, 1) end do
-			for index, other in ipairs(step[1][side]) do
-				other = root(other)
-				-- What flows to a place says it where it enters; what is used says it where it is used.
-				local node = side == "ins" and step[2] or step[1][at][index]
-				if not seen[other] and other.name and other.name ~= FAILED then
-					seen[other] = true
-					if other.said_by ~= side then
-						return node or nil, other.name
+			local from = step[1]
+			while from do
+				for index, other in ipairs(from[side]) do
+					other = root(other)
+					-- What flows to a place says it where it enters; what is used says it where it is used.
+					local node = side == "ins" and step[2] or from[at][index]
+					if not seen[other] and other.name and other.name ~= FAILED then
+						seen[other] = true
+						if solver.said_by(other) ~= side then
+							return node or nil, other.name
+						end
+						waiting[#waiting + 1] = { other, node }
 					end
-					waiting[#waiting + 1] = { other, node }
 				end
+				from = from.origin and root(from.origin.original)
 			end
 		end
 		return nil
@@ -1802,6 +2198,9 @@ return function(context)
 					seen[other] = true
 					waiting[#waiting + 1] = other
 				end
+			end
+			if next_one.origin then
+				add_one(next_one.origin.original)
 			end
 			for _, other in ipairs(next_one.outs) do
 				add_one(other)
@@ -1841,6 +2240,8 @@ return function(context)
 	-- After an error: it gets no type, and what depends on it isn't reported.
 	function solver.give_up(one)
 		one = root(one)
+		touch(one)
+		touch(shape_of(one))
 		one.name, one.silent, shape_of(one).silent = one.name or FAILED, true, true
 	end
 	solver.each_part = each_part
