@@ -629,41 +629,59 @@ end
 local Layout = {}
 Layout.__index = Layout
 
+local ALIGNS = { left = true, right = true, center = true, start = true, ["end"] = true }
+
 -- Layout ----------------------------------------------------------------------
 
 -- A layout of text. style: { fonts (text.fonts list), size
--- (pixels per em), align ("start", "center" or "end" of each line within
--- the width given to set_width, start being the left for a left-to-right
--- paragraph and the right for a right-to-left one), direction ("ltr",
+-- (pixels per em), align (where lines are in the box that set_width says:
+-- "left", "right" or "center"; or "start" or "end" of their own paragraph,
+-- start being the left of a left-to-right one and the right of a
+-- right-to-left one, and what nil means), direction ("ltr",
 -- "rtl", or nil to take each paragraph's from its text), language (BCP 47
 -- tag for shaping, or nil) }. It is laid out without a width limit until
 -- set_width.
+--
+-- So for lines that begin at the edge where everything around the text
+-- begins, whatever the text is written in: "right" where that goes from
+-- right to left, else "left". The order within a line is the same with all
+-- of them. As in CSS (Text 3, 6.1), a line wider than the box begins at the
+-- start of its paragraph with each.
 function M.new(text, style)
 	--: is(text, String)
 	--: Wanted = { fonts = Fonts, size = Number, align = Optional(String), direction = Optional(String), language = Optional(String) }
 	--: is(style, Wanted)
 	local own = { fonts = style.fonts, size = style.size, direction = style.direction, language = style.language }
 	--: is(own, Style)
+	local align = style.align or "start"
+	if not ALIGNS[align] then error("text can't be aligned at " .. align, 2) end
 	local pars, lines = {}, {}
 	--: is(pars, List(Para))
 	--: is(lines, List(Line))
 	for i, t in ipairs(split(text, true)) do pars[i] = new_para(t, own, nil) end
 	local self = setmetatable({
-		text = text, fonts = style.fonts, size = style.size, align = style.align or "start", style = own,
-		pars = pars, lines = lines, max_width = huge, width = 0, height = 0, ink_box = nil, intrinsic = nil, minimum = nil,
+		text = text, fonts = style.fonts, size = style.size, align = align, style = own,
+		pars = pars, lines = lines, max_width = huge, box = nil, width = 0, height = 0, ink_box = nil, intrinsic = nil, minimum = nil,
 	}, Layout)
 	self:assemble()
 	return self
 end
 
 -- Lays the text out in lines no wider than width (nil: breaking only
--- where the text must break).
-function Layout:set_width(width)
+-- where the text must break). box: how wide the box is in which they are
+-- aligned, if that is another width; without either, it's the widest line.
+-- Whoever makes the box as narrow as the lines came out calls this again
+-- with layout.width as the box, which breaks nothing anew.
+function Layout:set_width(width, box)
 	--: is(width, Optional(Number))
+	--: is(box, Optional(Number))
 	local wanted = width or huge
 	if wanted ~= self.max_width then
-		self.max_width = wanted
+		self.max_width, self.box = wanted, box
 		self:assemble()
+	elseif box ~= self.box then
+		self.box, self.ink_box = box, nil
+		self:align_lines()
 	end
 	return self
 end
@@ -694,11 +712,17 @@ function Layout:assemble()
 end
 
 function Layout:align_lines()
-	local box = self.max_width < huge and self.max_width or self.width
-	local f = self.align == "center" and 0.5 or self.align == "end" and 1 or 0
+	local box, align = self.box or self.max_width < huge and self.max_width or self.width, self.align
 	for _, line in ipairs(self.lines) do
-		local g = line.par.rtl and 1 - f or f
-		line.x = g > 0 and (box - line.width) * g or 0
+		local rtl, room = line.par.rtl, box - line.width
+		if align == "center" and room > 0 then
+			line.x = room / 2
+		elseif align == "right" and room > 0 or align == "end" and not rtl and room > 0
+			or rtl and (align == "start" or room < 0) then
+			line.x = room
+		else
+			line.x = 0
+		end
 	end
 end
 

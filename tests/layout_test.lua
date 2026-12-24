@@ -25,7 +25,7 @@ local TEXTS = { "", "Hello", "The quick brown fox jumps", "one\ntwo words and mo
 	"e\204\129 (3.5 km) 12:30" }
 
 function T.another_width_gives_what_a_new_layout_has()
-	for _, align in ipairs({ "start", "center", "end" }) do
+	for _, align in ipairs({ "start", "center", "end", "left", "right" }) do
 		local wanted = { fonts = style.fonts, size = 16, align = align }
 		for _, text in ipairs(TEXTS) do
 			local one = layouts.new(text, wanted)
@@ -35,6 +35,46 @@ function T.another_width_gives_what_a_new_layout_has()
 			eq(shown(one:set_width(nil)), shown(layouts.new(text, wanted)), text)
 		end
 	end
+end
+
+-- What Chromium 158 gives for `unicode-bidi: plaintext` in 120 pixels, with this font at 16: where lines begin. There,
+-- too, "start" is that of the text, so what is around it has to say "left" or "right".
+function T.lines_at_an_edge()
+	local two, hebrew, neutral, wide = "one two three four five six", "שלום עולם שלום עולם שלום", "12:30",
+		"Donaudampfschifffahrtsgesellschaft"
+	local function begins(text, align, width, box)
+		local layout, out = layouts.new(text, { fonts = style.fonts, size = 16, align = align }), {}
+		for i, line in ipairs(layout:set_width(width, box).lines) do out[i] = ("%.1f"):format(line.x) end
+		return table.concat(out, " ")
+	end
+	-- Chromium rounds to a 64th of a pixel, so in the middle it says 14.1.
+	eq(begins(two, "left", 120), "0.0 0.0") eq(begins(two, "right", 120), "11.5 28.3")
+	eq(begins(two, "start", 120), "0.0 0.0") eq(begins(two, "end", 120), "11.5 28.3")
+	eq(begins(two, "center", 120), "5.7 14.2")
+	-- The font has no Hebrew, so its widths aren't those of the browser.
+	local function rest(text, width, box)
+		local out = {}
+		for i, line in ipairs(layouts.new(text, style):set_width(width).lines) do out[i] = ("%.1f"):format(box - line.width) end
+		return table.concat(out, " ")
+	end
+	local right = rest(hebrew, 120, 120)
+	eq(begins(hebrew, "right", 120), right) eq(begins(hebrew, "start", 120), right)
+	eq(begins(hebrew, "left", 120), (right:gsub("%S+", "0.0"))) eq(begins(hebrew, "end", 120), begins(hebrew, "left", 120))
+	eq(begins(neutral, "right", 120), "74.5") eq(begins(neutral, "start", 120), "0.0")
+	-- A word that nothing breaks: only the box is that narrow here, as a layout breaks words.
+	for _, align in ipairs({ "left", "right", "center", "start", "end" }) do
+		eq(begins(wide, align, nil, 120), "0.0", align)
+		eq(begins(("שלום"):rep(8), align, nil, 20), rest(("שלום"):rep(8), nil, 20), align)
+	end
+	-- A box as narrow as the widest line, and one that is wider than where lines break.
+	local layout = layouts.new(two, { fonts = style.fonts, size = 16, align = "right" }):set_width(120)
+	local ink = layout:ink().x0
+	layout:set_width(120, layout.width)
+	eq(layout.lines[1].x, 0) eq(("%.1f"):format(layout.lines[2].x), "16.8")
+	assert(layout:ink().x0 < ink, "the ink moves along")
+	eq(begins("", "right", 120), "120.0", "the caret of an empty field")
+	eq(begins(neutral, "right", nil, 120), "74.5")
+	assert(not pcall(layouts.new, two, { fonts = style.fonts, size = 16, align = "top" }))
 end
 
 -- Lists are used again from one text to the next.
