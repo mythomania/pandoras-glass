@@ -1,9 +1,8 @@
--- 100,000 songs in one window or several: search, choose, rename and delete them, and take each of that back. It has no
--- looks and no windows of its own.
+-- 100,000 songs in one window or several: search, choose, rename and delete them, and take each of that back. What there is
+-- to see is described in example.song_page, how it looks in example.song_looks; this has no windows of its own.
 --
 --   program(options) -> { songs, windows, out }
---     looks: how a window can look, by the name that song_view calls the form; "list" is what one begins with. open:
---       called for each window, also for those that the person asks for later. saved: what out() gave some time.
+--     open: called for each window, also for those that the person asks for later. saved: what out() gave some time.
 --     songs: the thing, which knows of no UI. windows: those that are open, each { title, root, frame, kept, view, closed }
 --       for ui.window or ui.trial; closed() has to be called when it was
 --     out() -> all that the person has done and where they are, as plain data
@@ -11,6 +10,9 @@ local elements = require("ui.elements")
 local frames = require("example.frame")
 local histories = require("things.history")
 local keeping = require("ui.kept")
+local shown = require("ui.shown")
+local song_looks = require("example.song_looks")
+local song_page = require("example.song_page")
 local song_view = require("example.song_view")
 local songs_of = require("example.songs")
 
@@ -18,17 +20,30 @@ local songs_of = require("example.songs")
 local HISTORY = 4e6
 
 --: Root = Function({ String }, { elements.Element })
---: Look = Function({ elements.Person, song_view.View }, { Root })
 --: Window = { title = String, name = String, root = Root, frame = Function({ elements.Element, Function({}, {}) }, { elements.Element }), kept = keeping.Kept, view = song_view.View, closed = Function({}, {}) }
 --: Shape = { name = String, form = String }
 --: Saved = { songs = songs_of.Saved, history = histories.Saved, ui = keeping.Saved, windows = List(Shape) }
---: Options = { person = elements.Person, now_ms = Function({}, { Number }), count = Number, saved = Optional(Saved), looks = Map(String, Look), open = Function({ Window }, {}) }
+--: Options = { person = elements.Person, now_ms = Function({}, { Number }), count = Number, saved = Optional(Saved), open = Function({ Window }, {}) }
+
+-- Where things were in the first two looks, which were written by hand and each had names of its own.
+local BEFORE = { ["/undo/button"] = "/actions/undo", ["/redo/button"] = "/actions/redo", ["/form/button"] = "/actions/form",
+	["/again/button"] = "/actions/again", ["/List"] = "/actions/form", ["/New window"] = "/actions/again" }
+--: is(BEFORE, Map(String, String))
+
+-- What was kept by an older version of this program, with the names of today.
+local function brought_over(ui)
+	--: is(ui, keeping.Saved)
+	for _, focus in pairs(ui.focus) do
+		focus.path = BEFORE[focus.path] or focus.path:match("^/list/.*/title/rename$") and focus.path .. "/field" or focus.path
+	end
+	return ui
+end
 
 return function(o)
 	--: is(o, Options)
 	local person, saved = o.person, o.saved
 	local songs, kept = songs_of.new(songs_of.invented(o.count), histories.new(HISTORY, saved and saved.history)),
-		keeping.new(saved and saved.ui)
+		keeping.new(saved and brought_over(saved.ui))
 	local windows = {}
 	--: is(windows, List(Window))
 
@@ -39,21 +54,12 @@ return function(o)
 		--: is(form, String)
 		--: is(again, Function({}, {}))
 		local its_own = kept:under(name)
-		local view, roots = song_view.new({ songs = songs, kept = its_own, now_ms = o.now_ms, form = form, style = person.style(16),
-			again = again }), {}
-		--: is(roots, Map(String, Root))
-		-- Each look is made when it is asked for, and then stays.
-		local function root()
-			local as = view:form()
-			local make = roots[as]
-			if not make then
-				local look = o.looks[as] or error("there is no look called " .. as, 0)
-				make = look(person, view)
-				roots[as] = make
-			end
-			return { kind = "part", make = make, given = "" }
-		end
-		--: is_function(root, { String }, { elements.Element })
+		local view = song_view.new({ songs = songs, kept = its_own, now_ms = o.now_ms, form = form, style = person.style(16),
+			again = again })
+		local page = song_page(view)
+		local root = shown.new({ person = person, kept = its_own, now_ms = o.now_ms, page = function()
+			return page(view:form() == "tiles" and song_looks.tiles or song_looks.list)
+		end })
 		local one = { title = "Songs", name = name, root = root, frame = frame, kept = its_own, view = view, closed = function()
 			-- The last one is there again next time.
 			if #windows == 1 then return end
@@ -76,7 +82,7 @@ return function(o)
 		local highest = 0
 		for _, one in ipairs(windows) do highest = math.max(highest, tonumber(one.name) or 0) end
 		local one = window(tostring(highest + 1), "list", again)
-		one.view:search(person.style(16)):ask()
+		one.view:search():ask()
 		o.open(one)
 	end
 	--: is_function(again, {}, {})

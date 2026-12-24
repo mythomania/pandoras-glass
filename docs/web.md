@@ -1,6 +1,7 @@
 # The same UI in a window and as a page
 
-A design. Nothing of it is built. It says how one description gives both a window, as `ui.md` has it, and a page as
+A design, of which **steps 1 and 2 are built:** rules with conditions, the song program described once for both, and the page as a
+file. Section 14 says what there is and where it differs from what follows. It says how one description gives both a window, as `ui.md` has it, and a page as
 somebody would write it who writes HTML and CSS well by hand. What it changes in `ui.md` is in section 11.
 
 How each statement is known: **[T]** tried with a throwaway prototype, in Chromium 158 and where it says so in Firefox 160,
@@ -184,7 +185,7 @@ translated, once, to a few lines of JavaScript, which read the same. The transla
 function and the CSS in the same browser and compares. This is how `across` works, and in Chromium and Firefox both gave the same places, to 0.00 pixels. [T] The browsers will soon
 have a word for bricks: Safari has `grid-lanes`, the two tried here don't [R, T]. Then somebody adds three lines of CSS, and no description changes.
 
-**What this isn't:** a compiler for programs, which was so bad in run-game. Nothing that a program does is translated, only functions from numbers to numbers. The one trap was
+**The translator here was a trial.** These functions are to go through the same compiler as the rest of what runs in the page (`javascript.md`), not through a second one. The one trap was
 that 0 is false in JavaScript and true in Lua, so conditions have to be comparisons. It refuses everything it doesn't know: `os.time()`, strings,
 `while` and calling itself were refused in the trial. [T]
 
@@ -777,6 +778,9 @@ could follow it, or the page could be brought to do what the window does. That i
 
 ## 5. Where the program runs, and what crosses the network
 
+**Being designed again,** in `javascript.md`: the UI's own code is to be compiled to JavaScript and run in the page, while the things stay on the computer. What follows is the older design, where all
+of a program stays there. What was measured still holds.
+
 ```
  songs ─▶ description ─┬─▶ window
  (one)    (each device)└─▶ HTML ──what changed──▶ page
@@ -786,7 +790,7 @@ could follow it, or the page could be brought to do what the window does. That i
 
 **In the program's own place, not in the browser.** The songs, files and other programs are there. Running it in the
 browser would work without a connection and answer at once, but needs two copies of the songs that are brought together again, and Lua in the
-browser: a compiler, which they had in run-game and didn't want, or an interpreter.
+browser, as an interpreter or compiled.
 
 **When the computer can't be reached,** its UI can't be used. On a phone the program can instead run on the phone itself, in Termux, with the page in the phone's own
 browser. For the page nothing is different: the line is just short. What it needs:
@@ -953,8 +957,8 @@ What's on one side can't be missing on the other if there's no place to write it
 
 1. **The checker.** A thing is one of the kinds. A translator that leaves one out isn't accepted. Looks are data with fixed names, so a word that only
    one side understands can't be written. The names of a function's options are compared with those that the function reads, when a look is loaded. *Not built.*
-2. **The same positions.** A test shows random descriptions and looks both ways, with the same font, and compares where each text and box is. Tried with
-   the song list, at 390, 500, 640, 900 and 1280 pixels, from left to right and from right to left [T]:
+2. **The same positions.** A test shows random descriptions and looks both ways, with the same font, and compares where each text and box is.
+   *Built* (section 14). Before that it was tried with the song list, at 390, 500, 640, 900 and 1280 pixels, from left to right and from right to left [T]:
 
    | | largest difference |
    |---|---|
@@ -981,10 +985,13 @@ the page shows the UI unbent.
 
 ## 9. What runs in the browser
 
+**Being designed again,** see section 5.
+
 One script, the same for all programs, written by hand in JavaScript. The prototype's has **167 lines, 3.2 KB packed**: tell what was done, 30; show what
 changed, 60; fetch lines, 15; keys and choosing in a grid, 60. This round added 31 for typing after F2 and 33 for running functions. The finished one will have about 900, with menus, gestures, streams and drawings. [C]
 
-- **No program is compiled from Lua.** Only the functions of numbers of a look are translated (section 3); they came to 0.7 KB packed for bricks and torn paper. What the list does is decided by `ui/list.lua` alone. The script only guesses the
+- **The functions of numbers of a look** (section 3) came to 0.7 KB packed for bricks and torn paper.
+- **What the list does** is decided by `ui/list.lua` alone. The script only guesses the
   simplest case, and the answer replaces the guess.
 - **Against it:** the browser has to know which keys move by how many lines, which is said twice now. The steps in section 8 run on both sides to catch that. And our checker doesn't
   read JavaScript.
@@ -1063,12 +1070,12 @@ Lines today, estimated from the prototype. [C]
 | **new:** HTTP, WebSocket, listening | | about 600; run-game has an HTTP server to start from |
 | **new:** handing out, keys, who is connected | | about 300 |
 
-**In which order,** each with something to try. Sizes are lines with their tests left out, [C]:
+**In which order,** each with something to try. Sizes are lines with their tests left out, [C]. *Steps 3 to 7 are being designed again,* with `javascript.md`:
 
 | | | |
 |---|---|---|
-| 1 | Rules with conditions, the ready arrangements as modules, the song program as a window. Grid in `ui/list`, lines at an edge | 1,300 |
-| 2 | The page as a file, and the comparison of positions | 500 |
+| 1, built | Rules with conditions, the ready arrangements as modules, the song program as a window. Grid in `ui/list`, lines at an edge | 1,300 |
+| 2, built | The page as a file, and the comparison of positions | 500 |
 | 3 | Functions of numbers: arrangements and shapes on both sides, the notes from section 3 | 600 |
 | 4 | The live page on this machine: WebSocket, what changed, typing, editing in place | 1,100 |
 | 5 | All kinds and controls | 600 |
@@ -1128,6 +1135,64 @@ These aren't questions for the design. The layer makes each possible and chooses
 - **What "back" means,** and what is in the address.
 
 Not decided here, as they get designs of their own: bringing the same things together on several devices, and the certificate for HTTPS.
+
+## 14. What is built
+
+Steps 1 and 2. Nothing in them depends on how the live page is made: no function of a look is translated, and the page is only a file.
+
+| | |
+|---|---|
+| `lua/ui/things.lua` | what a page is described with: `page`, `heading`, `text`, `button`, `field`, `group`, `table`, and its menu |
+| `lua/ui/looks.lua` | rules and conditions, as data |
+| `lua/ui/lays.lua`, `lays/` | the four ready arrangements, a file each. Each says how it places things in a window and what it is in CSS |
+| `lua/ui/shown.lua`, `state.lua` | the description as elements for a window, and which conditions hold |
+| `lua/ui/page.lua` | the description as HTML and CSS |
+| `lua/example/song_page.lua`, `song_looks.lua` | the songs, and their two looks |
+| `tests/page_test.lua`, `browser.js` | the comparison, and what drives the browsers |
+
+`bin/luajit examples/run.lua songs page=DIR` writes the page.
+
+**The words of a rule** so far: `lay`, `across`, `down`, `before`, `after`, `top`, `bottom`, `least_w`, `most_w`, `least_h`, `size`, `color`,
+`align`, `fill`, `line`, `round`, `ring`. The rest of the table in section 3 isn't there and can't be said, neither for the window nor for
+the page alone. **All conditions** of section 3 are there.
+
+**What differs from the design:**
+
+- **`within` means anything around,** not only the nearest with that name, as a CSS selector does. It can also name a kind.
+- **What `active` means** goes by the kind, as in browsers: a button shows it only after Tab, a field and a line always, and a group, a table or a cell if
+  something in it has the keys.
+- **A table has to be the `main` of its page,** as nothing else can scroll yet. What changes what it shows says so by `shows`, and has a place of its own.
+- **A field would like to be 12 heights of its text wide,** and never gets narrower than 3, however long the text in it is.
+- **`fit` columns are** `minmax(auto, max-content)`, and things below each other stand in one column of `100%`, so that something wide breaks and
+  doesn't widen the rest.
+- **A condition of a kind is said again in a named rule** where that rule would otherwise win over it. In a look the later one wins, in CSS the one with more
+  selectors.
+- **`controls` isn't moved.** It needs `check`, `one_of`, `dialog`, a field of several lines and a button with a menu, which are step 5. It works as before,
+  on the layer below.
+
+**The comparison** goes through each word, each condition, the songs in both looks, and 120 random descriptions per browser, at three widths and from
+both sides: about 1,400 pages. All agree in Chromium 158 and Firefox 160, within 0.35 pixels for boxes and across. [T] Texts are allowed 1.5 pixels down, as browsers round where a line stands.
+In Firefox each field adds up to 0.5 pixels, as it rounds their height.
+Of another 240 random descriptions, one differs in Chromium and none in Firefox: things exactly as wide as the room, where 64ths of a pixel decide what goes to the next line. [T]
+
+It's left out of the random ones where browsers don't agree with each other, or nobody can say who is right:
+
+- In Firefox: fields and tiles in a group that is as wide as what is in it. It gives a field the width of 20 letters there.
+- Tiles with a widest width, in such a group.
+- Lines that fill their room to within 0.35 pixels.
+- What is higher than 3,000 pixels.
+- Dark, less movement and no hovering were compared in Chromium only, as Firefox on this machine is locked to dark by a policy.
+
+It found about a dozen mistakes, nearly all in the window: lines narrower than the list at the wrong edge from right to left, a field that wasn't measured again when a condition changed its size,
+columns for something that spans several, tables that ignored their widest width, and others. The three texts from right to left that were 257 pixels off now agree.
+
+**Where what a control does, how it's drawn, and the things themselves still touch,** which matters for running a part of this in the page:
+
+- `text.editor` holds the layout of its text and moves the caret by it.
+- How far a key goes in a list comes from the arrangement (`by`).
+- `ui/list` and `song_view` read the songs and what is chosen directly, and ask the index for each key.
+- `song_view:undo` changes the songs, the search and what is chosen in one go.
+- In the description, `press`, `done` and `row` are functions that reach into all three.
 
 ## Sources
 

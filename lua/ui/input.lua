@@ -38,7 +38,7 @@ function M.new(ui, now_ms, clipboard)
 	--: is(now_ms, Function({}, { Number }))
 	--: is(clipboard, Clipboard)
 	return setmetatable({ ui = ui, now_ms = now_ms, clipboard = clipboard, gesture = nil, last_at = -huge, last_x = 0,
-		last_y = 0, last_count = 0, scroll_path = nil, scroll_at = -huge, inside = false, x = 0, y = 0 }, Input)
+		last_y = 0, last_count = 0, scroll_path = nil, scroll_at = -huge, inside = false, x = 0, y = 0, over = nil }, Input)
 end
 
 local function lies_in(node, x, y)
@@ -63,7 +63,10 @@ local function hits(node, x, y, found)
 		-- What lies behind a sibling that takes something is covered by it.
 		if #found > before then break end
 	end
-	if inside and (node.el.is or is_view) then found[#found + 1] = node end
+	if not inside then return end
+	local last = found[#found]
+	if tree.is_one(node.el) and not (last and last.el.is) then found[#found + 1] = tree.speaker(node) end
+	if node.el.is or is_view or tree.is_felt(node.el) then found[#found + 1] = node end
 end
 --: is_function(hits, { tree.Node, Number, Number, List(tree.Node) }, {})
 
@@ -111,19 +114,21 @@ end
 
 function Input:hover()
 	local gesture, hub = self.gesture, self.ui.hub
-	local hovered, pressed = nil, nil
+	local hovered, pressed, over = nil, nil, nil
+	--: is(over, Optional(String))
 	if gesture and not gesture.over and not gesture.scrolling and not gesture.selecting then
 		local path = pressable(self, gesture.paths)
 		local node = node_of(self, path)
-		if node and (gesture.dragging or lies_in(node, self.x, self.y)) then hovered, pressed = path, path end
+		if node and (gesture.dragging or lies_in(node, self.x, self.y)) then hovered, pressed, over = path, path, path end
 	elseif not gesture and self.inside then
 		local paths = {}
 		--: is(paths, List(String))
 		for _, node in ipairs(self:at(self.x, self.y)) do paths[#paths + 1] = node.path end
-		hovered = pressable(self, paths)
+		hovered, over = pressable(self, paths), paths[1]
 	end
-	if hovered == hub.hovered and pressed == hub.pressed then return false end
-	self.ui:point(hovered, pressed)
+	if hovered == hub.hovered and pressed == hub.pressed and over == self.over then return false end
+	self.over = over
+	self.ui:point(hovered, pressed, over)
 	return true
 end
 
@@ -152,7 +157,7 @@ local function press_field(node, field, x, y, count, extend)
 	--: is(y, Number)
 	--: is(count, Number)
 	--: is(extend, Boolean)
-	field.editor:press(x - node.sx + node.slide, y - node.sy, count == 2 and "word" or count > 2 and "paragraph" or "char", extend)
+	field.editor:press(x - node.sx + tree.slide_of(node), y - node.sy, count == 2 and "word" or count > 2 and "paragraph" or "char", extend)
 	field:touched()
 end
 
@@ -302,7 +307,7 @@ function Input:move(x, y)
 	if scrolling then
 		self.ui:scroll(scrolling, gesture.last_y - y)
 	elseif node and field then
-		field.editor:drag(x - node.sx + node.slide, y - node.sy)
+		field.editor:drag(x - node.sx + tree.slide_of(node), y - node.sy)
 		field:touched()
 	elseif gesture.selecting then
 		gesture.over = true
@@ -491,7 +496,7 @@ end
 function Input:field()
 	local node = node_of(self, self.ui.hub.focus)
 	local is = is_of(node)
-	if node and is and is.edit then return is.edit, node.sx - node.slide, node.sy end
+	if node and is and is.edit then return is.edit, node.sx - tree.slide_of(node), node.sy end
 	return nil, 0, 0
 end
 

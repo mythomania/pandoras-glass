@@ -3,7 +3,8 @@
 -- for the field, "list" for what is around the view of the songs.
 --
 --   song_view.new(options) -> view
---   view:search(style), view:title(id, style) -> field, in that style; title: of a song that is being renamed
+--   view:search(), view:title(id) -> field; title: of a song that is being renamed. They can be given a style, for looks that
+--     don't give the field one themselves (field:wear).
 --   view:close(id, how): the renaming is over, as ui.behaviors' edit says
 --   view:undo(redo): the songs that changed are chosen afterwards and in sight, even if a search had left them out
 --   view:key(e): Ctrl+Z and Ctrl+Y, for the outermost element
@@ -66,18 +67,18 @@ function M.new(o)
 end
 
 function View:search(style)
-	--: is(style, layouts.Wanted)
+	--: is(style, Optional(layouts.Wanted))
 	local shown = self.shown
-	local options = { style = style, now_ms = self.now_ms, changed = function(text) shown:find(text) end }
+	local options = { style = style or self.style, now_ms = self.now_ms, changed = function(text) shown:find(text) end }
 	--: is(options, fields.Options)
 	return self.kept:field("search", options)
 end
 
 function View:title(id, style)
 	--: is(id, String)
-	--: is(style, layouts.Wanted)
+	--: is(style, Optional(layouts.Wanted))
 	local song = self.songs:get(id)
-	local options = { style = style, now_ms = self.now_ms, text = song and song.title or "" }
+	local options = { style = style or self.style, now_ms = self.now_ms, text = song and song.title or "" }
 	--: is(options, fields.Options)
 	return self.kept:field("rename/" .. id, options)
 end

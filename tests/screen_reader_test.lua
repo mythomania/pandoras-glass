@@ -10,6 +10,7 @@ local images = require("text.glyphs")
 local keeping = require("ui.kept")
 local layouts = require("text.layout")
 local lists = require("ui.list")
+local meanings = require("ui.meaning")
 local memory = require("bind.memory")
 local sockets = require("linux.sockets")
 local trials = require("ui.trial")
@@ -61,11 +62,12 @@ end
 
 local NAMES = { "Ada", "Bert", "Cleo", "Dora", "Emil", "Fay", "Gus", "Hal", "Ida", "Jon", "Kim", "Lea" }
 
--- A field, a button, a disabled button and a list of people of which three fit in.
+-- A field, a button, a disabled button and a list of people of which three fit in, or a table of them.
 --: Shown = { trial = trials.Trial, loop = Loop, reader = atspi.Reader, choice = choices.Choice, heard = List(String), pressed = List(String), field = fields.Field }
-local function start(listening, password)
+local function start(listening, password, as_table)
 	--: is(listening, Boolean)
 	--: is(password, Optional(Boolean))
+	--: is(as_table, Optional(Boolean))
 	local kept, choice, pressed = keeping.new(nil), choices.new(nil), {}
 	--: is(pressed, List(String))
 	local source = {
@@ -94,8 +96,8 @@ local function start(listening, password)
 	--: is_function(button, { String, Boolean }, { elements.Element })
 	local function item(key)
 		--: is(key, String)
-		return { kind = "group", arrange = ROW, is = list:option(key),
-			children = { { kind = "text", text = key, style = style, color = 0xff000000 } } }
+		return { kind = "group", arrange = ROW, is = as_table and list:row(key) or list:option(key),
+			children = { { kind = "text", key = "first", text = key, style = style, color = 0xff000000, is = as_table and { role = "gridcell", name = key } or nil } } }
 	end
 	--: is_function(item, { String }, { elements.Element })
 	local function root()
@@ -104,7 +106,7 @@ local function start(listening, password)
 				stamp = field:shown(), selection = 0xff8888ff, caret = 0xffff0000,
 				is = behaviors.edit({ name = "Find", field = field, done = nil }) },
 			button("Go", false), button("Stop", true),
-			{ kind = "view", key = "people", fill = arrange.lines, source = source, item = item, is = list:is() },
+			{ kind = "view", key = "people", fill = arrange.lines, source = source, item = item, is = as_table and list:grid() or list:is() },
 		}
 		--: is(children, List(elements.Element))
 		return { kind = "group", arrange = COLUMN, children = children }
@@ -133,7 +135,7 @@ local function start(listening, password)
 	end
 	return { trial = trial, loop = l, reader = reader, choice = choice, heard = heard, pressed = pressed, field = field }
 end
---: is_function(start, { Boolean, Optional(Boolean) }, { Shown })
+--: is_function(start, { Boolean, Optional(Boolean), Optional(Boolean) }, { Shown })
 
 local function told(shown)
 	--: is(shown, Shown)
@@ -249,6 +251,31 @@ function T.an_item_that_is_not_made()
 	eq(call(shown, FAR, "Action.DoAction", { 0 }), "true")
 	eq(shown.choice:has("Kim"), true)
 	eq(has_state(shown, FAR, 23), true, "selected")
+end
+
+function T.a_table_has_rows_of_cells()
+	local shown = start(false, false, true)
+	local first = LIST .. "_2fAda"
+	eq(call(shown, LIST, "Accessible.GetRoleName", {}), "table") eq(call(shown, first, "Accessible.GetRoleName", {}), "table row")
+	eq(get(shown, first, "Accessible", "Name"), "Ada Lind") eq(get(shown, first, "Accessible", "ChildCount"), "1")
+	local cell = call(shown, first, "Accessible.GetChildAtIndex", { 0 }):match("([^/]*/[^/]*)%]$") or ""
+	eq(call(shown, cell, "Accessible.GetRoleName", {}), "table cell") eq(get(shown, cell, "Accessible", "Name"), "Ada")
+	eq(get(shown, cell, "Accessible", "Parent"), "[:1.7 " .. BASE .. first .. "]")
+	eq(has_state(shown, first, 22), true, "selectable") eq(has_state(shown, cell, 22), false, "selectable")
+	eq(get(shown, LIST, "Table", "NRows"), "12") eq(get(shown, LIST, "Table", "NColumns"), "1")
+	eq(call(shown, LIST, "Table.GetAccessibleAt", { 0, 0 }), "[:1.7 " .. BASE .. cell .. "]")
+	eq(get(shown, cell, "TableCell", "Position"), "[0 0]") eq(get(shown, cell, "TableCell", "Table"), "[:1.7 " .. BASE .. LIST .. "]")
+	eq(call(shown, LIST, "Table.AddRowSelection", { 10 }), "true") eq(call(shown, LIST, "Table.GetSelectedRows", {}), "[10]")
+	eq(call(shown, LIST, "Table.IsRowSelected", { 10 }), "true") eq(call(shown, LIST, "Table.IsRowSelected", { 9 }), "false")
+	-- One that isn't made is a row as well.
+	eq(call(shown, FAR, "Accessible.GetRoleName", {}), "table row") eq(get(shown, FAR, "Accessible", "ChildCount"), "0")
+	eq(call(shown, FAR, "Accessible.GetAttributes", {}):find("[posinset 11]", 1, true) ~= nil, true)
+	-- Under the pointer is the cell, where a list has only the item.
+	local ui = shown.trial.ui
+	local node = ui.hub.by_path["/people/Ada/first"] or error("no cell", 0)
+	eq(meanings.new(ui):at(node.sx + 2, node.sy + 2), "/people/Ada/first")
+	local plain_list = start(false).trial.ui
+	eq(meanings.new(plain_list):at(node.sx + 2, node.sy + 2), "/people/Ada")
 end
 
 function T.pressing()

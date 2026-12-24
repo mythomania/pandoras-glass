@@ -156,8 +156,9 @@ local function lines(items, room, index, offset)
 		passed, past = 0, 0
 		while index <= count and y < height do
 			local child = items.at(index)
-			local _, h = child:measure(room.w, nil)
-			child:put(0, y)
+			local w, h = child:measure(room.w, nil)
+			-- One that is narrower begins where the person begins to read.
+			child:put(room.rtl and room.w - w or 0, y)
 			y, index, past, passed = y + h, index + 1, past + h, passed + 1
 			if past >= height and y < 0 then
 				local skip = min(count - index, floor(-y * passed / past))
@@ -171,6 +172,88 @@ local function lines(items, room, index, offset)
 	end
 end
 --: is_function(lines, { elements.Items, elements.Room, Number, Number }, { Number, Number })
+
+-- Up and down stay in their column, as in GTK's grids. columns(room) -> how many.
+local function by_columns(columns)
+	--: is(columns, Function({ elements.Room }, { Number }))
+	return function(key, room, seen, index, count)
+		local n = columns(room)
+		if n > 1 and key == "right" then return room.rtl and -1 or 1 elseif n > 1 and key == "left" then return room.rtl and 1 or -1 end
+		local rows = max(1, floor(seen / n) - 1)
+		local by = key == "down" and 1 or key == "up" and -1 or key == "page_down" and rows or key == "page_up" and -rows or nil
+		if not by then return nil end
+		if index == 0 then return 1 end
+		return max(-floor((index - 1) / n), min(by, floor((count - index) / n))) * n
+	end
+end
+--: is_function(by_columns, { Function({ elements.Room }, { Number }) }, { Function({ String, elements.Room, Number, Number, Number }, { Optional(Number) }) })
+
+-- Several items side by side, as an item for lines(). below: room below it.
+local Line = {}
+Line.__index = Line
+
+function Line:widths() return 0, self.w end
+function Line:least() return nil end
+--: is_function(Line.least, { Line }, { Optional(Number) })
+
+function Line:measure(w, _)
+	--: is(w, Number)
+	--: is(_, Optional(Number))
+	local high, same, items = 0, true, self.items
+	--: is(items, elements.Items)
+	for i = self.first, self.last do
+		local _, h = items.at(i):measure(self.w, nil)
+		same = same and (i == self.first or h == high)
+		high = max(high, h)
+	end
+	self.high = not same and high or nil
+	return w, high + self.below
+end
+--: is_function(Line.measure, { Line, Number, Optional(Number) }, { Number, Number })
+
+function Line:put(_, y)
+	--: is(_, Number)
+	--: is(y, Number)
+	for i = self.first, self.last do
+		local column = i - self.first
+		-- One that is narrower than its column begins where the person begins to read.
+		local child = self.items.at(i)
+		local w = child:measure(self.w, self.high)
+		child:put((self.rtl and self.n - 1 - column or column) * (self.w + self.gap) + (self.rtl and self.w - w or 0), y)
+	end
+end
+--: extends(Line, elements.Child)
+local function as_child(line) return line end
+--: is_function(as_child, { Line }, { elements.Child })
+
+-- For a view: items side by side in as many equal columns of at least `least` as there is room for, each line of them as high as
+-- its highest; without `least`, one below the other. What ui.lays.tiles and ui.lays.down are for a few.
+function M.grid(least, gap)
+	--: is(least, Optional(Number))
+	--: is(gap, Number)
+	local function columns(room)
+		--: is(room, elements.Room)
+		return least and max(1, floor((room.w + gap) / (least + gap) + 1e-6)) or 1
+	end
+	return { by = by_columns(columns), fill = function(items, room, index, offset)
+		local n, count = columns(room), items.count
+		if n == 1 and gap == 0 then return lines(items, room, index, offset) end
+		local w, rows, made = (room.w - (n - 1) * gap) / n, ceil(count / n), {}
+		--: is(made, Map(Number, elements.Child))
+		local function line(row)
+			local known = made[row]
+			if known then return known end
+			local child = as_child(setmetatable({ items = items, first = (row - 1) * n + 1, last = min(count, row * n), w = w,
+				gap = gap, below = row < rows and gap or 0, rtl = room.rtl, n = n, high = nil }, Line))
+			made[row] = child
+			return child
+		end
+		--: is_function(line, { Number }, { elements.Child })
+		local row, at = lines({ count = rows, at = line }, room, floor((index - 1) / n) + 1, offset)
+		return (row - 1) * n + 1, at
+	end }
+end
+--: is_function(M.grid, { Optional(Number), Number }, { elements.Fill })
 
 -- For a view: items side by side, in as many columns of at least `width` as there is room for, all `height` high.
 function M.tiles(width, height)
@@ -196,16 +279,7 @@ function M.tiles(width, height)
 			end
 			return row * n + 1, row * height - top
 		end,
-		-- Up and down stay in their column, as in GTK's grids.
-		by = function(key, room, seen, index, count)
-			local n = columns(room)
-			if key == "right" then return room.rtl and -1 or 1 elseif key == "left" then return room.rtl and 1 or -1 end
-			local rows = max(1, floor(seen / n) - 1)
-			local by = key == "down" and 1 or key == "up" and -1 or key == "page_down" and rows or key == "page_up" and -rows or nil
-			if not by then return nil end
-			if index == 0 then return 1 end
-			return max(-floor((index - 1) / n), min(by, floor((count - index) / n))) * n
-		end,
+		by = by_columns(columns),
 	}
 end
 --: is_function(M.tiles, { Number, Number }, { elements.Fill })

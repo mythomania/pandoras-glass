@@ -4,8 +4,9 @@
 --
 -- Each tests/*_test.lua returns a table of test functions by name; a test
 -- fails by raising an error. With patterns, only tests whose "file: name"
--- contains one of them run. Prints each failure and a summary, and exits
--- non-zero when any test fails.
+-- contains one of them run. Prints each failure, what was skipped as something
+-- it needs isn't there, and a summary, and exits non-zero when any test fails.
+-- tests/all runs all of them, several at the same time.
 --
 -- The tests run inside, as the library does. Each file is handed what
 -- tests/support.lua returns, which is made from what this file hands it.
@@ -52,9 +53,50 @@ local support = modules.load(here .. "/support.lua")({
 	sandbox = function(files) return sandbox.modules("", nil, function(path) return files[path] end) end,
 	bytecode = function(source) return dump(loadstring(source)) end,
 })
+local function quoted(text) return "'" .. text:gsub("'", "'\\''") .. "'" end
+-- A new directory for what a test hands another program, which it takes away
+-- itself: { path, write(name, text), read(name), remove() }.
+function support.directory()
+	local path = lines("mktemp -d", "")[1]
+	assert(path and path:find("^/.*/tmp%."), "no directory for the test")
+	return { path = path,
+		write = function(name, text)
+			local file = assert(io.open(path .. "/" .. name, "wb"))
+			file:write(text)
+			file:close()
+		end,
+		read = function(name)
+			local file = assert(io.open(path .. "/" .. name, "rb"))
+			local text = file:read("*a")
+			file:close()
+			return text
+		end,
+		remove = function() os.execute("rm -r " .. quoted(path)) end }
+end
+-- Runs a program for at most so many seconds -> whether it went well, and all it printed.
+function support.run(seconds, ...)
+	local words = { "timeout", "-k", "5", tostring(seconds) }
+	for _, word in ipairs({ ... }) do words[#words + 1] = quoted(word) end
+	local printed = lines(table.concat(words, " ") .. " 2>&1; echo $?", "")
+	local status = table.remove(printed)
+	return status == "0", table.concat(printed, "\n")
+end
+-- Where a program is: what the environment variable says, or the first of names in PATH; nil if there is none.
+function support.program(variable, ...)
+	local path = os.getenv(variable)
+	if path and path ~= "" then return path end
+	for _, name in ipairs({ ... }) do
+		path = name ~= "" and lines('command -v "$1"', name)[1] or nil
+		if path then return path end
+	end
+end
+-- A number that whoever runs the tests can set in the environment.
+function support.setting(variable, usual) return tonumber(os.getenv(variable)) or usual end
+-- Ends a test that can't run here.
+function support.skip(why) error({ skipped = why }, 0) end
 support.compositor = modules.load(here .. "/compositor.lua")(support)
 
-local passed, failed = 0, 0
+local passed, failed, skipped = 0, 0, 0
 for _, file in ipairs(lines('ls "$1"', here)) do
 	if file:match("_test%.lua$") then
 		local tests = modules.load(here .. "/" .. file)(support)
@@ -64,9 +106,12 @@ for _, file in ipairs(lines('ls "$1"', here)) do
 		for _, name in ipairs(names) do
 			local label = file:gsub("_test%.lua$", "") .. ": " .. name
 			if wanted(label) then
-				local ok, err = xpcall(tests[name], debug.traceback)
+				local ok, err = xpcall(tests[name], function(e) return type(e) == "table" and e.skipped and e or debug.traceback(e) end)
 				if ok then
 					passed = passed + 1
+				elseif type(err) == "table" then
+					skipped = skipped + 1
+					io.stdout:write("SKIPPED ", label, ": ", err.skipped, "\n")
 				else
 					failed = failed + 1
 					io.stdout:write("FAIL ", label, "\n", tostring(err), "\n\n")
@@ -75,5 +120,5 @@ for _, file in ipairs(lines('ls "$1"', here)) do
 		end
 	end
 end
-io.stdout:write(passed, " passed, ", failed, " failed\n")
+io.stdout:write(passed, " passed, ", failed, " failed", skipped > 0 and ", " .. skipped .. " skipped" or "", "\n")
 os.exit(failed == 0)

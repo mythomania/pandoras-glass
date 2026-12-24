@@ -11,7 +11,9 @@ local M = {}
 
 -- What the person asked for, whatever the UI looks like.
 --   style(size): a text style at that size times the person's text scale. rtl: the UI runs from right to left.
---: Person = { style = Function({ Number }, { layouts.Wanted }), rtl = Boolean }
+--   dark, still, no_hover: they want dark colors, or less movement; they have no pointer that can be over something without
+--   pressing it. Nobody finds that out yet.
+--: Person = { style = Function({ Number }, { layouts.Wanted }), rtl = Boolean, dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean) }
 
 -- by: how many items further this key goes in the view that it goes to, if it goes anywhere there. Only the arrangement
 -- knows. again: the key is held down.
@@ -39,7 +41,8 @@ local M = {}
 
 -- An arrangement asks its children how wide they'd be, gives each a room, and puts them somewhere.
 --: Room = { w = Number, h = Optional(Number), rtl = Boolean }
---: Child = { widths = Method({}, { Number, Number }), measure = Method({ Number, Optional(Number) }, { Number, Number }), put = Method({ Number, Number }, {}) }
+-- least(): the width that a group says it can have in any case (Group.least), if it does.
+--: Child = { widths = Method({}, { Number, Number }), least = Method({}, { Optional(Number) }), measure = Method({ Number, Optional(Number) }, { Number, Number }), put = Method({ Number, Number }, {}) }
 -- Children by number. In a view, one is made when it is asked for.
 --: Items = { count = Number, at = Function({ Number }, { Child }) }
 --: Arrange = { widths = Function({ Items }, { Number, Number }), place = Function({ Items, Room }, { Number, Number }) }
@@ -73,12 +76,15 @@ local M = {}
 -- counts for the moment, and nothing is kept.
 -- editor: shows its text, selection and caret, on one line, or broken into lines if it is of several, for which a view
 -- goes around it (arrange.whole); stamp: another number if anything in it is different.
---: Text = { kind = "text", key = Optional(String), is = Optional(Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), selection = Optional(Number), caret = Optional(Number) }
+-- wide: it takes all the room it is given, as a paragraph does, and not only as much as its longest line.
+--: Text = { kind = "text", key = Optional(String), is = Optional(Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), selection = Optional(Number), caret = Optional(Number), wide = Optional(Boolean) }
 -- draw(list, w, h, args, status): called again only if draw, args, the size or status differ. So it must not be a function
 -- that is made in the part. w, h: 0 for as large as there is room.
 --: Draw = Function({ display.DisplayList, Number, Number, List(Number), Status }, {})
 --: Drawing = { kind = "drawing", key = Optional(String), is = Optional(Is), draw = Draw, args = List(Number), w = Number, h = Number }
---: Group = { kind = "group", key = Optional(String), is = Optional(Is), children = List(Element), arrange = Arrange, above = Optional(Above) }
+-- one: it counts as the same as the one inside that has an `is`: a press beside that but in here is a press on it, and
+-- drawings in here are told how it is. felt: ui.state says whether the pointer is over it, though it has no `is`.
+--: Group = { kind = "group", key = Optional(String), is = Optional(Is), children = List(Element), arrange = Arrange, above = Optional(Above), one = Optional(Boolean), felt = Optional(Boolean), least = Optional(Number) }
 -- place: where it stands, from ui.kept, for views that share that; without it, it has one of its own. bar: told what is
 -- seen of the whole. waiting(index): what stands for an item that isn't here yet, for sources that have such.
 --: View = { kind = "view", key = Optional(String), is = Optional(Is), place = Optional(place.Place), bar = Optional(bars.Bar), waiting = Optional(Function({ String }, { Element })), source = Source, item = Function({ String }, { Element }), fill = Fill }

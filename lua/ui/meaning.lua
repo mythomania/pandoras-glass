@@ -46,18 +46,6 @@ local function is_item(node)
 	return above ~= nil and above.seen ~= nil and above.el.is ~= nil
 end
 
--- The element that speaks for an item: the first with an `is`, from the outside in.
-local function speaker(node)
-	--: is(node, tree.Node)
-	if node.el.is then return node end
-	for _, child in ipairs(node.nodes) do
-		local found = speaker(child)
-		if found then return found end
-	end
-	return nil
-end
---: is_function(speaker, { tree.Node }, { Optional(tree.Node) })
-
 -- The nearest below node that say something, in the order of the description.
 local function collect(node, whole, found)
 	--: is(node, tree.Node)
@@ -141,7 +129,7 @@ function Meaning:about(id)
 		local _, view, key = unmade(self, id)
 		if not view or not key then return nil end
 		local is = changes.aside(function()
-			local said = is_in(view.item(key)) or { role = "option", name = view.source.name(key) }
+			local said = is_in(view.item(key)) or { role = view.is and view.is.role == "grid" and "row" or "option", name = view.source.name(key) }
 			--: is(said, elements.Is)
 			return said
 		end)
@@ -155,7 +143,7 @@ function Meaning:about(id)
 		return { is = is, focused = false, box = { x = 0, y = 0, w = self.ui.w, h = self.ui.h }, count = #below(node), many = false }
 	end
 	local said = node
-	if is_item(node) then said = speaker(node) or node end
+	if is_item(node) then said = tree.speaker(node) or node end
 	local el, view = said.el, view_of(said)
 	local is = el.is or { role = "text", name = el.kind == "text" and el.text or nil }
 	--: is(is, elements.Is)
@@ -169,7 +157,7 @@ function Meaning:child(id, i)
 	--: is(i, Number)
 	local node = node_of(self, id)
 	if not node then return nil end
-	if id ~= "" and is_item(node) then node = speaker(node) or node end
+	if id ~= "" and is_item(node) then node = tree.speaker(node) or node end
 	local view = view_of(node)
 	if view then
 		local key = changes.aside(function() return view.source.key_at(i) or "" end)
@@ -203,7 +191,7 @@ function Meaning:parent(id)
 	-- What speaks for an item goes by the name of the item.
 	local item = above
 	while item and not is_item(item) do item = item.parent end
-	if item and speaker(item) == above then return item.path, index end
+	if item and tree.speaker(item) == above then return item.path, index end
 	return above.path, index
 end
 --: is_function(Meaning.parent, { Meaning, String }, { Optional(String), Number })
@@ -243,10 +231,16 @@ function Meaning:at(x, y)
 		end
 	end
 	if id == "" then into(self.ui.root) end
-	-- What speaks for an item, and the texts in it, go by its name.
-	local node = self.ui.hub.by_path[id]
+	-- What speaks for an item goes by its name, and so do the texts in it, unless it is a row, whose cells speak for themselves.
+	local innermost = self.ui.hub.by_path[id]
+	local node, speaks = innermost, innermost ~= nil and innermost.el.is ~= nil
 	while node do
-		if is_item(node) then return node.path end
+		if is_item(node) then
+			local speaker = tree.speaker(node) or node
+			local is = speaker.el.is
+			local whole = not is or WHOLE[is.role] == true
+			return (whole or not speaks or innermost == speaker) and node.path or id
+		end
 		node = node.parent
 	end
 	return id

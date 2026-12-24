@@ -35,7 +35,9 @@ local ROLES = {
 	alertdialog = { number = 16, name = "dialog" }, application = { number = 78, name = "embedded" },
 	button = { number = 43, name = "button" }, checkbox = { number = 7, name = "check box" },
 	combobox = { number = 11, name = "combo box" }, dialog = { number = 16, name = "dialog" },
-	group = { number = 39, name = "panel" }, heading = { number = 83, name = "heading" }, img = { number = 27, name = "image" },
+	cell = { number = 56, name = "table cell" }, grid = { number = 55, name = "table" },
+	gridcell = { number = 56, name = "table cell" }, row = { number = 90, name = "table row" },
+	table = { number = 55, name = "table" }, group = { number = 39, name = "panel" }, heading = { number = 83, name = "heading" }, img = { number = 27, name = "image" },
 	listbox = { number = 98, name = "list box" }, menu = { number = 33, name = "menu" },
 	menuitem = { number = 35, name = "menu item" }, menuitemcheckbox = { number = 8, name = "check menu item" },
 	menuitemradio = { number = 45, name = "radio menu item" }, option = { number = 32, name = "list item" },
@@ -117,6 +119,22 @@ local function name_of(object)
 	return object.about.is.name or ""
 end
 
+-- What a list is made of.
+local function is_item(is)
+	--: is(is, elements.Is)
+	return is.role == "option" or is.role == "row"
+end
+
+local function is_table(is)
+	--: is(is, elements.Is)
+	return is.role == "grid" or is.role == "table"
+end
+
+local function is_cell(is)
+	--: is(is, elements.Is)
+	return is.role == "gridcell" or is.role == "cell"
+end
+
 local function states_of(object)
 	--: is(object, Object)
 	local about, states = object.about, { [VISIBLE] = true }
@@ -124,9 +142,9 @@ local function states_of(object)
 	local is = about.is
 	if not is.disabled then states[ENABLED], states[SENSITIVE] = true, true end
 	if about.box then states[SHOWING] = true end
-	if is.focusable or is.role == "option" then states[FOCUSABLE] = true end
+	if is.focusable or is_item(is) then states[FOCUSABLE] = true end
 	if about.focused then states[FOCUSED] = true end
-	if is.role == "option" then states[SELECTABLE] = true end
+	if is_item(is) then states[SELECTABLE] = true end
 	if is.selected then states[SELECTED] = true end
 	if is.checked then states[CHECKABLE] = true end
 	if is.checked == "true" then states[CHECKED] = true elseif is.checked == "mixed" then states[INDETERMINATE] = true end
@@ -320,6 +338,8 @@ local function interfaces_of(object)
 	end
 	if is.bar then list[#list + 1] = SPI .. "Value" end
 	if is.choice then list[#list + 1] = SPI .. "Selection" end
+	if is_table(is) then list[#list + 1] = SPI .. "Table" end
+	if is_cell(is) then list[#list + 1] = SPI .. "TableCell" end
 	return list
 end
 
@@ -364,11 +384,11 @@ local ACCESSIBLE = {
 		--: is(attributes, Map(String, String))
 		if o.about.is.role == "combobox" then
 			attributes.valuetext = o.about.is.value or ""
-		elseif o.about.is.role == "option" then
+		elseif is_item(o.about.is) then
 			local above, index = o.window.meaning:parent(o.id)
 			local about = above and o.window.meaning:about(above)
 			attributes.posinset, attributes.setsize = tostring(index), tostring(about and about.count or 0)
-		-- Orca reads every item of a list box to count them, unless this says it.
+		-- Orca reads every item of a list to count them, unless this says it.
 		elseif o.about.many then attributes.setsize = tostring(o.about.count) end
 		return answered("a{ss}", { pairs_of(attributes) })
 	end,
@@ -470,7 +490,7 @@ local function range_box(o, shown, first, last)
 	local x0, y0, _, h0 = shown.on.tl:caret_rect(byte_of(shown, first), "down")
 	local x1, y1, _, h1 = shown.on.tl:caret_rect(byte_of(shown, last), "up")
 	if y1 ~= y0 then x0, x1 = 0, node.w end
-	return { node.sx - node.slide + min(x0, x1), node.sy + y0, math.abs(x1 - x0), y1 + h1 - y0 }
+	return { node.sx - tree.slide_of(node) + min(x0, x1), node.sy + y0, math.abs(x1 - x0), y1 + h1 - y0 }
 end
 --: is_function(range_box, { Object, Shown, Number, Number }, { List(Number) })
 
@@ -518,7 +538,7 @@ local TEXT = {
 	GetOffsetAtPoint = function(o, s, args)
 		local node = o.window.ui.hub.by_path[o.id]
 		if not node then return numbers("i", { -1 }) end
-		return numbers("i", { point_of(s, (s.on:position_at(number_at(args, 1) - node.sx + node.slide, number_at(args, 2) - node.sy))) })
+		return numbers("i", { point_of(s, (s.on:position_at(number_at(args, 1) - node.sx + tree.slide_of(node), number_at(args, 2) - node.sy))) })
 	end,
 	ScrollSubstringTo = function(o) return flag(o.window.meaning:show(o.id)) end,
 }
@@ -623,6 +643,115 @@ local SELECTION = {
 }
 --: is(SELECTION, Map(String, Function({ Reader, Object, Values }, { Optional(Answered) })))
 
+-- Tables. Orca takes one that doesn't speak this interface for mere layout, and says nothing of it. Each row is a child of the
+-- table and has the cells, which are counted here as if they were its children one after another. Only rows that are made
+-- have cells.
+local function cells_in(o, row)
+	--: is(o, Object)
+	--: is(row, String)
+	local meaning, found = o.window.meaning, {}
+	--: is(found, List(String))
+	local about = meaning:about(row)
+	for i = 1, about and about.count or 0 do
+		local id = meaning:child(row, i)
+		local cell = id and meaning:about(id)
+		-- A menu can be in it too.
+		if id and cell and is_cell(cell.is) then found[#found + 1] = id end
+	end
+	return found
+end
+--: is_function(cells_in, { Object, String }, { List(String) })
+
+local function columns_of(o)
+	--: is(o, Object)
+	local node = o.window.ui.hub.by_path[o.id]
+	local row = node and node.nodes[1]
+	return row and #cells_in(o, row.path) or 0
+end
+--: is_function(columns_of, { Object }, { Number })
+
+-- row and column: from 0.
+local function cell_at(o, row, column)
+	--: is(o, Object)
+	--: is(row, Number)
+	--: is(column, Number)
+	local id = o.window.meaning:child(o.id, row + 1)
+	return id and cells_in(o, id)[column + 1]
+end
+--: is_function(cell_at, { Object, Number, Number }, { Optional(String) })
+
+-- Of a cell: its table, its row and its column, both from 0.
+local function place_in_table(o)
+	--: is(o, Object)
+	local meaning = o.window.meaning
+	local row = meaning:parent(o.id)
+	if not row then return nil, -1, -1 end
+	local above, index = meaning:parent(row)
+	for i, id in ipairs(cells_in(o, row)) do
+		if id == o.id then return above, index - 1, i - 1 end
+	end
+	return above, index - 1, -1
+end
+--: is_function(place_in_table, { Object }, { Optional(String), Number, Number })
+
+local function rows_chosen(o)
+	--: is(o, Object)
+	local rows = {}
+	--: is(rows, List(Number))
+	for _, key in ipairs(chosen_in(o)) do
+		local _, index = o.window.meaning:parent(key_id(o, key) or "")
+		rows[#rows + 1] = index - 1
+	end
+	return rows
+end
+--: is_function(rows_chosen, { Object }, { List(Number) })
+
+local function none() return text("") end
+--: is_function(none, { Reader, Object, Values }, { Optional(Answered) })
+local function one() return numbers("i", { 1 }) end
+--: is_function(one, { Reader, Object, Values }, { Optional(Answered) })
+local function no() return flag(false) end
+--: is_function(no, { Reader, Object, Values }, { Optional(Answered) })
+
+local TABLE = {
+	GetAccessibleAt = function(self, o, args)
+		local id = cell_at(o, number_at(args, 1), number_at(args, 2))
+		return answered("(so)", { reference(self, id and path_of(o.window, id)) })
+	end,
+	GetIndexAt = function(_, o, args) return numbers("i", { number_at(args, 1) * columns_of(o) + number_at(args, 2) }) end,
+	GetRowAtIndex = function(_, o, args)
+		local n = columns_of(o)
+		return numbers("i", { n > 0 and math.floor(number_at(args, 1) / n) or -1 })
+	end,
+	GetColumnAtIndex = function(_, o, args)
+		local n = columns_of(o)
+		return numbers("i", { n > 0 and number_at(args, 1) % n or -1 })
+	end,
+	GetRowDescription = none, GetColumnDescription = none, GetRowExtentAt = one, GetColumnExtentAt = one,
+	GetRowHeader = function(self) return answered("(so)", { reference(self, nil) }) end,
+	GetColumnHeader = function(self) return answered("(so)", { reference(self, nil) }) end,
+	GetSelectedRows = function(_, o)
+		local values = {}
+		--: is(values, Values)
+		for i, row in ipairs(rows_chosen(o)) do values[i] = v.number(row) end
+		return answered("ai", { v.items(values) })
+	end,
+	GetSelectedColumns = function() return answered("ai", { v.items({}) }) end,
+	IsRowSelected = SELECTION.IsChildSelected, IsColumnSelected = no, IsSelected = SELECTION.IsChildSelected,
+	AddRowSelection = SELECTION.SelectChild, RemoveRowSelection = SELECTION.DeselectChild, AddColumnSelection = no, RemoveColumnSelection = no,
+}
+--: is(TABLE, Map(String, Function({ Reader, Object, Values }, { Optional(Answered) })))
+
+local CELL = {
+	GetRowColumnSpan = function(_, o)
+		local _, row, column = place_in_table(o)
+		return answered("biiii", { v.flag(row >= 0), v.number(row), v.number(column), v.number(1), v.number(1) })
+	end,
+	GetRowHeaderCells = function() return answered("a(so)", { v.items({}) }) end,
+	GetColumnHeaderCells = function() return answered("a(so)", { v.items({}) }) end,
+}
+--: is(CELL, Map(String, Function({ Reader, Object, Values }, { Optional(Answered) })))
+
 local function bar_value(bar)
 	--: is(bar, bars.Bar)
 	local free = 1 - (bar.to - bar.from)
@@ -660,6 +789,17 @@ local function property(self, o, interface, name)
 		return { "i", v.number(is.press and 1 or 0) }
 	elseif interface == "Selection" and is.choice then
 		if name == "NSelectedChildren" then return { "i", v.number(#chosen_in(o)) } end
+	elseif interface == "Table" and is_table(is) then
+		if name == "NRows" then return { "i", v.number(o.about.count) }
+		elseif name == "NColumns" then return { "i", v.number(columns_of(o)) }
+		elseif name == "NSelectedRows" then return { "i", v.number(is.choice and #chosen_in(o) or 0) }
+		elseif name == "NSelectedColumns" then return { "i", v.number(0) }
+		elseif name == "Caption" or name == "Summary" then return { "(so)", reference(self, nil) } end
+	elseif interface == "TableCell" and is_cell(is) then
+		local above, row, column = place_in_table(o)
+		if name == "Position" then return { "(ii)", v.items({ v.number(row), v.number(column) }) }
+		elseif name == "RowSpan" or name == "ColumnSpan" then return { "i", v.number(1) }
+		elseif name == "Table" then return { "(so)", reference(self, above and path_of(o.window, above)) } end
 	elseif interface == "Value" and is.bar then
 		if name == "MinimumValue" or name == "MinimumIncrement" then return { "d", v.number(0) }
 		elseif name == "MaximumValue" then return { "d", v.number(1) }
@@ -673,6 +813,8 @@ end
 
 local NAMES = { Accessible = { "Name", "Description", "Parent", "ChildCount", "Locale", "AccessibleId", "HelpText" },
 	Text = { "CharacterCount", "CaretOffset" }, Action = { "NActions" }, Selection = { "NSelectedChildren" },
+	Table = { "NRows", "NColumns", "NSelectedRows", "NSelectedColumns", "Caption", "Summary" },
+	TableCell = { "Position", "RowSpan", "ColumnSpan", "Table" },
 	Value = { "MinimumValue", "MaximumValue", "MinimumIncrement", "CurrentValue", "Text" } }
 --: is(NAMES, Map(String, List(String)))
 
@@ -748,7 +890,9 @@ local function method(self, o, interface, member, args)
 	--: is(args, Values)
 	local plain = interface == "Accessible" and ACCESSIBLE[member] or interface == "Component" and COMPONENT[member]
 		or interface == "Action" and o.about.is.press and ACTION[member]
-		or interface == "Selection" and o.about.is.choice and SELECTION[member] or nil
+		or interface == "Selection" and o.about.is.choice and SELECTION[member]
+		or interface == "Table" and is_table(o.about.is) and TABLE[member]
+		or interface == "TableCell" and is_cell(o.about.is) and CELL[member] or nil
 	if plain then return plain(self, o, args) end
 	local shown = shown_of(o)
 	local on_text = interface == "Text" and TEXT[member] or interface == "EditableText" and EDITABLE_TEXT[member] or nil

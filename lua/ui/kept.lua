@@ -5,6 +5,7 @@
 --   kept:out() -> all of it as plain data: tables, strings, numbers and booleans. Whether that is written somewhere is up
 --     to whoever asks. Texts of passwords aren't in it.
 --   kept:choice(name), kept:place(name), kept:field(name, options): always the same one for a name; made when first asked for
+--   kept:state() -> what is so at the moment (ui.state), which isn't kept for the next start
 --   kept:under(name) -> kept: the same store, where every name means another one
 --   kept:forget(name): what was kept under this name, or under names inside it, begins anew
 --
@@ -14,6 +15,7 @@ local choices = require("ui.choice")
 local editor = require("text.editor")
 local fields = require("ui.field")
 local spots = require("ui.place")
+local states = require("ui.state")
 
 local M = {}
 
@@ -22,7 +24,7 @@ local M = {}
 --: Saved = { choices = Map(String, choices.Saved), places = Map(String, spots.At), fields = Map(String, editor.Saved), focus = Map(String, Focus) }
 
 -- saved: what nobody has asked for yet since the start.
---: Store = { saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus) }
+--: Store = { saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus), states = Map(String, states.State) }
 
 local Kept = {}
 Kept.__index = Kept
@@ -40,7 +42,8 @@ end
 
 function M.new(saved)
 	--: is(saved, Optional(Saved))
-	local waiting, by_choice, by_place, by_field, by_focus = empty(), {}, {}, {}, {}
+	local waiting, by_choice, by_place, by_field, by_focus, by_window = empty(), {}, {}, {}, {}, {}
+	--: is(by_window, Map(String, states.State))
 	--: is(by_choice, Map(String, choices.Choice))
 	--: is(by_place, Map(String, spots.Place))
 	--: is(by_field, Map(String, fields.Field))
@@ -51,7 +54,7 @@ function M.new(saved)
 		for name, value in pairs(saved.fields) do waiting.fields[name] = value end
 		for name, value in pairs(saved.focus) do by_focus[name] = value end
 	end
-	local store = { saved = waiting, choices = by_choice, places = by_place, fields = by_field, focus = by_focus }
+	local store = { saved = waiting, choices = by_choice, places = by_place, fields = by_field, focus = by_focus, states = by_window }
 	--: is(store, Store)
 	return setmetatable({ store = store, inside = "" }, Kept)
 end
@@ -110,6 +113,13 @@ function Kept:field(name, options)
 	return field
 end
 
+function Kept:state()
+	local all = self.store.states
+	local state = all[self.inside] or states.new()
+	all[self.inside] = state
+	return state
+end
+
 -- Who has the focus, or nil.
 function Kept:focus() return self.store.focus[self.inside] end
 
@@ -139,6 +149,7 @@ function Kept:forget(name)
 	forget_in(store.places, name)
 	forget_in(store.fields, name)
 	forget_in(store.focus, name)
+	forget_in(store.states, name)
 	forget_in(store.saved.choices, name)
 	forget_in(store.saved.places, name)
 	forget_in(store.saved.fields, name)

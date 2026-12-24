@@ -1,0 +1,207 @@
+// Says where a headless browser draws what is in pages, for tests/page_test.lua:
+//
+//   bun tests/browser.js chromium|firefox BINARY DIR FONT
+//
+// DIR/jobs: a line for each job, with tabs between: the name of its result, the page (a file in DIR), width and height of the
+// window, what the person does (none, hover, press or focus), where the pointer is for that (x, y), the id of what gets the
+// focus, and what else is so (dark, still, no_hover). DIR/NAME.out: a line for each painted box and each line of text, as page_test reads
+// them. The browser gets a profile of its own in DIR and listens on this machine only. It can't reach any other: the
+// machine's settings can have it load extensions, which change pages, and nothing here needs the network.
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+
+const [kind, binary, dir, font] = process.argv.slice(2);
+
+const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+	const name = new URL(request.url).pathname.slice(1);
+	const file = Bun.file(name === "font" ? font : `${dir}/${name}`);
+	return await file.exists() ? new Response(file) : new Response("", { status: 404 });
+} });
+
+// Runs in the page.
+function measure() {
+	const out = [], f = (v) => v.toFixed(3);
+	const color = (text) => {
+		const [r, g, b, a = 1] = text.match(/[\d.]+/g).map(Number);
+		return (((Math.round(a * 255) << 24 | r << 16 | g << 8 | b) >>> 0).toString(16)).padStart(8, "0");
+	};
+	const NONE = "00000000", canvas = color(getComputedStyle(document.body).backgroundColor);
+	for (const el of [document.body, ...document.body.querySelectorAll("*")]) {
+		if (el.closest("thead, menu")) continue;
+		const s = getComputedStyle(el), r = el.getBoundingClientRect();
+		let fill = color(s.backgroundColor);
+		const line = parseFloat(s.borderTopWidth) > 0 ? color(s.borderTopColor) : NONE, ring = s.outlineStyle === "solid" ? color(s.outlineColor) : NONE;
+		// The header only hides what is scrolled below it.
+		if (el.tagName === "HEADER" && fill === canvas) fill = NONE;
+		if (fill !== NONE || line !== NONE || ring !== NONE) {
+			out.push(["box", el.tagName.toLowerCase() + "." + el.className, f(r.x), f(r.y), f(r.width), f(r.height), fill, line, ring, f(parseFloat(s.borderTopLeftRadius))]);
+		}
+		for (const n of el.childNodes) {
+			if (n.nodeType !== 3 || !n.data.trim()) continue;
+			// Lines, from where each letter is.
+			const range = document.createRange(), lines = [];
+			// Marks of direction have no width and no place of their own.
+			let marks = "";
+			for (let i = 0; i < n.length; i++) {
+				if (/\s/.test(n.data[i])) { if (lines.length) lines.at(-1).text += n.data[i]; continue; }
+				range.setStart(n, i);
+				range.setEnd(n, i + 1);
+				const b = range.getBoundingClientRect();
+				if (!b.width) { marks += n.data[i]; continue; }
+				let on = lines.at(-1);
+				if (!on || Math.abs(b.top - on.y) > 3) lines.push(on = { text: "", x: Infinity, right: -Infinity, y: b.top, h: b.height });
+				on.text += marks + n.data[i];
+				marks = "";
+				on.x = Math.min(on.x, b.left);
+				on.right = Math.max(on.right, b.right);
+			}
+			for (const l of lines) out.push(["text", l.text.trim(), f(l.x), f(l.y + l.h / 2), f(l.right - l.x), f(parseFloat(s.fontSize)), color(s.color)]);
+		}
+	}
+	return out.map((one) => one.join("\t")).join("\n");
+}
+const MEASURE = `(${measure})()`;
+const READY = `document.fonts.load("16px same").then(() => document.fonts.ready).then(() => document.fonts.check("16px same"))`;
+const focus = (id) => `document.getElementById(${JSON.stringify(id)}).focus({ focusVisible: true })`;
+
+const env = { ...process.env };
+// Set for other programs; a browser with libraries of its own can only load them wrongly.
+delete env.LD_LIBRARY_PATH;
+delete env.LD_PRELOAD;
+
+let child;
+function start(args, ready) {
+	child = spawn(binary, args, { stdio: ["ignore", "ignore", "pipe"], env });
+	return new Promise((resolve, reject) => {
+		let said = "";
+		child.stderr.on("data", (bytes) => {
+			said += bytes;
+			const found = ready.exec(said);
+			if (found) resolve(found[1]);
+		});
+		child.on("error", reject);
+		child.on("exit", (code) => reject(new Error(`${kind} ended with ${code}: ${said.slice(-2000)}`)));
+	});
+}
+
+async function connect(url) {
+	const ws = new WebSocket(url), waiting = new Map();
+	await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error("can't connect to " + url)); });
+	const events = [];
+	ws.onmessage = (message) => {
+		const m = JSON.parse(message.data), one = waiting.get(m.id);
+		if (!one) return events.forEach((listen) => listen(m));
+		waiting.delete(m.id);
+		if (m.error) one.reject(new Error(one.method + ": " + JSON.stringify(m.error) + (m.message ?? ""))); else one.resolve(m.result);
+	};
+	let id = 0;
+	const send = (method, params = {}, more = {}) => new Promise((resolve, reject) => {
+		waiting.set(++id, { resolve, reject, method });
+		ws.send(JSON.stringify({ id, method, params, ...more }));
+	});
+	return { send, events };
+}
+
+// Each: open(url), size(w, h), run(expression), pointer(x, y, pressed), so(words), close().
+async function chromium() {
+	const url = await start(["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}/profile-chromium`, "--no-first-run",
+		"--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1", "--font-render-hinting=none",
+		// Port 9 discards what it gets, if there is anything. A browser doesn't use it for the addresses of this machine.
+		"--proxy-server=127.0.0.1:9",
+		"about:blank"], /DevTools listening on (ws:\/\/\S+)/);
+	const { send, events } = await connect(url);
+	const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+	const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+	const page = (method, params) => send(method, params, { sessionId });
+	await page("Page.enable");
+	let loaded, touch = false, w = 800, h = 600;
+	events.push((m) => { if (m.method === "Page.loadEventFired") loaded?.(); });
+	const size = () => page("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: touch });
+	return {
+		async open(address) {
+			const done = new Promise((resolve) => { loaded = resolve; });
+			await page("Page.navigate", { url: address });
+			await done;
+		},
+		size(width, height) { [w, h] = [width, height]; return size(); },
+		async run(expression) {
+			const r = await page("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+			if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+			return r.result.value;
+		},
+		async pointer(x, y, pressed) {
+			await page("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+			if (pressed) await page("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 });
+		},
+		async release(x, y) { await page("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 }); },
+		async so(words) {
+			await page("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: words.includes("dark") ? "dark" : "light" },
+				{ name: "prefers-reduced-motion", value: words.includes("still") ? "reduce" : "no-preference" }] });
+			touch = words.includes("no_hover");
+			await page("Emulation.setTouchEmulationEnabled", { enabled: touch });
+			await size();
+		},
+		close: () => send("Browser.close"),
+	};
+}
+
+async function firefox() {
+	const profile = `${dir}/profile-firefox`;
+	fs.mkdirSync(profile, { recursive: true });
+	const prefs = { "browser.shell.checkDefaultBrowser": false, "browser.startup.homepage_override.mstone": "ignore",
+		"datareporting.policy.dataSubmissionEnabled": false, "toolkit.telemetry.reportingpolicy.firstRun": false, "app.update.enabled": false,
+		"network.proxy.type": 1, "network.proxy.http": "127.0.0.1", "network.proxy.http_port": 9, "network.proxy.ssl": "127.0.0.1",
+		"network.proxy.ssl_port": 9,
+		"layout.css.devPixelsPerPx": "1.0", "layout.css.prefers-color-scheme.content-override": 1,
+		"ui.systemUsesDarkTheme": 0, "browser.theme.content-theme": 1, "browser.theme.toolbar-theme": 1 };
+	fs.writeFileSync(profile + "/user.js", Object.entries(prefs).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join("\n"));
+	const url = await start(["--headless", "--no-remote", "--profile", profile, "--remote-debugging-port=0"], /WebDriver BiDi listening on (ws:\/\/\S+)/);
+	const { send } = await connect(url + "/session");
+	await send("session.new", { capabilities: {} });
+	const { context } = await send("browsingContext.create", { type: "window" });
+	return {
+		open: (address) => send("browsingContext.navigate", { context, url: address, wait: "complete" }),
+		size: (width, height) => send("browsingContext.setViewport", { context, viewport: { width, height } }),
+		async run(expression) {
+			const r = await send("script.evaluate", { expression, target: { context }, awaitPromise: true });
+			if (r.type === "exception") throw new Error(r.exceptionDetails.text);
+			return r.result.value;
+		},
+		pointer: (x, y, pressed) => send("input.performActions", { context, actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" },
+			actions: [{ type: "pointerMove", x: Math.round(x), y: Math.round(y) }, ...pressed ? [{ type: "pointerDown", button: 0 }] : []] }] }),
+		release: () => send("input.releaseActions", { context }),
+		async so(words) { if (words.length) throw new Error("Firefox can't be told what the person wants"); },
+		close: () => send("browser.close"),
+	};
+}
+
+let failed = 0;
+try {
+	const browser = await (kind === "firefox" ? firefox : chromium)();
+	let open, touched = false, before = "";
+	for (const job of fs.readFileSync(dir + "/jobs", "utf8").trim().split("\n")) {
+		const [name, file, w, h, action, x, y, id, words] = job.split("\t");
+		if (words !== before) await browser.so(words.split(" ").filter(Boolean));
+		await browser.size(+w, +h);
+		if (file !== open || touched || words !== before) {
+			// Where the pointer still is from the last job would count, too.
+			await browser.pointer(0, 0, false);
+			await browser.open(`http://127.0.0.1:${server.port}/${file}`);
+			if (!await browser.run(READY)) throw new Error("the font wasn't loaded");
+		}
+		[open, before, touched] = [file, words, action !== "none"];
+		if (action === "focus") await browser.run(focus(id));
+		else if (action !== "none") await browser.pointer(+x, +y, action === "press");
+		fs.writeFileSync(`${dir}/${name}.out`, await browser.run(MEASURE) + "\n");
+		if (action === "press") await browser.release(+x, +y);
+	}
+	child.removeAllListeners("exit");
+	const ended = new Promise((resolve) => child.once("exit", resolve));
+	browser.close().catch(() => {});
+	await Promise.race([ended, Bun.sleep(5000)]);
+} catch (error) {
+	console.error(error.message);
+	failed = 1;
+}
+if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+process.exit(failed);

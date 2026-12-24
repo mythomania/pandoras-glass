@@ -5,7 +5,8 @@ selection, controls. It says nothing about how a UI should look or feel.
 
 **Built** in `lua/ui/` are steps 1 to 6 of section 13: elements and groups; input, focus, button, checkbox and text
 fields; lists and the scroll bar; several windows and looks; the screen reader; menus, selects and dialogs.
-`examples/songs.lua` and `examples/controls.lua` use them. What was only tried in the prototype before that, outside the
+`examples/songs.lua` and `examples/controls.lua` use them. On top of that is a second way to describe a UI, by what there is and by rules for how it
+looks, from which a window and a page follow: `web.md`, section 14. The songs use it; the controls are still described as here. What was only tried in the prototype before that, outside the
 repository, says *prototype*. What nothing settles and is therefore left to the program is listed in section 15.
 
 How each statement is known: **[T]** tried, here or with the prototype, **[R]** read in the source named, **[C]**
@@ -295,7 +296,7 @@ typed before the restart. [T] What it looks like, shortened:
 		["undone"] = {},
 	},
 	["ui"] = {
-		["focus"] = { [""] = "/list/found winter/s22147/title/rename" },
+		["focus"] = { [""] = "/list/found winter/s22147/title/rename/field" },
 		["places"] = { ["/list/found winter"] = { ["key"] = "s22147", ["index"] = 102, ["offset"] = 111.76 } },
 		["choices"] = { ["songs"] = { ["active"] = "s22147", ["from"] = "s22147", ["keys"] = { "s22147" } },
 			["renames"] = { ["keys"] = { "s22147" } } },
@@ -335,8 +336,8 @@ What happens then, tried except where marked:
 | **It comes back** | A view stands where it stood. A deleted song that undo brings back is chosen and active again, as nobody had changed that. |
 | **The UI is another list now** | It gets another name. In the program, what a search found is `"found mirrors"` and begins at the top. Clear the search, and `"songs"` stands where it was. |
 
-**Two looks of the same** share the behavior and the things, and nothing else: `examples/songs_list.lua` and
-`songs_tiles.lua` don't know of each other. What makes one of them the other form of the same view is that they use the
+**Two looks of the same** share the behavior and the things. The songs have two as data, in `lua/example/song_looks.lua`, over one description. But
+two descriptions work as well: the first version had them, and they didn't know of each other. What made one of them the other form of the same view was that they used the
 same names, "search" for the field and "list" for what is around the songs. Then a half-typed search, what is chosen, the
 focus and the place go along when the form changes. Another window is `kept:under("2")` and starts fresh. Both were tried,
 also a restart with two windows in different forms. [T]
@@ -420,8 +421,8 @@ above = { put = arrange.below, away = function() menu:hide() return false end }
 
 [T] for all of it, except a tooltip.
 
-**Against it:** it can't be larger than the window. Under Wayland that needs a surface of its own (`xdg_popup`), which
-the window can't open yet. And a view inside of it has to be given its height, as a view has none of its own.
+**Against it:** it can't be larger than the window. Under Wayland that needs a surface of its own (`xdg_popup`). The
+window can open those now (`win:open_popup`), but menus don't use them yet. And a view inside of it has to be given its height, as a view has none of its own.
 
 ## 5. Input
 
@@ -460,7 +461,7 @@ description. The text of items that aren't made comes from the source of the vie
 in lines, Down is the next item, among tiles it is the one below. The list itself doesn't know that it is shown as
 tiles.
 
-Touch was tried through the input layer only, as the window has no touch events yet.
+Touch was tried through the input layer only. The window has touch events now, which the UI layer doesn't ask for yet.
 
 ### Chosen, and active
 
@@ -589,7 +590,7 @@ end
 return M
 ```
 
-The same goes for the song list: `songs_tiles.lua` shows it in several columns. It uses the same list, and got all the
+The same goes for the song list: its second look shows it in several columns. It uses the same list, and got all the
 keys, now in two directions. Renaming in one window shows in the other. [T]
 
 **The rule for the line between them:** a behavior may ask the look for geometry (`at`), never decide it. If a look
@@ -612,7 +613,9 @@ out, and their children take their place. `ui/meaning.lua` makes this and knows 
   100,000", without an element being made: its description is only data. Pressing it calls the same function as a click,
   and it can be scrolled into view. Asking for the name of one takes under 1 ms, with both sides of the bus. [T]
 - **Over AT-SPI** each node is an object on D-Bus, with its path as the address: `Accessible` and `Component` for all,
-  `Action` for `press`, `Selection` for `choice`, `Value` for the scroll bar, `Text` and `EditableText` for fields.
+  `Action` for `press`, `Selection` for `choice`, `Value` for the scroll bar, `Text` and `EditableText` for fields, `Table` and `TableCell` for tables.
+- **A list whose items have cells is a table** (`list:grid()`, `list:row(key)`), as nothing that is typed into can stand in an `option`. Orca then says "table
+  with 100000 rows 3 columns" instead of "multi-select list with 100000 items", and no longer "not selected" at the first. Without the interface `Table` it says nothing at all. [T]
 - **What changed is only told if somebody listens,** and then only of the focus, the text being typed in, the window, and
   what this somebody has asked about before.
 
@@ -704,7 +707,24 @@ prototype was measured, as the pixels are now checked memory.
 | typing the beginning of a name, near and far away | 28, 52 | 42, 57 | |
 | start: songs and index 200, first two frames 27 | | | |
 
-The machine was too busy to measure what came last. All of the above took two to six times as long then, and so did
+**Since the songs are described by `web.md`,** the same is measured again, before and after in turn, four runs each, while the machine had 25 other things to
+do. In milliseconds of processor time, median of the runs:
+
+| | before: median, 95%, longest | after |
+|---|---|---|
+| another song chosen | 0.17, 1.2, 5 | 0.22, 1.5, 4 |
+| a seen song renamed | 0.46, 1.9, 6 | 0.47, 2.0, 6 |
+| scrolling by 60 pixels | 1.5, 3.7, 9 | 1.3, 3.4, 9 |
+| scrolling by 5,000 pixels at once (mean instead of median) | 2.3, 8, 38 | 2.1, 8, 33 |
+| dragging the scroll bar | 3.0, 21, 36 | 2.9, 16, 33 |
+| tiles, scrolling by 60 pixels | 2.3, 6, 13 | 2.9, 7, 15 |
+| first two frames | 47 | 39 |
+
+That is the same but for the tiles, which now show Undo and Redo as well and have one more place to compute in each. Memory is the same, too: 54 MB at the start,
+of which nearly all are the songs and their index, and up to 137 MB while scrolling far. [T] With `collectgarbage("setstepmul", 100)` the longest frame while dragging was 29 instead of 33, but far scrolling
+took 12 instead of 8 at 95%, and memory went up to 161 MB. So it stays as it is. [T]
+
+The machine was too busy to measure what came last in the first table. All of the above took two to six times as long then, and so did
 these: opening a song's menu 2.8, from the list to the tiles 50 to 75, a second window 400 to 1,300, as each window has
 its own index of the songs. That index takes 6.5 MB.
 
@@ -716,19 +736,18 @@ its own index of the songs. That index takes 6.5 MB.
   to 4.5 MB, stayed there from the 13th on, and then fell to 3. What was done to the songs wasn't
   limited then; now it is (section 2). [T]
 - **The garbage collector** is behind the slowest frames: without it, 95% of the 5,000-pixel steps take less than 3.7
-  ms. A short laid out text makes 22 KB of garbage, a row about 75, of which 58 are its three texts. When measured
-  apart, 9 of 24 KB are from handing the text to HarfBuzz and back (2.6 of that for a table per letter), 3 from finding
-  the font of each letter, 2 from where a line may break. So that is where to save, and not in the UI.
+  ms. A short laid out text makes 14.6 KB of garbage (it was 27). A frame while dragging the scroll bar, with about 34 new rows, makes 1.9 MB,
+  one in which another song is chosen 180 KB.
 - **Search and "choose all" take longer than a frame** at 120 Hz: 13 to 20 ms for 100,000. It's the scan, not the UI,
   and was the same in all four ways. For a million it has to be cut into pieces or be a real index.
 - **With 24,000 elements, a frame takes 5 ms even if nothing in it changed**, as all are walked through. A frame is only
   drawn when something happened, but this can be better.
 - **Conventions a checker can't see:** noting reads, giving names, making drawing functions outside. All three are found
   by `ui/trial.lua`, where a test goes.
-- **5,200 lines** so far, 1,300 of them for screen readers.
+- **8,500 lines** so far, 1,450 of them for screen readers and 2,400 for `web.md`.
 
-**Not tried at all:** `foreign`, tables, text selection across elements, views within views, a real input method, touch from
-the window, drawing by the GPU.
+**Not tried at all:** `foreign`, tables, text selection across elements, views within views, a real input method, touch in
+a window, drawing by the GPU.
 
 **In a window:** the program ran in a private headless sway with a virtual mouse and keyboard, also with text at double
 size and from right to left: searching, scrolling, double click, renaming, deleting, closing in the middle of a rename,
@@ -890,9 +909,10 @@ What there is that supposes that the person sits at the machine where the progra
 | `lua/ui/trial.lua` | a UI without a window, for tests |
 | `lua/things/` | for things, without any UI: what changed, keys in order, a history, plain data as text |
 | `lua/example/` | what the examples share: the songs, what a window does with them, how menus and buttons look |
-| `examples/songs.lua`, `songs_list.lua`, `songs_tiles.lua` | the song program and its two looks; `bin/luajit examples/run.lua songs` |
+| `lua/ui/things.lua`, `looks.lua`, `lays.lua`, `lays/`, `shown.lua`, `state.lua`, `page.lua` | described once for a window and a page (`web.md`, section 14) |
+| `examples/songs.lua`, `lua/example/song_page.lua`, `song_looks.lua` | the song program, what it shows, and its two looks; `bin/luajit examples/run.lua songs` |
 | `examples/controls.lua` | one of each control; `bin/luajit examples/run.lua controls` |
-| `tests/ui_test.lua`, `ui_window_test.lua`, `songs_test.lua`, `controls_test.lua`, `screen_reader_test.lua`, `history_test.lua`, `things_test.lua` | |
+| `tests/ui_test.lua`, `ui_window_test.lua`, `songs_test.lua`, `controls_test.lua`, `screen_reader_test.lua`, `history_test.lua`, `things_test.lua`, `page_test.lua` | `tests/all` runs all tests, in parts at the same time |
 
 Sources: the [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) for list box, menu, menu button, select-only
 combobox and modal dialog; the [Core Accessibility API Mappings](https://www.w3.org/TR/core-aam-1.2/) and at-spi2-core's

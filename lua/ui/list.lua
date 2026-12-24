@@ -1,8 +1,9 @@
--- A list of which any number of items can be chosen: ARIA's listbox, with the keys of its Authoring Practices, of which it
--- takes the way where moving also chooses, as file managers do. What it looks like isn't its business.
+-- A list of which any number of items can be chosen: ARIA's listbox, or its grid, whose items are rows of cells, which can hold
+-- controls. With the keys of its Authoring Practices, of which it takes the way where moving also chooses, as file managers do. What it looks like isn't its business.
 --
 --   list.new(options) -> list; make one for each UI, outside its parts
---   list:is(): for the view; list:option(key): for the element of an item
+--   list:is(): for the view; list:option(key): for the element of an item, which is all text
+--   list:grid(), list:row(key): the same if the items have cells of their own
 --   Keys move the active item, which has the focus as far as drawings are told, chosen or not. If it is gone, the one that
 --   took its place is active, until it comes back or the person goes elsewhere.
 --   What is done is done to the chosen items, never to one that is only active. list:chosen() -> the keys of the chosen items that are in the list as it is now, in its order
@@ -124,6 +125,21 @@ function ListBox:option(key)
 	}
 end
 --: is_function(ListBox.option, { ListBox, String }, { elements.Is })
+
+function ListBox:grid()
+	local is = self:is()
+	is.role = "grid"
+	return is
+end
+--: is_function(ListBox.grid, { ListBox }, { elements.Is })
+
+function ListBox:row(key)
+	--: is(key, String)
+	local is = self:option(key)
+	is.role = "row"
+	return is
+end
+--: is_function(ListBox.row, { ListBox, String }, { elements.Is })
 
 M.ListBox = ListBox
 

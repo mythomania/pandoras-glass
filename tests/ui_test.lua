@@ -11,6 +11,7 @@ local keeping = require("ui.kept")
 local layouts = require("text.layout")
 local lists = require("ui.list")
 local memory = require("bind.memory")
+local tree = require("ui.tree")
 local trials = require("ui.trial")
 
 --: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory }
@@ -234,11 +235,11 @@ function T.a_long_text_slides()
 		local t = start(function() return column({ field_element("f", field) }) end, kept, 200, 60, rtl)
 		t:key("tab")
 		local node, x = t:need("textbox", "f"), field.editor:caret_rect()
-		assert(x and x - node.slide <= 200 and x - node.slide >= 0, "the caret is seen")
-		assert(node.slide > 100)
+		assert(x and x - tree.slide_of(node) <= 200 and x - tree.slide_of(node) >= 0, "the caret is seen")
+		assert(tree.slide_of(node) > 100)
 		t:press_at(node.sx + 198, node.sy + 8)
 		assert(field.editor.caret > 140, "caret " .. field.editor.caret)
-		t:key("home") eq(node.slide, 0, "back to the start")
+		t:key("home") eq(tree.slide_of(node), 0, "back to the start")
 	end
 end
 

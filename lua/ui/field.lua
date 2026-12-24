@@ -2,6 +2,7 @@
 --
 --   field.editor: whoever does something to it calls field:touched() afterwards
 --   field:adopt(options): takes over style and changed
+--   field:wear(style): the look says which style it has; from then on, those in options don't count
 --   field:shown() -> a number that is another after each change; a part that asks for it is made again then
 --   field:ask(): it wants the focus
 local changes = require("things.changes")
@@ -20,7 +21,7 @@ function M.new(o, saved)
 	--: is(o, Options)
 	--: is(saved, Optional(editor.Saved))
 	local on = editor.new({ text = o.text, style = o.style, password = o.password, multiline = o.multiline, now_ms = o.now_ms, saved = saved })
-	return setmetatable({ editor = on, style = o.style, stamp = 0, changes = changes.new(), changed = o.changed, before = on.text,
+	return setmetatable({ editor = on, style = o.style, worn = false, stamp = 0, changes = changes.new(), changed = o.changed, before = on.text,
 		asks = false }, Field)
 end
 
@@ -30,10 +31,21 @@ function Field:out() return self.editor:out() end
 function Field:adopt(o)
 	--: is(o, Options)
 	self.changed = o.changed
-	if o.style == self.style then return end
-	self.style = o.style
-	self.editor:restyle(o.style)
+	if not self.worn then self:restyle(o.style) end
+end
+
+function Field:restyle(style)
+	--: is(style, layouts.Wanted)
+	if style == self.style then return end
+	self.style = style
+	self.editor:restyle(style)
 	self:touched()
+end
+
+function Field:wear(style)
+	--: is(style, layouts.Wanted)
+	self.worn = true
+	self:restyle(style)
 end
 
 function Field:touched()
