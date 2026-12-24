@@ -55,6 +55,14 @@ function messages.argument_contains(position, callee, wanted, got)
 	return "argument #" .. position .. " to " .. quoted(callee) .. " contains " .. got .. ", but only " .. wanted
 		.. " is allowed"
 end
+function messages.contains(what, wanted, got)
+	return this(what, "this table") .. " contains " .. got .. ", but only " .. wanted .. " is allowed"
+end
+-- whole?: the type of all of it, if `what` is something that `is` can name
+function messages.contains_untyped(what, wanted, whole)
+	return this(what, "this table") .. " contains a table that has no declared type, but only " .. wanted .. " is allowed",
+		whole and "write --: is(" .. what .. ", " .. whole .. ") where " .. quoted(what) .. " gets its value" or nil
+end
 -- is_call: the last argument is a call, which can give no value at all
 function messages.value_expected(position, callee, is_call, last)
 	if is_call then

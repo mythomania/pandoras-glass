@@ -4,7 +4,7 @@
 -- A site is a place in a program where a value meets a demand: { file, node, kind, ... }. node: the value.
 --   kind "argument": { callee, position, is_method, func, is_missing }    "operand": { op, wants }     "field": { key }:
 --     what is read from or written to the node, and "index" the same with an unknown key            "call"
---   "is"    "set": { target, target_node }: what is assigned to    "handled": { of }: the If, and what it tests
+--   "is": { wanted }: the type that is stated    "set": { target, target_node }: what is assigned to    "handled": { of }: the If, and what it tests
 --   "key": { whole }: the Index that it is the key of. "field" and "index" have it too
 --   The others demand nothing themselves: "value", "literal", "missing", "function", "use": { is_captured }
 local messages = require("messages")
@@ -152,12 +152,18 @@ local function errors(source_of)
 	end
 
 	-- The first line, and how to fix it. value?: of the field that is wrong, in a table that is written out. from: the site
-	-- that lhs comes from
-	local function message_of(site, inside, kind, lhs, rhs, key, is_inner, value, from)
+	-- that lhs comes from. to: the one that rhs does
+	local function message_of(site, inside, kind, lhs, rhs, key, is_inner, value, from, to)
 		local what = text_of(site.node, site.file)
 		local got, wanted = lhs and show(lhs), rhs and (rhs.kind == "some" and "value" or show(rhs))
 		local position = site.position and site.position - (site.is_method and 1 or 0)
 		local is_nil = lhs.kind == "nil"
+		-- The list or map whose item is wrong.
+		local whole_type = is_inner and rhs and (site.wanted or to.wanted)
+		if not whole_type or whole_type.kind ~= "table" or not whole_type.index
+			or (rhs.copy_of or rhs) == (whole_type.copy_of or whole_type) then
+			whole_type = nil
+		end
 		if kind == "unhandled" then
 			return messages.not_exhaustive(site.of, got)
 		elseif kind == "no field" then
@@ -208,12 +214,16 @@ local function errors(source_of)
 				return messages.field_nil(inside.key, inside.owner.name, wants)
 			end
 			return messages.cannot_use(what, got, wants, messages.place.field(inside.key, inside.owner.name))
-		elseif is_inner and kind == "kind" and site.wanted
-			and (rhs.copy_of or rhs) ~= (site.wanted.copy_of or site.wanted) and site.wanted.kind == "table"
-			and site.wanted.index then
-			local entry = site.wanted.index.value
+		elseif whole_type and (kind == "kind" or kind == "untyped") then
+			local entry = whole_type.index.value
 			local items = show(entry.get or entry.set)
-			return messages.argument_contains(position, site.callee, items == "..." and wanted or items, got)
+			items = items == "..." and wanted or items
+			if kind == "untyped" then
+				return messages.contains_untyped(what, items, is_place(site.node) and show(whole_type))
+			elseif site.kind == "argument" and position > 0 then
+				return messages.argument_contains(position, site.callee, items, got)
+			end
+			return messages.contains(what, items, got)
 		elseif is_nil and site.is_missing then
 			return messages.no_argument(position, site.callee, wanted)
 		elseif is_nil then
@@ -276,6 +286,8 @@ local function errors(source_of)
 		-- what this place is about, that is the place.
 		is_inner = is_inner or site.kind == "set"
 		local is_here = DEMANDS[site.kind] and not (is_inner and to.node and to.node ~= site.node)
+		-- A type that is stated isn't to blame for what arrives there.
+		is_here = is_here or to.kind == "is" and site ~= to and site.node ~= nil
 		local at = (is_here or not DEMANDS[to.kind] or kind == "incomplete" or kind == "early") and site or to
 		-- What is wrong in a table that is written out is the value of a field, if it has one.
 		local wrong
@@ -289,7 +301,7 @@ local function errors(source_of)
 		if kind == "incomplete" then
 			message, help = messages.incomplete(lhs.label, key, at.is_captured, to == from)
 		else
-			message, help = message_of(at, inside, kind, lhs, rhs, key, is_inner, wrong, from)
+			message, help = message_of(at, inside, kind, lhs, rhs, key, is_inner, wrong, from, to)
 		end
 		if lhs.kind == "nil" and kind == "kind" and not at.is_missing and not (inside and inside.is_absent) then
 			local value = wrong or at.node

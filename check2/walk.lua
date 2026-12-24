@@ -1773,7 +1773,7 @@ return function(state, types, annotations, library)
 
 		-- is(x, T)
 		local function state_type(node, wanted)
-			local where = site("is", node)
+			local where = site("is", node, { wanted = wanted })
 			local declaration = node.type == "Name" and declarations[node]
 			local definition = definition_of(node)
 			if not locals[declaration] and node.type ~= "Index" then
