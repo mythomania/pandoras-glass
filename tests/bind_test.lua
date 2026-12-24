@@ -1,0 +1,581 @@
+-- lua/bind with the C library and HarfBuzz: that calls work, and that each way to misuse memory or files is refused which
+-- was found while it was designed. tests/bind/all has the tests that take longer or need a compiler.
+local support = ...
+local eq = support.eq
+local bind, libraries = support.bind()
+local view = bind.view
+local collectgarbage = support.collectgarbage
+
+local function load(entry, names, path)
+	local list = {}
+	for name in names:gmatch("%S+") do
+		list[#list + 1] = name
+	end
+	local functions, new, constants = bind.load(entry, list, path)
+	if not functions then
+		error(new[1].message .. " " .. (new[1].places[1] and new[1].places[1].message or ""), 2)
+	end
+	return functions, new, constants
+end
+
+local c, new, K = load(libraries.libc, [[open open.O_CREAT close read write lseek unlink mkdir getcwd stat access readlink
+	pipe2 socketpair sendmsg recvmsg memfd_create fcntl.F_GETFL fcntl.F_SETFL opendir readdir closedir getpid poll
+	clock_gettime sigemptyset sigaddset sigismember socket connect
+	O_RDONLY O_WRONLY O_RDWR O_CREAT O_EXCL O_TRUNC O_CLOEXEC O_DIRECTORY O_NONBLOCK O_TMPFILE O_DIRECT EEXIST ENOENT S_IFMT
+	AF_UNIX SOCK_STREAM SOCK_CLOEXEC CLOCK_MONOTONIC POLLIN SIGTERM SIGINT]])
+
+local entry = {}
+for key, value in pairs(libraries.harfbuzz) do
+	entry[key] = value
+end
+entry.claims = { entry.claims[1], entry.claims[2], support.root .. "/tests/bind/harfbuzz.claims" }
+local HARFBUZZ = [[hb_blob_create.HB_MEMORY_MODE_READONLY hb_blob_create.HB_MEMORY_MODE_DUPLICATE hb_blob_destroy hb_blob_get_data
+	hb_face_create hb_face_destroy hb_face_get_upem hb_face_get_glyph_count hb_face_reference_table hb_face_builder_create
+	hb_face_builder_add_table hb_face_collect_unicodes hb_font_create hb_font_destroy hb_font_set_scale hb_font_set_variations
+	hb_font_set_synthetic_bold hb_font_get_nominal_glyph hb_font_get_glyph_extents hb_font_paint_glyph_or_fail
+	hb_font_draw_glyph_or_fail hb_buffer_create hb_buffer_destroy hb_buffer_add_utf8 hb_buffer_set_direction
+	hb_buffer_set_script hb_buffer_set_language hb_buffer_set_cluster_level hb_buffer_guess_segment_properties hb_shape
+	hb_buffer_get_glyph_infos hb_buffer_get_glyph_positions hb_glyph_info_get_glyph_flags hb_set_create hb_set_next_range
+	hb_language_from_string hb_language_to_string hb_script_from_string hb_direction_from_string hb_ot_name_list_names
+	hb_ot_name_get_utf8 hb_paint_funcs_create hb_paint_funcs_destroy_missing]]
+HARFBUZZ = HARFBUZZ:gsub(" hb_paint_funcs_destroy_missing", "") .. [[ hb_paint_funcs_set_push_clip_glyph_func
+	hb_paint_funcs_set_image_func hb_paint_funcs_set_linear_gradient_func hb_color_line_get_color_stops
+	hb_draw_funcs_create hb_draw_funcs_set_move_to_func hb_draw_funcs_set_line_to_func
+	HB_BUFFER_CLUSTER_LEVEL_MONOTONE_GRAPHEMES]]
+local h, hnew, H = load(entry, HARFBUZZ, support.HARFBUZZ)
+
+local function refused(text, f, ...)
+	local ok, why = pcall(f, ...)
+	if ok then
+		error("was let through, instead of: " .. text, 2)
+	elseif not tostring(why):find(text, 1, true) then
+		error("expected: " .. text .. ", got: " .. tostring(why), 2)
+	end
+end
+
+local function clean()
+	for _ = 1, 4 do
+		collectgarbage()
+		bind.count()
+	end
+	return bind.count()
+end
+
+-- Runs f, and expects that no object is left.
+local function balanced(f)
+	local before = clean()
+	f()
+	eq(clean(), before)
+end
+
+local function tag(s)
+	local one, two, three, four = s:byte(1, 4)
+	return one * 2 ^ 24 + two * 2 ^ 16 + three * 2 ^ 8 + four
+end
+
+local T = {}
+
+-- Memory ---------------------------------------------------------------------------------------------------------------
+
+T["memory checks its range"] = function()
+	local bytes = new.Bytes(4)
+	eq(bytes:size(), 4)
+	eq(bytes:get(3), 0)
+	bytes:set(3, 200)
+	eq(bytes:get(3), 200)
+	for _, index in ipairs({ -1, 4, 2 ^ 31, 2 ^ 32, 2 ^ 53, 1 / 0, -1 / 0, 0 / 0 }) do
+		refused("index ", bytes.get, bytes, index)
+		refused("index ", bytes.set, bytes, index, 1)
+	end
+	refused("elements from", bytes.part, bytes, 2, 3)
+	refused("elements from", bytes.part, bytes, 0 / 0, 1)
+	refused("elements from", bytes.part, bytes, 1, 0 / 0)
+	refused("elements from", bytes.put, bytes, 1, "four")
+	refused("elements from", bytes.text, bytes, -1, 2)
+	refused("can't have a size", new.Bytes, -1)
+	refused("can't have a size", new.Bytes, 0 / 0)
+	refused("can't have a size", new.Bytes, 2 ^ 31)
+	refused("can't have a size", new.stat, 2 ^ 31 / 100)
+	eq(new.Bytes(0):size(), 0)
+	local large = new.Int64s(1)
+	large:set(0, -2 ^ 53 + 1)
+	eq(large:get(0), -2 ^ 53 + 1)
+	large:set(0, 2 ^ 53)
+	refused("too large for a Number", large.get, large, 0)
+end
+
+T["memory: a part keeps the whole, and is the same bytes"] = function()
+	local part = new.Bytes(100000):part(50000, 3)
+	collectgarbage()
+	part:put(0, "abc")
+	local again = part:part(1, 2)
+	eq(again:text(0, 2), "bc")
+	again:set(0, 65)
+	eq(part:text(0, 3), "aAc")
+	part:copy(1, part, 0, 2)
+	eq(part:text(0, 3), "aaA")
+	local long = new.Bytes(1000)
+	for index = 0, 999 do
+		long:set(index, index % 251)
+	end
+	local before = long:text(0, 1000)
+	long:copy(1, long, 0, 999)
+	eq(long:text(1, 999), before:sub(1, 999))
+	before = long:text(0, 1000)
+	long:copy(0, long, 1, 999)
+	eq(long:text(0, 999), before:sub(2))
+end
+
+T["memory: a String can only be read"] = function()
+	local text = view("text")
+	eq(text:text(1, 2), "ex")
+	refused("can only be read", text.set, text, 0, 1)
+	refused("can only be read", text.put, text, 0, "x")
+	refused("can only be read", text.copy, text, 0, text, 1, 1)
+	local fd = c.open("/dev/zero", K.O_RDONLY)
+	refused("can only be read", c.read, fd, text)
+	refused("can only be read", c.read, fd, text:part(0, 2))
+	refused("can only be read", c.read, fd, text:bytes())
+end
+
+T["structs check numbers and texts"] = function()
+	local time = new.timespec(1)
+	refused("a whole number", time.set_tv_nsec, time, 0, 2 ^ 54)
+	local address = new.sockaddr_un(1)
+	eq(address:get_sun_family(0), K.AF_UNIX)
+	address:set_sun_path(0, ("x"):rep(107))
+	eq(address:get_sun_path(0), ("x"):rep(107))
+	address:set_sun_path(0, "short")
+	eq(address:get_sun_path(0), "short")
+	refused("at most 107 bytes", address.set_sun_path, address, 0, ("x"):rep(108))
+	refused("one of the values", address.set_sun_family, address, 0, 2)
+	refused("index ", address.set_sun_path, address, 1, "x")
+end
+
+-- Files ----------------------------------------------------------------------------------------------------------------
+
+T["files: only new ones are written"] = function()
+	local path = "/tmp/bind_test." .. c.getpid()
+	local create = K.O_CREAT + K.O_EXCL + K.O_WRONLY + K.O_CLOEXEC
+	refused("only the flags", c.open, path, K.O_CREAT + K.O_WRONLY)
+	refused("only the flags", c.open, "/tmp", K.O_TMPFILE)
+	refused("only the flags", c.open, "/proc/self/mem", K.O_WRONLY)
+	refused("only the flags", c.open, "/proc/self/mem", K.O_RDWR)
+	refused("only the flags", c.open, "/tmp", 2 ^ 26)
+	refused("flags expected that belong to it", c.open_O_CREAT, path, K.O_CREAT + K.O_WRONLY, 384)
+	refused("only the flags", c.open_O_CREAT, path, create + K.O_TRUNC, 384)
+	refused("only the flags", c.open_O_CREAT, path, create, 3583)
+	refused("only the flags", c.mkdir, path, 2559)
+	refused("zero", c.open, "a\0b", K.O_RDONLY)
+	refused("a whole number", c.open, path, 0.5)
+	local fd = assert(c.open_O_CREAT(path, create, 384))
+	eq(c.write(fd, view("hello")), 5)
+	refused("this Descriptor can only be read", c.write, assert(c.open(path, K.O_RDONLY)), view("x"))
+	local file, reason = c.open_O_CREAT(path, create, 384)
+	eq(file, nil)
+	eq(reason, K.EEXIST)
+	local status = new.stat(1)
+	eq(c.stat(path, status), true)
+	eq(status:get_st_size(0), 5)
+	eq(c.unlink(path), true)
+	file, reason = c.open(path, K.O_RDONLY)
+	eq(reason, K.ENOENT)
+	refused("only the flags", c.fcntl_F_SETFL, fd, K.O_DIRECT)
+end
+
+T["files: a closed Descriptor can't be used, and its number is given away once"] = function()
+	local fd = assert(c.open("/dev/null", K.O_RDONLY))
+	eq(fd:is_open(), true)
+	eq(c.close(fd), true)
+	eq(fd:is_open(), false)
+	local other = assert(c.open("/dev/zero", K.O_RDONLY))
+	refused("is closed", c.close, fd)
+	refused("is closed", c.read, fd, new.Bytes(1))
+	eq(c.read(other, new.Bytes(3)), 3)
+end
+
+-- How many descriptors this process has open.
+local function count_open()
+	local directory, count = assert(c.opendir("/proc/self/fd")), 0
+	while c.readdir(directory) do
+		count = count + 1
+	end
+	c.closedir(directory)
+	return count
+end
+
+T["files: those that nobody has are closed"] = function()
+	clean()
+	local opened = count_open()
+	balanced(function()
+		for _ = 1, 3000 do
+			assert(c.open("/dev/null", K.O_RDONLY))
+		end
+		-- The next call that makes something is enough.
+		collectgarbage()
+		eq(count_open() <= opened + 1, true)
+	end)
+end
+
+T["files: a directory"] = function()
+	local directory = assert(c.opendir(support.root .. "/lua/bind"))
+	local names = {}
+	while true do
+		local one, reason = c.readdir(directory)
+		if not one then
+			eq(reason, nil)
+			break
+		end
+		names[one:get_d_name(0)] = true
+	end
+	eq(names["core.lua"], true)
+	eq(c.closedir(directory), true)
+	refused("is closed", c.readdir, directory)
+	local missing, reason = c.opendir("/nowhere")
+	eq(missing, nil)
+	eq(reason, K.ENOENT)
+end
+
+T["descriptors go through a socket"] = function()
+	clean()
+	local opened = count_open()
+	balanced(function()
+		local left, right = c.socketpair(K.AF_UNIX, K.SOCK_STREAM + K.SOCK_CLOEXEC, 0)
+		local read_end, write_end = c.pipe2(K.O_CLOEXEC)
+		local memory = assert(c.memfd_create("test", 0))
+		local message, pieces, control = new.msghdr(1), new.iovec(2), new.cmsghdr(3)
+		pieces:set_iov_base(0, view("he"):bytes())
+		pieces:set_iov_base(1, view("llo"))
+		message:set_msg_iov(0, pieces)
+		control:set_handles({ write_end, memory })
+		message:set_msg_control(0, control)
+		eq(c.sendmsg(left, message, 0), 5)
+		c.close(write_end)
+		c.close(memory)
+
+		local first, second = new.Bytes(3), new.Bytes(10)
+		pieces:set_iov_base(0, first)
+		pieces:set_iov_base(1, second)
+		eq(c.recvmsg(right, message, 0), 5)
+		eq(first:text(0, 3) .. second:text(0, 3), "hello\0")
+		local handles = control:get_handles()
+		eq(#handles, 2)
+		eq(c.write(handles[1], view("through")), 7)
+		refused("this Descriptor can only be read", c.write, handles[2], view("no"))
+		local bytes = new.Bytes(20)
+		eq(c.read(read_end, bytes), 7)
+		eq(bytes:text(0, 7), "through")
+		-- Nothing is received the second time, and the old ones aren't there again.
+		assert(c.write(left, view("x")))
+		eq(c.recvmsg(right, message, 0), 1)
+		eq(#control:get_handles(), 0)
+		pieces:set_iov_base(1, view("read only"))
+		refused("can only be read", c.recvmsg, right, message, 0)
+		control:set_handles({ handles[1] })
+		c.close(handles[1])
+		refused("is closed", c.sendmsg, left, message, 0)
+	end)
+	eq(count_open(), opened)
+end
+
+T["poll has handles in a struct"] = function()
+	local read_end, write_end = c.pipe2(0)
+	local list = new.pollfd(2)
+	list:set_fd(0, read_end)
+	list:set_events(0, K.POLLIN)
+	eq(c.poll(list, 0), 0)
+	assert(c.write(write_end, view("x")))
+	eq(c.poll(list, 0), 1)
+	eq(list:get_revents(0), K.POLLIN)
+	eq(list:get_fd(0), read_end)
+	c.close(read_end)
+	refused("is closed", c.poll, list, 0)
+end
+
+T["a set of signals"] = function()
+	local set = new.sigset_t(1)
+	eq(c.sigemptyset(set), true)
+	eq(c.sigaddset(set, K.SIGTERM), true)
+	eq(c.sigismember(set, K.SIGTERM), 1)
+	eq(c.sigismember(set, K.SIGINT), 0)
+	refused("at least 1", c.sigemptyset, new.sigset_t(0))
+end
+
+-- HarfBuzz -------------------------------------------------------------------------------------------------------------
+
+local function be16(n)
+	return string.char(math.floor(n / 256) % 256, n % 256)
+end
+local function be32(n)
+	return be16(math.floor(n / 65536)) .. be16(n % 65536)
+end
+
+-- A font with one glyph that is an image, of 2 by 2 pixels.
+local function image_font()
+	local png = "\137PNG\r\n\26\n" .. be32(13) .. "IHDR" .. be32(2) .. be32(2) .. "\8\6\0\0\0" .. be32(0) .. ("data"):rep(50)
+	local glyph = be16(0) .. be16(0) .. "png " .. png
+	local strike = be16(16) .. be16(72) .. be32(12) .. be32(12 + #glyph) .. glyph
+	local builder = h.hb_face_builder_create()
+	local tables = {
+		head = be32(65536) .. be32(65536) .. be32(0) .. be32(0x5F0F3CF5) .. be16(0) .. be16(1000) .. ("\0"):rep(16)
+			.. ("\0"):rep(18),
+		maxp = be32(65536) .. be16(1) .. ("\0"):rep(26),
+		hhea = be32(65536) .. ("\0"):rep(30) .. be16(1),
+		hmtx = be16(1000) .. be16(0),
+		sbix = be16(1) .. be16(1) .. be32(1) .. be32(12) .. strike,
+	}
+	for name, bytes in pairs(tables) do
+		h.hb_face_builder_add_table(builder, tag(name), h.hb_blob_create_HB_MEMORY_MODE_DUPLICATE(view(bytes)))
+	end
+	return h.hb_font_create(builder), png
+end
+
+local function open_font(path)
+	local blob = h.hb_blob_create_HB_MEMORY_MODE_READONLY(view(support.read(path)))
+	local face = h.hb_face_create(blob, 0)
+	return h.hb_font_create(face), face, blob
+end
+
+T["harfbuzz shapes as before"] = function()
+	local font = open_font(support.BUNDLED)
+	local text = "Hello, offline Tür (12½)"
+	local buffer = h.hb_buffer_create()
+	h.hb_buffer_add_utf8(buffer, view(text), 0, #text)
+	h.hb_buffer_set_direction(buffer, h.hb_direction_from_string(view("ltr")))
+	h.hb_buffer_set_cluster_level(buffer, H.HB_BUFFER_CLUSTER_LEVEL_MONOTONE_GRAPHEMES)
+	h.hb_buffer_guess_segment_properties(buffer)
+	h.hb_shape(font, buffer, nil)
+	local infos, positions = h.hb_buffer_get_glyph_infos(buffer), h.hb_buffer_get_glyph_positions(buffer)
+	local old = support.hb
+	local out = { gid = {}, cluster = {}, adv = {}, dx = {}, dy = {}, unsafe = {} }
+	old.font(old.face(support.read(support.BUNDLED)), 1000):shape(text, 0, #text, false, nil, nil, out)
+	eq(infos:size(), out.n)
+	for index = 0, out.n - 1 do
+		eq(infos:get_codepoint(index), out.gid[index + 1])
+		eq(infos:get_cluster(index), out.cluster[index + 1])
+		eq(positions:get_x_advance(index), out.adv[index + 1])
+		eq(h.hb_glyph_info_get_glyph_flags(infos:part(index, 1)) % 2 == 1, out.unsafe[index + 1])
+	end
+	-- They are copies, so changing the buffer doesn't matter.
+	local first = infos:get_codepoint(0)
+	h.hb_buffer_destroy(buffer)
+	eq(infos:get_codepoint(0), first)
+	refused("a whole number", h.hb_buffer_add_utf8, h.hb_buffer_create(), view(text), 0, 2 ^ 31)
+end
+
+T["harfbuzz: limits of numbers"] = function()
+	local font = open_font(support.BUNDLED)
+	refused("a whole number", h.hb_font_set_scale, font, 2 ^ 31 - 1, 1)
+	refused("a whole number", h.hb_font_get_nominal_glyph, font, 2 ^ 32)
+	refused("a whole number", h.hb_font_get_nominal_glyph, font, -1)
+	refused("a hb_font_t expected", h.hb_font_set_scale, h.hb_buffer_create(), 1, 1)
+	eq((h.hb_font_get_nominal_glyph(font, 2 ^ 32 - 1)), false)
+end
+
+T["harfbuzz: texts of a font"] = function()
+	local _, face = open_font(support.BUNDLED)
+	local names = h.hb_ot_name_list_names(face)
+	local text = new.Bytes(100)
+	eq(h.hb_language_to_string(names:get_language(0)), "en")
+	local _, count = h.hb_ot_name_get_utf8(face, 1, names:get_language(0), text)
+	eq(text:text(0, count), "M PLUS 1p")
+end
+
+T["one object has one handle"] = function()
+	balanced(function()
+		local builder = h.hb_face_builder_create()
+		local blob = h.hb_blob_create_HB_MEMORY_MODE_DUPLICATE(view("abcdefgh"))
+		h.hb_face_builder_add_table(builder, tag("test"), blob)
+		eq(h.hb_face_reference_table(builder, tag("test")), blob)
+		h.hb_blob_destroy(blob)
+		refused("is closed", h.hb_blob_get_data, blob)
+		eq(h.hb_blob_get_data(h.hb_face_reference_table(builder, tag("test"))):text(0, 8), "abcdefgh")
+		eq(h.hb_face_reference_table(builder, tag("none")), nil)
+		eq(h.hb_blob_create_HB_MEMORY_MODE_DUPLICATE(view("")), nil)
+	end)
+end
+
+T["what C keeps can't be changed, and stays"] = function()
+	local bytes = new.Bytes(8)
+	bytes:put(0, "abcdefgh")
+	local blob = h.hb_blob_create_HB_MEMORY_MODE_READONLY(bytes)
+	refused("as C uses it", bytes.set, bytes, 0, 1)
+	refused("as C uses it", bytes.put, bytes, 0, "x")
+	refused("can only be read", c.read, assert(c.open("/dev/zero", 0)), bytes)
+	eq(bytes:get(0), 97)
+	local seen = h.hb_blob_get_data(blob)
+	h.hb_blob_destroy(blob)
+	refused("as C uses it", bytes.set, bytes, 0, 1)
+	seen = seen:text(0, 8)
+	clean()
+	bytes:set(0, 65)
+	eq(seen, "abcdefgh")
+end
+
+local function paint(font, functions, glyph)
+	return h.hb_font_paint_glyph_or_fail(font, glyph, functions, 0, 255)
+end
+
+T["callbacks: nothing that a call uses can be changed inside of it"] = function()
+	balanced(function()
+		local font, face = open_font(support.test_font("colrv1.ttf"))
+		local expected = font
+		local functions = h.hb_paint_funcs_create()
+		local seen, act = 0, function() end
+		h.hb_paint_funcs_set_push_clip_glyph_func(functions, function(own, glyph, one)
+			seen = seen + 1
+			eq(own:is_open(), true)
+			eq(one, expected)
+			act(one)
+		end)
+		eq(paint(font, functions, 3), true)
+		eq(seen > 0, true)
+		local variations = hnew.hb_variation_t(1)
+		act = function(one) h.hb_font_set_variations(one, variations) end
+		refused("is in use by a call", paint, font, functions, 3)
+		act = function() h.hb_face_get_upem(face) end
+		refused("is in use by a call", paint, font, functions, 3)
+		act = function() paint(font, functions, 3) end
+		refused("is in use by a call", paint, font, functions, 3)
+		act = function() h.hb_font_destroy(font) end
+		refused("is in use by a call", paint, font, functions, 3)
+		act = function() error("mine") end
+		refused("mine", paint, font, functions, 3)
+		act = function()
+			font, face, expected = nil, nil, nil
+			clean()
+		end
+		eq(paint(font, functions, 3), true)
+	end)
+end
+
+T["callbacks: a font that C made for the call"] = function()
+	local font = open_font(support.test_font("colrv1.ttf"))
+	h.hb_font_set_synthetic_bold(font, 0.1, 0.1, false)
+	local functions = h.hb_paint_funcs_create()
+	local late
+	h.hb_paint_funcs_set_push_clip_glyph_func(functions, function(_, _, one)
+		eq(one ~= font, true)
+		late = one
+	end)
+	eq(paint(font, functions, 3), true)
+	refused("is closed", h.hb_font_set_scale, late, 1, 1)
+	h.hb_paint_funcs_set_push_clip_glyph_func(functions, function(_, _, one)
+		h.hb_font_set_scale(one, 1, 1)
+	end)
+	refused("nothing says what this hb_font_t is", paint, font, functions, 3)
+end
+
+T["callbacks: an image that is kept outlives its font"] = function()
+	balanced(function()
+		local font, png = image_font()
+		local functions, keeper = h.hb_paint_funcs_create(), h.hb_face_builder_create()
+		local data, late
+		h.hb_paint_funcs_set_image_func(functions, function(_, image, width, height)
+			eq(width, 2)
+			eq(height, 2)
+			late, data = image, h.hb_blob_get_data(image)
+			h.hb_face_builder_add_table(keeper, tag("test"), image)
+			return true
+		end)
+		eq(paint(font, functions, 0), true)
+		refused("is closed", h.hb_blob_get_data, late)
+		h.hb_font_destroy(font)
+		font, functions, late = nil, nil, nil
+		clean()
+		eq(data:text(0, data:size()), png)
+		local image = h.hb_face_reference_table(keeper, tag("test"))
+		eq(h.hb_blob_get_data(image):text(0, #png), png)
+	end)
+end
+
+T["callbacks: a color line can only be used inside"] = function()
+	local font = open_font(support.test_font("colrv1.ttf"))
+	local functions = h.hb_paint_funcs_create()
+	local late, stops
+	h.hb_paint_funcs_set_linear_gradient_func(functions, function(_, line)
+		late = line
+		local list = hnew.hb_color_stop_t(1)
+		local total, count = h.hb_color_line_get_color_stops(line, 0, list)
+		stops = total * 10 + count
+	end)
+	eq(paint(font, functions, 4), true)
+	eq(stops, 21)
+	refused("is closed", h.hb_color_line_get_color_stops, late, 0, nil)
+end
+
+T["callbacks: none runs after one that failed"] = function()
+	local functions, count = h.hb_draw_funcs_create(), 0
+	local function fail()
+		count = count + 1
+		error("number " .. count)
+	end
+	h.hb_draw_funcs_set_move_to_func(functions, fail)
+	h.hb_draw_funcs_set_line_to_func(functions, fail)
+	refused("number 1", h.hb_font_draw_glyph_or_fail, open_font(support.test_font("colrv1.ttf")), 1, functions)
+	eq(count, 1)
+end
+
+T["callbacks: too deep"] = function()
+	local function dive(depth)
+		local font = open_font(support.test_font("colrv1.ttf"))
+		local functions = h.hb_draw_funcs_create()
+		h.hb_draw_funcs_set_move_to_func(functions, function() dive(depth + 1) end)
+		h.hb_font_draw_glyph_or_fail(font, 1, functions)
+	end
+	refused("too many calls of C inside of callbacks", dive, 1)
+	clean()
+end
+
+-- Facts and files that are missing ---------------------------------------------------------------------------------------
+
+T["a missing fact is an error with places"] = function()
+	local functions, problems = bind.load(libraries.libc, { "getpid", "mprotect", "nothing", "vfork", "S_ISDIR" }, nil,
+		{ file = "a.lua", places = { mprotect = { from = 7, to = 14 } } })
+	eq(functions, nil)
+	eq(#problems, 4)
+	eq(problems[1].file, "a.lua")
+	eq(problems[1].from, 7)
+	eq(problems[1].message:match("^`mprotect` can't be used: nothing says whether there are addresses in what `addr` points to, and %d more facts are missing") ~= nil, true)
+	eq(problems[1].places[1].file:match("[^/]*$"), "mman.h")
+	eq(problems[2].message, "`nothing` can't be used: the header doesn't have it")
+	eq(problems[3].message:match("doesn't return once") ~= nil, true)
+	eq(problems[4].message:match("it's a macro") ~= nil, true)
+end
+
+T["another file than the library is refused"] = function()
+	local function try(path)
+		local functions, problems = bind.load(libraries.harfbuzz, { "hb_set_create" }, path)
+		eq(functions, nil)
+		return problems[1].message
+	end
+	local other = support.architecture == "x86_64" and "aarch64" or "x86_64"
+	eq(try(support.root .. "/native/linux-" .. other .. "/libharfbuzz.so"), "it is built for " .. other .. ", and this is "
+		.. support.architecture)
+	eq(try(support.root .. "/native/linux-" .. support.architecture .. "/libz.so"),
+		"it doesn't have hb_set_get_empty, which the header declares")
+	eq(try(support.root .. "/lua/linux.lua"), "it's no library for a machine with 64 bits")
+	eq(try(support.root .. "/nothing"), "the library isn't there")
+end
+
+-- Inflating ------------------------------------------------------------------------------------------------------------
+
+T["inflate gives what zlib gives"] = function()
+	local inflate = support.library("system.inflate")(new)
+	local png = support.read(support.root .. "/lua/bind/core.lua")
+	-- Stored, with zlib's header and checksum; and what the tests of images have.
+	local low, high = 1, 0
+	for index = 1, 5000 do
+		low = (low + png:byte(index)) % 65521
+		high = (high + low) % 65521
+	end
+	local stored = "\120\1\1" .. string.char(5000 % 256, 5000 / 256, 255 - 5000 % 256, 255 - math.floor(5000 / 256))
+		.. png:sub(1, 5000) .. be16(high) .. be16(low)
+	eq(inflate.decompress(stored), png:sub(1, 5000))
+	eq(support.zlib.decompress(stored), png:sub(1, 5000))
+	eq(select(2, inflate.decompress(stored:sub(1, -2))), "compressed data is truncated")
+	eq(select(2, inflate.decompress(stored:sub(1, -2) .. "x")), "inflate: incorrect data check")
+	eq(inflate.crc32(0, png), tonumber(support.zlib.crc32(0, png)))
+end
+
+return T

@@ -1,0 +1,56 @@
+#!/bin/sh
+# Puts one mistake after the other into lua/bind/core.lua, in copies of the repository, and says which test notices it.
+# Fails if one is missed. Only needed after a change to the core or to its tests. Takes what tests/bind/all takes.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+work=$(mktemp -d)
+export root here work ASAN_LUAJIT="${ASAN_LUAJIT:-}" ASAN_OPTIONS=detect_leaks=0
+trap 'rm -rf "$work"' EXIT
+"$here/victim.sh" "$work/reuse.so" "$(uname -m)" -DREUSE
+"$here/victim.sh" "$work/victim.so"
+[ -z "$ASAN_LUAJIT" ] || cc -w -shared -fPIC -g -O1 -fsanitize=address -DREUSE "$here/victim.c" -o "$work/asan.so"
+
+cat > "$work/one" <<'END'
+#!/bin/sh
+exec 2>&1
+copy="$work/$1"
+mkdir "$copy"
+for each in bin data native check examples; do ln -s "$root/$each" "$copy/$each"; done
+cp -r "$root/lua" "$root/tests" "$copy"
+what=$("$root/bin/luajit" "$root/tests/bind/run.lua" mistakes "$1" "$copy/lua/bind/core.lua") || {
+	echo "FAIL  $1: $what"
+	exit 1
+}
+cd "$copy" || exit 1
+# Runs a test, unless one before noticed the mistake already.
+by=
+{
+try() {
+	name=$1
+	shift
+	[ -n "$by" ] || timeout 60 "$@" > out.txt 2>&1 || by="$name"
+}
+run=tests/bind/run.lua
+try "tests/bind_test.lua" bin/luajit tests/run.lua bind
+try cases bin/luajit $run cases "$work/reuse.so"
+[ -z "$ASAN_LUAJIT" ] || try "cases with ASan" "$ASAN_LUAJIT" $run cases "$work/asan.so"
+for seed in 1 2 3 4 5 6; do
+	try attack bin/luajit $run attack "$work/reuse.so" $seed 20000
+	try attack bin/luajit $run attack "$work/victim.so" $seed 20000
+	try "attack with gc" bin/luajit $run attack "$work/reuse.so" $seed 200 gc
+	[ -z "$ASAN_LUAJIT" ] || try "attack with ASan" "$ASAN_LUAJIT" $run attack "$work/asan.so" $seed 5000
+done
+} 2> /dev/null
+why=$(grep -av '^stack\|^[[:space:]]\|passed\|^=*$' out.txt | head -n 1 | cut -c 1-160)
+[ -n "$why" ] || why="exit without a word: $(tail -c 100 out.txt)"
+rm -rf "$copy"
+case $by,$what in
+	,"(can't"*) echo "ok    $1: $what" ;;
+	,*) echo "MISSED $1: $what"; exit 1 ;;
+	*) echo "ok    $1: $what. Noticed by $by: $why" ;;
+esac
+END
+chmod +x "$work/one"
+seq "$("$root/bin/luajit" "$here/run.lua" mistakes)" |
+	xargs -P "${JOBS:-$(($(nproc) / 4))}" -I{} "$work/one" {}

@@ -1,0 +1,9 @@
+-- What only the tests of lua/bind call.
+--: function c.hb_font_set_synthetic_bold(font, x_embolden, y_embolden, in_place)
+--:   keeps_nothing(font)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-font.cc:2990-3002")
+--:   takes_any(x_embolden)
+--:     documented("harfbuzz 15.2.0", "src/hb-font.cc:2967-2969")
+--:   takes_any(y_embolden)
+--:     documented("harfbuzz 15.2.0", "src/hb-font.cc:2967-2969")
+--: end

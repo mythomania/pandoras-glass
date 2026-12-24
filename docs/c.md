@@ -1,8 +1,9 @@
 # Calling C
 
-A design. Nothing of it is built. It replaces section 7 of `types.md`, and uses the words of that document.
-"Open" marks what the user hasn't decided; section 9 has all of it. Names of claims are first tries.
-Measured on a Ryzen 9 9900X with `bin/luajit`, medians of 7 runs, while the machine was busy with other work.
+Built in `lua/bind/`, and tested by `tests/bind_test.lua` and `tests/bind/all`. The library in `lua/` doesn't use it
+yet. It replaces section 7 of `types.md`, and uses the words of that document. Section 9 has what is open, and section 10
+what isn't built. Names of claims are first tries.
+Measured on a Ryzen 9 9900X with `bin/luajit`, medians, while the machine was busy with other work.
 
 **The idea.** A header says what a function is called and which registers its arguments go in. It doesn't say what makes
 a call safe. What's missing is written as **claims**, one fact each, with where it's from. From the C signature and the
@@ -33,8 +34,8 @@ developed, agents and people may also look facts up, in the source code or in pr
 ship with it, each with the place that shows it.
 
 **What it gives today.** The library uses 126 C functions, and needs 114 of them from C, and 7 more that name the
-objects by which HarfBuzz reports failure. With what programs read, 15 of these 121 are callable. With claims that were
-looked up, it's 119. The other two aren't needed (section 7).
+objects by which HarfBuzz reports failure. With what programs read, 12 of these 121 are callable. With claims that were
+looked up, it's 118. The other three aren't needed (section 7).
 
 ## 1. Claims
 
@@ -54,6 +55,7 @@ Each question comes from the C type of a parameter or result. "Needed" says whet
 | Does C keep it? | `keeps_nothing(p)`; `is_kept_by(p, x)` with a handle or the result as `x`; `is_kept_forever(p)` | yes | what is kept stays alive as long as `x`, and can't be written to, unless `may_change(p)` | C uses memory that is freed |
 | Does the call end it? | `releases(p)`; `releases_on_success(p)`, as for `realloc` | yes, as part of the question before | the handle is empty before C is called. Using it later raises an error | freed twice, or used after that |
 | Does C write to it? | `only_reads(p)`. `const` in the header counts as this | no. Without it, a `String` can't go there | with it, memory that can't be written is accepted | a Lua string changes, also as a key in tables |
+| Does it have to be prepared? | `is_ready_after(p, f)`: only once `f` has worked with this very object | **nothing asks for it**, see "What a C type doesn't ask" | a handle that isn't ready is refused | C reads what was never written |
 | May it be NULL? | `may_be_null(p)` | no. Without it, `nil` is refused | by the type | C reads address 0, which kills the process |
 
 ### Numbers that go in
@@ -78,6 +80,8 @@ isn't in the list.
 | Question | Claims | Needed | Enforced | If the claim is false |
 |---|---|---|---|---|
 | Which value means failure? | `is_failure(-1)`, `is_failure(MAP_FAILED)`, `is_failure(hb_blob_get_empty())` for an object that stands for failure, `never_fails()` | yes: a `-1` that looks like a count hides something | becomes `nil` | -1 is used as a count, or an address of -1 is read |
+| | `is_failure_below(0)`: a smaller result is a failure, and its reason. `is_failure_if(ZSTD_isError)`: the library's own function decides, and `has_reason(ZSTD_getErrorCode)` names the one that gives the reason | | the reason is a second result. The functions that are asked have to take any result and never fail | the same |
+| What do the places hold after a failure? | `is_written_on_failure(p)`, as for the position of an error in a pattern | no. Without it, they are `nil` | | a number that means nothing |
 | Is the reason in `errno`? | `sets_errno()` | no. Without it, there's no second result | `errno` is set to 0 before the call and read right after it | a wrong reason, nothing worse |
 | What does it point to? | as for parameters, and `is_same(result, p)`; `has_size_at(result, d_reclen)`: a struct whose size is in its own field | yes | text is copied at once. Each field and text is checked against the size that is really there, which can be smaller or larger than the struct | C's memory is read past the end |
 | How long does it live? | `is_released_by(result, close)`; `points_into(result, x)`; `is_valid_until(result, f)`; `is_static(result)` | yes | see section 3 | used after it is freed, or never freed |
@@ -103,11 +107,11 @@ nobody had before. Without it, the handle can only be read (section 6).
 ### Variadic functions
 
 They need **cases**: `is_case(flags, O_CREAT)` in a claim with three parameters says that `open` has a third one then.
-Each case is a function of its own in Lua, picked by the constant: `c.open(path, flags)` and `c.open.O_CREAT(path,
-flags, mode)`. Each has its own list of flags, so the first refuses `O_CREAT`: without a mode, C takes whatever is left
-in a register. The independent check got a file with the setuid bit that way. A function without cases can't be called.
-Cases also serve functions that aren't variadic but mean something else for some constant, such as `hb_blob_create` with
-its `mode`, or `ioctl`.
+Each case is a function of its own in Lua, picked by the constant: `c.open(path, flags)` and `c.open_O_CREAT(path,
+flags, mode)`. Claims about `c.open.O_CREAT` win over those about `c.open`, question by question. Each has its own list
+of flags, so the first refuses `O_CREAT`: without a mode, C takes whatever is left in a register. The independent check
+got a file with the setuid bit that way. A function without cases can't be called. Cases also serve functions that
+aren't variadic but mean something else for some constant, such as `hb_blob_create` with its `mode`, or `ioctl`.
 
 ### Threads
 
@@ -122,6 +126,12 @@ shows that, and no source says of a normal function that it is normal. So this i
 in the thread that called it, unless a source says otherwise.** glibc marks some that don't (`returns_twice`,
 `noreturn`). For the rest there's a list: `vfork`, `setjmp`, `longjmp`, `clone`, `pthread_exit`, and what installs
 signal handlers.
+
+**Nor does it show an order.** A block for the results of a match in PCRE2 can be created and then read before any match
+has filled it. Then `pcre2_substring_copy_bynumber` follows a pointer that was never written. All claims about it are
+true, and no question is left open. `is_ready_after(match_data, pcre2_match_8)` makes it safe, but only if somebody
+thinks of it. So this is on trust, too: **a function can be called at any time in the life of what it's given, unless a
+claim says otherwise.** Whoever looks up claims has to check that for each function that takes a handle.
 
 ## 2. The derived signature
 
@@ -146,7 +156,7 @@ In the order of the C parameters:
 
 `extends(Bytes, View)` holds, so memory goes where a `View` is wanted, and `view(s)` makes one from a `String` without
 copying. No new rule of the type system is needed: all of these are declared types with `Method`s, or a handle, which is
-one without any.
+one whose only method is `is_open`.
 
 **Why this is sound.** In the core, each derived function is a constant, so Definition 10.5.5 asks for two things.
 
@@ -181,23 +191,31 @@ It lists all that's missing for that function, and never says which answer is li
 
 ## 3. Memory, structs and handles
 
-There is one core with `ffi`, called `bind/` here. It has `derive`, memory, structs, handles, and the loading of
-libraries. A part of the program is given the functions it uses, by name, such as
-`bind("libc", { "open", "readlink" })`, by the file that starts it. Nobody gets a library, or `ffi.C`.
+Only `lua/bind/core.lua` has `ffi`: memory, structs, handles, callbacks, and the loading of libraries. What it's told
+to do comes from `derive` as plain data (`lua/bind/plan.lua`). A part of the program is given the functions it uses, by
+name, with `bind.load(libraries.libc, { "open", "readlink" })`, by the file that starts it. Nobody gets a library, or
+`ffi.C`.
+
+**All that C may use is a cell**, with a count: an object of C's, or memory of ours. Its handle counts for one, each cell
+that keeps it, and each running call that was given it. At zero, C frees it, and only then what it kept.
 
 **Memory** is a table with the address and the size. The fields aren't visible to checked code, as the type doesn't have
 them. `get` and `set` check with `not (i >= 0 and i < size)`, because of NaN.
 
 - `m:part(from, n)` is another object, for "an offset and a length". It keeps the whole alive.
-- **Closing sets the size to 0**, in the object and in the parts made from it. So use after closing is caught by the
-  check that is there anyway.
-- **`set` checks another number than `get`**: how much may be written. That becomes 0 when C keeps the memory. HarfBuzz
-  checks a font once and then trusts it, so changing its bytes afterwards would be memory corruption in C.
+- **It can't be closed.** LuaJIT frees it when nothing has it any more, neither Lua nor C.
+- **`set` also checks the count of its cell**, which isn't 0 while C has the memory. HarfBuzz checks a font once and then
+  trusts it, so changing its bytes afterwards would be memory corruption in C.
+- **Memory that C may still write to can't be kept as constant by something else**, and the other way round. That is also
+  so for what C shows of such an object, as it can be the same bytes.
 - New memory is filled with zeros, so nothing uninitialized can be read, also if C wrote less than it could.
 
-**A struct** is memory with a function for each field: `infos:codepoint(i)`, and `set_` for writing. Fields that are
-pointers have no functions. A union's members can be read if they have no pointers, and written only if none of the
-members has one. A record is ordinary Lua on top, for whoever wants one.
+**A struct** is memory with a function for each field: `infos:get_codepoint(i)`, and `set_codepoint` for writing. The
+index of the struct is the first argument. What a claim says about a field is checked when it's set. New memory has zeros,
+or the first number that is allowed. A field that nothing is claimed about can't be set and stays 0. If it's a pointer
+that C reads, the struct can't be given to C. A field that holds an address is set to a memory or a handle, never read as
+an address. The wrapper writes the addresses just before the call, and checks again what Lua put there. A record is
+ordinary Lua on top, for whoever wants one.
 
 Copying each struct into a record, as `types.md` says so far, is worse in two ways. It takes 45 times as long, and it
 fails for fields nobody asked for: `readdir` gives a 64-bit number for each file, and if that's above 2^53, listing the
@@ -207,8 +225,8 @@ directory would raise an error. With functions, only reading that field does.
 reaches zero is freed. Four additions:
 
 - **One C object has one handle.** The core has a table from addresses to handles. If C returns an object again, the
-  same handle comes back, C's second reference is given up at once, and it's open again if it had been closed.
-  HarfBuzz does this: a table added to a face comes back as the very blob that was added.
+  same handle comes back, and C's second reference is given up at once. HarfBuzz does this: a table added to a face comes
+  back as the very blob that was added. A handle that was closed stays closed: then a new one comes back.
 - **A call blocks what it was given, and all that these keep**, until it returns: with a font, also its face and the
   face's memory. Using one of them in a callback raises an error, unless `may_be_used_during` is claimed. Closing one
   there takes effect afterwards. Without this, a callback could change the font that is being painted, and HarfBuzz
@@ -219,6 +237,18 @@ reaches zero is freed. Four additions:
   false, and comparing isn't.
 - **It's closed when the callback returns.** If something was told to keep it before, it lives as long as that, and with
   it everything the running call was given. That's how the bytes of an image stay while a font made from it uses them.
+  Memory that such an object shows is copied, and an object that belongs to it can't be had, as its end wouldn't be
+  noticed.
+
+Building and attacking it added five rules:
+
+- **Finalizers free nothing.** LuaJIT runs them in the middle of anything that allocates. They only write down that a
+  handle is gone, and the next call that makes something frees it, before it looks at its arguments.
+- **What frees is never compiled**, as C may call back then.
+- **Nothing can be kept by what it needs itself.** The two would never be freed.
+- **A library stays loaded** as long as the process runs. LuaJIT unloads one that nothing mentions, even if functions
+  from it are still there. AddressSanitizer found this.
+- **Two memories whose lengths C gets as one number** have to have the same size.
 
 **Results that are pointers:** text and small structs are copied at once, but only as many bytes as a claim says there
 are: an entry of `readdir` had between 24 and 720 bytes, where its struct has 280. So it doesn't matter how long C's
@@ -237,8 +267,10 @@ an answer. The wrapper keeps an error, gives the claimed answer until C returns,
 - So does a compiled loop that calls C, which calls back ("bad callback"). So a wrapper isn't compiled if one of its
   arguments is a callback, or keeps one, as `hb_draw_funcs_t` does. `is_kept_by` says which those are.
 
-LuaJIT allows 896 callbacks at once here. One that is only called during a call is made once for each function and used
-again.
+LuaJIT has room for some hundred callbacks at once; one more is an error. One that is only called during a call is made
+once for each function and used again. One that C keeps lives as long as what keeps it, also if another took its place.
+**If its function mentions the very handle that keeps it, neither is ever freed**: LuaJIT holds on to the function, and
+that to the handle. Such a handle has to be closed.
 
 ### Cost
 
@@ -260,10 +292,22 @@ again.
 
 ## 4. Names, types, layouts and constants
 
-**No compiler is needed.** A C parser in Lua reads the header, and LuaJIT computes the layout from the declaration when
-it's loaded, by the same rules as a compiler.
+**No compiler is needed.** Our reader for headers is 2,350 lines of checked Lua: tokens, preprocessor, expressions with
+C's types and 64 bits, and declarations with their layouts. An `#include` that isn't found, or anything it doesn't
+understand in what is used, is an error with its place. LuaJIT computes the layouts, too, when a library is loaded, and
+the core compares both.
 
-I tried `cparser.lua` (3,109 lines, by Leon Bottou, MIT) on the real headers, and let clang 21 compare the result:
+`tests/bind/all` lets clang compare what it reads, on both architectures:
+
+| | Functions | Structs, and offsets | Constants |
+|---|---|---|---|
+| musl 1.2.6, all headers but 3 that need the kernel's, x86_64 | 1,413 | 299 and 1,586 | 7,816 |
+| the same, aarch64 | 1,401 | 303 and 1,499 | 7,698 |
+| HarfBuzz 15.2.0, both | 550 | 40 and 211 | 636 and 637 |
+
+No layout and no value is wrong. It treats `long long` as `long`, which has the same size on both.
+
+**Why not `cparser.lua`**, which the design wanted (3,109 lines, by Leon Bottou, MIT)? It does well on declarations:
 
 | | Functions | Structs, and offsets | Macros with a number |
 |---|---|---|---|
@@ -284,9 +328,9 @@ keeps glibc's attributes for lengths, which libclang drops.
 - `1U << 31` is negative, so `EPOLLET` is wrong. Above 2^53, values are rounded. `-5 / 2` is -3 and `-1 < 0u` is true.
 - `sizeof` in a constant isn't computed. In an array's length, LuaJIT does it.
 
-It also goes on without a word if an `#include` isn't found, and runs the name of an included file as Lua code. So: keep
-its preprocessor and its parser, write the evaluation of constants anew with C's types, and make both others an error.
-A constant that can't be evaluated is a missing fact like any other.
+It also goes on without a word if an `#include` isn't found, and runs the name of an included file as Lua code. The
+checker can't check it, as it's built on coroutines and generated code. So we have our own. A constant that can't be
+evaluated is a missing fact like any other.
 
 **Macros that take arguments** and `static inline` functions aren't in the library. Mentioning one says so. Most are
 arithmetic, and are written in Lua: `inflateInit2`, `CMSG_DATA`, `S_ISDIR`.
@@ -294,7 +338,9 @@ arithmetic, and are written in Lua: `inflateInit2`, `CMSG_DATA`, `S_ISDIR`.
 **What a compiler defines by itself** (`__x86_64__`, `__LP64__`, `__CHAR_UNSIGNED__`) is a small table for each
 platform. What the build defines (`HAVE_UNISTD_H`) is part of the library's entry.
 
-**Platforms.** Headers are read once for each of them, and the results kept, with the hash of the header:
+**Platforms.** Headers are read each time a library is loaded: about 40 ms for the C library and 55 for HarfBuzz when the
+machine has nothing else to do, claims included. Keeping what `derive` gives, with the hashes of the files it came from,
+would avoid that. It's plain data, but nobody has built it. What differs between platforms:
 
 | | Constants that differ | Structs that differ |
 |---|---|---|
@@ -316,22 +362,23 @@ what has to come from the machine itself, such as graphics drivers (section 9).
 
 ### Noticing the wrong library
 
-A reader for library files in 39 lines of Lua takes 0 to 14 ms. Checked in this order:
+`lua/bind/library_file.lua` reads the file. Checked in this order:
 
-1. **The same file.** If its build id is the one that was bound, nothing else is needed. All we ship have one.
-2. **The architecture, and the libc it needs.** Otherwise it's refused.
-3. **Every function used is there.** For what we ship, all 126 are, and all 544 that HarfBuzz's two main headers
+1. **The architecture, and the libraries it needs.** One that the process doesn't have is refused.
+2. **Every function used is there.** For what we ship, all 126 are, and all 544 that HarfBuzz's two main headers
    declare, on both platforms.
-4. **The version.** `is_version(zlibVersion, ZLIB_VERSION)` is a claim, and the core calls the function when loading.
-   Without it, the name of the library has to match (`libsqlite3.so.0`).
 
-Together they find another library or version. They don't find one that was built with other options, so that a struct
-has another layout. Nothing in the file says that, unless it has debug information.
+**The version isn't checked**, which is a gap: claims that are only seen in the code hold for one version, and the entry
+says which one it is, but nothing compares that with the file. The design had `is_version(zlibVersion, ZLIB_VERSION)`
+for it, and the build id of the file. Neither finds a library that was built with other options, so that a struct has
+another layout.
 
 ## 5. From sources to claims
 
 **A source is a program that reads one format and prints claims.** For each library there's a file of claims from each
-source, in the annotation language. `from(source, place)` says where the claims after it come from.
+source in `data/c/claims/`, in the annotation language. `from(source, place)` says where the claims of a function come
+from. The programs are in `tools/claims/` and only run while claims are developed, except for the one that reads a
+header's own comments, which is part of `lua/bind/`.
 
 **Claims that were looked up** are in a file of the same kind. Each names its place: the file and lines, with the
 version of the source, or the sentence of the documentation, so that anybody can check it there. Who wrote it down is in
@@ -378,9 +425,8 @@ Four rules keep a reader from guessing:
 
 1. **Notation is read, prose isn't**, except whole sentences from a fixed list. `On error, -1 is returned, and errno is
    set to indicate the error.` is one. 12 sentences answered the question about failure for 32 of the 40 functions of
-   the C library. A sentence that isn't on the list says nothing. It still goes wrong if a page describes several
-   functions: my reader gave `munmap` the failure value of `mmap`, from the same page. So a sentence counts only if the
-   page has one function, or the paragraph names this one and no other. I haven't built that.
+   the C library. A sentence that isn't on the list says nothing. If a page describes several functions, a sentence
+   counts only if it names this one and no other. Without that, `munmap` got the failure value of `mmap`.
 2. **A source has to be about the same function.** The number of parameters and their types must fit the header. This
    caught 9 wrong ones among our 40 functions: `readdir` in section 2 of the man-pages, say, is another function than
    the one programs call, and the kernel's `sigprocmask` has four parameters.
@@ -416,8 +462,12 @@ but answers `EFAULT`, which also shows it. This only finds what a test reaches. 
 Of the 313 answers that were looked up, 193 were tested in a similar way, with values that should fail too. HarfBuzz ran
 on 2,647 font files, most of them made to break it, with AddressSanitizer; 7 files took too long. Each of 6 calls that
 broke a claim on purpose was reported. But an independent check found what my tests had missed: claims that are true one
-by one and unsafe together. So the rules of section 3 ran in a trial of the core as well, on every case the check had
-found. It stops all of them, in 40 checks. Its wrappers were written by hand, as `derive` doesn't exist yet.
+by one and unsafe together. The core stops all it found; `tests/bind_test.lua` has them.
+
+**The core is attacked** by random calls on a library that was written for it (`tests/bind/victim.c`). It checks how it is
+used, and aborts if an object was freed or its memory changed. The calls close, free, collect garbage, fail inside of
+callbacks and call back in. The same runs with AddressSanitizer. `tests/bind/mistakes` puts 100 mistakes into the core,
+one at a time, and the tests notice 97. The other three take away precautions whose absence nothing can observe.
 
 ### The sources so far
 
@@ -442,10 +492,12 @@ relies on it for every C library it compiles for, musl included.
 | Kind | Lines |
 |---|---|
 | LuaJIT, the kernel, and each library do what they do when used as claimed | |
-| each claim is true: 555 answers for what we use, of which 187 only rest on code | 1,770 with their quotes |
-| the core: `derive`, memory, structs, handles, callbacks | about 700, estimated |
-| the C parser, and the evaluation of constants. The parser's result can be compared with a compiler's by us, as above, though not on the user's machine | 3,109 today |
-| the readers. A mistake is a false claim | about 600, estimated; my trials have 205 |
+| each claim is true: 555 answers for what we use, of which 187 only rest on code | 1,810 were looked up, 6,010 are from programs |
+| the core, `lua/bind/core.lua`: the only file with `ffi`. No type checker sees it | 1,550 |
+| what `derive` makes of claims and C types. The type checker accepts it, which rules out crashes and mix-ups, but not a wrong rule | 1,675, checked |
+| the reader for headers. Its result can be compared with a compiler's by us, as above, though not on the user's machine | 2,350, checked |
+| the readers of sources. A mistake is a false claim | 510 |
+| each function can be called at any time in the life of what it's given, unless a claim says otherwise: see "What a C type doesn't ask" | |
 | the header describes the loaded library, beyond what section 4 checks | |
 | a function returns once and in the same thread, unless it's on the list | |
 | files don't lead into our memory: see below | |
@@ -453,8 +505,7 @@ relies on it for every C library it compiles for, musl included.
 Compared with section 7 of `types.md`, no wrapper is trusted because of the file it is in, `sendmsg` and `recvmsg`
 aren't written by hand any more, and what's on trust grows by claims and not by code.
 
-The core itself is ordinary code with `ffi`, and nothing checks it. My trial of it wrote one byte past the end of its
-memory, because `ffi.new("char[?]", n, s)` also copies the zero after a string. It crashed only when it ended.
+The core is twice as long as estimated. Callbacks, structs with addresses and what may keep what take most of it.
 
 ### Files that lead into memory
 
@@ -503,7 +554,7 @@ Reading is harmless in all of this: `/proc/self/mem` gives numbers, and there's 
 
 | Functions | |
 |---|---|
-| `inflateInit2_`, `inflate`, `inflateReset`, `inflateEnd`, `crc32`, `zlibVersion` | **not needed from C.** Inflating in Lua with checked memory took 41 dense lines and gave the same bytes: 64 ms instead of 15 for a picture of 1920×1080, 0.3 ms instead of 0.1 for a Compose file. CRC-32 took 14.5 ms instead of 1.9 for 8.3 MB. zlib and its two binaries would go away |
+| `inflateInit2_`, `inflate`, `inflateReset`, `inflateEnd`, `crc32`, `zlibVersion` | **not needed from C.** `lua/system/inflate.lua` does the same in checked Lua, with the same errors: 60,000 damaged inputs were accepted or refused alike. It takes four times as long: 30 to 40 ms instead of 8 for a font of 1.8 MB. zlib and its two binaries go away once `lua/` uses it |
 | `realpath`, `free` | **not needed**: a loop over `readlink`, which is callable, about 30 lines. It is the only use of `free` |
 | `strerror` | **not needed**: a table of names, from the constants in `errno.h` |
 | `memmove` | **not needed**: the core has to have it for memory, with the ranges checked |
@@ -517,8 +568,13 @@ leads.
 
 | | Answers | Callable | C library | HarfBuzz |
 |---|---|---|---|---|
-| what programs read | 242 | 15 of 121 | 10 of 36 | 5 of 85 |
-| and what was looked up | 555 | 119 of 121 | 35 of 36 | 84 of 85 |
+| what programs read | 242 | 12 of 121 | 7 of 36 | 5 of 85 |
+| and what was looked up | 555 | 118 of 121 | 34 of 36 | 84 of 85 |
+
+The numbers of callable functions are from `derive`, on both architectures, and the answers from that script. It had
+counted three more from programs, and `munmap`. In Lua, the 118 are 121 functions, as `open`, `fcntl` and
+`hb_blob_create` have two cases. Of all functions that the headers declare, 52 of 503 can be called from the C library,
+and 92 of 550 from HarfBuzz.
 
 Of the 104 functions that only looked-up claims make callable, 19 rest on documentation alone: `kill`, `socket`, `open`,
 `lseek`, `fcntl`, `ftruncate`, `munmap`, `access`, `mkdir`, `opendir`, `hb_blob_create`, `hb_buffer_create`,
@@ -527,14 +583,26 @@ only seen in the code, mostly that C doesn't keep something: nobody writes that 
 
 It's still taken for granted that a type called `hb_bool_t` is a boolean.
 
-### The two that aren't callable
+### Three libraries that nobody had looked at
+
+With only their headers, from Alpine's `-dev` packages, all three could be read without a change, and clang agrees on the
+layouts and values. None of their functions can be called then: 82 of Expat 2.11.0, 72 of Zstandard 1.6.0, 237 of PCRE2
+10.49. The errors say which facts are missing, and where in the header. For 19 functions they were looked up, and
+then parsing XML with callbacks, compressing, and matching patterns worked. That took five new words, which are in
+section 1: a failure that only the library's own function recognizes, or that is any negative number; the function that
+gives its reason; what places hold after a failure; and an object that isn't ready yet.
+
+What still can't be said there: a list of strings that ends with NULL, which is how Expat gives attributes; and an array
+whose length another function gives, such as the positions of a match.
+
+### The three that aren't callable
 
 | Function | What can't be said | Needed? |
 |---|---|---|
 | `mmap` | Whether the memory can be read or written depends on `prot`. Reading beyond the end of the file kills the process, and so does shortening the file later | no. Files can be read. Wayland's shared memory can be filled with `write`: 0.4 ms for 1920×1080. I haven't tried that with a compositor |
 | `hb_paint_funcs_set_push_clip_path_start_func` | The callback leaves a pointer in a place, and there's no name for what's in a place | no. HarfBuzz 15.2.0 never calls it when it paints a font |
 
-`munmap` can be called, but nothing gives it an argument then.
+`munmap` isn't offered, as nothing would give it an argument.
 
 ### What changes for `everything`
 
@@ -685,15 +753,27 @@ vulkan.lua:3:15: libvulkan.so.1 needs libc.so.6, and this LuaJIT is built for mu
   the claim is for a reader to judge, and 120 of the 313 answers weren't tested. For the largest functions, such as
   shaping, nobody has read every line: the claims rest on the search through all fields, and on tests.
 - **How many functions of 1,000 libraries would be callable.** Names, types and layouts should work for nearly all. But
-  zlib shows the normal case: precise prose, no notation, none callable without looking facts up. HarfBuzz has more
-  notation than most, and still only 5 of 78 functions are callable from it. A program that reads a library's source
-  could find more; [one from 2009](https://llvm.org/pubs/2009-06-PLDI-LibraryBindings.pdf) annotated about 40% of
+  zlib, Expat, Zstandard and PCRE2 show the normal case: precise prose, no notation, none callable without looking facts
+  up. HarfBuzz has more notation than most, and still only 5 of 78 functions are callable from it. A program that reads a
+  library's source could find more; [one from 2009](https://llvm.org/pubs/2009-06-PLDI-LibraryBindings.pdf) annotated about 40% of
   functions.
 - **Which claims are unsafe together**, beyond those the check found. The rules of section 3 are meant to catch the
   kind, but only two libraries were tried.
-- **aarch64 at runtime.** Its layouts were compared with clang's, but nothing was run there.
+- **aarch64 on a real machine.** The tests pass there in an emulator, HarfBuzz included.
 - **Whether constants are right on glibc**, beyond the mistakes of the parser listed above.
-- **How long the claims of a large library take to load.** Only those of functions that are used have to be read.
+- **How long the claims of a large library take to load.** All of them are read each time.
+- **What a compiled loop keeps.** LuaJIT can hold on to an object that was the same each time the loop ran, until it
+  throws the compiled code away. Such an object is closed late.
+
+### What isn't built
+
+- Libraries of the machine itself, see section 9, and unpacking Alpine's packages.
+- Keeping what `derive` gave, and checking the version of a library: see section 4.
+- A test of claims on a page that ends where nobody may read: only the trial of it exists.
+- **The connection to the type checker.** `derive` gives each function's type and the types it mentions as text, in the
+  notation of `types.md`; `tests/bind/all` checks that the checker reads them. What's left is that the checker takes
+  `bind.load(libraries.libc, { ... })` with constant names as a declaration of these types, and shows what's missing
+  there as its own errors. They already have its form.
 
 ## 11. What changes in `types.md`
 

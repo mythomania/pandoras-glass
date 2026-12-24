@@ -6,7 +6,8 @@ local outside = ...
 local ffi, root, native = outside.ffi, outside.root, outside.native
 
 local M = { root = root, clock = outside.clock, collectgarbage = outside.collectgarbage, sandbox = outside.sandbox,
-	bytecode = outside.bytecode, library = outside.library, library_files = outside.library_files }
+	bytecode = outside.bytecode, library = outside.library, library_files = outside.library_files,
+	read = outside.read }
 
 M.memory = require("system.memory")(ffi)
 M.files = require("system.files")(ffi)
@@ -15,6 +16,19 @@ M.hb = require("system.harfbuzz")(ffi, native("libharfbuzz.so"), outside.jit_off
 M.png = require("draw.png")(M.memory, M.zlib)
 M.outline = require("text.outline")(M.memory)
 M.paint = require("text.paint")(M.memory, M.outline, M.png)
+
+-- lua/bind, made when first used, and the entries of its libraries.
+function M.bind()
+	if not M.made_bind then
+		M.made_bind = require("bind.bind")({ ffi = ffi, uncompiled = outside.jit_off, compile = outside.compile,
+			read = outside.read, architecture = outside.architecture,
+			provided = { ["libc.musl-" .. outside.architecture .. ".so.1"] = true } })
+		M.libraries = require("bind.libraries")(root .. "/")
+	end
+	return M.made_bind, M.libraries
+end
+M.architecture = outside.architecture
+M.HARFBUZZ = root .. "/native/linux-" .. outside.architecture .. "/libharfbuzz.so"
 
 ffi.cdef([[ int socketpair(int domain, int type, int protocol, int fds[2]); ]])
 local C = require("system.libc")(ffi)

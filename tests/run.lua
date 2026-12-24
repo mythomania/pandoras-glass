@@ -38,7 +38,13 @@ local arch = ({ x64 = "x86_64", arm64 = "aarch64" })[jit.arch]
 local support = modules.load(here .. "/support.lua")({
 	root = root, ffi = ffi, jit_off = jit.off, clock = os.clock, collectgarbage = collectgarbage,
 	native = function(name) return ffi.load(root .. "/native/linux-" .. arch .. "/" .. name) end,
-	library = library.require,
+	library = library.require, compile = loadstring, architecture = arch,
+	read = function(path)
+		local file = io.open(path, "rb")
+		local bytes = file and file:read("*a")
+		if file then file:close() end
+		return bytes
+	end,
 	library_files = lines('cd "$1" && find . -name "*.lua" ! -name linux.lua ! -name sandbox.lua', root .. "/lua"),
 	-- Modules whose files are { [path] = source }, and the bytecode of a source.
 	sandbox = function(files) return sandbox.modules("", nil, function(path) return files[path] end) end,

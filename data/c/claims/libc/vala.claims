@@ -1,0 +1,55 @@
+-- What vala says, read by tools/claims/write.lua from https://gitlab.gnome.org/GNOME/vala
+-- Changes go into looked-up.claims, as this file is written again.
+
+--: function c.closedir(it)
+--:   from("vala f9cc077c678b", "vapi/posix.vapi:352")
+--:   releases(it)
+--: end
+--: function c.fclose(it)
+--:   from("vala f9cc077c678b", "vapi/posix.vapi:3185")
+--:   releases(it)
+--: end
+--: function c.fdopen(_1, _2)
+--:   from("vala f9cc077c678b", "vapi/posix.vapi:3185")
+--:   is_released_by(result, fclose)
+--: end
+--: function c.fdopendir(_1)
+--:   from("vala f9cc077c678b", "vapi/posix.vapi:352")
+--:   is_released_by(result, closedir)
+--: end
+--: function c.fopen(_1, _2)
+--:   from("vala f9cc077c678b", "vapi/posix.vapi:3185")
+--:   is_released_by(result, fclose)
+--: end
+--: function c.free(it)
+--:   from("vala f9cc077c678b", "vapi/posix.vapi:270")
+--:   releases(it)
+--: end
+--: function c.freopen(_1, _2, _3)
+--:   from("vala f9cc077c678b", "vapi/posix.vapi:3185")
+--:   is_released_by(result, fclose)
+--: end
+--: function c.opendir(_1)
+--:   from("vala f9cc077c678b", "vapi/posix.vapi:352")
+--:   is_released_by(result, closedir)
+--: end
+--: function c.popen(_1, _2)
+--:   from("vala f9cc077c678b", "vapi/posix.vapi:3185")
+--:   is_released_by(result, fclose)
+--: end
+--: function c.realpath(_1, _2)
+--:   from("vala f9cc077c678b", "vapi/posix.vapi:270")
+--:   is_released_by(result, free)
+--: end
+--: function c.sem_close(it)
+--:   from("vala f9cc077c678b", "vapi/posix.vapi:1161")
+--:   releases(it)
+--: end
+--: function c.sem_open(_1, _2)
+--:   from("vala f9cc077c678b", "vapi/posix.vapi:1161")
+--:   is_released_by(result, sem_close)
+--: end
+--: function c.strdup(_1)
+--:   from("vala f9cc077c678b", "vapi/posix.vapi:270")
+--:   is_released_by(result, free)
+--: end

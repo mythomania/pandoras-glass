@@ -1,0 +1,98 @@
+#!/bin/sh
+# Runs the longer tests of lua/bind, those that don't depend on each other at the same time. tests/bind_test.lua has the
+# quick ones.
+#
+#   tests/bind/all
+#
+# Needs clang and lld, or what CLANG and LLD name. Also, if they are there:
+#   QEMU: an emulator for aarch64, such as qemu-aarch64
+#   ASAN_LUAJIT: a LuaJIT with AddressSanitizer, for this system's C library, built with
+#     make CC=gcc CCOPT=-O1 TARGET_LDFLAGS=-fsanitize=address HOST_LDFLAGS=-fsanitize=address \
+#       XCFLAGS="-DLUAJIT_USE_SYSMALLOC -DLUA_USE_ASSERT -fsanitize=address -fno-omit-frame-pointer"
+# SEED and COUNT choose the random sequences, and how many; JOBS, how many run at once.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+export root here CLANG="${CLANG:-clang}" LLD="${LLD:-ld.lld}" QEMU="${QEMU:-}" ASAN_LUAJIT="${ASAN_LUAJIT:-}"
+export ASAN_OPTIONS=detect_leaks=0
+seed=${SEED:-1}
+count=${COUNT:-60}
+work=$(mktemp -d)
+export work
+trap 'rm -rf "$work"' EXIT
+
+"$here/victim.sh" "$work/victim.so"
+"$here/victim.sh" "$work/reuse.so" "$(uname -m)" -DREUSE
+[ -z "$ASAN_LUAJIT" ] || cc -w -shared -fPIC -g -O1 -fsanitize=address -DREUSE "$here/victim.c" -o "$work/asan.so"
+[ -z "$QEMU" ] || "$here/victim.sh" "$work/aarch64.so" aarch64
+
+cat > "$work/one" <<'END'
+#!/bin/sh
+# One test, by its name and arguments.
+run="$root/bin/luajit $root/tests/bind/run.lua"
+case $1 in
+	attack)
+		for seed in $(seq "$2" "$3"); do
+			$run attack "$work/victim.so" "$seed" 20000 && $run attack "$work/reuse.so" "$seed" 20000 &&
+				$run attack "$work/reuse.so" "$seed" 200 gc || exit 1
+		done ;;
+	cases)
+		$run cases "$work/victim.so" && $run cases "$work/reuse.so" || exit 1
+		[ -z "$ASAN_LUAJIT" ] || "$ASAN_LUAJIT" "$root/tests/bind/run.lua" cases "$work/asan.so" ;;
+	asan)
+		for seed in $(seq "$2" "$3"); do
+			"$ASAN_LUAJIT" "$root/tests/bind/run.lua" attack "$work/asan.so" "$seed" 5000 &&
+				"$ASAN_LUAJIT" -joff "$root/tests/bind/run.lua" attack "$work/asan.so" "$seed" 200 gc || exit 1
+		done ;;
+	aarch64)
+		"$QEMU" "$root/bin/ld-musl-aarch64.so.1" "$root/bin/luajit-aarch64-bin" "$root/tests/run.lua" bind &&
+			"$QEMU" "$root/bin/ld-musl-aarch64.so.1" "$root/bin/luajit-aarch64-bin" "$root/tests/bind/run.lua" \
+				attack "$work/aarch64.so" 1 5000 &&
+			"$QEMU" "$root/bin/ld-musl-aarch64.so.1" "$root/bin/luajit-aarch64-bin" "$root/tests/bind/run.lua" \
+				cases "$work/aarch64.so" ;;
+	layouts)
+		file="$work/$2.$3.c"
+		headers=
+		define=
+		# All headers of the C library, but those that need the kernel's.
+		[ "$2" = harfbuzz ] || define=-D_GNU_SOURCE=1
+		[ "$2" = harfbuzz ] || headers=$(cd "$root/data/c/libc" && ls ./*.h sys/*.h net/*.h netinet/*.h arpa/*.h |
+			sed 's|^\./||' | grep -v '^sys/\(kd\|soundcard\|vt\)\.h$')
+		# shellcheck disable=SC2086
+		$run layouts "$2" "$3" "$file" $headers || exit 1
+		# Known: `long long` and `long` are the same size but not the same type; what clang declares itself; a `restrict`
+		# inside of an array; and two functions that are declared as in old C.
+		"$CLANG" "--target=$3-linux-musl" -std=gnu11 -w -nostdinc $define -isystem "$root/data/c/harfbuzz" \
+			-isystem "$root/data/c/libc/$3" -isystem "$root/data/c/libc" -fsyntax-only -ferror-limit=0 "$file" 2>&1 |
+			grep 'error:' | grep -v 'compatible_p([^:]*long long\|compatible_p([^:]*aiocb \*const restrict\|(struct ucontext \*, void (\*)()\|requires a named parameter\|builtin functions must be directly called' &&
+			exit 1
+		exit 0 ;;
+	types)
+		cd "$work" && $run types "$2" "types_$2.lua" &&
+			printf 'types_%s.lua\0' "$2" | "$root/check/run" types.lua "types_$2.lua" ;;
+esac
+END
+chmod +x "$work/one"
+
+{
+	for part in $(seq 0 5); do
+		echo "attack $((seed + part * count / 6)) $((seed + (part + 1) * count / 6 - 1))"
+		[ -z "$ASAN_LUAJIT" ] || echo "asan $((seed + part * count / 6)) $((seed + (part + 1) * count / 6 - 1))"
+	done
+	echo cases
+	[ -z "$QEMU" ] || echo aarch64
+	for library in libc harfbuzz; do
+		echo "layouts $library x86_64"
+		echo "layouts $library aarch64"
+		echo "types $library"
+	done
+} | xargs -P "${JOBS:-$(($(nproc) / 4))}" -I{} sh -c '
+	set -- {}
+	printed=$("$work/one" "$@" 2>&1)
+	result=$?
+	if [ $result = 0 ]; then
+		printf "ok    %s: %s\n" "$*" "$(printf "%s\n" "$printed" | tail -n 1)"
+	else
+		printf "FAIL  %s\n%s\n" "$*" "$printed"
+	fi
+	exit $result'

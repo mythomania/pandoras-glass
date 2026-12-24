@@ -22,7 +22,9 @@ return {
 		["examples/run.lua"] = true,
 		["lua/linux.lua"] = true,
 		["lua/sandbox.lua"] = true,
+		["tests/bind/run.lua"] = true,
 		["tests/conformance.lua"] = true,
 		["tests/run.lua"] = true,
+		["tools/claims/write.lua"] = true,
 	},
 }
