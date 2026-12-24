@@ -82,6 +82,19 @@ function T.a_long_polyline_is_fast()
 	assert(took < 0.5, took .. " s")
 end
 
+function T.a_round_rect_blends_each_pixel_once()
+	-- Narrower than its corners and border, so no row has pixels that lie wholly inside.
+	local s = surface(20, 40)
+	raster.round_rect(s, 5, 5, 10, 30, 5, 0x80ffffff, 3, 0x80ffffff)
+	for y = 0, 39 do
+		for x = 0, 19 do
+			local white = at(s, x, y)
+			assert(white <= 0x81 / 255, ("%d,%d is %g"):format(x, y, white))
+			assert(math.abs(white - at(s, 19 - x, y)) <= 1 / 255, ("%d,%d isn't symmetrical"):format(x, y))
+		end
+	end
+end
+
 function T.replay_skips_text_outside_the_clip()
 	local style = support.style(16)
 	local text = layout.new(("word "):rep(40) .. ("\nanother line"):rep(500), style)

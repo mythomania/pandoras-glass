@@ -139,8 +139,7 @@ function M.round_rect(s, x, y, w, h, r, fill, bw, border)
 				for i = row + sx0, row + sx1 - 1 do px:set(i, solid or blend(px:get(i), fill, fa)) end
 			end
 		end
-		for xx = x0, x1 - 1 do
-			if xx >= sx0 and xx < sx1 then break end
+		for xx = x0, min(sx0, x1) - 1 do
 			edge_pixel(px, row + xx, abs(xx + 0.5 - cx) - hx, qy, r, bw, fill, fa, border, ba)
 		end
 		for xx = sx1, x1 - 1 do
