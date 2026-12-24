@@ -30,7 +30,6 @@ promise rests on that isn't proven.
 | `Function({ A, B }, { R, S })` | takes exactly these arguments and gives exactly these results |
 | `Song` | a declared record, a class (its instances), or a definition table (section 3) |
 | `Method({ A }, { R })` | only as an entry of a declared record: called as `x:m(a)` |
-| `Given(List(A))`, `Given(Map(A, B))` | only as a whole parameter or result of a `Method`: who hands it over keeps nothing of it. For all but `membrane`, see "Wrappers", it is a `List(A)` |
 | `OneOf(A, B)` | one of several declared records. At least one field is a tag: a string literal in every one of them, and a different one in each: `type = "key"` |
 
 - Each `{ ... }` in a declaration makes a new type. `local Song = glue.Song` is another name for the same one.
@@ -94,7 +93,6 @@ the three conversions become ordinary functions. So `≤` is equality, in what E
 | `truthy` | `∀α. α → Boolean` | gives `false` for the value `false`, else `true` |
 | `new`, `get`, `set`, `remove`, `next`, `length` of a `Map` | `get : ∀αβ. Map α β × α → Optional β` | a `Map` is `ref` of a list of pairs, so these can be written in the core. `length` may give any border, as in Lua |
 | `may_fail` | `Unit → Unit + String` | gives either |
-| `texts`, `finally`, `Caretaker`, `Membrane` | see "Wrappers" in section 3 | |
 
 **Errors.** EMLTI has no exceptions ("exceptions are not discussed"), so the core has none either. Every function gives
 `Ok results` or `Failed String`. A call is `case f x of Failed s → Failed s | Ok r → ...`, and `error(s)` is
@@ -211,8 +209,8 @@ One row for each node that `check/syntax.lua` produces, so nothing is left to "e
 | `Paren` | `(e)` | the first result of `e`, or `None` if it has none |
 | `Function` | `function(a, b) ... end` | a function with exactly these parameters. A callback that doesn't need one writes `_` |
 | | `x -> e` | `function(x) return e end` |
-| | `function(a, ...)` | only a definition, and what a wrapper takes; otherwise refused: take a list |
-| `Vararg` | `...` | only at the end of a `return` or of arguments: see "Wrappers". Anything else is refused: take a list |
+| | `function(...)` | refused: take a list |
+| `Vararg` | `...` | refused: pass a list |
 | `Table`, `Item` | `{ a = 1, 2, c = 3 }` | see "One syntax, two meanings". A constant key that comes twice is refused |
 | | `{ [k] = v, [j] = w }` | with a computed key, no value may be without a key, and none with a constant key may come after it: LuaJIT stores constants first, so in `{ [k] = 1, a = 2 }` the 1 wins if `k` is `"a"` |
 | `Index` | `x.f`, `x["f"]`, `x[1]` | likewise |
@@ -376,143 +374,6 @@ A definition that never needs to know more about a parameter works for every typ
 type. Inside, an `α` can be passed on, stored, compared with `==`, and tested. It never stands for an `Optional`. How a
 user writes a type parameter in an annotation, and generic declared types, are open.
 
-### Wrappers
-
-**A wrapper** stands for an object: it has the same functions, and does something around each call.
-
-| | |
-|---|---|
-| `caretaker(object, around)` | a value of the same type. Each call of its functions goes to `around(name, call, ...)`. What it hands out isn't wrapped, on purpose |
-| `caretaker(object, around, { read = f })` | the same, but `read` goes to `f(call, self, ...)`, and not to `around` |
-| `membrane(object, around)` | the same type. `around(is_inward, name, call, ...)` is asked for this object and for everything that goes through, in both directions |
-| `finally(after, what, call, ...)` | what `call(...)` gives. Then, or when it raised an error, calls `after(what, why)`. The error goes on |
-| `texts(...)` | a `List(String)`: what `tostring` gives, but only "table" or "function" for those |
-
-```lua
-local function revocable(object)
-	local is_revoked = false
-	local made = membrane(object, function(is_inward, name, call, ...)
-		if is_revoked then error("'" .. name .. "' was revoked") end
-		return call(...)
-	end)
-	return made, function() is_revoked = true end
-end
-```
-
-`revocable` works for every object, also of types that are declared later or in other files, and returns what it got: a
-`File` for a `File`. After revoking, the files that a folder has given are dead, too, and so is what the folder got from
-the caller. With `caretaker` it would only be the folder. `is_inward` is `false` when the object calls something of the
-caller's.
-
-**`...`** stands for any number of values of which nothing is known. The function is generic in how many there are and in
-their types. So `...` can only be handed on whole: at the end of a `return`, to `call`, `texts` or `finally`, or to a
-definition that takes `...`. The same goes for what `call` gives. As there is no other way to come by a result,
-`return call(...)` can't be forgotten, and no argument can be left out or added. `call` isn't a value, as it is another
-function each time.
-
-**The table of a caretaker** has functions for single names, in which the types are known. `call` takes only `self` as
-the instance: a method of one class can't run on another's instance, and through a `File` nobody sees which class it is.
-A membrane has no table, since `around` is asked for objects of many types. A caretaker that wraps by hand what it hands
-out is half a membrane, where one function is easily forgotten, or what goes back in. So `caretaker`, `membrane` and
-generic functions that use them are refused in that table. That stops the accident, not every way of doing it.
-
-**What happens to each part of an object:**
-
-| | From outside | In its methods, through `self` |
-|---|---|---|
-| a method, an entry of a definition table, a field that is a function | `around`, or what the table has for it | the same |
-| reading any other field | `around("text", call)` | reads the object, without `around` |
-| assigning a field | `around("text =", call, value)` | assigns to the object, without `around` |
-| a tag | the same | the same |
-
-**In a method, `self` is the wrapper.** So the calls that an object makes on itself go through `around`, through all
-layers: one that logs sees them all, and one that forbids `write` also stops a `read` that calls `self:write()`.
-
-- That is what Lieberman argues for ("Using Prototypical Objects to Implement Shared Behavior in Object Oriented
-  Systems", 1986) under the name of delegation. His example is a stream that logs what another prints: if `print` calls
-  `self` for each character, and `self` is the original, the characters aren't logged. JavaScript's proxies do it by
-  default: a method that is called on a proxy has the proxy as `this`. Spring's proxies for Java don't. Its manual warns
-  of that, and describes ways around it. Miller's thesis on membranes ("Robust Composition", 2006) and Van Cutsem and
-  Miller's papers on proxies say nothing about calls of an object's own that I found.
-- His warning holds here, too: a wrapper that lets one call in at a time makes an object that calls itself wait for
-  itself forever. Without threads, that is an `around` that raises an error, or puts the call off, while another call is
-  running. It has to count how deep it is, and let the inner ones through.
-- Returned to the caller, `self` is the wrapper they have: `w:me() == w`. Stored by anything, it stays wrapped.
-- `M.count()`, `C.method(x)`, a local function, and a variable that a closure keeps name one certain thing, and don't
-  pass a wrapper. `self:count()` and `self.count()` do.
-- An object that compares `self` would get another answer. That is refused: section 6, rule 4.
-
-**A membrane, for what goes through:**
-
-- *One wrapper for each object*, so it can be compared and be a key.
-- *Back is the original.* A file that goes back in is the folder's own, so `folder:remove(file)` finds it.
-- *A function that is handed over* is asked for as `"a function"`, and what it is called with goes through as well.
-- *Data is shared*: strings, and lists and records of data. A list of numbers that was handed out before revoking can
-  still be read, and changed.
-- *Lists and `Map`s of objects are copied*, as nothing can stand for one: `#`, `ipairs` and `pairs` look at the table
-  itself. A copy loses changes, unless nobody else has the list. `Given` says that, and it is checked:
-  - A result: each `return` has to return a table that is written there, or a local that starts as one, and is only
-    filled, read, given to `ipairs`, `pairs`, `next`, `table.insert`, `remove`, `sort` or `concat`, and returned. If a
-    class does something else with it, its `extends` is an error.
-  - A parameter: who calls it writes the list there, as in `folder:take({ a, b })`.
-  - A class or definition table that is wrapped itself needs nothing written: which results are given is found out.
-
-In a caretaker nothing of this happens, except that `self` and the object itself come out as the wrapper. If a method
-hands `self` to a function of the caller, that is a second face of the same wrapper. It asks the same `around` for calls,
-but reads fields without asking, and isn't equal to the first. What the caller hands in stays what it is, so
-`folder:remove(logged(file, lines))` finds nothing: the folder knows the file, and not this wrapper.
-
-**What can be wrapped:** `caretaker` takes a declared type, class or definition table with a function that is always
-there. For `membrane`, everything that goes through also has to be a function, plain data, such an object, or a `Given`
-list or `Map` of such objects. "Everything" means its fields, and what its functions take and give, all the way down. At
-runtime nothing knows types, so the library tells an object from data by whether it has a class or a function in it. The
-rule only lets types through for which that is right. A class with a field `files = List(File)` can be handed on as a
-type that shows only its functions, by `extends`.
-
-**In the core**, a type parameter `P` can stand for any number of types. It can only be the last in a list of
-parameters, results, arguments or variables. That is an ordinary type parameter if a list `{ A, B }` is read as the pair
-`A × (B × Unit)`: `P` stands for the tail.
-
-```
-finally : ∀α P R. (α × Optional(String) → ()) × α × (P → R) × P → R
-texts   : ∀P. P → List(String)
-
-Γ ⊢ o : T        T is an object
-Γ ⊢ h : ∀P R. String × (P → R) × P → R        h is a definition
-for each k in s, T's function k being A → B:
-    a method:  Γ ⊢ s.k : ∀S like T. ((S × A → B) × S × A) → B
-    another:   Γ ⊢ s.k : ((A → B) × A) → B
-──────────────────────────────────────────────────────────────
-Γ ⊢ Caretaker o h s : T
-
-Γ ⊢ o : T        T goes through a membrane
-Γ ⊢ h : ∀P R. Boolean × String × (P → R) × P → R        h is a definition
-──────────────────────────────────────────────────────────────
-Γ ⊢ Membrane o h : T
-```
-
-- `S like T` is the type of `self` in the table: unknown, but with the parts of `T`. An `S` can be made a `T`, as with
-  `extends`; nothing can be made an `S`. It is in scope only in that function, like a type parameter.
-- A type parameter can be wrapped if it is marked so. Where such a definition is used, what the parameter stands for has
-  to meet the condition. Nobody writes the mark.
-
-Why that is sound, as a sketch. Both can be written in the core as it is, if objects are translated so that they can be
-made again around another `self`:
-
-1. An object has one more, hidden part: `again : Layer → T`. A `Layer` has one entry `(A → B) → (A → B)` for each
-   function of each declared type. The types of a program are finitely many, so this is an ordinary record. An instance
-   is `fix make. λlayer. C (same refs, m = λa. layer.m (λa. body_m (make layer, a)) a)`. Wrapping twice composes two
-   layers.
-2. `h` gives a layer, because it is generic in `P` and `R`.
-3. What goes through is converted by functions `T → T` that follow the structure of the type, one for each direction:
-   nothing for data, `h` around a function, a new record for an object, a new `Map` for a list of objects.
-4. From outside, fields are read and assigned by functions, which can fail.
-5. Instead of a type parameter, there is a copy of the definition for each type it is used for. A group of definitions
-   uses itself only with its own type parameters, so there are finitely many.
-
-`Given` isn't needed for that, only so that a copy isn't noticed. The core checks that the mark is there. Whether the
-function deserves it is checked in the translation, like `extends`.
-
 ### Newtypes (open)
 
 `--: Px = Distinct(Number)`. In the file that declares it, `Px` is `Number`. Everywhere else it is a type of its own
@@ -583,16 +444,12 @@ nothing says how many, while LuaJIT returns all, so there it needs parentheses. 
 | | Instead |
 |---|---|
 | `pcall`, `xpcall` | `attempt(f)`, with an `f` that gives one `α`: `Optional(α)`, `Optional(String)`. An error without a text gets one. What the text is, is unspecified, so nothing may depend on it |
-| `select`, `unpack` | a list. To hand on arguments that a function knows nothing about, `...`: see "Wrappers" |
+| `select`, `unpack` | a list |
 | `rawget`, `rawset`, `rawequal` | `m[k]`, `m[k] = v`, `==`: no table has a metatable that would make a difference |
 | `getmetatable`, `setmetatable({}, { __mode = "k" })` | `weak_map()`, a `Map` that can lose entries at any time; otherwise nothing |
-| a function that wraps any object by going through its keys | `caretaker`, `membrane`, `finally` and `texts`: see "Wrappers" |
 | `table.foreach`, `foreachi` | `for` |
 | `table.getn`, `maxn` | `#` |
 | `coroutine.create`, `isyieldable`, `resume`, `running`, `status`, `wrap`, `yield` | callbacks. The type of what `yield` gives depends on who resumes, which no function type says |
-
-`attempt`, `weak_map` and those for wrappers aren't in the sandbox yet: only the tests have them, in
-`check/tests/library.lua` and `check/tests/wrap.lua`.
 
 `load`, `setfenv`, `string.dump`, `debug`, `os` and `io` aren't in the sandbox at all.
 
@@ -752,8 +609,7 @@ on:
 - what it reads of the files it requires.
 
 For the last, a file that is done is **sealed** (`check/seal.lua`). What it gives to others is plain data: types,
-definitions, what they are generic in and whether such a parameter is wrapped or compared, which lists are `Given`, and
-what rule 4 of section 6 needs, also from the files that it requires itself. All else, such as its code or why a type is what it is, is behind a gate. Only
+definitions, what they are generic in. All else, such as its code or why a type is what it is, is behind a gate. Only
 messages need that. Whoever reads it is noted as having looked inside. When a file was checked again, the data of the
 two versions is compared, whatever is in it. If it is the same, a file that uses it stays as it is, unless it has looked
 inside. So nothing can be read that is neither compared nor noted. If something is behind the gate by mistake, a file is
@@ -809,7 +665,7 @@ Whole programs, in seconds, while other work ran on the machine:
 | | Files | KB | Lines | From scratch | After an edit |
 |---|---|---|---|---|---|
 | `lua/` without `bind/`, which has errors, so the core isn't asked | 55 | 850 | 17,000 | 1.2 | 0.06 to 0.5 |
-| a generated program without errors, `check/tests/growth_test.lua times` | 55 | 991 | 39,000 | 3.0 to 3.6 | 0.03 to 0.24 |
+| a generated program without errors, `check/tests/growth_test.lua times` | 55 | 835 | 34,000 | 2.4 to 2.9 | 0.03 to 0.26 |
 
 An edit takes longest if it changes what a file exports that all others require. A file with errors is checked again more
 often, as its messages say something about the files it requires. If nothing has changed, asking again takes 2 ms.
@@ -831,7 +687,7 @@ least fitting one, which isn't reported. The program is checked in full either w
 
 ## 6. Rules that don't follow from the core
 
-Four are left. None can break the promise.
+Three are left. None can break the promise.
 
 1. **The rule for names** in section 5. Without it, every parameter that takes a record needs an annotation. The user
    asked for names to be found from everything in scope. "If nothing decides, it's a record" is part of it.
@@ -842,31 +698,6 @@ Four are left. None can break the promise.
    gets past all its conditions, and a body after a tag test can reach its end. The core would allow doing nothing for
    that case. A chain that tests each tag needs no `else`. If the bodies always end in `return`, `break`, `continue` or
    `error`, what follows the `if` is the `else`, so `if x.type ~= "a" then return end` is fine.
-4. **An object that is known by its `self` can't be wrapped.** In a wrapped object `self` is the wrapper, and whoever
-   knew the object before knows the object itself. The two are never equal:
-
-   ```lua
-   function Child:close() return self.owner:remove(self) end      -- hands on the wrapper
-   function Root:remove(node) return node == self.one end         -- `self.one` is the object
-   ```
-
-   This is refused where a `Child` is wrapped, by itself or as part of a membrane, if both are true:
-
-   - some method of the class or definition table uses `self` for anything but its fields, its methods and `return self`.
-     Whoever gets `self` back from a method had that object already;
-   - values of a type that a `Child` can be are compared by `==`, or are keys of a `Map` that is read or written by key.
-     In a generic function, that counts for the types it is used for.
-
-   It is found by types, not by following values. So it isn't silent for any object, but it may refuse one that never
-   gets there. What helps is to compare something that both have, such as a number or a name. If a `Child` is wrapped as a
-   `File`, all that extends `File` counts. The class, the wrapper and the comparison can be in three files, so this is
-   reported by the first file that requires all three, at the latest by the one that is run.
-
-   Why it can't be made to work instead: `self.owner` is the owner itself, so nobody is asked when `self` goes there. If
-   that read gave a stand-in that puts the object back in place of `self`, the owner would be known in two forms, and the
-   same question would come up for it. If `self` were the object when it is handed on, whoever gets it could go around
-   the wrapper. `==` could be made true by an `__eq` that both share, though not for keys. But then anybody could make a
-   wrapper that passes for the object in a test like `file == self.trusted`.
 
 Two more things are chosen rather than forced. `#`, `<`, `..`, `.` and `[]` stand for several constants, picked by the
 type of the operand: Lua has one spelling for them, so the translation has to pick. And unfolding has a limit.
@@ -874,8 +705,8 @@ type of the operand: Lua has one spelling for them, so the translation has to pi
 What is refused only because nobody uses it, though the core could express it: `goto`, and a `for` over several values.
 
 Gone since the first version: unfinished values, fields that keep their tested type, results that depend on each
-other, `Text`, `Anything`, `Integer`, a separate list type, metamethods, loops over any iterator with its own rules, and
-errors for pointless tests.
+other, `Text`, `Anything`, `Integer`, a separate list type, metamethods, loops over any iterator with its own rules,
+varargs, and errors for pointless tests.
 
 ## 7. C
 
@@ -999,17 +830,6 @@ Measured with `bin/luajit` on a Ryzen 9 9900X, small loops, median of 5 or 7 run
 | blending pixels, with bounds checks and without | 89.1 | 77.5 | the price of safe memory |
 | setting pixels, with bounds checks and without | 23.4 | 10.2 | a wrapped `fill(memory, from, n, value)` checks once |
 
-Calls through a wrapper that only hands on, in ns for each call:
-
-| | Not wrapped | `caretaker` | `membrane` |
-|---|---|---|---|
-| a method of one object | 0.6 | 0.8 | 0.9 |
-| the same, which calls a method of its own | 0.6 | 1.2 | 1.3 |
-| 100 objects in turn | 5 | 59 | 55 |
-| with `finally` in it | | 150 | |
-
-Making a wrapper takes about 3 µs.
-
 `xs[i] or 0` and `assert(xs[i])` cost nothing against a plain `xs[i]` (7.1, 7.2 and 7.1).
 
 ## 9. What is proven, and what isn't
@@ -1030,10 +850,7 @@ Making a wrapper takes about 3 µs.
    programs that contradict them. A mistake would refuse or accept different programs, but step 6 would still check
    them. The same goes for what isn't gone through again. The last pass goes through everything, and fails if it learns
    something.
-6. **Wrappers.** That their rules are sound is only a sketch, in section 3. At runtime the library does by looking at
-   values what the rules do by types. The interpreter of the core has that written a second time, by types, and
-   `check/tests/wrapped_test.lua` runs random programs with wrapped instances through both.
-7. Nothing is machine-checked.
+6. Nothing is machine-checked.
 
 Finalizers only exist in `bind/`, and must not run checked code.
 
@@ -1271,37 +1088,6 @@ local queue = new()
 queue:push({ name = "Intro", seconds = 61 })
 ```
 
-```lua
---: File = { read = Method({ Number }, { String }), write = Method({ String }, {}) }
---: Folder = { open = Method({ String }, { File }), all = Method({}, { Given(List(File)) }) }
-
-local function logged(object, lines)
-	--: is(lines, List(String))
-	return caretaker(object, function(name, call, ...)
-		lines[#lines + 1] = name .. "(" .. table.concat(texts(...), ", ") .. ")"
-		return call(...)
-	end)
-end
-
-local function only_read(file)
-	--: is(file, File)
-	return caretaker(file, function(name, call, ...)
-		return error("'" .. name .. "' isn't allowed")
-	end, {
-		read = function(call, self, count) return call(self, math.min(count, 100)) end,
-	})
-end
-
-local function read_all(folder, lines)
-	--: is(folder, Folder)
-	local texts_read = {}
-	for index, file in ipairs(logged(folder, lines):all()) do
-		texts_read[index] = only_read(file):read(1000)
-	end
-	return texts_read
-end
-```
-
 ### Refused
 
 ```lua
@@ -1533,70 +1319,6 @@ input.lua:7:2: error: not every case is handled: 'event' can also be a ScrollEve
     |     ^^ add an 'elseif' for that, or an 'else'
 ```
 
-```lua
---: File = { read = Method({}, { String }), close = Method({}, {}) }
-
-local Folder = {}
-Folder.__index = Folder
-
-function Folder:remove(file) --: is(file, File)
-	for index, one in ipairs(self.files) do
-		if one == file then
-			table.remove(self.files, index)
-		end
-	end
-end
-
-local Disk = {} --: extends(Disk, File)
-Disk.__index = Disk
-
-function Disk:read()
-	return self.text
-end
-
-function Disk:close()
-	self.folder:remove(self)
-end
-
-local M = {}
-
-function M.new()
-	local files = {} --: is(files, List(File))
-	return setmetatable({ files = files }, Folder)
-end
-
-function M.add(folder, text)
-	local file = setmetatable({ folder = folder, text = text }, Disk) --: is(file, File)
-	folder.files[#folder.files + 1] = file
-	return file
-end
-
-function M.revocable(file)
-	--: is(file, File)
-	local is_revoked = false
-	local made = caretaker(file, function(name, call, ...)
-		if is_revoked then error("revoked") end
-		return call(...)
-	end)
-	return made, function() is_revoked = true end
-end
-
-return M
-```
-```
-closing.lua:41:25: error: 'self' of a wrapped Disk is the wrapper, so 'one == file' takes it for another object, and a File can be a Disk
-  8 |         if one == file then
-    |            ^^^^^^^^^^^ compared here
-    :
- 22 |     self.folder:remove(self)
-    |                        ^^^^ 'self' is handed on here
-    :
- 41 |     local made = caretaker(file, function(name, call, ...)
-    |                            ^^^^ compare something that both have, such as a number or a name
-```
-
-`Folder:remove` would look for the wrapper and find nothing, and the file would stay in the folder.
-
 At runtime:
 
 ```lua
@@ -1611,11 +1333,9 @@ this descriptor is already closed
 
 - `xs[i]` may be missing (working assumption).
 - Whether several related names that fit are an error, as here.
-- `OneOf`, `Map`, `Method`, `Given`, `Distinct` and `attempt` as names, and generic types declared by users.
+- `OneOf`, `Map`, `Method`, `Distinct` and `attempt` as names, and generic types declared by users.
 - Whether to allow the syntax that Lua 5.1 doesn't have. All of it except `1LL` and `1i` has a translation, but nothing
   uses it.
-- Where `attempt`, `weak_map`, `caretaker`, `membrane`, `finally` and `texts` go. `lua/` can't use them before that.
-- Whether to say, on request, where `M.twice` calls `M.count` by that name, so that a wrapper of `M` doesn't see it.
 - `Integer` apart from `Number`. It isn't needed for the promise, and brings a second type for every arithmetic
   operation.
 - What the 23 files that return a function do about types that others need to name. The simplest is returning a table:

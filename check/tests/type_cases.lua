@@ -245,13 +245,13 @@ return done, why]] },
 local xs = { 1, 1, 1 } --: is(xs, List(Number))
 table.sort(xs, function(a, b) return a <= b end)
 return xs]] },
-{ "1/09", "refused: nothing is known about '...'", [[
+{ "1/09", "refused: a function can't take '...'", [[
 local function up(s) --: is(s, String)
 	return s:upper()
 end
 local function pass(...) return up(...) end
 return pass()]] },
-{ "1/09b", "refused: nothing is known about '...'", [[
+{ "1/09b", "refused: a function can't take '...'", [[
 local function first(...) local s = ...; return s:upper() end
 return first]] },
 { "1/10", "refused: 'a.b.c' may be nil, though it was tested", [[

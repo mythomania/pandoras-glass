@@ -6,7 +6,7 @@ return {
 	annotation_names = {
 		is = true, extends = true, is_function = true, inline_for_typechecking = true,
 		Function = true, Optional = true, String = true, Natural = true, List = true, Number = true, Boolean = true,
-		Map = true, OneOf = true, Method = true, Distinct = true, Given = true,
+		Map = true, OneOf = true, Method = true, Distinct = true,
 	},
 
 	-- Which files find their modules in which directories.

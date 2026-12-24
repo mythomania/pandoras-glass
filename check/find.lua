@@ -41,7 +41,6 @@ local locals = require("locals")
 local seal = require("seal")
 local solve = require("solve")
 local wording = require("wording")
-local wrapping = require("wrapping")
 
 local strip, constant_key = locals.strip, locals.constant_key
 
@@ -135,7 +134,6 @@ return function(file, tools)
 	-- What a declared type or the instances of a class have under a key: an unknown, and "field", "tag", "entry" or
 	-- "method". Nothing if there is no such thing; nothing and "later" if that isn't known yet.
 	function context.part(name, key)
-		name = name.stands_for or name
 		local made = name.made
 		if not made then
 			local part = name.parts[key]
@@ -168,7 +166,7 @@ return function(file, tools)
 			return nil
 		elseif not state or not state.one and not state.thing then
 			return nil, "later"
-		elseif not state.one or #(state.type_params or {}) > 0 or entry.vararg then
+		elseif not state.one or #(state.type_params or {}) > 0 then
 			return nil
 		end
 		return state.one, "entry"
@@ -889,7 +887,7 @@ return function(file, tools)
 	-- A definition, for one use of it.
 	local function definition_of(definition, node)
 		local state = state_of(definition)
-		if not state or not state.one or definition.vararg == "used" then
+		if not state or not state.one or definition.vararg then
 			return silent()
 		elseif state.type_params and #state.type_params > 0 and not state.in_group then
 			local one, list = solver.instance(state.one, state.type_params)
@@ -1000,10 +998,8 @@ return function(file, tools)
 			return silent, nil, math.max(want, 1)
 		end
 		shape.want = math.max(shape.want or 0, want)
-		-- What `...` takes is the translation's business.
-		local takes = shape.takes_rest
 		local function param_of(index)
-			return (not takes or index <= takes) and solver.param(solver.root(shape), index) or nil
+			return solver.param(solver.root(shape), index)
 		end
 		if first then
 			flow(first, param_of(1))
@@ -1123,71 +1119,6 @@ return function(file, tools)
 		return function()
 			return made
 		end, nil, 1
-	end
-
-	function special.texts(nodes)
-		arguments(nodes, 0, function() end)
-		return function()
-			return solver.of(core.library.texts.results[1])
-		end, nil, 1
-	end
-
-	function special.finally(nodes, node)
-		local after, what = nodes[1] and value(nodes[1]) or silent(), nodes[2] and value(nodes[2]) or silent()
-		solver.add({ owner = after, run = function(op)
-			local shape = solver.shape(op.owner)
-			if shape.kind == "Function" then
-				flow(what, solver.param(shape, 1))
-				equal(solver.param(shape, 2), STRING)
-				solver.suggest(shape.param_slots[2], true)
-			end
-			return shape.kind ~= nil
-		end })
-		for index = 3, #nodes do
-			value(nodes[index])
-		end
-		return silent, nil, 1
-	end
-
-	-- The result has the type of the object.
-	local function wrap(nodes, is_deep)
-		local object = nodes[1] and value(nodes[1]) or silent()
-		for index = 2, #nodes do
-			local node = nodes[index]
-			if index == 2 and node.type == "Function" then
-				local one = functions[node] or solver.func(node)
-				local shape, before = solver.shape(one), is_deep and 1 or 0
-				if is_deep then
-					equal(solver.param(shape, 1), BOOLEAN)
-				end
-				equal(solver.param(shape, before + 1), STRING)
-				equal(solver.param(shape, before + 2), silent())
-				function_value(node, one)
-			elseif index == 3 and node.type == "Table" then
-				for _, item in ipairs(node.items) do
-					local key = item.key and constant_key(item.key)
-					if item.value.type == "Function" and key ~= nil then
-						local one = value(item.value)
-						solver.replace(object, key, one, item, function(name)
-							return wrapping.self_type(file.self_types, item.value, name)
-						end)
-					elseif item.value.type ~= "Name" then
-						value(item.value)
-					end
-				end
-			else
-				value(node)
-			end
-		end
-		return function()
-			return object
-		end, nil, 1
-	end
-	function special.caretaker(nodes)
-		return wrap(nodes, false)
-	end
-	function special.membrane(nodes)
-		return wrap(nodes, true)
 	end
 
 	for _, name in ipairs({ "ipairs", "pairs", "string.gmatch" }) do
@@ -1663,10 +1594,7 @@ return function(file, tools)
 		local shape, returns = now.frame.shape, now.frame.body.returns
 		local found = { count = #nodes, node = node }
 		for index, one in ipairs(nodes) do
-			if index == #nodes and one.type == "Vararg" then
-				-- How many these are is no part of the number of results.
-				found.count = index - 1
-			elseif index == #nodes and is_call(one) then
+			if index == #nodes and is_call(one) then
 				local get, func, count = call(one, #nodes == 1 and 0 or 1)
 				local function sink(number, given)
 					flow(given, solver.result(solver.root(shape), index + number - 1))
@@ -1698,9 +1626,6 @@ return function(file, tools)
 			local state = states[definition] or {}
 			states[definition] = state
 			state.one, state.in_group = state.one or solver.func(definition.func), true
-			if definition.func.vararg then
-				solver.shape(state.one).takes_rest = #definition.func.params + (definition.method and 1 or 0)
-			end
 			if definition.method then
 				solver.lower(state.one, solver.level - 1)
 			end

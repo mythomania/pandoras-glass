@@ -8,14 +8,11 @@
 --   reader: see annotations.lua. named, extending: see seal.lua. parents: { [Named] = Named[] }, by `extends`
 --   tables_in_order. definition_of: { [Function] = definition }. each_definition(visit)
 --   written_functions: { [definition] = the type that is written for it }
---   vararg, in definitions with `...`: what they do with it, "used", which is an error there, "returned" or "handed on"
---   self_types: see wrapping.self_type. any_number: see any_number.of
 --   For messages, by node: result_slots, the slots of what a call gives; read_from, the type of what an Index reads;
 --     library_calls, the name of the library function that is called
 -- Each table gets its `type`, a Named, whose `made` is the table. While the file is looked at, that stays the same
 -- object; its parts are what is known.
 local annotations = require("annotations")
-local any_number = require("any_number")
 local core = require("core")
 local locals = require("locals")
 
@@ -24,7 +21,7 @@ local constant_key = locals.constant_key
 return function(path, parsed, requires, report)
 	local file = { path = path, source = parsed.source, chunk = parsed.chunk, declarations = parsed.declarations,
 		requires = requires, definition_of = {}, tables_in_order = {}, written_functions = {}, parents = {}, extending = {},
-		result_slots = {}, read_from = {}, library_calls = {}, self_types = {}, any_number = {} }
+		result_slots = {}, read_from = {}, library_calls = {} }
 	file.reader = annotations(file, report)
 	locals.analyze(file)
 
@@ -84,11 +81,7 @@ return function(path, parsed, requires, report)
 	-- What is written about a function counts if it is among the statements where the function is defined.
 	local lists = {}
 	file.each_definition(function(definition)
-		definition.file, file.definition_of[definition.func] = file, definition
-		if definition.func.vararg then
-			local is_returned, is_used = any_number.uses(definition.func, file.declarations)
-			definition.vararg = is_used and "used" or is_returned and "returned" or "handed on"
-		end
+		definition.file, definition.vararg, file.definition_of[definition.func] = file, definition.func.vararg, definition
 		lists[definition.list] = true
 	end)
 	for list in pairs(lists) do

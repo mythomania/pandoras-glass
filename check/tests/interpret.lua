@@ -10,7 +10,6 @@
 -- { case = Named, record }; { func, env } and { library = name, count }
 local core = require("core")
 local library = require("tests.library")
-local boundary = require("tests.boundary")
 
 local NONE = {}
 local host = library()
@@ -146,7 +145,7 @@ local function interpret(program, steps)
 	-- Calls -------------------------------------------------------------------------------------------------------
 
 	-- Results of a call: a list of values; or nothing and the text of the error.
-	local apply, view, wrapper
+	local apply
 
 	local function to_lua(value)
 		if value == NONE then
@@ -175,7 +174,7 @@ local function interpret(program, steps)
 	local function as_lua(func, convert)
 		return function(...)
 			local args = {}
-			for index = 1, #(func.params or func.func.params) do
+			for index = 1, #func.func.params do
 				local arg = select(index, ...)
 				args[index] = convert(arg, index)
 			end
@@ -282,14 +281,14 @@ local function interpret(program, steps)
 		end,
 		tostring = function(args)
 			local value = to_lua(args[1])
-			if type(value) == "table" and (value.func or value.library or value.native) then
+			if type(value) == "table" and (value.func or value.library) then
 				return { (tostring(value):gsub("^table", "function")) }
 			end
 			return { tostring(value) }
 		end,
 		type = function(args)
 			local value = to_lua(args[1])
-			if type(value) == "table" and (value.func or value.library or value.native) then
+			if type(value) == "table" and (value.func or value.library) then
 				return { "function" }
 			end
 			return { type(value) }
@@ -346,29 +345,6 @@ local function interpret(program, steps)
 		end,
 	}
 	constants.weak_map = constants["map.new"]
-	function constants.texts(args)
-		local texts = {}
-		for index, value in ipairs(args[1].list) do
-			value = to_lua(value)
-			local text = tostring(value)
-			if type(value) == "table" then
-				text = (value.func or value.library or value.native or value.iterator) and "function" or "table"
-			end
-			texts[index] = { key = index, value = text }
-		end
-		while #texts > 0 and texts[#texts].value == "nil" do
-			texts[#texts] = nil
-		end
-		return { { map = texts } }
-	end
-	function constants.finally(args)
-		local results, failed = apply(args[3], { args[4] }, 1)
-		local ran, why = apply(args[1], { args[2], results and NONE or { some = failed } }, 0)
-		if not ran then
-			return nil, why
-		end
-		return results, failed
-	end
 	for _, name in ipairs({ "table.concat", "table.insert", "table.insert/3", "table.remove", "table.sort" }) do
 		constants[name] = function(args)
 			local results = with_table({ args[1] }, function(list)
@@ -423,8 +399,6 @@ local function interpret(program, steps)
 				values[index] = results[index] == nil and NONE or { some = results[index] }
 			end
 			return values
-		elseif func.native then
-			return func.native(args)
 		elseif func.library then
 			return call_library(func.library, args, #core.library[func.library].results)
 		elseif not func.func then
@@ -448,33 +422,7 @@ local function interpret(program, steps)
 		return record.parts[key]
 	end
 
-	-- The parts of a record under another type of it.
-	function view(from, named)
-		if from.named == named or named.kind ~= "Named" then
-			return from
-		end
-		local record = { id = from.id, named = named, parts = {}, whole = from.whole or from }
-		for key, part in pairs(named.parts) do
-			local own = part_of(from, key)
-			if part.how == "method" and not own.method then
-				own = { method = wrapper.read(own), self = from }
-			end
-			record.parts[key] = own
-		end
-		return record
-	end
-	wrapper = boundary({ NONE = NONE, view = view, wrong = wrong, apply = function(func, args, count)
-		return apply(func, args, count)
-	end })
-
 	local evaluators = {
-		Wrap = function(value, env)
-			local special = {}
-			for key, own in pairs(value.special) do
-				special[key] = lookup(env, own)
-			end
-			return wrapper.wrap(atom_value(value.value, env), value.way, lookup(env, value.around), special)
-		end,
 		Atom = function(value, env)
 			return atom_value(value.value, env)
 		end,
@@ -491,13 +439,17 @@ local function interpret(program, steps)
 			return atom_value(value.ref, env).value
 		end,
 		Read = function(value, env)
-			return wrapper.read(part_of(atom_value(value.record, env), value.key))
+			local part = part_of(atom_value(value.record, env), value.key)
+			if part.tag then
+				return part.tag
+			end
+			return part.value
 		end,
 		Id = function()
 			return {}
 		end,
 		New = function(value, env)
-			local record = { id = {}, named = value.type, parts = {}, has_metatable = value.methods ~= nil }
+			local record = { id = {}, named = value.type, parts = {} }
 			for key, part in pairs(value.type.parts) do
 				if part.how == "tag" then
 					record.parts[key] = { tag = part.value }
@@ -517,7 +469,16 @@ local function interpret(program, steps)
 			return record
 		end,
 		View = function(value, env)
-			return view(atom_value(value.value, env), value.type)
+			local from = atom_value(value.value, env)
+			local record = { id = from.id, named = value.type, parts = {} }
+			for key, part in pairs(value.type.parts) do
+				local own = part_of(from, key)
+				if part.how == "method" and not own.method then
+					own = { method = own.value, self = from }
+				end
+				record.parts[key] = own
+			end
+			return record
 		end,
 		Inject = function(value, env)
 			local from = atom_value(value.value, env)
@@ -563,11 +524,7 @@ local function interpret(program, steps)
 			end
 			local kind = term.kind
 			if kind == "Let" then
-				local value, failed = evaluators[term.value.kind](term.value, env)
-				if value == nil and failed then
-					return nil, failed
-				end
-				env = bind(env, term.var, value)
+				env = bind(env, term.var, evaluators[term.value.kind](term.value, env))
 				term = term.body
 			elseif kind == "Call" then
 				local results, failed = call_results(term, env)
@@ -594,16 +551,10 @@ local function interpret(program, steps)
 				term = term.body
 			elseif kind == "Write" then
 				local part = part_of(atom_value(term.record, env), term.key)
-				if part.value == nil and not part.set then
+				if part.value == nil then
 					wrong("an assignment to a part that is no field")
-				elseif part.set then
-					local failed = part.set(atom_value(term.value, env))
-					if failed then
-						return nil, failed
-					end
-				else
-					part.value = atom_value(term.value, env)
 				end
+				part.value = atom_value(term.value, env)
 				term = term.body
 			elseif kind == "Join" then
 				local target = { term = term }
@@ -685,7 +636,7 @@ local function interpret(program, steps)
 			outcome.wrong = not outcome.endless and tostring(results) or nil
 		end
 	elseif results then
-		outcome.results, outcome.read = results, wrapper.read
+		outcome.results = results
 	else
 		outcome.failed = failed
 	end

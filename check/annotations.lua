@@ -17,7 +17,7 @@ local UNFOLDINGS = 10000
 -- limit on tables that are the `__index` of each other.
 local DEEPEST, DEEPEST_SHORTHANDS = 400, 80
 
-local constructors = { Optional = 1, Map = 2, List = 1, Function = 2, Method = 2, OneOf = true, Distinct = 1, Given = 1 }
+local constructors = { Optional = 1, Map = 2, List = 1, Function = 2, Method = 2, OneOf = true, Distinct = 1 }
 local plain = { Number = core.number, String = core.string, Boolean = core.boolean }
 
 -- The type that another file declares with that name, or nothing and why.
@@ -226,8 +226,7 @@ local function annotations(file, report)
 		unchecked = {}
 	end
 
-	-- given?: gets [index] = true for each that is a Given
-	local function read_list(written, given)
+	local function read_list(written)
 		written = follow(written)
 		if written.node.type ~= "Table" then
 			return wrong(written.node, "expected a list of types: { A, B }")
@@ -237,16 +236,9 @@ local function annotations(file, report)
 			if item.key then
 				return wrong(item, "expected a list of types: { A, B }")
 			end
-			local node = item.value
-			local is_given = given and node.type == "Call" and declarations[node.callee] == "Given" and #node.args == 1
-			types[index] = read({ node = is_given and node.args[1] or node, given = written.given, inside = written.inside })
+			types[index] = read({ node = item.value, given = written.given, inside = written.inside })
 			if not types[index] then
 				return nil
-			elseif is_given and types[index].kind ~= "Map" then
-				return wrong(node, "only a List or Map can be Given")
-			end
-			if given then
-				given[index] = is_given or nil
 			end
 		end
 		return types
@@ -266,8 +258,6 @@ local function annotations(file, report)
 			return wrong(call, "'" .. name .. "' is no type")
 		elseif name == "Method" then
 			return wrong(call, "a Method can only be an entry of a declared record")
-		elseif name == "Given" then
-			return wrong(call, "'Given' can only be around a whole parameter or result of a Method")
 		elseif name == "Distinct" then
 			return wrong(call, "'Distinct' isn't decided yet")
 		elseif wanted ~= true and #args ~= wanted then
@@ -330,10 +320,8 @@ local function annotations(file, report)
 			elseif value.type == "String" then
 				part = { how = "tag", value = value.value }
 			elseif value.type == "Call" and declarations[value.callee] == "Method" and #value.args == 2 then
-				local given = { params = {}, results = {} }
-				local params = read_list({ node = value.args[1] }, given.params)
-				local results = read_list({ node = value.args[2] }, given.results)
-				part = params and results and { how = "method", type = core.func(params, results), given = given }
+				local params, results = read_list({ node = value.args[1] }), read_list({ node = value.args[2] })
+				part = params and results and { how = "method", type = core.func(params, results) }
 			else
 				local found = read({ node = value })
 				part = found and { how = "field", type = found }
