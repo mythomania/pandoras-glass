@@ -11,6 +11,7 @@
 -- A type is a table with a `kind`:
 --   var       { level, lower, upper, lower_from, upper_from }: as in the paper. lower_from[i], upper_from[i]: the site
 --             that lower[i], upper[i] comes from. origin?: the site that all in it comes from, whatever was before
+--             packs, items: of one that is the `rest` of a pack, see types.tail. items[i]: what is at the place i of it
 --   prim      { name }: Number, String or Boolean        literal  { value, base }: one string or boolean
 --   nil, top                                              some     in a demand: anything but nil
 --   function  { params = pack, results = pack, ... }. direct, sites: of a call, its site and those of the arguments. site:
@@ -26,7 +27,8 @@
 --
 -- table { fields = { [key] = entry }, index?, ... }. An entry has `get`, the type that is read, and `set`, what may be
 -- written, or no `set` if nothing may. A value has both, a demand usually one, or `call`: a
--- function that is called as a method, without its `self`. index = { key = entry, value = entry }:
+-- function that is called as a method, without its `self`; captures: the site that patterns.lua wants, if it is one of
+-- String. index = { key = entry, value = entry }:
 -- what can be read and written with any key. What is read by `index` may always be missing, so its `get` leaves out nil.
 --   declared: a type with a `name` from an annotation. parents: the types it extends
 --   open: made by a table literal, or the instances of a class. It has an identity and gets fields as they are used.
@@ -111,14 +113,48 @@ return function(state)
 	end
 	local optional = types.optional
 
+	local constrain, at
+
+	-- The `rest` of a pack that isn't known yet: a pack variable, as Luau has them for its type packs.
+	function types.tail()
+		local result = var()
+		result.packs, result.items = {}, {}
+		return result
+	end
+	-- A pack arrives at such a variable, without the first `count`. site?: where nil comes from if the pack is too short
+	function types.add_pack(tail, pack, count, from, site)
+		tail.packs[#tail.packs + 1] = { pack = pack, count = count, from = from, site = site }
+		for index = count + 1, #pack do
+			constrain(pack[index], tail, from, from)
+		end
+		if pack.rest then
+			constrain(pack.rest, tail, from, from)
+		end
+		for place, item in in_order(tail.items) do
+			constrain(at(pack, count + place), item, count + place > #pack and site or from, from)
+		end
+	end
+
 	-- The type that is at a place of a pack.
 	function types.at(pack, index)
+		local rest, place = pack.rest, index - #pack
 		if pack.is_never then
 			return var()
+		elseif place <= 0 or not rest then
+			return pack[index] or NIL
+		elseif not rest.packs then
+			return optional(rest)
+		elseif not rest.items[place] then
+			local item = var(rest.level)
+			rest.items[place] = item
+			for _, one in ipairs(rest.packs) do
+				local found = one.count + place
+				constrain(at(one.pack, found), item, found > #one.pack and one.site or one.from, one.from)
+			end
 		end
-		return pack[index] or pack.rest and optional(pack.rest) or NIL
+		return rest.items[place]
 	end
-	local at = types.at
+	at = types.at
 
 	-- Whether `lower` was declared to extend `upper`, directly or in steps.
 	local function extends(lower, upper)
@@ -148,6 +184,9 @@ return function(state)
 				end
 				for _, bound in ipairs(type.upper) do
 					adjust(bound, level)
+				end
+				for _, item in in_order(type.items or {}) do
+					adjust(item, level)
 				end
 			end
 		elseif kind == "table" then
@@ -247,6 +286,9 @@ return function(state)
 				for _, bound in ipairs(type.upper) do
 					walk(bound)
 				end
+				for _, item in in_order(type.items or {}) do
+					walk(item)
+				end
 			end
 			types.each_part(type, walk)
 		end)
@@ -291,6 +333,9 @@ return function(state)
 					for _, bound in ipairs(is_positive and type.lower or type.upper) do
 						reach(bound, is_positive)
 					end
+					for _, item in in_order(type.items or {}) do
+						reach(item, is_positive)
+					end
 				end
 				return
 			end
@@ -311,7 +356,7 @@ return function(state)
 					type.upper, type.upper_from = {}, {}
 				end
 				if not positive[type] then
-					type.lower, type.lower_from = {}, {}
+					type.lower, type.lower_from, type.packs = {}, {}, type.packs and {}
 				end
 				type.reads, type.splits = nil, nil
 			end
@@ -324,12 +369,16 @@ return function(state)
 		return schemes
 	end
 
+	-- A type can double with each function that is written, so there is a limit, as `type_length_limit` in rustc.
+	-- state.is_too_large: one was, which walk.lua reports
+	local MOST_COPIES = 50000
+
 	-- A copy of the body of a poly, with new variables of the current level for those that are generic.
 	function types.instantiate(poly)
 		if poly.kind ~= "poly" then
 			return poly
 		end
-		local copies = {}
+		local copies, count = {}, 0
 		local copy
 
 		local function copy_pack(pack)
@@ -356,6 +405,7 @@ return function(state)
 				result[key] = value
 			end
 			copies[type], result.adjusted, result.copy_of = result, nil, type.copy_of or type
+			count = count + 1
 			return result
 		end
 
@@ -374,16 +424,28 @@ return function(state)
 				return copies[type]
 			end
 			local kind = type.kind
-			if type.level and type.level <= poly.level or type.declared or kind == "union" and type.name then
+			if count > MOST_COPIES then
+				state.is_too_large = true
+				return var()
+			elseif type.level and type.level <= poly.level or type.declared or kind == "union" and type.name then
 				return type
 			elseif kind == "var" then
 				local result = var(new_level(type.level))
-				copies[type] = result
+				copies[type], count = result, count + 1
 				for index, bound in ipairs(type.lower) do
 					result.lower[index], result.lower_from[index] = copy(bound), type.lower_from[index]
 				end
 				for index, bound in ipairs(type.upper) do
 					result.upper[index], result.upper_from[index] = copy(bound), type.upper_from[index]
+				end
+				if type.packs then
+					result.packs, result.items = {}, {}
+					for index, one in ipairs(type.packs) do
+						result.packs[index] = { pack = copy_pack(one.pack), count = one.count, from = one.from, site = one.site }
+					end
+					for place, item in in_order(type.items) do
+						result.items[place] = copy(item)
+					end
 				end
 				return result
 			elseif kind == "ordered" then
@@ -450,8 +512,6 @@ return function(state)
 	local instantiate = types.instantiate
 
 	-- Constraints -------------------------------------------------------------------------------------------------------
-
-	local constrain
 
 	-- What a type becomes by a test, as two types: what passes and what doesn't.
 	-- test: { kind = "truthy" }, { kind = "nil" }, { kind = "type", name } or { kind = "field", key, value }
@@ -672,13 +732,16 @@ return function(state)
 		local was_inner = state.is_inner
 		state.is_inner = true
 		local given, wanted = lhs.results, rhs.results
-		for index = 1, math.max(#given, #wanted) do
+		local is_open = wanted.rest and wanted.rest.packs
+		for index = 1, is_open and #wanted or math.max(#given, #wanted) do
 			local target = wanted[index] or wanted.rest
 			if target then
 				constrain(at(given, index), target, index > #given and lhs.site or from, to)
 			end
 		end
-		if given.rest and wanted.rest then
+		if is_open then
+			types.add_pack(wanted.rest, given, #wanted, from, lhs.site)
+		elseif given.rest and wanted.rest then
 			constrain(given.rest, wanted.rest, from, to)
 		end
 		state.is_inner = was_inner
@@ -974,9 +1037,9 @@ return function(state)
 				-- x:m(...): the method gets the x that it was found in, so each case of a union its own.
 				local func = types.read(lhs, key, wanted, from, to)
 				state.is_inner = true
-				local pattern = func and wanted.pattern and func.facts and func.facts.pattern
+				local pattern = func and func.facts and func.facts.pattern
 				if pattern then
-					func = state.signature(pattern, wanted.pattern)
+					func = state.signature(pattern, wanted.captures)
 				end
 				if func then
 					constrain(func, types.with_self(wanted.call, receiver or lhs, from), from, to)

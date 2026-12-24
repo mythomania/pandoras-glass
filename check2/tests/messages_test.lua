@@ -135,6 +135,7 @@ end
 return show(shapes.first({}))
 ]] }, [[
 main.lua:7:13: error: bad argument #1 to 'show' (Rect of main.lua expected, got Rect of shapes.lua)
+  help: if the one may be used as the other, write --: extends(shapes.Rect, Rect)
 ]] },
 	-- A local with the name of a type.
 	{ { main = [[
@@ -184,6 +185,19 @@ return visit
 ]] }, [[
 main.lua:1:22: error: parameter 'node' needs a type
   help: write what it is after the parameters, as in --: Node = { fund = ... }; is(node, Node)
+]] },
+	-- A pattern that isn't written there can find either.
+	{ { main = [[
+local function first(text, pattern)
+	--: is(text, String)
+	--: is(pattern, String)
+	local found = text:match(pattern)
+	return found and found:upper()
+end
+return first
+]] }, [[
+main.lua:5:19: error: cannot use 'found' as String: it can be String or Number, depending on the pattern
+  help: test it first, as in: if type(found) == "string" then
 ]] },
 }
 

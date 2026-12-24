@@ -2648,4 +2648,190 @@ local function f(x) return x end
 local a, b, c = pair()
 local id, k, n, s = f, M.k, pair()
 return id(1) + id(2) + k + n, id("x") .. s .. b, a, c]] },
+{ "11 a second result through a method of a field", "passes", [[
+local Inner = {}
+Inner.__index = Inner
+function Inner.new() return setmetatable({ x = 1 }, Inner) end
+function Inner:two(a) --: is(a, Number)
+	return a, self.x
+end
+local Outer = {}
+Outer.__index = Outer
+--: Two = { two = Method({ Number }, { Number, Number }) }
+function Outer.new() return setmetatable({ inner = Inner.new() }, Outer) end
+function Outer:two(a) return self.inner:two(a) end
+--: extends(Outer, Two)
+local first, second = Outer.new():two(3)
+return first + second]] },
+{ "11 a second result that isn't there", "refused", [[
+local Inner = {}
+Inner.__index = Inner
+function Inner.new() return setmetatable({ x = 1 }, Inner) end
+function Inner:one(a) return a end
+local Outer = {}
+Outer.__index = Outer
+function Outer.new() return setmetatable({ inner = Inner.new() }, Outer) end
+function Outer:one(a) return self.inner:one(a) end
+local first, second = Outer.new():one(3)
+return first + second]] },
+{ "11 a second result of a function that is handed over", "passes", [[
+local function call(f, a) return f(a) end
+local a, b, c = call(function(x) return x, x + 1, "c" end, 1)
+return a + b, c:upper()]] },
+{ "11 a second result of the wrong type, of a function that is handed over", "refused", [[
+local function call(f, a) return f(a) end
+local a, b = call(function(x) return x, "b" end, 1)
+return a + b]] },
+{ "11 a second result that only one of two functions has", "refused", [[
+local function call(f) return f() end
+local f = call
+local function two() return 1, 2 end
+local function one() return 1 end
+local list = { two, one }
+local sum = 0
+for _, g in ipairs(list) do
+	local a, b = call(g)
+	sum = sum + a + b
+end
+return sum]] },
+{ "11 a second result on one path only", "refused", [[
+local function call(f, is_short)
+	if is_short then return 1 end
+	return f()
+end
+local a, b = call(function() return 1, 2 end, true)
+return a + b]] },
+{ "11 results behind others", "passes", [[
+local function call(f) return "x", f() end
+local x, a, b = call(function() return 1, 2 end)
+return x:upper(), a + b]] },
+{ "11 results behind others, one too far", "refused", [[
+local function call(f) return "x", f() end
+local x, a, b, c = call(function() return 1, 2 end)
+return x:upper(), a + b + c]] },
+{ "11 all results as arguments", "refused", [[
+local function add(a, b) return a + b end
+local function call(f) return add(f()) end
+return call(function() return 1, 2 end) + call(function() return 1 end)]] },
+{ "11 all results as arguments, enough", "passes", [[
+local function add(a, b) return a + b end
+local function call(f) return add(f()) end
+return call(function() return 1, 2 end) + call(function() return 3, 4 end)]] },
+{ "11 results of a call after ?.", "refused", [[
+local function call(object) return object?.two() end
+local a, b = call({ two = function() return 1, 2 end })
+return a + b]] },
+{ "11 a function that hands on its own results", "refused", [[
+local function f(n)
+	if n == 0 then return 1 end
+	return f(n - 1)
+end
+local a, b = f(2)
+return a + b]] },
+{ "11 a function that hands on its own results and those of another", "passes", [[
+local function f(g, n)
+	if n == 0 then return g(1) end
+	return f(g, n - 1)
+end
+local a, b = f(function(x) return x, x + 1 end, 2)
+return a + b]] },
+{ "11 a function that puts one before its own results", "passes", [[
+local function f(g, n)
+	if n == 0 then return g() end
+	return n, f(g, n - 1)
+end
+local a, b = f(function() return 1, 2 end, 2)
+return a + b]] },
+{ "11 results used in one place, and more of them in another", "refused", [[
+local function call(f) return f() end
+local a = call(function() return 1 end)
+local b, c = call(function() return 1, "c" end)
+return a + b + c]] },
+{ "11 results of a call that doesn't return", "passes", [[
+local function call(f) return f() end
+local function f(is_bad)
+	if is_bad then return call(function() error("no") end) end
+	return 1, 2
+end
+local a, b = f(false)
+return a + b]] },
+{ "11 a pattern that isn't a literal", "refused", [[
+local function f(text, pattern)
+	--: is(text, String)
+	--: is(pattern, String)
+	local a = text:match(pattern)
+	return a and a + 1
+end
+return f("a", "a")]] },
+{ "11 a pattern that isn't a literal, tested", "passes", [[
+local function f(text, pattern)
+	--: is(text, String)
+	--: is(pattern, String)
+	local a = text:match(pattern)
+	if type(a) == "number" then return a + 1 end
+	return a and #a or 0
+end
+return f("a", "()a") + f("a", "a") + f("a", "b")]] },
+{ "11 a pattern that isn't a literal, all methods", "refused", [[
+local function f(text, pattern)
+	--: is(text, String)
+	--: is(pattern, String)
+	local count = 0
+	for a, b in text:gmatch(pattern) do count = count + 1; if b then b = b:upper() end end
+	return count
+end
+return f("abc", "(.)()")]] },
+{ "11 a replacement for a pattern that isn't a literal", "refused", [[
+local function f(text, pattern)
+	--: is(text, String)
+	--: is(pattern, String)
+	return (text:gsub(pattern, function(a) return a:upper() end))
+end
+return f("abc", "()")]] },
+{ "12 a stated Rest", "passes", [[
+--: Item = { size = Number }
+local function f(...)
+	local n = 0
+	for _, v in ipairs({ ... }) do n = n + v.size end
+	return n
+end
+--: is_function(f, { Rest(Item) }, { Number })
+return f({ size = 1 }, { size = 2 })]] },
+{ "12 a wrong value among a stated Rest", "refused", [[
+--: Item = { size = Number }
+local function f(...)
+	local n = 0
+	for _, v in ipairs({ ... }) do n = n + v.size end
+	return n
+end
+--: is_function(f, { Rest(Item) }, { Number })
+return f({ size = 1 }, 2)]] },
+{ "12 nil among a stated Rest", "refused", [[
+--: Item = { size = Number }
+local function f(...)
+	local n = 0
+	for _, v in ipairs({ ... }) do n = n + v.size end
+	return n
+end
+--: is_function(f, { Rest(Item) }, { Number })
+return f({ size = 1 }, nil)]] },
+{ "12 a stated Rest that the function contradicts", "refused", [[
+local function f(...)
+	local b = ...
+	return b and b:upper()
+end
+--: is_function(f, { Rest(Number) }, { Optional(String) })
+return f(1)]] },
+{ "12 something after Rest", "refused", [[
+local function f(x)
+	--: is(x, Function({ Rest(Number), String }, {}))
+	return x
+end
+return f]] },
+{ "12 Rest without a type", "refused", [[
+local function f(x)
+	--: is(x, Function({ Rest() }, {}))
+	return x
+end
+return f]] },
 }

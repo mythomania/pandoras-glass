@@ -14,6 +14,7 @@ messages.label = {
 	is_nil = "nil comes from here",
 	gives_nothing = "returns no value here",
 	changed = "this may set it to nil",
+	captured = "'()' in a pattern gives a Number, all else a String",
 	used_as = function(type) return "used as " .. type .. " here" end,
 	is_type = function(type) return type .. " comes from here" end,
 	unknown_field = function(key)
@@ -119,6 +120,11 @@ messages.place = {
 	set = function(target) return "assignment to " .. quoted(target) end,
 	field = function(key, type) return "field " .. quoted(key) .. " of " .. type end,
 }
+-- For what a pattern finds that isn't written there. test?: the name of the wanted type for `type`
+function messages.captured(what, wanted, test)
+	return "cannot use " .. this(what) .. " as " .. wanted .. ": it can be String or Number, depending on the pattern",
+		test and "test it first, as in: if type(" .. (what or "value") .. ") == \"" .. test .. "\" then" or nil
+end
 function messages.wrong_key(what, type, wanted, map)
 	return "cannot use " .. of_type(what, type) .. " as a key of " .. this(map, "this table") .. ", which takes " .. wanted
 end
@@ -313,6 +319,9 @@ function messages.circular_type(name)
 	return "type " .. quoted(name) .. " is declared as itself",
 		"give it fields, as in " .. name .. " = { next = Optional(" .. name .. ") }"
 end
+function messages.extend(lower, upper)
+	return "if the one may be used as the other, write --: extends(" .. lower .. ", " .. upper .. ")"
+end
 function messages.circular_extends(lower, upper)
 	return lower .. " cannot extend " .. upper .. ", as " .. upper .. " already extends " .. lower
 end
@@ -326,6 +335,10 @@ function messages.type_arguments(name, count, example)
 end
 function messages.type_list()
 	return "expected a list of types, as in { String, Number }"
+end
+-- TS 1014: A rest parameter must be last in a parameter list.
+function messages.rest()
+	return "'Rest' must be last in a list of types, with one type in parentheses", "write it as in { String, Rest(Number) }"
 end
 function messages.type_fields()
 	return "expected a name for each field, as in { x = Number }"
@@ -383,6 +396,10 @@ end
 -- Lua: invalid option '%y' to 'format'
 function messages.format_option(option)
 	return "invalid option " .. quoted(option) .. " to 'format'"
+end
+-- rustc: reached the type-length limit
+function messages.too_large()
+	return "the types in this statement are too large", "write the type of a function in it with is_function"
 end
 -- files: those that require each other, the first one again at the end
 function messages.require_cycle(files)

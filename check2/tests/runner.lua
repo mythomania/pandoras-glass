@@ -3,11 +3,9 @@
 --   errors: those of the checker; crash: what LuaJIT said when a value was of the wrong kind or missing
 --   failed: any other error. broken: the checker itself failed
 local checker = require("checker")
-local library = require("tests.library")
 local show_all = require("errors").show_all
 
-local names = { "is", "extends", "is_function", "inline_for_typechecking", "Function", "Optional", "String", "Number",
-	"Boolean", "Map", "List", "OneOf", "Method", "Distinct" }
+local annotation_names = require("repository").annotation_names
 
 local function is_crash(message)
 	message = tostring(message)
@@ -16,10 +14,6 @@ local function is_crash(message)
 end
 
 return function(outside)
-	local annotation_names = {}
-	for _, name in ipairs(names) do
-		annotation_names[name] = true
-	end
 	local provided = outside.names
 
 	return function(sources, without_running)
@@ -46,12 +40,27 @@ return function(outside)
 
 		local loaded = {}
 		local function load_file(name)
-			local found = library(function(message)
-				outcome.crash = outcome.crash or is_crash(message) and message or nil
-			end)
-			-- The library of the old checker refuses patterns that capture a position. Here LuaJIT's own functions run.
-			for _, name in ipairs({ "find", "match", "gmatch", "gsub" }) do
-				found.string[name] = string[name]
+			local found = outside.globals()
+			-- table.sort hands nil to its function if the list has a gap, which nothing checks: a known hole, see
+			-- docs/types2.md. It isn't what the tests are looking for, so such a list is an error here.
+			local sort = found.table.sort
+			function found.table.sort(list, before)
+				local count = 0
+				for key in pairs(list) do
+					count = count + (type(key) == "number" and key >= 1 and key % 1 == 0 and 1 or 0)
+				end
+				for index = 1, count do
+					if list[index] == nil then
+						error("this list has a gap", 0)
+					end
+				end
+				sort(list, before)
+			end
+			-- What `attempt` catches counts, too.
+			function found.attempt(f)
+				local result, message = attempt(f)
+				outcome.crash = outcome.crash or message and is_crash(message) and message or nil
+				return result, message
 			end
 			-- A loop that makes a string longer each time gets to gigabytes in a few steps, which `limited` doesn't count.
 			function found.string.rep(text, count, between)

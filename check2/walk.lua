@@ -664,14 +664,14 @@ return function(state, types, annotations, library)
 
 		-- Calls -----------------------------------------------------------------------------------------------------------
 
-		-- The types of a list of expressions, as a pack. The last one can give any number. count?: how many are used.
+		-- The types of a list of expressions, as a pack. The last one can give any number.
 		-- expected?: function(index, pack) -> the type that is expected there, or nil. pack: what comes before
 		-- with_schemes: what only gets another name keeps its scheme
-		function pack_of(list, count, expected, with_schemes)
+		function pack_of(list, expected, with_schemes)
 			local pack = { sites = {} }
 			for index, node in ipairs(list) do
 				if index == #list and gives_many(node) and node.type ~= "Vararg" then
-					local results = call(node, count and count - #list + 1)
+					local results = call(node)
 					for _, type in ipairs(results) do
 						pack[#pack + 1] = type
 						pack.sites[#pack] = site("value", node)
@@ -689,12 +689,9 @@ return function(state, types, annotations, library)
 		end
 
 		-- The demand of a call of something that isn't known to be a function yet.
-		local function unknown_call(args, where, count)
+		local function unknown_call(args, where)
 			args.sites.rest = args.sites.rest or where
-			local results = { rest = var(), inexact = true }
-			for index = 1, count or 1 do
-				results[index] = var()
-			end
+			local results = { var(), rest = types.tail(), inexact = true }
 			return { kind = "function", params = args, results = results, sites = args.sites, direct = where }
 		end
 
@@ -710,7 +707,7 @@ return function(state, types, annotations, library)
 				return pack_of(nodes)
 			end
 			local offset, params = self and 1 or 0, known.params
-			return pack_of(nodes, nil, function(index, before)
+			return pack_of(nodes, function(index, before)
 				local param = params[offset + index] or params.rest
 				if not param or not HAS_CONTEXT[nodes[index].type] then
 					return nil
@@ -728,11 +725,11 @@ return function(state, types, annotations, library)
 			end)
 		end
 
-		-- node: the call; callee: the node of what is called, name: how messages call it. count?: how many results are used
-		local function call_with(func, args, node, callee, name, count)
+		-- node: the call; callee: the node of what is called, name: how messages call it
+		local function call_with(func, args, node, callee, name)
 			local where = site("call", callee, { callee = name, is_method = callee == node.method })
 			if func.kind ~= "function" then
-				local called = unknown_call(args, where, count)
+				local called = unknown_call(args, where)
 				types.constrain(func, called, where)
 				return called.results
 			end
@@ -808,8 +805,7 @@ return function(state, types, annotations, library)
 			local last = node.args[#node.args]
 			local facts = func.facts or {}
 			if facts.pattern then
-				local pattern = node.args[2 - offset]
-				return pattern and pattern.type == "String" and patterns.signature(facts.pattern, pattern.value) or func
+				return patterns.signature(facts.pattern, site("capture", node, { pattern = node.args[2 - offset] }))
 			elseif facts.format then
 				local format = offset == 1 and node.object or node.args[1]
 				while format and format.type == "Paren" do
@@ -846,14 +842,15 @@ return function(state, types, annotations, library)
 		end
 
 		-- The results of a Call or a MethodCall, as a pack; and its effect.
-		local function results_of(node, count)
+		local function results_of(node)
 			if node.type == "Chain" then
-				local results = {}
-				local found = call(node.expr, count)
-				for index = 1, math.max(count or 1, #found) do
+				local results, found = { rest = types.tail(), inexact = true }, call(node.expr)
+				for index = 1, math.max(1, #found) do
 					results[index] = optional(at(found, index))
 				end
-				results.rest, results.inexact = found.rest, true
+				for _, pack in ipairs({ found, {} }) do
+					types.add_pack(results.rest, pack, #results, site("value", node))
+				end
 				return results, "nothing"
 			elseif node.type == "MethodCall" then
 				local object = object_of(node, node.object)
@@ -873,17 +870,16 @@ return function(state, types, annotations, library)
 					local args = arguments(func, node.args, name, object, node.object)
 					table.insert(args, 1, object)
 					table.insert(args.sites, 1, site("value", node.object))
-					return call_with(func, args, node, node.method, name, count), effect_of(called, args)
+					return call_with(func, args, node, node.method, name), effect_of(called, args)
 				end
 				-- Its type is only needed for the literals among the arguments.
 				local known = types.expected(object)
 				local entry = known and known.kind == "table" and (known.fields[name] or known.class and known.class.fields[name])
-				local method = entry and types.instantiate(entry.value or entry.get)
+				local method = entry and types.instantiate(entry.definition and state.use(entry.definition) or entry.value or entry.get)
 				local args = arguments(method, node.args, name, object, node.object)
-				local called = unknown_call(args, site("call", node.method, { callee = name, is_method = true }), count)
-				-- If it turns out to be a String, what is found depends on the pattern.
-				local pattern = node.args[1] and node.args[1].type == "String" and node.args[1].value or nil
-				types.constrain(object, types.demand(name, { call = called, pattern = pattern }), where)
+				local called = unknown_call(args, site("call", node.method, { callee = name, is_method = true }))
+				local captures = site("capture", node, { pattern = node.args[1] })
+				types.constrain(object, types.demand(name, { call = called, captures = captures }), where)
 				return called.results
 			elseif required[node] then
 				return { (require_file(required[node], node)) }
@@ -911,10 +907,10 @@ return function(state, types, annotations, library)
 			local name, called = text(node.callee), func
 			func = function_of(func, node, 0)
 			local args = arguments(func, node.args, name)
-			return call_with(func, args, node, node.callee, name, count), effect_of(called, args)
+			return call_with(func, args, node, node.callee, name), effect_of(called, args)
 		end
-		function call(node, count)
-			local results, effect = results_of(node, count)
+		function call(node)
+			local results, effect = results_of(node)
 			if effect ~= "nothing" then
 				lose(node, function(path)
 					return effect ~= "items" or paths.reaches(path, nil, true)
@@ -1156,8 +1152,14 @@ return function(state, types, annotations, library)
 					end
 				end
 			end
-			-- Those that come after a rest of one path can be the values of another.
-			results.rest = #rests > 0 and join(rests, node) or nil
+			results.rest = rests[1]
+			if rests[1] and #returns > 1 then
+				-- Those that come after a rest of one path can be the values of another.
+				results.rest = types.tail()
+				for _, pack in ipairs(returns) do
+					types.add_pack(results.rest, pack, count, site("value", pack.node), site("missing", pack.node))
+				end
+			end
 			results.inexact, results.is_never = inexact, returns.is_never
 			func.results = results
 		end
@@ -1192,7 +1194,12 @@ return function(state, types, annotations, library)
 			rest = node.vararg and var() or nil
 			func.params.rest = rest
 			if rest and node ~= chunk_function then
-				parameters[#parameters + 1] = { type = rest, name = "...", node = node, func = node, visible = visible }
+				local given = goal and goal.params.rest
+				if given then
+					types.constrain(given, rest, site("value", node))
+				end
+				parameters[#parameters + 1] = { type = rest, name = "...", node = node, func = node, visible = visible,
+					is_known = given ~= nil }
 			end
 			branch(nothing_said(), function()
 				-- It runs at some other time.
@@ -1428,7 +1435,7 @@ return function(state, types, annotations, library)
 					return
 				end
 			end
-			local pack = pack_of(values, #node.names, function(index)
+			local pack = pack_of(values, function(index)
 				return node.names[index] and type_behind(node.names[index])
 			end, true)
 			for index, id in ipairs(node.names) do
@@ -1516,7 +1523,7 @@ return function(state, types, annotations, library)
 				wanted[index] = type_behind(target) or HAS_CONTEXT[values[index] and values[index].type] and expected_at(target) or nil
 				stores[index] = place_of(target)
 			end
-			local pack = pack_of(values, #targets, function(index) return wanted[index] end)
+			local pack = pack_of(values, function(index) return wanted[index] end)
 			-- LuaJIT stores the last one first, which counts if two of them are the same place.
 			for index = #targets, 1, -1 do
 				stores[index](at(pack, index), values[index] or values[#values])
@@ -1632,7 +1639,7 @@ return function(state, types, annotations, library)
 
 		function statement_of.Return(node)
 			local expected = returns.expected
-			local pack = pack_of(node.values, nil, expected and function(index)
+			local pack = pack_of(node.values, expected and function(index)
 				return expected[index] or expected.rest
 			end)
 			pack.node = node
@@ -1863,6 +1870,9 @@ return function(state, types, annotations, library)
 				literals = {}
 				block.mark = assigned.mark()
 				statement_of[node.type](node)
+				if state.is_too_large then
+					state.is_too_large = report(node, messages.too_large())
+				end
 				-- A function literal gets the types of its parameters from the statement that it is written in.
 				for _, param in ipairs(literals) do
 					param.is_known = check_parameters.is_given(param.type)

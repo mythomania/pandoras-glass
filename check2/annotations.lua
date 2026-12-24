@@ -35,6 +35,10 @@ return function(types)
 			for index, item in ipairs(node.items) do
 				local value = item.value
 				if value.type == "Call" and value.callee.type == "Name" and value.callee.name == "Rest" then
+					if #value.args ~= 1 or index < #node.items then
+						fail(value, messages.rest())
+						return {}
+					end
 					list.rest = resolve(value.args[1])
 				else
 					list[index] = resolve(value)

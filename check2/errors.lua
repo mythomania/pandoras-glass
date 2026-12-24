@@ -7,7 +7,7 @@
 --   "is": { wanted }: the type that is stated    "set": { target, target_node }: what is assigned to
 --   "handled": { of }: the If, and what it tests
 --   "key": { whole }: the Index that it is the key of. "field" and "index" have it too
---   The others demand nothing themselves: "value", "literal", "missing", "function", "use": { is_captured }
+--   The others demand nothing themselves: "value", "literal", "missing", "changed", "capture", "function", "use": { is_captured }
 local messages = require("messages")
 local source_file = require("source_file")
 local label = messages.label
@@ -165,6 +165,22 @@ local function errors(source_of)
 		end
 	end
 
+	-- How to say in this file that the one type is also the other, if it has all of the fields; or nil.
+	local function extension(lhs, rhs, file)
+		if not (lhs.name and rhs.name and lhs.file and rhs.file and rhs.declared) or lhs.kind ~= "table" then
+			return nil
+		end
+		for _, key in ipairs(rhs.order) do
+			if not (lhs.fields[key] or lhs.class and lhs.class.fields[key]) then
+				return nil
+			end
+		end
+		local function written(type)
+			return (type.file ~= file and type.file:match("([^/]+)%.lua$") .. "." or "") .. type.name
+		end
+		return messages.extend(written(lhs), written(rhs))
+	end
+
 	-- The type of the list or map whose item is wrong, or nil.
 	local function whole_of(site, to, rhs)
 		local whole = site.wanted or to.wanted
@@ -184,6 +200,10 @@ local function errors(source_of)
 		local whole_type = is_inner and whole_of(site, to, rhs)
 		if kind == "made" then
 			return messages.no_type(lhs.label, lhs.returned_by, name_of(rhs))
+		elseif from.kind == "capture" and kind == "kind" and lhs.kind == "prim" then
+			-- A Number that is used for more than that is one where a String is needed.
+			wanted = rhs.kind == "table" and not name_of(rhs) and not rhs.index and "String" or wanted
+			return messages.captured(what, wanted, (wanted == "String" or wanted == "Number") and wanted:lower())
 		elseif kind == "unhandled" then
 			return messages.not_exhaustive(site.of, got)
 		elseif kind == "no field" then
@@ -330,6 +350,8 @@ local function errors(source_of)
 		else
 			message, help = message_of(at, inside, kind, lhs, rhs, key, is_inner, wrong, from, to, name, is_part)
 		end
+		help = help or kind == "kind" and rhs and extension(lhs, rhs.kind == "union" and #rhs.members == 2
+			and rhs.members[1] or rhs, at.file) or nil
 		if lhs.kind == "nil" and kind == "kind" and not at.is_missing and not (inside and inside.is_absent) then
 			local value = wrong or at.node
 			local field = from.kind == "changed" and (from.path.key or from.path.root.name)
@@ -363,7 +385,9 @@ local function errors(source_of)
 			show_too(from, from.kind == "missing" and label.gives_nothing or from.kind == "changed" and label.changed
 				or label.is_nil)
 		elseif kind == "kind" or kind == "untyped" or kind == "made" then
-			if from.kind == "value" or from.kind == "literal" then
+			if from.kind == "capture" then
+				show_too(from, label.captured)
+			elseif from.kind == "value" or from.kind == "literal" then
 				show_too(from, label.is_type(show(lhs)))
 			end
 			-- A type that is written says it by itself.

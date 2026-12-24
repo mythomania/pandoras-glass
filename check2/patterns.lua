@@ -1,8 +1,9 @@
 -- What a pattern or a format says about types, if it is written as a literal: typed by reading the text, as OCaml does
--- with the formats of `printf`. For one that isn't a literal, library.lua has a type that fits any.
+-- with the formats of `printf`. For a format that isn't a literal, library.lua has a type that fits any.
 --
 -- patterns(types) -> { signature, format }
---   signature(name, pattern) -> the type of string.<name> with this pattern; name: find, match, gmatch or gsub
+--   signature(name, site) -> the type of string.<name> for a call; name: find, match, gmatch or gsub. site: of the
+--     captures, with `pattern`: the node of it. If that isn't a literal, any number of captures can be of either type
 --   format(text) -> the types of the arguments after the format, or nil and what is wrong
 local messages = require("messages")
 
@@ -41,15 +42,19 @@ return function(types)
 		return { kind = "function", params = params, results = results, is_library = true }
 	end
 
-	local function signature(name, pattern)
-		local start = optional(NUMBER)
-		local found = {}
-		for index, type in ipairs(captures(pattern, name == "find")) do
-			found[index] = name == "gsub" and type or optional(type)
+	local function signature(name, site)
+		local text, start, found, any = types.union({ STRING, NUMBER }), optional(NUMBER), {}, types.var()
+		if site.pattern and site.pattern.type == "String" then
+			for index, type in ipairs(captures(site.pattern.value, name == "find")) do
+				found[index] = name == "gsub" and type or optional(type)
+			end
+		else
+			any.origin, found.rest = site, any
+			types.constrain(text, any, site)
 		end
 		if name == "find" then
 			-- With `true` as the fourth argument the pattern is plain text, and what would be captures are missing.
-			return func({ STRING, STRING, start, optional(types.BOOLEAN) }, { start, start, inexact = true, unpack(found) })
+			return func({ STRING, STRING, start, optional(types.BOOLEAN) }, { start, start, inexact = true, rest = found.rest, unpack(found) })
 		elseif name == "match" then
 			found.inexact = true
 			return func({ STRING, STRING, start }, found)
@@ -57,11 +62,10 @@ return function(types)
 			found.inexact = true
 			local iterator = func({ rest = types.TOP }, found)
 			-- One match has all captures, so none is nil unless the first is.
-			iterator.present_together = #found
+			iterator.present_together = found[1] and #found
 			return func({ STRING, STRING }, { iterator })
 		end
-		local text = types.union({ STRING, NUMBER })
-		local replacement = types.union({ text, types.map(found[1], text, false), func(found, { optional(text) }) })
+		local replacement = types.union({ text, types.map(found[1] or any, text, false), func(found, { optional(text) }) })
 		return func({ STRING, STRING, replacement, start }, { STRING, NUMBER })
 	end
 
