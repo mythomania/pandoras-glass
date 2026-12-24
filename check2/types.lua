@@ -11,6 +11,7 @@
 -- A type is a table with a `kind`:
 --   var       { level, lower, upper, lower_from, upper_from }: as in the paper. lower_from[i], upper_from[i]: the site
 --             that lower[i], upper[i] comes from. origin?: the site that all in it comes from, whatever was before
+--             is_settled: nothing more can arrive in it
 --             packs, items: of one that is the `rest` of a pack, see types.tail. items[i]: what is at the place i of it
 --   prim      { name }: Number, String or Boolean        literal  { value, base }: one string or boolean
 --   nil, top                                              some     in a demand: anything but nil
@@ -21,7 +22,7 @@
 --   poly      { level, body }: the scheme of the paper; variables above `level` are generic
 --   split     { test, yes, no }: in a demand. What passes the test has to fit `yes`, what doesn't `no`
 --   ordered   { level, base? }: in a demand. Numbers only or strings only
---   handled   { key }: in a demand. No case of a OneOf, told apart by `key`, may arrive
+--   handled   { key, is_impossible? }: in a demand. No case of a OneOf, told apart by `key`, may arrive, or nothing at all
 -- pack: a list of types, and `rest`?: the type of any number of further ones. In results, `inexact`: some of the values
 --   may not be there at all, rather than be nil. is_never: the function doesn't return.
 --
@@ -420,8 +421,8 @@ return function(state)
 		end
 
 		copy = deep(function(type)
-			if copies[type] then
-				return copies[type]
+			if copies[type] or type.is_wrong then
+				return copies[type] or type
 			end
 			local kind = type.kind
 			if count > MOST_COPIES then
@@ -507,11 +508,27 @@ return function(state)
 			end
 			return type
 		end)
-		return copy(poly.body)
+		local result = copy(poly.body)
+		if state.is_too_large then
+			-- What is made of it isn't copied again and again.
+			result = var()
+			types.give_up(result)
+		end
+		return result
 	end
 	local instantiate = types.instantiate
 
 	-- Constraints -------------------------------------------------------------------------------------------------------
+
+	-- Whether all values that can ever be in it are known, as nothing in it is still to be found out.
+	function types.is_settled(type)
+		for _, member in ipairs(type.kind == "union" and type.members or {}) do
+			if not types.is_settled(member) then
+				return false
+			end
+		end
+		return type.is_settled or type.kind ~= "var" and type.kind ~= "poly" and not type.open and not type.unfinished
+	end
 
 	-- What a type becomes by a test, as two types: what passes and what doesn't.
 	-- test: { kind = "truthy" }, { kind = "nil" }, { kind = "type", name } or { kind = "field", key, value }
@@ -524,6 +541,8 @@ return function(state)
 		if not cache[id] then
 			local level = type.kind == "var" and type.level or state.level
 			local split = { kind = "split", test = test, yes = var(level), no = var(level) }
+			split.yes.is_settled = types.is_settled(type)
+			split.no.is_settled = split.yes.is_settled
 			cache[id] = split
 			types.constrain(type, split, site)
 		end
@@ -707,26 +726,27 @@ return function(state)
 		lhs = types.form(lhs, #rhs.params)
 		local params, args = lhs.params, rhs.params
 		local site = state.site
+		local function hand(arg, param, index, is_missing)
+			local origin = to
+			if rhs.direct then
+				local where = rhs.direct
+				origin = { file = where.file, node = (rhs.sites[index] or rhs.sites.rest).node, kind = "argument",
+					callee = where.callee, position = index, is_method = where.is_method, func = lhs, is_missing = is_missing,
+					wanted = param }
+				-- Unless it is about the function, as that is an argument itself.
+				state.site = site.kind == "argument" and site or origin
+			end
+			-- What the library demands has no place of its own: it is where it is called.
+			constrain(arg, param, origin, lhs.site or origin)
+		end
 		for index = 1, math.max(#params, #args) do
 			local param = params[index] or params.rest
 			if param then
-				local origin = to
-				if rhs.direct then
-					local where = rhs.direct
-					origin = { file = where.file, node = (rhs.sites[index] or rhs.sites.rest).node, kind = "argument",
-						callee = where.callee, position = index, is_method = where.is_method, func = lhs, is_missing = not args[index],
-						wanted = param }
-					-- Unless it is about the function, as that is an argument itself.
-					state.site = site.kind == "argument" and site or origin
-				end
-				-- What the library demands has no place of its own: it is where it is called.
-				state.part = ""
-				constrain(at(args, index), param, origin, lhs.site or origin)
+				hand(at(args, index), param, index, not args[index])
 			end
 		end
-		state.part = nil
 		if params.rest and args.rest then
-			constrain(args.rest, params.rest, to, from)
+			hand(args.rest, params.rest, math.max(#params, #args) + 1)
 		end
 		state.site = site
 		local was_inner = state.is_inner
@@ -1045,14 +1065,12 @@ return function(state)
 					constrain(func, types.with_self(wanted.call, receiver or lhs, from), from, to)
 				end
 			elseif wanted.get then
-				local found, part = types.read(lhs, key, wanted, from, to), state.part
+				local found = types.read(lhs, key, wanted, from, to)
 				state.is_inner = true
-				state.part = part and type(key) == "string" and part .. "." .. key or nil
 				if found then
 					-- What is in a variable has places of its own; anything else shows where it is read.
 					constrain(found, wanted.get, found.kind == "var" and from or to, to)
 				end
-				state.part = part
 			end
 			if wanted.set then
 				types.write(lhs, key, wanted.set, to, from)
@@ -1063,7 +1081,7 @@ return function(state)
 			if not index then
 				return state.fail("no index", lhs, rhs, from, to)
 			end
-			state.is_inner, state.part = true, nil
+			state.is_inner = true
 			local key, value = rhs.index.key, rhs.index.value
 			if key.set and index.key.set then
 				local before, where = state.site, key_site(to)
@@ -1095,7 +1113,7 @@ return function(state)
 	-- constrain(lhs, rhs, from, to): what is an `lhs` also has to be an `rhs`. from, to: the sites where the value and the
 	-- demand come from. state.site is what is being checked now.
 	constrain = deep(function(lhs, rhs, from, to)
-		if lhs == rhs then
+		if lhs == rhs or lhs.is_wrong or rhs.is_wrong then
 			return
 		end
 		local left, right = lhs.kind, rhs.kind
@@ -1145,7 +1163,7 @@ return function(state)
 			constrain_union(lhs, rhs, from, to)
 		elseif right == "handled" then
 			local entry = left == "table" and lhs.declared and lhs.fields[rhs.key]
-			if entry and entry.tag then
+			if entry and entry.tag or rhs.is_impossible then
 				state.fail("unhandled", lhs, rhs, from, to)
 			end
 		elseif right == "some" then
@@ -1171,12 +1189,18 @@ return function(state)
 		end
 	end)
 
+	-- A variable that an error was found for fits everything from here on, as the error types of compilers do. Otherwise all
+	-- that comes to a parameter without a type would mix in what it is used for, which grows with the square of the program.
+	function types.give_up(var)
+		var.is_wrong, var.lower, var.upper, var.lower_from, var.upper_from = true, {}, {}, {}, {}
+	end
+
 	-- The only way in: checks `lhs` against `rhs` for a site { file, node, kind, ... }; see errors.lua.
 	function types.constrain(lhs, rhs, site)
-		local before, was_inner, part = state.site, state.is_inner, state.part
-		state.site, state.is_inner, state.part = site, false, ""
+		local before, was_inner = state.site, state.is_inner
+		state.site, state.is_inner = site, false
 		constrain(lhs, rhs, site, site)
-		state.site, state.is_inner, state.part = before, was_inner, part
+		state.site, state.is_inner = before, was_inner
 	end
 
 	-- Tables of other parts --------------------------------------------------------------------------------------------

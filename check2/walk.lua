@@ -58,6 +58,18 @@ return function(state, types, annotations, library)
 		-- resolved: what the types in annotations stand for, by the node. mistakes: how many annotations had. excused: the
 		-- parameters whose own annotation has one.
 		local resolved, mistakes, excused = {}, 0, {}
+		-- untyped: what parameters.lua finds, to be reported when all types are known
+		local untyped = {}
+		local function find_untyped(first)
+			for index = #parameters, first, -1 do
+				local param = table.remove(parameters)
+				local problem = not param.is_known and not excused[param.node] and check_parameters.find(param, file.path)
+				if problem then
+					untyped[#untyped + 1] = problem
+					types.give_up(param.type)
+				end
+			end
+		end
 		local chunk_function, stated_type, resolve, declare_type, function_type
 		file.refused = {}
 		local required = {}
@@ -86,6 +98,7 @@ return function(state, types, annotations, library)
 
 		local function from_here(type, node)
 			local result = var()
+			result.is_settled = types.is_settled(type)
 			types.constrain(type, result, site("value", node))
 			return result
 		end
@@ -1229,6 +1242,7 @@ return function(state, types, annotations, library)
 				own_env[declaration] = declaration.is_path and type.kind ~= "lost" and { kind = "lost", node = node } or type
 			end
 			function definition.walk(inner)
+				definition.first = #parameters + 1
 				local outer = { env, changes, is_dead, rest, loop, here, block, following, literals, visible }
 				local outer_returns, level, where, inside, is_inner = returns, state.level, state.site, state.inside, state.is_inner
 				-- Where it is used can be a branch, but it can be used again after that.
@@ -1248,6 +1262,9 @@ return function(state, types, annotations, library)
 					assigned.add(one)
 				end
 				return type
+			end
+			function definition.complete()
+				find_untyped(definition.first)
 			end
 			function definition.finish(scheme)
 				for _, use in ipairs(definition.uses) do
@@ -1564,6 +1581,14 @@ return function(state, types, annotations, library)
 			if left and left.kind ~= "lost" and falls_through and not node.orelse and not otherwise.is_dead then
 				types.constrain(left, { kind = "handled", key = tag.key },
 					site("handled", node, { of = tag.of }))
+			end
+			for declaration, type in in_order(node.orelse and {} or otherwise.types) do
+				-- The tests leave no value that it could have, so one of the branches runs.
+				if type.is_settled and #type.lower == 0 then
+					types.constrain(type, { kind = "handled", is_impossible = true },
+						site("handled", node, { of = tag and tag.of or declaration.name or "it" }))
+					otherwise.is_dead = true
+				end
 			end
 			branches[#branches + 1] = branch(otherwise, function()
 				statements(node.orelse or {})
@@ -1920,10 +1945,10 @@ return function(state, types, annotations, library)
 
 		chunk_function = { params = {}, vararg = true, body = chunk.body, from = chunk.from, to = chunk.to, type = "Function" }
 		local func = walk_function(chunk_function)
-		for _, param in ipairs(parameters) do
-			param.is_known = param.is_known or excused[param.node]
+		find_untyped(1)
+		for _, problem in ipairs(untyped) do
+			state.report(check_parameters.message(problem, types_around(problem.param)))
 		end
-		check_parameters.check(parameters, file.path, types_around, state.report)
 		return at(func.results, 1)
 	end
 end

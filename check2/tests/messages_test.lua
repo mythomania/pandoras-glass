@@ -98,7 +98,7 @@ return show(state.preedit)
 main.lua:6:27: error: this table is used as Preedit, but has no declared type
   help: put it in a local, and write --: is(<local>, Preedit) directly below that
 ]] },
-	-- What is wrong is a field of what is handed over.
+	-- What is handed to a parameter without a type isn't looked at.
 	{ { main = [[
 --: Ink = { Number, Number }
 --: Line = { ink = String }
@@ -114,7 +114,6 @@ end
 ]] }, [[
 main.lua:7:27: error: parameter 'line' needs a type
   help: write --: is(line, Line)
-main.lua:10:20: error: cannot use 'line.ink' (String) as Ink
 ]] },
 	-- Two types with one name.
 	{ { shapes = [[

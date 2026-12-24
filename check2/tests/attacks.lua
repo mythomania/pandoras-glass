@@ -2834,4 +2834,227 @@ local function f(x)
 	return x
 end
 return f]] },
+{ "13 table.sort of a list with a gap", "passes", [[
+--: Song = { title = String }
+local list = {} --: is(list, List(Song))
+list[1], list[2], list[4] = { title = "a" }, { title = "c" }, { title = "b" }
+table.sort(list, function(a, b) return a.title < b.title end)]] },
+{ "13 table.sort of numbers with a gap", "passes", [[
+local list = {} --: is(list, List(Number))
+list[1] = 3
+list[2] = 1
+list[4] = 2
+table.sort(list)]] },
+{ "13 table.sort by an order that contradicts itself", "passes", [[
+local list = {} --: is(list, List({ size = Number }))
+for i = 1, 60 do
+	list[i] = { size = 1 }
+end
+table.sort(list, function(a, b) return a.size + b.size > 0 end)]] },
+{ "13 table.sort of numbers with NaN", "passes", [[
+local list = {} --: is(list, List(Number))
+for i = 1, 100 do
+	list[i] = i % 3 == 0 and 0 / 0 or -i
+end
+table.sort(list)]] },
+{ "13 table.sort of a list that the order changes", "passes", [[
+local list = {} --: is(list, List(Number))
+for i = 1, 20 do
+	list[i] = -i
+end
+table.sort(list, function(a, b)
+	table.remove(list)
+	return a < b
+end)]] },
+{ "13 unpack of a list with a gap, to the library", "refused", [[
+local list = {} --: is(list, List(Number))
+list[1] = 3
+list[2] = 1
+list[4] = 2
+return string.char(unpack(list))]] },
+{ "13 unpack of a list with a gap, to a function", "refused", [[
+local list = {} --: is(list, List(Number))
+list[1] = 3
+list[2] = 1
+list[4] = 2
+local function add(...)
+	local sum = 0
+	for _, value in ipairs({ ... }) do
+		sum = sum + value
+	end
+	return sum
+end
+--: is_function(add, { Rest(Number) }, { Number })
+return add(unpack(list))]] },
+{ "13 unpack into a table", "passes", [[
+local list = {} --: is(list, List(Number))
+list[1] = 3
+list[2] = 1
+list[4] = 2
+local sum = 0
+for _, value in ipairs({ unpack(list) }) do
+	sum = sum + value
+end
+return sum]] },
+{ "14 a local set for every case", "passes", [[
+--: Key = { kind = "key", key = String }
+--: Scroll = { kind = "scroll", distance = Number }
+--: Event = OneOf(Key, Scroll)
+local function f(event)
+	--: is(event, Event)
+	local text
+	if event.kind == "key" then
+		text = event.key
+	elseif event.kind == "scroll" then
+		text = "by " .. event.distance
+	end
+	return text:upper()
+end
+return f({ kind = "key", key = "a" }) .. f({ kind = "scroll", distance = 1 })]] },
+{ "14 a return for every case", "passes", [[
+--: Key = { kind = "key", key = String }
+--: Scroll = { kind = "scroll", distance = Number }
+--: Event = OneOf(Key, Scroll)
+local function f(event)
+	--: is(event, Event)
+	if event.kind == "key" then
+		return event.key
+	elseif event.kind == "scroll" then
+		return "by"
+	end
+end
+return f({ kind = "key", key = "a" }) .. f({ kind = "scroll", distance = 1 })]] },
+{ "14 a return for one case", "refused", [[
+--: Key = { kind = "key", key = String }
+--: Scroll = { kind = "scroll", distance = Number }
+--: Event = OneOf(Key, Scroll)
+local function f(event)
+	--: is(event, Event)
+	if event.kind == "key" then
+		return event.key
+	end
+end
+return f({ kind = "key", key = "a" }) .. f({ kind = "scroll", distance = 1 })]] },
+{ "14 every kind of value", "passes", [[
+local function f(value)
+	--: is(value, OneOf(String, Number, List(Number)))
+	local text
+	if type(value) == "string" then
+		text = value
+	elseif type(value) == "number" then
+		text = "a number"
+	elseif type(value) == "table" then
+		text = "a list"
+	end
+	return text:upper()
+end
+return f("a") .. f(1) .. f({ 1 })]] },
+{ "14 a kind of value is left", "refused", [[
+local function f(value)
+	--: is(value, OneOf(String, Number, List(Number)))
+	local text
+	if type(value) == "string" then
+		text = value
+	elseif type(value) == "number" then
+		text = "a number"
+	end
+	return text:upper()
+end
+return f("a") .. f(1) .. f({ 1 })]] },
+{ "14 nil is left", "refused", [[
+local function f(value)
+	--: is(value, Optional(OneOf(String, Number)))
+	local text
+	if type(value) == "string" then
+		text = value
+	elseif type(value) == "number" then
+		text = "a number"
+	end
+	return text:upper()
+end
+return f("a") .. f(nil)]] },
+{ "14 the kinds of a value that callers choose", "refused", [[
+local function f(value)
+	local text
+	if type(value) == "string" then
+		text = "a"
+	elseif type(value) == "number" then
+		text = "b"
+	end
+	return text:upper()
+end
+return f("a") .. f(true)]] },
+{ "14 the case changes between two tests", "refused", [[
+--: Key = { kind = "key", key = String }
+--: Scroll = { kind = "scroll", distance = Number }
+--: Event = OneOf(Key, Scroll)
+--: Box = { event = Event }
+local function f(box)
+	--: is(box, Box)
+	local function change()
+		box.event = { kind = "key", key = "b" }
+		return false
+	end
+	local text
+	if box.event.kind == "key" then
+		text = "a"
+	elseif change() then
+		text = "b"
+	elseif box.event.kind == "scroll" then
+		text = "c"
+	end
+	return text:upper()
+end
+return f({ event = { kind = "scroll", distance = 1 } })]] },
+{ "14 a captured case changes between two tests", "refused", [[
+--: Key = { kind = "key", key = String }
+--: Scroll = { kind = "scroll", distance = Number }
+--: Event = OneOf(Key, Scroll)
+local function f(event)
+	--: is(event, Event)
+	local function change()
+		event = { kind = "key", key = "b" }
+		return false
+	end
+	local text
+	if event.kind == "key" then
+		text = "a"
+	elseif change() then
+		text = "b"
+	elseif event.kind == "scroll" then
+		text = "c"
+	end
+	return text:upper()
+end
+return f({ kind = "key", key = "a" }) .. f({ kind = "scroll", distance = 1 })]] },
+{ "14 the same case twice", "refused", [[
+--: Key = { kind = "key", key = String }
+--: Scroll = { kind = "scroll", distance = Number }
+--: Event = OneOf(Key, Scroll)
+local function f(event)
+	--: is(event, Event)
+	local text = nil
+	if event.kind == "key" then
+		text = "a"
+	elseif event.kind == "key" then
+		text = "b"
+	end
+	return text:upper()
+end
+return f({ kind = "key", key = "a" }) .. f({ kind = "scroll", distance = 1 })]] },
+{ "14 a test that is only half about the case", "refused", [[
+--: Key = { kind = "key", key = String }
+--: Scroll = { kind = "scroll", distance = Number }
+--: Event = OneOf(Key, Scroll)
+local function f(event, flag)
+	--: is(event, Event)
+	local text = nil
+	if event.kind == "key" and flag then
+		text = "a"
+	elseif event.kind == "scroll" then
+		text = "b"
+	end
+	return text:upper()
+end
+return f({ kind = "key", key = "a" }, false)]] },
 }

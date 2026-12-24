@@ -15,7 +15,7 @@ local function each(first, last, make)
 	return table.concat(list, "\n") .. "\n"
 end
 
--- { name, size, make(size) -> { [path] = source } }. None has an error, so all of the checker runs.
+-- { name, size, make(size) -> { [path] = source }, has_errors? }. The others have none, so all of the checker runs.
 local PROGRAMS = {
 	{ "functions that call others, some of which may give nil", 50, function(size)
 		return { ["main.lua"] = "--: Song = { name = String, seconds = Number }\n"
@@ -180,6 +180,29 @@ if outside.arguments[1] == "times" then
 end
 
 PROGRAMS[#PROGRAMS + 1] = { "files that require others", 6, function(size) return make_files(size, 1) end }
+-- As in files that are only half written: all functions of one table use another, which is handed to them without a type,
+-- and all that they make goes through the same few fields.
+PROGRAMS[#PROGRAMS + 1] = { "parameters that need a type", 10, function(size)
+	local function numbered(text)
+		return each(1, size, function(index)
+			return (text:gsub("%$", index):gsub("#", tostring(index % size + 1)):gsub("%%", tostring(index * 7 % size + 1)))
+		end)
+	end
+	return { ["main.lua"] = "local function first(state)\nlocal M, seen = {}, {}\n" .. numbered([[
+function M.make$(type, node)
+	local result = { kind = "k$", item = type, node = node }
+	seen[type] = result
+	state.last = type.item or seen[node.type]
+	if type.kind == "k$" then return M.make#(type.item, node) end
+	return result
+end]]) .. "return M\nend\nlocal function second(state, M)\nlocal N = {}\n" .. numbered([[
+function N.walk$(node)
+	local type = M.make$(state.last, node)
+	type = M.make%({ kind = "w$", item = type, node = node.left }, node)
+	state.last = M.make%(type.item, node.right)
+	return type.item
+end]]) .. "return N\nend\nlocal state = { last = nil }\nreturn second(state, first(state))\n" }
+end, has_errors = true }
 local failures = 0
 for _, program in ipairs(PROGRAMS) do
 	local name, size, make = unpack(program)
@@ -189,9 +212,9 @@ for _, program in ipairs(PROGRAMS) do
 		took[index] = outside.steps(function()
 			errors = check(files)
 		end)
-		if #errors > 0 then
+		if (#errors > 0) ~= (program.has_errors or false) then
 			failures = failures + 1
-			outside.print("FAIL " .. name .. ": " .. errors[1].file .. ": " .. errors[1].message)
+			outside.print("FAIL " .. name .. ": " .. (errors[1] and errors[1].file .. ": " .. errors[1].message or "accepted"))
 		end
 	end
 	local growth = took[2] / took[1]

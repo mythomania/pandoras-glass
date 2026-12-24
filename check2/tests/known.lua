@@ -231,7 +231,7 @@ return b]] },
 local A, B = {}, {}
 A.__index, B.__index = A, B
 return setmetatable({ n = 1 }, A)]] },
-{ "1/08", "fails: invalid order function", [[
+{ "1/08", "passes", [[
 --: N = { n = Number }
 local xs = {} --: is(xs, List(N))
 for i = 1, 20 do xs[i] = { n = 1 } end

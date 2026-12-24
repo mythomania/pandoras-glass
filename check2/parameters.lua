@@ -4,11 +4,11 @@
 --
 -- The rule is that of rustc and others, which need a type for every parameter; here only for those with fields.
 --
--- parameters(types) -> { is_given, check }
+-- parameters(types) -> { is_given, find, message }
 --   is_given(type): whether the statement around a function literal hands something known to this parameter
---   check(list, file, types_around, report): reports each that has to be stated. list: { type, name, node, func,
---     is_known? }[], where func is the Function, and name "..." stands for all further ones.
---     types_around(param) -> { name, type }[]: the types in scope there
+--   find({ type, name, node, func }, file) -> what message() takes if it has to be stated, or nil. func: the Function. The
+--     name "..." stands for all further ones
+--   message(problem, around) -> the error. around: { name, type }[], the types in scope there
 local in_order = require("in_order")
 local messages = require("messages")
 local similar = require("errors").similar
@@ -126,12 +126,12 @@ return function(types)
 		return {}, messages.example(param.name, form, keys, by_name), unknown, meant
 	end
 
-	local function check(list, file, types_around, report)
+	local function find(param, file)
 		-- Only what the function itself does counts. What it hands on is asked about where that is used.
-		local function check_one(param, type, form, words, seen)
+		local function find_in(type, form, words, seen)
 			local found = look(type, seen)
 			if found.is_known then
-				return
+				return nil
 			end
 			local keys, places = {}, {}
 			for _, field in ipairs(found.fields) do
@@ -145,23 +145,25 @@ return function(types)
 			end
 			if #keys > 0 then
 				table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-				local fitting, example, unknown, meant = advice(param, types_around(param), keys, form)
-				local message, help = messages.annotation_needed(words(param.name), fitting, example)
-				report({ file = file, from = param.node.from, to = param.name == "..." and param.node.from or param.node.to,
-					message = message, help = meant and messages.did_you_mean(meant) or help, places = { places[unknown] } })
-				return
+				return { param = param, file = file, keys = keys, places = places, form = form, words = words }
 			end
 			for _, part in ipairs(found.parts) do
-				check_one(param, part.type, form:format(part.form), part.words or words, seen)
+				local problem = find_in(part.type, form:format(part.form), part.words or words, seen)
+				if problem then
+					return problem
+				end
 			end
 		end
-
-		for _, param in ipairs(list) do
-			if not param.is_known then
-				check_one(param, param.type, "%s", messages.parameter, {})
-			end
-		end
+		return find_in(param.type, "%s", messages.parameter, {})
 	end
 
-	return { is_given = is_given, check = check }
+	local function message(problem, around)
+		local param = problem.param
+		local fitting, example, unknown, meant = advice(param, around, problem.keys, problem.form)
+		local text, help = messages.annotation_needed(problem.words(param.name), fitting, example)
+		return { file = problem.file, from = param.node.from, to = param.name == "..." and param.node.from or param.node.to,
+			message = text, help = meant and messages.did_you_mean(meant) or help, places = { problem.places[unknown] } }
+	end
+
+	return { is_given = is_given, find = find, message = message }
 end

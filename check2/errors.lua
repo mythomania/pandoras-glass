@@ -100,8 +100,9 @@ local function similar(name, names)
 	local best, best_distance
 	name = tostring(name)
 	for _, other in ipairs(names) do
-		local found = type(other) == "string" and distance(name:lower(), other:lower())
-		if found and found < #name and found <= math.max(#name, 3) / 3 and (not best or found < best_distance
+		local most = math.max(#name, 3) / 3
+		local found = type(other) == "string" and math.abs(#name - #other) <= most and distance(name:lower(), other:lower())
+		if found and found < #name and found <= most and (not best or found < best_distance
 			or found == best_distance and other < best) then
 			best, best_distance = other, found
 		end
@@ -120,12 +121,11 @@ local function names_in(type)
 	return list
 end
 
--- errors(source_of) -> fail(site, inside, is_inner, part, kind, lhs, rhs, from, to, key) -> an error
+-- errors(source_of) -> fail(site, inside, is_inner, kind, lhs, rhs, from, to, key) -> an error
 --   source_of(file) -> its bytes
 --   kind: what is wrong, one of those that types.lua hands to state.fail. inside?: { key, owner, is_absent, outer }: the
 --     field in which it was found, when a table was compared with a declared type
---   is_inner: it is about something in what the site demands, or that comes out of it. part?: if that is a field, where it
---     is in the value, as in ".album.title"
+--   is_inner: it is about something in what the site demands, or that comes out of it
 local function errors(source_of)
 	-- The source of a place, if it is short.
 	local function text_of(node, file)
@@ -190,8 +190,8 @@ local function errors(source_of)
 
 	-- The first line, and how to fix it. value?: of the field that is wrong, in a table that is written out. from: the site
 	-- that lhs comes from. to: the one that rhs does
-	-- what?: the source of what is wrong. is_part: that is a field in what the site is about
-	local function message_of(site, inside, kind, lhs, rhs, key, is_inner, value, from, to, what, is_part)
+	-- what?: the source of what is wrong.
+	local function message_of(site, inside, kind, lhs, rhs, key, is_inner, value, from, to, what)
 		local got, wanted = lhs and show(lhs), rhs and (rhs.kind == "some" and "value" or show(rhs))
 		local own, other = namesakes(lhs, rhs)
 		got, wanted = own or got, other or wanted
@@ -298,8 +298,6 @@ local function errors(source_of)
 			return messages.no_case(what, wanted, tag_of(rhs))
 		elseif lhs.kind == "table" and lhs.class_name then
 			return messages.class_as_instance(lhs.class_name, wanted)
-		elseif is_part then
-			return messages.cannot_use(what, got, wanted)
 		elseif site.kind == "argument" and position == 0 then
 			return messages.receiver(site.callee, what, wanted, got)
 		elseif site.kind == "argument" then
@@ -315,12 +313,16 @@ local function errors(source_of)
 		return messages.cannot_use(what, got, wanted, site.kind == "set" and messages.place.set(site.target) or nil)
 	end
 
-	return function(site, inside, is_inner, part, kind, lhs, rhs, from, to, key)
+	return function(site, inside, is_inner, kind, lhs, rhs, from, to, key)
 		-- What a field is set in isn't a table: that is about the object, and not about the value.
 		if site.kind == "set" and to == site and kind == "kind" and not is_inner and rhs.kind == "table" and not rhs.declared
 			and site.target_node.object and next(rhs.fields) and rhs.fields[next(rhs.fields)].set then
 			local object = { kind = "field", file = site.file, node = site.target_node.object, key = next(rhs.fields) }
 			site, from, to = object, from == site and object or from, object
+		end
+		if kind == "unhandled" then
+			-- It can arrive from an assignment further down.
+			site, from = to, to
 		end
 		-- What demands something says it. If the value only arrives here at a demand from elsewhere, or is only a part of
 		-- what this place is about, that is the place.
@@ -332,10 +334,7 @@ local function errors(source_of)
 			-- Its type is missing where it is made.
 			kind, to, at = "made", DEMANDS[at.kind] and at or to, { kind = "literal", file = lhs.file, node = lhs.node }
 		end
-		local name, is_part = text_of(at.node, at.file), at == site and at.kind ~= "key" and (part or "") ~= ""
-		if is_part then
-			name = ((is_place(at.node) and name or "") .. part):gsub("^%.", "")
-		end
+		local name = text_of(at.node, at.file)
 		-- What is wrong in a table that is written out is the value of a field, if it has one.
 		local wrong
 		local items = (inside or kind == "extra") and at.node.type == "Table" and at.node.items or {}
@@ -348,7 +347,7 @@ local function errors(source_of)
 		if kind == "incomplete" then
 			message, help = messages.incomplete(lhs.label, key, at.is_captured, to == from)
 		else
-			message, help = message_of(at, inside, kind, lhs, rhs, key, is_inner, wrong, from, to, name, is_part)
+			message, help = message_of(at, inside, kind, lhs, rhs, key, is_inner, wrong, from, to, name)
 		end
 		help = help or kind == "kind" and rhs and extension(lhs, rhs.kind == "union" and #rhs.members == 2
 			and rhs.members[1] or rhs, at.file) or nil

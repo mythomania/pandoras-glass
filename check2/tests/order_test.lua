@@ -19,9 +19,8 @@ local function pieces(source)
 		if node.type == "Annotation" then
 			kind = "types"
 			for _, statement in ipairs(node.statements) do
-				local is_extends = statement.type == "CallStatement" and statement.call.callee.name == "extends"
-				-- A type that mentions a class or a module can only come after it.
-				kind = (statement.type == "Assign" or is_extends) and not text:find("%f[%w]C%d") and not text:find("m%d%.")
+				-- A type that mentions a class or a module can only come after it, and an `extends` counts from where it is.
+				kind = statement.type == "Assign" and not text:find("%f[%w]C%d") and not text:find("m%d%.")
 					and kind or nil
 			end
 		elseif node.type == "LocalFunction" or node.type == "FunctionStatement" or node.type == "Function" then

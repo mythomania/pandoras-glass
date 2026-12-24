@@ -9,9 +9,8 @@ checks `lua/text/editor.lua` and all files that it requires. The list on the sta
 can find.
 
 **What it promises.** An accepted program doesn't index, call or calculate with a value of the wrong kind, and `nil`
-doesn't turn up where a value is expected. There is one known exception, `table.sort`, see "Known holes". A program can
-still fail in other ways: `error`, a library function that refuses a number or a pattern, a stack overflow, no end. This
-promise is tested, not proven.
+doesn't turn up where a value is expected. A program can still fail in other ways: `error`, a library function that refuses
+a number, a pattern or a list with a gap, a stack overflow, no end. This promise is tested, not proven.
 
 Each program below is run by `check2/tests/document_test.lua`. If a block with an error follows, the checker prints
 exactly that; otherwise it accepts the program.
@@ -118,7 +117,7 @@ return find({ single }, "One")
 ```
 
 - `Song = ...` declares a type for the whole file. It may contain itself: `Tree = { left = Optional(Tree) }`.
-- `extends(A, B)`: an `A` can be used as a `B`. It is an error if `A` lacks something that `B` has.
+- `extends(A, B)`: from there on, an `A` can be used as a `B`. It is an error if `A` lacks something that `B` has.
 - `is(x, T)` and `is_function(f, parameters, results)` say what something is. They are checked, never just believed.
 
 Declared types are told apart by name. Two with the same fields are different until `extends` says otherwise:
@@ -209,7 +208,7 @@ its own string in each. An `if` without `else` needs a branch for every case, un
 
 local function describe(event)
 	--: is(event, Event)
-	local text = ""
+	local text
 	if event.kind == "key" then
 		text = event.key
 	elseif event.kind == "scroll" then
@@ -376,9 +375,7 @@ main.lua:5:19: error: cannot use 'found' as String: it can be String or Number, 
 | C pointers, `ffi` | |
 
 Also not known: that an index is within a list, so `names[i]` can be `nil` even in `for i = 1, #names`; and that two
-results are `nil` together, so each needs its own test. The captures of a literal pattern are the exception. And after
-an `if` with a branch for every case, it doesn't conclude that one of them ran: a local that each of them sets needs a
-value before it, or an `else`.
+results are `nil` together, so each needs its own test. The captures of a literal pattern are the exception.
 
 There is no type that turns the checker off, no cast, and no comment to ignore an error.
 
@@ -398,6 +395,7 @@ There is no type that turns the checker off, no cast, and no comment to ignore a
 | Tests of fields hold until a call or an assignment | Flow |
 | Patterns and formats are read | the formats of OCaml's `printf` |
 | Any number of results | the type packs of Luau |
+| What has an error fits everything afterwards | the error types of compilers such as rustc |
 | Types that are too large are an error | `type_length_limit` of rustc |
 
 ## Our own decisions
@@ -413,11 +411,14 @@ There is no type that turns the checker off, no cast, and no comment to ignore a
   code that runs before a definition can't use it.
 - **An error is reported once**, where it is most likely repaired. What depends on a wrong value isn't reported.
 
-## Known holes
+## Lists with gaps
 
-- **`table.sort` of a list with a gap** (`list[1]`, `list[2]` and `list[4]` are set) can compare `nil`, or hand it to
-  the function that compares. The checker accepts this, and the program fails there. The type of a list doesn't say
-  whether it has gaps.
+The type of a list doesn't say whether it has a gap, as when `list[1]`, `list[2]` and `list[4]` are set.
+
+- `table.sort` ends with an error that says where the gap is. It is our own, in `lua/sandbox.lua`: that of LuaJIT hands
+  `nil` to the function that compares. A function that contradicts itself, such as one with `<=`, gives some order.
+- `table.concat` ends with an error, too.
+- What `unpack` gives can be `nil`, so `string.char(unpack(list))` is refused.
 
 ## What is tested, and what is proven
 
@@ -431,5 +432,5 @@ an identity, or tests; and nobody has proven the combination of the rules above.
 - `order_test`: moving definitions changes nothing
 - `hostile_test`, `growth_test`, `deep_test`: the checker ends soon, also for programs made to prevent it
 
-**Speed.** `lua/`, 76 files, takes about a second. A file can take minutes if it has many functions whose large tables
-come in as parameters without a type. All of these are errors, so writing the types they ask for helps.
+**Speed.** `lua/`, 76 files, takes about a second. Files full of errors don't take much longer: once a parameter is
+found to need a type, what is handed to it isn't looked at.

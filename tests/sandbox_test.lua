@@ -151,4 +151,73 @@ function T.a_module_is_loaded_once()
 	assert(fails("a loop", run, "require('loop')", files):find("requires itself", 1, true))
 end
 
+-- As math.random(most), always the same numbers.
+local state = 1
+local function random(most)
+	state = state * 16807 % 2147483647
+	return state % most + 1
+end
+
+-- Hands the function given to it a list of `count` items, { key = 1 to 5, index = its place }, in random order.
+local SORTED = [=[
+	local count, random, before, change = ...
+	local list, is_item = {}, {}
+	for index = 1, count do
+		list[index] = { key = random(5), index = index }
+		is_item[list[index]] = true
+	end
+	table.sort(list, function(a, b)
+		assert(is_item[a] and is_item[b], "not an item of the list")
+		if change then change(list) end
+		return before(a, b)
+	end)
+	return list]=]
+
+function T.sort_sorts_and_keeps_the_order_of_equal_items()
+	for count = 0, 70 do
+		local list = run(SORTED, nil, count, random, function(a, b) return a.key < b.key end)
+		eq(#list, count)
+		for index = 2, count do
+			local a, b = list[index - 1], list[index]
+			assert(a.key < b.key or a.key == b.key and a.index < b.index, "wrong order of " .. count .. " items")
+		end
+	end
+	eq(run("local t = { 3, 1, 2, x = 9, [0] = 8, [1.5] = 7 } table.sort(t) return table.concat(t, ' ') .. t.x .. t[0] .. t[1.5]"),
+		"1 2 3987")
+	eq(run("local t = { 'b', 'B', 'a' } table.sort(t) return table.concat(t)"), "Bab")
+end
+
+function T.sort_only_compares_items()
+	local orders = {
+		function() return true end, function() return false end, function() return random(2) == 1 end,
+		function(a, b) return a.key <= b.key end,
+	}
+	local changes = {
+		function() end, function(list) list[random(#list + 1)] = nil end, function(list) list[#list + 1] = 1 end,
+		function(list) list[1] = false end,
+	}
+	for _, before in ipairs(orders) do
+		for _, change in ipairs(changes) do
+			for _, count in ipairs({ 2, 3, 8, 9, 17, 100 }) do
+				local list, seen = run(SORTED, nil, count, random, before, change), {}
+				for index = 1, count do
+					assert(type(list[index]) == "table" and not seen[list[index]], "an item is lost")
+					seen[list[index]] = true
+				end
+			end
+		end
+	end
+	-- NaN is neither less nor greater than any number.
+	run("local t = {} for i = 1, 100 do t[i] = i % 3 == 0 and 0 / 0 or -i end table.sort(t)")
+end
+
+function T.sort_says_where_a_gap_is()
+	local message = fails("a gap", run, "local t = { 'a', 'b' }\nt[4], t[9] = 'c', 'd'\ntable.sort(t)")
+	eq(message, "main.lua:3: cannot sort a list with a gap: it has an item 4, but no item 3")
+	fails("a gap at the start", run, "table.sort({ nil, 1 })")
+	fails("a gap before a large key", run, "table.sort({ [1e15] = 1 })")
+	fails("not a table", run, "table.sort(nil)")
+	fails("not a function", run, "table.sort({ 1, 2 }, 1)")
+end
+
 return T

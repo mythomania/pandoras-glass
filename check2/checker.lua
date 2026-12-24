@@ -117,7 +117,7 @@ return function(repository, inside, files, read)
 	end
 	local describe_error = new_errors.errors(read)
 	function state.fail(...)
-		state.report(describe_error(state.site, state.inside, state.is_inner, state.part, ...))
+		state.report(describe_error(state.site, state.inside, state.is_inner, ...))
 	end
 
 	local find_names = new_names(repository, inside, files)

@@ -5,10 +5,11 @@
 --
 -- definitions(state, types) -> { use }
 --   use(definition) -> its type: the scheme, or inside of its own group the one type that it has there
---   definition = { block, level, walk, finish }
+--   definition = { block, level, walk, finish, complete }
 --     block: a table for the block it is in, with `open` = {}: those that are checked, but whose group isn't yet
 --     level: of the block. walk(inner) -> the type of the body, checked at the level above; inner: what it is inside
 --     finish(scheme) -> what `use` gives from then on
+--     complete(): it is done, with all that were checked since `walk` began
 local deep = require("deep")
 
 return function(state, types)
@@ -40,6 +41,9 @@ return function(state, types)
 		end
 		for _, one in ipairs(group) do
 			one.scheme = one.finish(one.scheme) or one.scheme
+		end
+		if definition.low == index then
+			definition.complete()
 		end
 	end)
 

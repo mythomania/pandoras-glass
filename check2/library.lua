@@ -23,7 +23,8 @@ return {
 		next = "Function({ Reads(a, b), Optional(a) }, { Optional(a), Optional(b) })",
 		pairs = "Function({ Reads(a, b) }, { Function({ Iteration, Top }, { Optional(a), b }), Iteration, Top })",
 		ipairs = "Function({ Reads(Number, b) }, { Function({ Iteration, Top }, { Optional(Number), b }), Iteration, Top })",
-		unpack = "Function({ Reads(Number, a), Optional(Number), Optional(Number) }, { Rest(a) })",
+		-- The list can have gaps.
+		unpack = "Function({ Reads(Number, a), Optional(Number), Optional(Number) }, { Rest(Optional(a)) })",
 		setmetatable = "Function({ Top, Top }, { Top })",
 		attempt = "Function({ Function({}, { a }) }, { Optional(a), Optional(String) })",
 		weak_map = "Function({}, { Map(a, b) })",
