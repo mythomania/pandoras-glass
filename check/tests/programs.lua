@@ -224,7 +224,7 @@ return function(random)
 					for _, method in ipairs(owner.methods or {}) do
 						if #method.type.results > 0 then
 							list[#list + 1] = { type = safe and O(method.type.results[1]) or method.type.results[1], feature = "method",
-								results = not safe and method.type.results, make = function()
+								results = not safe and method.type.results, safe_results = safe and method.type.results, make = function()
 									return var.name .. (safe and "?.:" or ":") .. method.name .. arguments(ctx, method.type.params, depth)
 								end }
 						end
@@ -237,7 +237,7 @@ return function(random)
 				end }
 			elseif inner.k == "Function" and #inner.results > 0 and not (ctx.pure or var.recursive) then
 				list[#list + 1] = { type = safe and O(inner.results[1]) or inner.results[1], feature = safe and "?.()" or "call",
-					results = not safe and inner.results, make = function()
+					results = not safe and inner.results, safe_results = safe and inner.results, make = function()
 						return var.name .. (safe and "?." or "") .. arguments(ctx, inner.params, depth)
 					end }
 			elseif inner.k == "Table" and not safe then
@@ -555,7 +555,8 @@ return function(random)
 				return "(" .. expression(ctx, O(wanted), depth - 1, hinted) .. " or " .. expression(ctx, wanted, depth - 1, hinted) .. ")"
 			elseif not ctx.pure then
 				use("assert")
-				return "(assert(" .. expression(ctx, wanted.k == "Optional" and wanted.of or wanted, depth - 1, false) .. "))"
+				local inner = expression(ctx, wanted.k == "Optional" and wanted.of or wanted, depth - 1, false)
+				return chance(0.5) and "(assert(" .. inner .. "))" or "assert((" .. inner .. "))"
 			end
 		end
 		if depth > 0 and chance(0.12) and not ctx.pure and file.generics and not (needs_type(wanted) and not hinted) then
@@ -732,7 +733,8 @@ return function(random)
 			local other, second = random_type(1), fresh("v")
 			local ways = {}
 			for _, way in ipairs(reachable(ctx, depth)) do
-				if way.results and #way.results > 1 then
+				local results = way.results or way.safe_results
+				if results and #results > 1 then
 					ways[#ways + 1] = way
 				end
 			end
@@ -740,6 +742,18 @@ return function(random)
 				local way = pick(ways)
 				use("several results")
 				local line = "local " .. name .. ", " .. second .. " = " .. way.make()
+				if way.safe_results and chance(0.5) then
+					use("several results of ?.")
+					local first = fresh("v")
+					line = "local " .. first .. ", " .. name .. ", " .. second .. " = " .. expression(ctx, N, 1) .. ", " .. way.make()
+					declare(ctx, first, N)
+				end
+				if way.safe_results then
+					use("several results of ?.")
+					declare(ctx, name, O(way.safe_results[1]))
+					declare(ctx, second, O(way.safe_results[2]))
+					return line
+				end
 				declare(ctx, name, way.results[1])
 				declare(ctx, second, way.results[2])
 				return line
@@ -791,8 +805,9 @@ return function(random)
 			local other = target(ctx, depth - 1)
 			if other and not other.safe then
 				use("several targets")
-				return place.text .. ", " .. other.text .. " = " .. expression(ctx, place.type, depth, not place.type.let) .. ", ("
-					.. expression(ctx, other.type, depth) .. ")"
+				local last = expression(ctx, other.type, depth)
+				return place.text .. ", " .. other.text .. " = " .. expression(ctx, place.type, depth, not place.type.let) .. ", "
+					.. (chance(0.5) and last or "(" .. last .. ")")
 			end
 		elseif place.type == N and chance(0.5) then
 			use("op=")
@@ -974,6 +989,20 @@ return function(random)
 		return line
 	end
 
+	-- `f?.()` where a list of names or targets waits for all its results.
+	function makers.safe_call(ctx, depth)
+		local f, a, b, c = fresh("f"), fresh("v"), fresh("v"), fresh("v")
+		use("several results of ?.")
+		local known = F({}, { N, O(S) })
+		local call = f .. "?.()"
+		return "local " .. f .. " = " .. pick({ "nil", "nil or function() return 1, 'two' end", "function() return 3 end" }) .. " --: is("
+			.. f .. ", " .. text(O(known)) .. ")\nlocal " .. a .. ", " .. b .. ", " .. c .. " = 0, " .. call .. "\nlog[#log + 1] = tostring("
+			.. a .. ") .. tostring(" .. b .. ") .. tostring(" .. c .. ")\n" .. pick({
+				"", b .. ", " .. c .. " = " .. call, a .. ", " .. b .. ", " .. c .. " = 7, " .. call,
+				a .. ", " .. b .. " = 8, (" .. call .. ")", c .. ", " .. b .. " = nil, (" .. call .. ")",
+			}) .. "\nlog[#log + 1] = tostring(" .. a .. ") .. tostring(" .. b .. ") .. tostring(" .. c .. ")"
+	end
+
 	function makers.move(ctx, depth)
 		local lists = vars_of(ctx, M(N, N))
 		if #lists == 0 then
@@ -1138,6 +1167,8 @@ return function(random)
 				end
 				add("an argument too many", var.name .. "(" .. table.concat(nils, ", ") .. ")")
 				add("a function compared", "local bad = " .. var.name .. " < " .. var.name)
+			elseif known.k == "OneOf" then
+				add("a case left out", "if " .. var.name .. '.type == "' .. known.cases[1].tag .. '" then local good = 1 end')
 			elseif known.k == "Table" and known.entries[1] then
 				add("an entry assigned", var.name .. "." .. known.entries[1].name .. " = nil")
 			elseif known == B then
@@ -1157,6 +1188,10 @@ return function(random)
 		add("a value of two types", "local bad = 1\nif #log > 3 then bad = 'a' end\nbad = bad .. ''")
 		add("false where it can arrive", "local bad = (#log > 3 and 1) --: is(bad, Number)")
 		add("a field that isn't there", "setmetatable(log, log)")
+		add("a constant after a computed key", "local k = 'a'\nlocal bad = { [k] = 1, a = 2 } --: is(bad, Map(String, Number))")
+		add("a value after a computed key", "local k = 1\nlocal bad = { [k] = 1, 2 } --: is(bad, List(Number))")
+		add("a call without results as a value", "local function none() end\nlocal bad = none()")
+		add("a call without results as an argument", "local function none() end\nlocal bad = tostring(none())")
 		return pick(list)
 	end
 
@@ -1174,11 +1209,13 @@ return function(random)
 		local one_of, name = pick(choices), fresh("v")
 		use("all cases")
 		local made = "local " .. name .. " = " .. literal(ctx, one_of, 1) .. " --: is(" .. name .. ", " .. text(one_of) .. ")\n"
+		local with_else = chance(0.5)
 		for index, case in ipairs(one_of.cases) do
 			made = made .. (index == 1 and "if " .. name .. '.type == "' .. case.tag .. '" then\n'
-				or index == #one_of.cases and "else\n" or "elseif " .. name .. '.type == "' .. case.tag .. '" then\n')
+				or with_else and index == #one_of.cases and "else\n" or "elseif " .. name .. '.type == "' .. case.tag .. '" then\n')
 				.. 'log[#log + 1] = "' .. case.tag .. '"\n' .. block(with(ctx, { [name] = case }), 1)
 		end
+		declare(ctx, name, one_of).let = false
 		return made .. "end"
 	end
 
@@ -1199,7 +1236,7 @@ return function(random)
 	end
 
 	local weights = {
-		"cases", "rounds", "weak_map", "move", "declaration", "declaration", "declaration", "assignment", "assignment", "assignment", "if", "if", "if", "while", "for", "for",
+		"cases", "rounds", "weak_map", "move", "safe_call", "declaration", "declaration", "declaration", "assignment", "assignment", "assignment", "if", "if", "if", "while", "for", "for",
 		"function", "function", "attempt", "call", "call", "log", "do", "copied", "copied", "order",
 	}
 

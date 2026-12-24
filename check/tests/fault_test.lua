@@ -2,7 +2,6 @@
 -- refused, by the translation and not only by the core. all: also prints what each kind was refused with
 local outside = ...
 local both = require("tests.both")(outside)
-local generics = require("tests.generics")
 local programs = require("tests.programs")
 
 local seed, count = tonumber(outside.arguments[1]), tonumber(outside.arguments[2])
@@ -10,7 +9,7 @@ local tried, failures, by_core, kinds, kind_count, reasons = 0, 0, 0, {}, 0, {}
 for number = seed, seed + count - 1 do
 	local random = outside.random(number)
 	local sources, _, faults = programs(random)(0, true)
-	if #faults > 0 and both(sources, generics).passed then
+	if #faults > 0 and both(sources).passed then
 		for _ = 1, 3 do
 			local fault = faults[random(#faults)]
 			local function with(text)
@@ -20,7 +19,7 @@ for number = seed, seed + count - 1 do
 				end
 				local from, to = changed[fault.name]:find(fault.marker, 1, true)
 				changed[fault.name] = changed[fault.name]:sub(1, from - 1) .. text .. changed[fault.name]:sub(to + 1)
-				return both(changed, generics)
+				return both(changed)
 			end
 			local outcome = with(fault.text)
 			-- Where a variable is `nil` whenever the code is reached, but a test asks for more, it has no type at all.

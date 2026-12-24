@@ -1,6 +1,7 @@
 -- Checks a program, runs what passes in LuaJIT and its translation in the interpreter, and compares what they did.
 --
--- both(outside, typecheck?) -> run. typecheck: to use instead of typecheck.lua
+-- both(outside, typecheck?) -> run. typecheck: to use instead of typecheck.lua, as is outside.typecheck, by which
+--   mistakes_test.lua gives other tests a broken one
 -- run(sources, find?) -> outcome. sources: { [name] = source }, with "main"; they require each other by name
 --   passed; errors: those of typecheck.lua; text: the first of them as "line: message"
 --   difference: how LuaJIT and the interpreter disagree. crash: LuaJIT used a value as the wrong kind
@@ -104,7 +105,7 @@ local function difference(wanted, value, found, path, seen)
 end
 
 return function(outside, typecheck)
-	typecheck = typecheck or require("typecheck")
+	typecheck = typecheck or outside.typecheck or require("typecheck")
 	local provided, inside = { globals = {}, modules = outside.names.modules }, { globals = {}, modules = outside.names.modules }
 	for _, side in ipairs({ provided, inside }) do
 		for name, value in pairs(outside.names.globals) do
@@ -128,7 +129,7 @@ return function(outside, typecheck)
 		if not ran then
 			return { passed = false, broken = tostring(program), errors = {}, text = "the checker failed: " .. tostring(program) }
 		end
-		local outcome = { passed = #errors == 0, errors = errors }
+		local outcome = { passed = #errors == 0, errors = errors, program = program }
 		if #errors > 0 then
 			local first = errors[1]
 			outcome.text = source_file.place(sources[first.file:sub(1, -5)], first.from) .. ": " .. first.message

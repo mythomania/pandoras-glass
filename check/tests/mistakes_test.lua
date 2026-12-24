@@ -1,5 +1,6 @@
--- mistakes_test.lua <programs> [number]: puts mistakes into the translation, one at a time (or only this one), and
--- fails unless the random programs, right ones and ones with a fault, notice each within so many programs.
+-- mistakes_test.lua <programs> [number]: puts mistakes into the type checker, one at a time (or only this one), and
+-- fails unless each is noticed: one in the translation by the random programs, right ones and ones with a fault, within
+-- so many programs; one in what finds types that aren't written by the other tests.
 local outside = ...
 local both_with = require("tests.both")
 local generics = require("tests.generics")
@@ -36,14 +37,13 @@ local MISTAKES = {
 		"arrive(case.parts[key].value == node.right.value and equal or different)",
 		"arrive(case.parts[key].value ~= node.right.value and equal or different)" },
 	{ "a test leaves the type as it was", "translate.lua",
-		"\t\tif declaration then\n\t\t\tnow.env[declaration] = { atom = atom, type = found, origin = now.env[declaration].origin }",
-		"\t\tif false then\n\t\t\tnow.env[declaration] = { atom = atom, type = found, origin = now.env[declaration].origin }" },
+		"\t\tif declaration then\n\t\t\tset_binding(", "\t\tif false then\n\t\t\tset_binding(" },
 	{ "where the test fails, the local is there, too", "translate.lua",
 		"by_none(atom, found, function()\n\t\t\tarrive(missing)",
 		"by_none(atom, found, function()\n\t\t\tnarrow(declaration, { none = NIL }, strip_optional(found))\n\t\t\tarrive(missing)" },
 	{ "what a test showed outlives an assignment", "translate.lua",
-		"\t\telse\n\t\t\tnow.env[declaration] = { atom = atom, type = found, origin = {} }\n\t\tend\n\tend\n\n\t-- Evaluates the parts",
-		"\t\telse\n\t\t\tnow.env[declaration] = { atom = atom, type = strip_optional(found), origin = {} }\n\t\tend\n\tend\n\n"
+		"\t\telse\n\t\t\tset_binding(declaration, { atom = atom, type = found, origin = {} })\n\t\tend\n\tend\n\n\t-- Evaluates the parts",
+		"\t\telse\n\t\t\tset_binding(declaration, { atom = atom, type = strip_optional(found), origin = {} })\n\t\tend\n\tend\n\n"
 			.. "\t-- Evaluates the parts" },
 	{ "a loop doesn't know which locals it assigns", "translate.lua",
 		"if env[declaration] and env[declaration].atom then", "if false then" },
@@ -79,10 +79,10 @@ local MISTAKES = {
 		"\t\tif #vars > 1 then vars[1], vars[2] = vars[2], vars[1] end\n"
 			.. "\t\tfor index, var in ipairs(vars) do\n\t\t\tresults[index] = { atom = var, type = var.type, node = node }" },
 	{ "a call at the end of a list gives one value", "translate.lua",
-		"\t\t\t\t\tlist[#list + 1] = result\n", "\t\t\t\t\tlist[index] = list[index] or result\n" },
+		"count and math.max(count - #list, 1))) do\n\t\t\t\t\tlist[#list + 1] = result\n",
+		"count and math.max(count - #list, 1))) do\n\t\t\t\t\tlist[index] = list[index] or result\n" },
 	{ "a missing result isn't noticed", "translate.lua",
-		"local given = list[index] or { atom = { none = NIL }, type = NIL, node = node }\n\t\t\tatoms[index] = convert(",
-		"local given = list[index] or { atom = { none = NIL }, type = UNKNOWN, node = node }\n\t\t\tatoms[index] = convert(" },
+		"type = last and last.any_number and UNKNOWN or NIL", "type = UNKNOWN" },
 	{ "an argument that may be missing is let through", "translate.lua",
 		'report(node, what .. "this may be missing: expected " .. show(to) .. ", got " .. show(from))', "" },
 	{ "a wrong type is let through", "translate.lua",
@@ -107,8 +107,71 @@ local MISTAKES = {
 	{ "a list of children goes where one of parents is wanted", "translate.lua",
 		'report(node, what .. "expected " .. show(to) .. ", got " .. show(from))',
 		'if not (from.kind == "Map" and to.kind == "Map") then report(node, what .. "expected " .. show(to) .. ", got " .. show(from)) end' },
+	{ "`local a, b = x?.f()` gives one value", "translate.lua",
+		"jump(label, given[1], { unpack(given, 2) })", "jump(label, given[1])" },
+	{ "a chain of tests needs no `else` even if a case is left", "translate.lua",
+		"elseif unhandled and not is_dead_within(now.here, done.dead) then", "elseif false then" },
+	{ "a constant key after a computed one is stored after it", "translate.lua",
+		"if item.key and computed and (key", "if false and (key" },
 	{ "locals of functions inside don't count as captured", "locals.lua",
 		"found.captured = found.captured or found.func ~= func", "found.captured = false" },
+}
+
+-- The same for what finds types that aren't written. The tests in SHAPE_TESTS notice these.
+local SHAPE_MISTAKES = {
+	{ "what is used of a record doesn't matter", "solve.lua",
+		"if not part_fits(name, key, how) then\n\t\t\t\treturn false\n\t\t\tend\n\t\tend\n\t\tfor _, wanted",
+		"if false then\n\t\t\t\treturn false\n\t\t\tend\n\t\tend\n\t\tfor _, wanted" },
+	{ "where a record goes doesn't matter", "solve.lua", "if not converts(name, wanted) then", "if false then" },
+	{ "where a record comes from doesn't matter", "solve.lua", "if not converts(from, name) then", "if false then" },
+	{ "a literal may lack fields", "solve.lua", 'if not has[key] and (part.how ~= "field"', 'if false and (part.how ~= "field"' },
+	{ "a literal may have any tag", "solve.lua", 'part.how == "tag" and part.value ~= item.tag', "false" },
+	{ "the first name that is said wins", "solve.lua", "if least then", "if true then" },
+	{ "the first of several names in scope wins", "solve.lua",
+		"return #fitting == 1 and fitting[1] or nil, fitting", "return fitting[1], fitting" },
+	{ "names are only seen directly beside", "solve.lua", "waiting[#waiting + 1] = other\n", "\n" },
+	{ "a record doesn't wait for what flows into it", "solve.lua",
+		"for _, from in ipairs(one.ins) do\n\t\t\t\t\t\t\tflows[one]", "for _, from in ipairs({}) do\n\t\t\t\t\t\t\tflows[one]" },
+	{ "a field doesn't wait for its record", "solve.lua",
+		"if owner then\n\t\t\t\t\tfor _, one in ipairs(op.gives or {}) do", "if false then\n\t\t\t\t\tfor _, one in ipairs(op.gives or {}) do" },
+	{ "a place waits for what only says where it goes", "solve.lua", "blank[one] = true\n", "local _ = one\n" },
+	{ "records in a circle are decided one by one", "solve.lua", "if from ~= one and edges[from] then", "if false then" },
+	{ "nothing waits", "solve.lua", "if not leaves[group] then", "if true then" },
+	{ "what an operation waits for may be generic", "solve.lua", "and not blocked[shape] then", "then" },
+	{ "what belongs to a function around may be generic", "solve.lua",
+		"if not shape.kind and shape.level > solver.level then\n\t\t\t\t\t\tvisit(shape)",
+		"if not shape.kind then\n\t\t\t\t\t\tvisit(shape)" },
+	{ "every use of a generic function has the same types", "solve.lua", "given[made] = new()",
+		"made.shared = made.shared or new() given[made] = made.shared" },
+	{ "what tests leave doesn't matter", "solve.lua", "if left and not step_fits(left, item) then", "if false then" },
+	{ "names beside a literal don't matter", "solve.lua", '(names_along(to, "ins"))', "{}" },
+	{ "a type fits if nothing is said", "solve.lua", "not says_anything(facts)", "false" },
+	{ "importers change the types of a file", "solve.lua",
+		"elseif not a.is_exported and (b.is_exported or b.is_written and not a.is_written) then", "elseif false then" },
+	{ "the last of two names stays", "solve.lua",
+		"(not is_known or b.is_written and not a.is_written)", "true" },
+	{ "a parameter that gets nil isn't marked", "solve.lua",
+		"elseif not slot.optional and not only_ask then", "elseif false then" },
+	{ "a function gives as many results as its first return", "solve.lua",
+		"count = math.max(count, one.count + (tail or 0))", "count = count > 0 and count or one.count + (tail or 0)" },
+	{ "a tag test leaves the other case", "find.lua", "case.parts[key].value == tag\n", "case.parts[key].value ~= tag\n" },
+	{ "a loop forgets what its body assigns", "find.lua",
+		"flow(now.env[declaration].one, loop.ones[index])", "local _ = loop.ones[index]" },
+	{ "a captured local forgets what is assigned to it", "find.lua",
+		"if binding and binding.ref then\n\t\t\t\t\tflow(one, binding.one)", "if binding and binding.ref then" },
+	{ "arguments don't reach the parameters", "find.lua",
+		"local one, param = value(node), param_of(place)\n\t\t\t\tif param then", "local one, param = value(node), param_of(place)\n\t\t\t\tif false then" },
+	{ "what `return` gives is lost", "find.lua",
+		"flow(value(one), solver.result(solver.root(shape), index))", "value(one)" },
+
+	{ "a field of a class and what is assigned to it differ", "find.lua",
+		'return fields[made][key], "field"', 'return solver.new(), "field"' },
+}
+
+-- { test, first number, how many }, the quick ones first
+local SHAPE_TESTS = {
+	{ "types_test" }, { "rule_test", 1, 1500 }, { "removal_test", 10000, 150 }, { "order_test", 150, 120 },
+	{ "rule_test", 538489, 20 },
 }
 
 local GLOBALS = { assert = assert, error = error, getmetatable = getmetatable, ipairs = ipairs, next = next, pairs = pairs,
@@ -181,6 +244,21 @@ local function noticed(run, right, count)
 	return nil
 end
 
+-- The same for the types that aren't written: the first test that fails, and what it prints.
+local function noticed_by_tests(typecheck)
+	for _, test in ipairs(SHAPE_TESTS) do
+		local printed
+		local handed = setmetatable({ typecheck = typecheck, arguments = { test[2], test[3] }, print = function(text)
+			printed = printed or text
+		end }, { __index = outside })
+		local ran, good = pcall(outside.load(outside.directory .. "/tests/" .. test[1] .. ".lua"), handed)
+		if not ran or not good then
+			return test[1], ran and printed or "crash: " .. tostring(good)
+		end
+	end
+	return nil
+end
+
 local count, only = tonumber(outside.arguments[1]), tonumber(outside.arguments[2])
 local right = both_with(outside)
 local tried, missed = 0, 0
@@ -195,5 +273,17 @@ for number, mistake in ipairs(MISTAKES) do
 			after and "program " .. after .. ", " .. short(how) or "not noticed"))
 	end
 end
-outside.print(("%d mistakes in the translation, %d not noticed"):format(tried, missed))
+for index, mistake in ipairs(SHAPE_MISTAKES) do
+	local number = #MISTAKES + index
+	if not only or only == number then
+		tried = tried + 1
+		local test, how = noticed_by_tests(broken(mistake))
+		if not test then
+			missed = missed + 1
+		end
+		outside.print(("%s %2d %s: %s"):format(test and "ok  " or "FAIL", number, mistake[1],
+			test and test .. ", " .. short(how) or "not noticed"))
+	end
+end
+outside.print(("%d mistakes, %d not noticed"):format(tried, missed))
 return missed == 0

@@ -2,7 +2,7 @@
 --   outcome: "passes"; "fails: " and a part of the error it ends with; or "refused: " and a part of a message.
 --   files: the sources of other files, by the name to require them by
 -- The names are those of docs/types.md: "12" its section with examples, "1/" and "2/" the programs of the two reviews.
--- A type that section 5 would find is written in, as there is no section 5 yet; "unwritten" are cases without it.
+-- Most of them have their types written, as they are about the translation. Those about section 5 are at the end.
 return {
 -- Section 12 ---------------------------------------------------------------------------------------------------------
 { "12 longest", "passes", [[
@@ -16,7 +16,7 @@ local function longest(songs)
 	return best
 end
 return longest({ { name = "a", seconds = 1 }, { name = "b", seconds = 3 }, { name = "c", seconds = 2 } }), longest({})]] },
-{ "12 longest, unwritten", "refused: the type of 'songs' isn't written", [[
+{ "12 longest, unwritten", "passes", [[
 --: Song = { name = String, seconds = Number }
 local function longest(songs)
 	local best
@@ -94,7 +94,7 @@ end
 local value, why = load("a")
 if not value then return "cannot load: " .. why end
 return value]] },
-{ "12 title", "refused: the type of 'x' isn't written", [[
+{ "12 title", "refused: 'x' could be Gun, Named or Song: write which", [[
 local M = {}
 --: Song = { name = String }
 --: Gun = { name = String, range = Number }
@@ -157,7 +157,7 @@ local function has(xs) --: is(xs, List(String))
 	return xs[1] and "yes"
 end
 return has({ "a" }), has({})]] },
-{ "1/04 generic", "refused: this would be an Optional(a) or a String", [[
+{ "1/04 generic", "refused: 'anys' has '1', and no type here has that", [[
 local function has(anys) return anys[1] and "yes" end
 return has]] },
 { "1/04b", "refused: 'Anything' is not declared", [[
@@ -313,7 +313,7 @@ return pick({ name = "g", range = 3 }, { name = "s", seconds = 1 }, true), shown
 { "1/a parameter that is called", "refused: 'x' is no type and no shorthand", [[
 --: local function W(x) x(x) end
 --: W(W)]] },
-{ "1/a list in itself", "refused: 'x' would be a Map(", [[
+{ "1/a list in itself", "refused: value of a Map: expected Number, got Map(Number, Number)", [[
 local x = { [1] = 1 } --: is(x, List(Number))
 for i = 1, 3 do
 	local y = { [i] = x }
@@ -415,7 +415,7 @@ local n = 1
 --: is(s, Named)
 s = { name = "g", seconds = 3 }
 return later()]] },
-{ "2/06", "refused: a declared type mentions the type parameter", [[
+{ "2/06", "passes", [[
 local function box(any)
 	local Box = {}
 	Box.__index = Box
@@ -423,7 +423,7 @@ local function box(any)
 	return setmetatable({}, Box)
 end
 return box(1):get()]] },
-{ "2/07", "refused: a declared type mentions the type parameter", [[
+{ "2/07", "passes", [[
 local Cell = {}
 Cell.__index = Cell
 function Cell.new(any) return setmetatable({ v = any }, Cell) end
@@ -467,13 +467,13 @@ local function key(line) --: is(line, String)
 	return line:match("(%a+)=(%a+)")
 end
 return key("a=b")]] },
-{ "2/12", "refused: there is no number of results", [[
+{ "2/12", "refused: this function would have to give more results than it gives itself", [[
 local function count(n) --: is(n, Number)
 	if n == 0 then return end
 	return n, count(n - 1)
 end
 return count(3)]] },
-{ "2/13", "refused: nothing written says which record this is", [[
+{ "2/13", "refused: 'xs' has '1' and '2', and no type here has all that", [[
 local xs = { "a", "b" }
 return xs[1]:upper()]] },
 { "2/13 as a list", "refused: this may be missing", [[
@@ -501,7 +501,7 @@ local x = { f = 1 } --: is(x, Optional(X))
 local function g() x = nil return 1 end
 x?.f = g()]] },
 -- Where the design was wrong or silent: refused until it says what is right -------------------------------------------
-{ "gap: results of ?.", "refused: LuaJIT hands on all results of this call here", [[
+{ "gap: results of ?.", "refused: argument 2: expected Optional(Number), got Optional(String)", [[
 --: X = { f = Function({}, { Number, String }) }
 local x = { f = function() return 1, "two" end } --: is(x, Optional(X))
 local function pad(s, width) --: is(s, Number) is(width, Optional(Number))
@@ -510,11 +510,53 @@ local function pad(s, width) --: is(s, Number) is(width, Optional(Number))
 end
 local a, b = x?.f()
 return pad(a or 1, b)]] },
-{ "gap: constants in a literal", "refused: LuaJIT may store this before what is ahead of it", [[
+{ "results of ?. in a list", "passes", [[
+--: X = { f = Function({}, { Number, String }), none = Optional(Function({}, { Number, Number })) }
+local x = { f = function() return 1, "two" end } --: is(x, Optional(X))
+local a, b = x?.f()
+local c, d, e = 0, x?.none?.()
+local function first() return x?.f() end
+b, c = b, (x?.f())
+return a, b, c, d, e, first()]] },
+{ "as many values as targets, the last from ?.", "refused: LuaJIT also stores a result of this call in a target before", [[
+--: X = { f = Function({}, { Number, String }) }
+local x = { f = function() return 1, "two" end } --: is(x, Optional(X))
+local a, b = nil, nil --: is(a, Optional(Number)) is(b, Optional(Number))
+a, b = 7, x?.f()
+return a, b]] },
+{ "no results where a value is expected", "refused: this function gives none", [[
+local function f() end
+local a = 1, f()]] },
+{ "no results in arguments", "refused: this function gives none", [[
+local function f() end
+local function g(x) --: is(x, Optional(Number))
+end
+g(f())]] },
+{ "no results after another value", "refused: this function gives none", [[
+local function f() end
+local function g() return 1, f() end
+return g()]] },
+{ "no results handed on", "passes", [[
+local function f() end
+local function g(x) --: is(x, Boolean)
+	if x then return f() end
+	return 1
+end
+return g(true), (g(false))]] },
+{ "a name after a computed key", "refused: LuaJIT may store this before what is ahead of it", [[
+local k = "x"
+local m = { [k] = "a", x = "b" } --: is(m, Map(String, String))
+return m]] },
+{ "a name before a computed key", "passes", [[
+local k = "x"
+local m = { x = "b", [k] = "a" } --: is(m, Map(String, String))
+return m]] },
+{ "gap: constants in a literal", "refused: a table with a computed key can't have values without a key", [[
 local k = 1
 local xs = { [k] = "a", "b" } --: is(xs, List(String))
 return xs]] },
-{ "gap: math.log", "refused: refuses a second argument that is nil", [[
+{ "math.log with two arguments", "passes", "return math.log(8, 2), math.log(8), bit.tohex(255), bit.tohex(255, 2)" },
+{ "gap: math.log", "refused: argument 2: this may be missing", [[
 local bases = {} --: is(bases, List(Number))
 return math.log(8, bases[1])]] },
 { "gap: tostring of no value", "refused: refuses an argument that isn't there", [[
@@ -522,7 +564,26 @@ local function f(x) --: is(x, Boolean)
 	if x then return 1 end
 end
 return tostring(f(false))]] },
-{ "gap: the last case by elseif", "refused: not every case is handled", [[
+{ "not all cases", "refused: not every case is handled", [[
+--: A = { type = "a", n = Number }
+--: B = { type = "b", s = String }
+--: C = { type = "c", s = String }
+local function f(e) --: is(e, OneOf(A, B, C))
+	local seen = ""
+	if e.type == "a" then seen = "a" elseif e.type == "b" then seen = e.s end
+	return seen
+end
+return f]] },
+{ "all cases, but one only sometimes", "refused: not every case is handled", [[
+--: A = { type = "a", n = Number }
+--: B = { type = "b", s = String }
+local function f(e, x) --: is(e, OneOf(A, B)) is(x, Boolean)
+	local seen = ""
+	if e.type == "a" then seen = "a" elseif e.type == "b" and x then seen = e.s end
+	return seen
+end
+return f]] },
+{ "gap: the last case by elseif", "passes", [[
 --: A = { type = "a", n = Number }
 --: B = { type = "b", s = String }
 local function f(e) --: is(e, OneOf(A, B))
@@ -531,4 +592,59 @@ local function f(e) --: is(e, OneOf(A, B))
 	return seen
 end
 return f]] },
+-- Types that aren't written -------------------------------------------------------------------------------------------
+{ "two names beside a literal", "refused: 't' could be A or B: write which", [[
+--: A = { a = Optional(Number) }
+--: B = { b = Optional(Number) }
+local function f(c, a, b) --: is(c, Boolean) is(a, A) is(b, B)
+	local t = {}
+	local p = c ? a : t
+	local q = c ? b : t
+	return p, q
+end
+return f]] },
+{ "a field of an unwritten parameter", "passes", [[
+--: Song = { name = String, seconds = Number }
+local function seconds(x) return x.seconds end
+return seconds({ name = "a", seconds = 2 }) + 1]] },
+{ "a generic function for two types", "passes", [[
+local function same(x) return x end
+local a = same(1) + 1
+return same("b") .. a]] },
+{ "a tag test tells two types apart", "passes", [[
+--: A = { type = "a", n = Number }
+--: B = { type = "b", s = String }
+--: C = { type = "a", m = Number }
+--: D = { type = "b", s = String }
+--: E = OneOf(A, B)
+--: F = OneOf(C, D)
+local function f(e)
+	if e.type == "a" then return e.n end
+	return #e.s
+end
+return f]] },
+{ "a function that gives nil in place of a record", "passes", [[
+--: Img = { w = Number }
+--: Box = { w = Number, h = Number }
+local function fail(msg) return nil, "PNG: " .. msg end
+local function f(x) --: is(x, Boolean)
+	if x then return fail("a") end
+	return { w = 1 }
+end
+return f(true)]] },
+{ "`assert` gives as many as it gets", "passes", [[
+local function pair(x) --: is(x, Boolean)
+	if x then return 1 end
+	return nil, "none"
+end
+local function both() return assert(pair(true)) end
+local a, why = both()
+local b, message = assert(pair(true), "m")
+return math.sqrt(assert(a)), why, message]] },
+{ "`assert` with a message gives two", "refused: expected 1 argument, got 2", [[
+return math.sqrt(assert(1, "m"))]] },
+{ "nothing is said about a table", "refused: nothing says what", [[
+--: S = { a = Optional(Number) }
+local v = {}
+return v]] },
 }

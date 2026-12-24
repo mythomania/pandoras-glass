@@ -1,6 +1,7 @@
 # The type system
 
-A design. `check/types.lua` checks by it, except for sections 5 and 7. "Open" marks what the user hasn't decided.
+A design. `check/types.lua` checks by it, except for section 7, `Distinct`, and generic types that a program declares.
+"Open" marks what the user hasn't decided.
 Counts are over `lua/` at dd58f54 without the generated data, `sandbox.lua` and `linux.lua`: 13,156 lines, 910
 functions.
 
@@ -157,7 +158,8 @@ A condition decides between two continuations. For a value `x`, `if x` becomes:
 - `x == nil` and `x ~= nil` are the `case` without `truthy`.
 - **`x.type == "key"`**, with a local `x` that is a `let` of type `OneOf`, `type` a tag and a literal on the right, is
   `case x of`. In the first branch `x` is that record, in the other the `OneOf` of the rest, or the record if only one
-  is left. `~=` swaps the two. With any other field it is an ordinary comparison, which says nothing about `x`.
+  is left. `~=` swaps the two. If `x` is a record with that tag, the types decide: one of the branches never runs. With
+  any other field it is an ordinary comparison, which says nothing about `x`.
 - `not e` swaps the continuations. `a and b` continues with `b` only if `a` holds, `a or b` only if it doesn't.
 - As a value, `a and b` gives `a` or `b`, and `a or b` too. Each of them that can arrive must fit the one result
   type. In `c and x or y`, a false `c` never arrives, so its type doesn't matter.
@@ -172,7 +174,7 @@ One row for each node that `check/syntax.lua` produces, so nothing is left to "e
 
 | Node | Lua | Core |
 |---|---|---|
-| `Chunk` | a file | a function without parameters, called once: at the first `require`, which has to be code that certainly runs once, at the top of a file. Its `return` is what `require` gives, or `true` if there's none |
+| `Chunk` | a file | a function without parameters, called once: at the first `require`, which has to be code that certainly runs once, at the top of a file. In a function or a branch it is refused: put `local m = require("m")` at the top and use `m` there. Its `return` is what `require` gives, or `true` if there's none |
 | `Local` | `local a, b = e`, `const a = e` | `let` or a new `ref`. Without a value it is `None`. The parser already refuses assigning a `const` |
 | `LocalFunction` | `local function f` | a definition, see below |
 | `FunctionDecl` | `function M.f`, `function M:f`, `function f` | a definition. On a record, `function r.f` is `r.f = function`, and `function r:f` is refused |
@@ -205,7 +207,8 @@ One row for each node that `check/syntax.lua` produces, so nothing is left to "e
 | | `x -> e` | `function(x) return e end` |
 | | `function(...)` | refused: take a list |
 | `Vararg` | `...` | refused: pass a list |
-| `Table`, `Item` | `{ a = 1, 2, [k] = v }` | see "One syntax, two meanings". A constant key that comes twice is refused |
+| `Table`, `Item` | `{ a = 1, 2, c = 3 }` | see "One syntax, two meanings". A constant key that comes twice is refused |
+| | `{ [k] = v, [j] = w }` | with a computed key, no value may be without a key, and none with a constant key may come after it: LuaJIT stores constants first, so in `{ [k] = 1, a = 2 }` the 1 wins if `k` is `"a"` |
 | `Index` | `x.f`, `x["f"]`, `x[1]` | likewise |
 | | `x[k]` with a computed `k` | `get` of a `Map`, always an `Optional`. Refused for a record |
 | `Call` | `f(a, b)` | arguments from left to right, then `may_fail`, then the call |
@@ -250,7 +253,15 @@ library function that takes one, a written type, and being joined with a table t
 ### Lists of values
 
 A call at the end of a `return`, of arguments, of a table literal, or of the values of a `local` or assignment stands
-for all its results. Everywhere else, also inside `(...)`, `?.`, `??`, `and`, `or` and `? :`, it stands for the first.
+for all its results. Everywhere else, also inside `(...)`, `??`, `and`, `or` and `? :`, it stands for the first.
+
+**A chain that ends with a call**, such as `x?.f()`, stands for all results or for as many `None`s at the end of a
+`local` or an assignment. At the end of a `return`, of arguments or of a table, LuaJIT makes it exactly one value.
+`b, c = 1, x?.f()`, an assignment with as many values as targets, is refused: our LuaJIT then also stores a result of
+`f` in `b`. `b, c = 1, (x?.f())` is right.
+
+**A call of a function without results is refused where a value is expected**, also at the end of a list. Only
+`return f()` is fine, if that's all it returns: it gives as many results as `f`, which is none.
 
 Then the list is adjusted, as in Lua: missing values are `None`, so what receives them has to be an `Optional`. In
 `local` and in assignments, extra values are dropped. In a call, extra arguments are refused; `h((f()))` passes one.
@@ -334,7 +345,8 @@ C.__index = C
   for whatever the instance doesn't have, so a missing field with the name of any entry would read as that function.
 - Methods aren't generic, since a type is closed. Dot functions can be.
 - `C.m` for a method is the definition, a function whose first parameter is the instance.
-- Instances are made in the file of the class, and the literal has only constant names as keys.
+- Instances are made in the file of the class, and the literal has only constant names as keys. For other files, that
+  file exports a function that makes one.
 
 An instance in the core is
 
@@ -376,9 +388,9 @@ lack of memory.
 | | Parameters → results |
 |---|---|
 | `_VERSION` | a `String` |
-| `assert` | `Optional(α)`, `Optional(String)` → `α`, `Optional(String)`. It returns its arguments, so it has two results |
+| `assert` | `Optional(α)` → `α`, or `Optional(α)`, `Optional(String)` → `α`, `Optional(String)`: it returns its arguments |
 | `error` | `String`, `Optional(Number)`. Ends the path; where a value is wanted, as in `x or error("no x")`, it fits any type |
-| `tostring`, `type` | `Optional(α)` → `String`. `type(x) == "string"` says nothing about `x` |
+| `tostring`, `type` | `Optional(α)` → `String`. `type(x) == "string"` says nothing about `x`. They tell no argument from `nil`, see below |
 | `tonumber` | `String`, `Optional(Number)` → `Optional(Number)` |
 | `next` | `Map(K, V)`, `Optional(K)` → `Optional(K)`, `Optional(V)` |
 | `require` | only as `require("name")`, with a literal |
@@ -387,10 +399,10 @@ lack of memory.
 | `bit.band`, `bor`, `bxor` | one `Number` or more → `Number` |
 | `bit.arshift`, `lshift`, `rol`, `ror`, `rshift` | `Number`, `Number` → `Number` |
 | `bit.bnot`, `bswap`, `tobit` | `Number` → `Number` |
-| `bit.tohex` | `Number`, `Optional(Number)` → `String` |
+| `bit.tohex` | `Number`, or `Number`, `Number` → `String` |
 | `math.huge`, `pi` | `Number`s |
 | `math.abs`, `acos`, `asin`, `atan`, `ceil`, `cos`, `cosh`, `deg`, `exp`, `floor`, `log10`, `rad`, `sin`, `sinh`, `sqrt`, `tan`, `tanh` | `Number` → `Number` |
-| `math.log` | `Number`, `Optional(Number)` → `Number` |
+| `math.log` | `Number`, or `Number`, `Number` → `Number` |
 | `math.atan2`, `fmod`, `ldexp`, `pow` | `Number`, `Number` → `Number` |
 | `math.frexp`, `modf` | `Number` → `Number`, `Number` |
 | `math.max`, `min` | one `Number` or more → `Number` |
@@ -410,6 +422,14 @@ lack of memory.
 | `table.remove` | `List(α)`, `Optional(Number)` → `Optional(α)` |
 | `table.sort` | `List(α)`, `Function({ α, α }, { Boolean })` → nothing. Without the function, `α` is `Number` or `String`. Replaced |
 
+**One type for each number of arguments.** `math.log(x)` and `math.log(x, nil)` differ in LuaJIT, and so does
+`bit.tohex`. The number of arguments that are passed picks the type, and one that is passed can't be missing. `assert`
+also has two types, for one result and for two, so `f(assert(x))` passes one argument. Its message may be missing.
+
+`tostring`, `type` and `string.format` accept `nil`, but not fewer arguments. A function may return fewer values than
+its type says, when the rest are `None`. So a call as their last argument, whose result there is an `Optional`, needs
+parentheses: `tostring((f()))`.
+
 **Any number of arguments** (`math.max`, `string.char`) means a list in the core, built at the call. **"For each
 target"** means that the function gives as many results as something is waiting for: the names in `local` or `for`, the
 targets of an assignment, or one inside an expression. At the end of a `return`, of arguments or of a table literal
@@ -419,7 +439,7 @@ nothing says how many, while LuaJIT returns all, so there it needs parentheses. 
 
 | | Instead |
 |---|---|
-| `pcall`, `xpcall` | `attempt(f)`, with an `f` that gives one `α`: `Optional(α)`, `Optional(String)`. An error without a text gets one |
+| `pcall`, `xpcall` | `attempt(f)`, with an `f` that gives one `α`: `Optional(α)`, `Optional(String)`. An error without a text gets one. What the text is, is unspecified, so nothing may depend on it |
 | `select`, `unpack` | a list |
 | `rawget`, `rawset`, `rawequal` | `m[k]`, `m[k] = v`, `==`: no table has a metatable that would make a difference |
 | `getmetatable`, `setmetatable({}, { __mode = "k" })` | `weak_map()`, a `Map` that can lose entries at any time; otherwise nothing |
@@ -474,16 +494,25 @@ it goes to. Those are the names **said** about it.
 > write it.
 
 - **Fits:** what flows in is that type or converts to it, the places it goes to are that type or it converts to them,
-  and it has all fields, methods and entries used. If a table literal flows in, the type also has every key of the
-  literal, no required field that the literal lacks, no `Method`, and the same tags.
+  and it has all fields, methods and entries used, here and at the places it goes to. If a table literal flows in, the
+  type also has every key of the literal, no required field that the literal lacks, no `Method`, and the same tags.
 - **A place that takes a `OneOf`** says that name, and to a table literal also the names of its cases. Tags differ, so
   at most one case fits a literal.
+- **Beside a table literal:** if other values flow to the same place, their names are said about the literal too: that
+  of `x` in `x or {}`, `x ?? {}` and `c ? x : {}`.
+- **If nothing is said** (no name, no use, no key of a literal), it's an error, even if there is only one type in scope.
+  Every type would fit. For `local v = {}` that says nothing, and the error would come up somewhere else.
+- **If only one name is said and doesn't fit**, it's taken all the same, so that the error says what doesn't fit.
 - **In scope:** all types of the file, and of the modules that it requires itself, in code or in annotations. Where in
   the file doesn't matter.
 
 There's never more than one least said name. One that flows in and fits is above all others that flow in, so there is
 at most one. Likewise at most one from the places it goes to. The first is below the second. A literal has no name
-that flows in; if a case and its `OneOf` are both said, the case is below.
+that flows in; if a case and its `OneOf` are both said, the case is below. Two names beside a literal can both fit with
+neither below the other, which is an error.
+
+A literal with a tag gets the one case that fits, not the `OneOf`. After `local e = { type = "a", n = 1 }`, a branch for
+another case never runs, but it is checked, and `e.s` in it is an error. `is(e, Event)` helps.
 
 The rule is ours. It affects which programs pass, not whether a program that passes is safe.
 
@@ -504,7 +533,11 @@ The rule is ours. It affects which programs pass, not whether a program that pas
    2. *What waits for what.* Three things can be undecided: whether a table is a `Map`, which record it is, and how many
       results a function has.
       - An unknown record waits for each unknown that flows into it, for the unknown it is read from as a field, and for
-        the owner of a field it goes to.
+        the owner of a field it goes to. A literal also waits for what flows to the same places.
+      - The other way around, an unknown about which nothing is said but where it goes waits for that place, and that
+        place not for it. An example is what `fail("no file")` gives after `function fail(m) return nil, m end`.
+      - Whether a table is a `Map` is decided first. If nothing makes it one, it is a record, and which one is decided
+        in a later round.
       - A table that may still be a `Map` also waits for all that the tables it is unified with wait for.
       - A number of results waits for the function called at the end of each `return`: which one it is, and its number.
         What receives those results waits for the number.
@@ -512,18 +545,38 @@ The rule is ours. It affects which programs pass, not whether a program that pas
       - An operation that stands for several constants (`..`, `<`, `#`, `x.f`, `x:m()`) waits for its operand.
    3. *Decide.* Take the groups that wait for each other and for nothing else undecided. In each, decide by the rule
       those records that a known name flows into; if there are none, all records of the group; if it has no records, the
-      numbers of results, as in section 3. Do this for all these groups at once, from what was known before.
+      numbers of results, as in section 3. Do this for all these groups at once, from what was known before. Records that
+      flow to each other in a circle are one unknown. The number of results of something that is only called, such as a
+      parameter, comes last, when no other group is left.
    4. Operations that waited for something decided now add what they say.
-5. **Optional.** A joined variable, parameter, result, `ref` or class field is `Optional` if something that may be
-   missing flows in. This is the least solution, so it's unique.
-6. **What is still open** is an error if the file gives it to importers, since two of them could fill it in differently.
-   Otherwise nothing ever uses it, and any type will do.
-7. **Translate and check.**
+5. **What is still open** is an error if the file gives it to importers, since two of them could fill it in differently.
+   Otherwise nothing ever uses it, and any type will do. If only `..`, `<` or `#` uses it, it is a `String`. What a file
+   gives to importers doesn't change any more after this, not even if it had an error.
+6. **Translate and check.** The translation also finds `Optional`: a joined variable, parameter, result, `ref` or class
+   field is one if something that may be missing flows in. It starts without any and is repeated until none is added.
+   This is the least solution, so it's unique. Code that never runs adds none.
+
+A few things follow from what is written:
+
+- `nil` by itself says nothing about its type, and what is read from something that is always `nil` is `nil`.
+- A function literal in a place with a written type has the number of results that this type says.
+- Methods and entries with the same key in a parent, by `extends`, have the parent's type.
+- `function M:f()` in a definition table isn't generic, as a class's methods aren't.
+- Without its type, a function can be less than what was written: it may have fewer results, and a parameter that is a
+  function has as many as its calls use. An entry of a definition table may become generic, and then it is no part of
+  the table's value.
+- Types that two other files export aren't changed by meeting in a third. If they differ, that's an error there.
+- That another file passes `nil` is never found, by step 1. Such a parameter has to be written.
 
 **It ends.** Unfolding does, see section 4. Unification with an occurs check ends. Each round of step 4 decides at least
 one thing, or marks it as an error: there are finitely many undecided things, so some group of them waits for nothing
 outside of it. No step adds unknowns: declared types are finite, generic functions are copied once for each
-mention, and a number of results that would grow forever is an error before anything is made of it.
+mention, and a number of results that would grow forever is an error before anything is made of it. In step 6, what is
+known only grows. If no type fits all that one place gets, it has none from then on, instead of the last one.
+
+But ending isn't enough. With `local function pair(x) return function() return x, x end end`, the type of
+`pair(pair(pair(x)))` doubles with each call. So a type that is found has at most 10,000 constructors and is at most 200
+deep, written types are at most 400 deep, and shorthands call each other at most 80 deep. Beyond that it's an error.
 
 **The order doesn't matter.** A most general unifier is unique, each round decides from the same state, and "in scope"
 doesn't depend on lines. The numbers of results are a least solution, which is unique too. So moving declarations or
@@ -531,12 +584,33 @@ functions around gives the same result, as long as definitions still come before
 
 **The cost.** Type inference for ML is DEXPTIME-complete (EMLTI, 10.6.11), because of generic functions in generic
 functions. The same remark cites linear time when sizes and nesting are bounded. That is about unification alone, not
-about step 4: a chain of `n` field reads takes `n` rounds, so a worklist has to replace full passes, and "the only name
-in scope" looks at every type in scope that has the fields. None of this is measured.
+about step 4: a chain of `n` field reads takes `n` rounds, each of which looks at all that is still undecided, and "the
+only name in scope" looks at every type in scope. So long chains take quadratic time, and a `nil` through a chain nearly
+cubic. Measured on a Ryzen 9 9900X, with everything from parsing to the check of the core, by
+`check/tests/hostile_test.lua times`:
+
+| | Size | ms | Twice the size |
+|---|---|---|---|
+| field reads in one expression | 300 | 20 | over the limit |
+| a chain of functions, each calling the next | 400 | 520 | 1,900 |
+| the same with a `nil` that goes through all of them | 60 | 230 | 1,600 |
+| functions that all call each other | 40 | 80 | 310 |
+| a circle of functions | 400 | 480 | 1,800 |
+| types with the same fields, and a function for each | 400 | 310 | 1,300 |
+| fields of one class | 150 | 210 | 720 |
+
+The machine was busy with other work, so these are upper bounds. All of `lua/`, 55 files with 850 KB, took 2.2 s in one
+run when it was calmer, and `linux.lua` with the 651 KB it requires 1.6 s. The slowest is a `nil` through a long chain:
+each pass of step 6 carries it one function further. No file in `lua/` comes near that, so there is no worklist.
 
 Shorthands can grow much faster than their text. If `P1(x)` mentions `x` twice and each `Pn(x)` is `Pn-1(Pn-1(x))`, then
 `P5` has 65,536 leaves and `P6` 4.3 billion. So one use may unfold to at most 10,000 calls, and is an error beyond that.
 The number is a guess that no sensible shorthand comes near.
+
+**What the tests show.** `check/tests/removal_test.lua` leaves out types of random programs that pass. The type that is
+found is the one that was there, or one that says less, or an error asks for it. `rule_test.lua` computes the rule a
+second time, the slow and plain way, and compares. `order_test.lua` moves declarations of types and functions, and
+checks a file with and without what requires it. `hostile_test.lua` has the programs that are made to take forever.
 
 ### `extends`
 
@@ -552,9 +626,10 @@ Three are left. None can break the promise.
 2. **The numbers of a function that is only called** (section 3): as many results as its calls use, as many parameters
    as they pass. Like a name, that is something unwritten which has to be found. Without it, every parameter that is a
    function needs an annotation.
-3. **An `if` without `else` is refused if its condition has a tag test and its body can reach its end.** The core would
-   allow doing nothing for the other cases. The user wants every case handled. If the body always ends in `return`,
-   `break`, `continue` or `error`, what follows the `if` is the `else`, so `if x.type ~= "a" then return end` is fine.
+3. **Every case has to be handled.** An `if` with a tag test in a condition and without `else` is refused if some case
+   gets past all its conditions, and a body after a tag test can reach its end. The core would allow doing nothing for
+   that case. A chain that tests each tag needs no `else`. If the bodies always end in `return`, `break`, `continue` or
+   `error`, what follows the `if` is the `else`, so `if x.type ~= "a" then return end` is fine.
 
 Two more things are chosen rather than forced. `#`, `<`, `..`, `.` and `[]` stand for several constants, picked by the
 type of the operand: Lua has one spelling for them, so the translation has to pick. And unfolding has a limit.
@@ -703,8 +778,9 @@ Measured with `bin/luajit` on a Ryzen 9 9900X, small loops, median of 5 or 7 run
 2. **EMLTI's exercises**, and our table of constants. The arguments are one line each.
 3. **The declarations of the library**, each a claim about LuaJIT.
 4. **What is on trust for C**, above. There, a mistake can corrupt memory.
-5. **That section 5 ends, and doesn't depend on the order.** The arguments there are sketches. A mistake would refuse or
-   accept different programs, but step 7 would still check them.
+5. **That section 5 ends, and doesn't depend on the order.** The arguments there are sketches, and tests look for
+   programs that contradict them. A mistake would refuse or accept different programs, but step 6 would still check
+   them.
 6. Nothing is machine-checked.
 
 Finalizers only exist in `bind/`, and must not run checked code.
@@ -829,10 +905,39 @@ Over all of `lua/`:
 
 These come from a script over the syntax tree that compares names and paths as text, so they are approximate too.
 
+**What the checker says.** Over all 55 files of `lua/` it reports 1,209 errors, without section 7:
+
+| | |
+|---|---|
+| a value that may be missing is used | 546 |
+| a record without a declared type | 292 |
+| no such field, often of a C pointer, which is a `Number` until section 7 is built | 110 |
+| another number of parameters or arguments | 63 |
+| a refused function or construct | 48 |
+| two kinds of values in one place | 45 |
+| nothing says what something is, for importers (22) or at all (32) | 54 |
+| the rest | 51 |
+
+That's not the number of edits. One read that may be missing gives an error at each use, and errors behind a record
+without a type only show once it has one. So I corrected copies of three of the nine files until they passed:
+
+| File | Types | Annotations | Reads |
+|---|---|---|---|
+| `draw/region.lua` | 1, as estimated | 0 instead of 1 | 8, as estimated, in 6 `assert`s |
+| `window/wire.lua` | 0, as estimated | 2 instead of 0: `s .. "\0"` and `s:byte(1)` don't say that `s` is a `String` | 4, as estimated |
+| `draw/raster.lua` | 5 instead of 4 | 1 instead of 6 | 16 instead of 7: each pixel read from `px` is one |
+
+So the estimate holds for types, is too high for annotations, and too low for reads where memory is a list. For C memory
+that changes with section 7. The other six files are still only estimated.
+
 ## 11. Errors
 
 Reported at the use, with what was expected, what it got, and where both come from. Never a suggestion to add an
-`extends`. A value with an error gets no type, and what depends on it isn't reported.
+`extends` so that a value fits. Only if nothing says what a field of a class is, the message names it, as that is how
+its type is written. A value with an error gets no type, and what depends on it isn't reported.
+
+Where both come from isn't built yet. It's missed most for a parameter that may be missing because of a call: the error
+is in the function, and nothing says which call it is.
 
 ## 12. Examples
 
@@ -927,9 +1032,10 @@ song.name = "Intro"
 play(song)
 ```
 ```
-play.lua:1:14: this Song has no `name`
-  play.lua:3: play takes a Song
+play.lua:3:6: argument 1: expected Song, got song
 ```
+
+`song` is a definition table here, with an entry `name`. A finished `Song` is `local song = { name = "Intro" }`.
 
 ```lua
 local value, why = load(path)

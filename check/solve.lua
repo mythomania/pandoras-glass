@@ -1,0 +1,1724 @@
+-- Unknown types and what decides them: section 5 of docs/types.md, "The algorithm", without anything about Lua. What
+-- a program says about its types comes from find.lua.
+--
+-- An unknown is the type at one place, without what can be missing: `nil` is the translation's business. Each has a
+-- shape, which it shares with all that flows from or into it, and, if that is a record, a name of its own:
+--   unknown = { shape, name?, ins, outs, uses, literals, narrowed, ops, place?, near?, label?, class?, silent?, is_nil? }
+--     name: a Named or OneOf of core.lua, or `context.failed` after an error
+--     ins, outs: unknowns that flow into it, and that it flows into. uses: { [key] = "field" | "method" }
+--     narrowed: { unknown, keep }[]: what tests left of it. silent: an error elsewhere is why nothing is known
+--     label: what it is called in messages. class: the name of the class, if it is a field of one. near: where to look
+--     if there is no place. is_nil: it is always `nil`. is_written: its name is part of a written type
+--   shape = { kind?, level, ... }. kind: "Number", "String", "Boolean", "Record", "Map" with `key` and `value`,
+--     "Function" with `params`, `results`, `param_slots`, `result_slots`, `nparams?`, `nresults?`, "Parameter" with
+--     `parameter`, or "Failed" for what has no type after an error. is_table: a record or a Map, which isn't decided.
+--     level: how many groups of definitions are around it
+--   slot = { optional, fixed, file }: whether a parameter or a result may be missing. The translation finds that out
+-- Of two that are found to be the same, one gets `same`, which leads to the other.
+--
+-- solver.place: the node whose code is gone through, where messages go if there is no better place.
+--
+-- Operations wait until what they are done to is known. An error in the program isn't noticed here: what doesn't go
+-- together is left alone, as the translation says what is wrong.
+local core = require("core")
+
+local ipairs, pairs, type = ipairs, pairs, type
+
+-- How many constructors one type may consist of, and how many may be in each other. A few generic functions that call
+-- each other can make a type that no computer could go through.
+local LARGEST, DEEPEST = 10000, 200
+
+-- context: conflict(from, to), one goes where something of another kind is; too_large(unknown), its type is;
+--   failed, the type for what has none after an error; converts(a, b), whether a type goes where the other is wanted;
+--   part(named, key) -> unknown, how, or nothing;
+--   in_scope() -> types, those of the file; class_fields(key) -> unknowns; string_method(op), a call of a method of a
+--   String; report(node, message); file(): the one that is looked at
+return function(context)
+	local solver = {}
+	local FAILED = context.failed
+	-- The type for what nothing is known about, where any will do.
+	solver.any, solver.any_text = { kind = "Boolean", is_any = true }, { kind = "String", is_any = true }
+	solver.version, solver.level = 0, 0
+
+	-- later: operations on a type that isn't known in full yet. functions: the shapes made for this file
+	local queue, pending, places, later, functions = {}, {}, {}, {}, {}
+
+	local function root(one)
+		local found = one
+		while found.same do
+			found = found.same
+		end
+		while one.same and one.same ~= found do
+			one, one.same = one.same, found
+		end
+		return found
+	end
+	solver.root = root
+
+	local function append(list, items)
+		for _, item in ipairs(items) do
+			list[#list + 1] = item
+		end
+		return list
+	end
+
+	local function wake(ops)
+		for _, op in ipairs(ops) do
+			if not op.done and not op.queued then
+				op.queued = true
+				queue[#queue + 1] = op
+			end
+		end
+	end
+
+	local function copy(uses)
+		local made = {}
+		for key, how in pairs(uses) do
+			made[key] = how
+		end
+		return made
+	end
+
+	-- Unknowns and shapes -----------------------------------------------------------------------------------------
+
+	local function new_shape(kind)
+		return { kind = kind, level = solver.level, waiting = {}, members = {} }
+	end
+
+	function solver.new(place, label, shape)
+		local made = { shape = shape or new_shape(), ins = {}, outs = {}, ops = {}, place = place, near = solver.place,
+			label = label }
+		local members = root(made.shape).members
+		if members then
+			members[#members + 1] = made
+		end
+		places[#places + 1] = made
+		return made
+	end
+	local new = solver.new
+
+	local function shape_of(one)
+		return root(root(one).shape)
+	end
+	solver.shape = shape_of
+
+	local function set_kind(shape, kind)
+		shape.kind, shape.members = kind, nil
+		wake(shape.waiting)
+		shape.waiting = {}
+	end
+
+	local function parts_of(shape)
+		if shape.kind == "Map" then
+			return { shape.key, shape.value }
+		elseif shape.kind == "Function" then
+			return append(append({}, shape.params), shape.results)
+		end
+		return {}
+	end
+
+	-- Calls visit(unknown) for one and all that its type is made of.
+	local function each_part(one, visit)
+		local seen, waiting = {}, { one }
+		while #waiting > 0 do
+			local next_one = root(table.remove(waiting))
+			visit(next_one)
+			local shape = shape_of(next_one)
+			if not seen[shape] then
+				seen[shape] = true
+				append(waiting, parts_of(shape))
+			end
+		end
+	end
+
+	-- What occurs outside of a group of definitions can't become a type parameter of it.
+	function solver.lower(one, level)
+		each_part(one, function(part)
+			local shape = shape_of(part)
+			shape.level = math.min(shape.level, level)
+		end)
+	end
+
+	local function new_slot(optional, fixed)
+		return { optional = optional or false, fixed = fixed or false, file = context.file() }
+	end
+
+	local function param(shape, index)
+		for place = #shape.params + 1, index do
+			shape.params[place], shape.param_slots[place] = new(), new_slot()
+			shape.params[place].is_param = true
+			shape_of(shape.params[place]).level, shape_of(shape.params[place]).silent = shape.level, shape.silent
+		end
+		return shape.params[index]
+	end
+	local function result(shape, index)
+		for place = #shape.results + 1, index do
+			shape.results[place], shape.result_slots[place] = new(), new_slot()
+			shape_of(shape.results[place]).level, shape_of(shape.results[place]).silent = shape.level, shape.silent
+		end
+		return shape.results[index]
+	end
+	solver.param, solver.result = param, result
+
+	local function join_slots(a, b)
+		a, b = root(a), root(b)
+		-- What another file gives doesn't change by how it is used, nor by being used in one place with what a third gives.
+		if a == b or a.file ~= b.file and a.file ~= context.file() and b.file ~= context.file() then
+			return
+		elseif b.file.order < a.file.order or b.file == a.file and b.fixed and not a.fixed then
+			a, b = b, a
+		end
+		if not a.fixed and a.file == b.file then
+			a.optional = a.optional or b.optional
+		end
+		b.same = a
+	end
+
+	-- Sets a slot by what is written.
+	function solver.fix(slot, optional)
+		slot = root(slot)
+		slot.optional, slot.fixed = optional, true
+	end
+
+	-- The same for what a library function wants, unless something is written.
+	function solver.suggest(slot, optional)
+		if not root(slot).fixed then
+			solver.fix(slot, optional)
+		end
+	end
+
+	local equal
+
+	-- Gives two shapes that are the same what either knows. Returns false if they can't be the same.
+	local function join_shapes(a, b)
+		a, b = root(a), root(b)
+		if a == b then
+			return
+		elseif a.kind and b.kind then
+			if a.kind ~= b.kind then
+				return false
+			elseif a.kind ~= "Map" and a.kind ~= "Function" or a.is_exported and b.is_exported then
+				return
+			elseif not a.is_exported and (b.is_exported or b.is_written and not a.is_written) then
+				-- What it consists of doesn't change by how it is used, nor by an error there.
+				a, b = b, a
+			end
+		elseif a.kind or b.kind then
+			local known, open = a.kind and a or b, a.kind and b or a
+			if open.is_table and known.kind ~= "Map" and known.kind ~= "Record" then
+				return false
+			elseif known.kind ~= "Map" and known.kind ~= "Function" and known.kind ~= "Parameter" then
+				set_kind(open, known.kind)
+				open.is_written, open.silent = open.is_written or known.is_written, open.silent or known.silent
+				return
+			end
+			a, b = known, open
+		elseif #a.members < #b.members then
+			a, b = b, a
+		end
+		local level = math.min(a.level, b.level)
+		for _, side in ipairs({ a, b }) do
+			if side.level > level then
+				side.level = level
+				for _, part in ipairs(parts_of(side)) do
+					solver.lower(part, level)
+				end
+			end
+		end
+		b.same = a
+		-- If one of them is known, an error is no reason any more why the other isn't.
+		local is_open = not a.kind or a.kind == "Function" and not a.bodies and not a.nresults
+		a.silent, a.has_uses = a.silent or is_open and b.silent,
+			a.has_uses or b.has_uses
+		if not a.kind then
+			append(a.members, b.members)
+			append(a.waiting, b.waiting)
+			if b.is_table and not a.is_table or a.is_table and not b.is_table then
+				a.is_table = true
+				wake(a.waiting)
+			end
+		elseif not b.kind then
+			wake(b.waiting)
+		elseif a.kind == "Map" then
+			append(a.waiting, b.waiting)
+			equal(a.key, b.key)
+			equal(a.value, b.value)
+		else
+			append(a.waiting, b.waiting)
+			a.want = math.max(a.want or 0, b.want or 0)
+			a.nparams = a.nparams or b.nparams
+			-- A function in a place with a written type has as many results as that says.
+			if b.is_written and not a.is_written or not a.nresults then
+				a.nresults, a.is_written = b.nresults, b.is_written
+			end
+			a.bodies = append(a.bodies or {}, b.bodies or {})
+			a.place = a.place or b.place
+			wake(a.waiting)
+			for index = 1, math.max(#a.params, #b.params) do
+				if b.params[index] then
+					param(a, index)
+					join_slots(a.param_slots[index], b.param_slots[index])
+					equal(a.params[index], b.params[index])
+				end
+			end
+			for index = 1, math.max(#a.results, #b.results) do
+				if b.results[index] then
+					result(a, index)
+					join_slots(a.result_slots[index], b.result_slots[index])
+					equal(a.results[index], b.results[index])
+				end
+			end
+		end
+	end
+
+	-- Two values are of one kind, which says nothing about the names of records.
+	function solver.same_shape(a, b)
+		if not root(a).is_nil and not root(b).is_nil then
+			join_shapes(root(a).shape, root(b).shape)
+		end
+	end
+
+	local function set_name(one, name)
+		one = root(one)
+		one.name = name
+		local shape = shape_of(one)
+		if not shape.kind then
+			set_kind(shape, "Record")
+		end
+		wake(one.ops)
+		one.ops = {}
+	end
+	solver.set_name = set_name
+
+	local function add_use(one, key, how)
+		one.uses = one.uses or {}
+		one.uses[key] = one.uses[key] or how
+		shape_of(one).has_uses = true
+	end
+
+	function equal(a, b)
+		a, b = root(a), root(b)
+		if a == b then
+			return
+		end
+		join_shapes(a.shape, b.shape)
+		local kind = shape_of(a).kind
+		if kind ~= shape_of(b).kind or kind == "Number" or kind == "String" or kind == "Boolean" then
+			-- These have no parts, and the unknowns of find.lua for them are shared by all files: no place or error may
+			-- become theirs.
+			return
+		elseif (kind == "Map" or kind == "Function") and shape_of(a) ~= shape_of(b) then
+			-- Both are what other files give.
+			return
+		end
+		local is_known, b_is_known = a.name and a.name ~= FAILED, b.name and b.name ~= FAILED
+		-- After an error, one that is no record is known anyhow if the other is. Of two names, the written one stays: it is
+		-- that of a field of a type for all who use it.
+		if b_is_known and (not is_known or b.is_written and not a.is_written)
+			or a.name == FAILED and not b.name and kind ~= nil and kind ~= "Record"
+			or b.name and not a.name and (kind == nil or kind == "Record") then
+			a, b = b, a
+		end
+		b.same = a
+		append(a.ins, b.ins)
+		append(a.outs, b.outs)
+		for key, how in pairs(b.uses or {}) do
+			add_use(a, key, how)
+		end
+		a.literals = a.literals and b.literals and append(a.literals, b.literals) or a.literals or b.literals
+		a.narrowed = a.narrowed and b.narrowed and append(a.narrowed, b.narrowed) or a.narrowed or b.narrowed
+		if not a.label then
+			a.label, a.class = b.label, b.class
+		end
+		a.place, a.silent = a.place or b.place, a.silent or b.silent and (kind == nil or kind == "Record")
+		a.is_param, a.near = a.is_param or b.is_param, a.near or b.near
+		a.is_nil = a.is_nil and b.is_nil
+		append(a.ops, b.ops)
+		if a.name then
+			wake(a.ops)
+			a.ops = {}
+		end
+	end
+	solver.equal = equal
+
+	-- A value goes from one place to another.
+	function solver.flow(from, to)
+		from, to = root(from), root(to)
+		if from == to or from.is_nil then
+			return
+		end
+		if join_shapes(from.shape, to.shape) == false then
+			context.conflict(from, to)
+			return
+		end
+		local kind = shape_of(from).kind
+		if (kind == nil or kind == "Record") and not (from.name and to.name) then
+			from.outs[#from.outs + 1], to.ins[#to.ins + 1] = to, from
+		end
+	end
+	local flow = solver.flow
+
+	-- What `nil` is by itself. It says nothing about where it goes, and nothing has to be known about it.
+	function solver.nothing(place)
+		local made = new(place)
+		made.is_nil = true
+		return made
+	end
+
+	-- Known types -------------------------------------------------------------------------------------------------
+
+	function solver.number()
+		return new(nil, nil, new_shape("Number"))
+	end
+	function solver.string()
+		return new(nil, nil, new_shape("String"))
+	end
+	function solver.boolean()
+		return new(nil, nil, new_shape("Boolean"))
+	end
+	function solver.map(key, value)
+		local shape = new_shape("Map")
+		shape.key, shape.value = key or new(), value or new()
+		return new(nil, nil, shape)
+	end
+	function solver.func(place)
+		local shape = new_shape("Function")
+		shape.params, shape.results, shape.param_slots, shape.result_slots = {}, {}, {}, {}
+		shape.place = place
+		functions[#functions + 1] = shape
+		return new(place, nil, shape)
+	end
+
+	-- An unknown for a type of core.lua. given?: { [Parameter] = unknown }
+	function solver.of(known, given)
+		if known.kind == "Optional" then
+			return solver.of(known.of, given)
+		elseif known.kind == "Number" or known.kind == "String" or known.kind == "Boolean" then
+			local shape = new_shape(known.kind)
+			shape.is_written = true
+			return new(nil, nil, shape)
+		elseif known.kind == "Map" then
+			local made = solver.map(solver.of(known.key, given), solver.of(known.value, given))
+			shape_of(made).is_written = true
+			return made
+		elseif known.kind == "Named" or known.kind == "OneOf" then
+			local made = new(nil, nil, new_shape("Record"))
+			made.name, made.is_written, shape_of(made).is_written = known, true, true
+			return made
+		elseif known.kind == "Parameter" then
+			return given and given[known] or new()
+		elseif known.kind == "Function" then
+			local made = solver.func()
+			local shape = shape_of(made)
+			for index, inner in ipairs(known.params) do
+				shape.params[index], shape.param_slots[index] = solver.of(inner, given), new_slot(inner.kind == "Optional", true)
+			end
+			for index, inner in ipairs(known.results) do
+				shape.results[index], shape.result_slots[index] = solver.of(inner, given), new_slot(inner.kind == "Optional", true)
+			end
+			shape.nparams, shape.nresults, shape.is_written = #known.params, #known.results, true
+			return made
+		end
+		return new()
+	end
+
+	-- Makes something a Map or a Function, if it can be one. Returns its shape, or nothing.
+	function solver.as_map(one)
+		local shape = shape_of(one)
+		if not shape.kind then
+			join_shapes(shape_of(solver.map()), shape)
+		end
+		shape = shape_of(one)
+		return shape.kind == "Map" and shape or nil
+	end
+	function solver.as_function(one, place)
+		local shape = shape_of(one)
+		if not shape.kind and not shape.is_table then
+			join_shapes(shape_of(solver.func(place)), shape)
+		end
+		shape = shape_of(one)
+		return shape.kind == "Function" and shape or nil
+	end
+
+	-- Operations --------------------------------------------------------------------------------------------------
+
+	-- op = { run, owner? or func?, gives? or takes?, targets?, soft? }. run(op): whether it is done. owner: the unknown it
+	-- is done to; func: the shape whose number of results it needs. gives, takes, targets(): unknowns that it will tell
+	-- something about.
+	-- soft: it doesn't keep its owner from becoming a type parameter
+	local function attempt(op)
+		op.queued = false
+		local outer = solver.place
+		op.place = op.place or outer
+		solver.place = op.place
+		local done = op.done or op.run(op)
+		solver.place = outer
+		if done == "later" then
+			later[#later + 1] = op
+			return
+		elseif done then
+			op.done = true
+			return
+		end
+		local shape = op.func and root(op.func) or shape_of(op.owner)
+		shape.waiting[#shape.waiting + 1] = op
+		if op.owner then
+			local owner = root(op.owner)
+			owner.ops[#owner.ops + 1] = op
+		end
+	end
+
+	local function add(op)
+		attempt(op)
+		if not op.done then
+			pending[#pending + 1] = op
+		end
+	end
+	solver.add = add
+
+	local function run_queue()
+		local first = 1
+		while queue[first] do
+			attempt(queue[first])
+			first = first + 1
+		end
+		queue = {}
+	end
+
+	local function make_table(one)
+		local shape = shape_of(one)
+		if not shape.kind and not shape.is_table then
+			shape.is_table = true
+			local waiting = shape.waiting
+			shape.waiting = {}
+			wake(waiting)
+			append(shape.waiting, waiting)
+		end
+	end
+
+	-- What a OneOf has under a key, if all its cases have the same.
+	local function part_of(name, key)
+		if name.kind == "Named" then
+			return context.part(name, key)
+		end
+		local first, how
+		for _, case in ipairs(name.cases) do
+			local found, found_how = context.part(case, key)
+			if not found or found_how == "method" then
+				return nil
+			end
+			first, how = first or found, how or found_how
+		end
+		return first, how
+	end
+
+	-- What an error is the reason for. Not beyond what is written: that is shared with code that has no error.
+	local function silence(list)
+		for _, one in ipairs(list) do
+			each_part(one, function(part)
+				local shape = shape_of(part)
+				if not shape.is_written and not part.is_constant then
+					part.silent = true
+					shape.silent = shape.silent or shape.kind == nil or shape.kind == "Function" and not shape.bodies
+				end
+			end)
+		end
+	end
+	solver.silence = silence
+
+	local function is_silent(one)
+		return one.silent or shape_of(one).silent
+	end
+
+	-- Shared by reading and writing `owner.key`: finds its place when the owner is known. found(unknown, how)
+	local function at_key(owner, key, how, other, found)
+		owner = root(owner)
+		local shape = shape_of(owner)
+		if owner.name == FAILED or owner.is_nil or is_silent(owner) and not owner.name then
+			if owner.is_nil and not shape_of(other).kind then
+				-- This never runs, which is no error, so what else this goes to still has to get a type.
+				root(other).is_nil = true
+				local waiting = shape_of(other).waiting
+				shape_of(other).waiting = {}
+				wake(waiting)
+			else
+				silence({ other })
+			end
+			return true
+		elseif owner.name then
+			local part, part_how = part_of(owner.name, key)
+			if part_how == "later" then
+				return "later"
+			elseif part then
+				found(part, part_how)
+			else
+				silence({ other })
+			end
+			return true
+		elseif shape.kind == "Map" then
+			equal(shape.key, type(key) == "number" and solver.number() or solver.string())
+			found(shape.value, "value")
+			return true
+		elseif shape.kind and shape.kind ~= "Record" then
+			silence({ other })
+			return true
+		end
+		add_use(owner, key, how)
+		if how == "field" then
+			make_table(owner)
+		end
+		return false
+	end
+
+	function solver.read(owner, key, to)
+		add({ owner = owner, gives = { to }, run = function(op)
+			-- What is read is the part itself, not a place that it goes to.
+			return at_key(op.owner, key, "field", to, function(part)
+				equal(part, to)
+			end)
+		end })
+	end
+
+	function solver.write(owner, key, from)
+		add({ owner = owner, takes = { from }, key = key, run = function(op)
+			return at_key(op.owner, key, "field", from, function(part)
+				flow(from, part)
+			end)
+		end })
+	end
+
+	-- whole: a function; inner: the same, already given its first argument. Both are shapes, with all their parameters.
+	function solver.partial(whole, inner)
+		for index = 2, math.max(#whole.params, #inner.params + 1) do
+			equal(param(whole, index), param(inner, index - 1))
+			join_slots(whole.param_slots[index], inner.param_slots[index - 1])
+		end
+		-- The inner one gives what a call of the whole one does.
+		solver.count(inner, { returns = { { count = 0, func = whole } }, closed = true })
+		solver.spread(whole, function(index, one)
+			local now_whole, now_inner = root(whole), root(inner)
+			equal(one, result(now_inner, index))
+			join_slots(now_whole.result_slots[index], now_inner.result_slots[index])
+		end, function()
+			return root(inner).results
+		end)
+	end
+
+	-- `owner:key(...)`. callee: a function without the instance, whose shape the method gets. It has all its parameters
+	function solver.method(owner, key, callee, node)
+		add({ owner = owner, gives = { callee }, node = node, key = key, run = function(op)
+			if shape_of(op.owner).kind == "String" then
+				context.string_method(op, callee)
+				return true
+			end
+			return at_key(op.owner, key, "method", callee, function(part, how)
+				if how == "method" then
+					equal(callee, part)
+					return
+				end
+				local whole, inner = solver.as_function(part), shape_of(callee)
+				if whole then
+					whole.want = math.max(whole.want or 0, inner.want or 0)
+					flow(op.owner, param(whole, 1))
+					solver.partial(whole, inner)
+				end
+			end)
+		end })
+	end
+
+	-- What a test left of `from`. keep(case, one_of): whether that case is left
+	function solver.narrow(from, to, keep)
+		join_shapes(root(from).shape, root(to).shape)
+		from = root(from)
+		from.narrowed = from.narrowed or {}
+		from.narrowed[#from.narrowed + 1] = { to, keep }
+		add({ owner = from, gives = { to }, run = function(op)
+			local name = root(op.owner).name
+			if not name then
+				local kind = shape_of(op.owner).kind
+				return kind ~= nil and kind ~= "Record"
+			end
+			if not root(to).name then
+				set_name(to, solver.keep_cases(name, keep) or FAILED)
+			end
+			return true
+		end })
+	end
+
+	function solver.keep_cases(name, keep)
+		if name.kind ~= "OneOf" then
+			return name
+		end
+		local left = {}
+		for _, case in ipairs(name.cases) do
+			if keep(case, name) then
+				left[#left + 1] = case
+			end
+		end
+		return #left == #name.cases and name or #left == 1 and left[1] or #left > 1 and core.one_of(left) or nil
+	end
+
+	-- `#owner`: of a String, or of a table, which it makes a Map.
+	function solver.length(owner)
+		add({ owner = owner, chooses = true, run = function(op)
+			local shape = shape_of(op.owner)
+			if not shape.kind and shape.is_table then
+				shape = solver.as_map(op.owner)
+			end
+			if shape.kind == "Map" then
+				equal(shape.key, solver.number())
+			end
+			return shape.kind ~= nil
+		end })
+	end
+
+	-- An operator that is one for each of several types. Without anything that decides, it is a String.
+	function solver.choose(owner)
+		add({ owner = owner, chooses = true, run = function(op)
+			return shape_of(op.owner).kind ~= nil
+		end })
+	end
+
+	-- What `from and x` gives when `from` is false: only a Boolean or a type parameter can be.
+	function solver.falsy(from, to)
+		add({ owner = from, soft = true, to = to, run = function(op)
+			local kind = shape_of(op.owner).kind
+			if kind == "Boolean" or kind == "Parameter" then
+				flow(op.owner, to)
+			end
+			return kind ~= nil
+		end })
+	end
+
+	-- items: { key?, value, node, tag? }[], constant keys only. tag: the value, if it is a string literal
+	function solver.literal(one, items, node)
+		one = root(one)
+		one.literals = one.literals or {}
+		one.literals[#one.literals + 1] = items
+		make_table(one)
+		local takes = {}
+		for index, item in ipairs(items) do
+			takes[index] = item.value
+		end
+		add({ owner = one, takes = takes, literal = items, node = node, run = function(op)
+			local owner = root(op.owner)
+			local shape = shape_of(owner)
+			if owner.name then
+				if owner.name == FAILED then
+					silence(takes)
+					return true
+				end
+				for _, item in ipairs(items) do
+					local part, how = part_of(owner.name, item.key)
+					if part and how ~= "tag" then
+						flow(item.value, part)
+					end
+				end
+				return true
+			elseif shape.kind == "Map" then
+				for _, item in ipairs(items) do
+					equal(shape.key, type(item.key) == "number" and solver.number() or solver.string())
+					flow(item.value, shape.value)
+				end
+				return true
+			end
+			return shape.kind ~= nil and shape.kind ~= "Record"
+		end })
+	end
+
+	-- Numbers of results ------------------------------------------------------------------------------------------
+
+	function solver.set_count(shape, count)
+		shape = root(shape)
+		if not shape.nresults then
+			shape.nresults = count
+			local waiting = shape.waiting
+			shape.waiting = {}
+			wake(waiting)
+		end
+	end
+
+	-- The same for a number that is written.
+	function solver.write_count(shape, count)
+		solver.set_count(shape, count)
+		shape = root(shape)
+		shape.nresults, shape.is_written = count, true
+	end
+
+	-- The least number that the `return`s seen so far give, and whether it is final. count_of(shape) -> number or nil
+	local function count_returns(shape, count_of)
+		local count, final = 0, true
+		for _, body in ipairs(shape.bodies or {}) do
+			final = final and body.closed
+			for _, one in ipairs(body.returns) do
+				local tail = one.func and count_of(root(one.func))
+				final = final and (not one.func or tail ~= nil)
+				count = math.max(count, one.count + (tail or 0))
+			end
+		end
+		return count, final and shape.bodies ~= nil and #shape.bodies > 0
+	end
+
+	local function known_count(shape)
+		return shape.nresults
+	end
+
+	-- body: { returns = { count, func?, node }[], closed }, of a function in the program. waits: a type that is written
+	-- elsewhere can still say how many there are
+	function solver.count(shape, body, waits)
+		shape = root(shape)
+		shape.bodies = append(shape.bodies or {}, { body })
+		local function try()
+			local whole = root(shape)
+			local count, final = count_returns(whole, known_count)
+			if final then
+				solver.set_count(whole, count)
+			end
+			return whole.nresults ~= nil
+		end
+		if not waits and not try() then
+			for _, one in ipairs(body.returns) do
+				if one.func then
+					add({ func = one.func, gives = {}, run = function()
+						return try() or root(one.func).nresults ~= nil
+					end })
+				end
+			end
+		end
+	end
+
+	-- All results of a function, when their number is known: sink(index, unknown). targets(): what they go to
+	function solver.spread(func, sink, targets, node)
+		add({ func = func, targets = targets, node = node, run = function(op)
+			local shape = root(op.func)
+			for index = 1, shape.nresults or 0 do
+				sink(index, result(shape, index))
+			end
+			return shape.nresults ~= nil
+		end })
+	end
+
+	-- Type parameters ---------------------------------------------------------------------------------------------
+
+	function solver.mark()
+		return #pending
+	end
+
+	local NAMES = { "a", "b", "c", "d", "e", "f", "g", "h" }
+
+	-- Makes the free unknowns of these types type parameters. since: mark() before the group. Returns the Parameters.
+	function solver.generalize(list, since)
+		run_queue()
+		local params = {}
+		local function each_free(visit)
+			for _, one in ipairs(list) do
+				each_part(one, function(part)
+					local shape = shape_of(part)
+					if not shape.kind and shape.level > solver.level then
+						visit(shape)
+					end
+				end)
+			end
+		end
+		local again
+		repeat
+			again = false
+			for index = since + 1, #pending do
+				local op = pending[index]
+				if op.soft and not op.done then
+					local shape = shape_of(op.owner)
+					local free = not shape.kind and not shape.is_table and shape.level > solver.level
+					for _, other in ipairs(free and shape.waiting or {}) do
+						free = free and (other.done or other.soft)
+					end
+					if free then
+						op.done, again = true, true
+						flow(op.owner, op.to)
+					end
+				end
+			end
+			run_queue()
+		until not again
+		local blocked = {}
+		local function block(one)
+			each_part(one, function(part)
+				blocked[shape_of(part)] = true
+			end)
+		end
+		for index = since + 1, #pending do
+			local op = pending[index]
+			if not op.done then
+				if op.owner then
+					block(op.owner)
+				end
+				for _, one in ipairs(op.gives or {}) do
+					block(one)
+				end
+				for _, one in ipairs(op.takes or {}) do
+					block(one)
+				end
+				for _, one in ipairs(op.targets and op.targets() or {}) do
+					block(one)
+				end
+			end
+		end
+		each_free(function(shape)
+			if not shape.kind and not shape.is_table and not blocked[shape] then
+				local made = core.parameter(NAMES[#params + 1] or "t" .. #params + 1)
+				params[#params + 1] = made
+				shape.parameter = made
+				set_kind(shape, "Parameter")
+			end
+		end)
+		-- What isn't free belongs to what is around the group from now on.
+		for shape in pairs(blocked) do
+			shape.level = math.min(shape.level, solver.level)
+		end
+		for _, one in ipairs(list) do
+			solver.lower(one, solver.level)
+		end
+		run_queue()
+		return params
+	end
+
+	-- A copy of a type for new types in place of the type parameters. Returns it, and the unknowns that stand for them.
+	function solver.instance(one, params)
+		local given, copies = {}, {}
+		for _, made in ipairs(params) do
+			given[made] = new()
+		end
+		local copy
+		local count, depth, too_large = 0, 0, false
+		local function copy_shape(shape)
+			if copies[shape] or too_large then
+				return copies[shape] or shape
+			end
+			copies[shape] = shape
+			count = count + 1
+			too_large = count > LARGEST or depth > DEEPEST
+			local differs, parts = false, {}
+			for index, part in ipairs(parts_of(shape)) do
+				parts[index] = copy(part)
+				differs = differs or parts[index] ~= root(part)
+			end
+			if differs then
+				local made = new_shape(shape.kind)
+				if shape.kind == "Map" then
+					made.key, made.value = parts[1], parts[2]
+				else
+					made.params, made.results = { unpack(parts, 1, #shape.params) }, { unpack(parts, #shape.params + 1) }
+					made.param_slots, made.result_slots = append({}, shape.param_slots), append({}, shape.result_slots)
+					made.nparams, made.nresults, made.place = shape.nparams, shape.nresults, shape.place
+					if not shape.nresults then
+						-- The copy gets the number of results of the original.
+						add({ func = shape, copy = made, run = function(op)
+							local count = root(op.func).nresults
+							if count then
+								solver.set_count(made, count)
+							end
+							return count ~= nil
+						end })
+					end
+				end
+				copies[shape] = made
+			end
+			return copies[shape]
+		end
+		function copy(part)
+			part = root(part)
+			local shape = shape_of(part)
+			if shape.kind == "Parameter" then
+				return given[shape.parameter] or part
+			end
+			depth = depth + 1
+			local copied = copy_shape(shape)
+			depth = depth - 1
+			return copied ~= shape and new(nil, nil, copied) or part
+		end
+		local made = copy(one)
+		if too_large then
+			context.too_large(made)
+			made = new()
+			solver.give_up(made)
+		end
+		local list = {}
+		for index, param_made in ipairs(params) do
+			list[index] = given[param_made]
+		end
+		return made, list
+	end
+
+	-- The rule ----------------------------------------------------------------------------------------------------
+
+	local function part_fits(name, key, how)
+		if name.kind == "OneOf" then
+			for _, case in ipairs(name.cases) do
+				if not part_fits(case, key, how) then
+					return false
+				end
+			end
+			return true
+		end
+		local part, part_how = context.part(name, key)
+		if not part then
+			return false
+		elseif how == "method" then
+			local kind = shape_of(part).kind
+			return part_how == "method" or kind == nil or kind == "Function"
+		end
+		return part_how ~= "method"
+	end
+
+	local function literal_fits(name, items)
+		if name.kind ~= "Named" or not context.can_be_literal(name) then
+			return false
+		end
+		local has = {}
+		for _, item in ipairs(items) do
+			local part = name.parts[item.key]
+			if not part or part.how == "tag" and part.value ~= item.tag then
+				return false
+			end
+			has[item.key] = true
+		end
+		for _, key in ipairs(name.keys) do
+			local part = name.parts[key]
+			if not has[key] and (part.how ~= "field" or part.type.kind ~= "Optional") then
+				return false
+			end
+		end
+		return true
+	end
+
+	-- The names that are known where a value comes from, or where it goes to. on_the_way?: gets the uses of what has no
+	-- name yet
+	local function names_along(one, side, on_the_way)
+		local names, seen, waiting, failed = {}, { [one] = true }, { one }, false
+		while #waiting > 0 do
+			for _, other in ipairs(root(table.remove(waiting))[side]) do
+				other = root(other)
+				if not seen[other] then
+					seen[other] = true
+					if other.name == FAILED or is_silent(other) and not other.name then
+						failed = true
+					elseif other.name then
+						if not seen[other.name] then
+							seen[other.name] = true
+							names[#names + 1] = other.name
+						end
+					else
+						waiting[#waiting + 1] = other
+						for key, how in pairs(on_the_way and other.uses or {}) do
+							on_the_way[key] = on_the_way[key] or how
+						end
+					end
+				end
+			end
+		end
+		return names, failed
+	end
+
+	local converts = context.converts
+
+	local function uses_fit(name, step)
+		for key, how in pairs(step.uses) do
+			if not part_fits(name, key, how) then
+				return false
+			end
+		end
+		for _, wanted in ipairs(step.goes_to) do
+			if not converts(name, wanted) then
+				return false
+			end
+		end
+		return true
+	end
+
+	-- What decides about an unknown record: { one, comes_from, goes_to, uses, beside, narrowed, failed }
+	--   uses: also those of the places that it goes to: a type that converts to theirs has them too
+	--   beside: for a literal, the names of what else flows to the same places: that of x in `x or {}`
+	--   narrowed: { one, keep, goes_to, uses, narrowed }[]. failed: an error elsewhere may be why something isn't known
+	local function facts_of(one)
+		local comes_from, failed = names_along(one, "ins")
+		local uses = copy(one.uses or {})
+		local goes_to, failed_after = names_along(one, "outs", uses)
+		local facts = { one = one, comes_from = comes_from, goes_to = goes_to, uses = uses, failed = failed or failed_after,
+			beside = {} }
+		for _, to in ipairs(one.literals and one.outs or {}) do
+			to = root(to)
+			if not to.name then
+				append(facts.beside, (names_along(to, "ins")))
+			end
+		end
+		local function add_narrowed(step)
+			step.narrowed = {}
+			for index, item in ipairs(step.one.narrowed or {}) do
+				local left = root(item[1])
+				local left_uses = copy(left.uses or {})
+				step.narrowed[index] = { one = left, keep = item[2], goes_to = names_along(left, "outs", left_uses),
+					uses = left_uses, narrowed = {} }
+				if left ~= step.one then
+					add_narrowed(step.narrowed[index])
+				end
+			end
+		end
+		add_narrowed(facts)
+		return facts
+	end
+
+	-- step: facts, or one of the narrowed
+	local function step_fits(name, step)
+		if not uses_fit(name, step) then
+			return false
+		end
+		for _, item in ipairs(step.narrowed) do
+			local left = solver.keep_cases(name, item.keep)
+			if left and not step_fits(left, item) then
+				return false
+			end
+		end
+		return true
+	end
+
+	local function fits(name, facts)
+		for _, from in ipairs(facts.comes_from) do
+			if not converts(from, name) then
+				return false
+			end
+		end
+		for _, items in ipairs(facts.one.literals or {}) do
+			if not literal_fits(name, items) then
+				return false
+			end
+		end
+		return step_fits(name, facts)
+	end
+
+	local function says_anything(step)
+		if next(step.uses) or #step.goes_to > 0 or #(step.comes_from or {}) > 0 then
+			return true
+		end
+		for _, items in ipairs(step.one.literals or {}) do
+			if #items > 0 then
+				return true
+			end
+		end
+		for _, item in ipairs(step.narrowed) do
+			if says_anything(item) then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- The type that the rule gives, or nothing and the types that fit, more than one or none.
+	local function by_rule(facts)
+		local said, seen = {}, {}
+		local function say(name)
+			if not seen[name] then
+				seen[name] = true
+				if fits(name, facts) then
+					said[#said + 1] = name
+				end
+			end
+		end
+		for _, name in ipairs(facts.comes_from) do
+			say(name)
+		end
+		for _, names in ipairs({ facts.goes_to, facts.beside }) do
+			for _, name in ipairs(names) do
+				say(name)
+				for _, case in ipairs(facts.one.literals and name.kind == "OneOf" and name.cases or {}) do
+					say(case)
+				end
+			end
+		end
+		for _, name in ipairs(said) do
+			local least = true
+			for _, other in ipairs(said) do
+				least = least and converts(name, other)
+			end
+			if least then
+				return name
+			end
+		end
+		if #said > 0 then
+			return nil, said
+		end
+		local fitting = {}
+		-- After an error elsewhere, a name may be missing that would have been said. And if nothing at all is said, every
+		-- type fits, which is no reason for the only one there is.
+		for _, name in ipairs((facts.failed or not says_anything(facts)) and {} or context.in_scope()) do
+			if fits(name, facts) then
+				fitting[#fitting + 1] = name
+			end
+		end
+		if #fitting ~= 1 and #facts.comes_from + #facts.goes_to > 0 then
+			fitting = {}
+		end
+		return #fitting == 1 and fitting[1] or nil, fitting
+	end
+
+	-- The only name that was said, though it doesn't fit: with it, the translation can say where and why.
+	local function only_said(facts)
+		local names = #facts.comes_from > 0 and facts.comes_from or #facts.goes_to > 0 and facts.goes_to or facts.beside
+		return #names == 1 and names[1] or nil
+	end
+
+	-- What waits for what -----------------------------------------------------------------------------------------
+
+	-- The undecided thing that an unknown belongs to: itself, if it is a record; its shape, if that may still be a Map.
+	local function undecided(one)
+		one = root(one)
+		local shape = shape_of(one)
+		if one.name or one.is_nil then
+			return nil
+		elseif shape.kind == "Record" then
+			return one
+		elseif shape.kind == nil then
+			return (shape.is_table or shape.has_uses) and shape or nil
+		elseif shape.kind == "Function" and not shape.nresults then
+			return shape
+		end
+		return nil
+	end
+
+	-- The records about which nothing is said but where they go: nothing else goes into them. They wait for that place,
+	-- and it doesn't for them. waits: without what is waited for because it goes somewhere
+	local function find_blank(records, waits)
+		local blank, left, ready = {}, {}, {}
+		for _, one in ipairs(records) do
+			if #one.outs > 0 and not (one.uses or one.literals or one.narrowed or next(waits[one])) then
+				left[one] = 0
+				for _, from in ipairs(one.ins) do
+					left[one] = left[one] + (root(from) ~= one and 1 or 0)
+				end
+				ready[#ready + 1] = left[one] == 0 and one or nil
+			end
+		end
+		while #ready > 0 do
+			local one = table.remove(ready)
+			blank[one] = true
+			for _, to in ipairs(one.outs) do
+				to = root(to)
+				if to ~= one and left[to] then
+					left[to] = left[to] - 1
+					ready[#ready + 1] = left[to] == 0 and to or nil
+				end
+			end
+		end
+		return blank
+	end
+
+	local function find_waits()
+		local list, waits = {}, {}
+		local function vertex(found)
+			if found and not waits[found] then
+				waits[found] = {}
+				list[#list + 1] = found
+			end
+			return found
+		end
+		local function wait(one, owner)
+			owner = vertex(owner)
+			if owner then
+				each_part(one, function(part)
+					local found = vertex(undecided(part))
+					if found and found ~= owner then
+						waits[found][owner] = true
+					end
+				end)
+			end
+		end
+		-- records: those that aren't decided. flows: { [record] = what goes into it, or beside it if it is a literal }
+		local kept, records, flows = {}, {}, {}
+		for _, one in ipairs(places) do
+			if not one.same and not one.name then
+				local shape = shape_of(one)
+				if shape.kind == nil or shape.kind == "Record" or shape.kind == "Function" and not shape.nresults then
+					kept[#kept + 1] = one
+					local found = vertex(undecided(one))
+					if found == one then
+						records[#records + 1], flows[one] = one, {}
+						for _, from in ipairs(one.ins) do
+							flows[one][#flows[one] + 1] = vertex(undecided(from))
+						end
+						for _, to in ipairs(one.literals and one.outs or {}) do
+							to = root(to)
+							for _, from in ipairs(to.name and {} or to.ins) do
+								flows[one][#flows[one] + 1] = root(from) ~= to and vertex(undecided(from)) or nil
+							end
+						end
+					end
+				end
+			end
+		end
+		places = kept
+		kept = {}
+		for _, op in ipairs(pending) do
+			if not op.done then
+				kept[#kept + 1] = op
+				local owner = op.owner and undecided(op.owner)
+					or op.func and not root(op.func).nresults and root(op.func) or nil
+				if owner then
+					for _, one in ipairs(op.gives or {}) do
+						wait(one, owner)
+					end
+					for _, one in ipairs(op.takes or {}) do
+						wait(one, owner)
+					end
+					for _, one in ipairs(op.targets and op.targets() or {}) do
+						wait(one, owner)
+					end
+					if op.copy and not root(op.copy).nresults and root(op.copy) ~= owner then
+						waits[vertex(root(op.copy))][vertex(owner)] = true
+					end
+					for _, field in ipairs(op.key and op.takes and context.class_fields(op.key) or {}) do
+						wait(field, owner)
+					end
+				end
+			end
+		end
+		pending = kept
+		for index = 1, #list do
+			local shape = list[index]
+			for _, body in ipairs(shape.bodies or {}) do
+				for _, one in ipairs(body.returns) do
+					local other = one.func and root(one.func)
+					if other and not other.nresults and other ~= shape then
+						waits[shape][vertex(other)] = true
+					end
+				end
+			end
+		end
+		local blank = find_blank(records, waits)
+		for _, one in ipairs(records) do
+			for _, other in ipairs(flows[one]) do
+				if other ~= one and not blank[other] then
+					waits[one][other] = true
+				end
+			end
+			for _, to in ipairs(blank[one] and one.outs or {}) do
+				local other = undecided(to)
+				if other and other ~= one then
+					waits[one][vertex(other)] = true
+				end
+			end
+		end
+		return list, waits
+	end
+
+	-- The groups in which each leads to each other: Tarjan's algorithm, without recursion, as chains can be long.
+	-- waits: { [item] = { [item] = true } }. Returns also { [item] = its group }
+	local function components(list, waits)
+		local number, low, on_stack, stack, count, groups = {}, {}, {}, {}, 0, {}
+		local group_of = {}
+		for _, first in ipairs(list) do
+			if not number[first] then
+				local path = { { first } }
+				count = count + 1
+				number[first], low[first], stack[#stack + 1], on_stack[first] = count, count, first, true
+				while #path > 0 do
+					local step = path[#path]
+					local one = step[1]
+					local other = next(waits[one], step[2])
+					step[2] = other
+					if other == nil then
+						path[#path] = nil
+						if low[one] == number[one] then
+							local group = {}
+							repeat
+								local member = table.remove(stack)
+								on_stack[member], group_of[member] = nil, group
+								group[#group + 1] = member
+							until member == one
+							groups[#groups + 1] = group
+						end
+						if #path > 0 then
+							local before = path[#path][1]
+							low[before] = math.min(low[before], low[one])
+						end
+					elseif not number[other] then
+						count = count + 1
+						number[other], low[other], stack[#stack + 1], on_stack[other] = count, count, other, true
+						path[#path + 1] = { other }
+					elseif on_stack[other] then
+						low[one] = math.min(low[one], number[other])
+					end
+				end
+			end
+		end
+		return groups, group_of
+	end
+
+	-- The groups that wait for each other and for nothing else.
+	local function find_groups(list, waits)
+		local groups, group_of = components(list, waits)
+		local result_groups, leaves = {}, {}
+		for _, one in ipairs(list) do
+			for other in pairs(waits[one]) do
+				leaves[group_of[one]] = leaves[group_of[one]] or group_of[other] ~= group_of[one]
+			end
+		end
+		for _, group in ipairs(groups) do
+			if not leaves[group] then
+				result_groups[#result_groups + 1] = group
+			end
+		end
+		return result_groups
+	end
+
+	-- The numbers of results in a group that has no records.
+	local function decide_counts(group)
+		local counts, largest = {}, 0
+		for _, shape in ipairs(group) do
+			counts[shape] = 0
+			for _, body in ipairs(shape.bodies or {}) do
+				for _, one in ipairs(body.returns) do
+					largest = largest + one.count
+				end
+			end
+		end
+		local function count_of(shape)
+			return shape.nresults or counts[shape] or shape.want or 0
+		end
+		local changed, endless
+		repeat
+			changed = false
+			for _, shape in ipairs(group) do
+				local count = shape.bodies and #shape.bodies > 0 and count_returns(shape, count_of) or shape.want or 0
+				count = shape.silent and math.max(count, 1) or count
+				if count > counts[shape] and not endless then
+					counts[shape], changed = count, true
+					if count > largest + (shape.want or 0) + 250 then
+						endless = shape
+					end
+				end
+			end
+		until not changed or endless
+		for _, shape in ipairs(group) do
+			if endless then
+				local place
+				for _, body in ipairs(shape.bodies or {}) do
+					for _, one in ipairs(body.returns) do
+						place = place or one.count > 0 and one.func and one.node
+					end
+				end
+				if place then
+					context.report(place, "this function would have to give more results than it gives itself")
+				end
+				counts[shape], shape.endless = shape.want or 0, true
+			elseif not shape.bodies or #shape.bodies == 0 then
+				for _, op in ipairs(shape.silent and {} or shape.waiting) do
+					if not op.done and op.targets then
+						context.report(op.node, "nothing says how many values this function gives: put the call in parentheses "
+							.. "for one, or write the type of the function")
+						break
+					end
+				end
+			end
+		end
+		return function()
+			for _, shape in ipairs(group) do
+				solver.set_count(shape, counts[shape])
+			end
+		end
+	end
+
+	local function position(one)
+		return (one.place or one.near or { from = math.huge }).from
+	end
+
+	-- Records that go to each other in a circle are of one type: each converts to each. Returns whether there are any.
+	local function join_circles(records)
+		local edges = {}
+		for _, one in ipairs(records) do
+			edges[one] = {}
+		end
+		for _, one in ipairs(records) do
+			for _, from in ipairs(one.ins) do
+				from = root(from)
+				if from ~= one and edges[from] then
+					edges[one][from] = true
+				end
+			end
+		end
+		local found = false
+		for _, circle in ipairs(components(records, edges)) do
+			for index = 2, #circle do
+				equal(circle[1], circle[index])
+				found = true
+			end
+		end
+		return found
+	end
+
+	local function decide(group)
+		local records, shapes, functions = {}, {}, {}
+		for _, one in ipairs(group) do
+			local list = one.ins and records or one.kind == "Function" and functions or shapes
+			list[#list + 1] = one
+		end
+		if #shapes > 0 then
+			-- Nothing makes them Maps, so they are records. Which ones comes next: then each of them waits by itself.
+			return function()
+				for _, shape in ipairs(shapes) do
+					if not root(shape).kind then
+						set_kind(root(shape), "Record")
+					end
+				end
+			end
+		elseif #records == 0 then
+			return decide_counts(functions)
+		elseif join_circles(records) then
+			return function() end
+		end
+		local chosen = {}
+		for _, one in ipairs(records) do
+			for _, from in ipairs(one.ins) do
+				if root(from).name and root(from).name ~= FAILED then
+					chosen[#chosen + 1] = one
+					break
+				end
+			end
+		end
+		chosen = #chosen > 0 and chosen or records
+		local names, wrong = {}, nil
+		for index, one in ipairs(chosen) do
+			local facts = facts_of(one)
+			local name, fitting = by_rule(facts)
+			name = name or #fitting == 0 and not facts.failed and only_said(facts) or nil
+			names[index] = name or FAILED
+
+			if not name then
+				if is_silent(one) or facts.failed then
+					wrong = wrong or { silent = true }
+					wrong.silent = true
+				else
+					-- The one that most is known about, and the first of those.
+					local known = says_anything(facts)
+					if not wrong or not wrong.silent and (known and not wrong.known
+						or known == wrong.known and position(one) < position(wrong.one)) then
+						wrong = { one = one, fitting = fitting, facts = facts, known = known }
+					end
+				end
+			end
+		end
+		if wrong and not wrong.silent then
+			context.undecided(wrong.one, wrong.fitting, wrong.facts)
+		end
+		return function()
+			for index, one in ipairs(chosen) do
+				if not root(one).name then
+					set_name(one, names[index])
+				end
+			end
+		end
+	end
+
+	-- Whether these are functions that nothing is known about but their calls. What a call wants says less than any
+	-- function that may still go there, so they come last.
+	local function is_only_called(group)
+		for _, one in ipairs(group) do
+			if one.kind ~= "Function" or one.bodies and #one.bodies > 0 then
+				return false
+			end
+		end
+		return true
+	end
+
+	-- Decides all that is undecided. Returns how many rounds it took.
+	function solver.solve()
+		local rounds, waiting = 0, later
+		later, solver.place = {}, nil
+		wake(waiting)
+		while true do
+			run_queue()
+			local list, waits = find_waits()
+			if #list == 0 then
+				break
+			end
+			rounds = rounds + 1
+			local ready, groups, last = {}, {}, {}
+			for _, group in ipairs(find_groups(list, waits)) do
+				local chosen = is_only_called(group) and last or groups
+				chosen[#chosen + 1] = group
+			end
+			for index, group in ipairs(#groups > 0 and groups or last) do
+				ready[index] = decide(group)
+			end
+			for _, apply in ipairs(ready) do
+				apply()
+			end
+		end
+		return rounds
+	end
+
+	-- Ends a file, whose types can't change any more. Any type will do for what is still open, if it has the operators
+	-- that are used.
+	function solver.finish()
+		for _, op in ipairs(pending) do
+			if op.chooses and not op.done and not shape_of(op.owner).kind and not is_silent(root(op.owner)) then
+				shape_of(op.owner).is_any = true
+				set_kind(shape_of(op.owner), "String")
+			end
+		end
+		local rounds = solver.solve()
+		for _, shape in ipairs(functions) do
+			shape = root(shape)
+			shape.nparams, shape.nresults = shape.nparams or #shape.params, shape.nresults or shape.want or 0
+		end
+		pending, places, functions = {}, {}, {}
+		return rounds
+	end
+
+	-- The result --------------------------------------------------------------------------------------------------
+
+	local function show_optional(found, slot)
+		if found.kind == "Unknown" or found.kind == "Optional" then
+			return found
+		end
+		return root(slot).optional and core.optional(found) or found
+	end
+
+	local type_of, size_of
+	local type_depth = 0
+	local sizes = setmetatable({}, { __mode = "k" })
+
+	local function function_type(shape)
+		local params, results = {}, {}
+		for index = 1, shape.nparams or #shape.params do
+			param(shape, index)
+			params[index] = show_optional(type_of(shape.params[index]), shape.param_slots[index])
+		end
+		for index = 1, shape.nresults or shape.want or 0 do
+			result(shape, index)
+			results[index] = show_optional(type_of(shape.results[index]), shape.result_slots[index])
+		end
+		local made = core.func(params, results)
+		made.slots = { params = shape.param_slots, results = shape.result_slots, endless = shape.endless }
+		return made
+	end
+
+	-- How many constructors a type is written with, as far as this module made it.
+	function size_of(found)
+		return sizes[found] or found.kind == "Optional" and size_of(found.of) + 1 or 1
+	end
+
+	-- The type of core.lua that an unknown is. `context.failed` after an error, and nested in another type, that too.
+	-- Any type will do for what nothing is known about.
+	function type_of(one)
+		one = root(one)
+		if one.name then
+			return one.name
+		end
+		local shape = shape_of(one)
+		local kind = shape.kind
+		if kind == "Number" then
+			return core.number
+		elseif kind == "String" then
+			return shape.is_any and solver.any_text or core.string
+		elseif kind == "Boolean" then
+			return core.boolean
+		elseif kind == "Parameter" then
+			return shape.parameter
+		elseif kind == "Record" or kind == "Failed" or shape.silent or shape.is_table then
+			return FAILED
+		elseif kind == nil then
+			return solver.any
+		elseif shape.visiting then
+			if not shape.is_circular then
+				shape.is_circular = true
+				context.report(one.place or shape.place, "this type would have to contain itself")
+			end
+			return FAILED
+		elseif shape.type and shape.version == solver.version then
+			return shape.type
+		end
+		if type_depth > DEEPEST then
+			context.too_large(one)
+			return FAILED
+		end
+		shape.visiting = true
+		type_depth = type_depth + 1
+		local made
+		if kind == "Map" then
+			local key, value = type_of(shape.key), type_of(shape.value)
+			made = key ~= FAILED and value ~= FAILED and core.map(key, value) or FAILED
+		else
+			made = function_type(shape)
+			for _, list in ipairs({ made.params, made.results }) do
+				for _, inner in ipairs(list) do
+					made = inner == FAILED and FAILED or made
+				end
+			end
+		end
+		if made ~= FAILED then
+			local total = 1
+			for _, list in ipairs(kind == "Map" and { { made.key, made.value } } or { made.params, made.results }) do
+				for _, inner in ipairs(list) do
+					total = total + size_of(inner)
+				end
+			end
+			sizes[made] = total
+			if total > LARGEST then
+				context.too_large(one)
+				made = FAILED
+			end
+		end
+		type_depth = type_depth - 1
+		shape.visiting = nil
+		shape.type, shape.version = made, solver.version
+		return made
+	end
+	solver.type_of = type_of
+
+	-- The type of a function by its parts, some of which may be `context.failed`.
+	function solver.signature(one)
+		local shape = shape_of(one)
+		return shape.kind == "Function" and function_type(shape) or nil
+	end
+
+	-- Says that something may be missing where this slot is, unless only_ask. Returns whether it can be, and whether that
+	-- is new.
+	function solver.raise(slot, only_ask)
+		slot = root(slot)
+		if slot.fixed or slot.file ~= context.file() then
+			return false
+		elseif not slot.optional and not only_ask then
+			slot.optional = true
+			solver.version = solver.version + 1
+			return true, true
+		end
+		return true
+	end
+
+	-- Whether nothing at all is known about an unknown.
+	function solver.is_open(one)
+		local shape = shape_of(one)
+		return shape.kind == nil and not shape.silent
+	end
+
+	-- What other files can use of a file that is done: for them it is as if it were written.
+	function solver.export(one)
+		local shape = shape_of(one)
+		if shape.kind then
+			shape.is_written, shape.is_exported = true, true
+		end
+	end
+
+	-- What has no type after an error. Where it goes says nothing about it, nor does an importer.
+	function solver.close(one)
+		solver.silence({ one })
+		set_kind(shape_of(one), "Failed")
+	end
+
+	-- After an error: it gets no type, and what depends on it isn't reported.
+	function solver.give_up(one)
+		one = root(one)
+		one.name, one.silent, shape_of(one).silent = one.name or FAILED, true, true
+	end
+	solver.each_part = each_part
+
+	return solver
+end

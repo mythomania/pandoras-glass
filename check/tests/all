@@ -1,16 +1,45 @@
 #!/bin/sh
-# Runs all tests. SEED and COUNT choose the random sources and how many; the corpus is the repository's Lua files.
-# PROGRAMS: how many random programs the type checker gets. tests/mistakes_test.lua isn't here: it tests the tests, which
-# is only needed after a change to the translation or to those programs.
+# Runs all tests, those that don't depend on each other at the same time, and prints what each printed once it is done.
+# SEED and COUNT choose the random sources and how many; the corpus is the repository's Lua files. PROGRAMS: how many
+# random programs the type checker gets. tests/mistakes_test.lua isn't here: it tests the tests, which is only needed
+# after a change to the type checker or to its random programs.
 set -eu
 check=$(cd "$(dirname "$0")/.." && pwd)
 root=$(cd "$check/.." && pwd)
-"$check/run" tests/syntax_test.lua
-"$check/run" tests/names_test.lua "$root"
-"$check/run" tests/generated_test.lua "${SEED:-1}" "${COUNT:-20000}"
-"$check/run" tests/types_test.lua
-"$check/run" tests/run_test.lua "${SEED:-1}" "${PROGRAMS:-400}"
-"$check/run" tests/fault_test.lua "${SEED:-1}" "$((${PROGRAMS:-400} / 4))"
-git -C "$root" ls-files -z '*.lua' | sed -z "s|^|$root/|" |
-	xargs -0 -x "$check/run" tests/corpus_test.lua "${SEED:-1}" "${COUNT:-20000}"
-"$check/all"
+seed=${SEED:-1}
+count=${COUNT:-20000}
+programs=${PROGRAMS:-400}
+
+# split <test> <programs>: a line for each of ten parts of a test that takes a seed and a number of programs
+split() {
+	for part in 0 1 2 3 4 5 6 7 8 9; do
+		echo "$1 $((seed + part * ($2 / 10))) $(($2 / 10))"
+	done
+}
+
+{
+	echo "corpus"
+	split tests/removal_test.lua "$programs"
+	split tests/order_test.lua "$programs"
+	split tests/run_test.lua "$programs"
+	split tests/fault_test.lua "$((programs / 4))"
+	split tests/rule_test.lua "$((programs * 10))"
+	echo "tests/syntax_test.lua"
+	echo "tests/names_test.lua $root"
+	echo "tests/generated_test.lua $seed $count"
+	echo "tests/types_test.lua"
+	echo "tests/hostile_test.lua"
+	echo "all"
+} | check=$check root=$root seed=$seed count=$count xargs -P "$(nproc)" -I{} sh -c '
+	set -- {}
+	if [ "$1" = corpus ]; then
+		printed=$(git -C "$root" ls-files -z "*.lua" | sed -z "s|^|$root/|" |
+			xargs -0 -x "$check/run" tests/corpus_test.lua "$seed" "$count" 2>&1)
+	elif [ "$1" = all ]; then
+		printed=$("$check/all" 2>&1)
+	else
+		printed=$("$check/run" "$@" 2>&1)
+	fi
+	result=$?
+	printf "%s\n" "$printed"
+	exit "$result"'

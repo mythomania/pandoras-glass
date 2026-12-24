@@ -1,7 +1,6 @@
 -- types_test.lua: the programs of type_cases.lua, each with its outcome; what passes also runs in both ways.
 local outside = ...
 local both = require("tests.both")(outside)
-local generics = require("tests.generics")
 
 local failures, cases = 0, require("tests.type_cases")
 for _, case in ipairs(cases) do
@@ -9,7 +8,7 @@ for _, case in ipairs(cases) do
 	for file, source in pairs(case[4] or {}) do
 		sources[file] = source
 	end
-	local outcome = both(sources, generics)
+	local outcome = both(sources)
 	local found = outcome.difference and "disagreement: " .. outcome.difference
 		or outcome.failed and "fails: " .. outcome.failed or outcome.passed and "passes"
 	local good

@@ -255,6 +255,13 @@ local function interpret(program, steps)
 		assert = function(args)
 			local value = args[1]
 			if value == NONE or value.some == false then
+				return nil, "assertion failed!"
+			end
+			return { value.some }
+		end,
+		["assert/2"] = function(args)
+			local value = args[1]
+			if value == NONE or value.some == false then
 				return nil, args[2] == NONE and "assertion failed!" or args[2].some
 			end
 			return { value.some, args[2] }
@@ -268,6 +275,9 @@ local function interpret(program, steps)
 		end,
 		tostring = function(args)
 			local value = to_lua(args[1])
+			if type(value) == "table" and (value.func or value.library) then
+				return { (tostring(value):gsub("^table", "function")) }
+			end
 			return { tostring(value) }
 		end,
 		type = function(args)

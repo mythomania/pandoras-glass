@@ -481,4 +481,31 @@ local function locals(file)
 	end
 end
 
-return { analyze = locals, strip = strip, constant_key = constant_key }
+-- Whether `return` only comes at the end of a file, so that its definitions can be used by who requires it.
+local function returns_at_end(chunk)
+	local count = 0
+	local function walk(node)
+		if node.type == "Return" then
+			count = count + 1
+		elseif node.type ~= "Function" then
+			for _, field in ipairs(children[node.type]) do
+				local inner = node[field]
+				if inner and inner.type then
+					walk(inner)
+				else
+					for _, item in ipairs(inner or {}) do
+						walk(item)
+					end
+				end
+			end
+		end
+	end
+	walk(chunk)
+	local last = #chunk.body
+	while last > 0 and chunk.body[last].type == "Annotation" do
+		last = last - 1
+	end
+	return count == 0 or count == 1 and chunk.body[last].type == "Return"
+end
+
+return { analyze = locals, strip = strip, constant_key = constant_key, returns_at_end = returns_at_end }

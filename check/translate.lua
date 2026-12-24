@@ -1,9 +1,11 @@
 -- The translation of checked files into the core: section 3 of docs/types.md. What it makes is a program of core.lua,
 -- which core.check then checks without any help from here.
 --
--- translate(files, main, find?) -> program, errors. The program only counts if there are no errors.
+-- translate(files, mains, find?) -> program, errors. The program only counts if there are no errors. Besides what
+-- core.lua wants, it has `types`, for tests: for each path, { [node] = type } of each Function, Table, and local.
 --   files: { [path] = { chunk, declarations, requires } }, the results of syntax.lua and names.lua
---   main: the path of the file that is run. The files it requires are run where `require` is first called.
+--   mains: the paths of the files that are run, one after the other if there are several. Each of several returns at its
+--     end if at all. The files they require are run where `require` is first called.
 --   find: see unwritten.lua
 --   errors: { file = path, from, to, message }[]
 --
@@ -11,14 +13,21 @@
 -- local that a loop assigns (`known`) can only grow, and the pass in which nothing grows is the one that counts.
 local annotations = require("annotations")
 local core = require("core")
+local find_names = require("find")
+local library = require("library")
 local locals = require("locals")
 local unwritten = require("unwritten")
 
 local strip, constant_key = locals.strip, locals.constant_key
 local same, optional, func_type, show = core.same, core.optional, core.func, core.show
 local NUMBER, STRING, BOOLEAN = core.number, core.string, core.boolean
+-- The type for what nothing is known about, where any will do.
+local ANY = { kind = "Boolean", is_any = true }
 local TRUE, FALSE = { constant = true }, { constant = false }
 local PASSES = 60
+-- The same if the kind of everything is found first. Then only a chain of variables is why it takes many, as each pass
+-- can carry a `nil` one further.
+local PASSES_WITH_SHAPES = 2000
 
 -- The type of what is known to be `nil` and nothing else: any Optional will do for it.
 local NOTHING = core.named("nil")
@@ -30,23 +39,8 @@ local function is_nil(found)
 	return found.kind == "Optional" and found.of == NOTHING
 end
 
-local LIBRARIES = { string = true, table = true, math = true, bit = true, coroutine = true }
-local CONSTANTS = { ["math.huge"] = math.huge, ["math.pi"] = math.pi, _VERSION = _VERSION }
-local INSTEAD = {
-	pcall = "attempt(f)", xpcall = "attempt(f)", select = "a list", unpack = "a list", rawget = "m[k]",
-	rawset = "m[k] = v", rawequal = "==", getmetatable = "weak_map(), or nothing", ["table.foreach"] = "for",
-	["table.foreachi"] = "for", ["table.getn"] = "#", ["table.maxn"] = "#", coroutine = "a callback",
-}
-for _, name in ipairs({ "create", "isyieldable", "resume", "running", "status", "wrap", "yield" }) do
-	INSTEAD["coroutine." .. name] = "a callback"
-end
--- The constant that a library function is, by its number of arguments, when that decides.
-local FORMS = {
-	["math.log"] = { [2] = "math.log/2" }, ["bit.tohex"] = { [2] = "bit.tohex/2" }, ["string.byte"] = { [3] = "string.byte/3" },
-	["table.insert"] = { [3] = "table.insert/3" }, ["table.sort"] = { [2] = "table.sort/2" },
-}
--- Those that tell a missing argument from `nil`, by the number of the first argument that has to be there.
-local COUNTS_ARGUMENTS = { tostring = 1, type = 1, ["string.format"] = 2 }
+local LIBRARIES, CONSTANTS, INSTEAD = library.tables, library.constants, library.instead
+local FORMS, COUNTS_ARGUMENTS = library.forms, library.counts_arguments
 
 local function copy(map)
 	local result = {}
@@ -54,6 +48,10 @@ local function copy(map)
 		result[key] = value
 	end
 	return result
+end
+
+local function counted(count, word)
+	return count .. " " .. word .. (count == 1 and "" or "s")
 end
 
 -- A type with its article, for messages.
@@ -70,26 +68,28 @@ local function is_call(node)
 end
 
 
-local function translate(files, main, find)
-	local ask_for = unwritten(find)
+local function translate(files, mains, find)
+	local ask_for, raise
 	local errors, lasting_errors = {}, {}
 	-- What is being translated:
 	--   file; env: { [declaration] = binding } of the locals; here: where the next term goes, { term, field, level,
 	--   dead, ended }. level: 0 where the code certainly runs, once
-	--   dead: the types say that this never runs, or nothing gets here. It is checked like all code, but its terms go
-	--   nowhere, and nothing is learned from what leaves it. ended: the path ended before, so nothing leaves it
+	--   dead: a number if the types say that this never runs, or nothing gets here. It is checked like all code, but its
+	--   terms go nowhere, and nothing is learned from what leaves it. Within such code, a larger number is what never
+	--   runs even if that does. ended: the path ended before, so nothing leaves it
+	--   is_shared: something else uses the same env, so that it can't be changed
 	--   frame: { func, results?, simple?, export? }, the function; loops: { leave, continue }[]; chain: the label of `?.`
 	-- A binding is { atom, type, origin } for a `let`; { ref, type, func, fixed } for a `ref`; or { thing }, another
 	-- name. origin: the same as long as only tests have changed what is known of the local.
 	local now
-	local parents, known, changed, last_grown
+	local parents, known, changed, raised, last_grown
 
 	local function report(node, message)
 		errors[#errors + 1] = { file = now.file.path, from = node.from, to = node.to, message = message }
 	end
 
-	local function ask(role, node, message)
-		return ask_for(role, node, now.file, message, report)
+	local function ask(role, node, message, key)
+		return ask_for(role, node, now.file, message, report, key)
 	end
 
 	-----------------------------------------------------------------------------------------------------------------
@@ -148,9 +148,12 @@ local function translate(files, main, find)
 	end
 
 	-- The least type that both fit, if one of them already does apart from Optional. narrowed: both are what tests left
-	-- of the same value, so the cases of both are possible.
+	-- of the same value, so the cases of both are possible. Something without a type and `nil` have none together: the
+	-- Optional isn't known.
 	local function join(a, b, narrowed)
-		if a == UNKNOWN or b ~= UNKNOWN and fits(a, b) then
+		if a == UNKNOWN and is_nil(b) or b == UNKNOWN and is_nil(a) then
+			return UNKNOWN
+		elseif a == UNKNOWN or b ~= UNKNOWN and fits(a, b) then
 			return b
 		elseif b == UNKNOWN or fits(b, a) then
 			return a
@@ -189,14 +192,73 @@ local function translate(files, main, find)
 		return found == UNKNOWN
 	end
 
+	-- Says that `nil` may be at a parameter or result whose type isn't written. Returns whether that is possible; then
+	-- it is so from the next pass on. Code that never runs says nothing, and may do it.
+	local function make_optional(slot)
+		if not raise or not slot then
+			return false
+		end
+		local possible, is_new = raise(slot, now.here.dead)
+		raised = raised or is_new
+		return possible and (raised or now.here.dead)
+	end
+
+	-- Two types that would be equal if some parameters and results of functions were Optional, which nothing says yet.
+	-- Returns whether they will be.
+	local function settle(a, b)
+		a, b = strip_optional(a), strip_optional(b)
+		if a.kind ~= b.kind then
+			return false
+		elseif a.kind == "Map" then
+			return settle(a.key, b.key) or settle(a.value, b.value)
+		elseif a.kind ~= "Function" or #a.params ~= #b.params or #a.results ~= #b.results then
+			return false
+		end
+		local settled = false
+		for _, field in ipairs({ "params", "results" }) do
+			for index, one in ipairs(a[field]) do
+				local other = b[field][index]
+				if one.kind ~= "Optional" and other.kind == "Optional" then
+					settled = make_optional(a.slots and a.slots[field][index]) or settled
+				elseif one.kind == "Optional" and other.kind ~= "Optional" then
+					settled = make_optional(b.slots and b.slots[field][index]) or settled
+				end
+				settled = settle(one, other) or settled
+			end
+		end
+		return settled
+	end
+
+	-- The type that section 5 finds for two that don't fit each other.
+	local function common(a, b, role, node, key)
+		if settle(a, b) then
+			return UNKNOWN
+		end
+		local answer = ask(role, node, nil, key)
+		if not answer or answer == UNKNOWN then
+			return answer
+		end
+		answer = (a.kind == "Optional" or b.kind == "Optional") and answer.kind ~= "Optional" and optional(answer) or answer
+		return fits(a, answer) and fits(b, answer) and answer or nil
+	end
+
 	-- Adds a type to what is known of `key` of `owner`. Returns the type for all so far, or nothing if there is none.
 	local function learn(owner, key, found, node)
 		local own = known[owner] or {}
 		known[owner] = own
 		found = has_unknown(found) and UNKNOWN or found
-		local all = own[key] and join(own[key], found) or not own[key] and found
+		local all = own[key] and (join(own[key], found) or common(own[key], found, "kept", owner, key))
+			or not own[key] and found
 		if not all then
 			return nil
+		elseif own.failed and own.failed[key] then
+			return UNKNOWN
+		elseif all == UNKNOWN and own[key] and own[key] ~= UNKNOWN and not is_nil(own[key]) then
+			-- No type fits all. That stays so, as every pass has to learn something new.
+			own.failed = own.failed or {}
+			own.failed[key], own[key], changed = true, UNKNOWN, true
+			last_grown = { file = now.file, node = node }
+			return UNKNOWN
 		elseif not own[key] or own[key] ~= all and not (own[key].kind == all.kind and same(own[key], all)) then
 			own[key], changed, last_grown = all, true, { file = now.file, node = node }
 		end
@@ -205,6 +267,15 @@ local function translate(files, main, find)
 
 	-----------------------------------------------------------------------------------------------------------------
 	-- Terms
+
+	local function next_dead(dead)
+		return (dead or 0) + 1
+	end
+
+	-- Whether this never runs, even if what is there with `dead` does.
+	local function is_dead_within(here, dead)
+		return (here.dead or 0) > (dead or 0)
+	end
 
 	local function emit(term)
 		local here = now.here
@@ -217,7 +288,7 @@ local function translate(files, main, find)
 		if term then
 			here.term[here.field] = term
 		end
-		now.here = { term = {}, field = "body", level = here.level, dead = true, ended = true }
+		now.here = { term = {}, field = "body", level = here.level, dead = next_dead(here.dead), ended = true }
 	end
 
 	local function new_var(name, found)
@@ -256,9 +327,16 @@ local function translate(files, main, find)
 		return unpack(ways)
 	end
 
-	-- Goes on somewhere with a copy of env.
+	-- Goes on somewhere with env.
 	local function go(here, env)
-		now.here, now.env = here, copy(env)
+		now.here, now.env, now.is_shared = here, env, true
+	end
+
+	local function set_binding(declaration, binding)
+		if now.is_shared then
+			now.env, now.is_shared = copy(now.env), false
+		end
+		now.env[declaration] = binding
 	end
 
 
@@ -272,6 +350,7 @@ local function translate(files, main, find)
 			return { none = to }
 		elseif to.kind == "Optional" and from.kind == "Optional" then
 			local env = now.env
+			now.is_shared = true
 			local label = open()
 			local term = { kind = "Case", value = atom, var = new_var("value", from.of) }
 			local none, some = split(term, "none", "some")
@@ -293,13 +372,21 @@ local function translate(files, main, find)
 		return let({ kind = "Inject", type = to, value = atom }, to)
 	end
 
-	-- The same, or an error at node. Returns an atom in any case.
-	local function convert(atom, from, to, node, what)
+	-- The same, or an error at node. Returns an atom in any case. slot?: see find.lua, if `to` is the type of a
+	-- parameter or a result
+	local function convert(atom, from, to, node, what, slot)
 		if fits(from, to) then
 			return adapt(atom, from, to)
+		elseif from.kind == "Optional" and to.kind ~= "Optional" and (is_nil(from) or fits(from.of, to))
+			and make_optional(slot) or settle(from, to) then
+			return atom
 		end
 		what = what and what .. ": " or ""
-		if from.kind == "Optional" and fits(from.of, to) then
+		if has_unknown(from) or has_unknown(to) then
+			return atom
+		elseif is_nil(from) then
+			report(node, what .. "expected " .. show(to) .. ", got nil")
+		elseif from.kind == "Optional" and fits(from.of, to) then
 			report(node, what .. "this may be missing: expected " .. show(to) .. ", got " .. show(from))
 		else
 			report(node, what .. "expected " .. show(to) .. ", got " .. show(from))
@@ -316,62 +403,71 @@ local function translate(files, main, find)
 		local term = { kind = "Join", label = {}, params = {} }
 		here.term[here.field] = term
 		now.here = { term = term, field = "rest", level = here.level + 1, dead = here.dead }
-		return { term = term, env = copy(now.env), edges = {}, dead_edges = {}, level = here.level, node = node }
+		now.is_shared = true
+		return { term = term, env = now.env, edges = {}, dead_edges = {}, level = here.level, dead = here.dead,
+			node = node }
 	end
 
 	-- value?: { atom, type }, handed to what follows the label. All jumps to it have one, or none has.
-	function jump(label, value)
+	-- more?: further values, which are `nil` in jumps that don't have them
+	function jump(label, value, more)
 		local here = now.here
 		if not here.ended then
-			local edges = here.dead and label.dead_edges or label.edges
-			edges[#edges + 1] = { here = here, env = now.env, value = value }
+			local edges = is_dead_within(here, label.dead) and label.dead_edges or label.edges
+			edges[#edges + 1] = { here = here, env = now.env, value = value, more = more or {} }
+			now.is_shared = true
 		end
 		finish_path()
 	end
 
 	-- The type for all of these, or an error at node.
-	local function join_all(types, narrowed, node, name)
-		local all = UNKNOWN
-		for _, found in ipairs(types) do
-			local both = join(all, found, narrowed)
+	-- key: what it is, for section 5
+	local function join_all(types, narrowed, node, name, key)
+		local all = types[1]
+		for index = 2, #types do
+			local found = types[index]
+			local both = join(all, found, narrowed) or common(all, found, "joined", node, key)
 			if not both then
-				return ask("joined", node, name .. " would be " .. with_article(all) .. " or " .. with_article(found) .. " here")
-					or UNKNOWN
+				report(node, name .. " would be " .. with_article(all) .. " or " .. with_article(found) .. " here")
+				return UNKNOWN
 			end
 			all = both
 		end
 		return all
 	end
 
-	-- Goes on after a label. Returns the atom and type of the value that arrived. hint: the type wanted for it
+	-- Goes on after a label. Returns the atom and type of the value that arrived, and a list of the further ones,
+	-- { atom, type }[]. hint: the type wanted for it
 	function start(label, hint)
-		local edges, term, dead = label.edges, label.term, nil
+		local edges, term, dead = label.edges, label.term, label.dead
 		if #edges == 0 then
 			-- Nothing jumps here, but the core wants a term.
 			term.body = { kind = "Fail", message = { constant = "never" } }
-			edges, term, dead = label.dead_edges, { params = {} }, true
+			edges, term, dead = label.dead_edges, { params = {} }, next_dead(label.dead)
 			if #edges == 0 then
-				now.here = { term = {}, field = "body", level = label.level, dead = true, ended = true }
-				now.env = copy(label.env)
-				return { none = NIL }, UNKNOWN
+				now.here = { term = {}, field = "body", level = label.level, dead = dead, ended = true }
+				now.env, now.is_shared = label.env, true
+				return { none = NIL }, UNKNOWN, {}
 			end
 		end
-		local args, env = {}, copy(label.env)
-		for index in ipairs(edges) do
+		local args, env, is_same = {}, label.env, true
+		for index, edge in ipairs(edges) do
 			args[index] = {}
+			is_same = is_same and edge.env == env
 		end
+		env = is_same and env or copy(env)
 		local function add(name, found, values)
 			local param = new_var(name, found)
 			term.params[#term.params + 1] = param
 			for index, edge in ipairs(edges) do
-				now.here, now.env = edge.here, edge.env
+				now.here, now.env, now.is_shared = edge.here, edge.env, true
 				local value = values[index]
 				args[index][#term.params] = fits(value.type, found) and adapt(value.atom, value.type, found) or value.atom
 				edge.here = now.here
 			end
 			return param
 		end
-		for declaration, before in pairs(label.env) do
+		for declaration, before in pairs(is_same and {} or label.env) do
 			local differs, narrowed, bindings, types = false, true, {}, {}
 			for index, edge in ipairs(edges) do
 				local binding = edge.env[declaration]
@@ -381,7 +477,7 @@ local function translate(files, main, find)
 			end
 			if differs and before.atom then
 				local name = now.file.locals[declaration] and now.file.locals[declaration].name or "self"
-				local found = join_all(types, narrowed, label.node or now.file.chunk, "'" .. name .. "'")
+				local found = join_all(types, narrowed, label.node or now.file.chunk, "'" .. name .. "'", declaration)
 				env[declaration] = { atom = add(name, found, bindings), type = found,
 					origin = narrowed and bindings[1].origin or {} }
 			end
@@ -393,15 +489,28 @@ local function translate(files, main, find)
 				values[index], types[index] = edge.value, edge.value.type
 				all_fit = all_fit and fits(edge.value.type, hint)
 			end
-			result_type = all_fit and hint or join_all(types, false, label.node or now.file.chunk, "this")
+			result_type = all_fit and hint or join_all(types, false, label.node or now.file.chunk, "this", "value")
 			result = add("value", result_type, values)
+		end
+		local more, count = {}, 0
+		for _, edge in ipairs(edges) do
+			count = math.max(count, #edge.more)
+		end
+		for place = 1, count do
+			local values, types = {}, {}
+			for index, edge in ipairs(edges) do
+				values[index] = edge.more[place] or { atom = { none = NIL }, type = edge.value.type == UNKNOWN and UNKNOWN or NIL }
+				types[index] = values[index].type
+			end
+			local found = join_all(types, false, label.node or now.file.chunk, "this")
+			more[place] = { atom = add("value", found, values), type = found }
 		end
 		for index, edge in ipairs(edges) do
 			edge.here.term[edge.here.field] = { kind = "Jump", label = term.label, args = args[index] }
 		end
 		now.here = { term = term, field = "body", level = label.level, dead = dead }
-		now.env = env
-		return result, result_type
+		now.env, now.is_shared = env, is_same
+		return result, result_type, more
 	end
 
 	-- Starts a loop: what comes next runs once each round. extra?: { atom, type }, a further variable of the loop.
@@ -439,7 +548,7 @@ local function translate(files, main, find)
 	end
 
 	local function next_round(loop, extra)
-		if now.here.ended or now.here.dead and not loop.dead then
+		if now.here.ended or is_dead_within(now.here, loop.dead) then
 			return
 		end
 		local args = {}
@@ -459,7 +568,7 @@ local function translate(files, main, find)
 	-----------------------------------------------------------------------------------------------------------------
 	-- Names
 
-	local value, values, results_of, run_file, thing_as_value
+	local value, values, results_of, some_results, run_file, run, thing_as_value
 
 	local function is_ref(declaration)
 		local found = now.file.locals[declaration]
@@ -471,14 +580,15 @@ local function translate(files, main, find)
 		if written then
 			atom, found = convert(atom, found, written, node), written
 		end
+		now.file.types[declaration] = found
 		if is_ref(declaration) then
 			local kept = written or learn(declaration, "ref", found, node) or found
 			atom = adapt(atom, found, kept)
 			local name = now.file.locals[declaration].name
-			now.env[declaration] = { ref = let({ kind = "Ref", value = atom }, core.ref(kept), name), type = kept,
-				func = now.frame.func, fixed = written ~= nil }
+			set_binding(declaration, { ref = let({ kind = "Ref", value = atom }, core.ref(kept), name), type = kept,
+				func = now.frame.func, fixed = written ~= nil })
 		else
-			now.env[declaration] = { atom = atom, type = found, origin = {} }
+			set_binding(declaration, { atom = atom, type = found, origin = {} })
 		end
 	end
 
@@ -531,7 +641,7 @@ local function translate(files, main, find)
 
 	local function narrow(declaration, atom, found)
 		if declaration then
-			now.env[declaration] = { atom = atom, type = found, origin = now.env[declaration].origin }
+			set_binding(declaration, { atom = atom, type = found, origin = now.env[declaration].origin })
 		end
 	end
 
@@ -546,7 +656,8 @@ local function translate(files, main, find)
 			return definition.signature
 		end
 		local answer = ask("function", node)
-		local result = { params = {}, type_params = answer and answer.type_params }
+		local result = { params = {}, slots = answer and answer.slots, type_params = answer and answer.type_params
+			or definition and ask("type_params", node, nil, definition) }
 		local self = definition and definition.method and 1 or 0
 		if self == 1 then
 			result.params[1] = definition.table.type
@@ -557,22 +668,41 @@ local function translate(files, main, find)
 			report(node, "this function isn't " .. with_article(written))
 			written = nil
 		end
-		result.results = written and written.results or hint and hint.results
+		if answer and answer.slots and #answer.params ~= #node.params + self then
+			local own, wanted = #node.params + self, #answer.params
+			report(node, "this function takes " .. counted(own, "parameter") .. ", and gets " .. wanted .. " where it is used: "
+				.. (own < wanted and "add '_' for each that it doesn't need"
+				or "functions that are called in the same place all take the same number"))
+			result.has_error = true
+			for index = #answer.params + 1, #node.params + self do
+				answer.params[index] = UNKNOWN
+			end
+		end
+		result.has_written_results = written ~= nil or not answer or not answer.results
+		result.results = written and written.results or answer and answer.results or hint and hint.results
 		local types = file.written_params(node.body)
 		for index, param in ipairs(node.params) do
 			local place = index + self
-			local found = answer and answer.params[index] or written and written.params[place]
+			local found = written and written.params[place]
 			if not found and types[param] then
 				found = file.reader.read(types[param]) or UNKNOWN
 			end
-			found = found or hint and hint.params and hint.params[place]
+			found = found or answer and answer.params[place] or hint and hint.params and hint.params[place]
 			result.params[place] = found or ask("parameter", param, "the type of '" .. param.name .. "' isn't written")
 				or UNKNOWN
+		end
+		if result.type_params and #result.type_params == 0 then
+			result.type_params = nil
 		end
 		if definition then
 			definition.signature = result
 		end
 		return result
+	end
+
+	local function with_slots(found, slots, first)
+		found.slots = slots and { params = { unpack(slots.params, first or 1) }, results = slots.results }
+		return found
 	end
 
 	local function known_results(node)
@@ -585,7 +715,8 @@ local function translate(files, main, find)
 
 	local function definition_type(definition)
 		local found = signature(definition.func, definition)
-		return func_type(found.params, found.results or known_results(definition.func)), found.type_params
+		return with_slots(func_type(found.params, found.results or known_results(definition.func)), found.slots),
+			found.type_params
 	end
 
 	-- The type of a definition table as a value, or of the instances of a class, as far as it is known.
@@ -637,7 +768,7 @@ local function translate(files, main, find)
 				end
 				always = always and has
 			end
-			local found = inherited[key] or known[made] and known[made][key] or UNKNOWN
+			local found = inherited[key] or known[made] and known[made][key] or ask("kept", made, nil, key) or UNKNOWN
 			if found.how then
 				core.set_part(named, key, found)
 			else
@@ -652,7 +783,7 @@ local function translate(files, main, find)
 			if entry.kind == "function" and entry.method and not named.parts[key] then
 				local whole = definition_type(entry)
 				core.set_part(named, key, { how = "method",
-					type = func_type({ unpack(whole.params, 2) }, whole.results) })
+					type = with_slots(func_type({ unpack(whole.params, 2) }, whole.results), whole.slots, 2) })
 			end
 		end
 	end
@@ -665,8 +796,8 @@ local function translate(files, main, find)
 		local made = { kind = "Function", params = params }
 		local outer = copy(now)
 		now.here = { term = made, field = "body", level = 1 }
-		now.env = copy(outer.env)
-		now.frame = { func = node, results = found.results }
+		now.is_shared = true
+		now.frame = { func = node, results = found.results, slots = found.slots, has_written_results = found.has_written_results }
 		now.loops, now.chain = {}, nil
 		if node.vararg then
 			report(node, "a function can't take '...': take a list")
@@ -685,15 +816,29 @@ local function translate(files, main, find)
 		end
 		made.results = found.results or known_results(node)
 		now.here, now.env, now.frame, now.loops, now.chain = outer.here, outer.env, outer.frame, outer.loops, outer.chain
+		now.is_shared = true
 		now.tag_test = outer.tag_test
-		return made, func_type({ unpack(found.params, 1, #ids) }, made.results)
+		local whole = with_slots(func_type({ unpack(found.params, 1, #ids) }, made.results), found.slots)
+		now.file.types[node] = whole
+		return made, found.has_error and UNKNOWN or whole
+	end
+
+	-- Values that aren't known after an error, any number of them.
+	local function unknown_results(node)
+		return { { atom = { none = NIL }, type = UNKNOWN, node = node, any_number = true } }
+	end
+
+	-- One of a list of values: `nil` where there is none.
+	local function at_place(list, index, node)
+		local last = list[#list]
+		return list[index] or { atom = { none = NIL }, type = last and last.any_number and UNKNOWN or NIL, node = node }
 	end
 
 	-- What `return` does. list: { atom, type, node }[]
 	local function finish_function(list, node)
 		local frame = now.frame
 		local wanted, atoms = frame.results, {}
-		if now.here.ended or now.here.dead and not wanted then
+		if now.here.ended or now.here.dead and not (wanted and frame.has_written_results) then
 			finish_path()
 			return
 		end
@@ -705,16 +850,17 @@ local function translate(files, main, find)
 			end
 			wanted = {}
 			for index = 1, own.count do
-				local found = list[index] and list[index].type or NIL
+				local found = at_place(list, index).type
 				wanted[index] = learn(frame.func, index, found, node)
 					or join_all({ own[index], found }, false, node, "result " .. index)
 			end
-		elseif #list > #wanted then
-			report(node, "expected " .. #wanted .. " results, got " .. #list)
+		elseif #list > #wanted and not (frame.slots and frame.slots.endless) then
+			report(node, "expected " .. counted(#wanted, "result") .. ", got " .. #list)
 		end
 		for index, result in ipairs(wanted) do
-			local given = list[index] or { atom = { none = NIL }, type = NIL, node = node }
-			atoms[index] = convert(given.atom, given.type, result, given.node or node, "result " .. index)
+			local given = at_place(list, index, node)
+			atoms[index] = convert(given.atom, given.type, result, given.node or node, "result " .. index,
+				frame.slots and frame.slots.results[index])
 		end
 		finish_path({ kind = "Return", values = atoms })
 	end
@@ -815,17 +961,30 @@ local function translate(files, main, find)
 		end
 		local args = {}
 		for index, param in ipairs(type_params) do
-			bound[param] = bound[param] or only and only[param] and only[param][1] or BOOLEAN
+			bound[param] = bound[param] or only and only[param] and only[param][1] or ANY
 			args[index] = bound[param]
 		end
 		return args
 	end
 
+	-- What section 5 says that the type parameters stand for at one use: { [Parameter] = type }.
+	local function found_type_args(type_params, node)
+		local bound, answer = {}, ask("type_args", node)
+		for index, param in ipairs(type_params) do
+			bound[param] = answer and answer[index] or nil
+		end
+		return bound
+	end
+
 	-- Evaluates arguments. given: those before them, { atom, type, node }[]. param_at(index) -> the type wanted
 	-- result?: the type of the first result. The type that is wanted for it says what a type parameter is if the
-	-- arguments don't. Returns given, with the arguments, and what the type parameters stand for
-	local function arguments(nodes, given, param_at, type_params, result)
+	-- arguments don't. call_node: what section 5 knows the type parameters by. Returns given, with the arguments, and
+	-- what the type parameters stand for
+	local function arguments(nodes, given, param_at, type_params, result, call_node)
 		local open_params, bound, expected = as_set(type_params), {}, {}
+		if type_params then
+			bound = found_type_args(type_params, call_node)
+		end
 		if result and type_params and now.hint and not now.hint.partial then
 			match(result, now.hint, expected, open_params)
 		end
@@ -844,7 +1003,7 @@ local function translate(files, main, find)
 		for index, node in ipairs(nodes) do
 			local place = #given + 1
 			if index == #nodes and is_call(node) then
-				for _, result in ipairs(results_of(node, nil)) do
+				for _, result in ipairs(some_results(node, nil)) do
 					given[#given + 1] = result
 				end
 			else
@@ -862,14 +1021,15 @@ local function translate(files, main, find)
 	end
 
 	-- Fits arguments to parameters. Returns the atoms.
-	local function fit(given, params, node)
+	local function fit(given, params, node, slots)
 		local atoms = {}
 		if #given > #params then
-			report(node, "expected " .. #params .. " arguments, got " .. #given)
+			report(node, "expected " .. counted(#params, "argument") .. ", got " .. #given)
 		end
 		for index, param in ipairs(params) do
-			local one = given[index] or { atom = { none = NIL }, type = NIL, node = node }
-			atoms[index] = convert(one.atom, one.type, param, one.node or node, "argument " .. index)
+			local one = at_place(given, index, node)
+			atoms[index] = convert(one.atom, one.type, param, one.node or node, "argument " .. index,
+				slots and slots.params[index])
 		end
 		return atoms
 	end
@@ -893,13 +1053,17 @@ local function translate(files, main, find)
 	local function call_definition(definition, nodes, given, node)
 		if not is_placed(definition, node) then
 			arguments(nodes, given, function() end)
-			return { { atom = { none = NIL }, type = UNKNOWN, node = node } }
+			return unknown_results(node)
+		end
+		if definition.func.vararg then
+			arguments(nodes, given, function() end)
+			return unknown_results(node)
 		end
 		local found, type_params = definition_type(definition)
 		local bound
 		given, bound = arguments(nodes, given, function(index)
 			return found.params[index]
-		end, type_params, found.results[1])
+		end, type_params, found.results[1], node)
 		if definition.in_group then
 			bound = {}
 			for _, param in ipairs(type_params or {}) do
@@ -908,8 +1072,8 @@ local function translate(files, main, find)
 		end
 		local type_args = type_args_of(type_params, bound)
 		found = core.substitute(found, bound)
-		return as_results(call({ atom = definition.var }, fit(given, found.params, node), found.results, type_args, node),
-			node)
+		return as_results(call({ atom = definition.var }, fit(given, found.params, node, found.slots), found.results,
+			type_args, node), node)
 	end
 
 	local function call_value(atom, found, nodes, given, node)
@@ -920,20 +1084,16 @@ local function translate(files, main, find)
 				report(node, with_article(found) .. " can't be called")
 			end
 			arguments(nodes, given, function() end)
-			return { { atom = { none = NIL }, type = UNKNOWN, node = node } }
+			return unknown_results(node)
 		end
 		given = arguments(nodes, given, function(index)
 			return found.params[index]
 		end)
-		return as_results(call({ atom = atom }, fit(given, found.params, node), found.results, nil, node), node)
+		return as_results(call({ atom = atom }, fit(given, found.params, node, found.slots), found.results, nil, node), node)
 	end
 
 	-----------------------------------------------------------------------------------------------------------------
 	-- The library
-
-	local function unknown_results(node)
-		return { { atom = { none = NIL }, type = UNKNOWN, node = node } }
-	end
 
 	-- Whether an argument comes from a call that may give fewer values than its type says.
 	local function may_be_absent(nodes, given, index)
@@ -949,7 +1109,7 @@ local function translate(files, main, find)
 			return special[name](nodes, given, node)
 		elseif INSTEAD[name] then
 			report(node, "'" .. name .. "' is refused: use " .. INSTEAD[name])
-			return {}
+			return unknown_results(node)
 		end
 		local function form(arguments_count)
 			return FORMS[name] and FORMS[name][arguments_count] or name
@@ -960,7 +1120,7 @@ local function translate(files, main, find)
 		local constant = core.library[by_function and "string.gsub/Map" or written]
 		if not constant then
 			report(node, "there is no '" .. name .. "'")
-			return {}
+			return unknown_results(node)
 		end
 		local bound
 		given, bound = arguments(nodes, given, function(index)
@@ -976,7 +1136,7 @@ local function translate(files, main, find)
 				return constant.params[3]
 			end
 			return constant.params[index] or constant.rest
-		end, constant.type_params, constant.results[1])
+		end, constant.type_params, constant.results[1], node)
 
 		written = form(#given)
 		if by_function then
@@ -984,9 +1144,7 @@ local function translate(files, main, find)
 			written = name .. "/" .. (kind == "Map" and "Map" or kind == "Function" and "Function" or "String")
 		end
 		constant = core.library[written]
-		if (written == "math.log/2" or written == "bit.tohex/2") and given[2].type.kind == "Optional" then
-			report(node, "'" .. name .. "' refuses a second argument that is nil, and this one may be missing")
-		elseif COUNTS_ARGUMENTS[name] then
+		if COUNTS_ARGUMENTS[name] then
 			for index = COUNTS_ARGUMENTS[name], math.max(#given, name == "string.format" and 0 or 1) do
 				if may_be_absent(nodes, given, index) then
 					report(node, "'" .. name .. "' refuses an argument that isn't there, and this call may give none:"
@@ -1009,7 +1167,8 @@ local function translate(files, main, find)
 		for index = #params + 1, constant.rest and #given or 0 do
 			params[index] = constant.rest == "any" and given[index].type or constant.rest
 		end
-		if constant.only and type_args and not (type_args[1] == NUMBER or type_args[1] == STRING) then
+		if constant.only and type_args and type_args[1] ~= UNKNOWN
+			and not (type_args[1].kind == "Number" or type_args[1].kind == "String") then
 			report(node, "'" .. name .. "' takes a list of numbers or of strings here, not of " .. show(type_args[1]))
 		end
 		local atoms = fit(given, params, node)
@@ -1066,8 +1225,10 @@ local function translate(files, main, find)
 		if #nodes > 0 then
 			report(node, "'weak_map' takes no arguments")
 		end
-		local wanted = now.hint and strip_optional(now.hint)
-		if not wanted or wanted.kind ~= "Map" then
+		local wanted = ask("table", node) or now.hint and strip_optional(now.hint)
+		if wanted == UNKNOWN then
+			return unknown_results(node)
+		elseif not wanted or wanted.kind ~= "Map" then
 			report(node, "the type of this weak map isn't written")
 			return unknown_results(node)
 		end
@@ -1177,14 +1338,14 @@ local function translate(files, main, find)
 			end
 			return thing.binding.atom, thing.binding.type
 		elseif thing.kind == "function" then
-			if not is_placed(thing, node) then
+			if not is_placed(thing, node) or thing.func.vararg then
 				return { none = NIL }, UNKNOWN
 			end
 			local found, type_params = definition_type(thing)
 			if not type_params then
 				return thing.var, found
 			end
-			local bound = {}
+			local bound = found_type_args(type_params, node)
 			if thing.in_group then
 				for _, param in ipairs(type_params) do
 					bound[param] = param
@@ -1206,7 +1367,7 @@ local function translate(files, main, find)
 			report(node, "'" .. name .. "' isn't a value" .. (INSTEAD[name] and ": use " .. INSTEAD[name] or ""))
 			return { none = NIL }, UNKNOWN
 		end
-		local found, bound = func_type(constant.params, constant.results), {}
+		local found, bound = func_type(constant.params, constant.results), found_type_args(constant.type_params or {}, node)
 		if hint and constant.type_params then
 			match(found, strip_optional(hint), bound, as_set(constant.type_params))
 		end
@@ -1232,23 +1393,24 @@ local function translate(files, main, find)
 			or way.value }
 	end
 
-	-- Goes to where the code never runs, for a branch that the types rule out. env: what is known there
-	local function go_nowhere(level, env)
-		go({ term = {}, field = "body", level = level, dead = true }, env)
+	-- Goes on from `here` to where the code never runs, for a branch that the types rule out. env: what is known there
+	local function go_nowhere(here, env)
+		go({ term = {}, field = "body", level = here.level + 1, dead = next_dead(here.dead) }, env)
 	end
 
 	-- The branches for a value, by whether it is `nil`. Calls none() and some(atom, type) where each goes on.
 	local function by_none(atom, found, none, some)
 		local env, here = now.env, now.here
+		now.is_shared = true
 		if found.kind ~= "Optional" then
-			go_nowhere(here.level + 1, env)
+			go_nowhere(here, env)
 			none()
 			go(here, env)
 			some(atom, found)
 			return
 		elseif is_nil(found) then
 			none()
-			go_nowhere(here.level + 1, env)
+			go_nowhere(here, env)
 			some({ none = NIL }, UNKNOWN)
 			return
 		end
@@ -1267,12 +1429,13 @@ local function translate(files, main, find)
 			arrive(no, { none = NIL }, NIL)
 		end, function(present, inner)
 			local env, yes_here, no_here = now.env, now.here, nil
+			now.is_shared = true
 			if can_be_false(inner) then
 				local holds = operator("truthy", { present }, BOOLEAN, { inner })
 				yes_here, no_here = split({ kind = "If", test = holds }, "yes", "no")
 				go(no_here, env)
 			else
-				go_nowhere(yes_here.level + 1, env)
+				go_nowhere(yes_here, env)
 			end
 			arrive(no, present, inner)
 			go(yes_here, env)
@@ -1292,7 +1455,7 @@ local function translate(files, main, find)
 		end)
 	end
 
-	-- Whether this is `x.type == "key"` for a local x that is a OneOf with that tag.
+	-- Whether this is `x.type == "key"` for a local x that is a OneOf with that tag, or a record with it.
 	local function tag_test(node)
 		local left = strip(node.left)
 		if left.type ~= "Index" or left.safe or node.right.type ~= "String" then
@@ -1300,7 +1463,9 @@ local function translate(files, main, find)
 		end
 		local declaration, binding = tested_local(left.object)
 		local key = constant_key(left.key)
-		if declaration and key and binding.type.kind == "OneOf" and core.is_tag(binding.type, key) then
+		local found = declaration and key and binding.type
+		if found and (found.kind == "OneOf" and core.is_tag(found, key)
+			or found.kind == "Named" and found.parts[key] and found.parts[key].how == "tag") then
 			return declaration, binding, key
 		end
 		return nil
@@ -1308,6 +1473,7 @@ local function translate(files, main, find)
 
 	local function by_case(atom, one_of, each)
 		local env, here = now.env, now.here
+		now.is_shared = true
 		local term = { kind = "Switch", value = atom, cases = {} }
 		here.term[here.field] = term
 		for index, case in ipairs(one_of.cases) do
@@ -1352,6 +1518,16 @@ local function translate(files, main, find)
 			local declaration, binding, key = tag_test(node)
 			if declaration then
 				now.tag_test = true
+				if binding.type.kind == "Named" then
+					local here, env = now.here, now.env
+					now.is_shared = true
+					local holds = binding.type.parts[key].value == node.right.value
+					go_nowhere(here, env)
+					arrive(holds and different or equal)
+					go(here, env)
+					arrive(holds and equal or different)
+					return
+				end
 				by_case(binding.atom, binding.type, function(record, case)
 					narrow(declaration, record, case)
 					arrive(case.parts[key].value == node.right.value and equal or different)
@@ -1414,16 +1590,22 @@ local function translate(files, main, find)
 			return
 		elseif found == NOTHING then
 			ask("value", node, "nothing is known about this value but that it is nil")
+		elseif is_nil(found) then
+			report(node, "this is nil")
 		elseif found.kind == "Optional" then
-			report(node, "this may be missing: it is an " .. show(found))
+			report(node, "this may be missing" .. (found.of == UNKNOWN and "" or ": it is an " .. show(found)))
 		elseif found.kind == "Named" or found.kind == "OneOf" then
 			local made = now.classes[found]
-			local entry = made and made.class and made.entries[key]
-			if entry then
+			local entry = made and made.entries[key]
+			if entry and not made.class then
+				report(node, "'" .. key .. "' of " .. found.name .. " works for several types, so it is no part of " .. found.name
+					.. " as a value: write " .. found.name .. "." .. key)
+			elseif entry then
 				report(node, "'" .. key .. "' is a function of the class " .. found.name .. ": " .. (entry.method
 					and "a method can only be called" or "write " .. found.name .. "." .. key))
 			else
-				report(node, show(found) .. " has no '" .. tostring(key) .. "'")
+				report(node, show(found) .. " has no '" .. tostring(key) .. "'" .. (made and made.class
+					and ": its fields are the keys of its literals, and what its methods assign to self" or ""))
 			end
 		else
 			report(node, with_article(found) .. " has no fields")
@@ -1553,7 +1735,7 @@ local function translate(files, main, find)
 		end
 		for index, item in ipairs(node.items) do
 			if not item.key and index == #node.items and is_call(item.value) then
-				for _, result in ipairs(results_of(item.value, nil)) do
+				for _, result in ipairs(some_results(item.value, nil)) do
 					position = position + 1
 					add(position, item, function()
 						return result.atom, result.type
@@ -1630,13 +1812,22 @@ local function translate(files, main, find)
 			atom = convert(atom, value_type, wanted.value, item.value, "value of a Map")
 			call({ library = "map.set" }, { map, key, atom }, {}, type_args, item)
 		end
+		local has_computed, without_key = false, nil
+		for _, item in ipairs(node.items) do
+			has_computed = has_computed or item.key ~= nil and literal_key(item.key) == nil
+			without_key = without_key or not item.key and item or nil
+		end
+		if has_computed and without_key then
+			report(without_key, "a table with a computed key can't have values without a key: LuaJIT may store this before "
+				.. "what is ahead of it. Assign one of them afterwards")
+		end
 		for index, item in ipairs(node.items) do
 			local key = item.key and literal_key(item.key)
 			if not item.key then
 				key = position + 1
 			end
 			-- LuaJIT stores what it can compute when it compiles first, and then the others.
-			if computed and (key ~= nil or is_constant(item.key)) or key == nil and index > 1 and is_constant(item.key) then
+			if item.key and computed and (key ~= nil or is_constant(item.key)) or key == nil and index > 1 and is_constant(item.key) then
 				report(item, "LuaJIT may store this before what is ahead of it: assign one of them afterwards")
 			end
 			if key ~= nil then
@@ -1648,7 +1839,7 @@ local function translate(files, main, find)
 				computed = true
 			end
 			if not item.key and index == #node.items and is_call(item.value) then
-				for _, result in ipairs(results_of(item.value, nil)) do
+				for _, result in ipairs(some_results(item.value, nil)) do
 					position = position + 1
 					set({ constant = position }, NUMBER, result.atom, result.type, item)
 				end
@@ -1667,7 +1858,17 @@ local function translate(files, main, find)
 	end
 
 	local function table_value(node, hint)
-		hint = hint and strip_optional(hint)
+		local answer = ask("table", node)
+		if answer == UNKNOWN then
+			for _, item in ipairs(node.items) do
+				if item.key and constant_key(item.key) == nil then
+					value(item.key)
+				end
+				value(item.value)
+			end
+			return { none = NIL }, UNKNOWN
+		end
+		hint = answer or hint and strip_optional(hint)
 		local has_computed = false
 		for _, item in ipairs(node.items) do
 			has_computed = has_computed or item.key ~= nil and constant_key(item.key) == nil
@@ -1685,6 +1886,7 @@ local function translate(files, main, find)
 				return { none = NIL }, UNKNOWN
 			end
 		end
+		now.file.types[node] = hint
 		if hint and hint.kind == "OneOf" then
 			for _, case in ipairs(hint.cases) do
 				local all = true
@@ -1840,7 +2042,7 @@ local function translate(files, main, find)
 		local thing = not evaluated and thing_of(node.object)
 		if thing and thing.kind == "library" then
 			report(node, "'" .. thing.name .. "' has no methods")
-			return {}
+			return unknown_results(node)
 		elseif thing and thing.kind == "table" and not thing.class and not node.safe then
 			local entry = thing.entries[name]
 			local self, self_type = table_as_value(thing, node)
@@ -1872,8 +2074,8 @@ local function translate(files, main, find)
 				given = arguments(node.args, {}, function(index)
 					return part.type.params[index]
 				end)
-				return as_results(call({ method = name, of = atom }, fit(given, part.type.params, node), part.type.results,
-					nil, node), node)
+				return as_results(call({ method = name, of = atom }, fit(given, part.type.params, node, part.type.slots),
+					part.type.results, nil, node), node)
 			elseif part and part.how ~= "tag" then
 				local called, called_type = read_field(atom, found, name, node)
 				if node.safe_method then
@@ -1903,6 +2105,32 @@ local function translate(files, main, find)
 		return call_value(atom, found, node.args, {}, node)
 	end
 
+	-- The same where at least one is expected.
+	function some_results(node, count)
+		local results = results_of(node, count)
+		if #results == 0 then
+			report(node, "a value is expected here, and this function gives none")
+			return unknown_results(node)
+		end
+		return results
+	end
+
+	-- What a chain that ends with a call gives at the end of a list, if so many are wanted.
+	local function chain_results(node, count)
+		local label, outer = open(node), now.chain
+		label.wants_value = true
+		now.chain = label
+		local given = some_results(node.expr, count)
+		now.chain = outer
+		jump(label, given[1], { unpack(given, 2) })
+		local atom, found, more = start(label)
+		local results = { { atom = atom, type = found, node = node } }
+		for index, one in ipairs(more) do
+			results[index + 1] = { atom = one.atom, type = one.type, node = node }
+		end
+		return results
+	end
+
 	-- The values of a list of expressions, { atom, type, node }[]. hints: the type wanted for each
 	-- count: how many are wanted, or nothing for all there are
 	function values(nodes, hints, count)
@@ -1911,14 +2139,16 @@ local function translate(files, main, find)
 			if index == #nodes and is_call(node) then
 				local outer = now.hint
 				now.hint = hints[index]
-				for _, result in ipairs(results_of(node, count and math.max(count - #list, 0))) do
+				local results = not count and #nodes == 1 and results_of or some_results
+				for _, result in ipairs(results(node, count and math.max(count - #list, 1))) do
 					list[#list + 1] = result
 				end
 				now.hint = outer
-			else
-				if index == #nodes and node.type == "Chain" and is_call(node.expr) and count and count > #nodes then
-					report(node, "LuaJIT hands on all results of this call here, not only the first: put it in parentheses")
+			elseif index == #nodes and node.type == "Chain" and is_call(node.expr) and count and count > #nodes then
+				for _, result in ipairs(chain_results(node, count - #list)) do
+					list[#list + 1] = result
 				end
+			else
 				local atom, found = value(node, hints[index])
 				list[#list + 1] = { atom = atom, type = found, node = node }
 			end
@@ -2006,12 +2236,8 @@ local function translate(files, main, find)
 		now.hint = hint
 		local atom, found
 		if is_call(node) then
-			local first = results_of(node, 1)[1]
-			if first then
-				atom, found = first.atom, first.type
-			else
-				atom, found = { none = NIL }, NIL
-			end
+			local first = some_results(node, 1)[1]
+			atom, found = first.atom, first.type
 		else
 			atom, found = expressions[node.type](node, hint)
 		end
@@ -2038,7 +2264,7 @@ local function translate(files, main, find)
 			atom = convert(atom, found, fits(found, binding.type) and binding.type or wanted, node)
 			emit({ kind = "Set", ref = binding.ref, value = atom })
 		else
-			now.env[declaration] = { atom = atom, type = found, origin = {} }
+			set_binding(declaration, { atom = atom, type = found, origin = {} })
 		end
 	end
 
@@ -2144,7 +2370,9 @@ local function translate(files, main, find)
 			end
 			local written = owner_type.kind == "Named" and key ~= nil and owner_type.parts[key]
 			if not written or written.how ~= "field" then
-				if written and (written.how == "tag" or written.how == "entry") then
+				if owner_type == UNKNOWN then
+					return
+				elseif written and (written.how == "tag" or written.how == "entry") then
 					report(node, "'" .. key .. "' of " .. show(owner_type) .. " can't be assigned")
 				elseif owner_type.kind == "OneOf" then
 					report(node, "a field of " .. with_article(owner_type) .. " can only be assigned after a test which case it is")
@@ -2194,9 +2422,13 @@ local function translate(files, main, find)
 				end
 			end
 		end
+		local last = value_nodes[#value_nodes]
+		if #targets > 1 and #targets == #value_nodes and last.type == "Chain" and is_call(last.expr) then
+			report(last, "LuaJIT also stores a result of this call in a target before: put the call in parentheses")
+		end
 		local given = values(value_nodes, hints, #targets)
 		for position = #targets, 1, -1 do
-			local one = given[position] or { atom = { none = NIL }, type = NIL }
+			local one = at_place(given, position)
 			if places[position] then
 				places[position].store(one.atom, one.type)
 			end
@@ -2306,7 +2538,7 @@ local function translate(files, main, find)
 			end
 		else
 			local atom = convert(binding.atom, binding.type, wanted, fact.node)
-			now.env[declaration] = { atom = atom, type = wanted, origin = {} }
+			set_binding(declaration, { atom = atom, type = wanted, origin = {} })
 		end
 	end
 
@@ -2393,7 +2625,7 @@ local function translate(files, main, find)
 		local leave = open(node)
 		local function body(loop, extra, given)
 			for index, var in ipairs(vars) do
-				local one = given[index] or { atom = { none = NIL }, type = NIL }
+				local one = at_place(given, index)
 				bind(var, one.atom, one.type, nil, var)
 			end
 			local function continue()
@@ -2483,7 +2715,7 @@ local function translate(files, main, find)
 					if things[position] then
 						given[position] = { thing = things[position] }
 					elseif position == #node.values and is_call(one) then
-						for _, result in ipairs(results_of(one, math.max(#node.names - #given, 0))) do
+						for _, result in ipairs(some_results(one, math.max(#node.names - #given, 1))) do
 							given[#given + 1] = result
 						end
 					else
@@ -2493,9 +2725,9 @@ local function translate(files, main, find)
 				end
 			end
 			for position, id in ipairs(node.names) do
-				local one = given[position] or { atom = { none = NIL }, type = NIL }
+				local one = at_place(given, position)
 				if one.thing then
-					now.env[id] = { thing = one.thing }
+					set_binding(id, { thing = one.thing })
 				elseif not file.definitions[id] then
 					bind(id, one.atom, one.type, written[position], one.node or node)
 				end
@@ -2617,8 +2849,8 @@ local function translate(files, main, find)
 			end
 			if node.orelse then
 				block(node.orelse)
-			elseif unhandled then
-				report(node, "not every case is handled: add an 'elseif' or an 'else'")
+			elseif unhandled and not is_dead_within(now.here, done.dead) then
+				report(node, "not every case is handled: add an 'elseif' for the others, or an 'else'")
 			end
 			jump(done)
 			start(done)
@@ -2634,6 +2866,7 @@ local function translate(files, main, find)
 			local loop, round = start_loop(node, { atom = first, type = NUMBER })
 			local goes_on = operator("for_goes_on", { round, limit, step }, BOOLEAN)
 			local env = now.env
+			now.is_shared = true
 			local yes, no = split({ kind = "If", test = goes_on }, "yes", "no")
 			go(no, env)
 			jump(leave)
@@ -2704,33 +2937,6 @@ local function translate(files, main, find)
 	-----------------------------------------------------------------------------------------------------------------
 	-- Files
 
-	-- Whether `return` only comes at the end of a file, so that its definitions can be used by who requires it.
-	local children = require("syntax").children
-	local function returns_at_end(chunk)
-		local count = 0
-		local function walk(node)
-			if node.type == "Return" then
-				count = count + 1
-			elseif node.type ~= "Function" then
-				for _, field in ipairs(children[node.type]) do
-					local inner = node[field]
-					if inner and inner.type then
-						walk(inner)
-					else
-						for _, item in ipairs(inner or {}) do
-							walk(item)
-						end
-					end
-				end
-			end
-		end
-		walk(chunk)
-		local last = #chunk.body
-		while last > 0 and chunk.body[last].type == "Annotation" do
-			last = last - 1
-		end
-		return count == 0 or count == 1 and chunk.body[last].type == "Return"
-	end
 
 	-- Runs the file that a call of `require` names, if it is the first to do so. Returns what it gives: { thing } or
 	-- { atom, type }.
@@ -2753,11 +2959,16 @@ local function translate(files, main, find)
 			report(node, "'" .. file.path .. "' would run here for the first time: require it at the top of the file")
 			return failed
 		end
+		return run(file)
+	end
+
+	-- The same for a file by itself, from where the path is now.
+	function run(file)
 		file.running = true
 		local outer = now
 		now = { file = file, here = outer.here, env = {}, loops = {}, classes = outer.classes,
 			frame = { func = file.chunk, simple = true } }
-		if not returns_at_end(file.chunk) then
+		if not locals.returns_at_end(file.chunk) then
 			local label = open(file.chunk)
 			now.frame.simple = nil
 			function now.frame.finish(list, at)
@@ -2865,16 +3076,23 @@ local function translate(files, main, find)
 		end
 	end
 
-	known = {}
-	local program
-	for pass = 1, PASSES do
-		errors, changed = {}, false
-		program = { results = {} }
-		local file = files[main]
-		now = { file = file, here = { term = program, field = "body", level = 0 }, env = {}, loops = {}, classes = classes,
-			frame = { func = file.chunk } }
-		for _, one in ipairs(prepared) do
-			one.export, one.running = nil, nil
+	if not find then
+		find, raise = find_names({
+			files = files, mains = mains, parents = parents, classes = classes, converts = fits, unknown = UNKNOWN,
+			file = function()
+				return now.file
+			end,
+			report = function(file, node, message)
+				lasting_errors[#lasting_errors + 1] = { file = file.path, from = node.from, to = node.to, message = message }
+			end,
+		})
+	end
+	ask_for = unwritten(find)
+
+	-- Forgets what a pass found. What is unwritten in a definition is reported here, for each file by itself.
+	local function start_pass(list)
+		for _, one in ipairs(list) do
+			one.export, one.running, one.types = nil, nil, {}
 			one.each_definition(function(definition)
 				definition.signature, definition.var, definition.in_group = nil, nil, nil
 			end)
@@ -2884,25 +3102,96 @@ local function translate(files, main, find)
 				end
 			end
 		end
-		-- What is unwritten in a definition is reported here, for each file by itself.
-		for _, one in ipairs(prepared) do
+		for _, one in ipairs(list) do
 			now.file = one
 			for _, made in pairs(one.tables) do
 				refresh(made)
 			end
 		end
-		now.file = file
+	end
+
+	local is_main = {}
+	for _, path in ipairs(mains) do
+		is_main[files[path]] = true
+	end
+
+	-- Runs one of mains. What it returns are the results of the program, if it is the only one.
+	local function run_main(file)
+		now = { file = file, here = now.here, env = {}, loops = {}, classes = classes,
+			frame = { func = file.chunk, simple = #mains > 1 } }
 		statements(file.chunk.body)
-		if not now.here.ended then
+		if #mains == 1 and not now.here.ended then
 			now.frame.finish({}, file.chunk)
 		end
-		program.results = known_results(file.chunk)
-		if not changed then
+	end
+
+	-- Learns the types of each file by itself, those that it requires first, as nothing is learned about a file from
+	-- those that require it. So one pass over all of them is left.
+	local learned = {}
+	local function learn_file(file)
+		if learned[file] then
+			return
+		end
+		learned[file] = true
+		for _, required in pairs(file.requires) do
+			learn_file(required)
+		end
+		local before = known
+		known = setmetatable({}, { __index = before })
+		for pass = 1, raise and PASSES_WITH_SHAPES or PASSES do
+			errors, changed, raised = {}, false, false
+			now = { file = file, here = { term = {}, field = "body", level = 0 }, env = {}, loops = {}, classes = classes }
+			start_pass({ file })
+			if is_main[file] then
+				run_main(file)
+			else
+				run(file)
+			end
+			if raised then
+				known = setmetatable({}, { __index = before })
+			elseif not changed then
+				break
+			end
+		end
+		for owner, own in pairs(known) do
+			before[owner] = own
+		end
+		known = before
+	end
+
+	known = {}
+	for _, path in ipairs(mains) do
+		learn_file(files[path])
+	end
+	local program
+	local pass = 0
+	while true do
+		pass = pass + 1
+		errors, changed, raised = {}, false, false
+		program = { results = {}, types = {} }
+		now = { classes = classes, here = { term = program, field = "body", level = 0 } }
+		start_pass(prepared)
+		for _, one in ipairs(prepared) do
+			program.types[one.path] = one.types
+		end
+		for _, path in ipairs(mains) do
+			run_main(files[path])
+		end
+		if #mains == 1 then
+			program.results = known_results(files[mains[1]].chunk)
+		elseif not now.here.ended then
+			finish_path({ kind = "Return", values = {} })
+		end
+		if raised then
+			-- What was learned may contain types of functions that are different now. Every slot is raised once at most.
+			known, pass = {}, 0
+		elseif not changed then
 			break
-		elseif pass == PASSES then
+		elseif pass == (raise and PASSES_WITH_SHAPES or PASSES) then
 			now.file = last_grown.file
-			report(last_grown.node or file.chunk, "there is no number of results or no type that fits here: it would "
+			report(last_grown.node, "there is no number of results or no type that fits here: it would "
 				.. "have to contain itself")
+			break
 		end
 	end
 

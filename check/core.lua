@@ -6,6 +6,7 @@
 -- Types, compared with same(a, b):
 --   { kind = "Number" | "String" | "Boolean" | "Id" }     Id: what tells a record from another with the same contents
 --   { kind = "Optional", of }   { kind = "Map", key, value }   { kind = "Function", params = type[], results = type[] }
+--       A Function can have `slots`, which are for translate.lua and mean nothing here
 --   { kind = "Ref", of }        the place of a local. No other type contains one
 --   { kind = "Parameter", name }        a type parameter: equal only to itself
 --   { kind = "Named", name, keys = key[], parts = { [key] = part } }       a declared type: equal only to itself
@@ -180,7 +181,9 @@ local function substitute(within, bound)
 	elseif kind == "Map" then
 		return core.map(substitute(within.key, bound), substitute(within.value, bound))
 	elseif kind == "Function" then
-		return core.func(each(within.params), each(within.results))
+		local made = core.func(each(within.params), each(within.results))
+		made.slots = within.slots
+		return made
 	end
 	return within
 end
@@ -235,7 +238,8 @@ do
 	add("weak_map", {}, { map(k, v) }, { type_params = { k, v } })
 	add("next", { map(k, v), optional(k) }, { optional(k), optional(v) }, { type_params = { k, v } })
 
-	add("assert", { optional(a), optional_string }, { a, optional_string }, { type_params = { a } })
+	add("assert", { optional(a) }, { a }, { type_params = { a } })
+	add("assert/2", { optional(a), optional_string }, { a, optional_string }, { type_params = { a } })
 	add("attempt", { func({}, { a }) }, { optional(a), optional_string }, { type_params = { a } })
 	add("tostring type", { optional(a) }, { string }, { type_params = { a } })
 	add("tonumber", { string, optional_number }, { optional_number })

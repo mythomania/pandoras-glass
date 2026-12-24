@@ -1,6 +1,6 @@
--- What the tests answer for section 5 where nothing can be written yet: type parameters. A function is generic if the
--- names of parameters say so: `any...` is an α, `maybe...` an Optional(α), `anys...` a List(α), and with a `b_` before
--- them, the same with another type parameter. See unwritten.lua.
+-- What mistakes_test.lua answers in place of section 5, so that it tests the translation by itself: only type parameters,
+-- as nothing else is left out. A function is generic if the names of parameters say so: `any...` is an α, `maybe...` an
+-- Optional(α), `anys...` a List(α), and with a `b_` before them, the same with another type parameter. See unwritten.lua.
 local core = require("core")
 
 local found = {}

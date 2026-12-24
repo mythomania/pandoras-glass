@@ -3,7 +3,6 @@
 -- prints what is in them, and what was refused. shrink: prints the smallest program found with the same failure
 local outside = ...
 local both = require("tests.both")(outside)
-local generics = require("tests.generics")
 local programs = require("tests.programs")
 local shrink = require("tests.shrink")
 
@@ -15,7 +14,7 @@ local features, examples = {}, {}
 for number = seed, seed + count - 1 do
 	local generate = programs(outside.random(number))
 	local sources, used = generate(WILDNESS[number % #WILDNESS + 1])
-	local outcome = both(sources, generics)
+	local outcome = both(sources)
 	if count == 1 then
 		for name, source in pairs(sources) do
 			outside.print("---- " .. name .. "\n" .. source)
@@ -34,7 +33,7 @@ for number = seed, seed + count - 1 do
 			end
 			local wanted = kind(outcome)
 			for name, source in pairs(shrink(sources, function(tried)
-				return kind(both(tried, generics)) == wanted
+				return kind(both(tried)) == wanted
 			end)) do
 				outside.print("---- " .. number .. " " .. name .. "\n" .. source)
 			end

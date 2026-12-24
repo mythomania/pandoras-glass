@@ -13,6 +13,9 @@
 local core = require("core")
 
 local UNFOLDINGS = 10000
+-- How many types may be in each other, and how many shorthands: more would be too much for LuaJIT's stack, and for its
+-- limit on tables that are the `__index` of each other.
+local DEEPEST, DEEPEST_SHORTHANDS = 400, 80
 
 local constructors = { Optional = 1, Map = 2, List = 1, Function = 2, Method = 2, OneOf = true, Distinct = 1 }
 local plain = { Number = core.number, String = core.string, Boolean = core.boolean }
@@ -109,7 +112,11 @@ local function annotations(file, report)
 		elseif #call.args ~= #func.params then
 			return wrong(call, "'" .. id.name .. "' takes " .. #func.params .. " arguments, not " .. #call.args)
 		end
-		local inner, now_inside = {}, setmetatable({ [id] = true }, { __index = inside })
+		local level = (inside.level or 0) + 1
+		if level > DEEPEST_SHORTHANDS then
+			return wrong(call, "more than " .. DEEPEST_SHORTHANDS .. " shorthands are in each other here")
+		end
+		local inner, now_inside = {}, setmetatable({ [id] = true, level = level }, { __index = inside })
 		for index, param in ipairs(func.params) do
 			inner[param] = { node = call.args[index], given = given, inside = inside }
 		end
@@ -340,7 +347,20 @@ local function annotations(file, report)
 		return value and value.type == "Call" and file.requires[value]
 	end
 
+	local depth = 0
+	local read_type
+
 	function read(written)
+		if depth > DEEPEST then
+			return wrong(written.node, "more than " .. DEEPEST .. " types are in each other here")
+		end
+		depth = depth + 1
+		local found = read_type(written)
+		depth = depth - 1
+		return found
+	end
+
+	function read_type(written)
 		written = follow(written)
 		local node, inside = written.node, written.inside or {}
 		if written.params then
