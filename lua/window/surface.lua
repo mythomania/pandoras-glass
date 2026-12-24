@@ -1,0 +1,201 @@
+-- A surface of the compositor that shows pictures, the window's or a popup's:
+-- its size, its scale and its frames.
+--
+--   surface(shared, w, h, scale) -> surface; w, h: logical pixels; scale: until
+--     the compositor says one
+--     shared, what all surfaces of a connection have in common: { conn
+--       (window.connection), compositor, compositor_version, shm (bound globals),
+--       fractional, viewporter (theirs, or nil if either is missing), outputs (by
+--       id), memory (bind.memory), shared_memory(size) (as window.buffers takes it) }
+--   surface.id: its wl_surface; w, h: device pixels; logical_w, logical_h; scale
+--   surface.shown_w, shown_h: the logical size of the frame presented last, or
+--     nil before the first
+--   surface:adopt(handler): handler(what) is told "scale", "resize", or "frame"
+--     when ready() may have become true
+--   surface:resize(w, h), surface:resized(), surface:update_scale()
+--   surface:ready(), surface:buffer(), surface:present(rects): as the window's
+--   surface:commit(), surface:close()
+local buffers = require("window.buffers")
+local connection = require("window.connection")
+local descriptors = require("linux.descriptors")
+local memory = require("bind.memory")
+local region = require("draw.region")
+local wire = require("window.wire")
+
+local floor, ceil, max = math.floor, math.ceil, math.max
+local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
+
+--: extends(connection.Connection, buffers.Connection)
+
+--: Output = { global = wire.Global, id = Number, version = Number, scale = Number }
+--: Shared = { conn = connection.Connection, compositor = Number, compositor_version = Number, shm = Number, fractional = Optional(Number), viewporter = Optional(Number), outputs = Map(Number, Output), memory = memory.Memory, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }) }
+-- The frame being drawn, and the size of the surface it is for.
+--: Back = { buffer = buffers.Buffer, logical_w = Number, logical_h = Number, scale = Number }
+
+-- Who hears of its frames. starved: whether ready() was false for want of a
+-- buffer.
+--: Frames = { handler = Function({ String }, {}), starved = Boolean }
+
+local Surface = {}
+Surface.__index = Surface
+
+local function nobody() end
+--: is_function(nobody, { String }, {})
+
+function Surface:adopt(handler)
+	--: is(handler, Function({ String }, {}))
+	self.frames.handler = handler
+end
+
+-- Size and scale --------------------------------------------------------------
+
+function Surface:event(opcode, m)
+	if opcode == 0 then
+		self.entered[read_u32(m, 0)] = true
+	elseif opcode == 1 then
+		self.entered[read_u32(m, 0)] = nil
+	elseif opcode == 2 then
+		self.preferred_scale = read_i32(m, 0)
+	end
+	self:update_scale()
+end
+
+-- The integer scale: the compositor's preference, or before wl_surface
+-- version 6 the highest of the outputs the surface is on.
+function Surface:update_scale()
+	if self.viewport then return end
+	local scale = self.preferred_scale
+	if not scale then
+		scale = 1
+		for id, output in pairs(self.shared.outputs) do
+			if self.entered[id] then scale = max(scale, output.scale) end
+		end
+	end
+	self:set_scale(scale)
+end
+
+function Surface:set_scale(scale)
+	if scale == self.scale or scale <= 0 then return end
+	self.scale = scale
+	self.frames.handler("scale")
+	self:resized()
+end
+
+function Surface:resize(w, h)
+	if w == self.logical_w and h == self.logical_h then return end
+	self.logical_w, self.logical_h = w, h
+	self:resized()
+end
+
+function Surface:resized()
+	-- fractional-scale-v1 rounds halves up.
+	self.w, self.h = max(1, floor(self.logical_w * self.scale + 0.5)), max(1, floor(self.logical_h * self.scale + 0.5))
+	self.frames.handler("resize")
+end
+
+-- Frames ------------------------------------------------------------------------
+
+function Surface:ready()
+	if self.callback or self.shared.conn.dead then return false end
+	local available = self.pool:available(self.w, self.h)
+	self.frames.starved = not available
+	return available
+end
+
+function Surface:buffer()
+	if self.callback or self.shared.conn.dead then return nil end
+	local b, picture = self.pool:take(self.w, self.h)
+	self.frames.starved = not b
+	if not b then return nil end
+	self.back = { buffer = b, logical_w = self.logical_w, logical_h = self.logical_h, scale = self.scale }
+	return picture
+end
+
+function Surface:present(damage)
+	local back = self.back
+	if not back then return end
+	self.back = nil
+	local conn, id, version = self.shared.conn, self.id, self.shared.compositor_version
+	local rects = {}
+	region.add_all(rects, damage)
+	local viewport = self.viewport
+	if viewport then
+		if self.shown_w ~= back.logical_w or self.shown_h ~= back.logical_h then
+			conn:send(viewport, 2, u32(back.logical_w) .. u32(back.logical_h)) -- set_destination
+		end
+	elseif version >= 3 and self.buffer_scale ~= back.scale then
+		conn:send(id, 8, u32(back.scale)) -- set_buffer_scale
+		self.buffer_scale = back.scale
+	end
+	self.shown_w, self.shown_h = back.logical_w, back.logical_h
+	self.pool:present(back.buffer, rects)
+	conn:send(id, 1, u32(back.buffer.id) .. u32(0) .. u32(0)) -- attach
+	for _, r in ipairs(rects) do
+		if version >= 4 then
+			conn:send(id, 9, u32(r[1]) .. u32(r[2]) .. u32(r[3] - r[1]) .. u32(r[4] - r[2])) -- damage_buffer
+		else
+			local s = back.scale
+			local x0, y0 = floor(r[1] / s), floor(r[2] / s)
+			conn:send(id, 2, u32(x0) .. u32(y0) .. u32(ceil(r[3] / s) - x0) .. u32(ceil(r[4] / s) - y0)) -- damage
+		end
+	end
+	local callback = conn:new_id()
+	conn:adopt(callback, function()
+		conn:forget(callback)
+		self.callback = nil
+		self.frames.handler("frame")
+	end)
+	conn:send(id, 3, u32(callback)) -- frame
+	self.callback = callback
+	self:commit()
+end
+
+function Surface:commit() self.shared.conn:send(self.id, 6) end
+
+-- The object that gives it its role has to be destroyed before.
+function Surface:close()
+	local conn = self.shared.conn
+	self.frames.handler = nobody
+	if self.fractional_scale then conn:destroy(self.fractional_scale, 0) end
+	if self.viewport then conn:destroy(self.viewport, 0) end
+	self.pool:close()
+	conn:destroy(self.id, 0)
+end
+
+return function(shared, w, h, scale)
+	--: is(shared, Shared)
+	local conn = shared.conn
+	local id = conn:new_id()
+	conn:send(shared.compositor, 0, u32(id)) -- create_surface
+	-- With fractional-scale-v1 the compositor names the exact scale: the buffer
+	-- is the size that gives, and a viewport shows it at the logical size.
+	-- Without it a buffer's scale is an integer.
+	local fractional_scale, viewport = nil, nil
+	local fractional, viewporter = shared.fractional, shared.viewporter
+	if fractional and viewporter then
+		fractional_scale = conn:new_id()
+		conn:send(fractional, 1, u32(fractional_scale) .. u32(id)) -- get_fractional_scale
+		viewport = conn:new_id()
+		conn:send(viewporter, 1, u32(viewport) .. u32(id)) -- get_viewport
+	end
+	local frames = { handler = nobody, starved = false }
+	--: is(frames, Frames)
+	local pool = buffers(conn, shared.shm, shared.memory, shared.shared_memory, function()
+		if frames.starved then
+			frames.starved = false
+			frames.handler("frame")
+		end
+	end)
+	-- entered: the ids of the outputs it is on; callback: of the frame that isn't shown yet;
+	-- buffer_scale: what the compositor was told last.
+	local self = setmetatable({ shared = shared, id = id, fractional_scale = fractional_scale, viewport = viewport,
+		frames = frames, pool = pool, w = w, h = h, logical_w = w, logical_h = h, scale = scale, preferred_scale = nil, entered = {},
+		back = nil, callback = nil, shown_w = nil, shown_h = nil, buffer_scale = nil }, Surface)
+	conn:adopt(id, function(opcode, m) self:event(opcode, m) end)
+	if fractional_scale then
+		conn:adopt(fractional_scale, function(opcode, m)
+			if opcode == 0 then self:set_scale(read_u32(m, 0) / 120) end
+		end)
+	end
+	return self
+end

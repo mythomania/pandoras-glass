@@ -369,6 +369,60 @@ separate process is worth keeping on both, for crashes. Pictures cross processes
 The window should stay as it is for whoever uses it: `poll`, `ready`, `present`. Only `buffer()` changes, as there are
 no pixels to hand out any more: a program gives a scene.
 
+### Fingers, and popups
+
+The same `window.window`, on Wayland. Checked against the text of `wl_touch` (wayland.xml of 1.26) and `xdg_popup`,
+`xdg_positioner` (xdg-shell.xml of wayland-protocols 1.50), and against what GTK 4.18, Qt 6.8, wlroots 0.18, sway 1.10,
+Mutter 48 and KWin 6.3 do in their source.
+
+**A finger is an event like the pointer's**, with the finger's number: `touch_down`, `touch_move`, `touch_up`, `touch_cancel`. What
+a gesture is, the window doesn't know. It only does what the protocol asks of every program:
+
+- **What belongs together arrives together.** `frame` ends a group, and a program has to wait for it. So two fingers that move at once
+  are in one `poll`. Weston 7 sent no `frame` after the last finger went (Qt works around it), so the last `touch_up`
+  ends a group as well.
+- **Cancel is for all fingers**, and means that nothing was meant: the compositor took it for a gesture of its own. The window says so for
+  each finger it had told of, also when the touchscreen goes away while a finger is on it. A finger that came and was cancelled
+  in one group is never told of.
+- **A finger stays with the surface it came down on**, also when it leaves it. Its events carry the same `popup` until it goes.
+- **They have a time**, unlike the pointer's: how fast a finger was can't be told from when `poll` returned, as several groups can come at once.
+- **Only for who asks for it** (`touch = true` on opening). Sway makes a pointer out of the finger for programs that don't take touch
+  (`handle_touch_down` in `seatop_default.c`). If the window always took it, a program that only knows the
+  pointer would no longer work with a finger there.
+
+The size and angle of a finger (`shape`, `orientation`) aren't handed on. GTK and Qt drop them too.
+
+**A popup is a surface with the window's `w`, `h`, `scale`, `ready`, `buffer` and `present`.** `window:open_popup(place)` opens one,
+`popup:open_popup(place)` one in it. Its events come out of the window's `poll`, with the field `popup`, as there is one connection and
+one wait. The rest follows from the protocol:
+
+- **The compositor decides where it is**, as only it knows the screen. A program says the rectangle it belongs to, which corners
+  meet, and what may be done if there's no room: go to the other side, slide, become smaller. What came out arrives as
+  `resize`, before which nothing can be drawn. GTK waits for that answer inside of its call; here nobody waits.
+- **The rectangle has to lie inside the parent, and not be empty**, else the connection ends. GTK cuts it, and so does the
+  window, against the size the compositor last saw. What lies outside altogether becomes the nearest pixel inside.
+- **With `grab`, a press on another program closes it.** Presses on the program's own window still arrive there, and it
+  decides itself. That's what `away` in `ui.md` needs. Mutter gives the grab only for the latest press of a button or finger, or for the
+  latest event of a key; so that's what the window names. Refused, the popup is closed at once, by the same event.
+- **Closed from outside, it's gone when the event `popup_done` arrives**, with all popups in it, the innermost first. `popup:close()` also
+  closes those in it. Closing the outer one first would end the connection in Mutter and wlroots.
+- **The keyboard belongs to the window and its popups together.** On a grab Mutter moves it to the popup, and wlroots leaves
+  it where it is. If the window told of this, a program would think that it lost the focus, and close the menu. So `focus` only
+  comes when none of them has it. Keys carry no `popup`; the program knows where its focus is.
+- **An input method places its list by the surface that has the keyboard.** So the caret's rectangle says in which popup it
+  is, and the window converts it.
+- **Moving it** (`popup:move(place)`) needs version 3 of `xdg_wm_base`. Before that, GTK closes it and opens it again; here the program is told
+  that it can't, as a second grab may be refused. If only the place changes, the window commits by itself, else it would
+  never take effect.
+
+**Tried** in a hidden sway 1.12 at scales 1 and 1.5, with a pointer and a keyboard made by a program: a menu that goes up as
+there's no room below, one in it, moving it, one higher than the screen, presses beside it, 200 opened and closed. [T] When a popup opens or closes
+under a pointer that lies still, sway tells of no movement until it moves. **No finger was tried**, as no hidden
+compositor here sends touch; the tests make up the messages. Nor was Mutter or KWin tried, only read.
+
+**What it can't do:** a popup is an opaque rectangle. Round corners and shadows need pixels that let through what is
+behind, and `draw/raster.lua` only makes opaque ones. And X11, Windows and macOS each have ways of their own.
+
 ### Step 2: other programs' windows inside
 
 What Firefox needs was measured before; that list held up, with one addition: **without version 4 of

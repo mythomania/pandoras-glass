@@ -14,7 +14,8 @@
 --         for a compositor without text-input-v3
 --     opts: { title, app_id, shm_name (names the shared memory in
 --       /proc/<pid>/fd), width, height, min_width, min_height (logical
---       pixels; the least size may be left out) }
+--       pixels; the least size may be left out), touch (true: fingers come as
+--       touch events; without it, some compositors make a pointer of them) }
 --
 -- Fields:
 --   w, h: the size in device pixels; scale: device pixels per logical pixel
@@ -46,14 +47,45 @@
 --     field, or nil when none has focus (any preedit is then dropped):
 --     { text (around the caret, or all), cursor, anchor (byte offsets in
 --     text), rect = { x, y, w, h } (the caret, device pixels), multiline,
---     purpose ("normal", the default, or "password") }.
+--     purpose ("normal", the default, or "password"), popup (that rect is
+--     in, nil for the window) }.
 --   set_clipboard(which, text): offers text as "clipboard" or "primary" (the
 --     selection that middle click pastes) until another program takes it;
 --     nil gives it up.
 --   get_clipboard(which, fn): fn(text or nil) from within a poll.
+--   open_popup(place) -> popup, or nil and why: a surface above the window,
+--     which may reach beyond it. place, in the window's device pixels:
+--       rect: { x, y, w, h }, what it belongs to in the window
+--       w, h: how large it should be
+--       anchor: which point of rect, "center" or a side or corner: "top",
+--         "bottom", "left", "right", "top_left", "top_right", "bottom_left",
+--         "bottom_right"
+--       gravity: to which side of that point the popup lies, by the same names:
+--         below a button and beginning at its left are anchor "bottom_left"
+--         and gravity "bottom_right"
+--       dx, dy: how much further right and down
+--       adjust: what may be done where there's no room, a list of "flip_x",
+--         "flip_y" (to the other side), "slide_x", "slide_y", "resize_x",
+--         "resize_y"; tried in this order. Nothing by default.
+--       grab: true for a menu: a press outside of the program closes it. It has to
+--         answer a press of a button, key or finger, and belong to the window or
+--         to the newest popup with a grab.
 --   close()
 --
--- Events (positions in device pixels from the window's top-left):
+-- A popup:
+--   w, h, scale, ready(), buffer(), present(rects): as the window's. ready() is
+--     false until its first "resize", which says how large it is.
+--   position() -> x, y: its top-left from the window's, in the window's device
+--     pixels
+--   open_popup(place): one that belongs to it, with rect in it
+--   move(place) -> whether it can: puts it elsewhere or gives it another
+--     size, which a "resize" says; grab stays as it was. The compositor has to
+--     have version 3 of xdg_wm_base.
+--   close(): it and those in it; no event comes for them.
+--   closed: whether it is, by close() or a "popup_done"
+--
+-- Events (positions in device pixels from the top-left of the window, or of the
+-- popup in the field popup, which those of a popup have):
 --   { type = "resize", w, h }: everything needs drawing
 --   { type = "scale", scale }: a resize follows
 --   { type = "frame" }: ready() may have become true
@@ -61,6 +93,8 @@
 --     connection ended, for the reason in the window's `dead`
 --   { type = "decoration", csd }
 --   { type = "focus", focused }: the window gained or lost the keyboard
+--   { type = "popup_done", popup }: the compositor closed the popup; those in it
+--     come before it
 --   { type = "pointer_move", x, y }, { type = "pointer_leave" }
 --   { type = "pointer_button", button (1 left, 2 middle, 3 right), down, x, y,
 --     shift, ctrl, alt, super (modifiers held) }
@@ -69,6 +103,15 @@
 --     high-resolution wheels; nil when the device has none), source
 --     ("wheel", "finger", "continuous", "wheel_tilt" or nil), stop_x, stop_y
 --     (true when fingers on a touchpad ended scrolling that way) }
+--   { type = "touch_down", id, x, y, time, shift, ctrl, alt, super }: a finger
+--     touches; id is its number until it goes, and another's afterwards; time
+--     is in ms, from an unknown beginning
+--   { type = "touch_move", id, x, y, time }: also outside of the window or popup
+--     that the finger came down on, whose it stays
+--   { type = "touch_up", id, x, y, time, shift, ctrl, alt, super }
+--   { type = "touch_cancel", id }: the finger is gone, and nothing was meant
+--     by it, as the compositor took it for something of its own. Fingers that
+--     move or go at the same time come from one poll.
 --   { type = "key", key, text, shift, ctrl, alt, super, repeat }: a key press,
 --     or a repeat of one (repeat true)
 --     key: tab, enter, space, escape, backspace, delete, insert, left, right,
@@ -87,7 +130,6 @@
 --     { text, cursor_begin, cursor_end (byte offsets in text, nil: no caret),
 --     segments ({ start, finish, style ("underline", "highlight": the part
 --     being converted) }) }, or no preedit when it is absent
-local buffers = require("window.buffers")
 local connection = require("window.connection")
 local cursor = require("window.cursor")
 local cursor_theme = require("window.cursor_theme")
@@ -96,25 +138,28 @@ local input_methods = require("input.input_method")
 local keyboards = require("input.keyboard")
 local libc = require("c.libc")
 local memory = require("bind.memory")
-local raster = require("draw.raster")
-local region = require("draw.region")
+local popups = require("window.popup")
 local selections = require("window.selections")
 local sockets = require("linux.sockets")
+local surfaces = require("window.surface")
 local text_input = require("window.text_input")
+local touches = require("window.touch")
 local wire = require("window.wire")
 
 local floor, ceil, max = math.floor, math.ceil, math.max
+local bit = require("bit")
 local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i32, wire.read_fixed
 
---: extends(connection.Connection, buffers.Connection)
 --: extends(connection.Connection, cursor.Connection)
 --: extends(connection.Connection, selections.Connection)
 --: extends(connection.Connection, text_input.Connection)
 
 
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
---: Field = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String) }
--- In logical pixels; scale: device pixels in one.
+--: local Popup = popups.Popup
+--: local Surface = surfaces.Surface
+--: Field = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String), popup = Optional(Popup) }
+-- In logical pixels from the window's top-left; scale: device pixels in one.
 --: LogicalField = { text = String, cursor = Number, anchor = Number, rect = input_methods.Rect, scale = Number, multiline = Optional(Boolean), purpose = Optional(String) }
 --: extends(LogicalField, text_input.State)
 --: extends(LogicalField, input_methods.Field)
@@ -124,25 +169,24 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local InputMethod = input_methods.IM
 
 --: System = { socket = sockets.Socket, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
---: Options = { title = String, app_id = String, shm_name = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number) }
+--: Options = { title = String, app_id = String, shm_name = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean) }
 
---: Resize = { type = "resize", w = Number, h = Number }
---: Scale = { type = "scale", scale = Number }
---: Frame = { type = "frame" }
+--: Resize = { type = "resize", w = Number, h = Number, popup = Optional(Popup) }
+--: Scale = { type = "scale", scale = Number, popup = Optional(Popup) }
+--: Frame = { type = "frame", popup = Optional(Popup) }
+--: PopupDone = { type = "popup_done", popup = Popup }
 --: Close = { type = "close" }
 --: Decoration = { type = "decoration", csd = Boolean }
 --: Focus = { type = "focus", focused = Boolean }
---: PointerMove = { type = "pointer_move", x = Number, y = Number }
---: PointerLeave = { type = "pointer_leave" }
---: PointerButton = { type = "pointer_button", button = Number, down = Boolean, x = Number, y = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }
---: Scroll = { type = "scroll", x = Number, y = Number, dx = Number, dy = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean) }
+--: PointerMove = { type = "pointer_move", x = Number, y = Number, popup = Optional(Popup) }
+--: PointerLeave = { type = "pointer_leave", popup = Optional(Popup) }
+--: PointerButton = { type = "pointer_button", button = Number, down = Boolean, x = Number, y = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, popup = Optional(Popup) }
+--: Scroll = { type = "scroll", x = Number, y = Number, dx = Number, dy = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), popup = Optional(Popup) }
 --: Key = { type = "key", key = Optional(String), text = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, ["repeat"] = Optional(Boolean) }
---: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PointerMove, PointerLeave, PointerButton, Scroll, Key, text_input.Event)
+--: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, PointerMove, PointerLeave, PointerButton, Scroll, touches.Down, touches.Up, touches.Move, touches.Cancel, Key, text_input.Event)
 
--- What poll has to return and to run. starved: whether ready() was false for
--- want of a buffer.
---: Queue = { events = List(Event), callbacks = List(Function({}, {})), starved = Boolean }
---: Output = { global = wire.Global, id = Number, version = Number, scale = Number }
+-- What poll has to return and to run.
+--: Queue = { events = List(Event), callbacks = List(Function({}, {})) }
 --: Seat = { id = Number, version = Number, selections = selections.Selections, text_input = Optional(text_input.TextInput) }
 -- A state of the keyboard, as wl_keyboard.modifiers gives it.
 --: Modifiers = { depressed = Number, latched = Number, locked = Number, group = Number }
@@ -153,8 +197,8 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: Pending = { w = Number, h = Number, constrained = Boolean }
 -- Scrolling since the last wl_pointer frame, in logical pixels.
 --: Scrolling = { any = Boolean, x = Number, y = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean) }
--- The frame being drawn, and the size of the window it is for.
---: Back = { buffer = buffers.Buffer, logical_w = Number, logical_h = Number, scale = Number }
+-- What the pointer is on; popup: nil for the window.
+--: Target = { surface = Surface, popup = Optional(Popup) }
 
 local M = {}
 local Window = {}
@@ -196,18 +240,34 @@ local function setup(conn, system, opts)
 	end
 	local compositor, compositor_version = conn:bind(required("wl_compositor"), 6)
 	local shm = conn:bind(required("wl_shm"), 1)
-	-- Version 2 tells a tiled window so.
-	local wm_base = conn:bind(required("xdg_wm_base"), 2)
-	local surface = conn:new_id()
-	conn:send(compositor, 0, u32(surface)) -- create_surface
+	-- Version 2 tells a tiled window so, 3 moves popups.
+	local wm_base, wm_version = conn:bind(required("xdg_wm_base"), 3)
 
-	local queue = { events = {}, callbacks = {}, starved = false }
+	local queue = { events = {}, callbacks = {} }
 	--: is(queue, Queue)
 	local function shared_memory(size) return system.descriptors.shared_memory(opts.shm_name, size) end
-	local pool = buffers(conn, shm, system.memory, shared_memory, function()
-		if queue.starved then
-			queue.starved = false
-			push(queue, { type = "frame" })
+	local fractional, viewporter = conn:global("wp_fractional_scale_manager_v1"), conn:global("wp_viewporter")
+	local scales, viewports = nil, nil
+	if fractional and viewporter then
+		scales, viewports = conn:bind(fractional, 1), (conn:bind(viewporter, 1))
+	end
+	local outputs = {}
+	--: is(outputs, Map(Number, surfaces.Output))
+	local shared = { conn = conn, compositor = compositor, compositor_version = compositor_version, shm = shm,
+		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory }
+	--: is(shared, surfaces.Shared)
+	local surface = surfaces(shared, opts.width, opts.height, 1)
+	local xdg_surface = conn:new_id()
+	conn:send(wm_base, 2, u32(xdg_surface) .. u32(surface.id)) -- get_xdg_surface
+	local above = popups(shared, { id = wm_base, version = wm_version }, surface, xdg_surface, function(what, popup)
+		if what == "resize" then
+			push(queue, { type = "resize", w = popup.w, h = popup.h, popup = popup })
+		elseif what == "scale" then
+			push(queue, { type = "scale", scale = popup.scale, popup = popup })
+		elseif what == "popup_done" then
+			push(queue, { type = "popup_done", popup = popup })
+		else
+			push(queue, { type = "frame", popup = popup })
 		end
 	end)
 	local pointer_image = cursor(conn, { compositor = compositor, compositor_version = compositor_version, shm = shm,
@@ -219,24 +279,15 @@ local function setup(conn, system, opts)
 		local id, version = conn:bind(seat_global, 8) -- 8: axis_value120
 		seat = { id = id, version = version,
 			selections = selections(conn, id, system.descriptors, function(fn) run_later(queue, fn) end),
-			text_input = text_input(conn, id, surface, function(e) push(queue, e) end) }
+			text_input = text_input(conn, id, function(on)
+				if on == surface.id then return 0, 0 end
+				local popup = above:find(on)
+				if popup then return popup:offset() end
+				return nil, nil
+			end, function(e) push(queue, e) end) }
+		above.seat = id
 	end
 
-	-- With fractional-scale-v1 the compositor names the exact scale: the buffer
-	-- is the size that gives, and a viewport shows it at the logical size.
-	-- Without it a buffer's scale is an integer.
-	local fractional, viewporter = conn:global("wp_fractional_scale_manager_v1"), conn:global("wp_viewporter")
-	local fractional_scale, viewport = nil, nil
-	if fractional and viewporter then
-		local manager, viewports = conn:bind(fractional, 1), (conn:bind(viewporter, 1))
-		fractional_scale = conn:new_id()
-		conn:send(manager, 1, u32(fractional_scale) .. u32(surface)) -- get_fractional_scale
-		viewport = conn:new_id()
-		conn:send(viewports, 1, u32(viewport) .. u32(surface)) -- get_viewport
-	end
-
-	local xdg_surface = conn:new_id()
-	conn:send(wm_base, 2, u32(xdg_surface) .. u32(surface)) -- get_xdg_surface
 	local toplevel = conn:new_id()
 	conn:send(xdg_surface, 1, u32(toplevel)) -- get_toplevel
 	conn:send(toplevel, 2, wire.string(opts.title)) -- set_title
@@ -253,36 +304,38 @@ local function setup(conn, system, opts)
 		conn:send(decoration, 1, u32(2)) -- set_mode server_side
 	end
 
-	local self = setmetatable({ conn = conn, system = system, queue = queue, pool = pool, cursor = pointer_image,
-		seat = seat, surface = surface, compositor_version = compositor_version, xdg_surface = xdg_surface,
-		toplevel = toplevel, viewport = viewport,
-		-- Size and scale. preferred_scale: the compositor's; outputs: by id;
-		-- entered: the ids of those that the window is on; constrained: whether
-		-- the compositor determines the size; pending: until a configure.
-		w = opts.width, h = opts.height, logical_w = opts.width, logical_h = opts.height, scale = 1,
-		preferred_scale = nil, outputs = {}, entered = {}, csd = true, configured = false, constrained = false,
+	local self = setmetatable({ conn = conn, system = system, queue = queue, cursor = pointer_image,
+		seat = seat, surface = surface, outputs = outputs, popups = above, xdg_surface = xdg_surface, toplevel = toplevel,
+		-- constrained: whether the compositor determines the size; pending:
+		-- until a configure; opened: whether the first is done with.
+		w = opts.width, h = opts.height, scale = 1, csd = true, configured = false, opened = false, constrained = false,
 		pending = nil, dead = nil,
-		-- Devices, made by the seat's.
+		-- Devices, made by the seat's. on: what the pointer is on; keyboard_on:
+		-- the id of the surface that has the keyboard; field: that of the
+		-- input method.
+		wants_touch = opts.touch or false, touch = nil, fingers = nil, on = nil, keyboard_on = nil, field = nil,
 		pointer = nil, pointer_x = 0, pointer_y = 0, scrolling = no_scrolling(), input_serial = 0, button_serial = nil,
-		keyboard = nil, kb = nil, mods = nil, focused = nil, held = nil, repeat_rate = 0, repeat_delay = 0, im = nil,
-		-- Frames. shown_w, shown_h, buffer_scale: what the compositor was told
-		-- last.
-		back = nil, frame_pending = false, shown_w = nil, shown_h = nil, buffer_scale = nil }, Window)
+		keyboard = nil, kb = nil, mods = nil, focused = nil, held = nil, repeat_rate = 0, repeat_delay = 0, im = nil }, Window)
 
 	conn:adopt(wm_base, function(opcode, m)
 		--: is(m, String)
 		if opcode == 0 then conn:send(wm_base, 3, m:sub(1, 4)) end -- ping -> pong
 	end)
-	conn:adopt(surface, function(opcode, m) self:surface_event(opcode, m) end)
+	surface:adopt(function(what)
+		self.w, self.h, self.scale = surface.w, surface.h, surface.scale
+		if what == "scale" then
+			push(queue, { type = "scale", scale = surface.scale })
+			self.cursor:set_scale(surface.scale)
+		elseif what == "frame" then
+			push(queue, { type = "frame" })
+		elseif self.opened then
+			push(queue, { type = "resize", w = surface.w, h = surface.h })
+		end
+	end)
 	if seat then
 		local present = seat
 		conn:adopt(present.id, function(opcode, m)
 			if opcode == 0 then self:seat_capabilities(present, read_u32(m, 0)) end
-		end)
-	end
-	if fractional_scale then
-		conn:adopt(fractional_scale, function(opcode, m)
-			if opcode == 0 then self:set_scale(read_u32(m, 0) / 120) end
 		end)
 	end
 	conn:adopt(xdg_surface, function(opcode, m)
@@ -299,9 +352,10 @@ local function setup(conn, system, opts)
 		end)
 	end
 	conn:each_global("wl_output", function(g) self:add_output(g) end, function(g) self:remove_output(g) end)
-	conn:send(surface, 6) -- commit
+	surface:commit()
 	while not self.configured and not conn.dead do conn:dispatch(-1) end
-	self:resized()
+	self.opened = true
+	surface:resized()
 	return self
 end
 
@@ -338,27 +392,23 @@ end
 function Window:configure(m)
 	--: is(m, String)
 	self.conn:send(self.xdg_surface, 4, m:sub(1, 4)) -- ack_configure
-	local first = not self.configured
 	self.configured = true
 	local p = self.pending
 	self.pending = nil
 	if not p then return end
 	self.constrained = p.constrained
-	if p.w > 0 and p.h > 0 and (p.w ~= self.logical_w or p.h ~= self.logical_h) then
-		self.logical_w, self.logical_h = p.w, p.h
-		if not first then self:resized() end
-	end
+	if p.w > 0 and p.h > 0 then self.surface:resize(p.w, p.h) end
 end
 
 function Window:add_output(global)
 	--: is(global, wire.Global)
 	local id, version = self.conn:bind(global, 3)
 	local output = { global = global, id = id, version = version, scale = 1 }
-	--: is(output, Output)
+	--: is(output, surfaces.Output)
 	self.conn:adopt(id, function(opcode, m)
 		if opcode == 3 then
 			output.scale = read_i32(m, 0)
-			self:update_scale()
+			self:update_scales()
 		end
 	end)
 	self.outputs[id] = output
@@ -367,44 +417,17 @@ end
 function Window:remove_output(global)
 	for id, output in pairs(self.outputs) do
 		if output.global == global then
-			self.outputs[id], self.entered[id] = nil, nil
+			self.outputs[id], self.surface.entered[id] = nil, nil
+			for _, popup in ipairs(self.popups.list) do popup.surface.entered[id] = nil end
 			if output.version >= 3 then self.conn:destroy(id, 0) else self.conn:forget(id) end
-			return self:update_scale()
+			return self:update_scales()
 		end
 	end
 end
 
-function Window:surface_event(opcode, m)
-	if opcode == 0 then
-		self.entered[read_u32(m, 0)] = true
-	elseif opcode == 1 then
-		self.entered[read_u32(m, 0)] = nil
-	elseif opcode == 2 then
-		self.preferred_scale = read_i32(m, 0)
-	end
-	self:update_scale()
-end
-
--- The integer scale: the compositor's preference, or before wl_surface
--- version 6 the highest of the outputs the window is on.
-function Window:update_scale()
-	if self.viewport then return end
-	local scale = self.preferred_scale
-	if not scale then
-		scale = 1
-		for id, output in pairs(self.outputs) do
-			if self.entered[id] then scale = max(scale, output.scale) end
-		end
-	end
-	self:set_scale(scale)
-end
-
-function Window:set_scale(scale)
-	if scale == self.scale or scale <= 0 then return end
-	self.scale = scale
-	push(self.queue, { type = "scale", scale = scale })
-	self:resized()
-	self.cursor:set_scale(scale)
+function Window:update_scales()
+	self.surface:update_scale()
+	for _, popup in ipairs(self.popups.list) do popup.surface:update_scale() end
 end
 
 -- In xdg-shell the size a configure gives binds the window only while it
@@ -412,18 +435,19 @@ end
 -- and commits a buffer of it.
 function Window:resize(w, h)
 	if self.constrained then return false end
-	if w ~= self.logical_w or h ~= self.logical_h then
-		self.logical_w, self.logical_h = w, h
-		self:resized()
-	end
+	self.surface:resize(w, h)
 	return true
 end
 
-function Window:resized()
-	-- fractional-scale-v1 rounds halves up.
-	self.w, self.h = max(1, floor(self.logical_w * self.scale + 0.5)), max(1, floor(self.logical_h * self.scale + 0.5))
-	if self.configured then push(self.queue, { type = "resize", w = self.w, h = self.h }) end
+-- The surface of a wl_surface of ours, and its popup.
+function Window:find(id)
+	if id == self.surface.id then return self.surface, nil end
+	local popup = self.popups:find(id)
+	return popup and popup.surface, popup
 end
+--: is_function(Window.find, { Window, Number }, { Optional(Surface), Optional(Popup) })
+
+function Window:open_popup(place) return self.popups:open(nil, place) end
 
 local function grab(self, opcode, payload)
 	--: is(self, Window)
@@ -439,7 +463,12 @@ end
 
 -- Pointer ---------------------------------------------------------------------
 
--- Devices come and go; a wl_pointer or wl_keyboard is released when the
+function Window:modifiers()
+	if self.kb then return self.kb:modifiers() end
+	return false, false, false, false
+end
+
+-- Devices come and go; a wl_pointer, wl_keyboard or wl_touch is released when the
 -- seat loses the capability and made anew when it regains it.
 function Window:seat_capabilities(seat, caps)
 	--: is(seat, Seat)
@@ -447,7 +476,8 @@ function Window:seat_capabilities(seat, caps)
 	local function release(device, opcode)
 		if seat.version >= 3 then conn:destroy(device, opcode) else conn:forget(device) end
 	end
-	local has_pointer, has_keyboard = caps % 2 == 1, floor(caps / 2) % 2 == 1
+	local has_pointer, has_keyboard = bit.band(caps, 1) ~= 0, bit.band(caps, 2) ~= 0
+	local has_touch = bit.band(caps, 4) ~= 0 and self.wants_touch
 	local pointer, keyboard = self.pointer, self.keyboard
 	if has_pointer and not pointer then
 		pointer = conn:new_id(function(opcode, m) self:pointer_event(seat, opcode, m) end)
@@ -457,7 +487,7 @@ function Window:seat_capabilities(seat, caps)
 	elseif not has_pointer and pointer then
 		self.cursor:set_pointer(nil)
 		release(pointer, 1)
-		self.pointer, self.scrolling = nil, no_scrolling()
+		self.pointer, self.on, self.scrolling = nil, nil, no_scrolling()
 	end
 	if has_keyboard and not keyboard then
 		keyboard = conn:new_id(function(opcode, m, fd) self:keyboard_event(opcode, m, fd) end, { [0] = true })
@@ -465,43 +495,82 @@ function Window:seat_capabilities(seat, caps)
 		self.keyboard = keyboard
 	elseif not has_keyboard and keyboard then
 		release(keyboard, 0)
-		self.keyboard = nil
+		self.keyboard, self.keyboard_on = nil, nil
 		self:keyboard_focus(false)
+	end
+	local touch, fingers = self.touch, self.fingers
+	if has_touch and not touch then
+		local new = touches(function(id) return self:find(id) end, function() return self:modifiers() end,
+			function(e) push(self.queue, e) end)
+		touch = conn:new_id(function(opcode, m)
+			if opcode == 0 then
+				self.input_serial = read_u32(m, 0)
+				self.button_serial, self.popups.serial = self.input_serial, self.input_serial
+			elseif opcode == 1 then
+				self.input_serial = read_u32(m, 0)
+			end
+			new:event(opcode, m)
+		end)
+		conn:send(seat.id, 2, u32(touch)) -- get_touch
+		self.touch, self.fingers = touch, new
+	elseif not has_touch and touch and fingers then
+		release(touch, 0)
+		self.touch, self.fingers = nil, nil
+		fingers:cancel()
 	end
 end
 
--- Where the pointer is, in device pixels.
-function Window:pointer_position()
-	return self.pointer_x * self.scale, self.pointer_y * self.scale
+-- What the pointer is on; nil if it's none, or a popup that is closed.
+function Window:pointed()
+	local on = self.on
+	if on and on.popup and on.popup.closed then return nil end
+	return on
+end
+
+-- Where the pointer is on what it is on, in its device pixels.
+function Window:pointer_position(on)
+	--: is(on, Target)
+	return self.pointer_x * on.surface.scale, self.pointer_y * on.surface.scale
 end
 
 function Window:pointer_moved(m, o)
 	self.pointer_x, self.pointer_y = read_fixed(m, o), read_fixed(m, o + 4)
-	local x, y = self:pointer_position()
-	push(self.queue, { type = "pointer_move", x = x, y = y })
+	local on = self:pointed()
+	if not on then return end
+	local x, y = self:pointer_position(on)
+	push(self.queue, { type = "pointer_move", x = x, y = y, popup = on.popup })
 end
 
 function Window:pointer_event(seat, opcode, m)
 	--: is(seat, Seat)
 	local scrolling = self.scrolling
 	if opcode == 0 then -- enter
+		local surface, popup = self:find(read_u32(m, 4))
+		-- One that was just closed isn't found.
+		self.on = nil
+		if surface then
+			local on = { surface = surface, popup = popup }
+			--: is(on, Target)
+			self.on = on
+		end
 		self.cursor:entered(read_u32(m, 0))
 		self:pointer_moved(m, 8)
 	elseif opcode == 1 then
-		push(self.queue, { type = "pointer_leave" })
+		local on = self:pointed()
+		self.on = nil
+		if on then push(self.queue, { type = "pointer_leave", popup = on.popup }) end
 	elseif opcode == 2 then
 		self:pointer_moved(m, 4)
 	elseif opcode == 3 then
 		local down = read_u32(m, 12) == 1
 		self.input_serial = read_u32(m, 0)
-		if down then self.button_serial = self.input_serial end
-		local button = BUTTONS[read_u32(m, 8)]
-		if button then
-			local x, y = self:pointer_position()
-			local shift, ctrl, alt, super = false, false, false, false
-			if self.kb then shift, ctrl, alt, super = self.kb:modifiers() end
+		if down then self.button_serial, self.popups.serial = self.input_serial, self.input_serial end
+		local button, on = BUTTONS[read_u32(m, 8)], self:pointed()
+		if button and on then
+			local x, y = self:pointer_position(on)
+			local shift, ctrl, alt, super = self:modifiers()
 			push(self.queue, { type = "pointer_button", button = button, down = down, x = x, y = y, shift = shift,
-				ctrl = ctrl, alt = alt, super = super })
+				ctrl = ctrl, alt = alt, super = super, popup = on.popup })
 		end
 	elseif opcode == 4 then -- axis
 		scrolling.any = true
@@ -534,9 +603,11 @@ end
 function Window:scrolled()
 	local s = self.scrolling
 	self.scrolling = no_scrolling()
-	if not s.any then return end
-	local x, y = self:pointer_position()
-	push(self.queue, { type = "scroll", x = x, y = y, dx = s.x * self.scale, dy = s.y * self.scale,
+	local on = self:pointed()
+	if not s.any or not on then return end
+	local x, y = self:pointer_position(on)
+	local scale = on.surface.scale
+	push(self.queue, { type = "scroll", x = x, y = y, dx = s.x * scale, dy = s.y * scale, popup = on.popup,
 		steps_x = s.steps_x, steps_y = s.steps_y, source = s.source, stop_x = s.stop_x,
 		stop_y = s.stop_y })
 end
@@ -567,12 +638,15 @@ function Window:keyboard_event(opcode, m, fd)
 		self.kb = kb
 		if self.mods then set_modifiers(kb, self.mods) end
 	elseif opcode == 1 then -- enter
-		self.input_serial = read_u32(m, 0)
+		self.input_serial, self.keyboard_on = read_u32(m, 0), read_u32(m, 4)
 		self:keyboard_focus(true)
+		self:tell_input_method()
 	elseif opcode == 2 then -- leave
-		self:keyboard_focus(false)
+		-- It may only go from the window to a popup of it, or back: see settle.
+		self.keyboard_on, self.held = nil, nil
 	elseif opcode == 3 then
 		self.input_serial = read_u32(m, 0)
+		self.popups.serial = self.input_serial
 		local time, code, pressed = read_u32(m, 4), read_u32(m, 8) + 8, read_u32(m, 12) == 1
 		if pressed then
 			self:route_key(code, time, true, false)
@@ -601,6 +675,20 @@ function Window:keyboard_focus(focused)
 	self.focused = focused
 	if self.im then self.im:focus(focused) end
 	push(self.queue, { type = "focus", focused = focused })
+end
+
+-- Reads all that has arrived, and says whether other connections were served
+-- meanwhile. The keyboard is taken from one surface and given to the next in
+-- one go, so whoever has it only then has it.
+function Window:drain()
+	local conn, served = self.conn, false
+	while not conn.dead do
+		local got, also = conn:dispatch(0)
+		served = served or also
+		if not got then break end
+	end
+	if self.focused and not self.keyboard_on then self:keyboard_focus(false) end
+	return served
 end
 
 -- A key press or release, through the input method while there is one here.
@@ -653,11 +741,16 @@ function Window:set_text_input(state)
 	local logical = nil
 	--: is(logical, Optional(LogicalField))
 	if state then
-		local r, s = state.rect, self.scale
+		local r, s, x, y = state.rect, self.scale, 0, 0
+		if state.popup then
+			s = state.popup.scale
+			x, y = state.popup:offset()
+		end
 		logical = { text = state.text, cursor = state.cursor, anchor = state.anchor, multiline = state.multiline,
-			purpose = state.purpose, scale = s, rect = { x = r.x / s, y = r.y / s, w = r.w / s, h = r.h / s } }
+			purpose = state.purpose, scale = s, rect = { x = x + r.x / s, y = y + r.y / s, w = r.w / s, h = r.h / s } }
 	end
 	if self.seat and self.seat.text_input then return self.seat.text_input:set(logical) end
+	self.field = logical
 	local im = self.im
 	if logical and not im then
 		local callbacks = {
@@ -675,7 +768,25 @@ function Window:set_text_input(state)
 		self.im = im
 		im:focus(self.focused or false)
 	end
-	if im then im:set_state(logical) end
+	self:tell_input_method()
+end
+
+-- An input method of its own takes places from the top-left of what has the
+-- keyboard.
+function Window:tell_input_method()
+	local im, field = self.im, self.field
+	if not im then return end
+	local on = self.keyboard_on and self.popups:find(self.keyboard_on)
+	if field and on then
+		local x, y = on:offset()
+		local r = field.rect
+		local there = { text = field.text, cursor = field.cursor, anchor = field.anchor, multiline = field.multiline,
+			purpose = field.purpose, scale = field.scale, rect = { x = r.x - x, y = r.y - y, w = r.w, h = r.h } }
+		--: is(there, LogicalField)
+		im:set_state(there)
+	else
+		im:set_state(field)
+	end
 end
 
 function Window:set_clipboard(which, text)
@@ -691,64 +802,13 @@ function Window:get_clipboard(which, fn)
 	end
 end
 
--- Frames ------------------------------------------------------------------------
-
-function Window:ready()
-	if self.frame_pending or self.conn.dead then return false end
-	local available = self.pool:available(self.w, self.h)
-	self.queue.starved = not available
-	return available
-end
-
-function Window:buffer()
-	if self.frame_pending or self.conn.dead then return nil end
-	local b, picture = self.pool:take(self.w, self.h)
-	self.queue.starved = not b
-	if not b then return nil end
-	self.back = { buffer = b, logical_w = self.logical_w, logical_h = self.logical_h, scale = self.scale }
-	return picture
-end
-
-function Window:present(damage)
-	local back = self.back
-	if not back then return end
-	self.back = nil
-	local conn, surface, version = self.conn, self.surface, self.compositor_version
-	local rects = {}
-	region.add_all(rects, damage)
-	local viewport = self.viewport
-	if viewport then
-		if self.shown_w ~= back.logical_w or self.shown_h ~= back.logical_h then
-			conn:send(viewport, 2, u32(back.logical_w) .. u32(back.logical_h)) -- set_destination
-			self.shown_w, self.shown_h = back.logical_w, back.logical_h
-		end
-	elseif version >= 3 and self.buffer_scale ~= back.scale then
-		conn:send(surface, 8, u32(back.scale)) -- set_buffer_scale
-		self.buffer_scale = back.scale
-	end
-	self.pool:present(back.buffer, rects)
-	conn:send(surface, 1, u32(back.buffer.id) .. u32(0) .. u32(0)) -- attach
-	for _, r in ipairs(rects) do
-		if version >= 4 then
-			conn:send(surface, 9, u32(r[1]) .. u32(r[2]) .. u32(r[3] - r[1]) .. u32(r[4] - r[2])) -- damage_buffer
-		else
-			local s = back.scale
-			local x0, y0 = floor(r[1] / s), floor(r[2] / s)
-			conn:send(surface, 2, u32(x0) .. u32(y0) .. u32(ceil(r[3] / s) - x0) .. u32(ceil(r[4] / s) - y0)) -- damage
-		end
-	end
-	local callback = conn:new_id()
-	conn:adopt(callback, function()
-		conn:forget(callback)
-		self.frame_pending = false
-		push(self.queue, { type = "frame" })
-	end)
-	conn:send(surface, 3, u32(callback)) -- frame
-	self.frame_pending = true
-	conn:send(surface, 6) -- commit
-end
-
 -- Running -------------------------------------------------------------------------
+
+function Window:ready() return self.surface:ready() end
+
+function Window:buffer() return (self.surface:buffer()) end
+
+function Window:present(rects) self.surface:present(rects) end
 
 -- When poll must stop waiting for the next key repeat or input method
 -- timeout, or nil.
@@ -772,10 +832,11 @@ function Window:poll(timeout_ms)
 		local at = self:deadline()
 		if stop and (not at or stop < at) then at = stop end
 		local _, served = conn:dispatch(at and max(0, ceil(at - now_ms())) or -1)
+		if self.focused and not self.keyboard_on then served = self:drain() or served end
 		self:run_timers()
 		if served or (stop and now_ms() >= stop) then break end
 	end
-	while not conn.dead and conn:dispatch(0) do end
+	self:drain()
 	if conn.dead then
 		self.dead = conn.dead
 		push(self.queue, { type = "close" })
@@ -791,7 +852,8 @@ end
 function Window:close()
 	if self.im then self.im:close() end
 	self.im = nil
-	self.pool:close()
+	self.popups:close()
+	self.surface.pool:close()
 	self.conn:close()
 end
 

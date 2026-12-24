@@ -1,11 +1,14 @@
 -- Input methods through the compositor (text-input-unstable-v3).
 --
---   text_input(conn, seat, surface, emit) -> text_input, or nil when the
+--   text_input(conn, seat, place_of, emit) -> text_input, or nil when the
 --     compositor has none
---     conn: window.connection; seat, surface: its wl_seat and wl_surface
+--     conn: window.connection; seat: its wl_seat
+--     place_of(surface) -> x, y: the top-left of a wl_surface of the window or
+--       its popups, from the window's in logical pixels; nil for any other
 --     emit(event): takes the window's ime events
 --   text_input:set(state): the focused text field, or nil; state: as the
---     window's set_text_input takes it, with rect in logical pixels.
+--     window's set_text_input takes it, with rect in logical pixels from the
+--     window's top-left.
 local input_methods = require("input.input_method")
 local wire = require("window.wire")
 
@@ -70,7 +73,9 @@ function TextInput:event(opcode, payload)
 	local pending = self.pending
 	--: is(pending, Event)
 	if opcode == 0 then -- enter
-		if read_u32(payload, 0) == self.surface then
+		local surface = read_u32(payload, 0)
+		if self.place_of(surface) then
+			self.surface = surface
 			self.entered, self.in_sync, self.sent = true, true, nothing_sent()
 			self:update()
 		end
@@ -148,9 +153,11 @@ function TextInput:update()
 			conn:send(id, 5, content) -- set_content_type
 			sent.content, changed = content, true
 		end
-		local r = st.rect
-		local x0, y0 = math.floor(r.x), math.floor(r.y)
-		local rect = u32(x0) .. u32(y0) .. u32(math.ceil(r.x + r.w) - x0) .. u32(math.ceil(r.y + r.h) - y0)
+		-- set_cursor_rectangle takes places in the surface that was entered.
+		local r, left, top = st.rect, self.place_of(self.surface)
+		local x, y = r.x - (left or 0), r.y - (top or 0)
+		local x0, y0 = math.floor(x), math.floor(y)
+		local rect = u32(x0) .. u32(y0) .. u32(math.ceil(x + r.w) - x0) .. u32(math.ceil(y + r.h) - y0)
 		if sent.rect ~= rect then
 			conn:send(id, 6, rect) -- set_cursor_rectangle
 			sent.rect, changed = rect, true
@@ -170,13 +177,14 @@ function TextInput:set(state)
 	self:update()
 end
 
-return function(conn, seat, surface, emit)
+return function(conn, seat, place_of, emit)
 	--: is(conn, Connection)
+	--: is(place_of, Function({ Number }, { Optional(Number), Optional(Number) }))
 	--: is(emit, Function({ Event }, {}))
 	local global = conn:global("zwp_text_input_manager_v3")
 	if not global then return nil end
 	local manager, id = conn:bind(global, 1), conn:new_id()
-	local self = setmetatable({ conn = conn, id = id, surface = surface, emit = emit, commits = 0, pending = no_event(),
+	local self = setmetatable({ conn = conn, id = id, place_of = place_of, surface = 0, emit = emit, commits = 0, pending = no_event(),
 		sent = nothing_sent(), state = nil, preedit = nil, entered = false, in_sync = false, since_ime = false }, TextInput)
 	conn:adopt(id, function(opcode, payload) self:event(opcode, payload) end)
 	conn:send(manager, 1, u32(id) .. u32(seat)) -- get_text_input
