@@ -8,10 +8,9 @@ local wire = require("window.wire")
 
 local u32, read_u32, read_string = wire.u32, wire.read_u32, wire.read_string
 
--- recv gives why instead of the descriptors when it gives no data.
---: Socket = { send = Function({ String, Optional(List(Number)) }, { Optional(Boolean), Optional(String) }), recv = Function({ Number, Number }, { Optional(String), OneOf(String, List(Number)), Optional(Boolean) }), close = Function({}, {}) }
+--: Received = { data = String, fds = List(Number), served = Boolean }
+--: Socket = { send = Function({ String, Optional(List(Number)) }, { Optional(Boolean), Optional(String) }), recv = Function({ Number, Number }, { Optional(Received), Optional(String) }), close = Function({}, {}) }
 --: Handler = Function({ Number, String, Optional(Number) }, {})
---: Global = { name = Number, interface = String, version = Number }
 
 local Connection = {}
 Connection.__index = Connection
@@ -75,13 +74,13 @@ end
 -- does). Returns whether anything did, and whether descriptors watched by
 -- system.sockets were served meanwhile.
 function Connection:dispatch(timeout_ms)
-	local data, fds, served = self.socket.recv(65536, timeout_ms)
-	if not data then
-		self.dead = self.dead or fds
+	local got, why = self.socket.recv(65536, timeout_ms)
+	if not got then
+		self.dead = self.dead or why
 		return false, false
 	end
-	for _, f in ipairs(fds) do self.fds[#self.fds + 1] = f end
-	self.input = self.input .. data
+	for _, f in ipairs(got.fds) do self.fds[#self.fds + 1] = f end
+	self.input = self.input .. got.data
 	while #self.input >= 8 do
 		local size = math.floor(read_u32(self.input, 4) / 65536)
 		if size < 8 or #self.input < size then break end
@@ -99,7 +98,7 @@ function Connection:dispatch(timeout_ms)
 			self.close_fd(fd)
 		end
 	end
-	return data ~= "", served
+	return got.data ~= "", got.served
 end
 
 -- Waits until the compositor has handled everything sent.
@@ -113,7 +112,7 @@ end
 -- Binds a global at version or what it has, whichever is lower; returns the
 -- object and its version.
 function Connection:bind(global, version, handler)
-	--: is(global, Global)
+	--: is(global, wire.Global)
 	version = math.min(version, global.version)
 	local id = self:new_id(handler)
 	self:send(REGISTRY, 0, u32(global.name) .. wire.string(global.interface) .. u32(version) .. u32(id))
@@ -142,6 +141,7 @@ function Connection:registry_event(opcode, payload)
 	if opcode == 0 then
 		local interface, o = read_string(payload, 4)
 		local g = { name = name, interface = interface, version = read_u32(payload, o) }
+		--: is(g, wire.Global)
 		self.globals[#self.globals + 1] = g
 		local watcher = self.watchers[interface]
 		if watcher then watcher.added(g) end

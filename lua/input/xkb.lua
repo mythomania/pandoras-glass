@@ -31,8 +31,14 @@ local LOCK = 2
 -- XKB_MAX_GROUPS of libxkbcommon.
 local MAX_GROUPS = 32
 
--- Caught by parse.
-local function fail(message) error({ xkb = message }, 0) end
+-- Why the keymap being parsed can't be used, once it is known. parse tells by
+-- it a bad keymap from a mistake in here.
+local refused = nil
+--: is(refused, Optional(String))
+local function fail(message)
+	refused = message
+	error(message, 0)
+end
 
 -- Model ------------------------------------------------------------------
 
@@ -43,7 +49,8 @@ local function fail(message) error({ xkb = message }, 0) end
 -- derive; level: from 0; preserve: those not consumed, resolved too.
 --: Entry = { mods = Number, mask = Number, level = Number, preserve = Number }
 --: Type = { mods = Number, mask = Number, levels = Number, entries = List(Entry) }
--- levels: the keysyms of each.
+-- levels: the keysyms of each up to the last that has any; its type may have
+-- more.
 --: Group = { type = Type, levels = List(List(Number)), explicit_actions = Boolean }
 -- range: "wrap", "clamp" or "redirect" to group redirect (from 0), for a group
 -- the key doesn't have; modmap: real modifiers.
@@ -931,7 +938,7 @@ local function build_group(g, default_type, types)
 	local name = g.type or default_type or automatic_type(given)
 	local ty = name and types.by_name[name] or types.default
 	local levels = {}
-	for l = 1, ty.levels do levels[l] = given[l] or {} end
+	for l = 1, math.min(ty.levels, #given) do levels[l] = given[l] end
 	return { type = ty, levels = levels, explicit_actions = g.acts ~= nil }
 end
 --: is_function(build_group, { GroupInfo, Optional(String), Types }, { Group })
@@ -1029,9 +1036,10 @@ function Keymap:key_for_symbol(sym)
 			local any_level = false
 			for _, key in ipairs(self.sorted) do
 				local g = key.groups[group]
+				if g then any_group = true end
 				local syms = g and g.levels[level]
 				if syms then
-					any_group, any_level = true, true
+					any_level = true
 					for _, s in ipairs(syms) do
 						if s == sym then return key.code end
 					end
@@ -1221,7 +1229,8 @@ end
 function M.parse(text)
 	local tokens, unreadable = lex(text)
 	if not tokens then return nil, unreadable end
-	local ok, res = pcall(function()
+	refused = nil
+	local keymap, mistake = attempt(function()
 		local sections = setmetatable({ kinds = tokens.kinds, texts = tokens.texts, i = 1 }, P):file()
 		local mods = new_mods()
 		local codes = compile_keycodes(sections.xkb_keycodes or {})
@@ -1233,9 +1242,9 @@ function M.parse(text)
 		derive(km, interprets, types.list)
 		return km
 	end)
-	if ok then return res end
-	if type(res) == "table" and res.xkb then return nil, "xkb keymap: " .. res.xkb end
-	error(res, 0)
+	if keymap then return keymap end
+	if refused then return nil, "xkb keymap: " .. refused end
+	error(mistake, 0)
 end
 
 return M

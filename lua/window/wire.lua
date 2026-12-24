@@ -3,6 +3,9 @@
 -- are in bytes, from 0.
 local M = {}
 
+-- What the registry has announced. name: a number, which stands for it.
+--: Global = { name = Number, interface = String, version = Number }
+
 local floor = math.floor
 
 function M.u32(v)

@@ -131,7 +131,7 @@ function T.preedit()
 	eq(ed:position_at(1000, 0), 2, "positions are the text's")
 	ed:ime({ preedit = { text = "日本" } })
 	eq(ed.layout.text, "a日本b") eq(ed:caret_rect(), nil, "the caret is hidden")
-	ed:ime({ commit = "日本", preedit = false })
+	ed:ime({ commit = "日本" })
 	eq(state(ed), "a日本|b") eq(ed.layout.text, ed.text)
 	-- A click within it drops it where it was.
 	ed:ime({ preedit = { text = "xyz", cursor_begin = 3 } })

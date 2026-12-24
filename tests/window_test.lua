@@ -1,6 +1,8 @@
 -- Windows (window.window), on the compositor of tests/compositor.lua.
 local keyboard = require("input.keyboard")
+local latin1 = require("window.latin1")
 local support = ...
+local xkb = require("input.xkb")
 local wire = require("window.wire")
 
 local compositor = support.compositor
@@ -81,6 +83,44 @@ function T.object_ids_are_used_again()
 	end
 	local before = frames(5)
 	eq(frames(1000), before, "the highest id")
+end
+
+-- A buffer is destroyed while the compositor holds it when the window is
+-- resized, and its id used again.
+function T.only_buffers_are_released()
+	local comp = compositor.new()
+	local win = comp:open()
+	win:poll(0)
+	local released = {}
+	local event = comp.event
+	function comp:event(id, opcode, payload, fds)
+		if released.now then released[#released + 1] = self.objects[id] or "nothing" end
+		event(self, id, opcode, payload, fds)
+	end
+	for i = 1, 6 do
+		draw(win)
+		win:resize(100 + i, 80)
+		comp:frame()
+		win:poll(0)
+		draw(win)
+		comp:frame()
+		win:poll(0)
+		draw(win)
+		released.now = true
+		comp:release()
+		released.now = nil
+		comp:frame()
+		win:poll(0)
+	end
+	assert(#released > 0, "buffers were released")
+	for _, interface in ipairs(released) do eq(interface, "wl_buffer") end
+end
+
+function T.latin1_takes_only_utf8()
+	eq(latin1.from_utf8("aé€ÿ"), "a\233?\255")
+	eq(latin1.from_utf8("\193\129"), "?", "an overlong A")
+	eq(latin1.from_utf8("\192\128b\195"), "?b?")
+	eq(latin1.to_utf8("a\233\255"), "aéÿ")
 end
 
 function T.a_fractional_scale()
@@ -260,6 +300,15 @@ xkb_keymap {
 	};
 };
 ]]
+
+function T.a_type_may_have_any_number_of_levels()
+	local many = KEYMAP:gsub("map%[Shift%] = 2", "map[Shift] = Level2000000000")
+	local km = assert(xkb.parse(many))
+	local a = km:lookup(38, 0, 0)
+	eq(a[1], 0x61)
+	local syms, level = km:lookup(38, 1, 0)
+	eq(syms, nil) eq(level, 1999999999)
+end
 
 local function with_keyboard(opts)
 	local comp = compositor.new({ globals = { wl_seat = 8 } })

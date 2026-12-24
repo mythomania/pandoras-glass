@@ -10,8 +10,7 @@ local wire = require("window.wire")
 
 local u32 = wire.u32
 
---: Global = { name = Number, interface = String, version = Number }
---: Connection = { new_id = Method({}, { Number }), send = Method({ Number, Number, Optional(String), Optional(List(Number)) }, {}), destroy = Method({ Number, Number }, {}), global = Method({ String }, { Optional(Global) }), bind = Method({ Global, Number }, { Number, Number }) }
+--: Connection = { new_id = Method({}, { Number }), send = Method({ Number, Number, Optional(String), Optional(List(Number)) }, {}), destroy = Method({ Number, Number }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number }, { Number, Number }) }
 --: Memory = { fd = Number, px = Map(Number, Number), free = Function({}, {}) }
 --: Image = { width = Number, height = Number, xhot = Number, yhot = Number, pixels = String }
 --: Options = { compositor = Number, compositor_version = Number, shm = Number, image = Function({ String, Number }, { Optional(Image) }), shared_memory = Function({ Number }, { Optional(Memory), Optional(String) }), copy = Function({ Map(Number, Number), String, Number }, {}) }

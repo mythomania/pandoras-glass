@@ -30,6 +30,37 @@
 -- change that goes with it apply at once. Updates that arrive while no
 -- text field is focused are dropped: they have nowhere to go.
 local bit = require("bit")
+local value = require("input.dbus_value")
+
+local as_number, as_text, as_flag, as_items = value.as_number, value.as_text, value.as_flag, value.as_items
+local as_variant = value.as_variant
+local number, text_value, items = value.number, value.text, value.items
+
+--: Reply = { ok = Boolean, body = List(value.Value), error = Optional(String) }
+--: OnReply = Function({ Reply }, {})
+--: Match = { sender = Optional(String), path = Optional(String), interface = Optional(String), member = Optional(String), args = Optional(List(String)) }
+--: Listener = Function({ List(value.Value) }, {})
+--: Bus = { dead = Optional(String), call = Method({ String, String, String, String, String, List(value.Value), Optional(OnReply) }, {}), subscribe = Method({ Match, Listener }, { Function({}, {}) }), watch = Method({ Function({}, {}) }, {}), pump = Method({ Number }, { Boolean }), close = Method({}, {}) }
+--: System = { program = String, now_ms = Function({}, { Number }), session_bus = Function({}, { Optional(Bus) }), ibus = Function({}, { Optional(Bus) }) }
+
+-- Byte offsets in the text.
+--: Segment = { start = Number, finish = Number, style = String }
+--: Preedit = { text = String, cursor_begin = Optional(Number), cursor_end = Optional(Number), segments = Optional(List(Segment)) }
+--: Deletion = { before = Number, after = Number }
+--: Update = { preedit = Optional(Preedit), commit = Optional(String), delete = Optional(Deletion) }
+--: Callbacks = { on_ime = Function({ Update }, {}), on_forward = Function({ Number, Number, Boolean }, {}) }
+
+--: Rect = { x = Number, y = Number, w = Number, h = Number }
+--: Field = { text = String, cursor = Number, anchor = Number, scale = Number, rect = Rect }
+--: Key = { keysym = Number, keycode = Number, state = Number, release = Boolean, time = Number, ["repeat"] = Boolean }
+-- A key given and not delivered yet. deadline: until when it waits for an
+-- answer.
+--: Waiting = { deliver = Function({}, {}), answered = Boolean, handled = Boolean, deadline = Number }
+-- The input context. dest, iface: where its methods are. stops: end what it
+-- listens to. no_v2: fcitx5 before SetCursorRectV2.
+--: Context = { kind = String, conn = Bus, dest = String, iface = String, path = String, stops = List(Function({}, {})), no_v2 = Boolean }
+-- What the input context was told last.
+--: Told = { focus = Boolean, surrounding = Optional(String), rect = Optional(String) }
 
 local M = {}
 local IM = {}
@@ -44,12 +75,13 @@ local DBUS_DEST, DBUS_PATH, DBUS_IFACE = "org.freedesktop.DBus", "/org/freedeskt
 -- UTF-8 ---------------------------------------------------------------------
 
 local function is_cont(s, i)
-	local b = s:byte(i)
-	return b and b >= 0x80 and b < 0xc0
+	--: is(s, String)
+	return s:find("^[\128-\191]", i) ~= nil
 end
 
 -- Code points in bytes [0, n) of s.
 local function chars_before(s, n)
+	--: is(s, String)
 	local count = 0
 	for i = 1, math.min(n, #s) do
 		if not is_cont(s, i) then count = count + 1 end
@@ -59,6 +91,7 @@ end
 
 -- Byte offset of the code point n code points after byte offset o.
 local function advance(s, o, n)
+	--: is(s, String)
 	while n > 0 and o < #s do
 		o = o + 1
 		while is_cont(s, o + 1) do o = o + 1 end
@@ -102,27 +135,44 @@ local IBUS_IC_IFACE = "org.freedesktop.IBus.InputContext"
 -- IBusText (ibustext.c): ("IBusText", {}, text, <("IBusAttrList", {}, [<attr>...])>);
 -- an attribute is ("IBusAttribute", {}, type, value, start, end).
 local function ibus_text(text)
-	return { "(sa{sv}sv)", { "IBusText", {}, text, { "(sa{sv}av)", { "IBusAttrList", {}, {} } } } }
+	local attributes = items({ text_value("IBusAttrList"), items({}), items({}) })
+	return value.variant("(sa{sv}sv)", items({ text_value("IBusText"), items({}), text_value(text),
+		value.variant("(sa{sv}av)", attributes) }))
 end
 
+-- The text of an IBusText and the attributes it has, their places in code
+-- points; no text for anything else.
 local function ibus_unwrap(v)
-	local t = type(v) == "table" and v[2]
-	if type(t) ~= "table" or t[1] ~= "IBusText" then return "", {} end
+	--: is(v, Optional(value.Value))
 	local attrs = {}
-	local list = type(t[4]) == "table" and t[4][2]
-	for _, a in ipairs(type(list) == "table" and list[3] or {}) do
-		local f = a[2]
-		if type(f) == "table" and f[1] == "IBusAttribute" then
-			attrs[#attrs + 1] = { type = f[3], value = f[4], start = f[5], finish = f[6] }
+	--: Attribute = { type = Number, value = Number, start = Number, finish = Number }
+	--: is(attrs, List(Attribute))
+	local t = as_items(as_variant(v)) or {}
+	if as_text(t[1]) ~= "IBusText" then return "", attrs end
+	local list = as_items(as_variant(t[4])) or {}
+	for _, a in ipairs(as_items(list[3]) or {}) do
+		local f = as_items(as_variant(a)) or {}
+		local kind, what, start, finish = as_number(f[3]), as_number(f[4]), as_number(f[5]), as_number(f[6])
+		if as_text(f[1]) == "IBusAttribute" and kind and what and start and finish then
+			attrs[#attrs + 1] = { type = kind, value = what, start = start, finish = finish }
 		end
 	end
-	return t[3] or "", attrs
+	return as_text(t[3]) or "", attrs
 end
 
 -- Connection ----------------------------------------------------------------
 
+local function nothing_told() return { focus = false, surrounding = nil, rect = nil } end
+--: is_function(nothing_told, {}, { Told })
+
 function M.new(system, callbacks)
-	return setmetatable({ system = system, callbacks = callbacks, queue = {}, focused = false, preedit = false, sent = {} }, IM)
+	--: is(system, System)
+	--: is(callbacks, Callbacks)
+	local queue = {}
+	--: is(queue, List(Waiting))
+	return setmetatable({ system = system, callbacks = callbacks, queue = queue, focused = false, state = nil,
+		preedit = nil, hidden = nil, pending = nil, sent = nothing_told(), session = nil, ibus_conn = nil, ic = nil,
+		searching = false }, IM)
 end
 
 function IM:active()
@@ -130,6 +180,7 @@ function IM:active()
 end
 
 function IM:watch(conn)
+	--: is(conn, Bus)
 	conn:watch(function()
 		conn:pump(0)
 		self:send_pending()
@@ -140,20 +191,20 @@ end
 -- The input context and connection are gone: keys waiting for an answer
 -- count as not handled, and the next focused text field looks again.
 function IM:lost(conn)
+	--: is(conn, Optional(Bus))
 	if conn then
 		conn:close()
 		if conn == self.session then self.session = nil end
 		if conn == self.ibus_conn then self.ibus_conn = nil end
 	end
-	if self.ic then
-		for _, sub in ipairs(self.ic.subs) do
-			if self.ic.conn and not self.ic.conn.dead then self.ic.conn:unsubscribe(sub) end
-		end
+	local ic = self.ic
+	if ic and not ic.conn.dead then
+		for _, stop in ipairs(ic.stops) do stop() end
 	end
 	self.ic, self.searching = nil, false
 	for _, e in ipairs(self.queue) do e.answered = true end
 	self:flush()
-	self:set_preedit(false)
+	self:set_preedit(nil)
 	self:send_pending()
 end
 
@@ -163,104 +214,141 @@ function IM:search()
 	if self.ic or self.searching then return end
 	self.searching = true
 	if not self.session then
-		self.session = self.system.session_bus()
-		if self.session then
-			self:watch(self.session)
+		local session = self.system.session_bus()
+		self.session = session
+		if session then
+			self:watch(session)
 			-- fcitx5 going away.
-			self.session:subscribe({ sender = DBUS_DEST, interface = DBUS_IFACE, member = "NameOwnerChanged" },
+			session:subscribe({ sender = DBUS_DEST, interface = DBUS_IFACE, member = "NameOwnerChanged" },
 				function(body)
-					if self.ic and self.ic.kind == "fcitx" and body[2] == self.ic.owner then self:lost() end
+					local ic = self.ic
+					if ic and ic.kind == "fcitx" and as_text(body[2]) == ic.dest then self:lost(nil) end
 				end)
 		end
 	end
-	local function try_ibus()
-		if self.ibus_conn then
-			self.ibus_conn:close()
-			self.ibus_conn = nil
-		end
-		local conn = self.system.ibus()
-		if not conn then
-			self.searching = false
-			return
-		end
-		self.ibus_conn = conn
-		self:watch(conn)
-		conn:call(IBUS_NAME, IBUS_PATH, IBUS_IFACE, "CreateInputContext", "s", { self.system.program }, function(reply)
-			if not reply.ok then return self:lost(conn) end
-			conn:call(DBUS_DEST, DBUS_PATH, DBUS_IFACE, "GetNameOwner", "s", { IBUS_NAME }, function(owner)
-				self:attach_ibus(conn, owner.ok and owner.body[1] or nil, reply.body[1])
+	self:try_fcitx(1)
+end
+
+function IM:try_ibus()
+	if self.ibus_conn then
+		self.ibus_conn:close()
+		self.ibus_conn = nil
+	end
+	local conn = self.system.ibus()
+	if not conn then
+		self.searching = false
+		return
+	end
+	self.ibus_conn = conn
+	self:watch(conn)
+	conn:call(IBUS_NAME, IBUS_PATH, IBUS_IFACE, "CreateInputContext", "s", { text_value(self.system.program) },
+		function(reply)
+			local path = reply.ok and as_text(reply.body[1])
+			if not path then return self:lost(conn) end
+			conn:call(DBUS_DEST, DBUS_PATH, DBUS_IFACE, "GetNameOwner", "s", { text_value(IBUS_NAME) }, function(owner)
+				self:attach_ibus(conn, owner.ok and as_text(owner.body[1]) or nil, path)
 			end)
 		end)
-	end
-	local function try_fcitx(i)
-		local name = FCITX_NAMES[i]
-		if not name or not self.session then return try_ibus() end
-		self.session:call(DBUS_DEST, DBUS_PATH, DBUS_IFACE, "GetNameOwner", "s", { name }, function(owner)
-			if not owner.ok then return try_fcitx(i + 1) end
-			local unique = owner.body[1]
-			local hints = { { "program", self.system.program }, { "display", "wayland:" } }
-			self.session:call(unique, FCITX_IM_PATH, FCITX_IM_IFACE, "CreateInputContext", "a(ss)", { hints },
-				function(reply)
-					if reply.ok then
-						self:attach_fcitx(unique, reply.body[1])
-					else
-						try_fcitx(i + 1)
-					end
-				end)
-		end)
-	end
-	try_fcitx(1)
 end
 
-function IM:attach_fcitx(owner, ic_path)
-	local conn = self.session
-	local ic = { kind = "fcitx", conn = conn, owner = owner, path = ic_path, subs = {} }
-	self.ic, self.searching, self.sent = ic, false, {}
-	local function on(member, fn)
-		ic.subs[#ic.subs + 1] = conn:subscribe({ sender = owner, path = ic_path, interface = FCITX_IC_IFACE,
-			member = member }, function(body) if self.ic == ic then fn(body) end end)
+-- Tries the services of fcitx5 from the i-th on, then IBus.
+function IM:try_fcitx(i)
+	local name, session = FCITX_NAMES[i], self.session
+	if not name or not session then return self:try_ibus() end
+	session:call(DBUS_DEST, DBUS_PATH, DBUS_IFACE, "GetNameOwner", "s", { text_value(name) }, function(owner)
+		--: is(owner, Reply)
+		local unique = owner.ok and as_text(owner.body[1])
+		if not unique then return self:try_fcitx(i + 1) end
+		local hints = items({ items({ text_value("program"), text_value(self.system.program) }),
+			items({ text_value("display"), text_value("wayland:") }) })
+		session:call(unique, FCITX_IM_PATH, FCITX_IM_IFACE, "CreateInputContext", "a(ss)", { hints }, function(reply)
+			--: is(reply, Reply)
+			local path = reply.ok and as_text(reply.body[1])
+			if path then
+				self:attach_fcitx(session, unique, path)
+			else
+				self:try_fcitx(i + 1)
+			end
+		end)
+	end)
+end
+
+-- Uses this input context from now on. owner: the unique name whose signals
+-- are its, when known.
+function IM:attach(ic, owner, listeners)
+	--: is(ic, Context)
+	--: is(owner, Optional(String))
+	--: is(listeners, Map(String, Listener))
+	self.ic, self.searching, self.sent = ic, false, nothing_told()
+	for member, fn in pairs(listeners) do
+		ic.stops[#ic.stops + 1] = ic.conn:subscribe({ sender = owner, path = ic.path, interface = ic.iface, member = member },
+			function(body) if self.ic == ic then fn(body) end end)
 	end
-	on("CommitString", function(b) self:emit({ commit = b[1] }) end)
-	on("UpdateFormattedPreedit", function(b) self:fcitx_preedit(b[1], b[2]) end)
-	on("DeleteSurroundingText", function(b) self:delete_chars(b[1], b[2]) end)
-	on("ForwardKey", function(b) self.callbacks.on_forward(b[1], b[2], b[3]) end)
-	self:ic_call("SetCapability", "t", { FCITX_PREEDIT + FCITX_FORMATTED + FCITX_SURROUNDING + FCITX_REPORT_REPEAT
-		+ FCITX_RELATIVE_RECT })
+end
+
+function IM:attach_fcitx(conn, owner, path)
+	--: is(conn, Bus)
+	local ic = { kind = "fcitx", conn = conn, dest = owner, iface = FCITX_IC_IFACE, path = path, stops = {}, no_v2 = false }
+	--: is(ic, Context)
+	self:attach(ic, owner, {
+		CommitString = function(b) self:commit(as_text(b[1])) end,
+		UpdateFormattedPreedit = function(b)
+			local segments, cursor = as_items(b[1]), as_number(b[2])
+			if segments and cursor then self:fcitx_preedit(segments, cursor) end
+		end,
+		DeleteSurroundingText = function(b) self:delete_chars(as_number(b[1]), as_number(b[2])) end,
+		ForwardKey = function(b)
+			local keysym, state, release = as_number(b[1]), as_number(b[2]), as_flag(b[3])
+			if keysym and state and release ~= nil then self.callbacks.on_forward(keysym, state, release) end
+		end,
+	})
+	self:ic_call("SetCapability", "t", { number(FCITX_PREEDIT + FCITX_FORMATTED + FCITX_SURROUNDING
+		+ FCITX_REPORT_REPEAT + FCITX_RELATIVE_RECT) })
 	self:sync()
 end
 
-function IM:attach_ibus(conn, owner, ic_path)
-	local ic = { kind = "ibus", conn = conn, owner = owner, path = ic_path, subs = {} }
-	self.ic, self.searching, self.sent = ic, false, {}
-	local function on(member, fn)
-		ic.subs[#ic.subs + 1] = conn:subscribe({ sender = owner, path = ic_path, interface = IBUS_IC_IFACE,
-			member = member }, function(body) if self.ic == ic then fn(body) end end)
+function IM:attach_ibus(conn, owner, path)
+	--: is(conn, Bus)
+	--: is(owner, Optional(String))
+	local ic = { kind = "ibus", conn = conn, dest = IBUS_NAME, iface = IBUS_IC_IFACE, path = path, stops = {}, no_v2 = false }
+	--: is(ic, Context)
+	local function preedit(b)
+		--: is(b, List(value.Value))
+		local cursor, visible = as_number(b[2]), as_flag(b[3])
+		if cursor and visible ~= nil then self:ibus_preedit(b[1], cursor, visible) end
 	end
-	on("CommitText", function(b) self:emit({ commit = (ibus_unwrap(b[1])) }) end)
-	on("UpdatePreeditText", function(b) self:ibus_preedit(b[1], b[2], b[3]) end)
-	on("UpdatePreeditTextWithMode", function(b) self:ibus_preedit(b[1], b[2], b[3]) end)
-	on("ShowPreeditText", function() self:ibus_show(true) end)
-	on("HidePreeditText", function() self:ibus_show(false) end)
-	on("DeleteSurroundingText", function(b) self:delete_chars(b[1], b[2]) end)
-	on("RequireSurroundingText", function()
-		self.sent.surrounding = nil
-		self:sync()
-	end)
-	on("ForwardKeyEvent", function(b)
-		self.callbacks.on_forward(b[1], bit.band(b[3], IBUS_RELEASE - 1), bit.band(b[3], IBUS_RELEASE) ~= 0)
-	end)
-	self:ic_call("SetCapabilities", "u", { IBUS_CAP_PREEDIT + IBUS_CAP_FOCUS + IBUS_CAP_SURROUNDING })
+	self:attach(ic, owner, {
+		CommitText = function(b) self:commit((ibus_unwrap(b[1]))) end,
+		UpdatePreeditText = preedit,
+		UpdatePreeditTextWithMode = preedit,
+		ShowPreeditText = function() self:set_preedit(self.hidden) end,
+		HidePreeditText = function() self:set_preedit(nil) end,
+		DeleteSurroundingText = function(b) self:delete_chars(as_number(b[1]), as_number(b[2])) end,
+		RequireSurroundingText = function()
+			self.sent.surrounding = nil
+			self:sync()
+		end,
+		ForwardKeyEvent = function(b)
+			local keysym, state = as_number(b[1]), as_number(b[3])
+			if keysym and state then
+				self.callbacks.on_forward(keysym, bit.band(state, IBUS_RELEASE - 1), bit.band(state, IBUS_RELEASE) ~= 0)
+			end
+		end,
+	})
+	self:ic_call("SetCapabilities", "u", { number(IBUS_CAP_PREEDIT + IBUS_CAP_FOCUS + IBUS_CAP_SURROUNDING) })
 	-- The preedit is the window's to drop: the daemon must not commit it on
 	-- focus out or reset.
-	conn:call(IBUS_NAME, ic_path, "org.freedesktop.DBus.Properties", "Set", "ssv",
-		{ IBUS_IC_IFACE, "ClientCommitPreedit", { "(b)", { true } } }, function() end)
+	conn:call(IBUS_NAME, path, "org.freedesktop.DBus.Properties", "Set", "ssv", { text_value(IBUS_IC_IFACE),
+		text_value("ClientCommitPreedit"), value.variant("(b)", items({ value.flag(true) })) }, function() end)
 	self:sync()
 end
 
+-- Calls a method of the input context, if there is one.
 function IM:ic_call(member, sig, args, on_reply)
+	--: is(args, List(value.Value))
+	--: is(on_reply, Optional(OnReply))
 	local ic = self.ic
-	local dest = ic.kind == "fcitx" and ic.owner or IBUS_NAME
-	ic.conn:call(dest, ic.path, ic.kind == "fcitx" and FCITX_IC_IFACE or IBUS_IC_IFACE, member, sig, args, on_reply)
+	if ic then ic.conn:call(ic.dest, ic.path, ic.iface, member, sig, args, on_reply) end
 end
 
 -- State ---------------------------------------------------------------------
@@ -269,13 +357,13 @@ end
 function IM:sync()
 	local ic = self.ic
 	if not ic then return end
-	local sent, active, st = self.sent, self:active(), self.state
-	if not active then
+	local sent, st = self.sent, self.state
+	if not st or not self.focused then
 		if sent.focus then
 			if not st then self:ic_call("Reset", "", {}) end
 			self:ic_call("FocusOut", "", {})
 		end
-		self.sent = {}
+		self.sent = nothing_told()
 		return
 	end
 	if not sent.focus then
@@ -287,43 +375,46 @@ function IM:sync()
 	if sent.surrounding ~= surrounding then
 		sent.surrounding = surrounding
 		if ic.kind == "fcitx" then
-			self:ic_call("SetSurroundingText", "suu", { st.text, cursor, anchor })
+			self:ic_call("SetSurroundingText", "suu", { text_value(st.text), number(cursor), number(anchor) })
 		else
-			self:ic_call("SetSurroundingText", "vuu", { ibus_text(st.text), cursor, anchor })
+			self:ic_call("SetSurroundingText", "vuu", { ibus_text(st.text), number(cursor), number(anchor) })
 		end
 	end
 	local r = st.rect
 	local key = table.concat({ r.x, r.y, r.w, r.h, st.scale }, ",")
 	if sent.rect ~= key then
 		sent.rect = key
-		self:send_rect(r, st.scale)
+		self:send_rect(ic, r, st.scale)
 	end
 end
 
-function IM:send_rect(r, scale)
-	local x, y, w, h = math.floor(r.x), math.floor(r.y), math.ceil(r.w), math.ceil(r.h)
-	local ic = self.ic
-	if ic.kind == "fcitx" then
-		if not ic.no_v2 then
-			self:ic_call("SetCursorRectV2", "iiiid", { x, y, w, h, scale }, function(reply)
-				if not reply.ok and reply.error == "org.freedesktop.DBus.Error.UnknownMethod" and self.ic == ic then
-					ic.no_v2 = true
-					self:ic_call("SetCursorRect", "iiii", { x, y, w, h })
-				end
-			end)
-		else
-			self:ic_call("SetCursorRect", "iiii", { x, y, w, h })
-		end
+function IM:send_rect(ic, r, scale)
+	--: is(ic, Context)
+	--: is(r, Rect)
+	local rect = { number(math.floor(r.x)), number(math.floor(r.y)), number(math.ceil(r.w)), number(math.ceil(r.h)) }
+	--: is(rect, List(value.Value))
+	if ic.kind == "ibus" then
+		self:ic_call("SetCursorLocationRelative", "iiii", rect)
+	elseif ic.no_v2 then
+		self:ic_call("SetCursorRect", "iiii", rect)
 	else
-		self:ic_call("SetCursorLocationRelative", "iiii", { x, y, w, h })
+		local scaled = { unpack(rect) }
+		scaled[#scaled + 1] = number(scale)
+		self:ic_call("SetCursorRectV2", "iiiid", scaled, function(reply)
+			if not reply.ok and reply.error == "org.freedesktop.DBus.Error.UnknownMethod" and self.ic == ic then
+				ic.no_v2 = true
+				self:ic_call("SetCursorRect", "iiii", rect)
+			end
+		end)
 	end
 end
 
 function IM:set_state(state)
+	--: is(state, Optional(Field))
 	local was = self.state
 	self.state = state
 	if state and not was then
-		self.preedit = false
+		self.preedit = nil
 		if self.focused then self:search() end
 	end
 	self:sync()
@@ -337,23 +428,23 @@ end
 
 -- Input method updates ------------------------------------------------------
 
--- Adds an update (commit, delete) to the pending event; the preedit is
--- self.preedit when it is sent. A deletion after a commit can't join it
--- (an event deletes first).
-function IM:emit(e)
-	if not self.state then return end
+-- The event the next updates go into, or nil while no text field is focused.
+function IM:next_event()
+	if not self.state then return nil end
 	local p = self.pending
-	if p and e.delete and p.commit then
-		self:send_pending()
-		p = nil
+	if not p then
+		p = { preedit = nil, commit = nil, delete = nil }
+		--: is(p, Update)
+		self.pending = p
 	end
-	p = p or {}
-	if e.commit then p.commit = (p.commit or "") .. e.commit end
-	if e.delete then
-		local d = p.delete or { before = 0, after = 0 }
-		p.delete = { before = d.before + e.delete.before, after = d.after + e.delete.after }
-	end
-	self.pending = p
+	return p
+end
+
+function IM:commit(text)
+	--: is(text, Optional(String))
+	if not text then return end
+	local p = self:next_event()
+	if p then p.commit = (p.commit or "") .. text end
 end
 
 function IM:send_pending()
@@ -366,6 +457,7 @@ function IM:send_pending()
 end
 
 local function preedit_key(p)
+	--: is(p, Optional(Preedit))
 	if not p then return "" end
 	local parts = { p.text, tostring(p.cursor_begin), tostring(p.cursor_end) }
 	for _, seg in ipairs(p.segments or {}) do parts[#parts + 1] = seg.start .. ":" .. seg.finish .. seg.style end
@@ -374,31 +466,43 @@ end
 
 -- Takes a new preedit; an event follows when it differs from the shown one.
 function IM:set_preedit(p)
+	--: is(p, Optional(Preedit))
 	if preedit_key(p) == preedit_key(self.preedit) then return end
 	self.preedit = p
-	self:emit({})
+	self:next_event()
 end
+
+-- A preedit with its caret at byte offset cursor (nil: hidden), or nil for no
+-- text.
+local function new_preedit(text, cursor, segments)
+	--: is(text, String)
+	--: is(cursor, Optional(Number))
+	--: is(segments, List(Segment))
+	if text == "" then return nil end
+	return { text = text, cursor_begin = cursor, cursor_end = cursor, segments = #segments > 0 and segments or nil }
+end
+--: is_function(new_preedit, { String, Optional(Number), List(Segment) }, { Optional(Preedit) })
 
 -- fcitx: segments (text, format flags) and the caret as a byte offset.
 function IM:fcitx_preedit(segments, cursor)
-	local parts, styled, o = {}, {}, 0
+	--: is(segments, List(value.Value))
+	local text, styled = "", {}
+	--: is(styled, List(Segment))
 	for _, seg in ipairs(segments) do
-		local text, flags = seg[1], seg[2]
-		parts[#parts + 1] = text
+		local parts = as_items(seg) or {}
+		local part, flags = as_text(parts[1]) or "", as_number(parts[2]) or 0
 		local style = bit.band(flags, FCITX_HIGHLIGHT) ~= 0 and "highlight"
 			or bit.band(flags, FCITX_UNDERLINE) ~= 0 and "underline" or nil
-		if style and #text > 0 then styled[#styled + 1] = { start = o, finish = o + #text, style = style } end
-		o = o + #text
+		if style and part ~= "" then styled[#styled + 1] = { start = #text, finish = #text + #part, style = style } end
+		text = text .. part
 	end
-	local text = table.concat(parts)
-	if text == "" then return self:set_preedit(false) end
-	local c = cursor >= 0 and math.min(cursor, #text) or nil
-	self:set_preedit({ text = text, cursor_begin = c, cursor_end = c, segments = #styled > 0 and styled or nil })
+	self:set_preedit(new_preedit(text, cursor >= 0 and math.min(cursor, #text) or nil, styled))
 end
 
 -- Segments that don't overlap, in order: where styled ranges overlap,
 -- highlight wins over underline.
 local function flatten(ranges)
+	--: is(ranges, List(Segment))
 	local cuts, seen = {}, {}
 	for _, r in ipairs(ranges) do
 		for _, o in ipairs({ r.start, r.finish }) do
@@ -409,28 +513,34 @@ local function flatten(ranges)
 		end
 	end
 	table.sort(cuts)
-	local out = {}
-	for i = 1, #cuts - 1 do
-		local a, b, style = cuts[i], cuts[i + 1], nil
-		for _, r in ipairs(ranges) do
-			if r.start <= a and r.finish >= b and style ~= "highlight" then style = r.style end
+	local out, a = {}, nil
+	--: is(out, List(Segment))
+	for _, b in ipairs(cuts) do
+		if a then
+			local style = nil
+			for _, r in ipairs(ranges) do
+				if r.start <= a and r.finish >= b and style ~= "highlight" then style = r.style end
+			end
+			local last = out[#out]
+			if style and last and last.style == style and last.finish == a then
+				last.finish = b
+			elseif style then
+				out[#out + 1] = { start = a, finish = b, style = style }
+			end
 		end
-		local last = out[#out]
-		if style and last and last.style == style and last.finish == a then
-			last.finish = b
-		elseif style then
-			out[#out + 1] = { start = a, finish = b, style = style }
-		end
+		a = b
 	end
 	return out
 end
 
 -- IBus: an IBusText, the caret in code points, and whether it is shown.
 function IM:ibus_preedit(v, cursor, visible)
+	--: is(v, Optional(value.Value))
 	local text, attrs = ibus_unwrap(v)
 	local styled = {}
+	--: is(styled, List(Segment))
 	for _, a in ipairs(attrs) do
-		local style
+		local style = nil
 		if a.type == IBUS_ATTR_BACKGROUND or (a.type == IBUS_ATTR_HINT and a.value == IBUS_HINT_SELECTION) then
 			style = "highlight"
 		elseif a.type == IBUS_ATTR_UNDERLINE and a.value ~= 0
@@ -441,15 +551,8 @@ function IM:ibus_preedit(v, cursor, visible)
 			styled[#styled + 1] = { start = char_offset(text, a.start), finish = char_offset(text, a.finish), style = style }
 		end
 	end
-	styled = flatten(styled)
-	local c = char_offset(text, cursor)
-	self.ibus_preedit_text = text ~= "" and { text = text, cursor_begin = c, cursor_end = c,
-		segments = #styled > 0 and styled or nil } or false
-	self:ibus_show(visible)
-end
-
-function IM:ibus_show(visible)
-	self:set_preedit(visible and self.ibus_preedit_text or false)
+	self.hidden = new_preedit(text, char_offset(text, cursor), flatten(styled))
+	self:set_preedit(visible and self.hidden or nil)
 end
 
 -- Deletes size code points starting offset code points from the caret
@@ -457,57 +560,59 @@ end
 -- can be told to the window; others are dropped rather than deleting the
 -- wrong text.
 function IM:delete_chars(offset, size)
+	--: is(offset, Optional(Number))
+	--: is(size, Optional(Number))
 	local st = self.state
-	if not st then return end
+	if not st or not offset or not size then return end
+	-- What is deleted ends at or after the caret, and starts at or before it.
+	local rest = size + math.min(offset, 0)
+	if offset > 0 or rest < 0 then return end
 	local lo, hi = math.min(st.cursor, st.anchor), math.max(st.cursor, st.anchor)
-	local before, after = 0, 0
-	if offset < 0 then
-		local start = retreat(st.text, lo, -offset)
-		before = lo - start
-		local rest = size + offset
-		if rest < 0 then return end
-		after = advance(st.text, hi, rest) - hi
-	elseif offset == 0 then
-		after = advance(st.text, hi, size) - hi
-	else
-		return
+	local before, after = lo - retreat(st.text, lo, -offset), advance(st.text, hi, rest) - hi
+	-- An event deletes first, so a deletion after a commit can't join it.
+	if self.pending and self.pending.commit then self:send_pending() end
+	local p = self:next_event()
+	if p then
+		local d = p.delete or { before = 0, after = 0 }
+		p.delete = { before = d.before + before, after = d.after + after }
 	end
-	self:emit({ delete = { before = before, after = after } })
 end
 
 -- Keys ------------------------------------------------------------------------
 
 function IM:flush()
-	while self.queue[1] and self.queue[1].answered do
-		local e = table.remove(self.queue, 1)
-		if not e.handled then
+	local first = self.queue[1]
+	while first and first.answered do
+		table.remove(self.queue, 1)
+		if not first.handled then
 			self:send_pending()
-			e.deliver()
+			first.deliver()
 		end
+		first = self.queue[1]
 	end
 end
 
 function IM:key(k, deliver)
-	local e = { deliver = deliver }
-	self.queue[#self.queue + 1] = e
+	--: is(k, Key)
 	local ic = self.ic
-	if not (ic and self:active()) then
-		e.answered = true
-		return self:flush()
-	end
-	e.deadline = self.system.now_ms() + KEY_ANSWER_MS
+	local waits = ic ~= nil and self:active()
+	local e = { deliver = deliver, answered = not waits, handled = false, deadline = self.system.now_ms() + KEY_ANSWER_MS }
+	--: is(e, Waiting)
+	self.queue[#self.queue + 1] = e
+	if not ic or not waits then return self:flush() end
 	local function answer(reply)
+		--: is(reply, Reply)
 		if e.answered then return end
-		e.answered, e.handled = true, reply.ok and reply.body[1] == true
+		e.answered, e.handled = true, reply.ok and as_flag(reply.body[1]) == true
 		self:flush()
 	end
 	if ic.kind == "fcitx" then
 		local state = k["repeat"] and k.state + FCITX_REPEAT_STATE or k.state
-		self:ic_call("ProcessKeyEvent", "uuubu", { k.keysym, k.keycode, state, k.release and true or false,
-			(k.time or 0) % 4294967296 }, answer)
+		self:ic_call("ProcessKeyEvent", "uuubu", { number(k.keysym), number(k.keycode), number(state), value.flag(k.release),
+			number(k.time % 4294967296) }, answer)
 	else
 		local state = k.release and k.state + IBUS_RELEASE or k.state
-		self:ic_call("ProcessKeyEvent", "uuu", { k.keysym, k.keycode - 8, state }, answer)
+		self:ic_call("ProcessKeyEvent", "uuu", { number(k.keysym), number(k.keycode - 8), number(state) }, answer)
 	end
 end
 
@@ -518,25 +623,21 @@ end
 
 function IM:tick(now)
 	for _, e in ipairs(self.queue) do
-		if not e.answered and e.deadline and now >= e.deadline then e.answered = true end
+		if not e.answered and now >= e.deadline then e.answered = true end
 	end
 	self:flush()
 end
 
 function IM:close()
-	if self.ic then
-		if self.ic.kind == "fcitx" then
-			self:ic_call("DestroyIC", "", {})
-		else
-			self.ic.conn:call(IBUS_NAME, self.ic.path, "org.freedesktop.IBus.Service", "Destroy", "", {})
-		end
-		self.ic = nil
+	local ic = self.ic
+	if ic and ic.kind == "fcitx" then
+		self:ic_call("DestroyIC", "", {})
+	elseif ic then
+		ic.conn:call(IBUS_NAME, ic.path, "org.freedesktop.IBus.Service", "Destroy", "", {})
 	end
-	for _, conn in ipairs({ self.session, self.ibus_conn }) do
-		if conn then
-			conn:close()
-		end
-	end
+	self.ic = nil
+	if self.session then self.session:close() end
+	if self.ibus_conn then self.ibus_conn:close() end
 	self.session, self.ibus_conn = nil, nil
 end
 

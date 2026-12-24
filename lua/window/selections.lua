@@ -11,10 +11,9 @@ local wire = require("window.wire")
 local u32, read_u32, read_string = wire.u32, wire.read_u32, wire.read_string
 
 --: Handler = Function({ Number, String, Optional(Number) }, {})
---: Global = { name = Number, interface = String, version = Number }
---: Connection = { new_id = Method({ Optional(Handler), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Handler }, {}), send = Method({ Number, Number, String, Optional(List(Number)) }, {}), destroy = Method({ Number, Number }, {}), global = Method({ String }, { Optional(Global) }), bind = Method({ Global, Number }, { Number, Number }) }
--- pipe gives nil and why when it fails.
---: Pipes = { pipe = Function({}, { Optional(Number), OneOf(Number, String) }), close = Function({ Number }, {}), read_all = Function({ Number, Function({ Optional(String) }, {}) }, {}), write_all = Function({ Number, String }, {}) }
+--: Connection = { new_id = Method({ Optional(Handler), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Handler }, {}), send = Method({ Number, Number, String, Optional(List(Number)) }, {}), destroy = Method({ Number, Number }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number }, { Number, Number }) }
+--: Pipe = { read = Number, write = Number }
+--: Pipes = { pipe = Function({}, { Optional(Pipe), Optional(String) }), close = Function({ Number }, {}), read_all = Function({ Number, Function({ Optional(String) }, {}) }, {}), write_all = Function({ Number, String }, {}) }
 
 --: Kind = { global = String, version = Number, set_selection = Number, receive = Number, offer_destroy = Number, ev_send = Number, ev_cancelled = Number, ev_selection = Number, ev_enter = Optional(Number) }
 -- offers: the mime types of each. offer: the one that is the selection now.
@@ -117,11 +116,11 @@ function Selections:get(which, fn)
 	local offer = sel.offer
 	local mime = offer and text_type(sel.offers[offer] or {})
 	if not offer or not mime then return answer(nil) end
-	local r, w = self.pipes.pipe()
-	if not r then return answer(nil) end
-	self.conn:send(offer, sel.kind.receive, wire.string(mime), { w })
-	self.pipes.close(w)
-	self.pipes.read_all(r, function(data)
+	local pipe = self.pipes.pipe()
+	if not pipe then return answer(nil) end
+	self.conn:send(offer, sel.kind.receive, wire.string(mime), { pipe.write })
+	self.pipes.close(pipe.write)
+	self.pipes.read_all(pipe.read, function(data)
 		if data and mime == "STRING" then data = latin1.to_utf8(data) end
 		answer(data)
 	end)

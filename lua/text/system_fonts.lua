@@ -288,6 +288,7 @@ return function(opts)
 			axes = face:axes(),
 		}
 	end
+	--: is_function(describe_face, { File, Number, Number }, { Optional(Record) })
 
 	-- Where the faces of an open font file start; empty for another file.
 	local function face_offsets(f)
@@ -314,8 +315,7 @@ return function(opts)
 		if not f then return {} end
 		local out = {}
 		for i, off in ipairs(face_offsets(f)) do
-			local ok, rec = pcall(describe_face, f, off, i - 1)
-			if ok and rec then out[#out + 1] = rec end
+			out[#out + 1] = attempt(function() return describe_face(f, off, i - 1) end) or nil
 		end
 		f:close()
 		return out
@@ -378,8 +378,7 @@ return function(opts)
 	local function load_cache()
 		local text = opts.cache and opts.cache.read()
 		if not text then return {} end
-		local ok, directories = pcall(deserialize, text)
-		return ok and directories or {}
+		return attempt(function() return deserialize(text) end) or {}
 	end
 
 	local database = nil

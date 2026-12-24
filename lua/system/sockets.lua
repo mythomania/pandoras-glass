@@ -8,7 +8,7 @@
 --       fd
 --       send(data, fds) -> true, or nil and why: sends all of data, with
 --         the descriptors fds (a list, or nil) attached to its first byte
---       recv(max, timeout_ms) -> data, fds, served: what is available, at
+--       recv(max, timeout_ms) -> { data, fds, served }: what is available, at
 --         most max bytes, waiting at most timeout_ms (-1: until something
 --         comes). data is "" when nothing came for this socket; served is
 --         true when watched descriptors were served meanwhile. The
@@ -111,7 +111,7 @@ return function(ffi, log)
 	local function recv(fd, max, timeout_ms)
 		local ready, served = wait(fd, timeout_ms)
 		if ready == nil then return nil, served end
-		if not ready then return "", {}, served end
+		if not ready then return { data = "", fds = {}, served = served } end
 		local buf = ffi.new("uint8_t[?]", max)
 		local iov = ffi.new("struct sys_iovec[1]")
 		iov[0].base, iov[0].len = buf, max
@@ -122,7 +122,7 @@ return function(ffi, log)
 		local n = tonumber(C.recvmsg(fd, msg, MSG_DONTWAIT + MSG_CMSG_CLOEXEC))
 		if n < 0 then
 			local e = ffi.errno()
-			if e == EINTR or e == EAGAIN then return "", {}, served end
+			if e == EINTR or e == EAGAIN then return { data = "", fds = {}, served = served } end
 			return nil, "recv: " .. errmsg()
 		end
 		if n == 0 then return nil, "closed" end
@@ -138,7 +138,7 @@ return function(ffi, log)
 			end
 			off = off + math.ceil(len / 8) * 8
 		end
-		return ffi.string(buf, n), fds, served
+		return { data = ffi.string(buf, n), fds = fds, served = served }
 	end
 
 	-- A connected descriptor as a socket.

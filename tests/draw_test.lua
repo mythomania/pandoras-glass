@@ -28,6 +28,20 @@ end
 
 local T = {}
 
+function T.a_break_alone_on_a_line_is_as_high_as_an_empty_one()
+	local fonts = support.fonts()
+	local other = assert(fonts.face(support.BUNDLED))
+	other.has[10] = true -- as many fonts do; then the break is in one item with the text before it
+	local style = { fonts = fonts.list({ assert(fonts.face(support.test_font("var.ttf"))), other }), size = 16 }
+	-- At no width a cluster of two code points leaves its break behind.
+	local text = layout.new("か\227\130\153\n", style)
+	text:set_width(0)
+	local empty = layout.new("", style).lines[1]
+	eq(#text.lines, 3)
+	assert(text.lines[1].ascent > empty.ascent, "the other font is higher")
+	for i = 2, 3 do eq(text.lines[i].ascent, empty.ascent) eq(text.lines[i].height, empty.height) end
+end
+
 function T.a_polyline_covers_what_is_near_it()
 	local points = { 5, 5, 40, 12, 38, 30, 8, 33, 8, 33, 20, 3 }
 	local s = surface(48, 40)

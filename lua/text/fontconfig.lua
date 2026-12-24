@@ -9,186 +9,222 @@ local M = {}
 
 -- XML ------------------------------------------------------------------
 
+-- text: the character data directly inside the element.
+--: Element = { name = String, attr = Map(String, String), kids = List(Element), text = String }
+
 local ENTITIES = { lt = "<", gt = ">", amp = "&", quot = '"', apos = "'" }
+--: is(ENTITIES, Map(String, String))
+
+-- What &ref; stands for, or nil.
+local function referred(ref)
+	--: is(ref, String)
+	local code = nil
+	if ref:find("^#x%x+$") then
+		code = tonumber(ref:sub(3), 16)
+	elseif ref:find("^#%d+$") then
+		code = tonumber(ref:sub(2))
+	end
+	if not code then return ENTITIES[ref] end
+	return code > 0 and code <= 0x10FFFF and utf8.char(code) or nil
+end
 
 local function decode(s)
+	--: is(s, String)
 	if not s:find("&", 1, true) then return s end
-	local out, i = {}, 1
-	while true do
-		local amp = s:find("&", i, true)
-		if not amp then break end
-		out[#out + 1] = s:sub(i, amp - 1)
-		local ref, after = s:match("^&([^;&%s]+);()", amp)
-		if not ref then return nil, "stray '&'" end
-		local r
-		if ref:sub(1, 2) == "#x" then
-			r = ref:match("^#x(%x+)$") and tonumber(ref:sub(3), 16)
-		elseif ref:sub(1, 1) == "#" then
-			r = ref:match("^#(%d+)$") and tonumber(ref:sub(2))
-		else
-			r = ENTITIES[ref]
+	local wrong = nil
+	local decoded = s:gsub("&([^;&%s]*)(;?)", function(ref, semicolon)
+		if ref == "" or semicolon == "" then
+			wrong = wrong or "stray '&'"
+			return ""
 		end
-		if not r or (type(r) == "number" and (r == 0 or r > 0x10FFFF)) then
-			return nil, "unknown reference &" .. ref .. ";"
-		end
-		out[#out + 1] = type(r) == "number" and utf8.char(r) or r
-		i = after
-	end
-	out[#out + 1] = s:sub(i)
-	return table.concat(out)
+		local r = referred(ref)
+		if not r then wrong = wrong or "unknown reference &" .. ref .. ";" end
+		return r or ""
+	end)
+	if wrong then return nil, wrong end
+	return decoded
 end
 
--- Parses an XML document into its root element: { name, attr = { name =
--- value }, kids = { elements }, text = the character data directly inside
--- it }. Returns nil plus a message when it isn't well-formed.
+-- Where the document type declaration that starts at i ends, or nil.
+local function doctype_end(text, i)
+	--: is(text, String)
+	local depth = 0
+	i = i + 9
+	while i <= #text do
+		local c = text:sub(i, i)
+		if c == '"' or c == "'" then
+			local close = text:find(c, i + 1, true)
+			if not close then return nil end
+			i = close
+		elseif c == "[" then
+			depth = depth + 1
+		elseif c == "]" then
+			depth = depth - 1
+		elseif c == ">" and depth <= 0 then
+			return i
+		end
+		i = i + 1
+	end
+	return nil
+end
+
+-- Parses an XML document into its root element. Returns nil plus a message
+-- when it isn't well-formed.
 function M.parse_xml(text)
+	--: is(text, String)
 	text = text:gsub("\r\n?", "\n")
 	if text:sub(1, 3) == "\239\187\191" then text = text:sub(4) end
-	local doc = { kids = {} }
-	local stack, texts = { doc }, { {} }
-	local pos, n = 1, #text
+	local root = nil
+	-- The elements around pos, and the pieces of the text of each.
+	local open = {}
+	--: is(open, List(Open))
+	--: Open = { element = Element, texts = List(String) }
+	-- pos: where what's being read starts; i: how far it has been.
+	local pos, i = 1, 1
 	local function fail(msg)
-		local line = select(2, text:sub(1, pos):gsub("\n", "")) + 1
-		return nil, ("line %d: %s"):format(line, msg)
+		local _, breaks = text:sub(1, pos):gsub("\n", "")
+		return nil, ("line %d: %s"):format(breaks + 1, msg)
 	end
-	local function add_text(s)
-		if #stack == 1 then
-			if s:find("%S") then return false end
-		else
-			local t = texts[#texts]
-			t[#t + 1] = s
-		end
-		return true
+	-- What pattern matches at i, which moves behind it, or nil.
+	local function take(pattern)
+		local first = i
+		local _, last = text:find(pattern, first)
+		if not last then return nil end
+		i = last + 1
+		return text:sub(first, last)
 	end
-	while pos <= n do
-		local lt = text:find("<", pos, true)
-		local chunk = text:sub(pos, (lt or n + 1) - 1)
-		if chunk ~= "" then
-			local d, err = decode(chunk)
-			if not d then return fail(err) end
-			if not add_text(d) then return fail("text outside the root element") end
-		end
-		if not lt then break end
-		pos = lt
-		if text:sub(lt, lt + 3) == "<!--" then
-			local e = text:find("-->", lt + 4, true)
-			if not e then return fail("unterminated comment") end
-			pos = e + 3
-		elseif text:sub(lt, lt + 8) == "<![CDATA[" then
-			local e = text:find("]]>", lt + 9, true)
-			if not e then return fail("unterminated CDATA section") end
-			if not add_text(text:sub(lt + 9, e - 1)) then return fail("text outside the root element") end
-			pos = e + 3
-		elseif text:sub(lt, lt + 1) == "<?" then
-			local e = text:find("?>", lt + 2, true)
-			if not e then return fail("unterminated processing instruction") end
-			pos = e + 2
-		elseif text:sub(lt, lt + 8) == "<!DOCTYPE" then
-			local i, depth = lt + 9, 0
-			while true do
-				local c = text:sub(i, i)
-				if c == "" then return fail("unterminated DOCTYPE") end
-				if c == '"' or c == "'" then
-					i = text:find(c, i + 1, true)
-					if not i then return fail("unterminated DOCTYPE") end
-				elseif c == "[" then
-					depth = depth + 1
-				elseif c == "]" then
-					depth = depth - 1
-				elseif c == ">" and depth <= 0 then
-					break
-				end
-				i = i + 1
+	while pos <= #text do
+		local inside = open[#open]
+		local lt = text:find("<", pos, true) or #text + 1
+		local c = text:sub(lt + 1, lt + 1)
+		if lt > pos then
+			local data, err = decode(text:sub(pos, lt - 1))
+			if not data then return fail(err) end
+			if inside then
+				inside.texts[#inside.texts + 1] = data
+			elseif data:find("%S") then
+				return fail("text outside the root element")
 			end
-			pos = i + 1
-		elseif text:sub(lt + 1, lt + 1) == "/" then
-			local name, after = text:match("^</([^%s>]+)%s*>()", lt)
+			if lt > #text then break end
+		end
+		pos, i = lt, lt + 1
+		if c == "/" then
+			i = lt + 2
+			local tag = take("^[^%s>]+%s*>")
+			local name = tag and tag:match("^[^%s>]+")
 			if not name then return fail("malformed end tag") end
-			local el = stack[#stack]
-			if #stack == 1 or el.name ~= name then return fail("mismatched </" .. name .. ">") end
-			stack[#stack] = nil
-			el.text = table.concat(table.remove(texts))
-			pos = after
+			if not inside or inside.element.name ~= name then return fail("mismatched </" .. name .. ">") end
+			inside.element.text = table.concat(inside.texts)
+			open[#open] = nil
+		elseif c == "?" then
+			local close = text:find("?>", lt + 2, true)
+			if not close then return fail("unterminated processing instruction") end
+			i = close + 2
+		elseif text:sub(lt, lt + 3) == "<!--" then
+			local close = text:find("-->", lt + 4, true)
+			if not close then return fail("unterminated comment") end
+			i = close + 3
+		elseif text:sub(lt, lt + 8) == "<![CDATA[" then
+			local close = text:find("]]>", lt + 9, true)
+			if not close then return fail("unterminated CDATA section") end
+			local data = text:sub(lt + 9, close - 1)
+			if inside then
+				inside.texts[#inside.texts + 1] = data
+			elseif data:find("%S") then
+				return fail("text outside the root element")
+			end
+			i = close + 3
+		elseif text:sub(lt, lt + 8) == "<!DOCTYPE" then
+			local close = doctype_end(text, lt)
+			if not close then return fail("unterminated DOCTYPE") end
+			i = close + 1
 		else
-			local name, i = text:match("^<([%a_:][^%s/>]*)()", lt)
+			local name = take("^[%a_:][^%s/>]*")
 			if not name then return fail("malformed tag") end
-			local attr, empty = {}, false
-			while true do
-				local ws = text:match("^%s*()", i)
-				if text:sub(ws, ws) == ">" then
-					i = ws + 1
-					break
-				elseif text:sub(ws, ws + 1) == "/>" then
-					i, empty = ws + 2, true
-					break
-				end
-				if ws == i then return fail("malformed attribute in <" .. name .. ">") end
-				local an, q, vstart = text:match("^([^%s=/>]+)%s*=%s*(['\"])()", ws)
-				if not an then return fail("malformed attribute in <" .. name .. ">") end
-				local close = text:find(q, vstart, true)
+			local attr = {}
+			local space = take("^%s*")
+			local ending = take("^/?>")
+			while not ending do
+				local before = space ~= "" and take("^[^%s=/>]+%s*=%s*['\"]")
+				local key = before and before:match("^[^%s=]+")
+				if not (before and key) then return fail("malformed attribute in <" .. name .. ">") end
+				local close = text:find(before:sub(-1), i, true)
 				if not close then return fail("unterminated attribute value") end
-				local v, err = decode((text:sub(vstart, close - 1):gsub("[\t\n]", " ")))
-				if not v then return fail(err) end
-				attr[an] = v
+				local value, err = decode((text:sub(i, close - 1):gsub("[\t\n]", " ")))
+				if not value then return fail(err) end
+				attr[key] = value
 				i = close + 1
+				space = take("^%s*")
+				ending = take("^/?>")
 			end
-			if #stack == 1 and #doc.kids > 0 then return fail("more than one root element") end
-			local el = { name = name, attr = attr, kids = {}, text = "" }
-			local parent = stack[#stack]
-			parent.kids[#parent.kids + 1] = el
-			if not empty then
-				stack[#stack + 1] = el
-				texts[#texts + 1] = {}
+			if not inside and root then return fail("more than one root element") end
+			local element = { name = name, attr = attr, kids = {}, text = "" }
+			--: is(element, Element)
+			if inside then
+				inside.element.kids[#inside.element.kids + 1] = element
+			else
+				root = element
 			end
-			pos = i
+			if ending == ">" then open[#open + 1] = { element = element, texts = {} } end
 		end
+		pos = i
 	end
-	if #stack > 1 then return fail("unclosed <" .. stack[#stack].name .. ">") end
-	if not doc.kids[1] then return fail("no root element") end
-	return doc.kids[1]
+	local unclosed = open[#open]
+	if unclosed then return fail("unclosed <" .. unclosed.element.name .. ">") end
+	if not root then return fail("no root element") end
+	return root
 end
+--: is_function(M.parse_xml, { String }, { Optional(Element), Optional(String) })
 
 -- Values ---------------------------------------------------------------
--- Fontconfig values as Lua values: string, number (integer and double),
--- boolean, langset (a set of lowercase language tags), matrix; nil is
--- FcTypeVoid.
 
-local LANGSET = { __name = "langset" }
-local MATRIX = { __name = "matrix" }
+--: Text = { type = "string", text = String }
+-- An integer or a double.
+--: Num = { type = "number", number = Number }
+--: Truth = { type = "boolean", truth = Boolean }
+-- tags: lower case, each once.
+--: Langset = { type = "langset", tags = List(String) }
+--: Matrix = { type = "matrix", xx = Number, xy = Number, yx = Number, yy = Number }
+-- nil is FcTypeVoid.
+--: Value = OneOf(Text, Num, Truth, Langset, Matrix)
 
-local function vtype(v)
-	local t = type(v)
-	if t == "table" then
-		local mt = getmetatable(v)
-		return mt and mt.__name or "unknown"
-	end
-	if t == "nil" then return "void" end
-	return t
+local function lower(s)
+	--: is(s, String)
+	return (s:gsub("%u", string.lower))
 end
 
-local function lower(s) return (s:gsub("%u", string.lower)) end
+local function text_value(s) return { type = "string", text = s } end
+--: is_function(text_value, { String }, { Text })
+local function number_value(n) return { type = "number", number = n } end
+--: is_function(number_value, { Number }, { Num })
+local function truth_value(b) return { type = "boolean", truth = b } end
+--: is_function(truth_value, { Boolean }, { Truth })
 
-local function langset(tags)
-	local set, seen = setmetatable({}, LANGSET), {}
-	for _, t in ipairs(tags) do
-		t = lower(t)
-		if not seen[t] then
-			seen[t] = true
-			set[#set + 1] = t
+local function langset(names)
+	--: is(names, List(String))
+	local tags, seen = {}, {}
+	for _, name in ipairs(names) do
+		local tag = lower(name)
+		if not seen[tag] then
+			seen[tag] = true
+			tags[#tags + 1] = tag
 		end
 	end
-	return set
+	return { type = "langset", tags = tags }
 end
+--: is_function(langset, { List(String) }, { Langset })
+
+local NO_LANGUAGES = langset({})
+local IDENTITY = { type = "matrix", xx = 1, xy = 0, yx = 0, yy = 1 }
+--: is(IDENTITY, Matrix)
 
 -- A langset from its name form ("ja", "en|fr").
 local function langset_of(s)
+	--: is(s, String)
 	local tags = {}
 	for t in s:gmatch("[^|]+") do tags[#tags + 1] = t end
 	return langset(tags)
 end
-
-local function matrix(xx, xy, yx, yy) return setmetatable({ xx = xx, xy = xy, yx = yx, yy = yy }, MATRIX) end
-local IDENTITY = matrix(1, 0, 0, 1)
 
 -- FcLangContains: the same language, and the same territory or one of
 -- them has none.
@@ -197,62 +233,60 @@ local function lang_contains(super, sub)
 	if #super > #sub then return super:sub(1, #sub) == sub and super:sub(#sub + 1, #sub + 1) == "-" end
 	return sub:sub(1, #super) == super and sub:sub(#super + 1, #super + 1) == "-"
 end
+--: is_function(lang_contains, { String, String }, { Boolean })
 
-local function langset_contains(a, b)
-	for _, lb in ipairs(b) do
-		local found = false
-		for _, la in ipairs(a) do
-			if lang_contains(la, lb) then
-				found = true
-				break
-			end
-		end
-		if not found then return false end
+-- Tags are lists of them.
+local function tags_contain(tags, tag)
+	--: is(tags, List(String))
+	for _, t in ipairs(tags) do
+		if lang_contains(t, tag) then return true end
+	end
+	return false
+end
+
+local function all_contained(a, b)
+	--: is(b, List(String))
+	for _, tag in ipairs(b) do
+		if not tags_contain(a, tag) then return false end
 	end
 	return true
 end
 
-local function langset_equal(a, b)
-	if #a ~= #b then return false end
-	local set = {}
-	for _, t in ipairs(a) do set[t] = true end
-	for _, t in ipairs(b) do
-		if not set[t] then return false end
-	end
-	return true
-end
-
-local function langset_union(a, b)
-	local tags = {}
-	for _, t in ipairs(a) do tags[#tags + 1] = t end
-	for _, t in ipairs(b) do tags[#tags + 1] = t end
-	return langset(tags)
-end
-
-local function langset_subtract(a, b)
+-- The tags of a that aren't in b.
+local function without(a, b)
+	--: is(a, List(String))
+	--: is(b, List(String))
 	local drop, tags = {}, {}
 	for _, t in ipairs(b) do drop[t] = true end
 	for _, t in ipairs(a) do
 		if not drop[t] then tags[#tags + 1] = t end
 	end
-	return langset(tags)
+	return tags
 end
 
--- FcConfigPromote: v converted for comparison with a value of type other.
-local function promote(v, other)
-	local t = vtype(v)
-	if t == "void" then
-		if other == "matrix" then return IDENTITY end
-		if other == "langset" then return langset({}) end
-	elseif t == "string" and other == "langset" then
-		return langset({ v })
-	end
-	return v
+local function joined(a, b)
+	--: is(a, List(String))
+	--: is(b, List(String))
+	local tags = {}
+	for _, t in ipairs(a) do tags[#tags + 1] = t end
+	for _, t in ipairs(b) do tags[#tags + 1] = t end
+	return tags
 end
+
+-- FcConfigPromote: v converted for use with other.
+local function promote(v, other)
+	--: is(v, Optional(Value))
+	--: is(other, Optional(Value))
+	local wanted = other and other.type
+	if not v then return wanted == "matrix" and IDENTITY or wanted == "langset" and NO_LANGUAGES or nil end
+	return wanted == "langset" and v.type == "string" and langset({ v.text }) or v
+end
+--: is_function(promote, { Optional(Value), Optional(Value) }, { Optional(Value) })
 
 -- Case-insensitive comparison folds ASCII only; fontconfig also folds the
 -- rest of Unicode by its case table.
 local function fold(s, blanks)
+	--: is(s, String)
 	s = lower(s)
 	if blanks then s = s:gsub(" ", "") end
 	return s
@@ -262,45 +296,35 @@ end
 -- more, more_eq, contains, not_contains, or listing (FcOpListing: eq for
 -- strings, contains otherwise).
 local function compare(l, op, r, blanks)
-	local lt, rt = vtype(l), vtype(r)
-	if lt ~= rt then
-		l = promote(l, rt)
-		lt = vtype(l)
-		r = promote(r, lt)
-		rt = vtype(r)
-		if lt ~= rt then return op == "not_eq" or op == "not_contains" end
-	end
-	if lt == "number" then
-		if op == "eq" or op == "contains" or op == "listing" then return l == r end
-		if op == "not_eq" or op == "not_contains" then return l ~= r end
-		if op == "less" then return l < r end
-		if op == "less_eq" then return l <= r end
-		if op == "more" then return l > r end
-		if op == "more_eq" then return l >= r end
-	elseif lt == "boolean" then
-		if op == "eq" or op == "contains" or op == "listing" or op == "less_eq" or op == "more_eq" then
-			return l == r
-		end
-		if op == "not_eq" or op == "not_contains" then return l ~= r end
-	elseif lt == "string" then
-		if op == "eq" or op == "listing" then return fold(l, blanks) == fold(r, blanks) end
-		if op == "not_eq" then return fold(l, blanks) ~= fold(r, blanks) end
-		if op == "contains" then return lower(l):find(lower(r), 1, true) ~= nil end
-		if op == "not_contains" then return lower(l):find(lower(r), 1, true) == nil end
-	elseif lt == "matrix" then
-		local same = l.xx == r.xx and l.xy == r.xy and l.yx == r.yx and l.yy == r.yy
-		if op == "eq" or op == "contains" or op == "listing" then return same end
-		if op == "not_eq" or op == "not_contains" then return not same end
-	elseif lt == "langset" then
-		if op == "contains" or op == "listing" then return langset_contains(l, r) end
-		if op == "not_contains" then return not langset_contains(l, r) end
-		if op == "eq" then return langset_equal(l, r) end
-		if op == "not_eq" then return not langset_equal(l, r) end
-	elseif lt == "void" then
-		return op == "eq" or op == "contains" or op == "listing"
+	--: is(l, Optional(Value))
+	--: is(r, Optional(Value))
+	if op == "not_eq" then return not compare(l, "eq", r, blanks) end
+	if op == "not_contains" then return not compare(l, "contains", r, blanks) end
+	l = promote(l, r)
+	r = promote(r, l)
+	local same = op == "eq" or op == "contains" or op == "listing"
+	if not l or not r then return same and l == r end
+	if l.type == "number" and r.type == "number" then
+		local a, b = l.number, r.number
+		if op == "less" then return a < b end
+		if op == "less_eq" then return a <= b end
+		if op == "more" then return a > b end
+		if op == "more_eq" then return a >= b end
+		return same and a == b
+	elseif l.type == "boolean" and r.type == "boolean" then
+		return (same or op == "less_eq" or op == "more_eq") and l.truth == r.truth
+	elseif l.type == "string" and r.type == "string" then
+		if op == "contains" then return lower(l.text):find(lower(r.text), 1, true) ~= nil end
+		return same and fold(l.text, blanks) == fold(r.text, blanks)
+	elseif l.type == "matrix" and r.type == "matrix" then
+		return same and l.xx == r.xx and l.xy == r.xy and l.yx == r.yx and l.yy == r.yy
+	elseif l.type == "langset" and r.type == "langset" then
+		if op == "eq" then return #l.tags == #r.tags and #without(r.tags, l.tags) == 0 end
+		return same and all_contained(l.tags, r.tags)
 	end
 	return false
 end
+--: is_function(compare, { Optional(Value), String, Optional(Value), Boolean }, { Boolean })
 
 -- Objects and constants ------------------------------------------------
 
@@ -322,10 +346,9 @@ for t, names in pairs({
 end
 
 local function valid_type(object, v)
+	--: is(v, Value)
 	local want = OBJECT_TYPES[object]
-	if not want then return true end
-	local t = vtype(v)
-	return t == want or (want == "langset" and t == "string")
+	return not want or v.type == want or (want == "langset" and v.type == "string")
 end
 
 -- Named constants by object (fc-const/fcconst.list); bool objects' constants are FcTrue (1).
@@ -350,180 +373,240 @@ local CONSTANTS = {
 		math = 12, fangsong = 13,
 	},
 }
+--: is(CONSTANTS, Map(String, Map(String, Number)))
 for _, name in ipairs({ "antialias", "hinting", "verticallayout", "autohint", "globaladvance", "outline",
 	"scalable", "minspace", "embolden", "embeddedbitmap", "decorative" }) do
 	CONSTANTS[name] = { [name] = 1 }
 end
 
--- Constants by name alone, for <patelt>; a name several objects define is ambiguous (false).
-local GLOBAL_CONSTANTS = {}
+-- Constants by name alone, for <patelt>, without the names that several
+-- objects define.
+local GLOBAL_CONSTANTS, ambiguous = {}, {}
 for _, names in pairs(CONSTANTS) do
 	for name, v in pairs(names) do
-		if GLOBAL_CONSTANTS[name] == nil then GLOBAL_CONSTANTS[name] = v else GLOBAL_CONSTANTS[name] = false end
+		if GLOBAL_CONSTANTS[name] then ambiguous[name] = true end
+		GLOBAL_CONSTANTS[name] = v
 	end
 end
-
-local function constant_for(name, object)
-	local c = CONSTANTS[object]
-	return c and c[lower(name)]
-end
+for name in pairs(ambiguous) do GLOBAL_CONSTANTS[name] = nil end
 
 -- Expressions ----------------------------------------------------------
--- { op = "value", v } | { op = "name", object, target } | { op = "const", name }
--- | { op = "nil" } | { op = "matrix", xx, xy, yx, yy } (expressions)
--- | { op = <binary>, left, right } | { op = <unary>, left }
--- | { op = "unsupported" } (a value this module doesn't model).
 
-local function eval(p, object, e)
-	local op = e.op
-	if op == "value" then return e.v end
-	if op == "name" then
-		if e.target == "font" then return nil end
-		local l = p[e.object]
-		return l and l[1] and l[1].v
-	end
-	if op == "const" then return constant_for(e.name, object) end
-	if op == "nil" or op == "comma" then return nil end
-	if op == "matrix" then
-		local m = {}
-		for _, k in ipairs({ "xx", "xy", "yx", "yy" }) do
-			m[k] = eval(p, object, e[k])
-			if type(m[k]) ~= "number" then return nil end
-		end
-		return matrix(m.xx, m.xy, m.yx, m.yy)
-	end
-	if op == "quest" then
-		local c = eval(p, object, e.left)
-		if type(c) ~= "boolean" or e.right.op ~= "quest" then return nil end
-		return eval(p, object, c and e.right.left or e.right.right)
-	end
-	if op == "eq" or op == "not_eq" or op == "less" or op == "less_eq" or op == "more" or op == "more_eq"
-		or op == "contains" or op == "not_contains" then
-		return compare(eval(p, object, e.left), op, eval(p, object, e.right), false)
-	end
-	if op == "or" or op == "and" or op == "plus" or op == "minus" or op == "times" or op == "divide" then
-		local l = eval(p, object, e.left)
-		local r = eval(p, object, e.right)
-		l = promote(l, vtype(r))
-		r = promote(r, vtype(l))
-		local t = vtype(l)
-		if t ~= vtype(r) then return nil end
-		if t == "number" then
-			if op == "plus" then return l + r end
-			if op == "minus" then return l - r end
-			if op == "times" then return l * r end
-			if op == "divide" then return l / r end
-		elseif t == "boolean" then
-			if op == "or" then return l or r end
-			if op == "and" then return l and r end
-		elseif t == "string" then
-			if op == "plus" then return l .. r end
-		elseif t == "matrix" then
-			if op == "times" then
-				return matrix(l.xx * r.xx + l.xy * r.yx, l.xx * r.xy + l.xy * r.yy,
-					l.yx * r.xx + l.yy * r.yx, l.yx * r.xy + l.yy * r.yy)
-			end
-		elseif t == "langset" then
-			if op == "plus" then return langset_union(l, r) end
-			if op == "minus" then return langset_subtract(l, r) end
-		end
+--: Binary = { op = String, left = Expr, right = Expr }
+--: Unary = { op = String, operand = Expr }
+--: Property = { object = String, target = String }
+--: MatrixExpr = { xx = Expr, xy = Expr, yx = Expr, yy = Expr }
+-- condition ? rest.choice.condition : rest.choice.rest
+--: Choice = { condition = Expr, rest = Expr }
+-- One of these, or none for a void value. constant: the name of one.
+-- unsupported: a value this module doesn't model. list: what <prefer> and
+-- its like hold, which is a value only where several can be.
+--: Expr = { value = Optional(Value), property = Optional(Property), constant = Optional(String), matrix = Optional(MatrixExpr), choice = Optional(Choice), binary = Optional(Binary), unary = Optional(Unary), list = Optional(List(Expr)), unsupported = Optional(Boolean) }
+
+-- What is substituted into: the values by object.
+--: Bound = { value = Value, binding = String }
+--: Pattern = Map(String, List(Bound))
+
+local COMPARES = {
+	eq = true, not_eq = true, less = true, less_eq = true, more = true, more_eq = true,
+	contains = true, not_contains = true,
+}
+
+local function multiply(a, b)
+	--: is(a, Matrix)
+	--: is(b, Matrix)
+	return { type = "matrix", xx = a.xx * b.xx + a.xy * b.yx, xy = a.xx * b.xy + a.xy * b.yy,
+		yx = a.yx * b.xx + a.yy * b.yx, yy = a.yx * b.xy + a.yy * b.yy }
+end
+--: is_function(multiply, { Matrix, Matrix }, { Matrix })
+
+-- What <plus> and its like make of two values.
+local function combine(l, op, r)
+	--: is(l, Optional(Value))
+	--: is(r, Optional(Value))
+	l = promote(l, r)
+	r = promote(r, l)
+	if not l or not r then return nil end
+	if l.type == "number" and r.type == "number" then
+		if op == "plus" then return number_value(l.number + r.number) end
+		if op == "minus" then return number_value(l.number - r.number) end
+		if op == "times" then return number_value(l.number * r.number) end
+		if op == "divide" then return number_value(l.number / r.number) end
+	elseif l.type == "boolean" and r.type == "boolean" then
+		if op == "or" then return truth_value(l.truth or r.truth) end
+		if op == "and" then return truth_value(l.truth and r.truth) end
+	elseif l.type == "string" and r.type == "string" then
+		if op == "plus" then return text_value(l.text .. r.text) end
+	elseif l.type == "matrix" and r.type == "matrix" then
+		if op == "times" then return multiply(l, r) end
+	elseif l.type == "langset" and r.type == "langset" then
+		if op == "plus" then return langset(joined(l.tags, r.tags)) end
+		if op == "minus" then return langset(without(l.tags, r.tags)) end
+	else
 		return nil
 	end
-	local v = eval(p, object, e.left)
-	if op == "not" then
-		if type(v) == "boolean" then return not v end
-		return nil
-	end
-	if type(v) ~= "number" then return nil end
-	if op == "floor" then return math.floor(v) end
-	if op == "ceil" then return math.ceil(v) end
-	if op == "round" then return math.floor(v + 0.5) end
-	if op == "trunc" then return v >= 0 and math.floor(v) or -math.floor(-v) end
 	return nil
 end
+--: is_function(combine, { Optional(Value), String, Optional(Value) }, { Optional(Value) })
+
+-- The value of e for a property of p, object, or nil.
+local function eval(p, object, e)
+	--: is(p, Pattern)
+	--: is(e, Expr)
+	local property, matrix, choice, binary, unary = e.property, e.matrix, e.choice, e.binary, e.unary
+	if e.value then return e.value end
+	if property then
+		local first = property.target ~= "font" and (p[property.object] or {})[1]
+		return first and first.value or nil
+	elseif e.constant then
+		local n = (CONSTANTS[object] or {})[lower(e.constant)]
+		return n and number_value(n)
+	elseif matrix then
+		local xx, xy = eval(p, object, matrix.xx), eval(p, object, matrix.xy)
+		local yx, yy = eval(p, object, matrix.yx), eval(p, object, matrix.yy)
+		if xx and xx.type == "number" and xy and xy.type == "number" and yx and yx.type == "number"
+			and yy and yy.type == "number" then
+			return { type = "matrix", xx = xx.number, xy = xy.number, yx = yx.number, yy = yy.number }
+		end
+	elseif choice then
+		local c, branches = eval(p, object, choice.condition), choice.rest.choice
+		if c and c.type == "boolean" and branches then
+			return eval(p, object, c.truth and branches.condition or branches.rest)
+		end
+	elseif binary then
+		local l, r = eval(p, object, binary.left), eval(p, object, binary.right)
+		if COMPARES[binary.op] then return truth_value(compare(l, binary.op, r, false)) end
+		return combine(l, binary.op, r)
+	elseif unary then
+		local v, op = eval(p, object, unary.operand), unary.op
+		if not v then
+			return nil
+		elseif v.type == "boolean" then
+			return op == "not" and truth_value(not v.truth) or nil
+		elseif v.type == "number" then
+			local n = v.number
+			if op == "floor" then return number_value(math.floor(n)) end
+			if op == "ceil" then return number_value(math.ceil(n)) end
+			if op == "round" then return number_value(math.floor(n + 0.5)) end
+			if op == "trunc" then return number_value(n >= 0 and math.floor(n) or -math.floor(-n)) end
+		else
+			return nil
+		end
+	end
+	return nil
+end
+--: is_function(eval, { Pattern, String, Expr }, { Optional(Value) })
 
 local function unsupported(e)
-	if not e then return false end
-	if e.op == "unsupported" then return true end
-	if e.op == "matrix" then
-		return unsupported(e.xx) or unsupported(e.xy) or unsupported(e.yx) or unsupported(e.yy)
+	--: is(e, Expr)
+	if e.unsupported then return true end
+	local matrix, choice, binary, unary = e.matrix, e.choice, e.binary, e.unary
+	if matrix then
+		return unsupported(matrix.xx) or unsupported(matrix.xy) or unsupported(matrix.yx) or unsupported(matrix.yy)
 	end
-	return unsupported(e.left) or unsupported(e.right)
+	if choice then return unsupported(choice.condition) or unsupported(choice.rest) end
+	if binary then return unsupported(binary.left) or unsupported(binary.right) end
+	if unary then return unsupported(unary.operand) end
+	for _, one in ipairs(e.list or {}) do
+		if unsupported(one) then return true end
+	end
+	return false
 end
+--: is_function(unsupported, { Expr }, { Boolean })
 
 -- Configuration elements -------------------------------------------------
 -- Each element is handled after its children, from the items they pushed
 -- (fontconfig's value stack, scoped to the parent element), and pushes at
 -- most one item to its own parent.
 
--- FcNameBool: true, false, "dontcare", or nil when s isn't a boolean.
+-- kind: the target.
+--: Test = { type = "test", kind = String, qual = String, object = String, op = String, blanks = Boolean, exprs = List(Expr) }
+--: Edit = { type = "edit", object = String, mode = String, binding = String, exprs = List(Expr) }
+--: Step = OneOf(Test, Edit)
+--: Rule = List(Step)
+-- <pattern> and <patelt>.
+--: FontPattern = Map(String, List(Value))
+-- expr: of an item that can stand in an expression. value: of one that a
+-- <patelt> takes, unknown for a value this module doesn't model. family:
+-- whether it's a <family>. choices: "prefer", "accept" or "default". known:
+-- whether all of pattern is.
+--: Item = { expr = Optional(Expr), value = Optional(Value), unknown = Optional(Boolean), family = Optional(Boolean), choices = Optional(String), glob = Optional(String), test = Optional(Test), edit = Optional(Edit), pattern = Optional(FontPattern), known = Optional(Boolean) }
+
+-- FcNameBool: "true", "false", "dontcare", or nil when s isn't a boolean.
 local function lex_bool(s)
-	local c0 = lower(s:sub(1, 1))
-	if c0 == "t" or c0 == "y" or c0 == "1" then return true end
-	if c0 == "f" or c0 == "n" or c0 == "0" then return false end
-	if c0 == "d" or c0 == "x" or c0 == "2" then return "dontcare" end
-	if c0 == "o" then
-		local c1 = lower(s:sub(2, 2))
-		if c1 == "n" then return true end
-		if c1 == "f" then return false end
-		if c1 == "r" then return "dontcare" end
-	end
+	--: is(s, String)
+	local s2 = lower(s:sub(1, 2))
+	if s2:find("^[ty1]") or s2 == "on" then return "true" end
+	if s2:find("^[fn0]") or s2 == "of" then return "false" end
+	if s2:find("^[dx2]") or s2 == "or" then return "dontcare" end
 	return nil
 end
 
 -- An attribute as FcConfigLexBool reads it: a missing or invalid value is false.
 local function attr_bool(node, name)
+	--: is(node, Element)
 	local s = node.attr[name]
-	return s ~= nil and (lex_bool(s) or false) ~= false
+	local b = s and lex_bool(s)
+	return b == "true" or b == "dontcare"
 end
 
 -- strtol with base 0, required to consume the whole string.
 local function parse_int(s)
-	local sign, body = s:match("^%s*([+-]?)(.*)$")
-	local n
-	if body:match("^0[xX]%x+$") then
-		n = tonumber(body:sub(3), 16)
-	elseif body:match("^0[0-7]*$") then
-		n = tonumber(body, 8)
-	elseif body:match("^[1-9]%d*$") then
-		n = tonumber(body)
+	--: is(s, String)
+	local digits = s:gsub("^%s*[+-]?", "")
+	local n = nil
+	if digits:find("^0[xX]%x+$") then
+		n = tonumber(digits:sub(3), 16)
+	elseif digits:find("^0[0-7]*$") then
+		n = tonumber(digits, 8)
+	elseif digits:find("^[1-9]%d*$") then
+		n = tonumber(digits)
 	end
-	if n and sign == "-" then n = -n end
-	return n
+	return n and s:find("^%s*%-") and -n or n
 end
 
 local function is_nil(node) return attr_bool(node, "xsi:nil") end
 
--- FcPopExpr: the expression of an item, or nil for one that has none.
-local function item_expr(it)
-	local tag = it.tag
-	if tag == "string" or tag == "family" then return { op = "value", v = it.v } end
-	if tag == "value" or tag == "expr" or tag == "prefer" or tag == "accept" or tag == "default" then
-		return it.expr
+-- The expressions of the items from the last back to the first one without
+-- any, in the order of the items.
+local function expressions(items)
+	--: is(items, List(Item))
+	local list = {}
+	--: is(list, List(Expr))
+	for _, it in ipairs(items) do
+		if it.expr then list[#list + 1] = it.expr else list = {} end
 	end
-	if tag == "name" then return { op = "name", object = it.object, target = it.target } end
-	if tag == "const" then return { op = "const", name = it.v } end
-	if tag == "nil" then return { op = "nil" } end
-	return nil
+	return list
+end
+--: is_function(expressions, { List(Item) }, { List(Expr) })
+
+-- What an element with several values holds. Those of a last <prefer> or its
+-- like count one by one.
+local function value_list(items)
+	--: is(items, List(Item))
+	local list = expressions(items)
+	local last = list[#list]
+	if last and last.list then
+		list[#list] = nil
+		for _, e in ipairs(last.list) do list[#list + 1] = e end
+	end
+	return list
 end
 
--- FcPopBinary: the items from the last back to the first one without an
--- expression, folded right to left with op.
-local function pop_binary(items, op)
-	local expr
-	for i = #items, 1, -1 do
-		local left = item_expr(items[i])
-		if not left then break end
-		expr = expr and { op = op, left = left, right = expr } or left
+-- The expressions folded right to left by join; nil without any.
+local function folded(exprs, join)
+	--: is(exprs, List(Expr))
+	--: is(join, Function({ Expr, Expr }, { Expr }))
+	local e = nil
+	for i = #exprs, 1, -1 do
+		local left = exprs[i]
+		if left and e then e = join(left, e) else e = left end
 	end
-	return expr
+	return e
 end
+--: is_function(folded, { List(Expr), Function({ Expr, Expr }, { Expr }) }, { Optional(Expr) })
 
 local QUALS = { any = true, all = true, first = true, not_first = true }
-local COMPARES = {
-	eq = true, not_eq = true, less = true, less_eq = true, more = true, more_eq = true,
-	contains = true, not_contains = true,
-}
 local MODES = {
 	assign = true, assign_replace = true, prepend = true, prepend_first = true, append = true,
 	append_last = true, delete = true, delete_all = true,
@@ -531,263 +614,330 @@ local MODES = {
 local BINDINGS = { weak = true, strong = true, same = true }
 local TARGETS = { pattern = true, font = true, scan = true }
 
+-- What is read from the file system.
+--: Listed = { name = String }
+--: Files = { read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(Listed)), Optional(String) }), kind = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String) }), is_link = Function({ String }, { Boolean }) }
+
+local Config = {}
+Config.__index = Config
+
+-- What all the files are read into.
+local Loader = {}
+Loader.__index = Loader
+
+-- One of the files. failed: whether an include in it did.
+local Reading = {}
+Reading.__index = Reading
+
+--: Handler = Function({ Reading, Element, List(Item) }, { Optional(Item) })
 local H = {}
+--: is(H, Map(String, Handler))
 
-local function value_item(v) return { tag = "value", expr = { op = "value", v = v } } end
+-- Always nil, for a handler to return.
+function Reading:warn(node, msg)
+	--: is(node, Element)
+	local warnings = self.loader.config.warnings
+	warnings[#warnings + 1] = ("%s: <%s>: %s"):format(self.file, node.name, msg)
+	return nil
+end
 
-function H.string(_, node) return is_nil(node) and { tag = "nil" } or { tag = "string", v = node.text } end
-function H.const(_, node) return is_nil(node) and { tag = "nil" } or { tag = "const", v = node.text } end
-function H.glob(_, node) return is_nil(node) and { tag = "nil" } or { tag = "glob", v = node.text } end
-function H.family(_, node) return { tag = "family", v = node.text } end
+-- The directories a <dir> or <remap-dir> names (_get_real_paths_from_prefix).
+function Reading:prefixed(p, prefix)
+	--: is(prefix, Optional(String))
+	local loader = self.loader
+	if prefix == "relative" then return { path.dirname(loader.files.realpath(self.file) or self.file) .. "/" .. p } end
+	if prefix ~= "xdg" then return { p } end
+	local home = loader:xdg_data_home() .. "/" .. p
+	local out = { home }
+	for _, d in ipairs(loader:xdg_data_dirs()) do
+		local full = d .. "/" .. p
+		if full ~= home then out[#out + 1] = full end
+	end
+	return out
+end
 
-function H.int(L, node)
-	if is_nil(node) then return { tag = "nil" } end
+local VOID = { expr = {} }
+--: is(VOID, Item)
+local UNKNOWN = { unknown = true, expr = { unsupported = true } }
+--: is(UNKNOWN, Item)
+
+local function value_item(v) return { value = v, expr = { value = v } } end
+--: is_function(value_item, { Value }, { Item })
+local function expr_item(e) return { expr = e } end
+--: is_function(expr_item, { Expr }, { Item })
+
+H.string = function(_, node) return is_nil(node) and VOID or value_item(text_value(node.text)) end
+H.const = function(_, node)
+	if is_nil(node) then return VOID end
+	local n = GLOBAL_CONSTANTS[lower(node.text)]
+	return { value = n and number_value(n), expr = { constant = node.text } }
+end
+H.glob = function(_, node) return is_nil(node) and VOID or { glob = node.text } end
+H.family = function(_, node) return { family = true, expr = { value = text_value(node.text) } } end
+
+H.int = function(reading, node)
+	if is_nil(node) then return VOID end
 	local n = parse_int(node.text)
-	if not n then return L:warn(node, "not a valid integer: " .. node.text) end
-	return value_item(n)
+	if not n then return reading:warn(node, "not a valid integer: " .. node.text) end
+	return value_item(number_value(n))
 end
 
-function H.double(L, node)
-	if is_nil(node) then return { tag = "nil" } end
+H.double = function(reading, node)
+	if is_nil(node) then return VOID end
 	local n = not node.text:find("%s$") and tonumber(node.text)
-	if not n then return L:warn(node, "not a valid double: " .. node.text) end
-	return value_item(n)
+	if not n then return reading:warn(node, "not a valid double: " .. node.text) end
+	return value_item(number_value(n))
 end
 
-function H.bool(_, node)
-	if is_nil(node) then return { tag = "nil" } end
+H.bool = function(_, node)
+	if is_nil(node) then return VOID end
 	local b = lex_bool(node.text)
-	if b == "dontcare" then return { tag = "value", expr = { op = "unsupported" } } end
-	return value_item(b == true)
+	return b == "dontcare" and UNKNOWN or value_item(truth_value(b == "true"))
 end
 
-function H.name(L, node)
+H.name = function(reading, node)
 	local target = node.attr.target or "default"
 	if target ~= "pattern" and target ~= "font" and target ~= "default" then
-		return L:warn(node, "invalid name target " .. target)
+		return reading:warn(node, "invalid name target " .. target)
 	end
-	return { tag = "name", object = node.text, target = target }
+	return expr_item({ property = { object = node.text, target = target } })
 end
 
-function H.matrix(L, node, items)
-	if #items ~= 4 then return L:warn(node, "a matrix needs four values") end
-	local m = { op = "matrix" }
-	for i, k in ipairs({ "xx", "xy", "yx", "yy" }) do
-		m[k] = item_expr(items[i])
-		if not m[k] then return L:warn(node, "invalid matrix element") end
-	end
-	return { tag = "value", expr = m }
+H.matrix = function(reading, node, items)
+	if #items ~= 4 then return reading:warn(node, "a matrix needs four values") end
+	local list = expressions(items)
+	local xx, xy, yx, yy = list[1], list[2], list[3], list[4]
+	if not (xx and xy and yx and yy) then return reading:warn(node, "invalid matrix element") end
+	return expr_item({ matrix = { xx = xx, xy = xy, yx = yx, yy = yy } })
 end
 
-function H.langset(_, node, items)
+H.langset = function(_, node, items)
 	if is_nil(node) then return nil end
 	local tags = {}
 	for _, it in ipairs(items) do
-		if it.tag == "string" then tags[#tags + 1] = it.v end
+		tags[#tags + 1] = it.value and it.value.type == "string" and it.value.text or nil
 	end
-	if #tags == 0 then return nil end
-	return value_item(langset(tags))
+	return #tags > 0 and value_item(langset(tags)) or nil
 end
 
-function H.charset() return { tag = "value", expr = { op = "unsupported" } } end
+H.charset = function() return UNKNOWN end
 H.range = H.charset
 
 for _, op in ipairs({ "or", "and", "eq", "not_eq", "less", "less_eq", "more", "more_eq", "contains",
 	"not_contains", "plus", "minus", "times", "divide" }) do
 	H[op] = function(_, _, items)
-		local e = pop_binary(items, op)
-		return e and { tag = "expr", expr = e }
+		local e = folded(expressions(items), function(left, right)
+			return { binary = { op = op, left = left, right = right } }
+		end)
+		return e and expr_item(e)
 	end
 end
 H["if"] = function(_, _, items)
-	local e = pop_binary(items, "quest")
-	return e and { tag = "expr", expr = e }
+	local e = folded(expressions(items), function(condition, rest)
+		return { choice = { condition = condition, rest = rest } }
+	end)
+	return e and expr_item(e)
 end
 for _, op in ipairs({ "not", "floor", "ceil", "round", "trunc" }) do
 	H[op] = function(_, _, items)
-		local operand = items[#items] and item_expr(items[#items])
-		return operand and { tag = "expr", expr = { op = op, left = operand } }
+		local last = items[#items]
+		return last and last.expr and expr_item({ unary = { op = op, operand = last.expr } })
 	end
 end
 
-local function families(L, node, items, tag)
-	local expr
-	for i = #items, 1, -1 do
-		if items[i].tag == "family" then
-			local left = item_expr(items[i])
-			expr = expr and { op = "comma", left = left, right = expr } or left
-		else
-			L:warn(node, "non-family")
+for _, choices in ipairs({ "prefer", "accept", "default" }) do
+	H[choices] = function(reading, node, items)
+		local list = {}
+		--: is(list, List(Expr))
+		for _, it in ipairs(items) do
+			if it.family and it.expr then list[#list + 1] = it.expr else reading:warn(node, "non-family") end
+		end
+		if #list == 0 then return nil end
+		return { choices = choices, expr = #list == 1 and list[1] or { list = list } }
+	end
+end
+
+H.test = function(reading, node, items)
+	local a, object = node.attr, node.attr.name
+	local kind = a.target or "default"
+	if kind ~= "default" and not TARGETS[kind] then return reading:warn(node, "invalid test target " .. kind) end
+	local qual = a.qual or "any"
+	if not QUALS[qual] then return reading:warn(node, "invalid test qual " .. qual) end
+	if not object then return reading:warn(node, "missing test name") end
+	local op = a.compare or "eq"
+	if not COMPARES[op] then return reading:warn(node, "invalid test compare " .. op) end
+	local exprs = value_list(items)
+	if #exprs == 0 then return reading:warn(node, "missing test expression") end
+	return { test = { type = "test", kind = kind, qual = qual, object = object, op = op,
+		blanks = attr_bool(node, "ignore-blanks"), exprs = exprs } }
+end
+
+H.edit = function(reading, node, items)
+	local a, object = node.attr, node.attr.name
+	if not object then return reading:warn(node, "missing edit name") end
+	local mode = a.mode or "assign"
+	if not MODES[mode] then return reading:warn(node, "invalid edit mode " .. mode) end
+	local binding = a.binding or "weak"
+	if not BINDINGS[binding] then return reading:warn(node, "invalid binding " .. binding) end
+	local deletes = mode == "delete" or mode == "delete_all"
+	return { edit = { type = "edit", object = object, mode = mode, binding = binding,
+		exprs = deletes and {} or value_list(items) } }
+end
+
+-- Adds a rule for patterns, unless it has something that isn't modeled.
+function Loader:add_rule(rule)
+	--: is(rule, Rule)
+	for _, step in ipairs(rule) do
+		for _, e in ipairs(step.exprs) do
+			if unsupported(e) then return end
 		end
 	end
-	return expr and { tag = tag, expr = expr }
-end
-function H.prefer(L, node, items) return families(L, node, items, "prefer") end
-function H.accept(L, node, items) return families(L, node, items, "accept") end
-function H.default(L, node, items) return families(L, node, items, "default") end
-
-function H.test(L, node, items)
-	local a = node.attr
-	local kind = a.target or "default"
-	if kind ~= "default" and not TARGETS[kind] then return L:warn(node, "invalid test target " .. kind) end
-	local qual = a.qual or "any"
-	if not QUALS[qual] then return L:warn(node, "invalid test qual " .. qual) end
-	if not a.name then return L:warn(node, "missing test name") end
-	local op = a.compare or "eq"
-	if not COMPARES[op] then return L:warn(node, "invalid test compare " .. op) end
-	local expr = pop_binary(items, "comma")
-	if not expr then return L:warn(node, "missing test expression") end
-	return {
-		tag = "test", kind = kind, qual = qual, object = a.name, op = op,
-		blanks = attr_bool(node, "ignore-blanks"), expr = expr,
-	}
+	local rules = self.config.rules
+	rules[#rules + 1] = rule
 end
 
-function H.edit(L, node, items)
-	local a = node.attr
-	if not a.name then return L:warn(node, "missing edit name") end
-	local mode = a.mode or "assign"
-	if not MODES[mode] then return L:warn(node, "invalid edit mode " .. mode) end
-	local binding = a.binding or "weak"
-	if not BINDINGS[binding] then return L:warn(node, "invalid binding " .. binding) end
-	local expr = pop_binary(items, "comma")
-	if mode == "delete" or mode == "delete_all" then expr = nil end
-	return { tag = "edit", object = a.name, mode = mode, binding = binding, expr = expr }
-end
-
-local function finish_rule(rule, kind)
-	for _, r in ipairs(rule) do
-		if r.tag == "test" and r.kind == "default" then r.kind = kind end
-		if unsupported(r.expr) then rule.unsupported = true end
-	end
-	return rule
-end
-
-function H.match(L, node, items)
+H.match = function(reading, node, items)
 	local kind = node.attr.target or "pattern"
-	if not TARGETS[kind] then return L:warn(node, "invalid match target " .. kind) end
+	if not TARGETS[kind] then return reading:warn(node, "invalid match target " .. kind) end
 	local rule = {}
+	--: is(rule, Rule)
 	for _, it in ipairs(items) do
-		if it.tag == "test" or it.tag == "edit" then rule[#rule + 1] = it end
+		local test, edit = it.test, it.edit
+		if test then
+			if test.kind == "default" then test.kind = kind end
+			rule[#rule + 1] = test
+		elseif edit then
+			rule[#rule + 1] = edit
+		end
 	end
-	if #rule == 0 then return nil end
-	L:add_rule(kind, finish_rule(rule, kind))
+	if kind == "pattern" and #rule > 0 then reading.loader:add_rule(rule) end
+	return nil
 end
 
 -- An <alias> is the rule: its <test>s, family eq (ignoring blanks) the
 -- alias's family, then prepend <prefer>, append <accept> and append_last
 -- <default> to the family list.
-function H.alias(L, node, items)
+H.alias = function(reading, node, items)
 	local binding = node.attr.binding or "weak"
-	if not BINDINGS[binding] then return L:warn(node, "invalid binding " .. binding) end
-	local family, edits, rule = nil, {}, {}
-	for i = #items, 1, -1 do
-		local it = items[i]
-		if it.tag == "family" then
-			local e = item_expr(it)
-			family = family and { op = "comma", left = e, right = family } or e
-		elseif it.tag == "prefer" or it.tag == "accept" or it.tag == "default" then
-			edits[it.tag] = it.expr
-		elseif it.tag == "test" then
-			table.insert(rule, 1, it)
+	if not BINDINGS[binding] then return reading:warn(node, "invalid binding " .. binding) end
+	local families, choices, rule = {}, {}, {}
+	--: is(families, List(Expr))
+	--: is(choices, Map(String, Expr))
+	--: is(rule, Rule)
+	for _, it in ipairs(items) do
+		local test = it.test
+		if it.family then
+			families[#families + 1] = it.expr
+		elseif it.choices then
+			choices[it.choices] = choices[it.choices] or it.expr
+		elseif test then
+			if test.kind == "default" then test.kind = "pattern" end
+			rule[#rule + 1] = test
 		end
 	end
-	if not family then return L:warn(node, "missing family in alias") end
-	if not (edits.prefer or edits.accept or edits.default) then return nil end
-	rule[#rule + 1] = { tag = "test", kind = "pattern", qual = "any", object = "family", op = "eq", blanks = true, expr = family }
-	for _, k in ipairs({ { "prefer", "prepend" }, { "accept", "append" }, { "default", "append_last" } }) do
-		if edits[k[1]] then
-			rule[#rule + 1] = { tag = "edit", object = "family", mode = k[2], binding = binding, expr = edits[k[1]] }
+	if #families == 0 then return reading:warn(node, "missing family in alias") end
+	rule[#rule + 1] = { type = "test", kind = "pattern", qual = "any", object = "family", op = "eq", blanks = true,
+		exprs = families }
+	local tests = #rule
+	for _, k in ipairs({ { of = "prefer", mode = "prepend" }, { of = "accept", mode = "append" },
+		{ of = "default", mode = "append_last" } }) do
+		local e = choices[k.of]
+		if e then
+			rule[#rule + 1] = { type = "edit", object = "family", mode = k.mode, binding = binding, exprs = e.list or { e } }
 		end
 	end
-	L:add_rule("pattern", finish_rule(rule, "pattern"))
+	if #rule > tests then reading.loader:add_rule(rule) end
+	return nil
 end
 
 -- FcPopValue: <patelt> takes the values from the last back to the first
 -- one that isn't a value.
-function H.patelt(L, node, items)
+H.patelt = function(reading, node, items)
 	local name = node.attr.name
-	if not name then return L:warn(node, "missing pattern element name") end
-	local values, ok = {}, true
-	for i = #items, 1, -1 do
-		local it, v = items[i], nil
-		if it.tag == "string" then
-			v = it.v
-		elseif it.tag == "const" then
-			v = GLOBAL_CONSTANTS[lower(it.v)] or nil
-		elseif it.tag == "value" then
-			if it.expr.op == "unsupported" then ok = false else v = it.expr.v end
+	if not name then return reading:warn(node, "missing pattern element name") end
+	local values, known = {}, true
+	--: is(values, List(Value))
+	for _, it in ipairs(items) do
+		if it.value then
+			values[#values + 1] = it.value
+		else
+			values, known = {}, not it.unknown
 		end
-		if v == nil then break end
-		table.insert(values, 1, v)
 	end
-	return { tag = "pattern", pattern = { [name] = values }, ok = ok }
+	return { pattern = { [name] = values }, known = known }
 end
 
-function H.pattern(_, _, items)
-	local pat, ok = {}, true
+H.pattern = function(_, _, items)
+	local pattern, known = {}, true
+	--: is(pattern, FontPattern)
 	for _, it in ipairs(items) do
-		if it.tag == "pattern" then
-			ok = ok and it.ok
-			for k, vs in pairs(it.pattern) do
-				pat[k] = pat[k] or {}
-				for _, v in ipairs(vs) do table.insert(pat[k], v) end
+		if it.pattern then
+			known = known and it.known or false
+			for object, values in pairs(it.pattern) do
+				local all = pattern[object] or {}
+				pattern[object] = all
+				for _, v in ipairs(values) do all[#all + 1] = v end
 			end
 		end
 	end
-	return { tag = "pattern", pattern = pat, ok = ok }
+	return { pattern = pattern, known = known }
 end
 
-local function select_font(L, items, accept)
+--: Selection = { globs = List(String), patterns = List(FontPattern) }
+local function select_fonts(reading, items, selection)
+	--: is(reading, Reading)
+	--: is(items, List(Item))
+	--: is(selection, Selection)
 	for _, it in ipairs(items) do
-		if it.tag == "glob" then
-			local g = L:filename(it.v, true)
-			if g then table.insert(accept and L.cfg._accept_globs or L.cfg._reject_globs, g) end
-		elseif it.tag == "pattern" and it.ok then
-			table.insert(accept and L.cfg._accept_patterns or L.cfg._reject_patterns, it.pattern)
+		if it.glob then
+			selection.globs[#selection.globs + 1] = reading.loader:filename(it.glob, true)
+		elseif it.pattern and it.known then
+			selection.patterns[#selection.patterns + 1] = it.pattern
 		end
 	end
+	return nil
 end
-function H.acceptfont(L, _, items) select_font(L, items, true) end
-function H.rejectfont(L, _, items) select_font(L, items, false) end
+H.acceptfont = function(reading, _, items) return select_fonts(reading, items, reading.loader.config.accepted) end
+H.rejectfont = function(reading, _, items) return select_fonts(reading, items, reading.loader.config.rejected) end
 
-function H.dir(L, node, _, file)
-	if node.text == "" then return L:warn(node, "empty font directory name ignored") end
-	for _, d in ipairs(L:prefixed(node.text, node.attr.prefix, file)) do L:add_dir(d) end
-end
-
-H["remap-dir"] = function(L, node, _, file)
-	if node.text == "" then return L:warn(node, "empty font directory name ignored") end
-	local as = node.attr["as-path"]
-	if not as then return L:warn(node, "missing as-path in remap-dir") end
-	for _, d in ipairs(L:prefixed(node.text, node.attr.prefix, file)) do L:add_dir(d, as) end
-end
-
-H["reset-dirs"] = function(L)
-	L.cfg.dirs = {}
-	L.cfg.remaps = {}
-end
-
-function H.include(L, node)
-	local name = node.text
-	if node.attr.prefix == "xdg" then name = L:xdg_config_home() .. "/" .. name end
-	if not L:parse(name, not attr_bool(node, "ignore_missing")) then L.file_error = true end
-end
-
--- Loading --------------------------------------------------------------
-
-local Loader = {}
-Loader.__index = Loader
-
-function Loader:warn(node, msg)
-	self.cfg.warnings[#self.cfg.warnings + 1] = ("%s: <%s>: %s"):format(self.file or "?", node.name, msg)
+H.dir = function(reading, node)
+	if node.text == "" then return reading:warn(node, "empty font directory name ignored") end
+	for _, d in ipairs(reading:prefixed(node.text, node.attr.prefix)) do reading.loader:add_dir(d, nil) end
 	return nil
 end
 
-function Loader:add_rule(kind, rule)
-	local list = self.cfg._rules[kind]
-	list[#list + 1] = rule
+H["remap-dir"] = function(reading, node)
+	if node.text == "" then return reading:warn(node, "empty font directory name ignored") end
+	local as = node.attr["as-path"]
+	if not as then return reading:warn(node, "missing as-path in remap-dir") end
+	for _, d in ipairs(reading:prefixed(node.text, node.attr.prefix)) do reading.loader:add_dir(d, as) end
+	return nil
 end
+
+H["reset-dirs"] = function(reading)
+	reading.loader.config.dirs = {}
+	reading.loader.config.remaps = {}
+	return nil
+end
+
+H.include = function(reading, node)
+	local name = node.text
+	if node.attr.prefix == "xdg" then name = reading.loader:xdg_config_home() .. "/" .. name end
+	if not reading.loader:parse(name, not attr_bool(node, "ignore_missing")) then reading.failed = true end
+	return nil
+end
+
+function Reading:run(node)
+	--: is(node, Element)
+	local items = {}
+	--: is(items, List(Item))
+	for _, kid in ipairs(node.kids) do items[#items + 1] = self:run(kid) end
+	local handler = H[node.name]
+	return handler and handler(self, node, items)
+end
+--: is_function(Reading.run, { Reading, Element }, { Optional(Item) })
+
+-- Loading --------------------------------------------------------------
 
 function Loader:home() return self.getenv("HOME") end
 
@@ -803,8 +953,8 @@ function Loader:xdg_data_dirs()
 	local env = self.getenv("XDG_DATA_DIRS")
 	if not env or env == "" then return { "/usr/local/share", "/usr/share" } end
 	local out, seen = {}, {}
-	for d in env:gmatch("[^:]+") do
-		d = d:match("^(/?.-)/*$")
+	for entry in env:gmatch("[^:]+") do
+		local d = entry:gsub("(.)/+$", "%1")
 		if not seen[d] then
 			seen[d] = true
 			out[#out + 1] = d
@@ -817,6 +967,7 @@ end
 -- nil when it uses ~ and there is no home. Globs (keep_relative) stay
 -- relative.
 function Loader:filename(p, keep_relative)
+	--: is(p, String)
 	if p:sub(1, 1) == "~" then
 		local home = self:home()
 		if not home then return nil end
@@ -826,40 +977,28 @@ function Loader:filename(p, keep_relative)
 	if keep_relative then return p end
 	return path.normalize(self.cwd .. "/" .. p)
 end
-
--- The directories a <dir> or <remap-dir> names (_get_real_paths_from_prefix).
-function Loader:prefixed(p, prefix, file)
-	local parent, extra
-	if prefix == "xdg" then
-		parent, extra = self:xdg_data_home(), self:xdg_data_dirs()
-	elseif prefix == "relative" then
-		parent = path.dirname(self.files.realpath(file) or file)
-	end
-	local out = { parent and parent .. "/" .. p or p }
-	for _, d in ipairs(extra or {}) do
-		local full = d .. "/" .. p
-		if full ~= out[1] then out[#out + 1] = full end
-	end
-	return out
-end
+--: is_function(Loader.filename, { Loader, String, Optional(Boolean) }, { Optional(String) })
 
 -- A directory named again moves to the end, as FcStrSetAddFilenamePairWithSalt does.
-function Loader:add_dir(d, as)
-	d = self:filename(d)
-	if not d then return end
-	local dirs = self.cfg.dirs
-	for i = #dirs, 1, -1 do
-		if dirs[i] == d then table.remove(dirs, i) end
+function Loader:add_dir(name, as)
+	--: is(as, Optional(String))
+	local dir = self:filename(name)
+	if not dir then return end
+	local config, dirs = self.config, {}
+	for _, d in ipairs(config.dirs) do
+		if d ~= dir then dirs[#dirs + 1] = d end
 	end
-	dirs[#dirs + 1] = d
-	self.cfg.remaps[d] = as
+	dirs[#dirs + 1] = dir
+	config.dirs = dirs
+	config.remaps[dir] = as
 end
 
--- FcConfigGetFilename: the file name refers to, searched for in
--- $FONTCONFIG_PATH and the default path when relative. Also returns the
--- paths tried.
+-- FcConfigGetFilename: the file name refers to, "" to the main one, searched
+-- for in $FONTCONFIG_PATH and the default path when relative; or nil. Also
+-- returns the paths tried in vain.
 function Loader:find(name)
-	if name == nil or name == "" then name = self.getenv("FONTCONFIG_FILE") or "fonts.conf" end
+	--: is(name, String)
+	if name == "" then name = self.getenv("FONTCONFIG_FILE") or "fonts.conf" end
 	local function at(dir, file)
 		if dir == "" or (dir:sub(-1) ~= "/" and file:sub(1, 1) ~= "/") then return dir .. "/" .. file end
 		return dir .. file
@@ -871,276 +1010,259 @@ function Loader:find(name)
 		local home = self:home()
 		if home then candidates[1] = at(home, name:sub(2)) end
 	else
-		local env = self.getenv("FONTCONFIG_PATH")
-		if env and env ~= "" then
-			local i = 1
-			while i <= #env do
-				local colon = env:find(":", i, true) or #env + 1
-				candidates[#candidates + 1] = at(env:sub(i, colon - 1), name)
-				i = colon + 1
-			end
+		-- An empty entry is the root; one after a last colon doesn't count.
+		for dir in ((self.getenv("FONTCONFIG_PATH") or ""):gsub("([^:])$", "%1:")):gmatch("([^:]*):") do
+			candidates[#candidates + 1] = at(dir, name)
 		end
 		candidates[#candidates + 1] = at(self.default_path, name)
 	end
+	local missing = {}
 	for _, c in ipairs(candidates) do
-		if self.files.kind(c) then return c, candidates end
+		if self.files.kind(c) then return c, missing end
+		missing[#missing + 1] = c
 	end
-	return nil, candidates
+	return nil, missing
 end
+--: is_function(Loader.find, { Loader, String }, { Optional(String), List(String) })
+
+-- Takes note of a failure. Returns whether it can be ignored.
+function Loader:fail(msg, complain)
+	--: is(msg, String)
+	local errors = self.config.errors
+	if complain then errors[#errors + 1] = msg end
+	return not complain
+end
+--: is_function(Loader.fail, { Loader, String, Boolean }, { Boolean })
 
 -- _FcConfigParse: loads a file or a directory of [0-9]*.conf files, each
 -- at most once. Returns false on a failure when complain is set.
 function Loader:parse(name, complain)
-	local filename, tried = self:find(name)
-	for _, c in ipairs(tried) do
-		if c == filename then break end
-		self.cfg.missing[#self.cfg.missing + 1] = c
-	end
+	local config, files = self.config, self.files
+	local filename, missing = self:find(name)
+	for _, c in ipairs(missing) do config.missing[#config.missing + 1] = c end
 	if not filename then
-		if complain then self:fail(("cannot load config file %q: file not found"):format(name or "")) end
-		return not complain
+		return self:fail(("cannot load config file %q: file not found"):format(name), complain)
 	end
-	local real = self.files.realpath(filename) or filename
+	local real = files.realpath(filename) or filename
 	if self.seen[real] then return true end
 	self.seen[real] = true
-	self.cfg.files[#self.cfg.files + 1] = filename
-	if self.files.kind(real) == "dir" then
+	config.files[#config.files + 1] = filename
+	if files.kind(real) == "dir" then
 		-- Fontconfig lists a directory under the name it was found by, a link in its last component resolved.
-		local linked = self.files.is_link(filename)
-		return self:parse_dir(linked and real or filename, complain)
+		return self:parse_dir(files.is_link(filename) and real or filename, complain)
 	end
-	local text, err = self.files.read_file(real)
-	local root
-	if text then root, err = M.parse_xml(text) end
-	if not root then
-		if complain then self:fail(filename .. ": " .. tostring(err)) end
-		return not complain
-	end
-	local saved_file, saved_error = self.file, self.file_error
-	self.file, self.file_error = filename, false
-	self:run(root, filename)
-	local ok = not self.file_error
-	self.file, self.file_error = saved_file, saved_error
-	return ok or not complain
+	local text, unreadable = files.read_file(real)
+	if not text then return self:fail(filename .. ": " .. tostring(unreadable), complain) end
+	local root, malformed = M.parse_xml(text)
+	if not root then return self:fail(filename .. ": " .. tostring(malformed), complain) end
+	local reading = setmetatable({ loader = self, file = filename, failed = false }, Reading)
+	reading:run(root)
+	return not (reading.failed and complain)
 end
+--: is_function(Loader.parse, { Loader, String, Boolean }, { Boolean })
 
 function Loader:parse_dir(dir, complain)
+	--: is(dir, String)
 	local entries, err = self.files.list(dir)
-	if not entries then
-		if complain then self:fail(err) end
-		return not complain
-	end
+	if not entries then return self:fail(tostring(err), complain) end
 	local names = {}
 	for _, e in ipairs(entries) do
-		if e.name:match("^%d.*%.conf$") and #e.name > 5 then names[#names + 1] = e.name end
+		if e.name:find("^%d.*%.conf$") then names[#names + 1] = e.name end
 	end
 	table.sort(names)
 	for _, n in ipairs(names) do
-		if not self:parse(dir .. "/" .. n, complain) then return not complain end
+		if not self:parse(dir .. "/" .. n, complain) then return false end
 	end
 	return true
 end
-
-function Loader:fail(msg)
-	self.cfg.errors[#self.cfg.errors + 1] = msg
-end
-
-function Loader:run(node, file)
-	local items = {}
-	for _, kid in ipairs(node.kids) do
-		local it = self:run(kid, file)
-		if it then items[#items + 1] = it end
-	end
-	local h = H[node.name]
-	if h then return h(self, node, items, file) end
-end
+--: is_function(Loader.parse_dir, { Loader, String, Boolean }, { Boolean })
 
 -- Patterns -------------------------------------------------------------
--- A pattern inside this module maps an object name to a list of
--- { v = value, b = binding }.
 
-local function import(pattern, binding)
+-- What a pattern from outside has for an object: a value or a list of them;
+-- those of lang are language tags, "a|b" for a set.
+--: Plain = OneOf(String, Number, Boolean)
+--: Given = Map(String, OneOf(String, Number, Boolean, List(Plain)))
+
+local function import_value(object, v)
+	--: is(v, Plain)
+	if type(v) == "string" then return object == "lang" and langset_of(v) or text_value(v) end
+	if type(v) == "number" then return number_value(v) end
+	return truth_value(v)
+end
+--: is_function(import_value, { String, Plain }, { Value })
+
+local function import(given)
+	--: is(given, Given)
 	local p = {}
-	for k, vs in pairs(pattern) do
-		if type(vs) ~= "table" or getmetatable(vs) then vs = { vs } end
+	--: is(p, Pattern)
+	for object, vs in pairs(given) do
+		local plain = type(vs) == "table" and vs or { vs }
+		--: is(plain, List(Plain))
 		local list = {}
-		for _, v in ipairs(vs) do
-			if k == "lang" and type(v) == "string" then v = langset_of(v) end
-			list[#list + 1] = { v = v, b = binding }
-		end
-		if #list > 0 then p[k] = list end
+		--: is(list, List(Bound))
+		for i, v in ipairs(plain) do list[i] = { value = import_value(object, v), binding = "strong" } end
+		if #list > 0 then p[object] = list end
 	end
 	return p
 end
 
+--: Exported = OneOf(String, Number, Boolean, Matrix)
 local function export_value(v)
-	local t = vtype(v)
-	if t == "langset" then return table.concat(v, "|") end
-	if t == "matrix" then return { xx = v.xx, xy = v.xy, yx = v.yx, yy = v.yy } end
+	--: is(v, Value)
+	if v.type == "string" then return v.text end
+	if v.type == "number" then return v.number end
+	if v.type == "boolean" then return v.truth end
+	if v.type == "langset" then return table.concat(v.tags, "|") end
 	return v
 end
+--: is_function(export_value, { Value }, { Exported })
 
-local function index_of(list, node)
-	if not list then return nil end
+local function index_of(list, one)
+	--: is(list, List(Bound))
 	for i, n in ipairs(list) do
-		if n == node then return i end
+		if n == one then return i end
 	end
+	return nil
 end
 
--- FcConfigAdd: inserts nodes after (append) or before position, or at the
--- end or start without one. Fails, adding nothing, when a value doesn't
+-- FcConfigAdd: inserts values from index at on. "same": the binding that
+-- stands for. Returns whether it did: it adds nothing when a value doesn't
 -- suit the object.
-local function add(list, position, append, nodes, object)
-	if #nodes == 0 then return false end
-	for _, n in ipairs(nodes) do
-		if not valid_type(object, n.v) then return false end
+local function insert(list, at, values, object, same)
+	--: is(list, List(Bound))
+	--: is(values, List(Bound))
+	for _, n in ipairs(values) do
+		if not valid_type(object, n.value) then return false end
 	end
-	local same = position and position.b or "weak"
-	for _, n in ipairs(nodes) do
-		if n.b == "same" then n.b = same end
+	for i, n in ipairs(values) do
+		if n.binding == "same" then n.binding = same end
+		table.insert(list, at + i - 1, n)
 	end
-	local at = index_of(list, position)
-	if at then
-		at = append and at + 1 or at
-	else
-		at = (append or position) and #list + 1 or 1
-	end
-	for i, n in ipairs(nodes) do table.insert(list, at + i - 1, n) end
-	return true
-end
-
-local function remove(list, node)
-	local i = index_of(list, node)
-	if i then table.remove(list, i) end
-end
-
-local function pattern_add(p, object, nodes, append)
-	if #nodes == 0 then return end
-	p[object] = p[object] or {}
-	add(p[object], nil, append, nodes, object)
+	return #values > 0
 end
 
 -- FcConfigValues: the edit's values with void ones dropped.
-local function edit_values(p, object, e, binding)
+local function edit_values(p, edit)
+	--: is(p, Pattern)
+	--: is(edit, Edit)
 	local out = {}
-	while e do
-		local x
-		if e.op == "comma" then
-			x, e = e.left, e.right
-		else
-			x, e = e, nil
-		end
-		local v = eval(p, object, x)
-		if v ~= nil then out[#out + 1] = { v = v, b = binding } end
+	--: is(out, List(Bound))
+	for _, e in ipairs(edit.exprs) do
+		local v = eval(p, edit.object, e)
+		if v then out[#out + 1] = { value = v, binding = edit.binding } end
 	end
 	return out
 end
 
-local function family_has(values, s, blanks)
-	if type(s) ~= "string" then return false end
-	s = fold(s, blanks)
+local function family_has(values, wanted, blanks)
+	--: is(values, List(Bound))
+	--: is(wanted, Optional(Value))
+	if not wanted or wanted.type ~= "string" then return false end
+	local s = fold(wanted.text, blanks)
 	for _, n in ipairs(values) do
-		if type(n.v) == "string" and fold(n.v, blanks) == s then return true end
+		if n.value.type == "string" and fold(n.value.text, blanks) == s then return true end
 	end
 	return false
 end
 
--- FcConfigMatchValueList: the first value of the list the test matches,
--- or nil. For family eq and qual="all" not_eq, fontconfig consults its
--- family table first, which also decides the result.
-local function match_values(p, t, values)
-	local ret
-	local e = t.expr
-	while e do
-		local x
-		if e.op == "comma" then
-			x, e = eval(p, t.object, e.left), e.right
-		else
-			x, e = eval(p, t.object, e), nil
-		end
-		local decided = false
-		if t.object == "family" then
-			if t.op == "eq" and not family_has(values, x, t.blanks) then
-				ret, decided = nil, true
-			elseif t.op == "not_eq" and t.qual == "all" then
-				ret = not family_has(values, x, t.blanks) and values[1] or nil
-				decided = true
-			end
-		end
-		if not decided then
-			for _, n in ipairs(values) do
-				if compare(n.v, t.op, x, t.blanks) then
-					ret = ret or n
-					if t.qual ~= "all" then break end
-				elseif t.qual == "all" then
-					ret = nil
-					break
-				end
-			end
+-- The first of the values that a test of one value matches, or nil; found:
+-- what the values tested before gave.
+local function match_value(t, values, wanted, found)
+	--: is(t, Test)
+	--: is(values, List(Bound))
+	--: is(wanted, Optional(Value))
+	--: is(found, Optional(Bound))
+	-- fontconfig consults its family table first, which decides these.
+	if t.object == "family" then
+		if t.op == "eq" and not family_has(values, wanted, t.blanks) then return nil end
+		if t.op == "not_eq" and t.qual == "all" then
+			return not family_has(values, wanted, t.blanks) and values[1] or nil
 		end
 	end
-	return ret
+	for _, n in ipairs(values) do
+		if compare(n.value, t.op, wanted, t.blanks) then
+			found = found or n
+			if t.qual ~= "all" then break end
+		elseif t.qual == "all" then
+			return nil
+		end
+	end
+	return found
+end
+--: is_function(match_value, { Test, List(Bound), Optional(Value), Optional(Bound) }, { Optional(Bound) })
+
+-- FcConfigMatchValueList: the value of the list the test matches, or nil.
+local function match_values(p, t, values)
+	--: is(p, Pattern)
+	--: is(t, Test)
+	local found = nil
+	for _, e in ipairs(t.exprs) do found = match_value(t, values, eval(p, t.object, e), found) end
+	return found
+end
+
+-- An edit of a property that has none or whose tested value is gone.
+local function edit_all(p, edit, values)
+	--: is(p, Pattern)
+	--: is(edit, Edit)
+	--: is(values, List(Bound))
+	local mode, object = edit.mode, edit.object
+	local list = (mode == "prepend" or mode == "prepend_first" or mode == "append" or mode == "append_last")
+		and p[object] or {}
+	insert(list, (mode == "prepend" or mode == "prepend_first") and 1 or #list + 1, values, object, "weak")
+	p[object] = #list > 0 and list or nil
 end
 
 -- One rule of FcConfigSubstituteWithPat for kind "pattern".
 local function apply(p, rule)
-	local elt, value, tst = {}, {}, {}
-	for _, r in ipairs(rule) do
-		local object = r.object
-		if r.tag == "test" then
-			local e = p[object]
-			if not elt[object] and r.kind == "pattern" then
-				elt[object], tst[object] = e, r
-			end
-			if not e then
-				if r.qual ~= "all" then return end
-				value[object] = nil
-			else
-				local vl = match_values(p, r, e)
-				if not value[object] and r.kind == "pattern" then value[object] = vl end
-				if not vl or (r.qual == "first" and vl ~= e[1]) or (r.qual == "not_first" and vl == e[1]) then
+	--: is(p, Pattern)
+	--: is(rule, Rule)
+	-- The value of each object that its first test matched. fontconfig's
+	-- behavior is undefined for one that a delete took away; it counts as
+	-- none.
+	local matched = {}
+	--: is(matched, Map(String, Bound))
+	for _, step in ipairs(rule) do
+		local object = step.object
+		local list = p[object]
+		if step.type == "test" then
+			if list then
+				local found = match_values(p, step, list)
+				if step.kind == "pattern" then matched[object] = matched[object] or found end
+				if not found or (step.qual == "first" and found ~= list[1])
+					or (step.qual == "not_first" and found == list[1]) then
 					return
 				end
+			elseif step.qual == "all" then
+				matched[object] = nil
+			else
+				return
 			end
 		else
-			local l = edit_values(p, object, r.expr, r.binding)
-			if tst[object] then elt[object] = p[tst[object].object] end
-			local list, pos = elt[object], value[object]
-			-- A position no longer in the list (left by a delete) is where
-			-- fontconfig's behavior is undefined; it counts as none.
-			if pos and not index_of(list, pos) then pos = nil end
-			local mode = r.mode
-			if mode == "assign" and pos then
-				add(list, pos, true, l, object)
-				remove(list, pos)
-				value[object] = l[1] and index_of(list, l[1]) and l[1] or nil
-			elseif mode == "assign" or mode == "assign_replace" then
-				p[object] = nil
-				pattern_add(p, object, l, true)
-				value[object] = nil
-			elseif mode == "prepend" and pos then
-				add(list, pos, false, l, object)
-			elseif mode == "prepend" or mode == "prepend_first" then
-				pattern_add(p, object, l, false)
-			elseif mode == "append" and pos then
-				add(list, pos, true, l, object)
-			elseif mode == "append" or mode == "append_last" then
-				pattern_add(p, object, l, true)
-			elseif mode == "delete" and pos then
-				remove(list, pos)
-				value[object] = nil
+			local values, mode, at = edit_values(p, step), step.mode, nil
+			local position = matched[object]
+			if list and position then at = index_of(list, position) end
+			local same = position and position.binding or "weak"
+			if list and at and mode == "assign" then
+				matched[object] = insert(list, at + 1, values, object, same) and values[1] or nil
+				table.remove(list, at)
+			elseif list and at and mode == "prepend" then
+				insert(list, at, values, object, same)
+			elseif list and at and mode == "append" then
+				insert(list, at + 1, values, object, same)
+			elseif list and at and mode == "delete" then
+				table.remove(list, at)
+				matched[object] = nil
 			else
-				p[object] = nil
+				edit_all(p, step, values)
+				if mode == "assign" or mode == "assign_replace" then matched[object] = nil end
 			end
-			if p[object] and #p[object] == 0 then p[object] = nil end
+			if list and #list == 0 then p[object] = nil end
 		end
 	end
 end
 
 -- Configuration --------------------------------------------------------
-
-local Config = {}
-Config.__index = Config
 
 -- Runs the <match target="pattern"> rules and aliases, in configuration
 -- order, over a copy of pattern ({ object = value or list of values };
@@ -1150,23 +1272,24 @@ Config.__index = Config
 -- Unlike FcConfigSubstitute it doesn't append the locale's languages to
 -- lang or set prgname: the caller puts those in the pattern.
 function Config:substitute(pattern)
-	local p = import(pattern, "strong")
-	for _, rule in ipairs(self._rules.pattern) do
-		if not rule.unsupported then apply(p, rule) end
-	end
+	--: is(pattern, Given)
+	local p = import(pattern)
+	for _, rule in ipairs(self.rules) do apply(p, rule) end
 	local out, bindings = {}, {}
-	for k, list in pairs(p) do
+	--: is(out, Map(String, List(Exported)))
+	--: is(bindings, Map(String, List(String)))
+	for object, list in pairs(p) do
 		local vs, bs = {}, {}
-		for i, n in ipairs(list) do
-			vs[i], bs[i] = export_value(n.v), n.b
-		end
-		out[k], bindings[k] = vs, bs
+		for i, n in ipairs(list) do vs[i], bs[i] = export_value(n.value), n.binding end
+		out[object], bindings[object] = vs, bs
 	end
 	return out, bindings
 end
 
+-- Whether glob from gi on matches s from si on.
 local function glob_match(glob, s, gi, si)
-	gi, si = gi or 1, si or 1
+	--: is(glob, String)
+	--: is(s, String)
 	while gi <= #glob do
 		local c = glob:sub(gi, gi)
 		if c == "*" then
@@ -1183,10 +1306,12 @@ local function glob_match(glob, s, gi, si)
 	end
 	return si > #s
 end
+--: is_function(glob_match, { String, String, Number, Number }, { Boolean })
 
 local function any_glob(globs, s)
+	--: is(globs, List(String))
 	for _, g in ipairs(globs) do
-		if glob_match(g, s) then return true end
+		if glob_match(g, s, 1, 1) then return true end
 	end
 	return false
 end
@@ -1194,35 +1319,38 @@ end
 -- FcConfigAcceptFilename: whether the <selectfont> globs admit a font
 -- file or directory path. An <acceptfont> glob overrides a <rejectfont> one.
 function Config:accept_filename(file)
-	if any_glob(self._accept_globs, file) then return true end
-	return not any_glob(self._reject_globs, file)
+	return any_glob(self.accepted.globs, file) or not any_glob(self.rejected.globs, file)
 end
 
--- FcListPatternMatchAny: every value of every element of pat is matched
+local function any_listed(values, wanted)
+	--: is(values, List(Bound))
+	for _, n in ipairs(values) do
+		if compare(n.value, "listing", wanted, true) then return true end
+	end
+	return false
+end
+
+-- FcListPatternMatchAny: every value of every element of pattern is matched
 -- by some value of the font's element.
-local function pattern_matches(pat, font)
-	for object, values in pairs(pat) do
+local function pattern_matches(pattern, font)
+	--: is(pattern, FontPattern)
+	--: is(font, Pattern)
+	for object, wanted in pairs(pattern) do
 		if object ~= "namelang" then
-			local fe = font[object]
-			if not fe then return false end
-			for _, pv in ipairs(values) do
-				local found = false
-				for _, fv in ipairs(fe) do
-					if compare(fv.v, "listing", pv, true) then
-						found = true
-						break
-					end
-				end
-				if not found then return false end
+			local values = font[object]
+			if not values then return false end
+			for _, v in ipairs(wanted) do
+				if not any_listed(values, v) then return false end
 			end
 		end
 	end
 	return true
 end
 
-local function any_pattern(pats, font)
-	for _, pat in ipairs(pats) do
-		if pattern_matches(pat, font) then return true end
+local function any_pattern(patterns, font)
+	--: is(patterns, List(FontPattern))
+	for _, pattern in ipairs(patterns) do
+		if pattern_matches(pattern, font) then return true end
 	end
 	return false
 end
@@ -1231,10 +1359,10 @@ end
 -- by the patterns (values as for substitute). Within each, an
 -- <acceptfont> overrides a <rejectfont>.
 function Config:accept(props)
-	if props.file and not self:accept_filename(props.file) then return false end
-	local font = import(props, "strong")
-	if any_pattern(self._accept_patterns, font) then return true end
-	return not any_pattern(self._reject_patterns, font)
+	--: is(props, Given)
+	if type(props.file) == "string" and not self:accept_filename(props.file) then return false end
+	local font = import(props)
+	return any_pattern(self.accepted.patterns, font) or not any_pattern(self.rejected.patterns, font)
 end
 
 -- Loads the configuration as libfontconfig finds it: $FONTCONFIG_FILE,
@@ -1255,23 +1383,27 @@ end
 --             then uses its built-in fallback configuration instead
 --   warnings  invalid elements, which were skipped as fontconfig does
 function M.load(opts)
-	local L = setmetatable({
-		getenv = opts.getenv,
-		files = opts.files, cwd = opts.cwd,
-		default_path = opts.default_path,
-		seen = {},
-		cfg = setmetatable({
-			dirs = {}, remaps = {}, files = {}, missing = {}, errors = {}, warnings = {},
-			_rules = { pattern = {}, font = {}, scan = {} },
-			_accept_globs = {}, _reject_globs = {}, _accept_patterns = {}, _reject_patterns = {},
-		}, Config),
+	--: Options = { getenv = Function({ String }, { Optional(String) }), files = Files, cwd = String, default_path = String }
+	--: is(opts, Options)
+	-- rules: those for patterns.
+	local rules, accepted, rejected = {}, { globs = {}, patterns = {} }, { globs = {}, patterns = {} }
+	--: is(rules, List(Rule))
+	--: is(accepted, Selection)
+	--: is(rejected, Selection)
+	local config = setmetatable({
+		dirs = {}, remaps = {}, files = {}, missing = {}, errors = {}, warnings = {},
+		rules = rules, accepted = accepted, rejected = rejected,
+	}, Config)
+	local loader = setmetatable({
+		getenv = opts.getenv, files = opts.files, cwd = opts.cwd, default_path = opts.default_path,
+		seen = {}, config = config,
 	}, Loader)
-	local found, tried = L:find(nil)
+	local found, missing = loader:find("")
 	if not found then
-		return nil, "no fontconfig configuration file (looked for " .. table.concat(tried, ", ") .. ")"
+		return nil, "no fontconfig configuration file (looked for " .. table.concat(missing, ", ") .. ")"
 	end
-	L:parse(nil, true)
-	return L.cfg
+	loader:parse("", true)
+	return config
 end
 
 return M

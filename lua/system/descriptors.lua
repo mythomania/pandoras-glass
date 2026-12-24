@@ -9,8 +9,9 @@
 --   take_mapped(fd, size) -> the size bytes of the file fd, or nil; closes
 --     fd either way.
 --   close(fd)
---   pipe() -> read end, write end, or nil and why: both close-on-exec, the
---     read end non-blocking (the write end is meant for the other process).
+--   pipe() -> { read, write }, its ends, or nil and why: both close-on-exec,
+--     the read end non-blocking (the write end is meant for the other
+--     process).
 --   write_all(fd, data, done): writes data to fd and closes it; done(ok)
 --     (optional) runs after. A reader that goes away ends the write (ok
 --     false) without a SIGPIPE.
@@ -75,7 +76,7 @@ return function(ffi, watch)
 		local fds = ffi.new("int[2]")
 		if C.pipe2(fds, O_CLOEXEC) ~= 0 then return nil, "cannot make a pipe" end
 		nonblocking(fds[0])
-		return fds[0], fds[1]
+		return { read = fds[0], write = fds[1] }
 	end
 
 	-- write(2) with SIGPIPE blocked for the call, and a SIGPIPE it raised

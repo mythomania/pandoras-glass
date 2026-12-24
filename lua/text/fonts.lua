@@ -25,9 +25,11 @@ local huge = math.huge
 --: Font = { glyph = Method({ Number }, { Optional(Number) }), extents = Method({ String }, { Extents }) }
 --: Variations = Map(String, Number)
 --: HarfBuzz = { face = Function({ Pixels, Number, Number }, { HbFace }), font = Function({ HbFace, Number, Optional(Variations) }, { Font }) }
+--: Box = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
 -- langs: the languages it declares, as text.system_fonts has them; nil until
--- asked for. has: whether it has a glyph for a code point, once asked.
---: Face = { id = Number, file = String, index = Number, variations = Optional(Variations), hb = HbFace, font = Font, units = Number, ascender = Number, descender = Number, line_gap = Number, color = Boolean, has = Map(Number, Boolean), ink = Map(Number, List(Number)), langs = Optional(Map(String, Number)) }
+-- asked for. has: whether it has a glyph for a code point, once asked. ink:
+-- the ink boxes of glyphs, once asked, in font units.
+--: Face = { id = Number, file = String, index = Number, variations = Optional(Variations), hb = HbFace, font = Font, units = Number, ascender = Number, descender = Number, line_gap = Number, color = Boolean, has = Map(Number, Boolean), ink = Map(Number, Box), langs = Optional(Map(String, Number)) }
 
 --: Axis = { tag = String, min = Number, default = Number, max = Number }
 --: Record = { file = String, index = Number, families = List(String), weight = Number, width = Number, italic = Boolean, langs = Map(String, Number), color = Boolean, axes = List(Axis), has = Method({ Number }, { Boolean }) }
@@ -388,6 +390,11 @@ return function(opts)
 		return list
 	end
 
+	local function open_face(data, index)
+		--: is(data, Mapped)
+		return attempt(function() return opts.hb.face(data.ptr, index, data.size) end)
+	end
+
 	-- The face at index (from 0, default 0) of a font file (TrueType,
 	-- OpenType or a collection), at variation axis values variations (e.g.
 	-- { wght = 400 }, nil for the defaults): { id, file, index, variations,
@@ -399,8 +406,8 @@ return function(opts)
 	function M.face(file, index, variations)
 		--: is(file, String)
 		--: is(index, Optional(Number))
-		index = index or 0
-		local key = file .. "\0" .. index .. "\0" .. variations_key(variations)
+		local at = index or 0
+		local key = file .. "\0" .. at .. "\0" .. variations_key(variations)
 		local f = faces[key]
 		if f then return f end
 		local data = files[file]
@@ -410,14 +417,14 @@ return function(opts)
 			data = mapped
 			files[file] = data
 		end
-		local ok, hbface = pcall(opts.hb.face, data.ptr, index, data.size)
-		if not ok then return nil, file .. ": " .. tostring(hbface) end
+		local hbface, why = open_face(data, at)
+		if not hbface then return nil, table.concat({ file, why }, ": ") end
 		if hbface.glyph_count == 0 then return nil, file .. " has no glyphs (not a font file HarfBuzz reads)" end
 		local font = opts.hb.font(hbface, hbface.upem, variations)
 		local metrics = font:extents("ltr")
 		next_id = next_id + 1
 		f = {
-			id = next_id, file = file, index = index, variations = variations, hb = hbface, font = font,
+			id = next_id, file = file, index = at, variations = variations, hb = hbface, font = font,
 			units = hbface.upem, ascender = metrics.ascender, descender = metrics.descender, line_gap = metrics.line_gap,
 			color = hbface.color.paint or hbface.color.layers or hbface.color.png, has = {}, ink = {}, langs = nil,
 		}

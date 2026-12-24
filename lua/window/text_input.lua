@@ -10,8 +10,7 @@ local wire = require("window.wire")
 
 local u32, read_u32, read_i32, read_string = wire.u32, wire.read_u32, wire.read_i32, wire.read_string
 
---: Global = { name = Number, interface = String, version = Number }
---: Connection = { new_id = Method({}, { Number }), adopt = Method({ Number, Function({ Number, String }, {}) }, {}), send = Method({ Number, Number, Optional(String) }, {}), global = Method({ String }, { Optional(Global) }), bind = Method({ Global, Number }, { Number, Number }) }
+--: Connection = { new_id = Method({}, { Number }), adopt = Method({ Number, Function({ Number, String }, {}) }, {}), send = Method({ Number, Number, Optional(String) }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number }, { Number, Number }) }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: State = { text = String, cursor = Number, anchor = Number, rect = Box, multiline = Optional(Boolean), purpose = Optional(String) }
 

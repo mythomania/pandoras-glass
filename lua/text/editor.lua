@@ -72,24 +72,42 @@ local UNDO_LIMIT = 500
 -- About how many bytes of text around the caret the input method is given.
 local SURROUNDING = 4000
 
+-- Where the text shows, in positions in the text itself: a layout, or what
+-- hides a password behind one.
+--: Shown = { line_at_y = Method({ Number }, { layout.Line }), line_of = Method({ Number, Optional(String) }, { layout.Line }), line_direction = Method({ layout.Line }, { String }), caret_rect = Method({ Number, Optional(String) }, { Number, Number, Number, Number }), hit_test = Method({ Number, Number }, { Number, String }), selection_rects = Method({ Number, Number, Optional(Number), Optional(Number) }, { List(layout.Rect) }), move_logical = Method({ Number, Number }, { Number }), move_visual = Method({ Number, String, Number }, { Number, String }), move_word = Method({ Number, Number, String }, { Number }), line_bounds = Method({ Number, String }, { Number, String, Number, String }), word_at = Method({ Number }, { Number, Number }), paragraph_at = Method({ Number }, { Number, Number }), replace = Method({ Number, Number, String }, {}), set_width = Method({ Optional(Number) }, {}) }
+
+-- What an input method composes. cursor: nil hides the caret. Byte offsets in
+-- text.
+--: Clause = { start = Number, finish = Number, style = String }
+--: Preedit = { text = String, cursor = Optional(Number), segments = List(Clause) }
+--: Composed = { text = String, cursor_begin = Optional(Number), segments = Optional(List(Clause)) }
+--: Deletion = { before = Number, after = Number }
+--: Update = { preedit = Optional(Composed), commit = Optional(String), delete = Optional(Deletion) }
+
+-- An edit of the text at pos. before, after: the selection. at: when, in
+-- now_ms'.
+--: Selection = { anchor = Number, caret = Number }
+--: Edit = { kind = String, pos = Number, removed = String, inserted = String, before = Selection, after = Selection, at = Number }
+-- first, last: what was selected by the unit where the pointer went down.
+--: Pressed = { unit = String, first = Number, last = Number }
+
 local function one_line(s)
+	--: is(s, String)
 	return (s:gsub("\r\n", " "):gsub("[\r\n\v\f]", " "):gsub("\194\133", " "):gsub("\226\128[\168\169]", " "))
 end
 
 -- The largest code point boundary of s at or before byte offset i.
 local function boundary_before(s, i)
+	--: is(s, String)
 	i = max(0, min(i, #s))
-	while i > 0 and i < #s do
-		local b = s:byte(i + 1)
-		if b < 0x80 or b >= 0xc0 then break end
-		i = i - 1
-	end
+	while i > 0 and s:find("^[\128-\191]", i + 1) do i = i - 1 end
 	return i
 end
 
 local function boundary_after(s, i)
+	--: is(s, String)
 	i = max(0, min(i, #s))
-	while boundary_before(s, i) ~= i do i = i + 1 end
+	while s:find("^[\128-\191]", i + 1) do i = i + 1 end
 	return i
 end
 
@@ -98,51 +116,50 @@ end
 -- What a password shows for each grapheme cluster.
 local MASK = "\226\128\162"
 
--- A layout of masked text with the methods of text.layout's that the editor
--- uses, taking and giving positions in the text itself. Words don't show, so
--- word movement goes to the text's ends and a word is the whole text.
--- shown is the layout of the bullets.
+-- Masked text: value, with shown, the layout of the bullets, one for each
+-- grapheme cluster. Words don't show, so word movement goes to the text's
+-- ends and a word is the whole text. bounds: the grapheme cluster boundaries
+-- in order; bullets: how many bullets are before each.
 local Masked = {}
 Masked.__index = Masked
 
-local function masked(text, style)
-	local self = setmetatable({ style = style }, Masked)
-	self:take(text)
-	return self
-end
-
 function Masked:take(text)
+	--: is(text, String)
 	local cps, starts = utf8.decode(text)
 	local breaks = segment.grapheme_breaks(cps)
-	local bounds = { 0 }
-	for i = 1, #cps do
-		if breaks[i] or i == #cps then bounds[#bounds + 1] = starts[i + 1] end
+	local bounds, bullets = { 0 }, { [0] = 0 }
+	--: is(bullets, Map(Number, Number))
+	for i, start in ipairs(starts) do
+		if i > 1 and (breaks[i - 1] or i > #cps) then
+			bullets[start] = #bounds
+			bounds[#bounds + 1] = start
+		end
 	end
-	self.value, self.bounds = text, bounds
-	self.shown = layout.new(MASK:rep(#bounds - 1), self.style)
-	self.shown:set_width(self.wrap)
-	self.lines = self.shown.lines
+	self.value, self.bounds, self.bullets = text, bounds, bullets
+	self.shown:replace(0, #self.shown.text, MASK:rep(#bounds - 1))
+end
+
+local function masked(text, style)
+	local self = setmetatable({ value = "", bounds = { 0 }, bullets = { [0] = 0 }, shown = layout.new("", style) }, Masked)
+	self:take(text)
+	return self
 end
 
 -- The shown position of text position v (a grapheme cluster boundary, else
 -- the one before it), and back.
 function Masked:to_shown(v)
-	local b = self.bounds
-	local lo, hi = 1, #b
-	while lo < hi do
-		local mid = floor((lo + hi + 1) / 2)
-		if b[mid] <= v then lo = mid else hi = mid - 1 end
+	--: is(v, Number)
+	local n = self.bullets[v]
+	while not n do
+		v = v - 1
+		n = self.bullets[v]
 	end
-	return (lo - 1) * #MASK
+	return n * #MASK
 end
 
 function Masked:to_text(m) return self.bounds[floor(m / #MASK) + 1] or #self.value end
 
-function Masked:set_width(w)
-	self.wrap = w
-	self.shown:set_width(w)
-	self.lines = self.shown.lines
-end
+function Masked:set_width(w) self.shown:set_width(w) end
 
 function Masked:replace(a, b, s) self:take(self.value:sub(1, a) .. s .. self.value:sub(b + 1)) end
 
@@ -180,43 +197,61 @@ end
 function Masked:word_at() return 0, #self.value end
 
 function Masked:paragraph_at() return 0, #self.value end
+--: extends(Masked, Shown)
+--: extends(layout.Layout, Shown)
 
 -- The editor ------------------------------------------------------------------
 
--- text and tl (the layout) are the same but for the preedit, which tl also
+-- text and tl (what shows) are the same but for the preedit, which tl also
 -- holds, at the caret. There is no selection beside a preedit, and whatever
 -- moves the caret or changes the text drops the preedit first.
 local Editor = {}
 Editor.__index = Editor
 
-function M.new(opts)
-	local text = opts.text or ""
-	if not opts.multiline then text = one_line(text) end
-	local self = setmetatable({ text = text, anchor = #text, caret = #text, affinity = "down",
-		multiline = opts.multiline or false, password = opts.password or false, now_ms = opts.now_ms, undone = {},
-		done = {} }, Editor)
-	self:restyle(opts.style)
-	return self
+-- What shows text, and the layout that is drawn.
+local function lay_out(text, style, hidden)
+	--: is(text, String)
+	--: is(style, layout.Wanted)
+	--: is(hidden, Boolean)
+	if hidden then
+		local mask = masked(text, style)
+		return mask, mask.shown
+	end
+	local plain = layout.new(text, style)
+	return plain, plain
 end
+--: is_function(lay_out, { String, layout.Wanted, Boolean }, { Shown, layout.Layout })
 
-local function changed(self)
-	self.layout = self.tl.shown or self.tl
+function M.new(opts)
+	--: Options = { text = Optional(String), style = layout.Wanted, multiline = Optional(Boolean), password = Optional(Boolean), now_ms = Function({}, { Number }) }
+	--: is(opts, Options)
+	local text, multiline, password = opts.text or "", opts.multiline or false, opts.password or false
+	if not multiline then text = one_line(text) end
+	local tl, drawn = lay_out(text, opts.style, password)
+	local done, undone = {}, {}
+	--: is(done, List(Edit))
+	--: is(undone, List(Edit))
+	return setmetatable({ text = text, anchor = #text, caret = #text, affinity = "down", multiline = multiline,
+		password = password, now_ms = opts.now_ms, tl = tl, layout = drawn, width = nil, done = done, undone = undone,
+		closed = false, preedit = nil, goal_x = nil, pressed = nil }, Editor)
 end
 
 function Editor:restyle(style, revealed)
+	--: is(style, layout.Wanted)
+	--: is(revealed, Optional(Boolean))
 	self:drop_preedit()
-	self.tl = self.password and not revealed and masked(self.text, style) or layout.new(self.text, style)
+	self.tl, self.layout = lay_out(self.text, style, self.password and not revealed)
 	self.tl:set_width(self.width)
-	changed(self)
 end
 
 function Editor:set_width(width)
+	--: is(width, Optional(Number))
 	self.width = width
 	self.tl:set_width(width)
-	changed(self)
 end
 
 local function selection(self)
+	--: is(self, Editor)
 	return min(self.anchor, self.caret), max(self.anchor, self.caret)
 end
 
@@ -227,36 +262,38 @@ function Editor:selected_text()
 end
 
 function Editor:visible(top, bottom)
-	local tl = self.tl
-	local lines = tl.lines
-	local first = tl:line_at_y(top)
+	local tl, lines = self.tl, self.layout.lines
+	local first = tl:line_at_y(top).index
 	local last = first
-	while last < #lines and lines[last + 1].top < bottom do last = last + 1 end
-	local shown = { first = first, last = last, underline = {}, highlight = {} }
+	local below = lines[last + 1]
+	while below and below.top < bottom do
+		last = last + 1
+		below = lines[last + 1]
+	end
 	local a, b = selection(self)
-	shown.selection = tl:selection_rects(a, b, first, last)
+	local underline, highlight = {}, {}
+	--: is(underline, List(layout.Rect))
+	--: is(highlight, List(layout.Rect))
 	local pe = self.preedit
 	if pe then
-		shown.underline = tl:selection_rects(a, a + #pe.text, first, last)
-		for _, seg in ipairs(pe.segments) do
-			if seg.style == "highlight" then
-				for _, r in ipairs(tl:selection_rects(a + seg.start, a + seg.finish, first, last)) do
-					table.insert(shown.highlight, r)
+		underline = tl:selection_rects(a, a + #pe.text, first, last)
+		for _, clause in ipairs(pe.segments) do
+			if clause.style == "highlight" then
+				for _, r in ipairs(tl:selection_rects(a + clause.start, a + clause.finish, first, last)) do
+					highlight[#highlight + 1] = r
 				end
 			end
 		end
 	end
-	return shown
+	return { first = first, last = last, selection = tl:selection_rects(a, b, first, last), underline = underline,
+		highlight = highlight }
 end
 
 local function caret_place(self)
+	--: is(self, Editor)
 	local pe = self.preedit
-	local x, y, _, h
-	if pe then
-		x, y, _, h = self.tl:caret_rect(self.caret + (pe.cursor or #pe.text), "down")
-	else
-		x, y, _, h = self.tl:caret_rect(self.caret, self.affinity)
-	end
+	local pos = pe and self.caret + (pe.cursor or #pe.text) or self.caret
+	local x, y, _, h = self.tl:caret_rect(pos, pe and "down" or self.affinity)
 	return x, y, h
 end
 
@@ -279,6 +316,7 @@ end
 -- Moving and selecting ----------------------------------------------------------
 
 function Editor:select(anchor, caret, affinity)
+	--: is(affinity, Optional(String))
 	self:drop_preedit()
 	self.anchor, self.caret, self.affinity = anchor, caret, affinity or "down"
 	self.goal_x = nil
@@ -288,7 +326,11 @@ end
 
 function Editor:select_all() self:select(0, #self.text) end
 
-local function move(self, pos, affinity, extend) self:select(extend and self.anchor or pos, pos, affinity) end
+local function move(self, pos, affinity, extend)
+	--: is(self, Editor)
+	--: is(extend, Optional(Boolean))
+	self:select(extend and self.anchor or pos, pos, affinity)
+end
 
 function Editor:position_at(x, y)
 	local pos, affinity = self.tl:hit_test(x, y)
@@ -298,22 +340,25 @@ function Editor:position_at(x, y)
 end
 
 local function unit_at(self, pos, unit)
+	--: is(self, Editor)
 	if unit == "word" then return self.tl:word_at(pos) end
 	return self.tl:paragraph_at(pos)
 end
 
 function Editor:press(x, y, unit, extend)
+	--: is(unit, String)
+	--: is(extend, Optional(Boolean))
 	local pos, affinity = self:position_at(x, y)
 	self:drop_preedit()
+	local s, f = pos, pos
 	if unit == "char" then
 		move(self, pos, affinity, extend)
-		self.pressed = { unit = unit }
 	else
-		local s, f = unit_at(self, pos, unit)
+		s, f = unit_at(self, pos, unit)
 		if extend then s, f = min(s, self.anchor), max(f, self.anchor) end
 		self:select(s, f)
-		self.pressed = { unit = unit, first = s, last = f }
 	end
+	self.pressed = { unit = unit, first = s, last = f }
 end
 
 function Editor:drag(x, y)
@@ -330,11 +375,14 @@ function Editor:drag(x, y)
 end
 
 local function right_to_left(self)
-	local tl = self.tl
-	return tl:line_direction(tl.lines[tl:line_of(self.caret, self.affinity)]) == "rtl"
+	--: is(self, Editor)
+	return self.tl:line_direction(self.tl:line_of(self.caret, self.affinity)) == "rtl"
 end
 
 local function move_char(self, dir, extend)
+	--: is(self, Editor)
+	--: is(dir, Number)
+	--: is(extend, Optional(Boolean))
 	self:drop_preedit()
 	local a, b = selection(self)
 	if a ~= b and not extend then return move(self, (dir > 0) ~= right_to_left(self) and b or a, "down") end
@@ -347,6 +395,8 @@ function Editor:move_left(extend) move_char(self, -1, extend) end
 function Editor:move_right(extend) move_char(self, 1, extend) end
 
 local function move_word(self, dir, extend)
+	--: is(self, Editor)
+	--: is(extend, Optional(Boolean))
 	self:drop_preedit()
 	if right_to_left(self) then dir = -dir end
 	move(self, self.tl:move_word(self.caret, dir, "end"), "down", extend)
@@ -357,18 +407,17 @@ function Editor:move_word_left(extend) move_word(self, -1, extend) end
 function Editor:move_word_right(extend) move_word(self, 1, extend) end
 
 function Editor:move_lines(n, extend)
+	--: is(extend, Optional(Boolean))
 	self:drop_preedit()
 	local tl = self.tl
 	local x = self.goal_x or (caret_place(self))
-	local target = tl:line_of(self.caret, self.affinity) + n
-	if target < 1 then
-		move(self, 0, "down", extend)
-	elseif target > #tl.lines then
-		move(self, #self.text, "down", extend)
-	else
-		local line = tl.lines[target]
+	local target = tl:line_of(self.caret, self.affinity).index + n
+	local line = self.layout.lines[target]
+	if line then
 		local pos, affinity = tl:hit_test(x, line.top + line.height / 2)
 		move(self, pos, affinity, extend)
+	else
+		move(self, target < 1 and 0 or #self.text, "down", extend)
 	end
 	self.goal_x = x
 end
@@ -391,10 +440,15 @@ function Editor:move_end(extend) move(self, #self.text, "down", extend) end
 
 -- Editing ---------------------------------------------------------------------
 
-local function is_space(s) return s:find("^%s") ~= nil end
+local function is_space(s)
+	--: is(s, String)
+	return s:find("^%s") ~= nil
+end
 
 -- Whether edit e goes on from last, so that they are undone together.
 local function continues(e, last)
+	--: is(e, Edit)
+	--: is(last, Edit)
 	if e.kind ~= last.kind or e.at - last.at >= COALESCE_MS then return false end
 	if e.kind == "type" then
 		return e.pos == last.pos + #last.inserted and not (is_space(last.inserted:sub(-1)) and not is_space(e.inserted))
@@ -407,6 +461,8 @@ local function continues(e, last)
 end
 
 local function record(self, e)
+	--: is(self, Editor)
+	--: is(e, Edit)
 	self.undone = {}
 	local done = self.done
 	local last = done[#done]
@@ -428,9 +484,10 @@ end
 
 -- Replaces bytes [a, b) of the text with s and selects anchor to caret.
 local function splice(self, a, b, s, anchor, caret)
+	--: is(self, Editor)
+	--: is(s, String)
 	self.text = self.text:sub(1, a) .. s .. self.text:sub(b + 1)
 	self.tl:replace(a, b, s)
-	changed(self)
 	self.anchor, self.caret, self.affinity, self.goal_x = anchor, caret, "down", nil
 end
 
@@ -438,19 +495,28 @@ end
 -- "delete_after" join with neighbors of their kind; any other stands alone.
 -- Without anchor and caret, the caret goes after s.
 local function edit(self, a, b, s, kind, anchor, caret)
+	--: is(self, Editor)
+	--: is(s, String)
+	--: is(anchor, Optional(Number))
+	--: is(caret, Optional(Number))
 	self:drop_preedit()
 	local removed = self.text:sub(a + 1, b)
+	local after = { anchor = anchor or a + #s, caret = caret or a + #s }
+	--: is(after, Selection)
 	if removed == s then
-		if s ~= "" then self:select(anchor or a + #s, caret or a + #s) end
+		if s ~= "" then self:select(after.anchor, after.caret) end
 		return
 	end
-	local before = { self.anchor, self.caret }
-	splice(self, a, b, s, anchor or a + #s, caret or a + #s)
-	record(self, { pos = a, removed = removed, inserted = s, before = before, after = { self.anchor, self.caret },
-		kind = kind, at = self.now_ms() })
+	local before = { anchor = self.anchor, caret = self.caret }
+	--: is(before, Selection)
+	splice(self, a, b, s, after.anchor, after.caret)
+	record(self, { pos = a, removed = removed, inserted = s, before = before, after = after, kind = kind,
+		at = self.now_ms() })
 end
 
 local function insert(self, text, kind)
+	--: is(self, Editor)
+	--: is(text, String)
 	if self.multiline then text = text:gsub("\r\n", "\n") else text = one_line(text) end
 	local a, b = selection(self)
 	edit(self, a, b, text, kind)
@@ -466,15 +532,12 @@ function Editor:set_text(text)
 end
 
 function Editor:delete(direction, unit)
+	--: is(direction, Number)
 	self:drop_preedit()
 	local a, b = selection(self)
 	if a ~= b then return edit(self, a, b, "", "delete") end
-	local to
-	if unit == "word" then
-		to = self.tl:move_word(self.caret, direction, "end")
-	else
-		to = self.tl:move_logical(self.caret, direction)
-	end
+	local to = unit == "word" and self.tl:move_word(self.caret, direction, "end")
+		or self.tl:move_logical(self.caret, direction)
 	edit(self, min(to, a), max(to, a), "", direction < 0 and "delete_before" or "delete_after")
 end
 
@@ -482,7 +545,7 @@ function Editor:undo()
 	self:drop_preedit()
 	local e = table.remove(self.done)
 	if not e then return end
-	splice(self, e.pos, e.pos + #e.inserted, e.removed, e.before[1], e.before[2])
+	splice(self, e.pos, e.pos + #e.inserted, e.removed, e.before.anchor, e.before.caret)
 	self.closed = true
 	self.undone[#self.undone + 1] = e
 end
@@ -491,7 +554,7 @@ function Editor:redo()
 	self:drop_preedit()
 	local e = table.remove(self.undone)
 	if not e then return end
-	splice(self, e.pos, e.pos + #e.removed, e.inserted, e.after[1], e.after[2])
+	splice(self, e.pos, e.pos + #e.removed, e.inserted, e.after.anchor, e.after.caret)
 	self.closed = true
 	self.done[#self.done + 1] = e
 end
@@ -503,39 +566,38 @@ function Editor:drop_preedit()
 	if not pe then return end
 	self.preedit = nil
 	self.tl:replace(self.caret, self.caret + #pe.text, "")
-	changed(self)
 end
 
 function Editor:ime(e)
+	--: is(e, Update)
 	self:drop_preedit()
-	if e.delete then
+	local deletion, composed = e.delete, e.preedit
+	if deletion then
 		local a, b = selection(self)
-		local from = boundary_before(self.text, a - e.delete.before)
-		local to = boundary_after(self.text, b + e.delete.after)
+		local from = boundary_before(self.text, a - deletion.before)
+		local to = boundary_after(self.text, b + deletion.after)
 		if from < a or to > b then
 			local shift = from - a
 			edit(self, from, to, self.text:sub(a + 1, b), "ime", self.anchor + shift, self.caret + shift)
 		end
 	end
 	if e.commit and e.commit ~= "" then insert(self, e.commit, "ime") end
-	local pe = e.preedit
-	if pe and pe.text ~= "" then
+	if composed and composed.text ~= "" then
 		local a, b = selection(self)
 		if a ~= b then edit(self, a, b, "", "ime") end
-		local text = pe.text
-		-- Where position i of the input method's text is in the shown one.
-		local function place(i)
-			i = boundary_before(pe.text, i)
-			return self.multiline and i or #one_line(pe.text:sub(1, i))
+		-- The input method's text as it is shown, up to position i of it.
+		local function upto(i)
+			local text = composed.text:sub(1, boundary_before(composed.text, i))
+			return self.multiline and text or one_line(text)
 		end
-		if not self.multiline then text = one_line(text) end
 		local segments = {}
-		for i, seg in ipairs(pe.segments or {}) do
-			segments[i] = { start = place(seg.start), finish = place(seg.finish), style = seg.style }
+		--: is(segments, List(Clause))
+		for i, clause in ipairs(composed.segments or {}) do
+			segments[i] = { start = #upto(clause.start), finish = #upto(clause.finish), style = clause.style }
 		end
-		self.preedit = { text = text, cursor = pe.cursor_begin and place(pe.cursor_begin), segments = segments }
+		local text, cursor = upto(#composed.text), composed.cursor_begin
+		self.preedit = { text = text, cursor = cursor and #upto(cursor), segments = segments }
 		self.tl:replace(self.caret, self.caret, text)
-		changed(self)
 	end
 end
 

@@ -9,23 +9,19 @@ local raster = require("draw.raster")
 
 local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, math.huge
 
---: Face = { units = Number }
---: Ink = { Number, Number, Number, Number }
--- n glyphs: the face, glyph and position of each. ink: once known, false for
--- none.
---: Line = { x = Number, top = Number, ascent = Number, n = Number, face = List(Face), gid = List(Number), gx = List(Number), gy = List(Number), ink = Optional(OneOf(Ink, Boolean)) }
---: Layout = { size = Number, lines = List(Line), ink = Method({}, { Optional(Ink) }) }
+--: Layout = { size = Number, lines = List(layouts.Line), ink = Method({}, { layouts.Box }) }
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
 --: Over = { color = Number, rects = List(Rect) }
 -- Coverage or pixels, one of the two.
 --: Image = { w = Number, h = Number, left = Number, top = Number, alpha = Optional(raster.Pixels), px = Optional(raster.Pixels) }
---: Glyphs = { get = Function({ Face, Number, Number, Number, Number }, { Image, Number }) }
+--: Glyphs = { get = Function({ layouts.Face, Number, Number, Number, Number }, { Image, Number }) }
 -- What is drawn, each within x0, y0, x1, y1.
 --: Fill = { kind = "fill", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, color = Number }
 --: RoundRect = { kind = "round_rect", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, r = Number, fill = Optional(Number), bw = Number, border = Optional(Number) }
 --: Stroke = { kind = "stroke", x0 = Number, y0 = Number, x1 = Number, y1 = Number, points = List(Number), t = Number, color = Number }
 --: Text = { kind = "text", x0 = Number, y0 = Number, x1 = Number, y1 = Number, layout = Layout, x = Number, y = Number, color = Number, over = Optional(Over) }
---: TextLine = { kind = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = Line, x = Number, y = Number, color = Number, over = Optional(Over) }
+-- size: its layout's.
+--: TextLine = { kind = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.Line, x = Number, y = Number, color = Number, over = Optional(Over) }
 --: Picture = { kind = "image", x0 = Number, y0 = Number, x1 = Number, y1 = Number, image = raster.Image, x = Number, y = Number }
 --: Op = OneOf(Fill, RoundRect, Stroke, Text, TextLine, Picture)
 
@@ -93,8 +89,8 @@ function DisplayList:text(layout, x, y, color, over)
 	--: is(layout, Layout)
 	--: is(over, Optional(Over))
 	local ink = layout:ink()
-	if not ink then return end
-	add(self, { kind = "text", x0 = x + ink[1], y0 = y + ink[2], x1 = x + ink[3], y1 = y + ink[4],
+	if ink.x0 > ink.x1 then return end
+	add(self, { kind = "text", x0 = x + ink.x0, y0 = y + ink.y0, x1 = x + ink.x1, y1 = y + ink.y1,
 		layout = layout, x = x, y = y, color = color, over = over })
 end
 
@@ -102,11 +98,11 @@ end
 -- layout) at (x, y); over as for text, its rectangles relative to (x, y).
 function DisplayList:text_line(layout, line, x, y, color, over)
 	--: is(layout, Layout)
-	--: is(line, Line)
+	--: is(line, layouts.Line)
 	--: is(over, Optional(Over))
 	local ink = layouts.line_ink(line, layout.size)
-	if not ink then return end
-	add(self, { kind = "line", x0 = x + ink[1], y0 = y + ink[2], x1 = x + ink[3], y1 = y + ink[4],
+	if ink.x0 > ink.x1 then return end
+	add(self, { kind = "line", x0 = x + ink.x0, y0 = y + ink.y0, x1 = x + ink.x1, y1 = y + ink.y1,
 		size = layout.size, line = line, x = x, y = y, color = color, over = over })
 end
 
@@ -146,25 +142,27 @@ end
 local function draw_line(s, glyphs, line, px, x, y, scale, color)
 	--: is(s, raster.Surface)
 	--: is(glyphs, Glyphs)
-	--: is(line, Line)
+	--: is(line, layouts.Line)
 	local ink = layouts.line_ink(line, px / scale)
-	if not ink or (y + ink[2]) * scale - 1 >= s.y1 or (y + ink[4]) * scale + 1 <= s.y0 then return end
+	if (y + ink.y0) * scale - 1 >= s.y1 or (y + ink.y1) * scale + 1 <= s.y0 then return end
 	local by = round((y + line.ascent) * scale)
-	local face, gid, gx, gy = line.face, line.gid, line.gx, line.gy
-	for k = 1, line.n do
-		local box = layouts.glyph_ink(face[k], gid[k])
-		local at = (x + gx[k]) * scale
-		local unit = px / face[k].units
-		-- Two pixels more than the outline for the image's own margins.
-		if box and at + box[1] * unit - 2 < s.x1 and at + box[3] * unit + 2 > s.x0 then
-			local m, whole = glyphs.get(face[k], gid[k], px, at, color)
-			local left, top = whole + m.left, by + round(gy[k] * scale) - m.top
-			local pixels, alpha = m.px, m.alpha
-			if pixels then
-				raster.image(s, { px = pixels, w = m.w, h = m.h }, left, top)
-			elseif alpha then
-				raster.mask(s, { alpha = alpha, w = m.w, h = m.h }, left, top, color)
+	for _, run in ipairs(line.runs) do
+		local pen, unit = run.x, px / run.face.units
+		for _, g in ipairs(run.glyphs) do
+			local box, shift = layouts.glyph_ink(run.face, g.gid), g.shift
+			local at = (x + (shift and pen + shift.x or pen)) * scale
+			-- Two pixels more than the outline for the image's own margins.
+			if at + box.x0 * unit - 2 < s.x1 and at + box.x1 * unit + 2 > s.x0 then
+				local m, whole = glyphs.get(run.face, g.gid, px, at, color)
+				local left, top = whole + m.left, by + (shift and round(shift.y * scale) or 0) - m.top
+				local pixels, alpha = m.px, m.alpha
+				if pixels then
+					raster.image(s, { px = pixels, w = m.w, h = m.h }, left, top)
+				elseif alpha then
+					raster.mask(s, { alpha = alpha, w = m.w, h = m.h }, left, top, color)
+				end
 			end
+			pen = pen + g.adv
 		end
 	end
 end

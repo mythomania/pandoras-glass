@@ -13,21 +13,52 @@
 --     uid: this process's user id, as which it authenticates
 --     now_ms()
 --     memory: system.memory's from_double and to_double
+-- Values are those of input.dbus_value.
+local value = require("input.dbus_value")
+
+local floor = math.floor
+
+--: Doubles = { from_double = Function({ Number }, { String }), to_double = Function({ String }, { Number }) }
+--: Received = { data = String }
+--: Socket = { fd = Number, send = Function({ String }, { Optional(Boolean), Optional(String) }), recv = Function({ Number, Number }, { Optional(Received), Optional(String) }), close = Function({}, {}) }
+--: Options = { connect = Function({ String, Boolean }, { Optional(Socket), Optional(String) }), watch = Function({ Number, Optional(Function({}, {})) }, {}), uid = Number, now_ms = Function({}, { Number }), memory = Doubles }
+
+-- error: the name of what went wrong, when not ok.
+--: Reply = { ok = Boolean, body = List(value.Value), error = Optional(String) }
+-- sender: a unique name, as signals carry their sender's. args: string
+-- arguments, from the first.
+--: Match = { sender = Optional(String), path = Optional(String), interface = Optional(String), member = Optional(String), args = Optional(List(String)) }
+--: Listener = Function({ List(value.Value) }, {})
+--: Subscription = { match = Match, fn = Listener }
+
 local Conn = {}
 Conn.__index = Conn
 
 local METHOD_CALL, METHOD_RETURN, ERROR, SIGNAL = 1, 2, 3, 4
 local NO_REPLY_EXPECTED = 1
-local FIELD = { path = 1, interface = 2, member = 3, error_name = 4, reply_serial = 5, destination = 6, sender = 7,
-	signature = 8 }
-local FIELD_TYPE = { "o", "s", "s", "s", "u", "s", "s", "g" }
+local PATH, INTERFACE, MEMBER, ERROR_NAME, REPLY_SERIAL, DESTINATION, SENDER, SIGNATURE = 1, 2, 3, 4, 5, 6, 7, 8
+local LITTLE_ENDIAN = 108 -- "l"
+
+local BUS, BUS_PATH = "org.freedesktop.DBus", "/org/freedesktop/DBus"
 
 local ALIGN = { y = 1, b = 4, n = 2, q = 2, i = 4, u = 4, x = 8, t = 8, d = 8, s = 4, o = 4, g = 1, v = 1, a = 4,
 	["("] = 8, ["{"] = 8, h = 4 }
+--: is(ALIGN, Map(String, Number))
+-- Bytes of the integers.
+local SIZE = { y = 1, n = 2, q = 2, i = 4, u = 4, h = 4, x = 8, t = 8 }
+--: is(SIZE, Map(String, Number))
+
+
+
+local function alignment(t)
+	--: is(t, String)
+	return ALIGN[t:sub(1, 1)] or 1
+end
 
 -- The complete type starting at position i of a signature, and the
 -- position after it.
 local function single(sig, i)
+	--: is(sig, String)
 	local c = sig:sub(i, i)
 	if c == "a" then
 		local _, j = single(sig, i + 1)
@@ -37,19 +68,22 @@ local function single(sig, i)
 		local j = i + 1
 		while sig:sub(j, j) ~= close do
 			if j > #sig then error("bad D-Bus signature " .. sig) end
-			j = select(2, single(sig, j))
+			local _, after = single(sig, j)
+			j = after
 		end
 		return sig:sub(i, j), j + 1
 	end
 	return c, i + 1
 end
+--: is_function(single, { String, Number }, { String, Number })
 
 local function types(sig)
+	--: is(sig, String)
 	local out, i = {}, 1
 	while i <= #sig do
-		local t
-		t, i = single(sig, i)
+		local t, after = single(sig, i)
 		out[#out + 1] = t
+		i = after
 	end
 	return out
 end
@@ -60,9 +94,15 @@ local Writer = {}
 Writer.__index = Writer
 
 -- n: the offset the writer starts at, which alignment is relative to.
-local function writer(memory, n) return setmetatable({ memory = memory, parts = {}, n = n or 0 }, Writer) end
+local function writer(memory, n)
+	--: is(memory, Doubles)
+	local parts = {}
+	--: is(parts, List(String))
+	return setmetatable({ memory = memory, parts = parts, n = n }, Writer)
+end
 
 function Writer:raw(s)
+	--: is(s, String)
 	self.parts[#self.parts + 1] = s
 	self.n = self.n + #s
 end
@@ -72,54 +112,62 @@ function Writer:align(a)
 	if pad > 0 then self:raw(string.rep("\0", pad)) end
 end
 
-local function le(v, size)
+function Writer:integer(v, size)
 	local b = {}
 	for k = 1, size do
 		b[k] = string.char(v % 256)
-		v = math.floor(v / 256)
+		v = floor(v / 256)
 	end
-	return table.concat(b)
+	self:raw(table.concat(b))
 end
 
--- value for "v" is { signature, value }; for "a{..}" a list of { key, value }.
+-- Writes v as type t; a dictionary is a list of entries of a key and a value.
 function Writer:value(t, v)
+	--: is(t, String)
+	--: is(v, value.Value)
 	local c = t:sub(1, 1)
-	self:align(ALIGN[c] or 1)
-	if c == "y" then
-		self:raw(string.char(v))
-	elseif c == "b" then
-		self:raw(le(v and 1 or 0, 4))
-	elseif c == "n" or c == "q" then
-		self:raw(le(v % 65536, 2))
-	elseif c == "i" or c == "u" or c == "h" then
-		self:raw(le(v % 4294967296, 4))
-	elseif c == "x" or c == "t" then
-		self:raw(le(v % 4294967296, 4) .. le(math.floor(v / 4294967296) % 4294967296, 4))
-	elseif c == "d" then
-		self:raw(self.memory.from_double(v))
-	elseif c == "s" or c == "o" then
-		self:raw(le(#v, 4) .. v .. "\0")
-	elseif c == "g" then
-		self:raw(string.char(#v) .. v .. "\0")
-	elseif c == "v" then
-		self:value("g", v[1])
-		self:value(v[1], v[2])
-	elseif c == "a" then
+	self:align(alignment(t))
+	local size = SIZE[c]
+	if size and v.type == "number" then
+		self:integer(v.number, size)
+	elseif c == "b" and v.type == "flag" then
+		self:integer(v.flag and 1 or 0, 4)
+	elseif c == "d" and v.type == "number" then
+		self:raw(self.memory.from_double(v.number))
+	elseif (c == "s" or c == "o") and v.type == "text" then
+		self:integer(#v.text, 4)
+		self:raw(v.text .. "\0")
+	elseif c == "g" and v.type == "text" then
+		self:integer(#v.text, 1)
+		self:raw(v.text .. "\0")
+	elseif c == "v" and v.type == "variant" then
+		self:value("g", value.text(v.signature))
+		self:value(v.signature, v.value)
+	elseif c == "a" and v.type == "items" then
 		-- The length excludes the padding before the first element.
 		local elem = t:sub(2)
-		local a = ALIGN[elem:sub(1, 1)] or 1
+		local a = alignment(elem)
 		local start = self.n + 4
 		start = start + (a - start % a) % a
 		local elems = writer(self.memory, start)
-		for _, e in ipairs(v) do elems:value(elem, e) end
-		self:raw(le(elems.n - start, 4))
+		for _, e in ipairs(v.items) do elems:value(elem, e) end
+		self:integer(elems.n - start, 4)
 		self:align(a)
 		self:raw(elems:string())
-	elseif c == "(" or c == "{" then
-		local inner = types(t:sub(2, -2))
-		for k, it in ipairs(inner) do self:value(it, v[k]) end
+	elseif (c == "(" or c == "{") and v.type == "items" then
+		self:values(t:sub(2, -2), v.items)
 	else
-		error("cannot marshal D-Bus type " .. t)
+		error("cannot marshal a " .. v.type .. " as D-Bus type " .. t)
+	end
+end
+
+-- Writes a list of values with these types.
+function Writer:values(sig, list)
+	--: is(list, List(value.Value))
+	for k, t in ipairs(types(sig)) do
+		local v = list[k]
+		if not v then error("too few values for D-Bus signature " .. sig) end
+		self:value(t, v)
 	end
 end
 
@@ -127,219 +175,294 @@ function Writer:string() return table.concat(self.parts) end
 
 -- Unmarshaling --------------------------------------------------------------
 
-local function reader(memory, s)
-	local r = { pos = 0 }
-	local function u(o, size)
-		local v = 0
-		for k = size, 1, -1 do v = v * 256 + s:byte(o + k) end
-		return v
-	end
-	function r.align(a) r.pos = r.pos + (a - r.pos % a) % a end
-	function r.value(t)
-		local c = t:sub(1, 1)
-		r.align(ALIGN[c] or 1)
-		local o = r.pos
-		if c == "y" then
-			r.pos = o + 1
-			return s:byte(o + 1)
-		elseif c == "b" then
-			r.pos = o + 4
-			return u(o, 4) ~= 0
-		elseif c == "n" or c == "q" then
-			r.pos = o + 2
-			local v = u(o, 2)
-			if c == "n" and v >= 32768 then v = v - 65536 end
-			return v
-		elseif c == "i" or c == "u" or c == "h" then
-			r.pos = o + 4
-			local v = u(o, 4)
-			if c == "i" and v >= 2147483648 then v = v - 4294967296 end
-			return v
-		elseif c == "x" or c == "t" then
-			r.pos = o + 8
-			return u(o, 4) + u(o + 4, 4) * 4294967296
-		elseif c == "d" then
-			r.pos = o + 8
-			return memory.to_double(s:sub(o + 1, o + 8))
-		elseif c == "s" or c == "o" then
-			local n = u(o, 4)
-			r.pos = o + 4 + n + 1
-			return s:sub(o + 5, o + 4 + n)
-		elseif c == "g" then
-			local n = s:byte(o + 1)
-			r.pos = o + 1 + n + 1
-			return s:sub(o + 2, o + 1 + n)
-		elseif c == "v" then
-			local sig = r.value("g")
-			return { sig, r.value(sig) }
-		elseif c == "a" then
-			local n = u(o, 4)
-			r.pos = o + 4
-			local elem = t:sub(2)
-			r.align(ALIGN[elem:sub(1, 1)] or 1)
-			local stop = r.pos + n
-			local out = {}
-			while r.pos < stop do out[#out + 1] = r.value(elem) end
-			return out
-		elseif c == "(" or c == "{" then
-			local out = {}
-			for k, it in ipairs(types(t:sub(2, -2))) do out[k] = r.value(it) end
-			return out
-		end
-		error("cannot unmarshal D-Bus type " .. t)
-	end
-	return r
+-- Reads message from byte pos (from 0) on. It fails where the message ends
+-- too early or its types make no sense.
+local Reader = {}
+Reader.__index = Reader
+
+local function reader(memory, message, pos)
+	--: is(memory, Doubles)
+	--: is(message, String)
+	return setmetatable({ memory = memory, message = message, pos = pos }, Reader)
 end
+
+function Reader:align(a) self.pos = self.pos + (a - self.pos % a) % a end
+
+function Reader:bytes(n)
+	local s = self.message:sub(self.pos + 1, self.pos + n)
+	if #s < n then error("a D-Bus message ends too early") end
+	self.pos = self.pos + n
+	return s
+end
+
+function Reader:integer(size)
+	local v, scale = 0, 1
+	for _, b in ipairs({ self:bytes(size):byte(1, -1) }) do
+		v = v + b * scale
+		scale = scale * 256
+	end
+	return v
+end
+
+local function signed(v, size) return v >= 2 ^ (8 * size - 1) and v - 2 ^ (8 * size) or v end
+
+-- A text whose length takes size bytes.
+function Reader:text(size)
+	local s = self:bytes(self:integer(size))
+	self:bytes(1)
+	return s
+end
+
+function Reader:variant()
+	local sig = self:text(1)
+	return value.variant(sig, self:value(sig))
+end
+
+-- Where the array of elements of type elem ends, whose length comes next.
+function Reader:array(elem)
+	local n = self:integer(4)
+	self:align(alignment(elem))
+	return self.pos + n
+end
+
+function Reader:value(t)
+	--: is(t, String)
+	local c = t:sub(1, 1)
+	self:align(alignment(t))
+	local size = SIZE[c]
+	if size == 8 then
+		-- In halves: a small negative number has no exact unsigned one.
+		local low, high = self:integer(4), self:integer(4)
+		return value.number(low + (c == "x" and signed(high, 4) or high) * 2 ^ 32)
+	elseif size then
+		local v = self:integer(size)
+		return value.number((c == "n" or c == "i") and signed(v, size) or v)
+	elseif c == "b" then
+		return value.flag(self:integer(4) ~= 0)
+	elseif c == "d" then
+		return value.number(self.memory.to_double(self:bytes(8)))
+	elseif c == "s" or c == "o" then
+		return value.text(self:text(4))
+	elseif c == "g" then
+		return value.text(self:text(1))
+	elseif c == "v" then
+		return self:variant()
+	elseif c == "a" then
+		self:align(4)
+		local elem = t:sub(2)
+		local stop = self:array(elem)
+		local out = {}
+		--: is(out, List(value.Value))
+		while self.pos < stop do
+			local before = self.pos
+			out[#out + 1] = self:value(elem)
+			if self.pos == before then error("a D-Bus array of nothing") end
+		end
+		return value.items(out)
+	elseif c == "(" or c == "{" then
+		return value.items(self:values(t:sub(2, -2)))
+	end
+	error("cannot unmarshal D-Bus type " .. t)
+end
+--: is_function(Reader.value, { Reader, String }, { value.Value })
+
+function Reader:values(sig)
+	local out = {}
+	--: is(out, List(value.Value))
+	for k, t in ipairs(types(sig)) do out[k] = self:value(t) end
+	return out
+end
+
+-- body: what comes with it. The rest of its header, each where it has it.
+--: Message = { kind = Number, body = List(value.Value), path = Optional(String), interface = Optional(String), member = Optional(String), error = Optional(String), serial = Optional(Number), sender = Optional(String) }
+
+local function read_message(memory, message)
+	local r = reader(memory, message, 1)
+	local kind = r:integer(1)
+	r.pos = 12
+	local fields = {}
+	--: is(fields, Map(Number, value.Value))
+	local stop = r:array("(yv)")
+	while r.pos < stop do
+		r:align(8)
+		local code = r:integer(1)
+		fields[code] = r:variant().value
+	end
+	r:align(8)
+	local sig = value.as_text(fields[SIGNATURE])
+	return { kind = kind, body = r:values(sig or ""), path = value.as_text(fields[PATH]),
+		interface = value.as_text(fields[INTERFACE]), member = value.as_text(fields[MEMBER]),
+		error = value.as_text(fields[ERROR_NAME]), serial = value.as_number(fields[REPLY_SERIAL]),
+		sender = value.as_text(fields[SENDER]) }
+end
+--: is_function(read_message, { Doubles, String }, { Message })
 
 -- Connection ----------------------------------------------------------------
 
 -- SASL EXTERNAL with this process's user id, then the Hello call that gives
 -- the connection its name.
 local function authenticate(opts, socket, timeout_ms)
-	local hex = tostring(opts.uid):gsub(".", function(ch) return string.format("%02x", ch:byte()) end)
-	local ok, err = socket.send("\0AUTH EXTERNAL " .. hex .. "\r\n")
+	--: is(opts, Options)
+	--: is(socket, Socket)
+	local hex = {}
+	for digit in tostring(opts.uid):gmatch("%d") do hex[#hex + 1] = "3" .. digit end
+	local ok, err = socket.send("\0AUTH EXTERNAL " .. table.concat(hex) .. "\r\n")
 	if not ok then return nil, err end
 	local line = ""
 	while not line:find("\r\n") do
-		local data, rerr = socket.recv(512, timeout_ms)
-		if not data then return nil, rerr end
-		if data == "" then return nil, "no answer to authentication" end
-		line = line .. data
+		local got, why = socket.recv(512, timeout_ms)
+		if not got then return nil, why end
+		if got.data == "" then return nil, "no answer to authentication" end
+		line = line .. got.data
 	end
-	if not line:match("^OK ") then return nil, "authentication refused: " .. line:gsub("%s+$", "") end
+	if not line:find("^OK ") then return nil, "authentication refused: " .. line:gsub("%s+$", "") end
 	socket.send("BEGIN\r\n")
-	local c = setmetatable({ opts = opts, socket = socket, input = "", serial = 0, waiting = {}, signals = {} }, Conn)
-	local name
-	c:call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "Hello", "", {}, function(reply)
-		name = reply.ok and reply.body[1] or false
+	local waiting, subscriptions = {}, {}
+	--: is(waiting, Map(Number, Function({ Reply }, {})))
+	--: is(subscriptions, List(Subscription))
+	local conn = setmetatable({ opts = opts, socket = socket, input = "", serial = 0, waiting = waiting,
+		subscriptions = subscriptions, dead = nil }, Conn)
+	local hello = { answered = false, named = false }
+	conn:call(BUS, BUS_PATH, BUS, "Hello", "", {}, function(reply)
+		hello.answered, hello.named = true, reply.ok and value.as_text(reply.body[1]) ~= nil
 	end)
-	c:pump_until(function() return name ~= nil end, timeout_ms)
-	if not name then return nil, "the bus did not answer Hello" end
-	return c
+	conn:pump_until(function() return hello.answered end, timeout_ms)
+	if not hello.named then return nil, "the bus did not answer Hello" end
+	return conn
 end
 
+local UNESCAPED = {}
+for b = 0, 255 do UNESCAPED[("%02x"):format(b)] = string.char(b) end
+
 local function connect(opts, address, timeout_ms)
+	--: is(opts, Options)
+	--: is(address, String)
 	local errors = {}
 	for entry in address:gmatch("[^;]+") do
 		local kind, rest = entry:match("^(%w+):(.*)$")
 		local keys = {}
+		--: is(keys, Map(String, String))
 		for k, v in (rest or ""):gmatch("([^,=]+)=([^,]*)") do
-			keys[k] = v:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)
+			keys[k] = v:gsub("%%(%x%x)", function(h) return UNESCAPED[h:lower()] end)
 		end
 		local err = "unsupported address " .. entry
-		if kind == "unix" and (keys.path or keys.abstract) then
-			local socket, conn
-			socket, err = opts.connect(keys.path or keys.abstract, not keys.path)
+		local place = keys.path or keys.abstract
+		if kind == "unix" and place then
+			local socket, why = opts.connect(place, not keys.path)
 			if socket then
-				conn, err = authenticate(opts, socket, timeout_ms)
+				local conn
+				conn, why = authenticate(opts, socket, timeout_ms)
 				if conn then return conn end
 				socket.close()
 			end
+			err = why
 		end
 		errors[#errors + 1] = err
 	end
 	return nil, #errors > 0 and table.concat(errors, "; ") or "empty bus address"
 end
 
-function Conn:send(kind, fields, sig, args, flags)
-	self.serial = self.serial + 1
-	local body = writer(self.opts.memory)
-	for k, t in ipairs(types(sig)) do body:value(t, args[k]) end
-	local b = body:string()
-	local list = {}
-	for name, v in pairs(fields) do
-		local code = FIELD[name]
-		list[#list + 1] = { code, { FIELD_TYPE[code], v } }
-	end
-	if sig ~= "" then list[#list + 1] = { FIELD.signature, { "g", sig } } end
-	table.sort(list, function(a, b2) return a[1] < b2[1] end)
-	local head = writer(self.opts.memory)
-	head:value("y", 108) -- 'l', little-endian
-	head:value("y", kind)
-	head:value("y", flags or 0)
-	head:value("y", 1)
-	head:value("u", #b)
-	head:value("u", self.serial)
-	head:value("a(yv)", list)
-	head:align(8)
-	local ok, err = self.socket.send(head:string() .. b)
-	if not ok then self.dead = err end
-	return self.serial
-end
-
 -- Calls a method; on_reply({ ok, body, error }) runs when the answer
 -- arrives. Without on_reply no answer is asked for.
 function Conn:call(dest, path, iface, member, sig, args, on_reply)
-	local serial = self:send(METHOD_CALL, { destination = dest, path = path, interface = iface, member = member },
-		sig, args, not on_reply and NO_REPLY_EXPECTED or 0)
-	if on_reply then self.waiting[serial] = on_reply end
-	return serial
-end
-
-local MATCH_KEYS = { "sender", "path", "interface", "member" }
-
--- fn(body, message) for every signal that matches: match is { sender
--- (a unique name: signals carry their sender's), path, interface, member,
--- args = { arg0, arg1, ... } (string arguments) }, each optional; message is
--- { sender, path, interface, member }. The bus is asked to route those
--- signals here. Returns a handle for unsubscribe.
-function Conn:subscribe(match, fn)
-	local rule = { "type='signal'" }
-	for _, k in ipairs(MATCH_KEYS) do
-		if match[k] then rule[#rule + 1] = k .. "='" .. match[k] .. "'" end
-	end
-	for k, v in ipairs(match.args or {}) do rule[#rule + 1] = "arg" .. (k - 1) .. "='" .. v .. "'" end
-	local sub = { match = match, fn = fn, rule = table.concat(rule, ",") }
-	self:call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "AddMatch", "s", { sub.rule })
-	self.signals[#self.signals + 1] = sub
-	return sub
-end
-
-function Conn:unsubscribe(sub)
-	for i, s in ipairs(self.signals) do
-		if s == sub then
-			table.remove(self.signals, i)
-			self:call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RemoveMatch", "s",
-				{ sub.rule })
-			return
-		end
-	end
-end
-
-local function matches(sub, message, body)
-	for _, k in ipairs(MATCH_KEYS) do
-		if sub.match[k] and sub.match[k] ~= message[k] then return false end
-	end
-	for k, v in ipairs(sub.match.args or {}) do
-		if body[k] ~= v then return false end
-	end
-	return true
-end
-
-function Conn:dispatch(msg)
-	local r = reader(self.opts.memory, msg)
-	local kind = msg:byte(2)
-	r.pos = 12
+	--: is(sig, String)
+	--: is(args, List(value.Value))
+	--: is(on_reply, Optional(Function({ Reply }, {})))
+	self.serial = self.serial + 1
+	local memory = self.opts.memory
+	local body = writer(memory, 0)
+	body:values(sig, args)
 	local fields = {}
-	for _, f in ipairs(r.value("a(yv)")) do fields[f[1]] = f[2][2] end
-	r.align(8)
-	local sig = fields[FIELD.signature] or ""
-	local body = {}
-	local ok = pcall(function()
-		for k, t in ipairs(types(sig)) do body[k] = r.value(t) end
-	end)
-	if not ok then return end
-	if kind == METHOD_RETURN or kind == ERROR then
-		local fn = self.waiting[fields[FIELD.reply_serial]]
-		if fn then
-			self.waiting[fields[FIELD.reply_serial]] = nil
-			fn({ ok = kind == METHOD_RETURN, body = body, error = fields[FIELD.error_name] })
+	--: is(fields, List(value.Value))
+	local function field(code, t, text)
+		fields[#fields + 1] = value.items({ value.number(code), value.variant(t, value.text(text)) })
+	end
+	field(PATH, "o", path)
+	field(INTERFACE, "s", iface)
+	field(MEMBER, "s", member)
+	field(DESTINATION, "s", dest)
+	if sig ~= "" then field(SIGNATURE, "g", sig) end
+	local head = writer(memory, 0)
+	head:integer(LITTLE_ENDIAN, 1)
+	head:integer(METHOD_CALL, 1)
+	head:integer(on_reply and 0 or NO_REPLY_EXPECTED, 1)
+	head:integer(1, 1) -- the version of the protocol
+	head:integer(body.n, 4)
+	head:integer(self.serial, 4)
+	head:value("a(yv)", value.items(fields))
+	head:align(8)
+	self.waiting[self.serial] = on_reply
+	local ok, err = self.socket.send(head:string() .. body:string())
+	if not ok then self.dead = err end
+end
+
+-- Has the bus route the signals that match here (method "AddMatch") or not
+-- any more ("RemoveMatch").
+function Conn:route(method, match)
+	--: is(match, Match)
+	local rule = { "type='signal'" }
+	local function add(key, wanted)
+		--: is(wanted, Optional(String))
+		if wanted then rule[#rule + 1] = key .. "='" .. wanted .. "'" end
+	end
+	add("sender", match.sender)
+	add("path", match.path)
+	add("interface", match.interface)
+	add("member", match.member)
+	for k, v in ipairs(match.args or {}) do add("arg" .. (k - 1), v) end
+	self:call(BUS, BUS_PATH, BUS, method, "s", { value.text(table.concat(rule, ",")) })
+end
+
+-- fn(body) for every signal that matches: match is { sender, path,
+-- interface, member, args }, each optional. Returns a function that ends it.
+function Conn:subscribe(match, fn)
+	--: is(match, Match)
+	--: is(fn, Listener)
+	local sub = { match = match, fn = fn }
+	--: is(sub, Subscription)
+	self:route("AddMatch", match)
+	self.subscriptions[#self.subscriptions + 1] = sub
+	return function()
+		for i, s in ipairs(self.subscriptions) do
+			if s == sub then
+				table.remove(self.subscriptions, i)
+				self:route("RemoveMatch", match)
+				return
+			end
 		end
+	end
+end
+
+local function matches(match, message)
+	--: is(match, Match)
+	--: is(message, Message)
+	local function agrees(wanted, got)
+		--: is(wanted, Optional(String))
+		--: is(got, Optional(String))
+		return wanted == nil or wanted == got
+	end
+	for k, v in ipairs(match.args or {}) do
+		if value.as_text(message.body[k]) ~= v then return false end
+	end
+	return agrees(match.sender, message.sender) and agrees(match.path, message.path)
+		and agrees(match.interface, message.interface) and agrees(match.member, message.member)
+end
+
+function Conn:dispatch(bytes)
+	--: is(bytes, String)
+	local message = attempt(function() return read_message(self.opts.memory, bytes) end)
+	-- One that can't be read is passed over: the next starts where it ends.
+	if not message then return end
+	local kind, serial = message.kind, message.serial
+	if serial and (kind == METHOD_RETURN or kind == ERROR) then
+		local fn = self.waiting[serial]
+		self.waiting[serial] = nil
+		local reply = { ok = kind == METHOD_RETURN, body = message.body, error = message.error }
+		--: is(reply, Reply)
+		if fn then fn(reply) end
 	elseif kind == SIGNAL then
-		local message = { sender = fields[FIELD.sender], path = fields[FIELD.path], interface = fields[FIELD.interface],
-			member = fields[FIELD.member] }
-		for _, sub in ipairs({ unpack(self.signals) }) do
-			if matches(sub, message, body) then sub.fn(body, message) end
+		for _, sub in ipairs({ unpack(self.subscriptions) }) do
+			if matches(sub.match, message) then sub.fn(message.body) end
 		end
 	end
 end
@@ -347,43 +470,45 @@ end
 -- Reads what arrives within timeout_ms and dispatches complete messages.
 function Conn:pump(timeout_ms)
 	if self.dead then return false end
-	local data, err = self.socket.recv(65536, timeout_ms)
-	if not data then
-		self.dead = err
+	local got, why = self.socket.recv(65536, timeout_ms)
+	if not got then
+		self.dead = why
 		return false
 	end
-	self.input = self.input .. data
+	self.input = self.input .. got.data
 	while #self.input >= 16 do
-		local r = reader(self.opts.memory, self.input)
-		if self.input:byte(1) ~= 108 then
+		local r = reader(self.opts.memory, self.input, 0)
+		if r:integer(1) ~= LITTLE_ENDIAN then
 			self.dead = "big-endian D-Bus messages are not supported"
 			return false
 		end
 		r.pos = 4
-		local body_len = r.value("u")
+		local body = r:integer(4)
 		r.pos = 12
-		local fields_len = r.value("u")
-		local total = 16 + fields_len + (8 - (16 + fields_len) % 8) % 8 + body_len
+		local fields = r:integer(4)
+		local total = 16 + fields + (8 - fields % 8) % 8 + body
 		if #self.input < total then break end
-		local msg = self.input:sub(1, total)
+		local message = self.input:sub(1, total)
 		self.input = self.input:sub(total + 1)
-		self:dispatch(msg)
+		self:dispatch(message)
 	end
-	return data ~= ""
+	return got.data ~= ""
 end
 
 function Conn:pump_until(done, timeout_ms)
+	--: is(done, Function({}, { Boolean }))
 	local start = self.opts.now_ms()
 	while not done() and not self.dead do
 		local left = timeout_ms - (self.opts.now_ms() - start)
 		if left <= 0 then break end
-		self:pump(math.max(1, math.floor(math.min(left, 50))))
+		self:pump(math.max(1, floor(math.min(left, 50))))
 	end
 end
 
 -- Calls handler() whenever something arrives while a socket of the program
 -- waits; nil stops it.
 function Conn:watch(handler)
+	--: is(handler, Optional(Function({}, {})))
 	self.opts.watch(self.socket.fd, handler)
 end
 
@@ -393,5 +518,6 @@ function Conn:close()
 end
 
 return function(opts)
+	--: is(opts, Options)
 	return { connect = function(address, timeout_ms) return connect(opts, address, timeout_ms) end }
 end

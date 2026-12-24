@@ -14,24 +14,24 @@ function T.descriptors_received_are_close_on_exec()
 	local memory = assert(descriptors.shared_memory("test", 4096))
 	memory.px[0] = 42
 	assert(a.send("x", { memory.fd }))
-	local data, fds = b.recv(16, 1000)
-	eq(data, "x") eq(#fds, 1)
-	eq(support.is_close_on_exec(fds[1]), true)
-	eq(descriptors.take_mapped(fds[1], 4), "\42\0\0\0")
+	local got = b.recv(16, 1000)
+	eq(got.data, "x") eq(#got.fds, 1)
+	eq(support.is_close_on_exec(got.fds[1]), true)
+	eq(descriptors.take_mapped(got.fds[1], 4), "\42\0\0\0")
 	memory.free() a.close() b.close()
 end
 
 function T.a_wait_ends_when_something_else_was_served()
 	local a, b = pair()
 	local c, d = pair()
-	local got
-	sockets.watch(d.fd, function() got = d.recv(16, 0) end)
+	local heard
+	sockets.watch(d.fd, function() heard = d.recv(16, 0).data end)
 	c.send("hello")
-	local data, fds, served = b.recv(16, -1)
-	eq(data, "") eq(#fds, 0) eq(served, true) eq(got, "hello")
+	local got = b.recv(16, -1)
+	eq(got.data, "") eq(#got.fds, 0) eq(got.served, true) eq(heard, "hello")
 	sockets.watch(d.fd, nil)
-	data, fds, served = b.recv(16, 0)
-	eq(data, "") eq(served, false)
+	got = b.recv(16, 0)
+	eq(got.data, "") eq(got.served, false)
 	a.close()
 	local ended, why = b.recv(16, -1)
 	eq(ended, nil) eq(why, "closed")
@@ -40,18 +40,18 @@ end
 
 function T.text_through_a_pipe()
 	local text = ("text "):rep(100000)
-	local r, w = descriptors.pipe()
+	local pipe = descriptors.pipe()
 	local sent, got
-	descriptors.write_all(w, text, function(ok) sent = ok end)
-	descriptors.read_all(r, function(data) got = data end)
+	descriptors.write_all(pipe.write, text, function(ok) sent = ok end)
+	descriptors.read_all(pipe.read, function(data) got = data end)
 	local a, b = pair()
 	while not (sent and got) do b.recv(16, 1000) end
 	eq(#got, #text)
 	-- A reader that goes away ends the write.
-	r, w = descriptors.pipe()
+	pipe = descriptors.pipe()
 	sent = nil
-	descriptors.close(r)
-	descriptors.write_all(w, text, function(ok) sent = ok end)
+	descriptors.close(pipe.read)
+	descriptors.write_all(pipe.write, text, function(ok) sent = ok end)
 	while sent == nil do b.recv(16, 1000) end
 	eq(sent, false)
 	a.close() b.close()

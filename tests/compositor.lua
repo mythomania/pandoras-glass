@@ -95,6 +95,9 @@ end
 function Compositor:destroy(id)
 	self.objects[id] = nil
 	self.freed[id] = true
+	for i = #self.held, 1, -1 do
+		if self.held[i] == id then table.remove(self.held, i) end
+	end
 	self:event(1, 1, u32(id)) -- delete_id
 end
 
@@ -151,8 +154,7 @@ end
 
 function Compositor:release()
 	while #self.held > 1 do
-		local id = table.remove(self.held, 1)
-		if self.objects[id] then self:event(id, 0) end
+		self:event(table.remove(self.held, 1), 0)
 	end
 end
 
@@ -196,8 +198,7 @@ local function socket(self)
 				end
 			end
 			local e = table.remove(self.out, 1)
-			if not e then return "", {}, served end
-			return e[1], e[2], served
+			return { data = e and e[1] or "", fds = e and e[2] or {}, served = served }
 		end,
 		close = function() self.closed = true end,
 	}

@@ -31,10 +31,7 @@ local function itemize(list, text, lang)
 	local n = #cps
 	local scripts = {}
 	for _, r in ipairs(script.runs(cps, 1, n)) do
-		for k = r.first, r.last do
-			local s = r.script
-			scripts[k] = (s ~= "Zyyy" and s ~= "Zinh" and s ~= "Zzzz") and s or nil
-		end
+		for k = r.first, r.last do scripts[k] = r.script end
 	end
 	return list:itemize(cps, scripts, segment.grapheme_breaks(cps), lang)
 end

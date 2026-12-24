@@ -13,8 +13,8 @@
 --   under canonical equivalence) of script Common takes the script of the
 --   run its opening bracket was in, so "(" and ")" around text of another
 --   script stay with the text outside. A run whose code points are all of
---   unreal scripts has script "Zyyy". This is the algorithm of ICU's
---   UScriptRun and Pango's pango-script.c.
+--   unreal scripts has none. This is the algorithm of ICU's UScriptRun and
+--   Pango's pango-script.c.
 --
 -- Only the Script property is used, not Script_Extensions: as in ICU and
 -- Pango, a Common or Inherited character takes the script of its
@@ -108,7 +108,7 @@ function M.runs(cps, first, last)
 			start_sp = math.min(start_sp, sp)
 		end
 	end
-	if first <= last then runs[#runs + 1] = { first = run_first, last = last, script = tags[cur] } end
+	if first <= last then runs[#runs + 1] = { first = run_first, last = last, script = real(cur) and tags[cur] or nil } end
 	return runs
 end
 

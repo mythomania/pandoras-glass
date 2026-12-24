@@ -87,7 +87,7 @@
 --     its end; insert commit (text) in place of the selection; show preedit =
 --     { text, cursor_begin, cursor_end (byte offsets in text, nil: no caret),
 --     segments ({ start, finish, style ("underline", "highlight": the part
---     being converted) }) }, or no preedit when it is absent or false
+--     being converted) }) }, or no preedit when it is absent
 local buffers = require("window.buffers")
 local connection = require("window.connection")
 local cursor = require("window.cursor")
@@ -103,8 +103,12 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: Memory = { fd = Number, px = buffers.Pixels, size = Number, free = Function({}, {}) }
 --: extends(Memory, buffers.Memory)
 --: extends(Memory, cursor.Memory)
---: Descriptors = { shared_memory = Function({ String, Number }, { Optional(Memory), Optional(String) }), take_mapped = Function({ Number, Number }, { Optional(String) }), close = Function({ Number }, {}), pipe = Function({}, { Optional(Number), OneOf(Number, String) }), read_all = Function({ Number, Function({ Optional(String) }, {}) }, {}), write_all = Function({ Number, String }, {}) }
+--: Descriptors = { shared_memory = Function({ String, Number }, { Optional(Memory), Optional(String) }), take_mapped = Function({ Number, Number }, { Optional(String) }), close = Function({ Number }, {}), pipe = Function({}, { Optional(selections.Pipe), Optional(String) }), read_all = Function({ Number, Function({ Optional(String) }, {}) }, {}), write_all = Function({ Number, String }, {}) }
 --: extends(Descriptors, selections.Pipes)
+--: extends(connection.Connection, buffers.Connection)
+--: extends(connection.Connection, cursor.Connection)
+--: extends(connection.Connection, selections.Connection)
+--: extends(connection.Connection, text_input.Connection)
 
 --: KeyEvent = { key = Optional(String), text = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }
 --: Keyboard = { set_state = Method({ Number, Number, Number, Number }, {}), press = Method({ Number }, { Optional(KeyEvent) }), keysym_event = Method({ Number, Number }, { Optional(KeyEvent) }), repeats = Method({ Number }, { Boolean }), keysym = Method({ Number }, { Number }), mods_mask = Method({}, { Number }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }) }
@@ -138,7 +142,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 -- What poll has to return and to run. starved: whether ready() was false for
 -- want of a buffer.
 --: Queue = { events = List(Event), callbacks = List(Function({}, {})), starved = Boolean }
---: Output = { global = connection.Global, id = Number, version = Number, scale = Number }
+--: Output = { global = wire.Global, id = Number, version = Number, scale = Number }
 --: Seat = { id = Number, version = Number, selections = selections.Selections, text_input = Optional(text_input.TextInput) }
 -- A state of the keyboard, as wl_keyboard.modifiers gives it.
 --: Modifiers = { depressed = Number, latched = Number, locked = Number, group = Number }
@@ -184,6 +188,7 @@ end
 -- before the next object's id is taken, see Connection:new_id; so what
 -- handles their events is set when all are there.
 local function setup(conn, system, opts)
+	--: is(conn, connection.Connection)
 	--: is(system, System)
 	--: is(opts, Options)
 	local function required(interface)
@@ -307,10 +312,10 @@ function M.open(system, opts)
 		conn:close()
 		return nil, conn.dead
 	end
-	local ok, self = pcall(setup, conn, system, opts)
-	if ok and not conn.dead then return self end
+	local self, why = attempt(function() return setup(conn, system, opts) end)
+	if self and not conn.dead then return self end
 	conn:close()
-	return nil, conn.dead or tostring(self)
+	return nil, conn.dead or why
 end
 
 -- Size and scale --------------------------------------------------------------
@@ -346,7 +351,7 @@ function Window:configure(m)
 end
 
 function Window:add_output(global)
-	--: is(global, connection.Global)
+	--: is(global, wire.Global)
 	local id, version = self.conn:bind(global, 3)
 	local output = { global = global, id = id, version = version, scale = 1 }
 	--: is(output, Output)
@@ -613,9 +618,12 @@ function Window:route_key(code, time, pressed, is_repeat)
 		if mods ~= now and now then set_modifiers(kb, now) end
 		if e then self:push_key(e, is_repeat) end
 	end
-	if self.im then
-		self.im:key({ keysym = kb:keysym(code), keycode = code, state = kb:mods_mask(), release = not pressed,
-			time = time, ["repeat"] = is_repeat }, deliver)
+	local im = self.im
+	if im then
+		local key = { keysym = kb:keysym(code), keycode = code, state = kb:mods_mask(), release = not pressed,
+			time = time, ["repeat"] = is_repeat }
+		--: is(key, ForwardedKey)
+		im:key(key, deliver)
 	else
 		deliver()
 	end
