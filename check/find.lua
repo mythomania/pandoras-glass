@@ -2,18 +2,31 @@
 -- what it says; which paths there are and what a name leads to is as in translate.lua. What can be missing isn't
 -- found here but by the translation, which marks it in the `slots` of parameters and results.
 --
--- find_names(tools) -> find, raise. tools:
+-- find_names(tools) -> find, raise, why. tools:
 --   files: all files, prepared by translate.lua. mains: the paths of those that are run
 --   parents: { [Named] = { [Named] = true } }, by `extends`. classes: { [Named] = table of locals.lua }
 --   converts(a, b): whether a type goes where the other is wanted. unknown: the type for what has none after an error
---   file(): the file that is translated. report(file, node, message)
+--   file(): the file that is translated. report(file, node, message, more?): see translate.lua
 -- find(role, node, file, key): see unwritten.lua
--- raise(slot, only_ask): says that `nil` may be where this slot is, a parameter or result of a function type. Returns
---   whether that is possible, which it isn't if the type is written or belongs to another file, and whether it is new
+-- raise(slot, only_ask, reason): says that `nil` may be where this slot is, a parameter or result of a function type, and
+--   why. Returns whether that is possible, which it isn't if the type is written or belongs to another file, and whether
+--   it is new
+-- why: what decided about something, for messages, as { file, from, to, text }, or nothing.
+--   param(func, index, wanted, found), result(the same): the type of a parameter or a result of a function that isn't
+--     written. Where only a part of `wanted` isn't as in `found`, about that
+--   field(class, key, wanted, found), kept(declaration, wanted, found): of a field, and of a captured local
+--   literal(node, named): of a Table that is made as this record
+--   callee(node, file): a function that a local is, by which it was decided how many arguments it takes, and its node
+--   value(node, file, found): of an expression that is a local
+--   part(node, file, part, wanted, found): of the "key" or the "value" of the Map that an expression is
+--   parameters(func, self): what says how many parameters a function has to have, if not itself, its
+--     node, and whether it is another function. self: 1 if the first isn't counted, or 0
+--   missing(slot): the `reason` that raise got
 local core = require("core")
 local library = require("library")
 local locals = require("locals")
 local solve = require("solve")
+local wording = require("wording")
 
 local strip, constant_key = locals.strip, locals.constant_key
 
@@ -29,10 +42,7 @@ local function is_call(node)
 	return node.type == "Call" or node.type == "MethodCall"
 end
 
--- "'a', 'b' and 'c'"
-local function in_words(list, word)
-	return #list < 2 and list[1] or table.concat(list, ", ", 1, #list - 1) .. " " .. word .. " " .. list[#list]
-end
+local a_key = wording.a_key
 
 return function(tools)
 	local parents, classes = tools.parents, tools.classes
@@ -41,6 +51,8 @@ return function(tools)
 	local walked
 	-- What was found for nodes: functions, tables and values are unknowns of solve.lua.
 	local functions, tables, joined, kept, mentions = {}, {}, {}, {}, {}
+	local values_of = {}  -- [declaration]: the unknown that a local gets first
+	local part_of = {}    -- [node]: the call or the operator that it is an operand of
 	local states = {}  -- [definition or entry]: { one?, bound?, type_params?, in_group?, thing? }
 	local fields = {}  -- [class]: { [key] = unknown }
 	local parts = {}   -- [Named]: { [key] = unknown }
@@ -55,8 +67,11 @@ return function(tools)
 	function context.file()
 		return walked or tools.file()
 	end
-	function context.report(node, message)
-		tools.report(context.file(), node or context.file().chunk, message)
+	function context.report(node, message, more)
+		tools.report(context.file(), node or context.file().chunk, message, more)
+	end
+	function context.code(node)
+		return wording.code(node, context.file().source)
 	end
 	function context.can_be_literal(name)
 		if classes[name] then
@@ -149,73 +164,277 @@ return function(tools)
 		return found
 	end
 
-	local function show_all(names, word)
-		local texts = {}
-		for index, name in ipairs(names) do
-			texts[index] = core.show(name)
-		end
-		table.sort(texts)
-		if #texts > 4 then
-			texts = { texts[1], texts[2], texts[3], #texts - 3 .. " more" }
-		end
-		return in_words(texts, word)
+	local EXPRESSIONS = {}
+	for name in ("Id Name Index Call MethodCall Binary Unary Ternary Chain Paren Function"):gmatch("%a+") do
+		EXPRESSIONS[name] = true
 	end
 
-	-- No type for a record. fitting: those that fit, if they are several
+	-- Types with their articles, in alphabetical order.
+	local function show_all(names, word)
+		local sorted, texts = { unpack(names) }, {}
+		table.sort(sorted, function(a, b)
+			return wording.show(a) < wording.show(b)
+		end)
+		for index, name in ipairs(sorted) do
+			texts[index] = name.kind == "OneOf" and #sorted > 1 and wording.a(wording.show(name)) or wording.type(name)
+		end
+		return wording.list(texts, word, 4)
+	end
+
+	-- What is reported where code comes from that is gone through twice.
 	local walked_too_large = {}  -- [node]: whether it was reported there
+
+	local used_as_class = {}  -- [index]: an unknown that `setmetatable` gets as a class, and that is none
 
 	local function where(one)
 		return one.place or one.near or context.file().chunk
 	end
 
-	function context.undecided(one, fitting, facts)
-		local what = one.label and "'" .. one.label .. "'" or one.literals and "this table" or "this"
-		local how = one.class and "extends(" .. one.class .. ", ...) with a type that has that field"
-			or one.label and not one.label:find(".", 1, true) and "is(" .. one.label .. ", ...)"
-			or "is(x, ...) for the local that it goes to"
-		local keys, has_number = {}, false
-		local function add(key)
-			keys[#keys + 1] = "'" .. tostring(key) .. "'"
-			has_number = has_number or type(key) == "number"
+	-- What an unknown is called in the program.
+	local function name_of(one)
+		if one.label then
+			return "'" .. one.label .. "'"
 		end
+		local place = one.place
+		if one.literals then
+			return "this table"
+		elseif one.key_of or one.value_of then
+			return (one.key_of and "a key of " or "a value in ") .. context.code(one.key_of or one.value_of)
+		end
+		return place and EXPRESSIONS[place.type] and context.code(place) or "this"
+	end
+
+	-- The place of a node that the solver kept. Of a call of a method, only what is before the arguments.
+	local function place_at(node, text)
+		local file = solver.file_of[node] or context.file()
+		return { file = file.path, from = node.from, to = node.type == "MethodCall" and node.method.to or node.to,
+			text = text }
+	end
+
+	-- As much of a type as is known while it is looked for, to be written in an annotation.
+	local function sketch(one, depth)
+		one = solver.root(one)
+		local shape = solver.shape(one)
+		local kind = shape.kind
+		if one.name and one.name ~= tools.unknown then
+			return wording.show(one.name)
+		elseif kind == "Number" or kind == "String" or kind == "Boolean" then
+			return kind
+		elseif kind == "Map" and depth < 3 then
+			local value = sketch(shape.value, depth + 1)
+			return solver.shape(shape.key).kind == "Number" and "List(" .. value .. ")"
+				or "Map(" .. sketch(shape.key, depth + 1) .. ", " .. value .. ")"
+		elseif kind == "Function" and depth < 3 then
+			local lists = {}
+			for index, list in ipairs({ shape.params, shape.results }) do
+				local texts = {}
+				for place, inner in ipairs(list) do
+					texts[place] = sketch(inner, depth + 1)
+				end
+				lists[index] = #texts == 0 and "{}" or "{ " .. table.concat(texts, ", ") .. " }"
+			end
+			return "Function(" .. lists[1] .. ", " .. lists[2] .. ")"
+		end
+		return "..."
+	end
+
+	-- The declaration that a record would need. parts: { [key] = unknown or false }
+	local function sketch_record(keys, parts)
+		local fields = {}
+		for index, key in ipairs(keys) do
+			local found = parts[key] and sketch(parts[key], 1) or "..."
+			fields[index] = key == index and found
+				or (type(key) == "string" and key:find("^[%a_][%w_]*$") and key or type(key) == "string"
+				and ("[%q]"):format(key) or "[" .. tostring(key) .. "]") .. " = " .. found
+			if index == 6 and #keys > 6 then
+				fields[index + 1] = "..."
+				break
+			end
+		end
+		return "--: Name = { " .. table.concat(fields, ", ") .. " }"
+	end
+
+	-- The declared type that most likely was meant: it has at least half of all the keys there are together, and one is
+	-- missing or too much. Returns it, that key, and whether the type lacks it
+	local function nearest(keys, is_literal)
+		local best, best_share, best_key, is_lacking = nil, 0.5, nil, nil
+		for _, name in ipairs(context.in_scope()) do
+			local shared, wrong, wrong_key, lacks = 0, 0, nil, nil
+			local has = {}
+			for _, key in ipairs(keys) do
+				has[key] = true
+				if name.kind == "Named" and name.parts[key] then
+					shared = shared + 1
+				else
+					wrong, wrong_key, lacks = wrong + 1, key, true
+				end
+			end
+			for _, key in ipairs(is_literal and name.kind == "Named" and context.can_be_literal(name) and name.keys or {}) do
+				local part = name.parts[key]
+				if not has[key] and (part.how ~= "field" or part.type.kind ~= "Optional") then
+					wrong, wrong_key, lacks = wrong + 1, wrong_key or key, lacks or false
+				end
+			end
+			local share = shared / (shared + wrong)
+			if wrong == 1 and shared > 0 and share >= best_share and (share > best_share or not best) then
+				best, best_share, best_key, is_lacking = name, share, wrong_key, lacks
+			end
+		end
+		return best, best_key, is_lacking
+	end
+
+	-- What is known of the parts of a record: all keys in order, { [key] = unknown or false }, { [key] = node }
+	local function known_parts(one, facts)
+		local keys, record_parts, nodes = {}, {}, {}
+		local function add(key, part, node)
+			if record_parts[key] == nil then
+				keys[#keys + 1], record_parts[key] = key, false
+			end
+			record_parts[key], nodes[key] = record_parts[key] or part or false, nodes[key] or node
+		end
+		local uses = solver.all_uses(one)
 		for key in pairs(facts.uses) do
-			add(key)
+			add(key, nil, uses[key])
 		end
 		for _, items in ipairs(one.literals or {}) do
 			for _, item in ipairs(items) do
-				add(item.key)
+				add(item.key, item.value, item.node)
 			end
 		end
-		table.sort(keys)
-		local distinct = {}
+		for _, op in ipairs(one.ops) do
+			local part = op.key ~= nil and (op.gives and op.gives[1] or op.takes and op.takes[1])
+			if part and record_parts[op.key] ~= nil then
+				add(op.key, part)
+			end
+		end
+		table.sort(keys, function(a, b)
+			if type(a) ~= type(b) then
+				return type(a) == "number"
+			end
+			return a < b
+		end)
+		return keys, record_parts, nodes
+	end
+
+	-- Whether these are the keys of a list, or some of them if it isn't a literal.
+	local function is_list(keys, literals)
 		for index, key in ipairs(keys) do
-			if key ~= keys[index - 1] then
-				distinct[#distinct + 1] = key
+			if type(key) ~= "number" or literals and key ~= index then
+				return false
 			end
 		end
-		keys = distinct
-		if #keys > 6 then
-			keys = { keys[1], keys[2], keys[3], keys[4], keys[5], #keys - 5 .. " more" }
+		return #keys > 0
+	end
+
+	-- No type for a record. fitting: those that fit, if they are several
+	function context.undecided(one, fitting, facts)
+		local what, node = name_of(one), where(one)
+		local how = one.label and not one.in_table and not one.label:find(".", 1, true) and "is(" .. one.label .. ", "
+		local keys, record_parts, nodes = known_parts(one, facts)
+		local quoted = {}
+		for index, key in ipairs(keys) do
+
+			quoted[index] = #keys > 1 and type(key) == "string" and "'" .. key .. "'" or a_key(key)
 		end
-		local message
+		for _, other in ipairs(used_as_class) do
+			if solver.root(other) == solver.root(one) and #fitting == 0 then
+				local message = wording.no_class(what)
+				context.report(node, message, { cause = message })
+				return
+			end
+		end
+		local all_keys = wording.list(quoted, "and", 6)
 		if #fitting > 1 then
-			message = what .. " could be " .. show_all(fitting, "or") .. ": write which, --: " .. how
+			local first = nodes[keys[1]]
+			context.report(node, what .. " could be " .. show_all(fitting, "or"), {
+				text = how and "write which, as in --: " .. how .. wording.show(fitting[1]) .. ")"
+					or one.value_of and "write the type of " .. context.code(one.value_of) or "write which",
+				places = { first and not one.literals and place_at(first, "each of them has " .. all_keys) or nil },
+			})
+			return
 		elseif #facts.comes_from + #facts.goes_to > 0 then
-			message = "no type fits " .. what .. ": " .. (#facts.comes_from > 0 and "it is " .. show_all(facts.comes_from, "or")
-				or "") .. (#facts.comes_from > 0 and #facts.goes_to > 0 and " and " or "")
-				.. (#facts.goes_to > 0 and "it is used as " .. show_all(facts.goes_to, "and") or "")
-				.. (#keys > 0 and (one.literals and ", with the keys " or ", with ") .. in_words(keys, "and") or "")
-		elseif #keys == 0 then
-			message = "nothing says what " .. what .. " is" .. (one.literals and ": if it is a list or a map, write --: is(x, List(T))"
-				or ": write --: " .. how)
-		else
-			message = what .. " has " .. in_words(keys, "and") .. ", and no type here has " .. (#keys > 1 and "all that" or "that")
-				.. ": declare one, --: Name = { ... }, and write --: " .. how
-			if has_number then
-				message = message .. ". If it is a list, write List(T) for the type"
+			local come, go = facts.comes_from, facts.goes_to
+			local message
+			if #come > 0 and #go > 0 then
+				message = what .. " is " .. show_all(come, "or") .. ", but is used as " .. show_all(go, "and as")
+			elseif #come > 1 then
+				message = what .. " is " .. show_all(come, "or") .. ", and no type is for all of them"
+			elseif #go > 1 then
+				message = what .. " is used as " .. show_all(go, "and as") .. ", and no type is for both"
+			else
+				local name = come[1] or go[1]
+				message = what .. " has " .. all_keys .. ", which doesn't fit " .. wording.type(name)
 			end
+			local places = {}
+			for _, side in ipairs({ "ins", "outs" }) do
+				local at = side == "ins" and one.in_at or one.out_at
+				for index, other in ipairs(one[side]) do
+					local name = solver.root(other).name
+					if name and name ~= tools.unknown and at[index] and #places < 4 then
+						places[#places + 1] = place_at(at[index], wording.type(name))
+					end
+				end
+			end
+			context.report(node, message, { places = places })
+			return
+		elseif #keys == 0 then
+			if one.literals then
+				context.report(node, what == "this table" and "nothing says what this empty table is for"
+					or "nothing says what " .. what .. ", an empty table, is for", {
+					text = one.in_table and "nothing that has a type is put into it" or "if it is a list, " .. (how
+						and "write --: " .. how or "put it in a local: --: is(x, ") .. "List(...))" })
+			else
+				context.report(node, "nothing says what " .. what .. " is", {
+					text = how and "write it: --: " .. how .. "...)" or nil })
+			end
+			return
 		end
-		context.report(where(one), message)
+		local is_string = not one.literals
+		for _, key in ipairs(keys) do
+			is_string = is_string and facts.uses[key] == "method" and (core.library["string." .. key] or key == "gsub"
+				or key == "gmatch")
+		end
+		if is_string then
+			context.report(node, "nothing says whether " .. what .. " is a String", {
+				text = how and "if it is, write --: " .. how .. "String)" or nil })
+			return
+		end
+		local name, key, is_lacking = nearest(keys, one.literals ~= nil)
+		if name then
+			local at = is_lacking and nodes[key] and (solver.file_of[nodes[key]] or walked) == walked and nodes[key] or node
+			local shown = wording.type(name)
+			context.report(at, is_lacking and (one.literals and what .. " has " .. a_key(key) .. ", which " .. shown .. " doesn't have"
+				or what .. " seems to be " .. shown .. ", which has no '" .. tostring(key) .. "'")
+				or what .. " has no '" .. tostring(key) .. "', so it is no " .. wording.show(name), {
+				places = { name.at and { file = name.at.file, from = name.at.from, to = name.at.to } or nil },
+			})
+		elseif is_list(keys, one.literals) then
+			local kinds, seen = {}, {}
+			for _, list_key in ipairs(keys) do
+				local text = record_parts[list_key] and sketch(record_parts[list_key], 1) or "..."
+				if not seen[text] then
+					seen[text] = true
+					kinds[#kinds + 1] = text
+				end
+			end
+			if #kinds == 1 or #kinds == 2 and seen["..."] then
+				local kind = kinds[1] == "..." and kinds[2] or kinds[1]
+				context.report(node, "nothing says whether " .. what .. " is a list", {
+					text = "if it is, " .. (how and "write --: " .. how or "put it in a local: --: is(x, ") .. "List(" .. kind
+						.. "))", cause = one.in_table and "list in " .. one.in_table or nil })
+			else
+				for index, text in ipairs(kinds) do
+					kinds[index] = text == "..." and "something else" or text:find("^Function%(") and "a function" or wording.a(text)
+				end
+				context.report(node, what .. " has " .. wording.list(kinds, "and", 4) .. ", so it is no list, and no record like it "
+					.. "is declared", { text = "declare one: " .. sketch_record(keys, record_parts),
+					cause = sketch_record(keys, record_parts) })
+			end
+		else
+			context.report(node, what .. " has " .. all_keys .. ", but no type with " .. (#keys == 1 and "that" or "these")
+				.. " is declared", { text = "declare one: " .. sketch_record(keys, record_parts),
+				cause = "no type with " .. table.concat(quoted, " ") })
+		end
 	end
 
 	function context.too_large(one)
@@ -230,10 +449,138 @@ return function(tools)
 	local STRING, NUMBER, BOOLEAN = solver.string(), solver.number(), solver.boolean()
 	STRING.is_constant, NUMBER.is_constant, BOOLEAN.is_constant = true, true, true
 
-	local function kind_of(one)
-		local kind = solver.shape(one).kind
-		return (not kind or kind == "Record") and "table" or kind == "Function" and "function"
-			or kind == "Parameter" and "value of any type" or kind
+	-----------------------------------------------------------------------------------------------------------------
+	-- Reasons
+
+	-- What a node says about a type, for the mark at it. is_used: about what goes there, not what comes from there
+	local function reason_at(node, shown, is_used)
+		local function code(inner)
+			return wording.code(inner, solver.file_of[node].source)
+		end
+		local whole = part_of[node]
+		local text = shown .. (is_used and " is wanted here" or " here")
+		if whole and is_used then
+			local name = whole.type == "Call" and code(whole.callee)
+				or whole.type == "MethodCall" and "'" .. whole.method.value .. "'" or "'" .. (whole.op or "for") .. "'"
+			text = name .. " takes " .. shown
+		elseif whole and is_call(whole) then
+			text = shown .. " is passed here"
+		elseif not is_used and node.type == "Return" then
+			text = shown .. " is returned here"
+		elseif not is_used and (node.type == "Assign" or node.type == "CompoundAssign") then
+			text = shown .. " is assigned here"
+		end
+		return place_at(node, text)
+	end
+
+	local function part_fits(name, key, how)
+		for _, case in ipairs(name.kind == "OneOf" and name.cases or { name }) do
+			local part, part_how = context.part(case, key)
+			if not part or (part_how == "method") ~= (how == "method") and part_how ~= "entry" then
+				return false
+			end
+		end
+		return true
+	end
+
+	-- Why an unknown has a name because of what is read of it: the first key that only this type has, or all of them.
+	local function reason_by_uses(one)
+		local uses, keys = solver.all_uses(one), {}
+		for key in pairs(uses) do
+			keys[#keys + 1] = key
+		end
+		table.sort(keys, function(a, b)
+			return uses[a].from < uses[b].from or uses[a].from == uses[b].from and tostring(a) < tostring(b)
+		end)
+		local chosen
+		for _, key in ipairs(keys) do
+			local is_only = true
+			for _, name in ipairs(scopes[solver.file_of[uses[key]]] or {}) do
+				is_only = is_only and (name == one.name or not part_fits(name, key))
+			end
+			chosen = chosen or is_only and key
+		end
+		local texts = {}
+		for index, key in ipairs(chosen and { chosen } or keys) do
+			texts[index] = a_key(key)
+		end
+		local node = uses[chosen or keys[1]]
+		return node and place_at(node, "only " .. wording.show(one.name) .. " has " .. wording.list(texts, "and", 4))
+	end
+
+	-- wanted, found: types of core.lua. The reason is about the first part of `wanted` that isn't as in `found`.
+	local function reason_for(one, wanted, found)
+		one = solver.root(one)
+		local shape = solver.shape(one)
+		while wanted.kind == "Optional" or found and found.kind == "Optional" do
+			wanted = wanted.kind == "Optional" and wanted.of or wanted
+			found = found and found.kind == "Optional" and found.of or found
+		end
+		if shape.kind == "Map" and wanted.kind == "Map" and found and found.kind == "Map" then
+			local part = core.same(wanted.key, found.key) and "value" or "key"
+			return reason_for(shape[part], wanted[part], found[part])
+		elseif one.name and one.name ~= tools.unknown then
+			if one.said_by == "uses" then
+				return reason_by_uses(one)
+			elseif one.said_by == "ins" or one.said_by == "outs" then
+				local node, name = solver.where_said(one, one.said_by)
+				return node and reason_at(node, wording.type(name), one.said_by == "outs")
+			end
+			return nil
+		elseif shape.why and not shape.is_exported and shape.kind ~= "Failed" then
+			return reason_at(shape.why, wanted.kind == "Function" and "a function" or wording.type(wanted), shape.is_used)
+		end
+		return nil
+	end
+
+	local why = { missing = solver.why_missing }
+
+	function why.param(func, index, wanted, found)
+		local shape = functions[func] and solver.shape(functions[func])
+		return shape and shape.kind == "Function" and shape.params[index]
+			and reason_for(shape.params[index], wanted, found)
+	end
+	function why.result(func, index, wanted, found)
+		local shape = functions[func] and solver.shape(functions[func])
+		return shape and shape.kind == "Function" and shape.results[index]
+			and reason_for(shape.results[index], wanted, found)
+	end
+	function why.field(class, key, wanted, found)
+		return fields[class] and fields[class][key] and reason_for(fields[class][key], wanted, found)
+	end
+	function why.kept(declaration, wanted, found)
+		local one = kept[declaration] and kept[declaration].ref
+		return one and reason_for(one, wanted, found)
+	end
+	function why.literal(node, named)
+		return tables[node] and reason_for(tables[node], named)
+	end
+	function why.parameters(func, self)
+		local shape = functions[func] and solver.shape(functions[func])
+		if not shape then
+			return nil
+		end
+		local count = solver.count_params(shape)
+		local other = shape.counted_by and #shape.counted_by.params + self == count and shape.counted_by
+		local node = other or shape.widest
+		return node and node ~= func and place_at(node, (other and "takes " or "") .. wording.counted(count - self,
+			is_call(node) and "argument" or "parameter")) or nil, node, other ~= nil and other ~= func
+	end
+	function why.callee(node, file)
+		local one = node.type == "Name" and values_of[file.declarations[node]]
+		local func = one and solver.shape(one).counted_by
+		return func and place_at(func, "takes " .. wording.counted(#func.params, "parameter")) or nil, func or nil
+	end
+	function why.value(node, file, found)
+		node = strip(node)
+		local one = node.type == "Name" and values_of[file.declarations[node]]
+		return one and reason_for(one, found) or nil
+	end
+	function why.part(node, file, part, wanted, found)
+		node = strip(node)
+		local one = tables[node] or node.type == "Name" and values_of[file.declarations[node]]
+		local shape = one and solver.shape(one)
+		return shape and shape.kind == "Map" and reason_for(shape[part], wanted, found)
 	end
 
 	-- What isn't written and gets things of two kinds has no type. Where something is written, or a parameter says by its
@@ -244,8 +591,15 @@ return function(tools)
 			or solver.shape(to).silent or solver.shape(from).silent then
 			return
 		end
-		context.report(solver.place or where(to), (to.label and "'" .. to.label .. "'" or "this") .. " would be a " .. kind_of(to)
-			.. " or a " .. kind_of(from) .. " here")
+		local function kind_of(one)
+			local kind = solver.shape(one).kind
+			return (not kind or kind == "Record" or kind == "Map") and "a table" or kind == "Function" and "a function"
+				or kind == "Parameter" and "a value of any type" or wording.a(kind)
+		end
+		local place, before = solver.place or where(to), solver.shape(to).why
+		context.report(place, (place.type == "Return" and "what is returned" or name_of(to)) .. " would be " .. kind_of(to)
+			.. " or " .. kind_of(from) .. " here", {
+			text = kind_of(from), places = { before and before ~= place and place_at(before, kind_of(to)) or nil } })
 		solver.give_up(to)
 	end
 
@@ -430,6 +784,7 @@ return function(tools)
 	end
 
 	local function bind(declaration, one, written)
+		values_of[declaration] = one
 		if written then
 			local wanted = solver.of(written)
 			flow(one, wanted)
@@ -567,9 +922,12 @@ return function(tools)
 	end
 
 	-- param_of(index) -> the unknown for a parameter, or nothing. targets(first): those from one on
-	local function arguments(nodes, before, param_of, targets)
+	-- whole?: the call
+	local function arguments(nodes, before, param_of, targets, whole)
+		local outer = solver.place
 		for index, node in ipairs(nodes) do
 			local place = before + index
+			solver.place, part_of[node] = node, whole
 			if index == #nodes and is_call(node) then
 				spread(node, function(number, one)
 					local param = param_of(place + number - 1)
@@ -586,6 +944,7 @@ return function(tools)
 				end
 			end
 		end
+		solver.place = outer
 	end
 
 	-- Calls a function with arguments. first?: an unknown before them. Returns the same as `call`
@@ -593,7 +952,7 @@ return function(tools)
 		local shape = solver.as_function(callee, node)
 		if not shape then
 			arguments(nodes, 0, function() end)
-			return silent, nil, want
+			return silent, nil, math.max(want, 1)
 		end
 		shape.want = math.max(shape.want or 0, want)
 		local function param_of(index)
@@ -604,10 +963,18 @@ return function(tools)
 		end
 		arguments(nodes, first and 1 or 0, param_of, function(from)
 			return { unpack(solver.root(shape).params, from) }
-		end)
+		end, node)
 		return function(index)
 			return solver.result(solver.root(shape), index)
 		end, shape
+	end
+
+	-- Names a table by the field that it is given to.
+	local function name_field(item, whole)
+		local one = tables[item.value] and solver.root(tables[item.value])
+		if one and not one.label then
+			one.label, one.in_table = tostring(constant_key(item.key)), walked.path .. " " .. whole.from
+		end
 	end
 
 	local special = {}
@@ -658,7 +1025,7 @@ return function(tools)
 		local constant = core.library[is_gsub and "string.gsub/String" or forms and forms[before + #nodes] or name]
 		if not constant or library.instead[name] then
 			arguments(nodes, 0, function() end)
-			return silent, nil, want
+			return silent, nil, math.max(want, 1)
 		end
 		local given, params = constant_of(constant, node), {}
 		local function param_of(index)
@@ -679,7 +1046,7 @@ return function(tools)
 				list[#list + 1] = param_of(index)
 			end
 			return list
-		end)
+		end, node)
 		if is_gsub and params[3] then
 			replacement(params[3])
 		end
@@ -721,11 +1088,25 @@ return function(tools)
 		local literal, class = nodes[1], nodes[2] and thing_of(nodes[2])
 		if #nodes ~= 2 or literal.type ~= "Table" or not class or class.kind ~= "table" or not class.class
 			or class.file ~= walked then
-			arguments(nodes, 0, function() end)
+			if literal and literal.type == "Table" and not tables[literal] then
+				tables[literal] = silent()
+				for _, item in ipairs(literal.items) do
+					value(item.value)
+				end
+			else
+				arguments(nodes, 0, function() end)
+			end
+			local declaration = nodes[2] and nodes[2].type == "Name" and walked.declarations[nodes[2]]
+			if now.env[declaration] and now.env[declaration].one then
+				used_as_class[#used_as_class + 1] = now.env[declaration].one
+			end
 			return silent, nil, 1
 		end
 		for _, item in ipairs(literal.items) do
 			local one, key = value(item.value), item.key and constant_key(item.key)
+			if key ~= nil then
+				name_field(item, literal)
+			end
 			local part = key and context.part(class.type, key)
 			if part then
 				flow(one, part)
@@ -780,7 +1161,7 @@ return function(tools)
 		local thing = thing_of(node.object)
 		if thing and thing.kind == "library" and library.tables[thing.name] then
 			arguments(node.args, 0, function() end)
-			return silent, nil, want
+			return silent, nil, math.max(want, 1)
 		elseif thing and thing.kind == "table" and not thing.class and not node.safe then
 			local entry = thing.entries[name]
 			if entry and entry.kind == "function" then
@@ -908,8 +1289,9 @@ return function(tools)
 
 	local COMPARISON = { ["<"] = true, ["<="] = true, [">"] = true, [">="] = true }
 
-	local function computed_entry(object, key)
-		local shape = solver.as_map(object)
+	-- node: that of the object
+	local function computed_entry(object, key, node)
+		local shape = solver.as_map(object, node)
 		if not shape then
 			return silent()
 		end
@@ -928,7 +1310,7 @@ return function(tools)
 		end
 		local object, key = value(node.object), constant_key(node.key)
 		if key == nil then
-			return computed_entry(object, value(node.key))
+			return computed_entry(object, value(node.key), node.object)
 		end
 		local one = new(node, node.key.type == "String" and node.object.type == "Name" and node.object.name .. "." .. key or nil)
 		solver.read(object, key, one)
@@ -942,7 +1324,7 @@ return function(tools)
 		for _, item in ipairs(node.items) do
 			computed = computed or item.key ~= nil and constant_key(item.key) == nil
 		end
-		local shape = computed and solver.as_map(one)
+		local shape = computed and solver.as_map(one, node)
 		local items, position = {}, 0
 		local function add(key, key_one, given, item)
 			if shape then
@@ -956,6 +1338,9 @@ return function(tools)
 			if item.key then
 				local key = constant_key(item.key)
 				add(key, key == nil and value(item.key) or type(key) == "number" and NUMBER or STRING, value(item.value), item)
+				if key ~= nil then
+					name_field(item, node)
+				end
 			elseif index == #node.items and is_call(item.value) then
 				local first = position
 				spread(item.value, function(number, given)
@@ -1003,7 +1388,9 @@ return function(tools)
 			solver.choose(right)
 			return STRING
 		end
+		solver.place, part_of[node.left] = node.left, node
 		flow(left, NUMBER)
+		solver.place, part_of[node.right] = node.right, node
 		flow(right, NUMBER)
 		return NUMBER
 	end
@@ -1062,6 +1449,7 @@ return function(tools)
 			if node.op == "#" then
 				solver.length(one)
 			else
+				solver.place, part_of[node.operand] = node.operand, node
 				flow(one, NUMBER)
 			end
 			return NUMBER
@@ -1114,6 +1502,9 @@ return function(tools)
 			ids[#ids + 1] = param
 		end
 		local written = written_type(definition, walked)
+		-- No place in the code is why something has a type that is written.
+		local place = solver.place
+		solver.place = nil
 		if written and #written.params == #ids then
 			equal(one, solver.of(written))
 		end
@@ -1122,25 +1513,31 @@ return function(tools)
 		end
 		shape = solver.shape(one)
 		if method then
-			flow(solver.of(definition.table.type), solver.param(shape, 1))
+			equal(solver.of(definition.table.type), solver.param(shape, 1))
 		end
 		local types = walked.written_params(node.body)
+		for index, id in ipairs(ids) do
+			local type_written = types[id] and walked.reader.read(types[id])
+			if type_written then
+				equal(solver.param(shape, index), solver.of(type_written))
+				solver.fix(shape.param_slots[index], type_written.kind == "Optional")
+			end
+		end
+		solver.place = place
 		local outer = now
 		local body = { returns = {}, closed = false }
 		now = { env = copy(outer.env), ended = false, frame = { func = node, shape = shape, body = body }, loops = {} }
 		for index, id in ipairs(ids) do
 			local param = solver.param(shape, index)
-			local type_written = types[id] and walked.reader.read(types[id])
-			if type_written then
-				equal(param, solver.of(type_written))
-				solver.fix(shape.param_slots[index], type_written.kind == "Optional")
-			end
 			local first = solver.root(param)
 			first.place, first.label = first.place or id, first.label or id.name or "self"
 			bind(id, param)
 		end
 		shape = solver.root(shape)
-		shape.nparams = #ids
+		if not shape.nparams or shape.counted_by and not shape.is_exported and #ids > shape.nparams then
+			shape.nparams, shape.counted_by, solver.file_of[node] = #ids, node, walked
+		end
+		shape.is_defined = shape.is_defined or definition ~= nil
 		statements(node.body)
 		body.closed = true
 		solver.count(now.frame.shape, body, not definition)
@@ -1162,7 +1559,7 @@ return function(tools)
 					found.func = func
 					solver.spread(func, sink, function()
 						return { unpack(solver.root(shape).results, index) }
-					end)
+					end, one)
 				else
 					found.count = index - 1 + count
 					for number = 1, count do
@@ -1225,10 +1622,13 @@ return function(tools)
 		local object, key = value(node.object), constant_key(node.key)
 		if key ~= nil then
 			return function(one)
+				local outer = solver.place
+				solver.place = node
 				solver.write(object, key, one)
+				solver.place = outer
 			end
 		end
-		local entry = computed_entry(object, value(node.key))
+		local entry = computed_entry(object, value(node.key), node.object)
 		return function(one)
 			flow(one, entry)
 		end
@@ -1319,7 +1719,11 @@ return function(tools)
 		local kind = thing and thing.kind == "library" and thing.name
 		if kind == "ipairs" or kind == "pairs" then
 			local found = source.args[1] and value(source.args[1]) or silent()
-			local shape = solver.as_map(found)
+			if source.args[1] then
+				solver.place, part_of[source.args[1]] = source.args[1], source
+			end
+			local shape = solver.as_map(found, source.args[1])
+			solver.place = node
 			if not shape then
 				each_round(node, { silent(), silent() })
 				return
@@ -1503,8 +1907,11 @@ return function(tools)
 		end,
 		NumericFor = function(node)
 			for _, one in ipairs({ node.start, node.limit, node.step }) do
-				flow(value(one), NUMBER)
+				local given = value(one)
+				solver.place, part_of[one] = one, node
+				flow(given, NUMBER)
 			end
+			solver.place = node
 			each_round(node, { NUMBER })
 		end,
 		GenericFor = function(node)
@@ -1558,7 +1965,7 @@ return function(tools)
 		for _, made in ipairs(list) do
 			fields[made] = {}
 			for _, key in ipairs(made.class and made.fields or {}) do
-				fields[made][key] = new(made.id, made.name .. "." .. tostring(key))
+				fields[made][key] = new(made.field_at[key] or made.id, made.name .. "." .. tostring(key))
 				fields[made][key].class = made.name
 			end
 			for _, key in ipairs(made.class and made.order or {}) do
@@ -1646,15 +2053,9 @@ return function(tools)
 		end)
 		for _, one in ipairs(open_ones) do
 			if solver.is_open(one) then
-				local label = one.label
-				local how = "write --: is(x, ...) for a local that holds it"
-				if one.class then
-					how = "declare a type with that field, and write --: extends(" .. one.class .. ", ...)"
-				elseif label and one.place and one.place.type == "Id" then
-					how = "write --: is(" .. label .. ", ...)"
-				end
-				context.report(where(one), "nothing says what " .. (label and "'" .. label .. "'" or "this")
-					.. " is, and other files can use it: " .. how)
+				local is_param = one.label and one.place and one.place.type == "Id"
+				context.report(where(one), "nothing says what " .. name_of(one) .. " is, and other files can use it", {
+					text = is_param and "write it: --: is(" .. one.label .. ", ...)" or nil })
 				solver.close(one)
 			end
 		end
@@ -1739,5 +2140,5 @@ return function(tools)
 
 	return function(role, node, _, key)
 		return roles[role] and roles[role](node, key)
-	end, solver.raise
+	end, solver.raise, why
 end

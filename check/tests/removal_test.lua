@@ -14,8 +14,9 @@ local written = require("tests.written")
 local seed, count = tonumber(outside.arguments[1]), tonumber(outside.arguments[2])
 local EACH = 4
 local ASKS = {
-	" could be .*: write which", "^no type fits ", "^nothing says what ", "no type here has ", "^nothing says how many values ",
-	"^this function would have to give more results", "^this type would have to contain itself",
+	" could be an? ", "^nothing says ", ", but no type with .* is declared$", " so it is no ", " a?n? ?.* doesn't have$",
+	" seems to be ", " doesn't fit ", " and no type is for ", "^this function would have to give more results",
+	"^this type would have to contain itself",
 }
 
 local function asks(message)
@@ -108,7 +109,8 @@ local function is_explained(sources, list, outcome)
 			end
 		end
 	end
-	if sources.m1 and (outcome.text:find("this may be missing", 1, true) or outcome.text:find("got nil$")) then
+	if sources.m1 and (outcome.text:find(" may be nil", 1, true) or outcome.text:find(" is nil$")
+		or outcome.text:find(" gets nothing$") or outcome.text:find(" only gets %d+ arguments?$")) then
 		-- Whether another file passes `nil` is never found, by design.
 		return true
 	end
@@ -118,9 +120,9 @@ local function is_explained(sources, list, outcome)
 	end
 	-- A function whose results were written, though it doesn't give as many, or a parameter whose results were, though
 	-- its calls use fewer. That it goes to a place with a written type isn't seen through a generic function.
-	return outcome.text:find("this function gives none", 1, true) ~= nil
-		or outcome.text:find("expected %d+ results?, got") ~= nil
-		or outcome.text:find("expected .*Function%(.*, got .*Function%(") ~= nil
+	return outcome.text:find("' gives none", 1, true) ~= nil
+		or outcome.text:find("gives? %d+ results?, but") ~= nil
+		or outcome.text:find("Function%(.*, but .* is an? .*Function%(") ~= nil
 end
 
 local tries, same, asked, failures, kinds = 0, 0, 0, 0, {}

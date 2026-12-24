@@ -1,11 +1,12 @@
 -- What the annotations of a file say, by section 4 of docs/types.md: shorthands are unfolded, and types are read.
 --
--- annotations(file, report) -> reader. file: { chunk, declarations, requires = { [Call] = file }, tables }, where
+-- annotations(file, report) -> reader. file: { path, chunk, declarations, requires = { [Call] = file }, tables }, where
 -- `tables` = { [Id] = table } are the definition tables and classes that locals.lua found, each with its `type`; it
 -- can be set after the call. A file that is required has a `reader` itself. report(node, message)
 --   reader.unfold(statement) -> facts: what a call in an annotation says, a list of
 --     { op = "is", target = node, type = written } and { op = "extends", from = written, to = written }
---   reader.read(written) -> the type of core.lua that it means, or nothing after an error, which is reported once
+--   reader.read(written) -> the type of core.lua that it means, or nothing after an error, which is reported once. A
+--     record and its parts have `at`, { file, from, to }: where they are declared
 --   reader.declared: the types that the file declares, { name, target = Name, type? }[], after read_declared()
 --   reader.find(name) -> a type of the file by its name, or nothing and why there is none
 -- written: { node, given?, inside? }: an expression, what the parameters around it stand for, { [Id] = written }, and
@@ -192,6 +193,10 @@ local function annotations(file, report)
 
 	-- Types -------------------------------------------------------------------------------------------------------
 
+	local function place_of(node)
+		return { file = file.path, from = node.from, to = node.to }
+	end
+
 	local read
 	-- Each OneOf that was read and whose tags weren't checked yet, since its cases may not be read yet.
 	local unchecked = {}
@@ -283,7 +288,7 @@ local function annotations(file, report)
 
 	local function read_record(entry)
 		local named = core.named(entry.name)
-		entry.type = named
+		entry.type, named.at = named, place_of(entry.target)
 		local position = 0
 		for _, item in ipairs(entry.value.items) do
 			local key
@@ -310,6 +315,7 @@ local function annotations(file, report)
 				part = found and { how = "field", type = found }
 			end
 			if part then
+				part.at = place_of(item)
 				core.set_part(named, key, part)
 			end
 		end

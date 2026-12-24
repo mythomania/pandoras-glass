@@ -5,7 +5,10 @@
 -- shape, which it shares with all that flows from or into it, and, if that is a record, a name of its own:
 --   unknown = { shape, name?, ins, outs, uses, literals, narrowed, ops, place?, near?, label?, class?, silent?, is_nil? }
 --     name: a Named or OneOf of core.lua, or `context.failed` after an error
---     ins, outs: unknowns that flow into it, and that it flows into. uses: { [key] = "field" | "method" }
+--     ins, outs: unknowns that flow into it, and that it flows into; in_at, out_at: the nodes where they do, or false
+--     uses: { [key] = "field" | "method" }; used_at: { [key] = node }, the first of each
+--     key_of, value_of: the node of the Map whose keys or values it is
+--     said_by: what said its name, "ins", "outs", "beside" or "uses", if that is known
 --     narrowed: { unknown, keep }[]: what tests left of it. silent: an error elsewhere is why nothing is known
 --     label: what it is called in messages. class: the name of the class, if it is a field of one. near: where to look
 --     if there is no place. is_nil: it is always `nil`. is_written: its name is part of a written type
@@ -13,7 +16,13 @@
 --     "Function" with `params`, `results`, `param_slots`, `result_slots`, `nparams?`, `nresults?`, "Parameter" with
 --     `parameter`, or "Failed" for what has no type after an error. is_table: a record or a Map, which isn't decided.
 --     level: how many groups of definitions are around it
---   slot = { optional, fixed, file }: whether a parameter or a result may be missing. The translation finds that out
+--     why: the node that said its kind. is_used: that was where it goes to, and not what goes into it
+--     any_number: after an error, it isn't known how many results it has
+--     counted_by: the function in the program that said `nparams`
+--     is_defined: a function that is called by its name is among those of this shape
+--     widest: the node that gave it as many parameters as it has
+--   slot = { optional, fixed, file, why? }: whether a parameter or a result may be missing. The translation finds that
+--     out, and why
 -- Of two that are found to be the same, one gets `same`, which leads to the other.
 --
 -- solver.place: the node whose code is gone through, where messages go if there is no better place.
@@ -32,13 +41,26 @@ local LARGEST, DEEPEST = 10000, 200
 --   failed, the type for what has none after an error; converts(a, b), whether a type goes where the other is wanted;
 --   part(named, key) -> unknown, how, or nothing;
 --   in_scope() -> types, those of the file; class_fields(key) -> unknowns; string_method(op), a call of a method of a
---   String; report(node, message); file(): the one that is looked at
+--   String; report(node, message, more?): see translate.lua; file(): the one that is looked at; code(node): what an
+--   expression is called
 return function(context)
 	local solver = {}
 	local FAILED = context.failed
 	-- The type for what nothing is known about, where any will do.
 	solver.any, solver.any_text = { kind = "Boolean", is_any = true }, { kind = "String", is_any = true }
 	solver.version, solver.level = 0, 0
+
+	-- [node]: the file of each node that is kept as a reason
+	solver.file_of = {}
+
+	-- The node whose code is gone through, to be kept as a reason.
+	local function this_place()
+		local place = solver.place
+		if place then
+			solver.file_of[place] = context.file()
+		end
+		return place
+	end
 
 	-- later: operations on a type that isn't known in full yet. functions: the shapes made for this file
 	local queue, pending, places, later, functions = {}, {}, {}, {}, {}
@@ -86,8 +108,8 @@ return function(context)
 	end
 
 	function solver.new(place, label, shape)
-		local made = { shape = shape or new_shape(), ins = {}, outs = {}, ops = {}, place = place, near = solver.place,
-			label = label }
+		local made = { shape = shape or new_shape(), ins = {}, outs = {}, in_at = {}, out_at = {}, ops = {}, place = place,
+			near = solver.place, label = label }
 		local members = root(made.shape).members
 		if members then
 			members[#members + 1] = made
@@ -144,6 +166,9 @@ return function(context)
 	end
 
 	local function param(shape, index)
+		if index > #shape.params then
+			shape.widest = this_place()
+		end
 		for place = #shape.params + 1, index do
 			shape.params[place], shape.param_slots[place] = new(), new_slot()
 			shape.params[place].is_param = true
@@ -169,7 +194,7 @@ return function(context)
 			a, b = b, a
 		end
 		if not a.fixed and a.file == b.file then
-			a.optional = a.optional or b.optional
+			a.optional, a.why = a.optional or b.optional, a.why or b.why
 		end
 		b.same = a
 	end
@@ -189,7 +214,8 @@ return function(context)
 
 	local equal
 
-	-- Gives two shapes that are the same what either knows. Returns false if they can't be the same.
+	-- Gives two shapes that are the same what either knows: something goes from a to b, if it isn't said both ways.
+	-- Returns false if they can't be the same.
 	local function join_shapes(a, b)
 		a, b = root(a), root(b)
 		if a == b then
@@ -209,8 +235,12 @@ return function(context)
 				return false
 			elseif known.kind ~= "Map" and known.kind ~= "Function" and known.kind ~= "Parameter" then
 				set_kind(open, known.kind)
+				open.why, open.is_used = this_place(), open == a
 				open.is_written, open.silent = open.is_written or known.is_written, open.silent or known.silent
 				return
+			end
+			if not known.why and not known.is_written then
+				known.why, known.is_used = this_place(), open == a
 			end
 			a, b = known, open
 		elseif #a.members < #b.members then
@@ -246,7 +276,11 @@ return function(context)
 		else
 			append(a.waiting, b.waiting)
 			a.want = math.max(a.want or 0, b.want or 0)
-			a.nparams = a.nparams or b.nparams
+			-- If they differ, the others can take one more that they don't use.
+			a.is_defined = a.is_defined or b.is_defined
+			if not a.nparams or b.counted_by and a.counted_by and not a.is_exported and b.nparams > a.nparams then
+				a.nparams, a.counted_by = b.nparams, b.counted_by
+			end
 			-- A function in a place with a written type has as many results as that says.
 			if b.is_written and not a.is_written or not a.nresults then
 				a.nresults, a.is_written = b.nresults, b.is_written
@@ -254,6 +288,9 @@ return function(context)
 			a.bodies = append(a.bodies or {}, b.bodies or {})
 			a.place = a.place or b.place
 			wake(a.waiting)
+			if #b.params > #a.params then
+				a.widest = b.widest
+			end
 			for index = 1, math.max(#a.params, #b.params) do
 				if b.params[index] then
 					param(a, index)
@@ -290,9 +327,13 @@ return function(context)
 	end
 	solver.set_name = set_name
 
-	local function add_use(one, key, how)
-		one.uses = one.uses or {}
-		one.uses[key] = one.uses[key] or how
+	local function add_use(one, key, how, place)
+		if not one.uses then
+			one.uses, one.used_at = {}, {}
+		end
+		if not one.uses[key] then
+			one.uses[key], one.used_at[key] = how, place
+		end
 		shape_of(one).has_uses = true
 	end
 
@@ -322,14 +363,18 @@ return function(context)
 		b.same = a
 		append(a.ins, b.ins)
 		append(a.outs, b.outs)
+		append(a.in_at, b.in_at)
+		append(a.out_at, b.out_at)
 		for key, how in pairs(b.uses or {}) do
-			add_use(a, key, how)
+			add_use(a, key, how, b.used_at[key])
 		end
+		a.said_by = a.said_by or b.said_by
 		a.literals = a.literals and b.literals and append(a.literals, b.literals) or a.literals or b.literals
 		a.narrowed = a.narrowed and b.narrowed and append(a.narrowed, b.narrowed) or a.narrowed or b.narrowed
 		if not a.label then
 			a.label, a.class = b.label, b.class
 		end
+		a.key_of, a.value_of = a.key_of or b.key_of, a.value_of or b.value_of
 		a.place, a.silent = a.place or b.place, a.silent or b.silent and (kind == nil or kind == "Record")
 		a.is_param, a.near = a.is_param or b.is_param, a.near or b.near
 		a.is_nil = a.is_nil and b.is_nil
@@ -354,6 +399,8 @@ return function(context)
 		local kind = shape_of(from).kind
 		if (kind == nil or kind == "Record") and not (from.name and to.name) then
 			from.outs[#from.outs + 1], to.ins[#to.ins + 1] = to, from
+			local place = this_place() or false
+			from.out_at[#from.outs], to.in_at[#to.ins] = place, place
 		end
 	end
 	local flow = solver.flow
@@ -423,10 +470,13 @@ return function(context)
 	end
 
 	-- Makes something a Map or a Function, if it can be one. Returns its shape, or nothing.
-	function solver.as_map(one)
+	-- place?: the node of it
+	function solver.as_map(one, place)
 		local shape = shape_of(one)
 		if not shape.kind then
-			join_shapes(shape_of(solver.map()), shape)
+			local made = shape_of(solver.map())
+			made.key.key_of, made.value.value_of = place, place
+			join_shapes(shape, made)
 		end
 		shape = shape_of(one)
 		return shape.kind == "Map" and shape or nil
@@ -434,7 +484,7 @@ return function(context)
 	function solver.as_function(one, place)
 		local shape = shape_of(one)
 		if not shape.kind and not shape.is_table then
-			join_shapes(shape_of(solver.func(place)), shape)
+			join_shapes(shape, shape_of(solver.func(place)))
 		end
 		shape = shape_of(one)
 		return shape.kind == "Function" and shape or nil
@@ -563,7 +613,7 @@ return function(context)
 			silence({ other })
 			return true
 		end
-		add_use(owner, key, how)
+		add_use(owner, key, how, this_place())
 		if how == "field" then
 			make_table(owner)
 		end
@@ -571,7 +621,7 @@ return function(context)
 	end
 
 	function solver.read(owner, key, to)
-		add({ owner = owner, gives = { to }, run = function(op)
+		add({ owner = owner, gives = { to }, key = key, run = function(op)
 			-- What is read is the part itself, not a place that it goes to.
 			return at_key(op.owner, key, "field", to, function(part)
 				equal(part, to)
@@ -588,7 +638,8 @@ return function(context)
 	end
 
 	-- whole: a function; inner: the same, already given its first argument. Both are shapes, with all their parameters.
-	function solver.partial(whole, inner)
+	-- node?: the call
+	function solver.partial(whole, inner, node)
 		for index = 2, math.max(#whole.params, #inner.params + 1) do
 			equal(param(whole, index), param(inner, index - 1))
 			join_slots(whole.param_slots[index], inner.param_slots[index - 1])
@@ -601,7 +652,7 @@ return function(context)
 			join_slots(now_whole.result_slots[index], now_inner.result_slots[index])
 		end, function()
 			return root(inner).results
-		end)
+		end, node)
 	end
 
 	-- `owner:key(...)`. callee: a function without the instance, whose shape the method gets. It has all its parameters
@@ -620,7 +671,7 @@ return function(context)
 				if whole then
 					whole.want = math.max(whole.want or 0, inner.want or 0)
 					flow(op.owner, param(whole, 1))
-					solver.partial(whole, inner)
+					solver.partial(whole, inner, op.node)
 				end
 			end)
 		end })
@@ -752,6 +803,7 @@ return function(context)
 			final = final and body.closed
 			for _, one in ipairs(body.returns) do
 				local tail = one.func and count_of(root(one.func))
+				shape.any_number = shape.any_number or one.func and root(one.func).any_number
 				final = final and (not one.func or tail ~= nil)
 				count = math.max(count, one.count + (tail or 0))
 			end
@@ -909,6 +961,7 @@ return function(context)
 					made.params, made.results = { unpack(parts, 1, #shape.params) }, { unpack(parts, #shape.params + 1) }
 					made.param_slots, made.result_slots = append({}, shape.param_slots), append({}, shape.result_slots)
 					made.nparams, made.nresults, made.place = shape.nparams, shape.nresults, shape.place
+					made.counted_by = shape.counted_by
 					if not shape.nresults then
 						-- The copy gets the number of results of the original.
 						add({ func = shape, copy = made, run = function(op)
@@ -1111,25 +1164,25 @@ return function(context)
 		return false
 	end
 
-	-- The type that the rule gives, or nothing and the types that fit, more than one or none.
+	-- The type that the rule gives and what said it, or nothing and the types that fit, more than one or none.
 	local function by_rule(facts)
 		local said, seen = {}, {}
-		local function say(name)
+		local function say(name, side)
 			if not seen[name] then
-				seen[name] = true
+				seen[name] = side
 				if fits(name, facts) then
 					said[#said + 1] = name
 				end
 			end
 		end
 		for _, name in ipairs(facts.comes_from) do
-			say(name)
+			say(name, "ins")
 		end
-		for _, names in ipairs({ facts.goes_to, facts.beside }) do
+		for index, names in ipairs({ facts.goes_to, facts.beside }) do
 			for _, name in ipairs(names) do
-				say(name)
+				say(name, index == 1 and "outs" or "beside")
 				for _, case in ipairs(facts.one.literals and name.kind == "OneOf" and name.cases or {}) do
-					say(case)
+					say(case, index == 1 and "outs" or "beside")
 				end
 			end
 		end
@@ -1139,7 +1192,7 @@ return function(context)
 				least = least and converts(name, other)
 			end
 			if least then
-				return name
+				return name, seen[name]
 			end
 		end
 		if #said > 0 then
@@ -1156,13 +1209,16 @@ return function(context)
 		if #fitting ~= 1 and #facts.comes_from + #facts.goes_to > 0 then
 			fitting = {}
 		end
-		return #fitting == 1 and fitting[1] or nil, fitting
+		if #fitting == 1 then
+			return fitting[1], "uses"
+		end
+		return nil, fitting
 	end
 
 	-- The only name that was said, though it doesn't fit: with it, the translation can say where and why.
 	local function only_said(facts)
 		local names = #facts.comes_from > 0 and facts.comes_from or #facts.goes_to > 0 and facts.goes_to or facts.beside
-		return #names == 1 and names[1] or nil
+		return #names == 1 and names[1] or nil, #facts.comes_from > 0 and "ins" or #facts.goes_to > 0 and "outs" or "beside"
 	end
 
 	-- What waits for what -----------------------------------------------------------------------------------------
@@ -1372,7 +1428,7 @@ return function(context)
 	local function decide_counts(group)
 		local counts, largest = {}, 0
 		for _, shape in ipairs(group) do
-			counts[shape] = 0
+			counts[shape], shape.any_number = 0, shape.any_number or shape.silent and not shape.bodies
 			for _, body in ipairs(shape.bodies or {}) do
 				for _, one in ipairs(body.returns) do
 					largest = largest + one.count
@@ -1411,8 +1467,9 @@ return function(context)
 			elseif not shape.bodies or #shape.bodies == 0 then
 				for _, op in ipairs(shape.silent and {} or shape.waiting) do
 					if not op.done and op.targets then
-						context.report(op.node, "nothing says how many values this function gives: put the call in parentheses "
-							.. "for one, or write the type of the function")
+						context.report(op.node, "nothing says how many values " .. (op.node and context.code(op.node)
+							or "a function in this file") .. " gives", {
+							text = "put it in parentheses for one, or write the type of the function" })
 						break
 					end
 				end
@@ -1483,12 +1540,15 @@ return function(context)
 			end
 		end
 		chosen = #chosen > 0 and chosen or records
-		local names, wrong = {}, nil
+		local names, sides, wrong = {}, {}, nil
 		for index, one in ipairs(chosen) do
 			local facts = facts_of(one)
 			local name, fitting = by_rule(facts)
-			name = name or #fitting == 0 and not facts.failed and only_said(facts) or nil
-			names[index] = name or FAILED
+			local side = name and fitting
+			if not name and #fitting == 0 and not facts.failed then
+				name, side = only_said(facts)
+			end
+			names[index], sides[index] = name or FAILED, name and side
 
 			if not name then
 				if is_silent(one) or facts.failed then
@@ -1510,6 +1570,7 @@ return function(context)
 		return function()
 			for index, one in ipairs(chosen) do
 				if not root(one).name then
+					root(one).said_by = sides[index]
 					set_name(one, names[index])
 				end
 			end
@@ -1566,7 +1627,7 @@ return function(context)
 		local rounds = solver.solve()
 		for _, shape in ipairs(functions) do
 			shape = root(shape)
-			shape.nparams, shape.nresults = shape.nparams or #shape.params, shape.nresults or shape.want or 0
+			shape.nparams, shape.nresults = solver.count_params(shape), shape.nresults or shape.want or 0
 		end
 		pending, places, functions = {}, {}, {}
 		return rounds
@@ -1585,9 +1646,15 @@ return function(context)
 	local type_depth = 0
 	local sizes = setmetatable({}, { __mode = "k" })
 
+	-- How many parameters it has. A call with too many is wrong if it names the function, and otherwise the function is.
+	function solver.count_params(shape)
+		local is_open = not shape.nparams or shape.counted_by and not shape.is_defined and not shape.is_exported
+		return is_open and #shape.params or shape.nparams
+	end
+
 	local function function_type(shape)
 		local params, results = {}, {}
-		for index = 1, shape.nparams or #shape.params do
+		for index = 1, solver.count_params(shape) do
 			param(shape, index)
 			params[index] = show_optional(type_of(shape.params[index]), shape.param_slots[index])
 		end
@@ -1596,7 +1663,8 @@ return function(context)
 			results[index] = show_optional(type_of(shape.results[index]), shape.result_slots[index])
 		end
 		local made = core.func(params, results)
-		made.slots = { params = shape.param_slots, results = shape.result_slots, endless = shape.endless }
+		made.slots = { params = shape.param_slots, results = shape.result_slots, endless = shape.endless,
+			any_number = shape.any_number }
 		return made
 	end
 
@@ -1679,18 +1747,75 @@ return function(context)
 		return shape.kind == "Function" and function_type(shape) or nil
 	end
 
-	-- Says that something may be missing where this slot is, unless only_ask. Returns whether it can be, and whether that
-	-- is new.
-	function solver.raise(slot, only_ask)
+	-- Says that something may be missing where this slot is, unless only_ask. why: what a slot keeps of that. Returns
+	-- whether it can be, and whether that is new.
+	function solver.raise(slot, only_ask, why)
 		slot = root(slot)
 		if slot.fixed or slot.file ~= context.file() then
 			return false
 		elseif not slot.optional and not only_ask then
-			slot.optional = true
+			slot.optional, slot.why = true, why
 			solver.version = solver.version + 1
 			return true, true
 		end
 		return true
+	end
+
+	-- What decided about an unknown ---------------------------------------------------------------------------------
+
+	-- Where the name of one was said on a side: the node where it flows from or into the next one that has its name for
+	-- another reason. side: "ins" or "outs"
+	function solver.where_said(one, side)
+		one = root(one)
+		local at, seen, waiting = side == "ins" and "in_at" or "out_at", { [one] = true }, { { one } }
+		for step in function() return table.remove(waiting, 1) end do
+			for index, other in ipairs(step[1][side]) do
+				other = root(other)
+				-- What flows to a place says it where it enters; what is used says it where it is used.
+				local node = side == "ins" and step[2] or step[1][at][index]
+				if not seen[other] and other.name and other.name ~= FAILED then
+					seen[other] = true
+					if other.said_by ~= side then
+						return node or nil, other.name
+					end
+					waiting[#waiting + 1] = { other, node }
+				end
+			end
+		end
+		return nil
+	end
+
+	-- All that is read of one, also where it goes, { [key] = node }.
+	function solver.all_uses(one)
+		one = root(one)
+		local uses, seen, waiting = {}, { [one] = true }, { one }
+		while #waiting > 0 do
+			local next_one = table.remove(waiting)
+			for key, node in pairs(next_one.used_at or {}) do
+				if not uses[key] or node.from < uses[key].from then
+					uses[key] = node
+				end
+			end
+			local function add_one(other)
+				other = root(other)
+				if not seen[other] then
+					seen[other] = true
+					waiting[#waiting + 1] = other
+				end
+			end
+			for _, other in ipairs(next_one.outs) do
+				add_one(other)
+			end
+			for _, item in ipairs(next_one.narrowed or {}) do
+				add_one(item[1])
+			end
+		end
+		return uses
+	end
+
+	-- What a slot keeps of why something may be missing there.
+	function solver.why_missing(slot)
+		return root(slot).why
 	end
 
 	-- Whether nothing at all is known about an unknown.

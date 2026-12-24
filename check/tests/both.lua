@@ -129,6 +129,13 @@ return function(outside, typecheck)
 		if not ran then
 			return { passed = false, broken = tostring(program), errors = {}, text = "the checker failed: " .. tostring(program) }
 		end
+		-- What places say is only looked at when they are printed.
+		local printed, problem = pcall(source_file.show_all, errors, function(path)
+			return sources[path:sub(1, -5)]
+		end)
+		if not printed then
+			return { passed = false, broken = problem, errors = errors, text = "the errors can't be printed: " .. problem }
+		end
 		local outcome = { passed = #errors == 0, errors = errors, program = program }
 		if #errors > 0 then
 			local first = errors[1]

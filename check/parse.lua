@@ -37,9 +37,10 @@ for index = show_tree and 2 or 1, #paths do
 	local chunk, problem = syntax.parse(source)
 	if not chunk then
 		failed = true
-		local opener = problem.opener and " (opened at " .. source_file.place(source, problem.opener) .. ")" or ""
-		outside.print_error(paths[index] .. ":" .. source_file.place(source, problem.from) .. ": "
-			.. problem.message .. opener)
+		problem.file = paths[index]
+		outside.print_error(source_file.show(problem, function()
+			return source
+		end))
 	elseif show_tree then
 		print_node(chunk, "", "")
 	end

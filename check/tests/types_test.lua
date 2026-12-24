@@ -18,8 +18,10 @@ for _, case in ipairs(cases) do
 		found = "refused"
 		for _, problem in ipairs(outcome.errors) do
 			found = found .. "\n  " .. problem.message
-			good = good or problem.message:find(wanted:match("^refused: (.*)") or "\0", 1, true) ~= nil
+			good = good or problem.message:find(wanted:match("^refused: (.*)") or wanted:match("^one error: (.*)") or "\0",
+				1, true) ~= nil
 		end
+		good = good and (#outcome.errors == 1 or wanted:find("^refused") ~= nil)
 	end
 	if not good then
 		failures = failures + 1

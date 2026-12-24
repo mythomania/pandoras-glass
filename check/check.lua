@@ -15,20 +15,17 @@ local check = checker(repository, outside.names, files)
 local failures = 0
 for _, path in ipairs(files) do
 	local source = outside.read(path)
-	-- related?: the byte of something else that the message is about, which `role` tells
-	local function report(problem, role, related)
-		failures = failures + 1
-		related = related and " (" .. role .. " at " .. source_file.place(source, related) .. ")" or ""
-		outside.print_error(path .. ":" .. source_file.place(source, problem.from) .. ": " .. problem.message .. related)
-	end
 	local chunk, problem = syntax.parse(source)
+	local errors = { problem }
 	if chunk then
-		local _, errors = check(path, chunk)
-		for _, found in ipairs(errors) do
-			report(found, "declared", found.declared)
-		end
-	else
-		report(problem, "opened", problem.opener)
+		errors = select(2, check(path, chunk))
+	end
+	for _, found in ipairs(errors) do
+		failures = failures + 1
+		found.file = path
+		outside.print_error(source_file.show(found, function()
+			return source
+		end))
 	end
 end
 outside.print(("%d files, %d errors"):format(#files, failures))

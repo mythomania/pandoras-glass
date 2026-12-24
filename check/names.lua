@@ -15,8 +15,8 @@
 --     `Event = OneOf(...)`, it is the Name before the "=", also for that Name itself.
 --   requires = { file, call = Call, level }[]: the files it requires, in source order. level: that of the code that
 --     requires it, 0 outside annotations
--- errors: a list of { from, to, message, declared? } in source order. declared: the first byte of the declaration that
---   the message is about.
+-- errors: a list of errors of the form in source_file.lua, without their file, in source order. A place is that of the
+--   declaration that the message is about.
 --
 -- A local that is declared with a library as its value (`local bit = require("bit")`) stands for it: only names that
 -- it has can be used of it, and it can't be assigned to. What becomes of a library used in any other way is not known.
@@ -98,8 +98,10 @@ local function checker(data, inside, files)
 	-- are types or errors, which is known at the end of the file.
 	local types, unresolved
 
+	-- declaration?: the first byte of the declaration of the name that `node` is
 	local function report(node, message, declaration)
-		errors[#errors + 1] = { from = node.from, to = node.to, message = message, declared = declaration }
+		errors[#errors + 1] = { from = node.from, to = node.to, message = message, places = declaration and {
+			{ from = declaration, to = declaration + #node.name - 1, text = "declared here" } } }
 	end
 
 	local function declare(name, declaration, library)

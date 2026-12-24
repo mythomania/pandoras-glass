@@ -1,7 +1,7 @@
 -- Lua source to a syntax tree, as LuaJIT 2.1 (commit b82d612f, relver 1795877850) reads it, with `--:` annotations.
 --
--- parse(source) returns a Chunk, or nil and an error { from, to, message, opener? }. `opener` is the first byte of
--- what the message says is still open. Positions are bytes, counted from 1; ranges include both ends.
+-- parse(source) returns a Chunk, or nil and an error of the form in source_file.lua, without its file. Its place is what
+-- the message says is still open. Positions are bytes, counted from 1; ranges include both ends.
 --
 -- Nodes have `type`, `from`, `to` and the fields below; "?" marks a field that may be absent, "[]" a list.
 -- children[type] names the fields that hold nodes or lists of nodes, in source order. Nothing is desugared, except
@@ -948,8 +948,15 @@ local unary_operator = {
 	[kind_of["not"]] = "not", [kind_of["!"]] = "not", [HYPHEN] = "-", [NUMBER_SIGN] = "#", [TILDE] = "~",
 }
 
+-- The word or the bracket that starts there.
+local function opened(opener)
+	return match(source, "^[%w_]+", opener) or sub(source, opener, opener)
+end
+
+-- opener?: the first byte of what is still open
 function fail(message, from, to, opener)
-	error({ from = from, to = to, message = message, opener = opener }, 0)
+	error({ from = from, to = to, message = message, places = opener and {
+		{ from = opener, to = opener + #opened(opener) - 1, text = "opened here" } } }, 0)
 end
 
 local malformed = {
@@ -982,8 +989,7 @@ end
 
 local function fail_expected(expected, opener)
 	if opener then
-		fail_here("'" .. kind_names[expected] .. "' expected to close '"
-			.. (match(source, "^[%w_]+", opener) or sub(source, opener, opener)) .. "'", opener)
+		fail_here("'" .. kind_names[expected] .. "' expected to close '" .. opened(opener) .. "'", opener)
 	end
 	fail_here("'" .. kind_names[expected] .. "' expected")
 end

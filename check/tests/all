@@ -28,9 +28,10 @@ split() {
 	echo "tests/names_test.lua $root"
 	echo "tests/generated_test.lua $seed $count"
 	echo "tests/types_test.lua"
+	echo "tests/document_test.lua"
 	echo "tests/hostile_test.lua"
 	echo "all"
-} | check=$check root=$root seed=$seed count=$count xargs -P "$(nproc)" -I{} sh -c '
+} | check=$check root=$root seed=$seed count=$count xargs -P "$(($(nproc) / 2))" -I{} sh -c '
 	set -- {}
 	if [ "$1" = corpus ]; then
 		printed=$(git -C "$root" ls-files -z "*.lua" | sed -z "s|^|$root/|" |

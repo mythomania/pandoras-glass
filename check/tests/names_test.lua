@@ -153,7 +153,7 @@ for _, case in ipairs({
 end
 do
 	local _, errors = check("--: local abc\nabc = 1")
-	expect("declared", errors[1].declared == 11, errors[1].declared)
+	expect("declared", errors[1].places[1].from == 11 and errors[1].places[1].to == 13, errors[1].places[1].from)
 end
 
 -- require -----------------------------------------------------------------------------------------------------------

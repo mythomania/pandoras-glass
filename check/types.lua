@@ -27,9 +27,10 @@ table.sort(errors, function(a, b)
 	end
 	return a.message < b.message
 end)
-for _, problem in ipairs(errors) do
-	outside.print_error(problem.file .. ":" .. source_file.place(sources[problem.file], problem.from) .. ": "
-		.. problem.message)
+if #errors > 0 then
+	outside.print_error(source_file.show_all(errors, function(path)
+		return sources[path]
+	end))
 end
 outside.print(("%d files, %d errors"):format(#paths, #errors))
 return #errors == 0 and #paths > 0

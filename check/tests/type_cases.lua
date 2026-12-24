@@ -1,5 +1,6 @@
 -- Programs with what the type checker says about them: { name, outcome, source, files? }.
---   outcome: "passes"; "fails: " and a part of the error it ends with; or "refused: " and a part of a message.
+--   outcome: "passes"; "fails: " and a part of the error it ends with; "refused: " and a part of a message; or
+--     "one error: " and a part of its message, if there may be no other
 --   files: the sources of other files, by the name to require them by
 -- The names are those of docs/types.md: "12" its section with examples, "1/" and "2/" the programs of the two reviews.
 -- Most of them have their types written, as they are about the translation. Those about section 5 are at the end.
@@ -49,6 +50,18 @@ local function new() return setmetatable({ items = {} }, Queue) end
 local queue = new()
 queue:push({ name = "Intro", seconds = 61 })
 return queue]] },
+{ "12 Queue, unwritten", "passes", [[
+--: Song = { name = String, seconds = Number }
+local Queue = {}
+Queue.__index = Queue
+function Queue:push(item)
+	--: is(item, Song)
+	self.items[#self.items + 1] = item
+end
+local function new() return setmetatable({ items = {} }, Queue) end
+local queue = new()
+queue:push({ name = "Intro", seconds = 61 })
+return queue]] },
 { "12 patch", "refused: 'close' of M can't be assigned", [[
 local M = {}
 function M.close(fd) --: is(fd, Number)
@@ -63,14 +76,14 @@ local function pair(line) --: is(line, String)
 	return line:match("(%a+)=(%a+)")
 end
 return pair("a=b")]] },
-{ "12 pool", "refused: this may be missing: expected Buffer, got Optional(Buffer)", [[
+{ "12 pool", "refused: 'draw' takes a Buffer, but 'pool.front' may be nil, though it was tested", [[
 --: Buffer = { size = Number }
 --: Pool = { front = Optional(Buffer) }
 local function draw(buffer) --: is(buffer, Buffer)
 end
 local pool = { front = { size = 1 } } --: is(pool, Pool)
 if pool.front then draw(pool.front) end]] },
-{ "12 later", "refused: this may be missing", [[
+{ "12 later", "refused: 'name' may be nil when this function runs", [[
 local names = { "a", "b" } --: is(names, List(String))
 local name = names[1]
 local kept
@@ -79,14 +92,14 @@ if name then
 	name = names[2]
 end
 return kept]] },
-{ "12 play", "refused: expected Song, got song", [[
+{ "12 play", "refused: 'play' takes a Song, but 'song' isn't one", [[
 --: Song = { name = String }
 local function play(song) --: is(song, Song)
 end
 local song = {}
 song.name = "Intro"
 play(song)]] },
-{ "12 why", "refused: expected String or Number, got Optional(String)", [[
+{ "12 why", "refused: 'why' may be nil", [[
 local function load(path) --: is(path, String)
 	if path == "" then return nil, "no path" end
 	return path
@@ -94,7 +107,7 @@ end
 local value, why = load("a")
 if not value then return "cannot load: " .. why end
 return value]] },
-{ "12 title", "refused: 'x' could be Gun, Named or Song: write which", [[
+{ "12 title", "refused: 'x' could be a Gun, a Named or a Song", [[
 local M = {}
 --: Song = { name = String }
 --: Gun = { name = String, range = Number }
@@ -113,7 +126,7 @@ local function handle(event) --: is(event, OneOf(KeyEvent, ScrollEvent))
 end
 return handle]] },
 -- The first review ---------------------------------------------------------------------------------------------------
-{ "1/01", "refused: this may be missing", [[
+{ "1/01", "refused: 's' may be nil when this function runs", [[
 local names = { "a" } --: is(names, List(String))
 local s = names[1]
 if s then
@@ -147,7 +160,7 @@ local a = {} --: is(a, Box)
 local c = a
 local s = {} --: is(s, Song)
 c.song = s]] },
-{ "1/04", "refused: this would be an Optional(Boolean) or a String", [[
+{ "1/04", "refused: 'xs[1] and \"yes\"' would be an Optional(Boolean) or a String here", [[
 local function has(xs) --: is(xs, List(Boolean))
 	return xs[1] and "yes"
 end
@@ -157,13 +170,13 @@ local function has(xs) --: is(xs, List(String))
 	return xs[1] and "yes"
 end
 return has({ "a" }), has({})]] },
-{ "1/04 generic", "refused: 'anys' has '1', and no type here has that", [[
+{ "1/04 generic", "refused: nothing says whether 'anys' is a list", [[
 local function has(anys) return anys[1] and "yes" end
 return has]] },
 { "1/04b", "refused: 'Anything' is not declared", [[
 --: Slot = { value = Optional(Anything) }
 local slot = { value = false } --: is(slot, Slot)]] },
-{ "1/04c", "refused: this may be missing", [[
+{ "1/04c", "refused: 'why' may be nil", [[
 local function pick(ok, x) --: is(ok, Boolean) is(x, Boolean)
 	if ok then return x end
 	return nil, "refused"
@@ -200,7 +213,7 @@ local function add(q, song) --: is(q, Queue) is(song, String)
 end
 add(setmetatable({ items = {} }, Queue), "a")
 add({ items = {} }, "b")]] },
-{ "1/07b", "refused: this is no class", [[
+{ "1/07b", "refused: 'Queue' is no class: a class is 'local C = {}', directly followed by 'C.__index = C'", [[
 local Queue = {}
 function Queue:size() return 1 end
 return setmetatable({ items = 1 }, Queue)]] },
@@ -214,7 +227,7 @@ function B:two() return self.n end
 local a = setmetatable({ n = 1 }, A)
 local b = setmetatable(a, B)
 return b]] },
-{ "1/07c, set together", "refused: this is no class", [[
+{ "1/07c, set together", "refused: 'A' is no class: a class is 'local C = {}', directly followed by 'C.__index = C'", [[
 local A, B = {}, {}
 A.__index, B.__index = A, B
 return setmetatable({ n = 1 }, A)]] },
@@ -241,17 +254,17 @@ return pass()]] },
 { "1/09b", "refused: a function can't take '...'", [[
 local function first(...) local s = ...; return s:upper() end
 return first]] },
-{ "1/10", "refused: this may be missing", [[
+{ "1/10", "refused: 'a.b.c' may be nil, though it was tested", [[
 --: C = { d = Number }
 --: B = { c = Optional(C) }
 --: A = { b = B }
 local a = { b = { c = { d = 1 } } } --: is(a, A)
 if a.b.c then a.b = {}; return a.b.c.d end]] },
-{ "1/11", "refused: this may be missing", [[
+{ "1/11", "refused: 'm.a' may be nil, though it was tested", [[
 local m = { a = "x" } --: is(m, Map(String, String))
 local k = "a"
 if m.a then m[k] = nil; return m.a:upper() end]] },
-{ "1/12", "refused: this may be missing", [[
+{ "1/12", "refused: 'a.x' may be nil, though it was tested", [[
 --: Y = { y = Number }
 --: X = { x = Optional(Y) }
 local a = { x = { y = 1 } } --: is(a, X)
@@ -259,7 +272,7 @@ local n = 0
 local function step() n = n + 1; if n == 2 then a.x = nil end; if n < 3 then return n end end
 local sum = 0
 if a.x then for _ in step do sum = sum + a.x.y end end]] },
-{ "1/13", "refused: expected Number, got String", [[
+{ "1/13", "refused: 'id' takes a Number, but \"a\" is a String", [[
 local id = function(x) --: is(x, Number)
 	return x
 end
@@ -284,12 +297,12 @@ local seen = 0
 for i, x in ipairs(xs) do seen = seen + x; table.remove(xs, 1) end
 return seen, xs]] },
 { "1/18", "refused: 'select' is refused", [[return select(-1, 1, 2)]] },
-{ "1/19", "refused: the class 'Queue' isn't a value", [[
+{ "1/19", "refused: 'Queue' is a class, which isn't a value: only its instances are", [[
 local Queue = {}
 Queue.__index = Queue
 function Queue:size() return 1 end
 return Queue:size()]] },
-{ "1/19 callback", "refused: this may be missing", [[
+{ "1/19 callback", "refused: 'b' may be nil", [[
 return (("a"):gsub("a", function(a, b) return b:upper() end))]] },
 { "1/20", "passes", [[
 --: Named = { name = String }
@@ -313,7 +326,7 @@ return pick({ name = "g", range = 3 }, { name = "s", seconds = 1 }, true), shown
 { "1/a parameter that is called", "refused: 'x' is no type and no shorthand", [[
 --: local function W(x) x(x) end
 --: W(W)]] },
-{ "1/a list in itself", "refused: value of a Map: expected Number, got Map(Number, Number)", [[
+{ "1/a list in itself", "refused: a value in this table is a Number, but 'x' is a List(Number)", [[
 local x = { [1] = 1 } --: is(x, List(Number))
 for i = 1, 3 do
 	local y = { [i] = x }
@@ -321,7 +334,7 @@ for i = 1, 3 do
 end
 return x]] },
 -- The second review --------------------------------------------------------------------------------------------------
-{ "2/01", "refused: expected Api, got M", [[
+{ "2/01", "refused: 'patch' takes an Api, but 'M' isn't one", [[
 --: Api = { id = Function({ Number }, { Number }) }
 local M = {}
 function M.id(x) --: is(x, Number)
@@ -332,7 +345,7 @@ local function patch(api) --: is(api, Api)
 end
 patch(M)
 return M.id(1)]] },
-{ "2/01b", "refused: expected Api, got M", [[
+{ "2/01b", "refused: 'off' takes an Api, but 'M' isn't one", [[
 --: Api = { close = Optional(Function({}, {})) }
 local M = {}
 function M.close() end
@@ -341,7 +354,7 @@ local function off(api) --: is(api, Api)
 end
 off(M)
 M.close()]] },
-{ "2/01c", "refused: the class 'C' isn't a value", [[
+{ "2/01c", "refused: 'C' is a class, which isn't a value: only its instances are", [[
 --: Api = { twice = Function({ Number }, { Number }) }
 local C = {}
 C.__index = C
@@ -352,7 +365,7 @@ local function patch(api) --: is(api, Api)
 	api.twice = function(x) return x * 2 end
 end
 patch(C)]] },
-{ "2/01d", "refused: expected Api, got M", [[
+{ "2/01d", "refused: 'N' is written as an Api, but 'M' isn't one", [[
 --: Api = { id = Function({ Number }, { Number }) }
 local M = {}
 function M.id(x) --: is(x, Number)
@@ -360,14 +373,14 @@ function M.id(x) --: is(x, Number)
 end
 local N = M --: is(N, Api)
 N.id = function(x) return x + 1 end]] },
-{ "2/01d without a type", "refused: 'id' of 'M' can only be defined once", [[
+{ "2/01d without a type", "refused: 'N.id' can only be defined once, in the block of its table and by its first name", [[
 local M = {}
 function M.id(x) --: is(x, Number)
 	return x
 end
 local N = M
 N.id = function(x) return x end]] },
-{ "2/mod", "refused: expected Api, got M", [[
+{ "2/mod", "refused: 'p.patch' takes an Api, but 'ids' isn't one", [[
 local ids, p = require("ids"), require("patch")
 p.patch(ids)
 return ids.id(1)]], {
@@ -398,7 +411,7 @@ local C = {}
 function C:name() return "c" end
 local c = setmetatable({}, C)
 C.__index = C]] },
-{ "2/04", "refused: expected Optional(Number), got Optional(String)", [[
+{ "2/04", "refused: 'pad' takes a Number second, but 'assert((\"a\"):match(\"a\"), \"no match\")' is a String", [[
 local function pad(s, width) --: is(s, String) is(width, Optional(Number))
 	if width then return s .. width * 2 end
 	return s
@@ -441,7 +454,7 @@ local function f(e) --: is(e, E)
 	if e.kind == "k" then return e.n + 1 else return 0 end
 end
 return f]] },
-{ "2/09 with a tag", "refused: OneOf(A, B) has no 'n'", [[
+{ "2/09 with a tag", "refused: 'e' is an A or a B, and a B has no 'n'", [[
 --: A = { type = "a", kind = "k", n = Number }
 --: B = { type = "b", kind = String }
 --: E = OneOf(A, B)
@@ -449,7 +462,7 @@ local function f(e) --: is(e, E)
 	if e.kind == "k" then return e.n + 1 else return 0 end
 end
 return f({ type = "b", kind = "k" })]] },
-{ "2/10", "refused: expected Number, got String", [[
+{ "2/10", "refused: '+' takes Numbers, but 'v' is a String", [[
 local M = {}
 local cache = {} --: is(cache, Map(String, String))
 M.cache = cache
@@ -473,10 +486,10 @@ local function count(n) --: is(n, Number)
 	return n, count(n - 1)
 end
 return count(3)]] },
-{ "2/13", "refused: 'xs' has '1' and '2', and no type here has all that", [[
+{ "2/13", "refused: nothing says whether 'xs' is a list", [[
 local xs = { "a", "b" }
 return xs[1]:upper()]] },
-{ "2/13 as a list", "refused: this may be missing", [[
+{ "2/13 as a list", "refused: 'xs[1]' may be nil", [[
 local xs = { "a", "b" } --: is(xs, List(String))
 return xs[1]:upper()]] },
 { "2/13 as a record", "passes", [[
@@ -501,7 +514,7 @@ local x = { f = 1 } --: is(x, Optional(X))
 local function g() x = nil return 1 end
 x?.f = g()]] },
 -- Where the design was wrong or silent: refused until it says what is right -------------------------------------------
-{ "gap: results of ?.", "refused: argument 2: expected Optional(Number), got Optional(String)", [[
+{ "gap: results of ?.", "refused: 'pad' takes a Number second, but 'b' is a String", [[
 --: X = { f = Function({}, { Number, String }) }
 local x = { f = function() return 1, "two" end } --: is(x, Optional(X))
 local function pad(s, width) --: is(s, Number) is(width, Optional(Number))
@@ -524,15 +537,15 @@ local x = { f = function() return 1, "two" end } --: is(x, Optional(X))
 local a, b = nil, nil --: is(a, Optional(Number)) is(b, Optional(Number))
 a, b = 7, x?.f()
 return a, b]] },
-{ "no results where a value is expected", "refused: this function gives none", [[
+{ "no results where a value is expected", "refused: a value is needed here, but 'f()' gives none", [[
 local function f() end
 local a = 1, f()]] },
-{ "no results in arguments", "refused: this function gives none", [[
+{ "no results in arguments", "refused: a value is needed here, but 'f()' gives none", [[
 local function f() end
 local function g(x) --: is(x, Optional(Number))
 end
 g(f())]] },
-{ "no results after another value", "refused: this function gives none", [[
+{ "no results after another value", "refused: a value is needed here, but 'f()' gives none", [[
 local function f() end
 local function g() return 1, f() end
 return g()]] },
@@ -556,7 +569,7 @@ local k = 1
 local xs = { [k] = "a", "b" } --: is(xs, List(String))
 return xs]] },
 { "math.log with two arguments", "passes", "return math.log(8, 2), math.log(8), bit.tohex(255), bit.tohex(255, 2)" },
-{ "gap: math.log", "refused: argument 2: this may be missing", [[
+{ "gap: math.log", "refused: 'math.log' takes a Number second, but 'bases[1]' may be nil", [[
 local bases = {} --: is(bases, List(Number))
 return math.log(8, bases[1])]] },
 { "gap: tostring of no value", "refused: refuses an argument that isn't there", [[
@@ -593,7 +606,7 @@ local function f(e) --: is(e, OneOf(A, B))
 end
 return f]] },
 -- Types that aren't written -------------------------------------------------------------------------------------------
-{ "two names beside a literal", "refused: 't' could be A or B: write which", [[
+{ "two names beside a literal", "refused: 't' could be an A or a B", [[
 --: A = { a = Optional(Number) }
 --: B = { b = Optional(Number) }
 local function f(c, a, b) --: is(c, Boolean) is(a, A) is(b, B)
@@ -641,10 +654,60 @@ local function both() return assert(pair(true)) end
 local a, why = both()
 local b, message = assert(pair(true), "m")
 return math.sqrt(assert(a)), why, message]] },
-{ "`assert` with a message gives two", "refused: expected 1 argument, got 2", [[
+{ "`assert` with a message gives two", "refused: 'math.sqrt' takes 1 argument, but gets 2", [[
 return math.sqrt(assert(1, "m"))]] },
 { "nothing is said about a table", "refused: nothing says what", [[
 --: S = { a = Optional(Number) }
 local v = {}
 return v]] },
+-- One mistake gives one error (section 11) ---------------------------------------------------------------------------
+{ "once: a missing argument, used in several functions", "one error: 'width' may be nil", [[
+local function half(width) return width / 2 end
+local function line(width)
+	local all = width + 1
+	return all + width * 2 + half(width)
+end
+return line(1), line()]] },
+{ "once: a field that isn't there at first", "one error: 'self.size' may be nil", [[
+local Box = {}
+Box.__index = Box
+function Box:set(size) --: is(size, Number)
+	self.size = size
+end
+function Box:double() return self.size * 2 end
+function Box:half()
+	local size = self.size
+	return size / 2
+end
+return setmetatable({}, Box):half()]] },
+{ "once: reads of one list", "one error: 'xs[1]' may be nil", [[
+local function area(xs) --: is(xs, List(Number))
+	return xs[1] * xs[2]
+end
+return area({ 1, 2 })]] },
+{ "once: two swapped arguments", "one error: 'pad' takes a String first, but 3 is a Number", [[
+local function pad(text, width) --: is(text, String)
+	return ("%d"):format(width + 1) .. text:upper()
+end
+return pad(3, "a")]] },
+{ "once: functions with different numbers of parameters", "one error: this function takes 0 parameters, but another one", [[
+local actions = {
+	first = function() return 0 end,
+	second = function() return 1 end,
+	third = function(x) return x + 1 end,
+}
+local function run(name) --: is(name, String)
+	local action = actions[name]
+	return action and action(1)
+end
+return run("first")]] },
+{ "once: tables without a declared type", "one error: this table has 'x' and 'y', but no type with these is declared", [[
+local function here() return { x = 1, y = 2 } end
+local function there() return { x = 3, y = 4 } end
+return here().x + there().y]] },
+{ "once: a local of the wrong type", "one error: 'n' is a Number, which has no 'x'", [[
+local function sum(n) --: is(n, Number)
+	return n.x + n.x
+end
+return sum(1)]] },
 }

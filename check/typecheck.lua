@@ -4,19 +4,20 @@
 --   of a file; find: see unwritten.lua, in place of find.lua
 -- check(path) -> program, errors. program: one of core.lua, or nil after errors in the syntax or the names
 -- check_all(paths) -> errors, those of each file once
--- errors: { file, from, to, message, core? }[]. core: the core refused what the translation made of a program that it
---   had nothing against: a mistake in the checker, not in the program.
+-- errors: of the form in source_file.lua. core: the core refused what the translation made of a program that it had
+--   nothing against: a mistake in the checker, not in the program.
 local core = require("core")
 local locals = require("locals")
 local syntax = require("syntax")
 local translate = require("translate")
 
 return function(check_names, read, find)
-	-- { chunk, declarations, requires, errors } or { errors }
+	-- { source, chunk, declarations, requires, errors } or { source, errors }
 	local parsed = {}
 	local function parse(path)
 		if not parsed[path] then
-			local chunk, problem = syntax.parse(read(path))
+			local source = read(path)
+			local chunk, problem = syntax.parse(source)
 			local result, found
 			if chunk then
 				result, found = check_names(path, chunk)
@@ -26,7 +27,8 @@ return function(check_names, read, find)
 			for _, one in ipairs(found) do
 				one.file = path
 			end
-			parsed[path] = { chunk = chunk, declarations = result.declarations, requires = result.requires, errors = found }
+			parsed[path] = { source = source, chunk = chunk, declarations = result.declarations, requires = result.requires,
+				errors = found }
 		end
 		return parsed[path]
 	end
@@ -53,7 +55,7 @@ return function(check_names, read, find)
 	local function check_types(mains, collected)
 		local files = {}
 		for path, one in pairs(collected) do
-			files[path] = { chunk = one.chunk, declarations = one.declarations, requires = one.requires }
+			files[path] = { source = one.source, chunk = one.chunk, declarations = one.declarations, requires = one.requires }
 		end
 		local program, errors = translate(files, mains, find)
 		if #errors == 0 then

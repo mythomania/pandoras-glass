@@ -359,8 +359,8 @@ end
 -- Errors ------------------------------------------------------------------------------------------------------------
 for source, wanted in pairs({
 	["f("] = "expression expected near the end of the source at 3-2",
-	["if a then\nx = 1\n"] = "'end' expected to close 'if' near the end of the source at 17-16, opened at 1",
-	["f(1\nx)"] = "')' expected to close '(' near 'x' at 5-5, opened at 2",
+	["if a then\nx = 1\n"] = "'end' expected to close 'if' near the end of the source at 17-16, opened at 1-2",
+	["f(1\nx)"] = "')' expected to close '(' near 'x' at 5-5, opened at 2-2",
 	["local 1"] = "<name> expected near '1' at 7-7",
 	["x = 1x"] = "malformed number at 5-6",
 	["x = 'a\\qb'"] = "invalid escape sequence at 7-7",
@@ -372,7 +372,7 @@ for source, wanted in pairs({
 }) do
 	local chunk, problem = syntax.parse(source)
 	local shown = problem and problem.message .. " at " .. problem.from .. "-" .. problem.to
-		.. (problem.opener and ", opened at " .. problem.opener or "")
+		.. (problem.places and ", opened at " .. problem.places[1].from .. "-" .. problem.places[1].to or "")
 	expect(source, not chunk and shown == wanted, shown)
 end
 

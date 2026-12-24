@@ -12,8 +12,9 @@
 --     { kind = "function", name, func, method, table?, key?, list, index, node }
 --   tables = { [Id] = table }
 --     { kind = "table", name, id, class, list, index, order = key[], entries = { [key] = function definition or
---       { kind = "value", name, key, table, node, list, index } }, literals = Table[], fields = key[], problems }
---     literals, fields: of a class, those handed to setmetatable, and all keys they and the methods give an instance.
+--       { kind = "value", name, key, table, node, list, index } }, literals = Table[], fields = key[], field_at, problems }
+--     literals, fields: of a class, those handed to setmetatable, and all keys they and the methods give an instance;
+--     field_at[key]: the first node that does
 --     problems: { node, message }[]
 --   placed = { [list] = { [index] = group[] } }: what comes after each statement; group: function definitions that use
 --     each other, or one that may use itself
@@ -257,7 +258,8 @@ local function locals(file)
 
 	local function is_table(id, found)
 		local value = found.value
-		if not value or value.type ~= "Table" or #value.items > 0 or #found.assigns > 0 or #found.keys == 0
+		if not value or value.type ~= "Table" or #found.statement.names > 1 or #value.items > 0 or #found.assigns > 0
+			or #found.keys == 0
 			or file.written_after(found.list, found.index, id) then
 			return false
 		end
@@ -274,7 +276,7 @@ local function locals(file)
 
 	local function make_table(id, found)
 		local made = { kind = "table", name = id.name, id = id, list = found.list, index = found.index, order = {},
-			entries = {}, literals = {}, fields = {}, problems = {}, class = false }
+			entries = {}, literals = {}, fields = {}, field_at = {}, problems = {}, class = false }
 		tables[id] = made
 		local after = following(found.list, found.index)
 		for _, assignment in ipairs(found.keys) do
@@ -351,21 +353,22 @@ local function locals(file)
 	end
 	for _, made in pairs(tables) do
 		local seen = {}
-		local function add(key)
+		local function add(key, node)
 			if key and not seen[key] then
 				seen[key] = true
+				made.field_at[key] = node
 				made.fields[#made.fields + 1] = key
 			end
 		end
 		for _, literal in ipairs(made.class and made.literals or {}) do
 			for _, item in ipairs(literal.items) do
-				add(item.key and constant_key(item.key))
+				add(item.key and constant_key(item.key), item)
 			end
 		end
 		for _, key in ipairs(made.class and made.order or {}) do
 			local entry = made.entries[key]
 			for _, assignment in ipairs(entry.method and all[entry.node].keys or {}) do
-				add(assignment.key)
+				add(assignment.key, assignment.target)
 			end
 		end
 		table.sort(made.fields, function(a, b)

@@ -905,21 +905,22 @@ Over all of `lua/`:
 
 These come from a script over the syntax tree that compares names and paths as text, so they are approximate too.
 
-**What the checker says.** Over all 55 files of `lua/` it reports 1,209 errors, without section 7:
+**What the checker says.** Over all 55 files of `lua/` it reports 608 errors, without section 7:
 
 | | |
 |---|---|
-| a value that may be missing is used | 546 |
-| a record without a declared type | 292 |
-| no such field, often of a C pointer, which is a `Number` until section 7 is built | 110 |
-| another number of parameters or arguments | 63 |
-| a refused function or construct | 48 |
-| two kinds of values in one place | 45 |
-| nothing says what something is, for importers (22) or at all (32) | 54 |
-| the rest | 51 |
+| a value that may be missing is used | 199 |
+| a record without a declared type | 160 |
+| a value of the wrong kind, or two kinds in one place | 78 |
+| nothing says what something is, for importers (20) or at all (46) | 66 |
+| a refused function or construct | 50 |
+| no such field, often of a C pointer, which is a `Number` until section 7 is built | 38 |
+| another number of parameters or arguments | 9 |
+| the rest | 8 |
 
-That's not the number of edits. One read that may be missing gives an error at each use, and errors behind a record
-without a type only show once it has one. So I corrected copies of three of the nine files until they passed:
+Before one mistake gave one error (section 11), there were 1,209. Now an error names the other places where it shows.
+Errors behind a record without a type still only show once it has one. So I corrected copies of three of the nine files
+until they passed:
 
 | File | Types | Annotations | Reads |
 |---|---|---|---|
@@ -932,14 +933,47 @@ that changes with section 7. The other six files are still only estimated.
 
 ## 11. Errors
 
-Reported at the use, with what was expected, what it got, and where both come from. Never a suggestion to add an
-`extends` so that a value fits. Only if nothing says what a field of a class is, the message names it, as that is how
-its type is written. A value with an error gets no type, and what depends on it isn't reported.
+**An error is data:** its place, its message, and other places with what to say at each (`check/source_file.lua` says
+how exactly). The parser, `names.lua` and the type checker all give errors of this form, and none of them knows who
+asks or how it's shown. The text below is one way to print that; an editor will be another.
 
-Where both come from isn't built yet. It's missed most for a parameter that may be missing because of a call: the error
-is in the function, and nothing says which call it is.
+**The first line** is `file:line:column: error: message`. It's often the only line that is seen, so it says everything
+important. It names the actual things and never a category: "'shout' takes a Named, but 'gun' is a Gun", not "mismatched
+types". A missing value is `nil`, as in Lua.
+
+**Below it** is the code with the place marked, and other places only where they explain why:
+
+- For an argument, a missing one or one too many, the line of the function with its parameters, and the parameter
+  marked. A library function has no line, so its parameters are written out:
+  `string.rep(String, Number, Optional(String))`.
+- If a type is written, the line where it is. If nobody wrote it, the line it was found from, with the reason. That is
+  the real one: the solver keeps for each type, each number of parameters and each parameter that may be `nil` what
+  decided it.
+- For a value that may be `nil`, where the `nil` comes from: through locals, calls and what functions return, up to four
+  places. A test that doesn't count is shown too, with why it doesn't.
+- For a table without a declared type, the declaration it would need, as far as it is known.
+
+No message suggests an `extends`.
+
+**One mistake gives one error,** at the first place where it shows. The others are named there: "also in lines 14, 15
+and 2 more". One mistake is what one edit repairs, so this is decided by what would be edited:
+
+| | |
+|---|---|
+| one possibly missing value, used several times | by where its `nil` comes from. Uses of the parameter `width` in `line` are one error if a call leaves it out, even if they are in functions that `width` is handed to |
+| a field that instances don't have at first, so that it may be `nil` | one for all methods. It is missing in one literal |
+| `xs[i]` and `xs[i + 1]`, or a field of a record read again and again | one for each list and each field in a function, as the function decides whether it may be missing |
+| arguments of one call that don't fit | one, at the first. If two are only swapped, the second isn't mentioned; otherwise it's marked with its type |
+| functions with different numbers of parameters in the same place | one, comparing with the function that takes the most, as the others can take one more that they don't use |
+| a table without a declared type | one for each set of fields, as one declaration is enough |
+| a literal that has or lacks several fields | one |
+| a local or field with the wrong type, used several times in a function | one for each function |
+
+A value with an error gets no type, and what depends on it isn't reported. So correcting one error can show another.
 
 ## 12. Examples
+
+`check/tests/document_test.lua` checks that these pass, and that the errors are printed exactly like this.
 
 ### Passes
 
@@ -969,6 +1003,8 @@ end
 ```
 
 ```lua
+--: Song = { name = String, seconds = Number }
+
 local Queue = {}
 Queue.__index = Queue
 
@@ -986,64 +1022,191 @@ queue:push({ name = "Intro", seconds = 61 })
 ### Refused
 
 ```lua
+--: Song = { name = String, volume = Number }
+
+local function fade(song, seconds)
+	--: is(seconds, Number)
+	song.volume = song.volume - 1 / seconds
+end
+
+local function play(song, seconds)
+	--: is(song, Song)
+	--: is(seconds, Number)
+	song.volume = 1
+	fade(seconds, song)
+end
+```
+```
+play.lua:12:7: error: 'fade' takes a Song first, but 'seconds' is a Number
+  3 | local function fade(song, seconds)
+    |                     ^^^^ a Song, because of line 5
+  5 |     song.volume = song.volume - 1 / seconds
+    |                   ^^^^^^^^^^^ only Song has a 'volume'
+    :
+ 12 |     fade(seconds, song)
+    |          ^^^^^^^ a Number
+```
+
+Nobody wrote what `song` is, so line 5 is shown. That `song` is no `Number` either is the same mistake.
+
+```lua
+local function first(names)
+	--: is(names, List(String))
+	return names[1]:upper()
+end
+```
+```
+index.lua:3:9: error: 'names[1]' may be nil
+  3 |     return names[1]:upper()
+    |            ^^^^^^^^
+```
+
+```lua
+local function line(text, width)
+	return text:rep(width)
+end
+
+return line("-", 80) .. line("-")
+```
+```
+repeat.lua:2:18: error: 'string.rep' takes a Number second, but 'width' may be nil
+    | string.rep(String, Number, Optional(String))
+    |                    ^^^^^^
+  2 |     return text:rep(width)
+    |                     ^^^^^
+    :
+  5 | return line("-", 80) .. line("-")
+    |                         ^^^^^^^^^ 'width' isn't passed here
+```
+
+The call that makes `width` possibly missing is the reason, and the first line names the use, as either may be wrong.
+
+```lua
 local M = {}
-function M.close(fd) release(fd) end
-local function patch(api)
-	--: is(api, M)
-	api.close = function() end
+
+function M.close(fd) --: is(fd, Number)
+	return fd + 1
+end
+
+local function patch(api) --: is(api, M)
+	api.close = function(_) end
+end
+
+return M
+```
+```
+files.lua:8:2: error: 'close' of M can't be assigned
+  3 | function M.close(fd) --: is(fd, Number)
+    |          ^^^^^^^ defined here
+    :
+  8 |     api.close = function(_) end
+    |     ^^^^^^^^^
+```
+
+```lua
+local function pair(line)
+	--: is(line, String)
+	return line:match("(%a+)=(%a+)")
 end
 ```
 ```
-files.lua:5:2: `close` is a definition of `M` and can't be assigned
-  files.lua:2: it is defined here
+pair.lua:3:9: error: 'string.match' gives as many results as there are captures, and nothing here says how many are wanted
+  3 |     return line:match("(%a+)=(%a+)")
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^ put it in parentheses for one
 ```
 
 ```lua
-local function pair(line) return line:match("(%a+)=(%a+)") end
-```
-```
-pair.lua:1:34: `match` gives as many results as there are captures, and nothing here says how many are wanted
-  write `(line:match(...))` for one, or `local key, value = line:match(...)`
-```
+--: Buffer = { width = Number }
+--: Pool = { front = Optional(Buffer) }
 
-```lua
-if pool.front then draw(pool.front) end
-```
-```
-draw.lua:1:25: expected Buffer, got Optional(Buffer)
-  draw.lua:1: `pool.front` is read again here; put it in a local before the test
-```
+local function draw(buffer) return buffer.width end
 
-```lua
-local name = names[1]
-if name then
-	later(function() return name:upper() end)
-	name = names[2]
+local function show(pool)
+	--: is(pool, Pool)
+	if pool.front then
+		draw(pool.front)
+	end
 end
 ```
 ```
-names.lua:3:26: `name` may be missing
-  names.lua:4: it is assigned here, and this function may run after that
+draw.lua:4:36: error: 'buffer' may be nil
+  2 | --: Pool = { front = Optional(Buffer) }
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^
+  4 | local function draw(buffer) return buffer.width end
+    |                                    ^^^^^^
+    :
+  9 |         draw(pool.front)
+    |              ^^^^^^^^^^ passed as 'buffer', may be nil: a test only counts for a local
 ```
 
 ```lua
+local function start(names, later)
+	--: is(names, List(String))
+	--: is(later, Function({ Function({}, { String }) }, {}))
+	local name = names[1]
+	if name then
+		later(function() return name:upper() end)
+		name = names[2]
+	end
+end
+```
+```
+names.lua:6:27: error: 'name' may be nil when this function runs
+  4 |     local name = names[1]
+    |                  ^^^^^^^^ nil if nothing is there
+  6 |         later(function() return name:upper() end)
+    |                                 ^^^^
+  7 |         name = names[2]
+    |         ^^^^^^^^^^^^^^^ the function may run before or after this
+```
+
+```lua
+--: Song = { name = String }
+
+local function play(song) --: is(song, Song)
+	return "now playing " .. song.name
+end
+
 local song = {}
 song.name = "Intro"
-play(song)
+return play(song)
 ```
 ```
-play.lua:3:6: argument 1: expected Song, got song
+song.lua:9:13: error: 'play' takes a Song, but 'song' isn't one
+  3 | local function play(song) --: is(song, Song)
+    |                     ^^^^ a Song
+    :
+  7 | local song = {}
+    |       ^^^^ a table that gets its entries one by one is a type of its own
+  9 | return play(song)
+    |             ^^^^
 ```
 
 `song` is a definition table here, with an entry `name`. A finished `Song` is `local song = { name = "Intro" }`.
 
 ```lua
-local value, why = load(path)
-if not value then log("cannot load: " .. why) end
+local function load(path)
+	--: is(path, String)
+	if path == "" then
+		return nil, "there is no path"
+	end
+	return "text of " .. path
+end
+
+local text, why = load("a.txt")
+if not text then
+	error("cannot load: " .. why)
+end
 ```
 ```
-load.lua:2:42: `why` may be missing
-  load.lua:1: load gives an Optional(String) here
+load.lua:11:27: error: 'why' may be nil
+  6 |     return "text of " .. path
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^ no second value is returned here
+    :
+  9 | local text, why = load("a.txt")
+    |                   ^^^^^^^^^^^^^ nil because of line 6
+ 11 |     error("cannot load: " .. why)
+    |                              ^^^
 ```
 
 ```lua
@@ -1052,27 +1215,49 @@ load.lua:2:42: `why` may be missing
 --: Named = { name = String }
 --: extends(Song, Named)
 --: extends(Gun, Named)
-function M.title(x) return x.name end
+
+local M = {}
+
+function M.title(x)
+	return x.name
+end
+
+return M
 ```
 ```
-title.lua:6:18: x could be a Gun, a Named or a Song: write which
-  title.lua:6: x.name is all that is known about it
+title.lua:9:18: error: 'x' could be a Gun, a Named or a Song
+  9 | function M.title(x)
+    |                  ^ write which, as in --: is(x, Song)
+ 10 |     return x.name
+    |            ^^^^^^ each of them has a 'name'
 ```
 
 ```lua
-if event.type == "key" then press(event) end
+--: KeyEvent = { type = "key", key = String }
+--: ScrollEvent = { type = "scroll", dy = Number }
+--: Event = OneOf(KeyEvent, ScrollEvent)
+
+local function press(event, keys)
+	--: is(event, Event)
+	if event.type == "key" then
+		keys[#keys + 1] = event.key
+	end
+end
 ```
 ```
-input.lua:1:1: a ScrollEvent isn't handled: add an `elseif` or an `else`
-  input.lua:1: event is an Event
+input.lua:7:2: error: not every case is handled: 'event' can also be a ScrollEvent here
+  7 |     if event.type == "key" then
+    |     ^^ add an 'elseif' for that, or an 'else'
 ```
+
+At runtime:
 
 ```lua
 descriptors.close(fd)
 descriptors.close(fd)
 ```
 ```
-at runtime: this descriptor is already closed
+this descriptor is already closed
 ```
 
 ## 13. Open
