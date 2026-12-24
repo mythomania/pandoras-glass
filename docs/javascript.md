@@ -3,24 +3,28 @@
 How the Lua of the UI becomes JavaScript, what of it runs in a browser, and what then crosses the network. It replaces "in the
 program's own place, not in the browser" in `web.md`, section 5. How the page looks and what HTML it consists of stays there.
 
-**[T]** tried, **[R]** read in the source named, **[C]** concluded, **[M]** from memory. All numbers are for commit f747ee2. The prototype is
-thrown away: a compiler of 2,000 lines on a copy of our checker. *Not built* means nobody has tried it.
+**[T]** tried, **[R]** read in the source named, **[C]** concluded, **[M]** from memory. *Not built* means nobody has tried it.
+
+**The compiler is built** (`check/javascript/`; `page/build` runs it). Sections 1 to 3 and 6 describe it. What they say of a *prototype*, the counts in
+section 2 and all of sections 4 and 5 come from the one before it, on commit f747ee2, which is thrown away.
 
 ## The short version
 
-- **The checker knows enough** to turn our Lua into plain JavaScript: objects, arrays, `Map`, classes, modules. Fourteen modules,
-  among them `list`, `choice`, `menu`, `select`, `kept` and the song view, go through without a place that is refused, once two of them use three new text operations. [T]
-- **TypeScript checks the output** with the options of `@tsconfig/strictest`. The ten modules that were tested together have no error. [T] `kept` has one mistake left, and it and the song view miss modules that aren't written.
-- **Both sides do the same.** 2,000,000 random steps on list, select and menu gave the same text in LuaJIT and Node; 100,000 of them also in QuickJS,
-  Chromium and Firefox. So did 3,200 random functions made of what the languages see differently. [T]
+- **The checker knows enough** to turn our Lua into plain JavaScript: objects, arrays, `Map`, `Set`, classes, modules. Eleven modules of `lua/ui`, among them
+  `list`, `choice`, `menu` and `select`, go through without a place that is refused, once `type_ahead` uses `unicode/texts` and `bar` says what one field holds. [T]
+- **TypeScript checks the output** with the options of `@tsconfig/strictest`. It has no error. [T]
+- **Both sides do the same.** 190,000 lines of what random steps on lists, selects, menus, arrangements and texts come to are the same in LuaJIT, Node,
+  Chromium and Firefox. So are 7,280 random functions made of what the languages see differently, in LuaJIT and Node. [T]
 - **What isn't the same in both is refused,** with a message and what to write instead. Nothing is imitated. What Lua has and
-  JavaScript hasn't is 4 functions, 43 lines.
+  JavaScript hasn't is 6 functions, 70 lines with their comments.
 - **The code of the UI runs in the page. The things stay on the computer.** Only reading, being told, and changing cross the line.
 - **What a page is handed is a thing with functions, and it can call all of them.** Leaving a button out protects nothing any more.
 
 ## 1. What comes out
 
-One file of Lua gives one file of JavaScript. From `ui/type_ahead.lua`, as the prototype wrote it [T]:
+One file of Lua gives one file of JavaScript, a source map, and the same whether it is compiled alone or with others. For that, it is compiled as soon as it
+is checked, before those that require it: they add to what the checker knows of its classes. So a field that its own file only ever sets to nil needs its type
+written down there. From `ui/type_ahead.lua` [T]:
 
 ```lua
 function Ahead:find(source, text, active)
@@ -56,7 +60,8 @@ end
 		const letters = texts.fold(text);
 		let typed = before + letters;
 		const count = source.count();
-		[this.typed, this.at] = [typed, this.now_ms()];
+		this.typed = typed;
+		this.at = this.now_ms();
 		const again = before !== "" && texts.repeats(typed, letters);
 		if (again) typed = letters;
 		let at = active !== undefined ? source.index_of(active)[0] : 0;
@@ -77,9 +82,9 @@ end
 | any other metatable | refused. Our UI has none | [T] |
 | record | object, same field names | [T] |
 | `List(T)` | array; `list[i + 1]` is `list[i]`, a loop that only reads at `i` counts from 0 | [T] |
-| `Map(K, V)` | `Map`, so keys can be tables. A `Map(K, Boolean)` that is a set should be a `Set`; that needs a type `Set(K)` | Map [T], Set *not built* |
+| `Map(K, V)` | `Map`, so keys can be tables. `Set(K)`, whose values are only ever `true`, is a `Set` | [T] |
 | `Optional(T)` | `T \| undefined`, `name?:` in objects | [T] |
-| `OneOf` with a tag | union of `@typedef`s, which TypeScript narrows by the tag | *not built* beyond the types |
+| `OneOf` with a tag | union of `@typedef`s, which TypeScript narrows by the tag | [T] |
 | several results | array, taken apart where it is received | [T] |
 | `a and b or c`, `a or b`, `x and x.f` | `?:`, `??` or `\|\|` by type, `?.` | [T] |
 | `ipairs`, `pairs` | `for … of` | [T] |
@@ -88,11 +93,10 @@ end
 | comments | kept; before a function they join its JSDoc | [T] |
 | `--: is(…)` | `@param`, `@returns`, `@type`, `@template` where TypeScript can't tell itself | [T] |
 
-**What can't do without help** is in `lua.js`: `attempt`, `fail` (`throw` isn't an expression), `mod` (see below) and `by` (makes of "is a before b" what
-`sort` wants). A module imports only what it uses.
+**What can't do without help** is in `page/lua.js`: `attempt`, `fail` (`throw` isn't an expression), `mod` and `compare` (see below), `by` (makes of "is a before b" what
+`sort` wants) and `take_out` (`splice` counts from the end for -1). A module imports only what it uses. What is in `page/` by the same name replaces a Lua file.
 
-**Not good yet:** `[this.typed, this.at] = […]` where two statements would do; a second position `last` in loops whose end can't change; the generic
-function `forget_in` in `kept` got `unknown` as a type; long type declarations aren't broken into lines as somebody would. [T]
+**Names stay as they are in the Lua,** so there are `is_active` and `key_at` in the JavaScript. `names.field` and `names.bind` are the only places that know that.
 
 ## 2. Where the languages differ
 
@@ -102,22 +106,22 @@ How often: `lua/ui`, `lua/things`, `lua/example`, `examples`. [T] Conditions: 2,
 |---|---|---|
 | 0 is false in JavaScript | 124, 9, 11, 19 conditions | `!== undefined`, as the type says that it's a number or nil |
 | "" is false | 233, 34, 12, 28 | the same |
-| type of a condition not known | 3, 0, 27, 33 | refused: write down the type. Most here are comparisons that the prototype didn't see through at first, or code that is never reached |
-| `a or b` where `a` can be false *and* a text or number | 13 in the files that got through | refused: put it in a local and compare |
+| type of a condition not known | 3, 0, 27, 33 | refused: write down the type. Most here are code that is never reached |
+| `a or b` where `a` can be false *and* a text or number | 13 in the files that got through | compared with both `undefined` and `false`; what is more than a name gets a local first |
 | index from 1 | 176, 43, 17, 25, not counting numbers written in place | shifted when it is compiled. A `source.key_at(i)` stays from 1: it's a function, and both sides mean the same |
 | `#list` | 102, 35, 9, 7 | `.length`. The checker already refuses gaps |
 | adding what may be nil to a list | 1 found in `list` | Lua adds nothing, `push` would add `undefined`. So `if (item !== undefined)` |
 | `map[k] = nil` | 15, 10, 2, 0 with the lists | `delete`; if it only may be nil, `if … set else delete` |
 | reading beyond the end | | `undefined` on both sides |
-| order of `pairs` | 26, 4, 3, 0 | Lua has none, `Map` has that of adding. Code that depends on it is already wrong in Lua; a test finds it (section 6) |
+| order of `pairs` | 26, 4, 3, 0 | Lua has none, `Map` has that of adding. Code that depends on it is already wrong in Lua; the tests run LuaJIT with a random order |
 | `==` | 485, 36, 18, 42 | `===`. Tables by identity in both. NaN too |
 | `%` | 5, 0, 4, 2 | sign of the right side in Lua, of the left in JavaScript: `mod`. Left as `%` where both are known not to be negative |
 | `/`, `^` | 53+2, 1, 4, 17 | the same: both only have doubles |
 | `bit` | none | refused until somebody needs it. The results are signed 32 bits on both sides [M] |
 | number into text | 7, 1, 3, 1 with `..` | the same only for whole numbers (Lua rounds to 14 digits). Provably whole ones: `${n}`; others refused: write `("%d"):format(n)` |
 | `table.sort` | 3, 2, 0, 1 | ours is stable, as is JavaScript's. `a.x < b.x` becomes `a.x - b.x` |
-| `return f(x)` | 136, 7, 13, 21 | an ordinary call. Only recursion without end needs a tail call; a function that calls itself that way is refused or becomes a loop. *Not built* |
-| patterns | 19, 7, 1, 1 calls, some for plain text | written as text in the call: a regular expression with the same classes, ASCII only. Tried only for "does it match", which is all that the page's modules do. `%b`, `%f`, back references, `()` and patterns that are computed: refused |
+| `return f(x)` | 136, 7, 13, 21 | an ordinary call. A function that calls itself that way becomes a loop. Several that call each other in a circle would run out of stack, so they are refused; through fields and parameters that isn't seen |
+| patterns | 19, 7, 1, 1 calls, some for plain text | written as text in the call: a regular expression with the same classes, ASCII only. With `find` for whether it's there, `match`, `gmatch` and `gsub` with a text. `%b`, `%f`, back references, `()` and patterns that are computed: refused |
 | `string.format` | 2, 3, 0, 3 | a template. `%d`, `%s`, `%02d`; others refused |
 | changing a map while going through it | not counted | adding is undefined in Lua, and `Map` goes on to the new entry. The types can't see it. The shuffled test may |
 | `a, b = b, a` | 82, 8, 2, 2 several at once | separate statements if nothing depends on the order, else values first |
@@ -130,32 +134,37 @@ Lua counts bytes, JavaScript units of 16 bits. A position in a text is a differe
   nobody reads `"\xe2\x99\xab"`. [R]
 - **In code that runs in the page, no number comes out of a text and none goes in.** `==`, `..` and joining stay. `#text`, `:sub`, `:byte`, `:find` for its position, `:lower`,
   `<` and `:rep` with a computed number are refused.
-- **Instead there is a module `unicode/texts`,** written once for each side, 45 lines of JavaScript: `starts(text, beginning)`, `fold(text)` for A to Z, `repeats(text, part)`,
-  `compare(a, b)`. `contains(text, part)` and "the first n characters" come when somebody needs them.
+- **Instead there is a module `unicode/texts`,** written once for each side, 27 lines: `starts(text, beginning)`, `fold(text)` for A to Z, `repeats(text, part)`,
+  and in `page/lua.js` `compare(a, b)`. `contains(text, part)` and "the first n characters" come when somebody needs them.
 - **The order** of UTF-8 bytes is that of code points. JavaScript's `<` puts 😀 before ！, as it compares units. `compare` corrects that, and `table.sort` of texts uses it. With
   JavaScript's own sort the test failed. [T]
 
 Page code uses little of it: `type_ahead` and `kept` had to be changed, in about 8 lines. [T] The many byte operations are in `plain`, `sorted`, `history` and `songs`, which stay on the computer.
 
+**Known and not refused,** as no type tells it: the last digit of `math.sin` and `^` can differ between engines; `%d` of what isn't finite or is beyond 2^53; -0; adding to a map while going
+through it; an index beyond the end of a list plus one, where Lua makes a gap that the checker doesn't see. The random tests leave these out.
+
 ## 3. What the checker has to give
 
-It already computes everything needed and throws it away. The prototype keeps it with about 20 more lines in `check/walk.lua`: the type of each expression at its
-place, all results of each call, the type of each function and what each local held, and what an empty table is meant to be. [T] Compiling six modules takes 1 s, checking included; TypeScript 0.14 s for the output. [T]
+It already computes everything needed and throws it away: the type of each expression at its place, all results of each call, the type of each function and what each local held, and what an
+empty table is meant to be. [T] Compiling eleven modules takes 0.9 s, checking and TypeScript included. [T]
 
-**What has to change:**
+**What had to change.** Done: the shapes of 1, and 3, 5, 6 and 7. The checker agent works on 2 and 4.
 
-1. **A list and a map with numbers as keys are the same type today.** One is an array, the other a `Map`. `things/changes` has both (its log starts anywhere). They have to be different types. The prototype marks
-   them where they're written down.
+1. **A list and a map with numbers as keys are the same type today.** One is an array, the other a `Map`. `things/changes` has both (its log starts anywhere). The checker tells them apart by `shape`, but lets one go where the other is
+   meant. The compiler refuses that itself (`flows.lua`), wherever a type is stated or known. [T]
 2. **Each table has one form.** Each `{…}` has to be known as a record, list, map or object of a class, and everything it flows into has to agree. Where a function takes "a list or a record", it is refused. Not one such place was in the page's modules. [T]
 3. **`Set(K)`** as a type of its own, for output that reads well.
 4. **How many results** a function has must agree with the type it's passed as. A function with one result where two are expected gives a value, not an array.
 5. **A public way in:** `check.facts(path)` instead of tables inside of `walk`.
+6. **Being told when a file is checked,** before the one that requires it goes on (`on_checked`), so that what comes out of a file doesn't depend on who uses it. It can go once a file's types are fixed at its end.
+7. **The type that an annotation gives a local,** also for one that several functions share.
 
 **Where inference hurts, and doesn't:**
 
 - *A place has several types* when a helper without annotations is used in several ways. All we need is how the values are represented, and that was one thing nearly everywhere. The rest is refused with "write down its type". For a generic function the simplified type of the paper is
   printed as `@template`.
-- *TypeScript narrows less than we do.* `if l[i] then f(l[i])` is right for us and an error there. The compiler takes a local first. *Not built; 3 of the 9 errors in the random functions were this.* [T]
+- *TypeScript narrows less than we do.* `if l[i] then f(l[i])` is right for us and an error there. The compiler takes a local first, as somebody would. [T]
 - *Code that is never reached* has no types. It's refused as well, which is right: it should go.
 - *Types without names* become long. The checker's names for declared types are kept, so ours read well.
 
@@ -240,15 +249,20 @@ This is how Cap'n Web and CapTP hand out objects. [M] *Not built.*
 
 ## 6. How we know that both do the same
 
-1. **Tests are Lua too, and are compiled as well.** `steps` is one file that plays list, select and menu, with emoji, Japanese, "" as a key and things that vanish. Its text is compared. [T]
-2. **It notices.** Seven mistakes put in by hand, such as `active ?` for `active !== undefined ?`, `%` for `mod`, JavaScript's own sort, were all found. The first version of the test missed several, since no key was "" in it. [T]
-3. **Random functions** made of 0, "", nil, `%`, lists, maps and loops: 80 files with 40 functions each, for 9 inputs. No difference. [T] They tested the compiler where our code is tame.
-4. **The same with `pairs` in random order** in LuaJIT, to find code that depends on it. *Not built.* The tests above sort what `pairs` gives.
-5. **TypeScript under strictest** over each output.
-6. **With delays:** the same steps, with answers late, refused, and lost. In part [T].
-7. **In browsers,** Chromium and Firefox with each change. Safari isn't here; it has a JavaScript engine that can be run alone. *Not tried.*
+`check/javascript/tests/all` runs 1 and 3 to 10 in 10 to 15 s and skips what isn't installed.
 
-Speed: the 2,000,000 steps took LuaJIT 26 s and Node 10.5 s. [T] Mostly joining text, so it says only that it isn't slower.
+1. **Tests are Lua too, and are compiled as well.** `tests/page/steps.lua` plays list, select and menu, with emoji, Japanese, "" as a key and things that vanish; `arranged.lua` arranges; `basics.lua` tries what is written by hand in `page/`. Their text is compared. [T]
+2. **It notices.** `mistakes.mjs` plants random mistakes in the compiler, such as `and` for `or`. Of the last 240, 194 were noticed. Many of the other 46 change nothing or only how it looks; for some there is no test. [T]
+3. **Random functions** made of 0, "", nil, `%`, lists, maps, texts and loops, 40 in each file. No difference. [T] They test the compiler where our code is tame.
+4. **`pairs` goes in random order** in LuaJIT in all of these, to find code that depends on it. [T]
+5. **TypeScript under strictest** over each output, and over what is written by hand in place of Lua against the types from the Lua. [T]
+6. **With delays:** the same steps, with answers late, refused, and lost. In part [T].
+7. **In browsers,** Chromium and Firefox. [T] Safari isn't here; it has a JavaScript engine that can be run alone. *Not tried.*
+8. **What is refused:** each message has an example that has to give it, at the right place. And there are pieces of Lua with the JavaScript that somebody has looked at. [T]
+9. **Source maps:** each name in the JavaScript has to lead to the same name in the Lua. [T]
+10. **Alone or together:** each file gives the same. [T]
+
+Speed: 2,000,000 steps took LuaJIT 26 s and Node 10.5 s, with the prototype. [T] Mostly joining text, so it says only that it isn't slower.
 
 ## 7. Something that exists?
 
@@ -266,7 +280,7 @@ So: our own, on our own checker. TypeScript, esbuild and Node are tools for buil
 
 ## 8. What changes elsewhere
 
-- **`check/`:** the five points of section 3, and `check/to_js.lua`.
+- **`check/`:** the points 2 and 4 of section 3.
 - **`lua/ui/`:** `list`, `select`, `menu` ask instead of searching (about 60 lines); `type_ahead` and `kept` use `unicode/texts`; events carry their time; `ui.elements` without fonts and drawing; `kept` without `text.editor`.
 - **`lua/things/`:** things are written down as types, with what is read, asked and changed. A song's changes as functions of its state.
 - **`docs/web.md`:** *short version:* the program's things run where they are, its UI where it's shown. *3:* the small language for looks is a part of what this compiler takes; the limit on loops stays, as looks can come from strangers.
@@ -278,7 +292,7 @@ So: our own, on our own checker. TypeScript, esbuild and Node are tools for buil
 | | | |
 |---|---|---|
 | 1 | The checker keeps and gives out what it knows; list and map apart; `Set` | 200 |
-| 2 | The compiler with messages for all it refuses, `texts`, source maps, the comparison in Node and both browsers | 2,500 |
+| 2 | The compiler with messages for all it refuses, `texts`, source maps, the comparison in Node and both browsers | built, 5,800 |
 | 3 | `list`, `select`, `menu` that ask. Useful on the desktop alone: a source can be slow there too | 100 |
 | 4 | The page's writer of elements, fields and focus, against `web.md`'s HTML. Whole program in the page, with invented songs and no network | 900 |
 | 5 | The line: types to reader and writer, reading, asking, changing, breaks | 900 |
@@ -289,7 +303,7 @@ After 2, one knows whether the output pleases; after 4, whether the page does.
 
 ## 9. What speaks against it
 
-- **A compiler of 2,500 lines to look after,** and each new part of the checker's language has to be taught to it.
+- **A compiler of 5,800 lines to look after,** more than twice what was expected, and each new part of the checker's language has to be taught to it.
 - **Not all Lua goes into the page.** Who writes for it learns from messages what doesn't. Of the UI's modules, the ones for the page passed; that is our style, not everybody's.
 - **More is handed out than is shown** (section 5).
 - **Two copies of some data,** and taking back a guess can surprise. It's rare on a good line.
@@ -299,5 +313,4 @@ After 2, one knows whether the output pleases; after 4, whether the page does.
 - **An old page and a new program** can meet. Page and things carry the same stamp, and a page with another one loads itself again, with `kept` saved. *Not built.*
 - **Without script, a page can be read, and not used.**
 
-**Not tried:** any of it with real elements, a real network, real fields or a phone; source maps; `OneOf` and coroutines in the compiler; `tree`, `atspi`, `frame` and three examples, on which the throwaway
-compiler stopped with an error of its own (all but `parts` stay on the computer); shuffled `pairs`; Safari; the reader and writer made from types.
+**Not tried:** any of it with real elements, a real network, real fields or a phone; Safari; the reader and writer made from types; `kept` and the song view with the compiler, as they need modules that stay on the computer.

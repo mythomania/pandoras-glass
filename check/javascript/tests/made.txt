@@ -1,0 +1,1458 @@
+== Lua
+return rec.inner and rec.inner.n and rec.inner.n > 1 or false
+== JavaScript
+return rec.inner?.n !== undefined && rec.inner.n > 1;
+== Lua
+return n > 1 and on and true or false
+== JavaScript
+return n > 1 && on;
+== Lua
+return maybe and true or false
+== JavaScript
+return maybe !== undefined;
+== Lua
+if words[n] then call(words[n]) end
+== JavaScript
+const word = words[n - 1];
+if (word !== undefined) call(word);
+== Lua
+for i = #words, 1, -1 do if words[i] == "x" then table.remove(words, i) end end
+== JavaScript
+for (let i = words.length - 1; i >= 0; i--) {
+	if (words[i] === "x") take_out(words, i);
+}
+== Lua
+for i = 1, 10, 3 do call(tostring(i)) end
+== JavaScript
+for (let i = 1; i <= 10; i += 3) call(String(i));
+== Lua
+for index, one in ipairs(words) do call(index .. one) end
+== JavaScript
+for (const [index, one] of words.entries()) call(`${index + 1}${one}`);
+== Lua
+for key, value in pairs(map) do if value > 1 then map[key] = nil end end
+== JavaScript
+for (const [key, value] of map) {
+	if (value > 1) map.delete(key);
+}
+== Lua
+local count = 0 while count < n do count = count + 1 if count == 5 then break end end return count
+== JavaScript
+let count = 0;
+while (count < n) {
+	count++;
+	if (count === 5) break;
+}
+return count;
+== Lua
+local parts = {} for word in text:gmatch("%a+") do parts[#parts + 1] = word end return table.concat(parts, ", ")
+== JavaScript
+/** @type {string[]} */
+const parts = [];
+for (const [word] of text.matchAll(/[A-Za-z]+/gsu)) parts.push(word);
+return parts.join(", ");
+== Lua
+repeat n = n - 1 until n < 0 return n
+== JavaScript
+do {
+	n--;
+} while (!(n < 0));
+return n;
+== Lua
+local x if on then x = 1 else x = 2 end return x
+== JavaScript
+/** @type {number | undefined} */
+let x;
+if (on) {
+	x = 1;
+} else {
+	x = 2;
+}
+return x;
+== Lua
+return maybe_n or 0
+== JavaScript
+return maybe_n ?? 0;
+== Lua
+return on == nil
+== JavaScript
+return on === undefined;
+== Lua
+map.a = (map.a or 0) + 1
+== JavaScript
+map.set("a", (map.get("a") ?? 0) + 1);
+== Lua
+-- What is said here
+local a = 1 -- and here
+
+-- alone
+
+-- about b
+local b = a return b
+== JavaScript
+// What is said here
+const a = 1; // and here
+
+// alone
+
+// about b
+const b = a;
+return b;
+== Lua
+do local n = 2 call(tostring(n)) end return n
+== JavaScript
+{
+	const n = 2;
+	call(String(n));
+}
+return n;
+== Lua
+return -n ^ 2
+== JavaScript
+return -(n ** 2);
+== Lua
+if on then return 1 elseif n > 1 then return 2 else return 3 end
+== JavaScript
+if (on) {
+	return 1;
+} else if (n > 1) {
+	return 2;
+} else {
+	return 3;
+}
+== Lua
+local copy = { unpack(words) } copy[#copy + 1] = "x" return copy
+== JavaScript
+const copy = [...words];
+copy.push("x");
+return copy;
+== Lua
+if set[text] then set[text] = nil else set[text] = true end
+== JavaScript
+if (set.has(text)) {
+	set.delete(text);
+} else {
+	set.add(text);
+}
+== Lua
+return maybe == "" or not maybe
+== JavaScript
+return maybe === "" || maybe === undefined;
+== Lua
+local same = maybe == nil and "none" or maybe return same
+== JavaScript
+const same = maybe === undefined ? "none" : maybe;
+return same;
+== Lua
+n = n + (list[1] or 0) return n
+== JavaScript
+n += list[0] ?? 0;
+return n;
+== Lua
+if on == true then call("a") end
+== JavaScript
+if (on === true) call("a");
+== Lua
+local all = 0 for _, one in ipairs(list) do if one > 0 then all = all + one else break end end return all
+== JavaScript
+let all = 0;
+for (const one of list) {
+	if (one > 0) {
+		all += one;
+	} else {
+		break;
+	}
+}
+return all;
+== Lua
+return function() return get() end
+== JavaScript
+return () => get();
+== Lua
+local function down(k, sum) --: is(k, Number) is(sum, Number)
+if k == 0 then return sum end return down(k - 1, sum + k) end return down(n, 0)
+== JavaScript
+/**
+ * @param {number} k
+ * @param {number} sum
+ * @returns {number}
+ */
+const down = (k, sum) => {
+	for (;;) {
+		if (k === 0) return sum;
+		[k, sum] = [k - 1, sum + k];
+	}
+};
+return down(n, 0);
+== Lua
+return rec.on == true
+== JavaScript
+return rec.on === true;
+== Lua
+if shape.kind == "circle" then return shape.r end return shape.s
+== JavaScript
+if (shape.kind === "circle") return shape.r;
+return shape.s;
+== Lua
+for name in pairs(set) do call(name) end
+== JavaScript
+for (const name of set) call(name);
+== Lua
+local a, b = n, n + 1 a, b = b, a return a - b
+== JavaScript
+let a = n;
+let b = n + 1;
+[a, b] = [b, a];
+return a - b;
+== Lua
+if maybe then call(maybe) end
+== JavaScript
+if (maybe !== undefined) call(maybe);
+== Lua
+local one = rec.inner and rec.inner.s if one then call(one) end
+== JavaScript
+const one = rec.inner?.s;
+if (one !== undefined) call(one);
+== Lua
+return math.floor(n + 0.5) % 7
+== JavaScript
+return mod(Math.floor(n + 0.5), 7);
+== Lua
+local late = nil --: is(late, Optional(Number))
+if on then late = n end return late
+== JavaScript
+/** @type {number | undefined} */
+let late;
+if (on) late = n;
+return late;
+== Lua
+local function many() return n, text end local _, name = many() call(name)
+== JavaScript
+/** @returns {[number, string]} */
+const many = () => [n, text];
+const [, name] = many();
+call(name);
+== Lua
+return text:find("[%w_]+ *%.lua$") ~= nil
+== JavaScript
+return /[A-Za-z0-9_]+ *\.lua$/su.test(text);
+== Lua
+return not on == (n > 1)
+== JavaScript
+return !on === (n > 1);
+== Lua
+return n - (n - 1) - n / (n * 2)
+== JavaScript
+return n - (n - 1) - n / (n * 2);
+== Lua
+assert(n > 0, "n is too small")
+== JavaScript
+if (!(n > 0)) throw new Error("n is too small");
+== Lua
+local t = { kind = "circle", r = n } return t.r
+== JavaScript
+const t = { kind: "circle", r: n };
+return t.r;
+== Lua
+local names = { ["a b"] = 1, class = 2 } return names["a b"] + names.class
+== JavaScript
+const names = { "a b": 1, class: 2 };
+return names["a b"] + names.class;
+== Lua
+return (text:gsub("^0%.", "."))
+== JavaScript
+return text.replace(/^0\./su, ".");
+== Lua
+return (text:gsub("%a+", "<%1>"))
+== JavaScript
+return text.replace(/[A-Za-z]+/gsu, "<$&>");
+== Lua
+return (text:gsub("(%a+)-(%d*)$", "%2$%1"))
+== JavaScript
+return text.replace(/([A-Za-z]+)-([0-9]*)$/gsu, "$2$$$1");
+== Lua
+for i = 2, -3, -1 do call(tostring(i % 2)) end
+== JavaScript
+for (let i = 2; i >= -3; i--) call(String(mod(i, 2)));
+== Lua
+for i = 1, n do call(tostring(i % 2)) end
+== JavaScript
+for (let i = 1; i <= n; i++) call(String(i % 2));
+== Lua
+if on then n = 2 end return n % 3
+== JavaScript
+if (on) n = 2;
+return mod(n, 3);
+== Lua
+local m = 5 return m % 3
+== JavaScript
+const m = 5;
+return m % 3;
+== Lua
+local a, b = get(), n n, a = get(), b + 1 return a + n
+== JavaScript
+let a = get();
+const b = n;
+n = get();
+a = b + 1;
+return a + n;
+== Lua
+n, list[1] = get(), n
+== JavaScript
+[n, list[0]] = [get(), n];
+== Lua
+rec.n, n = n, rec.n or 0
+== JavaScript
+[rec.n, n] = [n, rec.n ?? 0];
+== Lua
+local function bump() n = n + 1 return n end local a, b = bump(), n a, b = n, bump() return a - b
+== JavaScript
+const bump = () => {
+	n++;
+	return n;
+};
+let a = bump();
+/** @type {number} */
+let b = n;
+a = n;
+b = bump();
+return a - b;
+== Lua
+for i = 1, #words do call("a") words[#words + 1] = "b" end
+== JavaScript
+for (let i = 1, last = words.length; i <= last; i++) {
+	call("a");
+	words.push("b");
+}
+== Lua
+for i = 1, #words do call(words[i] or "") end
+== JavaScript
+for (let i = 0, count = words.length; i < count; i++) call(words[i] ?? "");
+== Lua
+for i = 1, math.max(n, 2) do call(tostring(i)) end
+== JavaScript
+for (let i = 1; i <= Math.max(n, 2); i++) call(String(i));
+== Lua
+for i = 1, get() do call("a") end
+== JavaScript
+for (let i = 1, last = get(); i <= last; i++) call("a");
+== Lua
+local at = 1 while at < 5 do local late = at at = at + 1 if on then get = function() return late end end end
+== JavaScript
+let at = 1;
+while (at < 5) {
+	const late = at;
+	at++;
+	if (on) get = () => late;
+}
+== Lua
+words[1], words[2] = words[2] or "", words[1] or ""
+== JavaScript
+[words[0], words[1]] = [words[1] ?? "", words[0] ?? ""];
+== Lua
+return -7 % n, 7 % 2
+== JavaScript
+return [mod(-7, n), 7 % 2];
+== Lua
+for i = 1, rec.n or 0 do rec.n = i end
+== JavaScript
+for (let i = 1, last = rec.n ?? 0; i <= last; i++) rec.n = i;
+== Lua
+for i = 1, rec.n or 0 do rec.s = "" end
+== JavaScript
+for (let i = 1; i <= (rec.n ?? 0); i++) rec.s = "";
+== Lua
+for i = 1, #words do words[i] = "a" end
+== JavaScript
+for (let i = 0, count = words.length; i < count; i++) words[i] = "a";
+== Lua
+for i = 2, #words do call(words[i - 1] or "") end
+== JavaScript
+for (let i = 1, count = words.length; i < count; i++) call(words[i - 1] ?? "");
+== Lua
+local s = 0 for i = 1, 3 do s = s + i * (list[i] or 0) end return s
+== JavaScript
+let s = 0;
+for (let i = 1; i <= 3; i++) s += i * (list[i - 1] ?? 0);
+return s;
+== Lua
+while true do n = n + 1 if n > 5 then return n end while on do break end end
+== JavaScript
+for (;;) {
+	n++;
+	if (n > 5) return n;
+	while (on) break;
+}
+== Lua
+while true do if on then break end end return n
+== JavaScript
+for (;;) {
+	if (on) break;
+}
+return n;
+== Lua
+return rec.inner and rec.inner.s or rec.s
+== JavaScript
+return rec.inner?.s ?? rec.s;
+== Lua
+return rec.inner and (rec.inner.n or rec.inner.s)
+== JavaScript
+return rec.inner && (rec.inner.n ?? rec.inner.s);
+== Lua
+return rec.inner and rec.inner.n == rec.inner.n
+== JavaScript
+return rec.inner && rec.inner.n === rec.inner.n;
+== Lua
+return rec.inner and rec.inner.inner and rec.inner.inner.s
+== JavaScript
+return rec.inner?.inner?.s;
+== Lua
+return map[text] and map[text] + 1
+== JavaScript
+const value = map.get(text);
+return value !== undefined ? value + 1 : undefined;
+== Lua
+return set[text] and "in" or "out"
+== JavaScript
+return set.has(text) ? "in" : "out";
+== Lua
+return rec.inner and rec.inner.inner and rec.inner.inner.on and rec.inner.inner.s or "no"
+== JavaScript
+return rec.inner?.inner?.on ? rec.inner.inner.s ?? "no" : "no";
+== Lua
+if rec.inner and rec.inner.inner and rec.inner.inner.inner then call("deep") end
+== JavaScript
+if (rec.inner?.inner?.inner) call("deep");
+== Lua
+return error("it can't be", 0)
+== JavaScript
+throw new Error("it can't be");
+== Lua
+if on then error("no " .. text, 0) end return n
+== JavaScript
+if (on) throw new Error("no " + text);
+return n;
+== Lua
+for i = 1, #words do call(words[i + 1] or "last") end
+== JavaScript
+for (let i = 0, count = words.length; i < count; i++) call(words[i + 1] ?? "last");
+== Lua
+for i = 1, #words do call(words[i * 2] or "") end
+== JavaScript
+for (let i = 1, last = words.length; i <= last; i++) call(words[i * 2 - 1] ?? "");
+== Lua
+return ("%d"):format(math.floor(n)) .. ("%02d"):format(#words)
+== JavaScript
+return `${Math.floor(n)}${String(words.length).padStart(2, "0")}`;
+== Lua
+n = n - 1 n = n - 2 n = n * 2 n = 1 + n n = n + 1.5 return n
+== JavaScript
+n--;
+n -= 2;
+n *= 2;
+n = 1 + n;
+n += 1.5;
+return n;
+== Lua
+text = text .. "a" text = "b" .. text return text
+== JavaScript
+text += "a";
+text = "b" + text;
+return text;
+== Lua
+return next(map) == nil, next(set) ~= nil
+== JavaScript
+return [map.size === 0, set.size > 0];
+== Lua
+local any = on and n or text return type(any) == "string" and any or "a number"
+== JavaScript
+const any = on ? n : text;
+return typeof any === "string" ? any : "a number";
+== Lua
+local function two() return n, text end return two()
+== JavaScript
+/** @returns {[number, string]} */
+const two = () => [n, text];
+return two();
+== Lua
+local function two() return n, text end local a = two() return a
+== JavaScript
+/** @returns {[number, string]} */
+const two = () => [n, text];
+const a = two()[0];
+return a;
+== Lua
+local function two() return n, text end local a, b = two(), 1 return a + b
+== JavaScript
+/** @returns {[number, string]} */
+const two = () => [n, text];
+const a = two()[0];
+const b = 1;
+return a + b;
+== Lua
+local function two() return n, text end local list = { two() } return list[1]
+== JavaScript
+/** @returns {[number, string]} */
+const two = () => [n, text];
+const list = [...two()];
+return list[0];
+== Lua
+local function f() if on then return 1, "a" end return nil, "b" end local a, why = f() return a or why
+== JavaScript
+/** @returns {[number | undefined, "a" | "b"]} */
+const f = () => {
+	if (on) return [1, "a"];
+	return [undefined, "b"];
+};
+const [a, why] = f();
+return a ?? why;
+== Lua
+local function f() if on then return 1 end end return f()
+== JavaScript
+const f = () => {
+	if (on) return 1;
+	return undefined;
+};
+return f();
+== Lua
+local function f() call("a") end return f()
+== JavaScript
+const f = () => call("a");
+return f();
+== Lua
+if on then return 1 end if not on then return 2 end return 3
+== JavaScript
+if (on) return 1;
+if (!on) return 2;
+return 3;
+== Lua
+if shape.kind == "circle" then return shape.r elseif shape.kind == "text" then return shape.s end
+== JavaScript
+if (shape.kind === "circle") {
+	return shape.r;
+} else {
+	return shape.s;
+}
+== Lua
+if n == 1 then return "one" elseif n ~= 1 then return "other" end
+== JavaScript
+if (n === 1) {
+	return "one";
+} else if (n !== 1) {
+	return "other";
+}
+return undefined;
+== Lua
+local both = { first = n, list = { 1, 2, 3 }, inner = { on = on, name = text, words = { "a long text to fill the line", "and another one", "and a third" } } } return both.inner.on
+== JavaScript
+const both = {
+	first: n,
+	list: [1, 2, 3],
+	inner: { on, name: text, words: ["a long text to fill the line", "and another one", "and a third"] },
+};
+return both.inner.on;
+== Lua
+call(text .. " and a good deal more text than fits into a line, so that it has to be broken somewhere: " .. text .. " or " .. text)
+== JavaScript
+call(
+	`${text} and a good deal more text than fits into a line, so that it has to be broken somewhere: ${text} or ${text}`,
+);
+== Lua
+local late = {} --: is(late, List(Function({}, { Number }))) 
+for i = 1, 3 do local at = i late[i] = function() at = at + 1 return at end end return late
+== JavaScript
+/** @type {(() => number)[]} */
+const late = [];
+for (let i = 1; i <= 3; i++) {
+	let at = i;
+	late[i - 1] = () => {
+		at++;
+		return at;
+	};
+}
+return late;
+== Lua
+if list[1] and list[2] then return list[1] + list[2] end
+== JavaScript
+if (list[0] !== undefined && list[1] !== undefined) return list[0] + list[1];
+return undefined;
+== Lua
+if maybe_n and list[maybe_n] then return list[maybe_n] end
+== JavaScript
+if (maybe_n !== undefined) {
+	const item = list[maybe_n - 1];
+	if (item !== undefined) return item;
+}
+return undefined;
+== Lua
+if list[1] then local f = function() list[1] = 2 end f() return list[1] end
+== JavaScript
+if (list[0] !== undefined) {
+	const f = () => {
+		list[0] = 2;
+	};
+	f();
+	return list[0];
+}
+return undefined;
+== Lua
+rec = { on = false, n = n } return rec
+== JavaScript
+rec = { on: false, n };
+return rec;
+== Lua
+local s = "" for i = 1, 3 do if i ~= 2 then s = s .. tostring(i) end end return s
+== JavaScript
+let s = "";
+for (let i = 1; i <= 3; i++) {
+	if (i !== 2) s += String(i);
+}
+return s;
+== Lua
+local function each(f) --: is(f, Function({ String, Number }, {}))
+f("a", 1) end each(function(name) call(name) end)
+== JavaScript
+/** @param {(text: string, n: number) => void} f */
+const each = (f) => f("a", 1);
+each((name) => call(name));
+== Lua
+local function id(x) return x end return id(n) + #id(words)
+== JavaScript
+/**
+ * @template T
+ * @param {T} x
+ * @returns {T}
+ */
+const id = (x) => x;
+return id(n) + id(words).length;
+== Lua
+return (n > 1) == on, (on or n > 1) and text, not (n == 1), not (n < 1)
+== JavaScript
+return [(n > 1) === on, (on || n > 1) && text, n !== 1, !(n < 1)];
+== Lua
+return -(-n), n - -1, 2 ^ 3 ^ 2, (2 ^ 3) ^ 2, n / 2 / 3, n / (2 / 3)
+== JavaScript
+return [-(-n), n - -1, 2 ** 3 ** 2, (2 ** 3) ** 2, n / 2 / 3, n / (2 / 3)];
+== Lua
+return (get()), (on and get or get)()
+== JavaScript
+return [get(), (on ? get : get)()];
+== Lua
+return tostring(text) .. tostring(on)
+== JavaScript
+return text + String(on);
+== Lua
+map[text] = maybe_n or nil
+== JavaScript
+if (maybe_n !== undefined) {
+	map.set(text, maybe_n);
+} else {
+	map.delete(text);
+}
+== Lua
+map[text] = maybe_n
+== JavaScript
+if (maybe_n !== undefined) {
+	map.set(text, maybe_n);
+} else {
+	map.delete(text);
+}
+== Lua
+map[text] = on and n or nil
+== JavaScript
+if (on) {
+	map.set(text, n);
+} else {
+	map.delete(text);
+}
+== Lua
+set[text] = on or nil
+== JavaScript
+if (on) {
+	set.add(text);
+} else {
+	set.delete(text);
+}
+== Lua
+set[text] = n > 1 and true or nil
+== JavaScript
+if (n > 1) {
+	set.add(text);
+} else {
+	set.delete(text);
+}
+== Lua
+map[text], set[text] = nil, true
+== JavaScript
+map.delete(text);
+set.add(text);
+== Lua
+local function f() if on then return end call("a") end f()
+== JavaScript
+const f = () => {
+	if (on) return;
+	call("a");
+};
+f();
+== Lua
+local function f() if on then return nil end return 1 end return f()
+== JavaScript
+const f = () => {
+	if (on) return undefined;
+	return 1;
+};
+return f();
+== Lua
+local value = on and maybe_n if value then return value end return 0
+== JavaScript
+const value = on && maybe_n;
+if (value !== undefined && value !== false) return value;
+return 0;
+== Lua
+local value = on and maybe_n return value or 7
+== JavaScript
+const value = on && maybe_n;
+return value !== undefined && value !== false ? value : 7;
+== Lua
+for i = 1, #words + (list[1] or 0) do list[1] = i end
+== JavaScript
+for (let i = 1, last = words.length + (list[0] ?? 0); i <= last; i++) list[0] = i;
+== Lua
+for i = 1, #words do table.insert(words, 1, tostring(i)) end
+== JavaScript
+for (let i = 1, last = words.length; i <= last; i++) words.splice(0, 0, String(i));
+== Lua
+for i = -2, 2 do call(tostring(i % 3)) end
+== JavaScript
+for (let i = -2; i <= 2; i++) call(String(mod(i, 3)));
+== Lua
+return -#words % 3, (n * n) % 2, #words * 2 % 5, (#words - 1) % 5
+== JavaScript
+return [mod(-words.length, 3), mod(n * n, 2), mod(words.length * 2, 5), mod(words.length - 1, 5)];
+== Lua
+local function add(a, _, c) --: is(a, Number) is(c, Number)
+return a + c end return add(1, "x", 2)
+== JavaScript
+/**
+ * @param {number} a
+ * @param {unknown} _
+ * @param {number} c
+ */
+const add = (a, _, c) => a + c;
+return add(1, "x", 2);
+== Lua
+return rec.on and rec.n or 0
+== JavaScript
+return rec.on ? rec.n ?? 0 : 0;
+== Lua
+return maybe and maybe .. "!" or nil
+== JavaScript
+return maybe !== undefined ? maybe + "!" : undefined;
+== Lua
+local t = on and { kind = "circle", r = 1 } or { kind = "text", s = "a" } --: is(t, Shape)
+return t.kind
+== JavaScript
+/** @type {Shape} */
+const t = on ? { kind: "circle", r: 1 } : { kind: "text", s: "a" };
+return t.kind;
+== Lua
+local empty, one = {}, { "a" } --: is(empty, List(String))
+if on then empty = one end return #empty
+== JavaScript
+/** @type {string[]} */
+let empty = [];
+const one = ["a"];
+if (on) empty = one;
+return empty.length;
+== Lua
+words[#list + 1] = "x" list[#words] = 1
+== JavaScript
+words[list.length] = "x";
+list[words.length - 1] = 1;
+== Lua
+while words[n] do local word = words[n] if word then call(word) end n = n + 1 end
+== JavaScript
+for (;;) {
+	const word = words[n - 1];
+	if (word === undefined) break;
+	const word2 = word;
+	if (word2 !== undefined) call(word2);
+	n++;
+}
+== Lua
+while words[n] and words[n] ~= "" do n = n + 1 end return n
+== JavaScript
+for (;;) {
+	const word = words[n - 1];
+	if (word === undefined || word === "") break;
+	n++;
+}
+return n;
+== Lua
+for i = 1, 9 do if i == n then continue end call(tostring(i)) end
+== JavaScript
+for (let i = 1; i <= 9; i++) {
+	if (i === n) continue;
+	call(String(i));
+}
+== Lua
+repeat local x = n * 2 n = n + 1 until x > 5 return n
+== JavaScript
+for (;;) {
+	const x = n * 2;
+	n++;
+	if (x > 5) break;
+}
+return n;
+== Lua
+return (on and n > 1 or maybe ~= nil) and 1 or 2
+== JavaScript
+return on && n > 1 || maybe !== undefined ? 1 : 2;
+== Lua
+return ((on and 1 or n) > 2) and (maybe or "a") or "b"
+== JavaScript
+return (on ? 1 : n) > 2 ? maybe ?? "a" : "b";
+== Lua
+return not (maybe == nil), not not on, not (on or n > 1)
+== JavaScript
+return [maybe !== undefined, !!on, !(on || n > 1)];
+== Lua
+local one = map.a if one then one = one + 1 map.a = one end
+== JavaScript
+let one = map.get("a");
+if (one !== undefined) {
+	one++;
+	map.set("a", one);
+}
+== Lua
+local first = n first = first % 3 local second = first % 2 return second
+== JavaScript
+let first = n;
+first = mod(first, 3);
+const second = mod(first, 2);
+return second;
+== Lua
+local count = 0 count = count + 1 return count % 2
+== JavaScript
+let count = 0;
+count++;
+return mod(count, 2);
+== Lua
+local parts = { "a" } parts[#parts] = "b" parts[#parts + 1] = maybe return parts
+== JavaScript
+const parts = ["a"];
+parts[parts.length - 1] = "b";
+if (maybe !== undefined) parts.push(maybe);
+return parts;
+== Lua
+list[1], list[2], list[3] = 1, 2, 3
+== JavaScript
+list[0] = 1;
+list[1] = 2;
+list[2] = 3;
+== Lua
+rec.n, rec.s, rec.on = n, text, true
+== JavaScript
+rec.n = n;
+rec.s = text;
+rec.on = true;
+== Lua
+rec.inner, rec.n = { on = false }, rec.n and rec.n + 1
+== JavaScript
+rec.inner = { on: false };
+rec.n = rec.n !== undefined ? rec.n + 1 : undefined;
+== Lua
+local f = function(a, b) --: is(a, Number) is(b, Number)
+return a end return f(n, 1)
+== JavaScript
+/**
+ * @param {number} a
+ * @param {number} _b
+ */
+const f = (a, _b) => a;
+return f(n, 1);
+== Lua
+if type(rec) == "table" then call("x") end if type(maybe) == "nil" then call("y") end
+== JavaScript
+if (typeof rec === "object") call("x");
+if (maybe === undefined) call("y");
+== Lua
+local v = maybe if not v then v = "z" end return v
+== JavaScript
+let v = maybe;
+if (v === undefined) v = "z";
+return v;
+== Lua
+local r = { m = {}, k = {} } --: is(r, { m = Map(Number, Number), k = List(Number) })
+r.m[7], r.k[1] = 1, 2 return r
+== JavaScript
+/** @type {{ k: number[], m: Map<number, number> }} */
+const r = { m: new Map(), k: [] };
+r.m.set(7, 1);
+r.k[0] = 2;
+return r;
+== Lua
+local function g(l) --: is(l, List(Number))
+return #l end local t = {} return g(t)
+== JavaScript
+/** @param {number[]} l */
+const g = (l) => l.length;
+/** @type {number[]} */
+const t = [];
+return g(t);
+== Lua
+local function g(x) --: is(x, OneOf(Number, String))
+if type(x) == "number" then return x end return 0 end return g(n) + g(text)
+== JavaScript
+/** @param {number | string} x */
+const g = (x) => {
+	if (typeof x === "number") return x;
+	return 0;
+};
+return g(n) + g(text);
+== Lua
+return (maybe or text) == "a" or on, on or maybe == nil, (on or n > 1) and (on or n < 1)
+== JavaScript
+return [(maybe ?? text) === "a" || on, on || maybe === undefined, (on || n > 1) && (on || n < 1)];
+== Lua
+local function g(a, b) --: is(a, Number) is(b, Optional(Number))
+return a + (b or 1) end return g(1), g(1, 2), g(1, nil), g(1, maybe_n)
+== JavaScript
+/**
+ * @param {number} a
+ * @param {number} [b]
+ */
+const g = (a, b) => a + (b ?? 1);
+return [g(1), g(1, 2), g(1, undefined), g(1, maybe_n)];
+== Lua
+local a, b if on then a, b = 1, 2 end return (a or 0) + (b or 0)
+== JavaScript
+/** @type {number | undefined} */
+let a;
+/** @type {number | undefined} */
+let b;
+if (on) {
+	a = 1;
+	b = 2;
+}
+return (a ?? 0) + (b ?? 0);
+== Lua
+local sum = 0 for _, one in pairs(map) do sum = sum + one end for key in pairs(map) do call(key) end return sum
+== JavaScript
+let sum = 0;
+for (const one of map.values()) sum += one;
+for (const key of map.keys()) call(key);
+return sum;
+== Lua
+table.insert(words, "x") table.insert(words, 2, "y") local last = table.remove(words) table.remove(words, 1) return last
+== JavaScript
+words.push("x");
+words.splice(1, 0, "y");
+const last = words.pop();
+words.splice(0, 1);
+return last;
+== Lua
+list[n] = (list[n] or 0) + 1
+== JavaScript
+list[n - 1] = (list[n - 1] ?? 0) + 1;
+== Lua
+rec.n = (rec.n or 0) + 1 rec.on = not rec.on
+== JavaScript
+rec.n = (rec.n ?? 0) + 1;
+rec.on = !rec.on;
+== Lua
+local copy = {} --: is(copy, Map(String, Number))
+for key, value in pairs(map) do copy[key] = value end return copy
+== JavaScript
+/** @type {Map<string, number>} */
+const copy = new Map();
+for (const [key, value] of map) copy.set(key, value);
+return copy;
+== Lua
+return math.max(n, 1, 2), math.min(n, 3), math.abs(n), math.ceil(n), math.huge, -math.huge, math.pi, math.sqrt(n)
+== JavaScript
+return [
+	Math.max(n, 1, 2),
+	Math.min(n, 3),
+	Math.abs(n),
+	Math.ceil(n),
+	Infinity,
+	-Infinity,
+	Math.PI,
+	Math.sqrt(n),
+];
+== Lua
+return text < "a", text >= "b", n < 1, "a" .. "b", 1e300, 0.1, 1e-7, 123456789012
+== JavaScript
+return [
+	compare(text, "a") < 0,
+	compare(text, "b") >= 0,
+	n < 1,
+	"a" + "b",
+	1e300,
+	0.1,
+	1e-7,
+	123456789012,
+];
+== Lua
+local function down(k) --: is(k, Number)
+if k <= 0 then return "end" end return down(k - 1) end return down(n)
+== JavaScript
+/**
+ * @param {number} k
+ * @returns {"end"}
+ */
+const down = (k) => {
+	for (;;) {
+		if (k <= 0) return "end";
+		k--;
+	}
+};
+return down(n);
+== Lua
+return ("-"):rep(3) .. text:rep(2)
+== JavaScript
+return "-".repeat(3) + text.repeat(2);
+== Lua
+return not (on == nil) and (#list == 1 and list[1] or #words) or 0
+== JavaScript
+return on !== undefined ? (list.length === 1 ? list[0] : undefined) ?? words.length : 0;
+== Module
+-- What the file is about.
+
+local texts = require("unicode.texts")
+
+--: Kind = OneOf("a", "b")
+
+-- Two forms of the same.
+return function(name, kind)
+	--: is(name, String)
+	--: is(kind, Kind)
+	return kind == "a" and texts.fold(name) or name
+end
+== JavaScript
+// What the file is about.
+import * as texts from "./unicode/texts.js";
+
+/** @typedef {"a" | "b"} Kind */
+
+/**
+ * Two forms of the same.
+ * @param {string} name
+ * @param {Kind} kind
+ */
+export default function one(name, kind) {
+	return kind === "a" ? texts.fold(name) : name;
+}
+== Module
+local LIMIT = 3
+local cached = {}
+--: is(cached, Map(String, Number))
+local total = 0
+
+local function add(name)
+	--: is(name, String)
+	total = total + 1
+	cached[name] = total
+end
+
+-- How many there are.
+local function count() return total end
+
+return { add = add, count = count, LIMIT = LIMIT, of = function(name)
+	--: is(name, String)
+	return cached[name]
+end }
+== JavaScript
+const LIMIT = 3;
+/** @type {Map<string, number>} */
+const cached = new Map();
+let total = 0;
+
+/** @param {string} name */
+function add(name) {
+	total++;
+	cached.set(name, total);
+}
+
+// How many there are.
+function count() {
+	return total;
+}
+
+/** @param {string} name */
+export function of(name) {
+	return cached.get(name);
+}
+
+export { LIMIT, add, count };
+== Module
+-- A counter.
+--   counter.new(first) -> counter
+local M = {}
+
+-- What it starts with if nobody says.
+M.FIRST = 1
+--: Watcher = Function({ Number }, {})
+
+local Counter = {}
+Counter.__index = Counter
+
+-- The next one.
+local function step(self, by)
+	--: is(self, Counter)
+	--: is(by, Number)
+	self.at = self.at + by
+	for _, watch in ipairs(self.watchers) do watch(self.at) end
+end
+
+-- A new one.
+function M.new(first)
+	--: is(first, Optional(Number))
+	local at = first or M.FIRST
+	local watchers = {}
+	--: is(watchers, List(Watcher))
+	local self = setmetatable({ at = at, watchers = watchers, name = nil }, Counter)
+	--: is(self.name, Optional(String))
+	step(self, 0)
+	return self
+end
+
+function Counter:next() step(self, 1) return self.at end
+
+function Counter:watch(f, name)
+	--: is(f, Watcher)
+	--: is(name, String)
+	self.watchers[#self.watchers + 1] = f
+	self.name = name
+	return function() self:next() end
+end
+
+function M.pair() return M.new(1), M.new() end
+
+M.Counter = Counter
+
+return M
+== JavaScript
+// A counter.
+//   counter.new(first) -> counter
+
+// What it starts with if nobody says.
+export const FIRST = 1;
+
+/** @typedef {(n: number) => void} Watcher */
+
+export class Counter {
+	/**
+	 * A new one.
+	 * @param {number} [first]
+	 */
+	constructor(first) {
+		this.at = first ?? FIRST;
+		/** @type {((n: number) => void)[]} */
+		this.watchers = [];
+		/** @type {string | undefined} */
+		this.name = undefined;
+		this.#step(0);
+	}
+
+	/**
+	 * The next one.
+	 * @param {number} by
+	 */
+	#step(by) {
+		this.at += by;
+		for (const watch of this.watchers) watch(this.at);
+	}
+
+	next() {
+		this.#step(1);
+		return this.at;
+	}
+
+	/**
+	 * @param {(n: number) => void} f
+	 * @param {string} name
+	 */
+	watch(f, name) {
+		this.watchers.push(f);
+		this.name = name;
+		return () => this.next();
+	}
+}
+
+/** @returns {[Counter, Counter]} */
+export function pair() {
+	return [new Counter(1), new Counter()];
+}
+== Module
+local M = {} -- one
+-- two
+
+-- three
+local C = {} -- four
+-- five
+C.__index = C -- six
+
+-- seven
+function M.new(n) -- eight
+	--: is(n, Number)
+	-- nine
+	return setmetatable({
+		-- ten
+		n = n, -- eleven
+		-- twelve
+	}, C) -- thirteen
+end -- fourteen
+
+-- fifteen
+function C:get() -- sixteen
+	return self.n -- seventeen
+	-- eighteen
+end -- nineteen
+
+-- twenty
+M.C = C -- twenty-one
+-- twenty-two
+--: is_function(M.new, { Number }, { C })
+return M -- twenty-four
+-- twenty-five
+== JavaScript
+// one
+// two
+
+// three
+export class C {
+	/**
+	 * seven
+	 * @param {number} n
+	 */
+	constructor(n) {
+		// eight
+		// nine
+		// twelve
+		// ten
+		this.n = n; // eleven thirteen
+	} // fourteen
+
+	// fifteen
+	get() {
+		// sixteen
+		return this.n; // seventeen
+		// eighteen
+	} // nineteen
+} // four
+
+// five
+// six
+
+// twenty
+// twenty-one
+// twenty-two
+// twenty-four
+// twenty-five
+== Module
+local M = {}
+
+local Bell = {}
+Bell.__index = Bell
+
+local function ring(self)
+	--: is(self, Bell)
+	self.count = self.count + 1
+end
+
+local function twice(self)
+	--: is(self, Bell)
+	ring(self)
+	ring(self)
+end
+
+function M.new() return setmetatable({ count = 0, ring = ring }, Bell) end
+
+function Bell:press() twice(self) end
+
+M.Bell = Bell
+
+return M
+== JavaScript
+export class Bell {
+	constructor() {
+		this.count = 0;
+		this.ring = ring;
+	}
+
+	#twice() {
+		ring(this);
+		ring(this);
+	}
+
+	press() {
+		this.#twice();
+	}
+}
+
+/** @param {Bell} self */
+function ring(self) {
+	self.count++;
+}
+== Module
+local M = {}
+
+local Box = {}
+Box.__index = Box
+
+-- first: used twice, so it stays a local.
+function M.new(first, size)
+	--: is(first, String)
+	--: is(size, Number)
+	local name, shown = first .. "!", false
+	local label = "box"
+	local area = size * size
+	if area > 9 then label = "large" end
+	return setmetatable({ name = name, title = name, label = label, area = area, shown = shown }, Box)
+end
+
+function Box:show()
+	self.shown = true
+	self.times = (self.times or 0) + 1
+	return self
+end
+--: is_function(Box.show, { Box }, { Box })
+
+-- Not a constructor of its own: it only calls one.
+function M.empty() return M.new("", 0) end
+
+M.make = M.empty
+M.Box = Box
+
+return M
+== JavaScript
+export class Box {
+	/**
+	 * first: used twice, so it stays a local.
+	 * @param {string} first
+	 * @param {number} size
+	 */
+	constructor(first, size) {
+		const name = first + "!";
+		this.shown = false;
+		/** @type {"large" | "box"} */
+		this.label = "box";
+		this.area = size * size;
+		if (this.area > 9) this.label = "large";
+		this.name = name;
+		this.title = name;
+		/** @type {number | undefined} */
+		this.times = undefined;
+	}
+
+	/** @returns {Box} */
+	show() {
+		this.shown = true;
+		this.times = (this.times ?? 0) + 1;
+		return this;
+	}
+}
+
+// Not a constructor of its own: it only calls one.
+export function empty() {
+	return new Box("", 0);
+}
+
+export const make = empty;
+== Module
+local M = {}
+
+--: Room = { width = Number, height = Number, rtl = Boolean }
+
+-- Its result is a long type.
+function M.by_columns(columns)
+	return function(key, room, seen, index, count)
+		if key == "right" and seen < count then return index + columns(room) end
+		return nil
+	end
+end
+--: is_function(M.by_columns, { Function({ Room }, { Number }) }, { Function({ String, Room, Number, Number, Number }, { Optional(Number) }) })
+
+--: Many = OneOf({ kind = "one", first = Number }, { kind = "two", second = String }, { kind = "three", third = Map(String, List(Number)) }, Boolean)
+
+function M.kind(many)
+	--: is(many, Many)
+	if type(many) == "boolean" then return "none" end
+	return many.kind
+end
+
+return M
+== JavaScript
+/**
+ * @typedef {object} Room
+ * @property {number} width
+ * @property {number} height
+ * @property {boolean} rtl
+ */
+
+/**
+ * Its result is a long type.
+ * @param {(room: Room) => number} columns
+ * @returns {(text: string, room: Room, n: number, n2: number, n3: number) => number | undefined}
+ */
+export function by_columns(columns) {
+	return (key, room, seen, index, count) => {
+		if (key === "right" && seen < count) return index + columns(room);
+		return undefined;
+	};
+}
+
+/**
+ * @typedef {(
+ *   | { first: number, kind: "one" }
+ *   | { kind: "two", second: string }
+ *   | { kind: "three", third: Map<string, number[]> }
+ *   | boolean
+ * )} Many
+ */
+
+/**
+ * @param {Many} many
+ * @returns {"none" | "one" | "two" | "three"}
+ */
+export function kind(many) {
+	if (typeof many === "boolean") return "none";
+	return many.kind;
+}
+== Module
+local M = {}
+
+local function twice(n)
+	--: is(n, Number)
+	return n * 2
+end
+
+-- Both at once.
+M.LOW, M.HIGH = twice(1), twice(20) -- and behind
+
+function M.fits(n)
+	--: is(n, Number)
+	return n >= M.LOW and n <= M.HIGH
+end
+--: is_function(M.fits, { Number }, { Boolean })
+
+return M
+== JavaScript
+/** @param {number} n */
+function twice(n) {
+	return n * 2;
+}
+
+// Both at once.
+export const LOW = twice(1); // and behind
+export const HIGH = twice(20);
+
+/**
+ * @param {number} n
+ * @returns {boolean}
+ */
+export function fits(n) {
+	return n >= LOW && n <= HIGH;
+}

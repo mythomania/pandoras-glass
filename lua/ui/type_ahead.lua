@@ -5,6 +5,7 @@
 --     if there is none. One letter again and again goes from one to the next.
 --   ahead:going() -> whether somebody is typing a name, so that a space belongs to it
 local elements = require("ui.elements")
+local texts = require("unicode.texts")
 
 local M = {}
 
@@ -26,16 +27,17 @@ function Ahead:find(source, text, active)
 	--: is(text, String)
 	--: is(active, Optional(String))
 	local before = self:going() and self.typed or ""
-	local typed, count = before .. text:lower(), source.count()
+	local letters = texts.fold(text)
+	local typed, count = before .. letters, source.count()
 	self.typed, self.at = typed, self.now_ms()
-	local again = before ~= "" and typed == text:lower():rep(#typed / #text)
-	if again then typed = text:lower() end
+	local again = before ~= "" and texts.repeats(typed, letters)
+	if again then typed = letters end
 	local at = active and source.index_of(active) or 0
 	-- With more letters the active item may still be the one.
 	if before ~= "" and not again then at = at - 1 end
 	for i = 1, count do
 		local key = source.key_at((at + i - 1) % count + 1)
-		if key and source.name(key):sub(1, #typed):lower() == typed then return key end
+		if key and texts.starts(texts.fold(source.name(key)), typed) then return key end
 	end
 	return nil
 end

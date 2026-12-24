@@ -1,0 +1,145 @@
+#!/bin/sh
+# Tests check/javascript: what it makes of the files for the page and of random ones has to say the same in LuaJIT, Node,
+# Chromium and Firefox, and to have no error in TypeScript. What isn't installed is skipped. SEED and COUNT choose the
+# random modules, and how many; PROCESSES: how many run at the same time. CHROMIUM and FIREFOX: other browsers than those that
+# are found, or nothing for none. FAILED=255: stops at the first failure.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../../.." && pwd)
+cd "$root"
+
+# What runs in the page.
+files="lua/ui/arrange.lua lua/ui/bar.lua lua/ui/behaviors.lua lua/ui/choice.lua lua/ui/elements.lua lua/ui/list.lua
+	lua/ui/menu.lua lua/ui/person.lua lua/ui/place.lua lua/ui/select.lua lua/ui/type_ahead.lua
+	tests/page/arranged.lua tests/page/basics.lua tests/page/steps.lua"
+# Module of tests/page, first and last seed, steps for each.
+programs="basics 1 100 300
+steps 1 200 500
+arranged 1 50 1000"
+
+# unpack <file> <directory>: what to_js.lua printed, as files
+unpack() {
+	awk -v out="$2" '
+		/^=== / { if (file) close(file); file = out "/" substr($0, 5); dir = file; sub("/[^/]*$", "", dir); system("mkdir -p \"" dir "\""); next }
+		{ print > file }' "$1"
+}
+list() {
+	find . -name .git -prune -o \( -name '*.lua' -o -path './page/*.js' \) -printf '%P\0' | LC_ALL=C sort -z
+}
+# types <directory>: checks it like the page
+types() {
+	cp check/javascript/tests/tsconfig.json "$1/"
+	(cd "$1" && tsc -p .)
+}
+
+part() {
+	case $1 in
+	messages) check/run javascript/tests/compiler_test.lua ;;
+	program)
+		check/run javascript/tests/run_in_lua.lua "page.$2" "$3" "$4" "$5" > "$tmp/$2.lua.txt"
+		node check/javascript/tests/run.mjs "$tmp/page" "tests/page/$2.js" "$3" "$4" "$5" > "$tmp/$2.js.txt"
+		cmp "$tmp/$2.lua.txt" "$tmp/$2.js.txt"
+		echo "$(wc -l < "$tmp/$2.js.txt") lines the same in LuaJIT and Node" ;;
+	browser)
+		echo "$programs" | while read -r name first last count; do
+			check/run javascript/tests/run_in_lua.lua "page.$name" "$first" "$last" "$count" > "$tmp/$name.$2.txt"
+			echo "tests/page/$name.js $first $last $count $tmp/$name.$2.txt"
+		done > "$tmp/$2.programs"
+		node check/javascript/tests/browser.mjs "$tmp/page" "$tmp/$2.profile" "$3" < "$tmp/$2.programs" ;;
+	types)
+		cp -r "$tmp/page" "$tmp/types"
+		types "$tmp/types"
+		# What is written by hand has to be what the Lua says.
+		mv "$tmp/types/unicode/texts.d.ts" "$tmp/types/unicode/wanted.d.ts"
+		printf 'import * as texts from "./texts.js";\n/** @type {typeof import("./wanted.js")} */\nexport const given = texts;\n' \
+			> "$tmp/types/unicode/compared.js"
+		types "$tmp/types"
+		echo "$(find "$tmp/types" -name '*.js' | wc -l) files without an error" ;;
+	maps) node check/javascript/tests/maps.mjs "$tmp/page" ;;
+	alone)
+		for file in $files; do
+			mkdir "$tmp/one"
+			list | check/run to_js.lua "$file" > "$tmp/one.txt"
+			unpack "$tmp/one.txt" "$tmp/one"
+			(cd "$tmp/one" && find . -name '*.js') | while read -r name; do
+				cmp "$tmp/one/$name" "$tmp/page/$name"
+				cmp "$tmp/one/$name.map" "$tmp/page/$name.map"
+			done
+			rm -r "$tmp/one"
+		done
+		echo "the same alone as together" ;;
+	random)
+		same=0
+		skipped=0
+		for seed in $(seq "$2" "$3"); do
+			dir=$tmp/random.$seed
+			mkdir "$dir"
+			check/run javascript/tests/random_test.lua "$seed" 40 > "$dir/all" 2> "$dir/errors" || {
+				echo "seed $seed:"
+				cat "$dir/errors"
+				return 1
+			}
+			unpack "$dir/all" "$dir"
+			if [ -f "$dir/expected.txt" ]; then
+				cp -r page/lua.js page/unicode "$dir/"
+				cp check/javascript/tests/package.json "$dir/"
+				node check/javascript/tests/run.mjs "$dir" random.js > "$dir/js.txt"
+				cmp "$dir/expected.txt" "$dir/js.txt" || {
+					echo "seed $seed, to look at: check/run javascript/tests/random_test.lua $seed 40"
+					return 1
+				}
+				same=$((same + 1))
+			else
+				skipped=$((skipped + 1))
+			fi
+			rm -r "$dir"
+		done
+		echo "$same random modules the same in LuaJIT and Node, $skipped take too long" ;;
+	esac
+}
+
+if [ "${1:-}" = part ]; then
+	shift
+	set +e
+	said=$(set -e; part "$@" 2>&1)
+	result=$?
+	[ $result = 0 ] || printf 'FAIL '
+	printf '%s:\n%s\n' "$*" "$said"
+	# With 255, xargs begins nothing else.
+	[ $result = 0 ] || exit "${FAILED:-1}"
+	exit 0
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+export tmp
+mkdir "$tmp/page"
+cp check/javascript/tests/package.json "$tmp/page/"
+# shellcheck disable=SC2086
+if ! list | check/run to_js.lua $files > "$tmp/all" 2> "$tmp/errors"; then
+	cat "$tmp/errors"
+	exit 1
+fi
+unpack "$tmp/all" "$tmp/page"
+(cd page && find . -name '*.js') | while read -r file; do cp "page/$file" "$tmp/page/$file"; done
+
+chromium=${CHROMIUM-$(command -v chromium || command -v google-chrome || true)}
+firefox=${FIREFOX-$(command -v firefox || true)}
+seed=${SEED:-1}
+quarter=$(((${COUNT:-40} + 3) / 4))
+{
+	echo messages
+	echo alone
+	if command -v node > /dev/null; then
+		for part in 0 1 2 3; do
+			echo "random $((seed + part * quarter)) $((seed + part * quarter + quarter - 1))"
+		done
+		echo maps
+		echo "$programs" | sed 's/^/program /'
+		if [ -n "$chromium" ]; then echo "browser chromium $chromium"; else echo "skipped: no Chromium here" >&2; fi
+		if [ -n "$firefox" ]; then echo "browser firefox $firefox"; else echo "skipped: no Firefox here" >&2; fi
+	else
+		echo "skipped: Node isn't installed, so nothing that is compiled is run" >&2
+	fi
+	if command -v tsc > /dev/null; then echo types; else echo "skipped: TypeScript isn't installed" >&2; fi
+} | xargs -P "${PROCESSES:-4}" -I{} sh -c 'exec "$0" part $1' "$here/all" {}

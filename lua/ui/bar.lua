@@ -18,7 +18,11 @@ Bar.__index = Bar
 -- view: the path of the view that filled it last. wanted: where the view has yet to go. held: where on the thumb
 -- the pointer holds it.
 -- changes: "" when it shows something else, "wanted" for the view.
-function M.new() return setmetatable({ from = 0, to = 1, view = nil, wanted = nil, held = nil, changes = changes.new() }, Bar) end
+function M.new()
+	local bar = setmetatable({ from = 0, to = 1, view = nil, wanted = nil, held = nil, changes = changes.new() }, Bar)
+	--: is(bar.held, Optional(Number))
+	return bar
+end
 
 function Bar:shows()
 	self.changes:read("")

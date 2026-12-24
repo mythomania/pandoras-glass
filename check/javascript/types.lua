@@ -1,0 +1,355 @@
+-- Types of the checker as TypeScript writes them, for JSDoc.
+--
+-- types(path, module_name, own?) -> writer, for the comments of one file.
+--   path: of that file. module_name(path, name) -> what another file is called in it, as its type `name` is needed
+--   own(name): called for each type of this file that is named, if given
+--   writer.text(type) -> the type; writer.is_optional(text) -> whether it ends with "| undefined"
+--   writer.value(type): the same where a value is meant, so that a text is `string` and not `"left"`
+--   writer.results(func), writer.call(func, skip_self) -> what a function gives, and all of its type
+--   writer.definition(type) -> what a declared type stands for, without its own name
+--   writer.fields(type) -> { { name, text } } of a declared type or a class, in order
+--   writer.generic(names, run) -> what run gives, and the names of the type parameters that it needs. In it, types that
+--     nothing is known of get such a name if they occur more than once
+--   writer.long(text, first, indent) -> lines: text broken where it is too long, `first` columns after the start
+local names = require("javascript.names")
+local shapes = require("javascript.shapes")
+
+local WIDTH = 100
+
+local function quoted(text)
+	return '"' .. text:gsub('[%c"\\]', function(char)
+		return char:find('["\\]') and "\\" .. char or ("\\x%02x"):format(char:byte())
+	end) .. '"'
+end
+
+return function(path, module_name, own)
+	local writer = {}
+	local text_of
+	-- keeps_literals: "left" stays "left". parameters: { [variable] = name }. counting: how often a variable occurs
+	local keeps_literals, parameters, counting = true, {}, nil
+
+	local function name_of(type)
+		if type.file and type.file ~= path then
+			return module_name(type.file, type.name) .. "." .. type.name
+		elseif own then
+			own(type.name)
+		end
+		return type.name
+	end
+
+	-- Variables that are bound to each other stand for the same type.
+	local class_of = setmetatable({}, { __mode = "k" })
+	local function representative(variable)
+		if not class_of[variable] then
+			local waiting = { variable }
+			class_of[variable] = variable
+			while #waiting > 0 do
+				local one = table.remove(waiting)
+				for _, bounds in ipairs({ one.lower or {}, one.upper or {} }) do
+					for _, other in ipairs(bounds) do
+						if other.kind == "var" and not class_of[other] then
+							class_of[other] = variable
+							waiting[#waiting + 1] = other
+						end
+					end
+				end
+			end
+		end
+		return class_of[variable]
+	end
+	local function parameter(variable)
+		local one = representative(variable)
+		if counting then
+			counting[one] = (counting[one] or 0) + 1
+			counting[#counting + 1] = counting[one] == 1 and one or nil
+		end
+		return parameters[one] or "unknown"
+	end
+
+	local SHORT = { string = "text", number = "n", boolean = "on", unknown = "value" }
+	local function parameter_name(text, used)
+		local name = SHORT[text:match("^%w+")] or text:match("^[%w_.]*%.(%w+)") or text:match("^(%w+)") or "value"
+		if text:find("=>", 1, true) then
+			name = "f"
+		elseif text:find("%[%]$") then
+			name = "list"
+		end
+		name = name:sub(1, 1):lower() .. name:sub(2)
+		name = names.is_free(name) and name or name .. "_"
+		local one, count = name, 1
+		while used[one] do
+			count = count + 1
+			one = name .. count
+		end
+		used[one] = true
+		return one
+	end
+
+	function writer.is_optional(text)
+		return text:find("| undefined$") ~= nil and not text:gsub("%b()", ""):gsub("%b{}", ""):find("=>", 1, true)
+	end
+
+	function writer.results(func, seen)
+		if #func.results == 0 then
+			return "void"
+		end
+		local parts = {}
+		for index = 1, #func.results do
+			parts[index] = text_of(func.results[index], seen)
+		end
+		return #parts == 1 and parts[1] or "[" .. table.concat(parts, ", ") .. "]"
+	end
+
+	function writer.call(func, skip_self, seen)
+		local texts, params, used = {}, {}, {}
+		for index = skip_self and 2 or 1, #func.params do
+			texts[#texts + 1] = text_of(func.params[index], seen)
+		end
+		local last = #texts
+		while last > 0 and writer.is_optional(texts[last]) do
+			last = last - 1
+		end
+		for index, text in ipairs(texts) do
+			params[index] = parameter_name(text, used) .. (index > last and "?" or "") .. ": " .. text
+		end
+		return "(" .. table.concat(params, ", ") .. ") => " .. writer.results(func, seen)
+	end
+
+	local function in_union(text)
+		return text:find("=>", 1, true) and not text:find("^%b()$") and "(" .. text .. ")" or text
+	end
+
+	local function table_text(type, seen)
+		-- The checker calls one without a name "record".
+		if type.name and type.name ~= "record" and (type.declared or type.class) then
+			return name_of(type)
+		elseif type.bound then
+			return table_text(type.bound, seen)
+		elseif seen[type] then
+			return "unknown"
+		end
+		seen[type] = true
+		local shape, text = shapes.shape(type), nil
+		local function entry(one)
+			return text_of(one.get or one.value or one.set or one.definition and one.definition.scheme or { kind = "top" }, seen)
+		end
+		if shape == "list" and not type.index then
+			-- { Number, Number }: always as many.
+			local items = {}
+			for index, one in ipairs(type.fields) do
+				items[index] = entry(one)
+			end
+			text = "[" .. table.concat(items, ", ") .. "]"
+		elseif shape == "list" then
+			-- A list has no gaps, whatever the checker knows of reading at any place.
+			local item = entry(type.index.value)
+			item = writer.is_optional(item) and item:gsub(" | undefined$", "") or item
+			text = (item:find("[ |]") and "(" .. item .. ")" or item) .. "[]"
+		elseif shape == "map" then
+			text = "Map<" .. entry(type.index.key) .. ", " .. entry(type.index.value) .. ">"
+		elseif shape == "set" then
+			text = "Set<" .. entry(type.index.key) .. ">"
+		else
+			local keys, parts = {}, {}
+			for key in pairs(type.fields) do
+				keys[#keys + 1] = tostring(key)
+			end
+			table.sort(keys)
+			for index, key in ipairs(keys) do
+				local value = entry(type.fields[key])
+				parts[index] = names.field(key) .. (writer.is_optional(value) and "?" or "") .. ": " .. value
+			end
+			text = #parts > 0 and "{ " .. table.concat(parts, ", ") .. " }" or "{}"
+		end
+		seen[type] = nil
+		return text
+	end
+
+	function text_of(type, seen)
+		seen = seen or {}
+		if type.kind == "union" and type.name then
+			-- One with a name, or Optional of one.
+			local base = type.base or type
+			return name_of(base) .. (type.base and " | undefined" or "")
+		end
+		local list, any = shapes.members(type)
+		local has, parts, is_optional = {}, {}, false
+		for _, one in ipairs(list) do
+			if one.kind == "prim" then
+				has[one.name] = true
+			elseif one.kind == "literal" and one.base.name == "Boolean" then
+				has[one.value] = true
+			end
+		end
+		has.Boolean = has.Boolean or has[true] and has[false]
+		local function add(text)
+			if not has[text] then
+				has[text] = true
+				parts[#parts + 1] = text
+			end
+		end
+		for _, one in ipairs(list) do
+			if one.kind == "nil" then
+				is_optional = true
+			elseif one.kind == "prim" then
+				add(one.name:lower())
+			elseif one.kind == "literal" and one.base.name == "Boolean" then
+				add(has.Boolean and "boolean" or tostring(one.value))
+			elseif one.kind == "literal" then
+				add((has.String or not keeps_literals) and "string" or quoted(one.value))
+			elseif one.kind == "function" then
+				add(writer.call(one, false, seen))
+			else
+				add(table_text(one, seen))
+			end
+		end
+		if any then
+			local name = parameter(any)
+			if name == "unknown" then
+				return name
+			end
+			add(name)
+		end
+		if #parts > 1 or is_optional then
+			for index, text in ipairs(parts) do
+				parts[index] = in_union(text)
+			end
+		end
+		if is_optional then
+			parts[#parts + 1] = "undefined"
+		end
+		return #parts > 0 and table.concat(parts, " | ") or "never"
+	end
+
+	function writer.text(type)
+		return text_of(type)
+	end
+	function writer.value(type)
+		local outer = keeps_literals
+		keeps_literals = false
+		local text = text_of(type)
+		keeps_literals = outer
+		return text
+	end
+
+	-- What a declared type stands for, without its own name.
+	function writer.definition(type)
+		if type.kind == "union" and type.name and not type.base then
+			local parts = {}
+			for index, one in ipairs(type.members) do
+				parts[index] = in_union(text_of(one))
+			end
+			return table.concat(parts, " | ")
+		elseif type.kind == "table" then
+			return table_text({ kind = "table", fields = type.fields, index = type.index, shape = shapes.shape(type) }, {})
+		end
+		return text_of(type)
+	end
+
+	function writer.fields(type)
+		local list = {}
+		local function add(key, entry, is_method)
+			local got = entry.get or entry.value or entry.definition and entry.definition.scheme
+			local text
+			if entry.tag then
+				text = quoted(entry.tag)
+			elseif is_method or entry.is_method then
+				for _, one in ipairs(shapes.members(got)) do
+					text = one.kind == "function" and writer.call(one, true) or text
+				end
+			end
+			list[#list + 1] = { name = type.order and key or names.field(tostring(key)), text = text or text_of(got), is_method = is_method }
+		end
+		if type.order and not type.class then
+			for _, key in ipairs(type.order) do
+				add(key, type.fields[key])
+			end
+			return list
+		end
+		for _, entries in ipairs({ type.fields, type.class and type.class.fields or {} }) do
+			local keys = {}
+			for key in pairs(entries) do
+				keys[#keys + 1] = key
+			end
+			table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+			for _, key in ipairs(keys) do
+				if entries == type.fields or not type.fields[key] then
+					add(key, entries[key], entries ~= type.fields)
+				end
+			end
+		end
+		return list
+	end
+
+	function writer.generic(taken, run)
+		local outer, outer_counting = parameters, counting
+		counting = {}
+		run()
+		local counts = counting
+		counting, parameters = outer_counting, setmetatable({}, { __index = outer })
+		local list, letters = {}, { "T", "U", "V", "W", "X", "Y", "Z" }
+		for _, variable in ipairs(counts) do
+			if counts[variable] > 1 and not outer[variable] and #letters > 0 then
+				local letter
+				repeat
+					letter = table.remove(letters, 1)
+				until not letter or not taken[letter]
+				parameters[variable] = letter
+				list[#list + 1] = letter
+			end
+		end
+		return run(), list, function() parameters = outer end
+	end
+
+	-- Breaks at the "|" or "," that aren't in any parentheses, or in the first ones that are around all of it.
+	function writer.long(text, first)
+		if first + #text <= WIDTH then
+			return { text }
+		end
+		local function cut(inner, separator)
+			local parts, depth, from = {}, 0, 1
+			for at = 1, #inner do
+				local char = inner:sub(at, at)
+				if char:find("[%(%[{<]") then
+					depth = depth + 1
+				elseif char:find("[%)%]}]") or char == ">" and inner:sub(at - 1, at - 1) ~= "=" then
+					depth = depth - 1
+				elseif char == separator and depth == 0 then
+					parts[#parts + 1] = inner:sub(from, at - 1):match("^%s*(.-)%s*$")
+					from = at + 1
+				end
+			end
+			parts[#parts + 1] = inner:sub(from):match("^%s*(.-)%s*$")
+			return parts
+		end
+		local lines = {}
+		-- What stands behind a => belongs to that function.
+		local is_function = text:gsub("%b()", ""):gsub("%b{}", ""):find("=>", 1, true)
+		local cases = is_function and {} or cut(text, "|")
+		if #cases > 1 then
+			lines[1] = "("
+			for _, one in ipairs(cases) do
+				lines[#lines + 1] = "  | " .. one
+			end
+			lines[#lines + 1] = ")"
+			return lines
+		end
+		local open, inner, rest = text:match("^([%(%[{])(.*)([%)%]}].-)$")
+		if not open then
+			return { text }
+		end
+		-- The parentheses that the text starts with, not the last ones in it.
+		local whole = text:match("^%b()") or text:match("^%b{}") or text:match("^%b[]")
+		inner, rest = whole:sub(2, -2), whole:sub(-1) .. text:sub(#whole + 1)
+		lines[1] = open
+		local parts = cut(inner, ",")
+		for index, one in ipairs(parts) do
+			lines[#lines + 1] = "  " .. one .. (index < #parts and "," or "")
+		end
+		lines[#lines + 1] = rest
+		return #parts > 1 and lines or { text }
+	end
+
+	writer.name = name_of
+	return writer
+end

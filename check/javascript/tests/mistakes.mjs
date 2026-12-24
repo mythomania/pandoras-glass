@@ -1,0 +1,62 @@
+// mistakes.mjs <seed> <count>: plants random mistakes in a copy of the compiler, one at a time, and prints those that the
+// tests don't notice. Some of them change nothing that comes out; that has to be judged by reading.
+import { spawn } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const PARTS = ["check", "lua", "page", "tests/page"];
+// What is replaced, and by what.
+const KINDS = [
+	[/ and /g, " or "], [/ or /g, " and "], [/ == /g, " ~= "], [/ ~= /g, " == "], [/\bnot /g, ""], [/ \+ 1\b/g, ""], [/ - 1\b/g, ""],
+	[/\btrue\b/g, "false"], [/\bfalse\b/g, "true"], [/ > /g, " >= "], [/ < /g, " <= "], [/ <= /g, " < "], [/ >= /g, " > "],
+	[/^\t+c\.\w+\(.*\)$/gm, ""], [/^\t+add\(.*\)$/gm, ""], [/^\t+list\[#list \+ 1\] = .*[^{]$/gm, ""],
+	[/ \+ /g, " - "], [/#(\w+) == 1\b/g, "#$1 == 2"], [/"(\w+)"\]/g, '"$1x"]'],
+];
+let state = Number(process.argv[2]);
+const pick = (n) => (state = (state * 48271) % 2147483647) % n;
+
+const directory = "check/javascript";
+const places = [];
+for (const name of readdirSync(join(root, directory)).filter((name) => name.endsWith(".lua") && name !== "refusals.lua").sort()) {
+	const source = readFileSync(join(root, directory, name), "utf8");
+	for (const [pattern, by] of KINDS) {
+		for (const match of source.matchAll(pattern)) {
+			const line = source.slice(0, match.index).split("\n").length;
+			if (/^\s*--/.test(source.split("\n")[line - 1])) continue;
+			const text = match[0].replace(new RegExp(pattern.source, "m"), by);
+			places.push({ name, line, source, from: match.index, to: match.index + match[0].length, text });
+		}
+	}
+}
+const chosen = [];
+for (let left = Number(process.argv[3]); left > 0 && places.length > 0; left--) chosen.push(places.splice(pick(places.length), 1)[0]);
+
+const base = mkdtempSync(join(tmpdir(), "mistakes-"));
+let missed = 0, done = 0;
+async function work(id) {
+	const copy = join(base, String(id));
+	for (const part of PARTS) cpSync(join(root, part), join(copy, part), { recursive: true });
+	symlinkSync(join(root, "bin"), join(copy, "bin"));
+	for (let one = chosen.pop(); one; one = chosen.pop()) {
+		const file = join(copy, directory, one.name);
+		writeFileSync(file, one.source.slice(0, one.from) + one.text + one.source.slice(one.to));
+		const code = await new Promise((settle) => {
+			const child = spawn("timeout", ["40", join(copy, directory, "tests/all")], { stdio: "ignore",
+				env: { ...process.env, CHROMIUM: "", FIREFOX: "", PROCESSES: "1", FAILED: "255", COUNT: "16" } });
+			child.on("close", settle);
+		});
+		writeFileSync(file, one.source);
+		done++;
+		if (code === 0) {
+			missed++;
+			const was = one.source.slice(one.from, one.to).trim();
+			console.log(`${one.name}:${one.line}: '${was}' -> '${one.text.trim()}'\n\t${one.source.split("\n")[one.line - 1].trim()}`);
+		}
+	}
+}
+await Promise.all([1, 2, 3, 4].map(work));
+rmSync(base, { recursive: true });
+console.log(`${done} mistakes, ${missed} not noticed`);
