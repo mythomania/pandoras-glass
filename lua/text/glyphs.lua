@@ -8,21 +8,36 @@
 --     newer.
 local floor = math.floor
 
+--: Pixels = Map(Number, Number)
+-- fg: whether part of it was drawn in the text color.
+--: Image = { w = Number, h = Number, left = Number, top = Number, alpha = Optional(Pixels), px = Optional(Pixels), fg = Optional(Boolean) }
+--: Font = { color_kind = Method({ Number }, { Optional(String) }) }
+--: Face = { color = Boolean, font = Font }
+--: Outline = { mask = Function({ Face, Number, Number, Number }, { Image }) }
+--: Paint = { glyph = Function({ Face, Number, Number, Number, Number }, { Optional(Image) }) }
+-- by_color: the images of a glyph drawn partly in the text color.
+--: Entry = { image = Image, by_color = Optional(Map(Number, Image)), bytes = Number }
+--: Half = Map(Face, Map(Number, Map(Number, Entry)))
+
 -- Horizontal positions are rounded to 1/SUBPIXELS of a pixel.
 local SUBPIXELS = 4
 -- What an image takes besides its pixels, about.
 local OVERHEAD = 256
 
 local function size_of(image)
+	--: is(image, Image)
 	return OVERHEAD + image.w * image.h * (image.px and 4 or 1)
 end
 
 return function(outline, paint, budget)
+	--: is(outline, Outline)
+	--: is(paint, Paint)
 	local M = {}
 
-	-- Images by face, then pixels per em, then glyph and subpixel position:
-	-- { image } or, for a glyph drawn partly in the text color, { by_color }.
+	-- Images by face, then pixels per em, then glyph and subpixel position.
 	local newer, older, used = {}, {}, 0
+	--: is(newer, Half)
+	--: is(older, Half)
 
 	local function lookup(half, face, px, key)
 		local by_size = half[face]
@@ -36,6 +51,7 @@ return function(outline, paint, budget)
 	end
 
 	local function store(face, px, key, entry)
+		--: is(entry, Entry)
 		local by_size = newer[face]
 		if not by_size then
 			by_size = {}
@@ -48,6 +64,12 @@ return function(outline, paint, budget)
 		end
 		by_key[key] = entry
 		count(entry.bytes)
+	end
+
+	local function draw(face, gid, px, dx, color)
+		--: is(face, Face)
+		return face.color and face.font:color_kind(gid) and paint.glyph(face, gid, px, dx, color)
+			or outline.mask(face, gid, px, dx)
 	end
 
 	-- The image of glyph gid of face at px pixels per em whose origin lies at
@@ -63,24 +85,21 @@ return function(outline, paint, budget)
 		end
 		local key = gid * SUBPIXELS + sub
 		local entry = lookup(newer, face, px, key)
+		--: is(entry, Optional(Entry))
 		if not entry then
 			entry = lookup(older, face, px, key)
 			if not entry then
-				local image = face.color and face.font:color_kind(gid) and paint.glyph(face, gid, px, sub / SUBPIXELS, color)
-				if image and image.fg then
-					entry = { by_color = { [color] = image }, bytes = size_of(image) }
-				else
-					image = image or outline.mask(face, gid, px, sub / SUBPIXELS)
-					entry = { image = image, bytes = size_of(image) }
-				end
+				local image = draw(face, gid, px, sub / SUBPIXELS, color)
+				entry = { image = image, by_color = image.fg and { [color] = image } or nil, bytes = size_of(image) }
 			end
 			store(face, px, key, entry)
 		end
-		if entry.image then return entry.image, whole end
-		local image = entry.by_color[color]
+		local by_color = entry.by_color
+		if not by_color then return entry.image, whole end
+		local image = by_color[color]
 		if not image then
-			image = paint.glyph(face, gid, px, sub / SUBPIXELS, color)
-			entry.by_color[color] = image
+			image = draw(face, gid, px, sub / SUBPIXELS, color)
+			by_color[color] = image
 			local bytes = size_of(image)
 			entry.bytes = entry.bytes + bytes
 			count(bytes)

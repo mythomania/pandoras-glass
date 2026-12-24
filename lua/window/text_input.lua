@@ -10,11 +10,24 @@ local wire = require("window.wire")
 
 local u32, read_u32, read_i32, read_string = wire.u32, wire.read_u32, wire.read_i32, wire.read_string
 
+--: Global = { name = Number, interface = String, version = Number }
+--: Connection = { new_id = Method({}, { Number }), adopt = Method({ Number, Function({ Number, String }, {}) }, {}), send = Method({ Number, Number, Optional(String) }, {}), global = Method({ String }, { Optional(Global) }), bind = Method({ Global, Number }, { Number, Number }) }
+--: Box = { x = Number, y = Number, w = Number, h = Number }
+--: State = { text = String, cursor = Number, anchor = Number, rect = Box, multiline = Optional(Boolean), purpose = Optional(String) }
+
+--: Segment = { start = Number, finish = Number, style = String }
+--: Preedit = { text = String, cursor_begin = Optional(Number), cursor_end = Optional(Number), segments = Optional(List(Segment)) }
+--: Deletion = { before = Number, after = Number }
+--: Event = { type = "ime", preedit = Optional(Preedit), commit = Optional(String), delete = Optional(Deletion) }
+
+-- What the compositor has of the state, as it was sent.
+--: Sent = { enabled = Optional(Boolean), surrounding = Optional(String), content = Optional(String), rect = Optional(String) }
+
 local TextInput = {}
 TextInput.__index = TextInput
 
 -- text-input-v3 content purposes and hints.
-local PURPOSE = { normal = 0, password = 8 }
+local PURPOSE_NORMAL, PURPOSE_PASSWORD = 0, 8
 local HINT_MULTILINE, HINT_HIDDEN, HINT_SENSITIVE = 0x200, 0x40, 0x80
 local CAUSE_INPUT_METHOD, CAUSE_OTHER = 0, 1
 -- set_surrounding_text's limit (a Wayland message's size bounds it).
@@ -24,6 +37,7 @@ local SURROUNDING_MAX = 4000
 -- selection as fits) within max bytes, cut at code point boundaries;
 -- returns text, cursor, anchor.
 local function clip_surrounding(text, cursor, anchor, max)
+	--: is(text, String)
 	if #text <= max then return text, cursor, anchor end
 	local lo, hi = math.min(cursor, anchor), math.max(cursor, anchor)
 	if hi - lo > max then
@@ -43,17 +57,28 @@ local function clip_surrounding(text, cursor, anchor, max)
 	return text:sub(first + 1, last), clamp(cursor), clamp(anchor)
 end
 
+local function no_event()
+	return { type = "ime", preedit = nil, commit = nil, delete = nil }
+end
+--: is_function(no_event, {}, { Event })
+
+local function nothing_sent()
+	return { enabled = nil, surrounding = nil, content = nil, rect = nil }
+end
+--: is_function(nothing_sent, {}, { Sent })
+
 function TextInput:event(opcode, payload)
 	local pending = self.pending
+	--: is(pending, Event)
 	if opcode == 0 then -- enter
 		if read_u32(payload, 0) == self.surface then
-			self.entered, self.in_sync, self.sent = true, true, {}
+			self.entered, self.in_sync, self.sent = true, true, nothing_sent()
 			self:update()
 		end
 	elseif opcode == 1 then -- leave
-		self.entered, self.sent = false, {}
-		if self.preedit and self.state then self.emit({ type = "ime", preedit = false }) end
-		self.preedit = false
+		self.entered, self.sent = false, nothing_sent()
+		if self.preedit and self.state then self.emit(no_event()) end
+		self.preedit = nil
 	elseif opcode == 2 then
 		local text, o = read_string(payload, 0)
 		local b, e = read_i32(payload, o), read_i32(payload, o + 4)
@@ -61,22 +86,23 @@ function TextInput:event(opcode, payload)
 		-- (text-input-v3, preedit_string).
 		local segments = b >= 0 and e >= 0 and b ~= e and { { start = math.min(b, e), finish = math.max(b, e),
 			style = "highlight" } } or nil
+		--: is(segments, Optional(List(Segment)))
 		pending.preedit = text ~= "" and { text = text, cursor_begin = b >= 0 and b or nil,
-			cursor_end = e >= 0 and e or nil, segments = segments } or false
+			cursor_end = e >= 0 and e or nil, segments = segments } or nil
 	elseif opcode == 3 then
 		local text = read_string(payload, 0)
 		pending.commit = text ~= "" and text or nil
 	elseif opcode == 4 then
 		pending.delete = { before = read_u32(payload, 0), after = read_u32(payload, 4) }
 	elseif opcode == 5 then -- done
-		self.pending = {}
-		local preedit, shown = pending.preedit or false, self.preedit
+		self.pending = no_event()
+		local preedit, shown = pending.preedit, self.preedit
 		local same = preedit == shown or preedit and shown and preedit.text == shown.text
 			and preedit.cursor_begin == shown.cursor_begin and preedit.cursor_end == shown.cursor_end
 		if self.state and not (same and not pending.commit and not pending.delete) then
 			self.preedit = preedit
 			self.since_ime = true
-			self.emit({ type = "ime", preedit = preedit, commit = pending.commit, delete = pending.delete })
+			self.emit(pending)
 		end
 		-- State changes made while the compositor had not yet seen every
 		-- commit wait for a done that has (text-input-v3, done).
@@ -94,13 +120,15 @@ function TextInput:update()
 	if not st then
 		if sent.enabled ~= false then
 			conn:send(id, 2) -- disable
-			self.sent = { enabled = false }
+			self.sent = nothing_sent()
+			self.sent.enabled = false
 			changed = true
 		end
 	elseif self.in_sync or not sent.enabled then
 		if not sent.enabled then
 			conn:send(id, 1) -- enable
-			sent = { enabled = true }
+			sent = nothing_sent()
+			sent.enabled = true
 			self.sent = sent
 			changed = true
 		end
@@ -113,9 +141,9 @@ function TextInput:update()
 			conn:send(id, 3, surrounding) -- set_surrounding_text
 			sent.surrounding, changed = surrounding, true
 		end
-		local purpose = PURPOSE[st.purpose or "normal"]
+		local purpose = st.purpose == "password" and PURPOSE_PASSWORD or PURPOSE_NORMAL
 		local hint = (st.multiline and HINT_MULTILINE or 0)
-			+ (purpose == PURPOSE.password and HINT_HIDDEN + HINT_SENSITIVE or 0)
+			+ (purpose == PURPOSE_PASSWORD and HINT_HIDDEN + HINT_SENSITIVE or 0)
 		local content = u32(hint) .. u32(purpose)
 		if sent.content ~= content then
 			conn:send(id, 5, content) -- set_content_type
@@ -137,18 +165,21 @@ function TextInput:update()
 end
 
 function TextInput:set(state)
-	if not state then self.preedit = false end
+	--: is(state, Optional(State))
+	if not state then self.preedit = nil end
 	self.state = state
 	self:update()
 end
 
 return function(conn, seat, surface, emit)
+	--: is(conn, Connection)
+	--: is(emit, Function({ Event }, {}))
 	local global = conn:global("zwp_text_input_manager_v3")
 	if not global then return nil end
-	local self = setmetatable({ conn = conn, surface = surface, emit = emit, commits = 0, pending = {}, sent = {},
-		preedit = false }, TextInput)
-	local manager = conn:bind(global, 1)
-	self.id = conn:new_id(function(opcode, payload) self:event(opcode, payload) end)
-	conn:send(manager, 1, u32(self.id) .. u32(seat)) -- get_text_input
+	local manager, id = conn:bind(global, 1), conn:new_id()
+	local self = setmetatable({ conn = conn, id = id, surface = surface, emit = emit, commits = 0, pending = no_event(),
+		sent = nothing_sent(), state = nil, preedit = nil, entered = false, in_sync = false, since_ime = false }, TextInput)
+	conn:adopt(id, function(opcode, payload) self:event(opcode, payload) end)
+	conn:send(manager, 1, u32(id) .. u32(seat)) -- get_text_input
 	return self
 end

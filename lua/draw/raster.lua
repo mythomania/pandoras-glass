@@ -13,22 +13,32 @@ local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 local floor, ceil, min, max, sqrt, abs = math.floor, math.ceil, math.min, math.max, math.sqrt, math.abs
 local huge = math.huge
 
+--: Pixels = Map(Number, Number)
+--: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number }
+--: Mask = { w = Number, h = Number, alpha = Map(Number, Number) }
+--: Image = { px = Pixels, w = Number, h = Number }
+
 local M = {}
 
 -- A surface over px (uint32_t *) of w x h pixels, rows stride pixels
 -- apart, clipped to all of it.
 function M.surface(px, w, h, stride)
+	--: is(px, Pixels)
+	--: is(stride, Optional(Number))
 	return { px = px, w = w, h = h, stride = stride or w, x0 = 0, y0 = 0, x1 = w, y1 = h }
 end
 
 -- A surface with memory of its own, from memory (system.memory).
 function M.new(memory, w, h)
+	--: Memory = { pixels = Function({ Number }, { Pixels }) }
+	--: is(memory, Memory)
 	return M.surface(memory.pixels(max(1, w * h)), w, h)
 end
 
 -- Sets the clip to the intersection of the surface and the rectangle
 -- [x0, x1) x [y0, y1) (whole pixels); returns the previous clip.
 function M.clip(s, x0, y0, x1, y1)
+	--: is(s, Surface)
 	local a, b, c, d = s.x0, s.y0, s.x1, s.y1
 	s.x0, s.y0 = max(0, x0), max(0, y0)
 	s.x1, s.y1 = min(s.w, x1), min(s.h, y1)
@@ -52,6 +62,7 @@ end
 
 -- Fills the rectangle with its edges rounded to whole pixels.
 function M.fill(s, x, y, w, h, color)
+	--: is(s, Surface)
 	local x0, y0 = max(s.x0, floor(x + 0.5)), max(s.y0, floor(y + 0.5))
 	local x1, y1 = min(s.x1, floor(x + w + 0.5)), min(s.y1, floor(y + h + 0.5))
 	if x0 >= x1 or y0 >= y1 then return end
@@ -102,19 +113,25 @@ end
 -- (nil: none) and with a border of width bw inside its edge in
 -- border (nil or bw 0: none).
 function M.round_rect(s, x, y, w, h, r, fill, bw, border)
+	--: is(s, Surface)
+	--: is(r, Optional(Number))
+	--: is(fill, Optional(Number))
+	--: is(bw, Optional(Number))
+	--: is(border, Optional(Number))
 	bw = (border and bw) or 0
+	-- None is the same as one that nothing is seen of.
+	fill, border = fill or 0, border or 0
 	r = max(0, min(r or 0, w / 2, h / 2))
 	local x0, y0 = max(s.x0, floor(x)), max(s.y0, floor(y))
 	local x1, y1 = min(s.x1, ceil(x + w)), min(s.y1, ceil(y + h))
 	if x0 >= x1 or y0 >= y1 then return end
 	local px, stride = s.px, s.stride
-	local fa = fill and alpha(fill) or 0
-	local ba = bw > 0 and alpha(border) or 0
+	local fa, ba = alpha(fill), alpha(border)
 	local cx, cy, hx, hy = x + w / 2, y + h / 2, w / 2 - r, h / 2 - r
 	-- Pixels with qx and qy at most lim lie inside the border, wholly
 	-- covered by the fill; the rest take their coverage from the distance.
 	local lim = min(0, r - bw - 0.5)
-	local solid = fill and alpha(fill) == 255 and bor(fill, 0xff000000)
+	local solid = fa == 255 and bor(fill, 0xff000000)
 	for yy = y0, y1 - 1 do
 		local row = yy * stride
 		local qy = abs(yy + 0.5 - cy) - hy
@@ -167,56 +184,72 @@ end
 -- Squared distances from a row's pixel centers to the nearest segment.
 local nearest = {}
 
+-- top, bottom: of what it covers; first, last: the pixels of the row being
+-- drawn.
+--: Segment = { ax = Number, ay = Number, bx = Number, by = Number, top = Number, bottom = Number, first = Number, last = Number }
+
 -- An antialiased polyline of width t through points { x1, y1, x2, y2, ... }
 -- with round joins and ends. One of no length is a dot.
 function M.stroke(s, points, t, color)
+	--: is(s, Surface)
+	--: is(points, List(Number))
 	local r = t / 2 + 0.5
-	-- The segments { ax, ay, bx, by, top, bottom (of what it covers) }, by
-	-- their tops.
+	local ax, ay = points[1], points[2]
+	if not (ax and ay) then return end
+	-- By their tops.
 	local segs = {}
-	local bottom = -huge
-	for i = 1, max(2, #points - 2), 2 do
-		local ax, ay = points[i], points[i + 1]
-		if not ay then return end
-		local bx, by = points[i + 2] or ax, points[i + 3] or ay
-		segs[#segs + 1] = { ax, ay, bx, by, min(ay, by) - r, max(ay, by) + r }
-		bottom = max(bottom, segs[#segs][6])
+	--: is(segs, List(Segment))
+	local top, bottom = huge, -huge
+	for i = 3, max(3, #points), 2 do
+		local bx, by = points[i] or ax, points[i + 1] or ay
+		local seg = { ax = ax, ay = ay, bx = bx, by = by, top = min(ay, by) - r, bottom = max(ay, by) + r,
+			first = 0, last = 0 }
+		--: is(seg, Segment)
+		segs[#segs + 1] = seg
+		top, bottom = min(top, seg.top), max(bottom, seg.bottom)
+		ax, ay = bx, by
 	end
-	table.sort(segs, function(a, b) return a[5] < b[5] end)
+	table.sort(segs, function(a, b) return a.top < b.top end)
 	local px, stride = s.px, s.stride
 	local ca = alpha(color)
-	local active, next_seg = {}, 1
-	for yy = max(s.y0, floor(segs[1][5])), min(s.y1, ceil(bottom)) - 1 do
+	local active, count = {}, 0 -- the first count segments were active
+	for yy = max(s.y0, floor(top)), min(s.y1, ceil(bottom)) - 1 do
 		local fy = yy + 0.5
-		while segs[next_seg] and segs[next_seg][5] <= fy do
-			active[#active + 1] = segs[next_seg]
-			next_seg = next_seg + 1
+		local seg = segs[count + 1]
+		while seg and seg.top <= fy do
+			active[#active + 1] = seg
+			count = count + 1
+			seg = segs[count + 1]
 		end
+		local ended = false
 		local x0, x1 = huge, -huge
-		local kept = 0
-		for k = 1, #active do
-			local g = active[k]
-			active[k] = nil
-			if g[6] >= fy then
-				kept = kept + 1
-				active[kept] = g
-				local lo, hi = reach(g[1], g[2], g[3], g[4], r, fy)
-				g.x0, g.x1 = max(s.x0, ceil(lo - 0.5)), min(s.x1 - 1, floor(hi - 0.5))
-				if g.x0 <= g.x1 then x0, x1 = min(x0, g.x0), max(x1, g.x1) end
+		for _, g in ipairs(active) do
+			if g.bottom < fy then
+				ended = true
+			else
+				local lo, hi = reach(g.ax, g.ay, g.bx, g.by, r, fy)
+				g.first, g.last = max(s.x0, ceil(lo - 0.5)), min(s.x1 - 1, floor(hi - 0.5))
+				if g.first <= g.last then x0, x1 = min(x0, g.first), max(x1, g.last) end
 			end
+		end
+		if ended then
+			local rest = {}
+			for _, g in ipairs(active) do
+				if g.bottom >= fy then rest[#rest + 1] = g end
+			end
+			active = rest
 		end
 		if x0 <= x1 then
 			for xx = x0, x1 do nearest[xx] = huge end
-			for k = 1, kept do
-				local g = active[k]
-				local ax, ay = g[1], g[2]
-				local dx, dy = g[3] - ax, g[4] - ay
+			for _, g in ipairs(active) do
+				local gx, gy = g.ax, g.ay
+				local dx, dy = g.bx - gx, g.by - gy
 				local len2 = dx * dx + dy * dy
 				local inv = len2 > 0 and 1 / len2 or 0
-				for xx = g.x0, g.x1 do
+				for xx = g.first, g.last do
 					local fx = xx + 0.5
-					local u = max(0, min(1, ((fx - ax) * dx + (fy - ay) * dy) * inv))
-					local ex, ey = ax + u * dx - fx, ay + u * dy - fy
+					local u = max(0, min(1, ((fx - gx) * dx + (fy - gy) * dy) * inv))
+					local ex, ey = gx + u * dx - fx, gy + u * dy - fy
 					local d = ex * ex + ey * ey
 					if d < nearest[xx] then nearest[xx] = d end
 				end
@@ -233,6 +266,8 @@ end
 -- A coverage mask { w, h, alpha (uint8 per pixel) } with its top-left at
 -- whole pixel (x, y).
 function M.mask(s, m, x, y, color)
+	--: is(s, Surface)
+	--: is(m, Mask)
 	local mw = m.w
 	local ax0, ay0 = max(s.x0, x), max(s.y0, y)
 	local ax1, ay1 = min(s.x1, x + mw), min(s.y1, y + m.h)
@@ -255,6 +290,8 @@ end
 -- An image { px (uint32_t premultiplied 0xAARRGGBB), w, h } with its
 -- top-left at whole pixel (x, y), composited over the surface.
 function M.image(s, img, x, y)
+	--: is(s, Surface)
+	--: is(img, Image)
 	local iw = img.w
 	local ax0, ay0 = max(s.x0, x), max(s.y0, y)
 	local ax1, ay1 = min(s.x1, x + iw), min(s.y1, y + img.h)
@@ -286,6 +323,7 @@ end
 -- surface) by (dx, dy), ignoring the clip; pixels moved outside it are
 -- dropped and those it uncovers keep their old values.
 function M.copy(s, x, y, w, h, dx, dy)
+	--: is(s, Surface)
 	local sx0, sy0 = max(x, x - dx), max(y, y - dy)
 	local sx1, sy1 = min(x + w, x + w - dx), min(y + h, y + h - dy)
 	if sx0 >= sx1 or sy0 >= sy1 then return end

@@ -8,10 +8,16 @@ local wire = require("window.wire")
 
 local u32, read_u32, read_string = wire.u32, wire.read_u32, wire.read_string
 
+-- recv gives why instead of the descriptors when it gives no data.
+--: Socket = { send = Function({ String, Optional(List(Number)) }, { Optional(Boolean), Optional(String) }), recv = Function({ Number, Number }, { Optional(String), OneOf(String, List(Number)), Optional(Boolean) }), close = Function({}, {}) }
+--: Handler = Function({ Number, String, Optional(Number) }, {})
+--: Global = { name = Number, interface = String, version = Number }
+
 local Connection = {}
 Connection.__index = Connection
 
-local DISPLAY = 1
+-- The ids of the objects there are from the start.
+local DISPLAY, REGISTRY = 1, 2
 
 -- A new object of this side. handler(opcode, payload, fd) gets its events.
 -- fd_events: the set of opcodes of its events that carry a file descriptor,
@@ -24,6 +30,8 @@ local DISPLAY = 1
 -- the new ids in order, so the request that makes an object is sent before
 -- the next new_id.
 function Connection:new_id(handler, fd_events)
+	--: is(handler, Optional(Handler))
+	--: is(fd_events, Optional(Map(Number, Boolean)))
 	local id = table.remove(self.free_ids)
 	if not id then
 		self.last_id = self.last_id + 1
@@ -33,8 +41,10 @@ function Connection:new_id(handler, fd_events)
 	return id
 end
 
--- An object made by an event (a new_id argument).
+-- Sets the handler of an object made by an event (a new_id argument), or of
+-- one whose handler needs its id.
 function Connection:adopt(id, handler)
+	--: is(handler, Handler)
 	self.handlers[id] = handler
 end
 
@@ -50,6 +60,7 @@ function Connection:destroy(obj, opcode)
 end
 
 function Connection:send(obj, opcode, payload, fds)
+	--: is(payload, Optional(String))
 	if self.dead then return end
 	payload = payload or ""
 	local ok, err = self.socket.send(u32(obj) .. u32((8 + #payload) * 65536 + opcode) .. payload, fds)
@@ -102,9 +113,10 @@ end
 -- Binds a global at version or what it has, whichever is lower; returns the
 -- object and its version.
 function Connection:bind(global, version, handler)
+	--: is(global, Global)
 	version = math.min(version, global.version)
 	local id = self:new_id(handler)
-	self:send(self.registry, 0, u32(global.name) .. wire.string(global.interface) .. u32(version) .. u32(id))
+	self:send(REGISTRY, 0, u32(global.name) .. wire.string(global.interface) .. u32(version) .. u32(id))
 	return id, version
 end
 
@@ -113,6 +125,7 @@ function Connection:global(interface)
 	for _, g in ipairs(self.globals) do
 		if g.interface == interface then return g end
 	end
+	return nil
 end
 
 -- Calls added(global) for every global of interface, those there are and
@@ -162,11 +175,13 @@ function Connection:close()
 end
 
 return function(socket, close_fd)
-	local self = setmetatable({ socket = socket, close_fd = close_fd, input = "", fds = {}, last_id = DISPLAY,
+	--: is(socket, Socket)
+	--: is(close_fd, Function({ Number }, {}))
+	local self = setmetatable({ socket = socket, close_fd = close_fd, dead = nil, input = "", fds = {}, last_id = REGISTRY,
 		free_ids = {}, handlers = {}, fd_events = {}, globals = {}, watchers = {} }, Connection)
 	self.handlers[DISPLAY] = function(opcode, payload) self:display_event(opcode, payload) end
-	self.registry = self:new_id(function(opcode, payload) self:registry_event(opcode, payload) end)
-	self:send(DISPLAY, 1, u32(self.registry)) -- get_registry
+	self.handlers[REGISTRY] = function(opcode, payload) self:registry_event(opcode, payload) end
+	self:send(DISPLAY, 1, u32(REGISTRY)) -- get_registry
 	self:roundtrip()
 	return self
 end

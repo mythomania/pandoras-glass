@@ -21,6 +21,10 @@
 --   parse(bytes, size) -> image or nil: the image of an Xcursor file.
 local path = require("system.path")
 
+--: Getenv = Function({ String }, { Optional(String) })
+--: ReadFile = Function({ String }, { Optional(String) })
+--: Image = { width = Number, height = Number, xhot = Number, yhot = Number, pixels = String }
+
 local M = {}
 
 -- The file names each shape goes by in themes, the CSS name first, then
@@ -64,6 +68,7 @@ M.NAMES = {
 }
 
 function M.settings(getenv)
+	--: is(getenv, Getenv)
 	local theme = getenv("XCURSOR_THEME")
 	local size = tonumber(getenv("XCURSOR_SIZE") or "")
 	if not theme or theme == "" then theme = "default" end
@@ -72,12 +77,14 @@ function M.settings(getenv)
 end
 
 local function split(s, seps)
+	--: is(s, String)
 	local out = {}
 	for part in s:gmatch("[^" .. seps .. "]+") do out[#out + 1] = part end
 	return out
 end
 
 function M.search_path(getenv)
+	--: is(getenv, Getenv)
 	local listed = getenv("XCURSOR_PATH")
 	if listed and listed ~= "" then return split(listed, ":") end
 	local home = getenv("HOME") or ""
@@ -93,44 +100,48 @@ function M.search_path(getenv)
 	return dirs
 end
 
+-- The number at byte o, or nil when s ends before.
 local function u32(s, o)
+	--: is(s, String)
 	local a, b, c, d = s:byte(o + 1, o + 4)
-	return a + b * 256 + c * 65536 + d * 16777216
+	return a and b and c and d and a + b * 256 + c * 65536 + d * 16777216
 end
 
 local MAGIC, IMAGE = 0x72756358, 0xfffd0002
 
+-- The image whose chunk is at byte `at`, or nil.
+local function image_at(bytes, at)
+	local header, type = u32(bytes, at), u32(bytes, at + 4)
+	local w, h = u32(bytes, at + 16), u32(bytes, at + 20)
+	local xhot, yhot, delay = u32(bytes, at + 24), u32(bytes, at + 28), u32(bytes, at + 32)
+	if not (header and w and h and xhot and yhot and delay) or type ~= IMAGE then return nil end
+	local start = at + header
+	if w == 0 or h == 0 or w > 0x7fff or h > 0x7fff or #bytes < start + w * h * 4 then return nil end
+	return { width = w, height = h, xhot = math.min(xhot, w - 1), yhot = math.min(yhot, h - 1),
+		pixels = bytes:sub(start + 1, start + w * h * 4) }
+end
+--: is_function(image_at, { String, Number }, { Optional(Image) })
+
 function M.parse(bytes, size)
-	if #bytes < 16 or u32(bytes, 0) ~= MAGIC then return nil end
+	--: is(bytes, String)
 	local header, ntoc = u32(bytes, 4), u32(bytes, 12)
-	if #bytes < header + ntoc * 12 then return nil end
-	local best
+	if not header or not ntoc or u32(bytes, 0) ~= MAGIC or #bytes < header + ntoc * 12 then return nil end
+	-- The first image of the nominal size nearest size, and where it is.
+	local best, best_at = nil, nil
 	for i = 0, ntoc - 1 do
 		local o = header + i * 12
-		if u32(bytes, o) == IMAGE then
-			local nominal = u32(bytes, o + 4)
-			if not best or math.abs(nominal - size) < math.abs(best - size) then best = nominal end
+		local type, nominal, at = u32(bytes, o), u32(bytes, o + 4), u32(bytes, o + 8)
+		if type == IMAGE and nominal and (not best or math.abs(nominal - size) < math.abs(best - size)) then
+			best, best_at = nominal, at
 		end
 	end
-	if not best then return nil end
-	for i = 0, ntoc - 1 do
-		local o = header + i * 12
-		if u32(bytes, o) == IMAGE and u32(bytes, o + 4) == best then
-			local at = u32(bytes, o + 8)
-			if #bytes < at + 36 or u32(bytes, at + 4) ~= IMAGE then return nil end
-			local w, h = u32(bytes, at + 16), u32(bytes, at + 20)
-			local start = at + u32(bytes, at)
-			if w == 0 or h == 0 or w > 0x7fff or h > 0x7fff or #bytes < start + w * h * 4 then return nil end
-			return { width = w, height = h, xhot = math.min(u32(bytes, at + 24), w - 1),
-				yhot = math.min(u32(bytes, at + 28), h - 1), pixels = bytes:sub(start + 1, start + w * h * 4) }
-		end
-	end
-	return nil
+	return best_at and image_at(bytes, best_at)
 end
 
 -- The themes theme inherits from, by its index.theme in the first
 -- directory that has one.
 local function inherits(read_file, theme, dirs)
+	--: is(read_file, ReadFile)
 	for _, d in ipairs(dirs) do
 		local text = read_file(path.join(d, theme, "index.theme"))
 		if text then
@@ -142,6 +153,7 @@ local function inherits(read_file, theme, dirs)
 end
 
 local function find(read_file, theme, names, size, dirs, seen)
+	--: is(read_file, ReadFile)
 	if seen[theme] then return nil end
 	seen[theme] = true
 	for _, name in ipairs(names) do

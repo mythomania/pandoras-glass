@@ -21,25 +21,51 @@ local MAX_PIXELS = 2 ^ 24
 
 local SIGNATURE = "\137PNG\r\n\26\n"
 
--- Allowed bit depths per color type, and samples per pixel.
-local DEPTHS = {
-	[0] = { [1] = true, [2] = true, [4] = true, [8] = true, [16] = true },
-	[2] = { [8] = true, [16] = true },
-	[3] = { [1] = true, [2] = true, [4] = true, [8] = true },
-	[4] = { [8] = true, [16] = true },
-	[6] = { [8] = true, [16] = true },
-}
-local CHANNELS = { [0] = 1, [2] = 3, [3] = 1, [4] = 2, [6] = 4 }
+-- Bytes or pixels in memory, from 0.
+--: Memory = Map(Number, Number)
+--: Allocator = { bytes = Function({ Number }, { Memory }), pixels = Function({ Number }, { Memory }), copy = Function({ Memory, String, Number }, {}) }
+--: Decoder = { push = Method({ String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) }) }
+--: Zlib = { crc32 = Function({ Number, String }, { Number }), decoder = Function({}, { Decoder }) }
 
--- Adam7: x0, y0, dx, dy per pass.
+-- Samples per pixel and allowed bit depths by color type.
+--: ColorType = { channels = Number, depths = Map(Number, Boolean) }
+local COLOR_TYPES = {
+	[0] = { channels = 1, depths = { [1] = true, [2] = true, [4] = true, [8] = true, [16] = true } },
+	[2] = { channels = 3, depths = { [8] = true, [16] = true } },
+	[3] = { channels = 1, depths = { [1] = true, [2] = true, [4] = true, [8] = true } },
+	[4] = { channels = 2, depths = { [8] = true, [16] = true } },
+	[6] = { channels = 4, depths = { [8] = true, [16] = true } },
+}
+--: is(COLOR_TYPES, Map(Number, ColorType))
+
+-- x0, y0, dx, dy: the pixels a pass has.
+--: Step = { Number, Number, Number, Number }
 local ADAM7 = {
 	{ 0, 0, 8, 8 }, { 4, 0, 8, 8 }, { 0, 4, 4, 8 }, { 2, 0, 4, 4 },
 	{ 0, 2, 2, 4 }, { 1, 0, 2, 2 }, { 0, 1, 1, 2 },
 }
-local NONE = { { 0, 0, 1, 1 } }
+--: is(ADAM7, List(Step))
+local WHOLE = { { 0, 0, 1, 1 } }
+--: is(WHOLE, List(Step))
 
-local function u32(p, i)
-	return ((p[i] * 256 + p[i + 1]) * 256 + p[i + 2]) * 256 + p[i + 3]
+-- A pass of w x h pixels, in rows of row_bytes bytes after the filter's.
+--: Pass = { w = Number, h = Number, row_bytes = Number, step = Step }
+-- size: the bytes of all rows.
+--: Header = { w = Number, h = Number, depth = Number, color = Number, bits = Number, passes = List(Pass), size = Number }
+-- What convert needs of an image: transparent, the gray or red, green and
+-- blue samples that stand for transparency, -1 for none; palette, of colors
+-- pixels.
+--: Samples = { color = Number, depth = Number, gray = Number, r = Number, g = Number, b = Number, palette = Memory, colors = Number }
+
+-- The number at byte o, or nil when s ends before.
+local function u16(s, o)
+	--: is(s, String)
+	local high, low = s:byte(o, o + 1)
+	return high and low and high * 256 + low
+end
+local function u32(s, o)
+	local high, low = u16(s, o), u16(s, o + 2)
+	return high and low and high * 65536 + low
 end
 
 -- Nearest 8-bit value to a 16-bit sample v (v / 257 rounded).
@@ -63,8 +89,10 @@ end
 
 -- Reverses the filter on n rows of rb bytes each starting at p (each row
 -- preceded by its filter byte), bpp bytes per complete pixel (at least 1).
+-- Returns why not, for a filter there isn't.
 local function unfilter(p, n, rb, bpp)
-	local prev
+	--: is(p, Memory)
+	local prev = nil
 	for _ = 1, n do
 		local f = p[0]
 		local r = p + 1
@@ -96,18 +124,21 @@ local function unfilter(p, n, rb, bpp)
 				for i = bpp, rb - 1 do r[i] = band(r[i] + r[i - bpp], 255) end
 			end
 		elseif f ~= 0 then
-			return nil, "unknown filter type " .. f
+			return "unknown filter type " .. f
 		end
 		prev = r
 		p = p + rb + 1
 	end
-	return true
+	return nil
 end
 
 -- Writes the n pixels of one unfiltered row r into out at o, o + step, ...
--- Returns nil and a message for a palette index outside the palette.
-local function convert(img, r, n, out, o, step)
-	local ct, d = img.color, img.depth
+-- Returns why not, for a palette index outside the palette.
+local function convert(samples, r, n, out, o, step)
+	--: is(samples, Samples)
+	--: is(r, Memory)
+	--: is(out, Memory)
+	local ct, d = samples.color, samples.depth
 	if ct == 6 then
 		if d == 8 then
 			for i = 0, n - 1 do
@@ -124,7 +155,7 @@ local function convert(img, r, n, out, o, step)
 			end
 		end
 	elseif ct == 2 then
-		local tr, tg, tb = img.tr, img.tg, img.tb
+		local tr, tg, tb = samples.r, samples.g, samples.b
 		if d == 8 then
 			for i = 0, n - 1 do
 				local q = i * 3
@@ -157,7 +188,7 @@ local function convert(img, r, n, out, o, step)
 			end
 		end
 	elseif ct == 0 then
-		local key = img.tgray
+		local key = samples.gray
 		if d == 16 then
 			for i = 0, n - 1 do
 				local v = r[i * 2] * 256 + r[i * 2 + 1]
@@ -175,170 +206,173 @@ local function convert(img, r, n, out, o, step)
 			end
 		end
 	else
-		local pal, npal = img.pal, img.npal
+		local pal, npal = samples.palette, samples.colors
 		local mask = lshift(1, d) - 1
 		for i = 0, n - 1 do
 			local b = i * d
 			local v = band(rshift(r[rshift(b, 3)], 8 - d - band(b, 7)), mask)
-			if v >= npal then return nil, "palette index out of range" end
+			if v >= npal then return "palette index out of range" end
 			out[o] = pal[v]
 			o = o + step
 		end
 	end
-	return true
+	return nil
 end
 
 local function fail(msg)
 	return nil, "PNG: " .. msg
 end
 
+-- The chunk at byte at: its type, its data and where the next one is; or nil
+-- and why.
+local function read_chunk(data, at, crc32)
+	--: is(data, String)
+	--: is(crc32, Function({ Number, String }, { Number }))
+	local n = u32(data, at)
+	if not n or n > 0x7fffffff or at + 11 + n > #data then return nil, "truncated chunk", at end
+	local content = data:sub(at + 4, at + 7 + n)
+	local kind = content:sub(1, 4)
+	if crc32(0, content) ~= u32(data, at + 8 + n) then return nil, "CRC mismatch in " .. kind .. " chunk", at end
+	return kind, content:sub(5), at + 12 + n
+end
+
+local function read_header(body, max_pixels)
+	--: is(body, String)
+	local w, h = u32(body, 1), u32(body, 5)
+	local depth, color, compression, filter, interlace = body:byte(9, 13)
+	if not (w and h and depth and color and compression and filter and interlace) or #body > 13 then
+		return nil, "bad IHDR length"
+	end
+	if w == 0 or h == 0 or w > 0x7fffffff or h > 0x7fffffff then return nil, "bad dimensions" end
+	if w * h > max_pixels then return nil, ("image too large (%dx%d)"):format(w, h) end
+	local color_type = COLOR_TYPES[color]
+	if not color_type then return nil, "bad color type " .. color end
+	if not color_type.depths[depth] then
+		return nil, ("bad bit depth %d for color type %d"):format(depth, color)
+	end
+	if compression ~= 0 then return nil, "unknown compression method" end
+	if filter ~= 0 then return nil, "unknown filter method" end
+	if interlace > 1 then return nil, "unknown interlace method" end
+	local bits = color_type.channels * depth
+	local passes, size = {}, 0
+	--: is(passes, List(Pass))
+	for _, step in ipairs(interlace == 1 and ADAM7 or WHOLE) do
+		local pw = floor((w - step[1] + step[3] - 1) / step[3])
+		local ph = floor((h - step[2] + step[4] - 1) / step[4])
+		if pw > 0 and ph > 0 then
+			local row_bytes = floor((pw * bits + 7) / 8)
+			passes[#passes + 1] = { w = pw, h = ph, row_bytes = row_bytes, step = step }
+			size = size + ph * (1 + row_bytes)
+		end
+	end
+	return { w = w, h = h, depth = depth, color = color, bits = bits, passes = passes, size = size }
+end
+--: is_function(read_header, { String, Number }, { Optional(Header), Optional(String) })
+
 return function(memory, zlib)
+	--: is(memory, Allocator)
+	--: is(zlib, Zlib)
 	local M = {}
 
-	function M.decode(data, max_pixels)
-		max_pixels = max_pixels or MAX_PIXELS
-		local len = #data
-		if len < 8 or data:sub(1, 8) ~= SIGNATURE then return fail("not a PNG file") end
-		local p = memory.view(data)
-
-		local img = {}
-		local raw, rawlen, filled = nil, 0, 0
-		local passes
-		local inflate
-		local idat_state = 0 -- 0 before IDAT, 1 in the IDAT run, 2 after it
-		local trns
-		local pos = 8
-		local ended = false
-		local function emit(s)
-			local n = #s
-			if filled + n > rawlen then n = rawlen - filled end
-			if n > 0 then
-				memory.copy(raw + filled, s, n)
-				filled = filled + n
-			end
+	-- The palette with the alpha of its first colors, if given.
+	local function palette_of(colors, alpha)
+		--: is(colors, String)
+		--: is(alpha, String)
+		local palette, i = memory.pixels(256), 0
+		local r, g, b = colors:byte(1, 3)
+		while r and g and b do
+			palette[i] = pack(r, g, b, alpha:byte(i + 1) or 255)
+			i = i + 1
+			r, g, b = colors:byte(3 * i + 1, 3 * i + 3)
 		end
+		return palette
+	end
 
-		while not ended do
-			if pos + 12 > len then return fail("truncated chunk") end
-			local n = u32(p, pos)
-			if n > 0x7fffffff or pos + 12 + n > len then return fail("truncated chunk") end
-			local ctype = data:sub(pos + 5, pos + 8)
-			local crc = u32(p, pos + 8 + n)
-			if zlib.crc32(0, data:sub(pos + 5, pos + 8 + n)) ~= crc then
-				return fail("CRC mismatch in " .. ctype .. " chunk")
-			end
-			local body = pos + 8
-			local c = p + body
-			pos = body + n + 4
-
-			if not img.w and ctype ~= "IHDR" then return fail("missing IHDR") end
-			if idat_state == 1 and ctype ~= "IDAT" then idat_state = 2 end
-
-			if ctype == "IHDR" then
-				if img.w then return fail("duplicate IHDR") end
-				if n ~= 13 then return fail("bad IHDR length") end
-				local w, h = u32(c, 0), u32(c, 4)
-				local d, ct = c[8], c[9]
-				if w == 0 or h == 0 or w > 0x7fffffff or h > 0x7fffffff then return fail("bad dimensions") end
-				if w * h > max_pixels then return fail(("image too large (%dx%d)"):format(w, h)) end
-				if not DEPTHS[ct] then return fail("bad color type " .. ct) end
-				if not DEPTHS[ct][d] then return fail(("bad bit depth %d for color type %d"):format(d, ct)) end
-				if c[10] ~= 0 then return fail("unknown compression method") end
-				if c[11] ~= 0 then return fail("unknown filter method") end
-				if c[12] > 1 then return fail("unknown interlace method") end
-				img.w, img.h, img.depth, img.color = w, h, d, ct
-				passes = c[12] == 1 and ADAM7 or NONE
-				local bits = CHANNELS[ct] * d
-				img.bpp = math.max(1, rshift(bits, 3))
-				img.bits = bits
-			elseif ctype == "PLTE" then
-				if img.pal then return fail("duplicate PLTE") end
-				if idat_state ~= 0 then return fail("PLTE after IDAT") end
-				local ct = img.color
-				if ct == 0 or ct == 4 then return fail("PLTE in a grayscale image") end
+	function M.decode(data, max_pixels)
+		--: is(data, String)
+		--: is(max_pixels, Optional(Number))
+		if data:sub(1, 8) ~= SIGNATURE then return fail("not a PNG file") end
+		local header, colors, transparency = nil, nil, nil
+		--: is(header, Optional(Header))
+		-- The passes' rows, the first filled bytes of them inflated.
+		local rows, filled = nil, 0
+		local decoder = zlib.decoder()
+		local kind, body, at, previous = nil, nil, 9, nil
+		while kind ~= "IEND" do
+			previous = kind
+			kind, body, at = read_chunk(data, at, zlib.crc32)
+			if not kind then return fail(body) end
+			if kind == "IHDR" then
+				if header then return fail("duplicate IHDR") end
+				local read, err = read_header(body, max_pixels or MAX_PIXELS)
+				if err then return fail(err) end
+				header = read
+			elseif not header then
+				return fail("missing IHDR")
+			elseif kind == "PLTE" then
+				local n = #body
+				if colors then return fail("duplicate PLTE") end
+				if rows then return fail("PLTE after IDAT") end
+				if header.color == 0 or header.color == 4 then return fail("PLTE in a grayscale image") end
 				if n == 0 or n % 3 ~= 0 or n > 768 then return fail("bad PLTE length") end
-				local npal = n / 3
-				if ct == 3 and npal > lshift(1, img.depth) then return fail("PLTE larger than the bit depth allows") end
-				img.npal = npal
-				img.pal = memory.pixels(256)
-				img.plte = c
-			elseif ctype == "tRNS" then
-				if trns then return fail("duplicate tRNS") end
-				if idat_state ~= 0 then return fail("tRNS after IDAT") end
-				local ct = img.color
-				if ct == 3 then
-					if not img.pal then return fail("tRNS before PLTE") end
-					if n > img.npal then return fail("tRNS longer than PLTE") end
-				elseif ct == 0 then
-					if n ~= 2 then return fail("bad tRNS length") end
-					img.tgray = c[0] * 256 + c[1]
-				elseif ct == 2 then
-					if n ~= 6 then return fail("bad tRNS length") end
-					img.tr, img.tg, img.tb = c[0] * 256 + c[1], c[2] * 256 + c[3], c[4] * 256 + c[5]
+				if header.color == 3 and n / 3 > lshift(1, header.depth) then
+					return fail("PLTE larger than the bit depth allows")
+				end
+				colors = body
+			elseif kind == "tRNS" then
+				if transparency then return fail("duplicate tRNS") end
+				if rows then return fail("tRNS after IDAT") end
+				if header.color == 3 then
+					if not colors then return fail("tRNS before PLTE") end
+					if #body > #colors / 3 then return fail("tRNS longer than PLTE") end
+				elseif header.color == 0 or header.color == 2 then
+					if #body ~= (header.color == 0 and 2 or 6) then return fail("bad tRNS length") end
 				else
 					return fail("tRNS in an image with an alpha channel")
 				end
-				trns = { c = c, n = n }
-			elseif ctype == "IDAT" then
-				if idat_state == 2 then return fail("IDAT chunks not consecutive") end
-				if img.color == 3 and not img.pal then return fail("missing PLTE") end
-				if idat_state == 0 then
-					idat_state = 1
-					local w, h = img.w, img.h
-					for _, ps in ipairs(passes) do
-						local pw = floor((w - ps[1] + ps[3] - 1) / ps[3])
-						local ph = floor((h - ps[2] + ps[4] - 1) / ps[4])
-						if pw > 0 and ph > 0 then
-							rawlen = rawlen + ph * (1 + floor((pw * img.bits + 7) / 8))
+				transparency = body
+			elseif kind == "IDAT" then
+				if rows and previous ~= "IDAT" then return fail("IDAT chunks not consecutive") end
+				if header.color == 3 and not colors then return fail("missing PLTE") end
+				local target, size = rows or memory.bytes(header.size), header.size
+				rows = target
+				if filled < size then
+					local _, err = decoder:push(body, function(s)
+						local n = math.min(#s, size - filled)
+						if n > 0 then
+							memory.copy(target + filled, s, n)
+							filled = filled + n
 						end
-					end
-					raw = memory.bytes(rawlen)
-					inflate = zlib.decoder()
+					end)
+					if err then return fail(err) end
 				end
-				if filled < rawlen then
-					local ok, err = inflate:push(data:sub(body + 1, body + n), emit)
-					if not ok then return fail(err) end
-				end
-			elseif ctype == "IEND" then
-				ended = true
-			elseif band(c[-4], 0x20) == 0 then
-				return fail("unknown critical chunk " .. ctype)
+			-- Bit 5 of the first byte is clear in a critical chunk.
+			elseif kind ~= "IEND" and kind:find("^[%z\1-\31\64-\95\128-\159\192-\223]") then
+				return fail("unknown critical chunk " .. kind)
 			end
 		end
-		if idat_state == 0 then return fail("no image data") end
-		if filled < rawlen then return fail("image data is truncated") end
+		if not (header and rows) then return fail("no image data") end
+		if filled < header.size then return fail("image data is truncated") end
 
-		if img.pal then
-			local pal, plte = img.pal, img.plte
-			for i = 0, img.npal - 1 do
-				local a = 255
-				if trns and i < trns.n then a = trns.c[i] end
-				pal[i] = pack(plte[i * 3], plte[i * 3 + 1], plte[i * 3 + 2], a)
+		local key = header.color ~= 3 and transparency or ""
+		local samples = { color = header.color, depth = header.depth, gray = u16(key, 1) or -1, r = u16(key, 1) or -1,
+			g = u16(key, 3) or -1, b = u16(key, 5) or -1,
+			palette = palette_of(colors or "", header.color == 3 and transparency or ""), colors = #(colors or "") / 3 }
+		--: is(samples, Samples)
+		local bpp = math.max(1, rshift(header.bits, 3))
+		local out = memory.pixels(header.w * header.h)
+		local q = rows
+		for _, pass in ipairs(header.passes) do
+			local err = unfilter(q, pass.h, pass.row_bytes, bpp)
+			if err then return fail(err) end
+			local step = pass.step
+			for y = 0, pass.h - 1 do
+				err = convert(samples, q + 1, pass.w, out, (step[2] + y * step[4]) * header.w + step[1], step[3])
+				if err then return fail(err) end
+				q = q + pass.row_bytes + 1
 			end
 		end
-		-- Transparency keys are compared with raw samples; -1 matches none.
-		img.tgray = img.tgray or -1
-		img.tr = img.tr or -1
-
-		local w, h = img.w, img.h
-		local out = memory.pixels(w * h)
-		local q = raw
-		for _, ps in ipairs(passes) do
-			local x0, y0, dx, dy = ps[1], ps[2], ps[3], ps[4]
-			local pw = floor((w - x0 + dx - 1) / dx)
-			local ph = floor((h - y0 + dy - 1) / dy)
-			if pw > 0 and ph > 0 then
-				local rb = floor((pw * img.bits + 7) / 8)
-				local ok, err = unfilter(q, ph, rb, img.bpp)
-				if not ok then return fail(err) end
-				for y = 0, ph - 1 do
-					ok, err = convert(img, q + 1, pw, out, (y0 + y * dy) * w + x0, dx)
-					if not ok then return fail(err) end
-					q = q + rb + 1
-				end
-			end
-		end
-		return { w = w, h = h, px = out }
+		return { w = header.w, h = header.h, px = out }
 	end
 
 	return M

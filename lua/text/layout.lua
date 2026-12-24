@@ -197,10 +197,10 @@ function Para:analyze(style, from)
 		local head, tail = common(from.text, text)
 		self.from = { para = from, head = head, tail = tail }
 	end
-	self.brk = linebreak.breaks(cps, n)
-	self.gb = segment.grapheme_breaks(cps, n)
+	self.brk = linebreak.breaks(cps)
+	self.gb = segment.grapheme_breaks(cps)
 	self.wb = nil
-	local para = bidi.paragraph(cps, n, style.direction)
+	local para = bidi.paragraph(cps, style.direction)
 	self.bidi, self.rtl = para, para.level % 2 == 1
 	local levels = para.levels
 	-- Scripts are resolved within each run of one level, so a Common
@@ -217,7 +217,7 @@ function Para:analyze(style, from)
 	end
 	local item_scripts = {}
 	for k = 1, n do item_scripts[k] = not UNRESOLVED[scripts[k]] and scripts[k] or nil end
-	local faces = style.fonts:itemize(cps, n, item_scripts, self.gb, style.language)
+	local faces = style.fonts:itemize(cps, item_scripts, self.gb, style.language)
 	local items, item_at = {}, {}
 	local k = 1
 	while k <= n do
@@ -557,7 +557,7 @@ end
 
 -- Word boundaries (UAX #29), computed when first asked for.
 function Para:words()
-	if not self.wb then self.wb = segment.word_breaks(self.cps, self.n) end
+	if not self.wb then self.wb = segment.word_breaks(self.cps) end
 	return self.wb
 end
 

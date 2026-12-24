@@ -10,6 +10,12 @@ local wire = require("window.wire")
 
 local u32 = wire.u32
 
+--: Global = { name = Number, interface = String, version = Number }
+--: Connection = { new_id = Method({}, { Number }), send = Method({ Number, Number, Optional(String), Optional(List(Number)) }, {}), destroy = Method({ Number, Number }, {}), global = Method({ String }, { Optional(Global) }), bind = Method({ Global, Number }, { Number, Number }) }
+--: Memory = { fd = Number, px = Map(Number, Number), free = Function({}, {}) }
+--: Image = { width = Number, height = Number, xhot = Number, yhot = Number, pixels = String }
+--: Options = { compositor = Number, compositor_version = Number, shm = Number, image = Function({ String, Number }, { Optional(Image) }), shared_memory = Function({ Number }, { Optional(Memory), Optional(String) }), copy = Function({ Map(Number, Number), String, Number }, {}) }
+
 local Cursor = {}
 Cursor.__index = Cursor
 
@@ -24,14 +30,16 @@ local SHAPES = {
 
 -- The window has the wl_pointer pointer from now on, or none (nil).
 function Cursor:set_pointer(pointer)
+	local conn, manager = self.conn, self.manager
 	if self.shape_device then
-		self.conn:destroy(self.shape_device, 0)
+		conn:destroy(self.shape_device, 0)
 		self.shape_device = nil
 	end
 	self.pointer, self.serial = pointer, nil
-	if pointer and self.manager then
-		self.shape_device = self.conn:new_id()
-		self.conn:send(self.manager, 1, u32(self.shape_device) .. u32(pointer)) -- get_pointer
+	if pointer and manager then
+		local device = conn:new_id()
+		conn:send(manager, 1, u32(device) .. u32(pointer)) -- get_pointer
+		self.shape_device = device
 	end
 end
 
@@ -68,7 +76,8 @@ function Cursor:themed(shape)
 	if self.images[key] ~= nil then return self.images[key] end
 	self.images[key] = false
 	local image = self.opts.image(shape, scale)
-	local memory = image and self.opts.shared_memory(#image.pixels)
+	if not image then return false end
+	local memory = self.opts.shared_memory(#image.pixels)
 	if not memory then return false end
 	self.opts.copy(memory.px, image.pixels, #image.pixels)
 	local pool, buffer = conn:new_id(), conn:new_id()
@@ -87,32 +96,33 @@ function Cursor:themed(shape)
 end
 
 function Cursor:apply()
-	if not (self.pointer and self.serial) then return end
-	local conn = self.conn
+	local conn, pointer, serial = self.conn, self.pointer, self.serial
+	if not (pointer and serial) then return end
 	if self.hidden then
-		conn:send(self.pointer, 0, u32(self.serial) .. u32(0) .. u32(0) .. u32(0)) -- set_cursor without a surface
+		conn:send(pointer, 0, u32(serial) .. u32(0) .. u32(0) .. u32(0)) -- set_cursor without a surface
 	elseif self.shape_device then
-		conn:send(self.shape_device, 1, u32(self.serial) .. u32(SHAPES[self.shape] or SHAPES.default)) -- set_shape
+		conn:send(self.shape_device, 1, u32(serial) .. u32(SHAPES[self.shape] or SHAPES.default)) -- set_shape
 	else
 		local c = self:themed(self.shape)
 		if not c then return end
-		if not self.surface then
-			self.surface = conn:new_id()
-			conn:send(self.opts.compositor, 0, u32(self.surface)) -- create_surface
-		end
 		local surface = self.surface
+		if not surface then
+			surface = conn:new_id()
+			conn:send(self.opts.compositor, 0, u32(surface)) -- create_surface
+			self.surface = surface
+		end
 		conn:send(surface, 1, u32(c.buffer) .. u32(0) .. u32(0)) -- attach
 		if self.opts.compositor_version >= 3 then conn:send(surface, 8, u32(c.scale)) end -- set_buffer_scale
 		conn:send(surface, 2, u32(0) .. u32(0) .. u32(0x7fffffff) .. u32(0x7fffffff)) -- damage
 		conn:send(surface, 6) -- commit
-		conn:send(self.pointer, 0, u32(self.serial) .. u32(surface) .. u32(c.xhot) .. u32(c.yhot)) -- set_cursor
+		conn:send(pointer, 0, u32(serial) .. u32(surface) .. u32(c.xhot) .. u32(c.yhot)) -- set_cursor
 	end
 end
 
 return function(conn, opts)
-	local self = setmetatable({ conn = conn, opts = opts, shape = "default", hidden = false, scale = 1, images = {} },
-		Cursor)
-	local manager = conn:global("wp_cursor_shape_manager_v1")
-	if manager then self.manager = conn:bind(manager, 1) end
-	return self
+	--: is(conn, Connection)
+	--: is(opts, Options)
+	local global = conn:global("wp_cursor_shape_manager_v1")
+	return setmetatable({ conn = conn, opts = opts, manager = global and (conn:bind(global, 1)), pointer = nil, serial = nil,
+		shape_device = nil, surface = nil, shape = "default", hidden = false, scale = 1, images = {} }, Cursor)
 end

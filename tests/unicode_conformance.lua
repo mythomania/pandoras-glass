@@ -28,7 +28,7 @@ local function report(name, pass, fail, failures)
 	failed_total = failed_total + fail
 end
 
--- A file of "÷ 0041 × 0308 ÷" lines: the breaks fn(cps, n, out) finds must
+-- A file of "÷ 0041 × 0308 ÷" lines: the breaks fn(cps) finds must
 -- be the ÷ marks (out[i] truthy and not 0 is a break after cps[i]).
 local function boundary_test(name, fn)
 	local pass, fail, failures = 0, 0, {}
@@ -44,7 +44,7 @@ local function boundary_test(name, fn)
 				end
 			end
 			want[#cps] = true
-			local out = fn(cps, #cps, {})
+			local out = fn(cps)
 			local ok = true
 			for i = 1, #cps do
 				local got = out[i] and out[i] ~= 0 and out[i] ~= linebreak.NONE
@@ -112,7 +112,7 @@ local function bidi_test()
 			bits = tonumber(bits, 16)
 			for _, b in ipairs(bases) do
 				if bit.band(bits, b[1]) ~= 0 then
-					local para = bidi.resolve(cls, #cls, b[2])
+					local para = bidi.resolve(cls, b[2])
 					if bidi_check(para, #cls, removed, levels, order) then
 						pass = pass + 1
 					else
@@ -137,7 +137,7 @@ local function bidi_character_test()
 			local cps = {}
 			for hex in f[1]:gmatch("%x+") do cps[#cps + 1] = tonumber(hex, 16) end
 			local levels = numbers(f[4])
-			local para = bidi.paragraph(cps, #cps, bases[tonumber(f[2])])
+			local para = bidi.paragraph(cps, bases[tonumber(f[2])])
 			if para.level == tonumber(f[3]) and bidi_check(para, #cps, removed_of(levels), levels, numbers(f[5], 1)) then
 				pass = pass + 1
 			else

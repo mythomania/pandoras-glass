@@ -1,12 +1,11 @@
 -- Text segmentation by UAX #29 (for the version in segment_data): extended
 -- grapheme cluster boundaries and default word boundaries.
 --
--- segment.grapheme_breaks(cps, n, out) -> out
--- segment.word_breaks(cps, n, out) -> out
---   For cps[1..n] (code points), out[i] is true when there is a boundary
---   between cps[i] and cps[i + 1] and false otherwise; out[n] is true and
---   the boundary at the start of the text is implied (as in
---   linebreak.breaks). out defaults to a new table.
+-- segment.grapheme_breaks(cps) -> out
+-- segment.word_breaks(cps) -> out
+--   For code points cps, out[i] is true when there is a boundary between
+--   cps[i] and cps[i + 1] and false otherwise; the last one is true and the
+--   boundary at the start of the text is implied (as in linebreak.breaks).
 -- segment.wordlike(cp) -> boolean
 --   Whether cp has General_Category Letter (L*) or Number (N*): letters of
 --   every script, ideographs, kana, digits and other numbers. A word
@@ -28,13 +27,17 @@ local function names(list)
 end
 local G, W, I = names(data.gcb), names(data.wb), names(data.incb)
 
+-- The value of code points without any property.
+local OTHER = 0
+
 local function lookup(cp)
 	local lo, hi = 1, nranges
 	while lo < hi do
 		local mid = floor((lo + hi + 1) / 2)
-		if starts[mid] <= cp then lo = mid else hi = mid - 1 end
+		local start = starts[mid]
+		if start and start <= cp then lo = mid else hi = mid - 1 end
 	end
-	return values[lo]
+	return values[lo] or OTHER
 end
 
 -- Memo of looked-up values; filled up front for Latin-1.
@@ -51,6 +54,7 @@ local function value(cp)
 end
 
 function M.wordlike(cp)
+	--: is(cp, Number)
 	return value(cp) >= 4096
 end
 
@@ -72,19 +76,18 @@ local function grapheme_boundary(a, b)
 	return nil
 end
 
-function M.grapheme_breaks(cps, n, out)
-	n = n or #cps
-	out = out or {}
-	if n == 0 then return out end
+function M.grapheme_breaks(cps)
+	--: is(cps, List(Number))
+	local out = {}
 	-- State after the code points so far: the number of Regional_Indicators
 	-- ending there (GB12, GB13); whether they end with
 	-- Extended_Pictographic Extend* (emoji) or with that and a ZWJ
 	-- (emoji_zwj, GB11); whether they end with InCB=Linker InCB=Extend*
 	-- (linker, GB9c).
 	local ri, emoji, emoji_zwj, linker = 0, false, false, false
-	local prev
-	for i = 1, n do
-		local v = value(cps[i])
+	local prev = nil
+	for i, cp in ipairs(cps) do
+		local v = value(cp)
 		local g = v % 16
 		local incb = floor(v / 512) % 4
 		local pict = floor(v / 2048) % 2 == 1
@@ -113,61 +116,62 @@ function M.grapheme_breaks(cps, n, out)
 		end
 		prev = g
 	end
-	out[n] = true
+	if cps[1] then out[#cps] = true end
 	return out
 end
 
-local W_CR, W_LF, W_NEWLINE, W_EXTEND, W_ZWJ, W_FORMAT, W_RI = W.CR, W.LF, W.Newline, W.Extend, W.ZWJ, W.Format,
-	W.Regional_Indicator
-local W_KATAKANA, W_HL, W_ALETTER, W_SQ, W_DQ, W_MIDNUMLET, W_MIDLETTER, W_MIDNUM, W_NUMERIC, W_ENL, W_WSEG =
-	W.Katakana, W.Hebrew_Letter, W.ALetter, W.Single_Quote, W.Double_Quote, W.MidNumLet, W.MidLetter, W.MidNum,
-	W.Numeric, W.ExtendNumLet, W.WSegSpace
+local W_CR, W_LF, W_ZWJ, W_RI = W.CR, W.LF, W.ZWJ, W.Regional_Indicator
+local W_KATAKANA, W_HL, W_SQ, W_DQ, W_NUMERIC, W_ENL, W_WSEG = W.Katakana, W.Hebrew_Letter, W.Single_Quote,
+	W.Double_Quote, W.Numeric, W.ExtendNumLet, W.WSegSpace
 
 local function set(...)
 	local s = {}
-	for _, c in ipairs({ ... }) do s[c] = true end
+	for _, name in ipairs({ ... }) do s[assert(W[name], name)] = true end
 	return s
 end
 
-local NEWLINE = set(W_CR, W_LF, W_NEWLINE)
-local IGNORED = set(W_EXTEND, W_FORMAT, W_ZWJ)
-local AHLETTER = set(W_ALETTER, W_HL)
-local MIDLETTER_Q = set(W_MIDLETTER, W_MIDNUMLET, W_SQ)
-local MIDNUM_Q = set(W_MIDNUM, W_MIDNUMLET, W_SQ)
-local BEFORE_ENL = set(W_ALETTER, W_HL, W_NUMERIC, W_KATAKANA, W_ENL)
-local AFTER_ENL = set(W_ALETTER, W_HL, W_NUMERIC, W_KATAKANA)
+local NEWLINE = set("CR", "LF", "Newline")
+local IGNORED = set("Extend", "Format", "ZWJ")
+local AHLETTER = set("ALetter", "Hebrew_Letter")
+local MIDLETTER_Q = set("MidLetter", "MidNumLet", "Single_Quote")
+local MIDNUM_Q = set("MidNum", "MidNumLet", "Single_Quote")
+local BEFORE_ENL = set("ALetter", "Hebrew_Letter", "Numeric", "Katakana", "ExtendNumLet")
+local AFTER_ENL = set("ALetter", "Hebrew_Letter", "Numeric", "Katakana")
 
-function M.word_breaks(cps, n, out)
-	n = n or #cps
-	out = out or {}
-	if n == 0 then return out end
-	-- w[k], pict[k]: Word_Break and Extended_Pictographic of cps[k]. After
-	-- WB4, cps[k] belongs to the character cps[base[k]], whose Word_Break
-	-- is eff[k]; ri[k] counts the Regional_Indicators of the sequence after
-	-- WB4 that end there.
-	local w, pict, base, eff, ri = {}, {}, {}, {}, {}
-	for k = 1, n do
-		local v = value(cps[k])
-		local wk = floor(v / 16) % 32
-		w[k], pict[k] = wk, floor(v / 2048) % 2 == 1
-		if k > 1 and IGNORED[wk] and not NEWLINE[eff[k - 1]] then
-			base[k], eff[k], ri[k] = base[k - 1], eff[k - 1], ri[k - 1]
-		else
-			base[k], eff[k] = k, wk
-			ri[k] = wk == W_RI and (k > 1 and ri[k - 1] or 0) + 1 or 0
+-- The first Word_Break after w[k] that WB4 doesn't attach to the one before
+-- it, or nil.
+local function next_character(w, k)
+	k = k + 1
+	local c = w[k]
+	while c and IGNORED[c] do
+		k = k + 1
+		c = w[k]
+	end
+	return c
+end
+
+function M.word_breaks(cps)
+	--: is(cps, List(Number))
+	-- w[k], pict[k]: Word_Break and Extended_Pictographic of cps[k].
+	local w, pict = {}, {}
+	for k, cp in ipairs(cps) do
+		local v = value(cp)
+		w[k], pict[k] = floor(v / 16) % 32, floor(v / 2048) % 2 == 1
+	end
+	local out = {}
+	-- The Word_Break of the character that cps[i] belongs to after WB4 and of
+	-- the one before it, and whether an odd number of Regional_Indicators ends
+	-- there.
+	local A, AA, odd_ri = nil, nil, false
+	for i, a in ipairs(w) do
+		if not (A and IGNORED[a] and not NEWLINE[A]) then
+			A, AA, odd_ri = a, A, a == W_RI and not odd_ri
 		end
-	end
-	-- after[k]: the Word_Break of the first code point after k that WB4
-	-- doesn't attach to the one before it, or nil.
-	local after = {}
-	for k = n - 1, 1, -1 do
-		local nx = w[k + 1]
-		if IGNORED[nx] then after[k] = after[k + 1] else after[k] = nx end
-	end
-	for i = 1, n - 1 do
-		local a, b = w[i], w[i + 1]
+		local b = w[i + 1]
 		local brk
-		if a == W_CR and b == W_LF then
+		if not b then
+			brk = true
+		elseif a == W_CR and b == W_LF then
 			brk = false
 		elseif NEWLINE[a] or NEWLINE[b] then
 			brk = true
@@ -178,14 +182,12 @@ function M.word_breaks(cps, n, out)
 		elseif IGNORED[b] then
 			brk = false
 		else
-			local A = eff[i]
-			local AA = base[i] > 1 and eff[base[i] - 1] or nil
-			local BB = after[i + 1]
+			local BB = (MIDLETTER_Q[b] or MIDNUM_Q[b] or b == W_DQ) and next_character(w, i + 1) or nil
 			if AHLETTER[A] and AHLETTER[b] then
 				brk = false
-			elseif AHLETTER[A] and MIDLETTER_Q[b] and AHLETTER[BB] then
+			elseif AHLETTER[A] and MIDLETTER_Q[b] and BB and AHLETTER[BB] then
 				brk = false
-			elseif AHLETTER[AA] and MIDLETTER_Q[A] and AHLETTER[b] then
+			elseif AA and AHLETTER[AA] and MIDLETTER_Q[A] and AHLETTER[b] then
 				brk = false
 			elseif A == W_HL and b == W_SQ then
 				brk = false
@@ -207,7 +209,7 @@ function M.word_breaks(cps, n, out)
 				brk = false
 			elseif A == W_ENL and AFTER_ENL[b] then
 				brk = false
-			elseif A == W_RI and b == W_RI and ri[i] % 2 == 1 then
+			elseif A == W_RI and b == W_RI and odd_ri then
 				brk = false
 			else
 				brk = true
@@ -215,7 +217,6 @@ function M.word_breaks(cps, n, out)
 		end
 		out[i] = brk
 	end
-	out[n] = true
 	return out
 end
 

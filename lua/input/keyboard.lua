@@ -68,11 +68,8 @@ end
 
 -- s, or nil when it holds a control character.
 local function without_controls(s)
-	if not s then return nil end
-	for c in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-		local b = c:byte(1)
-		if b < 0x20 or b == 0x7f or (b == 0xc2 and c:byte(2) <= 0x9f) then return nil end
-	end
+	--: is(s, String)
+	if s:find("[%z\1-\31\127]") or s:find("\194[\128-\159]") then return nil end
 	return s
 end
 
@@ -83,11 +80,11 @@ local function ascii(sym)
 end
 
 local function new(keymap, load_compose)
-	local self = setmetatable({ keymap = keymap, load_compose = load_compose, mods = 0, group = 0 }, Kb)
+	--: is(keymap, xkb.Keymap)
+	--: is(load_compose, Function({}, { Optional(compose.Table) }))
 	local alt, super = keymap:vmod_mask("Alt"), keymap:vmod_mask("Super")
-	self.alt_mask = (alt and alt ~= 0) and alt or MOD1
-	self.super_mask = (super and super ~= 0) and super or MOD4
-	return self
+	return setmetatable({ keymap = keymap, load_compose = load_compose, compose = nil, mods = 0, group = 0,
+		alt_mask = (alt and alt ~= 0) and alt or MOD1, super_mask = (super and super ~= 0) and super or MOD4 }, Kb)
 end
 
 function M.from_text(text, load_compose)
@@ -134,8 +131,7 @@ function Kb:shortcut(code)
 	local syms = keymap:lookup(code, mods, self.group)
 	local c = syms and ascii(syms[1])
 	if c then return c end
-	local key = keymap.keys[code]
-	for g = 0, #key.groups - 1 do
+	for g = 0, keymap.num_groups - 1 do
 		syms = keymap:lookup(code, mods, g)
 		c = syms and ascii(syms[1])
 		if c then return c end
@@ -150,15 +146,15 @@ end
 
 function Kb:press(code)
 	local syms = self.keymap:lookup(code, self.mods, self.group)
-	if not syms then return nil end
-	local sym = syms[1]
+	local sym = syms and syms[1]
+	if not (syms and sym) then return nil end
 	local text
 	local state = self:compose_state()
 	if #syms == 1 then
 		local status, ctext = state:feed(sym)
 		if status == "composing" or status == "canceled" then return nil end
 		if status == "composed" then
-			text = ctext ~= "" and without_controls(ctext) or nil
+			text = ctext and ctext ~= "" and without_controls(ctext) or nil
 		else
 			text = text_of(syms)
 		end

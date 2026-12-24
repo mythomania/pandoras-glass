@@ -14,7 +14,7 @@
 --     Nothing connects until a text field is focused.
 --   im:set_state(state): the focused text field, or nil: as the window's
 --     set_text_input takes it, with rect in surface-local logical pixels,
---     and rect.scale the device pixels per logical one.
+--     and scale, the device pixels per logical one.
 --   im:focus(focused): whether the window has keyboard focus.
 --   im:key(k, deliver): k = { keysym, keycode (X keycode, evdev + 8), state
 --     (X modifier state), release, time (ms), repeat }. While a text field is
@@ -293,19 +293,19 @@ function IM:sync()
 		end
 	end
 	local r = st.rect
-	local key = table.concat({ r.x, r.y, r.w, r.h, r.scale }, ",")
+	local key = table.concat({ r.x, r.y, r.w, r.h, st.scale }, ",")
 	if sent.rect ~= key then
 		sent.rect = key
-		self:send_rect(r)
+		self:send_rect(r, st.scale)
 	end
 end
 
-function IM:send_rect(r)
+function IM:send_rect(r, scale)
 	local x, y, w, h = math.floor(r.x), math.floor(r.y), math.ceil(r.w), math.ceil(r.h)
 	local ic = self.ic
 	if ic.kind == "fcitx" then
 		if not ic.no_v2 then
-			self:ic_call("SetCursorRectV2", "iiiid", { x, y, w, h, r.scale }, function(reply)
+			self:ic_call("SetCursorRectV2", "iiiid", { x, y, w, h, scale }, function(reply)
 				if not reply.ok and reply.error == "org.freedesktop.DBus.Error.UnknownMethod" and self.ic == ic then
 					ic.no_v2 = true
 					self:ic_call("SetCursorRect", "iiii", { x, y, w, h })

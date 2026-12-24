@@ -19,7 +19,10 @@
 --         <n>.gz, and index ("<dir> <n>" lines)
 local compose = require("input.compose")
 
+--: Options = { getenv = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String) }), locale = String, decompress = Function({ String }, { Optional(String) }), copy = String }
+
 return function(opts)
+	--: is(opts, Options)
 	local read_file = opts.read_file
 
 	local function getenv(name)
@@ -30,6 +33,7 @@ return function(opts)
 	local function directory_source(dir)
 		return { root = dir, read = function(name) return (read_file(dir .. "/" .. name)) end }
 	end
+	--: is_function(directory_source, { String }, { compose.Source })
 
 	-- The system's X locale directory, or nil.
 	local function system_directory()
@@ -44,6 +48,7 @@ return function(opts)
 		for _, d in ipairs(candidates) do
 			if read_file(d .. "/compose.dir") then return d end
 		end
+		return nil
 	end
 
 	local function copy_source()
@@ -53,12 +58,14 @@ return function(opts)
 			root = opts.copy,
 			read = function(name)
 				local dir = name:match("^([^/]+)/Compose$")
-				local file = dir and index[dir] or not dir and name
+				local file = name
+				if dir then file = index[dir] end
 				local data = file and read_file(opts.copy .. "/" .. file .. ".gz")
 				return data and (opts.decompress(data))
 			end,
 		}
 	end
+	--: is_function(copy_source, {}, { compose.Source })
 
 	local M = {}
 
@@ -67,6 +74,7 @@ return function(opts)
 		local source = dir and directory_source(dir) or copy_source()
 		-- Through the source for a path under its root.
 		local function read(file)
+			--: is(file, String)
 			local prefix = source.root .. "/"
 			if file:sub(1, #prefix) == prefix then return source.read(file:sub(#prefix + 1)) end
 			return (read_file(file))
@@ -85,7 +93,7 @@ return function(opts)
 			local text = read(file)
 			if text then
 				local t, err = compose.parse(text, { locale = opts.locale, source = source, home = home, read = read })
-				if not t then return nil, file .. ": " .. err end
+				if err then return nil, file .. ": " .. err end
 				return t
 			end
 		end

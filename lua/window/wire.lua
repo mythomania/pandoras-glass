@@ -11,12 +11,17 @@ function M.u32(v)
 end
 
 function M.string(s)
+	--: is(s, String)
 	local n = #s + 1
 	return M.u32(n) .. s .. "\0" .. string.rep("\0", (4 - n % 4) % 4)
 end
 
+-- Fails if s ends before.
 function M.read_u32(s, o)
-	return s:byte(o + 1) + s:byte(o + 2) * 256 + s:byte(o + 3) * 65536 + s:byte(o + 4) * 16777216
+	--: is(s, String)
+	local a, b, c, d = s:byte(o + 1, o + 4)
+	if not (a and b and c and d) then error("a Wayland message ends too early") end
+	return a + b * 256 + c * 65536 + d * 16777216
 end
 
 function M.read_i32(s, o)
@@ -29,6 +34,7 @@ function M.read_fixed(s, o) return M.read_i32(s, o) / 256 end
 
 -- The string at o and the offset after it.
 function M.read_string(s, o)
+	--: is(s, String)
 	local n = M.read_u32(s, o)
 	return s:sub(o + 5, o + 4 + n - 1), o + 4 + n + (4 - n % 4) % 4
 end

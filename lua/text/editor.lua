@@ -113,7 +113,7 @@ end
 
 function Masked:take(text)
 	local cps, starts = utf8.decode(text)
-	local breaks = segment.grapheme_breaks(cps, #cps)
+	local breaks = segment.grapheme_breaks(cps)
 	local bounds = { 0 }
 	for i = 1, #cps do
 		if breaks[i] or i == #cps then bounds[#bounds + 1] = starts[i + 1] end

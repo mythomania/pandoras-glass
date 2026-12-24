@@ -9,15 +9,7 @@
 --   keymap:wrap_group(group) -> group
 --   keymap:vmod_mask(name) -> real modifiers of the virtual modifier, or nil
 --
--- Model:
---   keys[keycode] = { groups = { { type, levels = { { keysym... }... } }... },
---     range = "wrap" | "clamp" | "redirect", redirect (0-based group),
---     repeats, modmap (real modifiers), vmodmap (modifier indices) }
---   types[i] = { mask, levels, entries = { { mask, level (0-based),
---     preserve }... } }, holding only the entries that can match
---   num_groups; canonical (the modifier bits a state keeps as they are);
---   mods = { { name, mapping }... } by modifier index - 1 (0-7 real, 8 on
---   virtual, in order of declaration).
+-- The model is a Keymap, see "Model" below.
 --
 -- Modifier masks are libxkbcommon's: bit i is modifier index i. A state's
 -- masks (wl_keyboard.modifiers) keep the canonical bits - the real
@@ -32,30 +24,54 @@ local keysyms = require("input.keysyms")
 local band, bor, bnot, lshift = bit.band, bit.bor, bit.bnot, bit.lshift
 
 local M = {}
-local Keymap = {}
-Keymap.__index = Keymap
 
 local REAL_NAMES = { "Shift", "Lock", "Control", "Mod1", "Mod2", "Mod3", "Mod4", "Mod5" }
 local REAL_ALL = 0xff
 local LOCK = 2
+-- XKB_MAX_GROUPS of libxkbcommon.
+local MAX_GROUPS = 32
+
+-- Caught by parse.
+local function fail(message) error({ xkb = message }, 0) end
+
+-- Model ------------------------------------------------------------------
+
+-- real: whether it is one of the eight real modifiers. A modifier's index is
+-- its place in the list - 1.
+--: Modifier = { name = String, mapping = Number, real = Boolean }
+-- mods: the modifiers it is for, as written; mask: resolved to real ones, by
+-- derive; level: from 0; preserve: those not consumed, resolved too.
+--: Entry = { mods = Number, mask = Number, level = Number, preserve = Number }
+--: Type = { mods = Number, mask = Number, levels = Number, entries = List(Entry) }
+-- levels: the keysyms of each.
+--: Group = { type = Type, levels = List(List(Number)), explicit_actions = Boolean }
+-- range: "wrap", "clamp" or "redirect" to group redirect (from 0), for a group
+-- the key doesn't have; modmap: real modifiers.
+--: Key = { code = Number, groups = List(Group), range = String, redirect = Number, repeats = Boolean, explicit_repeat = Boolean, modmap = Number, vmodmap = Number, explicit_vmodmap = Boolean }
+
+-- keys: by keycode. sorted: those with a definition of their own, by keycode.
+-- canonical: the modifier bits a state keeps as they are.
+local Keymap = {}
+Keymap.__index = Keymap
 
 -- Lexer ----------------------------------------------------------------
 
+-- By how they are written in lower case.
 local KEYWORDS = {}
-for _, w in ipairs({ "xkb_keymap", "xkb_keycodes", "xkb_types", "xkb_symbols", "xkb_compatibility",
-	"xkb_compatibility_map", "xkb_compat", "xkb_compat_map", "xkb_geometry", "xkb_semantics", "xkb_layout",
-	"include", "override", "augment", "replace", "alternate", "virtual_modifiers", "type", "interpret",
-	"action", "key", "alias", "group", "modmap", "mod_map", "modifier_map", "indicator", "shape", "keys", "row",
+for _, w in ipairs({ "xkb_keymap", "xkb_keycodes", "xkb_types", "xkb_symbols", "xkb_compatibility", "xkb_geometry",
+	"xkb_semantics", "xkb_layout", "include", "override", "augment", "replace", "alternate", "virtual_modifiers",
+	"type", "interpret", "action", "key", "alias", "group", "modifier_map", "indicator", "shape", "keys", "row",
 	"section", "overlay", "text", "outline", "solid", "logo", "virtual", "partial", "default", "hidden",
 	"alphanumeric_keys", "modifier_keys", "keypad_keys", "function_keys", "alternate_group" }) do
-	KEYWORDS[w] = true
+	KEYWORDS[w] = w
 end
-local SYNONYMS = { xkb_compatibility_map = "xkb_compatibility", xkb_compat = "xkb_compatibility",
-	xkb_compat_map = "xkb_compatibility", modmap = "modifier_map", mod_map = "modifier_map" }
+for _, w in ipairs({ "xkb_compatibility_map", "xkb_compat", "xkb_compat_map" }) do KEYWORDS[w] = "xkb_compatibility" end
+for _, w in ipairs({ "modmap", "mod_map" }) do KEYWORDS[w] = "modifier_map" end
 
 local ESCAPES = { n = "\n", t = "\t", r = "\r", b = "\b", f = "\f", v = "\v", e = "\27", ["\\"] = "\\", ['"'] = '"' }
 
 local function string_literal(s)
+	--: is(s, String)
 	local out, i = {}, 1
 	while i <= #s do
 		local c = s:sub(i, i)
@@ -69,138 +85,135 @@ local function string_literal(s)
 				out[#out + 1] = ESCAPES[n]
 				i = i + 2
 			elseif n == "u" then
-				local hexs, close = s:match("^{(%x+)()}", i + 2)
-				if hexs then
-					local cp = tonumber(hexs, 16)
-					if cp > 0 and cp <= 0x10ffff then out[#out + 1] = keysyms.utf8(cp) end
-					i = close + 1
-				else
-					i = i + 2
-				end
+				local _, close = s:find("^{%x+}", i + 2)
+				local cp = close and tonumber(s:sub(i + 3, close - 1), 16)
+				if cp and cp > 0 and cp <= 0x10ffff then out[#out + 1] = keysyms.utf8(cp) end
+				i = close and close + 1 or i + 2
 			else
 				-- Up to four octal digits, the value below 256 (scanner_oct).
-				local j, v, ok = i + 1, 0, true
-				while j <= #s and j < i + 5 and s:sub(j, j):match("[0-7]") do
-					if v < 32 then v = v * 8 + tonumber(s:sub(j, j)) else ok = false end
-					j = j + 1
-				end
-				if j > i + 1 and ok and v ~= 0 then out[#out + 1] = string.char(v) end
-				i = math.max(j, i + 1)
+				local _, last = s:find("^[0-7][0-7]?[0-7]?[0-7]?", i + 1)
+				local v = last and tonumber(s:sub(i + 1, last), 8)
+				if v and v > 0 and v < 256 then out[#out + 1] = string.char(v) end
+				i = last and last + 1 or i + 2
 			end
 		end
 	end
 	return table.concat(out)
 end
 
--- Tokens as parallel arrays: kinds (a punctuation character, a keyword,
--- "str", "kname", "int", "digit", "float" or "ident") and values.
+-- kinds: of each token: a punctuation character, a keyword, "str", "kname",
+-- "int", "digit", "float" or "ident".
+--: Tokens = { kinds = List(String), texts = List(String) }
+
+-- The tokens of text, or nil and why it has none.
 local function lex(text)
-	local kinds, vals, n = {}, {}, 0
+	--: is(text, String)
+	local kinds, texts, n = {}, {}, 0
 	local pos, len = 1, #text
 	local find, sub, byte = string.find, string.sub, string.byte
 	while true do
-		local s, e = find(text, "^[ \t\r\n\f\v]+", pos)
-		if s then pos = e + 1 end
-		if pos > len then break end
+		local _, blank = find(text, "^[ \t\r\n\f\v]+", pos)
+		if blank then pos = blank + 1 end
+		if pos > len then return { kinds = kinds, texts = texts } end
 		local c = byte(text, pos)
 		if c == 35 or (c == 47 and byte(text, pos + 1) == 47) then -- # or //
-			local nl = find(text, "\n", pos, true)
-			pos = nl and nl + 1 or len + 1
+			pos = (find(text, "\n", pos, true) or len) + 1
 		elseif sub(text, pos, pos + 2) == "\226\128\142" or sub(text, pos, pos + 2) == "\226\128\143" then
 			pos = pos + 3 -- U+200E, U+200F
-		else
+		elseif c == 34 then -- "
+			local quote = nil
+			local from = pos + 1
+			while not quote do
+				local q = find(text, '[\\"\n]', from)
+				if not q or byte(text, q) == 10 then return nil, "unterminated string literal" end
+				if byte(text, q) == 34 then quote = q end
+				from = q + 2
+			end
 			n = n + 1
-			if c == 34 then -- "
-				local j = pos + 1
-				while true do
-					local q = find(text, '[\\"\n]', j)
-					if not q or byte(text, q) == 10 then return nil, "unterminated string literal" end
-					if byte(text, q) == 34 then
-						kinds[n], vals[n] = "str", string_literal(sub(text, pos + 1, q - 1))
-						pos = q + 1
-						break
-					end
-					j = q + 2
-				end
-			elseif c == 60 then -- <
-				local _, qe = find(text, "^[!-=?-~]*>", pos + 1)
-				if not qe then return nil, "unterminated key name literal" end
-				kinds[n], vals[n] = "kname", sub(text, pos + 1, qe - 1)
-				pos = qe + 1
+			kinds[n], texts[n] = "str", string_literal(sub(text, pos + 1, quote - 1))
+			pos = quote + 1
+		elseif c == 60 then -- <
+			local _, close = find(text, "^[!-=?-~]*>", pos + 1)
+			if not close then return nil, "unterminated key name literal" end
+			n = n + 1
+			kinds[n], texts[n] = "kname", sub(text, pos + 1, close - 1)
+			pos = close + 1
+		else
+			local kind = nil
+			local _, last = find(text, "^[A-Za-z_][A-Za-z0-9_]*", pos)
+			if last then
+				kind = KEYWORDS[sub(text, pos, last):lower()] or "ident"
 			else
-				local w, we = nil, nil
-				s, we, w = find(text, "^([A-Za-z_][A-Za-z0-9_]*)", pos)
-				if s then
-					local lw = w:lower()
-					if KEYWORDS[lw] then
-						kinds[n], vals[n] = SYNONYMS[lw] or lw, w
-					else
-						kinds[n], vals[n] = "ident", w
-					end
-					pos = we + 1
-				else
-					s, we, w = find(text, "^0[xX](%x+)", pos)
-					if s then
-						kinds[n], vals[n] = "int", tonumber(w, 16)
-						pos = we + 1
-					else
-						s, we, w = find(text, "^(%d+)", pos)
-						if s then
-							local f, fe = find(text, "^%.%d*", we + 1)
-							if f then
-								kinds[n], vals[n] = "float", tonumber(sub(text, pos, fe)) or 0
-								pos = fe + 1
-							else
-								kinds[n], vals[n] = #w == 1 and "digit" or "int", tonumber(w)
-								pos = we + 1
-							end
-						elseif find(text, "^[;{}=%[%]().,+%-*/!~]", pos) then
-							kinds[n] = sub(text, pos, pos)
-							pos = pos + 1
-						else
-							return nil, "unrecognized token at byte " .. pos
-						end
-					end
+				_, last = find(text, "^0[xX]%x+", pos)
+				if not last then _, last = find(text, "^%d+%.?%d*", pos) end
+				if last then
+					kind = last == pos and "digit" or find(sub(text, pos, last), ".", 1, true) and "float" or "int"
+				elseif find(text, "^[;{}=%[%]().,+%-*/!~]", pos) then
+					kind, last = sub(text, pos, pos), pos
 				end
 			end
+			if not (kind and last) then return nil, "unrecognized token at byte " .. pos end
+			n = n + 1
+			kinds[n], texts[n] = kind, sub(text, pos, last)
+			pos = last + 1
 		end
 	end
-	n = n + 1
-	kinds[n] = "eof"
-	return kinds, vals
 end
 
 -- Parser ---------------------------------------------------------------
--- Expressions are tables { t = kind, ... }:
---   int (v), float, str (v), kname (v), ident (v), field (elem, field),
---   index (elem, field, index), call (name, args), add/sub/mul/div (a, b),
---   neg/pos/not/inv (a), assign (lhs, rhs), actions (list),
---   keysyms (levels: lists of keysyms), action_list (levels).
+
+-- What a key does or types at one level. acts: whether it has an action
+-- other than NoAction.
+--: Level = { syms = List(Number), acts = Boolean }
+-- field: the one it is for when none is named, "symbols" or "actions".
+--: Levels = { field = String, list = List(Level) }
+--: Call = { name = String, args = List(Expr) }
+--: Pair = { a = Expr, b = Expr }
+-- One of them; word: an identifier; refers: whether it is a name with an
+-- element or an index; positive: +x; negative: -x; negated: !x; inverted: ~x.
+-- None for what nothing takes.
+--: Expr = { number = Optional(Number), truth = Optional(Boolean), str = Optional(String), word = Optional(String), refers = Optional(Boolean), call = Optional(Call), sum = Optional(Pair), difference = Optional(Pair), positive = Optional(Expr), negative = Optional(Expr), negated = Optional(Expr), inverted = Optional(Expr), levels = Optional(Levels) }
+-- elem.field[index] = value; field and elem in lower case.
+--: Var = { field = String, elem = Optional(String), index = Optional(Expr), value = Expr }
+--: ModifierDecl = { name = String, value = Optional(Expr) }
+--: InterpretDecl = { sym = Number, match = Optional(Expr), body = List(Var) }
+--: Named = { name = String, body = List(Var) }
+-- Of a real modifier: names of keys, or keysyms.
+--: Mapped = { name = Optional(String), sym = Number }
+--: ModmapDecl = { mod = String, keys = List(Mapped) }
+--: KeycodeDecl = { name = String, code = Expr }
+--: AliasDecl = { name = String, real = String }
+-- One of them, or none for a declaration without effect.
+--: Decl = { modifiers = Optional(List(ModifierDecl)), interpret = Optional(InterpretDecl), type = Optional(Named), key = Optional(Named), modmap = Optional(ModmapDecl), keycode = Optional(KeycodeDecl), alias = Optional(AliasDecl), var = Optional(Var) }
 
 local P = {}
 P.__index = P
 
-local function perr(p, msg)
-	error({ xkb = msg .. " (token " .. p.i .. ": " .. tostring(p.vals[p.i] or p.kinds[p.i]) .. ")" }, 0)
-end
-
-function P:peek(k) return self.kinds[self.i + (k or 0)] end
+-- The kinds of the next token and of the one after it.
+function P:peek() return self.kinds[self.i] or "eof" end
+function P:after() return self.kinds[self.i + 1] or "eof" end
+function P:text() return self.texts[self.i] or "eof" end
+function P:fail(message) fail(message .. " (token " .. self.i .. ": " .. self:text() .. ")") end
 function P:next()
-	local i = self.i
-	self.i = i + 1
-	return self.kinds[i], self.vals[i]
-end
-function P:accept(kind)
-	if self.kinds[self.i] == kind then
-		self.i = self.i + 1
-		return true
-	end
-end
-function P:expect(kind)
-	if self.kinds[self.i] ~= kind then perr(self, "expected " .. kind) end
-	local v = self.vals[self.i]
+	local kind = self:peek()
 	self.i = self.i + 1
-	return v
+	return kind
+end
+function P:take()
+	local text = self:text()
+	self.i = self.i + 1
+	return text
+end
+function P:is(kind) return self:peek() == kind end
+function P:accept(kind)
+	if not self:is(kind) then return false end
+	self.i = self.i + 1
+	return true
+end
+-- The text of the token.
+function P:expect(kind)
+	if not self:is(kind) then self:fail("expected " .. kind) end
+	return self:take()
 end
 
 -- FieldSpec: an identifier or one of the keywords that name elements.
@@ -208,163 +221,170 @@ local ELEMENTS = { action = true, interpret = true, type = true, key = true, gro
 	indicator = true, shape = true, row = true, section = true, text = true, default = true }
 
 function P:fieldspec()
-	local k, v = self:peek(), self.vals[self.i]
-	if k == "ident" or ELEMENTS[k] then
-		self.i = self.i + 1
-		return v
-	end
-	perr(self, "expected a name")
+	local k = self:peek()
+	if k ~= "ident" and not ELEMENTS[k] then self:fail("expected a name") end
+	return self:take()
 end
 
-function P:lhs()
-	local a = self:fieldspec()
-	local elem, field = nil, a
-	if self:accept(".") then elem, field = a, self:fieldspec() end
+-- The element, or nil, the field and the index, or nil.
+function P:reference()
+	local elem, field, index = nil, self:fieldspec(), nil
+	if self:accept(".") then elem, field = field, self:fieldspec() end
 	if self:accept("[") then
-		local idx = self:expr()
+		index = self:expr()
 		self:expect("]")
-		return { t = "index", elem = elem, field = field, index = idx }
 	end
-	if elem then return { t = "field", elem = elem, field = field } end
-	return { t = "ident", v = field, field = field }
+	return elem, field, index
 end
+--: is_function(P.reference, { P }, { Optional(String), String, Optional(Expr) })
 
 function P:exprlist(close)
 	local list = {}
-	if self:peek() == close then return list end
+	if self:is(close) then return list end
 	repeat list[#list + 1] = self:expr() until not self:accept(",")
 	return list
 end
+--: is_function(P.exprlist, { P, String }, { List(Expr) })
 
 function P:term()
-	local k = self:peek()
-	if k == "-" then self.i = self.i + 1 return { t = "neg", a = self:term() } end
-	if k == "+" then self.i = self.i + 1 return { t = "pos", a = self:term() } end
-	if k == "!" then self.i = self.i + 1 return { t = "not", a = self:term() } end
-	if k == "~" then self.i = self.i + 1 return { t = "inv", a = self:term() } end
-	if k == "(" then
+	local k, text = self:peek(), self:text()
+	if self:accept("-") then
+		return { negative = self:term() }
+	elseif self:accept("+") then
+		return { positive = self:term() }
+	elseif self:accept("!") then
+		return { negated = self:term() }
+	elseif self:accept("~") then
+		return { inverted = self:term() }
+	elseif k == "(" then
 		self.i = self.i + 1
 		local e = self:expr()
 		self:expect(")")
 		return e
-	end
-	if k == "{" then
+	elseif k == "{" then
 		self.i = self.i + 1
-		local list = self:exprlist("}")
+		self:exprlist("}")
 		self:expect("}")
-		return { t = "actions", list = list }
-	end
-	if k == "int" or k == "digit" then
-		local _, v = self:next()
-		return { t = "int", v = v }
-	end
-	if k == "float" then self.i = self.i + 1 return { t = "float" } end
-	if k == "str" then local _, v = self:next() return { t = "str", v = v } end
-	if k == "kname" then local _, v = self:next() return { t = "kname", v = v } end
-	if (k == "ident" or ELEMENTS[k]) and self:peek(1) == "(" then
-		local name = self:fieldspec()
+		return {}
+	elseif k == "int" or k == "digit" then
 		self.i = self.i + 1
+		return { number = tonumber(text) }
+	elseif k == "float" or k == "kname" then
+		self.i = self.i + 1
+		return {}
+	elseif k == "str" then
+		self.i = self.i + 1
+		return { str = text }
+	elseif (k == "ident" or ELEMENTS[k]) and self:after() == "(" then
+		self.i = self.i + 2
 		local args = self:exprlist(")")
 		self:expect(")")
-		return { t = "call", name = name, args = args }
+		return { call = { name = text, args = args } }
 	end
-	return self:lhs()
+	local elem, field, index = self:reference()
+	if elem or index then return { refers = true } end
+	return { word = field }
 end
+--: is_function(P.term, { P }, { Expr })
 
-local BINARY = { ["+"] = { 1, "add" }, ["-"] = { 1, "sub" }, ["*"] = { 2, "mul" }, ["/"] = { 2, "div" } }
+local PRECEDENCE = { ["+"] = 1, ["-"] = 1, ["*"] = 2, ["/"] = 2 }
 
 function P:binary(min)
 	local a = self:term()
+	--: is(a, Expr)
 	while true do
-		local op = BINARY[self:peek()]
-		if not op or op[1] < min then break end
+		local k = self:peek()
+		local precedence = PRECEDENCE[k]
+		if not precedence or precedence < min then return a end
 		self.i = self.i + 1
-		a = { t = op[2], a = a, b = self:binary(op[1] + 1) }
+		local pair = { a = a, b = self:binary(precedence + 1) }
+		--: is(pair, Pair)
+		a = { sum = k == "+" and pair or nil, difference = k == "-" and pair or nil }
 	end
-	return a
 end
+--: is_function(P.binary, { P, Number }, { Expr })
 
 function P:expr()
 	local e = self:binary(1)
-	if self:peek() == "=" and (e.t == "ident" or e.t == "field" or e.t == "index") then
-		self.i = self.i + 1
-		return { t = "assign", lhs = e, rhs = self:expr() }
+	if (e.word or e.refers) and self:accept("=") then
+		self:expr()
+		return {}
 	end
 	return e
 end
+--: is_function(P.expr, { P }, { Expr })
 
 -- A keysym literal (KeySymLit or STRING), or nil when the next token is not one.
 function P:keysym()
-	local k, v = self:peek(), self.vals[self.i]
-	if k == "ident" and self:peek(1) ~= "(" then
-		self.i = self.i + 1
-		local lv = v:lower()
-		if lv == "any" or lv == "nosymbol" then return 0 end
-		if lv == "none" or lv == "voidsymbol" then return 0xffffff end
-		return keysyms.from_name(v) or 0
-	elseif k == "section" then
-		self.i = self.i + 1
-		return 0xa7
-	elseif k == "digit" then
-		self.i = self.i + 1
-		return 0x30 + v
-	elseif k == "int" then
-		self.i = self.i + 1
-		return v <= 0x1fffffff and v or 0
-	elseif k == "str" then
-		self.i = self.i + 1
-		local cp, rest = nil, nil
-		for c in v:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-			if cp then rest = true break end
-			cp = c
-		end
-		if not cp or rest then return 0 end
-		local b1, n = cp:byte(1), #cp
-		local value = n == 1 and b1 or band(b1, lshift(1, 7 - n) - 1)
-		for j = 2, n do value = value * 64 + band(cp:byte(j), 0x3f) end
-		return keysyms.from_utf32(value)
+	local k = self:peek()
+	if k ~= "section" and k ~= "digit" and k ~= "int" and k ~= "str" and (k ~= "ident" or self:after() == "(") then
+		return nil
 	end
+	local text = self:take()
+	if k == "section" then return 0xa7 end
+	if k == "digit" then return text:byte() end
+	if k == "int" then
+		local sym = tonumber(text)
+		return sym and sym <= 0x1fffffff and sym or 0
+	end
+	if k == "ident" then
+		local name = text:lower()
+		if name == "any" or name == "nosymbol" then return 0 end
+		if name == "none" or name == "voidsymbol" then return 0xffffff end
+		return keysyms.from_name(text) or 0
+	end
+	local characters = {}
+	for c in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do characters[#characters + 1] = c end
+	local character = characters[1]
+	if not character or characters[2] then return 0 end
+	local n, value = #character, 0
+	for j, b in ipairs({ character:byte(1, -1) }) do
+		if j > 1 then
+			value = value * 64 + band(b, 0x3f)
+		else
+			value = n == 1 and b or band(b, lshift(1, 7 - n) - 1)
+		end
+	end
+	return keysyms.from_utf32(value) or 0
+end
+
+-- Adds a keysym, a string or an action to level. Returns whether it was an
+-- action.
+function P:level_part(level)
+	--: is(level, Level)
+	local sym = self:keysym()
+	if sym then
+		if sym ~= 0 then level.syms[#level.syms + 1] = sym end
+		return false
+	end
+	local action = self:term()
+	if not action.call or action.call.name:lower() ~= "noaction" then level.acts = true end
+	return true
 end
 
 -- [ level, level... ] where a level is a keysym, a string, { keysyms },
--- an action, { actions } or {}. Returns { t = "keysyms" | "action_list",
--- levels }; keysym levels are lists without NoSymbol.
+-- an action, { actions } or {}.
 function P:bracket_list()
 	self:expect("[")
 	local levels, actions = {}, false
-	if self:peek() ~= "]" then
+	--: is(levels, List(Level))
+	if not self:is("]") then
 		repeat
-			local k = self:peek()
-			local level = {}
-			if k == "{" then
-				self.i = self.i + 1
-				if self:peek() ~= "}" then
-					repeat
-						local sym = self:keysym()
-						if sym then
-							if sym ~= 0 then level[#level + 1] = sym end
-						else
-							actions = true
-							level[#level + 1] = self:term()
-						end
-					until not self:accept(",")
-				end
+			local level = { syms = {}, acts = false }
+			--: is(level, Level)
+			if not self:accept("{") then
+				actions = self:level_part(level) or actions
+			elseif not self:accept("}") then
+				repeat actions = self:level_part(level) or actions until not self:accept(",")
 				self:expect("}")
-			else
-				local sym = self:keysym()
-				if sym then
-					if sym ~= 0 then level[1] = sym end
-				else
-					actions = true
-					level[1] = self:term()
-				end
 			end
 			levels[#levels + 1] = level
 		until not self:accept(",")
 	end
 	self:expect("]")
-	return { t = actions and "action_list" or "keysyms", levels = levels }
+	return { field = actions and "actions" or "symbols", list = levels }
 end
+--: is_function(P.bracket_list, { P }, { Levels })
 
 -- Skips a balanced { ... } ;
 function P:skip_block()
@@ -372,175 +392,184 @@ function P:skip_block()
 	repeat
 		local k = self:next()
 		if k == "{" then depth = depth + 1 elseif k == "}" then depth = depth - 1 elseif k == "eof" then
-			perr(self, "unexpected end")
+			self:fail("unexpected end")
 		end
 	until depth == 0
 	self:accept(";")
 end
 
-local MERGE = { include = true, augment = true, override = true, replace = true, alternate = true }
+-- Skips name = value ;
+function P:skip_assignment()
+	self:expr()
+	self:expect("=")
+	self:expr()
+	self:expect(";")
+end
 
--- One declaration of a section, as { kind, ... }.
+local MERGE = { include = true, augment = true, override = true, replace = true, alternate = true }
+local WITHOUT_EFFECT = { shape = true, section = true, text = true, outline = true, solid = true, logo = true,
+	overlay = true, row = true, keys = true }
+
+-- One declaration of a section.
 function P:decl()
-	local k = self:peek()
-	if MERGE[k] then
+	if MERGE[self:peek()] then
 		self.i = self.i + 1
-		if self:peek() == "str" then perr(self, "include statements are not supported") end
-		k = self:peek()
+		if self:is("str") then self:fail("include statements are not supported") end
 	end
+	local k, after = self:peek(), self:after()
 	if k == "virtual_modifiers" then
 		self.i = self.i + 1
-		local defs = {}
+		local modifiers = {}
+		--: is(modifiers, List(ModifierDecl))
 		repeat
-			local name = self:fieldspec()
-			local value
-			if self:accept("=") then value = self:expr() end
-			defs[#defs + 1] = { name = name, value = value }
+			modifiers[#modifiers + 1] = { name = self:fieldspec(), value = self:accept("=") and self:expr() or nil }
 		until not self:accept(",")
 		self:expect(";")
-		return { kind = "vmods", defs = defs }
-	elseif k == "interpret" and self:peek(1) ~= "." then
+		return { modifiers = modifiers }
+	elseif k == "interpret" and after ~= "." then
 		self.i = self.i + 1
 		local sym = self:keysym()
-		if not sym then perr(self, "expected a keysym") end
-		local match
-		if self:accept("+") then match = self:expr() end
-		local body = self:var_block()
-		return { kind = "interpret", sym = sym, match = match, body = body }
-	elseif k == "type" and self:peek(1) == "str" then
+		if not sym then self:fail("expected a keysym") end
+		local match = self:accept("+") and self:expr() or nil
+		return { interpret = { sym = sym, match = match, body = self:var_block() } }
+	elseif k == "type" and after == "str" then
 		self.i = self.i + 1
-		local name = self:expect("str")
-		return { kind = "type", name = name, body = self:var_block() }
-	elseif k == "key" and self:peek(1) == "kname" then
+		return { type = { name = self:expect("str"), body = self:var_block() } }
+	elseif k == "key" and after == "kname" then
 		self.i = self.i + 1
 		local name = self:expect("kname")
 		self:expect("{")
 		local body = {}
-		if self:peek() ~= "}" then
+		if not self:is("}") then
 			repeat body[#body + 1] = self:symbols_var() until not self:accept(",")
 		end
 		self:expect("}")
 		self:expect(";")
-		return { kind = "key", name = name, body = body }
+		return { key = { name = name, body = body } }
 	elseif k == "modifier_map" then
 		self.i = self.i + 1
 		local mod = self:fieldspec()
 		self:expect("{")
-		local list = {}
+		local keys = {}
+		--: is(keys, List(Mapped))
 		repeat
-			if self:peek() == "kname" then
-				list[#list + 1] = { key = select(2, self:next()) }
+			if self:is("kname") then
+				keys[#keys + 1] = { name = self:take(), sym = 0 }
 			else
 				local sym = self:keysym()
-				if not sym then perr(self, "expected a key or keysym") end
-				list[#list + 1] = { sym = sym }
+				if not sym then self:fail("expected a key or keysym") end
+				keys[#keys + 1] = { name = nil, sym = sym }
 			end
 		until not self:accept(",")
 		self:expect("}")
 		self:expect(";")
-		return { kind = "modmap", mod = mod, list = list }
-	elseif k == "group" and self:peek(1) ~= "." and self:peek(1) ~= "[" then
+		return { modmap = { mod = mod, keys = keys } }
+	elseif k == "group" and after ~= "." and after ~= "[" then
 		self.i = self.i + 1
-		self:expr()
-		self:expect("=")
-		self:expr()
-		self:expect(";")
-		return { kind = "ignored" }
-	elseif k == "indicator" and self:peek(1) == "str" then
+		self:skip_assignment()
+		return {}
+	elseif k == "indicator" and after == "str" then
 		self.i = self.i + 2
 		self:var_block()
-		return { kind = "ignored" }
-	elseif (k == "indicator" and self:peek(1) ~= ".") or k == "virtual" then
+		return {}
+	elseif (k == "indicator" and after ~= ".") or k == "virtual" then
 		self.i = self.i + 1
 		self:accept("indicator")
-		self:expr()
-		self:expect("=")
-		self:expr()
-		self:expect(";")
-		return { kind = "ignored" }
+		self:skip_assignment()
+		return {}
 	elseif k == "kname" then
-		local _, name = self:next()
+		local name = self:take()
 		self:expect("=")
 		local code = self:expr()
 		self:expect(";")
-		return { kind = "keycode", name = name, code = code }
+		return { keycode = { name = name, code = code } }
 	elseif k == "alias" then
 		self.i = self.i + 1
-		local a = self:expect("kname")
+		local name = self:expect("kname")
 		self:expect("=")
-		local b = self:expect("kname")
+		local real = self:expect("kname")
 		self:expect(";")
-		return { kind = "alias", alias = a, real = b }
-	elseif k == "shape" or k == "section" or k == "text" or k == "outline" or k == "solid" or k == "logo"
-		or k == "overlay" or k == "row" or k == "keys" then
+		return { alias = { name = name, real = real } }
+	elseif WITHOUT_EFFECT[k] then
 		self:skip_block()
-		return { kind = "ignored" }
+		return {}
 	end
-	return self:var_decl()
+	return { var = self:var_decl() }
 end
+--: is_function(P.decl, { P }, { Decl })
+
+-- What a Var says.
+function P:var(value)
+	--: is(value, Optional(Expr))
+	local elem, field, index = self:reference()
+	return { elem = elem and elem:lower(), field = field:lower(), index = index, value = value or { truth = true } }
+end
+--: is_function(P.var, { P, Optional(Expr) }, { Var })
 
 -- Lhs = Expr ; | Ident ; | ! Ident ;
 function P:var_decl()
 	if self:accept("!") then
-		local name = self:lhs()
+		local var = self:var({ truth = false })
 		self:expect(";")
-		return { kind = "var", lhs = name, value = { t = "bool", v = false } }
+		return var
 	end
-	local lhs = self:lhs()
-	local value = { t = "bool", v = true }
-	if self:accept("=") then value = self:expr() end
+	local var = self:var()
+	if self:accept("=") then var.value = self:expr() end
 	self:expect(";")
-	return { kind = "var", lhs = lhs, value = value }
+	return var
 end
 
 function P:var_block()
 	self:expect("{")
 	local body = {}
-	while self:peek() ~= "}" do body[#body + 1] = self:var_decl() end
+	while not self:is("}") do body[#body + 1] = self:var_decl() end
 	self:expect("}")
 	self:expect(";")
 	return body
 end
 
 function P:symbols_var()
-	if self:peek() == "[" then return { value = self:bracket_list() } end
-	if self:accept("!") then return { lhs = self:lhs(), value = { t = "bool", v = false } } end
-	local lhs = self:lhs()
-	if self:accept("=") then
-		if self:peek() == "[" then return { lhs = lhs, value = self:bracket_list() } end
-		return { lhs = lhs, value = self:expr() }
+	if self:is("[") then
+		local value = self:bracket_list()
+		return { elem = nil, field = value.field, index = nil, value = { levels = value } }
 	end
-	return { lhs = lhs, value = { t = "bool", v = true } }
+	if self:accept("!") then return self:var({ truth = false }) end
+	local var = self:var()
+	if self:accept("=") then
+		var.value = self:is("[") and { levels = self:bracket_list() } or self:expr()
+	end
+	return var
 end
+--: is_function(P.symbols_var, { P }, { Var })
 
 local SECTIONS = { xkb_keycodes = true, xkb_types = true, xkb_compatibility = true, xkb_symbols = true,
 	xkb_geometry = true }
 local FLAGS = { partial = true, default = true, hidden = true, alphanumeric_keys = true, modifier_keys = true,
 	keypad_keys = true, function_keys = true, alternate_group = true }
 
+-- The declarations of each section.
 function P:file()
 	while FLAGS[self:peek()] do self.i = self.i + 1 end
 	local k = self:next()
-	if k ~= "xkb_keymap" and k ~= "xkb_semantics" and k ~= "xkb_layout" then perr(self, "expected xkb_keymap") end
+	if k ~= "xkb_keymap" and k ~= "xkb_semantics" and k ~= "xkb_layout" then self:fail("expected xkb_keymap") end
 	self:accept("str")
 	self:expect("{")
 	local sections = {}
-	while self:peek() ~= "}" do
+	--: is(sections, Map(String, List(Decl)))
+	while not self:is("}") do
 		while FLAGS[self:peek()] do self.i = self.i + 1 end
 		local kind = self:next()
-		if not SECTIONS[kind] then perr(self, "expected a section") end
+		if not SECTIONS[kind] then self:fail("expected a section") end
 		self:accept("str")
 		if kind == "xkb_geometry" then
-			self.i = self.i - 1
-			if self:peek() ~= "{" then self.i = self.i + 1 end
 			self:skip_block()
 		else
 			self:expect("{")
 			local decls = {}
-			while self:peek() ~= "}" do decls[#decls + 1] = self:decl() end
+			while not self:is("}") do decls[#decls + 1] = self:decl() end
 			self:expect("}")
 			self:expect(";")
-			if not sections[kind] then sections[kind] = decls end
+			sections[kind] = sections[kind] or decls
 		end
 	end
 	self:expect("}")
@@ -550,422 +579,461 @@ end
 
 -- Expression evaluation ------------------------------------------------
 
-local function ieq(a, b) return a:lower() == b:lower() end
-
 -- The modifier index (0-based) named name, or nil.
 local function mod_index(mods, name)
+	--: is(mods, List(Modifier))
+	--: is(name, String)
 	for i, m in ipairs(mods) do
 		if m.name == name then return i - 1 end
 	end
-	for i = 1, 8 do
-		if ieq(mods[i].name, name) then return i - 1 end
+	for i, m in ipairs(mods) do
+		if m.real and m.name:lower() == name:lower() then return i - 1 end
 	end
+	return nil
 end
 
 local function eval_mask(e, mods)
-	local t = e.t
-	if t == "int" then return e.v end
-	if t == "ident" then
-		local v = e.v:lower()
-		if v == "all" then return REAL_ALL end
-		if v == "none" then return 0 end
-		local i = mod_index(mods, e.v)
-		if not i then error({ xkb = "unknown modifier " .. e.v }, 0) end
+	--: is(e, Expr)
+	if e.number then return e.number end
+	local name = e.word
+	if name then
+		if name:lower() == "all" then return REAL_ALL end
+		if name:lower() == "none" then return 0 end
+		local i = mod_index(mods, name)
+		if not i then fail("unknown modifier " .. name) end
 		return lshift(1, i)
 	end
-	if t == "add" then return bor(eval_mask(e.a, mods), eval_mask(e.b, mods)) end
-	if t == "sub" then return band(eval_mask(e.a, mods), bnot(eval_mask(e.b, mods))) end
-	if t == "inv" then return bnot(eval_mask(e.a, mods)) end
-	error({ xkb = "not a modifier mask" }, 0)
+	local sum, difference = e.sum, e.difference
+	if sum then return bor(eval_mask(sum.a, mods), eval_mask(sum.b, mods)) end
+	if difference then return band(eval_mask(difference.a, mods), bnot(eval_mask(difference.b, mods))) end
+	if e.inverted then return bnot(eval_mask(e.inverted, mods)) end
+	fail("not a modifier mask")
 end
 
 local function eval_int(e)
-	if e.t == "int" then return e.v end
-	if e.t == "neg" then return -eval_int(e.a) end
-	if e.t == "pos" then return eval_int(e.a) end
-	error({ xkb = "expected a number" }, 0)
+	--: is(e, Expr)
+	if e.number then return e.number end
+	if e.negative then return -eval_int(e.negative) end
+	if e.positive then return eval_int(e.positive) end
+	fail("expected a number")
 end
 
 local BOOLS = { ["true"] = true, yes = true, on = true, ["false"] = false, no = false, off = false }
 
 local function eval_bool(e)
-	if e.t == "bool" then return e.v end
-	if e.t == "int" then return e.v ~= 0 end
-	if e.t == "ident" then
-		local v = BOOLS[e.v:lower()]
-		if v ~= nil then return v end
-	end
-	if e.t == "not" or e.t == "inv" then return not eval_bool(e.a) end
-	error({ xkb = "expected a boolean" }, 0)
+	--: is(e, Expr)
+	local known = e.truth
+	if e.word then known = BOOLS[e.word:lower()] end
+	if known ~= nil then return known end
+	if e.number then return e.number ~= 0 end
+	local denied = e.negated or e.inverted
+	if denied then return not eval_bool(denied) end
+	fail("expected a boolean")
 end
 
 -- A 1-based index written as N or <prefix>N (Group2, Level3).
 local function eval_index(e, prefix)
-	if e.t == "ident" then
-		local n = e.v:lower():match("^" .. prefix .. "(%d+)$")
-		if n then return tonumber(n) end
-	end
-	return eval_int(e)
+	--: is(e, Expr)
+	local digits = e.word and e.word:lower():match("^" .. prefix .. "(%d+)$")
+	return digits and tonumber(digits) or eval_int(e)
 end
 
 -- Sections -------------------------------------------------------------
 
 local function new_mods()
 	local mods = {}
+	--: is(mods, List(Modifier))
 	for i, name in ipairs(REAL_NAMES) do mods[i] = { name = name, mapping = lshift(1, i - 1), real = true } end
 	return mods
 end
 
-local function declare_vmods(km, decl)
-	for _, d in ipairs(decl.defs) do
-		local idx = mod_index(km.mods, d.name)
-		local mod = idx and km.mods[idx + 1]
-		if mod and mod.real then error({ xkb = "virtual modifier named like a real one: " .. d.name }, 0) end
-		if not mod then
-			mod = { name = d.name, mapping = 0 }
-			km.mods[#km.mods + 1] = mod
-		end
-		if d.value then
-			mod.mapping = eval_mask(d.value, km.mods)
-			mod.explicit = true
-		end
-	end
-end
-
-local function compile_keycodes(km, decls)
-	local codes, aliases = {}, {}
+local function declare_modifiers(mods, decls)
+	--: is(mods, List(Modifier))
+	--: is(decls, List(ModifierDecl))
 	for _, d in ipairs(decls) do
-		if d.kind == "keycode" then
-			codes[d.name] = eval_int(d.code)
-		elseif d.kind == "alias" then
-			aliases[d.alias] = d.real
+		local index = mod_index(mods, d.name)
+		local mod = index and mods[index + 1]
+		if mod and mod.real then fail("virtual modifier named like a real one: " .. d.name) end
+		if not mod then
+			mod = { name = d.name, mapping = 0, real = false }
+			--: is(mod, Modifier)
+			mods[#mods + 1] = mod
 		end
+		if d.value then mod.mapping = eval_mask(d.value, mods) end
 	end
-	km.codes = codes
-	km.aliases = aliases
 end
 
--- The keycode of a key name, through aliases.
-local function keycode(km, name)
-	return km.codes[name] or (km.aliases[name] and km.codes[km.aliases[name]])
+-- Keycodes by name.
+local function compile_keycodes(decls)
+	--: is(decls, List(Decl))
+	local codes, real_codes = {}, {}
+	for _, d in ipairs(decls) do
+		if d.keycode then real_codes[d.keycode.name] = eval_int(d.keycode.code) end
+	end
+	for _, d in ipairs(decls) do
+		if d.alias then codes[d.alias.name] = real_codes[d.alias.real] end
+	end
+	for name, code in pairs(real_codes) do codes[name] = code end
+	return codes
 end
 
-local function compile_types(km, decls)
-	local types, by_name = {}, {}
-	for _, d in ipairs(decls or {}) do
-		if d.kind == "vmods" then
-			declare_vmods(km, d)
-		elseif d.kind == "type" then
-			local ty = { name = d.name, mods = 0, levels = 1, entries = {} }
-			local function entry(mods)
-				for _, en in ipairs(ty.entries) do
-					if en.mods == mods then return en end
-				end
-				local en = { mods = mods, level = 0, preserve = 0 }
-				ty.entries[#ty.entries + 1] = en
-				return en
-			end
-			for _, v in ipairs(d.body) do
-				local field = v.lhs.field:lower()
-				if field == "modifiers" then
-					ty.mods = eval_mask(v.value, km.mods)
-				end
-			end
-			for _, v in ipairs(d.body) do
-				local field = v.lhs.field:lower()
-				if field == "map" and v.lhs.index then
-					local mods = band(eval_mask(v.lhs.index, km.mods), ty.mods)
-					local en = entry(mods)
-					en.level = eval_index(v.value, "level") - 1
-					en.mapped = true
-					ty.levels = math.max(ty.levels, en.level + 1)
-				elseif field == "preserve" and v.lhs.index then
-					local mods = band(eval_mask(v.lhs.index, km.mods), ty.mods)
-					entry(mods).preserve = band(eval_mask(v.value, km.mods), mods)
-				end
-			end
-			local mapped = {}
-			for _, en in ipairs(ty.entries) do
-				if en.mapped then mapped[#mapped + 1] = en end
-			end
-			ty.entries = mapped
-			if by_name[d.name] then
-				types[by_name[d.name]] = ty
+-- What the map and preserve fields of a type say, in the order that they
+-- mention modifiers in, and the number of levels.
+local function type_entries(body, declared, mods)
+	--: is(body, List(Var))
+	local levels, preserved, order, count = {}, {}, {}, 1
+	for _, v in ipairs(body) do
+		if v.index and (v.field == "map" or v.field == "preserve") then
+			local mask = band(eval_mask(v.index, mods), declared)
+			if not levels[mask] and not preserved[mask] then order[#order + 1] = mask end
+			if v.field == "map" then
+				local level = eval_index(v.value, "level")
+				levels[mask] = level - 1
+				count = math.max(count, level)
 			else
-				types[#types + 1] = ty
-				by_name[d.name] = #types
+				preserved[mask] = band(eval_mask(v.value, mods), mask)
 			end
 		end
 	end
-	if #types == 0 then
-		types[1] = { name = "ONE_LEVEL", mods = 0, levels = 1, entries = {} }
-		by_name.ONE_LEVEL = 1
+	local entries = {}
+	--: is(entries, List(Entry))
+	for _, mask in ipairs(order) do
+		local level = levels[mask]
+		if level then
+			entries[#entries + 1] = { mods = mask, mask = 0, level = level, preserve = preserved[mask] or 0 }
+		end
 	end
-	km.types, km.type_index = types, by_name
+	return entries, count
 end
 
-local MATCH_ORDER = { exactly = 1, allof = 2, noneof = 3, anyof = 4, anyofornone = 5 }
+-- default: the type of a group whose own isn't there.
+--: Types = { list = List(Type), by_name = Map(String, Type), default = Type }
 
-local function interp_match(e, km)
+local function compile_types(mods, decls)
+	--: is(decls, List(Decl))
+	local list, by_name = {}, {}
+	--: is(list, List(Type))
+	--: is(by_name, Map(String, Type))
+	for _, d in ipairs(decls) do
+		local type_ = d.type
+		if d.modifiers then
+			declare_modifiers(mods, d.modifiers)
+		elseif type_ then
+			local declared = 0
+			for _, v in ipairs(type_.body) do
+				if v.field == "modifiers" then declared = eval_mask(v.value, mods) end
+			end
+			local ty = by_name[type_.name]
+			--: is(ty, Optional(Type))
+			if not ty then
+				ty = { mods = 0, mask = 0, levels = 1, entries = {} }
+				list[#list + 1] = ty
+				by_name[type_.name] = ty
+			end
+			ty.mods = declared
+			ty.entries, ty.levels = type_entries(type_.body, declared, mods)
+		end
+	end
+	local default = list[1] or { mods = 0, mask = 0, levels = 1, entries = {} }
+	--: is(default, Type)
+	if #list == 0 then
+		list[1] = default
+		by_name.ONE_LEVEL = default
+	end
+	return { list = list, by_name = by_name, default = default }
+end
+--: is_function(compile_types, { List(Modifier), List(Decl) }, { Types })
+
+-- What a keysym does to the key that gives it. sym: 0 for any; match: how
+-- mods and the key's modifiers have to match, one of MATCH_ORDER; vmod: the
+-- index of the virtual modifier it gives the key.
+--: Interpret = { sym = Number, match = String, mods = Number, vmod = Optional(Number), repeats = Boolean, level_one_only = Boolean }
+
+-- Most specific first.
+local MATCH_ORDER = { "exactly", "allof", "noneof", "anyof", "anyofornone" }
+
+local function interpret_match(e, mods)
+	--: is(e, Optional(Expr))
 	if not e then return "anyofornone", REAL_ALL end
-	if e.t == "call" then
-		local pred = e.name:lower()
-		if not MATCH_ORDER[pred] or #e.args ~= 1 then error({ xkb = "bad interpret predicate" }, 0) end
-		return pred, eval_mask(e.args[1], km.mods)
+	local call = e.call
+	if call then
+		local mask = call.args[1]
+		for _, match in ipairs(MATCH_ORDER) do
+			if match == call.name:lower() and mask and not call.args[2] then return match, eval_mask(mask, mods) end
+		end
+		fail("bad interpret predicate")
 	end
-	if e.t == "ident" and e.v:lower() == "any" then return "anyof", REAL_ALL end
-	return "exactly", eval_mask(e, km.mods)
+	if e.word and e.word:lower() == "any" then return "anyof", REAL_ALL end
+	return "exactly", eval_mask(e, mods)
 end
 
-local function set_interp_field(si, v, km)
-	local field = v.lhs.field:lower()
+local function set_interpret_field(si, v, mods)
+	--: is(si, Interpret)
+	--: is(v, Var)
+	local field, name = v.field, v.value.word
 	if field == "virtualmodifier" or field == "virtualmod" then
-		local name = v.value.t == "ident" and v.value.v
-		local idx = name and mod_index(km.mods, name)
-		if not idx or idx < 8 then error({ xkb = "interpret virtual modifier must be virtual" }, 0) end
-		si.vmod = idx
+		local index = name and mod_index(mods, name)
+		if not index or index < 8 then fail("interpret virtual modifier must be virtual") end
+		si.vmod = index
 	elseif field == "repeat" then
-		si.repeat_ = eval_bool(v.value)
+		si.repeats = eval_bool(v.value)
 	elseif field == "usemodmap" or field == "usemodmapmods" then
-		local name = v.value.t == "ident" and v.value.v:lower()
-		if name == "levelone" or name == "level1" then
+		local levels = name and name:lower()
+		if levels == "levelone" or levels == "level1" then
 			si.level_one_only = true
-		elseif name == "anylevel" or name == "any" then
+		elseif levels == "anylevel" or levels == "any" then
 			si.level_one_only = false
 		else
-			error({ xkb = "bad useModMapMods" }, 0)
+			fail("bad useModMapMods")
 		end
 	end
 end
 
-local function compile_compat(km, decls)
-	local defaults, interps = {}, {}
-	for _, d in ipairs(decls or {}) do
-		if d.kind == "vmods" then
-			declare_vmods(km, d)
-		elseif d.kind == "var" and d.lhs.elem and d.lhs.elem:lower() == "interpret" then
-			set_interp_field(defaults, { lhs = { field = d.lhs.field }, value = d.value }, km)
-		elseif d.kind == "interpret" then
-			local pred, mods = interp_match(d.match, km)
-			local si = { sym = d.sym, match = pred, mods = mods, vmod = defaults.vmod, repeat_ = defaults.repeat_,
+-- The interpretations, the most specific first: those of a keysym before
+-- those of any keysym, each in the order of MATCH_ORDER, then in file order.
+local function compile_compat(mods, decls)
+	--: is(decls, List(Decl))
+	local defaults, interprets = { sym = 0, match = "", mods = 0, vmod = nil, repeats = false, level_one_only = false }, {}
+	--: is(defaults, Interpret)
+	--: is(interprets, List(Interpret))
+	for _, d in ipairs(decls) do
+		local decl = d.interpret
+		if d.modifiers then
+			declare_modifiers(mods, d.modifiers)
+		elseif d.var and d.var.elem == "interpret" then
+			set_interpret_field(defaults, d.var, mods)
+		elseif decl then
+			local match, mask = interpret_match(decl.match, mods)
+			local si = { sym = decl.sym, match = match, mods = mask, vmod = defaults.vmod, repeats = defaults.repeats,
 				level_one_only = defaults.level_one_only }
-			for _, v in ipairs(d.body) do set_interp_field(si, v, km) end
-			local replaced = false
-			for i, old in ipairs(interps) do
-				if old.sym == si.sym and old.mods == si.mods and old.match == si.match then
-					interps[i], replaced = si, true
-					break
-				end
+			--: is(si, Interpret)
+			for _, v in ipairs(decl.body) do set_interpret_field(si, v, mods) end
+			local at = #interprets + 1
+			for i, old in ipairs(interprets) do
+				if old.sym == si.sym and old.mods == si.mods and old.match == si.match then at = i end
 			end
-			if not replaced then interps[#interps + 1] = si end
+			interprets[at] = si
 		end
 	end
-	-- Most specific first: interpretations of a keysym before those of any
-	-- keysym, each in the order of MATCH_ORDER, then in file order.
 	local sorted = {}
-	for pass = 1, 2 do
-		for _, pred in ipairs({ "exactly", "allof", "noneof", "anyof", "anyofornone" }) do
-			for _, si in ipairs(interps) do
-				if si.match == pred and ((si.sym ~= 0) == (pass == 1)) then sorted[#sorted + 1] = si end
+	for _, of_any in ipairs({ false, true }) do
+		for _, match in ipairs(MATCH_ORDER) do
+			for _, si in ipairs(interprets) do
+				if si.match == match and (si.sym == 0) == of_any then sorted[#sorted + 1] = si end
 			end
 		end
 	end
-	km.interps = sorted
+	return sorted
 end
+--: is_function(compile_compat, { List(Modifier), List(Decl) }, { List(Interpret) })
 
-local REPEAT_VALUES = { ["true"] = true, yes = true, on = true, ["false"] = false, no = false, off = false }
+-- A group and a key as symbols sections define them.
+--: GroupInfo = { type = Optional(String), syms = Optional(List(Level)), acts = Optional(List(Level)) }
+--: KeyInfo = { groups = List(GroupInfo), default_type = Optional(String), vmodmap = Optional(Number), repeats = Optional(Boolean), range = String, redirect = Number }
 
-local function key_field(km, keyi, lhs, value)
-	local field = lhs.field:lower()
-	local function group_of(kind)
-		if lhs.index then return eval_index(lhs.index, "group") end
-		for i, g in ipairs(keyi.groups) do
-			if not g[kind] then return i end
+local function set_key_field(info, v, mods)
+	--: is(info, KeyInfo)
+	--: is(v, Var)
+	local field, value = v.field, v.value
+	-- The group that v names, or the first without this kind of thing.
+	local function group(has)
+		--: is(has, Function({ GroupInfo }, { Boolean }))
+		local groups, n = info.groups, 1
+		if v.index then
+			n = eval_index(v.index, "group")
+		else
+			for i, g in ipairs(groups) do
+				if n == i and has(g) then n = i + 1 end
+			end
 		end
-		return #keyi.groups + 1
-	end
-	local function group(n)
-		for i = #keyi.groups + 1, n do keyi.groups[i] = {} end
-		return keyi.groups[n]
+		if n < 1 or n > MAX_GROUPS then fail("no group " .. n) end
+		for i = #groups + 1, n do groups[i] = { type = nil, syms = nil, acts = nil } end
+		return groups[n] or fail("no group " .. n)
 	end
 	if field == "type" then
-		if value.t ~= "str" then error({ xkb = "key type must be a string" }, 0) end
-		if lhs.index then
-			group(eval_index(lhs.index, "group")).type = value.v
+		if not value.str then fail("key type must be a string") end
+		if v.index then
+			group(function() return false end).type = value.str
 		else
-			keyi.default_type = value.v
+			info.default_type = value.str
 		end
 	elseif field == "symbols" then
-		local g = group(group_of("syms"))
-		if g.syms then error({ xkb = "symbols defined twice" }, 0) end
-		g.syms = value.levels or {}
+		local g = group(function(g) return g.syms ~= nil end)
+		if g.syms then fail("symbols defined twice") end
+		g.syms = value.levels and value.levels.list or {}
 	elseif field == "actions" then
-		local g = group(group_of("acts"))
-		g.acts = value.levels or {}
+		group(function(g) return g.acts ~= nil end).acts = value.levels and value.levels.list or {}
 	elseif field == "vmods" or field == "virtualmods" or field == "virtualmodifiers" then
-		keyi.vmodmap = eval_mask(value, km.mods)
+		info.vmodmap = eval_mask(value, mods)
 	elseif field == "repeat" or field == "repeats" or field == "repeating" then
-		local v = value.t == "bool" and value.v
-		if value.t == "ident" then
-			local name = value.v:lower()
-			if name == "default" then v = nil else v = REPEAT_VALUES[name] end
+		if value.word then
+			info.repeats = BOOLS[value.word:lower()] -- "default" isn't there
+		else
+			info.repeats = value.truth or false
 		end
-		keyi.repeat_ = v
 	elseif field == "groupswrap" or field == "wrapgroups" then
-		keyi.range = eval_bool(value) and "wrap" or "clamp"
+		info.range = eval_bool(value) and "wrap" or "clamp"
 	elseif field == "groupsclamp" or field == "clampgroups" then
-		keyi.range = eval_bool(value) and "clamp" or "wrap"
+		info.range = eval_bool(value) and "clamp" or "wrap"
 	elseif field == "groupsredirect" or field == "redirectgroups" then
-		keyi.range, keyi.redirect = "redirect", eval_index(value, "group") - 1
+		info.range, info.redirect = "redirect", eval_index(value, "group") - 1
 	end
 end
 
-local function copy_keyi(k)
-	local c = {}
-	for name, v in pairs(k) do c[name] = v end
-	c.groups = {}
-	for i, g in ipairs(k.groups) do c.groups[i] = { type = g.type, syms = g.syms, acts = g.acts } end
-	return c
+local function copy_info(info)
+	--: is(info, KeyInfo)
+	local groups = {}
+	--: is(groups, List(GroupInfo))
+	for i, g in ipairs(info.groups) do groups[i] = { type = g.type, syms = g.syms, acts = g.acts } end
+	return { groups = groups, default_type = info.default_type, vmodmap = info.vmodmap, repeats = info.repeats,
+		range = info.range, redirect = info.redirect }
 end
 
--- Number of levels of an action list, without trailing empty levels.
-local function action_levels(acts)
+-- Number of levels of a group, without trailing empty ones.
+local function width(g)
+	--: is(g, GroupInfo)
 	local n = 0
-	for i, level in ipairs(acts) do
-		for _, a in ipairs(level) do
-			if not (a.t == "call" and a.name:lower() == "noaction") then n = i break end
-		end
+	for i, level in ipairs(g.syms or {}) do
+		if #level.syms > 0 then n = i end
+	end
+	for i, level in ipairs(g.acts or {}) do
+		if level.acts then n = math.max(n, i) end
 	end
 	return n
 end
 
-local function sym_levels(syms)
-	local n = 0
-	for i, level in ipairs(syms) do
-		if #level > 0 then n = i end
-	end
-	return n
-end
-
--- First keysym of a level, or NoSymbol.
-local function first_sym(level)
-	return level and level[1] or 0
-end
-
--- The type a group gets when none is given (FindAutomaticType).
+-- The type a group with these levels gets when none is given
+-- (FindAutomaticType), or nil.
 local function automatic_type(levels)
-	local width = #levels
-	if width <= 1 then return "ONE_LEVEL" end
-	local s0, s1 = first_sym(levels[1]), first_sym(levels[2])
-	local alpha = keysyms.is_lower(s0) and keysyms.is_upper_or_title(s1)
-	local keypad = keysyms.is_keypad(s0) or keysyms.is_keypad(s1)
-	if width == 2 then
-		if alpha then return "ALPHABETIC" end
-		if keypad then return "KEYPAD" end
-		return "TWO_LEVEL"
+	--: is(levels, List(List(Number)))
+	-- First keysym of a level, or NoSymbol.
+	local function sym(level) return levels[level] and levels[level][1] or 0 end
+	if #levels <= 1 then return "ONE_LEVEL" end
+	local alpha = keysyms.is_lower(sym(1)) and keysyms.is_upper_or_title(sym(2))
+	local keypad = keysyms.is_keypad(sym(1)) or keysyms.is_keypad(sym(2))
+	if #levels == 2 then return alpha and "ALPHABETIC" or keypad and "KEYPAD" or "TWO_LEVEL" end
+	if #levels > 4 then return nil end
+	if alpha then
+		return keysyms.is_lower(sym(3)) and keysyms.is_upper_or_title(sym(4)) and "FOUR_LEVEL_ALPHABETIC"
+			or "FOUR_LEVEL_SEMIALPHABETIC"
 	end
-	if width <= 4 then
-		if alpha then
-			local s2, s3 = first_sym(levels[3]), width == 4 and first_sym(levels[4]) or 0
-			if keysyms.is_lower(s2) and keysyms.is_upper_or_title(s3) then return "FOUR_LEVEL_ALPHABETIC" end
-			return "FOUR_LEVEL_SEMIALPHABETIC"
-		end
-		if keypad then return "FOUR_LEVEL_KEYPAD" end
-		return "FOUR_LEVEL"
-	end
+	return keypad and "FOUR_LEVEL_KEYPAD" or "FOUR_LEVEL"
 end
 
-local function build_key(km, keyi)
-	local key = { groups = {}, range = keyi.range or "wrap", redirect = keyi.redirect or 0, modmap = 0, vmodmap = 0 }
+local function build_group(g, default_type, types)
+	--: is(g, GroupInfo)
+	--: is(types, Types)
+	local given = {}
+	for l = 1, width(g) do
+		local level = g.syms and g.syms[l]
+		given[l] = level and level.syms or {}
+	end
+	local name = g.type or default_type or automatic_type(given)
+	local ty = name and types.by_name[name] or types.default
+	local levels = {}
+	for l = 1, ty.levels do levels[l] = given[l] or {} end
+	return { type = ty, levels = levels, explicit_actions = g.acts ~= nil }
+end
+--: is_function(build_group, { GroupInfo, Optional(String), Types }, { Group })
+
+local function build_key(code, info, types)
+	--: is(info, KeyInfo)
+	-- Up to the last group that has something, those without anything are
+	-- like the first.
 	local count = 0
-	for i, g in ipairs(keyi.groups) do
-		g.width = math.max(g.syms and sym_levels(g.syms) or 0, g.acts and action_levels(g.acts) or 0)
-		if g.width > 0 or keyi.default_type or g.type then count = i end
+	for i, g in ipairs(info.groups) do
+		if width(g) > 0 or info.default_type or g.type then count = i end
 	end
-	for i = 2, count do
-		local g = keyi.groups[i]
-		if not (g.syms or g.acts or g.type) then keyi.groups[i] = keyi.groups[1] end
+	local groups, first = {}, info.groups[1]
+	--: is(groups, List(Group))
+	for i, g in ipairs(info.groups) do
+		local is_empty = not (g.syms or g.acts or g.type)
+		if i <= count then groups[i] = build_group(is_empty and first or g, info.default_type, types) end
 	end
-	for i = 1, count do
-		local g = keyi.groups[i]
-		local levels = {}
-		for l = 1, g.width do levels[l] = g.syms and g.syms[l] or {} end
-		local name = g.type or keyi.default_type or automatic_type(levels)
-		local type_ = km.types[km.type_index[name] or 1]
-		local out = {}
-		for l = 1, type_.levels do out[l] = levels[l] or {} end
-		key.groups[i] = { type = type_, levels = out, explicit_actions = g.acts ~= nil }
-	end
-	if keyi.vmodmap then key.vmodmap, key.explicit_vmodmap = keyi.vmodmap, true end
-	if keyi.repeat_ ~= nil then key.repeats, key.explicit_repeat = keyi.repeat_, true end
-	return key
+	return { code = code, groups = groups, range = info.range, redirect = info.redirect,
+		repeats = info.repeats or false, explicit_repeat = info.repeats ~= nil,
+		modmap = 0, vmodmap = info.vmodmap or 0, explicit_vmodmap = info.vmodmap ~= nil }
 end
 
-local function compile_symbols(km, decls)
-	local default = { groups = {} }
-	local keyis, order = {}, {}
-	local modmaps = {}
-	for _, d in ipairs(decls or {}) do
-		if d.kind == "vmods" then
-			declare_vmods(km, d)
-		elseif d.kind == "var" and d.lhs.elem and d.lhs.elem:lower() == "key" then
-			key_field(km, default, { field = d.lhs.field, index = d.lhs.index }, d.value)
-		elseif d.kind == "key" then
-			local keyi = copy_keyi(default)
-			for _, v in ipairs(d.body) do
-				key_field(km, keyi, v.lhs or { field = v.value.t == "action_list" and "actions" or "symbols" }, v.value)
-			end
-			local code = keycode(km, d.name)
-			if code then
-				if not keyis[code] then order[#order + 1] = code end
-				keyis[code] = keyi
-			end
-		elseif d.kind == "modmap" then
-			modmaps[#modmaps + 1] = d
+-- The keys by keycode, and those with a definition in order of keycodes.
+local function compile_symbols(mods, codes, types, decls)
+	--: is(codes, Map(String, Number))
+	--: is(decls, List(Decl))
+	local default = { groups = {}, default_type = nil, vmodmap = nil, repeats = nil, range = "wrap", redirect = 0 }
+	--: is(default, KeyInfo)
+	local infos = {}
+	--: is(infos, Map(Number, KeyInfo))
+	for _, d in ipairs(decls) do
+		local decl = d.key
+		if d.modifiers then
+			declare_modifiers(mods, d.modifiers)
+		elseif d.var and d.var.elem == "key" then
+			set_key_field(default, d.var, mods)
+		elseif decl then
+			local info = copy_info(default)
+			--: is(info, KeyInfo)
+			for _, v in ipairs(decl.body) do set_key_field(info, v, mods) end
+			local code = codes[decl.name]
+			if code then infos[code] = info end
 		end
 	end
-	local keys = {}
-	for _, code in ipairs(order) do keys[code] = build_key(km, keyis[code]) end
-	km.keys = keys
-	local codes = {}
-	for code in pairs(keys) do codes[#codes + 1] = code end
-	table.sort(codes)
-	km.keycodes = codes
-	for _, d in ipairs(modmaps) do
-		local idx
-		if d.mod:lower() ~= "none" then
-			idx = mod_index(km.mods, d.mod)
-			if not idx or idx >= 8 then error({ xkb = "modifier_map needs a real modifier: " .. d.mod }, 0) end
-		end
-		for _, item in ipairs(d.list) do
-			local code
-			if item.key then
-				code = keycode(km, item.key)
-			elseif item.sym ~= 0 then
-				code = km:key_for_symbol(item.sym)
-			end
-			if code and idx then
-				keys[code] = keys[code] or { groups = {}, range = "wrap", redirect = 0, modmap = 0, vmodmap = 0 }
-				keys[code].modmap = bor(keys[code].modmap, lshift(1, idx))
+	local keys, sorted = {}, {}
+	--: is(keys, Map(Number, Key))
+	--: is(sorted, List(Key))
+	for code, info in pairs(infos) do
+		local key = build_key(code, info, types)
+		--: is(key, Key)
+		keys[code] = key
+		sorted[#sorted + 1] = key
+	end
+	table.sort(sorted, function(a, b) return a.code < b.code end)
+	return keys, sorted
+end
+
+-- Gives keys the real modifiers that modifier_map says.
+local function map_modifiers(km, codes, decls)
+	--: is(km, Keymap)
+	--: is(codes, Map(String, Number))
+	--: is(decls, List(Decl))
+	for _, d in ipairs(decls) do
+		local map = d.modmap
+		if map and map.mod:lower() ~= "none" then
+			local index = mod_index(km.mods, map.mod)
+			if not index or index >= 8 then fail("modifier_map needs a real modifier: " .. map.mod) end
+			for _, item in ipairs(map.keys) do
+				local code = nil
+				if item.name then
+					code = codes[item.name]
+				elseif item.sym ~= 0 then
+					code = km:key_for_symbol(item.sym)
+				end
+				if code then
+					local key = km.keys[code] or { code = code, groups = {}, range = "wrap", redirect = 0, repeats = false,
+						explicit_repeat = false, modmap = 0, vmodmap = 0, explicit_vmodmap = false }
+					--: is(key, Key)
+					key.modmap = bor(key.modmap, lshift(1, index))
+					km.keys[code] = key
+				end
 			end
 		end
 	end
 end
 
 -- The first key with sym, searching level by level of group by group
--- (FindKeyForSymbol).
+-- (FindKeyForSymbol), or nil.
 function Keymap:key_for_symbol(sym)
 	local group = 1
 	while true do
 		local any_group, level = false, 1
 		while true do
 			local any_level = false
-			for _, code in ipairs(self.keycodes) do
-				local g = self.keys[code].groups[group]
-				if g and g.levels[level] then
+			for _, key in ipairs(self.sorted) do
+				local g = key.groups[group]
+				local syms = g and g.levels[level]
+				if syms then
 					any_group, any_level = true, true
-					for _, s in ipairs(g.levels[level]) do
-						if s == sym then return code end
+					for _, s in ipairs(syms) do
+						if s == sym then return key.code end
 					end
 				end
 			end
@@ -979,78 +1047,70 @@ end
 
 -- Derived fields ---------------------------------------------------------
 
-local function interp_for(km, key, syms, level)
-	local found = {}
-	for _, sym in ipairs(syms) do
-		local pick
-		for i, si in ipairs(km.interps) do
-			if si.sym == sym or si.sym == 0 then
-				local mods = (si.level_one_only and level ~= 1) and 0 or key.modmap
-				local m, ok = si.match, false
-				if m == "noneof" then
-					ok = band(si.mods, mods) == 0
-				elseif m == "anyofornone" then
-					ok = mods == 0 or band(si.mods, mods) ~= 0
-				elseif m == "anyof" then
-					ok = band(si.mods, mods) ~= 0
-				elseif m == "allof" then
-					ok = band(si.mods, mods) == si.mods
-				else
-					ok = si.mods == mods
-				end
-				if ok then
-					if i > 1 and si.sym == 0 then
-						for _, prev in ipairs(found) do
-							if prev == si then ok = false end
-						end
-						if not ok then break end
-					end
-					pick = si
-					break
-				end
-			end
-		end
-		found[#found + 1] = pick or false
-	end
-	return found
+local function matches(si, mods)
+	--: is(si, Interpret)
+	if si.match == "noneof" then return band(si.mods, mods) == 0 end
+	if si.match == "anyofornone" then return mods == 0 or band(si.mods, mods) ~= 0 end
+	if si.match == "anyof" then return band(si.mods, mods) ~= 0 end
+	if si.match == "allof" then return band(si.mods, mods) == si.mods end
+	return si.mods == mods
 end
 
--- Interpretations, virtual modifier mappings and type masks (ApplyInterpsToKey,
--- UpdateDerivedKeymapFields).
-local function derive(km)
-	for _, code in ipairs(km.keycodes) do
-		local key = km.keys[code]
-		local vmodmap = 0
-		for gi, g in ipairs(key.groups) do
-			if not g.explicit_actions then
-				for li, syms in ipairs(g.levels) do
-					if #syms > 0 then
-						for _, si in ipairs(interp_for(km, key, syms, li)) do
-							if gi == 1 and li == 1 and not key.explicit_repeat then
-								if not si or si.repeat_ then key.repeats = true end
-							end
-							if si and si.vmod and ((gi == 1 and li == 1) or not si.level_one_only) then
-								vmodmap = bor(vmodmap, lshift(1, si.vmod))
-							end
-						end
-					end
+-- The interpretation of a keysym at a level of a key with these modifiers,
+-- or nil. found: those of the level's keysyms before it; one of any keysym
+-- applies once.
+local function interpret(interprets, sym, level, modmap, found)
+	--: is(interprets, List(Interpret))
+	--: is(found, List(Interpret))
+	for i, si in ipairs(interprets) do
+		if (si.sym == sym or si.sym == 0) and matches(si, si.level_one_only and level ~= 1 and 0 or modmap) then
+			if i > 1 and si.sym == 0 then
+				for _, previous in ipairs(found) do
+					if previous == si then return nil end
+				end
+			end
+			return si
+		end
+	end
+	return nil
+end
+
+-- What the interpretations of its keysyms make of a key (ApplyInterpsToKey).
+local function apply_interprets(key, interprets)
+	--: is(key, Key)
+	local vmodmap = 0
+	for gi, g in ipairs(key.groups) do
+		for li, syms in ipairs(g.explicit_actions and {} or g.levels) do
+			local is_first = gi == 1 and li == 1
+			local found = {}
+			for _, sym in ipairs(syms) do
+				local si = interpret(interprets, sym, li, key.modmap, found)
+				if si then found[#found + 1] = si end
+				if is_first and not key.explicit_repeat and (not si or si.repeats) then key.repeats = true end
+				if si and si.vmod and (is_first or not si.level_one_only) then
+					vmodmap = bor(vmodmap, lshift(1, si.vmod))
 				end
 			end
 		end
-		if not key.explicit_vmodmap then key.vmodmap = vmodmap end
-		key.repeats = key.repeats or false
 	end
-	for i = 9, #km.mods do
-		local bitv = lshift(1, i - 1)
-		for _, code in ipairs(km.keycodes) do
-			local key = km.keys[code]
-			if band(key.vmodmap, bitv) ~= 0 then km.mods[i].mapping = bor(km.mods[i].mapping, key.modmap) end
+	if not key.explicit_vmodmap then key.vmodmap = vmodmap end
+end
+
+-- Interpretations, virtual modifier mappings and type masks
+-- (UpdateDerivedKeymapFields).
+local function derive(km, interprets, types)
+	--: is(km, Keymap)
+	--: is(types, List(Type))
+	for _, key in ipairs(km.sorted) do apply_interprets(key, interprets) end
+	for i, mod in ipairs(km.mods) do
+		if not mod.real then
+			for _, key in ipairs(km.sorted) do
+				if band(key.vmodmap, lshift(1, i - 1)) ~= 0 then mod.mapping = bor(mod.mapping, key.modmap) end
+			end
+			km.canonical = bor(km.canonical, mod.mapping)
 		end
 	end
-	local canonical = REAL_ALL
-	for i = 9, #km.mods do canonical = bor(canonical, km.mods[i].mapping) end
-	km.canonical = canonical
-	for _, ty in ipairs(km.types) do
+	for _, ty in ipairs(types) do
 		ty.mask = km:resolve(ty.mods)
 		local active = {}
 		for _, en in ipairs(ty.entries) do
@@ -1061,40 +1121,39 @@ local function derive(km)
 		end
 		ty.entries = active
 	end
-	local n = 0
-	for _, code in ipairs(km.keycodes) do n = math.max(n, #km.keys[code].groups) end
-	km.num_groups = n
+	for _, key in ipairs(km.sorted) do km.num_groups = math.max(km.num_groups, #key.groups) end
 end
 
 -- The real (and canonical) modifiers of a mask: its real modifiers, the
 -- mappings of its virtual ones, and its bits beyond the declared
 -- modifiers (mod_mask_get_effective / ComputeEffectiveMask).
 function Keymap:resolve(mods)
-	local mask = band(mods, REAL_ALL)
-	for i = 9, #self.mods do
-		if band(mods, lshift(1, i - 1)) ~= 0 then mask = bor(mask, self.mods[i].mapping) end
-	end
+	local mask = bor(band(mods, REAL_ALL), self:mapped(mods))
 	if #self.mods < 32 then mask = bor(mask, band(mods, bnot(lshift(1, #self.mods) - 1))) end
+	return mask
+end
+
+-- The mappings of the virtual modifiers of mods.
+function Keymap:mapped(mods)
+	local mask = 0
+	if band(mods, bnot(REAL_ALL)) == 0 then return mask end
+	for i, mod in ipairs(self.mods) do
+		if not mod.real and band(mods, lshift(1, i - 1)) ~= 0 then mask = bor(mask, mod.mapping) end
+	end
 	return mask
 end
 
 -- Whether mods names a virtual modifier mapped to nothing.
 function Keymap:unbound(mods)
-	for i = 9, #self.mods do
-		if band(mods, lshift(1, i - 1)) ~= 0 and self.mods[i].mapping == 0 then return true end
+	for i, mod in ipairs(self.mods) do
+		if mod.mapping == 0 and band(mods, lshift(1, i - 1)) ~= 0 then return true end
 	end
 	return false
 end
 
 -- A state mask in canonical form (resolve_to_canonical_mods).
 function Keymap:canonicalize(mods)
-	local keep = band(mods, self.canonical)
-	local rest = band(mods, bnot(self.canonical))
-	local mask = 0
-	for i = 9, #self.mods do
-		if band(rest, lshift(1, i - 1)) ~= 0 then mask = bor(mask, self.mods[i].mapping) end
-	end
-	return bor(keep, mask)
+	return bor(band(mods, self.canonical), self:mapped(band(mods, bnot(self.canonical))))
 end
 
 function Keymap:effective(depressed, latched, locked)
@@ -1109,15 +1168,16 @@ function Keymap:wrap_group(group)
 end
 
 function Keymap:vmod_mask(name)
-	for i = 9, #self.mods do
-		if self.mods[i].name == name then return self.mods[i].mapping end
+	for _, mod in ipairs(self.mods) do
+		if not mod.real and mod.name == name then return mod.mapping end
 	end
+	return nil
 end
 
 -- The group a key uses for an effective group (XkbWrapGroupIntoRange); 1-based.
 local function key_group(key, group)
+	--: is(key, Key)
 	local n = #key.groups
-	if n == 0 then return nil end
 	if group >= 0 and group < n then return group + 1 end
 	if key.range == "redirect" then
 		return (key.redirect < n and key.redirect or 0) + 1
@@ -1132,10 +1192,10 @@ end
 -- a list (nil when none), the 0-based level and the 1-based group used.
 function Keymap:lookup(code, mods, group)
 	local key = self.keys[code]
-	if not key then return nil end
+	if not key or #key.groups == 0 then return nil end
 	local gi = key_group(key, group)
-	if not gi then return nil end
 	local g = key.groups[gi]
+	if not g then return nil end
 	local ty = g.type
 	local active = band(mods, ty.mask)
 	local level, preserve = 0, 0
@@ -1158,31 +1218,24 @@ end
 
 -- Text format ------------------------------------------------------------
 
-local function new_keymap()
-	return setmetatable({ mods = new_mods(), keys = {}, keycodes = {}, types = {}, interps = {}, codes = {},
-		aliases = {} }, Keymap)
-end
-
 function M.parse(text)
-	local kinds, vals = lex(text)
-	if not kinds then return nil, vals end
-	local p = setmetatable({ kinds = kinds, vals = vals, i = 1 }, P)
+	local tokens, unreadable = lex(text)
+	if not tokens then return nil, unreadable end
 	local ok, res = pcall(function()
-		local sections = p:file()
-		local km = new_keymap()
-		compile_keycodes(km, sections.xkb_keycodes or {})
-		compile_types(km, sections.xkb_types)
-		compile_compat(km, sections.xkb_compatibility)
-		compile_symbols(km, sections.xkb_symbols)
-		derive(km)
-		km.codes, km.aliases, km.interps = nil, nil, nil
+		local sections = setmetatable({ kinds = tokens.kinds, texts = tokens.texts, i = 1 }, P):file()
+		local mods = new_mods()
+		local codes = compile_keycodes(sections.xkb_keycodes or {})
+		local types = compile_types(mods, sections.xkb_types or {})
+		local interprets = compile_compat(mods, sections.xkb_compatibility or {})
+		local keys, sorted = compile_symbols(mods, codes, types, sections.xkb_symbols or {})
+		local km = setmetatable({ mods = mods, keys = keys, sorted = sorted, canonical = REAL_ALL, num_groups = 0 }, Keymap)
+		map_modifiers(km, codes, sections.xkb_symbols or {})
+		derive(km, interprets, types.list)
 		return km
 	end)
-	if not ok then
-		if type(res) == "table" and res.xkb then return nil, "xkb keymap: " .. res.xkb end
-		error(res, 0)
-	end
-	return res
+	if ok then return res end
+	if type(res) == "table" and res.xkb then return nil, "xkb keymap: " .. res.xkb end
+	error(res, 0)
 end
 
 return M

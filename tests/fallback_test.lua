@@ -36,7 +36,7 @@ local function itemize(list, text, lang)
 			scripts[k] = (s ~= "Zyyy" and s ~= "Zinh" and s ~= "Zzzz") and s or nil
 		end
 	end
-	return list:itemize(cps, n, scripts, segment.grapheme_breaks(cps, n), lang)
+	return list:itemize(cps, scripts, segment.grapheme_breaks(cps), lang)
 end
 
 -- A font list of the face at file, and that face, for a user with that locale
@@ -163,7 +163,7 @@ function T.scan_test_fonts()
 	assert(cff and var and colr, "all three test fonts found")
 	assert(cff.format == "CFF" and var.format == "TrueType", "formats")
 	assert(colr.color and not cff.color, "color")
-	assert(#var.axes == 1 and var.axes[1][1] == "wght" and var.axes[1][4] == 900, "axes")
+	assert(#var.axes == 1 and var.axes[1].tag == "wght" and var.axes[1].max == 900, "axes")
 	assert(cff:has(0x4f) and cff:has(0x49) and not cff:has(0x41), "coverage")
 	assert(db.by_family[font_names.family_key("Test CFF")][1] == cff, "by family")
 	local face = support.fonts().system_face(var, 700)
