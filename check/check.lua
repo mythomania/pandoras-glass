@@ -1,32 +1,36 @@
--- check.lua: checks the codebase whose files are read from the standard input: paths from the root of the repository,
--- which is the current directory, each with a zero byte after it. Prints the errors.
+-- check.lua [--time] <file>...: checks the types of files and of all that they require. The standard input lists all Lua
+-- files of the repository, each followed by a zero byte. All paths are from its root, which is the current directory.
+-- Prints the errors.
 local outside = ...
-local checker = require("names")
-local repository = require("repository")
-local source_file = require("source_file")
-local syntax = require("syntax")
+local checker = require("checker")
+local show_all = require("errors").show_all
 
-local files = {}
+local paths = outside.arguments
+local show_time = paths[1] == "--time"
+if show_time then
+	table.remove(paths, 1)
+end
+local known, sources = {}, {}
 for path in outside.input():gmatch("[^%z]+") do
-	files[#files + 1] = path
+	known[#known + 1] = path
 end
-local check = checker(repository, outside.names, files)
-
-local failures = 0
-for _, path in ipairs(files) do
-	local source = outside.read(path)
-	local chunk, problem = syntax.parse(source)
-	local errors = { problem }
-	if chunk then
-		errors = select(2, check(path, chunk))
-	end
-	for _, found in ipairs(errors) do
-		failures = failures + 1
-		found.file = path
-		outside.print_error(source_file.show(found, function()
-			return source
-		end))
+local start = outside.clock()
+local check = checker(require("repository"), outside.names, known, function(path)
+	sources[path] = sources[path] or outside.read(path)
+	return sources[path]
+end)
+for _, path in ipairs(paths) do
+	local before = outside.clock()
+	check(path)
+	if show_time then
+		outside.print(("%6.0f ms  %s"):format((outside.clock() - before) * 1000, path))
 	end
 end
-outside.print(("%d files, %d errors"):format(#files, failures))
-return failures == 0 and #files > 0
+local errors = check.errors()
+if #errors > 0 then
+	outside.print_error(show_all(errors, function(path)
+		return sources[path]
+	end))
+end
+outside.print(("%d files, %d errors, %.2f s"):format(#paths, #errors, outside.clock() - start))
+return #errors == 0 and #paths > 0

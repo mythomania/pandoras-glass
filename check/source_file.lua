@@ -1,13 +1,12 @@
 -- What the commands share: showing where in a source something is, and the errors of the parser, of names.lua and of the
 -- type checker, which all have the same form:
 --
--- problem = { file, from, to, message, text?, places?, also?, core? }
+-- problem = { file, from, to, message, text?, places?, also? }
 --   message: one line that says all that is important by itself. from, to: the bytes that it is about
 --   text: more about that place, for those who see the code
 --   places: others that explain why, { file?, from, to, text? } or { line, from, to, text? }[]. Without a file it is that
 --     of the problem. line: text that is in no file, such as the parameters of a library function; from, to: bytes of it
 --   also: where else the same mistake shows, { file?, from, to }[]
---   core: see typecheck.lua
 local source_file = {}
 
 local TAB = "    "

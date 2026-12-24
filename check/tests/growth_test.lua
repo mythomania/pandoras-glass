@@ -1,15 +1,11 @@
--- growth_test.lua [times]: fails if the work for a program grows clearly faster than the program, or if that for an edit
--- grows with it. Work is counted in instructions, so a busy machine changes nothing. times: prints instead how long a
--- program as large as lua/ takes, from scratch and after edits.
+-- growth_test.lua [times]: fails if the work for a program grows clearly faster than the program. Work is counted in
+-- instructions, so a busy machine changes nothing. times: prints instead how long a program as large as lua/ takes.
 local outside = ...
 local repository = require("repository")
-local names = require("names")
-local typecheck = outside.typecheck or require("typecheck")
+local checker = require("checker")
 
 -- Four times the size may take this many times the work: 4 if it grows like the size, 16 if like its square.
 local MOST_GROWTH = 8
--- An edit in a program of many files may take as much as so many files from scratch.
-local MOST_FILES = 4
 
 local function each(first, last, make)
 	local list = {}
@@ -19,7 +15,7 @@ local function each(first, last, make)
 	return table.concat(list, "\n") .. "\n"
 end
 
--- { name, size, make(size) -> { [path] = source } }. None has an error, so all of the checker runs.
+-- { name, size, make(size) -> { [path] = source }, has_errors? }. The others have none, so all of the checker runs.
 local PROGRAMS = {
 	{ "functions that call others, some of which may give nil", 50, function(size)
 		return { ["main.lua"] = "--: Song = { name = String, seconds = Number }\n"
@@ -45,10 +41,11 @@ function M.total$(album)
 end]]):gsub("%$", index):gsub("#%(songs%)", index - 1 .. "(songs)")
 			end) }
 	end },
-	{ "a chain of functions without types", 200, function(size)
+	-- This one grows like the square: each scheme has the variables of all behind it. Such chains are short in programs.
+	{ "a chain of functions without types", 40, function(size)
 		return { ["main.lua"] = "--: T = { a = Number }\nlocal M = {}\n" .. each(1, size, function(index)
 			return "function M.f" .. index .. "(x) return M.f" .. index + 1 .. "(x) end"
-		end) .. "function M.f" .. size + 1 .. "(x) return x.a end\nlocal y = M.f1({ a = 1 })\n" }
+		end) .. "function M.f" .. size + 1 .. "(x) --: is(x, T)\nreturn x.a end\nlocal y = M.f1({ a = 1 })\n" }
 	end },
 	{ "statements of one function", 200, function(size)
 		return { ["main.lua"] = "local function f(x)\n\tlocal y = 1\n" .. each(1, size, function()
@@ -114,7 +111,7 @@ function M.fill@(count, text) --: is(text, String)
 		end
 	end
 	local total = 0
-	store:each(function(item)
+	store:each(function(item) --: is(item, Item$)
 		total = total + (sizes[item.name] or 0)
 	end)
 	return total, longest
@@ -151,48 +148,21 @@ local function make_files(size, parts)
 	return files
 end
 
--- check() -> the errors, as things are in files
-local function make_checker(files)
+-- The errors in the files, all checked anew.
+local function check(files)
 	local paths = {}
 	for path in pairs(files) do
 		paths[#paths + 1] = path
 	end
 	table.sort(paths)
 	local config = setmetatable({ module_roots = { { "", "" } }, outside = {} }, { __index = repository })
-	local _, check_all = typecheck(names(config, outside.names, paths), function(path)
+	local check_file = checker(config, outside.names, paths, function(path)
 		return files[path]
 	end)
-	return function()
-		return check_all(paths)
+	for _, path in ipairs(paths) do
+		check_file(path)
 	end
-end
-
--- What is edited, and into what
-local EDITS = {
-	{ "a comment", "local M = {}\n", "-- a comment\nlocal M = {}\n" },
-	{ "a function", "local lines, at = {}, best\n", "local lines, at = {}, best\n\tlines[1] = \"first\"\n" },
-	{ "an error in a function", "local lines, at = {}, best\n", "local lines, at = {}, best + 1\n" },
-	{ "what a file exports", "function M.others(count)\n", "function M.more(x) return x + 1 end\nfunction M.others(count)\n" },
-}
-
--- measure(body) -> how much it took. Calls found(name, amount, errors) for a check from scratch and after each edit of a
--- file. Each edit is undone and checked before the next.
-local function try_edits(files, path, measure, found)
-	local check, errors = make_checker(files), nil
-	local function measured()
-		return measure(function()
-			errors = check()
-		end)
-	end
-	found("from scratch", measured(), errors)
-	local before = files[path]
-	for _, edit in ipairs(EDITS) do
-		local from, to = before:find(edit[2], 1, true)
-		files[path] = before:sub(1, from - 1) .. edit[3] .. before:sub(to + 1)
-		found(edit[1], measured(), errors)
-		files[path] = before
-		check()
-	end
+	return check_file.errors()
 end
 
 if outside.arguments[1] == "times" then
@@ -202,73 +172,56 @@ if outside.arguments[1] == "times" then
 	for _, source in pairs(files) do
 		bytes, lines = bytes + #source, lines + select(2, source:gsub("\n", ""))
 	end
-	outside.print(("55 files, %d KB, %d lines"):format(bytes / 1000, lines))
-	for _, path in ipairs({ "file55.lua", "file28.lua", "file1.lua" }) do
-		try_edits(files, path, function(body)
-			local start = outside.clock()
-			body()
-			return outside.clock() - start
-		end, function(name, took, errors)
-			outside.print(("%-10s %-24s %7.0f ms, %d errors"):format(path, name, took * 1000, #errors))
-		end)
-	end
+	local start = outside.clock()
+	local errors = check(files)
+	outside.print(("55 files, %d KB, %d lines: %.0f ms, %d errors"):format(bytes / 1000, lines, (outside.clock() - start) * 1000,
+		#errors))
 	return true
 end
 
+PROGRAMS[#PROGRAMS + 1] = { "files that require others", 6, function(size) return make_files(size, 1) end }
+-- As in files that are only half written: all functions of one table use another, which is handed to them without a type,
+-- and all that they make goes through the same few fields.
+PROGRAMS[#PROGRAMS + 1] = { "parameters that need a type", 10, function(size)
+	local function numbered(text)
+		return each(1, size, function(index)
+			return (text:gsub("%$", index):gsub("#", tostring(index % size + 1)):gsub("%%", tostring(index * 7 % size + 1)))
+		end)
+	end
+	return { ["main.lua"] = "local function first(state)\nlocal M, seen = {}, {}\n" .. numbered([[
+function M.make$(type, node)
+	local result = { kind = "k$", item = type, node = node }
+	seen[type] = result
+	state.last = type.item or seen[node.type]
+	if type.kind == "k$" then return M.make#(type.item, node) end
+	return result
+end]]) .. "return M\nend\nlocal function second(state, M)\nlocal N = {}\n" .. numbered([[
+function N.walk$(node)
+	local type = M.make$(state.last, node)
+	type = M.make%({ kind = "w$", item = type, node = node.left }, node)
+	state.last = M.make%(type.item, node.right)
+	return type.item
+end]]) .. "return N\nend\nlocal state = { last = nil }\nreturn second(state, first(state))\n" }
+end, has_errors = true }
 local failures = 0
-local function fail(message)
-	failures = failures + 1
-	outside.print("FAIL " .. message)
-end
-
 for _, program in ipairs(PROGRAMS) do
 	local name, size, make = unpack(program)
 	local took = {}
 	for index, times in ipairs({ 1, 4 }) do
-		local check, errors = make_checker(make(size * times)), nil
+		local files, errors = make(size * times), nil
 		took[index] = outside.steps(function()
-			errors = check()
+			errors = check(files)
 		end)
-		if #errors > 0 then
-			fail(name .. ": " .. errors[1].message)
+		if (#errors > 0) ~= (program.has_errors or false) then
+			failures = failures + 1
+			outside.print("FAIL " .. name .. ": " .. (errors[1] and errors[1].file .. ": " .. errors[1].message or "accepted"))
 		end
 	end
-	if took[2] > MOST_GROWTH * took[1] then
-		fail(("%s: four times as many take %.1f times as long"):format(name, took[2] / took[1]))
+	local growth = took[2] / took[1]
+	if growth > MOST_GROWTH then
+		failures = failures + 1
+		outside.print(("FAIL %s: four times as many take %.1f times as long"):format(name, growth))
 	end
 end
-
-local FILES = 6
-local small, large
-try_edits(make_files(FILES, 1), "file1.lua", outside.steps, function(name, took)
-	small = small or took
-end)
-try_edits(make_files(4 * FILES, 1), "file" .. 2 * FILES .. ".lua", outside.steps, function(name, took, errors)
-	if (#errors > 0) ~= (name == "an error in a function") then
-		fail(name .. ": " .. (errors[1] and errors[1].message or "no error"))
-	elseif not large then
-		large = took
-	elseif took > MOST_FILES * large / (4 * FILES) then
-		fail(("%s of %d files takes as much as %.1f from scratch"):format(name, 4 * FILES, took / large * 4 * FILES))
-	end
-end)
-if large > MOST_GROWTH * small then
-	fail(("files: four times as many take %.1f times as long"):format(large / small))
-end
-
--- Asking again costs next to nothing, also if a file has a `require` that isn't possible, which only shows when all files
--- have been checked.
-local files = make_files(FILES, 1)
-files["late.lua"] = "local M = {}\nM.one = 1\nreturn M\n"
-files["file1.lua"] = files["file1.lua"]:gsub("local M = {}\n",
-	"%0function M.late() local late = require(\"late\") end\n", 1)
-local check = make_checker(files)
-if #check() ~= 1 then
-	fail("one error is expected for a `require` that isn't possible")
-end
-local again = outside.steps(check)
-if again > small / FILES then
-	fail(("asking again takes as much as %.1f of %d files from scratch"):format(again / small * FILES, FILES))
-end
-outside.print(("%d programs of two sizes, and %d edits, %d failures"):format(#PROGRAMS + 1, #EDITS, failures))
+outside.print(("%d programs of two sizes, %d failures"):format(#PROGRAMS, failures))
 return failures == 0

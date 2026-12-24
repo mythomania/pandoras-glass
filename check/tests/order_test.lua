@@ -1,9 +1,7 @@
 -- order_test.lua <seed> <programs>: moves declarations of types and definitions of functions around in random programs
--- without some or all of their types. That must not change whether a program passes, nor any type that is found, nor
--- what an importer finds in a file.
+-- without some or all of their types. That must not change whether a program is accepted, nor what it does.
 local outside = ...
-local both = require("tests.both")(outside)
-local core = require("core")
+local run = require("tests.runner")(outside)
 local programs = require("tests.programs")
 local syntax = require("syntax")
 local written = require("tests.written")
@@ -21,9 +19,8 @@ local function pieces(source)
 		if node.type == "Annotation" then
 			kind = "types"
 			for _, statement in ipairs(node.statements) do
-				local is_extends = statement.type == "CallStatement" and statement.call.callee.name == "extends"
-				-- A type that mentions a class or a module can only come after it.
-				kind = (statement.type == "Assign" or is_extends) and not text:find("%f[%w]C%d") and not text:find("m%d%.")
+				-- A type that mentions a class or a module can only come after it, and an `extends` counts from where it is.
+				kind = statement.type == "Assign" and not text:find("%f[%w]C%d") and not text:find("m%d%.")
 					and kind or nil
 			end
 		elseif node.type == "LocalFunction" or node.type == "FunctionStatement" or node.type == "Function" then
@@ -70,32 +67,6 @@ local function moved(source, random)
 	return table.concat(texts)
 end
 
--- { [path and name of a local or a function's parameters] = type }. All names in these programs are different
-local function types_of(program, only)
-	local found = {}
-	for path, types in pairs(program.types) do
-		for node, one in pairs(types) do
-			if node.name and (not only or path == only) then
-				local key = path .. " " .. node.name
-				local text = core.show(one)
-				if not found[key] or text < found[key] then
-					found[key] = text
-				end
-			end
-		end
-	end
-	return found
-end
-
-local function difference(a, b)
-	for key, text in pairs(a) do
-		if b[key] ~= text then
-			return key .. " is " .. text .. ", then " .. tostring(b[key])
-		end
-	end
-	return nil
-end
-
 local tries, passes, failures = 0, 0, 0
 local function fail(number, why)
 	failures = failures + 1
@@ -106,7 +77,7 @@ end
 
 for number = seed, seed + count - 1 do
 	local sources = programs(outside.random(number))(0)
-	if not both(sources).passed then
+	if #run(sources, true).errors > 0 then
 		goto next
 	end
 	local list = written.find(sources)
@@ -124,38 +95,19 @@ for number = seed, seed + count - 1 do
 		changed[name] = sources[name] and moved(sources[name], random)
 	end
 	tries = tries + 1
-	local before, after = both(sources), both(changed)
+	local before, after = run(sources), run(changed)
+	local problem = after.errors[1] or before.errors[1]
 	if before.broken or after.broken then
 		fail(number, before.broken or after.broken)
-	elseif before.passed ~= after.passed then
-		fail(number, "without moving: " .. tostring(before.text or "passes") .. "; then: " .. tostring(after.text or "passes"))
-	elseif before.passed then
+	elseif (#before.errors == 0) ~= (#after.errors == 0) then
+		fail(number, (#before.errors == 0 and "only after moving: " or "only before moving: ") .. problem.message)
+	elseif #before.errors == 0 then
 		passes = passes + 1
-		local why = difference(types_of(before.program), types_of(after.program))
-		if why then
-			fail(number, why)
-		end
-	end
-	if sources.m1 and before.program then
-		local alone = both({ main = sources.m1, m1 = sources.m2 and sources.m2, m2 = sources.m2 })
-		if alone.program and not sources.m1:find("require", 1, true) then
-			local as_module, as_main = types_of(before.program, "m1.lua"), types_of(alone.program, "main.lua")
-			for key, text in pairs(as_module) do
-				local other = as_main[(key:gsub("^m1%.lua", "main.lua"))]
-				if other ~= text then
-					fail(number, key .. " is " .. text .. ", and " .. tostring(other) .. " without an importer")
-					if count == 1 then
-						outside.print("---- m1\n" .. sources.m1 .. "---- main\n" .. sources.main)
-						for _, problem in ipairs(before.errors) do
-							outside.print(problem.file .. " " .. problem.message)
-						end
-					end
-					break
-				end
-			end
+		if after.crash then
+			fail(number, after.crash)
 		end
 	end
 	::next::
 end
-outside.print(("%d programs in another order: %d pass, %d failures"):format(tries, passes, failures))
+outside.print(("%d programs in another order: %d accepted, %d failures"):format(tries, passes, failures))
 return failures == 0

@@ -15,12 +15,10 @@ return {
 		{ "examples/", "lua/" },
 		{ "tests/", "lua/", "tests/" },
 		{ "check/", "check/" },
-		{ "check2/", "check2/", "check/" },
 	},
 
 	outside = {
 		["check/start.lua"] = true,
-		["check2/start.lua"] = true,
 		["examples/run.lua"] = true,
 		["lua/linux.lua"] = true,
 		["lua/sandbox.lua"] = true,

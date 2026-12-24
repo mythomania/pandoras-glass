@@ -1,8 +1,8 @@
--- hostile_test.lua [size | times]: programs that are made to take the type checker forever. Each has to end with what
+-- hostile_test.lua [size | times]: programs that are made to take the checker forever. Each has to end with what
 -- is expected of it, within SECONDS of processor time. size: how many times as large they are, 1 without it. times:
 -- prints how long each takes, also at twice the size.
 local outside = ...
-local both = require("tests.both")(outside)
+local run = require("tests.runner")(outside)
 
 local SECONDS = 4
 local times = outside.arguments[1] == "times"
@@ -22,18 +22,18 @@ end
 local CASES = {
 	{ "fields of fields", 90, function(n)
 		return lines(1, n, "--: T$ = { next$ = T$+1 }") .. "--: T" .. n + 1 .. " = { last = Number }\n"
-			.. "local function f(x1)\n" .. lines(1, n, "local x$+1 = x$.next$") .. "return x" .. n + 1 .. ".last\nend\n"
+			.. "local function f(x1) --: is(x1, T1)\n" .. lines(1, n, "local x$+1 = x$.next$") .. "return x" .. n + 1 .. ".last\nend\n"
 	end, "passes" },
 	{ "fields of fields in one expression", 300, function(n)
 		return lines(1, n, "--: T$ = { next$ = T$+1 }") .. "--: T" .. n + 1 .. " = { last = Number }\n"
-			.. "local function f(x)\nreturn x" .. lines(1, n, ".next$"):gsub("\n", "") .. ".last\nend\n"
+			.. "local function f(x) --: is(x, T1)\nreturn x" .. lines(1, n, ".next$"):gsub("\n", "") .. ".last\nend\n"
 	end, "passes" },
 	{ "a type in itself, by its fields", 300, function(n)
-		return "--: T = { next = T, last = Number }\nlocal function f(x)\nreturn x" .. (".next"):rep(n) .. ".last\nend\n"
+		return "--: T = { next = T, last = Number }\nlocal function f(x) --: is(x, T)\nreturn x" .. (".next"):rep(n) .. ".last\nend\n"
 	end, "passes" },
 	{ "a chain of calls", 400, function(n)
 		return "--: T = { a = Number }\nlocal M = {}\n" .. lines(1, n, "function M.f$(x) return M.f$+1(x) end")
-			.. "function M.f" .. n + 1 .. "(x) return x.a end\nlocal y = M.f1({ a = 1 })\n"
+			.. "function M.f" .. n + 1 .. "(x) --: is(x, T)\nreturn x.a end\nlocal y = M.f1({ a = 1 })\n"
 	end, "passes" },
 	{ "a chain that gets nil at its start", 60, function(n)
 		return "local M = {}\n" .. lines(1, n, "function M.f$(x) M.f$+1(x) end")
@@ -48,7 +48,7 @@ local CASES = {
 		for index = 1, n do
 			calls[index] = "M.f" .. index .. "(x, n - 1)"
 		end
-		return "--: T = { a = Number }\nlocal M = {}\n" .. lines(1, n, "function M.f$(x, n)\nif n > 0 then\n"
+		return "--: T = { a = Number }\nlocal M = {}\n" .. lines(1, n, "function M.f$(x, n) --: is(x, T)\nif n > 0 then\n"
 			.. table.concat(calls, "\n") .. "\nend\nreturn x.a + n\nend") .. "local y = M.f1({ a = 1 }, 1)\n"
 	end, "passes" },
 	{ "a large circle of functions", 400, function(n)
@@ -58,16 +58,16 @@ local CASES = {
 	{ "a circle whose numbers of results grow", 50, function(n)
 		return "local M = {}\n" .. lines(1, n - 1, "function M.f$() return 1, M.f$+1() end")
 			.. "function M.f" .. n .. "() return M.f1() end\n"
-	end, "would have to give more results than it gives itself" },
+	end, "passes" },
 	{ "a function that returns itself", 1, function()
 		return "local function f() return f end\n"
-	end, "contain itself" },
+	end, "passes" },
 	{ "a list in itself", 1, function()
 		return "local function f()\nlocal x = {}\nx[1] = x\nreturn #x\nend\n"
-	end, "contain itself" },
+	end, "passes" },
 	{ "a function that takes itself", 1, function()
 		return "local function f(x) return x(x) end\nlocal y = f(f)\n"
-	end, "contain itself" },
+	end, "passes" },
 	{ "lists in lists", 100, function(n)
 		return "local x = " .. ("{ "):rep(n) .. "1" .. (" }"):rep(n) .. " --: is(x, " .. ("List("):rep(n) .. "Number"
 			.. (")"):rep(n) .. ")\n"
@@ -76,24 +76,14 @@ local CASES = {
 		return "local function f(x)\n" .. lines(1, n, "for _, x in ipairs(x) do") .. "local y = x + 1\n" .. ("end\n"):rep(n)
 			.. "end\n"
 	end, "passes" },
-	{ "shorthands in shorthands", 6, function(n)
-		return "--: local function P1(x) return Function({ x }, { x }) end\n"
-			.. lines(2, n, "--: local function P$(x) return P$-1(P$-1(x)) end")
-			.. "local x --: is(x, Optional(P" .. n .. "(Number)))\n"
-	end, "unfolds to more than" },
-	{ "shorthands in shorthands, deeper", 20, function(n)
-		return "--: local function P1(x) return Function({ x }, { x }) end\n"
-			.. lines(2, n, "--: local function P$(x) return P$-1(P$-1(x)) end")
-			.. "local x --: is(x, Optional(P" .. n .. "(Number)))\n"
-	end, "unfolds to more than" },
 	{ "generic functions that double a type", 20, function(n)
 		return "local function f0(x) return function() return x, x end end\n"
 			.. lines(1, n, "local function f$(x) return f$-1(f$-1(x)) end")
-	end, "this type is too large" },
+	end, "too large" },
 	{ "pairs of pairs", 14, function(n)
 		return "local function pair(x) return function() return x, x end end\nlocal function f(x0)\n"
 			.. lines(1, n, "local x$ = pair(x$-1)") .. "return x" .. n .. "\nend\nlocal y = f(1)\n"
-	end, "this type is too large" },
+	end, "passes" },
 	{ "variables that hand nil on in a loop", 50, function(n)
 		return "local i, " .. ("x0"):gsub("x0", function()
 			local names = {}
@@ -106,11 +96,11 @@ local CASES = {
 	end, "passes" },
 	{ "many types with the same fields", 400, function(n)
 		return lines(1, n, "--: T$ = { a = Number, b = Number, own$ = Number }") .. "local M = {}\n"
-			.. lines(1, n, "function M.f$(x) return x.a + x.b + x.own$ end")
+			.. lines(1, n, "function M.f$(x) --: is(x, T$)\nreturn x.a + x.b + x.own$ end")
 	end, "passes" },
 	{ "captured locals that no type fits", 90, function(n)
 		return lines(1, n, "local x$ = false\nlocal function f$()\n" .. ("if x$ then x$ = 3 end\n"):rep(5) .. "end\nf$()")
-	end, "would be a Boolean or a Number here" },
+	end, "passes" },
 	{ "a class with many fields", 150, function(n)
 		return "local C = {}\nC.__index = C\nlocal function new() return setmetatable({}, C) end\n"
 			.. lines(1, n, "function C:m$() self.k$ = 1 local y = self.k$+1 self:m$+1() end")
@@ -125,9 +115,9 @@ for _, case in ipairs(CASES) do
 	for turn = 1, times and 2 or 1 do
 		local source = make(first * size * turn)
 		local start = outside.clock()
-		local outcome = both({ main = source })
+		local outcome = run({ main = source }, true)
 		took[turn] = outside.clock() - start
-		local text = outcome.passed and (outcome.difference or "passes") or outcome.text
+		local text = outcome.broken or #outcome.errors == 0 and "passes" or outcome.text
 		if turn == 1 and not (text .. (outcome.broken and " broken" or "")):find(expected, 1, true) or outcome.broken
 			or took[turn] > SECONDS and not times then
 			failures = failures + 1

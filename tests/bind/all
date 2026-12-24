@@ -85,7 +85,7 @@ case $1 in
 		exit 0 ;;
 	types)
 		cd "$work" && $run types "$2" "types_$2.lua" &&
-			printf 'types_%s.lua\0' "$2" | "$root/check/run" types.lua "types_$2.lua" ;;
+			printf 'types_%s.lua\0' "$2" | "$root/check/run" check.lua "types_$2.lua" ;;
 esac
 END
 chmod +x "$work/one"

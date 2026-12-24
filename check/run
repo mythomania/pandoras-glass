@@ -1,5 +1,5 @@
 #!/bin/sh
 # run <script.lua> [argument]...: runs a script of this directory with the repository's LuaJIT.
 set -eu
-check=$(cd "$(dirname "$0")" && pwd)
-exec "$check/../bin/luajit" "$check/start.lua" "$@"
+here=$(cd "$(dirname "$0")" && pwd)
+exec "$here/../bin/luajit" "$here/start.lua" "$@"

@@ -1,7 +1,7 @@
 # Calling C
 
 Built in `lua/bind/`, and tested by `tests/bind_test.lua` and `tests/bind/all`. The library in `lua/` calls C in no other
-way. It replaces section 7 of `types.md`, and uses the words of that document. Section 9 has what is open, and section 10
+way. It uses the words of `types.md`. Section 9 has what is open, and section 10
 what isn't built. Names of claims are first tries.
 Measured on a Ryzen 9 9900X with `bin/luajit`, medians, while the machine was busy with other work.
 
@@ -339,11 +339,11 @@ pointer that C reads, the struct can't be given to C. A field that holds an addr
 never read as an address. The wrapper writes the addresses just before the call, and checks again what Lua put there. A
 record is ordinary Lua on top, for whoever wants one.
 
-Copying each struct into a record, as `types.md` says so far, is worse in two ways. It takes 45 times as long, and it
+Copying each struct into a record is worse in two ways. It takes 45 times as long, and it
 fails for fields nobody asked for: `readdir` gives a 64-bit number for each file, and if that's above 2^53, listing the
 directory would raise an error. With functions, only reading that field does.
 
-**A handle** is a table with C's value in it and a count, as in `types.md`: what C keeps something for counts, and what
+**A handle** is a table with C's value in it and a count: what C keeps something for counts, and what
 reaches zero is freed. Four additions:
 
 - **One C object has one handle.** The core has a table from addresses to handles. If C returns an object again, the
@@ -384,7 +384,7 @@ is too large to copy, such as a font's table, stays where it is, as memory that 
 **A pointer that means failure but isn't NULL**, such as `MAP_FAILED` from `mmap`, can't be noticed by the wrapper. So
 each result that is a pointer needs a claim about failure, as numbers do. NULL shows as `Optional` in any case.
 
-**Callbacks are checked Lua functions.** `types.md` wanted the wrapper to collect what C reports, but that needs a
+**Callbacks are checked Lua functions.** Having the wrapper collect what C reports would need a
 wrapper written by hand for each library: HarfBuzz's color lines can only be read during the callback, and others want
 an answer. The wrapper keeps an error, gives the claimed answer until C returns, and raises it then. Both are needed:
 
@@ -777,7 +777,7 @@ relies on it for every C library it compiles for, musl included.
 |---|---|
 | LuaJIT, the kernel, and each library do what they do when used as claimed | |
 | each claim is true, and means what section 3 says. 511 were looked up, and 264 of them only rest on code | |
-| **the type checker**, `check2/`. The core trusts the types of its callers: a program that isn't checked, or a mistake in the checker, can pass a table that looks like memory | about 5,300 |
+| **the type checker**, `check/`. The core trusts the types of its callers: a program that isn't checked, or a mistake in the checker, can pass a table that looks like memory | about 5,300 |
 | **the sandbox**, `lua/sandbox.lua`, which keeps `ffi`, `debug` and the rest away from checked code | 150 |
 | the core, `lua/bind/core.lua`: the only file with `ffi`. No type checker sees it | 910 |
 | `lua/bind/bind.lua`, which finds and loads files. The checker finds errors where it meets the core, which has no types | 270 |
@@ -1167,11 +1167,6 @@ vulkan.lua:3:15: libvulkan.so.1 needs libc.so.6, and this LuaJIT is built for mu
 - A reader of compiled code, and the others that section 7 compares.
 - **Missing facts as errors of the checker.** It only says that a function isn't there. What's missing has the form of its
   errors already.
-- **`lua/bind/` in the new checker**, `check2/`: `cells`, `checks`, `records`, `wrappers`, `kept`, `memory`, `plan`,
-  `libraries`, `tokens` and `integers` have no errors there. The others are only checked by the first one, `check/`.
-
-## 11. What changes in `types.md`
-
-Section 7 goes. Its counts with finalizers and its checks against NaN are kept here. Besides, "Structs are copied into
-records" and "Callbacks never reach checked code" don't hold any more, "A pointer without a description is an error of
-the generator" becomes an error where the function is used, and sections 4, 9 and 10 refer to section 7.
+- **All of `lua/bind/` checked**: `cells`, `checks`, `records`, `wrappers`, `kept`, `memory`, `plan`,
+  `libraries`, `tokens` and `integers` have no errors. The others were written for the checker before this one, and
+  nothing checks them now.
