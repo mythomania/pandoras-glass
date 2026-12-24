@@ -1,0 +1,351 @@
+-- All that the checker says. Each function gives the first line, which has to tell somebody who doesn't know the checker
+-- what is wrong with what, and the help: what to write instead, where that is known. `label` has what stands next to other
+-- lines of the source. Types come as text: "Song", "Optional(Number)".
+--
+-- After each is where the wording is from: Lua (what LuaJIT says when the program runs), TS (TypeScript, with the number
+-- of the message), rustc, Swift, Go. The others are our own, as those have no such mistake or don't say how to fix it.
+local messages = {}
+
+messages.label = {
+	defined = "defined here", -- Swift, TS: "'x' is declared here"
+	assigned = "assigned here",
+	used = "used here",
+	computed = "computed key",
+	is_nil = "nil comes from here",
+	gives_nothing = "returns no value here",
+	changed = "this may set it to nil",
+	used_as = function(type) return "used as " .. type .. " here" end,
+	is_type = function(type) return type .. " comes from here" end,
+	unknown_field = function(key) return "no type has a field '" .. key .. "'" end,
+}
+
+local function quoted(name)
+	return "'" .. name .. "'"
+end
+-- what: a piece of the program, or nil if it is too long to repeat
+local function this(what, otherwise)
+	return what and quoted(what) or otherwise or "this"
+end
+local function of_type(what, type)
+	return what and quoted(what) .. " (" .. type .. ")" or type
+end
+-- type: as text, in a sentence
+local function is(type)
+	return "is " .. ((type == "table" or type == "Function") and "a " or "") .. type
+end
+local function count_of(count, word)
+	return count .. " " .. word .. (count == 1 and "" or "s")
+end
+
+-- Values of the wrong type ------------------------------------------------------------------------------------------
+
+-- Lua: bad argument #1 to 'rep' (string expected, got number)
+function messages.argument(position, callee, wanted, got)
+	return "bad argument #" .. position .. " to " .. quoted(callee) .. " (" .. wanted .. " expected, got " .. got .. ")"
+end
+-- What a method is called on
+function messages.receiver(callee, what, wanted, got)
+	return "cannot call " .. quoted(callee) .. " on " .. of_type(what, got) .. ": it needs " .. wanted
+end
+function messages.no_argument(position, callee, wanted)
+	return "argument #" .. position .. " to " .. quoted(callee) .. " is missing (" .. wanted .. " expected)"
+end
+-- wanted, got: the types of the items
+function messages.argument_contains(position, callee, wanted, got)
+	return "argument #" .. position .. " to " .. quoted(callee) .. " contains " .. got .. ", but only " .. wanted
+		.. " is allowed"
+end
+-- is_call: the last argument is a call, which can give no value at all
+function messages.value_expected(position, callee, is_call, last)
+	if is_call then
+		return this(last, "this call") .. " may give no value, but " .. quoted(callee) .. " needs one",
+			last and "write (" .. last .. ") in parentheses, which gives nil then" or nil
+	end
+	return "argument #" .. position .. " to " .. quoted(callee) .. " is missing"
+end
+-- TS 2554: Expected 1 arguments, but got 2.
+function messages.too_many_arguments(callee, takes, gets)
+	return "expected " .. count_of(takes, "argument") .. " to " .. quoted(callee) .. ", but got " .. gets
+end
+
+function messages.operand(op, what, wanted, got)
+	return quoted(op) .. " needs " .. wanted .. ", but " .. this(what) .. " " .. is(got)
+end
+-- Lua: attempt to compare number with string
+function messages.compare(first, second)
+	return "cannot compare " .. first .. " with " .. second
+end
+function messages.call(what, type)
+	return "cannot call " .. this(what) .. ": it " .. is(type) .. ", not a function"
+end
+function messages.no_fields(what, type, key, is_method)
+	return this(what) .. " " .. is(type) .. ", which has no " .. (is_method and "method " or "field ") .. quoted(key)
+end
+-- whole: the Index
+function messages.no_items(what, type, whole)
+	return "cannot use " .. this(whole) .. ": " .. this(what, "what it is read from") .. " " .. is(type) .. ", not a list or map"
+end
+function messages.unknown_key(what, type, whole)
+	return "the key in " .. this(whole, "[...]") .. " has to be the name of a field of " .. type,
+		"write the name, as in " .. (what or "x") .. ".name, or give " .. this(what) .. " a type such as Map(String, Number)"
+end
+
+-- Go: cannot use x (variable of type T) as U value in assignment
+-- place?: "assignment to 'x'"
+function messages.cannot_use(what, type, wanted, place)
+	return "cannot use " .. of_type(what, type) .. " as " .. wanted .. (place and " in " .. place or "")
+end
+messages.place = {
+	set = function(target) return "assignment to " .. quoted(target) end,
+	field = function(key, type) return "field " .. quoted(key) .. " of " .. type end,
+}
+function messages.wrong_key(what, type, wanted, map)
+	return "cannot use " .. of_type(what, type) .. " as a key of " .. this(map, "this table") .. ", which takes " .. wanted
+end
+-- For a table without a type. name?: of the local or field that has it
+function messages.no_type(what, wanted, name)
+	return "cannot use " .. this(what, "this table") .. " as " .. wanted .. ": it has no declared type",
+		name and "write --: is(" .. name .. ", " .. wanted .. ") where " .. quoted(name) .. " gets its value"
+		or "write --: is(..., " .. wanted .. ") where the table is made"
+end
+-- For a table that could be a case of a OneOf. key, value: of the field that would say which, for one of them
+function messages.no_case(what, wanted, key, value)
+	return "cannot use " .. this(what, "this table") .. " as " .. wanted .. ": its field " .. quoted(key) .. " doesn't say which",
+		"write it in the table, as in " .. key .. " = \"" .. value .. "\""
+end
+function messages.class_as_instance(class, wanted)
+	return class .. " is the class itself, but an instance is needed (" .. wanted .. " expected)",
+		"make one with setmetatable({ ... }, " .. class .. ")"
+end
+
+-- nil ---------------------------------------------------------------------------------------------------------------
+
+-- Help for a value that can be nil. is_place: it is a local or field, so a test of it holds afterwards. changed?: the name
+-- for a local, if it was tested, but may have been set to nil since
+function messages.test_first(what, is_place, changed)
+	if not what then
+		return nil
+	elseif changed then
+		return "test a local instead, which nothing else can change: local " .. changed .. " = " .. what
+	end
+	return is_place and "test it first, as in: if " .. what .. " then"
+		or "put it in a local and test that, as in: local value = " .. what
+end
+-- TS 18048: 'x' is possibly 'undefined'.
+function messages.possibly_nil(what)
+	return this(what, "this value") .. " is possibly nil"
+end
+-- by: what may have set it to nil, or nil if it is too long to repeat
+function messages.nil_again(what, by)
+	return this(what, "this value") .. " is possibly nil again after " .. this(by)
+end
+-- In a function that was made where it wasn't nil, but can run at any time
+function messages.nil_later(what)
+	return this(what, "this value") .. " is possibly nil again when this function runs"
+end
+function messages.argument_nil(position, callee, wanted, what)
+	return "bad argument #" .. position .. " to " .. quoted(callee) .. " (" .. wanted .. " expected, but " .. this(what)
+		.. " is possibly nil)"
+end
+function messages.as_nil(what, wanted)
+	return "cannot use " .. this(what) .. " as " .. wanted .. ": it is possibly nil"
+end
+function messages.key_nil(what)
+	return (what and "the key " .. quoted(what) or "this key") .. " is possibly nil"
+end
+function messages.field_nil(key, type, wanted)
+	return "field " .. quoted(key) .. " of " .. type .. " is possibly nil (" .. wanted .. " expected)"
+end
+
+-- Fields --------------------------------------------------------------------------------------------------------------
+
+-- rustc E0609, E0560: no field `x` on type `T`; its help, and TS 2551: Did you mean 'y'?
+function messages.no_field(key, type, similar, is_method)
+	return "no " .. (is_method and "method " or "field ") .. quoted(key) .. " on type " .. type,
+		similar and messages.did_you_mean(similar) or nil
+end
+function messages.did_you_mean(name)
+	return "did you mean " .. quoted(name) .. "?"
+end
+-- is_set: it is assigned there
+function messages.no_field_on_table(key, what, is_set)
+	what = what and #what <= 30 and what or nil
+	return "no field " .. quoted(key) .. " on " .. this(what, "this table"),
+		is_set and "write " .. key .. " = nil in the table where it is made, and assign it here" or nil
+end
+-- rustc E0063: missing field `x` in initializer of `T`
+function messages.missing_field(key, type)
+	return "missing field " .. quoted(key) .. " in " .. type
+end
+function messages.needs_class(type, method)
+	return "cannot use this table as " .. type .. ": only a class can have the method " .. quoted(method),
+		"make it with setmetatable({ ... }, C), where C has function C:" .. method .. "()"
+end
+-- TS 2540: Cannot assign to 'x' because it is a read-only property.
+function messages.read_only(what)
+	return "cannot assign to " .. this(what, "this table") .. " because it is read-only"
+end
+-- value: the only one that the field can have, by which the cases of a OneOf are told apart
+function messages.constant(what, value)
+	return "cannot assign to " .. this(what) .. ": it is always \"" .. value .. "\" here", "make a new table with the other value"
+end
+function messages.class_field(what, class, key)
+	return "cannot assign to " .. this(what) .. ": " .. quoted(key) .. " belongs to the class " .. class,
+		"write " .. class .. "." .. key .. " = ... to change it for all instances, or give the instances another field"
+end
+-- object?: what the method belongs to
+function messages.method_value(key, object)
+	object = object or "x"
+	return quoted(key) .. " is a method, so it can only be called", "write " .. object .. ":" .. key .. "()"
+		.. ", or function() return " .. object .. ":" .. key .. "() end to pass it on"
+end
+-- rustc E0428: the name `f` is defined multiple times
+function messages.defined_twice(name)
+	return quoted(name) .. " is defined multiple times"
+end
+function messages.field_twice(key, class)
+	return "the class " .. class .. " and its instances both have a field " .. quoted(key), "give one of them another name"
+end
+-- map: the name of a table
+function messages.map_with_function(map, key)
+	return quoted(map) .. " cannot have both the function " .. quoted(key) .. " and items with computed keys",
+		"write " .. map .. "." .. key .. " = function, if it is an item like the others, or put the items in another table"
+end
+function messages.not_a_map(what)
+	return this(what, "this table") .. " has named functions or a declared type, so it cannot have items with computed keys",
+		"put the items in another table"
+end
+function messages.instance_list(class)
+	return "an instance of " .. class .. " cannot have list items", "put the list in a field, as in { items = { ... } }"
+end
+
+-- Order ---------------------------------------------------------------------------------------------------------------
+
+-- TS 2454, 2565: Variable 'x' is used before being assigned.
+function messages.unassigned(name, is_local)
+	return quoted(name) .. " is used before being assigned",
+		is_local and "if it can be nil, write local " .. name .. " = nil" or nil
+end
+-- TS 2448: Block-scoped variable 'f' used before its declaration.
+function messages.undefined_yet(name)
+	return quoted(name) .. " is used before its definition"
+end
+-- is_sometimes: it is only assigned in some branches
+function messages.incomplete(name, key, is_captured, is_sometimes)
+	return (is_captured and "a function uses " .. this(name, "this table") or this(name, "this table") .. " is used")
+		.. " before its field " .. quoted(key) .. " is assigned",
+		is_sometimes and "assign it on every path, or write " .. key .. " = nil in the table" or nil
+end
+
+-- Cases ---------------------------------------------------------------------------------------------------------------
+
+function messages.not_exhaustive(what, type)
+	return "this 'if' has no branch for " .. type .. ", which " .. quoted(what) .. " can also be",
+		"add a branch for " .. type .. ", or 'else'"
+end
+
+-- Types in annotations --------------------------------------------------------------------------------------------------
+
+-- what: "parameter 'song'". options?: what could be written; form: an example otherwise
+function messages.annotation_needed(what, options, form)
+	return what .. " needs a type",
+		options and #options == 1 and "write --: " .. options[1]
+		or options and #options > 1 and "write one of --: " .. table.concat(options, ", ")
+		or "write what it is after the parameters, as in --: " .. form
+end
+function messages.parameter(name)
+	return name == "..." and "'...'" or "parameter " .. quoted(name)
+end
+function messages.items_of(name)
+	return "what is in " .. quoted(name)
+end
+function messages.keys_of(name)
+	return "the key of " .. quoted(name)
+end
+function messages.result_of(name)
+	return "the result of " .. quoted(name)
+end
+function messages.unknown_type(name)
+	return "there is no type " .. quoted(name)
+end
+function messages.value_as_type(what)
+	return this(what) .. " is not a type", "write a type, as in String, List(Number) or { name = String }"
+end
+function messages.circular_type(name)
+	return "type " .. quoted(name) .. " is declared as itself",
+		"give it fields, as in " .. name .. " = { next = Optional(" .. name .. ") }"
+end
+function messages.circular_extends(lower, upper)
+	return lower .. " cannot extend " .. upper .. ", as " .. upper .. " already extends " .. lower
+end
+-- example: of an argument list
+function messages.type_arguments(name, count, example)
+	return quoted(name) .. " needs " .. count_of(count, "type") .. " in parentheses", "write it as in " .. name .. example
+end
+function messages.type_list()
+	return "expected a list of types, as in { String, Number }"
+end
+function messages.type_fields()
+	return "expected a name for each field, as in { x = Number }"
+end
+function messages.same_cases(first, second)
+	return first .. " and " .. second .. " in OneOf cannot be told apart",
+		"give each a field with its own text, as in kind = \"circle\""
+end
+-- kind: "Function", or "List or Map"
+function messages.same_kind(kind)
+	return "OneOf cannot have more than one " .. kind,
+		"put each in a table with a field that names it, as in { kind = \"first\", value = ... }"
+end
+function messages.type_declaration(name)
+	return quoted(name) .. " can only be declared as a table or OneOf, as in " .. name .. " = { x = Number }"
+end
+local USES = { is = "is(song, Song)", is_function = "is_function(f, { String }, { Number })",
+	extends = "extends(Dog, Animal)" }
+function messages.wrong_annotation(name)
+	return name and USES[name] and quoted(name) .. " is written as in " .. USES[name]
+		or "an annotation can be " .. table.concat({ "Song = { name = String }", USES.is, USES.is_function }, ", ")
+		.. " or " .. USES.extends
+end
+function messages.is_target()
+	return "'is' needs a local or a field, as in " .. USES.is
+end
+function messages.extends_target()
+	return "'extends' needs a declared type or a class, and then a declared type, as in " .. USES.extends
+end
+
+-- What the checker refuses altogether ---------------------------------------------------------------------------------
+
+-- Go: x (untyped) not supported; use y instead
+function messages.unsupported(name, instead)
+	return quoted(name) .. " is not supported", instead and "use " .. instead .. " instead" or nil
+end
+function messages.number(what, suffix)
+	return quoted(what) .. " is a " .. (suffix == "i" and "complex number" or "64-bit integer") .. ", which is not supported",
+		"write " .. what:gsub("[iIuUlL]+$", "") .. ", a Number"
+end
+function messages.go_to()
+	return messages.unsupported("goto", "'break', 'continue', or a function with 'return'")
+end
+function messages.metamethod(name)
+	if name == "__index" then
+		return "'__index' can only be the class itself", "write C.__index = C right after local C = {}"
+	end
+	return "metamethod " .. quoted(name) .. " is not supported",
+		name == "__mode" and "use weak_map(), a table that doesn't keep its entries alive"
+		or "write a function with a name of its own, and call it"
+end
+function messages.setmetatable()
+	return "'setmetatable' needs a table literal and a class", "write setmetatable({ ... }, C), with C.__index = C before it"
+end
+-- Lua: invalid option '%y' to 'format'
+function messages.format_option(option)
+	return "invalid option " .. quoted(option) .. " to 'format'"
+end
+-- files: those that require each other, the first one again at the end
+function messages.require_cycle(files)
+	return (#files == 2 and "this file requires itself: " or "these files require each other: ") .. table.concat(files, " -> "),
+		#files > 2 and "move what both need to a file that requires neither" or nil
+end
+
+return messages

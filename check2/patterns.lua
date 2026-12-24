@@ -1,0 +1,87 @@
+-- What a pattern or a format says about types, if it is written as a literal: typed by reading the text, as OCaml does
+-- with the formats of `printf`. For one that isn't a literal, library.lua has a type that fits any.
+--
+-- patterns(types) -> { captures, signature, format }
+--   captures(pattern) -> the type of each capture: a String, or for `()` a Number, the position. The whole match counts as
+--     one if there are none
+--   signature(name, pattern) -> the type of string.<name> with this pattern; name: find, match, gmatch or gsub
+--   format(text) -> the types of the arguments after the format, or nil and what is wrong
+local messages = require("messages")
+
+return function(types)
+	local NUMBER, STRING, optional = types.NUMBER, types.STRING, types.optional
+
+	-- Reads the pattern as lj_str.c and lib_string.c of LuaJIT do: `%` with one character, `%b` with two, and sets.
+	local function captures(pattern, without_whole)
+		local list, position = {}, 1
+		while position <= #pattern do
+			local char, after = pattern:sub(position, position), pattern:sub(position + 1, position + 1)
+			if char == "%" then
+				position = position + (after == "b" and 4 or 2)
+			elseif char == "[" then
+				position = position + (after == "^" and 2 or 1)
+				-- A "]" that comes first belongs to the set.
+				repeat
+					position = position + (pattern:sub(position, position) == "%" and 2 or 1)
+				until position > #pattern or pattern:sub(position, position) == "]"
+				position = position + 1
+			else
+				if char == "(" then
+					list[#list + 1] = after == ")" and NUMBER or STRING
+				end
+				position = position + 1
+			end
+		end
+		if #list == 0 and not without_whole then
+			list[1] = STRING
+		end
+		return list
+	end
+
+	local function func(params, results)
+		return { kind = "function", params = params, results = results, is_library = true }
+	end
+
+	local function signature(name, pattern)
+		local start = optional(NUMBER)
+		local found = {}
+		for index, type in ipairs(captures(pattern, name == "find")) do
+			found[index] = name == "gsub" and type or optional(type)
+		end
+		if name == "find" then
+			-- With `true` as the fourth argument the pattern is plain text, and what would be captures are missing.
+			return func({ STRING, STRING, start, optional(types.BOOLEAN) }, { start, start, inexact = true, unpack(found) })
+		elseif name == "match" then
+			found.inexact = true
+			return func({ STRING, STRING, start }, found)
+		elseif name == "gmatch" then
+			found.inexact = true
+			local iterator = func({ rest = types.TOP }, found)
+			-- One match has all captures, so none is nil unless the first is.
+			iterator.present_together = #found
+			return func({ STRING, STRING }, { iterator })
+		end
+		local text = types.union(STRING, NUMBER)
+		local replacement = types.union(text, types.map(found[1], text, false), func(found, { optional(text) }))
+		return func({ STRING, STRING, replacement, start }, { STRING, NUMBER })
+	end
+
+	-- lj_strfmt.c: the options that take a number. `%s` and `%q` take any value, but not none.
+	local NUMBERS = "^[diuoxXcaAeEfFgG]$"
+
+	local function format(text)
+		local list = {}
+		for flags, option in text:gsub("%%%%", ""):gmatch("%%([-+ #0]*%d*%.?%d*)(.?)") do
+			if option:find(NUMBERS) then
+				list[#list + 1] = NUMBER
+			elseif option == "s" or option == "q" or option == "p" then
+				list[#list + 1] = types.TOP
+			else
+				return nil, messages.format_option("%" .. flags .. option)
+			end
+		end
+		return list
+	end
+
+	return { captures = captures, signature = signature, format = format }
+end

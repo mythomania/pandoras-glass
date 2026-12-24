@@ -1,0 +1,352 @@
+-- Makes the errors, in the form of check/source_file.lua, when a constraint doesn't hold: which place is to blame, and
+-- which others are needed to understand it. The wordings are in messages.lua.
+--
+-- A site is a place in a program where a value meets a demand: { file, node, kind, ... }. node: the value.
+--   kind "argument": { callee, position, is_method, func, is_missing }    "operand": { op, wants }     "field": { key }:
+--     what is read from or written to the node, and "index" the same with an unknown key            "call"
+--   "is"    "set": { target, target_node }: what is assigned to    "handled": { of }: the If, and what it tests
+--   "key": { whole }: the Index that it is the key of. "field" and "index" have it too
+--   The others demand nothing themselves: "value", "literal", "missing", "function", "use": { is_captured }
+local messages = require("messages")
+local source_file = require("source_file")
+local label = messages.label
+
+local DEMANDS = { argument = true, operand = true, field = true, index = true, call = true, is = true, set = true,
+	handled = true, key = true }
+
+local DEPTH = 3
+
+-- The type as it would be written, as far as it can be. depth: how much of it is still shown
+local function show(type, depth)
+	depth = depth or DEPTH
+	local kind = type.kind
+	if depth == 0 then
+		return "..."
+	elseif kind == "prim" then
+		return type.name
+	elseif kind == "literal" then
+		return type.base.name
+	elseif kind == "poly" then
+		return show(type.body, depth)
+	elseif kind == "union" then
+		local names, has_nil, seen = {}, false, {}
+		for _, member in ipairs(type.members) do
+			local name = member.kind ~= "nil" and show(member, depth - 1)
+			has_nil = has_nil or not name
+			if name and not seen[name] then
+				seen[name] = true
+				names[#names + 1] = name
+			end
+		end
+		if #names > 1 and depth == DEPTH and not has_nil then
+			return table.concat(names, " or ")
+		end
+		local text = #names > 1 and "OneOf(" .. table.concat(names, ", ") .. ")" or names[1] or "nil"
+		return has_nil and "Optional(" .. text .. ")" or text
+	elseif kind == "function" then
+		return "Function"
+	elseif kind == "table" then
+		local name = type.name or type.bound and type.bound.name
+		if name then
+			return name
+		elseif type.index then
+			local entry = type.index
+			local key, value = entry.key.get or entry.key.set, entry.value.get or entry.value.set
+			local of, item = key and show(key, depth - 1) or "Number", show(value, depth - 1)
+			if of == "Number" then
+				return item == "..." and "List" or "List(" .. item .. ")"
+			end
+			return of == "..." and "table" or "Map(" .. of .. ", " .. item .. ")"
+		end
+		return "table"
+	elseif kind == "var" then
+		local bounds = #type.lower > 0 and type.lower or type.upper
+		if #bounds == 1 then
+			return show(bounds[1], depth - 1)
+		end
+		return "..."
+	elseif kind == "ordered" then
+		return type.base and type.base.name or "Number or String"
+	end
+	return kind == "nil" and "nil" or "value"
+end
+
+-- How many letters have to be added, removed, replaced or swapped to make one word of the other.
+local function distance(first, second)
+	local before, row = nil, {}
+	for column = 0, #second do
+		row[column] = column
+	end
+	for index = 1, #first do
+		local next_row = { [0] = index }
+		for column = 1, #second do
+			local is_same = first:byte(index) == second:byte(column)
+			next_row[column] = math.min(row[column] + 1, next_row[column - 1] + 1, row[column - 1] + (is_same and 0 or 1))
+			if index > 1 and column > 1 and first:byte(index) == second:byte(column - 1)
+				and first:byte(index - 1) == second:byte(column) then
+				next_row[column] = math.min(next_row[column], before[column - 2] + 1)
+			end
+		end
+		before, row = row, next_row
+	end
+	return row[#second]
+end
+
+-- The one of the names that `name` is likely a typo of, or nil. A third of it may differ, as in rustc and TypeScript.
+local function similar(name, names)
+	local best, best_distance
+	name = tostring(name)
+	for _, other in ipairs(names) do
+		local found = type(other) == "string" and distance(name:lower(), other:lower())
+		if found and found < #name and found <= math.max(#name, 3) / 3 and (not best or found < best_distance
+			or found == best_distance and other < best) then
+			best, best_distance = other, found
+		end
+	end
+	return best
+end
+
+local function names_in(type)
+	local list = {}
+	for key in pairs(type.fields) do
+		list[#list + 1] = key
+	end
+	for key in pairs(type.class and type.class.fields or {}) do
+		list[#list + 1] = key
+	end
+	return list
+end
+
+-- errors(source_of) -> fail(site, inside, is_inner, kind, lhs, rhs, from, to, key) -> an error. source_of(file) -> its bytes
+--   kind: what is wrong, one of those that types.lua hands to state.fail. inside?: { key, owner, is_absent, outer }: the
+--     field in which it was found, when a table was compared with a declared type
+--   is_inner: it is about something in what the site demands, or that comes out of it
+local function errors(source_of)
+	-- The source of a place, if it is short.
+	local function text_of(node, file)
+		local text = source_of(file):sub(node.from, node.to)
+		return #text <= 50 and not text:find("\n") and text or nil
+	end
+
+	local function name_of(type)
+		return type.name or type.bound and type.bound.name
+	end
+
+	-- Whether a test of it holds afterwards, see paths.lua.
+	local function is_place(node)
+		while node.type == "Index" and (node.key.type == "Name" or node.key.type == "String" or node.key.type == "Number") do
+			node = node.object
+		end
+		return node.type == "Name"
+	end
+
+	-- A field that tells the cases of a OneOf apart, and its text in the first of them; or nil.
+	local function tag_of(union)
+		for _, member in ipairs(union.members) do
+			for _, key in ipairs(member.order or {}) do
+				if member.fields[key].tag then
+					return key, member.fields[key].tag
+				end
+			end
+		end
+	end
+
+	-- The first line, and how to fix it. value?: of the field that is wrong, in a table that is written out. from: the site
+	-- that lhs comes from
+	local function message_of(site, inside, kind, lhs, rhs, key, is_inner, value, from)
+		local what = text_of(site.node, site.file)
+		local got, wanted = lhs and show(lhs), rhs and (rhs.kind == "some" and "value" or show(rhs))
+		local position = site.position and site.position - (site.is_method and 1 or 0)
+		local is_nil = lhs.kind == "nil"
+		if kind == "unhandled" then
+			return messages.not_exhaustive(site.of, got)
+		elseif kind == "no field" then
+			local is_method = site.is_method
+			if site.extended then
+				return messages.missing_field(key, name_of(lhs) or "this table")
+			elseif name_of(lhs) then
+				return messages.no_field(key, name_of(lhs), similar(key, names_in(lhs)), is_method)
+			end
+			local object = site.target_node and site.target_node.object
+			what = site.node.type ~= "Table" and what or nil
+			return messages.no_field_on_table(key, lhs.label or object and text_of(object, site.file) or not object and what,
+				object ~= nil and lhs.open)
+		elseif kind == "extra" then
+			return messages.no_field(key, rhs.name, similar(key, names_in(rhs)))
+		elseif kind == "method" then
+			return messages.method_value(key, site.whole and text_of(site.whole.object, site.file))
+		elseif kind == "not a map" then
+			return messages.not_a_map(lhs.label or site.whole and text_of(site.whole.object, site.file)
+				or site.target_node and text_of(site.target_node.object, site.file) or what)
+		elseif kind == "read-only" or kind == "tag" then
+			local field = key ~= nil and lhs.fields[key]
+			local target = site.target or key ~= nil and tostring(key) or nil
+			if field and field.tag then
+				return messages.constant(target, field.tag)
+			elseif not field and key ~= nil and lhs.class and lhs.class.fields[key] then
+				return messages.class_field(target, lhs.name, key)
+			end
+			return messages.read_only(target)
+		elseif kind == "late" then
+			return messages.field_twice(tostring(key), lhs.name or lhs.class_name)
+		elseif kind == "needs class" then
+			return messages.needs_class(rhs.name, key)
+		elseif kind == "early" then
+			return messages.undefined_yet(site.target or (lhs.label or lhs.class and lhs.class.label or lhs.name) .. "." .. key)
+		elseif kind == "unset" then
+			local whole = site.whole and text_of(site.whole, site.file)
+			if type(key) == "number" then
+				return messages.possibly_nil(whole)
+			end
+			return messages.unassigned(lhs.label and lhs.label .. "." .. key or whole or key)
+		elseif inside and inside.is_absent then
+			return messages.missing_field(inside.key, inside.owner.name)
+		elseif inside then
+			what = value and text_of(value, site.file)
+			local wants = show(inside.owner.fields[inside.key].get)
+			if is_nil then
+				return messages.field_nil(inside.key, inside.owner.name, wants)
+			end
+			return messages.cannot_use(what, got, wants, messages.place.field(inside.key, inside.owner.name))
+		elseif is_inner and kind == "kind" and site.wanted
+			and (rhs.copy_of or rhs) ~= (site.wanted.copy_of or site.wanted) and site.wanted.kind == "table"
+			and site.wanted.index then
+			local entry = site.wanted.index.value
+			local items = show(entry.get or entry.set)
+			return messages.argument_contains(position, site.callee, items == "..." and wanted or items, got)
+		elseif is_nil and site.is_missing then
+			return messages.no_argument(position, site.callee, wanted)
+		elseif is_nil then
+			if site.kind == "argument" and position > 0 then
+				return messages.argument_nil(position, site.callee, wanted, what)
+			elseif site.op == "[]" or site.kind == "key" then
+				return messages.key_nil(what)
+			elseif site.kind == "is" or site.kind == "set" then
+				return messages.as_nil(what, wanted)
+			elseif from.kind == "changed" then
+				if from.node.type == "Function" then
+					return messages.nil_later(what)
+				end
+				return messages.nil_again(what, text_of(from.node, from.file))
+			end
+			return messages.possibly_nil(what)
+		elseif kind == "untyped" then
+			return messages.no_type(what, rhs.name, is_place(site.node) and what or nil)
+		elseif site.kind == "index" or kind == "no index" then
+			local whole = site.whole or site.target_node
+			whole = whole and text_of(whole, site.file)
+			if name_of(lhs) and lhs.kind == "table" then
+				return messages.unknown_key(what, got, whole)
+			end
+			return messages.no_items(what, got, whole)
+		elseif site.kind == "call" then
+			return messages.call(what, got)
+		elseif site.kind == "field" and lhs.kind ~= "table" then
+			if site.key == nil then
+				return messages.no_items(what, got, nil)
+			end
+			return messages.no_fields(what, got, site.key, site.is_method)
+		elseif lhs.kind == "table" and lhs.open and not lhs.class and rhs.kind == "union" and tag_of(rhs) then
+			return messages.no_case(what, wanted, tag_of(rhs))
+		elseif lhs.kind == "table" and lhs.class_name then
+			return messages.class_as_instance(lhs.class_name, wanted)
+		elseif site.kind == "argument" and position == 0 then
+			return messages.receiver(site.callee, what, wanted, got)
+		elseif site.kind == "argument" then
+			return messages.argument(position, site.callee, wanted, got)
+		elseif site.kind == "operand" then
+			if rhs.kind == "ordered" and rhs.base then
+				return messages.compare(wanted, got)
+			end
+			return messages.operand(site.op, what, site.wants or wanted, got)
+		elseif site.kind == "key" then
+			return messages.wrong_key(what, got, wanted, text_of(site.whole.object, site.file))
+		end
+		return messages.cannot_use(what, got, wanted, site.kind == "set" and messages.place.set(site.target) or nil)
+	end
+
+	return function(site, inside, is_inner, kind, lhs, rhs, from, to, key)
+		-- What a field is set in isn't a table: that is about the object, and not about the value.
+		if site.kind == "set" and to == site and kind == "kind" and not is_inner and rhs.kind == "table" and not rhs.declared
+			and site.target_node.object and next(rhs.fields) and rhs.fields[next(rhs.fields)].set then
+			local object = { kind = "field", file = site.file, node = site.target_node.object, key = next(rhs.fields) }
+			site, from, to = object, from == site and object or from, object
+		end
+		-- What demands something says it. If the value only arrives here at a demand from elsewhere, or is only a part of
+		-- what this place is about, that is the place.
+		is_inner = is_inner or site.kind == "set"
+		local is_here = DEMANDS[site.kind] and not (is_inner and to.node and to.node ~= site.node)
+		local at = (is_here or not DEMANDS[to.kind] or kind == "incomplete" or kind == "early") and site or to
+		-- What is wrong in a table that is written out is the value of a field, if it has one.
+		local wrong
+		local items = (inside or kind == "extra") and at.node.type == "Table" and at.node.items or {}
+		for _, item in ipairs(items) do
+			if item.named and item.key.value == (inside and inside.key or key) and not (inside and inside.is_absent) then
+				wrong = kind == "extra" and item or item.value
+			end
+		end
+		local message, help
+		if kind == "incomplete" then
+			message, help = messages.incomplete(lhs.label, key, at.is_captured, to == from)
+		else
+			message, help = message_of(at, inside, kind, lhs, rhs, key, is_inner, wrong, from)
+		end
+		if lhs.kind == "nil" and kind == "kind" and not at.is_missing and not (inside and inside.is_absent) then
+			local value = wrong or at.node
+			local field = from.kind == "changed" and (from.path.key or from.path.root.name)
+			local what = value.type ~= "Nil" and value.type ~= "Table" and text_of(value, at.file)
+			if from.kind ~= "missing" and from.kind ~= "literal" and what then
+				help = messages.test_first(what, is_place(value), field and (type(field) == "string" and field:match("^[%a_][%w_]*$")
+					or "value"))
+			end
+		end
+		local is_target = kind == "read-only" or kind == "tag" or kind == "no field"
+		local node = is_target and at.target_node or (is_target or kind == "early" or kind == "unset") and at.whole
+			or wrong or at.node
+		local places = {}
+		-- Another place, if it isn't part of this one.
+		local function show_too(other, text)
+			local other_node, around = other.node, wrong and at.node or node
+			local is_within = other_node and other.file == at.file and other_node.from >= around.from
+				and other_node.to <= around.to
+			if other_node and not is_within and not (other.kind == "changed" and other_node.type == "Function") then
+				places[#places + 1] = { file = other.file, from = other_node.from, to = other_node.to, text = text }
+			end
+		end
+		if kind == "early" then
+			show_too({ file = at.file, node = to }, label.defined)
+		elseif kind == "incomplete" then
+			show_too({ file = to.file, node = to.target_node or to.node }, label.assigned)
+		elseif kind == "no field" and not at.whole and not at.target_node then
+			local use = to == at and from or to
+			show_too({ file = use.file, node = use.target_node or use.whole or use.node }, label.used)
+		elseif kind == "kind" and lhs.kind == "nil" then
+			show_too(from, from.kind == "missing" and label.gives_nothing or from.kind == "changed" and label.changed
+				or label.is_nil)
+		elseif kind == "kind" or kind == "untyped" then
+			if from.kind == "value" or from.kind == "literal" then
+				show_too(from, label.is_type(show(lhs)))
+			end
+			-- A type that is written says it by itself.
+			if to.kind ~= "is" and to.kind ~= "function" and rhs and at.kind ~= "field" and at.kind ~= "call" then
+				show_too(to, label.used_as(show(rhs)))
+			end
+		end
+		local origin = lhs.kind == "nil" and from.node
+			or (kind == "no field" or kind == "unset") and (name_of(lhs) or tostring(lhs)) .. " " .. tostring(key)
+			or kind == "early" and to or nil
+		return { file = at.file, from = node.from, to = node.to, message = message, help = help, places = places,
+			origin = origin }
+	end
+end
+
+-- The errors as text, each with its help on a line of its own below the source.
+local function show_all(problems, sources)
+	local texts = {}
+	for index, problem in ipairs(problems) do
+		texts[index] = source_file.show(problem, sources) .. (problem.help and "\n  help: " .. problem.help or "")
+	end
+	return table.concat(texts, "\n\n")
+end
+
+return { errors = errors, show = show, similar = similar, show_all = show_all }

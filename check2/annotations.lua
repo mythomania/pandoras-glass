@@ -1,0 +1,173 @@
+-- Types as annotations write them, section 1 of docs/types.md.
+--
+-- annotations(types) -> reader. reader(named, report, text?) -> resolve, declare, function_type
+--   named(node): the type that a Name or an Index stands for, unless it is one of the constructors here; or nil after an
+--     error. Asked first, with is_constructor = true, for the name of a constructor: whether it is the built-in one
+--   report(node, message, help?). text(node) -> its source, for messages
+--   resolve(node) -> a type; after an error a variable, which fits everything
+--   declare(name, node) -> the type that `name = { ... }` or `name = OneOf(...)` declares
+--   function_type(args, results) -> that of Function(args, results)
+local in_order = require("in_order")
+local messages = require("messages")
+
+return function(types)
+	local constants = { Number = types.NUMBER, String = types.STRING, Boolean = types.BOOLEAN, Top = types.TOP }
+
+	return function(named, report, text)
+		local resolve, declare
+
+		local function fail(node, message, help)
+			report(node, message, help)
+			return types.var()
+		end
+
+		local function pack(node)
+			if node.type ~= "Table" then
+				fail(node, messages.type_list())
+				return {}
+			end
+			local list = {}
+			for index, item in ipairs(node.items) do
+				local value = item.value
+				if value.type == "Call" and value.callee.type == "Name" and value.callee.name == "Rest" then
+					list.rest = resolve(value.args[1])
+				else
+					list[index] = resolve(value)
+				end
+			end
+			list.inexact = list.rest ~= nil
+			return list
+		end
+
+		-- At least one field has to tell the cases apart: a string literal in each, and never the same.
+		local function check_cases(node, union)
+			local cases, has = {}, {}
+			for _, member in ipairs(union.members or {}) do
+				local kind = member.kind == "function" and "Function" or member.kind == "table" and member.index and not member.open
+					and "List or Map"
+				if member.kind == "table" and member.declared then
+					cases[#cases + 1] = member
+				elseif has[kind] then
+					return fail(node, messages.same_kind(kind))
+				end
+				has[kind or union] = true
+			end
+			if #cases < 2 then
+				return union
+			end
+			for key, entry in in_order(cases[1].fields) do
+				local seen, count = {}, 0
+				for _, case in ipairs(cases) do
+					local tag = case.fields[key] and case.fields[key].tag
+					if tag and not seen[tag] then
+						seen[tag] = true
+						count = count + 1
+					end
+				end
+				if entry.tag and count == #cases then
+					return union
+				end
+			end
+			return fail(node, messages.same_cases(cases[1].name, cases[2].name))
+		end
+
+		local function function_type(args, results)
+			return { kind = "function", params = pack(args), results = pack(results) }
+		end
+
+		-- Constructors: the number of arguments, and what makes the type.
+		local constructors = {
+			Optional = { 1, function(node) return types.optional(resolve(node.args[1])) end },
+			List = { 1, function(node)
+				local value = resolve(node.args[1])
+				return types.map(types.NUMBER, value, types.optional(value))
+			end },
+			Map = { 2, function(node)
+				local value = resolve(node.args[2])
+				return types.map(resolve(node.args[1]), value, types.optional(value))
+			end },
+			Reads = { 2, function(node)
+				return types.map(resolve(node.args[1]), resolve(node.args[2]), false)
+			end },
+			Items = { 1, function(node) return types.map(types.NUMBER, resolve(node.args[1])) end },
+			Function = { 2, function(node) return function_type(node.args[1], node.args[2]) end },
+			OneOf = { nil, function(node)
+				local members = {}
+				for index, argument in ipairs(node.args) do
+					members[index] = resolve(argument)
+				end
+				return check_cases(node, types.union_of(members))
+			end },
+		}
+
+		local examples = { Map = "(String, Number)", Function = "({ String }, { Number })", OneOf = "(String, Number)" }
+		local function wrong_arguments(node, name)
+			return fail(node, messages.type_arguments(name, constructors[name][1] or 2, examples[name] or "(String)"))
+		end
+
+		function resolve(node)
+			if node.type == "String" then
+				return types.literal(node.value)
+			elseif node.type == "Table" then
+				return declare("record", node)
+			elseif node.type == "Name" then
+				if named(node, true) and constructors[node.name] then
+					return wrong_arguments(node, node.name)
+				end
+				return named(node, true) and constants[node.name] or named(node) or types.var()
+			elseif node.type == "Index" then
+				return named(node) or types.var()
+			elseif node.type ~= "Call" or node.callee.type ~= "Name" then
+				return fail(node, messages.value_as_type(text(node)))
+			end
+			local constructor = named(node.callee, true) and constructors[node.callee.name]
+			if not constructor then
+				if named(node.callee) then
+					fail(node.callee, messages.value_as_type(node.callee.name))
+				end
+				return types.var()
+			elseif constructor[1] and #node.args ~= constructor[1] then
+				return wrong_arguments(node, node.callee.name)
+			end
+			return constructor[2](node)
+		end
+
+		-- result?: the empty type to fill, which the fields can already name
+		function declare(name, node, result)
+			if node.type ~= "Table" then
+				return resolve(node)
+			end
+			result = result or {}
+			result.kind, result.declared, result.name = "table", true, name
+			result.fields, result.order, result.parents, result.node = {}, {}, {}, node
+			local position = 0
+			for index, item in ipairs(node.items) do
+				local key = item.key and item.key.value
+				if not item.key then
+					position = position + 1
+					key = position
+				end
+				if key == nil or item.key and not item.named then
+					report(item, messages.type_fields())
+				end
+				local value, entry = item.value, nil
+				if value.type == "Call" and value.callee.name == "Method" then
+					local params, results = pack(value.args[1]), pack(value.args[2])
+					table.insert(params, 1, types.TOP)
+					entry = { get = { kind = "function", params = params, results = results }, is_method = true }
+				else
+					local type = resolve(value)
+					local tag = type.kind == "literal" and type.value or nil
+					entry = { get = type, set = not tag and type or nil, tag = tag }
+				end
+				types.adjust(entry.get, 0)
+				if key ~= nil then
+					result.fields[key], result.order[index] = entry, key
+				end
+			end
+			return result
+		end
+
+		return resolve, declare, function_type
+	end
+end
