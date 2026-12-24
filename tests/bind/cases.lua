@@ -11,9 +11,12 @@ do
 	local names = { "open", "close", "read" }
 	local libc = assert(require("bind.library")(require("bind.libraries")(outside.root .. "/").libc, outside.read,
 		outside.architecture))
-	c = bind.load(libc:derive(names).library, nil, "libc").calls
+	local describe = require("bind.wrappers").describe
+	c = bind.load(describe(libc:derive(names).library), nil, "libc").calls
 	local library = assert(require("bind.library")(outside.victim, outside.read, outside.architecture))
-	local loaded = bind.load(library:derive(outside.victim_names()).library, outside.read(outside.arguments[1]), "victim")
+	local derived = library:derive(outside.victim_names())
+	assert(#derived.missing == 0)
+	local loaded = bind.load(describe(derived.library), assert(bind.open(outside.arguments[1], "victim")), "victim")
 	v, new = loaded.calls, loaded.new
 end
 
@@ -66,8 +69,8 @@ local CASES = {
 	{ "nothing is kept by what it needs", function()
 		local group = v.v_group_create()
 		v.v_group_grow(group)
-		refused("what it needs itself", v.v_group_add, group, v.v_group_peek(group, 0))
-		refused("what it needs itself", v.v_group_add, group, v.v_box_inner(v.v_group_peek(group, 0)))
+		refused("one argument needs the other", v.v_group_add, group, v.v_group_peek(group, 0))
+		refused("one argument needs the other", v.v_group_add, group, v.v_box_inner(v.v_group_peek(group, 0)))
 	end },
 	{ "what is shown of an object can't be written, and keeps it", function()
 		local group = v.v_group_create()
@@ -89,20 +92,24 @@ local CASES = {
 	end },
 	{ "calls inside of calls have their own callbacks", function()
 		local outer, inner = v.v_group_create(), v.v_group_create()
-		for _ = 1, 3 do
-			v.v_group_grow(outer)
-			v.v_group_grow(inner)
-		end
 		local order = {}
-		v.v_group_visit(outer, function()
-			order[#order + 1] = "outer"
-			v.v_group_visit(inner, function()
-				order[#order + 1] = "inner"
-				return -1
-			end)
+		local group
+		local inside = hooks_with(function()
+			order[#order + 1] = "inner"
 			return 0
 		end)
-		eq(table.concat(order, " "), "outer inner outer inner outer inner")
+		local outside_ = hooks_with(function()
+			order[#order + 1] = "outer"
+			-- C is in the middle of all that callbacks of this library are connected to.
+			refused("in use by a call", v.v_hooks_run, inside, inner, 1)
+			group = v.v_group_create()
+			v.v_group_grow(group)
+			return 0
+		end)
+		v.v_hooks_run(outside_, outer, 2)
+		eq(v.v_group_count(group), 1)
+		v.v_hooks_run(inside, inner, 1)
+		eq(table.concat(order, " "), "outer outer inner")
 	end },
 	{ "no callback runs after one that failed", function()
 		local group = v.v_group_create()
@@ -161,13 +168,12 @@ local CASES = {
 		local group = v.v_group_create()
 		v.v_group_grow(group)
 		local count = 0
-		local function visit()
+		local hooks = hooks_with(function()
 			count = count + 1
 			return 0
-		end
+		end)
 		for _ = 1, 1000 do
-			v.v_group_visit(group, visit)
-			v.v_call(visit)
+			v.v_hooks_run(hooks, group, 1)
 		end
 		eq(count, 2000)
 	end },
@@ -180,39 +186,48 @@ local CASES = {
 		outside.close(number)
 		local own = assert(c.open("/dev/zero", 0))
 		eq(old == own, false)
-		c.close(old)
+		refused("isn't ours to end", c.close, old)
 		eq(c.read(own, new.Bytes(3)), 3)
 		eq(outside.next_descriptor() == number, false)
 	end },
-	{ "failures in other forms", function()
-		local one = box("abc")
-		local value, length, reason = v.v_box_at(one, 1)
-		eq(value, 98)
-		eq(length, 3)
-		eq(reason, nil)
-		value, length, reason = v.v_box_at(one, 7)
-		eq(value, nil)
-		eq(length, 3)
-		eq(reason, -5)
-		value, reason = v.v_sum(bind.view("abc"))
-		eq(value > 0, true)
-		eq(reason, nil)
-		value, reason = v.v_sum(bind.view(""))
-		eq(value, nil)
-		eq(reason, 6)
+	{ "what is loaded later belongs to the same library", function()
+		local describe = require("bind.wrappers").describe
+		local file = assert(bind.open(outside.arguments[1], "victim"))
+		local library = assert(require("bind.library")(outside.victim, outside.read, outside.architecture))
+		local first = bind.load(describe(library:derive({ "v_group_create" }).library), file, "victim")
+		local second = bind.load(describe(library:derive({ "v_group_count", "v_group_destroy" }).library), file, "victim")
+		local group = first.calls.v_group_create()
+		eq(second.calls.v_group_count(group), 0)
+		-- Another copy of it doesn't.
+		refused("a v_group_t expected", v.v_group_count, group)
+		second.calls.v_group_destroy(group)
+		eq(group:is_open(), false)
 	end },
-	{ "what isn't ready yet is refused", function()
-		local group = v.v_group_create()
-		refused("v_group_grow has to work with this v_group_t first", v.v_group_grown, group)
-		for _ = 1, 8 do
-			v.v_group_add(group, box("abc"))
+	{ "a digest tells contents apart", function()
+		local path = outside.arguments[1] .. ".digest"
+		local seen = {}
+		for _, text in ipairs({ "", "a", "b", "a\0", "aaaaaaaa", "aaaaaaaa\0", "aaaaaaab", ("x"):rep(65536), ("x"):rep(65537),
+			("x"):rep(65536) .. "y", ("x"):rep(131072) }) do
+			outside.write(path, text)
+			local digest = bind.digest(path)
+			eq(#digest, 16)
+			eq(seen[digest], nil)
+			seen[digest] = true
+			eq(bind.digest(path), digest)
 		end
-		eq(v.v_group_grow(group), nil)
-		refused("v_group_grow has to work with this v_group_t first", v.v_group_grown, group)
-		local other = v.v_group_create()
-		eq(v.v_group_grow(other), true)
-		eq(v.v_group_grown(other), 1)
-		refused("v_group_grow has to work with this v_group_t first", v.v_group_grown, group)
+		eq(bind.digest(path .. ".nothing"), "")
+		eq(bind.open(path .. ".nothing", "x"), nil)
+		eq(assert(bind.open(path, "x")).bytes(), ("x"):rep(131072))
+		outside.remove(path)
+	end },
+	{ "a text in a field ends there", function()
+		local label = new.v_label_t(1)
+		eq(v.v_label_size(label), 0)
+		label:set_text(0, "abc")
+		eq(v.v_label_size(label), 3)
+		refused("a String of at most 3 bytes", label.set_text, label, 0, "abcd")
+		v.v_label_fill(label)
+		refused("has no end", v.v_label_size, label)
 	end },
 	{ "memories can't overlap", function()
 		local all = new.Floats(4)

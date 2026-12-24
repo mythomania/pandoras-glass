@@ -355,8 +355,10 @@ function Header:read_record()
 		end
 		self:expect("}")
 		self:read_attributes(attributes)
-		record.is_complete = not cursor.trouble
-		if word ~= "enum" and record.is_complete then
+		local is_whole = not cursor.trouble
+		-- Not before its size is known, as it can't be inside of itself.
+		record.is_complete = is_whole and word == "enum"
+		if word ~= "enum" and is_whole then
 			local aligned = find_attribute(attributes, "aligned")
 			record.demanded = aligned and tonumber(aligned.arguments[1] or "16") or 0
 			record.is_packed = find_attribute(attributes, "packed") ~= nil
@@ -364,6 +366,7 @@ function Header:read_record()
 			if aligned and #aligned.arguments > 1 then
 				record.trouble = "its alignment is computed"
 			end
+			record.is_complete = true
 		elseif #attributes > 0 and word == "enum" and find_attribute(attributes, "packed") then
 			record.trouble = "it's packed"
 		end

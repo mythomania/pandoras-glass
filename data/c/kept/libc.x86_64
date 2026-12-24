@@ -1,0 +1,2768 @@
+Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
+version musl 1.2.6
+entry libc musl 1.2.6 x86_64 dirent.h errno.h fcntl.h poll.h signal.h stdio.h stdlib.h string.h sys/mman.h sys/socket.h sys/stat.h sys/un.h time.h unistd.h ; data/c/libc/ARCH/ data/c/libc/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
+file d1656128169ecc566bb0afcbbcbda02c5ac8cd74
+input f579991f0f404aba data/c/claims/libc/llvm.claims
+input cf2dd02208d762c1 data/c/claims/libc/looked-up.claims
+input 4d8288afd95d91b6 data/c/claims/libc/man-pages.claims
+input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
+input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
+input 70b89f53b1b0ab53 data/c/libc/alloca.h
+input 3bfe3db492377bab data/c/libc/dirent.h
+input 21ad98bc4fb4873b data/c/libc/errno.h
+input aed17467f1ca73e9 data/c/libc/fcntl.h
+input da561a739089be34 data/c/libc/features.h
+input 26fc1b4a0a6629b3 data/c/libc/poll.h
+input 14122e4b9f74add2 data/c/libc/signal.h
+input 37137198317421b0 data/c/libc/stdio.h
+input e10c8ae7b4c98767 data/c/libc/stdlib.h
+input 4b8086f88151eee3 data/c/libc/string.h
+input 1e5d4b12666cc209 data/c/libc/strings.h
+input 33ec5f9acc81a786 data/c/libc/sys/mman.h
+input b8000df9acc7cad0 data/c/libc/sys/socket.h
+input 4c7992af4a919182 data/c/libc/sys/stat.h
+input e5a418fbe2002e67 data/c/libc/sys/un.h
+input 7270d06eeea12e62 data/c/libc/time.h
+input 7b8aa8b34d5a07b0 data/c/libc/unistd.h
+input - data/c/libc/x86_64/alloca.h
+input bb783c1e7bcb2dcf data/c/libc/x86_64/bits/alltypes.h
+input b82a9a5a242eddd2 data/c/libc/x86_64/bits/dirent.h
+input 9a38f0ac6b92f162 data/c/libc/x86_64/bits/errno.h
+input 9b4d0c5350ea517d data/c/libc/x86_64/bits/fcntl.h
+input e9e048919d26ce3a data/c/libc/x86_64/bits/mman.h
+input f8bb92c91b3f5cc0 data/c/libc/x86_64/bits/poll.h
+input 3d01ed721ed277bd data/c/libc/x86_64/bits/signal.h
+input f8bb92c91b3f5cc0 data/c/libc/x86_64/bits/socket.h
+input f9f76a235af960f0 data/c/libc/x86_64/bits/stat.h
+input - data/c/libc/x86_64/dirent.h
+input - data/c/libc/x86_64/errno.h
+input - data/c/libc/x86_64/fcntl.h
+input - data/c/libc/x86_64/features.h
+input - data/c/libc/x86_64/poll.h
+input - data/c/libc/x86_64/signal.h
+input - data/c/libc/x86_64/stdio.h
+input - data/c/libc/x86_64/stdlib.h
+input - data/c/libc/x86_64/string.h
+input - data/c/libc/x86_64/strings.h
+input - data/c/libc/x86_64/sys/mman.h
+input - data/c/libc/x86_64/sys/socket.h
+input - data/c/libc/x86_64/sys/stat.h
+input - data/c/libc/x86_64/sys/un.h
+input - data/c/libc/x86_64/time.h
+input - data/c/libc/x86_64/unistd.h
+input 1890ecbbe79b7e30 lua/bind/cells.lua
+input 4062ffba6c43437a lua/bind/checks.lua
+input b44271bf19212250 lua/bind/claims.lua
+input 09106c8484ead3a2 lua/bind/comments.lua
+input 39df7b712da2c302 lua/bind/core.lua
+input 1d22f2e32eba051f lua/bind/declarations.lua
+input 23eb025ab0bddbae lua/bind/derive.lua
+input 50ed823757936e3c lua/bind/expressions.lua
+input 7eb1ec4c54e9ce02 lua/bind/integers.lua
+input e78a2fe38a6b9745 lua/bind/kept.lua
+input 577b159e09eef675 lua/bind/library.lua
+input 0cccc76e764c204e lua/bind/plan.lua
+input fab4eef61bfd7b37 lua/bind/preprocess.lua
+input 22266a8a33757514 lua/bind/records.lua
+input 09b0ffd515bc94ba lua/bind/tokens.lua
+input 547f62cbde202375 lua/bind/wrappers.lua
+input 8f750c7890cc8f65 tools/claims/keep.lua
+needs Bytes	
+needs Doubles	
+needs Floats	
+needs Int16s	
+needs Int32s	
+needs Int64s	
+needs UInt16s	
+needs UInt32s	
+needs UInt64s	
+needs access	declare access;
+needs clock_gettime	declare type_timespec;declare clock_gettime;layout timespec;
+needs close	declare close;kind Descriptor;
+needs closedir	declare closedir;kind DIR;
+needs cmsghdr	declare release_close;declare type_cmsghdr;layout cmsghdr;kind Descriptor;release close;
+needs connect	declare type_sockaddr_un;declare connect;layout sockaddr_un;kind Descriptor;
+needs dirent	declare type_dirent;layout dirent;
+needs endusershell	declare endusershell;
+needs fcntl.F_GETFD	declare fcntl_F_GETFD;kind Descriptor;
+needs fcntl.F_GETFL	declare fcntl_F_GETFL;kind Descriptor;
+needs fcntl.F_GETLEASE	declare fcntl_F_GETLEASE;kind Descriptor;
+needs fcntl.F_GETOWN	declare fcntl_F_GETOWN;kind Descriptor;
+needs fcntl.F_GETPIPE_SZ	declare fcntl_F_GETPIPE_SZ;kind Descriptor;
+needs fcntl.F_GETSIG	declare fcntl_F_GETSIG;kind Descriptor;
+needs fcntl.F_GET_SEALS	declare fcntl_F_GET_SEALS;kind Descriptor;
+needs fcntl.F_SETFL	declare fcntl_F_SETFL;kind Descriptor;
+needs ftruncate	declare ftruncate;kind Descriptor;
+needs getcwd	declare getcwd;
+needs getegid	declare getegid;
+needs geteuid	declare geteuid;
+needs getgid	declare getgid;
+needs getpgrp	declare getpgrp;
+needs getpid	declare getpid;
+needs getppid	declare getppid;
+needs getuid	declare getuid;
+needs iovec	declare type_iovec;layout iovec;
+needs kill	declare kill;
+needs lseek	declare lseek;kind Descriptor;
+needs lstat	declare type_stat;declare lstat;layout stat;
+needs memfd_create	declare release_close;declare memfd_create;kind Descriptor;release close;
+needs mkdir	declare mkdir;
+needs msghdr	declare type_iovec;declare release_close;declare type_cmsghdr;declare type_msghdr;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
+needs open	declare release_close;declare open;kind Descriptor;release close;
+needs open.O_CREAT	declare release_close;declare open_O_CREAT;kind Descriptor;release close;
+needs opendir	declare release_closedir;declare opendir;kind DIR;release closedir;
+needs pipe2	declare release_close;declare pipe2;kind Descriptor;release close;
+needs poll	declare type_pollfd;declare poll;layout pollfd;kind Descriptor;
+needs pollfd	declare type_pollfd;layout pollfd;kind Descriptor;
+needs read	declare read;kind Descriptor;
+needs readdir	declare type_dirent;declare readdir;layout dirent;kind DIR;
+needs readlink	declare readlink;
+needs recvmsg	declare type_iovec;declare release_close;declare type_cmsghdr;declare type_msghdr;declare recvmsg;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
+needs rename	declare rename;
+needs rmdir	declare rmdir;
+needs sendmsg	declare type_iovec;declare release_close;declare type_cmsghdr;declare type_msghdr;declare sendmsg;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
+needs setusershell	declare setusershell;
+needs sigaddset	declare type_sigset_t;declare sigaddset;layout sigset_t;
+needs sigemptyset	declare type_sigset_t;declare sigemptyset;layout sigset_t;
+needs siginfo_t	declare type_siginfo_t;layout siginfo_t;
+needs sigismember	declare type_sigset_t;declare sigismember;layout sigset_t;
+needs sigpending	declare type_sigset_t;declare sigpending;layout sigset_t;
+needs sigprocmask	declare type_sigset_t;declare sigprocmask;layout sigset_t;
+needs sigset_t	declare type_sigset_t;layout sigset_t;
+needs sigtimedwait	declare type_sigset_t;declare type_siginfo_t;declare type_timespec;declare sigtimedwait;layout siginfo_t;layout sigset_t;layout timespec;
+needs sockaddr_un	declare type_sockaddr_un;layout sockaddr_un;
+needs socket	declare release_close;declare socket;kind Descriptor;release close;
+needs socketpair	declare release_close;declare socketpair;kind Descriptor;release close;
+needs stat	declare type_stat;declare stat;layout stat;
+needs sync	declare sync;
+needs timespec	declare type_timespec;layout timespec;
+needs tzset	declare tzset;
+needs unlink	declare unlink;
+needs vhangup	declare vhangup;
+needs write	declare write;kind Descriptor;
+call access	0 584
+call clock_gettime	585 603
+call close	1189 572
+call closedir	1762 580
+call connect	2343 728
+call endusershell	3072 227
+call fcntl.F_GETFD	3300 529
+call fcntl.F_GETFL	3830 529
+call fcntl.F_GETLEASE	4360 541
+call fcntl.F_GETOWN	4902 532
+call fcntl.F_GETPIPE_SZ	5435 547
+call fcntl.F_GETSIG	5983 533
+call fcntl.F_GET_SEALS	6517 544
+call fcntl.F_SETFL	7062 671
+call ftruncate	7734 613
+call getcwd	8348 607
+call getegid	8956 272
+call geteuid	9229 272
+call getgid	9502 270
+call getpgrp	9773 411
+call getpid	10185 270
+call getppid	10456 272
+call getuid	10729 270
+call kill	11000 521
+call lseek	11522 704
+call lstat	12227 529
+call memfd_create	12757 714
+call mkdir	13472 605
+call open	14078 709
+call open.O_CREAT	14788 928
+call opendir	15717 549
+call pipe2	16267 856
+call poll	17124 864
+call read	17989 730
+call readdir	18720 532
+call readlink	19253 663
+call recvmsg	19917 1007
+call rename	20925 485
+call rmdir	21411 441
+call sendmsg	21853 1032
+call setusershell	22886 227
+call sigaddset	23114 634
+call sigemptyset	23749 507
+call sigismember	24257 634
+call sigpending	24892 504
+call sigprocmask	25397 960
+call sigtimedwait	26358 1021
+call socket	27380 856
+call socketpair	28237 1083
+call stat	29321 525
+call sync	29847 211
+call tzset	30059 213
+call unlink	30273 444
+call vhangup	30718 401
+call write	31120 694
+declare access	int32_t @access(const char *, int32_t) __asm__("access");
+declare clock_gettime	int32_t @clock_gettime(int32_t, void *) __asm__("clock_gettime");
+declare close	int32_t @close(int32_t) __asm__("close");
+declare closedir	int32_t @closedir(void *) __asm__("closedir");
+declare connect	int32_t @connect(int32_t, void *, uint32_t) __asm__("connect");
+declare endusershell	void @endusershell(void) __asm__("endusershell");
+declare fcntl_F_GETFD	int32_t @fcntl_F_GETFD(int32_t, int32_t) __asm__("fcntl");
+declare fcntl_F_GETFL	int32_t @fcntl_F_GETFL(int32_t, int32_t) __asm__("fcntl");
+declare fcntl_F_GETLEASE	int32_t @fcntl_F_GETLEASE(int32_t, int32_t) __asm__("fcntl");
+declare fcntl_F_GETOWN	int32_t @fcntl_F_GETOWN(int32_t, int32_t) __asm__("fcntl");
+declare fcntl_F_GETPIPE_SZ	int32_t @fcntl_F_GETPIPE_SZ(int32_t, int32_t) __asm__("fcntl");
+declare fcntl_F_GETSIG	int32_t @fcntl_F_GETSIG(int32_t, int32_t) __asm__("fcntl");
+declare fcntl_F_GET_SEALS	int32_t @fcntl_F_GET_SEALS(int32_t, int32_t) __asm__("fcntl");
+declare fcntl_F_SETFL	int32_t @fcntl_F_SETFL(int32_t, int32_t, int32_t) __asm__("fcntl");
+declare ftruncate	int32_t @ftruncate(int32_t, int64_t) __asm__("ftruncate");
+declare getcwd	const char * @getcwd(void *, uint64_t) __asm__("getcwd");
+declare getegid	uint32_t @getegid(void) __asm__("getegid");
+declare geteuid	uint32_t @geteuid(void) __asm__("geteuid");
+declare getgid	uint32_t @getgid(void) __asm__("getgid");
+declare getpgrp	int32_t @getpgrp(void) __asm__("getpgrp");
+declare getpid	int32_t @getpid(void) __asm__("getpid");
+declare getppid	int32_t @getppid(void) __asm__("getppid");
+declare getuid	uint32_t @getuid(void) __asm__("getuid");
+declare kill	int32_t @kill(int32_t, int32_t) __asm__("kill");
+declare lseek	int64_t @lseek(int32_t, int64_t, int32_t) __asm__("lseek");
+declare lstat	int32_t @lstat(const char *, void *) __asm__("lstat");
+declare memfd_create	int32_t @memfd_create(const char *, uint32_t) __asm__("memfd_create");
+declare mkdir	int32_t @mkdir(const char *, uint32_t) __asm__("mkdir");
+declare open	int32_t @open(const char *, int32_t) __asm__("open");
+declare open_O_CREAT	int32_t @open_O_CREAT(const char *, int32_t, uint32_t) __asm__("open");
+declare opendir	void * @opendir(const char *) __asm__("opendir");
+declare pipe2	int32_t @pipe2(void *, int32_t) __asm__("pipe2");
+declare poll	int32_t @poll(void *, uint64_t, int32_t) __asm__("poll");
+declare read	int64_t @read(int32_t, void *, uint64_t) __asm__("read");
+declare readdir	void * @readdir(void *) __asm__("readdir");
+declare readlink	int64_t @readlink(const char *, void *, uint64_t) __asm__("readlink");
+declare recvmsg	int64_t @recvmsg(int32_t, void *, int32_t) __asm__("recvmsg");
+declare release_close	void @release_close(int32_t) __asm__("close");
+declare release_closedir	void @release_closedir(void *) __asm__("closedir");
+declare rename	int32_t @rename(const char *, const char *) __asm__("rename");
+declare rmdir	int32_t @rmdir(const char *) __asm__("rmdir");
+declare sendmsg	int64_t @sendmsg(int32_t, void *, int32_t) __asm__("sendmsg");
+declare setusershell	void @setusershell(void) __asm__("setusershell");
+declare sigaddset	int32_t @sigaddset(void *, int32_t) __asm__("sigaddset");
+declare sigemptyset	int32_t @sigemptyset(void *) __asm__("sigemptyset");
+declare sigismember	int32_t @sigismember(void *, int32_t) __asm__("sigismember");
+declare sigpending	int32_t @sigpending(void *) __asm__("sigpending");
+declare sigprocmask	int32_t @sigprocmask(int32_t, void *, void *) __asm__("sigprocmask");
+declare sigtimedwait	int32_t @sigtimedwait(void *, void *, void *) __asm__("sigtimedwait");
+declare socket	int32_t @socket(int32_t, int32_t, int32_t) __asm__("socket");
+declare socketpair	int32_t @socketpair(int32_t, int32_t, int32_t, void *) __asm__("socketpair");
+declare stat	int32_t @stat(const char *, void *) __asm__("stat");
+declare sync	void @sync(void) __asm__("sync");
+declare type_cmsghdr	typedef struct { uint32_t cmsg_len; int32_t __pad1; int32_t cmsg_level; int32_t cmsg_type; } @type_cmsghdr;
+declare type_dirent	typedef struct { uint64_t d_ino; int64_t d_off; uint16_t d_reclen; uint8_t d_type; int8_t d_name[256]; } @type_dirent;
+declare type_iovec	typedef struct { void * iov_base; uint64_t iov_len; } @type_iovec;
+declare type_msghdr	typedef struct { void * msg_name; uint32_t msg_namelen; void * msg_iov; int32_t msg_iovlen; int32_t __pad1; void * msg_control; uint32_t msg_controllen; int32_t __pad2; int32_t msg_flags; } @type_msghdr;
+declare type_pollfd	typedef struct { int32_t fd; int16_t events; int16_t revents; } @type_pollfd;
+declare type_siginfo_t	typedef struct { int32_t si_signo; int32_t si_errno; int32_t si_code; union { int8_t __pad[112]; struct { union { struct { int32_t si_pid; uint32_t si_uid; } __piduid; struct { int32_t si_timerid; int32_t si_overrun; } __timer; } __first; union { union { int32_t sival_int; void * sival_ptr; } si_value; struct { int32_t si_status; int64_t si_utime; int64_t si_stime; } __sigchld; } __second; } __si_common; struct { void * si_addr; int16_t si_addr_lsb; union { struct { void * si_lower; void * si_upper; } __addr_bnd; uint32_t si_pkey; } __first; } __sigfault; struct { int64_t si_band; int32_t si_fd; } __sigpoll; struct { void * si_call_addr; int32_t si_syscall; uint32_t si_arch; } __sigsys; } __si_fields; } @type_siginfo_t;
+declare type_sigset_t	typedef struct { uint64_t __bits[16]; } @type_sigset_t;
+declare type_sockaddr_un	typedef struct { uint16_t sun_family; int8_t sun_path[108]; } @type_sockaddr_un;
+declare type_stat	typedef struct { uint64_t st_dev; uint64_t st_ino; uint64_t st_nlink; uint32_t st_mode; uint32_t st_uid; uint32_t st_gid; uint32_t __pad0; uint64_t st_rdev; int64_t st_size; int64_t st_blksize; int64_t st_blocks; struct { int64_t tv_sec; int32_t :0; int64_t tv_nsec; int32_t :0; } st_atim; struct { int64_t tv_sec; int32_t :0; int64_t tv_nsec; int32_t :0; } st_mtim; struct { int64_t tv_sec; int32_t :0; int64_t tv_nsec; int32_t :0; } st_ctim; int64_t __unused[3]; } @type_stat;
+declare type_timespec	typedef struct { int64_t tv_sec; int32_t :0; int64_t tv_nsec; int32_t :0; } @type_timespec;
+declare tzset	void @tzset(void) __asm__("tzset");
+declare unlink	int32_t @unlink(const char *) __asm__("unlink");
+declare vhangup	int32_t @vhangup(void) __asm__("vhangup");
+declare write	int64_t @write(int32_t, void *, uint64_t) __asm__("write");
+kind DIR	address
+kind Descriptor	number
+layout cmsghdr	31815 466
+layout dirent	32282 864
+layout iovec	33147 944
+layout msghdr	34092 2497
+layout pollfd	36590 1562
+layout siginfo_t	38153 2295
+layout sigset_t	40449 195
+layout sockaddr_un	40645 1169
+layout stat	41815 3066
+layout timespec	44882 759
+release close	release_close
+release closedir	release_closedir
+
+-- access
+local core, library = ...
+local C = library.find("access")
+local mode_masks = { 4, 2, 1 }
+local mode_values = { [0] = true }
+
+return function(path, mode)
+	core.text("access, path", path)
+	core.flags("access, mode", mode, mode_masks, 0, mode_values)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(path)) end
+	core.errno[0] = 0
+	local result = call(path, mode)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- clock_gettime
+local core, library = ...
+local C = library.find("clock_gettime")
+local clk_values = { [1] = true }
+
+return function(clk, ts)
+	core.choice("clock_gettime, clk", clk, clk_values)
+	core.memory("clock_gettime, ts", library.layouts.timespec, ts, 1)
+	core.writable(ts)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(ts)) end
+	core.errno[0] = 0
+	local result = call(clk, ts.p)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- close
+local core, library = ...
+local C = library.find("close")
+
+return function(fd)
+	core.handle("close, fd", library.kinds.Descriptor, fd)
+	local cell = core.ending("close", fd, "close", false)
+	if not cell then return end
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(cell)) end
+	core.errno[0] = 0
+	local result = call(cell.pointer)
+	local reason = core.last_errno()
+	core.drop(cell)
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- closedir
+local core, library = ...
+local C = library.find("closedir")
+
+return function(it)
+	core.handle("closedir, it", library.kinds.DIR, it)
+	local cell = core.ending("closedir", it, "closedir", false)
+	if not cell then return end
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(cell)) end
+	core.errno[0] = 0
+	local result = call(cell.pointer)
+	local reason = core.last_errno()
+	core.drop(cell)
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- connect
+local core, library = ...
+local C = library.find("connect")
+
+return function(fd, addr)
+	core.handle("connect, fd", library.kinds.Descriptor, fd)
+	core.memory("connect, addr", library.layouts.sockaddr_un, addr, 0)
+	core.connect("connect, addr", addr, true, core.none, library)
+	local len_size = addr.length * 110
+	core.whole("connect, len", len_size, 0, 4294967295)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd, addr)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, addr.p, len_size)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- endusershell
+local core, library = ...
+local C = library.find("endusershell")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	call()
+	core.raise()
+end
+
+-- fcntl.F_GETFD, which is C's fcntl
+local core, library = ...
+local C = library.find("fcntl_F_GETFD")
+
+return function(fd)
+	core.handle("fcntl.F_GETFD, fd", library.kinds.Descriptor, fd)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, 1)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- fcntl.F_GETFL, which is C's fcntl
+local core, library = ...
+local C = library.find("fcntl_F_GETFL")
+
+return function(fd)
+	core.handle("fcntl.F_GETFL, fd", library.kinds.Descriptor, fd)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, 3)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- fcntl.F_GETLEASE, which is C's fcntl
+local core, library = ...
+local C = library.find("fcntl_F_GETLEASE")
+
+return function(fd)
+	core.handle("fcntl.F_GETLEASE, fd", library.kinds.Descriptor, fd)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, 1025)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- fcntl.F_GETOWN, which is C's fcntl
+local core, library = ...
+local C = library.find("fcntl_F_GETOWN")
+
+return function(fd)
+	core.handle("fcntl.F_GETOWN, fd", library.kinds.Descriptor, fd)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, 9)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- fcntl.F_GETPIPE_SZ, which is C's fcntl
+local core, library = ...
+local C = library.find("fcntl_F_GETPIPE_SZ")
+
+return function(fd)
+	core.handle("fcntl.F_GETPIPE_SZ, fd", library.kinds.Descriptor, fd)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, 1032)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- fcntl.F_GETSIG, which is C's fcntl
+local core, library = ...
+local C = library.find("fcntl_F_GETSIG")
+
+return function(fd)
+	core.handle("fcntl.F_GETSIG, fd", library.kinds.Descriptor, fd)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, 11)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- fcntl.F_GET_SEALS, which is C's fcntl
+local core, library = ...
+local C = library.find("fcntl_F_GET_SEALS")
+
+return function(fd)
+	core.handle("fcntl.F_GET_SEALS, fd", library.kinds.Descriptor, fd)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, 1034)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- fcntl.F_SETFL, which is C's fcntl
+local core, library = ...
+local C = library.find("fcntl_F_SETFL")
+local arg_masks = { 1024, 2048 }
+local arg_values = { [0] = true }
+
+return function(fd, arg)
+	core.handle("fcntl.F_SETFL, fd", library.kinds.Descriptor, fd)
+	core.flags("fcntl.F_SETFL, arg", arg, arg_masks, 0, arg_values)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, 4, arg)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- ftruncate
+local core, library = ...
+local C = library.find("ftruncate")
+
+return function(fd, length)
+	core.handle("ftruncate, fd", library.kinds.Descriptor, fd)
+	core.channel("ftruncate, fd", fd)
+	core.whole("ftruncate, length", length, -9007199254740991, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, length)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- getcwd
+local core, library = ...
+local C = library.find("getcwd")
+
+return function(buf)
+	core.memory("getcwd, buf", library.layouts.Bytes, buf, 0)
+	core.writable(buf)
+	local size_size = buf.length
+	core.whole("getcwd, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(buf)) end
+	core.errno[0] = 0
+	local result = call(buf.p, size_size)
+	local reason = core.last_errno()
+	if result == nil then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.string_at(result)
+	core.raise()
+	return o1
+end
+
+-- getegid
+local core, library = ...
+local C = library.find("getegid")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- geteuid
+local core, library = ...
+local C = library.find("geteuid")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- getgid
+local core, library = ...
+local C = library.find("getgid")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- getpgrp
+local core, library = ...
+local C = library.find("getpgrp")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	core.errno[0] = 0
+	local result = call()
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- getpid
+local core, library = ...
+local C = library.find("getpid")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- getppid
+local core, library = ...
+local C = library.find("getppid")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- getuid
+local core, library = ...
+local C = library.find("getuid")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- kill
+local core, library = ...
+local C = library.find("kill")
+
+return function(pid, sig)
+	core.whole("kill, pid", pid, -2147483648, 2147483647)
+	core.whole("kill, sig", sig, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	core.errno[0] = 0
+	local result = call(pid, sig)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- lseek
+local core, library = ...
+local C = library.find("lseek")
+local whence_values = { [0] = true, [1] = true, [2] = true }
+
+return function(fd, offset, whence)
+	core.handle("lseek, fd", library.kinds.Descriptor, fd)
+	core.whole("lseek, offset", offset, -9007199254740991, 9007199254740991)
+	core.choice("lseek, whence", whence, whence_values)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, offset, whence)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- lstat
+local core, library = ...
+local C = library.find("lstat")
+
+return function(path, st)
+	core.text("lstat, path", path)
+	core.memory("lstat, st", library.layouts.stat, st, 1)
+	core.writable(st)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(path, st)) end
+	core.errno[0] = 0
+	local result = call(path, st.p)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- memfd_create
+local core, library = ...
+local C = library.find("memfd_create")
+local flags_masks = { 1 }
+local flags_values = { [0] = true }
+
+return function(name, flags)
+	core.sweep()
+	core.text("memfd_create, name", name)
+	core.flags("memfd_create, flags", flags, flags_masks, 0, flags_values)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(name)) end
+	core.errno[0] = 0
+	local result = call(name, flags)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.Descriptor, result, library.endings.close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- mkdir
+local core, library = ...
+local C = library.find("mkdir")
+local mode_masks = { 256, 128, 64, 32, 16, 8, 4, 2, 1 }
+local mode_values = { [0] = true }
+
+return function(path, mode)
+	core.text("mkdir, path", path)
+	core.flags("mkdir, mode", mode, mode_masks, 0, mode_values)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(path)) end
+	core.errno[0] = 0
+	local result = call(path, mode)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- open
+local core, library = ...
+local C = library.find("open")
+local flags_masks = { 524288, 2048, 65536, 131072 }
+local flags_values = { [0] = true }
+
+return function(path, flags)
+	core.sweep()
+	core.text("open, path", path)
+	core.flags("open, flags", flags, flags_masks, 0, flags_values)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(path)) end
+	core.errno[0] = 0
+	local result = call(path, flags)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.Descriptor, result, library.endings.close, false, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- open.O_CREAT, which is C's open
+local core, library = ...
+local C = library.find("open_O_CREAT")
+local flags_masks = { 64, 128, 524288, 131072 }
+local flags_values = { [1] = true }
+local mode_masks = { 256, 128, 64, 32, 16, 8, 4, 2, 1 }
+local mode_values = { [0] = true }
+
+return function(path, flags, mode)
+	core.sweep()
+	core.text("open.O_CREAT, path", path)
+	core.flags("open.O_CREAT, flags", flags, flags_masks, 192, flags_values)
+	core.flags("open.O_CREAT, mode", mode, mode_masks, 0, mode_values)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(path)) end
+	core.errno[0] = 0
+	local result = call(path, flags, mode)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.Descriptor, result, library.endings.close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- opendir
+local core, library = ...
+local C = library.find("opendir")
+
+return function(name)
+	core.sweep()
+	core.text("opendir, name", name)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(name)) end
+	core.errno[0] = 0
+	local result = call(name)
+	local reason = core.last_errno()
+	if result == nil then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.DIR, result, library.endings.closedir, false, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- pipe2
+local core, library = ...
+local C = library.find("pipe2")
+local flags_masks = { 524288, 2048 }
+local flags_values = { [0] = true }
+local new_fd = library.type("int32_t[2]")
+
+return function(flags)
+	core.sweep()
+	core.flags("pipe2, flags", flags, flags_masks, 0, flags_values)
+	local fd_place = new_fd()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	core.errno[0] = 0
+	local result = call(fd_place, flags)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.Descriptor, fd_place[0], library.endings.close, true, core.none, core.none)
+	local o2 = core.object(library.kinds.Descriptor, fd_place[1], library.endings.close, true, core.none, core.none)
+	core.raise()
+	return o1, o2
+end
+
+-- poll
+local core, library = ...
+local C = library.find("poll")
+local fds_reads = {  }
+
+return function(fds, timeout)
+	core.sweep()
+	core.memory("poll, fds", library.layouts.pollfd, fds, 0)
+	core.writable(fds)
+	core.whole("poll, timeout", timeout, -2147483648, 2147483647)
+	core.connect("poll, fds", fds, true, fds_reads, library)
+	core.separate("poll", { fds or false, true, fds_reads })
+	local n_size = fds.length
+	core.whole("poll, n", n_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fds)) end
+	core.errno[0] = 0
+	local result = call(fds.p, n_size, timeout)
+	local reason = core.last_errno()
+	core.settle(fds, fds_reads, not (result == -1))
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- read
+local core, library = ...
+local C = library.find("read")
+
+return function(fd, buf)
+	core.handle("read, fd", library.kinds.Descriptor, fd)
+	core.memory("read, buf", library.layouts.Bytes, buf, 0)
+	core.writable(buf)
+	core.apart("read, fd and buf", fd.cell, buf.store)
+	local count_size = buf.length
+	core.whole("read, count", count_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd, buf)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, buf.p, count_size)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- readdir
+local core, library = ...
+local C = library.find("readdir")
+
+return function(dir)
+	core.handle("readdir, dir", library.kinds.DIR, dir)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(dir)) end
+	core.errno[0] = 0
+	local result = call(dir.cell.pointer)
+	local reason = core.last_errno()
+	if result == nil then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.copied_whole(library.layouts.dirent, result, "d_reclen")
+	core.raise()
+	return o1
+end
+
+-- readlink
+local core, library = ...
+local C = library.find("readlink")
+
+return function(path, buf)
+	core.text("readlink, path", path)
+	core.memory("readlink, buf", library.layouts.Bytes, buf, 0)
+	core.writable(buf)
+	local size_size = buf.length
+	core.whole("readlink, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(path, buf)) end
+	core.errno[0] = 0
+	local result = call(path, buf.p, size_size)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- recvmsg
+local core, library = ...
+local C = library.find("recvmsg")
+local flags_masks = { 64, 1073741824 }
+local flags_values = { [0] = true }
+local msg_reads = {  }
+
+return function(fd, msg, flags)
+	core.sweep()
+	core.handle("recvmsg, fd", library.kinds.Descriptor, fd)
+	core.memory("recvmsg, msg", library.layouts.msghdr, msg, 1)
+	core.writable(msg)
+	core.flags("recvmsg, flags", flags, flags_masks, 0, flags_values)
+	core.apart("recvmsg, fd and msg", fd.cell, msg.store)
+	core.connect("recvmsg, msg", msg, true, msg_reads, library)
+	core.separate("recvmsg", { msg or false, true, msg_reads })
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd, msg)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, msg.p, flags)
+	local reason = core.last_errno()
+	core.settle(msg, msg_reads, not (result == -1))
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- rename
+local core, library = ...
+local C = library.find("rename")
+
+return function(old, new)
+	core.text("rename, old", old)
+	core.text("rename, new", new)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(old, new)) end
+	core.errno[0] = 0
+	local result = call(old, new)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- rmdir
+local core, library = ...
+local C = library.find("rmdir")
+
+return function(path)
+	core.text("rmdir, path", path)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(path)) end
+	core.errno[0] = 0
+	local result = call(path)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- sendmsg
+local core, library = ...
+local C = library.find("sendmsg")
+local flags_masks = { 16384, 64 }
+local flags_values = { [0] = true }
+local msg_reads = { ["msg_iov.iov_base"] = true, ["msg_control"] = true }
+
+return function(fd, msg, flags)
+	core.sweep()
+	core.handle("sendmsg, fd", library.kinds.Descriptor, fd)
+	core.channel("sendmsg, fd", fd)
+	core.memory("sendmsg, msg", library.layouts.msghdr, msg, 1)
+	core.writable(msg)
+	core.flags("sendmsg, flags", flags, flags_masks, 0, flags_values)
+	core.connect("sendmsg, msg", msg, true, msg_reads, library)
+	core.separate("sendmsg", { msg or false, false, msg_reads })
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd, msg)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, msg.p, flags)
+	local reason = core.last_errno()
+	core.settle(msg, msg_reads, not (result == -1))
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- setusershell
+local core, library = ...
+local C = library.find("setusershell")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	call()
+	core.raise()
+end
+
+-- sigaddset
+local core, library = ...
+local C = library.find("sigaddset")
+
+return function(set, sig)
+	core.memory("sigaddset, set", library.layouts.sigset_t, set, 1)
+	core.writable(set)
+	core.whole("sigaddset, sig", sig, -2147483648, 2147483647)
+	core.connect("sigaddset, set", set, true, core.none, library)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(set)) end
+	core.errno[0] = 0
+	local result = call(set.p, sig)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- sigemptyset
+local core, library = ...
+local C = library.find("sigemptyset")
+
+return function(set)
+	core.memory("sigemptyset, set", library.layouts.sigset_t, set, 1)
+	core.writable(set)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(set)) end
+	core.errno[0] = 0
+	local result = call(set.p)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- sigismember
+local core, library = ...
+local C = library.find("sigismember")
+
+return function(set, sig)
+	core.memory("sigismember, set", library.layouts.sigset_t, set, 1)
+	core.whole("sigismember, sig", sig, -2147483648, 2147483647)
+	core.connect("sigismember, set", set, true, core.none, library)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(set)) end
+	core.errno[0] = 0
+	local result = call(set.p, sig)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- sigpending
+local core, library = ...
+local C = library.find("sigpending")
+
+return function(set)
+	core.memory("sigpending, set", library.layouts.sigset_t, set, 1)
+	core.writable(set)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(set)) end
+	core.errno[0] = 0
+	local result = call(set.p)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- sigprocmask
+local core, library = ...
+local C = library.find("sigprocmask")
+local how_values = { [0] = true, [1] = true, [2] = true }
+
+return function(how, set, old)
+	core.choice("sigprocmask, how", how, how_values)
+	if set ~= nil then
+		core.memory("sigprocmask, set", library.layouts.sigset_t, set, 1)
+	end
+	if old ~= nil then
+		core.memory("sigprocmask, old", library.layouts.sigset_t, old, 1)
+		core.writable(old)
+	end
+	if set then core.connect("sigprocmask, set", set, true, core.none, library) end
+	core.separate("sigprocmask", { set or false, false, core.none, old or false, true, core.none })
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(set, old)) end
+	core.errno[0] = 0
+	local result = call(how, (set and set.p), (old and old.p))
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- sigtimedwait
+local core, library = ...
+local C = library.find("sigtimedwait")
+
+return function(mask, si, timeout)
+	core.memory("sigtimedwait, mask", library.layouts.sigset_t, mask, 1)
+	if si ~= nil then
+		core.memory("sigtimedwait, si", library.layouts.siginfo_t, si, 1)
+		core.writable(si)
+	end
+	core.memory("sigtimedwait, timeout", library.layouts.timespec, timeout, 1)
+	core.connect("sigtimedwait, mask", mask, true, core.none, library)
+	core.connect("sigtimedwait, timeout", timeout, true, core.none, library)
+	core.separate("sigtimedwait", { mask or false, false, core.none, si or false, true, core.none, timeout or false, false, core.none })
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(mask, si, timeout)) end
+	core.errno[0] = 0
+	local result = call(mask.p, (si and si.p), timeout.p)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- socket
+local core, library = ...
+local C = library.find("socket")
+local domain_values = { [1] = true }
+local p2_masks = { 524288, 2048 }
+local p2_values = { [1] = true }
+local protocol_values = { [0] = true }
+
+return function(domain, p2, protocol)
+	core.sweep()
+	core.choice("socket, domain", domain, domain_values)
+	core.flags("socket, type", p2, p2_masks, 0, p2_values)
+	core.choice("socket, protocol", protocol, protocol_values)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	core.errno[0] = 0
+	local result = call(domain, p2, protocol)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.Descriptor, result, library.endings.close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- socketpair
+local core, library = ...
+local C = library.find("socketpair")
+local domain_values = { [1] = true }
+local p2_masks = { 524288, 2048 }
+local p2_values = { [1] = true }
+local protocol_values = { [0] = true }
+local new_sv = library.type("int32_t[2]")
+
+return function(domain, p2, protocol)
+	core.sweep()
+	core.choice("socketpair, domain", domain, domain_values)
+	core.flags("socketpair, type", p2, p2_masks, 0, p2_values)
+	core.choice("socketpair, protocol", protocol, protocol_values)
+	local sv_place = new_sv()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	core.errno[0] = 0
+	local result = call(domain, p2, protocol, sv_place)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.Descriptor, sv_place[0], library.endings.close, true, core.none, core.none)
+	local o2 = core.object(library.kinds.Descriptor, sv_place[1], library.endings.close, true, core.none, core.none)
+	core.raise()
+	return o1, o2
+end
+
+-- stat
+local core, library = ...
+local C = library.find("stat")
+
+return function(path, st)
+	core.text("stat, path", path)
+	core.memory("stat, st", library.layouts.stat, st, 1)
+	core.writable(st)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(path, st)) end
+	core.errno[0] = 0
+	local result = call(path, st.p)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- sync
+local core, library = ...
+local C = library.find("sync")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	call()
+	core.raise()
+end
+
+-- tzset
+local core, library = ...
+local C = library.find("tzset")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	call()
+	core.raise()
+end
+
+-- unlink
+local core, library = ...
+local C = library.find("unlink")
+
+return function(path)
+	core.text("unlink, path", path)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(path)) end
+	core.errno[0] = 0
+	local result = call(path)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- vhangup
+local core, library = ...
+local C = library.find("vhangup")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	core.errno[0] = 0
+	local result = call()
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- write
+local core, library = ...
+local C = library.find("write")
+
+return function(fd, buf)
+	core.handle("write, fd", library.kinds.Descriptor, fd)
+	core.channel("write, fd", fd)
+	core.memory("write, buf", library.layouts.Bytes, buf, 0)
+	local count_size = buf.length
+	core.whole("write, count", count_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(fd, buf)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, buf.p, count_size)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- cmsghdr, 16 bytes
+local core, library = ...
+local class = {}
+local read_cmsg_level_values = { [1] = true }
+local read_cmsg_type_values = { [1] = true }
+
+return {
+	name = "cmsghdr", type = library.type("@type_cmsghdr"), size = 16, smallest = 13, class = class,
+	offsets = { cmsg_len = 0, cmsg_level = 8, cmsg_type = 12 },
+	records = { head = 16, size_at = 0, constants = { { at = 2, value = 1 }, { at = 3, value = 1 } }, kind = "Descriptor", ending = "close" },
+}
+
+-- dirent, 280 bytes
+local core, library = ...
+local class = {}
+
+function class:get_d_ino(i)
+	core.index(self, i)
+	return core.exact(self.p[i].d_ino)
+end
+function class:get_d_off(i)
+	core.index(self, i)
+	return core.exact(self.p[i].d_off)
+end
+function class:get_d_reclen(i)
+	core.index(self, i)
+	return tonumber(self.p[i].d_reclen)
+end
+function class:get_d_type(i)
+	core.index(self, i)
+	return tonumber(self.p[i].d_type)
+end
+function class:get_d_name(i)
+	core.index(self, i)
+	return core.bytes_at(self, i, 19, 256, true)
+end
+return {
+	name = "dirent", type = library.type("@type_dirent"), size = 280, smallest = 19, class = class,
+	offsets = { d_ino = 0, d_off = 8, d_reclen = 16, d_type = 18, d_name = 19 },
+	check = function(label, memory)
+		local p = memory.p
+		for i = 0, memory.length - 1 do
+			core.ends(label .. ".d_name", memory, i, 19, 256)
+		end
+	end,
+}
+
+-- iovec, 16 bytes
+local core, library = ...
+local class = {}
+local link_iov_base = {
+	name = "iov_base", how = "memory", nullable = false, memory = "Bytes", kind = "",
+	scale = 1, most = 9007199254740991, reads = false,
+	write = function(p, i, value, size)
+		p[i].iov_base = value
+		p[i].iov_len = size
+	end,
+	length = function(p, i) return tonumber(p[i].iov_len) end,
+}
+local links = { iov_base = link_iov_base }
+
+function class:get_iov_base(i)
+	core.index(self, i)
+	return core.get_link(self, i, links.iov_base)
+end
+function class:set_iov_base(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.put_link("set_iov_base", self, i, links.iov_base, value, library)
+end
+
+function class:get_iov_len(i)
+	core.index(self, i)
+	return core.exact(self.p[i].iov_len)
+end
+return {
+	name = "iovec", type = library.type("@type_iovec"), size = 16, smallest = 9, class = class,
+	offsets = { iov_base = 0, iov_len = 8 },
+	links = { links.iov_base },
+}
+
+-- msghdr, 56 bytes
+local core, library = ...
+local class = {}
+local link_msg_name = {
+	name = "msg_name", how = "null", nullable = true, memory = "", kind = "",
+	scale = 1, most = 0, reads = false,
+	write = function(p, i, value, size)
+		p[i].msg_name = value
+		p[i].msg_namelen = size
+	end,
+	length = function(p, i) return tonumber(p[i].msg_namelen) end,
+}
+local link_msg_iov = {
+	name = "msg_iov", how = "memory", nullable = false, memory = "iovec", kind = "",
+	scale = 1, most = 2147483647, reads = true,
+	write = function(p, i, value, size)
+		p[i].msg_iov = value
+		p[i].msg_iovlen = size
+	end,
+	length = function(p, i) return tonumber(p[i].msg_iovlen) end,
+}
+local link_msg_control = {
+	name = "msg_control", how = "memory", nullable = true, memory = "cmsghdr", kind = "",
+	scale = 16, most = 4294967295, reads = false,
+	write = function(p, i, value, size)
+		p[i].msg_control = value
+		p[i].msg_controllen = size
+	end,
+	length = function(p, i) return tonumber(p[i].msg_controllen) end,
+}
+local links = { msg_name = link_msg_name, msg_iov = link_msg_iov, msg_control = link_msg_control }
+
+function class:get_msg_namelen(i)
+	core.index(self, i)
+	return tonumber(self.p[i].msg_namelen)
+end
+function class:get_msg_iov(i)
+	core.index(self, i)
+	return core.get_link(self, i, links.msg_iov)
+end
+function class:set_msg_iov(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.put_link("set_msg_iov", self, i, links.msg_iov, value, library)
+end
+
+function class:get_msg_iovlen(i)
+	core.index(self, i)
+	return tonumber(self.p[i].msg_iovlen)
+end
+function class:get_msg_control(i)
+	core.index(self, i)
+	return core.get_link(self, i, links.msg_control)
+end
+function class:set_msg_control(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.put_link("set_msg_control", self, i, links.msg_control, value, library)
+end
+
+function class:get_msg_controllen(i)
+	core.index(self, i)
+	return tonumber(self.p[i].msg_controllen)
+end
+function class:get_msg_flags(i)
+	core.index(self, i)
+	return tonumber(self.p[i].msg_flags)
+end
+function class:set_msg_flags(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_msg_flags", value, -2147483648, 2147483647)
+	self.p[i].msg_flags = value
+end
+
+return {
+	name = "msghdr", type = library.type("@type_msghdr"), size = 56, smallest = 49, class = class,
+	offsets = { msg_name = 0, msg_namelen = 8, msg_iov = 16, msg_iovlen = 24, msg_control = 32, msg_controllen = 40, msg_flags = 48 },
+	links = { links.msg_name, links.msg_iov, links.msg_control },
+}
+
+-- pollfd, 8 bytes
+local core, library = ...
+local class = {}
+local link_fd = {
+	name = "fd", how = "handle", nullable = true, memory = "", kind = "Descriptor",
+	scale = 1, most = 0, reads = false,
+	write = function(p, i, value, size)
+		p[i].fd = value or -1
+	end,
+}
+local read_events_masks = { 1, 4 }
+local read_events_values = { [0] = true }
+local links = { fd = link_fd }
+
+local events_masks = { 1, 4 }
+local events_values = { [0] = true }
+function class:get_fd(i)
+	core.index(self, i)
+	return core.get_link(self, i, links.fd)
+end
+function class:set_fd(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.put_link("set_fd", self, i, links.fd, value, library)
+end
+
+function class:get_events(i)
+	core.index(self, i)
+	return tonumber(self.p[i].events)
+end
+function class:set_events(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.flags("set_events", value, events_masks, 0, events_values)
+	self.p[i].events = value
+end
+
+function class:get_revents(i)
+	core.index(self, i)
+	return tonumber(self.p[i].revents)
+end
+function class:set_revents(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_revents", value, -32768, 32767)
+	self.p[i].revents = value
+end
+
+return {
+	name = "pollfd", type = library.type("@type_pollfd"), size = 8, smallest = 7, class = class,
+	offsets = { fd = 0, events = 4, revents = 6 },
+	links = { links.fd },
+	check = function(label, memory)
+		local p = memory.p
+		for i = 0, memory.length - 1 do
+			core.flags(label .. ".events", tonumber(p[i].events), read_events_masks, 0, read_events_values)
+		end
+	end,
+}
+
+-- siginfo_t, 128 bytes
+local core, library = ...
+local class = {}
+
+function class:get_si_signo(i)
+	core.index(self, i)
+	return tonumber(self.p[i].si_signo)
+end
+function class:get_si_errno(i)
+	core.index(self, i)
+	return tonumber(self.p[i].si_errno)
+end
+function class:get_si_code(i)
+	core.index(self, i)
+	return tonumber(self.p[i].si_code)
+end
+function class:get_si_pid(i)
+	core.index(self, i)
+	return tonumber(self.p[i].__si_fields.__si_common.__first.__piduid.si_pid)
+end
+function class:get_si_uid(i)
+	core.index(self, i)
+	return tonumber(self.p[i].__si_fields.__si_common.__first.__piduid.si_uid)
+end
+function class:get_si_timerid(i)
+	core.index(self, i)
+	return tonumber(self.p[i].__si_fields.__si_common.__first.__timer.si_timerid)
+end
+function class:get_si_overrun(i)
+	core.index(self, i)
+	return tonumber(self.p[i].__si_fields.__si_common.__first.__timer.si_overrun)
+end
+function class:get_si_int(i)
+	core.index(self, i)
+	return tonumber(self.p[i].__si_fields.__si_common.__second.si_value.sival_int)
+end
+function class:get_si_status(i)
+	core.index(self, i)
+	return tonumber(self.p[i].__si_fields.__si_common.__second.__sigchld.si_status)
+end
+function class:get_si_utime(i)
+	core.index(self, i)
+	return core.exact(self.p[i].__si_fields.__si_common.__second.__sigchld.si_utime)
+end
+function class:get_si_stime(i)
+	core.index(self, i)
+	return core.exact(self.p[i].__si_fields.__si_common.__second.__sigchld.si_stime)
+end
+function class:get_si_addr_lsb(i)
+	core.index(self, i)
+	return tonumber(self.p[i].__si_fields.__sigfault.si_addr_lsb)
+end
+function class:get_si_pkey(i)
+	core.index(self, i)
+	return tonumber(self.p[i].__si_fields.__sigfault.__first.si_pkey)
+end
+function class:get_si_band(i)
+	core.index(self, i)
+	return core.exact(self.p[i].__si_fields.__sigpoll.si_band)
+end
+function class:get_si_fd(i)
+	core.index(self, i)
+	return tonumber(self.p[i].__si_fields.__sigpoll.si_fd)
+end
+function class:get_si_syscall(i)
+	core.index(self, i)
+	return tonumber(self.p[i].__si_fields.__sigsys.si_syscall)
+end
+function class:get_si_arch(i)
+	core.index(self, i)
+	return tonumber(self.p[i].__si_fields.__sigsys.si_arch)
+end
+return {
+	name = "siginfo_t", type = library.type("@type_siginfo_t"), size = 128, smallest = 41, class = class,
+	offsets = { si_signo = 0, si_errno = 4, si_code = 8 },
+}
+
+-- sigset_t, 128 bytes
+local core, library = ...
+local class = {}
+
+return {
+	name = "sigset_t", type = library.type("@type_sigset_t"), size = 128, smallest = 0, class = class,
+	offsets = {  },
+}
+
+-- sockaddr_un, 110 bytes
+local core, library = ...
+local class = {}
+local read_sun_family_values = { [1] = true }
+
+local sun_family_values = { [1] = true }
+function class:get_sun_family(i)
+	core.index(self, i)
+	return tonumber(self.p[i].sun_family)
+end
+function class:set_sun_family(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.choice("set_sun_family", value, sun_family_values)
+	self.p[i].sun_family = value
+end
+function class:get_sun_path(i)
+	core.index(self, i)
+	return core.bytes_at(self, i, 2, 108, true)
+end
+function class:set_sun_path(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.put_bytes("set_sun_path", self, i, 2, 108, value, true)
+end
+return {
+	name = "sockaddr_un", type = library.type("@type_sockaddr_un"), size = 110, smallest = 1, class = class,
+	offsets = { sun_family = 0, sun_path = 2 },
+	start = function(p, count)
+		for i = 0, count - 1 do
+			p[i].sun_family = 1
+		end
+	end,
+	check = function(label, memory)
+		local p = memory.p
+		for i = 0, memory.length - 1 do
+			core.choice(label .. ".sun_family", tonumber(p[i].sun_family), read_sun_family_values)
+			core.ends(label .. ".sun_path", memory, i, 2, 108)
+		end
+	end,
+}
+
+-- stat, 144 bytes
+local core, library = ...
+local class = {}
+
+function class:get_st_dev(i)
+	core.index(self, i)
+	return core.exact(self.p[i].st_dev)
+end
+function class:get_st_ino(i)
+	core.index(self, i)
+	return core.exact(self.p[i].st_ino)
+end
+function class:get_st_nlink(i)
+	core.index(self, i)
+	return core.exact(self.p[i].st_nlink)
+end
+function class:get_st_mode(i)
+	core.index(self, i)
+	return tonumber(self.p[i].st_mode)
+end
+function class:get_st_uid(i)
+	core.index(self, i)
+	return tonumber(self.p[i].st_uid)
+end
+function class:get_st_gid(i)
+	core.index(self, i)
+	return tonumber(self.p[i].st_gid)
+end
+function class:get_st_rdev(i)
+	core.index(self, i)
+	return core.exact(self.p[i].st_rdev)
+end
+function class:get_st_size(i)
+	core.index(self, i)
+	return core.exact(self.p[i].st_size)
+end
+function class:get_st_blksize(i)
+	core.index(self, i)
+	return core.exact(self.p[i].st_blksize)
+end
+function class:get_st_blocks(i)
+	core.index(self, i)
+	return core.exact(self.p[i].st_blocks)
+end
+function class:get_st_atime(i)
+	core.index(self, i)
+	return core.exact(self.p[i].st_atim.tv_sec)
+end
+function class:set_st_atime(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_st_atime", value, -9007199254740991, 9007199254740991)
+	self.p[i].st_atim.tv_sec = value
+end
+function class:get_st_atim_tv_nsec(i)
+	core.index(self, i)
+	return core.exact(self.p[i].st_atim.tv_nsec)
+end
+function class:set_st_atim_tv_nsec(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_st_atim_tv_nsec", value, -9007199254740991, 9007199254740991)
+	self.p[i].st_atim.tv_nsec = value
+end
+function class:get_st_mtime(i)
+	core.index(self, i)
+	return core.exact(self.p[i].st_mtim.tv_sec)
+end
+function class:set_st_mtime(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_st_mtime", value, -9007199254740991, 9007199254740991)
+	self.p[i].st_mtim.tv_sec = value
+end
+function class:get_st_mtim_tv_nsec(i)
+	core.index(self, i)
+	return core.exact(self.p[i].st_mtim.tv_nsec)
+end
+function class:set_st_mtim_tv_nsec(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_st_mtim_tv_nsec", value, -9007199254740991, 9007199254740991)
+	self.p[i].st_mtim.tv_nsec = value
+end
+function class:get_st_ctime(i)
+	core.index(self, i)
+	return core.exact(self.p[i].st_ctim.tv_sec)
+end
+function class:set_st_ctime(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_st_ctime", value, -9007199254740991, 9007199254740991)
+	self.p[i].st_ctim.tv_sec = value
+end
+function class:get_st_ctim_tv_nsec(i)
+	core.index(self, i)
+	return core.exact(self.p[i].st_ctim.tv_nsec)
+end
+function class:set_st_ctim_tv_nsec(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_st_ctim_tv_nsec", value, -9007199254740991, 9007199254740991)
+	self.p[i].st_ctim.tv_nsec = value
+end
+return {
+	name = "stat", type = library.type("@type_stat"), size = 144, smallest = 113, class = class,
+	offsets = { st_dev = 0, st_ino = 8, st_nlink = 16, st_mode = 24, st_uid = 28, st_gid = 32, st_rdev = 40, st_size = 48, st_blksize = 56, st_blocks = 64 },
+}
+
+-- timespec, 16 bytes
+local core, library = ...
+local class = {}
+
+function class:get_tv_sec(i)
+	core.index(self, i)
+	return core.exact(self.p[i].tv_sec)
+end
+function class:set_tv_sec(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_tv_sec", value, -9007199254740991, 9007199254740991)
+	self.p[i].tv_sec = value
+end
+function class:get_tv_nsec(i)
+	core.index(self, i)
+	return core.exact(self.p[i].tv_nsec)
+end
+function class:set_tv_nsec(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_tv_nsec", value, -9007199254740991, 9007199254740991)
+	self.p[i].tv_nsec = value
+end
+return {
+	name = "timespec", type = library.type("@type_timespec"), size = 16, smallest = 9, class = class,
+	offsets = { tv_sec = 0, tv_nsec = 8 },
+}
+
+
+constant AF_ALG	38
+constant AF_APPLETALK	5
+constant AF_ASH	18
+constant AF_ATMPVC	8
+constant AF_ATMSVC	20
+constant AF_AX25	3
+constant AF_BLUETOOTH	31
+constant AF_BRIDGE	7
+constant AF_CAIF	37
+constant AF_CAN	29
+constant AF_DECnet	12
+constant AF_ECONET	19
+constant AF_FILE	1
+constant AF_IB	27
+constant AF_IEEE802154	36
+constant AF_INET	2
+constant AF_INET6	10
+constant AF_IPX	4
+constant AF_IRDA	23
+constant AF_ISDN	34
+constant AF_IUCV	32
+constant AF_KCM	41
+constant AF_KEY	15
+constant AF_LLC	26
+constant AF_LOCAL	1
+constant AF_MAX	45
+constant AF_MPLS	28
+constant AF_NETBEUI	13
+constant AF_NETLINK	16
+constant AF_NETROM	6
+constant AF_NFC	39
+constant AF_PACKET	17
+constant AF_PHONET	35
+constant AF_PPPOX	24
+constant AF_QIPCRTR	42
+constant AF_RDS	21
+constant AF_ROSE	11
+constant AF_ROUTE	16
+constant AF_RXRPC	33
+constant AF_SECURITY	14
+constant AF_SMC	43
+constant AF_SNA	22
+constant AF_TIPC	30
+constant AF_UNIX	1
+constant AF_UNSPEC	0
+constant AF_VSOCK	40
+constant AF_WANPIPE	25
+constant AF_X25	9
+constant AF_XDP	44
+constant AT_EACCESS	512
+constant AT_EMPTY_PATH	4096
+constant AT_FDCWD	-100
+constant AT_NO_AUTOMOUNT	2048
+constant AT_RECURSIVE	32768
+constant AT_REMOVEDIR	512
+constant AT_STATX_DONT_SYNC	16384
+constant AT_STATX_FORCE_SYNC	8192
+constant AT_STATX_SYNC_AS_STAT	0
+constant AT_STATX_SYNC_TYPE	24576
+constant AT_SYMLINK_FOLLOW	1024
+constant AT_SYMLINK_NOFOLLOW	256
+constant BUFSIZ	1024
+constant BUS_ADRALN	1
+constant BUS_ADRERR	2
+constant BUS_MCEERR_AO	5
+constant BUS_MCEERR_AR	4
+constant BUS_OBJERR	3
+constant CLD_CONTINUED	6
+constant CLD_DUMPED	3
+constant CLD_EXITED	1
+constant CLD_KILLED	2
+constant CLD_STOPPED	5
+constant CLD_TRAPPED	4
+constant CLOCKS_PER_SEC	1000000
+constant CLOCK_BOOTTIME	7
+constant CLOCK_BOOTTIME_ALARM	9
+constant CLOCK_MONOTONIC	1
+constant CLOCK_MONOTONIC_COARSE	6
+constant CLOCK_MONOTONIC_RAW	4
+constant CLOCK_PROCESS_CPUTIME_ID	2
+constant CLOCK_REALTIME	0
+constant CLOCK_REALTIME_ALARM	8
+constant CLOCK_REALTIME_COARSE	5
+constant CLOCK_SGI_CYCLE	10
+constant CLOCK_TAI	11
+constant CLOCK_THREAD_CPUTIME_ID	3
+constant DN_ACCESS	1
+constant DN_ATTRIB	32
+constant DN_CREATE	4
+constant DN_DELETE	8
+constant DN_MODIFY	2
+constant DN_MULTISHOT	2147483648
+constant DN_RENAME	16
+constant DT_BLK	6
+constant DT_CHR	2
+constant DT_DIR	4
+constant DT_FIFO	1
+constant DT_LNK	10
+constant DT_REG	8
+constant DT_SOCK	12
+constant DT_UNKNOWN	0
+constant DT_WHT	14
+constant E2BIG	7
+constant EACCES	13
+constant EADDRINUSE	98
+constant EADDRNOTAVAIL	99
+constant EADV	68
+constant EAFNOSUPPORT	97
+constant EAGAIN	11
+constant EALREADY	114
+constant EBADE	52
+constant EBADF	9
+constant EBADFD	77
+constant EBADMSG	74
+constant EBADR	53
+constant EBADRQC	56
+constant EBADSLT	57
+constant EBFONT	59
+constant EBUSY	16
+constant ECANCELED	125
+constant ECHILD	10
+constant ECHRNG	44
+constant ECOMM	70
+constant ECONNABORTED	103
+constant ECONNREFUSED	111
+constant ECONNRESET	104
+constant EDEADLK	35
+constant EDEADLOCK	35
+constant EDESTADDRREQ	89
+constant EDOM	33
+constant EDOTDOT	73
+constant EDQUOT	122
+constant EEXIST	17
+constant EFAULT	14
+constant EFBIG	27
+constant EHOSTDOWN	112
+constant EHOSTUNREACH	113
+constant EHWPOISON	133
+constant EIDRM	43
+constant EILSEQ	84
+constant EINPROGRESS	115
+constant EINTR	4
+constant EINVAL	22
+constant EIO	5
+constant EISCONN	106
+constant EISDIR	21
+constant EISNAM	120
+constant EKEYEXPIRED	127
+constant EKEYREJECTED	129
+constant EKEYREVOKED	128
+constant EL2HLT	51
+constant EL2NSYNC	45
+constant EL3HLT	46
+constant EL3RST	47
+constant ELIBACC	79
+constant ELIBBAD	80
+constant ELIBEXEC	83
+constant ELIBMAX	82
+constant ELIBSCN	81
+constant ELNRNG	48
+constant ELOOP	40
+constant EMEDIUMTYPE	124
+constant EMFILE	24
+constant EMLINK	31
+constant EMSGSIZE	90
+constant EMULTIHOP	72
+constant ENAMETOOLONG	36
+constant ENAVAIL	119
+constant ENETDOWN	100
+constant ENETRESET	102
+constant ENETUNREACH	101
+constant ENFILE	23
+constant ENOANO	55
+constant ENOBUFS	105
+constant ENOCSI	50
+constant ENODATA	61
+constant ENODEV	19
+constant ENOENT	2
+constant ENOEXEC	8
+constant ENOKEY	126
+constant ENOLCK	37
+constant ENOLINK	67
+constant ENOMEDIUM	123
+constant ENOMEM	12
+constant ENOMSG	42
+constant ENONET	64
+constant ENOPKG	65
+constant ENOPROTOOPT	92
+constant ENOSPC	28
+constant ENOSR	63
+constant ENOSTR	60
+constant ENOSYS	38
+constant ENOTBLK	15
+constant ENOTCONN	107
+constant ENOTDIR	20
+constant ENOTEMPTY	39
+constant ENOTNAM	118
+constant ENOTRECOVERABLE	131
+constant ENOTSOCK	88
+constant ENOTSUP	95
+constant ENOTTY	25
+constant ENOTUNIQ	76
+constant ENXIO	6
+constant EOF	-1
+constant EOPNOTSUPP	95
+constant EOVERFLOW	75
+constant EOWNERDEAD	130
+constant EPERM	1
+constant EPFNOSUPPORT	96
+constant EPIPE	32
+constant EPROTO	71
+constant EPROTONOSUPPORT	93
+constant EPROTOTYPE	91
+constant ERANGE	34
+constant EREMCHG	78
+constant EREMOTE	66
+constant EREMOTEIO	121
+constant ERESTART	85
+constant ERFKILL	132
+constant EROFS	30
+constant ESHUTDOWN	108
+constant ESOCKTNOSUPPORT	94
+constant ESPIPE	29
+constant ESRCH	3
+constant ESRMNT	69
+constant ESTALE	116
+constant ESTRPIPE	86
+constant ETIME	62
+constant ETIMEDOUT	110
+constant ETOOMANYREFS	109
+constant ETXTBSY	26
+constant EUCLEAN	117
+constant EUNATCH	49
+constant EUSERS	87
+constant EWOULDBLOCK	11
+constant EXDEV	18
+constant EXFULL	54
+constant EXIT_FAILURE	1
+constant EXIT_SUCCESS	0
+constant FALLOC_FL_KEEP_SIZE	1
+constant FALLOC_FL_PUNCH_HOLE	2
+constant FAPPEND	1024
+constant FASYNC	8192
+constant FD_CLOEXEC	1
+constant FFSYNC	1052672
+constant FILENAME_MAX	4096
+constant FNDELAY	2048
+constant FNONBLOCK	2048
+constant FOPEN_MAX	1000
+constant FPE_FLTDIV	3
+constant FPE_FLTINV	7
+constant FPE_FLTOVF	4
+constant FPE_FLTRES	6
+constant FPE_FLTSUB	8
+constant FPE_FLTUND	5
+constant FPE_INTDIV	1
+constant FPE_INTOVF	2
+constant F_ADD_SEALS	1033
+constant F_CANCELLK	1029
+constant F_DUPFD	0
+constant F_DUPFD_CLOEXEC	1030
+constant F_GETFD	1
+constant F_GETFL	3
+constant F_GETLEASE	1025
+constant F_GETLK	5
+constant F_GETOWN	9
+constant F_GETOWNER_UIDS	17
+constant F_GETOWN_EX	16
+constant F_GETPIPE_SZ	1032
+constant F_GETSIG	11
+constant F_GET_FILE_RW_HINT	1037
+constant F_GET_RW_HINT	1035
+constant F_GET_SEALS	1034
+constant F_LOCK	1
+constant F_NOTIFY	1026
+constant F_OFD_GETLK	36
+constant F_OFD_SETLK	37
+constant F_OFD_SETLKW	38
+constant F_OK	0
+constant F_OWNER_GID	2
+constant F_OWNER_PGRP	2
+constant F_OWNER_PID	1
+constant F_OWNER_TID	0
+constant F_RDLCK	0
+constant F_SEAL_FUTURE_WRITE	16
+constant F_SEAL_GROW	4
+constant F_SEAL_SEAL	1
+constant F_SEAL_SHRINK	2
+constant F_SEAL_WRITE	8
+constant F_SETFD	2
+constant F_SETFL	4
+constant F_SETLEASE	1024
+constant F_SETLK	6
+constant F_SETLKW	7
+constant F_SETOWN	8
+constant F_SETOWN_EX	15
+constant F_SETPIPE_SZ	1031
+constant F_SETSIG	10
+constant F_SET_FILE_RW_HINT	1038
+constant F_SET_RW_HINT	1036
+constant F_TEST	3
+constant F_TLOCK	2
+constant F_ULOCK	0
+constant F_UNLCK	2
+constant F_WRLCK	1
+constant ILL_BADSTK	8
+constant ILL_COPROC	7
+constant ILL_ILLADR	3
+constant ILL_ILLOPC	1
+constant ILL_ILLOPN	2
+constant ILL_ILLTRP	4
+constant ILL_PRVOPC	5
+constant ILL_PRVREG	6
+constant L_INCR	1
+constant L_SET	0
+constant L_XTND	2
+constant L_ctermid	20
+constant L_cuserid	20
+constant L_tmpnam	20
+constant MADV_COLD	20
+constant MADV_COLLAPSE	25
+constant MADV_DODUMP	17
+constant MADV_DOFORK	11
+constant MADV_DONTDUMP	16
+constant MADV_DONTFORK	10
+constant MADV_DONTNEED	4
+constant MADV_DONTNEED_LOCKED	24
+constant MADV_FREE	8
+constant MADV_HUGEPAGE	14
+constant MADV_HWPOISON	100
+constant MADV_KEEPONFORK	19
+constant MADV_MERGEABLE	12
+constant MADV_NOHUGEPAGE	15
+constant MADV_NORMAL	0
+constant MADV_PAGEOUT	21
+constant MADV_POPULATE_READ	22
+constant MADV_POPULATE_WRITE	23
+constant MADV_RANDOM	1
+constant MADV_REMOVE	9
+constant MADV_SEQUENTIAL	2
+constant MADV_SOFT_OFFLINE	101
+constant MADV_UNMERGEABLE	13
+constant MADV_WILLNEED	3
+constant MADV_WIPEONFORK	18
+constant MAP_32BIT	64
+constant MAP_ANON	32
+constant MAP_ANONYMOUS	32
+constant MAP_DENYWRITE	2048
+constant MAP_EXECUTABLE	4096
+constant MAP_FILE	0
+constant MAP_FIXED	16
+constant MAP_FIXED_NOREPLACE	1048576
+constant MAP_GROWSDOWN	256
+constant MAP_HUGETLB	262144
+constant MAP_HUGE_16GB	2281701376
+constant MAP_HUGE_16KB	939524096
+constant MAP_HUGE_16MB	1610612736
+constant MAP_HUGE_1GB	2013265920
+constant MAP_HUGE_1MB	1342177280
+constant MAP_HUGE_256MB	1879048192
+constant MAP_HUGE_2GB	2080374784
+constant MAP_HUGE_2MB	1409286144
+constant MAP_HUGE_32MB	1677721600
+constant MAP_HUGE_512KB	1275068416
+constant MAP_HUGE_512MB	1946157056
+constant MAP_HUGE_64KB	1073741824
+constant MAP_HUGE_8MB	1543503872
+constant MAP_HUGE_MASK	63
+constant MAP_HUGE_SHIFT	26
+constant MAP_LOCKED	8192
+constant MAP_NONBLOCK	65536
+constant MAP_NORESERVE	16384
+constant MAP_POPULATE	32768
+constant MAP_PRIVATE	2
+constant MAP_SHARED	1
+constant MAP_SHARED_VALIDATE	3
+constant MAP_STACK	131072
+constant MAP_SYNC	524288
+constant MAP_TYPE	15
+constant MAX_HANDLE_SZ	128
+constant MCL_CURRENT	1
+constant MCL_FUTURE	2
+constant MCL_ONFAULT	4
+constant MFD_ALLOW_SEALING	2
+constant MFD_CLOEXEC	1
+constant MFD_HUGETLB	4
+constant MINSIGSTKSZ	2048
+constant MLOCK_ONFAULT	1
+constant MREMAP_DONTUNMAP	4
+constant MREMAP_FIXED	2
+constant MREMAP_MAYMOVE	1
+constant MSG_BATCH	262144
+constant MSG_CMSG_CLOEXEC	1073741824
+constant MSG_CONFIRM	2048
+constant MSG_CTRUNC	8
+constant MSG_DONTROUTE	4
+constant MSG_DONTWAIT	64
+constant MSG_EOR	128
+constant MSG_ERRQUEUE	8192
+constant MSG_FASTOPEN	536870912
+constant MSG_FIN	512
+constant MSG_MORE	32768
+constant MSG_NOSIGNAL	16384
+constant MSG_OOB	1
+constant MSG_PEEK	2
+constant MSG_PROXY	16
+constant MSG_RST	4096
+constant MSG_SYN	1024
+constant MSG_TRUNC	32
+constant MSG_WAITALL	256
+constant MSG_WAITFORONE	65536
+constant MSG_ZEROCOPY	67108864
+constant MS_ASYNC	1
+constant MS_INVALIDATE	2
+constant MS_SYNC	4
+constant NSIG	65
+constant O_ACCMODE	2097155
+constant O_APPEND	1024
+constant O_ASYNC	8192
+constant O_CLOEXEC	524288
+constant O_CREAT	64
+constant O_DIRECT	16384
+constant O_DIRECTORY	65536
+constant O_DSYNC	4096
+constant O_EXCL	128
+constant O_EXEC	2097152
+constant O_LARGEFILE	32768
+constant O_NDELAY	2048
+constant O_NOATIME	262144
+constant O_NOCTTY	256
+constant O_NOFOLLOW	131072
+constant O_NONBLOCK	2048
+constant O_PATH	2097152
+constant O_RDONLY	0
+constant O_RDWR	2
+constant O_RSYNC	1052672
+constant O_SEARCH	2097152
+constant O_SYNC	1052672
+constant O_TMPFILE	4259840
+constant O_TRUNC	512
+constant O_TTY_INIT	0
+constant O_WRONLY	1
+constant PF_ALG	38
+constant PF_APPLETALK	5
+constant PF_ASH	18
+constant PF_ATMPVC	8
+constant PF_ATMSVC	20
+constant PF_AX25	3
+constant PF_BLUETOOTH	31
+constant PF_BRIDGE	7
+constant PF_CAIF	37
+constant PF_CAN	29
+constant PF_DECnet	12
+constant PF_ECONET	19
+constant PF_FILE	1
+constant PF_IB	27
+constant PF_IEEE802154	36
+constant PF_INET	2
+constant PF_INET6	10
+constant PF_IPX	4
+constant PF_IRDA	23
+constant PF_ISDN	34
+constant PF_IUCV	32
+constant PF_KCM	41
+constant PF_KEY	15
+constant PF_LLC	26
+constant PF_LOCAL	1
+constant PF_MAX	45
+constant PF_MPLS	28
+constant PF_NETBEUI	13
+constant PF_NETLINK	16
+constant PF_NETROM	6
+constant PF_NFC	39
+constant PF_PACKET	17
+constant PF_PHONET	35
+constant PF_PPPOX	24
+constant PF_QIPCRTR	42
+constant PF_RDS	21
+constant PF_ROSE	11
+constant PF_ROUTE	16
+constant PF_RXRPC	33
+constant PF_SECURITY	14
+constant PF_SMC	43
+constant PF_SNA	22
+constant PF_TIPC	30
+constant PF_UNIX	1
+constant PF_UNSPEC	0
+constant PF_VSOCK	40
+constant PF_WANPIPE	25
+constant PF_X25	9
+constant PF_XDP	44
+constant POLLERR	8
+constant POLLHUP	16
+constant POLLIN	1
+constant POLLMSG	1024
+constant POLLNVAL	32
+constant POLLOUT	4
+constant POLLPRI	2
+constant POLLRDBAND	128
+constant POLLRDHUP	8192
+constant POLLRDNORM	64
+constant POLLWRBAND	512
+constant POLLWRNORM	256
+constant POLL_ERR	4
+constant POLL_HUP	6
+constant POLL_IN	1
+constant POLL_MSG	3
+constant POLL_OUT	2
+constant POLL_PRI	5
+constant POSIX_CLOSE_RESTART	0
+constant POSIX_FADV_DONTNEED	4
+constant POSIX_FADV_NOREUSE	5
+constant POSIX_FADV_NORMAL	0
+constant POSIX_FADV_RANDOM	1
+constant POSIX_FADV_SEQUENTIAL	2
+constant POSIX_FADV_WILLNEED	3
+constant POSIX_MADV_DONTNEED	4
+constant POSIX_MADV_NORMAL	0
+constant POSIX_MADV_RANDOM	1
+constant POSIX_MADV_SEQUENTIAL	2
+constant POSIX_MADV_WILLNEED	3
+constant PROT_EXEC	4
+constant PROT_GROWSDOWN	16777216
+constant PROT_GROWSUP	33554432
+constant PROT_NONE	0
+constant PROT_READ	1
+constant PROT_WRITE	2
+string P_tmpdir	/tmp
+constant RAND_MAX	2147483647
+constant REG_CR2	22
+constant REG_CSGSFS	18
+constant REG_EFL	17
+constant REG_ERR	19
+constant REG_OLDMASK	21
+constant REG_R10	2
+constant REG_R11	3
+constant REG_R12	4
+constant REG_R13	5
+constant REG_R14	6
+constant REG_R15	7
+constant REG_R8	0
+constant REG_R9	1
+constant REG_RAX	13
+constant REG_RBP	10
+constant REG_RBX	11
+constant REG_RCX	14
+constant REG_RDI	8
+constant REG_RDX	12
+constant REG_RIP	16
+constant REG_RSI	9
+constant REG_RSP	15
+constant REG_TRAPNO	20
+constant RENAME_EXCHANGE	2
+constant RENAME_NOREPLACE	1
+constant RENAME_WHITEOUT	4
+constant RWF_WRITE_LIFE_NOT_SET	0
+constant RWH_WRITE_LIFE_EXTREME	5
+constant RWH_WRITE_LIFE_LONG	4
+constant RWH_WRITE_LIFE_MEDIUM	3
+constant RWH_WRITE_LIFE_NONE	1
+constant RWH_WRITE_LIFE_SHORT	2
+constant R_OK	4
+constant SA_EXPOSE_TAGBITS	2048
+constant SA_NOCLDSTOP	1
+constant SA_NOCLDWAIT	2
+constant SA_NODEFER	1073741824
+constant SA_NOMASK	1073741824
+constant SA_ONESHOT	2147483648
+constant SA_ONSTACK	134217728
+constant SA_RESETHAND	2147483648
+constant SA_RESTART	268435456
+constant SA_RESTORER	67108864
+constant SA_SIGINFO	4
+constant SA_UNSUPPORTED	1024
+constant SCM_CREDENTIALS	2
+constant SCM_RIGHTS	1
+constant SCM_TIMESTAMP	29
+constant SCM_TIMESTAMPING	37
+constant SCM_TIMESTAMPING_OPT_STATS	54
+constant SCM_TIMESTAMPING_PKTINFO	58
+constant SCM_TIMESTAMPNS	35
+constant SCM_TXTIME	61
+constant SCM_WIFI_STATUS	41
+constant SEEK_CUR	1
+constant SEEK_DATA	3
+constant SEEK_END	2
+constant SEEK_HOLE	4
+constant SEEK_SET	0
+constant SEGV_ACCERR	2
+constant SEGV_BNDERR	3
+constant SEGV_MAPERR	1
+constant SEGV_MTEAERR	8
+constant SEGV_MTESERR	9
+constant SEGV_PKUERR	4
+constant SHUT_RD	0
+constant SHUT_RDWR	2
+constant SHUT_WR	1
+constant SIGABRT	6
+constant SIGALRM	14
+constant SIGBUS	7
+constant SIGCHLD	17
+constant SIGCONT	18
+constant SIGEV_NONE	1
+constant SIGEV_SIGNAL	0
+constant SIGEV_THREAD	2
+constant SIGEV_THREAD_ID	4
+constant SIGFPE	8
+constant SIGHUP	1
+constant SIGILL	4
+constant SIGINT	2
+constant SIGIO	29
+constant SIGIOT	6
+constant SIGKILL	9
+constant SIGPIPE	13
+constant SIGPOLL	29
+constant SIGPROF	27
+constant SIGPWR	30
+constant SIGQUIT	3
+constant SIGSEGV	11
+constant SIGSTKFLT	16
+constant SIGSTKSZ	8192
+constant SIGSTOP	19
+constant SIGSYS	31
+constant SIGTERM	15
+constant SIGTRAP	5
+constant SIGTSTP	20
+constant SIGTTIN	21
+constant SIGTTOU	22
+constant SIGUNUSED	31
+constant SIGURG	23
+constant SIGUSR1	10
+constant SIGUSR2	12
+constant SIGVTALRM	26
+constant SIGWINCH	28
+constant SIGXCPU	24
+constant SIGXFSZ	25
+constant SIG_BLOCK	0
+constant SIG_SETMASK	2
+constant SIG_UNBLOCK	1
+constant SI_ASYNCIO	-4
+constant SI_ASYNCNL	-60
+constant SI_KERNEL	128
+constant SI_MESGQ	-3
+constant SI_QUEUE	-1
+constant SI_SIGIO	-5
+constant SI_TIMER	-2
+constant SI_TKILL	-6
+constant SI_USER	0
+constant SOCK_CLOEXEC	524288
+constant SOCK_DCCP	6
+constant SOCK_DGRAM	2
+constant SOCK_NONBLOCK	2048
+constant SOCK_PACKET	10
+constant SOCK_RAW	3
+constant SOCK_RDM	4
+constant SOCK_SEQPACKET	5
+constant SOCK_STREAM	1
+constant SOL_AAL	265
+constant SOL_ALG	279
+constant SOL_ATM	264
+constant SOL_BLUETOOTH	274
+constant SOL_CAIF	278
+constant SOL_DCCP	269
+constant SOL_DECNET	261
+constant SOL_ICMPV6	58
+constant SOL_IP	0
+constant SOL_IPV6	41
+constant SOL_IRDA	266
+constant SOL_IUCV	277
+constant SOL_KCM	281
+constant SOL_LLC	268
+constant SOL_NETBEUI	267
+constant SOL_NETLINK	270
+constant SOL_NFC	280
+constant SOL_PACKET	263
+constant SOL_PNPIPE	275
+constant SOL_PPPOL2TP	273
+constant SOL_RAW	255
+constant SOL_RDS	276
+constant SOL_RXRPC	272
+constant SOL_SOCKET	1
+constant SOL_TIPC	271
+constant SOL_TLS	282
+constant SOL_X25	262
+constant SOL_XDP	283
+constant SOMAXCONN	128
+constant SO_ACCEPTCONN	30
+constant SO_ATTACH_BPF	50
+constant SO_ATTACH_FILTER	26
+constant SO_ATTACH_REUSEPORT_CBPF	51
+constant SO_ATTACH_REUSEPORT_EBPF	52
+constant SO_BINDTODEVICE	25
+constant SO_BINDTOIFINDEX	62
+constant SO_BPF_EXTENSIONS	48
+constant SO_BROADCAST	6
+constant SO_BSDCOMPAT	14
+constant SO_BUSY_POLL	46
+constant SO_BUSY_POLL_BUDGET	70
+constant SO_CNX_ADVICE	53
+constant SO_COOKIE	57
+constant SO_DEBUG	1
+constant SO_DETACH_BPF	27
+constant SO_DETACH_FILTER	27
+constant SO_DETACH_REUSEPORT_BPF	68
+constant SO_DOMAIN	39
+constant SO_DONTROUTE	5
+constant SO_ERROR	4
+constant SO_GET_FILTER	26
+constant SO_INCOMING_CPU	49
+constant SO_INCOMING_NAPI_ID	56
+constant SO_KEEPALIVE	9
+constant SO_LINGER	13
+constant SO_LOCK_FILTER	44
+constant SO_MARK	36
+constant SO_MAX_PACING_RATE	47
+constant SO_MEMINFO	55
+constant SO_NOFCS	43
+constant SO_NO_CHECK	11
+constant SO_OOBINLINE	10
+constant SO_PASSCRED	16
+constant SO_PASSSEC	34
+constant SO_PEEK_OFF	42
+constant SO_PEERCRED	17
+constant SO_PEERGROUPS	59
+constant SO_PEERNAME	28
+constant SO_PEERSEC	31
+constant SO_PREFER_BUSY_POLL	69
+constant SO_PRIORITY	12
+constant SO_PROTOCOL	38
+constant SO_RCVBUF	8
+constant SO_RCVBUFFORCE	33
+constant SO_RCVLOWAT	18
+constant SO_RCVTIMEO	20
+constant SO_REUSEADDR	2
+constant SO_REUSEPORT	15
+constant SO_RXQ_OVFL	40
+constant SO_SECURITY_AUTHENTICATION	22
+constant SO_SECURITY_ENCRYPTION_NETWORK	24
+constant SO_SECURITY_ENCRYPTION_TRANSPORT	23
+constant SO_SELECT_ERR_QUEUE	45
+constant SO_SNDBUF	7
+constant SO_SNDBUFFORCE	32
+constant SO_SNDLOWAT	19
+constant SO_SNDTIMEO	21
+constant SO_TIMESTAMP	29
+constant SO_TIMESTAMPING	37
+constant SO_TIMESTAMPNS	35
+constant SO_TXTIME	61
+constant SO_TYPE	3
+constant SO_WIFI_STATUS	41
+constant SO_ZEROCOPY	60
+constant SPLICE_F_GIFT	8
+constant SPLICE_F_MORE	4
+constant SPLICE_F_MOVE	1
+constant SPLICE_F_NONBLOCK	2
+constant SS_AUTODISARM	2147483648
+constant SS_DISABLE	2
+constant SS_FLAG_BITS	2147483648
+constant SS_ONSTACK	1
+constant STATX_ALL	4095
+constant STATX_ATIME	32
+constant STATX_ATTR_APPEND	32
+constant STATX_ATTR_AUTOMOUNT	4096
+constant STATX_ATTR_COMPRESSED	4
+constant STATX_ATTR_DAX	2097152
+constant STATX_ATTR_ENCRYPTED	2048
+constant STATX_ATTR_IMMUTABLE	16
+constant STATX_ATTR_MOUNT_ROOT	8192
+constant STATX_ATTR_NODUMP	64
+constant STATX_ATTR_VERITY	1048576
+constant STATX_ATTR_WRITE_ATOMIC	4194304
+constant STATX_BASIC_STATS	2047
+constant STATX_BLOCKS	1024
+constant STATX_BTIME	2048
+constant STATX_CTIME	128
+constant STATX_DIOALIGN	8192
+constant STATX_GID	16
+constant STATX_INO	256
+constant STATX_MNT_ID	4096
+constant STATX_MNT_ID_UNIQUE	16384
+constant STATX_MODE	2
+constant STATX_MTIME	64
+constant STATX_NLINK	4
+constant STATX_SIZE	512
+constant STATX_SUBVOL	32768
+constant STATX_TYPE	1
+constant STATX_UID	8
+constant STATX_WRITE_ATOMIC	65536
+constant STDERR_FILENO	2
+constant STDIN_FILENO	0
+constant STDOUT_FILENO	1
+constant SYNC_FILE_RANGE_WAIT_AFTER	4
+constant SYNC_FILE_RANGE_WAIT_BEFORE	1
+constant SYNC_FILE_RANGE_WRITE	2
+constant SYS_SECCOMP	1
+constant SYS_USER_DISPATCH	2
+constant S_IEXEC	64
+constant S_IFBLK	24576
+constant S_IFCHR	8192
+constant S_IFDIR	16384
+constant S_IFIFO	4096
+constant S_IFLNK	40960
+constant S_IFMT	61440
+constant S_IFREG	32768
+constant S_IFSOCK	49152
+constant S_IREAD	256
+constant S_IRGRP	32
+constant S_IROTH	4
+constant S_IRUSR	256
+constant S_IRWXG	56
+constant S_IRWXO	7
+constant S_IRWXU	448
+constant S_ISGID	1024
+constant S_ISUID	2048
+constant S_ISVTX	512
+constant S_IWGRP	16
+constant S_IWOTH	2
+constant S_IWRITE	128
+constant S_IWUSR	128
+constant S_IXGRP	8
+constant S_IXOTH	1
+constant S_IXUSR	64
+constant TIMER_ABSTIME	1
+constant TIME_UTC	1
+constant TMP_MAX	10000
+constant TRAP_BRANCH	3
+constant TRAP_BRKPT	1
+constant TRAP_HWBKPT	4
+constant TRAP_TRACE	2
+constant TRAP_UNK	5
+constant UTIME_NOW	1073741823
+constant UTIME_OMIT	1073741822
+constant WNOHANG	1
+constant WUNTRACED	2
+constant W_OK	2
+constant X_OK	1

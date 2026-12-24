@@ -11,6 +11,8 @@ local function load(entry, names, path)
 	for name in names:gmatch("%S+") do
 		list[#list + 1] = name
 	end
+	-- Tests load at any time.
+	bind.core.is_in_use = false
 	local functions, new, constants = bind.load(entry, list, path)
 	if not functions then
 		error(new[1].message .. " " .. (new[1].places[1] and new[1].places[1].message or ""), 2)
@@ -124,6 +126,15 @@ T["memory: a part keeps the whole, and is the same bytes"] = function()
 	before = long:text(0, 1000)
 	long:copy(0, long, 1, 999)
 	eq(long:text(0, 999), before:sub(2))
+	-- The same with structs.
+	local times = new.timespec(400)
+	for index = 0, 399 do
+		times:set_tv_sec(index, index)
+	end
+	times:copy(1, times, 0, 399)
+	for index = 1, 399 do
+		eq(times:get_tv_sec(index), index - 1)
+	end
 end
 
 T["memory: a String can only be read"] = function()
@@ -141,6 +152,7 @@ end
 T["structs check numbers and texts"] = function()
 	local time = new.timespec(1)
 	refused("a whole number", time.set_tv_nsec, time, 0, 2 ^ 54)
+	refused("a whole number", time.set_tv_nsec, time, 0, 0.5)
 	local address = new.sockaddr_un(1)
 	eq(address:get_sun_family(0), K.AF_UNIX)
 	address:set_sun_path(0, ("x"):rep(107))
@@ -162,7 +174,7 @@ T["files: only new ones are written"] = function()
 	refused("only the flags", c.open, "/proc/self/mem", K.O_WRONLY)
 	refused("only the flags", c.open, "/proc/self/mem", K.O_RDWR)
 	refused("only the flags", c.open, "/tmp", 2 ^ 26)
-	refused("flags expected that belong to it", c.open_O_CREAT, path, K.O_CREAT + K.O_WRONLY, 384)
+	refused("flags that belong to it expected", c.open_O_CREAT, path, K.O_CREAT + K.O_WRONLY, 384)
 	refused("only the flags", c.open_O_CREAT, path, create + K.O_TRUNC, 384)
 	refused("only the flags", c.open_O_CREAT, path, create, 3583)
 	refused("only the flags", c.mkdir, path, 2559)
@@ -244,6 +256,9 @@ T["descriptors go through a socket"] = function()
 		local read_end, write_end = c.pipe2(K.O_CLOEXEC)
 		local memory = assert(c.memfd_create("test", 0))
 		local message, pieces, control = new.msghdr(1), new.iovec(2), new.cmsghdr(3)
+		refused("msg_iov has to be set", c.sendmsg, left, message, 0)
+		message:set_msg_iov(0, pieces)
+		refused("iov_base has to be set", c.sendmsg, left, message, 0)
 		pieces:set_iov_base(0, view("he"):bytes())
 		pieces:set_iov_base(1, view("llo"))
 		message:set_msg_iov(0, pieces)
@@ -369,7 +384,7 @@ T["harfbuzz: limits of numbers"] = function()
 	refused("a whole number", h.hb_font_get_nominal_glyph, font, 2 ^ 32)
 	refused("a whole number", h.hb_font_get_nominal_glyph, font, -1)
 	refused("a hb_font_t expected", h.hb_font_set_scale, h.hb_buffer_create(), 1, 1)
-	eq((h.hb_font_get_nominal_glyph(font, 2 ^ 32 - 1)), false)
+	eq((h.hb_font_get_nominal_glyph(font, 2 ^ 32 - 1)), nil)
 end
 
 T["harfbuzz: texts of a font"] = function()
@@ -401,6 +416,7 @@ T["what C keeps can't be changed, and stays"] = function()
 	local blob = h.hb_blob_create_HB_MEMORY_MODE_READONLY(bytes)
 	refused("as C uses it", bytes.set, bytes, 0, 1)
 	refused("as C uses it", bytes.put, bytes, 0, "x")
+	refused("Keep a copy", h.hb_blob_create_HB_MEMORY_MODE_READONLY, h.hb_blob_get_data(blob))
 	refused("can only be read", c.read, assert(c.open("/dev/zero", 0)), bytes)
 	eq(bytes:get(0), 97)
 	local seen = h.hb_blob_get_data(blob)
@@ -486,6 +502,8 @@ T["callbacks: an image that is kept outlives its font"] = function()
 		eq(data:text(0, data:size()), png)
 		local image = h.hb_face_reference_table(keeper, tag("test"))
 		eq(h.hb_blob_get_data(image):text(0, #png), png)
+		-- The image needs all that the call had, so also the function above, which mentions the keeper.
+		h.hb_face_destroy(keeper)
 	end)
 end
 
@@ -527,16 +545,276 @@ T["callbacks: too deep"] = function()
 	clean()
 end
 
+-- What is kept between starts ------------------------------------------------------------------------------------------
+
+-- tests/bind/all makes them again and compares them.
+T["what is kept was made from what is there now"] = function()
+	local kept = support.library("bind.kept")
+	for name, own in pairs(libraries) do
+		for _, architecture in ipairs({ "x86_64", "aarch64" }) do
+			local text = support.read((own.kept:gsub("ARCH", architecture)))
+			local build = next(own.builds[architecture] or {})
+			if not build then
+				local file = bind.core.open(support.root .. "/native/linux-" .. architecture .. "/lib" .. name .. ".so", name)
+				build = file.digest
+				file.close()
+			end
+			if kept.header(text, "file") ~= build or not kept.is_current(text, own, architecture, bind.core.digest) then
+				error("run bin/luajit tools/claims/keep.lua, as a header, a claim, a library or lua/bind changed: " .. name .. ", "
+					.. architecture)
+			end
+		end
+	end
+end
+
+T["what is kept says the same for any choice of names"] = function()
+	local kept = support.library("bind.kept")
+	local text = support.read((libraries.harfbuzz.kept:gsub("ARCH", support.architecture)))
+	local library = bind.library(libraries.harfbuzz)
+	local names = {}
+	for name in text:gmatch("\ncall ([%w_.]+)") do
+		names[#names + 1] = name
+	end
+	eq(#names > 80, true)
+	local function same(a, b, where)
+		if type(a) ~= "table" or type(b) ~= "table" then
+			if a ~= b then
+				error(where .. ": " .. tostring(a) .. " and " .. tostring(b))
+			end
+			return
+		end
+		for key, value in pairs(a) do
+			same(value, b[key], where .. "." .. tostring(key))
+		end
+		for key in pairs(b) do
+			if a[key] == nil then
+				error(where .. "." .. tostring(key) .. " is only in the second")
+			end
+		end
+	end
+	local state = 7
+	for _ = 1, 12 do
+		local some = {}
+		for index = 1, #names do
+			state = state * 48271 % (2 ^ 31 - 1)
+			if state % 1000 < 80 then
+				some[#some + 1] = names[index]
+			end
+		end
+		local now = support.library("bind.wrappers").describe(library:derive(some).library)
+		local before = kept.select(text, some).description
+		table.sort(now.declarations)
+		table.sort(before.declarations)
+		same(now, before, "library")
+	end
+	eq(kept.select(text, { "hb_shape", "hb_nothing" }), nil)
+end
+
+T["another version of a library isn't kept under the old one's name"] = function()
+	local make = support.compile(support.read(support.root .. "/tools/claims/keep.lua"), "=keep.lua")()
+	local other = {}
+	for key, value in pairs(libraries.harfbuzz) do
+		other[key] = value
+	end
+	other.version = "harfbuzz 15.3.0"
+	refused("doesn't say that it is harfbuzz 15.3.0", make, support.root .. "/", { require = support.library }, bind.core,
+		other, support.architecture, support.HARFBUZZ, support.read)
+end
+
+T["what is kept isn't used after a change"] = function()
+	local kept = support.library("bind.kept")
+	local own = libraries.libc
+	local text = support.read((own.kept:gsub("ARCH", support.architecture)))
+	local is_current = kept.is_current
+	eq(is_current(text, own, support.architecture, bind.core.digest), true)
+	local function with(changed, value)
+		return function(path)
+			return path:sub(-#changed) == changed and value or bind.core.digest(path)
+		end
+	end
+	eq(is_current(text, own, support.architecture, with("/fcntl.h", "0123456789abcdef")), false)
+	eq(is_current(text, own, support.architecture, with("/looked-up.claims", "0123456789abcdef")), false)
+	eq(is_current(text, own, support.architecture, with("/derive.lua", "0123456789abcdef")), false)
+	eq(is_current(text, own, support.architecture, with("/fcntl.h", "")), false)
+	-- One that would be found first.
+	eq(text:find("\ninput - data/c/libc/" .. support.architecture .. "/fcntl.h\n", 1, true) ~= nil, true)
+	eq(is_current(text, own, support.architecture, with(support.architecture .. "/fcntl.h", "0123456789abcdef")), false)
+	eq(is_current(text, own, "riscv64", bind.core.digest), false)
+	local other = {}
+	for key, value in pairs(own) do
+		other[key] = value
+	end
+	other.claims = { own.claims[1] }
+	eq(is_current(text, other, support.architecture, bind.core.digest), false)
+end
+
+-- Versions, order, and the start -----------------------------------------------------------------------------------------
+
+T["claims for another version are missing, and named"] = function()
+	local library = bind.library(libraries.harfbuzz)
+	local derived = library:derive({ "hb_font_set_scale", "hb_paint_funcs_create" }, "harfbuzz 15.3.0")
+	-- What is documented still holds.
+	eq(derived.library.calls.hb_paint_funcs_create ~= nil, true)
+	eq(derived.library.calls.hb_font_set_scale, nil)
+	local problems = library:problems(derived, "a.lua", {})
+	eq(#problems, 1)
+	local note, count = nil, 0
+	for _, place in ipairs(problems[1].places) do
+		note = note or place.text and place.text:match("^this is .*")
+		count = count + (place.file:find("looked%-up") and 1 or 0)
+	end
+	eq(note, "this is harfbuzz 15.3.0, and these " .. count .. " claims were only seen in the code of harfbuzz 15.2.0")
+	eq(#library:derive({ "hb_font_set_scale" }, "").missing > 0, true)
+	eq(#library:derive({ "hb_font_set_scale" }, "harfbuzz 15.2.0").missing, 0)
+end
+
+T["the version is that of the library that is there"] = function()
+	eq(libraries.libc.builds[support.architecture][bind.core.libc_build()], "musl 1.2.6")
+	-- An entry for another version, for which nothing is kept.
+	local other = {}
+	for key, value in pairs(libraries.harfbuzz) do
+		other[key] = value
+	end
+	other.version = "harfbuzz 15.3.0"
+	bind.core.is_in_use = false
+	eq(bind.load(other, { "hb_font_set_scale" }, support.HARFBUZZ) ~= nil, true)
+end
+
+T["what doesn't return can't be called"] = function()
+	bind.core.is_in_use = false
+	local functions, problems = bind.load(libraries.libc, { "abort" })
+	eq(functions, nil)
+	eq(problems[1].message, "`abort` can't be used: the header says that it doesn't return once")
+end
+
+T["an order that nobody has looked at is a missing fact"] = function()
+	local library = bind.library(libraries.libc)
+	local list = {}
+	for _, claim in ipairs(library.claims) do
+		if claim.name ~= "takes_any_order" and claim.name ~= "needs_no_start" then
+			list[#list + 1] = claim
+		end
+	end
+	local derived = support.library("bind.derive")({ header = library.header, claims = list, version = "musl 1.2.6",
+		names = { "readdir" } })
+	eq(#derived.missing, 2)
+	eq(derived.missing[1].question, "nothing says whether the library has to be started first")
+	eq(derived.missing[2].question, "nothing says whether `dir` can be used in any state")
+end
+
+T["claims: each says one thing, and is heard"] = function()
+	-- What is missing for `f` if a claim is taken away, or added, or nil.
+	local GOOD = { "needs_no_start()", "takes_any(row_t.a)", "is_length_of(row_t.size, row_t.p)", "may_be_null(row_t.p)", "f: keeps_nothing(a)", "f: is_length_of(n, a)", "f: takes_any(a)",
+		"f: keeps_nothing(r)", "f: is_one(r)", "f: is_one_of(k, 0)", "f: is_flags(k, 1, 2)", "f: never_fails()", "f: keeps_nothing(r.p)", "f: takes_any(r.p)" }
+	local function missing(without, with)
+		local list = {}
+		for _, claim in ipairs(GOOD) do
+			list[#list + 1] = claim ~= without and claim or nil
+		end
+		list[#list + 1] = with
+		local lines = {}
+		for _, is_inside in ipairs({ false, true }) do
+			if is_inside then
+				lines[#lines + 1] = "--: function c.f(a, n, r, k)"
+			end
+			for _, claim in ipairs(list) do
+				local text = claim:match("^f: (.*)")
+				if is_inside == (text ~= nil) then
+					lines[#lines + 1] = "--: " .. (text or claim) .. "\n--:   documented(\"x 1\", \"x\")"
+				end
+			end
+		end
+		lines[#lines + 1] = "--: end\n"
+		local files = { ["x.h"] = [=[
+typedef struct { int a; const unsigned char *p; unsigned long size; } row_t;
+int f(const unsigned char *a, unsigned n, const row_t *r, int k);
+]=], ["x.claims"] = table.concat(lines, "\n") }
+		local library = assert(support.library("bind.library")({ name = "x", version = "x 1", headers = { "x.h" }, directories = { "" },
+			defines = {}, claims = { "x.claims" }, root = "", kept = "", builds = {} }, function(path)
+				return files[path]
+			end, "x86_64"))
+		local questions = {}
+		for _, one in ipairs(library:derive({ "f" }).missing) do
+			questions[#questions + 1] = one.question
+		end
+		return table.concat(questions, "; ")
+	end
+	eq(missing(nil, nil), "")
+	local function expect(text, without, with)
+		local got = missing(without, with)
+		if not got:find(text, 1, true) then
+			error("without " .. tostring(without) .. " and with " .. tostring(with) .. ": expected " .. text .. ", got " .. got, 2)
+		end
+	end
+	-- Not one can be left out, but the one that allows NULL.
+	for _, claim in ipairs(GOOD) do
+		eq(missing(claim, nil) ~= "", claim ~= "may_be_null(row_t.p)" and claim ~= "f: is_flags(k, 1, 2)")
+	end
+	expect("nothing says whether any content of `a` is safe", "f: takes_any(a)")
+	expect("nothing says what `k` is apart from its flags", "f: is_one_of(k, 0)")
+	expect("is_static(a) is about something that goes in", nil, "f: is_static(a)")
+	expect("nothing says whether C keeps or ends `a`", "f: keeps_nothing(a)", "f: is_static(a)")
+	expect("nothing keeps `a`, but a reference is taken", nil, "f: takes_reference(a)")
+	expect("no rule uses the claim", nil, "f: is_same(result, a)")
+	expect("the claims contradict each other about `a`", nil, "f: is_kept_by(a, r)")
+	expect("the claims contradict each other about `a`", "f: keeps_nothing(r)", "f: releases(a)")
+	expect("nobody knows what it means", nil, "f: keep_nothing(a)")
+	expect("there's no parameter b", nil, "f: keeps_nothing(b)")
+	expect("it takes 1 arguments", nil, "f: keeps_nothing(a, n)")
+	expect("the claims allow different numbers for `k`", nil, "f: takes_any(k)")
+end
+
+T["headers that no compiler would like"] = function()
+	local function question(header, name)
+		local library, trouble = support.library("bind.library")({ name = "x", version = "x 1", headers = { "x.h" }, directories = { "" },
+			defines = {}, claims = {}, root = "", kept = "", builds = {} }, function(path)
+				return path == "x.h" and header or nil
+			end, "x86_64")
+		return library and library:derive({ name }).missing[1].question or trouble.message
+	end
+	eq(question("typedef struct x { int a; struct x b[2]; } x_t;\n", "x_t"), "it can't be given to Lua: the size of b isn't known")
+	local lines = { "#define A0 1 1" }
+	for index = 1, 30 do
+		lines[#lines + 1] = ("#define A%d A%d A%d"):format(index, index - 1, index - 1)
+	end
+	eq(question(table.concat(lines, "\n") .. "\nint x[A30];\n", "x"), "its macros stand for too much")
+end
+
+T["claims: all of the shipped ones are about something that is there"] = function()
+	for name, count in pairs({ libc = 4, harfbuzz = 0 }) do
+		local strange = bind.library(libraries[name]):derive({}).strange
+		-- Syzkaller knows two structs of the kernel that no header of this library has.
+		eq(#strange, count)
+		for _, claim in ipairs(strange) do
+			eq(claim.file:match("[^/]*$"), "syzkaller.claims")
+		end
+	end
+end
+
+T["nothing is read any more once C was called"] = function()
+	load(libraries.libc, "getpid").getpid()
+	bind.core.is_in_use = true
+	eq(bind.load(libraries.libc, { "getpid", "fcntl.F_GETFL", "O_CREAT" }) ~= nil, true)
+	local TOO_LATE = "libraries have to be loaded before the first call of C, which may change files that are trusted"
+	local functions, problems = bind.load(libraries.libc, { "mprotect" })
+	eq(functions, nil)
+	eq(problems[1].message, TOO_LATE)
+	functions, problems = bind.load(libraries.harfbuzz, { "hb_set_create" }, support.root .. "/native/other.so")
+	eq(functions, nil)
+	eq(problems[1].message, TOO_LATE)
+end
+
 -- Facts and files that are missing ---------------------------------------------------------------------------------------
 
 T["a missing fact is an error with places"] = function()
+	bind.core.is_in_use = false
 	local functions, problems = bind.load(libraries.libc, { "getpid", "mprotect", "nothing", "vfork", "S_ISDIR" }, nil,
 		{ file = "a.lua", places = { mprotect = { from = 7, to = 14 } } })
 	eq(functions, nil)
 	eq(#problems, 4)
 	eq(problems[1].file, "a.lua")
 	eq(problems[1].from, 7)
-	eq(problems[1].message:match("^`mprotect` can't be used: nothing says whether there are addresses in what `addr` points to, and %d more facts are missing") ~= nil, true)
+	eq(problems[1].message:match("^`mprotect` can't be used: `addr` can.t be given to Lua: nothing says whether there are addresses in what it points to, and 3 more facts are missing") ~= nil, true)
 	eq(problems[1].places[1].file:match("[^/]*$"), "mman.h")
 	eq(problems[2].message, "`nothing` can't be used: the header doesn't have it")
 	eq(problems[3].message:match("doesn't return once") ~= nil, true)
@@ -545,6 +823,7 @@ end
 
 T["another file than the library is refused"] = function()
 	local function try(path)
+		bind.core.is_in_use = false
 		local functions, problems = bind.load(libraries.harfbuzz, { "hb_set_create" }, path)
 		eq(functions, nil)
 		return problems[1].message
@@ -553,7 +832,7 @@ T["another file than the library is refused"] = function()
 	eq(try(support.root .. "/native/linux-" .. other .. "/libharfbuzz.so"), "it is built for " .. other .. ", and this is "
 		.. support.architecture)
 	eq(try(support.root .. "/native/linux-" .. support.architecture .. "/libz.so"),
-		"it doesn't have hb_set_get_empty, which the header declares")
+		"it doesn't have hb_version_string, which the header declares")
 	eq(try(support.root .. "/lua/linux.lua"), "it's no library for a machine with 64 bits")
 	eq(try(support.root .. "/nothing"), "the library isn't there")
 end

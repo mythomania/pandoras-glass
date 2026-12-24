@@ -5,8 +5,9 @@
 --    * @features: (array length=num_features) (nullable): what is wanted
 --    * Return value: (transfer full): something that the caller has to end
 --
--- comments.read(comment, params) -> the function that it's about, and claims as text. comment: the text between "/**" and
---   "*/". params: the names of its parameters, or nil if the comment is only asked for the function's name
+-- comments.name(comment) -> the function that it's about, or nil. comment: the text between "/**" and "*/"
+-- comments.read(comment, params, lists) -> claims as text. params: the names of its parameters. lists: which of them, or
+--   "result", have the type `char **`
 --
 -- Only what a word in brackets means is read, never the prose. A parameter without a note stays unknown.
 -- https://gi.readthedocs.io/en/latest/annotations/giannotations.html
@@ -37,8 +38,8 @@ function comments.name(comment)
 	return (comment:match("^[%s*]*([%a_][%w_]*):"))
 end
 
-function comments.read(comment, params)
-	--: is(comment, String); is(params, List(String))
+function comments.read(comment, params, lists)
+	--: is(comment, String); is(params, List(String)); is(lists, Map(String, Boolean))
 	local list = {}
 	--: is(list, List(String))
 	local known = {}
@@ -72,6 +73,8 @@ function comments.read(comment, params)
 			list[#list + 1] = (is_place(length) and "is_length_at(" or "is_length_of(") .. length .. ", " .. name .. ")"
 		elseif size then
 			list[#list + 1] = "has_length(" .. name .. ", " .. size .. ")"
+		elseif array == "zero-terminated=1" and lists[name] then
+			list[#list + 1] = "is_list_of_strings(" .. name .. ")"
 		elseif (out or both) and not array then
 			list[#list + 1] = "is_one(" .. name .. ")"
 		end
@@ -94,6 +97,9 @@ function comments.read(comment, params)
 	local length = (result["array"] or ""):match("length=([%w_]+)")
 	if length and known[length] then
 		list[#list + 1] = "is_length_at(" .. length .. ", result)"
+	end
+	if result["array"] == "zero-terminated=1" and lists["result"] then
+		list[#list + 1] = "is_list_of_strings(result)"
 	end
 	if result["nullable"] then
 		list[#list + 1] = "is_failure(NULL)"

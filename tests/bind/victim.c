@@ -10,12 +10,12 @@ long write(int, const void *, unsigned long);
 
 enum { BOX = 0x1b0c5, GROUP = 0x96009, HOOKS = 0x400c5, DEAD = 0xdead };
 
-struct v_box { unsigned mark, references; const unsigned char *bytes; unsigned length, sum; v_bool_t owns, may_change; v_box_t *inner; };
-struct v_group { unsigned mark, count, busy; v_box_t *boxes[8]; v_item_t item; unsigned grown; };
+struct v_box { unsigned mark, references; const unsigned char *bytes; unsigned length, sum; v_bool_t owns; v_box_t *inner; };
+struct v_group { unsigned mark, count, busy; v_box_t *boxes[8]; v_item_t item; };
 struct v_hooks { unsigned mark, busy; v_visit_t visit; v_note_t note; };
 
 static unsigned alive;
-static v_box_t empty = { BOX, 1, (const unsigned char *) "", 0, 0, 0, 0, 0 };
+static v_box_t empty = { BOX, 1, (const unsigned char *) "", 0, 0, 0, 0 };
 
 static void fail(const char *why)
 {
@@ -37,7 +37,7 @@ static unsigned sum(const unsigned char *bytes, unsigned length)
 static void check_box(v_box_t *box)
 {
 	if (!box || box->mark != BOX) fail("no box, or one that was freed");
-	if (!box->may_change && sum(box->bytes, box->length) != box->sum) fail("the memory of a box changed");
+	if (sum(box->bytes, box->length) != box->sum) fail("the memory of a box changed");
 }
 
 static void check_group(v_group_t *group)
@@ -56,19 +56,12 @@ static v_box_t *new_box(const unsigned char *bytes, unsigned length)
 {
 	if (!length) return &empty;
 	v_box_t *box = malloc(sizeof *box);
-	*box = (v_box_t) { BOX, 1, bytes, length, sum(bytes, length), 0, 0, 0 };
+	*box = (v_box_t) { BOX, 1, bytes, length, sum(bytes, length), 0, 0 };
 	alive++;
 	return box;
 }
 
 v_box_t *v_box_create(const unsigned char *bytes, unsigned length) { return new_box(bytes, length); }
-
-v_box_t *v_box_shared(unsigned char *bytes, unsigned length)
-{
-	v_box_t *box = new_box(bytes, length);
-	if (length) box->may_change = 1;
-	return box;
-}
 
 v_box_t *v_box_copy(const unsigned char *bytes, unsigned length)
 {
@@ -85,8 +78,6 @@ void v_box_destroy(v_box_t *box)
 	check_box(box);
 	if (box == &empty) return;
 	if (--box->references) return;
-	if (box->may_change)
-		for (unsigned i = 0; i < box->length; i++) ((unsigned char *) box->bytes)[i]++;
 	if (box->owns) free((void *) box->bytes);
 	if (box->inner) v_box_destroy(box->inner);
 	box->mark = DEAD;
@@ -156,7 +147,7 @@ static v_box_t *own_box(unsigned char first)
 v_group_t *v_group_create(void)
 {
 	v_group_t *group = malloc(sizeof *group);
-	*group = (v_group_t) { GROUP, 0, 0, { 0 }, { 42, 0.5f, 7 }, 0 };
+	*group = (v_group_t) { GROUP, 0, 0, { 0 }, { 42, 0.5f, 7 } };
 	alive++;
 	return group;
 }
@@ -190,7 +181,6 @@ v_bool_t v_group_grow(v_group_t *group)
 	if (group->busy) fail("a group was changed while it is used");
 	if (group->count == 8) return 0;
 	group->boxes[group->count++] = own_box(group->count);
-	group->grown++;
 	return 1;
 }
 
@@ -225,23 +215,6 @@ unsigned v_group_count(v_group_t *group)
 	check_group(group);
 	return group->count;
 }
-
-int v_group_visit(v_group_t *group, v_visit_t visit, void *data)
-{
-	int total = 0;
-	check_group(group);
-	group->busy++;
-	for (unsigned i = 0; i < group->count; i++) {
-		int answer = visit(group->boxes[i], i, data);
-		check_group(group);
-		if (answer < 0) break;
-		total += answer & 15;
-	}
-	group->busy--;
-	return total;
-}
-
-int v_call(v_visit_t visit, void *data) { return visit(0, 0, data); }
 
 int v_group_finish(v_group_t *group)
 {
@@ -298,7 +271,6 @@ int v_hooks_run(v_hooks_t *hooks, v_group_t *group, unsigned rounds)
 		if (hooks->visit) {
 			/* One that points into the group's memory. */
 			v_box_t *own = i % 2 && group->count ? new_box(group->boxes[0]->bytes, group->boxes[0]->length) : own_box(i);
-			if (i % 2 && group->count && own != &empty) own->may_change = group->boxes[0]->may_change;
 			total += hooks->visit(own, i, 0) & 15;
 			v_box_destroy(own);
 		}
@@ -320,6 +292,18 @@ long v_items_sum(const v_item_t *items, unsigned count)
 void v_items_fill(v_item_t *items, unsigned count)
 {
 	for (unsigned i = 0; i < count; i++) items[i] = (v_item_t) { (int) i, i / 2.0f, 9 };
+}
+
+void v_label_fill(v_label_t *label)
+{
+	for (unsigned i = 0; i < 4; i++) label->text[i] = "abcd"[i];
+}
+
+unsigned v_label_size(const v_label_t *label)
+{
+	unsigned size = 0;
+	while (label->text[size]) size++;
+	return size;
 }
 
 void v_add(float *to, const float *from, unsigned count)
@@ -355,22 +339,8 @@ int v_flags(unsigned flags, int mode, float share)
 
 void v_lie(unsigned char *out, unsigned *length) { ++*length; }
 
-int v_box_at(v_box_t *box, unsigned index, unsigned *length)
-{
-	check_box(box);
-	*length = box->length;
-	return index < box->length ? box->bytes[index] : -5;
-}
+const char *v_version(void) { return "victim-1"; }
 
-unsigned long v_sum(const unsigned char *bytes, unsigned length) { return length ? sum(bytes, length) : -6ul; }
-unsigned v_is_error(unsigned long result) { return result > -100ul; }
-int v_reason(unsigned long result) { return result > -100ul ? -result : 0; }
-
-unsigned v_group_grown(v_group_t *group)
-{
-	check_group(group);
-	if (!group->grown) fail("a group was used before it was ready");
-	return group->grown;
-}
+void v_stop(void) { fail("somebody stopped it"); __builtin_unreachable(); }
 
 unsigned v_alive(void) { return alive; }

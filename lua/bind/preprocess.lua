@@ -32,6 +32,8 @@ local tokens = require("bind.tokens")
 local QUESTIONS = { __has_attribute = true, __has_builtin = true, __has_feature = true, __has_extension = true,
 	__has_cpp_attribute = true, __has_c_attribute = true, __has_declspec_attribute = true, __has_warning = true }
 local DEEPEST = 200
+-- How many tokens macros may stand for. A few lines can stand for more than there is memory for. HarfBuzz's need 16,000.
+local MOST = 1000000
 
 local Preprocessor = {}
 Preprocessor.__index = Preprocessor
@@ -203,6 +205,11 @@ function Preprocessor:substitute(macro, given, call)
 	local result, expanded = {}, {}
 	--: is(result, List(Token)); is(expanded, Map(Number, List(Token)))
 	local body = macro.body
+	self.spent = self.spent + #body
+	if self.spent > MOST then
+		self:fail(call, "its macros stand for too much")
+		return result
+	end
 	local index = 1
 	while true do
 		local token = body[index]
@@ -632,7 +639,7 @@ end
 return function(options)
 	--: is(options, Options)
 	local self = setmetatable({ options = options, files = {}, open_files = {}, frames = {}, conditions = {}, depths = {},
-		macros = {}, once = {}, pack = 0, pack_stack = {}, is_isolated = false, is_left_empty = -1 }, Preprocessor)
+		macros = {}, once = {}, pack = 0, pack_stack = {}, is_isolated = false, is_left_empty = -1, spent = 0 }, Preprocessor)
 	local names = {}
 	for name in pairs(options.defines) do
 		names[#names + 1] = name
@@ -663,6 +670,8 @@ return function(options)
 		return nil, self.trouble
 	end
 	return { tokens = result, macros = self.macros, files = self.files, packs = packs, expand = function(name)
-		return self:expand_alone({ { kind = "name", text = name, file = 1, at = 1, starts_line = false, after_space = false } })
+		local list = self:expand_alone({ { kind = "name", text = name, file = 1, at = 1, starts_line = false, after_space = false } })
+		-- Only a part of it, if it stood for too much.
+		return self.trouble and {} or list
 	end }, nil
 end

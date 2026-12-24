@@ -2,8 +2,9 @@
 --
 --   luajit tests/bind/run.lua <test> [argument ...]
 --
--- attack, cases, layouts, mistakes, or types: the files here. Each is handed `outside`, below. With an ordinary LuaJIT that isn't
--- built for musl, such as one with AddressSanitizer, attack works too.
+-- attack, cases, fewer, guarded, layouts, mistakes, random, types, or words: the files here. Each is handed `outside`, below.
+-- With an ordinary LuaJIT that isn't built for musl, such as one with AddressSanitizer, attack, cases and random work
+-- too.
 local root = arg[0]:match("^(.*)tests/bind/[^/]*$") .. "."
 local ffi = require("ffi")
 local sandbox = dofile(root .. "/lua/sandbox.lua")
@@ -49,10 +50,36 @@ function outside.write(path, text)
 	file:close()
 end
 
+outside.remove = os.remove
+-- Uses up a descriptor. A library is opened by the name that its descriptor has in /proc, and glibc takes the same name for
+-- the same library.
+local held = {}
+function outside.take_descriptor()
+	held[#held + 1] = io.open("/dev/null")
+end
+function outside.flush()
+	io.stdout:flush()
+end
+
 -- What bind.lua and core.lua take.
 function outside.for_bind()
 	return { ffi = ffi, uncompiled = jit.off, architecture = architecture, read = read, compile = loadstring,
-		provided = { ["libc.musl-" .. architecture .. ".so.1"] = true } }
+		require = library.require, provided = { ["libc.musl-" .. architecture .. ".so.1"] = true } }
+end
+
+-- The C library's entry. With an ordinary LuaJIT it is another one, which has what the tests call in the same way.
+function outside.libc_entry(core)
+	local entry = library.require("bind.libraries")(root .. "/").libc
+	entry.builds[architecture][core.libc_build()] = entry.version
+	return entry
+end
+
+outside.modules = sandbox.modules
+-- What tests/support.lua takes, for tests/bind_test.lua.
+function outside.for_tests(own_ffi, own_library)
+	return { root = root, ffi = own_ffi, jit_off = jit.off, clock = os.clock, collectgarbage = collectgarbage,
+		native = function(name) return ffi.load(root .. "/native/linux-" .. architecture .. "/" .. name) end,
+		library = own_library.require, compile = loadstring, architecture = architecture, read = read }
 end
 
 outside.show = function(problems)
@@ -61,11 +88,12 @@ end
 
 -- The library of the tests, and all that its header declares.
 outside.victim = { name = "victim", version = "victim 1", headers = { "victim.h" }, directories = { root .. "/tests/bind/" },
-	defines = {}, claims = { root .. "/tests/bind/victim.claims" } }
+	defines = {}, claims = { root .. "/tests/bind/victim.claims" }, root = root .. "/", kept = "", builds = {} }
 function outside.victim_names()
-	local names = { "v_item_t", "v_slice_t" }
+	local names = { "v_item_t", "v_slice_t", "v_label_t" }
 	for name in read(root .. "/tests/bind/victim.h"):gmatch("(v_[%w_]+)%(") do
-		names[#names + 1] = name
+		-- It can't be called.
+		names[#names + 1] = name ~= "v_stop" and name or nil
 	end
 	return names
 end

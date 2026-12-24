@@ -5,6 +5,7 @@ typedef struct v_hooks v_hooks_t;
 typedef _Bool v_bool_t;
 
 typedef struct { int weight; float share; unsigned char kind; } v_item_t;
+typedef struct { char text[4]; } v_label_t;
 /* As `struct iovec`. */
 typedef struct { unsigned char *bytes; unsigned long size; } v_slice_t;
 
@@ -14,7 +15,6 @@ typedef void (*v_note_t)(const char *text, const v_item_t *items, unsigned count
 /* Boxes hold references to memory that isn't theirs. They count who has them. */
 v_box_t *v_box_create(const unsigned char *bytes, unsigned length);
 v_box_t *v_box_copy(const unsigned char *bytes, unsigned length);
-v_box_t *v_box_shared(unsigned char *bytes, unsigned length);
 void v_box_destroy(v_box_t *box);
 v_box_t *v_box_empty(void);
 unsigned v_box_sum(v_box_t *box);
@@ -32,16 +32,12 @@ v_bool_t v_group_add(v_group_t *group, v_box_t *box);
 v_box_t *v_group_get(v_group_t *group, unsigned index);
 v_box_t *v_group_peek(v_group_t *group, unsigned index);
 unsigned v_group_count(v_group_t *group);
-int v_group_visit(v_group_t *group, v_visit_t visit, void *data);
 int v_group_finish(v_group_t *group);
 /* Adds a box that the group makes itself. */
 v_bool_t v_group_grow(v_group_t *group);
 /* These two are NULL while the group is empty. */
 const v_item_t *v_group_item(v_group_t *group);
 const char *v_group_label(v_group_t *group);
-
-/* Takes nothing but a callback. */
-int v_call(v_visit_t visit, void *data);
 
 /* Hooks keep callbacks. */
 v_hooks_t *v_hooks_create(void);
@@ -58,17 +54,17 @@ long v_gather(const v_slice_t *slices, unsigned count);
 long v_scatter(const v_slice_t *slices, unsigned count, int value);
 int v_flags(unsigned flags, int mode, float share);
 
+/* Fills the text without an end; and how long it is, up to the end. */
+void v_label_fill(v_label_t *label);
+unsigned v_label_size(const v_label_t *label);
+
 /* Says it wrote more than there was room for. */
 void v_lie(unsigned char *out, unsigned *length);
 
-/* Failures in other forms. The value at `index`, or a negative reason; `length` is right in both cases. */
-int v_box_at(v_box_t *box, unsigned index, unsigned *length);
-/* The sum, or a number that v_is_error knows, and v_reason explains. */
-unsigned long v_sum(const unsigned char *bytes, unsigned length);
-unsigned v_is_error(unsigned long result);
-int v_reason(unsigned long result);
-/* May only be called after v_group_grow worked. */
-unsigned v_group_grown(v_group_t *group);
+const char *v_version(void);
+
+/* Never returns. */
+__attribute__((noreturn)) void v_stop(void);
 
 /* For the tests: how many objects there are. */
 unsigned v_alive(void);

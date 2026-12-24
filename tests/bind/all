@@ -6,10 +6,10 @@
 #
 # Needs clang and lld, or what CLANG and LLD name. Also, if they are there:
 #   QEMU: an emulator for aarch64, such as qemu-aarch64
-#   ASAN_LUAJIT: a LuaJIT with AddressSanitizer, for this system's C library, built with
+#   gcc and ASAN_LUAJIT: a LuaJIT with AddressSanitizer, for this system's C library, built with
 #     make CC=gcc CCOPT=-O1 TARGET_LDFLAGS=-fsanitize=address HOST_LDFLAGS=-fsanitize=address \
 #       XCFLAGS="-DLUAJIT_USE_SYSMALLOC -DLUA_USE_ASSERT -fsanitize=address -fno-omit-frame-pointer"
-# SEED and COUNT choose the random sequences, and how many; JOBS, how many run at once.
+# SEED and COUNT choose the random sequences and libraries, and how many; JOBS, how many run at once.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -18,7 +18,8 @@ export ASAN_OPTIONS=detect_leaks=0
 seed=${SEED:-1}
 count=${COUNT:-60}
 work=$(mktemp -d)
-export work
+harfbuzz=$root/native/linux-$(uname -m)/libharfbuzz.so
+export work harfbuzz
 trap 'rm -rf "$work"' EXIT
 
 "$here/victim.sh" "$work/victim.so"
@@ -36,6 +37,21 @@ case $1 in
 			$run attack "$work/victim.so" "$seed" 20000 && $run attack "$work/reuse.so" "$seed" 20000 &&
 				$run attack "$work/reuse.so" "$seed" 200 gc || exit 1
 		done ;;
+	kept) "$root/bin/luajit" "$root/tools/claims/keep.lua" compare ;;
+	words) $run words ;;
+	fewer) $run fewer "$2" ;;
+	random) JOBS=1 "$root/tests/bind/random" "$2" "$3" ;;
+	guarded)
+		[ "$2" != false ] || set -- "$1" "$2" 4000
+		what=$2
+		shift 2
+		case $what in
+			random) $run guarded random "$harfbuzz" "$1" 20000 ;;
+			false) $run guarded false "$harfbuzz" "$1" ;;
+			tests) $run guarded tests ;;
+			attack) $run guarded attack "$work/victim.so" 1 20000 ;;
+			cases) $run guarded cases "$work/victim.so" ;;
+		esac || exit 1 ;;
 	cases)
 		$run cases "$work/victim.so" && $run cases "$work/reuse.so" || exit 1
 		[ -z "$ASAN_LUAJIT" ] || "$ASAN_LUAJIT" "$root/tests/bind/run.lua" cases "$work/asan.so" ;;
@@ -79,12 +95,19 @@ chmod +x "$work/one"
 		echo "attack $((seed + part * count / 6)) $((seed + (part + 1) * count / 6 - 1))"
 		[ -z "$ASAN_LUAJIT" ] || echo "asan $((seed + part * count / 6)) $((seed + (part + 1) * count / 6 - 1))"
 	done
+	for part in $(seq 0 9); do
+		[ -z "$ASAN_LUAJIT" ] || echo "random $((seed + part * count / 2)) $((seed + (part + 1) * count / 2 - 1))"
+	done
 	echo cases
+	echo kept
+	echo words
+	for what in cases attack tests false "random 1" "random 2" "random 3"; do echo "guarded $what"; done
 	[ -z "$QEMU" ] || echo aarch64
 	for library in libc harfbuzz; do
 		echo "layouts $library x86_64"
 		echo "layouts $library aarch64"
 		echo "types $library"
+		echo "fewer $library"
 	done
 } | xargs -P "${JOBS:-$(($(nproc) / 4))}" -I{} sh -c '
 	set -- {}

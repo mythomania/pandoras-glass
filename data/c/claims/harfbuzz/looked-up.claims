@@ -1,6 +1,61 @@
 -- Claims about HarfBuzz that were looked up, since no program reads them. Each names its place, and the line below it
 -- is what to look for there. documented: a promise. seen_in_code: only what the code does now. docs/c.md, section 5
 
+-- No function of the header is one that others need first.
+--: needs_no_start()
+--:   documented("harfbuzz 15.2.0", "docs/usermanual-getting-started.xml:217-220")
+--    buf = hb_buffer_create();
+
+-- Whether functions can be called in any order: nothing in an object is left unwritten when it is made, and none of its
+-- functions leaves it in a state that another one can't have. hb_object_create fills it with zeros and constructs it:
+--   src/hb-object.hh:240    Type *obj = (Type *) hb_calloc (1, sizeof (Type));
+--: takes_any_order(hb_blob_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-blob.cc:116")
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-object.hh:240")
+--: takes_any_order(hb_face_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-face.cc:136")
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-object.hh:240")
+--: takes_any_order(hb_font_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-font.cc:2110")
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-object.hh:240")
+--: takes_any_order(hb_set_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-set.cc:56")
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-object.hh:240")
+--: takes_any_order(hb_map_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-map.cc:56")
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-object.hh:240")
+--: takes_any_order(hb_draw_funcs_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-draw.cc:212")
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-object.hh:240")
+--: takes_any_order(hb_paint_funcs_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-paint.cc:275")
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-object.hh:240")
+--: takes_any_order(hb_font_funcs_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-font.cc:856")
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-object.hh:240")
+--: takes_any_order(hb_unicode_funcs_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-unicode.cc:186")
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-object.hh:240")
+--: takes_any_order(hb_shape_plan_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-shape-plan.cc:271")
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-object.hh:240")
+-- A buffer holds characters or glyphs. The functions for one are called on the other without harm to memory: this is
+-- only asserted, which our build leaves out, and they use nothing but the length, which is the same for both.
+-- tests/bind/guarded.lua calls them in random orders.
+--: takes_any_order(hb_buffer_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-buffer.hh:584-594")
+--    assert ((content_type == HB_BUFFER_CONTENT_TYPE_GLYPHS) ||
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-buffer.cc:807")
+--    if (!(buffer = hb_object_create<hb_buffer_t> ()))
+-- made whole, just before the callback that gets it
+--: takes_any_order(hb_color_line_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/OT/Color/COLR/COLR.hh:898")
+--    hb_color_line_t cl = {
+-- an entry in a list that only grows
+--: takes_any_order(hb_language_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-common.cc:246")
+--    never freed, so a cached pointer stays valid; a stale or raced read just
+
 --: takes_any(hb_variation_t.tag)
 --:   seen_in_code("harfbuzz 15.2.0", "src/hb-font.cc:3136")
 --    if (axes[axis_index].axisTag == tag)
@@ -36,10 +91,16 @@
 --:   keeps_nothing(str)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-common.cc:132")
 --      char c = TOLOWER (str[0]);
+--:   takes_any(str)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-common.cc:132")
+--      char c = TOLOWER (str[0]);
 --: end
 
 --: function c.hb_script_from_string(str, len)
 --:   keeps_nothing(str)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-common.cc:71")
+--      tag[i] = str[i];
+--:   takes_any(str)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-common.cc:71")
 --      tag[i] = str[i];
 --: end
@@ -51,6 +112,9 @@
 --:   is_failure(NULL)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-common.cc:346")
 --      return likely (item) ? item->lang : HB_LANGUAGE_INVALID;
+--:   takes_any(str)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-common.cc:339")
+--      hb_memcpy (strbuf, str, len);
 --: end
 
 --: function c.hb_blob_get_data(blob, length)
@@ -86,6 +150,12 @@
 --:   is_failure(hb_face_get_empty())
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-face.cc:256-259")
 --      if (unlikely (!closure)) { hb_blob_destroy (blob); return hb_face_get_empty ();
+--:   is_new(result)
+--:     documented("harfbuzz 15.2.0", "src/hb-face.cc:239")
+--      * Return value: (transfer full): The new face object
+--:   takes_reference(blob)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-face.cc:252")
+--      blob = hb_sanitize_context_t ().sanitize_blob<OT::OpenTypeFontFile> (hb_blob_reference (blob));
 --: end
 
 --: function c.hb_face_get_upem(face)
@@ -112,16 +182,24 @@
 --:   is_failure(hb_font_get_empty())
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-font.cc:2110-2111")
 --      if (!(font = hb_object_create<hb_font_t> ())) return hb_font_get_empty ();
+--:   is_new(result)
+--:     documented("harfbuzz 15.2.0", "src/hb-font.cc:2154")
+--      * Return value: (transfer full): The new font object
+--:   takes_reference(face)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-font.cc:2115")
+--      font->face = hb_face_reference (face);
 --: end
 
 --: function c.hb_font_set_scale(font, x_scale, y_scale)
 --:   keeps_nothing(font)
 --:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_font_t *")
--- the line converts to float and back, which is undefined at 2^31 - 1. The limit is mine, and tested
+-- The type of that expression is float, so the number becomes one and an int again, which is undefined where it's rounded to
+-- 2^31. HarfBuzz has no limit: this one is mine, half of that, and tested.
 --:   is_between(x_scale, -1073741824, 1073741824)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:222")
 --      int xscale = font->x_scale ? font->x_scale : upem;
--- the line converts to float and back, which is undefined at 2^31 - 1. The limit is mine, and tested
+-- The type of that expression is float, so the number becomes one and an int again, which is undefined where it's rounded to
+-- 2^31. HarfBuzz has no limit: this one is mine, half of that, and tested.
 --:   is_between(y_scale, -1073741824, 1073741824)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-paint.hh:222")
 --      int xscale = font->x_scale ? font->x_scale : upem;
@@ -144,6 +222,9 @@
 --:   is_one(extents)
 --:     documented("harfbuzz 15.2.0", "src/hb-font.cc:1765")
 --      @extents: (out): The #hb_font_extents_t retrieved
+--:   takes_any(direction)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-font.hh:830")
+--      get_h_extents_with_fallback (extents);
 --: end
 
 --: function c.hb_font_get_glyph_extents(font, glyph, extents)
@@ -175,11 +256,17 @@
 --:   is_failure(hb_buffer_get_empty())
 --:     documented("harfbuzz 15.2.0", "src/hb-buffer.cc:797")
 --      be allocated, a special #hb_buffer_t object will be returned on which
+--:   is_new(result)
+--:     documented("harfbuzz 15.2.0", "src/hb-buffer.cc:794")
+--      * A newly allocated #hb_buffer_t with a reference count of 1. The initial
 --: end
 
 --: function c.hb_buffer_set_cluster_level(buffer, cluster_level)
 --:   keeps_nothing(buffer)
 --:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_buffer_t *")
+--:   takes_any(cluster_level)
+--:     documented("harfbuzz 15.2.0", "src/hb-buffer.cc:1284")
+--      * Sets the cluster level of a buffer. The #hb_buffer_cluster_level_t
 --: end
 
 --: function c.hb_buffer_clear_contents(buffer)
@@ -195,6 +282,9 @@
 --: function c.hb_buffer_set_direction(buffer, direction)
 --:   keeps_nothing(buffer)
 --:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_buffer_t *")
+--:   takes_any(direction)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-buffer.cc:1097")
+--      buffer->props.direction = direction;
 --: end
 
 --: function c.hb_buffer_guess_segment_properties(buffer)
@@ -205,6 +295,9 @@
 --: function c.hb_buffer_set_script(buffer, script)
 --:   keeps_nothing(buffer)
 --:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_buffer_t *")
+--:   takes_any(script)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-buffer.cc:1141")
+--      buffer->props.script = script;
 --: end
 
 --: function c.hb_buffer_add_utf8(buffer, text, text_length, item_offset, item_length)
@@ -224,6 +317,9 @@
 --:   takes_any(item_length)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-buffer.cc:1873")
 --      item_length = hb_clamp (item_length, 0, text_length - (int) item_offset);
+--:   takes_any(text)
+--:     documented("harfbuzz 15.2.0", "src/hb-buffer.cc:1957")
+--      * Replaces invalid UTF-8 characters with the @buffer replacement code point,
 --: end
 
 --: function c.hb_buffer_set_language(buffer, language)
@@ -246,9 +342,6 @@
 --: end
 
 --: function c.hb_buffer_get_glyph_infos(buffer, length)
---:   points_into(result, buffer)
---:     seen_in_code("harfbuzz 15.2.0", "src/hb-buffer.cc:1690")
---:     seen_in_code("harfbuzz 15.2.0", "src/hb-buffer.cc:1675")
 --:   is_valid_until(result, buffer)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-buffer.cc:1690")
 --      return (hb_glyph_info_t *) buffer->info;
@@ -265,9 +358,6 @@
 --: end
 
 --: function c.hb_buffer_get_glyph_positions(buffer, length)
---:   points_into(result, buffer)
---:     seen_in_code("harfbuzz 15.2.0", "src/hb-buffer.cc:1727")
---:     seen_in_code("harfbuzz 15.2.0", "src/hb-buffer.cc:1699")
 --:   is_valid_until(result, buffer)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-buffer.cc:1727")
 --      return (hb_glyph_position_t *) buffer->pos;
@@ -298,6 +388,9 @@
 --:   is_failure(hb_draw_funcs_get_empty())
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.cc:203-204")
 --      memory cannot be allocated, a special singleton #hb_draw_funcs_t object will be returned.
+--:   is_new(result)
+--:     documented("harfbuzz 15.2.0", "src/hb-draw.cc:200")
+--      * A newly allocated #hb_draw_funcs_t with a reference count of 1. The initial
 --: end
 
 --: function c.hb_draw_funcs_make_immutable(dfuncs)
@@ -309,6 +402,9 @@
 --:   is_failure(hb_paint_funcs_get_empty())
 --:     documented("harfbuzz 15.2.0", "src/hb-paint.cc:264-265")
 --      a special singleton #hb_paint_funcs_t object will be returned.
+--:   is_new(result)
+--:     documented("harfbuzz 15.2.0", "src/hb-paint.cc:260")
+--      * Creates a new #hb_paint_funcs_t structure of paint functions.
 --: end
 
 --: function c.hb_paint_funcs_make_immutable(funcs)
@@ -337,7 +433,7 @@
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:99")
 --      @user_data: User data pointer passed to hb_draw_funcs_set_move_to_func()
 --:   is_called_until(func, dfuncs)
---:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.cc:172")
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.cc:181")
 --      dfuncs->func.name = func;
 --:   only_reads(func.st)
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:96")
@@ -365,7 +461,7 @@
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:119")
 --      @user_data: User data pointer passed to hb_draw_funcs_set_line_to_func()
 --:   is_called_until(func, dfuncs)
---:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.cc:172")
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.cc:181")
 --      dfuncs->func.name = func;
 --:   only_reads(func.st)
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:116")
@@ -393,7 +489,7 @@
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:141")
 --      @user_data: User data pointer passed to hb_draw_funcs_set_quadratic_to_func()
 --:   is_called_until(func, dfuncs)
---:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.cc:172")
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.cc:181")
 --      dfuncs->func.name = func;
 --:   only_reads(func.st)
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:136")
@@ -421,7 +517,7 @@
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:166")
 --      @user_data: User data pointer passed to hb_draw_funcs_set_cubic_to_func()
 --:   is_called_until(func, dfuncs)
---:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.cc:172")
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.cc:181")
 --      dfuncs->func.name = func;
 --:   only_reads(func.st)
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:159")
@@ -449,7 +545,7 @@
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:186")
 --      @user_data: User data pointer passed to hb_draw_funcs_set_close_path_func()
 --:   is_called_until(func, dfuncs)
---:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.cc:172")
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-draw.cc:181")
 --      dfuncs->func.name = func;
 --:   only_reads(func.st)
 --:     documented("harfbuzz 15.2.0", "src/hb-draw.h:185")
@@ -653,11 +749,6 @@
 --:     seen_in_code("harfbuzz 15.2.0", "src/OT/Color/svg/svg.hh:240")
 --      hb_blob_t *blob = reference_blob_for_glyph (glyph);
 -- its bytes lie in the font's memory
---:   is_kept_by(arguments, func.image)
---:     seen_in_code("harfbuzz 15.2.0", "src/hb-blob.cc:180")
---      blob = hb_blob_create (parent->data + offset,
---:     seen_in_code("harfbuzz 15.2.0", "src/OT/Color/CBDT/CBDT.hh:1061")
---      return hb_blob_create_sub_blob (cbdt.get_blob (),
 --:   is_data_for(func.user_data, func)
 --:     documented("harfbuzz 15.2.0", "src/hb-paint.h:492")
 --      @user_data: User data pointer passed to hb_paint_funcs_set_image_func()
@@ -873,12 +964,20 @@
 --:   is_failure(hb_blob_get_empty())
 --:     documented("harfbuzz 15.2.0", "src/hb-face.cc:711-712")
 --      Returns an empty blob if referencing table data is not possible.
+--:   is_new_or_kept_by(result, face)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-blob.cc:180")
+--      blob = hb_blob_create (parent->data + offset,
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-face-builder.cc:176")
+--      return hb_blob_reference (data->tables[tag].data);
 --: end
 
 --: function c.hb_face_builder_create()
 --:   is_failure(hb_face_get_empty())
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-face-builder.cc:249")
 --      if (unlikely (!data)) return hb_face_get_empty ();
+--:   is_new(result)
+--:     documented("harfbuzz 15.2.0", "src/hb-face-builder.cc:241")
+--      * Return value: (transfer full): New face.
 --: end
 
 --: function c.hb_face_builder_add_table(face, tag, blob)
@@ -890,12 +989,18 @@
 --:   takes_any(tag)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-face-builder.cc:281-282")
 --      if (tag == HB_MAP_VALUE_INVALID) return false;
+--:   takes_reference(blob)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-face-builder.cc:292")
+--      if (!data->tables.set (tag, face_table_info_t {hb_blob_reference (blob), (unsigned) -1}))
 --: end
 
 --: function c.hb_set_create()
 --:   is_failure(hb_set_get_empty())
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-set.cc:56-57")
 --      if (!(set = hb_object_create<hb_set_t> ())) return hb_set_get_empty ();
+--:   is_new(result)
+--:     documented("harfbuzz 15.2.0", "src/hb-set.cc:47")
+--      * Return value: (transfer full): The new #hb_set_t
 --: end
 
 --: function c.hb_set_next_range(set, first, last)
@@ -916,10 +1021,13 @@
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-bit-set-invertible.hh:398-401")
 --      *first = *last; s.next (last); --*last; return true;
 --:   takes_any(last)
---:     seen_in_code("harfbuzz 15.2.0", "src/hb-bit-set.hh:826")
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-bit-set.hh:827")
 --      i = *last;
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-bit-set-invertible.hh:392")
 --      if (!next (last))
+--:   is_failure(0)
+--:     documented("harfbuzz 15.2.0", "src/hb-set.cc:635")
+--      * Return value: `true` if there was a next range, `false` otherwise
 --: end
 
 --: function c.hb_face_collect_unicodes(face, out)
@@ -948,6 +1056,9 @@
 --:   takes_any(unicode)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-ot-cmap-table.hh:2348")
 --      bool ret = this->get_glyph_funcZ (this->get_glyph_data, unicode, glyph);
+--:   is_failure(0)
+--:     documented("harfbuzz 15.2.0", "src/hb-font.cc:1177")
+--      * Return value: `true` if data found, `false` otherwise
 --: end
 
 --: function c.hb_ot_name_list_names(face, num_entries)
@@ -1004,6 +1115,9 @@
 --:   never_fails()
 --:     documented("harfbuzz 15.2.0", "src/hb-style.cc:75")
 --      Returns: Corresponding axis or default value to a style tag.
+--:   takes_any(style_tag)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-style.cc:106")
+--      switch ((unsigned) style_tag)
 --: end
 
 --: function c.hb_ot_meta_reference_entry(face, meta_tag)
@@ -1015,6 +1129,12 @@
 --:   is_failure(hb_blob_get_empty())
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-blob.cc:175-176")
 --      if (!length || !parent || offset >= parent->length) return hb_blob_get_empty ();
+--:   is_new(result)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-blob.cc:180")
+--      blob = hb_blob_create (parent->data + offset,
+--:   takes_any(meta_tag)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-ot-meta-table.hh:82")
+--      { return table->dataMaps.lsearch (tag).reference_entry (table.get_blob ()); }
 --: end
 
 --: function c.hb_ot_var_get_axis_infos(face, start_offset, axes_count, axes_array)
@@ -1091,6 +1211,9 @@
 --:   is_failure(hb_blob_get_empty())
 --:     documented("harfbuzz 15.2.0", "src/hb-ot-color.cc:410")
 --      If the glyph has no PNG image, the singleton empty blob is returned.
+--:   is_new(result)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-blob.cc:180")
+--      blob = hb_blob_create (parent->data + offset,
 --: end
 
 --: function c.hb_blob_get_empty()
@@ -1169,6 +1292,14 @@
 --:   is_failure(hb_blob_get_empty())
 --:     documented("harfbuzz 15.2.0", "src/hb-blob.cc:63")
 --      New blob, or the empty blob if something failed or if @length is
+--:   is_new(result)
+--:     documented("harfbuzz 15.2.0", "src/hb-blob.cc:63")
+--      * Return value: New blob, or the empty blob if something failed or if @length is
+--:   takes_any(data)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-blob.cc:123")
+--      blob->data = data;
+--:     documented("harfbuzz 15.2.0", "src/hb-sanitize.hh:46-47")
+--      * blobs are then sanitized before use, to ensure invalid memory access does
 --: end
 
 --: function c.hb_blob_create.HB_MEMORY_MODE_DUPLICATE(data, length, mode, user_data, destroy)
@@ -1282,3 +1413,37 @@
 --   src/hb-shape-plan.hh:38  a copy, if the plan is kept
 --
 -- hb_variation_t: none
+
+--: function c.hb_version_string()
+--:   tells_version(result, "")
+--:     documented("harfbuzz 15.2.0", "src/hb-common.cc:689")
+--      Returns library version as a string with three components.
+--:   is_string(result)
+--:     documented("harfbuzz 15.2.0", "src/hb-common.cc:689")
+--      Returns library version as a string with three components.
+--:   is_static(result)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-common.cc:698")
+--      return HB_VERSION_STRING;
+--:   never_fails()
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-common.cc:698")
+--      return HB_VERSION_STRING;
+--:   never_null(result)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-common.cc:698")
+--      return HB_VERSION_STRING;
+--: end
+
+--: takes_any(hb_glyph_info_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-buffer.h:172")
+--    ((hb_glyph_flags_t) ((unsigned int) (info)->mask & HB_GLYPH_FLAG_DEFINED))
+
+--: function c.hb_script_get_horizontal_direction(script)
+--:   takes_any(script)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-common.cc:561")
+--      switch ((hb_tag_t) script)
+--: end
+
+--: function c.hb_ot_layout_get_horizontal_baseline_tag_for_script(script)
+--:   takes_any(script)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-ot-layout.cc:2302")
+--      switch ((int) script)
+--: end

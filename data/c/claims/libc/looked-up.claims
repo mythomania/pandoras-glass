@@ -1,9 +1,25 @@
 -- Claims about the C library that were looked up, since no program reads them. Each names its place, and the line below it
 -- is what to look for there. documented: a promise. seen_in_code: only what the code does now. docs/c.md, section 5
 
+-- The process starts it, before anything else runs.
+--: needs_no_start()
+--:   documented("man-pages 6d4c5b67b948", "man8/ld.so.8:28")
+--    prepare the program to run, and then run it.
+--:   seen_in_code("musl 1.2.6", "src/env/__libc_start_main.c:80")
+--    __init_libc(envp, argv[0]);
+-- Its functions only use what is written here, which is all zeros but the descriptor.
+--: takes_any_order(DIR)
+--:   documented("man-pages 6d4c5b67b948", "man3/opendir.3:45")
+--    The stream is positioned at the first entry in the directory.
+--:   seen_in_code("musl 1.2.6", "src/dirent/opendir.c:15")
+--    if (!(dir = calloc(1, sizeof *dir))) {
+
 --: is_one_of(sockaddr_un.sun_family, AF_UNIX)
 --:   documented("man-pages 6d4c5b67b948", "man7/unix.7:46")
 --    A UNIX domain socket address is represented in the following structure:
+--: is_one_of(pollfd.events, 0)
+--:   documented("man-pages 6d4c5b67b948", "man2/poll.2:84")
+--    This field may be specified as zero,
 --: is_flags(pollfd.events, POLLIN, POLLOUT)
 --:   documented("man-pages 6d4c5b67b948", "man2/poll.2:163")
 --    There is data to read.
@@ -54,6 +70,10 @@
 --:   never_writes_to(fd)
 --:     documented("man-pages 6d4c5b67b948", "man2/connect.2:32-35")
 --      system call connects the socket referred to by the file descriptor sockfd to the address
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "net/socket.c:2183")
+--      return __sys_connect_file(fd_file(f), &address, addrlen, 0);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end
 
 --: function c.poll(fds, n, timeout)
@@ -70,9 +90,13 @@
 --:     documented("man-pages 6d4c5b67b948", "man2/poll.2:146-148")
 --      Specifying a negative value in timeout means an infinite timeout.
 --:   reads_and_writes(fds)
---:     documented("man-pages 6d4c5b67b948", "man2/poll.2:80-90")
+--:     documented("man-pages 6d4c5b67b948", "man2/poll.2:94-97")
 --      The field revents is an output parameter, filled by the kernel
 --:     overrules("syzkaller a52fedbfba45", "man2/poll.2, which says so")
+--:   keeps_nothing(fds.fd)
+--:     seen_in_code("linux 7.3.5", "fs/select.c:870")
+--      CLASS(fd, f)(fd);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end
 
 --: function c.lseek(fd, offset, whence)
@@ -87,6 +111,10 @@
 --:   never_writes_to(fd)
 --:     documented("man-pages 6d4c5b67b948", "man2/lseek.2:25-28")
 --      repositions the file offset of the open file description
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "fs/read_write.c:404")
+--      loff_t res = vfs_llseek(fd_file(f), offset, whence);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end
 
 --: function c.pipe2(fd, flags)
@@ -94,6 +122,9 @@
 --:     seen_in_code("linux 7.3.5", "fs/pipe.c:1123")
 --      if (unlikely(copy_to_user(fildes, fd, sizeof(fd)))) {
 --:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_one_of(flags, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/pipe.2:63-68")
+--      If flags is 0, then pipe2() is the same as pipe().
 --:   is_flags(flags, O_CLOEXEC, O_NONBLOCK)
 --:     documented("man-pages 6d4c5b67b948", "man2/pipe.2:69-71")
 --      The following values can be bitwise ORed in flags to obtain different behavior:
@@ -103,6 +134,11 @@
 --:   is_handle(fd, Descriptor)
 --:     documented("man-pages 6d4c5b67b948", "man2/pipe.2:51-55")
 --      The array pipefd is used to return two file descriptors referring to the ends of the pipe.
+--:   is_released_by(fd, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/pipe.2:53")
+--      is used to return two file descriptors referring to the ends of the pipe.
+--:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
+--      closes a file descriptor, so that it no longer refers to any file and
 --: end
 
 --: function c.memfd_create(name, flags)
@@ -110,12 +146,25 @@
 --:     seen_in_code("linux 7.3.5", "mm/memfd.c:441")
 --      len = strncpy_from_user(&name[MFD_NAME_PREFIX_LEN], uname, MFD_NAME_MAX_LEN + 1);
 --:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_one_of(flags, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/memfd_create.2:129-131")
+--      Unused bits in flags must be 0.
 --:   is_flags(flags, MFD_CLOEXEC)
 --:     documented("man-pages 6d4c5b67b948", "man2/memfd_create.2:65-67")
 --      The following values may be bitwise ORed in flags to change the behavior of
 --:   is_new(result)
 --:     documented("man-pages 6d4c5b67b948", "man2/memfd_create.2:25")
 --      creates an anonymous file and returns a file descriptor that refers to it.
+--:   takes_any(name)
+--:     documented("man-pages 6d4c5b67b948", "man2/memfd_create.2:54")
+--      The name supplied in
+--:     documented("man-pages 6d4c5b67b948", "man2/memfd_create.2:62")
+--      Names do not affect the behavior of the file descriptor,
+--:   is_released_by(result, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/memfd_create.2:25")
+--      creates an anonymous file and returns a file descriptor that refers to it.
+--:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
+--      closes a file descriptor, so that it no longer refers to any file and
 --: end
 
 --: function c.ftruncate(fd, length)
@@ -126,15 +175,27 @@
 --:   writes_to(fd)
 --:     documented("man-pages 6d4c5b67b948", "man2/truncate.2:49-55")
 --      functions cause the regular file named by path or referenced by fd to be truncated
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "fs/open.c:206")
+--      return do_ftruncate(fd_file(f), length, flags);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end
 
 --: function c.access(path, mode)
 --:   is_string(path)
 --:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:23")
 --      The last byte in the sequence needs to be a null byte.
---:   is_flags(mode, F_OK, R_OK, W_OK, X_OK)
+--:   is_one_of(mode, F_OK)
+--:     documented("man-pages 6d4c5b67b948", "man2/access.2:77-79")
+--      and is either the value F_OK,
+--:   is_flags(mode, R_OK, W_OK, X_OK)
 --:     documented("man-pages 6d4c5b67b948", "man2/access.2:83-86")
 --      tests for the existence of the file. R_OK, W_OK, and X_OK test whether the file exists and grants read, write, and execute permissions
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
 --: end
 
 --: function c.getcwd(buf, size)
@@ -153,15 +214,28 @@
 --: end
 
 --: function c.mkdir(path, mode)
+--:   is_one_of(mode, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/mkdir.2:60-62")
+--      the mode of the created directory is (mode & ~umask & 0777).
 --:   is_flags(mode, S_IRUSR, S_IWUSR, S_IXUSR, S_IRGRP, S_IWGRP, S_IXGRP, S_IROTH, S_IWOTH, S_IXOTH)
 --:     documented("man-pages 6d4c5b67b948", "man2/mkdir.2:64")
 --      bits are honored for the created directory depends on the operating system.
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
 --: end
 
 --: function c.opendir(name)
 --:   is_string(name)
 --:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:23")
 --      The last byte in the sequence needs to be a null byte.
+--:   takes_any(name)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
 --: end
 
 --: function c.readdir(dir)
@@ -172,9 +246,6 @@
 --:   has_size_at(result, d_reclen)
 --:     documented("man-pages 6d4c5b67b948", "man3/readdir.3:100")
 --      This is the size (in bytes) of the returned record.
---:   points_into(result, dir)
---:     documented("man-pages 6d4c5b67b948", "man3/readdir.3:159-161")
---:     documented("man-pages 6d4c5b67b948", "man3/readdir.3:168-171")
 --:   is_valid_until(result, readdir)
 --:     documented("man-pages 6d4c5b67b948", "man3/readdir.3:159-161")
 --      may be overwritten by subsequent calls to readdir() for the same directory stream.
@@ -292,26 +363,34 @@
 --:   never_writes_to(fd)
 --:     documented("man-pages 6d4c5b67b948", "man2/read.2:27-31")
 --      attempts to read up to count bytes from file descriptor fd into the buffer
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "fs/read_write.c:716")
+--      ret = vfs_read(fd_file(f), buf, count, ppos);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end
 
 --: function c.write(fd, buf, count)
 --:   writes_to(fd)
 --:     documented("man-pages 6d4c5b67b948", "man2/write.2:28-32")
 --      writes up to count bytes from the buffer starting at buf to the file
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "fs/read_write.c:739")
+--      ret = vfs_write(fd_file(f), buf, count, ppos);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   takes_any(buf)
+--:     documented("man-pages 6d4c5b67b948", "man2/write.2:30")
+--      bytes from the buffer starting at
 --: end
 
 --: function c.popen(command, type)
 --:   is_released_by(result, pclose)
---:     documented("man-pages 6d4c5b67b948", "man3/popen.3:74-79")
+--:     documented("man-pages 6d4c5b67b948", "man3/popen.3:74-80")
 --      save that it must be closed with pclose() rather than fclose(3)
 --:     overrules("vala f9cc077c678b", "man3/popen.3, which says so")
 --: end
 
 -- What is passed through sockets.
 
---: is_released_by(Descriptor, close)
---:   documented("man-pages 6d4c5b67b948", "man2/close.2:22-24")
---    closes a file descriptor, so that it no longer refers to any file and may be reused.
 --: is_handle(pollfd.fd, Descriptor)
 --:   documented("man-pages 6d4c5b67b948", "man2/poll.2:63-66")
 --    contains a file descriptor for an open file.
@@ -330,22 +409,17 @@
 -- Only descriptors are offered. is_plain(msghdr.msg_control) would be false: linux:include/uapi/linux/rds.h:360 has a type
 -- whose data are addresses.
 --: points_to(msghdr.msg_control, "struct cmsghdr")
---:   documented("man-pages 6d4c5b67b948", "man2/recv.2:364-374")
---    Ancillary data, see below: messages of the form struct cmsghdr
+--:   documented("man-pages 6d4c5b67b948", "man2/recv.2:363-396")
+--    points to a buffer for other protocol control-related messages or miscellaneous ancillary data. The messages are of the form: struct cmsghdr
 --: has_size_at(cmsghdr, cmsghdr.cmsg_len)
 --:   documented("man-pages 6d4c5b67b948", "man3/cmsg.3:67")
 --    Data byte count, including header
 --: is_one_of(cmsghdr.cmsg_level, SOL_SOCKET)
---:   documented("man-pages 6d4c5b67b948", "man7/unix.7:536")
+--:   documented("man-pages 6d4c5b67b948", "man7/unix.7:529-532")
 --    For historical reasons, the ancillary message types listed below are specified with a SOL_SOCKET type
 --: is_one_of(cmsghdr.cmsg_type, SCM_RIGHTS)
 --:   documented("man-pages 6d4c5b67b948", "man7/unix.7:545-549")
 --    Send or receive a set of open file descriptors from another process.
---: is_followed_by(cmsghdr, Descriptor)
---:   documented("man-pages 6d4c5b67b948", "man7/unix.7:549")
---    The data portion contains an integer array of the file descriptors.
---:   documented("man-pages 6d4c5b67b948", "man7/unix.7:558")
---    Semantically, this operation is equivalent to duplicating
 
 --: function c.socket(domain, type, protocol)
 --:   is_one_of(domain, AF_UNIX)
@@ -363,6 +437,11 @@
 --:   is_new(result)
 --:     documented("man-pages 6d4c5b67b948", "man2/socket.2:25")
 --      creates an endpoint for communication and returns a file descriptor
+--:   is_released_by(result, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/socket.2:27-28")
+--      The file descriptor returned by a successful call will be
+--:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
+--      closes a file descriptor, so that it no longer refers to any file and
 --: end
 
 --: function c.sendmsg(fd, msg, flags)
@@ -387,14 +466,38 @@
 --:     documented("man-pages 6d4c5b67b948", "man2/send.2:47")
 --      are used to transmit a message to another socket.
 --:   only_reads(msg.msg_control)
---:     documented("man-pages 6d4c5b67b948", "man2/send.2:324-326")
+--:     documented("man-pages 6d4c5b67b948", "man2/send.2:323-327")
 --      You may send control information (ancillary data) using the msg_control and msg_controllen members.
 -- Never MSG_ZEROCOPY: with it, the kernel uses the memory after the call.
+--:   is_one_of(flags, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/send.2:152-155")
+--      argument is the bitwise OR of zero or more of the following flags.
 --:   is_flags(flags, MSG_NOSIGNAL, MSG_DONTWAIT)
 --:     documented("man-pages 6d4c5b67b948", "man2/send.2:227-229")
 --      Don't generate a SIGPIPE signal if the peer on a stream-oriented socket has closed the connection.
 --:     documented("man-pages 6d4c5b67b948", "man2/send.2:183-188")
 --      Enables nonblocking operation; if the operation would block, EAGAIN or EWOULDBLOCK is returned.
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "net/socket.c:2799")
+--      return ___sys_sendmsg(sock, msg, &msg_sys, flags, NULL, 0);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   takes_any(msg.msg_iov.iov_base)
+--:     documented("man-pages 6d4c5b67b948", "man2/send.2:47")
+--      are used to transmit a message to another socket.
+--:   keeps_nothing(msg.msg_iov)
+--:     seen_in_code("linux 7.3.5", "net/socket.c:2650")
+--      err = import_iovec(save_addr ? ITER_DEST : ITER_SOURCE,
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(msg.msg_iov.iov_base)
+--:     seen_in_code("linux 7.3.5", "net/unix/af_unix.c:2474")
+--      err = skb_copy_datagram_from_iter(skb, 0, &msg->msg_iter, size);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(msg.msg_control)
+--:     seen_in_code("linux 7.3.5", "net/socket.c:2690")
+--      if (copy_from_user(ctl_buf, msg_sys->msg_control_user, ctl_len))
+--:     seen_in_code("musl 1.2.6", "src/network/sendmsg.c:24")
+--      memcpy(chbuf, h.msg_control, h.msg_controllen);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end
 
 --: function c.recvmsg(fd, msg, flags)
@@ -410,11 +513,33 @@
 --      err = ____sys_recvmsg(sock, msg_sys, msg, uaddr, flags, nosec); kfree(iov); return err;
 --:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 -- Never MSG_TRUNC: with it, the result can be larger than the memory.
+--:   is_one_of(flags, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/recv.2:62-63")
+--      With a zero flags argument,
 --:   is_flags(flags, MSG_DONTWAIT, MSG_CMSG_CLOEXEC)
 --:     documented("man-pages 6d4c5b67b948", "man2/recv.2:113-114")
 --      Set the close-on-exec flag for the file descriptor received via a UNIX domain file descriptor
 --:     documented("man-pages 6d4c5b67b948", "man2/recv.2:124-126")
 --      Enables nonblocking operation; if the operation would block, the call fails with
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "net/socket.c:3008")
+--      return ___sys_recvmsg(sock, msg, &msg_sys, flags, 0);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   only_writes(msg.msg_iov.iov_base)
+--:     documented("man-pages 6d4c5b67b948", "man2/recv.2:360")
+--      describe scatter-gather locations, as discussed in
+--:   keeps_nothing(msg.msg_iov)
+--:     seen_in_code("linux 7.3.5", "net/socket.c:2650")
+--      err = import_iovec(save_addr ? ITER_DEST : ITER_SOURCE,
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(msg.msg_iov.iov_base)
+--:     seen_in_code("linux 7.3.5", "net/unix/af_unix.c:3133-3134")
+--      ret = skb_copy_datagram_msg(skb, UNIXCB(skb).consumed + skip,
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(msg.msg_control)
+--:     seen_in_code("linux 7.3.5", "net/core/scm.c:255")
+--      int put_cmsg(struct msghdr * msg, int level, int type, int len, void *data)
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end
 
 -- Files that exist are only read. O_TMPFILE isn't offered: it contains the bit of O_DIRECTORY.
@@ -422,11 +547,24 @@
 --:   needs_no_more()
 --:     documented("man-pages 6d4c5b67b948", "man2/open.2:281-288")
 --      argument must be supplied if O_CREAT or O_TMPFILE is specified in flags
---:   is_flags(flags, O_RDONLY, O_CLOEXEC, O_NONBLOCK, O_DIRECTORY, O_NOFOLLOW)
+--:   is_one_of(flags, O_RDONLY)
+--:     documented("man-pages 6d4c5b67b948", "man2/open.2:116-119")
+--      flags must include one of the following access modes: O_RDONLY, O_WRONLY, or O_RDWR.
+--:   is_flags(flags, O_CLOEXEC, O_NONBLOCK, O_DIRECTORY, O_NOFOLLOW)
 --:     documented("man-pages 6d4c5b67b948", "man2/open.2:202")
 --      Enable the close-on-exec flag for the new file descriptor.
 --:     documented("man-pages 6d4c5b67b948", "man2/open.2:561")
 --      When possible, the file is opened in nonblocking mode.
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   is_released_by(result, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/open.2:86-87")
+--      The file descriptor returned by a successful call will be
+--:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
+--      closes a file descriptor, so that it no longer refers to any file and
 --: end
 
 --: function c.open.O_CREAT(path, flags, mode)
@@ -436,9 +574,15 @@
 --:   has_type(mode, "mode_t")
 --:     documented("man-pages 6d4c5b67b948", "man2/open.2:26")
 --      ... /* mode_t mode */ );
---:   is_flags(flags, O_WRONLY, O_CREAT, O_EXCL, O_CLOEXEC, O_NOFOLLOW)
---:     documented("man-pages 6d4c5b67b948", "man2/open.2:119")
---      This argument must include one of the following access modes: O_RDONLY, O_WRONLY, or O_RDWR.
+--:   is_one_of(flags, O_WRONLY)
+--:     documented("man-pages 6d4c5b67b948", "man2/open.2:116-119")
+--      flags must include one of the following access modes: O_RDONLY, O_WRONLY, or O_RDWR.
+--:   is_flags(flags, O_CREAT, O_EXCL, O_CLOEXEC, O_NOFOLLOW)
+--:     documented("man-pages 6d4c5b67b948", "man2/open.2:124-129")
+--      In addition, zero or more file creation flags and file status flags can be bitwise ORed in flags.
+--:   is_one_of(mode, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/open.2:294-296")
+--      the mode of the created file is (mode & ~umask).
 -- Without S_ISUID, S_ISGID and S_ISVTX.
 --:   is_flags(mode, S_IRUSR, S_IWUSR, S_IXUSR, S_IRGRP, S_IWGRP, S_IXGRP, S_IROTH, S_IWOTH, S_IXOTH)
 --:     documented("man-pages 6d4c5b67b948", "man2/open.2:307-308")
@@ -458,10 +602,17 @@
 --:   never_writes_to(fd)
 --:     documented("man-pages 6d4c5b67b948", "man2/fcntl.2:27-33")
 --      performs one of the operations described below on the open file descriptor fd.
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "fs/fcntl.c:401")
+--      CLASS(fd_raw, f)(fd);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end
 
 -- The caller has to take the other bits out of what F_GETFL gave.
 --: function c.fcntl.F_SETFL(fd, op, arg)
+--:   is_one_of(arg, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2const/F_GETFL.2const:54-55")
+--      Set the file status flags to the value specified by arg.
 --:   is_flags(arg, O_APPEND, O_NONBLOCK)
 --:     documented("man-pages 6d4c5b67b948", "man2const/F_GETFL.2const:64-65")
 --      On Linux, this operation can change only the O_APPEND,
@@ -476,7 +627,9 @@
 --:   keeps_nothing(addr)
 --:     documented("man-pages 6d4c5b67b948", "man2/mmap.2:56")
 --      then the kernel takes it as a hint about where to place the mapping
---:   is_flags(flags, MAP_SHARED, MAP_PRIVATE)
+--:   is_one_of(flags, MAP_SHARED, MAP_PRIVATE)
+--:     documented("man-pages 6d4c5b67b948", "man2/mmap.2:112-114")
+--      This behavior is determined by including exactly one of the following values in flags:
 --:     documented("man-pages 6d4c5b67b948", "man2/mmap.2:117-118")
 --      Share this mapping. Updates to the mapping are visible to other processes mapping the same region
 --:   takes_any(offset)
@@ -521,4 +674,107 @@
 --:   sets_errno()
 --:     documented("man-pages 6d4c5b67b948", "man2/socketpair.2:40-46")
 --      On error, -1 is returned, errno is set to indicate the error, and sv is left unchanged
+--:   is_released_by(sv, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/socketpair.2:35")
+--      The file descriptors used in referencing the new sockets are returned in
+--:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
+--      closes a file descriptor, so that it no longer refers to any file and
+--: end
+
+-- What C reads of structs besides what was asked for above.
+
+--: is_followed_by(cmsghdr, Descriptor, close)
+--:   documented("man-pages 6d4c5b67b948", "man7/unix.7:549")
+--    The data portion contains an integer array of the file descriptors.
+--:   documented("man-pages 6d4c5b67b948", "man7/unix.7:558")
+--    Semantically, this operation is equivalent to duplicating
+--:   documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
+--    closes a file descriptor, so that it no longer refers to any file and
+
+--: takes_any(pollfd.revents)
+--:   documented("man-pages 6d4c5b67b948", "man2/poll.2:96")
+--    is an output parameter, filled by the kernel with the events that
+
+--: may_be_null(msghdr.msg_name)
+--:   documented("man-pages 6d4c5b67b948", "man2/send.2:313")
+--    For a connected socket, these fields should be specified as NULL and 0,
+--:   documented("man-pages 6d4c5b67b948", "man2/recv.2:354")
+--    can be specified as NULL.
+
+--: takes_any(msghdr.msg_flags)
+--:   documented("man-pages 6d4c5b67b948", "man2/send.2:300")
+--    int           msg_flags;      /* Flags (unused) */
+--:   documented("man-pages 6d4c5b67b948", "man2/recv.2:337")
+--    int           msg_flags;      /* Flags on received message */
+
+--: takes_any(msghdr.__pad1)
+--:   seen_in_code("musl 1.2.6", "src/network/sendmsg.c:17")
+--    h.__pad1 = h.__pad2 = 0;
+--:   seen_in_code("musl 1.2.6", "src/network/recvmsg.c:58")
+--    h.__pad1 = h.__pad2 = 0;
+
+--: takes_any(msghdr.__pad2)
+--:   seen_in_code("musl 1.2.6", "src/network/sendmsg.c:17")
+--    h.__pad1 = h.__pad2 = 0;
+--:   seen_in_code("musl 1.2.6", "src/network/recvmsg.c:58")
+--    h.__pad1 = h.__pad2 = 0;
+
+--: takes_any(sigset_t.__bits)
+--:   seen_in_code("musl 1.2.6", "src/signal/sigismember.c:7")
+--    return !!(set->__bits[s/8/sizeof *set->__bits] & 1UL<<(s&8*sizeof *set->__bits-1));
+--:   seen_in_code("linux 7.3.5", "kernel/signal.c:3407")
+--    sigdelsetmask(&new_set, sigmask(SIGKILL)|sigmask(SIGSTOP));
+--:   concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+
+--: function c.lstat(path, st)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--: end
+
+--: function c.stat(path, st)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--: end
+
+--: function c.readlink(path, buf, size)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--: end
+
+--: function c.rename(old, new)
+--:   takes_any(old)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   takes_any(new)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--: end
+
+--: function c.rmdir(path)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--: end
+
+--: function c.unlink(path)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
 --: end

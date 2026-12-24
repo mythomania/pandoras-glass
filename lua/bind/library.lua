@@ -3,19 +3,28 @@
 --
 -- library(entry, read, architecture) -> a Library_, or nil and a Trouble. read(path) -> the bytes of a file, or nil;
 --   architecture: "x86_64" or "aarch64"
--- library:derive(names) -> a Derived, see derive.lua
+-- library:derive(names, version) -> a Derived, see derive.lua. version?: which one is there, or "" if nothing says it.
+--   Without it, the one that the entry is for
+-- library:teller() -> the function that says the library's version, and what stands before the number there, or nil
 -- library:problems(derived, file, places) -> what is missing, in the form of check/source_file.lua. file: the one that
 --   asks for the names, places: where each name is in it
 local comments = require("bind.comments")
 local claims = require("bind.claims")
 local declarations = require("bind.declarations")
 local derive = require("bind.derive")
+local expressions = require("bind.expressions")
 local preprocess = require("bind.preprocess")
 
+local resolve = expressions.resolve
+
 --: Entry = { name = String, version = String, headers = List(String), directories = List(String),
---:     defines = Map(String, String), claims = List(String) }
+--:     defines = Map(String, String), claims = List(String), root = String, kept = String,
+--:     builds = Map(String, Map(String, String)) }
 --   version: as claims name it, such as "harfbuzz 15.2.0". directories: each ends in "/", and "ARCH" in it stands for the
---     architecture. defines: what the build of the library defines. claims: paths of files
+--     architecture. defines: what the build of the library defines. claims: paths of files. root: ends in "/"; the files
+--     that are named here are below it. kept: the path of what was derived before, see kept.lua, with "ARCH", or "".
+--     builds: for a library that can't say its version: by architecture and build id, or for a file by its digest
+--: local Type = expressions.Type
 --: local Header = declarations.Header
 --: local Claim = claims.Claim
 --: local Derived = derive.Derived
@@ -34,6 +43,14 @@ local DEFINES = { __GNUC__ = "4", __GNUC_MINOR__ = "2", __STDC__ = "1", __STDC_V
 local Library = {}
 Library.__index = Library
 
+-- Whether a type is `char **`, with or without `const`.
+local function is_list_of_texts(type)
+	--: is(type, Type)
+	local inner = resolve(type).to
+	local text = inner and resolve(inner).to
+	return text ~= nil and resolve(text).kind == "integer" and resolve(text).size == 1
+end
+
 -- Claims from comments in the header itself.
 local function from_comments(header, list)
 	--: is(header, Header); is(list, List(Claim))
@@ -44,13 +61,17 @@ local function from_comments(header, list)
 			local name = comments.name(text)
 			local fn = name and header.functions[name]
 			if name and fn then
-				local params = {}
+				local params, lists = {}, {}
+				--: is(lists, Map(String, Boolean))
 				for index, param in ipairs(fn.type.params or {}) do
 					params[index] = param.name or "_" .. index
+					lists[param.name or ""] = is_list_of_texts(param.type)
 				end
+				local result = fn.type.to
+				lists["result"] = result ~= nil and is_list_of_texts(result)
 				local lines = { "--: function c." .. name .. "(" .. table.concat(params, ", ") .. ")",
 					"--: from(\"the header's comments\", \"" .. (file.path:match("[^/]*$") or "") .. "\")" }
-				for _, line in ipairs(comments.read(text, params)) do
+				for _, line in ipairs(comments.read(text, params, lists)) do
 					if not line:find("?", 1, true) then
 						lines[#lines + 1] = "--: " .. line
 					end
@@ -64,9 +85,19 @@ local function from_comments(header, list)
 	end
 end
 
-function Library:derive(names)
-	--: is(names, List(String))
-	return derive({ header = self.header, claims = self.claims, version = self.entry.version, names = names })
+function Library:derive(names, version)
+	--: is(names, List(String)); is(version, Optional(String))
+	return derive({ header = self.header, claims = self.claims, version = version ?? self.entry.version, names = names })
+end
+
+function Library:teller()
+	for _, claim in ipairs(self.claims) do
+		local prefix = claim.arguments[2]
+		if claim.name == "tells_version" and prefix then
+			return claim.subject, prefix.text
+		end
+	end
+	return nil, nil
 end
 
 -- What to call the files in which a fact was looked for.
@@ -95,7 +126,8 @@ function Library:problems(derived, file, places)
 	for _, missing in ipairs(derived.missing) do
 		local problem = by_name[missing.name]
 		local place = missing.from > 0 ? (self.header:place(missing.from, missing.to)) : nil
-		local count = (counts[missing.name] or 0) + 1
+		-- Old claims explain what is missing, and aren't a fact of their own.
+		local count = (counts[missing.name] or 0) + (missing.is_old ? 0 : 1)
 		counts[missing.name] = count
 		if not problem then
 			local own = places[missing.name] or { from = 1, to = 1 }
@@ -111,8 +143,9 @@ function Library:problems(derived, file, places)
 			problem.places[#problem.places + 1] = { file = place.file, from = place.from, to = place.to,
 				text = count == 1 and (answers ~= "" and "a claim that says it" .. answers or nil) or missing.question .. answers }
 		end
-		for _, claim in ipairs(missing.claims) do
-			problem.places[#problem.places + 1] = { file = claim.file, from = claim.from, to = claim.to }
+		for index, claim in ipairs(missing.claims) do
+			problem.places[#problem.places + 1] = { file = claim.file, from = claim.from, to = claim.to,
+				text = index == 1 and missing.is_old and missing.question or nil }
 		end
 	end
 	for name, problem in pairs(by_name) do

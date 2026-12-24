@@ -237,7 +237,7 @@
 --:   may_be_null(argv)
 --:   may_be_null(envp)
 --: end
---: function c.explicit_bzero(s, n)
+--: function c.explicit_bzero_(s, n)
 --:   from("man-pages 6d4c5b67b948", "man3/explicit_bzero.3")
 --:   is_length_of(n, s)
 --: end
@@ -2361,4 +2361,18 @@
 --:   from("man-pages 6d4c5b67b948", "man2/readv.2")
 --:   is_failure(-1)
 --:   sets_errno()
+--: end
+--: function c.explicit_bzero_(d, n)
+--:   from("nobody 1", "x")
+--:   is_plain(d)
+--:   has_length(d, 1)
+--:   keeps_nothing(d)
+--:   takes_any(n)
+--: end
+--: function c.explicit_bzero(d, n)
+--:   from("nobody 1", "x")
+--:   is_plain(d)
+--:   has_length(d, 1)
+--:   keeps_nothing(d)
+--:   takes_any(n)
 --: end

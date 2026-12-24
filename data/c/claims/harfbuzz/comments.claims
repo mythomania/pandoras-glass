@@ -305,6 +305,10 @@
 --:   only_writes(table_tags)
 --:   may_be_null(table_tags)
 --: end
+--: function c.hb_face_list_loaders()
+--:   from("harfbuzz 15.2.0", "src/hb-face.cc:539")
+--:   is_list_of_strings(result)
+--: end
 --: function c.hb_face_reference_blob(face)
 --:   from("harfbuzz 15.2.0", "src/hb-face.cc:728")
 --:   is_released_by(result, hb_blob_destroy)
@@ -684,6 +688,10 @@
 --:   from("harfbuzz 15.2.0", "src/hb-font.cc:2004")
 --:   is_length_of(size, s)
 --:   only_writes(s)
+--: end
+--: function c.hb_font_list_funcs()
+--:   from("harfbuzz 15.2.0", "src/hb-font.cc:2758")
+--:   is_list_of_strings(result)
 --: end
 --: function c.hb_font_reference(font)
 --:   from("harfbuzz 15.2.0", "src/hb-font.cc:2281")
@@ -1497,28 +1505,37 @@
 --:   from("harfbuzz 15.2.0", "src/hb-shape.cc:108")
 --:   is_length_of(num_features, features)
 --:   may_be_null(features)
+--:   is_list_of_strings(shaper_list)
 --:   may_be_null(shaper_list)
+--: end
+--: function c.hb_shape_list_shapers()
+--:   from("harfbuzz 15.2.0", "src/hb-shape.cc:89")
+--:   is_list_of_strings(result)
 --: end
 --: function c.hb_shape_plan_create(face, props, user_features, num_user_features, shaper_list)
 --:   from("harfbuzz 15.2.0", "src/hb-shape-plan.cc:204")
 --:   is_length_of(num_user_features, user_features)
+--:   is_list_of_strings(shaper_list)
 --:   is_released_by(result, hb_shape_plan_destroy)
 --: end
 --: function c.hb_shape_plan_create2(face, props, user_features, num_user_features, coords, num_coords, shaper_list)
 --:   from("harfbuzz 15.2.0", "src/hb-shape-plan.cc:232")
 --:   is_length_of(num_user_features, user_features)
 --:   is_length_of(num_coords, coords)
+--:   is_list_of_strings(shaper_list)
 --:   is_released_by(result, hb_shape_plan_destroy)
 --: end
 --: function c.hb_shape_plan_create_cached(face, props, user_features, num_user_features, shaper_list)
 --:   from("harfbuzz 15.2.0", "src/hb-shape-plan.cc:499")
 --:   is_length_of(num_user_features, user_features)
+--:   is_list_of_strings(shaper_list)
 --:   is_released_by(result, hb_shape_plan_destroy)
 --: end
 --: function c.hb_shape_plan_create_cached2(face, props, user_features, num_user_features, coords, num_coords, shaper_list)
 --:   from("harfbuzz 15.2.0", "src/hb-shape-plan.cc:527")
 --:   is_length_of(num_user_features, user_features)
 --:   is_length_of(num_coords, coords)
+--:   is_list_of_strings(shaper_list)
 --:   is_released_by(result, hb_shape_plan_destroy)
 --: end
 --: function c.hb_shape_plan_destroy(object)

@@ -21,9 +21,10 @@ M.paint = require("text.paint")(M.memory, M.outline, M.png)
 function M.bind()
 	if not M.made_bind then
 		M.made_bind = require("bind.bind")({ ffi = ffi, uncompiled = outside.jit_off, compile = outside.compile,
-			read = outside.read, architecture = outside.architecture,
+			read = outside.read, require = outside.library, architecture = outside.architecture,
 			provided = { ["libc.musl-" .. outside.architecture .. ".so.1"] = true } })
 		M.libraries = require("bind.libraries")(root .. "/")
+		M.compile = outside.compile
 	end
 	return M.made_bind, M.libraries
 end

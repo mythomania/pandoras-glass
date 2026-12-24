@@ -47,6 +47,19 @@ local function is_pointer(param)
 	return kind.kind == "pointer" or kind.kind == "array"
 end
 
+-- Whether a type is `char **`.
+local function is_list_of_texts(kind)
+	for depth = 0, 2 do
+		while kind and kind.kind == "name" do
+			kind = kind.to
+		end
+		if depth == 2 then
+			return kind ~= nil and kind.kind == "integer" and kind.size == 1
+		end
+		kind = kind and kind.to
+	end
+end
+
 -- Whether what a source says is about this function: `pointers`: for each parameter, whether it is one.
 local function fits(fn, pointers)
 	local params = fn.type.params or {}
@@ -413,7 +426,7 @@ readers.llvm = function(read, _, header, add)
 		else
 			is_body = true
 			local what, index = line:match("set(%w+)%(F, (%d+)%)")
-			local word = what == "DoesNotCapture" and "keeps_nothing" or what == "OnlyReadsMemory" and "only_reads"
+			local word = what == "DoesNotCapture" and "is_not_captured" or what == "OnlyReadsMemory" and "only_reads"
 			for _, name in ipairs(word and names or {}) do
 				local fn = header.functions[name]
 				local params = fn and fn.type.params or {}
@@ -490,10 +503,13 @@ readers.comments = function(read, list, header, add)
 						pointers[index] = fn.type.params[index] and is_pointer(fn.type.params[index]) or false
 					end
 					if #names == #(fn.type.params or {}) then
-						local claims = {}
+						local claims, lists = {}, { result = is_list_of_texts(fn.type.to) }
+						for index, own in ipairs(names) do
+							lists[own] = is_list_of_texts(fn.type.params[index].type)
+						end
 						local to = fn.type.to
 						local object = to and to.kind == "pointer" and to.to.name
-						for _, claim in ipairs(comments.read("\n" .. comment, names)) do
+						for _, claim in ipairs(comments.read("\n" .. comment, names, lists)) do
 							claim = claim:gsub("%?", ends[object] or "?")
 							if not claim:find("?", 1, true) then
 								claims[#claims + 1] = claim

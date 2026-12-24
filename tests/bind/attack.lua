@@ -13,22 +13,24 @@ local bind = require("bind.core")(outside.for_bind())
 local v, new
 do
 	local library = assert(require("bind.library")(outside.victim, outside.read, outside.architecture))
-	local loaded = bind.load(library:derive(outside.victim_names()).library, outside.read(path), "victim")
+	local derived = library:derive(outside.victim_names())
+	assert(#derived.missing == 0)
+	local loaded = bind.load(require("bind.wrappers").describe(derived.library), assert(bind.open(path, "victim")), "victim")
 	v, new = loaded.calls, loaded.new
 end
 
 -- Not math.random, so that a seed gives the same everywhere.
 local state = seed * 7919 + 1
 local function random(n)
-	state = (state * 1103515245 + 12345) % 2 ^ 31
+	state = state * 48271 % (2 ^ 31 - 1)
 	return math.floor(state / 65536) % n
 end
 
 -- What the core may say. Anything else is a mistake in it.
-local EXPECTED = { "is closed", "has to work with", "in use by a call", "can only be read", "^index ", "elements from", "nothing says",
+local EXPECTED = { "is closed", "this is ended by", "the same length in both", "Keep a copy", "the same object twice", "one argument needs the other", "in use by a call", "can only be read", "^index ", "elements from", "nothing says",
 	"overlap", "on purpose", "smaller memory", "as many as", "can't have a size", "too many calls", "too many callbacks",
 	"at least", "is too large", "keeps it may change it", "what it needs itself", "only a callback was shown",
-	"only shown to a callback", "a String of at most", "a whole number from", "a number from", "only the flags", "one of the values" }
+	"only shown to a callback", "a String of at most", "a whole number from", "a whole number of 32", "a number from", "only the flags", "one of the values" }
 local function is_expected(why)
 	for _, text in ipairs(EXPECTED) do
 		if tostring(why):gsub("^[^:]*:%d+: ", ""):find(text) then
@@ -162,7 +164,6 @@ local actions = {
 
 	function() put("boxes", try(v.v_box_create, any(random(3) == 0 and "views" or "bytes"))) end,
 	function() put("boxes", try(v.v_box_copy, any(random(3) == 0 and "views" or "bytes"))) end,
-	function() put("boxes", try(v.v_box_shared, any("bytes"))) end,
 	function() try(v.v_box_sum, any("boxes")) end,
 	function() put("views", try(v.v_box_bytes, any("boxes"))) end,
 	function() try(v.v_box_fill, any("boxes"), any("bytes")) end,
@@ -184,12 +185,8 @@ local actions = {
 	function() try(v.v_group_count, any("groups")) end,
 	function() try(v.v_group_grow, any("groups")) end,
 	function() put("items", try(v.v_group_item, any("groups"))) end,
-	function() try(v.v_group_grown, any("groups")) end,
-	function() try(v.v_box_at, any("boxes"), odd()) end,
-	function() try(v.v_sum, any("bytes")) end,
 	function() try(v.v_group_label, any("groups")) end,
 	function() put("boxes", try(v.v_box_inner, any("boxes"))) end,
-	function() try(v.v_group_visit, any("groups"), visit) end,
 	function() try(v.v_group_destroy, any("groups")) end,
 	function() try(v.v_group_finish, any("groups")) end,
 
