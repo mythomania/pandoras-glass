@@ -1,32 +1,25 @@
 -- Conformance tests of lua/unicode's algorithms against the
 -- Unicode Character Database test files:
 --
---   bin/luajit tests/unicode_conformance.lua <ucd-dir>
+--   bin/luajit tests/conformance.lua unicode <ucd-dir>
 --
 -- <ucd-dir> holds LineBreakTest.txt, auxiliary/GraphemeBreakTest.txt,
 -- auxiliary/WordBreakTest.txt, BidiTest.txt and BidiCharacterTest.txt of
 -- the version the tables were generated from, all in <ucd-dir> itself.
 -- Prints the passed and failed cases of each file, the first failures in
--- detail, and exits non-zero when any case fails.
-local here = arg[0]:match("^(.*)/[^/]*$") or "."
-package.path = here .. "/../lua/?.lua;" .. package.path
+-- detail, and returns whether none fails. It is handed read(name), the text of
+-- one of these files, and print.
+local read, print = ...
 
 local linebreak = require("unicode.linebreak")
 local segment = require("unicode.segment")
 local bidi = require("unicode.bidi")
 
-local ucd = assert(arg[1], "usage: bin/luajit tests/unicode_conformance.lua <ucd-dir>")
 local SHOW = 5
 local failed_total = 0
 
 local function lines(name)
-	local f = assert(io.open(ucd .. "/" .. name, "r"))
-	local it = f:lines()
-	return function()
-		local line = it()
-		if not line then f:close() end
-		return line
-	end
+	return read(name):gmatch("([^\n]*)\n")
 end
 
 local function report(name, pass, fail, failures)
@@ -161,4 +154,4 @@ boundary_test("GraphemeBreakTest.txt", segment.grapheme_breaks)
 boundary_test("WordBreakTest.txt", segment.word_breaks)
 bidi_test()
 bidi_character_test()
-os.exit(failed_total == 0 and 0 or 1)
+return failed_total == 0

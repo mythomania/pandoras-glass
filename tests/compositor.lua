@@ -1,6 +1,7 @@
--- A Wayland compositor for the tests of window.window: it answers a socket
--- object of system.sockets' shape within the process, on a clock of its own,
--- and is as strict about object ids as libwayland's server.
+-- A Wayland compositor for the tests of window.window, which tests/run.lua
+-- hands them as support.compositor: it answers a socket object of
+-- system.sockets' shape within the process, on a clock of its own, and is as
+-- strict about object ids as libwayland's server.
 --
 --   compositor.new(opts) -> comp; opts: { globals = { [interface] = version },
 --     states (a list of xdg_toplevel states), width, height (0: the client's
@@ -19,7 +20,7 @@
 --     return true to have served another connection meanwhile
 local window = require("window.window")
 local wire = require("window.wire")
-local support = require("support")
+local support = ...
 
 local u32, read_u32, read_string = wire.u32, wire.read_u32, wire.read_string
 

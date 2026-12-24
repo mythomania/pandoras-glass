@@ -1,7 +1,8 @@
 -- syntax_test.lua: the cases that LuaJIT decides, the shape of the tree, annotations, tokens and errors.
+local outside = ...
 local syntax = require("syntax")
 local tree = require("tests.tree")
-local compare = require("tests.compare")
+local compare = require("tests.compare")(outside)
 local cases = require("tests.cases")
 local kind_names = syntax.kind_names
 
@@ -50,7 +51,7 @@ for _, case in ipairs(cases) do
 		compare.code(case[1], case[2], chunk, "")
 	end
 end
-print(#cases .. " cases, " .. compare.failures .. " failures")
+outside.print(#cases .. " cases, " .. compare.failures .. " failures")
 
 -- More sources for LuaJIT to decide: what it reads ahead, what it counts, and its limits.
 local function locals(count)
@@ -139,7 +140,7 @@ for _, one in ipairs(operators) do
 	end
 end
 
-print(#more .. " more sources, " .. compare.failures .. " failures")
+outside.print(#more .. " more sources, " .. compare.failures .. " failures")
 
 for source, shown in pairs({
 	["a.b?.c[1] = 2"] = "Assign(targets={Chain(expr=Index(object=Index(named safe object=Index(named object=Name(a) "
@@ -280,9 +281,9 @@ for _, case in ipairs(annotations) do
 	if shown == false then
 		expect(name, not chunk and problem.message:find(message, 1, true), problem and problem.message or "accepted")
 	else
-		expect(name, chunk and loadstring(source), problem and problem.message)
+		expect(name, chunk and outside.compile(source), problem and problem.message)
 		if chunk then
-			local sound, difference = pcall(tree.check, chunk, source)
+			local sound, difference = pcall(tree.check, chunk, source, outside.evaluate)
 			expect(name, sound, difference)
 			expect(name, not shown or show_statements(chunk) == shown, show_statements(chunk))
 			compare.code(name, source, chunk)
@@ -301,7 +302,7 @@ for _, case in ipairs({
 	for index, marker in ipairs({ "--:", "--" }) do
 		local source = case[1]:gsub("@", marker)
 		expect(source, (syntax.parse(source) ~= nil) == case[index + 1], "read otherwise")
-		expect(source, (loadstring(source) ~= nil) == case[3], "LuaJIT reads it otherwise")
+		expect(source, (outside.compile(source) ~= nil) == case[3], "LuaJIT reads it otherwise")
 	end
 end
 
@@ -324,10 +325,10 @@ for _, depth in ipairs({ 1000, 100000 }) do
 	expect("depth", found == depth, found .. " levels of " .. depth)
 end
 local function seconds(source)
-	collectgarbage()
-	local start = os.clock()
+	outside.collectgarbage()
+	local start = outside.clock()
 	assert(syntax.parse(source))
-	return os.clock() - start
+	return outside.clock() - start
 end
 do
 	local line = "f(a, b, c) g(a, b, c) h(a, b, c) f(a, b, c) g(a, b, c) h(a, b, c) f(a, b, c) g(a, b, c) h(a, b, c)\n"
@@ -383,5 +384,5 @@ do
 	expect("state", syntax.parse("a = 1 ::b::"))
 end
 
-print(tests .. " tests, " .. compare.failures .. " failures")
-os.exit(compare.failures == 0 and 0 or 1)
+outside.print(tests .. " tests, " .. compare.failures .. " failures")
+return compare.failures == 0

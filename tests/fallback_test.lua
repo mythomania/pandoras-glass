@@ -5,7 +5,7 @@
 local font_names = require("text.font_names")
 local script = require("unicode.script")
 local segment = require("unicode.segment")
-local support = require("support")
+local support = ...
 local system_fonts = require("text.system_fonts")
 local utf8 = require("unicode.utf8")
 

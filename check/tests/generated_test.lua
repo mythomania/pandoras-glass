@@ -1,9 +1,9 @@
 -- generated_test.lua <seed> <programs>: compares the parser with LuaJIT on generated programs, that are short and use
 -- few names, so that the rules on names and on what may follow what come into play, and on generated literals.
-local compare = require("tests.compare")
-local random = math.random
-math.randomseed(tonumber(arg[1]))
-local count = tonumber(arg[2])
+local outside = ...
+local compare = require("tests.compare")(outside)
+local random = outside.random(tonumber(outside.arguments[1]))
+local count = tonumber(outside.arguments[2])
 
 local function pick(list)
 	return list[random(#list)]
@@ -130,7 +130,7 @@ local function run(what, make)
 			compare.code(what, source, chunk, "")
 		end
 	end
-	print(("%d generated %ss, %d of them valid, %d failures"):format(count, what, valid, compare.failures - failures))
+	outside.print(("%d generated %ss, %d of them valid, %d failures"):format(count, what, valid, compare.failures - failures))
 end
 run("program", function()
 	return block(random(0, 3))
@@ -164,4 +164,4 @@ local directive_pieces = { "#", "#", " ", "\t", "\n", "\n", "\r", "1", "2", "214
 run("directive", function()
 	return pick({ "", "", "#!a\n", "\239\187\191", "f", "f\n", "\n" }) .. text_of(directive_pieces, 7)
 end)
-os.exit(compare.failures == 0 and 0 or 1)
+return compare.failures == 0

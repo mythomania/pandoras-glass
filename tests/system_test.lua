@@ -1,22 +1,11 @@
--- What the system modules do with real descriptors, and that the rest of the
--- library reaches nothing by itself.
-local ffi = require("ffi")
-local support = require("support")
+-- What the system modules do with real descriptors, and that the library
+-- needs nothing it isn't handed.
+local support = ...
 
 local eq = support.eq
 
-ffi.cdef([[ int socketpair(int domain, int type, int protocol, int fds[2]); ]])
-local C = require("system.libc")(ffi)
-
 local log = {}
-local sockets = require("system.sockets")(ffi, function(message) log[#log + 1] = message end)
-local descriptors = require("system.descriptors")(ffi, sockets.watch)
-
-local function pair()
-	local fds = ffi.new("int[2]")
-	assert(C.socketpair(1, 1, 0, fds) == 0)
-	return sockets.socket(fds[0]), sockets.socket(fds[1])
-end
+local sockets, descriptors, pair = support.connections(function(message) log[#log + 1] = message end)
 
 local T = {}
 
@@ -27,8 +16,7 @@ function T.descriptors_received_are_close_on_exec()
 	assert(a.send("x", { memory.fd }))
 	local data, fds = b.recv(16, 1000)
 	eq(data, "x") eq(#fds, 1)
-	local F_GETFD, FD_CLOEXEC = 1, 1
-	eq(C.fcntl(fds[1], F_GETFD) % 2, FD_CLOEXEC, "the descriptor's flags")
+	eq(support.is_close_on_exec(fds[1]), true)
 	eq(descriptors.take_mapped(fds[1], 4), "\42\0\0\0")
 	memory.free() a.close() b.close()
 end
@@ -70,58 +58,11 @@ function T.text_through_a_pipe()
 	eq(#log, 0)
 end
 
--- Every global a module names, read or written, by its bytecode; tests/run.lua
--- refuses those that reach outside, but only where a test comes by.
-function T.modules_name_no_ambient_access()
-	local util = require("jit.util")
-	local bit = require("bit")
-	local function op(f, pc) return bit.band(util.funcbc(f, pc) or 0, 0xff) end
-	local GGET, GSET
-	local probe = loadstring("global_probe = other_probe")
-	for pc = 1, 8 do
-		local code = util.funcbc(probe, pc)
-		if code then
-			local name = util.funck(probe, -bit.rshift(code, 16) - 1)
-			if name == "other_probe" and not GGET then GGET = op(probe, pc) end
-			if name == "global_probe" and not GSET then GSET = op(probe, pc) end
-		end
+function T.every_module_loads_with_nothing()
+	for _, file in ipairs(support.library_files) do
+		assert(support.library(file:match("^%./(.*)%.lua$"):gsub("/", ".")), file)
 	end
-	assert(GGET and GSET and GGET ~= GSET)
-	local allowed = {}
-	for name in ([[assert error getmetatable ipairs math next pairs pcall rawequal rawget rawset require select
-		setmetatable string table tonumber tostring type unpack xpcall]]):gmatch("%S+") do allowed[name] = true end
-	local function check(f, file)
-		local pc = 1
-		while true do
-			local code = util.funcbc(f, pc)
-			if not code then break end
-			local o = bit.band(code, 0xff)
-			if o == GGET or o == GSET then
-				local name = util.funck(f, -bit.rshift(code, 16) - 1)
-				assert(allowed[name] and o == GGET, file .. " uses the global " .. tostring(name))
-			end
-			pc = pc + 1
-		end
-		local k = -1
-		while true do
-			local v = util.funck(f, k)
-			if v == nil then break end
-			if type(v) == "proto" then check(v, file) end
-			k = k - 1
-		end
-	end
-	local count = 0
-	local found = io.popen("find '" .. support.root .. "/lua' -name '*.lua'")
-	for file in found:lines() do
-		if not file:find("/lua/linux.lua", 1, true) then
-			check(assert(loadfile(file)), file)
-			local name = file:match("/lua/(.*)%.lua$"):gsub("/", ".")
-			package.loaders[2](name)(name) -- tests/run.lua's, which checks what it requires
-			count = count + 1
-		end
-	end
-	found:close()
-	assert(count > 40, count .. " modules")
+	assert(#support.library_files > 40, #support.library_files .. " modules")
 end
 
 return T

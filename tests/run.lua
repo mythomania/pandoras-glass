@@ -7,38 +7,15 @@
 -- contains one of them run. Prints each failure and a summary, and exits
 -- non-zero when any test fails.
 --
--- The library's modules, all but the entry file linux.lua, run here without
--- what they must be handed: io, os, ffi and the rest of what reaches outside
--- are missing from their globals and refused by their require.
+-- The tests run inside, as the library does. Each file is handed what
+-- tests/support.lua returns, which is made from what this file hands it.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
-local lua = here .. "/../lua/"
-package.path = here .. "/?.lua"
-
-local PURE = { "assert", "error", "getmetatable", "ipairs", "math", "next", "pairs", "pcall", "rawequal", "rawget",
-	"rawset", "require", "select", "setmetatable", "string", "table", "tonumber", "tostring", "type", "unpack", "xpcall" }
-
-local confined = {}
-for _, name in ipairs(PURE) do confined[name] = _G[name] end
-
--- What a library module may require: another one, or bit.
-local function library_file(name)
-	local file = lua .. name:gsub("%.", "/") .. ".lua"
-	local f = name ~= "linux" and io.open(file)
-	if f then f:close() end
-	return f and file
-end
-local loaded = { bit = require("bit") }
-function confined.require(name)
-	if loaded[name] == nil then
-		local file = assert(library_file(name), "a library module requires " .. name)
-		loaded[name] = setfenv(assert(loadfile(file)), confined)(name)
-	end
-	return loaded[name]
-end
-setmetatable(confined, { __index = function(_, name) error("a library module uses the global " .. name, 2) end,
-	__newindex = function(_, name) error("a library module sets the global " .. name, 2) end })
-
-table.insert(package.loaders, 2, function(name) return library_file(name) and confined.require or nil end)
+local root = here .. "/.."
+local ffi = require("ffi")
+local dump = string.dump
+local sandbox = dofile(root .. "/lua/sandbox.lua")
+local library = sandbox.modules(root .. "/lua/")
+local modules = sandbox.modules(here .. "/", library)
 
 local function wanted(label)
 	if #arg == 0 then return true end
@@ -48,28 +25,44 @@ local function wanted(label)
 	return false
 end
 
-local files = {}
-local p = io.popen("ls '" .. here:gsub("'", "'\\''") .. "'")
-for name in p:lines() do
-	if name:match("_test%.lua$") then files[#files + 1] = name end
+-- The lines a shell command prints; "$1" in it is argument.
+local function lines(command, argument)
+	local p = io.popen("set -- '" .. argument:gsub("'", "'\\''") .. "'; " .. command)
+	local list = {}
+	for line in p:lines() do list[#list + 1] = line end
+	p:close()
+	return list
 end
-p:close()
+
+local arch = ({ x64 = "x86_64", arm64 = "aarch64" })[jit.arch]
+local support = modules.load(here .. "/support.lua")({
+	root = root, ffi = ffi, jit_off = jit.off, clock = os.clock, collectgarbage = collectgarbage,
+	native = function(name) return ffi.load(root .. "/native/linux-" .. arch .. "/" .. name) end,
+	library = library.require,
+	library_files = lines('cd "$1" && find . -name "*.lua" ! -name linux.lua ! -name sandbox.lua', root .. "/lua"),
+	-- Modules whose files are { [path] = source }, and the bytecode of a source.
+	sandbox = function(files) return sandbox.modules("", nil, function(path) return files[path] end) end,
+	bytecode = function(source) return dump(loadstring(source)) end,
+})
+support.compositor = modules.load(here .. "/compositor.lua")(support)
 
 local passed, failed = 0, 0
-for _, file in ipairs(files) do
-	local tests = dofile(here .. "/" .. file)
-	local names = {}
-	for name in pairs(tests) do names[#names + 1] = name end
-	table.sort(names)
-	for _, name in ipairs(names) do
-		local label = file:gsub("_test%.lua$", "") .. ": " .. name
-		if wanted(label) then
-			local ok, err = xpcall(tests[name], debug.traceback)
-			if ok then
-				passed = passed + 1
-			else
-				failed = failed + 1
-				io.stdout:write("FAIL ", label, "\n", tostring(err), "\n\n")
+for _, file in ipairs(lines('ls "$1"', here)) do
+	if file:match("_test%.lua$") then
+		local tests = modules.load(here .. "/" .. file)(support)
+		local names = {}
+		for name in pairs(tests) do names[#names + 1] = name end
+		table.sort(names)
+		for _, name in ipairs(names) do
+			local label = file:gsub("_test%.lua$", "") .. ": " .. name
+			if wanted(label) then
+				local ok, err = xpcall(tests[name], debug.traceback)
+				if ok then
+					passed = passed + 1
+				else
+					failed = failed + 1
+					io.stdout:write("FAIL ", label, "\n", tostring(err), "\n\n")
+				end
 			end
 		end
 	end

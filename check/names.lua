@@ -1,58 +1,54 @@
 -- The first pass over the trees of syntax.lua: every name leads to a declaration, every `require` to a file, and what
--- gives access to anything outside the program is refused unless it is granted.
+-- reaches outside the program is refused in the files inside, where it doesn't exist.
 --
--- checker(data, files) -> check(file, chunk) -> result, errors. files: the paths of all files of the codebase. data:
---   provided = { globals, modules }: what Lua provides, by name, and what `require` returns for built-in modules.
---     Each is true: free to use; false: gives access, and needs a grant; "require": the function that loads modules;
---     or a table of such names, a library. `...` outside of all functions is looked up as the global "...".
+-- checker(data, inside, files) -> check(file, chunk) -> result, errors. files: the paths of all files of the codebase.
+-- inside: { globals, modules }: the names that exist inside, from lua/sandbox.lua's names(). data:
+--   provided = { globals, modules }: what LuaJIT provides, by name, and what `require` returns for built-in modules.
+--     Each is true, or a table of such names, a library. `inside` has the same form and only names that are in it.
 --   annotation_names = { [name] = true }: what only annotations may use besides
 --   module_roots = { { under, directories... }... }: a file whose path starts with `under` finds its modules in the
 --     directories, the first that has it. The first entry that fits counts. All end in "/".
---   grants = { [file] = { path... } }: a path is a name (`print`), a name of a library (`os.getenv`), or a library
---     or built-in module as a whole (`ffi`)
+--   outside = { [file] = true }: the files that have all that LuaJIT provides, and that no file can require
 -- result:
 --   declarations = { [Name] = declaration }: the Id that declares it, the FunctionDecl for the `self` of a method, or
---     the name itself, a string, when it was handed in with `data`
+--     the name itself, a string, when it was handed in
 --   requires = { file, call = Call, level }[]: the files it requires, in source order. level: that of the code that
 --     requires it, 0 outside annotations
 -- errors: a list of { from, to, message, declared? } in source order. declared: the first byte of the declaration that
 --   the message is about.
 --
--- A library that is not granted as a whole can only be used by the literal names in it. A local that is declared with
--- one as its value (`local bit = require("bit")`) stands for it, and can't be assigned to.
+-- A local that is declared with a library as its value (`local bit = require("bit")`) stands for it: only names that
+-- it has can be used of it, and it can't be assigned to. What becomes of a library used in any other way is not known.
 
 local error, ipairs, pairs, sort, type = error, ipairs, pairs, table.sort, type
 local gsub, sub = string.gsub, string.sub
 
--- An entry: { path, parent?, free, is_require, fields?, usable }. usable: a library with a free name in it.
-local function compile(provided)
-	local by_path, by_table = {}, {}
-	local function entry_of(path, value, parent)
-		local entry = by_table[value] or not parent and by_path[path]
+-- An entry: { path, inside, is_require, fields? }. inside: whether it exists there.
+local function compile(provided, inside)
+	local by_table = {}
+	local function entry_of(path, value, inner)
+		local entry = by_table[value]
 		if entry then
 			return entry
 		end
-		entry = { path = path, parent = parent, free = value == true, is_require = value == "require", usable = false }
-		by_path[path] = entry
+		entry = { path = path, inside = inner ~= nil, is_require = path == "require" }
 		if type(value) == "table" then
 			by_table[value] = entry
 			entry.fields = {}
 			for name, field in pairs(value) do
-				local child = entry_of(path .. "." .. name, field, entry)
-				entry.fields[name] = child
-				entry.usable = entry.usable or child.free or child.usable
+				entry.fields[name] = entry_of(path .. "." .. name, field, type(inner) == "table" and inner[name] or nil)
 			end
 		end
 		return entry
 	end
 	local globals, modules = {}, {}
 	for name, value in pairs(provided.globals) do
-		globals[name] = entry_of(name, value)
+		globals[name] = entry_of(name, value, inside.globals[name])
 	end
 	for name, value in pairs(provided.modules) do
-		modules[name] = entry_of(name, value)
+		modules[name] = entry_of(name, value, inside.modules[name])
 	end
-	return globals, modules, by_path
+	return globals, modules
 end
 
 -- The module names of the files below each directory in use: { [directory] = { [name] = file } }.
@@ -77,8 +73,8 @@ local function modules_below(module_roots, files)
 	return below
 end
 
-local function checker(data, files)
-	local globals, builtin_modules, by_path = compile(data.provided)
+local function checker(data, inside, files)
+	local globals, builtin_modules = compile(data.provided, inside)
 	local annotation_names = data.annotation_names
 	for name in pairs(annotation_names) do
 		if globals[name] then
@@ -87,11 +83,10 @@ local function checker(data, files)
 	end
 	local below = modules_below(data.module_roots, files)
 
-	-- Of the file being checked: the directories of its modules, and its grants. reachable: the libraries of which
-	-- something is granted.
-	local directories, granted, reachable
+	-- Of the file being checked: the directories of its modules, and whether it is outside.
+	local directories, is_outside
 	local declarations, requires, errors
-	local level, in_function
+	local level
 	-- The variables in scope, outermost first, of all levels. visible[name] is the last one with that name, and
 	-- shadowed[i] the one before variable i, or false. libraries[i]: the entry that variable i stands for, or false.
 	local count, names, levels, declared, libraries, visible, shadowed
@@ -150,21 +145,17 @@ local function checker(data, files)
 	end
 
 	local function refuse(node, entry)
-		report(node, "'" .. entry.path .. "' gives access to what is outside the program, and is not granted to this file")
+		report(node, "'" .. entry.path .. "' reaches outside the program: it doesn't exist inside, where a file is "
+			.. "handed what it needs")
 	end
 
 	-- entry: that of the name `path`, if there is one.
 	local function refuse_assignment(node, path, entry)
-		if entry and not (entry.free or entry.fields or entry.is_require) then
+		if entry and not entry.inside then
 			refuse(node, entry)
 		else
-			report(node, "'" .. path .. "' can't be assigned to: it would change for all files")
+			report(node, "'" .. path .. "' can't be assigned to: Lua provides it")
 		end
-	end
-
-	local function refuse_as_value(node, entry)
-		report(node, "the library '" .. entry.path .. "' is not granted as a whole: it can only be used by the literal "
-			.. "names in it, or be the value of a local declaration")
 	end
 
 	-- The entry of a built-in module that a call of `require` returns.
@@ -176,12 +167,18 @@ local function checker(data, files)
 		end
 		local name = argument.value
 		local entry = builtin_modules[name]
-		if entry then
+		if entry and (is_outside or inside.modules[name]) then
 			return entry
+		elseif entry and not entry.inside then
+			refuse(argument, entry)
+			return nil
 		end
 		for index = 2, #directories do
 			local file = below[directories[index]][name]
-			if file then
+			if file and data.outside[file] then
+				report(argument, "'" .. name .. "' can't be required: " .. file .. " is outside the program")
+				return nil
+			elseif file then
 				requires[#requires + 1] = { file = file, call = call, level = level }
 				return nil
 			end
@@ -198,8 +195,8 @@ local function checker(data, files)
 		end
 	end
 
-	-- Checks an expression. Returns the library that is its value, if it is one that isn't granted as a whole: the
-	-- caller must refuse it or keep track of it. is_target: it is an Index that is assigned to.
+	-- Checks an expression. Returns the library that is its value, if it is one. is_target: it is an Index that is
+	-- assigned to.
 	local function library_of(node, is_target)
 		-- Runs of suffixes can be longer than the stack is deep, so they are followed down and up without recursion.
 		local bottom = around_count
@@ -245,24 +242,21 @@ local function checker(data, files)
 					return nil
 				end
 				entry = read_require(parent)
-			elseif granted[entry] or entry.free then
+			elseif not (is_outside or entry.inside) then
+				refuse(node, entry)
 				return nil
 			elseif not entry.fields then
-				refuse(node, entry)
 				return nil
 			elseif not parent then
-				if entry.usable or reachable[entry] then
-					return entry
-				end
-				refuse(node, entry)
-				return nil
+				return entry
 			elseif parent.type ~= "Index" or parent.key.type ~= "String" then
-				refuse_as_value(node, entry)
 				return nil
 			else
 				local field = entry.fields[parent.key.value]
-				if is_target and top == bottom + 1 and not granted[field] then
-					refuse_assignment(parent, entry.path .. "." .. parent.key.value, field)
+				if is_target and top == bottom + 1 then
+					if not is_outside then
+						refuse_assignment(parent, entry.path .. "." .. parent.key.value, field)
+					end
 					return nil
 				elseif not field then
 					report(parent, "'" .. entry.path .. "' has no '" .. parent.key.value .. "'")
@@ -276,10 +270,7 @@ local function checker(data, files)
 	end
 
 	local function suffixed(node)
-		local library = library_of(node)
-		if library then
-			refuse_as_value(node, library)
-		end
+		library_of(node)
 	end
 
 	local function target(node)
@@ -290,7 +281,7 @@ local function checker(data, files)
 		local entry = resolve(node)
 		local declaration = declarations[node]
 		if type(declaration) == "string" then
-			if not granted[entry] then
+			if not is_outside then
 				refuse_assignment(node, declaration, entry)
 			end
 		elseif entry then
@@ -301,8 +292,7 @@ local function checker(data, files)
 
 	-- method: the FunctionDecl that gives the function a `self`.
 	local function function_body(node, method)
-		local variables, outer = count, in_function
-		in_function = true
+		local variables = count
 		if method then
 			declare("self", method)
 		end
@@ -312,7 +302,6 @@ local function checker(data, files)
 		end
 		statements(node.body)
 		close_scope(variables)
-		in_function = outer
 	end
 
 	local function block(list)
@@ -324,18 +313,8 @@ local function checker(data, files)
 	local function nothing() end
 
 	local expression_of = {
-		Nil = nothing, True = nothing, False = nothing, String = nothing, Number = nothing,
+		Nil = nothing, True = nothing, False = nothing, String = nothing, Number = nothing, Vararg = nothing,
 		Name = suffixed, Index = suffixed, Call = suffixed, MethodCall = suffixed, Paren = suffixed, Chain = suffixed,
-		Vararg = function(node)
-			if not in_function then
-				local entry = globals["..."]
-				if not entry then
-					report(node, "'...' is not declared")
-				elseif not entry.free and not granted[entry] then
-					refuse(node, entry)
-				end
-			end
-		end,
 		Function = function(node)
 			function_body(node)
 		end,
@@ -378,11 +357,9 @@ local function checker(data, files)
 			local found
 			for index = 1, #values do
 				local library = library_of(values[index])
-				if library and index <= #ids then
+				if library then
 					found = found or {}
 					found[index] = library
-				elseif library then
-					refuse_as_value(values[index], library)
 				end
 			end
 			for index = 1, #ids do
@@ -497,20 +474,9 @@ local function checker(data, files)
 				break
 			end
 		end
-		granted, reachable = {}, {}
-		for _, path in ipairs(data.grants[file] or {}) do
-			local entry = by_path[path]
-			if not entry or entry.is_require then
-				error("'" .. path .. "' can't be granted to " .. file)
-			end
-			granted[entry] = true
-			while entry.parent do
-				entry = entry.parent
-				reachable[entry] = true
-			end
-		end
+		is_outside = data.outside[file]
 		declarations, requires, errors = {}, {}, {}
-		level, in_function = 0, false
+		level = 0
 		count, names, levels, declared, libraries, visible, shadowed = 0, {}, {}, {}, {}, {}, {}
 		around, around_count = {}, 0
 		statements(chunk.body)

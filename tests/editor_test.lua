@@ -1,7 +1,7 @@
 -- Editing a text (text.editor).
 local editor = require("text.editor")
 local layout = require("text.layout")
-local support = require("support")
+local support = ...
 
 local eq = support.eq
 local style = support.style(16)

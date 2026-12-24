@@ -1,34 +1,33 @@
 -- corpus_test.lua <seed> <mutants> <file>...: compares the parser with LuaJIT on the files, on random edits of them,
 -- and on them with annotations put in. Prints the sources where they differ.
-local source_file = require("source_file")
+local outside = ...
 local syntax = require("syntax")
 local tree = require("tests.tree")
-local compare = require("tests.compare")
+local compare = require("tests.compare")(outside)
 local kind_names = syntax.kind_names
-local random = math.random
-math.randomseed(tonumber(arg[1]))
+local random = outside.random(tonumber(outside.arguments[1]))
 
 local files, small = {}, {}
-for index = 3, #arg do
-	local source = source_file.read(arg[index])
-	local accepted, chunk = compare.verdict(arg[index], source)
+for index = 3, #outside.arguments do
+	local source = outside.read(outside.arguments[index])
+	local accepted, chunk = compare.verdict(outside.arguments[index], source)
 	if accepted then
-		compare.code(arg[index], source, chunk)
+		compare.code(outside.arguments[index], source, chunk)
 		local parts = {}
 		for token = 1, #chunk.kinds - 1 do
 			parts[token] = source:sub(chunk.ends[token - 1] + 1, chunk.ends[token])
 		end
-		local file = { name = arg[index], source = source, chunk = chunk, parts = parts }
+		local file = { name = outside.arguments[index], source = source, chunk = chunk, parts = parts }
 		files[#files + 1] = file
 		-- An edit may not make an annotation, which only the parser would read, so there can be none to begin with.
 		if #source < 8000 and not source:find("--:", 1, true) then
 			small[#small + 1] = file
 		end
 	else
-		compare.report(arg[index], "not accepted")
+		compare.report(outside.arguments[index], "not accepted")
 	end
 end
-print(("%d files, %d failures"):format(#files, compare.failures))
+outside.print(("%d files, %d failures"):format(#files, compare.failures))
 
 -- Code to put into a file, so that edits reach the syntax the files do not use.
 local pieces = {}
@@ -77,7 +76,7 @@ local function mutate(parts)
 	return table.concat(copy)
 end
 
-local mutants, valid = tonumber(arg[2]), 0
+local mutants, valid = tonumber(outside.arguments[2]), 0
 for index = 1, mutants do
 	local file = small[random(#small)]
 	local source
@@ -90,7 +89,7 @@ for index = 1, mutants do
 		compare.code("edit " .. index .. " of " .. file.name, source, chunk, file.source)
 	end
 end
-print(("%d random edits, %d of them valid, %d over a limit of the bytecode, %d failures"):format(
+outside.print(("%d random edits, %d of them valid, %d over a limit of the bytecode, %d failures"):format(
 	mutants, valid, compare.code_limits, compare.failures))
 
 -- An annotation is a comment to LuaJIT. Before a statement one must be accepted wherever LuaJIT accepts the comment,
@@ -180,5 +179,5 @@ for index = 1, mutants / 10 do
 		inside = inside + 1
 	end
 end
-print(("%d annotations before a statement, %d in the middle of one, %d failures"):format(before, inside, compare.failures))
-os.exit(compare.failures == 0 and 0 or 1)
+outside.print(("%d annotations before a statement, %d in the middle of one, %d failures"):format(before, inside, compare.failures))
+return compare.failures == 0

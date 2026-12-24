@@ -1,12 +1,5 @@
--- What the commands share: reading a source, and showing where in it something is.
+-- What the commands share: showing where in a source something is.
 local source_file = {}
-
-function source_file.read(path)
-	local file = assert(io.open(path, "rb"))
-	local source = file:read("*a")
-	file:close()
-	return source
-end
 
 -- The line and column of a byte, both counted from 1, with the line ends of LuaJIT.
 function source_file.place(source, position)

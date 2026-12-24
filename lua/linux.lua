@@ -1,7 +1,9 @@
 -- Everything the library uses of the system, for Linux: the one file that
 -- takes the FFI, files, environment, processes, sockets, clock and native
 -- libraries from LuaJIT, and hands each part what it uses. Whoever holds what
--- it returns holds what that gives, and nothing else here gives any.
+-- it returns holds what that gives, and nothing else here gives any. It is
+-- outside (sandbox.lua): the file that starts a program installs the library's
+-- modules, loads this file with dofile, and hands the program what it needs.
 --
 --   open(opts) -> sys; opts:
 --     root: the directory that holds native/ and data/

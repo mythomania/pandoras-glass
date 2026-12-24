@@ -2,8 +2,7 @@
 -- glyph from Noto Color Emoji), premultiplied with exact rounding; crc is
 -- the CRC-32 of the expected uint32 array in little-endian byte order.
 local bit = require("bit")
-local ffi = require("ffi")
-local support = require("support")
+local support = ...
 
 local png, zlib = support.png, support.zlib
 
@@ -63,7 +62,7 @@ local function refused(data, pattern)
 end
 
 local function px_crc(img)
-	return zlib.crc32(0, ffi.string(img.px, img.w * img.h * 4))
+	return zlib.crc32(0, support.memory.string(img.px, img.w * img.h * 4))
 end
 
 local CASES = {

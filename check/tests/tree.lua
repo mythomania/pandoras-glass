@@ -41,8 +41,8 @@ local finishes = {
 	GenericFor = { ["end"] = true }, Label = { ["::"] = true }, Table = { ["}"] = true }, Paren = { [")"] = true },
 }
 
--- Checks the tokens and all ranges of a Chunk against its source.
-function tree.check(chunk, source)
+-- Checks the tokens and all ranges of a Chunk against its source. evaluate: that of start.lua
+function tree.check(chunk, source, evaluate)
 	local kinds, ends = chunk.kinds, chunk.ends
 	assert(#kinds == #ends and ends[0] == 0 and ends[#ends] == #source, "tokens do not cover the source")
 	assert(kind_names[kinds[#kinds]] == "end_of_source")
@@ -88,10 +88,10 @@ function tree.check(chunk, source)
 			if parent.named and parent.key == node or parent.type == "MethodCall" and parent.method == node then
 				check(text == node.value, "range is not the name")
 			elseif level[node] == 0 then
-				check(assert(loadstring("return " .. text))() == node.value, "wrong value")
+				check(evaluate(text) == node.value, "wrong value")
 			end
 		elseif node.type == "Number" then
-			local value = assert(loadstring("return " .. text))()
+			local value = evaluate(text)
 			if node.suffix == "i" then
 				check(value.im == node.value, "wrong value")
 			else
@@ -251,15 +251,15 @@ function tree.print(chunk, source, names)
 	return block(chunk.body)
 end
 
--- Whether LuaJIT compiles the printed tree to the same bytecode as the source.
-function tree.same_code(chunk, source, names)
+-- Whether LuaJIT compiles the printed tree to the same bytecode as the source. compile: that of start.lua
+function tree.same_code(chunk, source, compile, names)
 	-- The space keeps a first name that starts like a byte order mark a name.
 	local printed = " " .. tree.print(chunk, source, names)
-	local again, message = loadstring(printed, "=printed")
+	local again, message = compile(printed)
 	if not again then
 		return false, message, printed
 	end
-	return string.dump(again, "sd") == string.dump(assert(loadstring(source, "=source")), "sd"), "other bytecode", printed
+	return again == assert(compile(source)), "other bytecode", printed
 end
 
 return tree

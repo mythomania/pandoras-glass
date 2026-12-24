@@ -1,27 +1,19 @@
 -- A window with shapes, text in several scripts and a text field that takes
--- typing, input methods, the clipboard and scrolling.
---
---   bin/luajit examples/window.lua
-local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/.."
-package.path = root .. "/lua/?.lua"
+-- typing, input methods, the clipboard and scrolling. It is started by
+-- examples/run.lua, which hands it linux.lua's sys, the path of the font for
+-- its text, and where to report what goes wrong.
+local sys, font, log = ...
 
 local display_list = require("draw.list")
 local editor = require("text.editor")
 local layout = require("text.layout")
 local raster = require("draw.raster")
 
-local cache_home = os.getenv("XDG_CACHE_HOME") or os.getenv("HOME") .. "/.cache"
-local sys = require("linux")({
-	root = root, app_id = "org.example.Window", shm_name = "example-window",
-	font_cache = cache_home .. "/example-window/fonts",
-	log = function(message) io.stderr:write(message, "\n") end,
-})
-
 local BACKGROUND, PANEL, BORDER, TEXT, ACCENT = 0xff1e2127, 0xff282c34, 0xff4b5263, 0xffe6e6e6, 0xff61afef
 local SELECTION, SELECTED = 0xff3e6fb0, 0xffffffff
 local PAD, BAR, EDGE, SIZE = 16, 32, 6, 18
 
-local face = assert(sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf"))
+local face = assert(sys.fonts.face(font))
 local style = { fonts = sys.fonts.list({ face }, { system = true }), size = SIZE }
 
 local win = assert(sys.open_window({ title = "Example", width = 720, height = 640, min_width = 320, min_height = 480 }))
@@ -290,4 +282,4 @@ while open do
 	tell_input_method()
 end
 win:close()
-if win.dead and win.dead ~= "closed" then io.stderr:write(win.dead, "\n") end
+if win.dead and win.dead ~= "closed" then log(win.dead) end

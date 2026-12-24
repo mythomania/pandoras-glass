@@ -5,7 +5,7 @@ local dbus = require("input.dbus")
 local ibus_address = require("input.ibus_address")
 local input_method = require("input.input_method")
 local keysyms = require("input.keysyms")
-local support = require("support")
+local support = ...
 
 local eq = support.eq
 

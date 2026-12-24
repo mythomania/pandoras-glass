@@ -1,7 +1,9 @@
 -- parse.lua [--tree] <file>...: prints the syntax errors of the files, or also the trees of those without one.
+local outside = ...
 local source_file = require("source_file")
 local syntax = require("syntax")
-local show_tree = arg[1] == "--tree"
+local paths = outside.arguments
+local show_tree = paths[1] == "--tree"
 
 local function print_node(node, label, indent)
 	local fields, parts = {}, {}
@@ -16,7 +18,7 @@ local function print_node(node, label, indent)
 		local shown = type(value) == "string" and ("%q"):format(value) or tostring(value)
 		parts[index] = " " .. name .. (value == true and "" or "=" .. shown)
 	end
-	print(indent .. label .. node.type .. " " .. node.from .. "-" .. node.to .. table.concat(parts))
+	outside.print(indent .. label .. node.type .. " " .. node.from .. "-" .. node.to .. table.concat(parts))
 	for _, field in ipairs(syntax.children[node.type]) do
 		local value = node[field]
 		if value and value.type then
@@ -30,15 +32,16 @@ local function print_node(node, label, indent)
 end
 
 local failed = false
-for index = show_tree and 2 or 1, #arg do
-	local source = source_file.read(arg[index])
+for index = show_tree and 2 or 1, #paths do
+	local source = outside.read(paths[index])
 	local chunk, problem = syntax.parse(source)
 	if not chunk then
 		failed = true
 		local opener = problem.opener and " (opened at " .. source_file.place(source, problem.opener) .. ")" or ""
-		io.stderr:write(arg[index], ":", source_file.place(source, problem.from), ": ", problem.message, opener, "\n")
+		outside.print_error(paths[index] .. ":" .. source_file.place(source, problem.from) .. ": "
+			.. problem.message .. opener)
 	elseif show_tree then
 		print_node(chunk, "", "")
 	end
 end
-os.exit(failed and 1 or 0)
+return not failed

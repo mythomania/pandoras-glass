@@ -1,9 +1,9 @@
 -- Windows (window.window), on the compositor of tests/compositor.lua.
-local compositor = require("compositor")
 local keyboard = require("input.keyboard")
-local support = require("support")
+local support = ...
 local wire = require("window.wire")
 
+local compositor = support.compositor
 local eq, draw, pick = support.eq, compositor.draw, compositor.pick
 local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 

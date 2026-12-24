@@ -1,9 +1,9 @@
 -- Glyph outlines from HarfBuzz, their masks, and color glyphs, drawn
 -- from the bundled font and the small fonts in tests/fonts (made by
 -- tests/fonts/make.py).
-local support = require("support")
+local support = ...
 
-local ffi, outline, zlib = support.ffi, support.outline, support.zlib
+local memory, outline, zlib = support.memory, support.outline, support.zlib
 local fonts, glyphs = support.fonts(), support.glyphs()
 
 local function font(name) return assert(fonts.face(name == "bundled" and support.BUNDLED or support.test_font(name))) end
@@ -38,7 +38,7 @@ function T.bundled_masks_unchanged()
 		for _, px in ipairs({ 12, 13, 22 }) do
 			for sub = 0, 3 do
 				local m = outline.mask(f, glyph_of(f, cp), px, sub / 4)
-				crc = zlib.crc32(crc, ("%d %d %d %d "):format(m.w, m.h, m.left, m.top) .. ffi.string(m.alpha, m.w * m.h))
+				crc = zlib.crc32(crc, ("%d %d %d %d "):format(m.w, m.h, m.left, m.top) .. memory.string(m.alpha, m.w * m.h))
 			end
 		end
 	end
@@ -166,7 +166,7 @@ function T.fractional_sizes_have_their_own_images()
 		for sub = 0, 3 do
 			local got, want = cache.get(f, g, px, sub / 4, 0), outline.mask(f, g, px, sub / 4)
 			eq(got.w .. "x" .. got.h, want.w .. "x" .. want.h, "size at " .. px .. " px, " .. sub .. "/4")
-			eq(ffi.string(got.alpha, got.w * got.h), ffi.string(want.alpha, want.w * want.h), "mask at " .. px .. " px")
+			eq(memory.string(got.alpha, got.w * got.h), memory.string(want.alpha, want.w * want.h), "mask at " .. px .. " px")
 		end
 	end
 end
@@ -182,8 +182,8 @@ function T.images_not_used_lately_are_dropped()
 		if gid then kept[cache.get(f, gid, 40, 0, 0)] = true end
 		assert(cache.get(f, g, 20, 0, 0) == used, "an image in use is kept")
 	end
-	collectgarbage()
-	collectgarbage()
+	support.collectgarbage()
+	support.collectgarbage()
 	local n = 0
 	for _ in pairs(kept) do n = n + 1 end
 	assert(n > 10 and n < 250, n .. " images are kept")

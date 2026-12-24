@@ -1,9 +1,10 @@
--- names_test.lua: the declarations that names lead to, the files that are required, and every error of names.lua.
+-- names_test.lua <root>: the declarations that names lead to, the files that are required, every error of names.lua,
+-- and that its lists are what exists. <root>: the repository
+local outside = ...
 local checker = require("names")
-local compare = require("tests.compare")
+local compare = require("tests.compare")(outside)
 local provided = require("luajit")
 local repository = require("repository")
-local source_file = require("source_file")
 local syntax = require("syntax")
 local tree = require("tests.tree")
 
@@ -16,18 +17,16 @@ local function expect(name, condition, message)
 end
 
 local files = { "lua/a.lua", "lua/geom.lua", "lua/draw/list.lua", "lua/dotted.name.lua", "tests/support.lua",
-	"tests/geom.lua" }
-local function data(grants)
-	return {
-		provided = provided,
-		annotation_names = { is = true, List = true },
-		module_roots = { { "lua/", "lua/" }, { "tests/", "lua/", "tests/" } },
-		grants = { ["lua/a.lua"] = grants },
-	}
-end
-local function check(source, grants, file)
+	"tests/geom.lua", "lua/start.lua" }
+local data = {
+	provided = provided,
+	annotation_names = { is = true, List = true },
+	module_roots = { { "lua/", "lua/" }, { "tests/", "lua/", "tests/" } },
+	outside = { ["lua/start.lua"] = true },
+}
+local function check(source, file)
 	local chunk = assert(syntax.parse(source))
-	local result, errors = checker(data(grants), files)(file or "lua/a.lua", chunk)
+	local result, errors = checker(data, outside.names, files)(file or "lua/a.lua", chunk)
 	return result, errors, chunk
 end
 
@@ -41,8 +40,8 @@ local function show_errors(source, errors)
 end
 
 -- Each of `wanted` is { text the error is about, part of its message }.
-local function expect_errors(source, grants, wanted)
-	local _, errors = check(source, grants)
+local function expect_errors(source, wanted, file)
+	local _, errors = check(source, file)
 	local shown = show_errors(source, errors)
 	expect(source, #errors == #wanted, "errors: " .. shown)
 	for index, problem in ipairs(errors) do
@@ -75,7 +74,7 @@ for _, case in ipairs({
 		"a>7 a>29 a>7 a>57 a>76 a>7" },
 	{ "local a = 1 while a do local a a = 1 end a = 1", "a>7 a>30 a>7" },
 	{ "local t = {} t.a.b[t]:c(t)", "t>7 t>7 t>7" },
-	{ "local t = { t = 1, [type] = print?.x }", "type>type print>print" },
+	{ "local t = { t = 1, [type] = pcall?.x }", "type>type pcall>pcall" },
 	{ "local a = 1 local b = (a ? a : a) + -a", "a>7 a>7 a>7 a>7" },
 	{ "local print = 1 local b = print", "print>7" },
 	{ "local a = 1 a += a", "a>7 a>7" },
@@ -94,7 +93,7 @@ for _, case in ipairs({
 	{ "--: local T = {} function T:m() return self end", "T>11 self>18" },
 }) do
 	local source, wanted = case[1], case[2]
-	local result, _, chunk = check(source, { "print" })
+	local result, _, chunk = check(source)
 	local parts = {}
 	tree.each(chunk, function(node)
 		if node.type == "Name" then
@@ -143,7 +142,7 @@ for _, case in ipairs({
 	for index = 2, #case do
 		wanted[index - 1] = case[index]
 	end
-	expect_errors(case[1], nil, wanted)
+	expect_errors(case[1], wanted)
 end
 do
 	local _, errors = check("--: local abc\nabc = 1")
@@ -170,9 +169,9 @@ for _, case in ipairs({
 	expect(source, table.concat(shown, ", ") == wanted, table.concat(shown, ", "))
 end
 do
-	local result = check("return require('geom'), require('support')", nil, "tests/support.lua")
+	local result = check("return require('geom'), require('support')", "tests/support.lua")
 	expect("roots", result.requires[1].file == "lua/geom.lua" and result.requires[2].file == "tests/support.lua")
-	local _, errors = check("return require('geom')", nil, "tools/x.lua")
+	local _, errors = check("return require('geom')", "tools/x.lua")
 	expect("no roots", #errors == 1)
 end
 local literal, only_called = "must be one literal string", "can only be called"
@@ -184,6 +183,8 @@ for _, case in ipairs({
 	{ "return require('support')", "'support'", "not a module" },
 	{ "return require('draw/list')", "'draw/list'", "not a module" },
 	{ "return require('dotted.name')", "'dotted.name'", "not a module" },
+	{ "return require('string')", "'string'", "not a module" },
+	{ "return require('start')", "'start'", "can't be required: lua/start.lua is outside the program" },
 	{ "return require('jit.dump')", "'jit.dump'", "not a module" }, { "return require('')", "''", "not a module" },
 	{ "local r = require", "require", only_called }, { "local require = require", "require", only_called },
 	{ "return pcall(require, 'geom')", "require", only_called }, { "return { require }", "require", only_called },
@@ -192,100 +193,81 @@ for _, case in ipairs({
 	{ "require = 1", "require", "can't be assigned" }, { "function require() end", "require", "can't be assigned" },
 }) do
 	for _, before in ipairs({ "local X ", "--: local X ", "--: --: local X " }) do
-		expect_errors(before .. case[1], nil, { { case[2], case[3] } })
+		expect_errors(before .. case[1], { { case[2], case[3] } })
 	end
 end
 
 -- Access ------------------------------------------------------------------------------------------------------------
--- Every name that gives access, in every way to write it, at every level.
-local access = "gives access to what is outside the program"
+-- Every name that doesn't exist inside is refused there and free outside, in every way to write it, at every level.
+local access = "reaches outside the program"
 local levels = { "", "--: ", "--: --: " }
-local function expect_refused(path, source, text, grants)
+local function expect_refused(path, source, text)
 	for _, before in ipairs(levels) do
-		expect_errors(before .. source, nil, { { text, "'" .. path .. "' " .. access } })
-		for _, grant in ipairs(grants) do
-			expect_errors(before .. source, { grant }, {})
-		end
+		expect_errors(before .. source, { { text, "'" .. path .. "' " .. access } })
+		expect_errors(before .. source, {}, "lua/start.lua")
 	end
 end
-for name, value in pairs(provided.globals) do
-	if value == false then
-		expect_refused(name, "return " .. name, name, { name })
-		expect_refused(name, "return pcall(" .. name .. ")", name, { name })
-		if name ~= "..." then
-			expect_refused(name, name .. " = 1", name, { name })
-			expect_refused(name, "local a = { (" .. name .. ").x }", name, { name })
-		end
+for name in pairs(provided.globals) do
+	if not outside.names.globals[name] then
+		expect_refused(name, "return " .. name, name)
+		expect_refused(name, "return pcall(" .. name .. ")", name)
+		expect_refused(name, name .. " = 1", name)
 	end
 end
-local function expect_library(library, object, fields)
-	for name, value in pairs(fields) do
-		local path = library .. "." .. name
-		if value == false then
+-- inside: the names of the library that exist inside, or nil when it doesn't exist there itself.
+local function expect_library(library, object, fields, inside)
+	for name in pairs(fields) do
+		local refused = not inside and library or not inside[name] and library .. "." .. name
+		if refused then
 			for _, text in ipairs({ object .. "." .. name, object .. "['" .. name .. "']", object .. "?." .. name,
 				"(" .. object .. ")." .. name }) do
-				expect_refused(path, "return " .. text, text, { path, library })
+				expect_refused(refused, "return " .. text, inside and text or object)
 			end
-			expect_refused(path, object .. "." .. name .. " = 1", object .. "." .. name, { path, library })
-			-- Without any grant for the library, already the local is refused.
-			expect_refused(library, "local l = " .. object .. " return l." .. name, object, { path, library })
+			expect_refused(refused, object .. "." .. name .. " = 1", inside and object .. "." .. name or object)
+			expect_refused(refused, "local l = " .. object .. " return l." .. name, inside and "l." .. name or object)
 		end
 	end
 end
 for name, value in pairs(provided.globals) do
 	if type(value) == "table" then
-		expect_library(name, name, value)
+		expect_library(name, name, value, outside.names.globals[name])
 	end
 end
-expect_library("jit.opt", "jit.opt", provided.globals.jit.opt)
 for name, value in pairs(provided.modules) do
-	local call = "require('" .. name .. "')"
-	if value == false then
-		expect_refused(name, "return " .. call .. ".x", call, { name })
-	elseif type(value) == "table" then
-		expect_library(name, call, value)
+	-- What exists as a global is no module by the same name.
+	if not outside.names.globals[name] then
+		for _, before in ipairs(levels) do
+			local source = before .. "return require('" .. name .. "').x"
+			expect_errors(source, { { "'" .. name .. "'", "'" .. name .. "' " .. access } })
+			expect_errors(source, value == true and {} or { { "require('" .. name .. "').x", "has no 'x'" } }, "lua/start.lua")
+		end
 	end
 end
 
--- What is free, and what a grant does not cover.
+-- What is free.
 for _, before in ipairs(levels) do
 	for _, source in ipairs({
 		"local s, t = string, table return s.format('x'), t.concat({}), (s).rep, s['rep']",
 		"local bit = require('bit') local f = function() return bit.band(1, 2) end",
-		"local bit = bit local b = bit return b.bor", "return ('x'):rep(2), ('x').rep", "return require('table.new')(1, 2)",
-		"local f = function(...) return ... end", "local string = {} string.x = 1 string = nil",
-		"local print = type print(1) print = nil",
+		"local bit = bit local b = bit return b.bor", "return ('x'):rep(2), ('x').rep",
+		"local a, b = ...", "local string = {} string.x = 1 string = nil", "local print = type print(1) print = nil",
+		-- A library is the file's own.
+		"return string", "return { string }, pcall(rawset, table, 'insert', 1)", "local a, b = 1, {}, string return a",
+		"return string['x' .. 1], (string)", "return setmetatable({}, { __index = string })", "table:insert(1)",
 	}) do
-		expect_errors(before .. source, nil, {})
+		expect_errors(before .. source, {})
 	end
-	expect_errors(before .. "local o = os return o.getenv('A'), os.execute('b'), o", { "os.getenv" }, {
-		{ "os.execute", "'os.execute' " .. access }, { "o", "the library 'os' is not granted as a whole" } })
-	expect_errors(before .. "local o = require('ffi') return o.string, o.C", { "ffi.string" },
-		{ { "o.C", "'ffi.C' " .. access } })
-	expect_errors(before .. "return os, require('ffi')", nil,
-		{ { "os", "'os' " .. access }, { "require('ffi')", "'ffi' " .. access } })
-	expect_errors(before .. "local o, f = os, require('ffi')", nil,
-		{ { "os", "'os' " .. access }, { "require('ffi')", "'ffi' " .. access } })
-	expect_errors(before .. "local ffi = require('ffi') ffi = ffi.new", { "ffi" }, {})
-	expect_errors(before .. "return math.nothing, os.nothing", nil,
-		{ { "math.nothing", "'math' has no 'nothing'" }, { "os.nothing", "'os' has no 'nothing'" } })
+	expect_errors(before .. "return math.nothing, os.nothing",
+		{ { "math.nothing", "'math' has no 'nothing'" }, { "os", "'os' " .. access } })
+	expect_errors(before .. "local o = require('ffi') return math.nothing, os.nothing, o.nothing, nothing", {
+		{ "math.nothing", "'math' has no 'nothing'" }, { "os.nothing", "'os' has no 'nothing'" },
+		{ "o.nothing", "'ffi' has no 'nothing'" }, { "nothing", undeclared } }, "lua/start.lua")
+	expect_errors(before .. "return require('start')", { { "'start'", "is outside the program" } }, "lua/start.lua")
+	expect_errors(before .. "string.dump = nil package.loaders = {} print = 1", {}, "lua/start.lua")
 end
 
--- What gets hold of a library, or changes one for all files.
-local as_value, assigned = "is not granted as a whole", "can't be assigned to"
+local assigned = "can't be assigned to"
 for _, before in ipairs(levels) do
-	for _, case in ipairs({
-		{ "return string", "string" }, { "return pcall(rawset, table, 'insert', X)", "table" }, { "table:insert(X)", "table" },
-		{ "return { string }", "string" }, { "local a, b = X, {}, string", "string" }, { "string[X] = 1", "string" },
-		{ "return string[X]", "string" }, { "return string['x' .. X]", "string" }, { "return X or string", "string" },
-		{ "return (string)", "(string)" }, { "return require('bit')", "require('bit')" }, { "X.a = string", "string" },
-		{ "X = string", "string" }, { "local a = string return a", "a", 2 }, { "for k in pairs(string) do end", "string" },
-		{ "return setmetatable({}, { __index = string })", "string" }, { "return X -> string", "string" },
-		{ "string()", "string" }, { "return package[X]", "package" },
-	}) do
-		expect_errors(before .. "local X " .. before .. case[1], nil,
-			{ { case[2], case[2] == "package" and "'package' is" .. as_value:sub(3) or as_value } })
-	end
 	for _, case in ipairs({
 		{ "string.format = X", "string.format" }, { "string.new = X", "string.new" }, { "string['new'] = X", "string['new']" },
 		{ "function string.trim() end", "string.trim" }, { "function string:trim() end", "string:trim" },
@@ -294,17 +276,15 @@ for _, before in ipairs(levels) do
 		{ "local s = string s.format = X", "s.format" }, { "local s = string s = X", "s" },
 		{ "local bit = require('bit') bit = X", "bit" }, { "require('bit').band = X", "require('bit').band" },
 	}) do
-		expect_errors(before .. "local X " .. before .. case[1], nil, { { case[2], assigned } })
+		expect_errors(before .. "local X " .. before .. case[1], { { case[2], assigned } })
 	end
 end
-expect_errors("--: List = 1", nil, { { "List", assigned } })
+expect_errors("--: List = 1", { { "List", assigned } })
 
 -- Data that contradicts itself.
-expect("grant", not pcall(check, "", { "os.nothing" }) and not pcall(check, "", { "require" }))
 do
-	local both = data()
-	both.annotation_names = { type = true }
-	expect("name of both", not pcall(checker, both, files))
+	local both = setmetatable({ annotation_names = { type = true } }, { __index = data })
+	expect("name of both", not pcall(checker, both, outside.names, files))
 end
 
 -- Length and depth --------------------------------------------------------------------------------------------------
@@ -319,58 +299,42 @@ end
 
 -- The state of one file does not reach the next.
 do
-	local check_file = checker(data({ "print" }), files)
-	check_file("lua/a.lua", syntax.parse("local a print(a)"))
+	local check_file = checker(data, outside.names, files)
+	check_file("lua/start.lua", syntax.parse("local a print(a)"))
 	local _, errors = check_file("lua/geom.lua", syntax.parse("return a, print"))
 	expect("state", #errors == 2)
 end
 
 -- The data ----------------------------------------------------------------------------------------------------------
--- What luajit.lua lists is what this LuaJIT has.
-local function same_names(path, listed, present, ignored)
+local function same_names(path, listed, present)
 	for name in pairs(present) do
-		expect(path, listed[name] ~= nil or ignored[name], path .. "." .. tostring(name) .. " is not listed")
+		expect(path, listed[name] ~= nil, path .. "." .. tostring(name) .. " is not listed")
 	end
 	for name, value in pairs(listed) do
-		expect(path, present[name] ~= nil or ignored[name], path .. "." .. name .. " is not in LuaJIT")
+		expect(path, present[name] ~= nil, path .. "." .. name .. " does not exist")
 		if type(value) == "table" and present[name] then
-			same_names(path .. "." .. name, value, present[name], {})
+			expect(path, type(present[name]) == "table", path .. "." .. name .. " is no table")
+			same_names(path .. "." .. name, value, type(present[name]) == "table" and present[name] or {})
 		end
 	end
 end
-same_names("_G", provided.globals, _G, { ["..."] = true })
-local present = {}
-for name in pairs(package.preload) do
-	present[name] = true
-end
-for name in pairs(provided.modules) do
-	expect(name, _G[name] or name == "jit.opt" or present[name], "no module " .. name)
-end
-for name in pairs(present) do
-	expect(name, provided.modules[name] ~= nil, "module " .. name .. " is not listed")
-end
-same_names("ffi", provided.modules.ffi, require("ffi"), {})
-same_names("jit.util", provided.modules["jit.util"], require("jit.util"), {})
-same_names("jit.profile", provided.modules["jit.profile"], require("jit.profile"), {})
-same_names("string.buffer", provided.modules["string.buffer"], require("string.buffer"), {})
-
--- The files use each of their grants.
-for file, grants in pairs(repository.grants) do
-	local chunk = assert(syntax.parse(source_file.read(arg[1] .. "/" .. file)))
-	-- Without the files, what they require is an error either way.
-	local _, with = checker(repository, {})(file, chunk)
-	for index, grant in ipairs(grants) do
-		local others = {}
-		for other, path in ipairs(grants) do
-			if other ~= index then
-				others[#others + 1] = path
-			end
-		end
-		local without = setmetatable({ grants = { [file] = others } }, { __index = repository })
-		local _, errors = checker(without, {})(file, chunk)
-		expect(file, #errors > #with, "does not need the grant " .. grant)
-	end
+same_names("LuaJIT", provided.globals, outside.luajit.globals)
+same_names("LuaJIT's modules", provided.modules, outside.luajit.modules)
+-- What the checker takes to exist inside is what a file finds there, and nothing else is.
+same_names("inside", outside.names.globals, outside.inside.globals)
+same_names("inside", outside.inside.globals, outside.names.globals)
+same_names("inside, modules", outside.names.modules, outside.inside.modules)
+for name in pairs(outside.names.globals) do
+	expect(name, provided.globals[name], name .. " is not in LuaJIT")
 end
 
-print(tests .. " tests, " .. compare.failures .. " failures")
-os.exit(compare.failures == 0 and 0 or 1)
+-- Every file that is outside has to be.
+for file in pairs(repository.outside) do
+	local chunk = assert(syntax.parse(outside.read(outside.arguments[1] .. "/" .. file)))
+	local as_inside = setmetatable({ outside = {} }, { __index = repository })
+	local _, errors = checker(as_inside, outside.names, {})(file, chunk)
+	expect(file, show_errors("", errors):find(access, 1, true), "could be inside")
+end
+
+outside.print(tests .. " tests, " .. compare.failures .. " failures")
+return compare.failures == 0

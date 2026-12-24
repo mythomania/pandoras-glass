@@ -3,7 +3,7 @@ local bit = require("bit")
 local layout = require("text.layout")
 local list = require("draw.list")
 local raster = require("draw.raster")
-local support = require("support")
+local support = ...
 
 local eq = support.eq
 
@@ -61,9 +61,9 @@ function T.a_long_polyline_is_fast()
 		points[#points + 1] = i / 5
 		points[#points + 1] = 250 + 240 * math.sin(i / 300)
 	end
-	local started = os.clock()
+	local started = support.clock()
 	raster.stroke(s, points, 2, WHITE)
-	local took = os.clock() - started
+	local took = support.clock() - started
 	eq(at(s, 0, 250), 1)
 	assert(took < 0.5, took .. " s")
 end

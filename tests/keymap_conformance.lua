@@ -1,13 +1,14 @@
 -- Compares input.xkb's reading of keymaps with libxkbcommon's, for a range of
 -- xkeyboard-config layouts:
 --
---   bin/luajit tests/keymap_conformance.lua <keymap_reference> <work-dir>
+--   bin/luajit tests/conformance.lua keymap <keymap_reference> <work-dir>
 --
 -- <keymap_reference> is keymap_reference.c built against libxkbcommon.
--- Prints the keysym lookups compared per layout and exits non-zero when any
--- differs.
-local here = arg[0]:match("^(.*)/[^/]*$") or "."
-package.path = here .. "/../lua/?.lua;" .. package.path
+-- Prints the keysym lookups compared per layout and returns whether none
+-- differs. It is handed reference(layout, variant, options), which returns what
+-- that program prints and the text of the keymap, or nothing when it makes
+-- none; and print.
+local reference, print = ...
 
 local keyboard = require("input.keyboard")
 
@@ -21,24 +22,14 @@ local LAYOUTS = {
 	{ "de", "nodeadkeys", "shift:both_capslock" }, { "us", "", "numpad:mac" }, { "us", "", "ctrl:swapcaps,altwin:swap_lalt_lwin" },
 }
 
-local reference, work = assert(arg[1], "no keymap_reference"), assert(arg[2], "no work directory")
-
-local function quote(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
-
 local failed, skipped = 0, 0
 for _, l in ipairs(LAYOUTS) do
 	local name = l[1] .. (l[2] and l[2] ~= "" and "(" .. l[2] .. ")" or "") .. (l[3] and " " .. l[3] or "")
-	local file = work .. "/keymap"
-	local pipe = io.popen(table.concat({ quote(reference), quote(l[1]), quote(l[2] or ""), quote(l[3] or ""), quote(file) }, " "))
-	local expected = pipe:read("*a")
-	pipe:close()
-	if expected == "" then
+	local expected, text = reference(l[1], l[2] or "", l[3] or "")
+	if not expected then
 		skipped = skipped + 1
 		print(name .. ": libxkbcommon made no keymap")
 	else
-		local f = assert(io.open(file))
-		local text = f:read("*a")
-		f:close()
 		local kb = assert(keyboard.from_text(text, function() end))
 		local compared, wrong = 0, 0
 		for line in expected:gmatch("[^\n]+") do
@@ -70,4 +61,4 @@ for _, l in ipairs(LAYOUTS) do
 	end
 end
 print(failed == 0 and "all the same" or failed .. " differ", skipped .. " skipped")
-os.exit(failed == 0 and skipped == 0)
+return failed == 0 and skipped == 0

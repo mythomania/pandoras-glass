@@ -1,20 +1,41 @@
--- What the tests build the library's parts from: this process's own memory,
--- the native libraries, and the fonts in the repository.
-local ffi = require("ffi")
+-- What the tests are handed: the library's parts, built from this process's
+-- own memory and the native libraries, and the fonts in the repository. It is
+-- itself handed what tests/run.lua has of the outside, and keeps the FFI from
+-- the tests.
+local outside = ...
+local ffi, root, native = outside.ffi, outside.root, outside.native
 
-local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/.."
-local arch = ({ x64 = "x86_64", arm64 = "aarch64" })[jit.arch]
-local function native(name) return ffi.load(root .. "/native/linux-" .. arch .. "/" .. name) end
-
-local M = { root = root, ffi = ffi }
+local M = { root = root, clock = outside.clock, collectgarbage = outside.collectgarbage, sandbox = outside.sandbox,
+	bytecode = outside.bytecode, library = outside.library, library_files = outside.library_files }
 
 M.memory = require("system.memory")(ffi)
 M.files = require("system.files")(ffi)
 M.zlib = require("system.zlib")(ffi, native("libz.so"))
-M.hb = require("system.harfbuzz")(ffi, native("libharfbuzz.so"), jit.off)
+M.hb = require("system.harfbuzz")(ffi, native("libharfbuzz.so"), outside.jit_off)
 M.png = require("draw.png")(M.memory, M.zlib)
 M.outline = require("text.outline")(M.memory)
 M.paint = require("text.paint")(M.memory, M.outline, M.png)
+
+ffi.cdef([[ int socketpair(int domain, int type, int protocol, int fds[2]); ]])
+local C = require("system.libc")(ffi)
+
+-- system.sockets and system.descriptors, which tell log what goes wrong.
+function M.connections(log)
+	local sockets = require("system.sockets")(ffi, log)
+	local descriptors = require("system.descriptors")(ffi, sockets.watch)
+	-- Two connected sockets.
+	local function pair()
+		local fds = ffi.new("int[2]")
+		assert(C.socketpair(1, 1, 0, fds) == 0)
+		return sockets.socket(fds[0]), sockets.socket(fds[1])
+	end
+	return sockets, descriptors, pair
+end
+
+function M.is_close_on_exec(fd)
+	local F_GETFD, FD_CLOEXEC = 1, 1
+	return C.fcntl(fd, F_GETFD) % 2 == FD_CLOEXEC
+end
 
 -- text.fonts for a user's locale, with system's fonts or none.
 function M.fonts(locale, system)
