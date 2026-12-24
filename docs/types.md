@@ -1,7 +1,8 @@
 # The type system
 
-A design; no checker exists yet. "Open" marks what the user hasn't decided. Counts are over `lua/` at dd58f54 without
-the generated data, `sandbox.lua` and `linux.lua`: 13,156 lines, 910 functions.
+A design. `check/types.lua` checks by it, except for sections 5 and 7. "Open" marks what the user hasn't decided.
+Counts are over `lua/` at dd58f54 without the generated data, `sandbox.lua` and `linux.lua`: 13,156 lines, 910
+functions.
 
 **The idea.** A checked program is translated into a small, ordinary ML. ML programs that type-check don't go wrong.
 A Lua construct is allowed if this document says what it becomes there; everything else is refused. Checking is:
@@ -160,6 +161,8 @@ A condition decides between two continuations. For a value `x`, `if x` becomes:
 - `not e` swaps the continuations. `a and b` continues with `b` only if `a` holds, `a or b` only if it doesn't.
 - As a value, `a and b` gives `a` or `b`, and `a or b` too. Each of them that can arrive must fit the one result
   type. In `c and x or y`, a false `c` never arrives, so its type doesn't matter.
+- **A branch that the types rule out**, like the one after `not x` for a `String`, is checked like any other. What
+  leaves it doesn't count where paths meet. In a test of a local that is always `nil`, nothing is known of that local.
 - **Fields and index reads aren't narrowed.** `x.f` is `!f`, and each mention is a new read. Put it in a local first:
   `local next = a.next; if next then use(next) end`.
 
@@ -169,7 +172,7 @@ One row for each node that `check/syntax.lua` produces, so nothing is left to "e
 
 | Node | Lua | Core |
 |---|---|---|
-| `Chunk` | a file | a function without parameters, called once. Its `return` is what `require` gives |
+| `Chunk` | a file | a function without parameters, called once: at the first `require`, which has to be code that certainly runs once, at the top of a file. Its `return` is what `require` gives, or `true` if there's none |
 | `Local` | `local a, b = e`, `const a = e` | `let` or a new `ref`. Without a value it is `None`. The parser already refuses assigning a `const` |
 | `LocalFunction` | `local function f` | a definition, see below |
 | `FunctionDecl` | `function M.f`, `function M:f`, `function f` | a definition. On a record, `function r.f` is `r.f = function`, and `function r:f` is refused |
@@ -233,6 +236,7 @@ The type decides, and section 5 has found it before the translation.
 | | a `Map` | `new` and `set`s; no value may be `Optional` |
 | | a `OneOf` | the case whose tag the literal has |
 | `x.f`, `x[1]` | a record | `!f`, or `f := v` |
+| | a `OneOf` | `case`, then `!f` in each. Every case has to have the field, with one type. Assigning it, and calling a method, is refused |
 | | a `Map` | `get`, or `set`, or `remove` if `v` is `None` |
 | | a definition table | the entry. Assigning it is refused |
 | | a class | a field, as in a record. A method without a call is refused: in Lua it is a function of `x` and `a`, in the core of `a`. A dot function is refused too: write `C.f` |
@@ -274,8 +278,13 @@ are expected: a call at the end of a list would let the extra one through. Write
 
 LuaJIT evaluates from left to right and stores from right to left: `a.x, a.x = 1, 2` leaves 1. But a local isn't copied
 when it is mentioned. If it is captured, and a later call in the same statement assigns it, some places see the new
-value: `x + f()`, `x < f()`, `x[f()]`, and the target in `x.n = f()`, `x[k] = f()` and `t[k] += f()`. Others see the
-old: `g(x, f())`, `{ x, f() }`, `x(f())`, `x:m(f())`.
+value: `x + f()`, `x < f()`, `x[f()]`, `{ [x] = f() }`, `x += f()` and so on, and the target in `x.n = f()`,
+`x[k] = f()` and `t[k] += f()`. Others see the old: `g(x, f())`, `{ x, f() }`, `x(f())`, `x:m(f())`, `x .. f()`,
+`x ..= f()`, and what `t[k] += f()` adds to: it reads from the old `t` and stores into the new one.
+
+- **Only a local of the function itself is seen late.** One of a function around it is copied when it is mentioned.
+- **A target that an earlier target uses** is copied before the values: `u[i], i = f(), 5` stores at the `i` from before
+  `f()`, but `u[i] = f()` at the one from after.
 
 Such a local is a `ref`, and the core program reads it at the moment when LuaJIT does. For the types that moment doesn't
 matter, as a `ref` has one. It would matter only between a test and a use of the same mention, which only `?.` has.
@@ -324,6 +333,8 @@ C.__index = C
 - **Each name is one thing**: a field, a method (`function C:m`), or a dot function (`function C.f`). Lua looks in `C`
   for whatever the instance doesn't have, so a missing field with the name of any entry would read as that function.
 - Methods aren't generic, since a type is closed. Dot functions can be.
+- `C.m` for a method is the definition, a function whose first parameter is the instance.
+- Instances are made in the file of the class, and the literal has only constant names as keys.
 
 An instance in the core is
 
@@ -438,7 +449,7 @@ pattern to check.
 | Annotation | |
 |---|---|
 | `is(x, T)` | `x` is a `T` from here on: one of the three conversions, or nothing. See "Locals" |
-| `Song = { name = String }` | declares a record |
+| `Song = { name = String }`, `Event = OneOf(A, B)` | declares a type, for all annotations of the file, also those before it. Once for each name, which no variable has there |
 | `extends(A, B)` | |
 | `is_function(f, args, results)` | an ordinary shorthand for `is(f, Function(args, results))` |
 | `inline_for_typechecking()` | calls of this function in annotations are replaced by its body |
@@ -687,8 +698,8 @@ Measured with `bin/luajit` on a Ryzen 9 9900X, small loops, median of 5 or 7 run
 1. **The translation does what Lua does.** To prove it, one would show that each step of LuaJIT matches steps of the
    core, with the table in section 3 relating the values. I checked the unusual cases by running them, no more. If a
    row is wrong, the checker proves something about a different program. Both reviews found their mistakes here, not in
-   the core, so expect more. This can be tested without a checker: a small interpreter for the core, and random
-   programs run in both.
+   the core, so expect more. `check/tests/run_test.lua` tests this: it runs random programs in LuaJIT and in a small
+   interpreter for the core.
 2. **EMLTI's exercises**, and our table of constants. The arguments are one line each.
 3. **The declarations of the library**, each a claim about LuaJIT.
 4. **What is on trust for C**, above. There, a mistake can corrupt memory.

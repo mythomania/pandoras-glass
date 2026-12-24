@@ -11,7 +11,8 @@
 --   outside = { [file] = true }: the files that have all that LuaJIT provides, and that no file can require
 -- result:
 --   declarations = { [Name] = declaration }: the Id that declares it, the FunctionDecl for the `self` of a method, or
---     the name itself, a string, when it was handed in
+--     the name itself, a string, when it was handed in. For a type that an annotation declares, `Song = { ... }` or
+--     `Event = OneOf(...)`, it is the Name before the "=", also for that Name itself.
 --   requires = { file, call = Call, level }[]: the files it requires, in source order. level: that of the code that
 --     requires it, 0 outside annotations
 -- errors: a list of { from, to, message, declared? } in source order. declared: the first byte of the declaration that
@@ -19,6 +20,7 @@
 --
 -- A local that is declared with a library as its value (`local bit = require("bit")`) stands for it: only names that
 -- it has can be used of it, and it can't be assigned to. What becomes of a library used in any other way is not known.
+-- A type is known in all annotations of the file, also before its declaration, where no variable has its name.
 
 local error, ipairs, pairs, sort, type = error, ipairs, pairs, table.sort, type
 local gsub, sub = string.gsub, string.sub
@@ -92,6 +94,9 @@ local function checker(data, inside, files)
 	local count, names, levels, declared, libraries, visible, shadowed
 	-- The suffixed expressions around the one being read, outermost first.
 	local around, around_count
+	-- types[name]: the Name that declares it. unresolved: { node, message, declaration? }[], names in annotations that
+	-- are types or errors, which is known at the end of the file.
+	local types, unresolved
 
 	local function report(node, message, declaration)
 		errors[#errors + 1] = { from = node.from, to = node.to, message = message, declared = declaration }
@@ -133,15 +138,34 @@ local function checker(data, inside, files)
 			return nil
 		end
 		local hidden = visible[name]
+		local message, declaration = "'" .. name .. "' is not declared", nil
 		if hidden then
-			report(node, "'" .. name .. "' is not declared for " .. (level == 0 and "code" or "annotation level " .. level)
-				.. ": only an annotation of level " .. levels[hidden] .. " declares it", declared[hidden].from)
+			message = message .. " for " .. (level == 0 and "code" or "annotation level " .. level)
+				.. ": only an annotation of level " .. levels[hidden] .. " declares it"
+			declaration = declared[hidden].from
 		elseif annotation_names[name] then
-			report(node, "'" .. name .. "' is not declared for code: only annotations have it")
+			message = message .. " for code: only annotations have it"
+		end
+		if level > 0 then
+			unresolved[#unresolved + 1] = { node = node, message = message, declaration = declaration }
 		else
-			report(node, "'" .. name .. "' is not declared")
+			report(node, message, declaration)
 		end
 		return nil
+	end
+
+	-- Whether an Assign in an annotation declares a type.
+	local function declares_type(node)
+		local name, value = node.targets[1], node.values[1]
+		if level == 0 or #node.targets ~= 1 or #node.values ~= 1 or name.type ~= "Name"
+			or value.type ~= "Table" and value.type ~= "Call" then
+			return false
+		end
+		local variable = visible[name.name]
+		while variable and levels[variable] > level do
+			variable = shadowed[variable]
+		end
+		return not (variable or globals[name.name] or annotation_names[name.name])
 	end
 
 	local function refuse(node, entry)
@@ -376,8 +400,17 @@ local function checker(data, inside, files)
 		end,
 		Assign = function(node)
 			local targets = node.targets
-			for index = 1, #targets do
-				target(targets[index])
+			if declares_type(node) then
+				local name = targets[1]
+				if types[name.name] then
+					report(name, "the type '" .. name.name .. "' is declared twice", types[name.name].from)
+				end
+				types[name.name] = types[name.name] or name
+				declarations[name] = name
+			else
+				for index = 1, #targets do
+					target(targets[index])
+				end
 			end
 			expressions(node.values)
 		end,
@@ -479,11 +512,21 @@ local function checker(data, inside, files)
 		level = 0
 		count, names, levels, declared, libraries, visible, shadowed = 0, {}, {}, {}, {}, {}, {}
 		around, around_count = {}, 0
+		types, unresolved = {}, {}
 		statements(chunk.body)
+		for _, found in ipairs(unresolved) do
+			local type_name = types[found.node.name]
+			if type_name then
+				declarations[found.node] = type_name
+			else
+				report(found.node, found.message, found.declaration)
+			end
+		end
 		sort(errors, by_position)
 		sort(requires, by_call)
 		local result, found = { declarations = declarations, requires = requires }, errors
 		declarations, requires, errors, names, declared, libraries, visible, around = nil, nil, nil, nil, nil, nil, nil, nil
+		types, unresolved = nil, nil
 		return result, found
 	end
 end

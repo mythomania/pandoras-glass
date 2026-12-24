@@ -1,11 +1,13 @@
 -- start.lua <program> [argument]...: runs a program of this directory inside, with what it uses of the outside.
 -- The program returns whether all went well. It is handed:
 --   arguments: a list
+--   directory: the path of this directory
 --   input(): all of the standard input
 --   read(path): the bytes of a file
 --   print(text), print_error(text): one line
 --   clock(): the processor time used, in seconds
 --   load(path): a Lua file as a function, inside
+--   load_text(text, name, globals): a Lua source as a function that finds only these globals; name: for messages
 --   compile(source) -> its bytecode without debug information, the same for the same code; or nil and the message
 --   evaluate(text): the value of a Lua expression, in which no name exists
 --   random(seed): math.random, started from the seed
@@ -56,12 +58,14 @@ local inside = getfenv(modules.load(directory .. "/start.lua"))
 local program = modules.load(directory .. "/" .. arg[1])
 os.exit(program({
 	arguments = { unpack(arg, 2) },
+	directory = directory,
 	input = function() return io.stdin:read("*a") end,
 	read = read,
 	print = function(text) io.stdout:write(text, "\n") end,
 	print_error = function(text) io.stderr:write(text, "\n") end,
 	clock = os.clock,
 	load = modules.load,
+	load_text = function(text, name, globals) return assert(load(text, "=" .. name, "t", globals)) end,
 	compile = function(source)
 		local code, message = load(source, "=source", "t", {})
 		if not code then

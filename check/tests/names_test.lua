@@ -55,6 +55,8 @@ end
 -- All Names of the source in order, each with the byte its declaration starts at, or the name that was handed in.
 for _, case in ipairs({
 	{ "local a = 1 local b = a", "a>7" },
+	{ "local x --: is(x, A)\n--: A = { b = List(A) }", "is>is x>7 A>26 A>26 List>List A>26" },
+	{ "local A --: A = {}", "A>7" },
 	{ "local a = 1 local a = a a = a", "a>7 a>19 a>19" },
 	{ "local a, a = 1 a = 1", "a>10" },
 	{ "local function f() return f end", "f>16" },
@@ -125,6 +127,11 @@ for _, case in ipairs({
 	{ "return a(b)(c).d[e] + f", { "a", undeclared }, { "b", undeclared }, { "c", undeclared }, { "e", undeclared },
 		{ "f", undeclared } },
 	{ "--: a = 1", { "a", undeclared } }, { "--: --: is(a)", { "a", undeclared } },
+	-- Types that annotations declare.
+	{ "--: A = { b = B }\n--: B = OneOf(A)", { "OneOf", undeclared } }, { "--: A = {}\nA()", { "A", undeclared } },
+	{ "--: A = {}\nlocal x --: A = {}", { "A", "the type 'A' is declared twice" } },
+	{ "--: A, B = {}, {}", { "A", undeclared }, { "B", undeclared } }, { "A = {} --: is(1, A)", { "A", undeclared },
+		{ "A", undeclared } },
 	{ "local a = b --: a = c", { "b", undeclared }, { "c", undeclared } },
 	-- What only annotations declare.
 	{ "--: local a\na = 1", { "a", "only an annotation of level 1 declares it" } },
