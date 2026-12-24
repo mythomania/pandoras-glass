@@ -27,17 +27,18 @@ local function library_file(name)
 	if f then f:close() end
 	return f and file
 end
+local loaded = { bit = require("bit") }
 function confined.require(name)
-	assert(name == "bit" or library_file(name), "a library module requires " .. name)
-	return require(name)
+	if loaded[name] == nil then
+		local file = assert(library_file(name), "a library module requires " .. name)
+		loaded[name] = setfenv(assert(loadfile(file)), confined)(name)
+	end
+	return loaded[name]
 end
 setmetatable(confined, { __index = function(_, name) error("a library module uses the global " .. name, 2) end,
 	__newindex = function(_, name) error("a library module sets the global " .. name, 2) end })
 
-table.insert(package.loaders, 2, function(name)
-	local file = library_file(name)
-	return file and setfenv(assert(loadfile(file)), confined) or nil
-end)
+table.insert(package.loaders, 2, function(name) return library_file(name) and confined.require or nil end)
 
 local function wanted(label)
 	if #arg == 0 then return true end

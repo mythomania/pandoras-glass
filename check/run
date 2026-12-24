@@ -1,8 +1,8 @@
 #!/bin/sh
 # run <script.lua> [argument]...: runs a script of this directory with the repository's LuaJIT.
 set -eu
-CHECK=$(cd "$(dirname "$0")" && pwd)
-export CHECK
+check=$(cd "$(dirname "$0")" && pwd)
+export LUA_PATH="$check/?.lua"
 script=$1
 shift
-exec "$CHECK/../bin/luajit" "$CHECK/$script" "$@"
+exec "$check/../bin/luajit" "$check/$script" "$@"

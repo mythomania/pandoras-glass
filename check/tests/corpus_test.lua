@@ -1,18 +1,16 @@
 -- corpus_test.lua <seed> <mutants> <file>...: compares the parser with LuaJIT on the files, on random edits of them,
 -- and on them with annotations put in. Prints the sources where they differ.
-local check = os.getenv("CHECK")
-local syntax = dofile(check .. "/syntax.lua")
-local tree = dofile(check .. "/tests/tree.lua")
-local compare = dofile(check .. "/tests/compare.lua")
+local source_file = require("source_file")
+local syntax = require("syntax")
+local tree = require("tests.tree")
+local compare = require("tests.compare")
 local kind_names = syntax.kind_names
 local random = math.random
 math.randomseed(tonumber(arg[1]))
 
 local files, small = {}, {}
 for index = 3, #arg do
-	local handle = assert(io.open(arg[index], "rb"))
-	local source = handle:read("*a")
-	handle:close()
+	local source = source_file.read(arg[index])
 	local accepted, chunk = compare.verdict(arg[index], source)
 	if accepted then
 		compare.code(arg[index], source, chunk)

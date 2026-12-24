@@ -116,7 +116,7 @@ function T.modules_name_no_ambient_access()
 		if not file:find("/lua/linux.lua", 1, true) then
 			check(assert(loadfile(file)), file)
 			local name = file:match("/lua/(.*)%.lua$"):gsub("/", ".")
-			require(name) -- tests/run.lua checks what it requires
+			package.loaders[2](name)(name) -- tests/run.lua's, which checks what it requires
 			count = count + 1
 		end
 	end

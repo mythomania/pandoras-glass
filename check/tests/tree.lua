@@ -1,5 +1,5 @@
 -- What the tests know about trees: a check of their ranges, and a printer.
-local syntax = dofile(os.getenv("CHECK") .. "/syntax.lua")
+local syntax = require("syntax")
 local children, kind_names = syntax.children, syntax.kind_names
 local tree = {}
 
@@ -110,7 +110,8 @@ function tree.check(chunk, source)
 end
 
 -- Lua source for a tree, on one line, without annotations and with parentheses around all operators.
-function tree.print(chunk, source)
+-- names?: { [Name or Id] = the name to print instead }
+function tree.print(chunk, source, names)
 	local expression, block
 
 	local function list(nodes, print)
@@ -121,7 +122,7 @@ function tree.print(chunk, source)
 		return table.concat(texts, ", ")
 	end
 	local function name(id)
-		return id.name
+		return names and names[id] or id.name
 	end
 	local function parameters(func)
 		local names = list(func.params, name)
@@ -199,7 +200,7 @@ function tree.print(chunk, source)
 				.. (#node.values > 0 and " = " .. list(node.values, expression) or "")
 		end,
 		LocalFunction = function(node)
-			return (node.const and "const" or "local") .. " function " .. node.name.name .. body(node.func)
+			return (node.const and "const" or "local") .. " function " .. name(node.name) .. body(node.func)
 		end,
 		FunctionDecl = function(node)
 			local target = expression(node.target)
@@ -222,7 +223,7 @@ function tree.print(chunk, source)
 			return text .. (node.orelse and " else " .. block(node.orelse) or "") .. " end"
 		end,
 		NumericFor = function(node)
-			return "for " .. node.var.name .. " = " .. expression(node.start) .. ", " .. expression(node.limit)
+			return "for " .. name(node.var) .. " = " .. expression(node.start) .. ", " .. expression(node.limit)
 				.. (node.step and ", " .. expression(node.step) or "") .. " do " .. block(node.body) .. " end"
 		end,
 		GenericFor = function(node)
@@ -251,9 +252,9 @@ function tree.print(chunk, source)
 end
 
 -- Whether LuaJIT compiles the printed tree to the same bytecode as the source.
-function tree.same_code(chunk, source)
+function tree.same_code(chunk, source, names)
 	-- The space keeps a first name that starts like a byte order mark a name.
-	local printed = " " .. tree.print(chunk, source)
+	local printed = " " .. tree.print(chunk, source, names)
 	local again, message = loadstring(printed, "=printed")
 	if not again then
 		return false, message, printed

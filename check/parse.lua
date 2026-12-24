@@ -1,20 +1,7 @@
 -- parse.lua [--tree] <file>...: prints the syntax errors of the files, or also the trees of those without one.
-local syntax = dofile(os.getenv("CHECK") .. "/syntax.lua")
+local source_file = require("source_file")
+local syntax = require("syntax")
 local show_tree = arg[1] == "--tree"
-
--- The line and column of a byte, both counted from 1, with the line ends of LuaJIT.
-local function place(source, position)
-	local line, start = 1, 1
-	while true do
-		local at = source:find("[\r\n]", start)
-		if not at or at >= position then
-			return line .. ":" .. position - start + 1
-		end
-		local pair = source:sub(at, at + 1)
-		start = at + ((pair == "\r\n" or pair == "\n\r") and 2 or 1)
-		line = line + 1
-	end
-end
 
 local function print_node(node, label, indent)
 	local fields, parts = {}, {}
@@ -44,14 +31,12 @@ end
 
 local failed = false
 for index = show_tree and 2 or 1, #arg do
-	local file = assert(io.open(arg[index], "rb"))
-	local source = file:read("*a")
-	file:close()
+	local source = source_file.read(arg[index])
 	local chunk, problem = syntax.parse(source)
 	if not chunk then
 		failed = true
-		local opener = problem.opener and " (opened at " .. place(source, problem.opener) .. ")" or ""
-		io.stderr:write(arg[index], ":", place(source, problem.from), ": ", problem.message, opener, "\n")
+		local opener = problem.opener and " (opened at " .. source_file.place(source, problem.opener) .. ")" or ""
+		io.stderr:write(arg[index], ":", source_file.place(source, problem.from), ": ", problem.message, opener, "\n")
 	elseif show_tree then
 		print_node(chunk, "", "")
 	end

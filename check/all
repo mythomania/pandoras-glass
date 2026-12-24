@@ -1,0 +1,5 @@
+#!/bin/sh
+# Checks all Lua files of the repository.
+set -eu
+cd "$(dirname "$0")/.."
+find . -name .git -prune -o -name '*.lua' -printf '%P\0' | LC_ALL=C sort -z | check/run check.lua

@@ -1,6 +1,6 @@
 -- generated_test.lua <seed> <programs>: compares the parser with LuaJIT on generated programs, that are short and use
 -- few names, so that the rules on names and on what may follow what come into play, and on generated literals.
-local compare = dofile(os.getenv("CHECK") .. "/tests/compare.lua")
+local compare = require("tests.compare")
 local random = math.random
 math.randomseed(tonumber(arg[1]))
 local count = tonumber(arg[2])

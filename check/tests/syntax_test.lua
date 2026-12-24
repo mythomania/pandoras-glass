@@ -1,9 +1,8 @@
 -- syntax_test.lua: the cases that LuaJIT decides, the shape of the tree, annotations, tokens and errors.
-local check = os.getenv("CHECK")
-local syntax = dofile(check .. "/syntax.lua")
-local tree = dofile(check .. "/tests/tree.lua")
-local compare = dofile(check .. "/tests/compare.lua")
-local cases = dofile(check .. "/tests/cases.lua")
+local syntax = require("syntax")
+local tree = require("tests.tree")
+local compare = require("tests.compare")
+local cases = require("tests.cases")
 local kind_names = syntax.kind_names
 
 local tests = 0

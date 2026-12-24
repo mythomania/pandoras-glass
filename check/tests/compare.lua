@@ -1,6 +1,10 @@
 -- Compares the parser with LuaJIT on a source, and prints and counts the differences.
-local syntax = dofile(os.getenv("CHECK") .. "/syntax.lua")
-local tree = dofile(os.getenv("CHECK") .. "/tests/tree.lua")
+local syntax = require("syntax")
+local tree = require("tests.tree")
+local checker = require("names")
+
+local check_names = checker({ provided = { globals = {}, modules = {} }, annotation_names = {}, module_roots = {},
+	grants = {} }, {})
 
 local compare = { failures = 0, code_limits = 0 }
 -- `original`: what `source` was made from; what is printed starts shortly before their first difference.
@@ -59,6 +63,22 @@ function compare.code(name, source, chunk, original)
 	local same, message = tree.same_code(chunk, source)
 	if not same then
 		compare.report(name, message, source, original)
+	end
+	-- With a name of its own for each variable, the code is the same only if every name led to the right one.
+	local result = check_names(name, chunk)
+	local names, count = {}, 0
+	for node, declaration in pairs(result.declarations) do
+		if declaration.type == "Id" then
+			if not names[declaration] then
+				count = count + 1
+				names[declaration] = "variable_" .. count
+			end
+			names[node] = names[declaration]
+		end
+	end
+	same, message = tree.same_code(chunk, source, names)
+	if not same then
+		compare.report(name, "names lead to other variables: " .. message, source, original)
 	end
 end
 

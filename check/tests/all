@@ -4,6 +4,8 @@ set -eu
 check=$(cd "$(dirname "$0")/.." && pwd)
 root=$(cd "$check/.." && pwd)
 "$check/run" tests/syntax_test.lua
+"$check/run" tests/names_test.lua "$root"
 "$check/run" tests/generated_test.lua "${SEED:-1}" "${COUNT:-20000}"
 git -C "$root" ls-files -z '*.lua' | sed -z "s|^|$root/|" |
 	xargs -0 -x "$check/run" tests/corpus_test.lua "${SEED:-1}" "${COUNT:-20000}"
+"$check/all"
