@@ -2482,4 +2482,170 @@ local n = { name = "n" }
 --: is(n, Node)
 n.next = n
 return M.f(n)]] },
+{ "10 loops between definitions", "passes", [[
+local M = {}
+M.NONE = 0
+local function lookup(cp) return cp end
+for cp = 0, 1 do lookup(cp) end
+function M.a(cp) return cp end
+for _, cp in ipairs({ 1 }) do lookup(cp) end
+function M.b(cp) return cp end
+local i = 0
+while i < 2 do i = i + 1; lookup(i) end
+function M.c(cp) return cp end
+repeat i = i - 1; lookup(i) until i == 0
+function M.d(cp) return cp end
+if i == 0 then lookup(i) else lookup(1) end
+function M.e(cp) return cp + M.NONE end
+return M.a(1) + M.b(1) + M.c(1) + M.d(1) + M.e(1)]] },
+{ "10 a loop that uses the table before a definition", "refused", [[
+local M = {}
+M.NONE = 0
+local function use(m) return m.f() end
+for _ = 1, 2 do use(M) end
+function M.f() return 1 end
+return M]] },
+{ "10 a field that a loop loses", "refused", [[
+--: Box = { at = Optional(Number) }
+local function clear(box) --: is(box, Box)
+	box.at = nil
+end
+local box = {} --: is(box, Box)
+box.at = 1
+local sum = 0
+for _ = 1, 2 do
+	sum = sum + box.at
+	clear(box)
+end
+return sum]] },
+{ "10 a field with the name of a keyword", "passes", [[
+--: Key = { ["repeat"] = Boolean, ["end"] = Number }
+local key = { ["repeat"] = true, ["end"] = 1 }
+--: is(key, Key)
+return key["repeat"] and key["end"] + 1]] },
+{ "10 a field with the name of a keyword, of the wrong type", "refused", [[
+--: Key = { ["repeat"] = Boolean }
+local key = { ["repeat"] = 1 }
+--: is(key, Key)
+return key["repeat"] ]] },
+{ "10 a type that contains itself through a OneOf", "passes", [[
+--: Expr = OneOf(Int, Unary, Many)
+--: Int = { t = "int", v = Number }
+--: Unary = { t = "unary", a = Expr }
+--: Many = { t = "many", list = List(Expr), last = Optional(Expr) }
+local function eval(e) --: is(e, Expr)
+	if e.t == "int" then return e.v
+	elseif e.t == "unary" then return -eval(e.a)
+	else
+		local sum = 0
+		for _, one in ipairs(e.list) do sum = sum + eval(one) end
+		return sum + (e.last and eval(e.last) or 0)
+	end
+end
+return eval({ t = "many", list = { { t = "int", v = 3 }, { t = "unary", a = { t = "int", v = 1 } } } })]] },
+{ "10 a type that contains itself, declared from the inside", "passes", [[
+--: Unary = { t = "unary", a = Optional(Expr) }
+--: Expr = OneOf(Int, Unary)
+--: Int = { t = "int", v = Number }
+local e = { t = "unary", a = { t = "int", v = 1 } } --: is(e, Expr)
+return e.t]] },
+{ "10 a type that contains itself, wrong deep inside", "refused", [[
+--: Expr = OneOf(Int, Unary)
+--: Int = { t = "int", v = Number }
+--: Unary = { t = "unary", a = Expr }
+local function eval(e) --: is(e, Expr)
+	if e.t == "int" then return e.v + 1 end
+	return eval(e.a)
+end
+return eval({ t = "unary", a = { t = "unary", a = { t = "int", v = "x" } } })]] },
+{ "10 a type that contains itself, a case forgotten", "refused", [[
+--: Expr = OneOf(Int, Unary)
+--: Int = { t = "int", v = Number }
+--: Unary = { t = "unary", a = Expr }
+local function eval(e) --: is(e, Expr)
+	if e.t == "int" then return e.v end
+	return e.a.v + 1
+end
+return eval({ t = "unary", a = { t = "unary", a = { t = "int", v = 1 } } })]] },
+{ "10 a type that contains itself, its Optional used without a test", "refused", [[
+--: Expr = OneOf(Number, Unary)
+--: Unary = { t = "unary", a = Optional(Expr) }
+local function eval(e) --: is(e, Expr)
+	if type(e) == "number" then return e end
+	return eval(e.a)
+end
+return eval({ t = "unary" }) + 1]] },
+{ "10 lists of themselves are the same type", "passes", [[
+--: A = OneOf(String, List(A))
+--: B = OneOf(String, List(B))
+local function f(a) --: is(a, A)
+	local b = a --: is(b, B)
+	return b
+end
+return f({ "a", { "b", {} } })]] },
+{ "10 lists of themselves are different types", "refused", [[
+--: A = OneOf(String, List(A))
+--: B = OneOf(Number, List(B))
+local function f(a) --: is(a, A)
+	local b = a --: is(b, B)
+	if type(b) == "table" then
+		local first = b[1]
+		return type(first) == "number" and first + 1 or first
+	end
+	return 1
+end
+return f({ "a" })]] },
+{ "10 lists that differ further inside", "refused", [[
+--: A = OneOf(String, List(A), { t = "a", v = String })
+--: B = OneOf(String, List(B), { t = "a", v = String })
+--: C = OneOf(String, List(C))
+local function f(a) --: is(a, A)
+	local c = a --: is(c, C)
+	return c
+end
+return f({ { "x" } })]] },
+{ "10 a map of itself", "refused", [[
+--: Json = OneOf(String, Number, Map(String, Json))
+local function sum(json) --: is(json, Json)
+	if type(json) ~= "table" then return 1 end
+	local count = 0
+	for _, one in pairs(json) do count = count + sum(one) end
+	return count
+end
+return sum({ a = { b = { c = true } } })]] },
+{ "10 a function that takes itself", "refused", [[
+--: F = OneOf(Number, Function({ F }, { F }))
+local function run(f) --: is(f, F)
+	if type(f) == "number" then return f + 1 end
+	return run(f(f))
+end
+return run(function() return "a" end)]] },
+{ "10 a type that is only itself", "refused", "--: A = OneOf(A, String)\nreturn 1" },
+{ "10 a type that is its own Optional", "refused", "--: A = Optional(A)\nreturn 1" },
+{ "10 two types that are only each other", "refused", "--: A = OneOf(B, String)\n--: B = OneOf(A, Number)\nreturn 1" },
+{ "10 a OneOf in itself by way of Optional", "refused", "--: A = OneOf(Optional(A), String)\nreturn 1" },
+{ "10 cases that contain the OneOf and can't be told apart", "refused", [[
+--: Expr = OneOf(Int, Unary)
+--: Int = { v = Number, next = Optional(Expr) }
+--: Unary = { a = Expr }
+return 1]] },
+{ "10 a class in a type that contains itself", "refused", [[
+local P = {}
+P.__index = P
+--: Q = OneOf(P, List(Q))
+function P.new() return setmetatable({ q = nil }, P) end
+function P:set(q) --: is(q, Q)
+	self.q = q
+end
+local p = P.new()
+p:set({ p, { p } })
+p:set({ { 3 } })
+return p]] },
+{ "10 several values from calls, in one local statement", "passes", [[
+local M = { k = 1 }
+local function pair() return 1, "a" end
+local function f(x) return x end
+local a, b, c = pair()
+local id, k, n, s = f, M.k, pair()
+return id(1) + id(2) + k + n, id("x") .. s .. b, a, c]] },
 }

@@ -16,7 +16,9 @@ messages.label = {
 	changed = "this may set it to nil",
 	used_as = function(type) return "used as " .. type .. " here" end,
 	is_type = function(type) return type .. " comes from here" end,
-	unknown_field = function(key) return "no type has a field '" .. key .. "'" end,
+	unknown_field = function(key)
+		return type(key) == "number" and "used as List here" or "no type has a field '" .. key .. "'"
+	end,
 }
 
 local function quoted(name)
@@ -27,11 +29,21 @@ local function this(what, otherwise)
 	return what and quoted(what) or otherwise or "this"
 end
 local function of_type(what, type)
-	return what and quoted(what) .. " (" .. type .. ")" or type
+	return what and quoted(what) .. " (" .. type .. ")" or type == "table" and "this table" or type
 end
 -- type: as text, in a sentence
 local function is(type)
 	return "is " .. ((type == "table" or type == "Function") and "a " or "") .. type
+end
+-- A field as it is written in a table.
+local KEYWORDS = {}
+for word in ([[and break do else elseif end false for function goto if in local nil not or repeat return then true until
+	while continue]]):gmatch("%a+") do
+	KEYWORDS[word] = true
+end
+local function entry(key, value)
+	local is_name = tostring(key):find("^[%a_][%w_]*$") and not KEYWORDS[key]
+	return (is_name and key or "[\"" .. key .. "\"]") .. " = " .. value
 end
 local function count_of(count, word)
 	return count .. " " .. word .. (count == 1 and "" or "s")
@@ -110,16 +122,17 @@ messages.place = {
 function messages.wrong_key(what, type, wanted, map)
 	return "cannot use " .. of_type(what, type) .. " as a key of " .. this(map, "this table") .. ", which takes " .. wanted
 end
--- For a table without a type. name?: of the local or field that has it
-function messages.no_type(what, wanted, name)
-	return "cannot use " .. this(what, "this table") .. " as " .. wanted .. ": it has no declared type",
-		name and "write --: is(" .. name .. ", " .. wanted .. ") where " .. quoted(name) .. " gets its value"
-		or "write --: is(..., " .. wanted .. ") where the table is made"
+-- For a table without a type, where it is made. name?: of the local that has it, func?: of the function that returns it
+function messages.no_type(name, func, wanted)
+	return this(name, "this table") .. " is used as " .. wanted .. ", but has no declared type",
+		name and "write --: is(" .. name .. ", " .. wanted .. ") directly below this"
+		or func and "write --: is_function(" .. func .. ", { ... }, { " .. wanted .. " }) directly below the function"
+		or "put it in a local, and write --: is(<local>, " .. wanted .. ") directly below that"
 end
 -- For a table that could be a case of a OneOf. key, value: of the field that would say which, for one of them
 function messages.no_case(what, wanted, key, value)
 	return "cannot use " .. this(what, "this table") .. " as " .. wanted .. ": its field " .. quoted(key) .. " doesn't say which",
-		"write it in the table, as in " .. key .. " = \"" .. value .. "\""
+		"write it in the table, as in " .. entry(key, "\"" .. value .. "\"")
 end
 function messages.class_as_instance(class, wanted)
 	return class .. " is the class itself, but an instance is needed (" .. wanted .. " expected)",
@@ -145,7 +158,8 @@ function messages.possibly_nil(what)
 end
 -- by: what may have set it to nil, or nil if it is too long to repeat
 function messages.nil_again(what, by)
-	return this(what, "this value") .. " is possibly nil again after " .. this(by)
+	return this(what, "this value") .. " is possibly nil again"
+		.. (by and " after " .. quoted(by) or ", as it may have changed since")
 end
 -- In a function that was made where it wasn't nil, but can run at any time
 function messages.nil_later(what)
@@ -179,7 +193,7 @@ end
 function messages.no_field_on_table(key, what, is_set)
 	what = what and #what <= 30 and what or nil
 	return "no field " .. quoted(key) .. " on " .. this(what, "this table"),
-		is_set and "write " .. key .. " = nil in the table where it is made, and assign it here" or nil
+		is_set and "write " .. entry(key, "nil") .. " in the table where it is made, and assign it here" or nil
 end
 -- rustc E0063: missing field `x` in initializer of `T`
 function messages.missing_field(key, type)
@@ -242,7 +256,7 @@ end
 function messages.incomplete(name, key, is_captured, is_sometimes)
 	return (is_captured and "a function uses " .. this(name, "this table") or this(name, "this table") .. " is used")
 		.. " before its field " .. quoted(key) .. " is assigned",
-		is_sometimes and "assign it on every path, or write " .. key .. " = nil in the table" or nil
+		is_sometimes and "assign it on every path, or write " .. entry(key, "nil") .. " in the table" or nil
 end
 
 -- Cases ---------------------------------------------------------------------------------------------------------------
@@ -254,6 +268,22 @@ end
 
 -- Types in annotations --------------------------------------------------------------------------------------------------
 
+-- An annotation that would do for a parameter with fields of these keys. form: see parameters.lua. taken: a set of names
+function messages.example(name, form, keys, taken)
+	local written, declaration = "List(String)", ""
+	if type(keys[1]) == "string" then
+		written = (form ~= "%s" or name == "...") and "Item" or name:gsub("^%l", string.upper)
+		written = taken[written] and written .. "Type" or written
+		local fields = {}
+		for index = 1, math.min(#keys, 3) do
+			fields[index] = entry(keys[index], "...")
+		end
+		declaration = written .. " = { " .. table.concat(fields, ", ") .. " }; "
+	end
+	written = form:format(written)
+	return declaration .. (name == "..." and "is_function(f, { Rest(" .. written .. ") }, { ... })"
+		or "is(" .. name .. ", " .. written .. ")")
+end
 -- what: "parameter 'song'". options?: what could be written; form: an example otherwise
 function messages.annotation_needed(what, options, form)
 	return what .. " needs a type",
@@ -285,6 +315,10 @@ function messages.circular_type(name)
 end
 function messages.circular_extends(lower, upper)
 	return lower .. " cannot extend " .. upper .. ", as " .. upper .. " already extends " .. lower
+end
+-- For a name that a local has, though annotations have such a type
+function messages.hidden_type(name)
+	return quoted(name) .. " is a local here, which hides the type " .. quoted(name), "give the local another name"
 end
 -- example: of an argument list
 function messages.type_arguments(name, count, example)

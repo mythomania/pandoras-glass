@@ -106,22 +106,14 @@ end
 
 return function(outside, typecheck)
 	typecheck = typecheck or outside.typecheck or require("typecheck")
-	local provided, inside = { globals = {}, modules = outside.names.modules }, { globals = {}, modules = outside.names.modules }
-	for _, side in ipairs({ provided, inside }) do
-		for name, value in pairs(outside.names.globals) do
-			side.globals[name] = value
-		end
-		side.globals.attempt, side.globals.weak_map = true, true
-	end
-
 	return function(sources)
 		local paths = {}
 		for name in pairs(sources) do
 			paths[#paths + 1] = name .. ".lua"
 		end
 		table.sort(paths)
-		local check_names = names({ provided = provided, annotation_names = annotation_names,
-			module_roots = { { "", "" } }, outside = {} }, inside, paths)
+		local check_names = names({ provided = outside.names, annotation_names = annotation_names,
+			module_roots = { { "", "" } }, outside = {} }, outside.names, paths)
 		local check = typecheck(check_names, function(path)
 			return sources[path:sub(1, -5)]
 		end)

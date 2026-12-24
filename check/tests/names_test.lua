@@ -331,8 +331,13 @@ same_names("LuaJIT's modules", provided.modules, outside.luajit.modules)
 same_names("inside", outside.names.globals, outside.inside.globals)
 same_names("inside", outside.inside.globals, outside.names.globals)
 same_names("inside, modules", outside.names.modules, outside.inside.modules)
+-- What sandbox.lua adds is there inside, and nowhere else.
 for name in pairs(outside.names.globals) do
-	expect(name, provided.globals[name], name .. " is not in LuaJIT")
+	if not provided.globals[name] then
+		expect(name, name == "attempt" or name == "weak_map", name .. " is not in LuaJIT")
+		expect_errors("return " .. name, {})
+		expect_errors("return " .. name, { { name, "'" .. name .. "' is not declared" } }, "lua/start.lua")
+	end
 end
 
 -- Every file that is outside has to be.

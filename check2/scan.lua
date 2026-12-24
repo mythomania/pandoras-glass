@@ -1,6 +1,6 @@
 -- What the walk has to know of a local before it gets there: whether it is assigned later, and in which loops.
 --
--- scan(chunk, declarations) -> { locals, assigned, declared_types, later, maps, annotations }
+-- scan(chunk, declarations) -> { locals, assigned, declared_types, later, maps, annotations, functions }
 --   declarations: those of check/names.lua
 --   locals: { [declaration] = { is_ref, is_late, count } }
 --     is_ref: a function inside captures it, and it is assigned after its declaration. Such a local has one type
@@ -10,14 +10,14 @@
 --   maps: { [declaration] = Index }: a place where a local's table is assigned with a key that isn't written there, t[k] = v
 --   assigned: { [loop] = declaration[] }: the locals from outside of the loop that are assigned in it
 --   declared_types: { [Name] = value }: the value of `Song = { ... }` in an annotation, by the Name that declares it
---   annotations: a list of all
+--   annotations: a list of all. functions: { [value] = node }: what it is assigned to, for messages
 local children = require("syntax").children
 local deep = require("deep")
 
 local LOOPS = { While = true, Repeat = true, NumericFor = true, GenericFor = true }
 
 return function(chunk, declarations)
-	local locals, assigned, declared_types, later, maps, annotations = {}, {}, {}, {}, {}, {}
+	local locals, assigned, declared_types, later, maps, annotations, functions = {}, {}, {}, {}, {}, {}, {}
 	local depth, loops, block = 1, {}, nil
 
 	local function declare(id)
@@ -115,6 +115,7 @@ return function(chunk, declarations)
 			walk_function(node)
 			return
 		elseif kind == "Local" then
+			functions[node.values[1] or node] = node.names[1]
 			walk_list(node.values)
 			for index = 1, #node.names do
 				declare(node.names[index])
@@ -123,10 +124,12 @@ return function(chunk, declarations)
 			return
 		elseif kind == "LocalFunction" then
 			declare(node.name)
+			functions[node.func] = node.name
 			walk_function(node.func)
 			return
 		elseif kind == "FunctionDecl" then
 			define(node.target)
+			functions[node.func] = node.target
 			if node.target.type == "Name" then
 				assign(node.target)
 			else
@@ -138,6 +141,7 @@ return function(chunk, declarations)
 			if #node.targets == 1 and #node.values == 1 and node.values[1].type == "Function" then
 				define(node.targets[1])
 			end
+			functions[node.values[1]] = node.targets[1]
 			for _, target in ipairs(node.targets) do
 				if target.type == "Name" then
 					assign(target)
@@ -180,5 +184,5 @@ return function(chunk, declarations)
 		info.is_ref = info.captured and info.count > 0 and not info.is_late
 	end
 	return { locals = locals, assigned = assigned, declared_types = declared_types, later = later, maps = maps,
-		annotations = annotations }
+		annotations = annotations, functions = functions }
 end

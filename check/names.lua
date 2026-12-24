@@ -4,7 +4,8 @@
 -- checker(data, inside, files) -> check(file, chunk) -> result, errors. files: the paths of all files of the codebase.
 -- inside: { globals, modules }: the names that exist inside, from lua/sandbox.lua's names(). data:
 --   provided = { globals, modules }: what LuaJIT provides, by name, and what `require` returns for built-in modules.
---     Each is true, or a table of such names, a library. `inside` has the same form and only names that are in it.
+--     Each is true, or a table of such names, a library. `inside` has the same form. A global that only it has doesn't
+--     exist in the files outside.
 --   annotation_names = { [name] = true }: what only annotations may use besides
 --   module_roots = { { under, directories... }... }: a file whose path starts with `under` finds its modules in the
 --     directories, the first that has it. The first entry that fits counts. All end in "/".
@@ -25,7 +26,7 @@
 local error, ipairs, pairs, sort, type = error, ipairs, pairs, table.sort, type
 local gsub, sub = string.gsub, string.sub
 
--- An entry: { path, inside, is_require, fields? }. inside: whether it exists there.
+-- An entry: { path, inside, is_require, only_inside?, fields? }. inside: whether it exists there.
 local function compile(provided, inside)
 	local by_table = {}
 	local function entry_of(path, value, inner)
@@ -46,6 +47,9 @@ local function compile(provided, inside)
 	local globals, modules = {}, {}
 	for name, value in pairs(provided.globals) do
 		globals[name] = entry_of(name, value, inside.globals[name])
+	end
+	for name in pairs(inside.globals) do
+		globals[name] = globals[name] or { path = name, inside = true, only_inside = true }
 	end
 	for name, value in pairs(provided.modules) do
 		modules[name] = entry_of(name, value, inside.modules[name])
@@ -131,7 +135,7 @@ local function checker(data, inside, files)
 			return libraries[variable] or nil
 		end
 		local entry = globals[name]
-		if entry then
+		if entry and not (is_outside and entry.only_inside) then
 			declarations[node] = name
 			return entry
 		end

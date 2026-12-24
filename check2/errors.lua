@@ -4,14 +4,15 @@
 -- A site is a place in a program where a value meets a demand: { file, node, kind, ... }. node: the value.
 --   kind "argument": { callee, position, is_method, func, is_missing }    "operand": { op, wants }     "field": { key }:
 --     what is read from or written to the node, and "index" the same with an unknown key            "call"
---   "is": { wanted }: the type that is stated    "set": { target, target_node }: what is assigned to    "handled": { of }: the If, and what it tests
+--   "is": { wanted }: the type that is stated    "set": { target, target_node }: what is assigned to
+--   "handled": { of }: the If, and what it tests
 --   "key": { whole }: the Index that it is the key of. "field" and "index" have it too
 --   The others demand nothing themselves: "value", "literal", "missing", "function", "use": { is_captured }
 local messages = require("messages")
 local source_file = require("source_file")
 local label = messages.label
 
-local DEMANDS = { argument = true, operand = true, field = true, index = true, call = true, is = true, set = true,
+local DEMANDS = { argument = true, operand = true, field = true, index = true, call = true, set = true,
 	handled = true, key = true }
 
 local DEPTH = 3
@@ -28,6 +29,8 @@ local function show(type, depth)
 		return type.base.name
 	elseif kind == "poly" then
 		return show(type.body, depth)
+	elseif kind == "union" and type.name then
+		return type.name
 	elseif kind == "union" then
 		local names, has_nil, seen = {}, false, {}
 		for _, member in ipairs(type.members) do
@@ -117,15 +120,26 @@ local function names_in(type)
 	return list
 end
 
--- errors(source_of) -> fail(site, inside, is_inner, kind, lhs, rhs, from, to, key) -> an error. source_of(file) -> its bytes
+-- errors(source_of) -> fail(site, inside, is_inner, part, kind, lhs, rhs, from, to, key) -> an error
+--   source_of(file) -> its bytes
 --   kind: what is wrong, one of those that types.lua hands to state.fail. inside?: { key, owner, is_absent, outer }: the
 --     field in which it was found, when a table was compared with a declared type
---   is_inner: it is about something in what the site demands, or that comes out of it
+--   is_inner: it is about something in what the site demands, or that comes out of it. part?: if that is a field, where it
+--     is in the value, as in ".album.title"
 local function errors(source_of)
 	-- The source of a place, if it is short.
 	local function text_of(node, file)
 		local text = source_of(file):sub(node.from, node.to)
 		return #text <= 50 and not text:find("\n") and text or nil
+	end
+
+	-- Two types that have the same name, as text with the files that they are from; or nil.
+	local function namesakes(lhs, rhs)
+		for _, other in ipairs(rhs and (rhs.members or { rhs }) or {}) do
+			if lhs ~= other and lhs.name and lhs.name == other.name and lhs.file and other.file then
+				return lhs.name .. " of " .. lhs.file, other.name .. " of " .. other.file
+			end
+		end
 	end
 
 	local function name_of(type)
@@ -151,20 +165,26 @@ local function errors(source_of)
 		end
 	end
 
+	-- The type of the list or map whose item is wrong, or nil.
+	local function whole_of(site, to, rhs)
+		local whole = site.wanted or to.wanted
+		return whole and rhs and whole.kind == "table" and whole.index and (rhs.copy_of or rhs) ~= (whole.copy_of or whole)
+			and whole or nil
+	end
+
 	-- The first line, and how to fix it. value?: of the field that is wrong, in a table that is written out. from: the site
 	-- that lhs comes from. to: the one that rhs does
-	local function message_of(site, inside, kind, lhs, rhs, key, is_inner, value, from, to)
-		local what = text_of(site.node, site.file)
+	-- what?: the source of what is wrong. is_part: that is a field in what the site is about
+	local function message_of(site, inside, kind, lhs, rhs, key, is_inner, value, from, to, what, is_part)
 		local got, wanted = lhs and show(lhs), rhs and (rhs.kind == "some" and "value" or show(rhs))
+		local own, other = namesakes(lhs, rhs)
+		got, wanted = own or got, other or wanted
 		local position = site.position and site.position - (site.is_method and 1 or 0)
 		local is_nil = lhs.kind == "nil"
-		-- The list or map whose item is wrong.
-		local whole_type = is_inner and rhs and (site.wanted or to.wanted)
-		if not whole_type or whole_type.kind ~= "table" or not whole_type.index
-			or (rhs.copy_of or rhs) == (whole_type.copy_of or whole_type) then
-			whole_type = nil
-		end
-		if kind == "unhandled" then
+		local whole_type = is_inner and whole_of(site, to, rhs)
+		if kind == "made" then
+			return messages.no_type(lhs.label, lhs.returned_by, name_of(rhs))
+		elseif kind == "unhandled" then
 			return messages.not_exhaustive(site.of, got)
 		elseif kind == "no field" then
 			local is_method = site.is_method
@@ -209,7 +229,7 @@ local function errors(source_of)
 			return messages.missing_field(inside.key, inside.owner.name)
 		elseif inside then
 			what = value and text_of(value, site.file)
-			local wants = show(inside.owner.fields[inside.key].get)
+			local wants = other or show(inside.owner.fields[inside.key].get)
 			if is_nil then
 				return messages.field_nil(inside.key, inside.owner.name, wants)
 			end
@@ -217,7 +237,7 @@ local function errors(source_of)
 		elseif whole_type and (kind == "kind" or kind == "untyped") then
 			local entry = whole_type.index.value
 			local items = show(entry.get or entry.set)
-			items = items == "..." and wanted or items
+			items = other or items == "..." and wanted or items
 			if kind == "untyped" then
 				return messages.contains_untyped(what, items, is_place(site.node) and show(whole_type))
 			elseif site.kind == "argument" and position > 0 then
@@ -240,8 +260,6 @@ local function errors(source_of)
 				return messages.nil_again(what, text_of(from.node, from.file))
 			end
 			return messages.possibly_nil(what)
-		elseif kind == "untyped" then
-			return messages.no_type(what, rhs.name, is_place(site.node) and what or nil)
 		elseif site.kind == "index" or kind == "no index" then
 			local whole = site.whole or site.target_node
 			whole = whole and text_of(whole, site.file)
@@ -260,6 +278,8 @@ local function errors(source_of)
 			return messages.no_case(what, wanted, tag_of(rhs))
 		elseif lhs.kind == "table" and lhs.class_name then
 			return messages.class_as_instance(lhs.class_name, wanted)
+		elseif is_part then
+			return messages.cannot_use(what, got, wanted)
 		elseif site.kind == "argument" and position == 0 then
 			return messages.receiver(site.callee, what, wanted, got)
 		elseif site.kind == "argument" then
@@ -275,7 +295,7 @@ local function errors(source_of)
 		return messages.cannot_use(what, got, wanted, site.kind == "set" and messages.place.set(site.target) or nil)
 	end
 
-	return function(site, inside, is_inner, kind, lhs, rhs, from, to, key)
+	return function(site, inside, is_inner, part, kind, lhs, rhs, from, to, key)
 		-- What a field is set in isn't a table: that is about the object, and not about the value.
 		if site.kind == "set" and to == site and kind == "kind" and not is_inner and rhs.kind == "table" and not rhs.declared
 			and site.target_node.object and next(rhs.fields) and rhs.fields[next(rhs.fields)].set then
@@ -285,15 +305,22 @@ local function errors(source_of)
 		-- What demands something says it. If the value only arrives here at a demand from elsewhere, or is only a part of
 		-- what this place is about, that is the place.
 		is_inner = is_inner or site.kind == "set"
-		local is_here = DEMANDS[site.kind] and not (is_inner and to.node and to.node ~= site.node)
-		-- A type that is stated isn't to blame for what arrives there.
-		is_here = is_here or to.kind == "is" and site ~= to and site.node ~= nil
-		local at = (is_here or not DEMANDS[to.kind] or kind == "incomplete" or kind == "early") and site or to
+		local is_here = DEMANDS[site.kind] and not (is_inner and DEMANDS[to.kind] and to.node ~= site.node)
+		local at = (is_here or kind == "incomplete" or kind == "early") and site or DEMANDS[to.kind] and to
+			or DEMANDS[from.kind] and from or site
+		if kind == "untyped" and not (is_inner and whole_of(at, to, rhs) and is_place(at.node)) then
+			-- Its type is missing where it is made.
+			kind, to, at = "made", DEMANDS[at.kind] and at or to, { kind = "literal", file = lhs.file, node = lhs.node }
+		end
+		local name, is_part = text_of(at.node, at.file), at == site and at.kind ~= "key" and (part or "") ~= ""
+		if is_part then
+			name = ((is_place(at.node) and name or "") .. part):gsub("^%.", "")
+		end
 		-- What is wrong in a table that is written out is the value of a field, if it has one.
 		local wrong
 		local items = (inside or kind == "extra") and at.node.type == "Table" and at.node.items or {}
 		for _, item in ipairs(items) do
-			if item.named and item.key.value == (inside and inside.key or key) and not (inside and inside.is_absent) then
+			if item.key and item.key.value == (inside and inside.key or key) and not (inside and inside.is_absent) then
 				wrong = kind == "extra" and item or item.value
 			end
 		end
@@ -301,12 +328,12 @@ local function errors(source_of)
 		if kind == "incomplete" then
 			message, help = messages.incomplete(lhs.label, key, at.is_captured, to == from)
 		else
-			message, help = message_of(at, inside, kind, lhs, rhs, key, is_inner, wrong, from, to)
+			message, help = message_of(at, inside, kind, lhs, rhs, key, is_inner, wrong, from, to, name, is_part)
 		end
 		if lhs.kind == "nil" and kind == "kind" and not at.is_missing and not (inside and inside.is_absent) then
 			local value = wrong or at.node
 			local field = from.kind == "changed" and (from.path.key or from.path.root.name)
-			local what = value.type ~= "Nil" and value.type ~= "Table" and text_of(value, at.file)
+			local what = value.type ~= "Nil" and value.type ~= "Table" and (wrong and text_of(wrong, at.file) or name)
 			if from.kind ~= "missing" and from.kind ~= "literal" and what then
 				help = messages.test_first(what, is_place(value), field and (type(field) == "string" and field:match("^[%a_][%w_]*$")
 					or "value"))
@@ -335,7 +362,7 @@ local function errors(source_of)
 		elseif kind == "kind" and lhs.kind == "nil" then
 			show_too(from, from.kind == "missing" and label.gives_nothing or from.kind == "changed" and label.changed
 				or label.is_nil)
-		elseif kind == "kind" or kind == "untyped" then
+		elseif kind == "kind" or kind == "untyped" or kind == "made" then
 			if from.kind == "value" or from.kind == "literal" then
 				show_too(from, label.is_type(show(lhs)))
 			end
@@ -344,9 +371,10 @@ local function errors(source_of)
 				show_too(to, label.used_as(show(rhs)))
 			end
 		end
-		local origin = lhs.kind == "nil" and from.node
-			or (kind == "no field" or kind == "unset") and (name_of(lhs) or tostring(lhs)) .. " " .. tostring(key)
-			or kind == "early" and to or nil
+		local is_field = kind == "no field" or kind == "unset" or kind == "incomplete"
+		local origin = lhs.kind == "nil" and from.node or is_field and (name_of(lhs) or tostring(lhs)) .. " " .. tostring(key)
+			or kind == "early" and to
+			or kind == "made" and (lhs.returned_by and lhs.file .. " " .. lhs.returned_by or at.node) or nil
 		return { file = at.file, from = node.from, to = node.to, message = message, help = help, places = places,
 			origin = origin }
 	end

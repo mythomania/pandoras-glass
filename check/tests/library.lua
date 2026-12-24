@@ -1,13 +1,13 @@
--- The library as docs/types.md, section 3, wants it inside: with what replaces functions that have no true type, and
--- `attempt` and `weak_map`. lua/sandbox.lua doesn't have them yet.
+-- The library as docs/types.md, section 3, wants it inside: with what replaces functions that have no true type.
+-- lua/sandbox.lua has only `attempt` and `weak_map` of that, and they are these.
 --
 -- library(on_error?) -> globals: a new table of all that a program finds, except `require`. on_error(message) is called
--- for each error that `attempt` catches.
+-- for each error that `attempt` catches, with its text.
 -- Methods of strings, `s:match(p)`, still are those of LuaJIT: only the outside can change them.
 local NAMES = {
 	bit = bit, math = math, string = string, table = table, assert = assert, error = error, next = next, pairs = pairs,
 	ipairs = ipairs, tostring = tostring, tonumber = tonumber, type = type, setmetatable = setmetatable,
-	_VERSION = _VERSION,
+	_VERSION = _VERSION, weak_map = weak_map,
 }
 
 -- Whether a pattern captures a position: `()` outside of a set, and not as part of `%(` or `%b()`.
@@ -90,17 +90,11 @@ return function(on_error)
 		return string.gsub(text, pattern, replacement, count)
 	end
 	function globals.attempt(func)
-		local ran, result = pcall(func)
-		if ran then
-			return result
+		local result, problem = attempt(func)
+		if problem and on_error then
+			on_error(problem)
 		end
-		if on_error then
-			on_error(result)
-		end
-		return nil, type(result) == "string" and result or "an error without a text"
-	end
-	function globals.weak_map()
-		return setmetatable({}, { __mode = "k" })
+		return result, problem
 	end
 	return globals
 end

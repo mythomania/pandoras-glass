@@ -17,15 +17,13 @@ local syntax = require("syntax")
 
 -- The library as types: globals = { [name] = type }, with a table for each library.
 local function read_library(state, types, annotations)
-	local variables
+	local variables, own = nil, { Iteration = state.iteration, Format = state.format }
 	local function named(node, is_constructor)
 		local name = node.name
 		if is_constructor then
-			return not name:find("^%l$") and name ~= "Iteration" and name ~= "Ordered" and name ~= "Format"
-		elseif name == "Iteration" then
-			return state.iteration
-		elseif name == "Format" then
-			return state.format
+			return not name:find("^%l$") and not own[name] and name ~= "Ordered"
+		elseif own[name] then
+			return own[name]
 		elseif name == "Ordered" then
 			-- A type like others, but one that has an order.
 			local type = types.var(1)
@@ -104,32 +102,22 @@ return function(repository, inside, files, read)
 		local place = problem.file .. " " .. problem.from
 		local origin = problem.origin
 		if by_place[place] then
-			return nil
+			return
 		end
 		by_place[place] = problem
 		if origin and by_origin[origin] then
 			local first = by_origin[origin]
 			first.also = first.also or {}
 			first.also[#first.also + 1] = { file = problem.file, from = problem.from, to = problem.to }
-			return nil
+			return
 		elseif origin then
 			by_origin[origin] = problem
 		end
 		problems[#problems + 1] = problem
-		return problem
 	end
 	local describe_error = new_errors.errors(read)
-	-- known?: the error for the same mistake that this one replaces. Returns the error, or nil if there is one already
-	function state.fail(kind, lhs, rhs, from, to, key, known)
-		local problem = describe_error(state.site, state.inside, state.is_inner, kind, lhs, rhs, from, to, key)
-		if not known then
-			return state.report(problem)
-		end
-		for name, value in pairs(problem) do
-			known[name] = value
-		end
-		known.help = problem.help
-		return known
+	function state.fail(...)
+		state.report(describe_error(state.site, state.inside, state.is_inner, state.part, ...))
 	end
 
 	local find_names = new_names(repository, inside, files)
@@ -137,8 +125,8 @@ return function(repository, inside, files, read)
 	-- checking: the files being checked now, each because the one before it requires it.
 	local results, checking = {}, {}
 
-	-- errors: those of names.lua about names that aren't declared
-	local function report_undeclared(file, errors, annotations_in)
+	-- errors: those of names.lua
+	local function report_names(file, errors, annotations_in)
 		local function is_within(nodes, place)
 			for _, node in ipairs(nodes) do
 				if node.from <= place.from and place.to <= node.to then
@@ -148,12 +136,15 @@ return function(repository, inside, files, read)
 			return false
 		end
 		for _, one in ipairs(errors) do
-			local name = file.source:sub(one.from, one.to)
-			-- One missing or misspelled declaration is one mistake, wherever the name is used.
-			one.origin = file.path .. " " .. name
-			local meant = is_within(annotations_in, one) and new_errors.similar(name, file.type_words())
-			one.help = meant and messages.did_you_mean(meant) or nil
-			if not is_within(file.refused, one) then
+			local is_undeclared, name = one.message:find("is not declared", 1, true), file.source:sub(one.from, one.to)
+			one.file = file.path
+			if is_undeclared then
+				-- One missing or misspelled declaration is one mistake, wherever the name is used.
+				one.origin = file.path .. " " .. name
+				local meant = is_within(annotations_in, one) and new_errors.similar(name, file.type_names(true))
+				one.help = meant and messages.did_you_mean(meant) or nil
+			end
+			if not is_undeclared or not is_within(file.refused, one) then
 				state.report(one)
 			end
 		end
@@ -185,15 +176,6 @@ return function(repository, inside, files, read)
 			return result.type, result.file
 		end
 		local names, errors = find_names(path, chunk)
-		local undeclared = {}
-		for _, one in ipairs(errors) do
-			one.file = path
-			if one.message:find("is not declared", 1, true) then
-				undeclared[#undeclared + 1] = one
-			else
-				state.report(one)
-			end
-		end
 		local level, site = state.level, state.site
 		state.level = 0
 		checking[#checking + 1] = path
@@ -201,7 +183,7 @@ return function(repository, inside, files, read)
 		result.type = walk(result.file, chunk, names, found, check)
 		checking[#checking] = nil
 		state.level, state.site = level, site
-		report_undeclared(result.file, undeclared, found.annotations)
+		report_names(result.file, errors, found.annotations)
 		return result.type, result.file
 	end
 

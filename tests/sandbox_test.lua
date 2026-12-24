@@ -110,6 +110,29 @@ function T.a_file_changes_only_its_own_globals()
 	eq(math.floor(1.5), 1) eq(("x"):rep(2), "xx")
 end
 
+function T.attempt_says_why_it_failed()
+	eq(run("return attempt(function() return 1, 2 end)"), 1)
+	eq(run("return select('#', attempt(function() return 1, 2 end))"), 1)
+	eq(run("return select(2, attempt(function() error('no song', 0) end))"), "no song")
+	eq(run("return (attempt(function() error('no song') end))"), nil)
+	eq(run("return select(2, attempt(function() error({}) end))"), "an error without a text")
+	eq(run("return select(2, attempt(function() error() end))"), "an error without a text")
+	eq(type(run("return select(2, attempt(nil))")), "string")
+end
+
+function T.a_weak_map_loses_what_nothing_else_has()
+	local values = run([[
+		local map, kept = weak_map(), {}
+		map[kept], map[{}] = "kept", "lost"
+		return function()
+			local list = {}
+			for _, value in pairs(map) do list[#list + 1] = value end
+			return table.concat(list, " "), kept
+		end]])
+	support.collectgarbage()
+	eq((values()), "kept")
+end
+
 function T.a_file_finds_its_own_libraries()
 	eq(run("return bit == require('bit')"), true)
 	local files = { ["other.lua"] = "return { math, string, table, coroutine, bit, require }" }

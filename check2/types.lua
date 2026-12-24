@@ -10,12 +10,12 @@
 --
 -- A type is a table with a `kind`:
 --   var       { level, lower, upper, lower_from, upper_from }: as in the paper. lower_from[i], upper_from[i]: the site
---             that lower[i], upper[i] comes from
+--             that lower[i], upper[i] comes from. origin?: the site that all in it comes from, whatever was before
 --   prim      { name }: Number, String or Boolean        literal  { value, base }: one string or boolean
 --   nil, top                                              some     in a demand: anything but nil
 --   function  { params = pack, results = pack, ... }. direct, sites: of a call, its site and those of the arguments. site:
 --             of a function, where it is. forms, facts, is_library: of a library function, see library.lua
---   union     { members }
+--   union     { members, name? }. name: of one from an annotation, which can contain itself
 --   table     see below
 --   poly      { level, body }: the scheme of the paper; variables above `level` are generic
 --   split     { test, yes, no }: in a demand. What passes the test has to fit `yes`, what doesn't `no`
@@ -70,7 +70,7 @@ return function(state)
 	end
 	local var = types.var
 
-	function types.union_of(list)
+	function types.union(list)
 		local members, seen = {}, {}
 		for _, member in ipairs(list) do
 			for _, one in ipairs(member.kind == "union" and member.members or { member }) do
@@ -82,18 +82,32 @@ return function(state)
 		end
 		return #members == 1 and members[1] or { kind = "union", members = members }
 	end
-	function types.union(...)
-		return types.union_of({ ... })
-	end
 
 	-- Each type has one Optional, so that it is recognized when it comes again.
 	local optionals = setmetatable({}, { __mode = "k" })
 	function types.optional(type)
 		if type == NIL or type.kind == "top" then
 			return type
+		elseif type.kind == "union" and type.name and not type.optional then
+			type.optional = types.new_union("Optional(" .. type.name .. ")", type.of)
+			if not type.unfinished then
+				types.finish_union(type, type)
+			end
 		end
-		optionals[type] = optionals[type] or types.union(type, NIL)
+		optionals[type] = optionals[type] or type.optional or types.union({ type, NIL })
 		return optionals[type]
+	end
+
+	-- A declared OneOf whose cases aren't known yet, as they can contain it. finish_union(union, type): it is that type.
+	-- name: how it is written; of: the declared name in that
+	function types.new_union(name, of)
+		return { kind = "union", members = {}, name = name, of = of, unfinished = true }
+	end
+	function types.finish_union(union, type)
+		union.members, union.unfinished = type.kind == "union" and type.members or { type }, nil
+		if union.optional then
+			types.finish_union(union.optional, types.union({ type, NIL }))
+		end
 	end
 	local optional = types.optional
 
@@ -191,7 +205,7 @@ return function(state)
 		if kind == "function" then
 			pack(type.params, true)
 			pack(type.results, false)
-		elseif kind == "union" then
+		elseif kind == "union" and not type.name then
 			pack(type.members, false)
 		elseif kind == "split" then
 			visit(type.yes, false)
@@ -360,7 +374,7 @@ return function(state)
 				return copies[type]
 			end
 			local kind = type.kind
-			if type.level and type.level <= poly.level or type.declared then
+			if type.level and type.level <= poly.level or type.declared or kind == "union" and type.name then
 				return type
 			elseif kind == "var" then
 				local result = var(new_level(type.level))
@@ -385,7 +399,7 @@ return function(state)
 				return type
 			elseif kind == "union" then
 				local members = copy_pack(type.members)
-				return members ~= type.members and types.union_of(members) or type
+				return members ~= type.members and types.union(members) or type
 			elseif kind == "split" then
 				local yes, no = copy(type.yes), copy(type.no)
 				if yes ~= type.yes or no ~= type.no then
@@ -542,7 +556,6 @@ return function(state)
 		entry.is_fixed = true
 		return tag == test.value
 	end
-
 	types.passes = passes
 
 	local function route(lhs, split, from, to)
@@ -603,27 +616,16 @@ return function(state)
 	end
 
 	-- Whether it is a string, also if that is only known of something in a variable: then all else in it is wrong.
-	function types.is_string(type)
-		if type.kind ~= "var" then
-			return base_of(type) == STRING
-		end
-		local seen = {}
-		local has_string
-		has_string = deep(function(one)
-			if one.kind ~= "var" then
-				return base_of(one) == STRING
-			elseif not seen[one] then
-				seen[one] = true
-				for _, lower in ipairs(one.lower) do
-					if has_string(lower) then
-						return true
-					end
-				end
+	types.is_string = deep(function(type, seen)
+		seen = seen or {}
+		for _, lower in ipairs(type.kind == "var" and not seen[type] and type.lower or {}) do
+			seen[type] = true
+			if types.is_string(lower, seen) then
+				return true
 			end
-			return false
-		end)
-		return has_string(type)
-	end
+		end
+		return base_of(type) == STRING
+	end)
 	-- Whether it surely is a number, also if that is only known of what is in a variable.
 	function types.is_number(type)
 		return type == NUMBER or type.kind == "var" and type.lower[1] == NUMBER
@@ -654,13 +656,15 @@ return function(state)
 					origin = { file = where.file, node = (rhs.sites[index] or rhs.sites.rest).node, kind = "argument",
 						callee = where.callee, position = index, is_method = where.is_method, func = lhs, is_missing = not args[index],
 						wanted = param }
-					-- Unless the function only gets here later, the call is what is being checked.
-					state.site = site == where and origin or site
+					-- Unless it is about the function, as that is an argument itself.
+					state.site = site.kind == "argument" and site or origin
 				end
 				-- What the library demands has no place of its own: it is where it is called.
+				state.part = ""
 				constrain(at(args, index), param, origin, lhs.site or origin)
 			end
 		end
+		state.part = nil
 		if params.rest and args.rest then
 			constrain(args.rest, params.rest, to, from)
 		end
@@ -715,8 +719,8 @@ return function(state)
 					table.fields[key] = nil
 					constrain_key(key, table)
 					constrain(entry.value, table.index.value.set, state.site, state.site)
-				elseif not missing or tostring(key) < tostring(missing) then
-					missing = key
+				else
+					missing = missing or key
 				end
 			end
 		end
@@ -725,17 +729,12 @@ return function(state)
 		end
 	end
 
-	-- Says once that a table was used before this field was set. set_at?: where that happens
+	-- Says that a table was used before this field was set. set_at?: where that happens
 	function types.incomplete(table, key, set_at)
-		if not table.is_blamed then
-			table.is_blamed = true
-			local before = state.site
-			state.site = table.completed
-			-- If reading it was an error already, this says why it isn't there.
-			state.fail("incomplete", table, nil, table.completed, set_at or table.completed, key,
-				table.unknown and table.unknown[key])
-			state.site = before
-		end
+		local before = state.site
+		state.site = table.completed
+		state.fail("incomplete", table, nil, table.completed, set_at or table.completed, key)
+		state.site = before
 	end
 
 	-- The type of what is read from an entry, which can be a scheme.
@@ -788,7 +787,6 @@ return function(state)
 			for _, one in ipairs(table.literals) do
 				if not one.fields[key] then
 					types.is_absent(one, entry)
-					break
 				end
 			end
 		else
@@ -811,11 +809,7 @@ return function(state)
 			return nil
 		elseif not entry or not entry.get and not entry.value then
 			local kind = table.open and not table.class and not table.completed and "unset" or "no field"
-			local problem = state.fail(kind, table, wanted, from, to, key)
-			if table.open then
-				table.unknown = table.unknown or {}
-				table.unknown[key] = table.unknown[key] or problem
-			end
+			state.fail(kind, table, wanted, from, to, key)
 			return nil
 		elseif entry.is_method and wanted and not (wanted.is_method or wanted.call) then
 			state.fail("method", table, wanted, from, to, key)
@@ -831,7 +825,7 @@ return function(state)
 		if not entry and is_followed and table.open and not table.class and not table.bound then
 			types.incomplete(table, key, state.site)
 			local value = var(table.level)
-			entry, owner = { value = value, set = value, is_reported = table.completed and true }, table
+			entry, owner = { value = value, set = value }, table
 			table.fields[key] = entry
 		end
 		if not entry then
@@ -840,12 +834,8 @@ return function(state)
 			return state.fail("read-only", table, type, to, from, key)
 		elseif entry.is_fixed and not (type.kind == "literal" and type.value == entry.tag) then
 			return state.fail("tag", table, type, to, from, key)
-		elseif table.instances and table.instances.fields[key] then
-			-- One that comes too late has its error by now.
-			if entry.value and not entry.is_reported then
-				state.fail("late", table, type, to, from, key)
-			end
-			table.instances.fields[key] = nil
+		elseif entry.value and table.instances and table.instances.fields[key] then
+			state.fail("late", table, type, to, from, key)
 		end
 		if type.kind ~= "literal" or type.value ~= entry.tag then
 			entry.tag = nil
@@ -893,6 +883,7 @@ return function(state)
 		end
 		return table.index
 	end
+	types.index_of = index_of
 
 	-- The case of a union that a table literal is, by its tags. tag_of(key) -> the string that the literal has there
 	function types.case_of(union, tag_of)
@@ -970,7 +961,7 @@ return function(state)
 		if rhs.declared or rhs.open then
 			if extends(lhs, rhs) then
 				return
-			elseif rhs.declared and lhs.open and not lhs.class and not lhs.instances and not lhs.bound then
+			elseif (rhs.declared or rhs.bound) and lhs.open and not lhs.class and not lhs.instances and not lhs.bound then
 				return state.fail("untyped", lhs, rhs, from, to)
 			end
 			return state.fail("kind", lhs, rhs, from, to)
@@ -991,12 +982,14 @@ return function(state)
 					constrain(func, types.with_self(wanted.call, receiver or lhs, from), from, to)
 				end
 			elseif wanted.get then
-				local found = types.read(lhs, key, wanted, from, to)
+				local found, part = types.read(lhs, key, wanted, from, to), state.part
 				state.is_inner = true
+				state.part = part and type(key) == "string" and part .. "." .. key or nil
 				if found then
 					-- What is in a variable has places of its own; anything else shows where it is read.
 					constrain(found, wanted.get, found.kind == "var" and from or to, to)
 				end
+				state.part = part
 			end
 			if wanted.set then
 				types.write(lhs, key, wanted.set, to, from)
@@ -1007,7 +1000,7 @@ return function(state)
 			if not index then
 				return state.fail("no index", lhs, rhs, from, to)
 			end
-			state.is_inner = true
+			state.is_inner, state.part = true, nil
 			local key, value = rhs.index.key, rhs.index.value
 			if key.set and index.key.set then
 				local before, where = state.site, key_site(to)
@@ -1048,8 +1041,14 @@ return function(state)
 		elseif right == "top" then
 			return
 		elseif left == "union" then
-			for _, member in ipairs(lhs.members) do
-				constrain(member, rhs, from, to)
+			-- One that contains itself gets here again below: as in the cache of the paper, it fits if nothing else fails.
+			lhs.checking = lhs.checking or {}
+			if not lhs.checking[rhs] then
+				lhs.checking[rhs] = true
+				for _, member in ipairs(lhs.members) do
+					constrain(member, rhs, from, to)
+				end
+				lhs.checking[rhs] = nil
 			end
 		elseif left == "var" and (right ~= "var" or rhs.level <= lhs.level) then
 			if lhs.seen_upper[rhs] then
@@ -1070,6 +1069,7 @@ return function(state)
 				return
 			end
 			rhs.seen_lower[lhs] = true
+			from = rhs.origin or from
 			adjust(lhs, rhs.level)
 			local count = #rhs.upper
 			rhs.lower[#rhs.lower + 1], rhs.lower_from[#rhs.lower + 1] = lhs, from
@@ -1110,18 +1110,10 @@ return function(state)
 
 	-- The only way in: checks `lhs` against `rhs` for a site { file, node, kind, ... }; see errors.lua.
 	function types.constrain(lhs, rhs, site)
-		local before, was_inner = state.site, state.is_inner
-		state.site, state.is_inner = site, false
+		local before, was_inner, part = state.site, state.is_inner, state.part
+		state.site, state.is_inner, state.part = site, false, ""
 		constrain(lhs, rhs, site, site)
-		state.site, state.is_inner = before, was_inner
-	end
-
-	-- A table is a map from the start, as something writes it with keys that aren't known.
-	function types.make_map(table)
-		local before = state.site
-		state.site = { kind = "value", file = table.file, node = table.node }
-		index_of(table, true)
-		state.site = before
+		state.site, state.is_inner, state.part = before, was_inner, part
 	end
 
 	-- Tables of other parts --------------------------------------------------------------------------------------------

@@ -2,10 +2,12 @@
 --
 -- annotations(types) -> reader. reader(named, report, text?) -> resolve, declare, function_type
 --   named(node): the type that a Name or an Index stands for, unless it is one of the constructors here; or nil after an
---     error. Asked first, with is_constructor = true, for the name of a constructor: whether it is the built-in one
+--     error. Asked first, with is_constructor = true, for the name of a constructor: whether it is the built-in one.
+--     A third argument, true: it is written with types in parentheses
 --   report(node, message, help?). text(node) -> its source, for messages
 --   resolve(node) -> a type; after an error a variable, which fits everything
---   declare(name, node) -> the type that `name = { ... }` or `name = OneOf(...)` declares
+--   declare(name, node, begin) -> the type that `name = { ... }` or `name = OneOf(...)` declares. begin(type) is called
+--     before what is in it is read, which can name it already
 --   function_type(args, results) -> that of Function(args, results)
 local in_order = require("in_order")
 local messages = require("messages")
@@ -15,6 +17,9 @@ return function(types)
 
 	return function(named, report, text)
 		local resolve, declare
+		-- depth: how many declarations are being read, each in the one before. unchecked: the calls of OneOf in them, whose
+		-- cases have all fields only at the end
+		local depth, unchecked = 0, {}
 
 		local function fail(node, message, help)
 			report(node, message, help)
@@ -96,7 +101,17 @@ return function(types)
 				for index, argument in ipairs(node.args) do
 					members[index] = resolve(argument)
 				end
-				return check_cases(node, types.union_of(members))
+				for index, member in ipairs(members) do
+					if member.unfinished then
+						return fail(node.args[index], messages.circular_type(member.of))
+					end
+				end
+				local union = types.union(members)
+				if depth == 0 then
+					return check_cases(node, union)
+				end
+				unchecked[#unchecked + 1] = { node, union }
+				return union
 			end },
 		}
 
@@ -109,7 +124,7 @@ return function(types)
 			if node.type == "String" then
 				return types.literal(node.value)
 			elseif node.type == "Table" then
-				return declare("record", node)
+				return declare("record", node, function() end)
 			elseif node.type == "Name" then
 				if named(node, true) and constructors[node.name] then
 					return wrong_arguments(node, node.name)
@@ -122,7 +137,7 @@ return function(types)
 			end
 			local constructor = named(node.callee, true) and constructors[node.callee.name]
 			if not constructor then
-				if named(node.callee) then
+				if named(node.callee, false, true) then
 					fail(node.callee, messages.value_as_type(node.callee.name))
 				end
 				return types.var()
@@ -132,12 +147,21 @@ return function(types)
 			return constructor[2](node)
 		end
 
-		-- result?: the empty type to fill, which the fields can already name
-		function declare(name, node, result)
-			if node.type ~= "Table" then
-				return resolve(node)
+		local function read_union(name, node, begin)
+			local union = types.new_union(name, name)
+			begin(union)
+			local type = resolve(node)
+			if type.unfinished then
+				type = fail(node, messages.circular_type(name))
 			end
-			result = result or {}
+			types.adjust(type, 0)
+			types.finish_union(union, type)
+			return type.kind == "union" and union or type
+		end
+
+		local function read_table(name, node, begin)
+			local result = {}
+			begin(result)
 			result.kind, result.declared, result.name = "table", true, name
 			result.fields, result.order, result.parents, result.node = {}, {}, {}, node
 			local position = 0
@@ -147,7 +171,7 @@ return function(types)
 					position = position + 1
 					key = position
 				end
-				if key == nil or item.key and not item.named then
+				if key == nil or item.key and item.key.type ~= "String" then
 					report(item, messages.type_fields())
 				end
 				local value, entry = item.value, nil
@@ -166,6 +190,16 @@ return function(types)
 				end
 			end
 			return result
+		end
+
+		function declare(name, node, begin)
+			depth = depth + 1
+			local type = (node.type == "Table" and read_table or read_union)(name, node, begin)
+			depth = depth - 1
+			while depth == 0 and #unchecked > 0 do
+				check_cases(unpack(table.remove(unchecked)))
+			end
+			return type
 		end
 
 		return resolve, declare, function_type

@@ -17,10 +17,7 @@ for name in ("is extends is_function inline_for_typechecking Function Optional S
 	:gmatch("%S+") do
 	annotation_names[name] = true
 end
-local provided = { globals = { attempt = true, weak_map = true }, modules = outside.names.modules }
-for name, value in pairs(outside.names.globals) do
-	provided.globals[name] = value
-end
+local provided = outside.names
 local plain = { provided = provided, annotation_names = annotation_names, module_roots = { { "", "" } }, outside = {} }
 
 -- Files that use as much as possible of each other, and errors with places in other files.

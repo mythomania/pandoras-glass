@@ -20,11 +20,7 @@ return function(outside)
 	for _, name in ipairs(names) do
 		annotation_names[name] = true
 	end
-	local globals = { attempt = true, weak_map = true }
-	for name, value in pairs(outside.names.globals) do
-		globals[name] = value
-	end
-	local provided = { globals = globals, modules = outside.names.modules }
+	local provided = outside.names
 
 	return function(sources, without_running)
 		local paths = {}

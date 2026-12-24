@@ -1,9 +1,7 @@
 -- What a pattern or a format says about types, if it is written as a literal: typed by reading the text, as OCaml does
 -- with the formats of `printf`. For one that isn't a literal, library.lua has a type that fits any.
 --
--- patterns(types) -> { captures, signature, format }
---   captures(pattern) -> the type of each capture: a String, or for `()` a Number, the position. The whole match counts as
---     one if there are none
+-- patterns(types) -> { signature, format }
 --   signature(name, pattern) -> the type of string.<name> with this pattern; name: find, match, gmatch or gsub
 --   format(text) -> the types of the arguments after the format, or nil and what is wrong
 local messages = require("messages")
@@ -11,6 +9,7 @@ local messages = require("messages")
 return function(types)
 	local NUMBER, STRING, optional = types.NUMBER, types.STRING, types.optional
 
+	-- The type of each capture: a String, or for `()` a Number, the position. The whole match counts as one if there are none.
 	-- Reads the pattern as lj_str.c and lib_string.c of LuaJIT do: `%` with one character, `%b` with two, and sets.
 	local function captures(pattern, without_whole)
 		local list, position = {}, 1
@@ -61,8 +60,8 @@ return function(types)
 			iterator.present_together = #found
 			return func({ STRING, STRING }, { iterator })
 		end
-		local text = types.union(STRING, NUMBER)
-		local replacement = types.union(text, types.map(found[1], text, false), func(found, { optional(text) }))
+		local text = types.union({ STRING, NUMBER })
+		local replacement = types.union({ text, types.map(found[1], text, false), func(found, { optional(text) }) })
 		return func({ STRING, STRING, replacement, start }, { STRING, NUMBER })
 	end
 
@@ -83,5 +82,5 @@ return function(types)
 		return list
 	end
 
-	return { captures = captures, signature = signature, format = format }
+	return { signature = signature, format = format }
 end

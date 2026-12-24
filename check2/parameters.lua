@@ -5,19 +5,13 @@
 -- The rule is that of rustc and others, which need a type for every parameter; here only for those with fields.
 --
 -- parameters(types) -> { is_given, check }
---   is_given(type, enclosing): whether the statement around a function literal gives this parameter its type: it hands over
---     something known, or something out of a parameter of a function around it, which is asked about itself.
---     enclosing: the types of those
+--   is_given(type): whether the statement around a function literal hands something known to this parameter
 --   check(list, file, types_around, report): reports each that has to be stated. list: { type, name, node, func,
 --     is_known? }[], where func is the Function, and name "..." stands for all further ones.
 --     types_around(param) -> { name, type }[]: the types in scope there
 local in_order = require("in_order")
 local messages = require("messages")
 local similar = require("errors").similar
-
-local function is_number(key)
-	return type(key) == "number"
-end
 
 return function(types)
 	-- What is known of a type from how it is used: { is_known?, fields = { key, site }[], parts = { type, form }[] }.
@@ -31,25 +25,20 @@ return function(types)
 		end
 		local function visit(demand, site)
 			local kind = demand.kind
-			if kind == "prim" or kind == "literal" or kind == "table" and (demand.declared or demand.open) then
+			if kind == "prim" or kind == "literal" or kind == "table" and (demand.declared or demand.open)
+				or kind == "union" and demand.name then
 				result.is_known = true
 			elseif kind == "union" then
 				local is_known = true
 				for _, member in ipairs(demand.members) do
-					is_known = is_known and (member.kind ~= "table" or member.declared or member.open)
-						and member.kind ~= "var" and member.kind ~= "function"
-				end
-				if is_known then
-					result.is_known = true
-				else
-					for _, member in ipairs(demand.members) do
-						if member.kind == "var" then
-							types.demands(member, visit, seen)
-						elseif member.kind == "function" or member.kind == "table" then
-							visit(member, site)
-						end
+					if member.kind == "var" then
+						types.demands(member, visit, seen)
+					elseif member.kind == "function" or member.kind == "table" then
+						visit(member, site)
 					end
+					is_known = is_known and member.kind ~= "var" and member.kind ~= "function" and member.kind ~= "table"
 				end
+				result.is_known = result.is_known or is_known
 			elseif kind == "table" then
 				for key in in_order(demand.fields) do
 					result.fields[#result.fields + 1] = { key = key, site = site }
@@ -76,128 +65,90 @@ return function(types)
 		return result
 	end
 
-	local function is_given(type, enclosing)
+	local function is_given(type)
 		for _, lower in ipairs(type.lower) do
 			if lower.kind ~= "var" and lower.kind ~= "nil" then
 				return true
 			end
 		end
-		local seen = {}
-		local function follow(one)
-			local found = look(one, seen)
-			for _, inner in ipairs(not found.is_known and found.parts or {}) do
-				follow(inner.type)
-			end
-		end
-		for _, outer in ipairs(enclosing) do
-			if outer ~= type then
-				follow(outer)
-			end
-		end
-		return seen[type] == true
+		return false
 	end
 
-	-- Whether values of this type have such a field or method.
-	local has
-	function has(type, key)
-		if type.kind == "union" then
-			for _, member in ipairs(type.members) do
-				if member.kind ~= "table" or not has(member, key) then
+	-- Whether values of this type have all of these fields or methods, except one.
+	local function has(type, keys, except)
+		for _, member in ipairs(type.kind == "union" and type.members or { type }) do
+			for _, key in ipairs(keys) do
+				if key ~= except and not (member.kind == "table"
+					and (member.fields[key] or member.class and member.class.fields[key])) then
 					return false
 				end
 			end
-			return true
 		end
-		return type.fields[key] ~= nil or type.class ~= nil and type.class.fields[key] ~= nil
+		return true
 	end
 
-	-- What could be written: a list. And the first of the keys that no type has, with the one that it may be a typo of.
-	local function options(param, around, keys, form)
-		local fitting = {}
+	-- What to write for a parameter that has fields with these keys: a list of the types that would do, or else an example.
+	-- And the first key that no type has, with the one that it may be a typo of.
+	local function advice(param, around, keys, form)
+		local fitting, by_name = {}, {}
 		for _, one in ipairs(around) do
-			local fits = true
+			by_name[one.name] = true
+			local is_case = false
 			for _, key in ipairs(keys) do
-				fits = fits and has(one.type, key)
 				-- Who asks for a tag has more than one case.
-				fits = fits and (one.type.kind == "union" or not one.type.fields[key] or not one.type.fields[key].tag)
+				is_case = is_case or one.type.kind == "table" and one.type.fields[key] and one.type.fields[key].tag
 			end
-			if fits and param.name ~= "..." then
+			if has(one.type, keys) and not is_case and param.name ~= "..." then
 				fitting[#fitting + 1] = "is(" .. param.name .. ", " .. form:format(one.name) .. ")"
 			end
 		end
 		table.sort(fitting)
-		if #fitting > 0 then
-			return #fitting <= 4 and fitting or {}
+		if #fitting > 0 and #fitting <= 4 then
+			return fitting
 		end
-		for _, key in ipairs(keys) do
-			local names, is_found = {}, false
+		local unknown, meant
+		for _, key in ipairs(#fitting == 0 and keys or {}) do
+			local is_found, names = false, {}
 			for _, one in ipairs(around) do
-				is_found = is_found or has(one.type, key)
-				for name in in_order(one.type.kind == "table" and one.type.fields or {}) do
-					names[#names + 1] = name
+				is_found = is_found or has(one.type, { key })
+				-- A typo is likely if it is all that keeps a type of the program from fitting.
+				for _, member in ipairs(one.type.file and has(one.type, keys, key) and (one.type.members or { one.type }) or {}) do
+					for name in in_order(member.fields or {}) do
+						names[#names + 1] = name
+					end
 				end
 			end
 			if not is_found then
-				return {}, key, similar(key, names)
+				unknown, meant = key, similar(key, names)
+				break
 			end
 		end
-		return {}
-	end
-
-	-- An annotation that would do, for a parameter that has fields with these keys.
-	local function example(param, form, keys, around)
-		local type, declaration = "List(String)", ""
-		if not is_number(keys[1]) then
-			type = (form ~= "%s" or param.name == "...") and "Item" or param.name:gsub("^%l", string.upper)
-			for _, one in ipairs(around) do
-				type = one.name == type and type .. "Type" or type
-			end
-			local fields = {}
-			for index = 1, math.min(#keys, 3) do
-				fields[index] = tostring(keys[index]) .. " = ..."
-			end
-			declaration = type .. " = { " .. table.concat(fields, ", ") .. " }; "
-		end
-		type = form:format(type)
-		return declaration .. (param.name == "..." and "is_function(f, { Rest(" .. type .. ") }, { ... })"
-			or "is(" .. param.name .. ", " .. type .. ")")
+		return {}, messages.example(param.name, form, keys, by_name), unknown, meant
 	end
 
 	local function check(list, file, types_around, report)
-		local blamed = {}
-
 		-- Only what the function itself does counts. What it hands on is asked about where that is used.
 		local function check_one(param, type, form, words, seen)
 			local found = look(type, seen)
 			if found.is_known then
 				return
 			end
-			local keys, places, has_key = {}, {}, {}
+			local keys, places = {}, {}
 			for _, field in ipairs(found.fields) do
 				local site = field.site
 				local node = site and (site.target_node or site.whole or site.node)
-				local is_inside = node and site.file == file and node.from >= param.func.from and node.to <= param.func.to
-				if node and not blamed[site] and is_inside then
-					blamed[site] = true
-					if not has_key[field.key] then
-						has_key[field.key] = true
-						keys[#keys + 1] = field.key
-						places[field.key] = { file = site.file, from = node.from, to = node.to }
-					end
+				if node and not places[field.key] and site.file == file and node.from >= param.func.from
+					and node.to <= param.func.to then
+					keys[#keys + 1] = field.key
+					places[field.key] = { file = file, from = node.from, to = node.to, text = messages.label.unknown_field(field.key) }
 				end
 			end
 			if #keys > 0 then
 				table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-				local fitting, unknown, meant = options(param, types_around(param), keys, form)
-				local written = example(param, form, keys, types_around(param))
-				local message, help = messages.annotation_needed(words(param.name), fitting, written)
-				local place = unknown and places[unknown]
-				if place then
-					place.text = is_number(unknown) and messages.label.used_as("List")
-						or messages.label.unknown_field(unknown)
-				end
+				local fitting, example, unknown, meant = advice(param, types_around(param), keys, form)
+				local message, help = messages.annotation_needed(words(param.name), fitting, example)
 				report({ file = file, from = param.node.from, to = param.name == "..." and param.node.from or param.node.to,
-					message = message, help = meant and messages.did_you_mean(meant) or help, places = { place } })
+					message = message, help = meant and messages.did_you_mean(meant) or help, places = { places[unknown] } })
 				return
 			end
 			for _, part in ipairs(found.parts) do

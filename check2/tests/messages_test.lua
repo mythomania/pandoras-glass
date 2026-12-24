@@ -56,6 +56,135 @@ end
 main.lua:9:41: error: 'song.album' is possibly nil again after 'clear(song)'
   help: test a local instead, which nothing else can change: local album = song.album
 ]] },
+	-- A table without a type is reported once, where it is made.
+	{ { main = [[
+--: Song = { name = String }
+local song = { name = "a" }
+local function show(song)
+	--: is(song, Song)
+	return song.name
+end
+local all = { show(song) }
+return show(song), all
+]] }, [[
+main.lua:2:14: error: 'song' is used as Song, but has no declared type
+  help: write --: is(song, Song) directly below this
+]] },
+	{ { main = [[
+--: Song = { name = String }
+local M = {}
+function M.load(name)
+	if name then return { name = name } end
+	return { name = "none" }
+end
+local function show(song)
+	--: is(song, Song)
+	return song.name
+end
+return show(M.load("a"))
+]] }, [[
+main.lua:4:22: error: this table is used as Song, but has no declared type
+  help: write --: is_function(M.load, { ... }, { Song }) directly below the function
+]] },
+	{ { main = [[
+--: Preedit = { text = String }
+local function show(preedit)
+	--: is(preedit, Preedit)
+	return preedit.text
+end
+local state = { preedit = { text = "a" } }
+return show(state.preedit)
+]] }, [[
+main.lua:6:27: error: this table is used as Preedit, but has no declared type
+  help: put it in a local, and write --: is(<local>, Preedit) directly below that
+]] },
+	-- What is wrong is a field of what is handed over.
+	{ { main = [[
+--: Ink = { Number, Number }
+--: Line = { ink = String }
+local function width(ink)
+	--: is(ink, Ink)
+	return ink[2] - ink[1]
+end
+local function line_width(line) return width(line.ink) end
+return function(line)
+	--: is(line, Line)
+	return line_width(line)
+end
+]] }, [[
+main.lua:7:27: error: parameter 'line' needs a type
+  help: write --: is(line, Line)
+main.lua:10:20: error: cannot use 'line.ink' (String) as Ink
+]] },
+	-- Two types with one name.
+	{ { shapes = [[
+--: Rect = { x = Number }
+local M = {}
+function M.first(rects)
+	--: is(rects, List(Rect))
+	return rects[1]
+end
+return M
+]], main = [[
+local shapes = require("shapes")
+--: Rect = { x = Number }
+local function show(rect)
+	--: is(rect, Optional(Rect))
+	return rect
+end
+return show(shapes.first({}))
+]] }, [[
+main.lua:7:13: error: bad argument #1 to 'show' (Rect of main.lua expected, got Rect of shapes.lua)
+]] },
+	-- A local with the name of a type.
+	{ { main = [[
+local List = { add = function() return 1 end }
+local function sum(numbers)
+	--: is(numbers, List(Number))
+	return #numbers
+end
+return sum({ 1 }), List.add()
+]] }, [[
+main.lua:3:18: error: 'List' is a local here, which hides the type 'List'
+  help: give the local another name
+]] },
+	{ { main = [[
+local String = "a"
+local function f(x)
+	--: is(x, String)
+	return x
+end
+return f(String)
+]] }, [[
+main.lua:3:12: error: 'String' is a local here, which hides the type 'String'
+  help: give the local another name
+]] },
+	-- A nil that is handed to a parameter is the caller's mistake.
+	{ { main = [[
+--: Expr = { op = String, word = Optional(String), number = Optional(Number), a = Optional(Expr), b = Optional(Expr) }
+local function int(n) return { op = "int", number = n } end
+--: is_function(int, { Number }, { Expr })
+local function eval(e)
+	--: is(e, Expr)
+	if e.number then return e.number end
+	if e.op == "add" and e.a and e.b then return eval(e.a) + eval(e.b) end
+	error("no")
+end
+return eval({ op = "add", a = int(1), b = int(2) })
+]] }, [[
+main.lua:7:64: error: bad argument #1 to 'eval' (Expr expected, but 'e.b' is possibly nil)
+  help: test a local instead, which nothing else can change: local b = e.b
+]] },
+	-- A similar name in the library has nothing to do with it.
+	{ { main = [[
+local function visit(node)
+	return node.fund
+end
+return visit
+]] }, [[
+main.lua:1:22: error: parameter 'node' needs a type
+  help: write what it is after the parameters, as in --: Node = { fund = ... }; is(node, Node)
+]] },
 }
 
 local failures = 0
