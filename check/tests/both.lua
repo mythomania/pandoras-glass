@@ -9,12 +9,13 @@
 local interpret = require("tests.interpret")
 local library = require("tests.library")
 local names = require("names")
+local provided_to = require("tests.provided")
 local source_file = require("source_file")
 
 local STEPS = 200000
 
 local annotation_names = {}
-for name in ("is extends is_function inline_for_typechecking Function Optional String Number Boolean Map List OneOf Method Distinct")
+for name in ("is extends is_function inline_for_typechecking Function Optional String Number Boolean Map List OneOf Method Distinct Given")
 	:gmatch("%S+") do
 	annotation_names[name] = true
 end
@@ -40,6 +41,7 @@ local function without_place(message)
 end
 
 -- How a value of LuaJIT is not what stands for a value of the core of that type, or nothing.
+local read_part
 local function difference(wanted, value, found, path, seen)
 	local kind = wanted.kind
 	if kind == "Optional" then
@@ -95,7 +97,7 @@ local function difference(wanted, value, found, path, seen)
 		elseif part.how == "method" then
 			problem = type(found[key]) ~= "function" and at .. ": no method" or nil
 		else
-			problem = difference(part.type, value.parts[key].value, found[key], at, seen)
+			problem = difference(part.type, read_part(value.parts[key]), found[key], at, seen)
 		end
 		if problem then
 			return problem
@@ -106,13 +108,7 @@ end
 
 return function(outside, typecheck)
 	typecheck = typecheck or outside.typecheck or require("typecheck")
-	local provided, inside = { globals = {}, modules = outside.names.modules }, { globals = {}, modules = outside.names.modules }
-	for _, side in ipairs({ provided, inside }) do
-		for name, value in pairs(outside.names.globals) do
-			side.globals[name] = value
-		end
-		side.globals.attempt, side.globals.weak_map = true, true
-	end
+	local provided = provided_to(outside)
 
 	return function(sources)
 		local paths = {}
@@ -121,7 +117,7 @@ return function(outside, typecheck)
 		end
 		table.sort(paths)
 		local check_names = names({ provided = provided, annotation_names = annotation_names,
-			module_roots = { { "", "" } }, outside = {} }, inside, paths)
+			module_roots = { { "", "" } }, outside = {} }, provided, paths)
 		local check = typecheck(check_names, function(path)
 			return sources[path:sub(1, -5)]
 		end)
@@ -206,6 +202,7 @@ return function(outside, typecheck)
 			return outcome
 		end
 		local seen = {}
+		read_part = expected.read
 		for index, wanted in ipairs(program.results) do
 			outcome.difference = outcome.difference
 				or difference(wanted, expected.results[index], results[index], "result " .. index, seen)

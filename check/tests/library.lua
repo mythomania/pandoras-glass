@@ -4,6 +4,8 @@
 -- library(on_error?) -> globals: a new table of all that a program finds, except `require`. on_error(message) is called
 -- for each error that `attempt` catches.
 -- Methods of strings, `s:match(p)`, still are those of LuaJIT: only the outside can change them.
+local wrapping = require("tests.wrap")
+
 local NAMES = {
 	bit = bit, math = math, string = string, table = table, assert = assert, error = error, next = next, pairs = pairs,
 	ipairs = ipairs, tostring = tostring, tonumber = tonumber, type = type, setmetatable = setmetatable,
@@ -98,6 +100,9 @@ return function(on_error)
 			on_error(result)
 		end
 		return nil, type(result) == "string" and result or "an error without a text"
+	end
+	for name, value in pairs(wrapping) do
+		globals[name] = value
 	end
 	function globals.weak_map()
 		return setmetatable({}, { __mode = "k" })

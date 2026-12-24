@@ -6,7 +6,7 @@ return {
 	annotation_names = {
 		is = true, extends = true, is_function = true, inline_for_typechecking = true,
 		Function = true, Optional = true, String = true, Natural = true, List = true, Number = true, Boolean = true,
-		Map = true, OneOf = true, Method = true, Distinct = true,
+		Map = true, OneOf = true, Method = true, Distinct = true, Given = true,
 	},
 
 	-- Which files find their modules in which directories.
@@ -25,6 +25,7 @@ return {
 		["tests/bind/run.lua"] = true,
 		["tests/conformance.lua"] = true,
 		["tests/run.lua"] = true,
+		["tools/claims/keep.lua"] = true,
 		["tools/claims/write.lua"] = true,
 	},
 }

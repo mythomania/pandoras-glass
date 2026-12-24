@@ -842,6 +842,58 @@ return function(context)
 		end })
 	end
 
+	-- `one` stands for the function `owner.key`: it gets that function before its arguments. A method gets the instance
+	-- first, whose type is self_type(name).
+	function solver.replace(owner, key, one, node, self_type)
+		add({ owner = owner, takes = { one }, node = node, key = key, run = function(op)
+			return at_key(op.owner, key, "field", one, function(part, how)
+				local whole, inner = solver.as_function(one), solver.as_function(part)
+				if how == "tag" or not whole or not inner then
+					return
+				end
+				local call, before = part, 1
+				local function join(at, other, place)
+					local shape, from = root(at), root(inner)
+					equal(param(shape, place), from.params[other])
+					join_slots(shape.param_slots[place], from.param_slots[other])
+				end
+				local count = inner.nparams or #inner.params
+				if how == "method" then
+					call, before = solver.func(node), 2
+					local self = solver.of(self_type(root(op.owner).name))
+					equal(param(shape_of(call), 1), self)
+					equal(param(whole, 2), self)
+					for index = 1, count do
+						join(shape_of(call), index, index + 1)
+					end
+					root(shape_of(call)).nparams = count + 1
+				end
+				equal(param(root(whole), 1), call)
+				for index = 1, count do
+					join(whole, index, index + before)
+				end
+				solver.spread(inner, function(index, given)
+					for _, shape in ipairs({ root(whole), root(shape_of(call)) }) do
+						if shape ~= root(inner) then
+							equal(result(shape, index), given)
+							join_slots(shape.result_slots[index], root(inner).result_slots[index])
+						end
+					end
+				end, nil, node)
+				add({ func = inner, run = function()
+					local results = root(inner).nresults
+					if results then
+						solver.write_count(whole, results)
+						if how == "method" then
+							solver.set_count(shape_of(call), results)
+						end
+					end
+					return results ~= nil
+				end })
+			end)
+		end })
+	end
+
 	-- What a test left of `from`. keep(case, one_of): whether that case is left
 	function solver.narrow(from, to, keep)
 		join_shapes(root(from).shape, root(to).shape)
@@ -1133,7 +1185,7 @@ return function(context)
 					made.params, made.results = { unpack(parts, 1, #shape.params) }, { unpack(parts, #shape.params + 1) }
 					made.param_slots, made.result_slots = append({}, shape.param_slots), append({}, shape.result_slots)
 					made.nparams, made.nresults, made.place = shape.nparams, shape.nresults, shape.place
-					made.counted_by = shape.counted_by
+					made.counted_by, made.takes_rest = shape.counted_by, shape.takes_rest
 					if not shape.nresults then
 						-- The copy gets the number of results of the original.
 						add({ func = shape, copy = made, run = function(op)

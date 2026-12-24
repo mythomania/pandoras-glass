@@ -119,7 +119,8 @@ local MISTAKES = {
 		"found.captured = found.captured or found.func ~= func", "found.captured = false" },
 }
 
--- The same for what finds types that aren't written, and for what decides that something needn't be looked at again. The
+-- The same for what finds types that aren't written, for what decides that something needn't be looked at again, and for
+-- wrappers, which the random programs don't have. The
 -- tests in SHAPE_TESTS notice these.
 local SHAPE_MISTAKES = {
 	{ "what is used of a record doesn't matter", "solve.lua",
@@ -191,11 +192,62 @@ local SHAPE_MISTAKES = {
 	{ "a file that comes later in a circle is there already", "typecheck.lua", "place[one.file] < place[path]", "true" },
 	{ "only the last version of a file is kept", "typecheck.lua", "local MOST_ENTRIES = 2", "local MOST_ENTRIES = 1" },
 	{ "where a file is found is only looked up once", "typecheck.lua", "before.check_names == check_names", "true" },
+
+	{ "a membrane lets any list through", "wrapping.lua", 'kind == "Map" and given and', 'kind == "Map" and' },
+	{ "an object without a function that is always there can be wrapped", "wrapping.lua",
+		'if part.how ~= "tag" and part.type.kind == "Function" then', 'if part.how ~= "tag" then' },
+	{ "a record of objects is data", "wrapping.lua",
+		'if part.how == "method" or part.how ~= "tag" and not is_data(part.type, seen) then', 'if part.how == "method" then' },
+	{ "a membrane doesn't look at what functions take", "wrapping.lua", "ipairs({ found.params, found.results })",
+		"ipairs({ found.results })" },
+	{ "a list that a closure keeps is given away", "made_here.lua", "if id and (depth > 0 or not place) then",
+		"if id and not place then" },
+	{ "a list that is returned twice is given away", "made_here.lua", " and not seen[id]", "" },
+	{ "a list from anywhere is given away", "made_here.lua", "id and literal[id] and", "id and" },
+	{ "one `return` that gives a list away is enough", "made_here.lua", "(place == 1 or before[index])", "true" },
+	{ "nobody knows what a class gives away", "parts.lua",
+		"type = tools.method_type(entry), given = tools.given(entry) }", "type = tools.method_type(entry) }" },
+	{ "a class may keep what its parent gives away", "translate.lua",
+		"if not (part.given and part.given.results[index]) then", "if false then" },
+	{ "a caller may keep what it gives away", "translate.lua", 'if one and one.type ~= "Table" then\n\t\t\t\t\t\treport(one, "\'" .. name',
+		'if false then\n\t\t\t\t\t\treport(one, "\'" .. name' },
+	{ "`return self` hands it on", "same_object.lua", 'local is_back = node.type == "Return"', "local is_back = false" },
+	{ "a closure doesn't hand on `self`", "same_object.lua", ' and one.type == "Name" and not is_inner', ' and one.type == "Name"' },
+	{ "an object is only wrapped as its own type", "same_object.lua", "extends(object.type, wrapped.type) and file.compared",
+		"object.type == wrapped.type and file.compared" },
+	{ "an object is only compared as its own type", "same_object.lua", "if extends(object.type, compared.type) then",
+		"if object.type == compared.type then" },
+	{ "what other files compare doesn't matter", "same_object.lua", "in ipairs(file.required) do", "in ipairs({}) do" },
+	{ "what generic functions compare doesn't matter", "translate_wrappers.lua", "if param.is_compared then", "if false then" },
+	{ "keys aren't compared", "translate.lua", "\t\t\twrappers.compared(found.key, node)\n", "" },
+	{ "a generic function that wraps can be in a caretaker's table", "translate_wrappers.lua",
+		" and refuse_half(node, name) then", " then" },
+	{ "nobody is told that a type parameter is wrapped", "translate_wrappers.lua", "\t\t\t\tfound.needs = way\n", "" },
+	{ "`call` takes any object as `self`", "translate_wrappers.lua",
+		"is_method and wrapping.self_type(now().file.self_types, node, named)", "is_method and named" },
+	{ "`finally` hands `after` something else than it takes", "translate_wrappers.lua",
+		"if not (wanted and settle(after_type, wanted, nodes[1])) then", "if false then" },
+	{ "what stands for a function doesn't get its types", "solve.lua",
+		"equal(param(shape, place), from.params[other])\n", "\n" },
+	{ "`around` may return anything", "translate.lua",
+		"if #list ~= 1 or not (last.type == wanted[1] or last.type == UNKNOWN) then", "if #list ~= 1 then" },
+	{ "nobody knows that a function returns its `...`", "any_number.lua", "\t\t\tis_returned = true\n", "\n" },
+	{ "`...` can be used in any way", "any_number.lua", "\t\t\tis_used = true\n", "\n" },
+	{ "what a file says about wrappers is no part of what it shows", "seal.lua", "if not is_same(value, rawget(b, key)) then",
+		"if not (key == 'given' or key == 'needs' or key == 'is_compared' or key == 'wrapped' or key == 'compared' "
+			.. "or key == 'handed_on') and not is_same(value, rawget(b, key)) then" },
+	{ "the core doesn't look at `around`", "core.lua", "if #both ~= 2 or takes == gives", "if false and takes == gives" },
+	{ "the core doesn't look at what stands for a function", "core.lua", "or not same(own_type, core.func({ given,",
+		"or false and not same(own_type, core.func({ given," },
+	{ "for the core anything can be `self`", "core.lua", "if value.type.stands_for then", "if false then" },
+	{ "for the core anything can be wrapped", "core.lua", "or wrapping.problem(made, value.way)\n", "\n" },
+	{ "for the core a generic function can wrap anything", "core.lua",
+		"if parameter.needs and wrapping.problem(given, parameter.needs) then", "if false then" },
 }
 
 -- { test, first number, how many }, the quick ones first
 local SHAPE_TESTS = {
-	{ "types_test" }, { "growth_test" }, { "rule_test", 1, 1500 }, { "removal_test", 10000, 150 }, { "order_test", 150, 120 },
+	{ "types_test" }, { "wrappers_test" }, { "corrupt_test" }, { "growth_test" }, { "rule_test", 1, 1500 }, { "removal_test", 10000, 150 }, { "order_test", 150, 120 },
 	{ "rule_test", 538489, 20 }, { "edit_test", 1, 60 },
 }
 
@@ -204,7 +256,7 @@ local GLOBALS = { assert = assert, error = error, getmetatable = getmetatable, i
 	tonumber = tonumber, tostring = tostring, type = type,
 	unpack = unpack, math = math, string = string, table = table, bit = bit }
 
--- The files that no mistake is put into, so that all copies of the translation share them.
+-- All copies of the translation share these, except one with a mistake there.
 local SHARED = { annotations = require("annotations"), core = require("core"), syntax = require("syntax") }
 
 -- mistake: one of the lists above, or nothing for a copy without any
@@ -213,8 +265,9 @@ local function broken(mistake)
 	for name, value in pairs(GLOBALS) do
 		globals[name] = value
 	end
+	local file = mistake and mistake[2]
 	function globals.require(name)
-		if SHARED[name] then
+		if SHARED[name] and file ~= name .. ".lua" and not (file == "core.lua" and name == "annotations") then
 			return SHARED[name]
 		end
 		if not loaded[name] then
@@ -228,7 +281,7 @@ local function broken(mistake)
 		end
 		return loaded[name]
 	end
-	return globals.require("typecheck")
+	return globals.require("typecheck"), globals.require("core")
 end
 
 local function short(text)
@@ -271,10 +324,10 @@ local function noticed(run, right, count)
 end
 
 -- The same for the types that aren't written: the first test that fails, and what it prints.
-local function noticed_by_tests(typecheck)
+local function noticed_by_tests(typecheck, core)
 	for _, test in ipairs(SHAPE_TESTS) do
 		local printed
-		local handed = setmetatable({ typecheck = typecheck, arguments = { test[2], test[3] }, print = function(text)
+		local handed = setmetatable({ typecheck = typecheck, core = core, arguments = { test[2], test[3] }, print = function(text)
 			printed = printed or text
 		end }, { __index = outside })
 		local ran, good = pcall(outside.load(outside.directory .. "/tests/" .. test[1] .. ".lua"), handed)
@@ -289,7 +342,7 @@ local count, only = tonumber(outside.arguments[1]), tonumber(outside.arguments[2
 local right = both_with(outside)
 local tried, missed = 0, 0
 if not only or only == 0 then
-	local after, how = noticed(both_with(outside, broken()), right, count)
+	local after, how = noticed(both_with(outside, (broken())), right, count)
 	local test, printed = noticed_by_tests(broken())
 	if after or test then
 		missed = missed + 1
@@ -299,7 +352,7 @@ end
 for number, mistake in ipairs(MISTAKES) do
 	if not only or only == number then
 		tried = tried + 1
-		local after, how = noticed(both_with(outside, broken(mistake)), right, count)
+		local after, how = noticed(both_with(outside, (broken(mistake))), right, count)
 		if not after then
 			missed = missed + 1
 		end

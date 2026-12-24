@@ -9,12 +9,16 @@
 --   { kind = "Optional", of }   { kind = "Map", key, value }   { kind = "Function", params = type[], results = type[] }
 --       A Function can have `slots`, which are for translate.lua and mean nothing here
 --   { kind = "Ref", of }        the place of a local. No other type contains one
---   { kind = "Parameter", name }        a type parameter: equal only to itself
+--   { kind = "Parameter", name, needs? }        a type parameter: equal only to itself
+--       needs: "any": it stands for any number of types, and is only the last of a list of params, results or atoms;
+--       "caretaker" or "membrane": it stands for a type that `Wrap` takes in that way
 --   { kind = "Named", name, keys = key[], parts = { [key] = part } }       a declared type: equal only to itself
 --     part: { how = "field", type }     a ref of that type
 --           { how = "tag", value }      always this string
 --           { how = "method", type }    a function that already has its instance; type is without it
 --           { how = "entry", type }     a value that can't change
+--       stands_for: another one, for the `self` in a Wrap. It has the same parts, is in scope like a Parameter, and
+--       nothing makes a value of it.
 --   { kind = "OneOf", cases = Named[] }         equal if the cases are the same, in any order
 --
 -- A program is several files, one of which is run. A file is { body = term, results? = type[] }: the body of a function
@@ -48,6 +52,10 @@
 --   { kind = "Library", name }                          a constant as a value
 --   { kind = "Instance", value = variable, type_args }  a generic function for these types
 --   { kind = "Atom", value }
+--   { kind = "Wrap", way = "caretaker" | "membrane", value, around = variable, special = { [key] = variable } }
+--       a value of the same type, whose functions call `around`, or the one in special, with those of `value`
+
+local wrapping = require("wrapping")
 
 local core = {}
 
@@ -246,6 +254,11 @@ do
 	add("assert/2", { optional(a), optional_string }, { a, optional_string }, { type_params = { a } })
 	add("attempt", { func({}, { a }) }, { optional(a), optional_string }, { type_params = { a } })
 	add("tostring type", { optional(a) }, { string }, { type_params = { a } })
+	local any, given = core.parameter("..."), core.parameter("what 'call' gives")
+	any.needs, given.needs = "any", "any"
+	add("texts", { any }, { map(number, string) }, { type_params = { any } })
+	add("finally", { func({ a, optional_string }, {}), a, func({ any }, { given }), any }, { given },
+		{ type_params = { a, any, given } })
 	add("tonumber", { string, optional_number }, { optional_number })
 
 	add("bit.band bit.bor bit.bxor math.max math.min", { number }, { number }, { rest = number })
@@ -329,6 +342,13 @@ function core.check(file, others)
 	local checked = {}
 	local check_type
 
+	-- A list of types, the last of which can stand for any number.
+	local function check_list(list, closed)
+		for index = 1, #list do
+			check_type(list[index], closed, index == #list)
+		end
+	end
+
 	local function check_plain(shown, closed, what)
 		if check_type(shown, closed) and shown.kind == "Optional" then
 			wrong(what .. " can't be an Optional: " .. core.show(shown))
@@ -345,7 +365,8 @@ function core.check(file, others)
 	end
 
 	-- closed: inside a declared type, where no Parameter can be. Returns whether it is a type at all.
-	function check_type(shown, closed)
+	-- is_last: of a list, where a Parameter for any number of types can be.
+	function check_type(shown, closed, is_last)
 		local kind = type(shown) == "table" and shown.kind
 		if kind == "Number" or kind == "String" or kind == "Boolean" then
 			return true
@@ -355,16 +376,19 @@ function core.check(file, others)
 			check_plain(shown.key, closed, "a key")
 			check_plain(shown.value, closed, "a value of a Map")
 		elseif kind == "Function" then
-			for _, list in ipairs({ shown.params, shown.results }) do
-				for index = 1, #list do
-					check_type(list[index], closed)
-				end
-			end
+			check_list(shown.params, closed)
+			check_list(shown.results, closed)
 		elseif kind == "Parameter" then
 			if closed then
 				wrong("a declared type mentions the type parameter " .. shown.name)
+			elseif shown.needs == "any" and not is_last then
+				wrong("'" .. shown.name .. "' stands for any number of types, and isn't the last of a list")
 			elseif not scope[shown] then
 				wrong("the type parameter " .. shown.name .. " isn't in scope")
+			end
+		elseif kind == "Named" and shown.stands_for then
+			if closed or not scope[shown] then
+				wrong("this 'self' can only be kept or handed on as a " .. shown.name .. ", as in --: is(x, " .. shown.name .. ")")
 			end
 		elseif kind == "Named" then
 			if not checked[shown] then
@@ -481,12 +505,12 @@ function core.check(file, others)
 		return part
 	end
 
-	local function bind(var)
+	local function bind(var, is_last)
 		if scope[var] then
 			wrong("the variable '" .. var.name .. "' is bound twice")
 		end
 		scope[var] = true
-		check_type(var.type.kind == "Ref" and var.type.of or var.type)
+		check_type(var.type.kind == "Ref" and var.type.of or var.type, false, is_last and var.type.kind ~= "Ref")
 	end
 
 	-- What the type parameters of a constant or a generic function stand for.
@@ -499,7 +523,18 @@ function core.check(file, others)
 		end
 		for index, parameter in ipairs(type_params) do
 			local given = type_args[index]
-			check_plain(given, false, "what a type parameter stands for")
+			if parameter.needs == "any" then
+				-- In a program it only ever stands for another one. In the rules it stands for any list of types.
+				if given.kind ~= "Parameter" or given.needs ~= "any" then
+					wrong("'" .. parameter.name .. "' stands for any number of types, not for " .. core.show(given))
+				end
+				check_type(given, false, true)
+			else
+				check_plain(given, false, "what a type parameter stands for")
+				if parameter.needs and wrapping.problem(given, parameter.needs) then
+					wrong(core.show(given) .. " can't be wrapped, as " .. parameter.name .. " has to be")
+				end
+			end
 			bound[parameter] = given
 			if only and only[parameter] then
 				local allowed = false
@@ -532,8 +567,8 @@ function core.check(file, others)
 
 	-- results: what a Return in it gives
 	local function in_function(params, results, body)
-		for _, param in ipairs(params) do
-			bind(param)
+		for index, param in ipairs(params) do
+			bind(param, index == #params)
 		end
 		term(body, results)
 		for _, param in ipairs(params) do
@@ -548,9 +583,7 @@ function core.check(file, others)
 		for index, param in ipairs(value.params) do
 			params[index] = param.type
 		end
-		for _, result in ipairs(value.results) do
-			check_type(result)
-		end
+		check_list(value.results)
 		labels = {}
 		in_function(value.params, value.results, value.body)
 		labels = outer
@@ -611,6 +644,9 @@ function core.check(file, others)
 		New = function(value)
 			local made = value.type
 			check_type(made)
+			if made.stands_for then
+				wrong("a new 'self'")
+			end
 			for key in pairs(value.fields) do
 				part_of(made, key, "field")
 			end
@@ -663,6 +699,9 @@ function core.check(file, others)
 		View = function(value)
 			local from = expect_kind(value.value, "Named")
 			check_type(value.type)
+			if value.type.stands_for then
+				wrong("something else as 'self'")
+			end
 			for _, key in ipairs(from and value.type.keys or {}) do
 				if not shows(from, key, value.type.parts[key]) then
 					wrong(from.name .. " has no such '" .. key .. "' as " .. value.type.name)
@@ -684,6 +723,44 @@ function core.check(file, others)
 				end
 			end
 			return value.type
+		end,
+		Wrap = function(value)
+			local made, around = plain_type_of(value.value), value.around
+			if made == nothing or type_of(around) == nothing then
+				return nil
+			end
+			local is_deep = value.way == "membrane"
+			local problem = not is_deep and value.way ~= "caretaker" and "way" or is_deep and next(value.special) and "special"
+				or wrapping.problem(made, value.way)
+			if problem then
+				wrong(core.show(made) .. " can't be wrapped: " .. problem)
+				return nil
+			end
+			-- around: for all P, R: String, (P -> R), P -> R; that of a membrane gets a Boolean before
+			local both = around.type_params or {}
+			local takes, gives = both[1], both[2]
+			if #both ~= 2 or takes == gives or takes.needs ~= "any" or gives.needs ~= "any" or own_group[around]
+				or not same(around.type, core.func(is_deep and { core.boolean, core.string, core.func({ takes }, { gives }), takes }
+					or { core.string, core.func({ takes }, { gives }), takes }, { gives })) then
+				wrong("what is called around the functions of " .. core.show(made) .. " isn't one for all of them")
+			end
+			for key, own in pairs(value.special) do
+				local called, own_type = made.kind == "Named" and wrapping.function_at(made, key), type_of(own)
+				if not called then
+					wrong(core.show(made) .. " has no function '" .. tostring(key) .. "'")
+				elseif own_type ~= nothing then
+					-- For a method, for all S that have the parts of the object: (S, A -> R), S, A -> R
+					local is_method = made.parts[key].how == "method"
+					local self = is_method and own.type_params and own.type_params[1]
+					local given = self and core.func({ self, unpack(called.params) }, called.results) or called
+					if #(own.type_params or {}) ~= (is_method and 1 or 0) or own_group[own]
+						or self and (self.stands_for ~= made or self.parts ~= made.parts)
+						or not same(own_type, core.func({ given, unpack(given.params) }, called.results)) then
+						wrong("what stands for '" .. tostring(key) .. "' has another type")
+					end
+				end
+			end
+			return made
 		end,
 		Library = function(value)
 			local constant = library[value.name]
@@ -822,7 +899,7 @@ function core.check(file, others)
 				if found and found[index] and not same(found[index], var.type) then
 					wrong("'" .. var.name .. "' has the type " .. core.show(var.type) .. ", the result " .. core.show(found[index]))
 				end
-				bind(var)
+				bind(var, index == #node.vars)
 				bound[#bound + 1] = var
 			end
 			return node.body

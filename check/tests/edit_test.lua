@@ -1,5 +1,5 @@
 -- edit_test.lua <seed> <programs> [file]...: makes random edits, and asks one type checker again after each. It has to
--- say exactly what a new one says. The files are random programs of several files and the one below, with some edits of
+-- say exactly what a new one says. The files are random programs of several files and the two below, with some edits of
 -- each, or those given, with all kinds of edits; then the standard input lists what else can be required, as for
 -- types.lua.
 local outside = ...
@@ -13,14 +13,11 @@ local seed, count = tonumber(outside.arguments[1]), tonumber(outside.arguments[2
 local EDITS = 12  -- of one random program
 
 local annotation_names = {}
-for name in ("is extends is_function inline_for_typechecking Function Optional String Number Boolean Map List OneOf Method Distinct")
+for name in ("is extends is_function inline_for_typechecking Function Optional String Number Boolean Map List OneOf Method Distinct Given")
 	:gmatch("%S+") do
 	annotation_names[name] = true
 end
-local provided = { globals = { attempt = true, weak_map = true }, modules = outside.names.modules }
-for name, value in pairs(outside.names.globals) do
-	provided.globals[name] = value
-end
+local provided = require("tests.provided")(outside)
 local plain = { provided = provided, annotation_names = annotation_names, module_roots = { { "", "" } }, outside = {} }
 
 -- Files that use as much as possible of each other, and errors with places in other files.
@@ -138,6 +135,92 @@ local number = same.same(1) .. nil
 return text
 ]] }
 
+-- Wrappers. What `caretaker` and `membrane` say depends on all these files together, and is only seen in main.lua.
+local WRAPPERS = { ["files.lua"] = [=[
+--: File = { read = Method({}, { String }), close = Method({}, { Boolean }) }
+--: Folder = { all = Method({}, { Given(List(File)) }), open = Method({ String }, { File }) }
+--: Bare = { all = Method({}, { List(File) }) }
+local M = {}
+M.count = 1
+return M
+]=], ["disk.lua"] = [=[
+local files = require("files")
+local M = {}
+local Memory = {} --: extends(Memory, files.File)
+Memory.__index = Memory
+function Memory:read()
+	return self.text
+end
+function Memory:close()
+	return self.owner:remove(self.text)
+end
+local Disk = {} --: extends(Disk, files.Folder)
+Disk.__index = Disk
+function Disk:all()
+	local list = {} --: is(list, List(files.File))
+	for index, file in ipairs(self.list) do
+		list[index] = file
+	end
+	return list
+end
+function Disk:open(name)
+	return setmetatable({ text = name, owner = self }, Memory)
+end
+function Disk:remove(name)
+	return #self.list > #name
+end
+function M.new()
+	return setmetatable({ list = {} }, Disk)
+end
+return M
+]=], ["guard.lua"] = [=[
+local M = {}
+local calls = 0
+function M.noted(name, ...)
+	calls = calls + 1
+	return ...
+end
+function M.logged(object)
+	return caretaker(object, function(name, call, ...)
+		return M.noted(name, call(...))
+	end)
+end
+function M.revocable(object)
+	local is_revoked = false
+	local made = membrane(object, function(is_inward, name, call, ...)
+		if is_revoked then
+			error("revoked")
+		end
+		return call(...)
+	end)
+	return made, function() is_revoked = true end
+end
+function M.has(list, wanted)
+	for _, one in ipairs(list) do
+		if one == wanted then
+			return true
+		end
+	end
+	return false
+end
+return M
+]=], ["main.lua"] = [=[
+local files = require("files")
+local disk = require("disk")
+local guard = require("guard")
+local folder = disk.new() --: is(folder, files.Folder)
+local safe, revoke = guard.revocable(folder)
+local file = guard.logged(safe:open("a"))
+local loud = caretaker(folder, function(name, call, ...)
+	return call(...)
+end, { open = function(call, self, name)
+	return call(self, name .. "!")
+end })
+local is_there = guard.has(loud:all(), file)
+revoke()
+return file:read() .. #safe:all()
+]=] }
+
 local function sorted_keys(map)
 	local keys = {}
 	for key in pairs(map) do
@@ -218,6 +301,24 @@ end)
 KINDS["a line twice"] = change_line("%S", function(line)
 	return line .. "\n" .. line
 end)
+KINDS["a method that compares `self`"] = change_line("^function [%w_]+:", function(line)
+	return (line:gsub("%b()", "%0 local is_same = self == self", 1))
+end)
+KINDS["a method that hands on `self`"] = change_line("^function [%w_]+:", function(line)
+	return (line:gsub("%b()", "%0 local other = self", 1))
+end)
+KINDS["a list that isn't given away"] = change_line("Given%(", function(line)
+	return (line:gsub("Given(%b())", "%1", 1))
+end)
+KINDS["a list that is kept"] = change_line("^\treturn list$", function()
+	return "\tself.list = list\n\treturn list"
+end)
+KINDS["a caretaker that is a membrane"] = change_line("caretaker%(", function(line)
+	return (line:gsub("caretaker(%(.-function%()", "membrane%1is_inward, ", 1))
+end)
+KINDS["an object that isn't wrapped"] = change_line("caretaker%(object", function(line)
+	return "local other = object\n" .. line
+end)
 KINDS["a syntax error"] = change_line("%S", function(line)
 	return line .. " )("
 end)
@@ -286,15 +387,30 @@ KINDS["another name of a file"] = function(files, path, random)
 	files[path:gsub("%.lua$", random(9) .. ".lua")], files[path] = files[path], nil
 	return true
 end
+local function module_of(path)
+	return (path:gsub("%.lua$", ""):gsub("^lua/", ""):gsub("/", "."))
+end
+KINDS["two files that require each other"] = function(files, path)
+	for _, other in ipairs(sorted_keys(files)) do
+		if other ~= path and files[path]:find("require(\"" .. module_of(other) .. "\")", 1, true) then
+			files[other] = "local back = require(\"" .. module_of(path) .. "\")\n" .. files[other]
+			return true
+		end
+	end
+	return false
+end
 KINDS["a file that requires another"] = function(files, path, random)
 	local paths = sorted_keys(files)
-	local other = paths[random(#paths)]:gsub("%.lua$", ""):gsub("^lua/", ""):gsub("/", ".")
+	local other = module_of(paths[random(#paths)])
 	files[path] = "local required" .. random(100) .. " = require(\"" .. other .. "\")\n" .. files[path]
 	return true
 end
 -- After these, no types are looked for in the file.
 local STOPS = { ["a syntax error"] = true, ["an unknown name"] = true, ["a file less"] = true,
 	["a line less"] = true, ["an export less"] = true, ["another name of a file"] = true }
+-- There is nothing for these in lua/.
+local ONLY_BELOW = { ["two files that require each other"] = true, ["a list that isn't given away"] = true, ["a list that is kept"] = true,
+	["a caretaker that is a membrane"] = true, ["an object that isn't wrapped"] = true }
 -- Below, as it isn't an edit of one file.
 KINDS["back to before"] = true
 
@@ -406,7 +522,7 @@ if #outside.arguments > 2 then
 		follow({ files = copy(files), others = others, config = config }, all, random, "seed " .. seed)
 	end
 	for _, kind in ipairs(kinds) do
-		if not covered[kind] then
+		if not covered[kind] and not ONLY_BELOW[kind] then
 			failures = failures + 1
 			outside.print("FAIL: nothing tried '" .. kind .. "'")
 		end
@@ -419,7 +535,7 @@ else
 		for name, source in pairs(sources) do
 			files[name .. ".lua"] = source
 		end
-		for _, one in ipairs({ sources.m1 and files or MODULES, copy(MODULES) }) do
+		for _, one in ipairs({ sources.m1 and files or MODULES, copy(MODULES), copy(WRAPPERS) }) do
 			local steps = {}
 			while #steps < EDITS do
 				local kind = kinds[random(#kinds)]
@@ -428,6 +544,15 @@ else
 			end
 			follow({ files = copy(one), others = {}, config = plain }, steps, random, "program " .. number)
 		end
+		-- What only wrappers read of another file.
+		local is_tenth = number % 10 == 0
+		follow({ files = copy(WRAPPERS), others = {}, config = plain }, is_tenth and { "a list that isn't given away",
+			"back to before", "a method that hands on `self`", "back to before", "an object that isn't wrapped",
+			"a method that compares `self`", "back to before", "a list that is kept" } or {}, random, "wrappers " .. number)
+		-- A circle that stays while other things change, which hardly comes up above.
+		follow({ files = copy(MODULES), others = {}, config = plain }, is_tenth and { "a file that requires another",
+			"two files that require each other", "another export", "another constant", "another export", "another export" } or {},
+			random, "circle " .. number)
 	end
 end
 outside.print(("%d edits of %d kinds, %d failures"):format(tried, #sorted_keys(covered), failures))

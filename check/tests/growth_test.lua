@@ -2,14 +2,16 @@
 -- grows with it. Work is counted in instructions, so a busy machine changes nothing. times: prints instead how long a
 -- program as large as lua/ takes, from scratch and after edits.
 local outside = ...
+local provided_to = require("tests.provided")
 local repository = require("repository")
 local names = require("names")
 local typecheck = outside.typecheck or require("typecheck")
 
 -- Four times the size may take this many times the work: 4 if it grows like the size, 16 if like its square.
 local MOST_GROWTH = 8
--- An edit in a program of many files may take as much as so many files from scratch.
-local MOST_FILES = 4
+-- An edit in a program of many files may take as much as so many files from scratch: at most four have to be checked
+-- again, the one that is edited and the three that require it.
+local MOST_FILES = 5
 
 local function each(first, last, make)
 	local list = {}
@@ -63,14 +65,42 @@ function M.make$(a) return { a$ = a + 1, b$ = "b" } end
 function M.use$() local made = M.make$(1) return made.a$, made.b$ end]]):gsub("%$", index))
 		end) }
 	end },
+	{ "wrappers of objects of many types", 30, function(size)
+		return { ["main.lua"] = "local M = {}\nlocal all = {} --: is(all, List(String))\n" .. each(1, size, function(index)
+			return (([[
+--: File$ = { read$ = Method({ Number }, { String }), all$ = Method({}, { Given(List(File$)) }) }
+local Disk$ = {} --: extends(Disk$, File$)
+Disk$.__index = Disk$
+function Disk$:read$(count) return self.text:rep(count) end
+function Disk$:all$() return { self } end
+function M.wrapped$()
+	local disk = setmetatable({ text = "$" }, Disk$) --: is(disk, File$)
+	return caretaker(membrane(disk, function(is_inward, name, call, ...) return call(...) end), function(name, call, ...)
+		all[#all + 1] = table.concat(texts(...), name)
+		return call(...)
+	end, { read$ = function(call, self, count) return call(self, count + 1) end })
+end]]):gsub("%$", index))
+		end) .. each(1, size, function(index)
+			return ("all[#all + 1] = M.wrapped$():read$(2)"):gsub("%$", index)
+		end) }
+	end },
+	{ "one object with many functions, and one wrapper in another", 20, function(size)
+		return { ["main.lua"] = "--: File = { " .. each(1, size, function(index)
+			return ("f$ = Method({ File }, { File }),"):gsub("%$", index)
+		end):gsub("\n", " ") .. "}\nlocal function logged(object)\n\treturn membrane(object, function(is_inward, name, call, ...)"
+			.. " return call(...) end)\nend\nlocal function open(file) --: is(file, File)\n" .. each(1, size, function(index)
+				return ("\tlocal file$ = logged(#)"):gsub("%$", index):gsub("#", index == 1 and "file" or "file" .. index - 1)
+			end) .. "\treturn file1\nend\n" }
+	end },
 }
 
 -- One of many files, which uses three before it: a class, records, functions given to others, loops, and values that may
 -- be missing. parts: how often it has all that
 local FILE = [[
 --: Item$ = { name = String, size = Number, next = Optional(Item$) }
+--: Adds$ = { add = Method({ Item$ }, { Boolean }) }
 local M = {}
-local Store = {}
+local Store = {} --: extends(Store, Adds$)
 Store.__index = Store
 function M.new(limit) --: is(limit, Number)
 	return setmetatable({ items = {}, limit = limit, used = 0 }, Store)
@@ -93,6 +123,13 @@ local PART = [[
 function M.item@(name, size)
 	local item = { name = name .. "@", size = size + @ } --: is(item, Item$)
 	return item
+end
+function M.counted@(limit)
+	local store, times = M.new(limit), 0 --: is(store, Adds$)
+	return membrane(store, function(is_inward, name, call, ...)
+		times = times + 1
+		return call(...)
+	end)
 end
 function M.largest@(items)
 	local best --: is(items, List(Item$))
@@ -158,8 +195,10 @@ local function make_checker(files)
 		paths[#paths + 1] = path
 	end
 	table.sort(paths)
-	local config = setmetatable({ module_roots = { { "", "" } }, outside = {} }, { __index = repository })
-	local _, check_all = typecheck(names(config, outside.names, paths), function(path)
+	local provided = provided_to(outside)
+	local config = setmetatable({ module_roots = { { "", "" } }, outside = {}, provided = provided },
+		{ __index = repository })
+	local _, check_all = typecheck(names(config, provided, paths), function(path)
 		return files[path]
 	end)
 	return function()

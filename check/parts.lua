@@ -5,6 +5,7 @@
 --   known(owner, key): what is known of an entry or a field. ask(role, node, message?, key): see find.lua
 --   definition_type(definition) -> its type, its type parameters
 --   method_type(definition): that of a method, without its instance
+--   given(definition): see core.lua, `given`. It only depends on the text of the function.
 local core = require("core")
 local learned = require("learned")
 
@@ -15,13 +16,14 @@ return function(tools)
 
 	-- What a definition table has under a key as a value, as far as it is known.
 	local function entry_part(made, key)
-		local entry, found, generic = made.entries[key], nil, nil
+		local entry, found, generic, given = made.entries[key], nil, nil, nil
 		if entry.kind == "function" then
 			found, generic = definition_type(entry)
+			given = tools.given(entry)
 		else
 			found = known(made, key)
 		end
-		return found and not generic and { how = "entry", type = found } or nil
+		return found and not generic and { how = "entry", type = found, given = given } or nil
 	end
 
 	-- What a class gets from its parents: { [key] = a type or a part }, and which fields are its own, in order.
@@ -52,7 +54,7 @@ return function(tools)
 		local entry = made.entries[key]
 		if not is_field then
 			if entry and entry.kind == "function" and entry.method then
-				return { how = "method", type = tools.method_type(entry) }
+				return { how = "method", type = tools.method_type(entry), given = tools.given(entry) }
 			end
 			return nil
 		end

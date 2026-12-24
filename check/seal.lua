@@ -25,25 +25,40 @@ end
 
 local PUBLIC = {
 	-- named: { name, type? }[], the types that it declares. extending: { from, to }[], by `extends`, also those of files that
-	-- it requires. offer: what it returns, as in find.lua. export: the same, as in translate.lua. ended: whether nothing
-	-- comes after it, because it fails
-	file = set("path named extending offer export ended"),
+	-- it requires. wrapped, compared, handed_on: see same_object.lua. offer: what it returns, as in find.lua. export: the
+	-- same, as in translate.lua. ended: whether nothing comes after it, because it fails
+	file = set("path named extending wrapped compared handed_on offer export ended"),
 	-- Those of locals.lua, with what find.lua and translate.lua found out about them: found, field_types: given unknowns.
-	-- whole, type_params: the type of a function, and what it is generic in
+	-- whole, type_params: the type of a function, and what it is generic in. file: only its path, see origin_of
 	thing = set("kind name key method table file found whole type_params var binding vararg in_group"),
 	table = set("kind name class fields order entries type file id_var field_types found"),
 	binding = set("thing atom type"),
-	named = set("kind name keys parts made cases partial is_any how"),
-	part = set("how type value inherited"),
+	named = set("kind name keys parts made cases partial is_any how stands_for"),
+	-- given: which parameters and results are lists that only the receiver has: { params, results }, each { [index] = true }
+	part = set("how type value inherited given"),
+	-- Behind the gate: `places`, where a generic function wraps or compares such values
+	parameter = set("kind name needs is_compared partial is_any made"),
+	-- One of `wrapped`, `compared` and `handed_on`. Behind the gate: where that is
+	mention = set("type"),
 	slot = set("optional fixed same"),
 	-- As in solve.lua. is_counted, is_widened, has_place: whether there is a node for messages behind the gate
 	unknown = set("label name class shape silent is_nil is_written is_constant is_param same"),
 	shape = set("kind key value params results param_slots result_slots silent is_written is_exported parameter is_any is_table "
-		.. "nparams nresults is_defined any_number endless want is_counted is_widened has_place same"),
+		.. "nparams nresults is_defined any_number endless want is_counted is_widened has_place same takes_rest"),
 }
 
 local reader  -- the file that is being checked
 local is_sealed = setmetatable({}, { __mode = "k" })
+
+local function look_inside()
+	if reader then
+		reader.has_looked = true
+	end
+end
+
+local function refuse_change(_, key)
+	error("'" .. tostring(key) .. "' of a file that is done can't change", 2)
+end
 
 local function gate(object, what)
 	local public, hidden = PUBLIC[what], {}
@@ -59,15 +74,25 @@ local function gate(object, what)
 	setmetatable(object, {
 		__index = function(_, key)
 			if not public[key] then
-				if reader then
-					reader.has_looked = true
-				end
+				look_inside()
 				return hidden[key]
 			end
 		end,
-		__newindex = function(_, key)
-			error("'" .. tostring(key) .. "' of a file that is done can't change", 2)
+		__newindex = refuse_change,
+	})
+end
+
+-- Stands for a file in what is of it. Otherwise all that a file exports would belong to each of its types, also for a
+-- file that only knows one of these by an `extends`.
+local function origin_of(file)
+	local origin = { path = file.path }
+	is_sealed[origin] = true
+	return setmetatable(origin, {
+		__index = function(_, key)
+			look_inside()
+			return file[key]
 		end,
+		__newindex = refuse_change,
 	})
 end
 
@@ -91,7 +116,7 @@ end
 
 function seal.file(file, give)
 	local seal_thing, seal_type
-	local seen = {}
+	local seen, origin = {}, origin_of(file)
 
 	local function is_new(object)
 		if not object or seen[object] or is_sealed[object] then
@@ -133,7 +158,14 @@ function seal.file(file, give)
 				seal_slots(found.slots.params)
 				seal_slots(found.slots.results)
 			end
+		elseif kind == "Parameter" then
+			gate(found, "parameter")
 		elseif kind == "Named" or kind == "OneOf" then
+			if found.stands_for then
+				setmetatable(found, nil)
+				found.keys, found.parts = found.stands_for.keys, found.stands_for.parts
+				seal_type(found.stands_for)
+			end
 			gate(found, "named")
 			for _, case in ipairs(found.cases or {}) do
 				seal_type(case)
@@ -193,7 +225,7 @@ function seal.file(file, give)
 			for _, key in ipairs(thing.class and thing.fields or {}) do
 				field_types[key] = give.field(thing, key)
 			end
-			thing.field_types = field_types
+			thing.field_types, thing.file = field_types, origin
 			gate(thing, "table")
 			for _, key in ipairs(thing.order) do
 				seal_thing(thing.entries[key])
@@ -205,10 +237,13 @@ function seal.file(file, give)
 			seal_type(thing.type)
 			return
 		end
-		thing.found = give.state(thing)
+		thing.found, thing.file = give.state(thing), thing.file and origin
 		gate(thing, "thing")
 		seal_state(thing.found)
 		seal_type(thing.whole)
+		for _, param in ipairs(thing.type_params or {}) do
+			seal_type(param)
+		end
 		seal_atom(thing.var)
 		seal_thing(thing.table)
 		local binding = thing.binding
@@ -228,6 +263,14 @@ function seal.file(file, give)
 	for _, one in ipairs(file.extending) do
 		seal_type(one.from)
 		seal_type(one.to)
+	end
+	for _, list in ipairs({ file.wrapped, file.compared, file.handed_on }) do
+		for _, one in ipairs(list) do
+			seal_type(one.type)
+			if not is_sealed[one] then
+				gate(one, "mention")
+			end
+		end
 	end
 	seal_thing(file.offer.thing)
 	seal_unknown(file.offer.one)

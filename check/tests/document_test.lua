@@ -2,12 +2,15 @@
 -- "Refused" exactly what the document shows is printed. A program there has the name that its error begins with.
 local outside = ...
 local checker = require("names")
+local provided = require("tests.provided")(outside)
 local repository = require("repository")
 local source_file = require("source_file")
 local typecheck = require("typecheck")
 
+local config = setmetatable({ provided = provided }, { __index = repository })
+
 local function printed(path, source)
-	local check = typecheck(checker(repository, outside.names, { path }), function()
+	local check = typecheck(checker(config, provided, { path }), function()
 		return source
 	end)
 	local _, errors = check(path)
