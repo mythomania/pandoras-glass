@@ -8,6 +8,9 @@
 --
 -- Invariants:
 --   * A cell lives while its count isn't 0. Its handle counts for one, each cell that needs it, and each running call.
+--   * A handle that is collected is first missing in outside.handles, and noted as gone only some calls later, as LuaJIT
+--     runs finalizers at the end of a collection. If the cell gets another handle in between, that takes over the count
+--     of the one before (`is_held`), and what is noted later counts for nothing (`stale`).
 --   * An address is in at most one living cell, whatever type its object has. So is a number, within its kind.
 --   * Nothing is freed by a finalizer. Those only note that a handle is gone. LuaJIT runs them in the middle of
 --     anything that allocates.
@@ -19,13 +22,15 @@ local refuse = require("bind.checks").refuse
 --: Kind = { name = String, is_number = Boolean, registry = Map(Number, Cell) }
 --: Cell = { pointer = Optional(Address), kind = Optional(Kind), key = Number, ending = Optional(Ending), count = Number,
 --:     blocked = Number, keeps = Map(Cell, Boolean), users = Map(Cell, Boolean), owners = List(Cell), is_new = Boolean,
---:     is_shown = Boolean, is_loose = Boolean, is_unknown = Boolean, is_writable = Boolean, leads_back = Boolean }
+--:     is_shown = Boolean, is_loose = Boolean, is_unknown = Boolean, is_writable = Boolean, leads_back = Boolean,
+--:     is_held = Boolean, stale = Number }
 --   ending: what ends it, if it's ours to end. blocked: how many running calls use it. keeps: what it needs. users: what
 --     needs it. owners: what it lies in, if it isn't ours to end
 --   is_new: the call that gave it made it, and nobody else has it. is_shown: only for the callback that runs, which ends it.
 --   is_loose: was shown before, and is only there as something took a reference. is_unknown: nothing says that a callback
 --     may use it. is_writable: writing to where this descriptor leads harms nobody.
 --   leads_back: a callback that C only calls through what a call was given is connected to it. Stays once it's true
+--   is_held: its count includes a handle. stale: how many handles don't count any more, but haven't been noted as gone
 --: Guard = {}
 --: Shown = { cell = Cell, is_new = Boolean }
 
@@ -60,7 +65,7 @@ return function(outside)
 		--: is(pointer, Optional(Address))
 		local cell = { pointer = pointer, key = 0, count = 0, blocked = 0, keeps = NONE, users = NONE, owners = NOBODY,
 			is_new = false, is_shown = false, is_loose = false, is_unknown = false, is_writable = false,
-			leads_back = false }
+			leads_back = false, is_held = false, stale = 0 }
 		--: is(cell, Cell)
 		return cell
 	end
@@ -154,6 +159,11 @@ return function(outside)
 	--: is(gone, List(Cell))
 	function cells.note_gone(cell)
 		--: is(cell, Cell)
+		if cell.stale > 0 then
+			cell.stale = cell.stale - 1
+			return
+		end
+		cell.is_held = false
 		gone[#gone + 1] = cell
 	end
 	function cells.sweep()
@@ -226,7 +236,12 @@ return function(outside)
 			return known
 		end
 		local handle = new_handle(kind, cell, outside.guard(cell))
-		cell.count = cell.count + 1
+		-- Nothing is allocated from here on, so no finalizer runs in between.
+		if cell.is_held then
+			cell.stale = cell.stale + 1
+		else
+			cell.is_held, cell.count = true, cell.count + 1
+		end
 		handles[cell] = handle
 		return handle
 	end
@@ -234,7 +249,7 @@ return function(outside)
 	-- Takes the cell out of a handle. What counts for it has to be dropped.
 	local function empty(handle, cell)
 		--: is(handle, Handle); is(cell, Cell)
-		handle.cell = nil
+		handle.cell, cell.is_held = nil, false
 		outside.unguard(handle.guard)
 		handles[cell] = nil
 	end
@@ -473,6 +488,9 @@ return function(outside)
 				local handle = handles[cell]
 				if handle then
 					empty(handle, cell)
+					cells.drop(cell)
+				elseif cell.is_held then
+					cell.is_held, cell.stale = false, cell.stale + 1
 					cells.drop(cell)
 				end
 			end

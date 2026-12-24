@@ -51,7 +51,7 @@ input b8000df9acc7cad0 data/c/libc/sys/socket.h
 input 4c7992af4a919182 data/c/libc/sys/stat.h
 input 7270d06eeea12e62 data/c/libc/time.h
 input 7b8aa8b34d5a07b0 data/c/libc/unistd.h
-input c63e13f0dbcdfe07 lua/bind/cells.lua
+input d084e6455ae4bf6a lua/bind/cells.lua
 input 4062ffba6c43437a lua/bind/checks.lua
 input b44271bf19212250 lua/bind/claims.lua
 input 09106c8484ead3a2 lua/bind/comments.lua

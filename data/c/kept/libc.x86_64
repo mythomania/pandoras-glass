@@ -51,7 +51,7 @@ input - data/c/libc/x86_64/sys/socket.h
 input - data/c/libc/x86_64/sys/stat.h
 input - data/c/libc/x86_64/time.h
 input - data/c/libc/x86_64/unistd.h
-input c63e13f0dbcdfe07 lua/bind/cells.lua
+input d084e6455ae4bf6a lua/bind/cells.lua
 input 4062ffba6c43437a lua/bind/checks.lua
 input b44271bf19212250 lua/bind/claims.lua
 input 09106c8484ead3a2 lua/bind/comments.lua

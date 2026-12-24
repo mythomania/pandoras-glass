@@ -51,6 +51,8 @@ function outside.write(path, text)
 end
 
 outside.remove = os.remove
+-- An empty file that no other run has.
+outside.temporary = os.tmpname
 -- Uses up a descriptor. A library is opened by the name that its descriptor has in /proc, and glibc takes the same name for
 -- the same library.
 local held = {}

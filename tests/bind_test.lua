@@ -910,4 +910,58 @@ T["inflate reads what is stored, and checks it"] = function()
 	eq(inflate.crc32(inflate.crc32(0, "1234"), "56789"), 0xCBF43926)
 end
 
+-- LuaJIT's collector takes a handle out of a weak table first, and runs its finalizer some calls later. Here the test is
+-- the collector, so that it's between the two when C gives the same object again.
+function T.a_handle_that_is_collected_but_not_noted_yet()
+	local handles, noted, ended = {}, {}, 0
+	local cells = support.library("bind.cells")({
+		number_of = function(pointer) return pointer end,
+		guard = function(cell) return { cell = cell } end,
+		unguard = function(guard) noted[guard] = true end,
+		handles = handles,
+	})
+	local kind = { name = "box", is_number = false, registry = {} }
+	local ending = { symbol = "box_destroy", call = function() ended = ended + 1 end }
+	local function give(its_ending) return cells.object(kind, 7, its_ending, false, {}, {}) end
+	-- The first half of a collection, and then the second.
+	local function forget(handle) handles[handle.cell] = nil end
+	local function note(handle)
+		if not noted[handle.guard] then cells.note_gone(handle.guard.cell) end
+	end
+
+	-- Closing the new one ends it at once, and only once.
+	local old = give(nil)
+	forget(old)
+	local handle = give(ending)
+	assert(handle ~= old)
+	local cell = cells.ending("box", handle, "box_destroy", true)
+	assert(cell, "C isn't told that it was closed")
+	cells.drop(cell)
+	note(old)
+	eq(cells.count(), 0)
+
+	-- Both are collected: C is told once.
+	old = give(nil)
+	forget(old)
+	handle = give(ending)
+	note(old)
+	eq(cells.count(), 1)
+	eq(ended, 0)
+	forget(handle)
+	note(handle)
+	eq(cells.count(), 0)
+	eq(ended, 1)
+
+	-- What a callback was shown is gone after it, so C can show it again.
+	local shown = {}
+	old = cells.show(kind, 7, true, {}, shown)
+	forget(old)
+	cells.hide(shown)
+	eq(cells.count(), 0)
+	handle = give(nil)
+	note(old)
+	eq(cells.count(), 1)
+	assert(handle:is_open())
+end
+
 return T

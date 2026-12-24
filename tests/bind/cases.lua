@@ -212,7 +212,7 @@ local CASES = {
 		eq(group:is_open(), false)
 	end },
 	{ "a digest tells contents apart", function()
-		local path = outside.arguments[1] .. ".digest"
+		local path = outside.temporary()
 		local seen = {}
 		for _, text in ipairs({ "", "a", "b", "a\0", "aaaaaaaa", "aaaaaaaa\0", "aaaaaaab", ("x"):rep(65536), ("x"):rep(65537),
 			("x"):rep(65536) .. "y", ("x"):rep(131072) }) do
