@@ -52,6 +52,7 @@ end
 -- Adds rectangle r (nil or empty: nothing) to the region, merging it with
 -- rectangles it overlaps or touches.
 function M.add(region, r)
+	--: is(region, List(Rect))
 	--: is(r, Optional(Rect))
 	if not r or r[1] >= r[3] or r[2] >= r[4] then return end
 	local rect = { r[1], r[2], r[3], r[4] }
@@ -72,6 +73,8 @@ function M.add(region, r)
 end
 
 function M.add_all(region, other)
+	--: is(region, List(Rect))
+	--: is(other, List(Rect))
 	for _, r in ipairs(other) do M.add(region, r) end
 end
 
