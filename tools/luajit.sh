@@ -13,6 +13,17 @@
 #     Built on the other architecture, it is cross-compiled against an Alpine
 #     sysroot that apk installs into the work directory.
 #     Needs: build-base, curl; for a cross build also clang, lld, llvm.
+#   linux-gnu-x86_64, linux-gnu-aarch64: writes luajit-gnu-bin or
+#     luajit-gnu-aarch64-bin, for programs that load a library built for
+#     glibc, such as a graphics driver. It is started through the loader of
+#     the machine's own glibc, which has to be 2.19 or newer: it is linked
+#     against that version's packages of Debian 8 (tools/sources.txt), of
+#     which only libgcc's unwinder ends up in it.
+#     Needs, on any system: a C compiler for programs that run there (cc, or
+#     what HOST_CC names), make, curl, clang, lld, llvm, or what CLANG, LLD
+#     (ld.lld), LLVM_AR and LLVM_STRIP and LLVM_READELF name.
+#     bin/luajit-gnu-bin was built with clang 21.1.8 and lld 22.0.0; clang
+#     21.1.2 gives a few other bytes.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -62,6 +73,34 @@ case "$target" in
 		fi
 		cp "$src/src/luajit" "$out/$name"
 		cp -L "$loader" "$out/"
+		;;
+	linux-gnu-x86_64 | linux-gnu-aarch64)
+		arch=${target#linux-gnu-}
+		[ "$arch" = x86_64 ] && name=luajit-gnu-bin || name=luajit-gnu-$arch-bin
+		sysroot="$work/sysroot"
+		mkdir "$sysroot"
+		for package in libc6 libc6-dev libgcc-dev linux-libc-dev; do
+			mkdir "$work/$package"
+			file=$(download "$package-$arch" "$work/$package")
+			(cd "$work/$package" && ar x "$file" && tar -xf data.tar.* -C "$sysroot")
+		done
+		# The packages link to libraries by absolute paths.
+		find "$sysroot/usr/lib" -type l | while read -r link; do
+			to=$(readlink "$link")
+			case "$to" in /*) ln -sf "$sysroot$to" "$link" ;; esac
+		done
+		cc="${CLANG:-clang} -fPIC --target=$arch-linux-gnu --sysroot=$sysroot --gcc-toolchain=$sysroot/usr"
+		make -C "$src/src" -j"$jobs" amalg BUILDMODE=static HOST_CC="${HOST_CC:-cc}" CROSS= STATIC_CC="$cc" DYNAMIC_CC="$cc" \
+			TARGET_LD="$cc -pie --ld-path=$(command -v "${LLD:-ld.lld}")" TARGET_AR="${LLVM_AR:-llvm-ar} rcus" \
+			TARGET_STRIP="${LLVM_STRIP:-llvm-strip}" TARGET_LDFLAGS=-static-libgcc TARGET_SYS=Linux
+		needed=$("${LLVM_READELF:-llvm-readelf}" -d "$src/src/luajit" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
+		for library in $needed; do
+			case "$library" in
+				libc.so.6 | libm.so.6 | libdl.so.2 | ld-linux-*) ;;
+				*) echo "luajit.sh: $name needs $library" >&2; exit 1 ;;
+			esac
+		done
+		cp "$src/src/luajit" "$out/$name"
 		;;
 	*)
 		echo "luajit.sh: unsupported target $target" >&2

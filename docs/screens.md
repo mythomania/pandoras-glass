@@ -1,6 +1,7 @@
 # Screens and input
 
-A design. Nothing of it is built, and nothing in the repository was changed. It uses the words of `types.md` and `c.md`.
+A design. Of it, only the second LuaJIT and the search for drivers are built (section 7). It uses the words of `types.md`
+and `c.md`.
 
 How each statement is known: **[T]** tried on this machine, **[R]** read in the source named, **[C]** concluded,
 **[M]** from memory and not looked up. Tried on a Ryzen 9 9900X, with its integrated GPU ("small GPU") and a
@@ -458,6 +459,51 @@ As everywhere in this project: whoever holds the object can do it, and nobody el
 **It's done when** the same scene looks the same both ways, to 1 of 255; killing the GPU process shows within 100 ms at most; and
 the table of section 3 can be measured by a test, in a compositor without a screen, and is no worse.
 
+### How it's built
+
+Found out while building, on 2026-12-25, with a throwaway program that calls Vulkan without any checks:
+
+**A LuaJIT for glibc drives the machine's drivers.** It drew on both GPUs and on lavapipe. [T] It's linked against glibc
+2.19, needs no function newer than 2.17, and ran with 2.19 and 2.44. For aarch64 it only ran in an emulator, with 2.19. [T]
+
+**The GPU's own blending can't be used.** Both GPUs gave the same picture, but lavapipe differed from them by up to 2 of 255 where
+translucent shapes overlap. [T] Vulkan leaves the rounding to the driver. So "to 1 of 255" needs arithmetic of our own:
+
+- **One compute shader draws everything**, with the whole-number arithmetic of `raster.lua`. Lua sorts the shapes into tiles
+  of 16×16 pixels, and the shader goes through the shapes of its tile, from the bottom to the top. Then the GPU copies the result into
+  the picture that is shown.
+- **Triangles, blending, samplers and image views aren't needed**, so there's less of Vulkan to get right: 52 functions
+  and 40 structs, by my list of what the first step calls.
+
+| Full redraw at 1920×1080 [T] | small GPU | large GPU | lavapipe, six threads | `raster.lua` |
+|---|---|---|---|---|
+| 1,000 rounded rectangles of 80×40, as in section 3 | 1.67 ms | 0.11 ms | 6.8 ms | 17 ms |
+| 1,000 rectangles, plain and rounded, up to 300×200 | 4.10 ms | 0.14 ms | 18 ms | 103 ms |
+| 200 of these | 1.38 ms | 0.09 ms | 7.9 ms | 24 ms |
+
+The first three columns are medians of 300 frames, the last is one run, and other work was running on the machine. Sorting into
+tiles in Lua took 0.07 to 0.34 ms more. **Compared with `raster.lua`, at most 4 of 8.3 million values
+differed, by 1, on both GPUs, and none on lavapipe**, over four scenes. Text, strokes, pictures and effects weren't tried
+this way.
+
+**What `lua/bind` has to learn.** Vulkan checks nothing itself: "valid usage" is the caller's duty, and the driver may
+crash or worse otherwise. Its registry has 1,603 such rules about those functions and structs, 471 of them only about types,
+lengths and handles. `c.md` has words for most of the 471. For the others, one more kind of claim, with the rule's own id as its source:
+
+- `requires("...")`: a condition that has to hold before the call, over parameters, fields, and what is noted about objects.
+- `notes(object, "name", "...")`: what the wrapper remembers about an object after a call that worked: a buffer's
+  size, whether a command buffer is being recorded, which layout an image is in.
+- `lets_go(object)`: from now on it keeps nothing that calls gave it. A command buffer keeps what was recorded into it, a fence keeps
+  the command buffers that were submitted with it, and waiting for the fence lets go of them. So memory that the GPU
+  still uses can't be freed.
+- `is_checked_by(memory, "...")`: a checker of ours has to accept the content. That's for shader code, which can't be right by
+  its type.
+- Functions that end an object and take its parent as well, and libraries that are found on the machine, whose digest
+  nobody can know before.
+
+Most rules can't be broken because the claims allow less than Vulkan does: only storage buffers, one queue, one kind of image.
+**The rules that neither a claim checks nor such a limit rules out have to be listed by id**, as they stay on trust.
+
 Next would be Firefox inside, and after that the display as a process of its own. X11, Windows and macOS can come at any time, as
 nothing depends on them.
 
@@ -479,7 +525,6 @@ nothing depends on them.
 - **NVIDIA**, in every respect: no card here.
 - **A hanging GPU.** I didn't provoke one, as it could have taken the user's desktop along.
 - **A real screen:** KMS, VRR, the pointer's own layer, and the time until the light changes.
-- **A LuaJIT for glibc calling Vulkan.** The trial's GPU process is C.
 - **Blur, video and text on the GPU.** I measured rectangles, one effect, and one picture that was bent.
 - **Fractional scale, keyboard, popups, clipboard, input methods, drag and drop and accessibility of a program inside
   of us.** The earlier trial showed that Firefox uses the ordinary protocols; mine only passed on clicks.

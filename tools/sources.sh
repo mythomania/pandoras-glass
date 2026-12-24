@@ -1,8 +1,8 @@
 # Sourced by the scripts here, which set $here to this directory.
 
-# fetch <name> <dir>: downloads the pinned source for <name>, checks its
-# sha256, unpacks it into <dir> and prints the directory it unpacked to.
-fetch() {
+# download <name> <dir>: downloads the pinned file for <name> into <dir>,
+# checks its sha256 and prints its path.
+download() {
 	line=$(grep -E "^$1[[:space:]]" "$here/sources.txt")
 	dest=$2
 	set -- $line
@@ -14,6 +14,14 @@ fetch() {
 		echo "$name $version checksum mismatch: $actual" >&2
 		exit 1
 	fi
+	echo "$file"
+}
+
+# fetch <name> <dir>: downloads the pinned source for <name>, unpacks it
+# into <dir> and prints the directory it unpacked to.
+fetch() {
+	file=$(download "$1" "$2")
+	dest=$2
 	top=$(tar -tf "$file" | head -n 1)
 	tar -xf "$file" -C "$dest"
 	echo "$dest/${top%%/*}"
