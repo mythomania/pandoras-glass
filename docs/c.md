@@ -33,7 +33,7 @@ fixed notation, tables. Nothing there asks a model, and what's missing stays an 
 developed, agents and people may also look facts up, in the source code or in prose. They write them down as claims that
 ship with it, each with the place that shows it.
 
-**What it gives today.** All that the library uses can be called: 38 functions of the C library and 71 of HarfBuzz. The
+**What it gives today.** All that the library uses can be called: 38 functions of the C library and 76 of HarfBuzz. The
 numbers here and in section 7 are from before it moved, when it used 126 C functions, needed 114 of them from C, and 7 more that name the
 objects by which HarfBuzz reports failure. With what programs read, 12 of these 121 are callable. With claims that were
 looked up, it's 118. The other three aren't needed (section 7). Neither number counts two questions that are answered
@@ -550,8 +550,8 @@ What a start costs, with all 118 functions, and with 11 of them (4 of the C libr
 | deriving everything, on a busy machine | 187 ms | |
 
 The library itself uses `bind.all` and has all functions of both libraries. Up to its first frame, the example takes
-126 ms of processor time instead of 51 ms. About 10 ms of that are for loading; the rest is mostly LuaJIT compiling more
-code, and fonts that are read whole.
+about 100 ms of processor time instead of 46 ms. About 10 ms of that are for loading; the rest is mostly LuaJIT compiling
+more code.
 
 The machine was never idle, so these are upper limits. A wrapper is
 only compiled when it's called first, which costs that call about 0.1 ms.
@@ -958,13 +958,45 @@ look, once a library that we build needs many more functions than now.
 
 All of this is done.
 
-- `mmap` is gone, see above. A font is read whole: 52 MB in 5 ms for the six that the example needs. They stay in our
-  memory, where only the parts that were used counted before, so the example takes 87 MB instead of 26. In exchange, a
-  file that another program changes can't harm us: HarfBuzz checks a font only once, so that could corrupt memory.
+- `mmap` is gone, see above. HarfBuzz checks a font only once, so a file that another program changes could corrupt memory.
+  What HarfBuzz gets of a font is a copy, see the next section.
 - If a program asks for the clipboard with a file instead of a pipe, it gets nothing, see rule 2 of section 6.
 - `F_SETFL` gets what `F_GETFL` gave, plus `O_NONBLOCK`. That has other bits, which are refused, so they are
   taken out first.
 - Text and struct fields are read through the core, `language` in the font's names included.
+
+### What is read of a font
+
+A copy of all fonts would be expensive: Noto Sans CJK has 33 MB, and the six fonts that the example needs have 52. Nearly
+all of that are outlines and bitmaps, 29 MB in Noto Sans CJK, and a text needs few of them. So if these tables have more
+than 2 MB together, they aren't read (`lua/text/one_glyph.lua`):
+
+- **To shape**, HarfBuzz gets a font made of all the other tables (`hb_face_builder_create`).
+- **To draw or measure a glyph**, its bytes are read from the file, and `everything` makes a font of them that has this one
+  glyph. HarfBuzz reads it with all of its checks. If the glyph's bytes are wrong, only its picture is.
+- What was read is never read again, so C's memory doesn't change when the file does. A file that changes while it's open
+  can give wrong glyphs from then on, but nothing worse. The files of large fonts stay open for that.
+
+HarfBuzz's own way to read tables later (`hb_face_create_for_tables`) reads a table whole, which wouldn't help here, and
+needs a callback, which would make each call of HarfBuzz slower.
+
+**Some fonts are still read whole**, because HarfBuzz itself needs other glyphs to draw one or to place it: those with
+color layers (`COLR`), Apple's bitmaps (`sbix`), variable ones without `HVAR`, and those with more than 64 KB of
+subroutines. A few texts also need it: HarfBuzz looks at outlines to place marks if the font doesn't say where they go.
+
+On the 331 of 336 faces of a machine that can be read this way, shaping, outlines, sizes and bitmaps were the same as from
+the whole file, for 397,200 glyphs. The `SVG` table isn't read, as nothing here draws it.
+
+| private memory, time to layout, time until drawn | read whole | now |
+|---|---|---|
+| the example's text | 85 MB, 65 ms, 99 ms | 41 MB, 49 ms, 100 ms |
+| one line in Noto Sans CJK | 36 MB, 22 ms, 37 ms | 7 MB, 11 ms, 30 ms |
+| 800 different characters in it | 82 MB, 25 ms, 205 ms | 22 MB, 15 ms, 349 ms |
+| 80 emoji in Noto Color Emoji | 31 MB, 12 ms, 93 ms | 17 MB, 7 ms, 79 ms |
+| a line, with three CJK and two emoji fonts loaded | 146 MB, 60 ms, 76 ms | 10 MB, 14 ms, 32 ms |
+
+The first line counts the whole process, the others what comes on top of a started one. The third line shows the price: a
+CJK glyph that is drawn for the first time takes 0.18 ms longer. Its picture is kept after that.
 
 ### What else the claims can't say exactly
 

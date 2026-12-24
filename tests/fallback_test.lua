@@ -21,7 +21,7 @@ local function record(file, family, langs, chars, extra)
 	for _, c in ipairs(cps_of(chars)) do set[c] = true end
 	local r = setmetatable({ file = test_font(file), index = 0, families = { family }, style = "Regular", weight = 400,
 		width = 100, italic = false, langs = langs, color = false, format = "TrueType", axes = {} }, { __index = {
-		has = function(_, cp) return set[cp] == true end } })
+		has = function(_, cp) return set[cp] == true end, has_any = function() return true end } })
 	for k, v in pairs(extra or {}) do r[k] = v end
 	return r
 end

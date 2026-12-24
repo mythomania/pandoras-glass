@@ -3,7 +3,7 @@ version harfbuzz 15.2.0
 entry harfbuzz harfbuzz 15.2.0 aarch64 hb.h hb-ot.h ; data/c/harfbuzz/ data/c/libc/ARCH/ data/c/libc/ ; data/c/claims/harfbuzz/comments.claims data/c/claims/harfbuzz/looked-up.claims ; ;
 file 5281ea03d72cbee1
 input 478273cd7bb549a7 data/c/claims/harfbuzz/comments.claims
-input a50398fe589a5dbd data/c/claims/harfbuzz/looked-up.claims
+input a11b2326c97fb0f8 data/c/claims/harfbuzz/looked-up.claims
 input - data/c/harfbuzz/bits/alltypes.h
 input - data/c/harfbuzz/bits/stdint.h
 input - data/c/harfbuzz/features.h
@@ -146,6 +146,7 @@ needs hb_ot_color_has_paint	declare hb_ot_color_has_paint;kind hb_face_t;
 needs hb_ot_color_has_png	declare hb_ot_color_has_png;kind hb_face_t;
 needs hb_ot_color_layer_t	declare type_hb_ot_color_layer_t;layout hb_ot_color_layer_t;
 needs hb_ot_layout_get_horizontal_baseline_tag_for_script	declare hb_ot_layout_get_horizontal_baseline_tag_for_script;
+needs hb_ot_layout_has_positioning	declare hb_ot_layout_has_positioning;kind hb_face_t;
 needs hb_ot_meta_reference_entry	declare empty_hb_blob_get_empty;declare release_hb_blob_destroy;declare hb_ot_meta_reference_entry;kind hb_blob_t;kind hb_face_t;release hb_blob_destroy;empty hb_blob_get_empty;
 needs hb_ot_name_entry_t	declare type_hb_ot_name_entry_t;layout hb_ot_name_entry_t;kind hb_language_t;
 needs hb_ot_name_get_utf8	declare hb_ot_name_get_utf8;kind hb_face_t;kind hb_language_t;
@@ -178,7 +179,10 @@ needs hb_set_next_range	declare hb_set_next_range;kind hb_set_t;
 needs hb_shape	declare type_hb_feature_t;declare hb_shape;layout hb_feature_t;kind hb_buffer_t;kind hb_font_t;
 needs hb_shape_plan_destroy	declare hb_shape_plan_destroy;kind hb_shape_plan_t;
 needs hb_style_get_value	declare hb_style_get_value;kind hb_font_t;
+needs hb_unicode_combining_class	declare hb_unicode_combining_class;kind hb_unicode_funcs_t;
 needs hb_unicode_funcs_destroy	declare hb_unicode_funcs_destroy;kind hb_unicode_funcs_t;
+needs hb_unicode_funcs_get_default	declare empty_hb_unicode_funcs_get_empty;declare hb_unicode_funcs_get_default;kind hb_unicode_funcs_t;empty hb_unicode_funcs_get_empty;
+needs hb_unicode_funcs_get_empty	declare release_hb_unicode_funcs_destroy;declare hb_unicode_funcs_get_empty;kind hb_unicode_funcs_t;release hb_unicode_funcs_destroy;
 needs hb_variation_t	declare type_hb_variation_t;layout hb_variation_t;
 needs hb_version_string	declare hb_version_string;
 call hb_blob_create.HB_MEMORY_MODE_DUPLICATE	0 854
@@ -244,38 +248,42 @@ call hb_ot_color_has_layers	43160 442
 call hb_ot_color_has_paint	43603 439
 call hb_ot_color_has_png	44043 433
 call hb_ot_layout_get_horizontal_baseline_tag_for_script	44477 4309
-call hb_ot_meta_reference_entry	48787 915
-call hb_ot_name_get_utf8	49703 1516
-call hb_ot_name_list_names	51220 683
-call hb_ot_var_get_axis_infos	51904 1425
-call hb_paint_funcs_create	53330 527
-call hb_paint_funcs_destroy	53858 509
-call hb_paint_funcs_get_empty	54368 460
-call hb_paint_funcs_make_immutable	54829 406
-call hb_paint_funcs_set_color_func	55236 910
-call hb_paint_funcs_set_image_func	56147 1166
-call hb_paint_funcs_set_linear_gradient_func	57314 1020
-call hb_paint_funcs_set_pop_clip_func	58335 850
-call hb_paint_funcs_set_pop_group_func	59186 868
-call hb_paint_funcs_set_pop_transform_func	60055 880
-call hb_paint_funcs_set_push_clip_glyph_func	60936 969
-call hb_paint_funcs_set_push_clip_path_end_func	61906 910
-call hb_paint_funcs_set_push_clip_rectangle_func	62817 964
-call hb_paint_funcs_set_push_group_func	63782 862
-call hb_paint_funcs_set_push_transform_func	64645 934
-call hb_paint_funcs_set_radial_gradient_func	65580 1020
-call hb_paint_funcs_set_sweep_gradient_func	66601 1030
-call hb_script_from_string	67632 525
-call hb_script_get_horizontal_direction	68158 4258
-call hb_set_create	72417 487
-call hb_set_destroy	72905 453
-call hb_set_get_empty	73359 428
-call hb_set_next_range	73788 799
-call hb_shape	74588 1183
-call hb_shape_plan_destroy	75772 523
-call hb_style_get_value	76296 687
-call hb_unicode_funcs_destroy	76984 525
-call hb_version_string	77510 298
+call hb_ot_layout_has_positioning	48787 460
+call hb_ot_meta_reference_entry	49248 915
+call hb_ot_name_get_utf8	50164 1516
+call hb_ot_name_list_names	51681 683
+call hb_ot_var_get_axis_infos	52365 1425
+call hb_paint_funcs_create	53791 527
+call hb_paint_funcs_destroy	54319 509
+call hb_paint_funcs_get_empty	54829 460
+call hb_paint_funcs_make_immutable	55290 406
+call hb_paint_funcs_set_color_func	55697 910
+call hb_paint_funcs_set_image_func	56608 1166
+call hb_paint_funcs_set_linear_gradient_func	57775 1020
+call hb_paint_funcs_set_pop_clip_func	58796 850
+call hb_paint_funcs_set_pop_group_func	59647 868
+call hb_paint_funcs_set_pop_transform_func	60516 880
+call hb_paint_funcs_set_push_clip_glyph_func	61397 969
+call hb_paint_funcs_set_push_clip_path_end_func	62367 910
+call hb_paint_funcs_set_push_clip_rectangle_func	63278 964
+call hb_paint_funcs_set_push_group_func	64243 862
+call hb_paint_funcs_set_push_transform_func	65106 934
+call hb_paint_funcs_set_radial_gradient_func	66041 1020
+call hb_paint_funcs_set_sweep_gradient_func	67062 1030
+call hb_script_from_string	68093 525
+call hb_script_get_horizontal_direction	68619 4258
+call hb_set_create	72878 487
+call hb_set_destroy	73366 453
+call hb_set_get_empty	73820 428
+call hb_set_next_range	74249 799
+call hb_shape	75049 1183
+call hb_shape_plan_destroy	76233 523
+call hb_style_get_value	76757 687
+call hb_unicode_combining_class	77445 553
+call hb_unicode_funcs_destroy	77999 525
+call hb_unicode_funcs_get_default	78525 511
+call hb_unicode_funcs_get_empty	79037 468
+call hb_version_string	79506 298
 declare callback_hb_draw_funcs_set_close_path_func_func	typedef void (*@callback_hb_draw_funcs_set_close_path_func_func)(void *, void *, void *, void *);
 declare callback_hb_draw_funcs_set_cubic_to_func_func	typedef void (*@callback_hb_draw_funcs_set_cubic_to_func_func)(void *, void *, void *, float, float, float, float, float, float, void *);
 declare callback_hb_draw_funcs_set_line_to_func_func	typedef void (*@callback_hb_draw_funcs_set_line_to_func_func)(void *, void *, void *, float, float, void *);
@@ -301,6 +309,7 @@ declare empty_hb_face_get_empty	void * @empty_hb_face_get_empty(void) __asm__("h
 declare empty_hb_font_get_empty	void * @empty_hb_font_get_empty(void) __asm__("hb_font_get_empty");
 declare empty_hb_paint_funcs_get_empty	void * @empty_hb_paint_funcs_get_empty(void) __asm__("hb_paint_funcs_get_empty");
 declare empty_hb_set_get_empty	void * @empty_hb_set_get_empty(void) __asm__("hb_set_get_empty");
+declare empty_hb_unicode_funcs_get_empty	void * @empty_hb_unicode_funcs_get_empty(void) __asm__("hb_unicode_funcs_get_empty");
 declare hb_blob_create_HB_MEMORY_MODE_DUPLICATE	void * @hb_blob_create_HB_MEMORY_MODE_DUPLICATE(void *, uint32_t, uint32_t, void *, void *) __asm__("hb_blob_create");
 declare hb_blob_create_HB_MEMORY_MODE_READONLY	void * @hb_blob_create_HB_MEMORY_MODE_READONLY(void *, uint32_t, uint32_t, void *, void *) __asm__("hb_blob_create");
 declare hb_blob_destroy	void @hb_blob_destroy(void *) __asm__("hb_blob_destroy");
@@ -364,6 +373,7 @@ declare hb_ot_color_has_layers	int32_t @hb_ot_color_has_layers(void *) __asm__("
 declare hb_ot_color_has_paint	int32_t @hb_ot_color_has_paint(void *) __asm__("hb_ot_color_has_paint");
 declare hb_ot_color_has_png	int32_t @hb_ot_color_has_png(void *) __asm__("hb_ot_color_has_png");
 declare hb_ot_layout_get_horizontal_baseline_tag_for_script	uint32_t @hb_ot_layout_get_horizontal_baseline_tag_for_script(uint32_t) __asm__("hb_ot_layout_get_horizontal_baseline_tag_for_script");
+declare hb_ot_layout_has_positioning	int32_t @hb_ot_layout_has_positioning(void *) __asm__("hb_ot_layout_has_positioning");
 declare hb_ot_meta_reference_entry	void * @hb_ot_meta_reference_entry(void *, uint32_t) __asm__("hb_ot_meta_reference_entry");
 declare hb_ot_name_get_utf8	uint32_t @hb_ot_name_get_utf8(void *, uint32_t, void *, void *, void *) __asm__("hb_ot_name_get_utf8");
 declare hb_ot_name_list_names	void * @hb_ot_name_list_names(void *, void *) __asm__("hb_ot_name_list_names");
@@ -394,7 +404,10 @@ declare hb_set_next_range	int32_t @hb_set_next_range(void *, void *, void *) __a
 declare hb_shape	void @hb_shape(void *, void *, void *, uint32_t) __asm__("hb_shape");
 declare hb_shape_plan_destroy	void @hb_shape_plan_destroy(void *) __asm__("hb_shape_plan_destroy");
 declare hb_style_get_value	float @hb_style_get_value(void *, uint32_t) __asm__("hb_style_get_value");
+declare hb_unicode_combining_class	uint32_t @hb_unicode_combining_class(void *, uint32_t) __asm__("hb_unicode_combining_class");
 declare hb_unicode_funcs_destroy	void @hb_unicode_funcs_destroy(void *) __asm__("hb_unicode_funcs_destroy");
+declare hb_unicode_funcs_get_default	void * @hb_unicode_funcs_get_default(void) __asm__("hb_unicode_funcs_get_default");
+declare hb_unicode_funcs_get_empty	void * @hb_unicode_funcs_get_empty(void) __asm__("hb_unicode_funcs_get_empty");
 declare hb_version_string	const char * @hb_version_string(void) __asm__("hb_version_string");
 declare release_hb_blob_destroy	void @release_hb_blob_destroy(void *) __asm__("hb_blob_destroy");
 declare release_hb_buffer_destroy	void @release_hb_buffer_destroy(void *) __asm__("hb_buffer_destroy");
@@ -403,6 +416,7 @@ declare release_hb_face_destroy	void @release_hb_face_destroy(void *) __asm__("h
 declare release_hb_font_destroy	void @release_hb_font_destroy(void *) __asm__("hb_font_destroy");
 declare release_hb_paint_funcs_destroy	void @release_hb_paint_funcs_destroy(void *) __asm__("hb_paint_funcs_destroy");
 declare release_hb_set_destroy	void @release_hb_set_destroy(void *) __asm__("hb_set_destroy");
+declare release_hb_unicode_funcs_destroy	void @release_hb_unicode_funcs_destroy(void *) __asm__("hb_unicode_funcs_destroy");
 declare type_hb_color_stop_t	typedef struct { float offset; int32_t is_foreground; uint32_t color; } @type_hb_color_stop_t;
 declare type_hb_draw_state_t	typedef struct { int32_t path_open; float path_start_x; float path_start_y; float current_x; float current_y; union { float f; uint32_t u32; int32_t i32; uint16_t u16[2]; int16_t i16[2]; uint8_t u8[4]; int8_t i8[4]; } reserved1; union { float f; uint32_t u32; int32_t i32; uint16_t u16[2]; int16_t i16[2]; uint8_t u8[4]; int8_t i8[4]; } reserved2; union { float f; uint32_t u32; int32_t i32; uint16_t u16[2]; int16_t i16[2]; uint8_t u8[4]; int8_t i8[4]; } reserved3; union { float f; uint32_t u32; int32_t i32; uint16_t u16[2]; int16_t i16[2]; uint8_t u8[4]; int8_t i8[4]; } reserved4; union { float f; uint32_t u32; int32_t i32; uint16_t u16[2]; int16_t i16[2]; uint8_t u8[4]; int8_t i8[4]; } reserved5; union { float f; uint32_t u32; int32_t i32; uint16_t u16[2]; int16_t i16[2]; uint8_t u8[4]; int8_t i8[4]; } reserved6; union { float f; uint32_t u32; int32_t i32; uint16_t u16[2]; int16_t i16[2]; uint8_t u8[4]; int8_t i8[4]; } reserved7; } @type_hb_draw_state_t;
 declare type_hb_feature_t	typedef struct { uint32_t tag; uint32_t value; uint32_t start; uint32_t end; } @type_hb_feature_t;
@@ -421,6 +435,7 @@ empty hb_face_get_empty	empty_hb_face_get_empty
 empty hb_font_get_empty	empty_hb_font_get_empty
 empty hb_paint_funcs_get_empty	empty_hb_paint_funcs_get_empty
 empty hb_set_get_empty	empty_hb_set_get_empty
+empty hb_unicode_funcs_get_empty	empty_hb_unicode_funcs_get_empty
 kind hb_blob_t	address
 kind hb_buffer_t	address
 kind hb_color_line_t	address
@@ -434,17 +449,17 @@ kind hb_paint_funcs_t	address
 kind hb_set_t	address
 kind hb_shape_plan_t	address
 kind hb_unicode_funcs_t	address
-layout hb_color_stop_t	77809 565
-layout hb_draw_state_t	78375 6208
-layout hb_feature_t	84584 1195
-layout hb_font_extents_t	85780 1542
-layout hb_glyph_extents_t	87323 642
-layout hb_glyph_info_t	87966 3484
-layout hb_glyph_position_t	91451 1272
-layout hb_ot_color_layer_t	92724 436
-layout hb_ot_name_entry_t	93161 1169
-layout hb_ot_var_axis_info_t	94331 1092
-layout hb_variation_t	95424 705
+layout hb_color_stop_t	79805 565
+layout hb_draw_state_t	80371 6208
+layout hb_feature_t	86580 1195
+layout hb_font_extents_t	87776 1542
+layout hb_glyph_extents_t	89319 642
+layout hb_glyph_info_t	89962 3484
+layout hb_glyph_position_t	93447 1272
+layout hb_ot_color_layer_t	94720 436
+layout hb_ot_name_entry_t	95157 1169
+layout hb_ot_var_axis_info_t	96327 1092
+layout hb_variation_t	97420 705
 release hb_blob_destroy	release_hb_blob_destroy
 release hb_buffer_destroy	release_hb_buffer_destroy
 release hb_draw_funcs_destroy	release_hb_draw_funcs_destroy
@@ -452,7 +467,8 @@ release hb_face_destroy	release_hb_face_destroy
 release hb_font_destroy	release_hb_font_destroy
 release hb_paint_funcs_destroy	release_hb_paint_funcs_destroy
 release hb_set_destroy	release_hb_set_destroy
-values 96130
+release hb_unicode_funcs_destroy	release_hb_unicode_funcs_destroy
+values 98126
 
 -- hb_blob_create.HB_MEMORY_MODE_DUPLICATE, which is C's hb_blob_create
 local core, library = ...
@@ -1524,6 +1540,20 @@ return function(script)
 	return o1
 end
 
+-- hb_ot_layout_has_positioning
+local core, library = ...
+local C = library.find("hb_ot_layout_has_positioning")
+
+return function(face)
+	core.handle("hb_ot_layout_has_positioning, face", library.kinds.hb_face_t, face)
+	local call = C
+	if library.callback_count > 0 or face.cell.leads_back then call = core.calling(library, C, core.list(face)) end
+	local result = call(face.cell.pointer)
+	local o1 = result ~= 0 and result ~= false
+	core.raise()
+	return o1
+end
+
 -- hb_ot_meta_reference_entry
 local core, library = ...
 local C = library.find("hb_ot_meta_reference_entry")
@@ -2080,6 +2110,21 @@ return function(font, style_tag)
 	return o1
 end
 
+-- hb_unicode_combining_class
+local core, library = ...
+local C = library.find("hb_unicode_combining_class")
+
+return function(ufuncs, unicode)
+	core.handle("hb_unicode_combining_class, ufuncs", library.kinds.hb_unicode_funcs_t, ufuncs)
+	core.whole("hb_unicode_combining_class, unicode", unicode, 0, 4294967295)
+	local call = C
+	if library.callback_count > 0 or ufuncs.cell.leads_back then call = core.calling(library, C, core.list(ufuncs)) end
+	local result = call(ufuncs.cell.pointer, unicode)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
 -- hb_unicode_funcs_destroy
 local core, library = ...
 local C = library.find("hb_unicode_funcs_destroy")
@@ -2093,6 +2138,39 @@ return function(ufuncs)
 	call(cell.pointer)
 	core.drop(cell)
 	core.raise()
+end
+
+-- hb_unicode_funcs_get_default
+local core, library = ...
+local C = library.find("hb_unicode_funcs_get_default")
+
+return function()
+	core.sweep()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	if result == nil or result == library.empties.hb_unicode_funcs_get_empty then
+		core.raise()
+		return nil
+	end
+	local o1 = core.object(library.kinds.hb_unicode_funcs_t, result, nil, false, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- hb_unicode_funcs_get_empty
+local core, library = ...
+local C = library.find("hb_unicode_funcs_get_empty")
+
+return function()
+	core.sweep()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = nil
+	if result ~= nil then o1 = core.object(library.kinds.hb_unicode_funcs_t, result, library.endings.hb_unicode_funcs_destroy, false, core.none, core.none) end
+	core.raise()
+	return o1
 end
 
 -- hb_version_string

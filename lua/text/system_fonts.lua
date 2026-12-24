@@ -12,6 +12,7 @@
 --       the fonts
 --     cache: { read() -> text or nil, write(text) }, or nil for none
 local describe = require("text.font_names")
+local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
 local fonts = require("text.fonts")
 local harfbuzz = require("text.harfbuzz")
@@ -32,24 +33,13 @@ local CACHE_VERSION = 2
 --: Directory = { stamp = String, files = List(Scanned), subdirs = List(String) }
 --: Directories = Map(String, Directory)
 
---: File = { seek = Method({ Number }, { Optional(Boolean), Optional(String) }), read = Method({ Number }, { Optional(String), Optional(String) }), close = Method({}, {}) }
+--: local File = font_file.File
 --: local Stat = path.Stat
 --: Files = { list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), kind = Function({ String }, { Optional(String) }), stat = Function({ String }, { Optional(Stat), Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), open = Function({ String }, { Optional(File) }) }
 --: Cache = { read = Function({}, { Optional(String) }), write = Function({ String }, {}) }
 --: Options = { hb = harfbuzz.M, memory = memories.Memory, files = Files, config = fontconfig.Config, cache = Optional(Cache) }
 
 -- Scanning --------------------------------------------------------------------
-
--- The number at byte o, or nil when s ends before.
-local function u16(s, o)
-	--: is(s, String)
-	local high, low = s:byte(o, o + 1)
-	return high and low and high * 256 + low
-end
-local function u32(s, o)
-	local high, low = u16(s, o), u16(s, o + 2)
-	return high and low and high * 65536 + low
-end
 
 -- Tables HarfBuzz reads to describe a face; the outline and bitmap tables
 -- are only looked up in the directory.
@@ -214,7 +204,10 @@ return function(opts)
 	Face.__index = Face
 
 	-- Whether the face maps code point cp to a glyph.
-	function Face:has(cp)
+	function Face:has(cp) return self:has_any(cp, cp) end
+
+	-- Whether it has a glyph for any code point of first..last.
+	function Face:has_any(first, last)
 		local r = self.ranges
 		if not r then
 			r = memory.words(self.cover)
@@ -223,9 +216,9 @@ return function(opts)
 		local lo, hi = 0, #self.cover / 8 - 1
 		while lo <= hi do
 			local mid = floor((lo + hi) / 2)
-			if cp < r:get(2 * mid) then
+			if last < r:get(2 * mid) then
 				hi = mid - 1
-			elseif cp > r:get(2 * mid + 1) then
+			elseif first > r:get(2 * mid + 1) then
 				lo = mid + 1
 			else
 				return true
@@ -235,35 +228,21 @@ return function(opts)
 	end
 	--: extends(Face, fonts.Record)
 
-	-- Describes face index of an open font file whose table directory starts
-	-- at off, or returns nil for one that can't be drawn.
-	local function describe_face(f, off, index)
-		--: is(f, File)
-		f:seek(off)
-		local n = u16(f:read(12) or "", 5)
-		if not n then return nil end
-		local dir = f:read(16 * n) or ""
-		local tables = {}
-		for i = 0, n - 1 do
-			local o = 16 * i + 1
-			local at, size = u32(dir, o + 8), u32(dir, o + 12)
-			if not (at and size) then return nil end
-			tables[dir:sub(o, o + 3)] = { at = at, size = size }
-		end
+	-- Describes face index of a font file, or returns nil for one that can't be
+	-- drawn.
+	local function describe_face(tables, index)
+		--: is(tables, font_file.Tables)
 		local outlines = tables.glyf and "TrueType" or tables["CFF "] and "CFF" or tables.CFF2 and "CFF2"
 		local bitmaps = (tables.CBDT and tables.CBLC) or tables.sbix
 		if not (outlines or bitmaps) or not tables.cmap or not tables.head then return nil end
 		local data = {}
 		for _, t in ipairs(DESCRIBE) do
-			local loc = tables[t]
-			if loc and loc.size > 0 and loc.size < 64 * 1024 * 1024 then
-				f:seek(loc.at)
-				data[t] = f:read(loc.size)
-			end
+			local one = tables[t]
+			if one and one.size > 0 and one.size < 64 * 1024 * 1024 then data[t] = one:all() end
 		end
 		local face = opts.hb.face_from_tables(data)
 		local font = opts.hb.font(face, face.upem)
-		local families, style, langs = describe.names(face, data["OS/2"])
+		local families, style, langs = describe.names(face, face:table("OS/2"))
 		if #families == 0 then return nil end
 		local lang_list = {}
 		for l, strength in pairs(langs) do lang_list[#lang_list + 1] = l .. ":" .. strength end
@@ -282,25 +261,7 @@ return function(opts)
 			axes = face:axes(),
 		}
 	end
-	--: is_function(describe_face, { File, Number, Number }, { Optional(Record) })
-
-	-- Where the faces of an open font file start; empty for another file.
-	local function face_offsets(f)
-		--: is(f, File)
-		local head = f:read(12) or ""
-		local tag = head:sub(1, 4)
-		if tag == "\0\1\0\0" or tag == "OTTO" or tag == "true" then return { 0 } end
-		local n = tag == "ttcf" and u32(head, 9)
-		if not n or n >= 10000 then return {} end
-		local starts = f:read(4 * n) or ""
-		local offsets = {}
-		for i = 1, n do
-			local offset = u32(starts, 4 * i - 3)
-			if not offset then return {} end
-			offsets[i] = offset
-		end
-		return offsets
-	end
+	--: is_function(describe_face, { font_file.Tables, Number }, { Optional(Record) })
 
 	-- The faces of a font file (a list of records, empty for a file that
 	-- isn't a font that can be drawn).
@@ -308,8 +269,8 @@ return function(opts)
 		local f = files.open(file)
 		if not f then return {} end
 		local out = {}
-		for i, off in ipairs(face_offsets(f)) do
-			out[#out + 1] = attempt(function() return describe_face(f, off, i - 1) end) or nil
+		for i, tables in ipairs(font_file.faces(f)) do
+			out[#out + 1] = attempt(function() return describe_face(tables, i - 1) end) or nil
 		end
 		f:close()
 		return out
@@ -382,7 +343,7 @@ return function(opts)
 	-- face is { file, index, families, style, weight, width, italic, langs
 	-- ({ [tag] = strength: 3 design language, 2 localized name, 1 supported or
 	-- charset }), color, format, axes (a list of { tag, min, default, max }) } with has(cp)
-	-- answering coverage; by_family[text.font_names' family_key(name)] is the
+	-- and has_any(first, last) answering coverage; by_family[text.font_names' family_key(name)] is the
 	-- faces of a family.
 	local function read_database()
 		if database then return database end

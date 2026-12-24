@@ -10,11 +10,32 @@
 -- descender < 0).
 local bit = require("bit")
 local c = require("c.harfbuzz")
+local font_file = require("text.font_file")
 local font_names = require("text.font_names")
 local memories = require("bind.memory")
+local one_glyph = require("text.one_glyph")
+local scripts_of = require("unicode.script")
+local utf8 = require("unicode.utf8")
 
 local abs = math.abs
 local band, rshift = bit.band, bit.rshift
+
+-- A font whose glyphs take more bytes than this isn't read whole. Reading one glyph takes 20 to 40 µs longer than from a
+-- font that was, and few that aren't CJK or emoji are larger.
+local LARGE = 2 * 1024 * 1024
+-- Fonts of one glyph that are kept: text is measured before it's drawn.
+local MOST_KEPT = 256
+-- The tables that hold them. What they are for can be made for one glyph.
+local GLYPH_TABLES = { ["glyf"] = true, ["loca"] = true, ["gvar"] = true, ["CFF "] = true, ["CFF2"] = true, ["CBDT"] = true,
+	["CBLC"] = true }
+-- What nothing here asks HarfBuzz for: pictures in SVG, vertical text and the signature.
+local UNUSED = { ["SVG "] = true, ["vmtx"] = true, ["VVAR"] = true, ["VORG"] = true, ["DSIG"] = true }
+-- What a font of one glyph has in common with its font.
+local SHARED = { head = true, fvar = true, avar = true }
+-- Scripts whose letters HarfBuzz only takes apart if the font doesn't have them.
+local WHOLE_LETTERS = { Zyyy = true, Zinh = true, Latn = true, Grek = true, Cyrl = true, Hani = true, Hira = true, Kana = true,
+	Bopo = true, Hang = true, Armn = true, Geor = true,
+	Hebr = true }
 
 --: local View = memories.View
 --: local Library = c.Library
@@ -105,12 +126,17 @@ return function(hb, memory)
 	local Face = {}
 	Face.__index = Face
 
-	local function wrap_face(face)
+	-- glyph: as text.one_glyph makes it, if `face` has no glyphs itself; tables: what it was made of; shared: SHARED.
+	--: Split = { glyph = Function({ Number }, { Optional(Map(String, String)) }), tables = font_file.Tables, shared = Map(String, String) }
+
+	local function wrap_face(face, split)
 		--: is(face, c.hb_face_t)
+		--: is(split, Optional(Split))
 		return setmetatable({
 			hb = face, upem = hb.hb_face_get_upem(face), glyph_count = hb.hb_face_get_glyph_count(face) or 0,
 			color = { paint = hb.hb_ot_color_has_paint(face), layers = hb.hb_ot_color_has_layers(face),
-				png = hb.hb_ot_color_has_png(face) },
+				png = hb.hb_ot_color_has_png(face) or (split and split.tables.CBDT and split.tables.CBLC) ~= nil },
+			split = split, has_positions = hb.hb_ot_layout_has_positioning(face), is_simple = {},
 		}, Face)
 	end
 
@@ -120,7 +146,8 @@ return function(hb, memory)
 	end
 
 	-- Face index (from 0) of the bytes of a font file, which are kept, not
-	-- copied. Fields: upem (units per em), glyph_count, color (Colors).
+	-- copied. Fields: upem (units per em), glyph_count, color (Colors); split:
+	-- nil.
 	function M.face(data, index)
 		--: is(data, View)
 		local blob = blob_of(data)
@@ -128,17 +155,51 @@ return function(hb, memory)
 		return wrap_face(made(hb.hb_face_create(blob, index), "face"))
 	end
 
-	-- A face made of tables: { [tag] = bytes }, e.g. the few a font file's
-	-- directory points to that describe it, read without the rest of the file.
-	function M.face_from_tables(tables)
-		--: is(tables, Map(String, String))
+	local function build(tables)
+		--: is(tables, Map(String, View))
 		local face = made(hb.hb_face_builder_create(), "face")
 		for t, bytes in pairs(tables) do
-			if not hb.hb_face_builder_add_table(face, tag(t), blob_of(memory.view(bytes))) then
-				error("HarfBuzz can't add a table")
-			end
+			local blob = blob_of(bytes)
+			if not hb.hb_face_builder_add_table(face, tag(t), blob) then error("HarfBuzz can't add a table") end
+			hb.hb_blob_destroy(blob)
 		end
-		return wrap_face(face)
+		return face
+	end
+
+	-- The tables of a face that `is_wanted` says.
+	local function read_tables(tables, is_wanted)
+		--: is(tables, font_file.Tables)
+		--: is(is_wanted, Function({ String }, { Boolean }))
+		local read = {}
+		for t, one in pairs(tables) do
+			local bytes = is_wanted(t) and one.size > 0 and one:all()
+			if bytes and bytes:size() > 0 then read[t] = bytes end
+		end
+		return read
+	end
+	--: is_function(read_tables, { font_file.Tables, Function({ String }, { Boolean }) }, { Map(String, View) })
+
+	-- A face made of tables, e.g. the few that describe it.
+	function M.face_from_tables(tables) return wrap_face(build(tables)) end
+
+	-- A face of a large font file (text.font_file), whose glyphs are read when
+	-- they are needed, or nil if this one should be read whole. large
+	-- (optional): instead of LARGE.
+	function M.large_face(tables, large)
+		--: is(tables, font_file.Tables)
+		--: is(large, Optional(Number))
+		local size = 0
+		for t, one in pairs(tables) do
+			if GLYPH_TABLES[t] then size = size + one.size end
+		end
+		local glyph = size > (large or LARGE) and one_glyph(tables)
+		if not glyph then return nil end
+		local shared = {}
+		for t, bytes in pairs(read_tables(tables, function(t) return SHARED[t] == true end)) do
+			shared[t] = bytes:text(0, bytes:size())
+		end
+		return wrap_face(build(read_tables(tables, function(t) return not (GLYPH_TABLES[t] or UNUSED[t]) end)),
+			{ glyph = glyph, tables = tables, shared = shared })
 	end
 
 	-- A blob's bytes, or nil when it has none. Ends it.
@@ -210,33 +271,71 @@ return function(hb, memory)
 	local Font = {}
 	Font.__index = Font
 
+	local function make_font(face, scale, variations)
+		--: is(face, c.hb_face_t)
+		--: is(variations, c.hb_variation_t)
+		local font = made(hb.hb_font_create(face), "font")
+		hb.hb_font_set_scale(font, scale, scale)
+		if variations:size() > 0 then hb.hb_font_set_variations(font, variations) end
+		return font
+	end
+
+	-- The font of a face with all tables, which are read now if they weren't.
+	local function whole(font)
+		--: is(font, Font)
+		local face = font.face
+		local split = face.split
+		if split then
+			face.hb = build(read_tables(split.tables, function(t) return t ~= "SVG " end))
+			face.split = nil
+		end
+		if font.of ~= face.hb then
+			font.hb, font.of = make_font(face.hb, font.scale, font.variations), face.hb
+			font.by_glyph, font.kept = {}, 0
+		end
+		return font.hb
+	end
+	--: is_function(whole, { Font }, { c.hb_font_t })
+
 	-- A face at a scale (see Units), optionally at variation axis values in
 	-- design-space coordinates, e.g. { wght = 700, wdth = 87.5 }.
 	function M.font(face, scale, variations)
 		--: is(face, Face)
 		--: is(variations, Optional(Variations))
-		local self = setmetatable({ hb = made(hb.hb_font_create(face.hb), "font"), face = face }, Font)
-		self:set_scale(scale)
-		if variations then self:set_variations(variations) end
-		return self
-	end
-
-	function Font:set_scale(scale)
-		hb.hb_font_set_scale(self.hb, scale, scale)
-	end
-
-	-- Axes left out take their default; {} resets all.
-	function Font:set_variations(variations)
-		--: is(variations, Variations)
 		local tags = {}
-		for t in pairs(variations) do tags[#tags + 1] = t end
+		for t in pairs(variations or {}) do tags[#tags + 1] = t end
 		local list = new.hb_variation_t(#tags)
 		for i, t in ipairs(tags) do
 			list:set_tag(i - 1, tag(t))
-			list:set_value(i - 1, variations[t] or 0)
+			list:set_value(i - 1, variations and variations[t] or 0)
 		end
-		hb.hb_font_set_variations(self.hb, list)
+		local font = make_font(face.hb, scale, list)
+		return setmetatable({ hb = font, face = face, of = face.hb, scale = scale, variations = list, by_glyph = {}, kept = 0 }, Font)
 	end
+
+	-- What draws a glyph: a font, and the glyph's number in it. Those of a face that is split have only that one.
+	local function drawing(font, glyph)
+		--: is(font, Font)
+		local split = font.face.split
+		local known = font.by_glyph[glyph]
+		if split and known then return known, 0 end
+		local parts = split and split.glyph(glyph)
+		if not split or not parts then return whole(font), glyph end
+		-- Copied: a call that calls back marks all that is connected, and one memory in every font would connect them.
+		for t, bytes in pairs(split.shared) do parts[t] = parts[t] or bytes end
+		local blob = blob_of(memory.view(font_file.join(parts)))
+		local built = made(hb.hb_face_create(blob, 0), "face")
+		hb.hb_blob_destroy(blob)
+		local one = make_font(built, font.scale, font.variations)
+		hb.hb_face_destroy(built)
+		if font.kept == MOST_KEPT then
+			for _, old in pairs(font.by_glyph) do hb.hb_font_destroy(old) end
+			font.by_glyph, font.kept = {}, 0
+		end
+		font.by_glyph[glyph], font.kept = one, font.kept + 1
+		return one, 0
+	end
+	--: is_function(drawing, { Font, Number }, { c.hb_font_t, Number })
 
 	-- Line metrics for horizontal ("ltr") or vertical ("ttb") text, in scale
 	-- units. Falls back to synthesized values when the font has none.
@@ -244,6 +343,14 @@ return function(hb, memory)
 		local e = new.hb_font_extents_t(1)
 		hb.hb_font_get_extents_for_direction(self.hb, direction == "ttb" and hb.HB_DIRECTION_TTB or hb.HB_DIRECTION_LTR, e)
 		return { ascender = e:get_ascender(0), descender = e:get_descender(0), line_gap = e:get_line_gap(0) }
+	end
+
+	-- Whether a glyph that can't be drawn may be made of two others, as a letter with an accent can be in CFF (endchar
+	-- with four arguments).
+	local function names_others(font)
+		--: is(font, Font)
+		local split = font.face.split
+		return split ~= nil and split.tables["CFF "] ~= nil
 	end
 
 	local function extents(e)
@@ -255,7 +362,10 @@ return function(hb, memory)
 	-- extents for it.
 	function Font:glyph_extents(glyph)
 		local e = new.hb_glyph_extents_t(1)
-		return hb.hb_font_get_glyph_extents(self.hb, glyph, e) and extents(e) or nil
+		local font, id = drawing(self, glyph)
+		local ok = hb.hb_font_get_glyph_extents(font, id, e)
+		if not ok and names_others(self) then ok = hb.hb_font_get_glyph_extents(whole(self), glyph, e) end
+		return ok and extents(e) or nil
 	end
 
 	-- The nominal glyph of code point cp, or nil when the font has none.
@@ -265,6 +375,34 @@ return function(hb, memory)
 	-- data at its variation coordinates: "wght" (100..900), "wdth" (percent
 	-- of normal), "ital" (0 or 1), "slnt" (degrees), "opsz" (points).
 	function Font:style(t) return hb.hb_style_get_value(self.hb, tag(t)) end
+
+	-- Whether HarfBuzz can shape a text without looking at an outline. It does that to place marks if the font doesn't say
+	-- where they go (position_around_base in hb-ot-shape-fallback.cc): if it has no GPOS table, or in Hebrew one for other
+	-- scripts. Then the text may have no mark, nor a letter that HarfBuzz would take apart into one.
+	local characters = hb.hb_unicode_funcs_get_default()
+	local function needs_no_outline(font, text, script)
+		--: is(font, Font)
+		--: is(text, String)
+		--: is(script, Optional(String))
+		local face = font.face
+		if face.has_positions and script and script ~= "Hebr" then return true end
+		-- Without a script, HarfBuzz takes that of a letter.
+		if not characters or script and not WHOLE_LETTERS[script] then return false end
+		local simple = face.is_simple
+		for _, cp in ipairs((utf8.decode(text))) do
+			local is_simple = simple[cp]
+			if is_simple == nil then
+				-- Joiners and selectors, which few fonts have.
+				local is_control = cp == 0x200c or cp == 0x200d or cp >= 0xfe00 and cp <= 0xfe0f or cp >= 0xe0000 and cp <= 0xe0fff
+				local script_of = scripts_of.of(cp)
+				is_simple = script_of ~= nil and WHOLE_LETTERS[script_of] == true and hb.hb_unicode_combining_class(characters, cp) == 0
+					and (is_control or font:glyph(cp) ~= nil)
+				simple[cp] = is_simple
+			end
+			if not is_simple then return false end
+		end
+		return true
+	end
 
 	local buffer = made(hb.hb_buffer_create(), "buffer")
 	local scripts, languages = {}, {}
@@ -280,6 +418,8 @@ return function(hb, memory)
 		--: is(text, String)
 		--: is(script, Optional(String))
 		--: is(language, Optional(String))
+		local font = self.hb
+		if self.face.split and not needs_no_outline(self, text:sub(offset + 1, offset + length), script) then font = whole(self) end
 		hb.hb_buffer_clear_contents(buffer)
 		hb.hb_buffer_add_utf8(buffer, memory.view(text), offset, length)
 		hb.hb_buffer_set_direction(buffer, rtl and hb.HB_DIRECTION_RTL or hb.HB_DIRECTION_LTR)
@@ -297,7 +437,7 @@ return function(hb, memory)
 		end
 		hb.hb_buffer_set_cluster_level(buffer, hb.HB_BUFFER_CLUSTER_LEVEL_MONOTONE_GRAPHEMES)
 		hb.hb_buffer_guess_segment_properties(buffer)
-		hb.hb_shape(self.hb, buffer, nil)
+		hb.hb_shape(font, buffer, nil)
 		if not hb.hb_buffer_allocation_successful(buffer) then error("harfbuzz: out of memory") end
 		local infos, positions = hb.hb_buffer_get_glyph_infos(buffer), hb.hb_buffer_get_glyph_positions(buffer)
 		local out = {}
@@ -365,9 +505,14 @@ return function(hb, memory)
 	-- The glyph's outline (glyf, CFF or CFF2, at the font's variation
 	-- coordinates), or nil when it has none.
 	function Font:outline(glyph)
-		draw_funcs = draw_funcs or make_draw_funcs()
-		contours, contour = {}, {}
-		local ok = hb.hb_font_draw_glyph_or_fail(self.hb, glyph, draw_funcs)
+		local funcs = draw_funcs or make_draw_funcs()
+		draw_funcs, contours, contour = funcs, {}, {}
+		local font, id = drawing(self, glyph)
+		local ok = hb.hb_font_draw_glyph_or_fail(font, id, funcs)
+		if not ok and names_others(self) then
+			contours, contour = {}, {}
+			ok = hb.hb_font_draw_glyph_or_fail(whole(self), glyph, funcs)
+		end
 		close_contour()
 		return ok and contours or nil
 	end
@@ -380,8 +525,9 @@ return function(hb, memory)
 		local face = self.face
 		if face.color.paint and hb.hb_ot_color_glyph_has_paint(face.hb, glyph) then return "paint" end
 		if face.color.layers and hb.hb_ot_color_glyph_get_layers(face.hb, glyph, 0, nil) > 0 then return "layers" end
-		if face.color.png and take(hb.hb_ot_color_glyph_reference_png(self.hb, glyph)) then return "png" end
-		return nil
+		if not face.color.png then return nil end
+		local font, id = drawing(self, glyph)
+		return take(hb.hb_ot_color_glyph_reference_png(font, id)) and "png" or nil
 	end
 
 	local COMPOSITE_MODES = {
@@ -472,9 +618,10 @@ return function(hb, memory)
 	-- isn't a font's: HarfBuzz itself never starts one.
 	function Font:paint(glyph, palette)
 		--: is(palette, Number)
-		paint_funcs = paint_funcs or make_paint_funcs()
-		painted = {}
-		local ok = hb.hb_font_paint_glyph_or_fail(self.hb, glyph, paint_funcs, palette, 0x000000ff)
+		local funcs = paint_funcs or make_paint_funcs()
+		paint_funcs, painted = funcs, {}
+		local font, id = drawing(self, glyph)
+		local ok = hb.hb_font_paint_glyph_or_fail(font, id, funcs, palette, 0x000000ff)
 		return ok and painted or nil
 	end
 

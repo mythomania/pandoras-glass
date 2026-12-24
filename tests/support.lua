@@ -57,7 +57,7 @@ function M.is_close_on_exec(fd) return c.fcntl_F_GETFD(fd) == c.FD_CLOEXEC end
 
 -- text.fonts for a user's locale, with system's fonts or none.
 function M.fonts(locale, system)
-	return require("text.fonts")({ hb = M.hb, read_file = M.files.read_bytes, locale = locale or "C", system = system })
+	return require("text.fonts")({ hb = M.hb, files = M.files, locale = locale or "C", system = system })
 end
 
 function M.glyphs(budget) return require("text.glyphs")(M.outline, M.paint, budget or 2 ^ 24) end

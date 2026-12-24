@@ -5,12 +5,14 @@
 --
 --   fonts(opts) -> { face, system_face, family_face, list }; opts:
 --     hb: text.harfbuzz's functions
---     read_file(p) -> its bytes, or nil and why
+--     files: open, as linux.files has it. The file of a large
+--       font stays open, as its glyphs are read when they are needed
 --     locale: the user's locale (a POSIX name or BCP 47 tag), whose
 --       language decides among fonts for text that has none of its own
 --     system: the system's fonts (text.system_fonts' database and
 --       preferred), or nil to do without
 local describe = require("text.font_names")
+local font_file = require("text.font_file")
 local harfbuzz = require("text.harfbuzz")
 local lang = require("text.language")
 local presentation = require("unicode.presentation_data")
@@ -27,12 +29,18 @@ local huge = math.huge
 --: Face = { id = Number, file = String, index = Number, variations = Optional(Variations), hb = harfbuzz.Face, font = harfbuzz.Font, units = Number, ascender = Number, descender = Number, line_gap = Number, color = Boolean, has = Map(Number, Boolean), ink = Map(Number, Box), langs = Optional(Map(String, Number)) }
 
 --: local Axis = harfbuzz.Axis
---: Record = { file = String, index = Number, families = List(String), weight = Number, width = Number, italic = Boolean, langs = Map(String, Number), color = Boolean, axes = List(Axis), has = Method({ Number }, { Boolean }) }
+--: Record = { file = String, index = Number, families = List(String), weight = Number, width = Number, italic = Boolean, langs = Map(String, Number), color = Boolean, axes = List(Axis), has = Method({ Number }, { Boolean }), has_any = Method({ Number, Number }, { Boolean }) }
 --: Database = { faces = List(Record), by_family = Map(String, List(Record)) }
 -- A family, and whether it is preferred strongly.
 --: Preference = { String, Boolean }
 --: System = { database = Function({}, { Database }), preferred = Function({ Optional(String) }, { List(Preference) }) }
---: Options = { hb = harfbuzz.M, read_file = Function({ String }, { Optional(memory.View), Optional(String) }), locale = String, system = Optional(System) }
+--: local File = font_file.File
+--: local View = memory.View
+--: Files = { open = Function({ String }, { Optional(File), Optional(String) }) }
+-- A font file: the tables of its faces, if it is of the kinds read here, the faces made of them, by index, and all of it
+-- once it was read.
+--: Opened = { file = File, faces = List(font_file.Tables), made = Map(Number, harfbuzz.Face), bytes = Optional(View) }
+--: Options = { hb = harfbuzz.M, files = Files, locale = String, system = Optional(System) }
 
 local function variations_key(variations)
 	--: is(variations, Optional(Variations))
@@ -181,13 +189,23 @@ local function rank(families, ranks)
 	return best
 end
 
--- System faces mapping code point cp.
+-- System faces mapping code point cp. Few of them have any of its page of 256
+-- code points, and a text uses few pages.
 local function covering(self, cp)
 	--: is(self, FontList)
 	local c = self.covering[cp]
 	if not c then
+		local page = math.floor(cp / 256)
+		local near = self.near[page]
+		if not near then
+			near = {}
+			for _, f in ipairs(self.database().faces) do
+				if f:has_any(256 * page, 256 * page + 255) then near[#near + 1] = f end
+			end
+			self.near[page] = near
+		end
 		c = {}
-		for _, f in ipairs(self.database().faces) do
+		for _, f in ipairs(near) do
 			if f:has(cp) then c[#c + 1] = f end
 		end
 		self.covering[cp] = c
@@ -384,10 +402,53 @@ return function(opts)
 		return list
 	end
 
-	local function open_face(data, index)
-		--: is(data, memory.View)
-		return attempt(function() return opts.hb.face(data, index) end)
+	local function make_face(path_, opened, index)
+		--: is(path_, String)
+		--: is(opened, Opened)
+		local tables = opened.faces[index + 1]
+		local large = tables and opts.hb.large_face(tables)
+		if large then return large end
+		local bytes = opened.bytes
+		if not bytes then
+			local size, err = opened.file:size()
+			if not size then error(err) end
+			local read, why = opened.file:bytes(0, size)
+			if not read then error(why) end
+			bytes = read
+			opened.bytes = read
+		end
+		return opts.hb.face(bytes, index)
 	end
+
+	local function open_file(path_)
+		--: is(path_, String)
+		local opened = files[path_]
+		if not opened then
+			local file, err = opts.files.open(path_)
+			if not file then return nil, err end
+			opened = { file = file, faces = font_file.faces(file), made = {}, bytes = nil }
+			--: is(opened, Opened)
+			files[path_] = opened
+		end
+		return opened
+	end
+	--: is_function(open_file, { String }, { Optional(Opened), Optional(String) })
+
+	-- Face `index` of a font file, or nil and why.
+	local function open_face(path_, index)
+		--: is(path_, String)
+		local opened, err = open_file(path_)
+		if not opened then return nil, err end
+		local known = opened.made[index]
+		if known then return known end
+		local face, why = attempt(function() return make_face(path_, opened, index) end)
+		if not face then return nil, path_ .. ": " .. tostring(why) end
+		opened.made[index] = face
+		-- Nothing more is read of it then.
+		if #opened.faces < 2 and not face.split then opened.file:close() end
+		return face
+	end
+	--: is_function(open_face, { String, Number }, { Optional(harfbuzz.Face), Optional(String) })
 
 	-- The face at index (from 0, default 0) of a font file (TrueType,
 	-- OpenType or a collection), at variation axis values variations (e.g.
@@ -404,15 +465,8 @@ return function(opts)
 		local key = file .. "\0" .. at .. "\0" .. variations_key(variations)
 		local f = faces[key]
 		if f then return f end
-		local data = files[file]
-		if not data then
-			local bytes, err = opts.read_file(file)
-			if not bytes then return nil, err end
-			data = bytes
-			files[file] = data
-		end
-		local hbface, why = open_face(data, at)
-		if not hbface then return nil, table.concat({ file, why }, ": ") end
+		local hbface, why = open_face(file, at)
+		if not hbface then return nil, why end
 		if hbface.glyph_count == 0 then return nil, file .. " has no glyphs (not a font file HarfBuzz reads)" end
 		local font = opts.hb.font(hbface, hbface.upem, variations)
 		local metrics = font:extents("ltr")
@@ -479,7 +533,7 @@ return function(opts)
 		return setmetatable({
 			faces = list, primary = primary, last = more.last, weight = more.weight or 400, locale = opts.locale, system_face = M.system_face,
 			database = system and system.database or no_system, preferred = system and system.preferred or no_preference,
-			covering = {}, ranked = {}, declared = declared,
+			covering = {}, near = {}, ranked = {}, declared = declared,
 		}, FontList)
 	end
 

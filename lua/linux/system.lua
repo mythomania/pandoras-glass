@@ -26,6 +26,7 @@ local cursor_theme = require("window.cursor_theme")
 local dbus = require("input.dbus")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
+local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
 local fonts = require("text.fonts")
 local glyphs = require("text.glyphs")
@@ -52,7 +53,7 @@ local BUS_MS = 250
 
 --: Options = { c = libc.Library, hb = c_harfbuzz.Library, memory = memories.Memory, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, shm_name = String, font_cache = Optional(String), log = Function({ String }, {}) }
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number) }
---: extends(files.File, system_fonts.File)
+--: extends(files.File, font_file.File)
 
 return function(opts)
 	--: is(opts, Options)
@@ -82,6 +83,14 @@ return function(opts)
 	-- The locale of characters and the language of the text shown.
 	local locale = env("LC_ALL") or env("LC_CTYPE") or env("LANG") or "C"
 
+	local function open_font(p)
+		--: is(p, String)
+		local font, err = file.open(p)
+		if not font then return nil, err end
+		return font
+	end
+	--: is_function(open_font, { String }, { Optional(font_file.File), Optional(String) })
+
 	local config, config_error = fontconfig.load({ cwd = (file.cwd()), default_path = "/etc/fonts",
 		getenv = variables("FONTCONFIG_FILE FONTCONFIG_PATH HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS"),
 		files = { read_file = file.read_file, kind = file.kind, is_link = file.is_link, list = file.list,
@@ -91,7 +100,7 @@ return function(opts)
 		local kept_in = opts.font_cache
 		fonts_of_system = system_fonts({ hb = hb, memory = memory, config = config,
 			files = { list = file.list, kind = file.kind, stat = file.stat, realpath = file.realpath,
-				open = function(p) return (file.open(p)) end },
+				open = function(p) return (open_font(p)) end },
 			cache = kept_in and {
 				read = function() return (file.read_file(kept_in)) end,
 				write = function(text)
@@ -154,7 +163,7 @@ return function(opts)
 	return {
 		now_ms = process.now_ms,
 		memory = memory,
-		fonts = fonts({ hb = hb, read_file = file.read_bytes, locale = locale, system = fonts_of_system }),
+		fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system }),
 		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
 		decode_png = images.decode,
 		open_window = open_window,

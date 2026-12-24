@@ -74,6 +74,35 @@ return function(c, memory)
 		return true
 	end
 
+	-- Bytes of the whole file. Reading goes on at its start.
+	function File:size()
+		local fd = self.fd
+		if not fd then return nil, "cannot read " .. self.path .. ": it is closed" end
+		local size, reason = c.lseek(fd, 0, c.SEEK_END)
+		if not size then return nil, message("cannot seek in", self.path, reason) end
+		c.lseek(fd, 0, c.SEEK_SET)
+		return size
+	end
+
+	-- Bytes [from, from + count), fewer at the end of the file. No String is
+	-- made of them, and reading on isn't affected.
+	function File:bytes(from, count)
+		local fd = self.fd
+		if not fd then return nil, "cannot read " .. self.path .. ": it is closed" end
+		local room, got = memory.Bytes(count), 0
+		while got < count do
+			local n, reason = c.pread(fd, room:part(got, count - got), from + got)
+			if n == 0 then break end
+			if n then
+				got = got + n
+			elseif reason ~= c.EINTR then
+				return nil, message("cannot read", self.path, reason)
+			end
+		end
+		return room:view(0, got)
+	end
+	--: is_function(File.bytes, { File, Number, Number }, { Optional(View), Optional(String) })
+
 	function File:close()
 		local fd = self.fd
 		if fd then c.close(fd) end
@@ -111,26 +140,6 @@ return function(c, memory)
 		return { size = st:get_st_size(0), mtime = st:get_st_mtime(0), mtime_ns = st:get_st_mtim_tv_nsec(0) }
 	end
 	--: is_function(M.stat, { String }, { Optional(Stat), Optional(String) })
-
-	-- A file's bytes, without making a String of them: font files run to tens
-	-- of megabytes.
-	function M.read_bytes(p)
-		local st = M.stat(p)
-		-- Those that don't know their size say 0.
-		if not st or st.size == 0 then
-			local s, why = M.read_file(p)
-			if not s then return nil, why end
-			return memory.view(s)
-		end
-		local f, failed = M.open(p)
-		if not f then return nil, failed end
-		local room = memory.Bytes(st.size)
-		local got, why = f:fill(room)
-		f:close()
-		if not got then return nil, why end
-		return got < st.size and room:part(0, got) or room
-	end
-	--: is_function(M.read_bytes, { String }, { Optional(View), Optional(String) })
 
 	-- "dir", "file" (anything else that exists) or nil, following links.
 	function M.kind(p)

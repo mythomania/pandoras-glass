@@ -1248,6 +1248,11 @@
 --:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_face_t *")
 --: end
 
+--: function c.hb_ot_layout_has_positioning(face)
+--:   keeps_nothing(face)
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_face_t *")
+--: end
+
 --: function c.hb_ot_color_has_png(face)
 --:   keeps_nothing(face)
 --:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_face_t *")
@@ -1522,4 +1527,31 @@
 --:   takes_any(script)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-ot-layout.cc:2302")
 --      switch ((int) script)
+--: end
+
+--: function c.hb_unicode_funcs_get_empty()
+--:   never_fails()
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-unicode.cc:230")
+--:   is_always_same(result)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-unicode.cc:230")
+--      return const_cast<hb_unicode_funcs_t *> (&Null (hb_unicode_funcs_t));
+--: end
+
+--: function c.hb_unicode_funcs_get_default()
+--:   is_failure(hb_unicode_funcs_get_empty())
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-machinery.hh:353")
+--      { return hb_##Type##_funcs_get_empty (); }
+--:   is_static(result)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-ucd.cc:261")
+--      return static_ucd_funcs.get_unconst ();
+--: end
+
+-- Only callbacks of ours could keep or change it, and nothing sets any.
+--: function c.hb_unicode_combining_class(ufuncs, unicode)
+--:   keeps_nothing(ufuncs)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-ucd.cc:24")
+--      hb_ucd_combining_class (hb_unicode_funcs_t *ufuncs HB_UNUSED,
+--:   takes_any(unicode)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-ucd-table.hh:5864")
+--      return u<125259u ? (uint8_t)(_hb_ucd_u8[
 --: end
