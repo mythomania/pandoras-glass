@@ -1,15 +1,27 @@
 -- What a font face says of itself: its families, style and languages.
 local lang = require("text.language")
 
+--: Name = { id = Number, language = String, text = String }
+--: Face = { names = Method({}, { List(Name) }), meta = Method({ String }, { Optional(String) }) }
+
 local M = {}
 
 local floor = math.floor
 
-local function u16(s, o) return s:byte(o) * 256 + s:byte(o + 1) end
-local function u32(s, o) return u16(s, o) * 65536 + u16(s, o + 2) end
+-- The number at byte o, or nil when s ends before.
+local function u16(s, o)
+	--: is(s, String)
+	local high, low = s:byte(o), s:byte(o + 1)
+	return high and low and high * 256 + low
+end
+local function u32(s, o)
+	local high, low = u16(s, o), u16(s, o + 2)
+	return high and low and high * 65536 + low
+end
 
 -- A family name as names are compared.
 function M.family_key(name)
+	--: is(name, String)
 	return (name:lower():gsub("%s", ""))
 end
 
@@ -25,6 +37,8 @@ local CODEPAGES = {
 -- family name, 1 meta supported language or OS/2 code page }), from its
 -- name, OS/2 (bytes, or nil) and meta tables.
 function M.names(face, os2)
+	--: is(face, Face)
+	--: is(os2, Optional(String))
 	local families, localized, langs = {}, {}, {}
 	local seen = {}
 	local style
@@ -55,8 +69,9 @@ function M.names(face, os2)
 		end
 	end
 	for _, name in ipairs(localized) do families[#families + 1] = name end
-	if os2 and #os2 >= 86 and u16(os2, 1) >= 1 then
-		local bits = u32(os2, 79)
+	local version = os2 and #os2 >= 86 and u16(os2, 1)
+	local bits = os2 and version and version >= 1 and u32(os2, 79)
+	if bits then
 		for b, l in pairs(CODEPAGES) do
 			if floor(bits / 2 ^ b) % 2 == 1 then langs[l] = math.max(langs[l] or 0, 1) end
 		end

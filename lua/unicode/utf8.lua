@@ -19,9 +19,8 @@ function M.char(cp)
 		0x80 + cp % 0x40)
 end
 
--- The code point at byte i of s and the byte after it.
-local function at(s, i, n)
-	local b = byte(s, i)
+-- The code point that starts at byte i of s, which is b, and the byte after it.
+local function at(s, i, b)
 	if b < 0x80 then return b, i + 1 end
 	local need, cp, min
 	if b >= 0xF0 and b < 0xF5 then
@@ -33,10 +32,10 @@ local function at(s, i, n)
 	else
 		return 0xFFFD, i + 1
 	end
-	if b >= 0xF5 or i + need > n then return 0xFFFD, i + 1 end
+	if b >= 0xF5 then return 0xFFFD, i + 1 end
 	for k = 1, need do
 		local c = byte(s, i + k)
-		if c < 0x80 or c >= 0xC0 then return 0xFFFD, i + 1 end
+		if not c or c < 0x80 or c >= 0xC0 then return 0xFFFD, i + 1 end
 		cp = cp * 64 + (c - 0x80)
 	end
 	if cp < min or cp > 0x10FFFF or (cp >= 0xD800 and cp < 0xE000) then return 0xFFFD, i + 1 end
@@ -45,15 +44,15 @@ end
 
 function M.decode(s)
 	local cps, starts = {}, {}
-	local i, n, k = 1, #s, 0
-	while i <= n do
+	local i, k = 1, 0
+	local b = byte(s, 1)
+	while b do
 		k = k + 1
 		starts[k] = i - 1
-		local cp, nxt = at(s, i, n)
-		cps[k] = cp
-		i = nxt
+		cps[k], i = at(s, i, b)
+		b = byte(s, i)
 	end
-	starts[k + 1] = n
+	starts[k + 1] = #s
 	return cps, starts
 end
 

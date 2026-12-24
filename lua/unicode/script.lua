@@ -32,15 +32,16 @@ local nranges = #starts
 
 local index = {}
 for i, tag in ipairs(tags) do index[tag] = i end
-local COMMON, INHERITED, UNKNOWN = index.Zyyy, index.Zinh, index.Zzzz
+local COMMON, INHERITED, UNKNOWN = assert(index.Zyyy), assert(index.Zinh), assert(index.Zzzz)
 
 local function lookup(cp)
 	local lo, hi = 1, nranges
 	while lo < hi do
 		local mid = floor((lo + hi + 1) / 2)
-		if starts[mid] <= cp then lo = mid else hi = mid - 1 end
+		local start = starts[mid]
+		if start and start <= cp then lo = mid else hi = mid - 1 end
 	end
-	return values[lo]
+	return values[lo] or UNKNOWN
 end
 
 -- Memo of looked-up script indices; filled up front for Latin-1.
@@ -70,45 +71,44 @@ function M.runs(cps, first, last)
 	-- Open brackets not yet closed: the canonical closing bracket each
 	-- expects, and the script of the run it was in.
 	local stack_close, stack_script, sp = {}, {}, 0
-	local i = first
-	while i <= last do
-		local run_first = i
-		local cur = COMMON
-		-- Brackets above start_sp were pushed while this run's script was
-		-- still unknown.
-		local start_sp = sp
-		while i <= last do
-			local cp = cps[i]
-			local sc = script_index(cp)
-			local close
-			if sc == COMMON then
-				local o = opening[cp]
-				if o then
-					sp = sp + 1
-					stack_close[sp], stack_script[sp] = o, cur
-				else
-					close = closing[cp]
-					if close then
-						while sp > 0 and stack_close[sp] ~= close do sp = sp - 1 end
-						if sp < start_sp then start_sp = sp end
-						if sp > 0 then sc = stack_script[sp] end
-					end
+	local run_first, cur = first, COMMON
+	-- Brackets above start_sp were pushed while this run's script was still
+	-- unknown.
+	local start_sp = 0
+	for i = first, last do
+		local cp = cps[i]
+		if not cp then error("script.runs: no code point " .. i) end
+		local sc = script_index(cp)
+		local close = nil
+		if sc == COMMON then
+			local o = opening[cp]
+			if o then
+				sp = sp + 1
+				stack_close[sp], stack_script[sp] = o, cur
+			else
+				close = closing[cp]
+				if close then
+					while sp > 0 and stack_close[sp] ~= close do sp = sp - 1 end
+					start_sp = math.min(start_sp, sp)
+					sc = stack_script[sp] or sc
 				end
 			end
-			if real(cur) and real(sc) and cur ~= sc then break end
-			if not real(cur) and real(sc) then
-				cur = sc
-				for j = start_sp + 1, sp do stack_script[j] = cur end
-				start_sp = sp
-			end
-			if close and sp > 0 then
-				sp = sp - 1
-				if sp < start_sp then start_sp = sp end
-			end
-			i = i + 1
 		end
-		runs[#runs + 1] = { first = run_first, last = i - 1, script = tags[cur] }
+		if real(cur) and real(sc) and cur ~= sc then
+			runs[#runs + 1] = { first = run_first, last = i - 1, script = tags[cur] }
+			run_first, cur, start_sp = i, COMMON, sp
+		end
+		if not real(cur) and real(sc) then
+			cur = sc
+			for j = start_sp + 1, sp do stack_script[j] = cur end
+			start_sp = sp
+		end
+		if close and sp > 0 then
+			sp = sp - 1
+			start_sp = math.min(start_sp, sp)
+		end
 	end
+	if first <= last then runs[#runs + 1] = { first = run_first, last = last, script = tags[cur] } end
 	return runs
 end
 
