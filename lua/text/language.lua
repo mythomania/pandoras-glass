@@ -34,27 +34,33 @@
 --   Han (Hans, Hant).
 local data = require("text.language_data")
 
+--: Tag = { language = String, extlang = Optional(String), script = Optional(String), region = Optional(String), variants = List(String), rest = Optional(String) }
+
 local M = {}
 
 local function title(s)
+	--: is(s, String)
 	return s:sub(1, 1):upper() .. s:sub(2):lower()
 end
 
 local function alpha(s, a, b)
+	--: is(s, String)
 	return #s >= a and #s <= b and s:find("^%a+$") ~= nil
 end
 
 local function digits(s, n)
+	--: is(s, String)
 	return #s == n and s:find("^%d+$") ~= nil
 end
 
 local function variant(s)
+	--: is(s, String)
 	return (#s >= 5 and #s <= 8 and s:find("^%w+$") ~= nil) or (#s == 4 and s:find("^%d%w%w%w$") ~= nil)
 end
 
 -- Unpacked data ---------------------------------------------------------------
 
-local likely_table, alias_table, names_tables, script_by_name
+local likely_table, alias_table, script_by_name = nil, nil, nil
 
 local function likely()
 	if likely_table then return likely_table end
@@ -75,21 +81,11 @@ local function aliases()
 	return t
 end
 
-local function names(kind)
-	names_tables = names_tables or {}
-	local t = names_tables[kind]
-	if t then return t end
-	t = {}
-	for k, v in data[kind]:gmatch("([^=|]+)=([^|]+)") do t[k] = v end
-	names_tables[kind] = t
-	return t
-end
-
 -- ISO 15924 tags by lower-case English name ("latin" -> Latn).
 local function scripts_by_name()
 	if script_by_name then return script_by_name end
 	local t = {}
-	for code, name in pairs(names("scripts")) do t[name:lower()] = code end
+	for code, name in data.scripts:gmatch("([^=|]+)=([^|]+)") do t[name:lower()] = code end
 	script_by_name = t
 	return t
 end
@@ -97,48 +93,47 @@ end
 -- Parsing ---------------------------------------------------------------------
 
 function M.parse(tag)
-	if type(tag) ~= "string" then return nil end
+	--: is(tag, Optional(String))
+	if not tag then return nil end
 	local body, modifier = tag:match("^([^.@]*)[^@]*@?(.*)$")
-	if not body or body == "" or body == "C" or body == "POSIX" then return nil end
+	if not body or not modifier or body == "C" or body == "POSIX" then return nil end
 	local parts = {}
 	for p in body:gmatch("[^-_]+") do parts[#parts + 1] = p end
-	local i = 1
-	local t = { variants = {} }
 	local first = parts[1]
 	if not first or not (alpha(first, 2, 3) or alpha(first, 5, 8)) then return nil end
-	t.language = first
-	i = 2
-	if #first <= 3 and parts[i] and alpha(parts[i], 3, 3) then
-		t.extlang = parts[i]
-		i = i + 1
+	local t = { language = first, extlang = nil, script = nil, region = nil, variants = {}, rest = nil }
+	--: is(t, Tag)
+	local rest = nil
+	for index = 2, #parts do
+		local part = parts[index]
+		if not part then break end
+		if rest then
+			rest[#rest + 1] = part:lower()
+		elseif index == 2 and #first <= 3 and alpha(part, 3, 3) then
+			t.extlang = part
+		elseif not (t.script or t.region or t.variants[1]) and alpha(part, 4, 4) then
+			t.script = part
+		elseif not (t.region or t.variants[1]) and (alpha(part, 2, 2) or digits(part, 3)) then
+			t.region = part
+		elseif variant(part) then
+			t.variants[#t.variants + 1] = part
+		elseif #part == 1 then
+			rest = { part:lower() }
+		else
+			return nil
+		end
 	end
-	if parts[i] and alpha(parts[i], 4, 4) then
-		t.script = parts[i]
-		i = i + 1
-	end
-	if parts[i] and (alpha(parts[i], 2, 2) or digits(parts[i], 3)) then
-		t.region = parts[i]
-		i = i + 1
-	end
-	while parts[i] and variant(parts[i]) do
-		t.variants[#t.variants + 1] = parts[i]
-		i = i + 1
-	end
-	if parts[i] then
-		if #parts[i] ~= 1 then return nil end
-		local rest = {}
-		for k = i, #parts do rest[#rest + 1] = parts[k]:lower() end
-		t.rest = table.concat(rest, "-")
-	end
+	if rest then t.rest = table.concat(rest, "-") end
 	if modifier ~= "" and not t.script then t.script = scripts_by_name()[modifier:lower()] end
 	return t
 end
 
 function M.format(t)
-	local out = { t.language or "und" }
+	--: is(t, Tag)
+	local out = { t.language }
 	if t.script then out[#out + 1] = t.script end
 	if t.region then out[#out + 1] = t.region end
-	for _, v in ipairs(t.variants or {}) do out[#out + 1] = v end
+	for _, v in ipairs(t.variants) do out[#out + 1] = v end
 	if t.rest then out[#out + 1] = t.rest end
 	return table.concat(out, "-")
 end
@@ -147,12 +142,13 @@ end
 local function canonical(tag)
 	local t = M.parse(tag)
 	if not t then return nil end
-	local c = { language = (t.extlang or t.language):lower(), script = t.script and title(t.script),
+	local c = { language = (t.extlang or t.language):lower(), extlang = nil, script = t.script and title(t.script),
 		region = t.region and t.region:upper(), variants = {}, rest = t.rest }
+	--: is(c, Tag)
 	for i, v in ipairs(t.variants) do c.variants[i] = v:lower() end
 	local replacement = aliases()[c.language]
-	if replacement then
-		local r = M.parse(replacement)
+	local r = replacement and M.parse(replacement)
+	if r then
 		c.language = r.language
 		c.script = c.script or r.script
 		c.region = c.region or r.region
@@ -176,8 +172,8 @@ function M.maximize(tag)
 	local table_ = likely()
 	for _, k in ipairs(keys) do
 		local v = table_[k]
-		if v then
-			local m = M.parse(v)
+		local m = v and M.parse(v)
+		if m then
 			if l == "und" then c.language = m.language end
 			c.script = c.script or m.script
 			c.region = c.region or m.region
@@ -190,28 +186,33 @@ end
 function M.minimize(tag)
 	local m = M.maximize(tag)
 	if not m then return nil end
-	local function same(trial)
-		local t = M.maximize(trial)
-		return t.language == m.language and t.script == m.script and t.region == m.region
+	local function written(script, region, variants, rest)
+		return M.format({ language = m.language, extlang = nil, script = script, region = region, variants = variants, rest = rest })
 	end
-	local out = { language = m.language, variants = m.variants, rest = m.rest }
-	if m.script and m.region then
-		local trials = { {}, { region = m.region }, { script = m.script } }
-		for _, t in ipairs(trials) do
-			if same(M.format({ language = m.language, script = t.script, region = t.region })) then
-				out.script, out.region = t.script, t.region
-				return M.format(out)
-			end
+	local function is_enough(script, region)
+		local t = M.maximize(written(script, region, {}, nil))
+		return t ~= nil and t.language == m.language and t.script == m.script and t.region == m.region
+	end
+	local script, region = m.script, m.region
+	if script and region then
+		if is_enough(nil, nil) then
+			script, region = nil, nil
+		elseif is_enough(nil, region) then
+			script = nil
+		elseif is_enough(script, nil) then
+			region = nil
 		end
 	end
-	out.script, out.region = m.script, m.region
-	return M.format(out)
+	return written(script, region, m.variants, m.rest)
 end
 
 function M.canonical(tag)
 	local m = M.maximize(tag)
 	if not m then return nil end
-	if m.language == "und" or not (m.script and m.region) then return M.format(canonical(tag)) end
+	if m.language == "und" or not (m.script and m.region) then
+		local c = canonical(tag)
+		return c and M.format(c)
+	end
 	return M.minimize(tag)
 end
 

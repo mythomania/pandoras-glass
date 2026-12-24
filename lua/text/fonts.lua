@@ -43,7 +43,7 @@ local function parse_lang(tag)
 	local m = lang.maximize(tag)
 	if not m or m.language == "und" then return nil end
 	return { lang = m.language, script = m.script, region = m.region,
-		tag = lang.format({ language = m.language, script = m.script, region = m.region }) }
+		tag = lang.format({ language = m.language, script = m.script, region = m.region, variants = {} }) }
 end
 
 -- A face's language tags (text.system_fonts' langs keys: BCP 47 tags such as "ja"
