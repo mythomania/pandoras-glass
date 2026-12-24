@@ -118,16 +118,6 @@ local function lang_score(declared, q, s)
 	return other and -1 or 0
 end
 
--- The languages text is matched in, most important first: the text's own
--- (or nil), then that of locale.
-local function languages(text_lang, locale)
-	--: is(text_lang, Optional(String))
-	local out = {}
-	--: is(out, List(Language))
-	out[1] = text_lang and parse_lang(text_lang)
-	out[#out + 1] = parse_lang(locale)
-	return out
-end
 
 -- Presentation ----------------------------------------------------------------
 
@@ -160,8 +150,25 @@ end
 -- The rank of each preferred family, by family key.
 --: Ranked = { strong = Ranks, weak = Ranks }
 
+--: Stretch = { first = Number, last = Number, face = Face }
+
 local FontList = {}
 FontList.__index = FontList
+
+-- The languages text is matched in, most important first: the text's own
+-- (or nil), then that of the locale.
+local function languages(self, text_lang)
+	--: is(self, FontList)
+	--: is(text_lang, Optional(String))
+	local known = self.languages[text_lang or ""]
+	if known then return known end
+	local out = {}
+	--: is(out, List(Language))
+	out[1] = text_lang and parse_lang(text_lang)
+	out[#out + 1] = parse_lang(self.locale)
+	self.languages[text_lang or ""] = out
+	return out
+end
 
 -- The families preferred for language q.
 local function preferred(self, q)
@@ -321,8 +328,8 @@ local function suits(self, face, cluster, langs)
 	return true
 end
 
--- The face for each code point of cps: faces[k]. scripts[k] is the script
--- of code point k (ISO 15924, nil when unresolved), gb[k] true when a
+-- The faces of cps, as stretches of code points with the same one: { first,
+-- last, face }. scripts[k] is the script of code point k (ISO 15924, nil when unresolved), gb[k] true when a
 -- grapheme cluster ends at k, language the text's language (BCP 47 or
 -- nil). A cluster keeps one face. The list's faces come first wherever
 -- they suit; a system face chosen for part of a run of one script is kept
@@ -330,8 +337,11 @@ end
 function FontList:itemize(cps, scripts, gb, language)
 	--: is(cps, List(Number))
 	--: is(scripts, Map(Number, String))
-	local faces = {}
-	local langs = languages(language, self.locale)
+	local stretches = {}
+	--: is(stretches, List(Stretch))
+	local stretch = nil
+	--: is(stretch, Optional(Stretch))
+	local langs = languages(self, language)
 	local current, current_script = nil, nil
 
 	local function choose(cluster, after)
@@ -376,12 +386,17 @@ function FontList:itemize(cps, scripts, gb, language)
 		end
 		if gb[k] or k == #cps then
 			local face = choose(cluster, k + 1)
-			for i = first, k do faces[i] = face end
+			if stretch and stretch.face == face then
+				stretch.last = k
+			else
+				stretch = { first = first, last = k, face = face }
+				stretches[#stretches + 1] = stretch
+			end
 			for i = 2, #cluster.needs do cluster.needs[i] = nil end
 			first = k + 1
 		end
 	end
-	return faces
+	return stretches
 end
 
 return function(opts)
@@ -533,7 +548,7 @@ return function(opts)
 		return setmetatable({
 			faces = list, primary = primary, last = more.last, weight = more.weight or 400, locale = opts.locale, system_face = M.system_face,
 			database = system and system.database or no_system, preferred = system and system.preferred or no_preference,
-			covering = {}, near = {}, ranked = {}, declared = declared,
+			covering = {}, near = {}, ranked = {}, languages = {}, declared = declared,
 		}, FontList)
 	end
 

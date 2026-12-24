@@ -1,8 +1,8 @@
 -- Which things C may use, what needs what, and when each ends: docs/c.md, "What the rules assume". This file has no FFI.
 -- An address is an opaque value to it, and what ends an object is a function that it is handed.
 --
--- cells(outside) -> the functions below. outside: number_of(address) -> a Number; guard(cell) -> something that calls
---   note_gone(cell) when it's collected; unguard(guard): it doesn't any more; handles: an empty table that holds neither
+-- cells(outside) -> the functions below. outside: number_of(address) -> a Number; guard(f) -> something that calls f
+--   when it's collected; unguard(guard): it doesn't any more; handles: an empty table that holds neither
 --   its keys nor its values
 -- What they raise is an error of whoever called the wrapper that called them. label: which parameter, for the message
 --
@@ -14,22 +14,27 @@
 --   * An address is in at most one living cell, whatever type its object has. So is a number, within its kind.
 --   * Nothing is freed by a finalizer. Those only note that a handle is gone. LuaJIT runs them in the middle of
 --     anything that allocates.
-local refuse = require("bind.checks").refuse
+local checks = require("bind.checks")
 
---: Address = {}
+local refuse = checks.refuse
+
+--: local Address = checks.Address
 --: Ending = { symbol = String, call = Function({ Address }, {}) }
 --   The C function that gives up a reference
 --: Kind = { name = String, is_number = Boolean, registry = Map(Number, Cell) }
 --: Cell = { pointer = Optional(Address), kind = Optional(Kind), key = Number, ending = Optional(Ending), count = Number,
---:     blocked = Number, keeps = Map(Cell, Boolean), users = Map(Cell, Boolean), owners = List(Cell), is_new = Boolean,
---:     is_shown = Boolean, is_loose = Boolean, is_unknown = Boolean, is_writable = Boolean, leads_back = Boolean,
---:     is_held = Boolean, stale = Number }
+--:     blocked = Number, keeps = Map(Cell, Boolean), users = Map(Cell, Boolean), owners = List(Cell), stale = Number,
+--:     is_new = Optional(Boolean), is_shown = Optional(Boolean), is_loose = Optional(Boolean),
+--:     is_unknown = Optional(Boolean), is_writable = Optional(Boolean), leads_back = Optional(Boolean),
+--:     is_held = Optional(Boolean) }
+--   Each memory has a cell, so a new one has no field that says no: with 17 of them it took 832 bytes, and now 256.
 --   ending: what ends it, if it's ours to end. blocked: how many running calls use it. keeps: what it needs. users: what
 --     needs it. owners: what it lies in, if it isn't ours to end
 --   is_new: the call that gave it made it, and nobody else has it. is_shown: only for the callback that runs, which ends it.
 --   is_loose: was shown before, and is only there as something took a reference. is_unknown: nothing says that a callback
 --     may use it. is_writable: writing to where this descriptor leads harms nobody.
---   leads_back: a callback that C only calls through what a call was given is connected to it. Stays once it's true
+--   leads_back: a callback that C only calls through what a call was given is connected to it. Never false: it's absent
+--     until it's true, and then stays
 --   is_held: its count includes a handle. stale: how many handles don't count any more, but haven't been noted as gone
 --: Guard = {}
 --: Shown = { cell = Cell, is_new = Boolean }
@@ -52,7 +57,7 @@ local function new_handle(kind, cell, guard)
 	return setmetatable({ kind = kind, cell = cell, guard = guard }, Handle)
 end
 
---: Outside = { number_of = Function({ Address }, { Number }), guard = Function({ Cell }, { Guard }),
+--: Outside = { number_of = Function({ Address }, { Number }), guard = Function({ Function({}, {}) }, { Guard }),
 --:     unguard = Function({ Guard }, {}), handles = Map(Cell, Handle) }
 
 return function(outside)
@@ -64,8 +69,7 @@ return function(outside)
 	function cells.new(pointer)
 		--: is(pointer, Optional(Address))
 		local cell = { pointer = pointer, key = 0, count = 0, blocked = 0, keeps = NONE, users = NONE, owners = NOBODY,
-			is_new = false, is_shown = false, is_loose = false, is_unknown = false, is_writable = false,
-			leads_back = false, is_held = false, stale = 0 }
+			stale = 0 }
 		--: is(cell, Cell)
 		return cell
 	end
@@ -235,7 +239,9 @@ return function(outside)
 		if known and known.cell then
 			return known
 		end
-		local handle = new_handle(kind, cell, outside.guard(cell))
+		local handle = new_handle(kind, cell, outside.guard(function()
+			cells.note_gone(cell)
+		end))
 		-- Nothing is allocated from here on, so no finalizer runs in between.
 		if cell.is_held then
 			cell.stale = cell.stale + 1

@@ -67,12 +67,14 @@ function plan.param(how, label)
 		memory = "", least = 0, writes = false, nullable = false, kind = "", keep = "nothing", keeper = 0, refers = false,
 		leads = false, is_read = false, reads = {}, wide = false, is_new = false }
 end
+--: is_function(plan.param, { String, String }, { Param })
 
 function plan.result(how, from)
 	--: is(how, String); is(from, Number)
 	return { how = how, from = from, type = "", memory = "", kind = "", nullable = false, length = 0, times = 1,
 		size_field = "", release = "", owners = {}, needs = {}, count = 1, is_new = false, except = 0, wide = false }
 end
+--: is_function(plan.result, { String, Number }, { Result })
 
 function plan.field(name, how)
 	--: is(name, String); is(how, String)
@@ -80,5 +82,6 @@ function plan.field(name, how)
 		masks = {}, values = {}, count = 1, memory = "", length_path = "", scale = 1, nullable = false, kind = "",
 		reads = false }
 end
+--: is_function(plan.field, { String, String }, { Field })
 
 return plan

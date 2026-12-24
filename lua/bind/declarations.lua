@@ -19,6 +19,7 @@ local tokens = require("bind.tokens")
 --: local Field = expressions.Field
 --: local Record = expressions.Record
 --: local Value = expressions.Value
+--: local Types = expressions.Types
 --: local Headers = preprocess.Headers
 --: Attribute = { name = String, arguments = List(String) }
 --: Function_ = { name = String, type = Type, symbol = String, from = Number, to = Number, attributes = List(Attribute),
@@ -34,6 +35,7 @@ local function new_type(kind, size, unsigned)
 	--: is(kind, String); is(size, Number); is(unsigned, Boolean)
 	return { kind = kind, size = size, unsigned = unsigned, variadic = false, const = false }
 end
+--: is_function(new_type, { String, Number, Boolean }, { Type })
 
 local function other(name)
 	--: is(name, String)
@@ -330,9 +332,11 @@ function Header:read_record()
 	local key = word .. " " .. (tag or "(without a name, " .. start .. ")")
 	local record = self.records[key]
 	if not record then
-		record = { tag = key, is_union = word == "union", is_complete = false, fields = {}, size = 4, align = 4, pack = 0,
+		local new = { tag = key, is_union = word == "union", is_complete = false, fields = {}, size = 4, align = 4, pack = 0,
 			is_packed = false, demanded = 0, at = start, is_enum = word == "enum",
 			constants = {} }
+		--: is(new, Record)
+		record = new
 		self.records[key] = record
 	end
 	local type = new_type(word == "enum" and "enum" or "record", word == "enum" and 4 or 0, true)
@@ -632,8 +636,9 @@ end
 -- For expressions.lua: reads what a cast or sizeof mentions.
 function Header:types()
 	local header = self
-	return {
+	local types = {
 		read = function(cursor)
+			--: is(cursor, Cursor)
 			local token = cursor.items[cursor.at]
 			if not token or not header:begins_type(token) then
 				return nil
@@ -652,6 +657,8 @@ function Header:types()
 			return header.constants[name]
 		end,
 	}
+	--: is(types, Types)
+	return types
 end
 
 -- A declaration, up to its end. Returns the names in it.
@@ -805,7 +812,9 @@ function Header:type(name)
 	--: is(name, String)
 	local own = self.typedefs[name]
 	if own then
-		return { kind = "name", name = name, size = 0, unsigned = false, to = own, variadic = false, const = false }, nil
+		local type = { kind = "name", name = name, size = 0, unsigned = false, to = own, variadic = false, const = false }
+		--: is(type, Type)
+		return type, nil
 	end
 	local record = self.records[name]
 	if record then
@@ -870,8 +879,9 @@ end
 
 function declarations.read(headers, char_is_unsigned)
 	--: is(headers, Headers); is(char_is_unsigned, Boolean)
-	local self = setmetatable({ cursor = { items = headers.tokens, at = 1, wide = false, unsigned_characters = char_is_unsigned }, macros = headers.macros,
-		files = headers.files, expand = headers.expand, char_is_unsigned = char_is_unsigned, functions = {},
+	local whole = { items = headers.tokens, at = 1, wide = false, unsigned_characters = char_is_unsigned }
+	--: is(whole, Cursor)
+	local self = setmetatable({ cursor = whole, macros = headers.macros, files = headers.files, expand = headers.expand, char_is_unsigned = char_is_unsigned, functions = {},
 		typedefs = { __builtin_va_list = other("a va_list"), __gnuc_va_list = other("a va_list") }, records = {}, constants = {}, variables = {}, signs = {}, unread = {}, pack = 0 }, Header)
 	local cursor, seen = self.cursor, 0
 	while true do

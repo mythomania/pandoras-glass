@@ -15,6 +15,11 @@ local NAMES = { [62] = "x86_64", [183] = "aarch64", [3] = "x86, 32 bits", [40] =
 -- Kinds of sections and entries.
 local DYNAMIC, SYMBOLS, NOTE = 6, 11, 7
 local NEEDED, NAME = 1, 14
+-- The two digits of each byte.
+local HEXADECIMAL = {}
+for code = 0, 255 do
+	HEXADECIMAL[string.char(code)] = ("%02x"):format(code)
+end
 
 local Reader = {}
 Reader.__index = Reader
@@ -73,9 +78,7 @@ function library_file.read(bytes)
 			end
 		elseif kind == NOTE and reader:text(start + 12) == "GNU" and reader:number(start + 8, 4) == 3 then
 			local id = bytes:sub(start + 17, start + 16 + reader:number(start + 4, 4))
-			file.build = id:gsub(".", function(one)
-				return ("%02x"):format((one:byte()))
-			end)
+			file.build = id:gsub(".", HEXADECIMAL)
 		end
 	end
 	return file, nil

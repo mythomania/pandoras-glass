@@ -61,7 +61,11 @@ local function compare(bytes, variations, step)
 	return a, b, large
 end
 
-local function shape(font, text, script, rtl) return text_of(font:shape(text, 0, #text, rtl or false, script, nil)) end
+local function shape(font, text, script, rtl)
+	local glyphs = {}
+	font:shape(text, 0, #text, rtl or false, script, nil, function(...) glyphs[#glyphs + 1] = { ... } end)
+	return text_of(glyphs)
+end
 
 -- One glyph from x 100 to 400 by default, to 600 at the heaviest weight, in
 -- CFF2: a subroutine of the font dictionary draws the rest of the box.
@@ -233,7 +237,7 @@ function T.the_file_may_change_while_it_is_open()
 			font:outline(glyph)
 			font:glyph_extents(glyph)
 		end
-		font:shape("Hello", 0, 5, false, "Latn", nil)
+		shape(font, "Hello", "Latn")
 	end
 end
 
@@ -272,7 +276,7 @@ function T.damaged_fonts_dont_raise()
 					font:glyph_extents(glyph)
 					if font:color_kind(glyph) then font:paint(glyph, 0) end
 				end
-				font:shape("OI", 0, 2, false, "Latn", nil)
+				shape(font, "OI", "Latn")
 			end
 		end
 	end

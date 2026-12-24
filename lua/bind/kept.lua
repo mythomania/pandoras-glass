@@ -23,8 +23,15 @@ local wrappers = require("bind.wrappers")
 --: Entry = { name = String, version = String, headers = List(String), directories = List(String),
 --:     defines = Map(String, String), claims = List(String), root = String, kept = String,
 --:     builds = Map(String, Map(String, String)) }
---   As in library.lua, which isn't loaded if nothing has to be derived
+--   A library, for library.lua too. version: as claims name it, such as "harfbuzz 15.2.0". directories: each ends in "/",
+--     and "ARCH" in it stands for the architecture. defines: what the build of the library defines. claims: paths of files.
+--     root: ends in "/"; the files that are named here are below it. kept: the path of what was derived before, with
+--     "ARCH", or "". builds: for a library that can't say its version: by architecture and build id, or for a file by
+--     its digest
 --: local Description = wrappers.Description
+-- For problems: the file that asks for the names, and where each is in it.
+--: Span = { from = Number, to = Number }
+--: Asking = { file = String, places = Map(String, Span) }
 --: Selected = { description = Description, constants = Map(String, Number), strings = Map(String, String) }
 
 local kept = {}

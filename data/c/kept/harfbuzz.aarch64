@@ -49,23 +49,25 @@ input da561a739089be34 data/c/libc/features.h
 input 6721d52e69e4ed31 data/c/libc/inttypes.h
 input f0dab6ae717396b4 data/c/libc/stddef.h
 input d620fd436ccfcd1b data/c/libc/stdint.h
-input d084e6455ae4bf6a lua/bind/cells.lua
-input 4062ffba6c43437a lua/bind/checks.lua
-input b44271bf19212250 lua/bind/claims.lua
-input 09106c8484ead3a2 lua/bind/comments.lua
-input 8f44fa77a4e39f76 lua/bind/core.lua
-input 1d22f2e32eba051f lua/bind/declarations.lua
-input a0417a0739a140aa lua/bind/derive.lua
-input 50ed823757936e3c lua/bind/expressions.lua
+input 0a0b5f110b94f415 lua/bind/cells.lua
+input c05856d991b14ac1 lua/bind/checks.lua
+input 0a8315081fd8866a lua/bind/claims.lua
+input 93f7547e5b80aa47 lua/bind/comments.lua
+input d66c507765594862 lua/bind/core.lua
+input d4be8cd21efa70e0 lua/bind/declarations.lua
+input 8f089d5573529e26 lua/bind/derive.lua
+input a3ccc8998c9f2663 lua/bind/deriving.lua
+input 4fa835b541282d4c lua/bind/expressions.lua
 input 7eb1ec4c54e9ce02 lua/bind/integers.lua
-input bc8653bc4a3fcd8d lua/bind/kept.lua
-input d67fcb89b89adce5 lua/bind/library.lua
-input 8257b7781a8b5a4e lua/bind/plan.lua
-input fab4eef61bfd7b37 lua/bind/preprocess.lua
+input 67849f06d6a4eac9 lua/bind/kept.lua
+input d68ef22b02cb2197 lua/bind/library.lua
+input e977a7d718ac4009 lua/bind/plan.lua
+input bb770ef781b66f55 lua/bind/preprocess.lua
+input 5c3cf6c472e2fc2c lua/bind/raw.lua
 input 22266a8a33757514 lua/bind/records.lua
 input 09b0ffd515bc94ba lua/bind/tokens.lua
 input 54d2bd26d88e9982 lua/bind/wrappers.lua
-input 67b218cd3aa61471 tools/claims/keep.lua
+input 3bb6dd5235e1e33f tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	

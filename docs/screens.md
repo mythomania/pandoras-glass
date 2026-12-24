@@ -21,7 +21,8 @@ Chromium, NVK and NVIDIA's developer, I read excerpts that a search gave, not th
   LuaJIT runs it. In a trial both gave the same picture, to within 1 of 255 per channel. [T]
 - **What's under a point:** geometry, not ids from the GPU. An effect that moves things has to say where each point comes
   from, and that same function answers for the pointer.
-- **First usable step:** today's window, drawn by the GPU process, with today's drawing on the CPU as the fallback.
+- **First usable step:** today's window, drawn by the GPU process, with today's drawing on the CPU as the fallback. It is
+  paused, see section 7.
 
 ## 1. The design
 
@@ -461,6 +462,9 @@ the table of section 3 can be measured by a test, in a compositor without a scre
 
 ### How it's built
 
+**This is paused.** Nothing needs the GPU process at the moment. What's found out stays here. It continues with a question for
+the user: **may rules of Vulkan that can't be checked stay on trust, if each is listed by its id?** See the end of this section.
+
 Found out while building, on 2026-12-25, with a throwaway program that calls Vulkan without any checks:
 
 **A LuaJIT for glibc drives the machine's drivers.** It drew on both GPUs and on lavapipe. [T] It's linked against glibc
@@ -486,7 +490,7 @@ tiles in Lua took 0.07 to 0.34 ms more. **Compared with `raster.lua`, at most 4 
 differed, by 1, on both GPUs, and none on lavapipe**, over four scenes. Text, strokes, pictures and effects weren't tried
 this way.
 
-**What `lua/bind` has to learn.** Vulkan checks nothing itself: "valid usage" is the caller's duty, and the driver may
+**What `lua/bind` has to learn.** None of this is built. Vulkan checks nothing itself: "valid usage" is the caller's duty, and the driver may
 crash or worse otherwise. Its registry has 1,603 such rules about those functions and structs, 471 of them only about types,
 lengths and handles. `c.md` has words for most of the 471. For the others, one more kind of claim, with the rule's own id as its source:
 
@@ -502,7 +506,8 @@ lengths and handles. `c.md` has words for most of the 471. For the others, one m
   nobody can know before.
 
 Most rules can't be broken because the claims allow less than Vulkan does: only storage buffers, one queue, one kind of image.
-**The rules that neither a claim checks nor such a limit rules out have to be listed by id**, as they stay on trust.
+**The rules that neither a claim checks nor such a limit rules out have to be listed by id**, as they stay on trust. How many
+of the 1,603 are left isn't known yet; whether any may be is the question at which this is paused.
 
 Next would be Firefox inside, and after that the display as a process of its own. X11, Windows and macOS can come at any time, as
 nothing depends on them.

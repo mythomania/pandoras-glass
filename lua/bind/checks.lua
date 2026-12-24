@@ -77,4 +77,7 @@ function checks.text(label, value)
 	end
 end
 
+-- What belongs to C, as Lua sees it: nothing can be done with it.
+--: Address = {}
+
 return checks

@@ -155,11 +155,10 @@ local function draw_line(s, glyphs, line, px, x, y, scale, color)
 			if at + box.x0 * unit - 2 < s.x1 and at + box.x1 * unit + 2 > s.x0 then
 				local m, whole = glyphs.get(run.face, g.gid, px, at, color)
 				local left, top = whole + m.left, by + (shift and round(shift.y * scale) or 0) - m.top
-				local pixels, alpha = m.px, m.alpha
-				if pixels then
-					raster.image(s, { px = pixels, w = m.w, h = m.h }, left, top)
-				elseif alpha then
-					raster.mask(s, { alpha = alpha, w = m.w, h = m.h }, left, top, color)
+				if m.px then
+					raster.image(s, m.px, m.w, m.h, left, top)
+				elseif m.alpha then
+					raster.mask(s, m.alpha, m.w, m.h, left, top, color)
 				end
 			end
 			pen = pen + g.adv
@@ -167,18 +166,34 @@ local function draw_line(s, glyphs, line, px, x, y, scale, color)
 	end
 end
 
--- Calls draw(color), then draw(over.color) clipped to each of over's
--- rectangles, offset by (ox, oy), within the clip already set.
-local function draw_over(s, color, over, ox, oy, scale, draw)
+-- Draws one line of a layout at (x, y), or all of them.
+local function draw_lines(s, glyphs, op, x, y, scale, color)
 	--: is(s, raster.Surface)
-	--: is(over, Optional(Over))
-	draw(color)
+	--: is(glyphs, Glyphs)
+	--: is(op, OneOf(Text, TextLine))
+	if op.kind == "line" then
+		draw_line(s, glyphs, op.line, op.size * scale, x, y, scale, color)
+		return
+	end
+	local layout = op.layout
+	for _, line in ipairs(layout.lines) do
+		draw_line(s, glyphs, line, layout.size * scale, x + line.x, y + line.top, scale, color)
+	end
+end
+
+-- The same, and then again in over.color clipped to each of over's rectangles, within the clip already set.
+local function draw_text(s, glyphs, op, ox, oy, scale)
+	--: is(s, raster.Surface)
+	--: is(glyphs, Glyphs)
+	--: is(op, OneOf(Text, TextLine))
+	local over = op.over
+	draw_lines(s, glyphs, op, ox, oy, scale, op.color)
 	if not over then return end
 	local a, b, c, d = s.x0, s.y0, s.x1, s.y1
 	for _, r in ipairs(over.rects) do
 		local x0, y0, x1, y1 = device_rect(ox + r.x, oy + r.y, r.w, r.h, scale)
 		raster.clip(s, max(a, x0), max(b, y0), min(c, x1), min(d, y1))
-		if s.x0 < s.x1 and s.y0 < s.y1 then draw(over.color) end
+		if s.x0 < s.x1 and s.y0 < s.y1 then draw_lines(s, glyphs, op, ox, oy, scale, over.color) end
 	end
 	raster.clip(s, a, b, c, d)
 end
@@ -197,20 +212,10 @@ local function draw_op(s, op, ox, oy, scale, glyphs)
 		local device = {}
 		for i, v in ipairs(op.points) do device[i] = ((i % 2 == 1 and ox or oy) + v) * scale end
 		raster.stroke(s, device, op.t * scale, op.color)
-	elseif op.kind == "text" then
-		local layout, x, y = op.layout, ox + op.x, oy + op.y
-		draw_over(s, op.color, op.over, x, y, scale, function(color)
-			for _, line in ipairs(layout.lines) do
-				draw_line(s, glyphs, line, layout.size * scale, x + line.x, y + line.top, scale, color)
-			end
-		end)
-	elseif op.kind == "line" then
-		local line, px, x, y = op.line, op.size * scale, ox + op.x, oy + op.y
-		draw_over(s, op.color, op.over, x, y, scale, function(color)
-			draw_line(s, glyphs, line, px, x, y, scale, color)
-		end)
+	elseif op.kind == "text" or op.kind == "line" then
+		draw_text(s, glyphs, op, ox + op.x, oy + op.y, scale)
 	else
-		raster.image(s, op.image, round((ox + op.x) * scale), round((oy + op.y) * scale))
+		raster.image(s, op.image.px, op.image.w, op.image.h, round((ox + op.x) * scale), round((oy + op.y) * scale))
 	end
 end
 

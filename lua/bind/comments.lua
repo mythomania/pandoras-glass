@@ -65,6 +65,7 @@ function comments.read(comment, params, lists)
 	end
 	for _, name in ipairs(params) do
 		local own = places[name] or {}
+		--: is(own, Map(String, String))
 		local array = own["array"]
 		local length = array and array:match("length=([%w_]+)")
 		local size = array and array:match("fixed%-size=(%d+)")

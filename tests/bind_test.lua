@@ -12,7 +12,7 @@ local function load(entry, names, path)
 		list[#list + 1] = name
 	end
 	-- Tests load at any time.
-	bind.core.is_in_use = false
+	bind.core.state.is_in_use = false
 	local functions, new, constants = bind.load(entry, list, path)
 	if not functions then
 		error(new[1].message .. " " .. (new[1].places[1] and new[1].places[1].message or ""), 2)
@@ -393,14 +393,15 @@ T["harfbuzz shapes"] = function()
 	eq(infos:size(), 22, "24 characters, of which ffl is one glyph")
 	eq(infos:get_codepoint(0), (h.hb_font_get_nominal_glyph(font, 0x48)))
 	local face = support.hb.face(support.memory.view(support.read(support.BUNDLED)), 0)
-	local glyphs = support.hb.font(face, 1000):shape(text, 0, #text, false, nil, nil)
-	eq(#glyphs, infos:size())
-	for index, glyph in ipairs(glyphs) do
-		eq(glyph.gid, infos:get_codepoint(index - 1))
-		eq(glyph.cluster, infos:get_cluster(index - 1))
-		eq(glyph.adv, positions:get_x_advance(index - 1))
-		eq(glyph.unsafe, h.hb_glyph_info_get_glyph_flags(infos:part(index - 1, 1)) % 2 == 1)
-	end
+	local index = 0
+	support.hb.font(face, 1000):shape(text, 0, #text, false, nil, nil, function(gid, cluster, adv, _, _, unsafe)
+		eq(gid, infos:get_codepoint(index))
+		eq(cluster, infos:get_cluster(index))
+		eq(adv, positions:get_x_advance(index))
+		eq(unsafe, h.hb_glyph_info_get_glyph_flags(infos:part(index, 1)) % 2 == 1)
+		index = index + 1
+	end)
+	eq(index, infos:size())
 	-- They are copies, so changing the buffer doesn't matter.
 	local first = infos:get_codepoint(0)
 	h.hb_buffer_destroy(buffer)
@@ -547,7 +548,7 @@ T["callbacks: all that is connected to one leads back to it"] = function()
 			h.hb_face_builder_add_table(keeper, tag("tes" .. count), image)
 			return true
 		end)
-		eq(font.cell.leads_back, false)
+		eq(font.cell.leads_back or false, false)
 		eq(paint(font, functions, 0), true)
 		eq(keeper.cell.leads_back, true)
 		-- The image, which the keeper has now, needs the font as well as the callback.
@@ -728,12 +729,12 @@ T["the version is that of the library that is there"] = function()
 		other[key] = value
 	end
 	other.version = "harfbuzz 15.3.0"
-	bind.core.is_in_use = false
+	bind.core.state.is_in_use = false
 	eq(bind.load(other, { "hb_font_set_scale" }, support.HARFBUZZ) ~= nil, true)
 end
 
 T["what doesn't return can't be called"] = function()
-	bind.core.is_in_use = false
+	bind.core.state.is_in_use = false
 	local functions, problems = bind.load(libraries.libc, { "abort" })
 	eq(functions, nil)
 	eq(problems[1].message, "`abort` can't be used: the header says that it doesn't return once")
@@ -845,7 +846,7 @@ end
 
 T["nothing is read any more once C was called"] = function()
 	load(libraries.libc, "getpid").getpid()
-	bind.core.is_in_use = true
+	bind.core.state.is_in_use = true
 	eq(bind.load(libraries.libc, { "getpid", "fcntl.F_GETFL", "O_CREAT" }) ~= nil, true)
 	local TOO_LATE = "libraries have to be loaded before the first call of C, which may change files that are trusted"
 	local functions, problems = bind.load(libraries.libc, { "mprotect" })
@@ -859,7 +860,7 @@ end
 -- Facts and files that are missing ---------------------------------------------------------------------------------------
 
 T["a missing fact is an error with places"] = function()
-	bind.core.is_in_use = false
+	bind.core.state.is_in_use = false
 	local functions, problems = bind.load(libraries.libc, { "getpid", "mprotect", "nothing", "vfork", "S_ISDIR" }, nil,
 		{ file = "a.lua", places = { mprotect = { from = 7, to = 14 } } })
 	eq(functions, nil)
@@ -875,7 +876,7 @@ end
 
 T["another file than the library is refused"] = function()
 	local function try(path)
-		bind.core.is_in_use = false
+		bind.core.state.is_in_use = false
 		local functions, problems = bind.load(libraries.harfbuzz, { "hb_set_create" }, path)
 		eq(functions, nil)
 		return problems[1].message
@@ -916,7 +917,7 @@ function T.a_handle_that_is_collected_but_not_noted_yet()
 	local handles, noted, ended = {}, {}, 0
 	local cells = support.library("bind.cells")({
 		number_of = function(pointer) return pointer end,
-		guard = function(cell) return { cell = cell } end,
+		guard = function(note) return { note = note } end,
 		unguard = function(guard) noted[guard] = true end,
 		handles = handles,
 	})
@@ -926,7 +927,7 @@ function T.a_handle_that_is_collected_but_not_noted_yet()
 	-- The first half of a collection, and then the second.
 	local function forget(handle) handles[handle.cell] = nil end
 	local function note(handle)
-		if not noted[handle.guard] then cells.note_gone(handle.guard.cell) end
+		if not noted[handle.guard] then handle.guard.note() end
 	end
 
 	-- Closing the new one ends it at once, and only once.

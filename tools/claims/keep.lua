@@ -29,8 +29,8 @@ local function make(root, modules, core, entry, architecture, path, read)
 		return read(name)
 	end, architecture)
 	assert(library, trouble and trouble.file .. ": " .. trouble.message)
-	for _, name in ipairs({ "cells", "checks", "claims", "comments", "core", "declarations", "derive", "expressions", "integers", "kept",
-		"library", "plan", "preprocess", "records", "tokens", "wrappers" }) do
+	for _, name in ipairs({ "cells", "checks", "claims", "comments", "core", "declarations", "derive", "deriving", "expressions", "integers", "kept",
+		"library", "plan", "preprocess", "raw", "records", "tokens", "wrappers" }) do
 		inputs[root .. "lua/bind/" .. name .. ".lua"] = true
 	end
 	inputs[root .. "tools/claims/keep.lua"] = true
@@ -47,8 +47,8 @@ local function make(root, modules, core, entry, architecture, path, read)
 		-- What is kept isn't asked for its version any more, so that has to be right here. The library can be for another
 		-- architecture, so it isn't run: what it would say has to be in it.
 		local known = (entry.builds[architecture] or {})[file]
-		local name, before = library:teller()
-		local says = name and before .. (entry.version:match(" (.*)$") or "") .. "\0"
+		local teller = library:teller()
+		local says = teller and teller.before .. (entry.version:match(" (.*)$") or "") .. "\0"
 		if known ~= entry.version and not (says and opened.bytes():find(says, 1, true)) then
 			error(path .. " doesn't say that it is " .. entry.version, 0)
 		end

@@ -45,7 +45,7 @@ local EPS = 1e-6
 -- x0 > x1 when there is nothing in it.
 --: local Box = fonts.Box
 --: local Face = fonts.Face
---: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(Face) }) }
+--: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.Stretch) }) }
 --: Style = { fonts = Fonts, size = Number, direction = Optional(String), language = Optional(String) }
 
 -- A glyph in logical pixels, y down. cp: the code point its cluster starts
@@ -165,26 +165,25 @@ function Para:shape(a, b, face, rtl, scr)
 	--: is(scr, Optional(String))
 	local style = self.style
 	local from = self:offset(a)
-	local shaped = face.font:shape(self.text, from, self:offset(b + 1) - from, rtl, scr, style.language)
 	local s = style.size / face.units
 	local glyphs, unsafe, width = {}, {}, 0
 	--: is(glyphs, List(Glyph))
 	--: is(unsafe, List(Number))
 	-- Clusters run up through a..b left to right and down right to left.
 	local q = rtl and b or a
-	for k, one in ipairs(shaped) do
-		local c = one.cluster
-		if rtl then
-			while q > a and self:offset(q) > c do q = q - 1 end
-		else
-			while q < b and self:offset(q + 1) <= c do q = q + 1 end
-		end
-		local adv, dx, dy = one.adv * s, one.dx, one.dy
-		glyphs[k] = { gid = one.gid, cp = q - a, adv = adv,
-			shift = (dx ~= 0 or dy ~= 0) and { x = dx * s, y = -dy * s } or nil }
-		if one.unsafe then unsafe[#unsafe + 1] = q - a end
-		width = width + adv
-	end
+	face.font:shape(self.text, from, self:offset(b + 1) - from, rtl, scr, style.language,
+		function(gid, cluster, advance, dx, dy, is_unsafe)
+			if rtl then
+				while q > a and self:offset(q) > cluster do q = q - 1 end
+			else
+				while q < b and self:offset(q + 1) <= cluster do q = q + 1 end
+			end
+			local adv = advance * s
+			glyphs[#glyphs + 1] = { gid = gid, cp = q - a, adv = adv,
+				shift = (dx ~= 0 or dy ~= 0) and { x = dx * s, y = -dy * s } or nil }
+			if is_unsafe then unsafe[#unsafe + 1] = q - a end
+			width = width + adv
+		end)
 	return { glyphs = glyphs, unsafe = unsafe, width = width }
 end
 --: is_function(Para.shape, { Para, Number, Number, Face, Boolean, Optional(String) }, { Shaped })
@@ -263,20 +262,6 @@ function Para:add_item(first, last, face, level, scr)
 	for _, cp in ipairs(shaped.unsafe) do self.unsafe[first + cp] = true end
 end
 
--- The stretches of equal values in a list: { first, last, value }.
-local function stretches(values)
-	local out, current = {}, nil
-	for k, value in ipairs(values) do
-		if current and current.value == value then
-			current.last = k
-		else
-			current = { first = k, last = k, value = value }
-			out[#out + 1] = current
-		end
-	end
-	return out
-end
-
 -- A paragraph of text, analyzed and shaped. from: the paragraph that it was
 -- edited from, whose shaping and lines it takes over where the text and its
 -- context didn't change.
@@ -311,18 +296,18 @@ local function new_para(text, style, from)
 	--: Scripted = { first = Number, last = Number, level = Number, script = Optional(String) }
 	--: is(scripts, List(Scripted))
 	--: is(resolved, Map(Number, String))
-	for _, run in ipairs(stretches(levels.levels)) do
+	for _, run in ipairs(bidi.stretches(levels, #cps)) do
 		for _, r in ipairs(script.runs(cps, run.first, run.last)) do
-			scripts[#scripts + 1] = { first = r.first, last = r.last, level = run.value, script = r.script }
+			scripts[#scripts + 1] = { first = r.first, last = r.last, level = run.level, script = r.script }
 			for k = r.first, r.last do resolved[k] = r.script end
 		end
 	end
-	local faces = stretches(style.fonts:itemize(cps, resolved, gb, style.language))
+	local faces = style.fonts:itemize(cps, resolved, gb, style.language)
 	local i = 1
 	for _, r in ipairs(scripts) do
 		local run = faces[i]
 		while run and run.first <= r.last do
-			self:add_item(max(r.first, run.first), min(r.last, run.last), run.value, r.level, r.script)
+			self:add_item(max(r.first, run.first), min(r.last, run.last), run.face, r.level, r.script)
 			if run.last > r.last then break end
 			i = i + 1
 			run = faces[i]
@@ -563,11 +548,25 @@ function Para:reused_line(s, e, width)
 	return line
 end
 
--- Lines for width (cached until the width changes).
+-- Whether the text breaks into these lines at a width, too. Most texts are short, and were laid out without a width before
+-- they got one.
+function Para:breaks_alike(lines, width)
+	--: is(lines, List(Line))
+	--: is(width, Number)
+	for _, line in ipairs(lines) do
+		if self:line_end(line.first, width) ~= line.last then return false end
+	end
+	return true
+end
+
+-- Lines for width (kept until the text breaks elsewhere).
 function Para:layout(width)
 	--: is(width, Number)
 	local known = self.lines
-	if known and self.laid_width == width then return known end
+	if known and (self.laid_width == width or self:breaks_alike(known, width)) then
+		self.laid_width = width
+		return known
+	end
 	local lines, line_at, top, s = {}, {}, 0, 1
 	--: is(lines, List(Line))
 	--: is(line_at, Map(Number, Line))

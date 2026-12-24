@@ -191,8 +191,10 @@ end
 function Deriver:miss(name, question, answers, subject, from, to, list)
 	--: is(name, String); is(question, String); is(answers, String); is(subject, String); is(from, Number)
 	--: is(to, Number); is(list, List(Claim))
-	self.missing[#self.missing + 1] = { name = name, question = question, answers = answers, subject = subject, from = from,
-		to = to, claims = list, is_old = false }
+	local missing = { name = name, question = question, answers = answers, subject = subject, from = from, to = to,
+		claims = list, is_old = false }
+	--: is(missing, Missing)
+	self.missing[#self.missing + 1] = missing
 end
 
 -- What a subject is called in the header or in the claims.
@@ -700,7 +702,9 @@ function Deriver:kind(name, is_number_, subject)
 	--: is(name, String); is(is_number_, Boolean); is(subject, String)
 	local known = self.library.kinds[name]
 	if not known then
-		self.library.kinds[name] = { name = name, is_number = is_number_ }
+		local kind = { name = name, is_number = is_number_ }
+		--: is(kind, Kind)
+		self.library.kinds[name] = kind
 		self.texts[name] = name .. " = { is_open = Method({}, { Boolean }) }"
 	elseif known.is_number ~= is_number_ then
 		self:unsupported("`" .. name .. "` is a number in one place and an address in another", subject)
@@ -1947,7 +1951,9 @@ function Deriver:call(name)
 				if claim.name == "has_type" and about and split(about.text, claim.params) == index then
 					type, why = self.header:type(text)
 					if text == "int" then
-						type = { kind = "integer", size = 4, unsigned = false, variadic = false, const = false }
+						local int = { kind = "integer", size = 4, unsigned = false, variadic = false, const = false }
+						--: is(int, Type)
+						type = int
 					end
 				end
 			end
@@ -2301,6 +2307,8 @@ return function(input)
 			self:call(name)
 		end
 	end
-	return { library = library, missing = self.missing, constants = self.constants, strings = self.strings,
+	local derived = { library = library, missing = self.missing, constants = self.constants, strings = self.strings,
 		texts = self.texts, signatures = self.signatures, strange = self.strange }
+	--: is(derived, Derived)
+	return derived
 end

@@ -46,9 +46,9 @@ local WHOLE_LETTERS = { Zyyy = true, Zinh = true, Latn = true, Grek = true, Cyrl
 -- An ink box relative to the glyph's origin: y_bearing is the top edge, and
 -- height is negative for a glyph that extends downward.
 --: Extents = { x_bearing = Number, y_bearing = Number, width = Number, height = Number }
--- cluster: byte offset in the text of the first character it comes from.
--- unsafe: whether breaking the text before that needs both sides shaped again.
---: Glyph = { gid = Number, cluster = Number, adv = Number, dx = Number, dy = Number, unsafe = Boolean }
+-- What takes a shaped glyph: its number; cluster: the byte offset in the text of the first character it comes from; adv,
+-- dx, dy; unsafe: whether breaking the text before that character needs both sides shaped again.
+--: Take = Function({ Number, Number, Number, Number, Number, Boolean }, {})
 
 -- An outline is a list of closed contours; a contour is a list of points
 -- { x, y, kind } in scale units (y up): kind 1 is a point on the curve,
@@ -412,12 +412,13 @@ return function(hb, memory)
 	-- Shapes bytes [offset, offset + length) of the UTF-8 text (offset from
 	-- 0); the rest of text is context for joining and reordering. rtl: the
 	-- direction; script: ISO 15924 tag, or nil to guess it from the text;
-	-- language: BCP 47 tag, or nil. Returns the glyphs in visual order (left to
-	-- right in either direction), in scale units, y up.
-	function Font:shape(text, offset, length, rtl, script, language)
+	-- language: BCP 47 tag, or nil. Calls take for each glyph in visual order (left
+	-- to right in either direction), in scale units, y up.
+	function Font:shape(text, offset, length, rtl, script, language, take)
 		--: is(text, String)
 		--: is(script, Optional(String))
 		--: is(language, Optional(String))
+		--: is(take, Take)
 		local font = self.hb
 		if self.face.split and not needs_no_outline(self, text:sub(offset + 1, offset + length), script) then font = whole(self) end
 		hb.hb_buffer_clear_contents(buffer)
@@ -440,15 +441,11 @@ return function(hb, memory)
 		hb.hb_shape(font, buffer, nil)
 		if not hb.hb_buffer_allocation_successful(buffer) then error("harfbuzz: out of memory") end
 		local infos, positions = hb.hb_buffer_get_glyph_infos(buffer), hb.hb_buffer_get_glyph_positions(buffer)
-		local out = {}
-		--: is(out, List(Glyph))
-		if not infos or not positions then return out end
+		if not infos or not positions then return end
 		for i = 0, infos:size() - 1 do
-			out[i + 1] = { gid = infos:get_codepoint(i), cluster = infos:get_cluster(i), adv = positions:get_x_advance(i),
-				dx = positions:get_x_offset(i), dy = positions:get_y_offset(i),
-				unsafe = band(infos:get_mask(i), hb.HB_GLYPH_FLAG_UNSAFE_TO_BREAK) ~= 0 }
+			take(infos:get_codepoint(i), infos:get_cluster(i), positions:get_x_advance(i), positions:get_x_offset(i),
+				positions:get_y_offset(i), band(infos:get_mask(i), hb.HB_GLYPH_FLAG_UNSAFE_TO_BREAK) ~= 0)
 		end
-		return out
 	end
 
 	-- Outlines --------------------------------------------------------------------

@@ -33,7 +33,11 @@ local function itemize(list, text, lang)
 	for _, r in ipairs(script.runs(cps, 1, n)) do
 		for k = r.first, r.last do scripts[k] = r.script end
 	end
-	return list:itemize(cps, scripts, segment.grapheme_breaks(cps), lang)
+	local faces = {}
+	for _, one in ipairs(list:itemize(cps, scripts, segment.grapheme_breaks(cps), lang)) do
+		for k = one.first, one.last do faces[k] = one.face end
+	end
+	return faces
 end
 
 -- A font list of the face at file, and that face, for a user with that locale

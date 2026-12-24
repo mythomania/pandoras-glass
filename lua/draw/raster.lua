@@ -18,7 +18,6 @@ local huge = math.huge
 
 --: local Pixels = memory.UInt32s
 --: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles }
---: Mask = { w = Number, h = Number, alpha = memory.Bytes }
 --: Image = { px = Pixels, w = Number, h = Number }
 
 local M = {}
@@ -257,19 +256,18 @@ function M.stroke(s, points, t, color)
 	end
 end
 
--- A coverage mask { w, h, alpha (a byte per pixel) } with its top-left at
+-- A coverage mask of w by h pixels (cov: a byte for each) with its top-left at
 -- whole pixel (x, y).
-function M.mask(s, m, x, y, color)
+function M.mask(s, cov, w, h, x, y, color)
 	--: is(s, Surface)
-	--: is(m, Mask)
-	local mw = m.w
+	--: is(cov, memory.Bytes)
 	local ax0, ay0 = max(s.x0, x), max(s.y0, y)
-	local ax1, ay1 = min(s.x1, x + mw), min(s.y1, y + m.h)
+	local ax1, ay1 = min(s.x1, x + w), min(s.y1, y + h)
 	if ax0 >= ax1 or ay0 >= ay1 then return end
-	local px, stride, cov = s.px, s.stride, m.alpha
+	local px, stride = s.px, s.stride
 	local ca = alpha(color)
 	for yy = ay0, ay1 - 1 do
-		local src = (yy - y) * mw - x
+		local src = (yy - y) * w - x
 		local dst = yy * stride
 		for xx = ax0, ax1 - 1 do
 			local a = cov:get(src + xx)
@@ -282,17 +280,17 @@ function M.mask(s, m, x, y, color)
 	end
 end
 
--- An image { px (premultiplied 0xAARRGGBB), w, h } with its top-left at whole pixel (x, y), composited over the surface.
-function M.image(s, img, x, y)
+-- An image of w by h pixels (src: premultiplied 0xAARRGGBB) with its top-left at whole pixel (x, y), composited over the
+-- surface.
+function M.image(s, src, w, h, x, y)
 	--: is(s, Surface)
-	--: is(img, Image)
-	local iw = img.w
+	--: is(src, Pixels)
 	local ax0, ay0 = max(s.x0, x), max(s.y0, y)
-	local ax1, ay1 = min(s.x1, x + iw), min(s.y1, y + img.h)
+	local ax1, ay1 = min(s.x1, x + w), min(s.y1, y + h)
 	if ax0 >= ax1 or ay0 >= ay1 then return end
-	local px, stride, src = s.px, s.stride, img.px
+	local px, stride = s.px, s.stride
 	for yy = ay0, ay1 - 1 do
-		local so = (yy - y) * iw - x
+		local so = (yy - y) * w - x
 		local dst = yy * stride
 		for xx = ax0, ax1 - 1 do
 			local c = src:get(so + xx)

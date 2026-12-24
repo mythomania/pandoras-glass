@@ -51,6 +51,7 @@ local function copy(token)
 	return { kind = token.kind, text = token.text, file = token.file, at = token.at, starts_line = token.starts_line,
 		after_space = token.after_space, is_final = token.is_final }
 end
+--: is_function(copy, { Token }, { Token })
 
 -- Files --------------------------------------------------------------------------------------------------------------
 
@@ -73,7 +74,9 @@ function Preprocessor:enter(path, text, directory)
 	end
 	local index = #self.files + 1
 	local reader = tokens.reader(text, index)
-	self.files[index] = { path = path, text = text, directory = directory, reader = reader, once = false }
+	local file = { path = path, text = text, directory = directory, reader = reader, once = false }
+	--: is(file, File)
+	self.files[index] = file
 	self.open_files[#self.open_files + 1] = index
 	return true
 end
@@ -325,7 +328,9 @@ function Preprocessor:next()
 			given = found
 		end
 		if not macro then
-			return { kind = "number", text = "0", file = token.file, at = token.at, starts_line = false, after_space = true }
+			local no = { kind = "number", text = "0", file = token.file, at = token.at, starts_line = false, after_space = true }
+			--: is(no, Token)
+			return no
 		end
 		if params then
 			local count = #params
@@ -417,8 +422,10 @@ function Preprocessor:define(name, items)
 	for index = first, #items do
 		body[#body + 1] = items[index]
 	end
-	self.macros[name.text] = { name = name.text, params = params, variadic = variadic, body = body, file = name.file,
+	local macro = { name = name.text, params = params, variadic = variadic, body = body, file = name.file,
 		from = name.at, is_busy = false }
+	--: is(macro, Macro)
+	self.macros[name.text] = macro
 end
 
 -- The value of an #if, with `defined` and __has_include answered before anything is expanded.
@@ -669,9 +676,11 @@ return function(options)
 	if self.trouble then
 		return nil, self.trouble
 	end
-	return { tokens = result, macros = self.macros, files = self.files, packs = packs, expand = function(name)
+	local headers = { tokens = result, macros = self.macros, files = self.files, packs = packs, expand = function(name)
 		local list = self:expand_alone({ { kind = "name", text = name, file = 1, at = 1, starts_line = false, after_space = false } })
 		-- Only a part of it, if it stood for too much.
 		return self.trouble and {} or list
-	end }, nil
+	end }
+	--: is(headers, Headers)
+	return headers, nil
 end

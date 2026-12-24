@@ -1,12 +1,13 @@
 -- From what is known of a library to how its functions are called: reads the headers and the claims, and derives. Files
 -- are read by a function that is handed in, so this works on any machine with nothing but these files.
 --
--- library(entry, read, architecture) -> a Library_, or nil and a Trouble. read(path) -> the bytes of a file, or nil;
+-- library(entry, read, architecture) -> a Library, or nil and a Trouble. entry: see kept.lua. read(path) -> the bytes of a file, or nil;
 --   architecture: "x86_64" or "aarch64"
 -- library:derive(names, version) -> a Derived, see derive.lua. version?: which one is there, or "" if nothing says it.
 --   Without it, the one that the entry is for
 -- library:callable() -> the names of all functions, cases of functions, and structs that can be used
--- library:teller() -> the function that says the library's version, and what stands before the number there, or nil
+-- library:teller() -> { name, before }: the function that says the library's version, and what stands before the number
+--   there; or nil
 -- library:problems(derived, file, places) -> what is missing, in the form of check/source_file.lua. file: the one that
 --   asks for the names, places: where each name is in it
 local comments = require("bind.comments")
@@ -14,24 +15,19 @@ local claims = require("bind.claims")
 local declarations = require("bind.declarations")
 local derive = require("bind.derive")
 local expressions = require("bind.expressions")
+local kept = require("bind.kept")
 local preprocess = require("bind.preprocess")
 
 local resolve = expressions.resolve
 
---: Entry = { name = String, version = String, headers = List(String), directories = List(String),
---:     defines = Map(String, String), claims = List(String), root = String, kept = String,
---:     builds = Map(String, Map(String, String)) }
---   version: as claims name it, such as "harfbuzz 15.2.0". directories: each ends in "/", and "ARCH" in it stands for the
---     architecture. defines: what the build of the library defines. claims: paths of files. root: ends in "/"; the files
---     that are named here are below it. kept: the path of what was derived before, see kept.lua, with "ARCH", or "".
---     builds: for a library that can't say its version: by architecture and build id, or for a file by its digest
+--: local Entry = kept.Entry
 --: local Type = expressions.Type
 --: local Header = declarations.Header
 --: local Claim = claims.Claim
 --: local Derived = derive.Derived
 --: local Missing = derive.Missing
 --: Trouble = { file = String, at = Number, message = String }
---: Span = { from = Number, to = Number }
+--: local Span = kept.Span
 --: Where = { file = Optional(String), from = Number, to = Number, text = Optional(String) }
 --: Problem = { file = String, from = Number, to = Number, message = String, text = Optional(String), places = List(Where) }
 
@@ -128,10 +124,10 @@ function Library:teller()
 	for _, claim in ipairs(self.claims) do
 		local prefix = claim.arguments[2]
 		if claim.name == "tells_version" and prefix then
-			return claim.subject, prefix.text
+			return { name = claim.subject, before = prefix.text }
 		end
 	end
-	return nil, nil
+	return nil
 end
 
 -- What to call the files in which a fact was looked for.
@@ -178,8 +174,10 @@ function Library:problems(derived, file, places)
 				text = count == 1 and (answers ~= "" and "a claim that says it" .. answers or nil) or missing.question .. answers }
 		end
 		for index, claim in ipairs(missing.claims) do
-			problem.places[#problem.places + 1] = { file = claim.file, from = claim.from, to = claim.to,
+			local where = { file = claim.file, from = claim.from, to = claim.to,
 				text = index == 1 and missing.is_old and missing.question or nil }
+			--: is(where, Where)
+			problem.places[#problem.places + 1] = where
 		end
 	end
 	for name, problem in pairs(by_name) do

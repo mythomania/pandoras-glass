@@ -54,6 +54,7 @@ local function integer(hi, lo, bits, unsigned)
 	end
 	return { kind = "integer", hi = hi, lo = lo, bits = bits, unsigned = unsigned, number = 0, text = "" }
 end
+--: is_function(integer, { Number, Number, Number, Boolean }, { Value })
 
 local function boolean(yes)
 	--: is(yes, Boolean)
@@ -64,6 +65,7 @@ local function float(number)
 	--: is(number, Number)
 	return { kind = "float", hi = 0, lo = 0, bits = 64, unsigned = false, number = number, text = "" }
 end
+--: is_function(float, { Number }, { Value })
 
 function expressions.integer(number)
 	--: is(number, Number)
@@ -307,7 +309,9 @@ local function cast(cursor, value, type)
 	--: is(cursor, Cursor); is(value, Value); is(type, Type)
 	local wanted = expressions.resolve(type)
 	if wanted.kind == "pointer" and (value.kind == "integer" or value.kind == "pointer") then
-		return { kind = "pointer", hi = value.hi, lo = value.lo, bits = 64, unsigned = true, number = 0, text = "" }
+		local address = { kind = "pointer", hi = value.hi, lo = value.lo, bits = 64, unsigned = true, number = 0, text = "" }
+		--: is(address, Value)
+		return address
 	elseif wanted.kind == "pointer" and value.kind == "string" then
 		return value
 	elseif value.kind == "string" or value.kind == "pointer" and wanted.size ~= 8 then
@@ -376,7 +380,9 @@ local function read_operand(cursor, types, depth)
 			parts[#parts + 1] = read_text(cursor, more.text) or ""
 			cursor.at = cursor.at + 1
 		end
-		return { kind = "string", hi = 0, lo = 0, bits = 64, unsigned = false, number = 0, text = table.concat(parts) }
+		local whole = { kind = "string", hi = 0, lo = 0, bits = 64, unsigned = false, number = 0, text = table.concat(parts) }
+		--: is(whole, Value)
+		return whole
 	elseif text == "(" then
 		local type = types.read(cursor)
 		if type then

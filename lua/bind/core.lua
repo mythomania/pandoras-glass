@@ -1,10 +1,11 @@
--- The only file that uses the FFI for checked code: memory, callbacks, and the loading of libraries. It is on trust: a
--- mistake here can corrupt memory, and no type checker sees it. docs/c.md, "What the rules assume", says what it has to
--- keep true, and tests/bind attacks it. What needs no FFI is in checked files: which things live how long (cells.lua),
--- plain values (checks.lua), and the text of the wrappers, which call C with the functions below (wrappers.lua).
+-- Calls C for checked code: memory, callbacks, and the loading of libraries. This file decides what may be done, and raw.lua
+-- does it: all that touches one of C's values is there, and there's no FFI here. A wrong rule here can corrupt memory all the
+-- same, and no type checker sees that. docs/c.md, "What the rules assume", says what it has to keep true, and tests/bind
+-- attacks it. Which things live how long is in cells.lua, plain values are in checks.lua, and the text of the wrappers, which
+-- call C with the functions below, is made in wrappers.lua.
 --
--- core(outside) -> { load, view, count, open, digest, libc_build, is_in_use }. outside:
---   ffi; uncompiled(f): makes LuaJIT run f in its interpreter; compile(source, name) -> a function; require(name)
+-- core(outside) -> { load, view, count, open, digest, libc_build, memory, state, result_of, channel_test, all }. outside:
+--   ffi; uncompiled(f): makes LuaJIT run f in its interpreter; compile(source, name) -> a function; require(name): for raw.lua
 -- load(library, file, name, is_channel) -> { calls = { [name] = function }, new = { [layout] = function(n) } }.
 --   library: what wrappers.lua makes of a plan; file: from `open`, or nil for what the process has already; name: for
 --   messages; is_channel(number) -> whether that descriptor is a pipe or a socket
@@ -14,70 +15,162 @@
 --   finds mistakes; somebody who wants to can make two files with the same
 -- libc_build() -> the build id of the C library that this process runs with, or ""
 -- view(s) -> the bytes of a String, to read
+-- memory: what bind/memory.lua says
 -- count() -> how many C objects there are that somebody has or keeps, for tests
--- is_in_use: whether any C function was called by a wrapper
---
--- What everything here relies on:
---   * Lua code can't see a cell or an address: they are in fields that no type mentions.
---   * An address is read from its object inside of the call that passes it to C. LuaJIT can free an object as soon as
---     nothing mentions it any more, even if its address is in a local.
-local NONE = {}
+-- state.is_in_use: whether any C function was called by a wrapper
+-- result_of, channel_test, all: see raw.lua
+local make_cells = require("bind.cells")
+local checks = require("bind.checks")
+local make_records = require("bind.records")
+local memories = require("bind.memory")
+local wrappers = require("bind.wrappers")
+
+local floor = math.floor
+
+--: local Address = checks.Address
+--: local Cell = make_cells.Cell
+--: local Kind = make_cells.Kind
+--: local Ending = make_cells.Ending
+--: local Guard = make_cells.Guard
+--: local Handle = make_cells.Handle
+--: local ShownCell = make_cells.Shown
+--: local Words = make_records.Words
+--: local Constant = make_records.Constant
+--: local Description = wrappers.Description
+-- A field that holds an address or a handle, as wrappers.lua describes it. write(p, index, value, size): p is the first
+-- struct, size the length that C is told in another field
+--: Link = { name = String, how = String, nullable = Boolean, memory = String, kind = String, scale = Number, most = Number,
+--:     reads = Boolean, write = Function({ Address, Number, Optional(Address), Number }, {}),
+--:     length = Optional(Function({ Address, Number }, { Number })) }
+-- What Lua put into such fields of one struct, by their names.
+--: Links = { memories = Map(String, Memory), handles = Map(String, Handle) }
+-- One struct with handles after it, see records.lua. Its size is the number of handles that there is room for.
+--: Tail = { head = Number, size_at = Number, constants = List(Constant), kind = String, ending = String }
+--: extends(Tail, make_records.Shape)
+-- room(memory): in bytes. prepare(memory, is_sent, label): writes the handles, and returns how many bytes C is told.
+-- take(memory, length): reads those that C wrote
+--: Carrier = { room = Function({ Memory }, { Number }), prepare = Function({ Memory, Boolean, String }, { Number }),
+--:     take = Function({ Memory, Number }, {}) }
+-- size: in bytes. smallest: the bytes that its fields need
+--: Layout = { name = String, size = Number, smallest = Number, links = Optional(List(Link)), records = Optional(Tail),
+--:     carrier = Optional(Carrier), start = Optional(Function({ Address, Number }, {})),
+--:     check = Optional(Function({ String, Memory }, {})) }
+-- store: its cell; while C has it, or it can only be read, its count isn't 0. p: the first element. length: in elements.
+-- extent: how many bytes there are, for one struct that isn't as large as its declaration
+--: Memory = { layout = Layout, store = Cell, p = Address, length = Number, links = Map(Number, Links),
+--:     handles = Optional(List(Handle)), extent = Optional(Number) }
+-- What wrappers.lua's texts are given as `library`: C's functions, structs, and kinds of handles.
+--: Loaded = { kinds = Map(String, Kind), layouts = Map(String, Layout), endings = Map(String, Ending),
+--:     empties = Map(String, Address), callbacks = Map(Cell, Boolean), callback_count = Number, through_count = Number, texts = Map(String, String),
+--:     declare = Function({ String }, {}), find = Function({ String }, { Function({ Address }, {}) }) }
+-- failed: whether a callback raised an error, with message. given: the cells that C may use. anchors: what has to stay
+-- alive
+--: Running = { given = List(Cell), anchors = Optional(Address), failed = Boolean, message = Optional(Address) }
+--: Shown = { given = List(Cell), list = List(ShownCell) }
+--: Region = { memory = Memory, is_written = Boolean, reads = Map(String, Boolean) }
+--: File = { digest = String, bytes = Function({}, { String }), close = Function({}, {}), load = Function({}, { Address }) }
+--: Functions = { begin = Function({ Loaded, Address, List(Cell), List(Handle), List(Memory) }, { Running }),
+--:     finish = Function({ Running }, {}), enter = Function({}, { Optional(Running), Optional(Shown) }),
+--:     leave = Function({ Running, Shown, Boolean, Address }, {}), separate = Function({ String, List(Region) }, {}),
+--:     put_handle = Function({ String, Memory, Number, Link, Optional(Handle), Loaded }, {}),
+--:     put_memory = Function({ String, Memory, Number, Link, Optional(Memory), Loaded }, {}) }
+-- A function that calls C, or a table of them. Their types are in lua/c/, which is made from the same headers.
+--: Callable = {}
+--: Value = OneOf(Number, String)
+--: Loaded_ = { calls = Map(String, Callable), new = Map(String, Maker) }
+--: Maker = Function({ Number }, { Memory })
+-- raw.lua, whose functions say there what they do. core: those of this file that it calls
+--: Raw = { tools = Address, add_tools = Function({ Function({}, {}) }, {}), handles = Map(Cell, Handle), uncompiled = Function({ Function({ Cell }, {}) }, {}), core = Functions,
+--:     number_of = Function({ Address }, { Number }), guard = Function({ Function({}, {}) }, { Guard }),
+--:     unguard = Function({ Guard }, {}), anchor = Function({ Cell, String }, {}), copy = Function({ Memory, Address, Number }, {}),
+--:     clear = Function({ Memory, Number }, {}), field = Function({ Layout, Address, String }, { Number }),
+--:     string_of = Function({ Address, Number }, { String }), place = Function({ Memory, Number, Number }, { Address }),
+--:     put = Function({ Address, String, Number }, {}),
+--:     memory_at = Function({ Layout, Address, Number, Guard, Cell }, { Memory }),
+--:     new_memory = Function({ Layout, Number, Cell }, { Memory }), new_whole = Function({ Layout, Number, Cell }, { Memory }),
+--:     set_array = Function({ Layout, Function({ Number }, { Number }) }, {}), plain = Map(String, Layout),
+--:     words = Function({ Memory, Number, Cell }, { Words }),
+--:     add_records = Function({ Layout, Function({ Memory, List(Handle) }, {}), Function({ Memory }, { List(Handle) }) }, {}),
+--:     view = Function({ String, Cell }, { Memory }),
+--:     callback = Function({ Loaded, String, Function({}, {}), Address, Address }, { Optional(Address) }),
+--:     free_callback = Function({ Address }, {}), address = Function({ Number }, { Address }),
+--:     digest = Function({ String }, { String }), open = Function({ String, String }, { Optional(File) }),
+--:     libc_image = Function({}, { Optional(Function({ Number, Number }, { String })) }),
+--:     new_library = Function({ Optional(Address), Number }, { Loaded }), empty = Function({ Loaded, String }, { Address }),
+--:     layout = Function({ String, String, Loaded }, { Layout }),
+--:     wrapper = Function({ String, String, Loaded, Function({}, {}) }, { Callable }),
+--:     result_of = Function({ Callable }, { Optional(String) }),
+--:     channel_test = Function({ Loaded_, Map(String, Number) }, { Function({ Number }, { Boolean }) }),
+--:     all = Function({ String, Map(String, Callable), Map(String, Maker), Function({ String }, { Optional(Value) }) },
+--:         { Callable }),
+--:     memories = Function({ Function({ Layout, Number }, { Memory }), Function({ String }, { Memory }) }, { memories.Memory }) }
+
+--: Outside = { ffi = Address, uncompiled = Address, compile = Address,
+--:     require = Function({ String }, { Function({ Outside }, { Raw }) }) }
+
+--: State = { is_in_use = Boolean }
+--: Core = { state = State, digest = Function({ String }, { String }), count = Function({}, { Number }),
+--:     open = Function({ String, String }, { Optional(File) }),
+--:     load = Function({ Description, Optional(File), String, Optional(Function({ Number }, { Boolean })) }, { Loaded_ }),
+--:     libc_build = Function({}, { String }), view = Function({ String }, { Memory }), memory = memories.Memory,
+--:     result_of = Function({ Callable }, { Optional(String) }), tools = Address,
+--:     channel_test = Function({ Loaded_, Map(String, Number) }, { Function({ Number }, { Boolean }) }),
+--:     all = Function({ String, Map(String, Callable), Map(String, Maker), Function({ String }, { Optional(Value) }) },
+--:         { Callable }) }
+
+local NOTHING = {}
+--: is(NOTHING, List(Cell))
 -- Calls of C inside of callbacks inside of calls. LuaJIT has a limit of its own, whose error would go through C.
 local DEEPEST = 30
--- The largest integer up to which a Number tells each from the next.
-local EXACT = 2 ^ 53 - 1
+
+-- Fails if there's too little room on the stack for what has to work between C and Lua.
+local function make_room(depth)
+	return depth > 0 and make_room(depth - 1) + 1 or 0
+end
+
+-- A whole number of `size` bytes in a text, the lowest byte first, from the byte after `at`.
+local function number_in(text, at, size)
+	--: is(text, String); is(at, Number); is(size, Number)
+	local value, scale = 0, 1
+	for _, byte in ipairs({ text:byte(at + 1, at + size) }) do
+		value, scale = value + byte * scale, scale * 256
+	end
+	return value
+end
+
+local function hexadecimal(text)
+	--: is(text, String)
+	local digits = {}
+	for index, byte in ipairs({ text:byte(1, -1) }) do
+		digits[index] = ("%02x"):format(byte)
+	end
+	return table.concat(digits)
+end
 
 return function(outside)
-	local ffi, uncompiled = outside.ffi, outside.uncompiled
-	local cast, C_string, fill, copy = ffi.cast, ffi.string, ffi.fill, ffi.copy
-	local floor, tonumber, type = math.floor, tonumber, type
-	local checks, make_records = outside.require("bind.checks"), outside.require("bind.records")
-	local refuse = checks.refuse
-
-	local core = {}
+	--: is(outside, Outside)
+	local raw = outside.require("bind.raw")(outside)
 	-- The cells of objects by their address.
 	local objects = {}
-	local cells
-	local one_byte = ffi.typeof("char[1]")
-	-- Something that is collected together with the object that has it.
-	local function guard(cell)
-		return ffi.gc(one_byte(), function()
-			cells.note_gone(cell)
-		end)
-	end
-	cells = outside.require("bind.cells")({
-		guard = guard,
-		unguard = function(guard_) ffi.gc(guard_, nil) end,
-		handles = setmetatable({}, { __mode = "kv" }),
-		number_of = function(pointer)
-			return type(pointer) == "number" and pointer or tonumber(cast("uintptr_t", pointer))
-		end,
-	})
-	uncompiled(cells.drop)
-
-	-- What the texts of wrappers.lua are given as `core`.
-	local tools = { none = NONE }
-	for _, one in ipairs({ checks, cells }) do
-		for name, value in pairs(one) do
-			tools[name] = value
-		end
-	end
+	--: is(objects, Map(Number, Cell))
+	local cells = make_cells({ number_of = raw.number_of, guard = raw.guard, unguard = raw.unguard, handles = raw.handles })
+	raw.uncompiled(cells.drop)
+	-- What the texts of wrappers.lua call as `core`, besides what is in raw.lua.
+	local tools = {}
 
 	-- Memory -----------------------------------------------------------------------------------------------------------
 
-	-- A memory: { layout, store, p, length, base, links?, extent? }. store: its cell; while C has it, or it is read-only, its
-	-- count isn't 0. p: the first element. length: in elements. base: keeps the bytes alive.
-	-- extent: how many bytes there are, for one struct that isn't as large as its declaration.
-	-- links[index][field]: what Lua put into a field that holds an address or a handle
-
-	local function out_of_range(memory, index)
+	-- Each raises an error at the place that used the memory.
+	function tools.out_of_range(memory, index)
+		--: is(memory, Memory)
 		error("index " .. (type(index) == "number" and ("%.17g"):format(index) or type(index)) .. " in a "
 			.. memory.layout.name .. " with a size of " .. ("%d"):format(memory.length), 4)
 	end
 
 	function tools.index(memory, index)
+		--: is(memory, Memory)
 		if not (index >= 0 and index < memory.length) then
-			out_of_range(memory, index)
+			tools.out_of_range(memory, index)
 		end
 	end
 
@@ -89,34 +182,28 @@ return function(outside)
 	end
 
 	function tools.writable(memory)
+		--: is(memory, Memory)
 		if memory.store.count ~= 0 then
 			error("this " .. memory.layout.name .. " can only be read" .. (memory.store.pointer and "" or ", as C uses it"), 3)
 		end
 	end
-	local writable = tools.writable
 
-	local function check_range(memory, from, count)
+	-- Returns both as whole numbers.
+	function tools.range(memory, from, count)
+		--: is(memory, Memory)
 		if not (from >= 0 and count >= 0 and from + count <= memory.length) then
 			error(("%.17g elements from %.17g in a %s with a size of %d"):format(count, from, memory.layout.name, memory.length), 3)
 		end
 		return floor(from), floor(count)
 	end
 
-	local function new_memory(layout, p, size, base, store)
-		return setmetatable({ layout = layout, p = p, length = size, base = base, store = store, links = layout.links and {} },
-			layout.class)
-	end
-
 	local function allocate(layout, size)
+		--: is(layout, Layout); is(size, Number)
 		if type(size) ~= "number" or not (size >= 0 and size < 2 ^ 31 / layout.size - 1) then
 			error("a " .. layout.name .. " can't have a size of " .. tostring(size), 3)
 		end
 		size = floor(size)
-		-- One more, so that the address of an empty one is ours too.
-		local base = layout.array(size + 1)
-		local store = cells.new()
-		store.anchor = base
-		local memory = new_memory(layout, cast(layout.pointer, base), size, base, store)
+		local memory = raw.new_memory(layout, size, cells.new())
 		if layout.start then
 			layout.start(memory.p, size)
 		end
@@ -125,185 +212,94 @@ return function(outside)
 
 	-- A copy of what C shows us.
 	function tools.copied(layout, address, size)
+		--: is(layout, Layout); is(address, Address); is(size, Number)
 		local memory = allocate(layout, size)
 		if memory.length > 0 then
-			copy(memory.p, address, memory.length * layout.size)
+			raw.copy(memory, address, memory.length * layout.size)
 		end
 		return memory
 	end
 
 	-- The same for one struct that says its size in bytes itself, which can be less or more than its declaration.
 	function tools.copied_whole(layout, address, size_field)
-		local extent = tonumber(cast(layout.pointer, address)[size_field])
+		--: is(layout, Layout); is(address, Address); is(size_field, String)
+		local extent = raw.field(layout, address, size_field)
 		if extent < layout.smallest then
 			error("C says that its " .. layout.name .. " has " .. extent .. " bytes, which is less than its fields need", 3)
 		end
-		local base = ffi.new("uint8_t[?]", math.max(extent, layout.size))
-		copy(base, address, extent)
-		local store = cells.new()
-		store.anchor = base
-		local memory = new_memory(layout, cast(layout.pointer, base), 1, base, store)
+		local memory = raw.new_whole(layout, extent, cells.new())
+		raw.copy(memory, address, extent)
 		memory.extent = extent
 		return memory
 	end
 
 	-- Memory of C's, to read, as long as its owners live.
 	function tools.window(layout, address, size, owners)
+		--: is(layout, Layout); is(address, Address); is(size, Number); is(owners, List(Cell))
 		local store = cells.new(address)
-		for index = 1, #owners do
-			if owners[index].is_shown then
+		for _, owner in ipairs(owners) do
+			if owner.is_shown then
 				return tools.copied(layout, address, size)
 			end
-			cells.keep(store, owners[index])
+			cells.keep(store, owner)
 		end
 		store.count = store.count + 1
-		return new_memory(layout, cast(layout.pointer, address), size, guard(store), store)
-	end
-
-	-- What memory of all layouts has.
-	local function add_common(class, layout)
-		function class:size()
-			return self.length
-		end
-		if layout.links or layout.records then
-			return
-		end
-		function class:part(from, count)
-			from, count = check_range(self, from, count)
-			-- `base` is the whole, so that this lives as long, with its guard.
-			return new_memory(layout, self.p + from, count, self, self.store)
-		end
-		function class:copy(to, source, from, count)
-			if type(source) ~= "table" or source.layout ~= layout then
-				refuse(layout.name, "another one", source)
-			end
-			from, count = check_range(source, from, count)
-			to = check_range(self, to, count)
-			writable(self)
-			-- They may overlap.
-			layout.move(self.p + to, source.p + from, count * layout.size)
-		end
-	end
-
-	-- Those of numbers.
-	local function add_plain(class, layout, bytes)
-		local exact = layout.wide and tools.exact
-		function class:get(i)
-			if not (i >= 0 and i < self.length) then
-				out_of_range(self, i)
-			end
-			return self.p[i]
-		end
-		if exact then
-			function class:get(i)
-				if not (i >= 0 and i < self.length) then
-					out_of_range(self, i)
-				end
-				return exact(self.p[i])
-			end
-		end
-		function class:set(i, v)
-			if self.store.count ~= 0 then
-				writable(self)
-			end
-			if not (i >= 0 and i < self.length) then
-				out_of_range(self, i)
-			end
-			self.p[i] = v
-		end
-		-- `count` elements from `from`, all to the same number.
-		function class:fill(from, count, v)
-			from, count = check_range(self, from, count)
-			writable(self)
-			local p = self.p
-			for i = from, from + count - 1 do
-				p[i] = v
-			end
-		end
-		function class:bytes()
-			return new_memory(bytes, cast(bytes.pointer, self.p), self.length * layout.size, self, self.store)
-		end
-		if layout == bytes then
-			function class:text(from, count)
-				from, count = check_range(self, from, count)
-				return C_string(self.p + from, count)
-			end
-			-- As a part, but its type in memory.lua is that of what can only be read, which can be a part of either.
-			class.view = class.part
-			function class:put(to, text)
-				if type(text) ~= "string" then
-					refuse("put", "a String", text)
-				end
-				to = check_range(self, to, #text)
-				writable(self)
-				copy(self.p + to, text, #text)
-			end
-		end
+		return raw.memory_at(layout, address, size, raw.guard(function()
+			cells.note_gone(store)
+		end), store)
 	end
 
 	-- That a parameter is a memory with at least so many elements.
 	function tools.memory(label, layout, value, least)
+		--: is(label, String); is(layout, Layout); is(value, Memory); is(least, Number)
 		if type(value) ~= "table" or value.layout ~= layout then
-			refuse(label, "a " .. layout.name, value)
+			checks.refuse(label, "a " .. layout.name, value)
 		elseif value.length < least then
 			error(label .. ": at least " .. least .. " elements expected, not " .. value.length, 3)
 		end
 	end
 
+	-- What memory takes, and all that it leads to.
+	--: Taken = { from = Number, size = Number, is_written = Boolean }
 	local function add_regions(list, memory, is_written, reads, prefix)
-		list[#list + 1] = { from = tonumber(cast("uintptr_t", memory.p)),
-			size = memory.layout.records and memory.layout.records.room(memory) or memory.length * memory.layout.size,
-			is_written = is_written }
-		for index = 0, memory.links and memory.length - 1 or -1 do
-			for _, link in ipairs(memory.layout.links) do
-				local value = memory.links[index] and memory.links[index][link.name]
-				if value and link.how == "memory" then
-					local path = prefix .. link.name
+		--: is(list, List(Taken)); is(memory, Memory); is(is_written, Boolean); is(reads, Map(String, Boolean))
+		--: is(prefix, String)
+		local layout = memory.layout
+		list[#list + 1] = { from = raw.number_of(memory.p), is_written = is_written,
+			size = layout.carrier and layout.carrier.room(memory) or memory.length * layout.size }
+		for _, own in pairs(memory.links) do
+			for _, link in ipairs(layout.links or {}) do
+				local value, path = own.memories[link.name], prefix .. link.name
+				if value then
 					add_regions(list, value, not (link.reads or reads[path]), reads, path .. ".")
 				end
 			end
 		end
 	end
 
-	-- That no two memories overlap, if C writes to one of them. given: { memory, is_written, reads, ... }: three for each
-	function tools.separate(label, given)
+	-- That no two memories overlap, if C writes to one of them.
+	local function separate(label, given)
+		--: is(label, String); is(given, List(Region))
 		local list = {}
-		for index = 1, #given, 3 do
-			if given[index] then
-				add_regions(list, given[index], given[index + 1], given[index + 2], "")
-			end
+		--: is(list, List(Taken))
+		for _, one in ipairs(given) do
+			add_regions(list, one.memory, one.is_written, one.reads, "")
 		end
 		for index, one in ipairs(list) do
-			for other = 1, index - 1 do
-				local two = list[other]
-				if (one.is_written or two.is_written) and one.size > 0 and two.size > 0 and one.from < two.from + two.size
-					and two.from < one.from + one.size then
+			for other, two in ipairs(list) do
+				if other < index and (one.is_written or two.is_written) and one.size > 0 and two.size > 0
+					and one.from < two.from + two.size and two.from < one.from + one.size then
 					error(label .. ": C writes to one of two memories that overlap", 3)
 				end
 			end
 		end
 	end
 
-	-- A number of 64 bits, which C may give and a Number can't tell from its neighbors.
-	function tools.exact(value)
-		local result = tonumber(value)
-		if not (result <= EXACT and result >= -EXACT) then
-			error("C gave " .. tostring(value) .. ", which is too large for a Number", 3)
-		end
-		return result
-	end
-
-	-- A text of C's, or nil.
-	function tools.string_at(address)
-		if address ~= nil then
-			return C_string(address)
-		end
-	end
-
 	-- A String that C keeps, as a cell.
 	function tools.kept_text(text)
+		--: is(text, String)
 		local cell = cells.new()
-		cell.anchor = text
+		raw.anchor(cell, text)
 		return cell
 	end
 
@@ -311,13 +307,16 @@ return function(outside)
 
 	-- count bytes of a struct, at an offset; is_text: only up to a zero.
 	function tools.bytes_at(memory, index, offset, count, is_text)
+		--: is(memory, Memory); is(index, Number); is(offset, Number); is(count, Number); is(is_text, Boolean)
 		local most = memory.extent and math.max(memory.extent - offset, 0) or count
-		local whole = C_string(cast("const char *", memory.p + index) + offset, most)
+		local whole = raw.string_of(raw.place(memory, index, offset), most)
 		return is_text and whole:match("^[^%z]*") or whole
 	end
 
 	-- Writes a String into a field, with zeros after it.
 	function tools.put_bytes(label, memory, index, offset, count, text, is_text)
+		--: is(label, String); is(memory, Memory); is(index, Number); is(offset, Number); is(count, Number)
+		--: is(text, String); is(is_text, Boolean)
 		-- C needs a zero at the end of a text.
 		local most = is_text and count - 1 or count
 		if type(text) ~= "string" or #text > most then
@@ -325,101 +324,144 @@ return function(outside)
 		elseif is_text then
 			checks.text(label, text)
 		end
-		local place = cast("char *", memory.p + index) + offset
-		fill(place, count)
-		copy(place, text, #text)
+		raw.put(raw.place(memory, index, offset), text, count)
 	end
 
 	-- That a text ends before its field does.
 	function tools.ends(label, memory, index, offset, count)
-		if not C_string(cast("const char *", memory.p + index) + offset, count):find("%z") then
+		--: is(label, String); is(memory, Memory); is(index, Number); is(offset, Number); is(count, Number)
+		if not raw.string_of(raw.place(memory, index, offset), count):find("%z") then
 			error(label .. ": this text has no end, as C wrote it", 3)
 		end
 	end
 
-	-- What Lua puts into a field with an address or a handle. It gets to C in `connect`.
-	function tools.put_link(label, memory, index, link, value, library)
-		if value ~= nil and link.how == "handle" then
-			cells.handle(label, library.kinds[link.kind], value)
-		elseif value ~= nil then
-			tools.memory(label, library.layouts[link.memory], value, 0)
+	-- What a library's texts name has to be in it.
+	local function layout_of(library, name)
+		--: is(library, Loaded)
+		local layout = library.layouts[name]
+		if not layout then
+			error("the library was described without its struct " .. name, 0)
 		end
-		index = floor(index)
-		local own = memory.links[index] or {}
-		memory.links[index] = own
-		own[link.name] = value
+		return layout
+	end
+	local function kind_of(library, name)
+		--: is(library, Loaded); is(name, String)
+		local kind = library.kinds[name]
+		if not kind then
+			error("the library was described without its kind " .. name, 0)
+		end
+		return kind
 	end
 
-	function tools.get_link(memory, index, link)
-		local own = memory.links[floor(index)]
-		return own and own[link.name]
+	-- What Lua puts into a field with an address or a handle. It gets to C in `connect`.
+	local function links_of(memory, index)
+		--: is(memory, Memory); is(index, Number)
+		index = floor(index)
+		local own = memory.links[index]
+		if not own then
+			local new = { memories = {}, handles = {} }
+			--: is(new, Links)
+			own = new
+			memory.links[index] = own
+		end
+		return own
+	end
+	local function put_handle(label, memory, index, link, value, library)
+		--: is(label, String); is(memory, Memory); is(index, Number); is(link, Link); is(value, Optional(Handle))
+		--: is(library, Loaded)
+		if value ~= nil then
+			cells.handle(label, kind_of(library, link.kind), value)
+		end
+		links_of(memory, index).handles[link.name] = value
+	end
+	local function put_memory(label, memory, index, link, value, library)
+		--: is(label, String); is(memory, Memory); is(index, Number); is(link, Link); is(value, Optional(Memory))
+		--: is(library, Loaded)
+		if value ~= nil then
+			tools.memory(label, layout_of(library, link.memory), value, 0)
+		end
+		links_of(memory, index).memories[link.name] = value
 	end
 
 	-- Puts addresses and lengths into a struct, just before C gets it. is_read: whether C reads it. reads: paths of what C
-	-- only reads. Everything that is checked here can have changed since Lua put it there.
-	function tools.connect(label, memory, is_read, reads, library, prefix)
-		local layout, p = memory.layout, memory.p
-		prefix = prefix or ""
-		if is_read and layout.check then
-			layout.check(label, memory)
+	-- only reads. Everything that is checked here can have changed since Lua put it there. before: the path to the struct
+	local function connect(label, memory, is_read, reads, library, before)
+		--: is(label, String); is(memory, Memory); is(is_read, Boolean); is(reads, Map(String, Boolean))
+		--: is(library, Loaded); is(before, String)
+		local layout, p, check = memory.layout, memory.p, memory.layout.check
+		if is_read and check then
+			check(label, memory)
 		end
 		for index = 0, layout.links and memory.length - 1 or -1 do
-			for _, link in ipairs(layout.links) do
-				local value = memory.links[index] and memory.links[index][link.name]
-				local path = prefix .. link.name
-				if not value then
-					if not link.nullable then
-						error(label .. ": " .. path .. " has to be set", 3)
-					end
-					link.write(p, index, nil, 0)
-				elseif link.how == "handle" then
-					cells.handle(label .. "." .. path, library.kinds[link.kind], value)
-					link.write(p, index, value.cell.pointer)
-				else
+			for _, link in ipairs(layout.links or {}) do
+				local own, path = memory.links[index], before .. link.name
+				local value, handle = own and own.memories[link.name], own and own.handles[link.name]
+				if handle then
+					cells.handle(label .. "." .. path, kind_of(library, link.kind), handle)
+					local cell = handle.cell
+					link.write(p, index, cell and cell.pointer, 0)
+				elseif value then
 					local only_reads = link.reads or reads[path] == true
-					if not only_reads or value.links then
-						writable(value)
+					if not only_reads or value.layout.links then
+						tools.writable(value)
 					end
-					local size = value.length * link.scale
-					if value.layout.records then
-						size = value.layout.records.prepare(value, only_reads, label)
+					local size, carrier = value.length * link.scale, value.layout.carrier
+					if carrier then
+						size = carrier.prepare(value, only_reads, label)
 					else
-						tools.connect(label, value, true, reads, library, path .. ".")
+						connect(label, value, true, reads, library, path .. ".")
 					end
 					if size > link.most then
 						error(label .. ": " .. path .. " is too large", 3)
 					end
 					link.write(p, index, value.p, size)
+				elseif link.nullable then
+					link.write(p, index, nil, 0)
+				else
+					error(label .. ": " .. path .. " has to be set", 3)
 				end
 			end
 		end
 	end
+	function tools.connect(label, memory, is_read, reads, library)
+		--: is(label, String); is(memory, Memory); is(is_read, Boolean); is(reads, Map(String, Boolean))
+		--: is(library, Loaded)
+		return connect(label, memory, is_read, reads, library, "")
+	end
 
 	-- Reads the handles that C put behind a struct. has_worked: whether C wrote anything
-	function tools.settle(memory, reads, has_worked, prefix)
-		for index = 0, memory.links and memory.length - 1 or -1 do
-			for _, link in ipairs(memory.layout.links) do
-				local value = memory.links[index] and memory.links[index][link.name]
-				local path = (prefix or "") .. link.name
-				if value and link.how == "memory" and not (link.reads or reads[path]) then
-					if value.layout.records then
-						value.layout.records.take(value, has_worked and link.length(memory.p, index) or 0)
+	local function settle(memory, reads, has_worked, before)
+		--: is(memory, Memory); is(reads, Map(String, Boolean)); is(has_worked, Boolean); is(before, String)
+		for index, own in pairs(memory.links) do
+			for _, link in ipairs(memory.layout.links or {}) do
+				local value, path = own.memories[link.name], before .. link.name
+				if value and not (link.reads or reads[path]) then
+					local carrier, length = value.layout.carrier, link.length
+					if carrier then
+						carrier.take(value, has_worked and length and length(memory.p, index) or 0)
 					else
-						tools.settle(value, reads, has_worked, path .. ".")
+						settle(value, reads, has_worked, path .. ".")
 					end
 				end
 			end
 		end
 	end
+	function tools.settle(memory, reads, has_worked)
+		--: is(memory, Memory); is(reads, Map(String, Boolean)); is(has_worked, Boolean)
+		return settle(memory, reads, has_worked, "")
+	end
 
 	-- Calls that call back ---------------------------------------------------------------------------------------------
 
-	-- The calls that run now, the innermost last: { given, failed?, message? }. given: the cells that C may use
+	-- The calls that run now, the innermost last.
 	local running = {}
+	--: is(running, List(Running))
 	-- An error of a callback that C called when nothing ran, as when it frees something.
-	local stray
+	local stray = nil
+	--: is(stray, Optional(Running))
 	-- The call that ended last, if a callback failed in it. Its wrapper raises that, once it has noted what C did.
-	local failed
+	local failed = nil
+	--: is(failed, Optional(Running))
 	function tools.raise()
 		local call = failed
 		failed = nil
@@ -428,70 +470,84 @@ return function(outside)
 		end
 	end
 
-	-- Fails if there's too little room on the stack for what has to work between C and Lua.
-	local function make_room(depth)
-		return depth > 0 and make_room(depth - 1) + 1 or 0
-	end
-
-	function tools.list(...)
-		local list = {}
-		for index = 1, select("#", ...) do
-			list[#list + 1] = (select(index, ...))
-		end
-		return list
+	local function new_running(given, anchors)
+		--: is(given, List(Cell)); is(anchors, Optional(Address))
+		local call = { given = given, anchors = anchors, failed = false }
+		--: is(call, Running)
+		return call
 	end
 
 	-- The cells of what a call was given: handles, memories and what is in them.
-	local function add_cells(list, value)
-		list[#list + 1] = value.keeps and value or value.cell or value.store
-		for _, own in pairs(value.links or NONE) do
-			for _, link in pairs(own) do
-				add_cells(list, link)
+	local function add_handle(list, handle)
+		--: is(list, List(Cell)); is(handle, Handle)
+		list[#list + 1] = handle.cell
+	end
+	local function add_memory(list, memory)
+		--: is(list, List(Cell)); is(memory, Memory)
+		list[#list + 1] = memory.store
+		for _, own in pairs(memory.links) do
+			for _, inner in pairs(own.memories) do
+				add_memory(list, inner)
+			end
+			for _, handle in pairs(own.handles) do
+				add_handle(list, handle)
 			end
 		end
-		for _, handle in ipairs(value.handles or NONE) do
-			add_cells(list, handle)
+		for _, handle in ipairs(memory.handles or {}) do
+			add_handle(list, handle)
 		end
 	end
 
-	-- Calls C while callbacks may be called.
-	local function call_back(library, f, given, ...)
+	-- Before a call of C that may call back. given: all its arguments, which are cells, handles, memories and texts
+	local function begin(library, given, used, handles, memories_)
+		--: is(library, Loaded); is(given, Address); is(used, List(Cell)); is(handles, List(Handle))
+		--: is(memories_, List(Memory))
 		if #running >= DEEPEST then
-			error("too many calls of C inside of callbacks", 3)
+			error("too many calls of C inside of callbacks", 4)
 		end
 		make_room(40)
 		cells.sweep()
 		failed = nil
-		local list = {}
-		for _, value in ipairs(given) do
-			add_cells(list, value)
+		for _, handle in ipairs(handles) do
+			add_handle(used, handle)
 		end
-		local used = {}
-		for index, cell in ipairs(list) do
-			used[index] = cell
+		for _, memory in ipairs(memories_) do
+			add_memory(used, memory)
 		end
 		for callback in pairs(library.callbacks) do
 			used[#used + 1] = callback
 		end
-		used = cells.enter(used)
 		-- What C shows to a callback can need anything that the call was given, or that a callback is connected to.
-		local call = { given = used, anchors = given }
+		local call = new_running(cells.enter(used), given)
 		running[#running + 1] = call
-		local result = f(...)
-		local number = ffi.errno()
-		running[#running] = nil
-		cells.leave(used)
-		failed, stray = call.failed and call or stray, nil
-		ffi.errno(number)
-		return result
+		return call
 	end
-	uncompiled(call_back)
+	local function finish(call)
+		--: is(call, Running)
+		running[#running] = nil
+		cells.leave(call.given)
+		failed, stray = call.failed and call or stray, nil
+	end
 
-	-- What to call in place of a C function that may call back: LuaJIT's compiled code can't be. given: a list of what C is
-	-- given
-	function tools.calling(library, f, given)
-		return function(...)
-			return call_back(library, f, given, ...)
+	-- When C calls a callback, before and after it runs. nil: it doesn't, as one has failed already.
+	local function enter()
+		local call = running[#running]
+		if not call then
+			call = new_running(NOTHING, nil)
+			stray = stray or call
+		end
+		if call.failed then
+			return nil, nil
+		end
+		local shown = { given = call.given, list = {} }
+		--: is(shown, Shown)
+		return call, shown
+	end
+	local function leave(call, shown, has_failed, message)
+		--: is(call, Running); is(shown, Shown); is(has_failed, Boolean); is(message, Address)
+		cells.hide(shown.list)
+		if has_failed then
+			call.failed, call.message = true, message
 		end
 	end
 
@@ -499,57 +555,52 @@ return function(outside)
 	-- what C gets. answer: what it gets after an error
 	-- is_through: C only calls it in calls that are given what it's connected to
 	function tools.callback(library, label, type_, f, convert, answer, is_through)
+		--: is(library, Loaded); is(label, String); is(type_, String); is(f, Function({}, {})); is(convert, Address)
+		--: is(answer, Address); is(is_through, Boolean)
 		if type(f) ~= "function" then
-			refuse(label, "a function", f)
+			checks.refuse(label, "a function", f)
 		end
-		local function called(...)
-			local call = running[#running]
-			if not call then
-				call = {}
-				stray = stray or call
-			end
-			if call.failed then
-				return answer
-			end
-			local shown = { given = call.given or NONE }
-			local ok, result = pcall(convert, f, shown, ...)
-			cells.hide(shown)
-			if ok then
-				return result
-			end
-			call.failed, call.message = true, result
-			return answer
-		end
-		uncompiled(called, true)
-		-- LuaJIT has room for some hundred.
-		local ok, pointer = pcall(cast, library.type(type_), called)
-		if not ok then
+		local pointer = raw.callback(library, type_, f, convert, answer)
+		if not pointer then
 			error(label .. ": too many callbacks are kept at once", 3)
 		end
-		local cell = cells.new(pointer)
-		local count = is_through and "through_count" or "callback_count"
-		library[count] = library[count] + 1
-		cell.leads_back, library.callbacks[cell] = is_through, not is_through or nil
+		local address = pointer
+		local cell = cells.new(address)
+		-- Which ones count: those that C may call at any time, and those that it calls through what a call is given.
+		local function count(change)
+			if is_through then
+				library.through_count = library.through_count + change
+			else
+				library.callback_count = library.callback_count + change
+				library.callbacks[cell] = change > 0 or nil
+			end
+		end
+		count(1)
+		cell.leads_back = is_through or nil
 		cell.ending = { symbol = "", call = function()
-			library.callbacks[cell], library[count] = nil, library[count] - 1
-			pointer:free()
+			count(-1)
+			raw.free_callback(address)
 		end }
 		return cell
 	end
 
 	-- An object that a callback was given.
 	function tools.shown(shown, kind, pointer, is_new)
+		--: is(shown, Shown); is(kind, Kind); is(pointer, Optional(Address)); is(is_new, Boolean)
 		if pointer ~= nil then
-			return cells.show(kind, pointer, is_new, shown.given, shown)
+			return cells.show(kind, pointer, is_new, shown.given, shown.list)
 		end
+		return nil
 	end
 
 	-- C writes to a descriptor. If it is of a file, that may be one that is loaded, or our own memory.
-	local is_channel
+	local is_channel = nil
+	--: is(is_channel, Optional(Function({ Number }, { Boolean })))
 	function tools.channel(label, handle)
+		--: is(label, String); is(handle, Handle)
 		local cell = handle.cell
-		if not cell.is_writable then
-			if not is_channel or not is_channel(cell.pointer) then
+		if cell and not cell.is_writable then
+			if not is_channel or not is_channel(cell.key) then
 				error(label .. ": this " .. handle.kind.name
 					.. " can only be read: it's neither new nor a pipe or a socket", 3)
 			end
@@ -557,195 +608,178 @@ return function(outside)
 		end
 	end
 
-	-- One struct with handles after it, see records.lua. Its size is the number of handles that there is room for.
-	local function add_records(class, layout, ints, kind, ending)
-		local records = make_records(layout.records)
-		layout.array = function(size)
-			return ffi.new("uint64_t[?]", records.room(size) / 8)
-		end
-		function layout.records.room(memory)
+	-- Libraries --------------------------------------------------------------------------------------------------------
+
+	-- One struct with handles after it.
+	local function carrier_of(tail, kind, ending)
+		--: is(tail, Tail); is(kind, Kind); is(ending, Optional(Ending))
+		local records = make_records(tail)
+		local function room(memory)
+			--: is(memory, Memory)
 			return records.room(memory.length)
 		end
 		local function words_of(memory)
-			return new_memory(ints, cast(ints.pointer, memory.p), records.room(memory.length) / 4, memory, cells.new())
+			--: is(memory, Memory)
+			return raw.words(memory, room(memory) / 4, cells.new())
 		end
-		function class:set_handles(list)
-			writable(self)
-			if #list > self.length then
-				out_of_range(self, #list)
-			end
-			local own = {}
-			for index, handle in ipairs(list) do
-				cells.handle("set_handles", kind, handle)
-				own[index] = handle
-			end
-			self.handles = own
-		end
-		function class:get_handles()
-			local list = {}
-			for index, handle in ipairs(self.handles or NONE) do
-				list[index] = handle
-			end
-			return list
-		end
-		function layout.records.prepare(memory, is_sent, label)
-			fill(memory.p, records.room(memory.length))
+		local carrier = { room = room, prepare = function(memory, is_sent, label)
+			--: is(memory, Memory); is(is_sent, Boolean); is(label, String)
+			raw.clear(memory, room(memory))
 			if not is_sent then
-				return records.room(memory.length)
+				return room(memory)
 			end
 			local numbers = {}
-			for index, handle in ipairs(memory.handles or NONE) do
+			for index, handle in ipairs(memory.handles or {}) do
 				cells.handle(label, kind, handle)
-				numbers[index] = handle.cell.pointer
+				local cell = handle.cell
+				numbers[index] = cell and cell.key
 			end
 			return records.write(words_of(memory), numbers)
-		end
-		function layout.records.take(memory, length)
-			memory.handles = {}
-			for index, number in ipairs(records.read(words_of(memory), math.min(length, records.room(memory.length)))) do
-				memory.handles[index] = cells.object(kind, number, ending, false, NONE, NONE)
+		end, take = function(memory, length)
+			--: is(memory, Memory)
+			local handles = {}
+			for index, number in ipairs(records.read(words_of(memory), math.min(length, room(memory)))) do
+				handles[index] = cells.object(kind, raw.address(number), ending, false, NOTHING, NOTHING)
 			end
-		end
+			memory.handles = handles
+		end }
+		--: is(carrier, Carrier)
+		return carrier
 	end
 
-
-	-- Libraries --------------------------------------------------------------------------------------------------------
-
-	ffi.cdef([[
-		int bind_memfd_create(const char *name, unsigned int flags) __asm__("memfd_create");
-		int bind_fcntl(int fd, int command, ...) __asm__("fcntl");
-		int bind_close(int fd) __asm__("close");
-		int *bind_errno(void) __asm__("__errno_location");
-		void *bind_memmove(void *to, const void *from, size_t n) __asm__("memmove");
-		int bind_open(const char *path, int flags, ...) __asm__("open");
-		long bind_read(int fd, void *bytes, size_t n) __asm__("read");
-		long bind_sendfile(int to, int from, long *offset, size_t n) __asm__("sendfile");
-		void *bind_mmap(void *address, size_t n, int protection, int flags, int fd, long offset) __asm__("mmap");
-		int bind_munmap(void *address, size_t n) __asm__("munmap");
-		typedef struct { const char *path; const uint8_t *base; const char *name; void *address; } bind_place;
-		int bind_dladdr(const void *address, bind_place *place) __asm__("dladdr");
-	]])
-	local C = ffi.C
-	-- Where C has errno, for the thread that runs Lua. LuaJIT doesn't compile ffi.errno(0).
-	tools.errno = C.bind_errno()
-	tools.last_errno = ffi.errno
-
-	-- Eight bytes at a time. before: what came out for those before these
-	local function mix(before, words, count)
-		local value = before
-		for index = 0, count - 1 do
-			value = bit.bxor(value, words[index]) * 0x9E3779B97F4A7C15ULL
-			value = bit.bxor(value, bit.rshift(value, 32))
+	-- That what is loaded later says the same about a name. Returns whether it was known.
+	local function is_known(texts, name, text)
+		--: is(texts, Map(String, String)); is(name, String); is(text, String)
+		local known = texts[name]
+		if known and known ~= text then
+			error("two descriptions of " .. name, 0)
 		end
-		return value
+		texts[name] = text
+		return known ~= nil
 	end
 
-	local START, READ_AND_CLOEXEC = 0xCBF29CE484222325ULL, 0x80000
-	local ROOM = 65536
-	local room = ffi.new("uint64_t[?]", ROOM / 8)
-	local uint64 = ffi.typeof("uint64_t")
-
-	function core.digest(path)
-		--: is(path, String)
-		local fd = C.bind_open(path, READ_AND_CLOEXEC)
-		if fd < 0 then
-			return ""
+	local function add_layout(library, name, text)
+		--: is(library, Loaded); is(name, String); is(text, String)
+		if is_known(library.texts, "layout " .. name, text) then
+			return
 		end
-		local value, size, filled = START, 0, 0
-		repeat
-			local count = tonumber(C.bind_read(fd, cast("char *", room) + filled, ROOM - filled))
-			filled = filled + math.max(count, 0)
-			if filled == ROOM or count <= 0 then
-				fill(cast("char *", room) + filled, -filled % 8)
-				value = mix(value, room, math.ceil(filled / 8))
-				size, filled = size + filled, 0
-			end
-		until count <= 0
-		C.bind_close(fd)
-		room[0] = uint64(size)
-		return bit.tohex(mix(value, room, 1), 16)
-	end
-
-	-- A program that could write to a library that is loaded would write our code. So it's loaded from a file that is only
-	-- in memory, and sealed.
-	function core.open(path, name)
-		--: is(path, String); is(name, String)
-		local CLOEXEC_AND_SEALING, ADD_SEALS, ALL_SEALS = 3, 1033, 15
-		local READ, PRIVATE = 1, 2
-		local from = C.bind_open(path, READ_AND_CLOEXEC)
-		if from < 0 then
-			return nil
-		end
-		local fd = C.bind_memfd_create(name, CLOEXEC_AND_SEALING)
-		local size, count = 0, 0
-		repeat
-			count = fd < 0 and -1 or tonumber(C.bind_sendfile(fd, from, nil, 2 ^ 30))
-			size = size + math.max(count, 0)
-		until count <= 0
-		C.bind_close(from)
-		if count < 0 or C.bind_fcntl(fd, ADD_SEALS, cast("int", ALL_SEALS)) ~= 0 then
-			C.bind_close(fd)
-			error("the library " .. name .. " can't be copied to protected memory", 0)
-		end
-		local file = {}
-		-- Runs f with the address of the content.
-		local function with_content(f)
-			local content = size > 0 and C.bind_mmap(nil, size, READ, PRIVATE, fd, 0)
-			if not content or cast("intptr_t", content) == -1 then
-				return ""
-			end
-			local result = f(content)
-			C.bind_munmap(content, size)
-			return result
-		end
-		-- The last bytes of a library that aren't eight are left out. They are in its table of sections.
-		file.digest = with_content(function(content)
-			return bit.tohex(mix(START, cast("const uint64_t *", content), floor(size / 8)), 16)
-		end)
-		function file.bytes()
-			return with_content(function(content)
-				return C_string(content, size)
+		local layout = raw.layout(name, text, library)
+		local tail = layout.records
+		if tail then
+			local kind = kind_of(library, tail.kind)
+			local carrier = carrier_of(tail, kind, library.endings[tail.ending])
+			layout.carrier = carrier
+			raw.set_array(layout, function(size)
+				return make_records(tail).room(size) / 8
+			end)
+			raw.add_records(layout, function(memory, list)
+				--: is(memory, Memory); is(list, List(Handle))
+				tools.writable(memory)
+				if #list > memory.length then
+					tools.out_of_range(memory, #list)
+				end
+				local own = {}
+				for index, handle in ipairs(list) do
+					cells.handle("set_handles", kind, handle)
+					own[index] = handle
+				end
+				memory.handles = own
+			end, function(memory)
+				--: is(memory, Memory)
+				local list = {}
+				for index, handle in ipairs(memory.handles or {}) do
+					list[index] = handle
+				end
+				return list
 			end)
 		end
-		function file.close()
-			C.bind_close(fd)
-			fd = -1
+		library.layouts[name] = layout
+	end
+
+	local state = { is_in_use = false }
+	--: is(state, State)
+	-- Everything that was loaded, by its File, or under "" for what is in the process. LuaJIT unloads a library that
+	-- nothing mentions, even while its functions are used, so they stay here.
+	local by_file, in_process, loads = {}, nil, 0
+	--: is(by_file, Map(File, Loaded)); is(in_process, Optional(Loaded))
+
+	local function load(description, file, name, channel)
+		--: is(description, Description); is(file, Optional(File)); is(name, String)
+		--: is(channel, Optional(Function({ Number }, { Boolean })))
+		is_channel = is_channel or channel
+		local library = in_process
+		if file then
+			library = by_file[file]
 		end
-		function file.load()
-			local ok, loaded = pcall(ffi.load, "/proc/self/fd/" .. fd)
-			file.close()
-			if not ok then
-				error("the library " .. name .. " can't be loaded: " .. tostring(loaded), 0)
+		if not library then
+			loads = loads + 1
+			library = raw.new_library(file and file.load(), loads)
+			for own_name, layout in pairs(raw.plain) do
+				library.layouts[own_name] = layout
 			end
-			return loaded
+			if file then
+				by_file[file] = library
+			else
+				in_process = library
+			end
 		end
-		return file
+		local own = library
+		for _, text in ipairs(description.declarations) do
+			if not is_known(own.texts, text:match("@[%w_]+") or "", text) then
+				own.declare(text)
+			end
+		end
+		for own_name, kind in pairs(description.kinds) do
+			if not is_known(own.texts, "kind " .. own_name, tostring(kind.is_number)) then
+				-- Objects are told apart by their address alone, whatever library they are from.
+				own.kinds[own_name] = { name = own_name, is_number = kind.is_number, registry = kind.is_number and {} or objects }
+			end
+		end
+		for symbol, c_name in pairs(description.releases) do
+			own.endings[symbol] = own.endings[symbol] or { symbol = symbol, call = own.find(c_name) }
+		end
+		for own_name, text in pairs(description.layouts) do
+			add_layout(own, own_name, text)
+		end
+		for own_name, c_name in pairs(description.empties) do
+			own.empties[own_name] = own.empties[own_name] or raw.empty(own, c_name)
+		end
+		local result = { calls = {}, new = {} }
+		--: is(result, Loaded_)
+		for own_name, layout in pairs(own.layouts) do
+			result.new[own_name] = function(size)
+				return allocate(layout, size)
+			end
+		end
+		for own_name, text in pairs(description.calls) do
+			result.calls[own_name] = raw.wrapper(own_name, text, own, function()
+				state.is_in_use = true
+			end)
+		end
+		return result
 	end
 
 	-- The build id is in a note that the linker writes: https://refspecs.linuxfoundation.org/elf/gabi4+/ch5.pheader.html
-	function core.libc_build()
+	local function libc_build()
 		local NOTE, BUILD_ID = 4, 3
-		local place = ffi.new("bind_place")
-		if C.bind_dladdr(cast("const void *", C.bind_memmove), place) == 0 then
+		local image = raw.libc_image()
+		if not image then
 			return ""
 		end
-		local base = place.base
-		local function number_at(at, type_)
-			return tonumber(cast(type_, base + at)[0])
+		local function number_at(at, size)
+			return number_in(image(at, size), 0, size)
 		end
-		local first, step = number_at(32, "const uint64_t *"), number_at(54, "const uint16_t *")
-		for index = 0, number_at(56, "const uint16_t *") - 1 do
+		local first, step = number_at(32, 8), number_at(54, 2)
+		for index = 0, number_at(56, 2) - 1 do
 			local entry = first + index * step
-			if number_at(entry, "const uint32_t *") == NOTE then
-				local at = number_at(entry + 16, "const uint64_t *")
-				local stop = at + number_at(entry + 40, "const uint64_t *")
+			if number_at(entry, 4) == NOTE then
+				local at = number_at(entry + 16, 8)
+				local stop = at + number_at(entry + 40, 8)
 				while at + 12 <= stop do
-					local name, size = number_at(at, "const uint32_t *"), number_at(at + 4, "const uint32_t *")
+					local name, size = number_at(at, 4), number_at(at + 4, 4)
 					local content = at + 12 + math.ceil(name / 4) * 4
-					if number_at(at + 8, "const uint32_t *") == BUILD_ID and C_string(base + at + 12, 3) == "GNU" then
-						return (C_string(base + content, size):gsub(".", function(one)
-							return ("%02x"):format(one:byte())
-						end))
+					if number_at(at + 8, 4) == BUILD_ID and image(at + 12, 3) == "GNU" then
+						return hexadecimal(image(content, size))
 					end
 					at = content + math.ceil(size / 4) * 4
 				end
@@ -754,154 +788,28 @@ return function(outside)
 		return ""
 	end
 
-	-- The memories of plain numbers, which all libraries share.
-	local plain = {}
-	for name, element in pairs({ Bytes = "uint8_t", Int16s = "int16_t", UInt16s = "uint16_t", Int32s = "int32_t",
-		UInt32s = "uint32_t", Int64s = "int64_t", UInt64s = "uint64_t", Floats = "float", Doubles = "double" }) do
-		local class = {}
-		class.__index = class
-		plain[name] = { name = name, size = ffi.sizeof(element), wide = element:find("64") ~= nil, class = class,
-			array = ffi.typeof(element .. "[?]"), pointer = ffi.typeof(element .. " *"), move = C.bind_memmove }
-		add_common(class, plain[name])
-	end
-	for _, layout in pairs(plain) do
-		add_plain(layout.class, layout, plain.Bytes)
-	end
-
-	-- Everything that was loaded, by its File, or `C`. LuaJIT unloads a library that nothing mentions, even while its
-	-- functions are used, so they stay here.
-	local libraries, loads = {}, 0
-	core.is_in_use = false
-
-	-- What the texts of wrappers.lua are given as `library`.
-	local function new_library(lib)
-		loads = loads + 1
-		local prefix = "bind" .. loads .. "_"
-		local library = { kinds = {}, layouts = {}, endings = {}, empties = {}, callbacks = {}, callback_count = 0, through_count = 0,
-			texts = {} }
-		for name, layout in pairs(plain) do
-			library.layouts[name] = layout
-		end
-		-- That what is loaded later says the same about a name.
-		function library.is_known(name, text)
-			local known = library.texts[name]
-			if known and known ~= text then
-				error("two descriptions of " .. name, 0)
-			end
-			library.texts[name] = text
-			return known ~= nil
-		end
-		function library.declare(text)
-			if not library.is_known(text:match("@[%w_]+"), text) then
-				ffi.cdef((text:gsub("@", prefix)))
-			end
-		end
-		-- "@name" as LuaJIT's type of that name; other names are C's own.
-		function library.type(name)
-			return ffi.typeof((name:gsub("@", prefix)))
-		end
-		function library.find(name)
-			return lib[prefix .. name]
-		end
-		return library
-	end
-
-	local function add_layout(library, name, text)
-		if library.is_known("layout " .. name, text) then
-			return
-		end
-		local layout = outside.compile(text, "=" .. name)(tools, library)
-		local own_type = layout.type
-		layout.array = ffi.typeof("$[?]", own_type)
-		layout.pointer = ffi.typeof("$ *", own_type)
-		layout.move = C.bind_memmove
-		if ffi.sizeof(own_type) ~= layout.size then
-			error("LuaJIT gives " .. name .. " " .. ffi.sizeof(own_type) .. " bytes, and not " .. layout.size, 0)
-		end
-		for field, offset in pairs(layout.offsets) do
-			if ffi.offsetof(own_type, field) ~= offset then
-				error("LuaJIT puts " .. field .. " of " .. name .. " in another place than " .. offset, 0)
-			end
-		end
-		layout.class.__index = layout.class
-		add_common(layout.class, layout)
-		if layout.records then
-			add_records(layout.class, layout, plain.Int32s, library.kinds[layout.records.kind],
-				library.endings[layout.records.ending])
-		end
-		library.layouts[name] = layout
-	end
-
-	function core.load(description, file, name, channel)
-		is_channel = is_channel or channel
-		local library = libraries[file or C]
-		if not library then
-			library = new_library(file and file.load() or C)
-			libraries[file or C] = library
-		end
-		for _, text in ipairs(description.declarations) do
-			library.declare(text)
-		end
-		for own_name, kind in pairs(description.kinds) do
-			if not library.is_known("kind " .. own_name, tostring(kind.is_number)) then
-				-- Objects are told apart by their address alone, whatever library they are from.
-				library.kinds[own_name] = { name = own_name, is_number = kind.is_number,
-					registry = kind.is_number and {} or objects }
-			end
-		end
-		for symbol, c_name in pairs(description.releases) do
-			library.endings[symbol] = library.endings[symbol] or { symbol = symbol, call = library.find(c_name) }
-		end
-		for own_name, text in pairs(description.layouts) do
-			add_layout(library, own_name, text)
-		end
-		for own_name, c_name in pairs(description.empties) do
-			library.empties[own_name] = library.empties[own_name] or library.find(c_name)()
-		end
-		local result = { calls = {}, new = {} }
-		for own_name, layout in pairs(library.layouts) do
-			result.new[own_name] = function(size)
-				return allocate(layout, size)
-			end
-		end
-		for own_name, text in pairs(description.calls) do
-			-- Compiling one takes a tenth of a millisecond, and a program seldom calls all it could.
-			local wrapper
-			result.calls[own_name] = function(...)
-				if not wrapper then
-					core.is_in_use = true
-					wrapper = outside.compile(text, "=" .. own_name)(tools, library)
-				end
-				return wrapper(...)
-			end
-		end
-		return result
-	end
-
-	function core.view(text)
+	local function view(text)
+		--: is(text, String)
 		if type(text) ~= "string" then
-			refuse("view", "a String", text)
+			checks.refuse("view", "a String", text)
 		end
 		local store = cells.new()
-		store.count, store.anchor = 1, text
-		return new_memory(plain.Bytes, cast(plain.Bytes.pointer, text), #text, text, store)
+		store.count = 1
+		raw.anchor(store, text)
+		return raw.view(text, store)
 	end
 
-	-- What bind/memory.lua says.
-	core.memory = { view = core.view }
-	for name, layout in pairs(plain) do
-		core.memory[name] = function(size)
-			return allocate(layout, size)
-		end
-	end
-	function core.memory.words(text)
-		local memory = allocate(plain.UInt32s, math.floor(#text / 4))
-		copy(memory.p, text, memory.length * 4)
-		return memory
-	end
-
-	core.count = cells.count
-	-- For tests, which look at the calls and at what is alive.
-	core.tools = tools
+	local functions = { begin = begin, finish = finish, enter = enter, leave = leave, separate = separate,
+		put_handle = put_handle, put_memory = put_memory }
+	--: is(functions, Functions)
+	raw.core = functions
+	raw.add_tools(function() return checks end)
+	raw.add_tools(function() return cells end)
+	raw.add_tools(function() return tools end)
+	-- tools: for tests, which look at the calls and at what is alive.
+	local core = { load = load, view = view, count = cells.count, open = raw.open, digest = raw.digest,
+		libc_build = libc_build, memory = raw.memories(allocate, view), state = state, result_of = raw.result_of,
+		channel_test = raw.channel_test, all = raw.all, tools = raw.tools }
+	--: is(core, Core)
 	return core
 end

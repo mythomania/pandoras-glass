@@ -105,6 +105,7 @@ local function read_argument(reading)
 	end
 	return { kind = "name", text = path, number = 0 }
 end
+--: is_function(read_argument, { Reading }, { Argument })
 
 -- What stands in the brackets after a name.
 local function read_arguments(reading)
@@ -147,6 +148,7 @@ local function evidence_of(reading, how, arguments)
 	local name, version = source.text:match("^(.*) (%S+)$")
 	return { how = how, source = name or source.text, version = version or "", place = place.text }
 end
+--: is_function(evidence_of, { Reading, String, List(Argument) }, { Evidence })
 
 function claims.read(path, text)
 	--: is(path, String); is(text, String)

@@ -66,6 +66,23 @@ local AFFIX = set("PR", "PO")
 local KOREAN = set("JL", "JV", "JT", "H2", "H3")
 local ALNUM = set("AL", "HL", "NU")
 
+-- The sequence of bases after rule LB9 (a code point with the combining marks and joiners that follow it) of the text at
+-- hand: for base k, its class after LB1 and LB10 e[k], its flags fl[k], its code point cpk[k], the last one that belongs to
+-- it cps[last[k]], and whether that is a ZWJ. Used again for the next text, as only M.breaks needs them.
+local e, fl, cpk, last, ends_in_zwj = {}, {}, {}, {}, {}
+-- A longer text leaves them empty, so that no large ones stay.
+local MOST_KEPT = 4096
+
+-- Whether there is a base k and it has the flag.
+local function has(k, flag)
+	local flags = fl[k]
+	return flags ~= nil and floor(flags / flag) % 2 == 1
+end
+local function ea(k) return has(k, F.east_asian) end
+local function pi(k) return has(k, F.pi) end
+local function pf(k) return has(k, F.pf) end
+local function aks(k) return e[k] == C.AK or e[k] == C.AS or cpk[k] == DOTTED_CIRCLE end
+
 -- Break values after each code point of cps: out[i] is M.NONE, M.ALLOWED or
 -- M.MANDATORY for the position between cps[i] and cps[i + 1], and the last
 -- one is M.MANDATORY (rule LB3).
@@ -77,11 +94,6 @@ function M.breaks(cps)
 	local B2, HY, HH, IN, PR, PO, JL, JV, JT, H2, H3, RI, AK, AP, AS, VI, VF = C.B2, C.HY, C.HH, C.IN, C.PR, C.PO, C.JL,
 		C.JV, C.JT, C.H2, C.H3, C.RI, C.AK, C.AP, C.AS, C.VI, C.VF
 	local out = {}
-	-- The sequence of bases after rule LB9 (a code point with the combining
-	-- marks and joiners that follow it): for base k, its class after LB1 and
-	-- LB10 e[k], its flags fl[k], its code point cpk[k], the last one that
-	-- belongs to it cps[last[k]], and whether that is a ZWJ.
-	local e, fl, cpk, last, ends_in_zwj = {}, {}, {}, {}, {}
 	local nb = 0
 	local base_raw = nil
 	for i, cp in ipairs(cps) do
@@ -108,22 +120,10 @@ function M.breaks(cps)
 		end
 		last[nb], ends_in_zwj[nb] = i, is_zwj
 	end
-	-- Whether there is a base k and it has the flag.
-	local function has(k, flag)
-		local flags = fl[k]
-		return flags ~= nil and floor(flags / flag) % 2 == 1
-	end
-	local function ea(k) return has(k, F.east_asian) end
-	local function pi(k) return has(k, F.pi) end
-	local function pf(k) return has(k, F.pf) end
-	local function aks(k) return e[k] == AK or e[k] == AS or cpk[k] == DOTTED_CIRCLE end
-	-- numseq[k]: base k ends a sequence NU (SY | IS)*. odd_ri[k]: an odd number
-	-- of RI bases ends at k.
-	local numseq, odd_ri = {}, {}
-	for k, c in ipairs(e) do
-		numseq[k] = c == NU or ((c == SY or c == IS) and numseq[k - 1] == true)
-		odd_ri[k] = c == RI and not odd_ri[k - 1]
-	end
+	-- What a longer text before this one left.
+	for k = #e, nb + 1, -1 do e[k], fl[k], cpk[k], last[k], ends_in_zwj[k] = nil, nil, nil, nil, nil end
+	-- Whether base k - 1 and base k - 2 end a sequence NU (SY | IS)*, and whether an odd number of RI bases ends at k - 1.
+	local numseq, numseq_before, odd_ri = false, false, false
 	-- The last base before k that is not SP, and its class.
 	local j, J = 0, nil
 	for k, B in ipairs(e) do
@@ -196,13 +196,13 @@ function M.breaks(cps)
 				r = 0
 			elseif (AFFIX[A] and ALPHA[B]) or (ALPHA[A] and AFFIX[B]) then
 				r = 0
-			elseif AFFIX[B] and (((A == CL or A == CP) and numseq[k - 2]) or numseq[k - 1]) then
+			elseif AFFIX[B] and (((A == CL or A == CP) and numseq_before) or numseq) then
 				r = 0
 			elseif AFFIX[A] and B == OP and (after == NU or (after == IS and e[k + 2] == NU)) then
 				r = 0
 			elseif (AFFIX[A] or A == HY or A == IS) and B == NU then
 				r = 0
-			elseif B == NU and numseq[k - 1] then
+			elseif B == NU and numseq then
 				r = 0
 			elseif (A == JL and (B == JL or B == JV or B == H2 or B == H3)) or ((A == JV or A == H2) and (B == JV or B == JT))
 				or ((A == JT or A == H3) and B == JT) then
@@ -223,7 +223,7 @@ function M.breaks(cps)
 				r = 0
 			elseif (ALNUM[A] and B == OP and not ea(k)) or (A == CP and not ea(k - 1) and ALNUM[B]) then
 				r = 0
-			elseif A == RI and B == RI and odd_ri[k - 1] then
+			elseif A == RI and B == RI and odd_ri then
 				r = 0
 			elseif B == EM and (A == EB or has(k - 1, F.pict_cn)) then
 				r = 0
@@ -232,7 +232,10 @@ function M.breaks(cps)
 			end
 			out[end_of_a] = r
 		end
+		numseq, numseq_before = B == NU or ((B == SY or B == IS) and numseq), numseq
+		odd_ri = B == RI and not odd_ri
 	end
+	if nb > MOST_KEPT then e, fl, cpk, last, ends_in_zwj = {}, {}, {}, {}, {} end
 	if cps[1] then out[#cps] = M.MANDATORY end
 	return out
 end

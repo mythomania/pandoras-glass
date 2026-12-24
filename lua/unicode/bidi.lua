@@ -9,8 +9,7 @@
 --   cps are the code points of one paragraph (a B character, such as
 --   U+2029, may only come last: the caller splits paragraphs). base is
 --   "ltr", "rtl" or nil for the first strong character's direction (P2,
---   P3). para.level is the paragraph level (0 or 1), para.levels[i] the
---   resolved level of cps[i] before L1. Characters that rule X9 removes
+--   P3). para.level is the paragraph level (0 or 1). Characters that rule X9 removes
 --   (Bidi_Class BN and the embedding and override controls LRE, RLE, LRO,
 --   RLO, PDF) take the level of the character before them, or the
 --   paragraph level at the start, so every code point has a level and a
@@ -18,6 +17,8 @@
 -- bidi.resolve(classes, base, cps) -> para
 --   The same from Bidi_Class numbers (bidi.classes) instead of code points;
 --   cps, optional, enables bracket pairs (N0).
+-- bidi.stretches(para, count) -> { { first, last, level }, ... }
+--   The count code points of the paragraph as maximal runs of one level before L1, in logical order.
 -- bidi.line_levels(para, first, last) -> levels
 --   levels[i] for i in first..last (indices into cps): the levels of the
 --   line holding cps[first..last] after rule L1.
@@ -31,7 +32,7 @@
 local data = require("unicode.bidi_data")
 local brackets = require("unicode.brackets_data")
 
--- uniform: every level is that of the paragraph.
+-- levels: before L1. uniform: every level is that of the paragraph, and the lists are empty.
 --: Para = { level = Number, levels = List(Number), classes = List(Number), uniform = Boolean }
 
 -- An entry of the stack of X1-X8. after_pdi, after_pdf: the entry that a PDI
@@ -391,38 +392,59 @@ local function sequences(runs, levels, para_level, cps)
 	end
 end
 
+-- Without right-to-left, Arabic number and explicit classes every character of a left-to-right paragraph resolves to L at
+-- level 0.
+local LEFT_TO_RIGHT = { level = 0, levels = {}, classes = {}, uniform = true }
+--: is(LEFT_TO_RIGHT, Para)
+
 function M.resolve(cls, base, cps)
 	--: is(cls, List(Number))
 	--: is(base, Optional(String))
 	--: is(cps, Optional(List(Number)))
-	local match = match_isolates(cls)
-	local para_level = base == "rtl" and 1 or base ~= "ltr" and first_strong(cls, match, 1, nil) or 0
-	local is_ltr = para_level == 0
+	local is_ltr = base ~= "rtl"
 	for _, c in ipairs(cls) do
 		if NOT_LTR[c] then is_ltr = false end
 		if not is_ltr then break end
 	end
+	if is_ltr then return LEFT_TO_RIGHT end
+	local match = match_isolates(cls)
+	local para_level = base == "rtl" and 1 or base ~= "ltr" and first_strong(cls, match, 1, nil) or 0
 	local levels = {}
-	if is_ltr then
-		-- Without right-to-left, Arabic number and explicit classes every
-		-- character of a left-to-right paragraph resolves to L at level 0.
-		for i = 1, #cls do levels[i] = 0 end
-	else
-		sequences(level_runs(cls, match, para_level, levels), levels, para_level, cps or {})
-		for i, c in ipairs(cls) do
-			if REMOVED[c] then levels[i] = levels[i - 1] or para_level end
-		end
+	sequences(level_runs(cls, match, para_level, levels), levels, para_level, cps or {})
+	for i, c in ipairs(cls) do
+		if REMOVED[c] then levels[i] = levels[i - 1] or para_level end
 	end
-	local para = { level = para_level, levels = levels, classes = cls, uniform = is_ltr }
+	local para = { level = para_level, levels = levels, classes = cls, uniform = false }
 	--: is(para, Para)
 	return para
 end
 
 function M.paragraph(cps, base)
 	--: is(cps, List(Number))
+	local is_ltr = base ~= "rtl"
+	for _, cp in ipairs(cps) do
+		if NOT_LTR[M.class(cp)] then is_ltr = false end
+		if not is_ltr then break end
+	end
+	if is_ltr then return LEFT_TO_RIGHT end
 	local cls = {}
 	for i, cp in ipairs(cps) do cls[i] = M.class(cp) end
 	return M.resolve(cls, base, cps)
+end
+
+function M.stretches(para, count)
+	--: is(para, Para)
+	if para.uniform then return count > 0 and { { first = 1, last = count, level = para.level } } or {} end
+	local out, current = {}, nil
+	for i, level in ipairs(para.levels) do
+		if current and current.level == level then
+			current.last = i
+		else
+			current = { first = i, last = i, level = level }
+			out[#out + 1] = current
+		end
+	end
+	return out
 end
 
 local function reverse(list, from, to)

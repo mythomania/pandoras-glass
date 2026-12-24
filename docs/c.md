@@ -246,8 +246,8 @@ It lists all that's missing for that function, and never says which answer is li
 
 ## 3. Memory, structs and handles
 
-Only `lua/bind/core.lua` has `ffi`: memory, callbacks, and the loading of libraries. What `derive` decides is plain data
-(`lua/bind/plan.lua`), from which `lua/bind/wrappers.lua` writes one text of Lua for each function and each struct. They
+Only `lua/bind/raw.lua` uses `ffi`: it touches C's values, and `lua/bind/core.lua`, which has none, says when. What `derive`
+decides is plain data (`lua/bind/plan.lua`), from which `lua/bind/wrappers.lua` writes one text of Lua for each function and each struct. They
 can be printed and read: `data/c/kept/` has those that ship. Which things live how long is in `lua/bind/cells.lua`, which
 knows no FFI and is checked. `lua/linux.lua`, which a program starts, opens both libraries with
 `bind.all(libraries.libc)`: all functions that can be called, and nothing else. It hands them to `lua/linux/`, which has
@@ -780,13 +780,14 @@ relies on it for every C library it compiles for, musl included.
 |---|---|
 | LuaJIT, the kernel, and each library do what they do when used as claimed | |
 | each claim is true, and means what section 3 says. 511 were looked up, and 264 of them only rest on code | |
-| **the type checker**, `check2/`. The core trusts the types of its callers: a program that isn't checked, or a mistake in the checker, can pass a table that looks like memory | about 5,300 |
+| **the type checker**, `check/`. The core trusts the types of its callers: a program that isn't checked, or a mistake in the checker, can pass a table that looks like memory | about 8,300 |
 | **the sandbox**, `lua/sandbox.lua`, which keeps `ffi`, `debug` and the rest away from checked code | 150 |
-| the core, `lua/bind/core.lua`: the only file with `ffi`. No type checker sees it | 910 |
-| `lua/bind/bind.lua`, which finds and loads files. The checker finds errors where it meets the core, which has no types | 270 |
-| the types of memory, `lua/bind/memory.lua`: declared, as the core has none | 60 |
-| `lua/linux.lua`, which gives the core the FFI and opens the libraries | 40 |
-| which things live how long: `cells.lua`. Checked, but a wrong rule there is a hole | 490 |
+| what touches C's values, `lua/bind/raw.lua`: the only file that uses `ffi`. No type checker sees it, see below | 540 |
+| the types of what `raw.lua` gives: declared at the top of `core.lua`, and for memory in `memory.lua`. Nothing compares them with it | 90 |
+| `lua/linux.lua`, which gives `raw.lua` the FFI and opens the libraries | 40 |
+| the core, `lua/bind/core.lua`: what C may be given and when, structs, callbacks, loading | 720, checked |
+| which file belongs to a library, and what of it is read when: `bind.lua`, `deriving.lua` | 360, checked |
+| which things live how long: `cells.lua`. Checked, but a wrong rule there is a hole | 510 |
 | checks of numbers and texts, and `struct cmsghdr`: `checks.lua`, `records.lua` | 150, checked |
 | what `derive` makes of claims and C types | 2,310, checked |
 | the text that `wrappers.lua` makes of that | 750, checked |
@@ -799,8 +800,19 @@ relies on it for every C library it compiles for, musl included.
 
 "Checked" only says that types fit. It rules out crashes and mix-ups, but not a wrong rule.
 
-The part that nothing checks was 1,740 lines and is half of that now. All of `lua/bind/` that a hole can be in, without
-the reader for headers, didn't get shorter: rules moved from the core into checked files, and there are more of them.
+**Why no checker reads `raw.lua`.** What it handles has no type that could be written down:
+
+- C's values: addresses, arrays, structs, C functions, and numbers of 64 bits.
+- What is made at run time from a header: the functions and the methods of each struct. Their types are in `lua/c/`, for
+  those who call them.
+- What the text of a wrapper passes on: any number of arguments, of any types, `nil` among them. `raw.lua` sorts them and
+  hands them to the core with their types.
+- `pcall` around a callback, as an error may not go through C.
+
+It decides nothing that can be decided without these: which memories may overlap, how long something lives, or when a
+library may be loaded is in checked files. Everything else in `lua/bind/` has no errors in the checker.
+
+The part that nothing checks was 1,740 lines at first, 910 when it was all in the core, and is 540 now.
 
 **Nothing makes sure at runtime that a program was checked**: all that is said here holds for programs that somebody did
 check, with the types in `lua/c/`. `lua/system/`, which this replaced, had 1,440 lines in 8 files that used C without any
@@ -1170,8 +1182,7 @@ vulkan.lua:3:15: libvulkan.so.1 needs libc.so.6, and this LuaJIT is built for mu
 - A reader of compiled code, and the others that section 7 compares.
 - **Missing facts as errors of the checker.** It only says that a function isn't there. What's missing has the form of its
   errors already.
-- **`lua/bind/` in the new checker**, `check2/`: `cells`, `checks`, `records`, `wrappers`, `kept`, `memory`, `plan`,
-  `libraries`, `tokens` and `integers` have no errors there. The others are only checked by the first one, `check/`.
+
 
 ## 11. What changes in `types.md`
 
