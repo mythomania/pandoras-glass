@@ -1,7 +1,8 @@
 -- mistakes_test.lua list                  prints the mistakes that there are to plant, each with its number
 -- mistakes_test.lua <number> [<seed>]     plants one, and prints it if no test notices. 0: none, and no test may fail
 -- mistakes_test.lua choose <count> <seed>  prints the numbers of so many, chosen at random; see tests/mistakes
--- mistakes_test.lua <number> <seed> find  looks for a program that has other errors with it, and prints the smallest
+-- mistakes_test.lua <number> <seed> find [files]  looks for a program that has other errors with it, and prints the
+--                                         smallest. files: programs of several files, which use one module
 -- Do the tests notice when the checker is wrong? A mistake is planted in the checker as it is loaded, the files stay as
 -- they are. tests/mistakes runs many of them.
 local outside = ...
@@ -12,7 +13,7 @@ local FILES = { "annotations", "assigned", "checker", "closing", "definitions", 
 -- The quick tests first, as the first that fails ends it.
 local TESTS = {
 	{ "known" }, { "attack" }, { "facts" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
-	{ "fields", 80 }, { "routes", 80 }, { "order", 12 }, { "alone", 60 }, { "random", 2 }, { "growth" }, { "hostile" },
+	{ "fields", 80 }, { "routes", 80 }, { "instances", 80 }, { "order", 12 }, { "alone", 60 }, { "random", 2 }, { "growth" }, { "hostile" },
 }
 local NAMES = { "names", outside.directory .. ".." }
 
@@ -39,14 +40,14 @@ if outside.arguments[1] == "list" then
 end
 
 if outside.arguments[1] == "choose" then
-	local harmless = {}
-	for line in outside.read(outside.directory .. "tests/harmless.txt"):gmatch("[^\n]+") do
-		harmless[line] = true
+	local unnoticed = {}
+	for line in outside.read(outside.directory .. "tests/unnoticed.txt"):gmatch("[^\n]+") do
+		unnoticed[line] = true
 	end
 	local wanted = outside.arguments[2]
 	local left, random = {}, outside.random(tonumber(outside.arguments[3]))
 	for number, one in ipairs(all) do
-		if (wanted == "harmless") == (harmless[name_of(one)] or false) then
+		if (wanted == "unnoticed") == (unnoticed[name_of(one)] or false) then
 			left[#left + 1] = number
 		end
 	end
@@ -99,22 +100,22 @@ local function run(test)
 	return ran and result == true, table.concat(printed, "\n") .. (ran and "" or tostring(result))
 end
 
--- The errors of a program as text, with the mistake or without.
+-- The errors of a program's sources as text, with the mistake or without.
 local function errors_of(planted)
 	local ran, check = pcall(function()
 		return (modules(planted))("tests.runner")(outside)
 	end)
-	return function(source)
+	return function(sources)
 		if not ran then
 			return check
 		end
-		local worked, outcome = pcall(check, { main = source }, true)
+		local worked, outcome = pcall(check, sources, true)
 		if not worked then
 			return "fails: " .. tostring(outcome)
 		end
 		local list = {}
 		for index, one in ipairs(outcome.errors) do
-			list[index] = one.from .. ": " .. one.message .. (one.help and "\n   help: " .. one.help or "")
+			list[index] = one.file .. " " .. one.from .. ": " .. one.message .. (one.help and "\n   help: " .. one.help or "")
 		end
 		return (outcome.broken or "") .. table.concat(list, "\n")
 	end
@@ -122,15 +123,32 @@ end
 
 if outside.arguments[3] == "find" then
 	local right, wrong = errors_of(nil), errors_of(planted)
-	local next_variant = require("tests.variants")(outside.random(tonumber(seed)))
+	local random = outside.random(tonumber(seed))
+	local next_variant = require("tests.variants")(random)
+	if outside.arguments[4] == "files" then
+		next_variant = function()
+			local sources = require("tests.modules")(random)
+			sources.main = 'require("a")\nrequire("b")\nrequire("c")\nreturn 1'
+			return sources
+		end
+	end
 	for _ = 1, 4000 do
-		local source = next_variant()
-		if source and right(source) ~= wrong(source) then
-			source = require("tests.shrink")({ main = source }, function(sources)
-				return require("syntax").parse(sources.main) and right(sources.main) ~= wrong(sources.main)
-			end).main
-			outside.print("==== " .. describe(planted) .. "\n" .. source .. "\n---- right\n" .. right(source) .. "\n---- wrong\n"
-				.. wrong(source))
+		local sources = next_variant()
+		sources = type(sources) == "string" and { main = sources } or sources
+		if sources and right(sources) ~= wrong(sources) then
+			sources = require("tests.shrink")(sources, function(tried)
+				for _, source in pairs(tried) do
+					if not require("syntax").parse(source) then
+						return false
+					end
+				end
+				return right(tried) ~= wrong(tried)
+			end)
+			outside.print("==== " .. describe(planted))
+			for name, source in require("in_order")(sources) do
+				outside.print("-- " .. name .. "\n" .. source)
+			end
+			outside.print("---- right\n" .. right(sources) .. "\n---- wrong\n" .. wrong(sources))
 			return true
 		end
 	end

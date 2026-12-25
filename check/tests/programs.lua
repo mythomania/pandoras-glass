@@ -1194,7 +1194,7 @@ return function(random)
 		end
 		about = nil
 		misused("(attempt(function() return 1 end))", N, "attempt")
-		add("`?.` on a captured local", "local bad = string.match('a', 'b')\nlocal function clear() bad = nil end\nlocal worse = bad?.:upper()")
+		add("a key after `?.` that clears the local", "local bad = { 1 } --: is(bad, Optional(List(Number)))\nlocal function clear() bad = nil return 1 end\nlocal worse = bad?.[clear()]")
 		add("a result left out", "local function bad(x) --: is(x, Boolean)\nif x then return 1 end\nend\nlocal worse = bad(true) + 1")
 		add("a result too many", "local bad = function() return 1, 2 end --: is(bad, Function({}, { Number }))")
 		add("used before its definition", "local bad, later\nbad = later()\nlater = function() return 1 end")

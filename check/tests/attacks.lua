@@ -8350,7 +8350,7 @@ local function one() return 1 end
 local function two() return 1, "a" end
 f(function() return two() end)
 return f(function() return one() end)]] } },
-{ "48 a function without a result for a type with an optional one", "passes", { main = [[
+{ "48 a function without a result for a type with an optional one", "refused", { main = [[
 local function f(g) --: is(g, Function({}, { Optional(Number) }))
 	local a = g()
 	return a
@@ -8444,4 +8444,783 @@ map.a = 5
 local value = map.a
 if value ~= nil then return value + 1 end
 return nil]] } },
+{ "52 either, and tested for one", "passes", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+m.v = 1
+return 1]], b = [[
+local m = require("m")
+m.v = "a"
+return 1]], m = [[
+local M = {}
+M.v = nil
+local function either(x) --: is(x, OneOf(Number, String))
+	return x
+end
+local function text(x) --: is(x, String)
+	return x
+end
+local function letter(x) --: is(x, OneOf("a", "b"))
+	return x
+end
+function M.use()
+	local v = M.v
+	if v then
+		either(v)
+		if type(v) == "number" then return v + 1 end
+	end
+	return 0
+end
+return M]] } },
+{ "52 letters where a text will do", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+m.v = "a"
+return 1]], b = [[
+local m = require("m")
+m.v = "c"
+return 1]], m = [[
+local M = {}
+M.v = nil
+local function either(x) --: is(x, OneOf(Number, String))
+	return x
+end
+local function text(x) --: is(x, String)
+	return x
+end
+local function letter(x) --: is(x, OneOf("a", "b"))
+	return x
+end
+function M.use() local v = M.v if v then text(v) letter(v) end return 1 end
+return M]] } },
+{ "52 items by a key that isn't set yet", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+return #m.all]], b = [[
+local m = require("m")
+m.key = "a"
+return 1]], m = [[
+local M = { all = {} }
+M.key = nil
+function M.put(value) if M.key then M.all[M.key] = value end end
+return M]] } },
+{ "52 a field handed on by another module", "refused", { main = [[
+local a = require("a")
+require("m").v = "a"
+return (a.get() or 1) + 1]], a = [[
+local m = require("m")
+return { get = function() return m.v end }]], m = [[
+local M = {}
+M.v = nil
+local function either(x) --: is(x, OneOf(Number, String))
+	return x
+end
+local function text(x) --: is(x, String)
+	return x
+end
+local function letter(x) --: is(x, OneOf("a", "b"))
+	return x
+end
+return M]] } },
+{ "52 a handler that others give and others call", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+m.on = |x| -> x + 1
+return 1]], b = [[
+local m = require("m")
+m.fire("a")
+return 1]], m = [[
+local M = {}
+M.on = nil
+function M.fire(...) if M.on then M.on(...) end end
+return M]] } },
+{ "52 compared with what is held", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+return m.less(1)]], b = [[
+local m = require("m")
+return m.less("b")]], m = [[
+local M = {}
+M.v = nil
+function M.less(a) return M.v and a < M.v end
+return M]] } },
+{ "52 either, and then a number, after a test", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+m.v = 1
+return 1]], b = [[
+local m = require("m")
+m.v = "a"
+return 1]], m = [[
+local M = {}
+M.v = nil
+local function either(x) --: is(x, OneOf(Number, String))
+	return x
+end
+local function text(x) --: is(x, String)
+	return x
+end
+local function number(x) --: is(x, Number)
+	return x
+end
+function M.use() local v = M.v if v then either(v) number(v) end return 1 end
+return M]] } },
+{ "52 either, tested, and something for the rest", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+m.v = 1
+return 1]], b = [[
+local m = require("m")
+m.v = "a"
+return 1]], m = [[
+local M = {}
+M.v = nil
+local function either(x) --: is(x, OneOf(Number, String))
+	return x
+end
+local function text(x) --: is(x, String)
+	return x
+end
+local function number(x) --: is(x, Number)
+	return x
+end
+function M.use() local v = M.v if v then either(v) if type(v) == "number" then return 1 else return number(v) end end return 1 end
+return M]] } },
+{ "52 put here, read there, by way of a table", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+m.put("a")
+return 1]], b = [[
+local m = require("m")
+local kept = m.kept
+local at = kept and kept.at
+return at and at + 1]], m = [[
+local M = {}
+local held = nil
+M.kept = nil
+function M.put(x) held = x end
+function M.make() local box = { at = held } M.kept = box end
+return M]] } },
+{ "52 a type that is only named, read and set", "passes", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+local function f(s) --: is(s, m.State)
+	return s.value and s.value + 1
+end
+return { f = f }]], b = [[
+local m = require("m")
+local function f(s) --: is(s, m.State)
+	s.value = "a"
+end
+return { f = f }]], m = [[
+local State = { value = nil }
+return { n = State.value and 1 or 2 }]] } },
+{ "52 a type that is handed to a function that others give", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+m.each(|s| -> s.value and s.value + 1)
+return 1]], b = [[
+local m = require("m")
+m.each(function(s) s.value = "a" end)
+return 1]], m = [[
+local M = {}
+local State = { value = nil }
+function M.each(f) f(State) end
+return M]] } },
+{ "52 a list that each call makes", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+local t = m.make()
+t[1] = 1
+return #t]], b = [[
+local m = require("m")
+local t = m.make()
+t.a = "a"
+return t.a]], m = [[
+local M = {}
+function M.make() return {} end
+return M]] } },
+{ "52 a number that others set, read wrongly", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+m.v = 1
+return 1]], b = [[
+local m = require("m")
+return m.v and #m.v]], m = [[
+local M = {}
+M.v = nil
+local function either(x) --: is(x, OneOf(Number, String))
+	return x
+end
+local function text(x) --: is(x, String)
+	return x
+end
+local function number(x) --: is(x, Number)
+	return x
+end
+function M.use() local v = M.v if v then number(v) end return 1 end
+return M]] } },
+{ "52 a map with numbers that others use as one", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+local function f(t) --: is(t, Map(Number, String))
+	return t[1]
+end
+return f(m.all)]], b = [[
+local m = require("m")
+return #m.all]], m = [[
+local M = { all = {} }
+local function f(t) --: is(t, Map(Number, String))
+	return t[1]
+end
+function M.use() return f(M.all) end
+return M]] } },
+{ "52 a table with items by a held text", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+return m.all and #m.all]], b = [[
+local m = require("m")
+local function f(t) --: is(t, Map(String, String))
+	return t.a
+end
+return m.all and f(m.all)]], m = [[
+local M = {}
+M.all = nil
+local at = nil
+function M.go() at = "b" end
+function M.make() local t = {} if at then t[at] = "a" end M.all = t end
+return M]] } },
+{ "52 on or off, or a number, asked for", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+m.v = true
+return 1]], b = [[
+local m = require("m")
+m.v = 1
+return 1]], m = [[
+local M = {}
+M.v = nil
+local function either(x) --: is(x, OneOf(Number, String))
+	return x
+end
+local function text(x) --: is(x, String)
+	return x
+end
+local function number(x) --: is(x, Number)
+	return x
+end
+M.v = false
+function M.use() local v = M.v if v then number(v) end return 1 end
+return M]] } },
+{ "52 a class that others only get by an object", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+local l = m.first.limit
+return l and l + 1]], b = [[
+local m = require("m")
+m.first.set("a")
+return 1]], m = [[
+local C = {}
+C.__index = C
+C.limit = nil
+function C.set(n) C.limit = n end
+return { first = setmetatable({ n = 1 }, C) }]] } },
+{ "52 known by way of a table, asked for either", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+if m.kept then m.kept.at = "a" end
+return 1]], b = [[
+local m = require("m")
+if m.kept then m.kept.at = 1 end
+return 1]], m = [[
+local M = {}
+local held = nil
+M.kept = nil
+local function either(x) --: is(x, OneOf(Number, String))
+	return x
+end
+function M.put() held = 1 end
+function M.make() local box = { at = held } M.kept = box end
+function M.use() local at = M.kept and M.kept.at return at and either(at) end
+return M]] } },
+{ "52 what a handler returns, always handed on", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+local x = m.twice()
+return x + 1]], b = [[
+local m = require("m")
+m.set(|| -> "a")
+return 1]], m = [[
+local M = {}
+local on = nil
+function M.set(f) on = f end
+function M.twice() if not on then error("none") end return on() end
+function M.check() local x, y = M.twice() return x and y and 1 end
+return M]] } },
+{ "53 a field after ?. whose value clears the local", "refused", [[
+--: T = { n = Number }
+local t = nil --: is(t, Optional(T))
+t = { n = 1 }
+local function clear() t = nil return 1 end
+t?.n = clear()
+return 1]] },
+{ "53 the same with +=", "refused", [[
+--: T = { n = Number }
+local t = nil --: is(t, Optional(T))
+t = { n = 1 }
+local function clear() t = nil return 1 end
+t?.n += clear()
+return 1]] },
+{ "53 an item after ?. whose key clears the local", "refused", [[
+local t = nil --: is(t, Optional(List(Number)))
+t = { 1 }
+local function clear() t = nil return 1 end
+t?.[clear()] = 1
+return 1]] },
+{ "54 a number that is cleared later, asked for either", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+m.v = 2
+return 1]], b = [[
+local m = require("m")
+m.v = "a"
+return 1]], m = [[
+local M = {}
+M.v = 1
+local function either(x) --: is(x, OneOf(Number, String))
+	return x
+end
+function M.clear() M.v = nil end
+function M.use() local v = M.v return v and either(v) end
+return M]] } },
+{ "54 off, and cleared later", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+m.v = true
+return 1]], b = [[
+local m = require("m")
+m.v = 1
+return 1]], m = [[
+local M = {}
+M.v = false
+function M.clear() M.v = nil end
+return M]] } },
+{ "55 a field that only a later object has: read directly", "refused", { main = [[
+local C = {}
+C.__index = C
+local c = setmetatable({}, C)
+local d = setmetatable({ name = "a" }, C)
+return c.name:upper()]] } },
+{ "55 a field that only a later object has: in a list", "refused", { main = [[
+local C = {}
+C.__index = C
+local all = { setmetatable({}, C), setmetatable({ name = "a" }, C) }
+return all[1] and all[1].name:upper()]] } },
+{ "55 a field that only a later object has: used as a type that it extends", "refused", { main = [[
+--: Shape = { name = String }
+local function use(s) --: is(s, Shape)
+	return s.name:upper()
+end
+local C = {}
+C.__index = C
+local c = setmetatable({ n = 1 }, C)
+local d = setmetatable({ n = 1, name = "a" }, C)
+--: extends(C, Shape)
+return use(c)]] } },
+{ "56 extends: the method is missing", "refused", { main = [[
+--: Shape = { name = String, area = Method({ Number }, { Number }) }
+local C = {}
+C.__index = C
+local c = setmetatable({ name = "a" }, C)
+--: extends(C, Shape)
+return 1]] } },
+{ "56 extends: the field is missing", "refused", { main = [[
+--: Shape = { name = String, area = Method({ Number }, { Number }) }
+local C = {}
+C.__index = C
+function C:area(n) --: is(n, Number)
+	return n
+end
+local c = setmetatable({}, C)
+--: extends(C, Shape)
+return 1]] } },
+{ "56 extends: the field is missing in one of two", "refused", { main = [[
+--: Shape = { name = String, area = Method({ Number }, { Number }) }
+local C = {}
+C.__index = C
+function C:area(n) --: is(n, Number)
+	return n
+end
+local c = setmetatable({}, C)
+local d = setmetatable({ name = "a" }, C)
+--: extends(C, Shape)
+return 1]] } },
+{ "56 extends: the field is nil", "refused", { main = [[
+--: Shape = { name = String, area = Method({ Number }, { Number }) }
+local C = {}
+C.__index = C
+function C:area(n) --: is(n, Number)
+	return n
+end
+local c = setmetatable({ name = nil }, C)
+--: extends(C, Shape)
+return 1]] } },
+{ "56 extends: the field has another type", "refused", { main = [[
+--: Shape = { name = String, area = Method({ Number }, { Number }) }
+local C = {}
+C.__index = C
+function C:area(n) --: is(n, Number)
+	return n
+end
+local c = setmetatable({ name = 1 }, C)
+--: extends(C, Shape)
+return 1]] } },
+{ "56 extends: the field has another type inside", "refused", { main = [[
+--: Shape = { name = List(String) }
+local C = {}
+C.__index = C
+local c = setmetatable({ name = { 1 } }, C)
+--: extends(C, Shape)
+return 1]] } },
+{ "56 extends: the method returns another type", "refused", { main = [[
+--: Shape = { name = String, area = Method({ Number }, { Number }) }
+local C = {}
+C.__index = C
+function C:area(n) --: is(n, Number)
+	return "a"
+end
+local c = setmetatable({ name = "a" }, C)
+--: extends(C, Shape)
+return 1]] } },
+{ "56 extends: the method may return nil", "refused", { main = [[
+--: Shape = { name = String, area = Method({ Number }, { Number }) }
+local C = {}
+C.__index = C
+function C:area(n) --: is(n, Number)
+	if n > 1 then return n end
+	return nil
+end
+local c = setmetatable({ name = "a" }, C)
+--: extends(C, Shape)
+return 1]] } },
+{ "56 extends: the method takes another type", "refused", { main = [[
+--: Shape = { name = String, area = Method({ Number }, { Number }) }
+local C = {}
+C.__index = C
+function C:area(n) --: is(n, String)
+	return 1
+end
+local c = setmetatable({ name = "a" }, C)
+--: extends(C, Shape)
+return 1]] } },
+{ "56 extends: a field instead of a method", "refused", { main = [[
+--: Shape = { name = String, area = Method({ Number }, { Number }) }
+local C = {}
+C.__index = C
+local c = setmetatable({ name = "a", area = 1 }, C)
+--: extends(C, Shape)
+return 1]] } },
+{ "56 extends: a method instead of a field", "refused", { main = [[
+--: Shape = { name = String, area = Method({ Number }, { Number }) }
+local C = {}
+C.__index = C
+function C:area(n) --: is(n, Number)
+	return n
+end
+function C:name() return "a" end
+--: extends(C, Shape)
+return 1]] } },
+{ "56 extends: a declared type with a method that is missing", "refused", { main = [[
+--: Shape = { name = String, area = Method({ Number }, { Number }) }
+--: C = { name = String }
+--: extends(C, Shape)
+return 1]] } },
+{ "56 extends: a class that is only a table", "refused", { main = [[
+--: Shape = { name = String, area = Method({ Number }, { Number }) }
+local C = { name = 'a' }
+--: extends(C, Shape)
+return 1]] } },
+{ "57 an item after ?. of a local that a function clears", "passes", { main = [[
+local t = { 1 } --: is(t, Optional(List(Number)))
+local function clear() t = nil return 1 end
+local v = t?.[1]
+clear()
+return v]] } },
+{ "57 fields after ?. of a local that a function clears", "passes", { main = [[
+local C = {}
+C.__index = C
+function C:get(n) return self.n + n end
+local o = setmetatable({ n = 1 }, C) --: is(o, Optional(C))
+local function clear() o = nil return 1 end
+return o?.get and o?.n]] } },
+{ "57 two ?. and a local that a function clears", "passes", { main = [[
+--: T = { n = Number, sub = Optional(T) }
+local t = nil --: is(t, Optional(T))
+t = { n = 1, sub = { n = 2 } }
+local function clear() t = nil return 1 end
+local r = t?.sub?.n
+clear()
+return r]] } },
+{ "57 an item after ?. that is set, cleared by its key", "refused", { main = [[
+local t = nil --: is(t, Optional(List(Number)))
+t = { 1 }
+local function clear() t = nil return 1 end
+t?.[clear()] = 1
+return 1]] } },
+{ "58 either a number or a text, and compared", "refused", { main = [[
+require("a")
+require("b")
+return 1]], a = [[
+local m = require("m")
+m.v = 1
+return 1]], b = [[
+local m = require("m")
+m.v = "a"
+return 1]], m = [[
+local M = {}
+M.v = nil
+M.w = nil
+local function either(x) --: is(x, OneOf(Number, String))
+	return x
+end
+function M.use() local v, w = M.v, M.w return v and w and either(v) and v < w end
+return M]] } },
+{ "60 the first result of a type is always there", "passes", { main = [[
+--: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
+local function use(lib, n) --: is(lib, Lib); is(n, Number)
+	local a = attempt(function() return assert(lib.make(n)) end)
+	local b = attempt(function() return assert(lib.two(n)) end)
+	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
+end
+return use({ make = |n| -> n, two = function(n) if n > 1 then return n end return nil, "why" end }, 1)]] } },
+{ "60 a function of a type that gives nothing on one path", "refused", { main = [[
+--: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
+local function use(lib, n) --: is(lib, Lib); is(n, Number)
+	local a = attempt(function() return assert(lib.make(n)) end)
+	local b = attempt(function() return assert(lib.two(n)) end)
+	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
+end
+return use({ make = function(n) if n > 1 then return n end end, two = function(n) return n, "a" end }, 1)]] } },
+{ "60 the same by way of another function", "refused", { main = [[
+--: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
+local function use(lib, n) --: is(lib, Lib); is(n, Number)
+	local a = attempt(function() return assert(lib.make(n)) end)
+	local b = attempt(function() return assert(lib.two(n)) end)
+	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
+end
+local function inner(n) if n > 1 then return n end end
+return use({ make = function(n) return inner(n) end, two = function(n) return n, "a" end }, 1)]] } },
+{ "60 the same by way of a function that is handed in", "refused", { main = [[
+--: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
+local function use(lib, n) --: is(lib, Lib); is(n, Number)
+	local a = attempt(function() return assert(lib.make(n)) end)
+	local b = attempt(function() return assert(lib.two(n)) end)
+	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
+end
+local function call(f, n) return f(n) end
+return use({ make = function(n) return call(function(m) if m > 1 then return m end end, n) end, two = function(n) return n, "a" end }, 1)]] } },
+{ "60 a circle that ends with nothing", "refused", { main = [[
+--: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
+local function use(lib, n) --: is(lib, Lib); is(n, Number)
+	local a = attempt(function() return assert(lib.make(n)) end)
+	local b = attempt(function() return assert(lib.two(n)) end)
+	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
+end
+local function down(n) --: is(n, Number)
+	if n > 3 then return down(n - 1) elseif n > 2 then return n end
+end
+return use({ make = down, two = function(n) return n, "a" end }, 1)]] } },
+{ "60 a circle that ends with nil", "passes", { main = [[
+--: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
+local function use(lib, n) --: is(lib, Lib); is(n, Number)
+	local a = attempt(function() return assert(lib.make(n)) end)
+	local b = attempt(function() return assert(lib.two(n)) end)
+	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
+end
+local function down(n) --: is(n, Number)
+	if n > 3 then return down(n - 1) elseif n > 2 then return n end
+	return nil
+end
+return use({ make = down, two = function(n) return n, "a" end }, 1)]] } },
+{ "60 one that hands its arguments on", "refused", { main = [[
+--: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
+local function use(lib, n) --: is(lib, Lib); is(n, Number)
+	local a = attempt(function() return assert(lib.make(n)) end)
+	local b = attempt(function() return assert(lib.two(n)) end)
+	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
+end
+local function all(...) return ... end
+local function none() return all() end
+return use({ make = function(n) return none() end, two = function(n) return n, "a" end }, 1)]] } },
+{ "60 a function of the library that can give nothing", "refused", { main = [[
+local function use(take) --: is(take, Function({ String }, { Optional(Number) }))
+	return tostring(take(""))
+end
+return use(string.byte)]] } },
+{ "60 one of the library that can give nothing, returned", "refused", { main = [[
+local function take(list) --: is(list, List(Number))
+	return table.remove(list)
+end
+--: is_function(take, { List(Number) }, { Optional(Number) })
+return tostring(take({}))]] } },
+{ "60 one of the library that gives nil", "passes", { main = [[
+local function find(text) --: is(text, String)
+	return text:match("a")
+end
+--: is_function(find, { String }, { Optional(String) })
+local function number(text) --: is(text, String)
+	return tonumber(text)
+end
+--: is_function(number, { String }, { Optional(Number) })
+return tostring(find("b")) .. tostring(number("b"))]] } },
+{ "60 one that never returns", "passes", { main = [[
+--: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
+local function use(lib, n) --: is(lib, Lib); is(n, Number)
+	local a = attempt(function() return assert(lib.make(n)) end)
+	local b = attempt(function() return assert(lib.two(n)) end)
+	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
+end
+return use({ make = function(n) if n > 1 then return n end error("no") end, two = function(n) while true do if n > 0 then return n, "a" end end end }, 2)]] } },
+{ "60 a method that gives nothing on one path", "refused", { main = [[
+--: Shape = { size = Method({}, { Optional(Number) }) }
+local C = {}
+C.__index = C
+function C:size() if self.n > 1 then return self.n end end
+--: extends(C, Shape)
+local function use(s) --: is(s, Shape)
+	return tostring(s:size())
+end
+return use(setmetatable({ n = 1 }, C))]] } },
+{ "60 the first without a type may give nothing", "refused", { main = [[
+local function f(n) if n > 1 then return n end end
+return tostring(f(1))]] } },
+{ "61 a pattern in a parameter, its first result", "passes", { main = [[
+local function f(a, b) --: is(a, String); is(b, String)
+	return a:match(b)
+end
+return tostring(f("a", "b"))]] } },
+{ "61 a pattern in a parameter, with a capture", "passes", { main = [[
+local function f(a, b) --: is(a, String); is(b, String)
+	return a:match(b)
+end
+return tostring(f("a", "(a)"))]] } },
+{ "61 a match in parentheses of a function with a type", "passes", { main = [[
+local function f(a) --: is(a, String)
+	return (a:match("^a(.*)$"))
+end
+--: is_function(f, { String }, { Optional(String) })
+return tostring(f("a"))]] } },
+{ "62 a test that can't fail, whose code goes on", "passes", { main = [[
+local n = 0
+local function count() n = n + 1 end
+local text = "a"
+if text then count() end
+return n]] } },
+{ "62 the same with a type", "passes", { main = [[
+local n = 0
+local function count() n = n + 1 end
+local function f(x) --: is(x, Number)
+	if x ~= nil then count() end
+	return n
+end
+return f(1)]] } },
+{ "63 a function that always ends in an error, for one with a result", "passes", { main = [[
+--: Two = Function({ Number }, { Optional(Number), Number })
+--: Many = Function({ Number }, { Optional(Number), Rest(Number) })
+--: One = Function({ Number }, { Optional(Number) })
+local function use(f) --: is(f, One)
+	return attempt(function() return tostring(f(1)) end)
+end
+return tostring((use(function(n) error("no") end)))]] } },
+{ "63 the same by way of another function", "passes", { main = [[
+--: Two = Function({ Number }, { Optional(Number), Number })
+--: Many = Function({ Number }, { Optional(Number), Rest(Number) })
+--: One = Function({ Number }, { Optional(Number) })
+local function fail(n) error("no") end
+local function use(f) --: is(f, One)
+	return attempt(function() return tostring(f(1)) end)
+end
+return tostring((use(function(n) if n > 5 then return n end return fail(n) end)))]] } },
+{ "63 nothing, where more may follow the first", "refused", { main = [[
+--: Two = Function({ Number }, { Optional(Number), Number })
+--: Many = Function({ Number }, { Optional(Number), Rest(Number) })
+--: One = Function({ Number }, { Optional(Number) })
+local function use(f) --: is(f, Many)
+	return tostring(f(1))
+end
+return use(function(n) if n > 5 then return n, n end end)]] } },
+{ "63 nothing, where the second can't be nil", "refused", { main = [[
+--: Two = Function({ Number }, { Optional(Number), Number })
+--: Many = Function({ Number }, { Optional(Number), Rest(Number) })
+--: One = Function({ Number }, { Optional(Number) })
+local function use(f) --: is(f, Two)
+	return tostring(f(1))
+end
+return use(function(n) if n > 5 then return n, n end end)]] } },
+{ "63 nothing at all, where the second can't be nil", "refused", { main = [[
+--: Two = Function({ Number }, { Optional(Number), Number })
+--: Many = Function({ Number }, { Optional(Number), Rest(Number) })
+--: One = Function({ Number }, { Optional(Number) })
+local function use(f) --: is(f, Two)
+	return tostring(f(1))
+end
+return use(function(n) end)]] } },
+{ "63 nothing for a function without results", "passes", { main = [[
+local function use(f) --: is(f, Function({}, {}))
+	f()
+end
+use(function() end)
+return 1]] } },
+{ "63 a class that is a declared type", "refused", { main = [[
+--: Named = { name = String }
+local C = { name = "c" }
+C.__index = C
+--: is(C, Named)
+return C.name]] } },
+{ "64 one of two missing results can't be nil", "refused", { main = [[
+--: Three = Function({ Number }, { Number, Number, Optional(Number) })
+local function use(f) --: is(f, Three)
+	return f(1)
+end
+return (use(function(n) return n end))]] } },
 }

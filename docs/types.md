@@ -122,8 +122,10 @@ return find({ single }, "One")
 - `extends(A, B)`: from there on, an `A` can be used as a `B`. It is an error if `A` lacks something that `B` has.
 - `is(x, T)` and `is_function(f, parameters, results)` say what something is. They are checked, never just believed.
 - A function returns as many values as its type says, not more and not fewer: `{ f() }` and `g(f())` pass everything on.
-  What is missing is written as `nil`, as in `return x, nil`. A function without `return` is as one that returns one
-  `nil`. Only `Function({}, {})` takes a function with any results, and then they can't be used. If one call can call
+  What it never returns is written as `nil`, as in `return x, nil`. If it returns all of them in one place, those that can
+  be `nil` may be left out in another, as in `return x` next to `return nil, "why"`. But the first is always there: for
+  `Optional(Number)`, a function that ends without `return` has to say `return nil`. So `assert(f())` and `tostring(f())`
+  get a value from every function whose type has a result. Only `Function({}, {})` takes a function with any results, and then they can't be used. If one call can call
   several functions, they return the same number of values.
 - `List(T)`, `Map(Number, T)` and `Set(Number)` are different types, although all are tables with numbers as keys. `#`,
   `ipairs` and the functions of `table` want a list. A table that is written out and has no stated type becomes the first
@@ -443,6 +445,7 @@ There is no type that turns the checker off, no cast, and no comment to ignore a
 | Tests of fields hold until a call or an assignment | Flow |
 | Patterns and formats are read | the formats of OCaml's `printf` |
 | Any number of results, and that a function has as many as its type | the type packs of Luau |
+| The first result is there wherever a function returns | `noImplicitReturns` in TypeScript |
 | A table is a list, a map or a set, and stays that | declared types told apart by name; that the first use decides: type inference in ML for what isn't generalized |
 | The types of a file are fixed when it is done, with what is known of them by then | rule 2 of the monomorphism restriction, Haskell 2010 report, 4.5.5; which type that is: the least solution, as in the paper's `coalesce`. OCaml refuses such a file |
 | `false`, where others can set it, is a Boolean | the widening of literals in TypeScript |
@@ -480,7 +483,7 @@ an identity, or tests; and nobody has proven the combination of the rules above.
 - `attack_test`: programs written to get past the checker, and good ones that are easily refused. The errors that they
   should have are in `attacks.txt`, as a program can also be refused for a wrong reason
 - `known_test`, `messages_test`, `document_test`: programs with a known outcome or message
-- `random_test`, `fields_test`, `routes_test`: random programs. Those that are accepted run, and may not use a value of
+- `random_test`, `fields_test`, `routes_test`, `instances_test`: random programs. Those that are accepted run, and may not use a value of
   the wrong kind; planted mistakes have to be found
 - `variants_test`: the programs of the first two with random changes
 - `facts_test`: what `facts.lua` tells the compiler to JavaScript about a file
@@ -491,7 +494,7 @@ an identity, or tests; and nobody has proven the combination of the rules above.
 - `runner_test`: whether the other tests notice when a program uses a wrong value. When an accepted program runs, each
   `is` in it is compared with the value that is there, and any error counts that isn't known to be harmless
 - `mistakes`: plants mistakes in the checker, such as a condition that always holds or a type swapped with another, and
-  prints those that none of these tests notices. `mistakes all` plants every one, `harmless.txt` has those
+  prints those that none of these tests notices. `mistakes all` plants every one, `unnoticed.txt` has those
   that no test notices. For 606 of them that isn't explained: a search through many random programs found none that tells
   them from the right checker, which doesn't prove that there is none
 - `order_test`: moving definitions changes nothing

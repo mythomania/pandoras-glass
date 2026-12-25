@@ -95,8 +95,10 @@ function messages.no_type_there(name, file, wanted)
 end
 -- The type of a value of another file isn't known, and this one gives it a value that the other doesn't tell of.
 -- name?: of the local or field there; file: the other one; type?: what it can be then
+-- got: the type of what this puts into it, or nil if that is only a part of it, such as what a function in it returns
 function messages.needs_type_there(name, file, got, type)
-	return (name and quoted(name) or "a value") .. " needs a type in " .. file .. ", as this puts " .. got .. " into it",
+	return (name and quoted(name) or "a value") .. " needs a type in " .. file .. ", as "
+		.. (got and "this puts " .. got .. " into it" or "its uses there don't tell all of it"),
 		type and "write --: is(" .. name .. ", " .. type .. ") there" or nil
 end
 function messages.contains(what, wanted, got)
@@ -142,9 +144,12 @@ function messages.count_passed(what, takes, gets)
 end
 -- Go: not enough return values, have (number), want (number, string). position?, callee?: of what argument it is.
 -- can_be_nil: what is missing
-function messages.count_returned(position, callee, what, gives, wanted, can_be_nil)
-	return function_named(position, callee, what) .. " returns " .. (gives == 0 and "nothing" or count_of(gives, "value")) .. ", but it has to return "
-		.. (wanted == 0 and "none" or wanted), can_be_nil and "write nil for what is missing, as in: return x, nil" or nil
+-- is_path?: it only does where it returns so few. TS 7030: Not all code paths return a value.
+function messages.count_returned(position, callee, what, gives, wanted, can_be_nil, is_path)
+	return function_named(position, callee, what) .. (is_path and " may return " or " returns ") .. (gives == 0 and "nothing" or count_of(gives, "value")) .. ", but it has to return "
+		.. (wanted == 0 and "none" or wanted), can_be_nil and (gives == 0 and "write return nil"
+		.. (", nil"):rep(wanted - 1) .. " where it returns nothing, also at its end"
+		or "write nil for what is missing, as in: return x, nil") or nil
 end
 -- What is called can be several functions.
 function messages.counts_returned(what, gives, other)
@@ -272,6 +277,15 @@ function messages.no_field_on_table(key, what, is_set)
 	what = what and #what <= 30 and what or nil
 	return "no field " .. quoted(key) .. " on " .. this(what, "this table"),
 		is_set and "write " .. entry(key, "nil") .. " in the table where it is made, and assign it here" or nil
+end
+-- The same where one type extends another. TS 2741: Property 'x' is missing in type 'A' but required in type 'B'
+function messages.missing_extended(key, type, extended, is_method)
+	return "missing " .. (is_method and "method " or "field ") .. quoted(key) .. " in " .. type .. ", which extends " .. extended
+end
+-- TS 2416: Property 'x' in type 'A' is not assignable to the same property in base type 'B'
+function messages.wrong_extended(key, type, extended, wanted, got)
+	return "field " .. quoted(key) .. " of " .. type .. " is " .. (got == "nil" and "possibly nil" or got) .. ", but " .. extended
+		.. " has " .. wanted .. " there"
 end
 -- rustc E0063: missing field `x` in initializer of `T`
 function messages.missing_field(key, type)

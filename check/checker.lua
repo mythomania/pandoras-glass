@@ -49,7 +49,7 @@ local function read_library(state, types, annotations)
 		if type.kind == "function" then
 			type.facts, type.is_library = signatures.facts[path], true
 			local facts = type.facts or {}
-			type.results.sure, type.present_together = facts.gives, facts.present_together
+			type.results.sure, type.present_together = facts.gives or #type.results, facts.present_together
 			local iterator = type.results[1]
 			if iterator and iterator.kind == "function" then
 				iterator.is_library, iterator.present_together = true, #iterator.results

@@ -60,7 +60,7 @@ local function run(sys, b2, log)
 	-- As on the screen, y grows downward.
 	def:set_gravity_y(0, 9.8)
 	def:set_hitEventThreshold(0, QUIET)
-	local world = assert((b2.b2CreateWorld(def)))
+	local world = assert(b2.b2CreateWorld(def))
 	local balls = {}
 	--: is(balls, List(Ball))
 	local walls = nil
@@ -77,7 +77,7 @@ local function run(sys, b2, log)
 
 	local function build_walls()
 		if walls then b2.b2DestroyBody(walls) end
-		local body = assert((b2.b2CreateBody(world, b2.new.b2BodyDef(1))))
+		local body = assert(b2.b2CreateBody(world, b2.new.b2BodyDef(1)))
 		local w, h = size()
 		-- Without a lid, but with walls that reach far above.
 		for _, line in ipairs({ { 0, -50, 0, h }, { 0, h, w, h }, { w, h, w, -50 } }) do
@@ -117,7 +117,7 @@ local function run(sys, b2, log)
 		body_def:set_position_x(0, math.max(radius, math.min(x, w - radius)))
 		body_def:set_position_y(0, y)
 		body_def:set_angularVelocity(0, random() * 6 - 3)
-		local body = assert((b2.b2CreateBody(world, body_def)))
+		local body = assert(b2.b2CreateBody(world, body_def))
 		local circle = b2.new.b2Circle(1)
 		circle:set_radius(0, radius)
 		b2.b2CreateCircleShape(body, shape_def(), circle)

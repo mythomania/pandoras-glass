@@ -468,9 +468,7 @@ return function(state, types, annotations, library)
 		-- The object of an Index or a call. After `?.` it is there, as the rest of the chain doesn't run otherwise.
 		local function object_of(node, object)
 			local type = object_type(object)
-			local info = object.type == "Name" and locals[declarations[object]]
-			-- LuaJIT reads a local that a function can assign once more after the test.
-			if node.safe and not (info and info.is_ref) then
+			if node.safe then
 				return (select(2, types.split(type, IS_NIL, site("value", object))))
 			end
 			return type
@@ -538,7 +536,8 @@ return function(state, types, annotations, library)
 			local unknown_key = key == nil and key_type(target.key)
 			return function(type, value)
 				if is_changed_since(target.object) then
-					object = object_of(target, target.object)
+					-- LuaJIT reads the local once more, without the test of `?.`.
+					object = object_type(target.object)
 				end
 				if unknown_key and is_changed_since(target.key) then
 					unknown_key = key_type(target.key)
@@ -832,7 +831,11 @@ return function(state, types, annotations, library)
 					at_site(site("set", literal), state.fail, "no field", instances, nil, state.site, state.site, key)
 				elseif not field then
 					types.adjust(entry.get, instances.level)
-					instances.fields[key] = { get = entry.get, set = entry.set }
+					field = { get = entry.get, set = entry.set }
+					instances.fields[key] = field
+					for _, earlier in ipairs(instances.literals) do
+						types.is_absent(earlier, field, instances)
+					end
 				else
 					types.constrain(entry.get, field.set, site("value", literal))
 				end
@@ -1192,7 +1195,8 @@ return function(state, types, annotations, library)
 			for _, pack in ipairs(returns) do
 				count = math.max(count, #pack)
 			end
-			local results, sure, rests = {}, count, {}
+			-- With a rest, more can be there than have a place of their own.
+			local results, sure, rests = {}, returns[1] and math.huge or 0, {}
 			for _, pack in ipairs(returns) do
 				sure = math.min(sure, types.sure(pack))
 				if pack.rest then
@@ -1916,7 +1920,8 @@ return function(state, types, annotations, library)
 					params.rest, params.is_partial, params.is_stated = func.params.rest, func.params.is_partial, true
 					wanted = { is_method = true, get = { kind = "function", params = params, results = func.results } }
 				end
-				types.constrain(lower, types.demand(key, wanted), site("field", node.args[1], { key = key, extended = upper }))
+				types.constrain(lower, types.demand(key, wanted), site("field", node.args[1],
+					{ key = key, extended = upper, wanted = wanted.get }))
 			end
 			lower.parents, lower.parents_from = lower.parents or {}, lower.parents_from or {}
 			table.insert(lower.parents, upper)

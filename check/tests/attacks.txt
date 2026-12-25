@@ -885,8 +885,8 @@
 12: 'text' is possibly nil
    help: test it first, as in: if text then
 == 15 no result where the type says Optional
-3: 'f()' may give no value, but 'tostring' needs one
-   help: write (f()) in parentheses, which gives nil then
+2: 'f' may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
 == 15 a result more than the type says, passed on
 1: 'bad' returns 2 values, but it has to return 1
 == 15 a result more than the type says, in a list
@@ -979,8 +979,8 @@
 == 16 a method with a result more than its type says
 6: 'C:go' returns 2 values, but it has to return 1
 == 16 a method without the result that may be nil
-8: 't:go()' may give no value, but 'tostring' needs one
-   help: write (t:go()) in parentheses, which gives nil then
+6: 'C:go' may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
 == 16 what a method without results gives
 8: 't:go()' can give more values than the type of its function says
    help: write (t:go()) in parentheses, which gives only the first
@@ -1435,7 +1435,12 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 5: 'a' is possibly nil
    help: test it first, as in: if a then
 == 18 a function that gives any number, where one is needed
-7: this function may return more values than its type says
+5: argument #1 to 'use' may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
+6: argument #1 to 'use' may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
+7: argument #1 to 'use' may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
 == 18 two instances in a loop
 10: 'last.next' is possibly nil
    help: test it first, as in: if last.next then
@@ -3151,11 +3156,9 @@ a.lua:3: bad argument #1 to 'g' (Animal expected, got Dog)
 == 46 a function of a stated type that another file sets wrongly
 2: '|x| -> x .. "a"' returns String, but it has to return Number
 == 46 a function that is only called that another file sets wrongly
-2: 'M.v' needs a type in m.lua, as this puts Number into it
-   help: write --: is(M.v, Number) there
+2: 'M.v' needs a type in m.lua, as its uses there don't tell all of it
 == 46 one of some texts that another file sets
-2: 'M.v' needs a type in m.lua, as this puts String into it
-   help: write --: is(M.v, String) there
+2: 'M.v' needs a type in m.lua, as its uses there don't tell all of it
 == 46 one of some texts that another file sets wrongly
 2: cannot use '"c"' as "a" or "b" in assignment to 'm.v'
 == 46 on and off that another file sets wrongly
@@ -3211,6 +3214,9 @@ a.lua:3: bad argument #1 to 'g' (Animal expected, got Dog)
 == 48 a function that returns what another one returns
 8: argument #1 to 'f' returns 1 value, but it has to return 2
    help: write nil for what is missing, as in: return x, nil
+== 48 a function without a result for a type with an optional one
+5: argument #1 to 'f' may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
 == 48 a call of functions with one and two results
 3: 'f' returns 1 or 2 values, depending on which function it is
 == 48 functions with another number of results in another file
@@ -3219,3 +3225,135 @@ a.lua:3: bad argument #1 to 'g' (Animal expected, got Dog)
 3: this is always true, as 'f' is always A
 == 50 a list in a field that is a map
 2: cannot use 'l' (List(Number)) as Map(Number, Number) in assignment to 'r.m'
+== 52 letters where a text will do
+b.lua:2: cannot use '"c"' as "a" or "b" in assignment to 'm.v'
+== 52 items by a key that isn't set yet
+a.lua:2: '#' needs String or List, but 'm.all' is a table
+b.lua:2: 'M.all' needs a type in m.lua, as this puts String into it
+== 52 a field handed on by another module
+2: 'M.v' needs a type in m.lua, as this puts String into it
+   help: write --: is(M.v, Optional(String)) there
+== 52 a handler that others give and others call
+a.lua:2: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 52 compared with what is held
+a.lua:2: 'M.v' needs a type in m.lua, as this puts Number into it
+b.lua:2: 'M.v' needs a type in m.lua, as this puts String into it
+== 52 either, and then a number, after a test
+b.lua:2: cannot use '"a"' (String) as Number in assignment to 'm.v'
+== 52 either, tested, and something for the rest
+b.lua:2: cannot use '"a"' (String) as Number in assignment to 'm.v'
+== 52 put here, read there, by way of a table
+a.lua:2: 'box.at' needs a type in m.lua, as this puts String into it
+== 52 a type that is handed to a function that others give
+b.lua:2: 'State.value' needs a type in m.lua, as this puts String into it
+   help: write --: is(State.value, Optional(String)) there
+== 52 a list that each call makes
+b.lua:3: no field 'a' on 't'
+   help: write a = nil in the table where it is made, and assign it here
+== 52 a number that others set, read wrongly
+b.lua:2: '#' needs String or List, but 'm.v' is Number
+== 52 a map with numbers that others use as one
+b.lua:2: '#' needs String or List, but 'm.all' is Map(Number, ...)
+== 52 a table with items by a held text
+a.lua:2: '#' needs String or List, but 'm.all' is a table
+b.lua:5: 't' needs a type in m.lua, as this puts String into it
+== 52 on or off, or a number, asked for
+a.lua:2: cannot use 'true' (Boolean) as Number in assignment to 'm.v'
+b.lua:2: 'M.v' needs a type in m.lua, as this puts Number into it
+== 52 a class that others only get by an object
+b.lua:2: 'C.limit' needs a type in m.lua, as this puts String into it
+   help: write --: is(C.limit, Optional(String)) there
+== 52 known by way of a table, asked for either
+a.lua:2: 'box.at' needs a type in m.lua, as this puts String into it
+== 52 what a handler returns, always handed on
+b.lua:2: 'f' needs a type in m.lua, as its uses there don't tell all of it
+== 53 a field after ?. whose value clears the local
+5: 't' is possibly nil again after 'clear()'
+   help: test a local instead, which nothing else can change: local t = t
+== 53 the same with +=
+5: 't' is possibly nil again after 'clear()'
+   help: test a local instead, which nothing else can change: local t = t
+== 53 an item after ?. whose key clears the local
+4: 't' is possibly nil again after 'clear()'
+   help: test a local instead, which nothing else can change: local t = t
+== 54 a number that is cleared later, asked for either
+b.lua:2: 'M.v' needs a type in m.lua, as this puts String into it
+== 54 off, and cleared later
+b.lua:2: 'M.v' needs a type in m.lua, as this puts Number into it
+== 55 a field that only a later object has: read directly
+5: 'c.name' is possibly nil
+== 55 a field that only a later object has: in a list
+4: 'all[1].name' is possibly nil
+== 55 a field that only a later object has: used as a type that it extends
+9: field 'name' of C is possibly nil, but Shape has String there
+== 56 extends: the method is missing
+5: missing method 'area' in C, which extends Shape
+== 56 extends: the field is missing
+8: missing field 'name' in C, which extends Shape
+== 56 extends: the field is missing in one of two
+9: field 'name' of C is possibly nil, but Shape has String there
+== 56 extends: the field is nil
+8: field 'name' of C is possibly nil, but Shape has String there
+== 56 extends: the field has another type
+8: field 'name' of C is Number, but Shape has String there
+== 56 extends: the field has another type inside
+5: 'C.name' contains Number, but only String is allowed
+== 56 extends: the method returns another type
+8: 'C:area' returns String, but it has to return Number
+== 56 extends: the method may return nil
+9: 'C:area' may return nil, but it has to return Number
+== 56 extends: the method takes another type
+8: 'C:area' takes String, but it is called with Number
+== 56 extends: a field instead of a method
+5: field 'area' of C is Number, but Shape has Function there
+== 56 extends: a method instead of a field
+8: field 'name' of C is Function, but Shape has String there
+== 56 extends: a declared type with a method that is missing
+3: missing method 'area' in C, which extends Shape
+== 56 extends: a class that is only a table
+3: missing method 'area' in C, which extends Shape
+== 57 an item after ?. that is set, cleared by its key
+4: 't' is possibly nil again after 'clear()'
+   help: test a local instead, which nothing else can change: local t = t
+== 58 either a number or a text, and compared
+b.lua:2: cannot use '"a"' (String) as Number in assignment to 'm.v'
+== 60 a function of a type that gives nothing on one path
+7: this function may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
+== 60 the same by way of another function
+8: this function may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
+== 60 the same by way of a function that is handed in
+8: this function may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
+== 60 a circle that ends with nothing
+10: this function may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
+== 60 one that hands its arguments on
+9: this function may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
+== 60 a function of the library that can give nothing
+4: 'string.byte' takes an optional argument that its type here doesn't have
+   help: write a function around it that leaves it out, as in |x| -> string.byte(x)
+== 60 one of the library that can give nothing, returned
+4: 'take' may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
+== 60 a method that gives nothing on one path
+5: 'C:size' may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
+== 60 the first without a type may give nothing
+2: 'f(1)' may give no value, but 'tostring' needs one
+   help: write (f(1)) in parentheses, which gives nil then
+== 63 nothing, where more may follow the first
+7: argument #1 to 'use' may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
+== 63 nothing, where the second can't be nil
+7: argument #1 to 'use' may return nothing, but it has to return 2
+== 63 nothing at all, where the second can't be nil
+7: argument #1 to 'use' may return nothing, but it has to return 2
+== 63 a class that is a declared type
+4: C is the class itself, but an instance is needed (Named expected)
+   help: make one with setmetatable({ ... }, C)
+== 64 one of two missing results can't be nil
+5: argument #1 to 'use' returns 1 value, but it has to return 3

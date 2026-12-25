@@ -71,7 +71,7 @@ return {
 	-- What a type can't say.
 	--   ends: it never returns. asserts: after it, its first argument passes as a condition. makes_instance: it makes an
 	--     instance of its second argument, a class. counts: it fails if fewer than so many arguments are passed, also where
-	--     nil would do. is_exact: further arguments aren't ignored. gives: so many results are there, if only as nil.
+	--     nil would do. is_exact: further arguments aren't ignored. gives: only so many results are surely there.
 	--     present_together: if the first is there, so are the others up to this one. runs: the argument that is a function
 	--     which it may call. changes_items: it assigns items of a list. Any other leaves all tables as they are. pattern,
 	--     format: its second or its first argument is one, see patterns.lua
@@ -80,17 +80,18 @@ return {
 		assert = { asserts = true, counts = 1 },
 		setmetatable = { makes_instance = true },
 		tostring = { counts = 1 },
-		tonumber = { counts = 1, gives = 1 },
+		tonumber = { counts = 1 },
 		next = { gives = 1, present_together = 2 },
 		type = { counts = 1 },
 		["table.concat"] = { is_exact = true },
 		["table.insert"] = { counts = 2, is_exact = true, changes_items = true },
 		["table.move"] = { changes_items = true },
-		["table.remove"] = { changes_items = true },
+		["table.remove"] = { changes_items = true, gives = 0 },
 		["table.sort"] = { changes_items = true, runs = 2 },
 		attempt = { runs = 1, gives = 1 },
-		["string.find"] = { pattern = "find" },
-		["string.match"] = { pattern = "match" },
+		["string.byte"] = { gives = 0 },
+		["string.find"] = { pattern = "find", gives = 1 },
+		["string.match"] = { pattern = "match", gives = 1 },
 		["string.gmatch"] = { pattern = "gmatch" },
 		["string.gsub"] = { pattern = "gsub", runs = 3 },
 		["string.format"] = { format = true },

@@ -131,12 +131,12 @@ local function is_never_set(instances, key)
 end
 
 -- What a variable of a finished file is the type of: its own, that of the nearest one that it is bound to, or what it
--- was found in.
+-- was found in; and whether it is all of that, and not only a part of a function in it.
 local function owner_of(variable)
 	local list, seen = { variable }, { [variable] = true }
 	for _, one in ipairs(list) do
 		if one.of then
-			return one.of
+			return one.of, true
 		end
 		for _, bounds in ipairs({ one.lower or {}, one.upper or {} }) do
 			for _, bound in ipairs(bounds) do
@@ -147,7 +147,9 @@ local function owner_of(variable)
 			end
 		end
 	end
-	return variable.found_in
+	local found_in = variable.found_in
+	local within = found_in and found_in.within
+	return within or found_in, not within
 end
 
 local function names_in(type)
@@ -231,13 +233,17 @@ local function errors(source_of)
 	end
 
 	-- If the value is a function: whether it is about what that returns ("returns") or what it is called with ("takes").
-	local function part_of_function(site, is_inner, from, lhs, rhs)
+	local function part_of_function(site, is_inner, from, to, lhs, rhs)
 		local is_function = site.node.type == "Function"
 		for _, wanted in ipairs(site.wanted and (site.wanted.kind == "var" and site.wanted.upper or { site.wanted }) or {}) do
 			is_function = is_function or wanted.kind == "function"
 		end
 		if not is_function or site.kind == "argument" and site.position <= (site.is_method and 1 or 0) then
 			return nil
+		end
+		if site.extended and to ~= site then
+			-- What the method takes has the place of the method.
+			return "takes"
 		end
 		return is_inner and "returns" or (from.kind == "argument" and from ~= site
 			or site.wanted and lhs.kind ~= "function" and rhs.kind ~= "function") and "takes" or nil
@@ -257,10 +263,20 @@ local function errors(source_of)
 		local position = site.position and site.position - (site.is_method and 1 or 0)
 		local is_nil = lhs.kind == "nil"
 		local whole_type = is_inner and whole_of(site, to, rhs)
+		if site.extended then
+			local field, is_method = site.extended.fields[site.key], site.extended.fields[site.key].is_method
+			local extended, own_type = from.instances or lhs, what
+			if kind == "no field" or kind == "unset" and not lhs.fields[key] or is_nil and extended.literals and is_never_set(extended, site.key) then
+				return messages.missing_extended(site.key, own_type, site.extended.name, is_method)
+			elseif kind == "kind" and (is_nil and not is_method or rhs == site.wanted) then
+				return messages.wrong_extended(site.key, own_type, site.extended.name, show(field.get), got)
+			end
+			what = what .. (is_method and ":" or ".") .. site.key
+		end
 		if kind == "count" then
 			local is_argument = site.kind == "argument"
 			return messages.count_returned(is_argument and position, site.callee,
-				site.extended and what .. ":" .. site.key or is_place(site.node) and what or nil, key.given, key.wanted, key.can_be_nil)
+				(site.extended or is_place(site.node)) and what or nil, key.given, key.wanted, key.can_be_nil, key.is_path)
 		elseif kind == "counts" then
 			return messages.counts_returned(site.callee or what, key.given, key.wanted)
 		elseif kind == "untyped" and lhs.file ~= site.file then
@@ -272,27 +288,27 @@ local function errors(source_of)
 			wanted = rhs.kind == "table" and not name_of(rhs) and not rhs.index and "String" or wanted
 			return messages.captured(what, wanted, (wanted == "String" or wanted == "Number") and wanted:lower())
 		elseif kind == "closed" then
-			local of = owner_of(rhs) or {}
+			local of, is_all = owner_of(rhs)
+			of = of or {}
 			local owner = of.name or of.table and (of.table.label or of.table.name)
 			local within = not owner and of.table and of.table.found_in or {}
+			within = within.within or within
 			if type(within.key) == "string" then
 				owner = (within.table.label and within.table.label .. "." or "") .. within.key
 			end
 			local key = type(of.key) == "string" and of.key or nil
 			local name = owner and key and owner .. "." .. key or owner or key
-			local type = owner and (lhs.kind == "prim" or lhs.kind == "literal") and rhs.kind == "var" and #rhs.lower < 2
+			local type = owner and is_all and (lhs.kind == "prim" or lhs.kind == "literal") and rhs.kind == "var" and #rhs.lower < 2
 				and (rhs.lower[1] and rhs.lower[1].kind == "nil" and "Optional(" .. got .. ")" or #rhs.lower == 0 and got)
 			if type and of.table and of.key == nil then
 				type = of.table.index and #of.table.index.key.get.lower == 1 and "List(" .. got .. ")"
 			end
-			return messages.needs_type_there(name, rhs.file, got, type)
+			return messages.needs_type_there(name, rhs.file, is_all and got or nil, type)
 		elseif kind == "unhandled" then
 			return messages.not_exhaustive(site.of, got)
 		elseif kind == "no field" then
 			local is_method = site.is_method
-			if site.extended then
-				return messages.missing_field(key, name_of(lhs) or "this table")
-			elseif name_of(lhs) then
+			if name_of(lhs) then
 				return messages.no_field(key, name_of(lhs), similar(key, names_in(lhs)), is_method)
 			end
 			local target = site.target_node
@@ -306,13 +322,13 @@ local function errors(source_of)
 				is_optional = is_optional or member.kind == "nil"
 			end
 			if site.extended then
-				return messages.unstated_argument(what .. ":" .. site.key, is_optional, wanted)
+				return messages.unstated_argument(what, is_optional, wanted)
 			end
 			return messages.unstated_argument(is_place(site.node) and what or nil, is_optional)
 		elseif lhs.unstated then
 			return messages.unstated(what, from.node and text_of(from.node, from.file))
 		elseif rhs and rhs.kind == "nothing" then
-			return messages.too_many_results(site.extended and what .. ":" .. site.key or is_place(site.node) and what or nil)
+			return messages.too_many_results((site.extended or is_place(site.node)) and what or nil)
 		elseif kind == "too many" or kind == "too few" then
 			return messages.count_passed(what, key, kind == "too many" and "more" or "fewer")
 		elseif kind == "extra" then
@@ -367,8 +383,8 @@ local function errors(source_of)
 				return messages.argument_contains(position, site.callee, items, got)
 			end
 			return messages.contains(what, items, got)
-		elseif kind == "kind" and part_of_function(site, is_inner, from, lhs, rhs) then
-			return messages[part_of_function(site, is_inner, from, lhs, rhs)](position, site.callee, what, wanted, got)
+		elseif kind == "kind" and part_of_function(site, is_inner, from, to, lhs, rhs) then
+			return messages[part_of_function(site, is_inner, from, to, lhs, rhs)](position, site.callee, what, wanted, got)
 		elseif is_nil and site.is_missing then
 			return messages.no_argument(position, site.callee, wanted)
 		elseif is_nil and (site.node.type ~= "Nil" or site.kind ~= "argument" and site.kind ~= "operand" or position == 0) then
@@ -468,7 +484,7 @@ local function errors(source_of)
 		help = help or kind == "kind" and rhs and extension(lhs, rhs.kind == "union" and #rhs.members == 2
 			and rhs.members[1] or rhs, at.file) or nil
 		if lhs.kind == "nil" and kind == "kind" and not at.is_missing and not (inside and inside.is_absent)
-			and not part_of_function(at, is_inner, from, lhs, rhs) then
+			and not at.extended and not part_of_function(at, is_inner, from, to, lhs, rhs) then
 			local value = wrong or at.node
 			local field = from.kind == "changed" and (from.path.key or from.path.root.name)
 			local what = value.type ~= "Nil" and value.type ~= "Table" and (wrong and text_of(wrong, at.file) or name)

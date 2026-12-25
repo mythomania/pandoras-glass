@@ -785,13 +785,14 @@ return function(state)
 		return false
 	end
 
-	-- So many of the values of a pack are there, if only as nil.
+	-- So many of the values of a pack are there, if only as nil. Of stated ones those at the end can be missing, but not the
+	-- first result, see agree.
 	function types.sure(pack)
 		if pack.sure then
 			return pack.sure
 		end
 		local count = #pack
-		while pack.is_stated and count > 0 and is_nilable(pack[count]) do
+		while pack.is_stated and count > (pack.is_exact and 1 or 0) and is_nilable(pack[count]) do
 			count = count - 1
 		end
 		return count
@@ -822,9 +823,26 @@ return function(state)
 		return most and #pack + most, true
 	end
 
-	-- As in Luau, a function gives as many results as the type says that it is passed as. All that one call can call give the
-	-- same number. Nothing is the same as one nil. A number that is still open is looked at by check_counts, when the file is done. Returns false if it's
-	-- wrong; second: what check_counts gets
+	-- Whether a pack can have no value at all, as far as that is known. seen: the tails that were visited
+	local function can_be_none(pack, seen)
+		local rest = pack.rest
+		if pack.is_never or types.sure(pack) > 0 or rest and seen[rest] then
+			return false
+		end
+		for _, one in ipairs(rest and rest.packs or {}) do
+			seen[rest] = true
+			if #pack <= one.count and can_be_none(one.pack, seen) then
+				return true
+			end
+		end
+		return not (rest and rest.packs)
+	end
+
+	-- As in Luau, a function gives as many results as the type says that it is passed as, and all that one call can call give
+	-- the same number. That is the most that it returns: those that can be nil may be left out where it returns fewer, as in
+	-- `return x` next to `return nil, "why"`. But if a type has results, the first is always there, as some functions take
+	-- nil, but not nothing. Without a type, nothing is the same as one nil. A number that is still open is looked at by
+	-- check_counts, when the file is done. Returns false if it's wrong; second: what check_counts gets
 	local function agree(lhs, rhs, from, to, is_done)
 		local other = rhs
 		if rhs.direct then
@@ -845,13 +863,17 @@ return function(state)
 				is_inner = state.is_inner }
 			state.open_counts[#state.open_counts + 1] = later
 			return true, later
-		elseif given and wanted and math.max(given, 1) ~= math.max(wanted, 1) then
+		end
+		-- If the first result can't be nil, that is wrong with its type already.
+		local is_path = not rhs.direct and other.results[1] and is_nilable(other.results[1]) and can_be_none(lhs.results, {})
+		if is_path or given and wanted and math.max(given, 1) ~= math.max(wanted, 1) then
+			given, wanted = is_path and 0 or given, wanted or #other.results
 			local can_be_nil = given < wanted
 			for index = given + 1, wanted do
 				can_be_nil = can_be_nil and is_nilable(other.results[index] or NIL)
 			end
 			state.fail(rhs.direct and "counts" or "count", lhs, other, from, to,
-				{ given = given, wanted = wanted, can_be_nil = can_be_nil })
+				{ given = given, wanted = wanted, can_be_nil = can_be_nil, is_path = is_path })
 			return false
 		end
 		return true

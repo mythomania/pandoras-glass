@@ -9,7 +9,8 @@
 --
 -- closing(types) -> close(result, named_types, path): the type of what the file returns; those that other files can name
 --   Each variable of the file that they reach gets `closed`: "read" if others can read it, or else "given"; `file`; and
---   found_in: the `of` of what it was found in. Each table gets closed = true. See `constrain` for what follows
+--   found_in: the `of` of what it was found in, or { within = that } if it is a part of a function there. Each table gets
+--   closed = true. See `constrain` for what follows
 local deep = require("deep")
 local in_order = require("in_order")
 
@@ -32,7 +33,7 @@ return function(types)
 	end)
 	types.is_ground = is_ground
 
-	-- Whether a type without variables surely is all that is demanded. seen: the variables that were visited
+	-- Whether a type without variables surely is all that is demanded. seen: the variables that it was compared with
 	local fits
 	fits = deep(function(type, demand, seen)
 		local kind = demand.kind
@@ -46,7 +47,8 @@ return function(types)
 			return true
 		elseif type.kind == "union" then
 			for _, member in ipairs(type.members) do
-				if not fits(member, demand, seen) then
+				-- Only Numbers can be compared, or only Strings.
+				if kind == "ordered" or not fits(member, demand, {}) then
 					return false
 				end
 			end
@@ -190,8 +192,9 @@ return function(types)
 				end
 			end
 			if type.kind ~= "table" or not type.open then
+				local inside = type.kind == "function" and of and not of.within and { within = of } or of
 				types.each_part(type, function(part, flips)
-					reach(part, is_read ~= flips, of, is_known)
+					reach(part, is_read ~= flips, inside, is_known)
 				end)
 			elseif type.instances or type.class then
 				reach(type.instances or type.class, is_read, of, is_known)
