@@ -4,7 +4,8 @@
 -- Untyped Languages", ICFP 2010). A local that is assigned and used in a function inside is a `ref` of ML instead.
 --
 -- walker(state, types, annotations, library) -> walk
--- walk(file, chunk, names, found, require_file) -> the type of what the file returns
+-- walk(file, chunk, names, found, require_file) -> the type of what the file returns; a list of the types that other
+--   files can name, besides those of annotations
 --   file: { path, source, kept? }. Gets `type_named(name)`: a type for the annotations of other files, or nil;
 --     `refused`: the annotations that are none; and in `kept` what facts.lua tells
 --   names: the result of check/names.lua; found: that of scan.lua; require_file(path, node) -> its type, its file.
@@ -12,6 +13,7 @@
 local deep = require("deep")
 local in_order = require("in_order")
 local messages = require("messages")
+local show = require("errors").show
 local new_parameters = require("parameters")
 local new_paths = require("paths")
 local new_patterns = require("patterns")
@@ -22,7 +24,7 @@ return function(state, types, annotations, library)
 	local NUMBER, STRING, BOOLEAN, NIL = types.NUMBER, types.STRING, types.BOOLEAN, types.NIL
 	local var, optional, at = types.var, types.optional, types.at
 	local TEXT = types.union({ STRING, NUMBER })
-	local WITH_LENGTH = types.union({ STRING, { kind = "table", fields = {} } })
+	local WITH_LENGTH = types.union({ STRING, { kind = "table", fields = {}, shape = "list" } })
 	local TRUTHY, IS_NIL = { kind = "truthy" }, { kind = "nil" }
 	-- Instead of a type in `old`: the local wasn't there before.
 	local NONE = {}
@@ -326,8 +328,8 @@ return function(state, types, annotations, library)
 				end
 			end
 			if #live == 0 then
-				is_dead = true
-				return
+				-- What follows is still checked, as if the last path went on.
+				is_dead, live = true, { branches[#branches] }
 			end
 			local added = {}
 			for index, one in ipairs(live) do
@@ -416,12 +418,13 @@ return function(state, types, annotations, library)
 				return at_site(where, types.read, object, key, wanted, where, where) or var()
 			end
 			-- All reads of one field of one variable have one type.
-			local reads = object.kind == "var" and (object.reads or {}) or {}
-			if object.kind == "var" then
+			local is_own = object.kind == "var" and not object.closed
+			local reads = is_own and object.reads or {}
+			if is_own then
 				object.reads = reads
 			end
 			if not reads[key] then
-				wanted.get = var(object.level)
+				wanted.get = var(is_own and object.level or nil)
 				reads[key] = wanted.get
 				types.constrain(object, types.demand(key, wanted), where)
 			end
@@ -512,7 +515,7 @@ return function(state, types, annotations, library)
 					types.constrain(type, wanted, site("value", value))
 					type = wanted.kind == "union" and type or wanted
 				end
-				if type.kind == "table" and type.open then
+				if type.kind == "table" and type.open and not type.closed then
 					type.label = type.label or name.name
 				end
 				set_type(declaration, type.kind == "union" and from_here(type, value) or type, true)
@@ -600,6 +603,7 @@ return function(state, types, annotations, library)
 				local entry = result.fields[key]
 				if not entry then
 					local slot = var()
+					slot.of = { table = result, key = key }
 					entry = { get = slot, set = slot }
 					result.fields[key] = entry
 				end
@@ -768,8 +772,13 @@ return function(state, types, annotations, library)
 			local last = node.args[#node.args]
 			last = last and text(last) ~= "this" and text(last) or nil
 			func = types.form(func, #args, args.rest)
+			-- So many arguments are surely there, whatever the last call gives.
+			local gets = args.is_open and types.sure(args) or #args
+			local is_over = gets > #func.params and not func.params.rest
 			if facts.is_exact and args.is_open and (args.rest or #args > #func.params) then
-				report(node, messages.too_many_values(name, last))
+				if not is_over then
+					report(node, messages.too_many_values(name, last))
+				end
 				args.rest = nil
 			end
 			if types.sure(args) < (facts.counts or 0) then
@@ -777,8 +786,8 @@ return function(state, types, annotations, library)
 				report(node, messages.value_expected(position, name, args.is_open, last))
 			end
 			-- More arguments than it takes do no harm, so this is only said where the function is known.
-			if #args > #func.params and not func.params.rest and not args.is_open then
-				local takes, gets = #func.params, #args
+			if is_over and (facts.is_exact or not args.is_open) then
+				local takes = #func.params
 				if callee == node.method then
 					takes, gets = takes - 1, gets - 1
 				end
@@ -819,6 +828,8 @@ return function(state, types, annotations, library)
 					report(literal, messages.instance_list(instances.name))
 				elseif class_type.fields[key] then
 					report(literal, messages.field_twice(tostring(key), instances.name))
+				elseif not field and instances.closed then
+					at_site(site("set", literal), state.fail, "no field", instances, nil, state.site, state.site, key)
 				elseif not field then
 					types.adjust(entry.get, instances.level)
 					instances.fields[key] = { get = entry.get, set = entry.set }
@@ -826,7 +837,9 @@ return function(state, types, annotations, library)
 					types.constrain(entry.get, field.set, site("value", literal))
 				end
 			end
-			instances.literals[#instances.literals + 1] = made
+			if not instances.closed then
+				instances.literals[#instances.literals + 1] = made
+			end
 			for key, entry in in_order(instances.fields) do
 				if not made.fields[key] then
 					at_site(site("value", literal), types.is_absent, made, entry, instances)
@@ -1136,7 +1149,7 @@ return function(state, types, annotations, library)
 					test(node.operand)
 					return BOOLEAN
 				elseif node.op == "#" then
-					operands("#", { node.operand }, WITH_LENGTH, "String or table")
+					operands("#", { node.operand }, WITH_LENGTH, "String or List")
 					return NUMBER
 				end
 				operands(node.op, { node.operand }, NUMBER, "Number")
@@ -1228,6 +1241,7 @@ return function(state, types, annotations, library)
 			end
 			for index, param in ipairs(node.params) do
 				local type = var()
+				type.of = { node = param, name = param.name }
 				func.params[#func.params + 1] = type
 				env[param] = type
 				keep_held(param, type)
@@ -1352,7 +1366,7 @@ return function(state, types, annotations, library)
 				if value then
 					came_from(id, type, value)
 				end
-				if type.kind == "table" and type.open and not type.label then
+				if type.kind == "table" and type.open and not type.label and not type.closed then
 					type.label, type.later = id.name, found.later[id] or type.later
 					own_types[id.name] = type
 					keep("tables", id, type)
@@ -1627,6 +1641,16 @@ return function(state, types, annotations, library)
 				if type.is_settled and #type.lower == 0 then
 					types.constrain(type, { kind = "handled", is_impossible = true },
 						site("handled", node, { of = tag and tag.of or declaration.name or "it" }))
+					local body = node.clauses[1].body
+					local last = body[#body]
+					-- A test too many is no mistake, unless it always ends in an error.
+					if #node.clauses == 1 and not falls_through and last and last.type == "CallStatement" and not is_dead
+						and not otherwise.is_dead then
+						local before = env[declaration]
+						report(node.clauses[1].test, messages.always_true(tag and tag.of or declaration.name
+							or declaration.root and declaration.root.name .. "." .. tostring(declaration.key) or "it",
+							before and show(before)))
+					end
 					otherwise.is_dead = true
 				end
 			end
@@ -1857,7 +1881,7 @@ return function(state, types, annotations, library)
 				end
 			else
 				local type = env[declaration]
-				if type.kind == "table" and type.open and not type.class and not type.instances and not type.completed then
+				if type.kind == "table" and type.open and not (type.class or type.instances or type.completed or type.closed) then
 					local goal = wanted.kind == "union" and types.case_of(wanted, function(key)
 						return type.fields[key] and type.fields[key].tag
 					end) or wanted
@@ -1894,8 +1918,9 @@ return function(state, types, annotations, library)
 				end
 				types.constrain(lower, types.demand(key, wanted), site("field", node.args[1], { key = key, extended = upper }))
 			end
-			lower.parents = lower.parents or {}
+			lower.parents, lower.parents_from = lower.parents or {}, lower.parents_from or {}
 			table.insert(lower.parents, upper)
+			table.insert(lower.parents_from, file.path)
 		end
 
 		function statement_of.Annotation(node)
@@ -2009,6 +2034,10 @@ return function(state, types, annotations, library)
 		for _, problem in ipairs(untyped) do
 			state.report(check_parameters.message(problem, types_around(problem.param)))
 		end
-		return at(func.results, 1)
+		local named_types = {}
+		for _, type in in_order(own_types) do
+			named_types[#named_types + 1] = type.instances or type
+		end
+		return at(func.results, 1), named_types
 	end
 end

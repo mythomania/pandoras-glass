@@ -59,6 +59,7 @@ function Cursor:set_scale(scale)
 end
 
 function Cursor:set(shape)
+	--: is(shape, String)
 	if shape == self.shape and not self.hidden then return end
 	self.shape, self.hidden = shape, false
 	self:apply()

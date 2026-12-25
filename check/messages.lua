@@ -6,14 +6,20 @@
 -- of the message), rustc, Swift, Go. The others are our own, as those have no such mistake or don't say how to fix it.
 local messages = {}
 
+local function count_of(count, word)
+	return count .. " " .. word .. (count == 1 and "" or "s")
+end
+
 messages.label = {
 	defined = "defined here", -- Swift, TS: "'x' is declared here"
 	assigned = "assigned here",
 	used = "used here",
 	computed = "computed key",
 	is_nil = "nil comes from here",
+	no_type = "has no type here",
 	gives_nothing = "returns no value here",
 	changed = "this may set it to nil",
+	gives = function(count) return "returns " .. count_of(count, "value") end,
 	captured = "'()' in a pattern gives a Number, all else a String",
 	used_as = function(type) return "used as " .. type .. " here" end,
 	is_type = function(type) return type .. " comes from here" end,
@@ -45,9 +51,6 @@ end
 local function entry(key, value)
 	local is_name = tostring(key):find("^[%a_][%w_]*$") and not KEYWORDS[key]
 	return (is_name and key or "[\"" .. key .. "\"]") .. " = " .. value
-end
-local function count_of(count, word)
-	return count .. " " .. word .. (count == 1 and "" or "s")
 end
 
 -- Values of the wrong type ------------------------------------------------------------------------------------------
@@ -84,6 +87,17 @@ end
 function messages.contains_key(position, callee, what, wanted, got)
 	return (position and "argument #" .. position .. " to " .. quoted(callee) or this(what, "this table"))
 		.. " has a key that is " .. got .. ", but only " .. wanted .. " is allowed"
+end
+-- The same as no_type, where another file uses the table. file: where it is made
+function messages.no_type_there(name, file, wanted)
+	return (name and quoted(name) or "this table") .. " has no declared type in " .. file .. ", but is used as " .. wanted .. " here",
+		name and "write --: is(" .. name .. ", " .. wanted .. ") there" or nil
+end
+-- The type of a value of another file isn't known, and this one gives it a value that the other doesn't tell of.
+-- name?: of the local or field there; file: the other one; type?: what it can be then
+function messages.needs_type_there(name, file, got, type)
+	return (name and quoted(name) or "a value") .. " needs a type in " .. file .. ", as this puts " .. got .. " into it",
+		type and "write --: is(" .. name .. ", " .. type .. ") there" or nil
 end
 function messages.contains(what, wanted, got)
 	return this(what, "this table") .. " contains " .. got .. ", but only " .. wanted .. " is allowed"
@@ -125,6 +139,17 @@ end
 -- As a value: what calls it doesn't fit it.
 function messages.count_passed(what, takes, gets)
 	return this(what, "this function") .. " takes " .. count_of(takes, "argument") .. ", but can get " .. gets .. " here"
+end
+-- Go: not enough return values, have (number), want (number, string). position?, callee?: of what argument it is.
+-- can_be_nil: what is missing
+function messages.count_returned(position, callee, what, gives, wanted, can_be_nil)
+	return function_named(position, callee, what) .. " returns " .. (gives == 0 and "nothing" or count_of(gives, "value")) .. ", but it has to return "
+		.. (wanted == 0 and "none" or wanted), can_be_nil and "write nil for what is missing, as in: return x, nil" or nil
+end
+-- What is called can be several functions.
+function messages.counts_returned(what, gives, other)
+	return this(what, "this function") .. " returns " .. math.min(gives, other) .. " or "
+		.. count_of(math.max(gives, other), "value") .. ", depending on which function it is"
 end
 -- TS 2554: Expected 1 arguments, but got 2.
 function messages.too_many_arguments(callee, takes, gets)
@@ -315,6 +340,11 @@ end
 
 -- Cases ---------------------------------------------------------------------------------------------------------------
 
+-- TS 2367: This comparison appears to be unintentional because the types 'A' and 'B' have no overlap.
+-- type?: what `what` is
+function messages.always_true(what, type)
+	return "this is always true, as " .. quoted(what) .. " is " .. (type and "always " .. type or "never anything else")
+end
 function messages.not_exhaustive(what, type)
 	return "this 'if' has no branch for " .. type .. ", which " .. quoted(what) .. " can also be",
 		"add a branch for " .. type .. ", or 'else'"

@@ -11,6 +11,7 @@ local new_types = require("types")
 local new_definitions = require("definitions")
 local new_errors = require("errors")
 local read_facts = require("facts")
+local new_closing = require("closing")
 local messages = require("messages")
 local new_annotations = require("annotations")
 local new_walker = require("walk")
@@ -94,6 +95,7 @@ return function(repository, inside, files, read, on_checked)
 	local state = { level = 0, assigned = new_assigned() }
 	local types = new_types(state)
 	state.use = new_definitions(state, types).use
+	local close = new_closing(types)
 	state.iteration = { kind = "prim", name = "Iteration" }
 	state.format = { kind = "prim", name = "format that is written there" }
 	local annotations = new_annotations(types)
@@ -102,10 +104,12 @@ return function(repository, inside, files, read, on_checked)
 		order = {} }
 
 	local problems, by_place, by_origin = {}, {}, {}
-	-- One mistake gives one error: one for each place, and one for each place that a nil comes from, which names the others.
+	-- One mistake gives one error: one for each place, and one for each place that a nil comes from, which names the others
+	-- in the same file.
 	function state.report(problem)
 		local place = problem.file .. " " .. problem.from
-		local origin = problem.origin
+		by_origin[problem.file] = by_origin[problem.file] or {}
+		local origin, by_origin = problem.origin, by_origin[problem.file]
 		if by_place[place] then
 			return
 		end
@@ -121,14 +125,23 @@ return function(repository, inside, files, read, on_checked)
 		problems[#problems + 1] = problem
 	end
 	local describe_error = new_errors.errors(read)
+	state.failed = 0
 	function state.fail(...)
+		state.failed = state.failed + 1
 		state.report(describe_error(state.site, state.inside, state.is_inner, ...))
 	end
 
 	local find_names = new_names(repository, inside, files)
 	local walk = new_walker(state, types, annotations, library)
 	-- checking: the files being checked now, each because the one before it requires it.
+	-- state.known_files: the one being checked last and all that it requires so far, also through others, as a set
 	local results, checking = {}, {}
+	state.known_files = {}
+	local function know(files)
+		for path in pairs(files or {}) do
+			state.known_files[path] = true
+		end
+	end
 
 	-- errors: those of names.lua
 	local function report_names(file, errors, annotations_in)
@@ -169,6 +182,7 @@ return function(repository, inside, files, read, on_checked)
 				end
 				state.report({ file = checking[#checking], from = node.from, to = node.to, message = messages.require_cycle(files) })
 			end
+			know(result.known_files)
 			return result.type or types.var(0), result.file
 		end
 		result = { file = { path = path, source = read(path), type_named = function() end } }
@@ -182,16 +196,24 @@ return function(repository, inside, files, read, on_checked)
 			return result.type, result.file
 		end
 		local names, errors = find_names(path, chunk)
-		local level, site = state.level, state.site
+		local level, site, before, open_counts = state.level, state.site, state.known_files, state.open_counts
+		local outer = state.path
+		state.open_counts, state.path = {}, path
+		state.known_files = { [path] = true }
+		result.known_files = state.known_files
 		state.level = 0
 		checking[#checking + 1] = path
 		local found = scan(chunk, names.declarations)
 		if on_checked then
 			result.facts = read_facts.read(result.file, chunk, names, found)
 		end
-		result.type = walk(result.file, chunk, names, found, check)
+		local type, named_types = walk(result.file, chunk, names, found, check)
+		types.check_counts()
+		close(type, named_types, path)
+		result.type = type
 		checking[#checking] = nil
-		state.level, state.site = level, site
+		state.level, state.site, state.known_files, state.open_counts, state.path = level, site, before, open_counts, outer
+		know(result.known_files)
 		report_names(result.file, errors, found.annotations)
 		if on_checked then
 			on_checked(path)

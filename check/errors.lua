@@ -65,7 +65,7 @@ local function show(type, depth)
 			local of, item = key and show(key, depth - 1) or "Number", show(value, depth - 1)
 			if type.shape == "set" then
 				return "Set(" .. of .. ")"
-			elseif of == "Number" then
+			elseif of == "Number" and type.shape ~= "map" then
 				return item == "..." and "List" or "List(" .. item .. ")"
 			end
 			return of == "..." and "table" or "Map(" .. of .. ", " .. item .. ")"
@@ -128,6 +128,26 @@ local function is_never_set(instances, key)
 		end
 	end
 	return true
+end
+
+-- What a variable of a finished file is the type of: its own, that of the nearest one that it is bound to, or what it
+-- was found in.
+local function owner_of(variable)
+	local list, seen = { variable }, { [variable] = true }
+	for _, one in ipairs(list) do
+		if one.of then
+			return one.of
+		end
+		for _, bounds in ipairs({ one.lower or {}, one.upper or {} }) do
+			for _, bound in ipairs(bounds) do
+				if bound.kind == "var" and bound.file == variable.file and not seen[bound] then
+					seen[bound] = true
+					list[#list + 1] = bound
+				end
+			end
+		end
+	end
+	return variable.found_in
 end
 
 local function names_in(type)
@@ -237,12 +257,35 @@ local function errors(source_of)
 		local position = site.position and site.position - (site.is_method and 1 or 0)
 		local is_nil = lhs.kind == "nil"
 		local whole_type = is_inner and whole_of(site, to, rhs)
-		if kind == "made" then
+		if kind == "count" then
+			local is_argument = site.kind == "argument"
+			return messages.count_returned(is_argument and position, site.callee,
+				site.extended and what .. ":" .. site.key or is_place(site.node) and what or nil, key.given, key.wanted, key.can_be_nil)
+		elseif kind == "counts" then
+			return messages.counts_returned(site.callee or what, key.given, key.wanted)
+		elseif kind == "untyped" and lhs.file ~= site.file then
+			return messages.no_type_there(lhs.label, lhs.file, name_of(rhs))
+		elseif kind == "made" then
 			return messages.no_type(lhs.label, lhs.returned_by, name_of(rhs))
 		elseif from.kind == "capture" and kind == "kind" and lhs.kind == "prim" then
 			-- A Number that is used for more than that is one where a String is needed.
 			wanted = rhs.kind == "table" and not name_of(rhs) and not rhs.index and "String" or wanted
 			return messages.captured(what, wanted, (wanted == "String" or wanted == "Number") and wanted:lower())
+		elseif kind == "closed" then
+			local of = owner_of(rhs) or {}
+			local owner = of.name or of.table and (of.table.label or of.table.name)
+			local within = not owner and of.table and of.table.found_in or {}
+			if type(within.key) == "string" then
+				owner = (within.table.label and within.table.label .. "." or "") .. within.key
+			end
+			local key = type(of.key) == "string" and of.key or nil
+			local name = owner and key and owner .. "." .. key or owner or key
+			local type = owner and (lhs.kind == "prim" or lhs.kind == "literal") and rhs.kind == "var" and #rhs.lower < 2
+				and (rhs.lower[1] and rhs.lower[1].kind == "nil" and "Optional(" .. got .. ")" or #rhs.lower == 0 and got)
+			if type and of.table and of.key == nil then
+				type = of.table.index and #of.table.index.key.get.lower == 1 and "List(" .. got .. ")"
+			end
+			return messages.needs_type_there(name, rhs.file, got, type)
 		elseif kind == "unhandled" then
 			return messages.not_exhaustive(site.of, got)
 		elseif kind == "no field" then
@@ -252,7 +295,8 @@ local function errors(source_of)
 			elseif name_of(lhs) then
 				return messages.no_field(key, name_of(lhs), similar(key, names_in(lhs)), is_method)
 			end
-			local object = site.target_node and site.target_node.object
+			local target = site.target_node
+			local object = target and target.key and target.key.value == key and target.object or nil
 			what = site.node.type ~= "Table" and what or nil
 			return messages.no_field_on_table(key, lhs.label or object and text_of(object, site.file) or not object and what,
 				object ~= nil and lhs.open)
@@ -380,7 +424,7 @@ local function errors(source_of)
 	return function(site, inside, is_inner, kind, lhs, rhs, from, to, key)
 		-- What a field is set in isn't a table: that is about the object, and not about the value.
 		if site.kind == "set" and to == site and kind == "kind" and not is_inner and rhs.kind == "table" and not rhs.declared
-			and site.target_node.object then
+			and not rhs.shape and site.target_node.object then
 			local key, index, object = next(rhs.fields), rhs.index, nil
 			if key and rhs.fields[key].set then
 				object = { kind = "field", file = site.file, node = site.target_node.object, key = key }
@@ -396,12 +440,13 @@ local function errors(source_of)
 			site, from = to, to
 		end
 		-- What demands something says it. If the value only arrives here at a demand from elsewhere, or is only a part of
-		-- what this place is about, that is the place.
+		-- what this place is about, that is the place. But no file has an error because of another one that uses it.
 		is_inner = is_inner or site.kind == "set"
-		local is_here = DEMANDS[site.kind] and not (is_inner and DEMANDS[to.kind] and to.node ~= site.node)
-		local at = (is_here or kind == "incomplete" or kind == "early") and site or DEMANDS[to.kind] and to
-			or DEMANDS[from.kind] and from or site
-		if kind == "untyped" and not (is_inner and whole_of(at, to, rhs) and is_place(at.node)) then
+		local is_here = kind == "closed" or DEMANDS[site.kind] and not (is_inner and DEMANDS[to.kind] and to.node ~= site.node
+			and to.file == site.file)
+		local at = (is_here or kind == "incomplete" or kind == "early") and site or DEMANDS[to.kind] and to.file == site.file and to
+			or DEMANDS[from.kind] and from.file == site.file and from or site
+		if kind == "untyped" and lhs.file == site.file and not (is_inner and whole_of(at, to, rhs) and is_place(at.node)) then
 			-- Its type is missing where it is made.
 			kind, to, at = "made", DEMANDS[at.kind] and at or to, { kind = "literal", file = lhs.file, node = lhs.node }
 		end
@@ -445,7 +490,19 @@ local function errors(source_of)
 				places[#places + 1] = { file = other.file, from = other_node.from, to = other_node.to, text = text }
 			end
 		end
-		if kind == "early" then
+		local of = kind == "closed" and owner_of(rhs)
+		if of then
+			local field = of.table and of.key ~= nil and of.table.fields[of.key]
+			local set_at = field and field.set_at
+			show_too({ file = rhs.file, node = of.node or set_at and (set_at.target_node or set_at.node) or of.table.node },
+				label.no_type)
+		elseif kind == "count" or kind == "counts" then
+			for index, func in ipairs({ lhs, kind == "counts" and rhs or nil }) do
+				if func.site then
+					show_too(func.site, label.gives(index == 1 and key.given or key.wanted))
+				end
+			end
+		elseif kind == "early" then
 			show_too({ file = at.file, node = to }, label.defined)
 		elseif kind == "incomplete" then
 			show_too({ file = to.file, node = to.target_node or to.node }, label.assigned)
@@ -470,6 +527,7 @@ local function errors(source_of)
 		local origin = lhs.kind == "nil" and (from.entry or from.node)
 			or is_field and (name_of(lhs) or tostring(lhs)) .. " " .. tostring(key)
 			or kind == "early" and to
+			or kind == "closed" and (of and (of.key == nil and of.table or of) or rhs)
 			or kind == "made" and (lhs.returned_by and lhs.file .. " " .. lhs.returned_by or at.node) or nil
 		return { file = at.file, from = node.from, to = node.to, message = message, help = help, places = places,
 			origin = origin }

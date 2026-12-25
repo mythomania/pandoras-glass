@@ -12,6 +12,8 @@
 --   var       { level, lower, upper, lower_from, upper_from }: as in the paper. lower_from[i], upper_from[i]: the site
 --             that lower[i], upper[i] comes from. origin?: the site that all in it comes from, whatever was before
 --             is_settled: nothing more can arrive in it
+--             closed: of a finished file, see closing.lua. A table has it, too. of: { table, key } if it is the type of
+--             a field, or of any item without a key; or { node, name } of a parameter
 --             packs, items: of one that is the `rest` of a pack, see types.tail. items[i]: what is at the place i of it
 --   prim      { name }: Number, String or Boolean        literal  { value, base }: one string or boolean
 --   nil, top                                              some     in a demand: anything but nil
@@ -33,7 +35,8 @@
 -- function that is called as a method, without its `self`; captures: the site that patterns.lua wants, if it is one of
 -- String. index = { key = entry, value = entry }:
 -- what can be read and written with any key. What is read by `index` may always be missing, so its `get` leaves out nil.
---   declared: a type with a `name` from an annotation. parents: the types it extends
+--   declared: a type with a `name` from an annotation. parents: the types it extends, parents_from: the
+--     files that say so
 --   open: made by a table literal, or the instances of a class. It has an identity and gets fields as they are used.
 --     level: of the place where it is made. frame, branch: the function and the branch that make it, for walk.lua;
 --     frame.is_left: that is done
@@ -139,8 +142,9 @@ return function(state)
 			return rest ~= NIL and constrain(rest, NOTHING, state.site, to)
 		elseif rest.ends and rest.ends.place <= place then
 			return
+		elseif not rest.closed then
+			rest.ends = { place = place, to = to }
 		end
-		rest.ends = { place = place, to = to }
 		for _, one in ipairs(rest.packs) do
 			types.end_pack(one.pack, one.count + place, one.from, to)
 		end
@@ -156,6 +160,15 @@ return function(state)
 
 	-- A pack arrives at such a variable, without the first `count`. site?: where nil comes from if the pack is too short
 	function types.add_pack(tail, pack, count, from, site)
+		if tail.closed then
+			for index = count + 1, #pack do
+				constrain(pack[index], at({ rest = tail }, index - count), from, from)
+			end
+			if pack.rest then
+				constrain(pack.rest, tail, from, from)
+			end
+			return
+		end
 		tail.packs[#tail.packs + 1] = { pack = pack, count = count, from = from, site = site }
 		for index = count + 1, #pack do
 			constrain(pack[index], tail, from, from)
@@ -187,22 +200,26 @@ return function(state)
 				local found = one.count + place
 				constrain(at(one.pack, found), item, found > #one.pack and one.site or one.from, one.from)
 			end
+			item.closed, item.of = rest.closed, rest.of
 		end
 		return rest.items[place]
 	end
 	at = types.at
 
-	-- Whether `lower` was declared to extend `upper`, directly or in steps.
-	local function extends(lower, upper)
+	-- Whether `lower` was declared to extend `upper`, directly or in steps, in this file or one that it requires, as with
+	-- instances in Haskell. Two files can each say one half of a circle. seen: what was looked at
+	local function extends(lower, upper, seen)
 		if lower == upper then
 			return true
 		end
-		for _, parent in ipairs(lower.parents or {}) do
-			if extends(parent, upper) then
+		seen = seen or {}
+		seen[lower] = true
+		for index, parent in ipairs(lower.parents or {}) do
+			if state.known_files[lower.parents_from[index]] and not seen[parent] and extends(parent, upper, seen) then
 				return true
 			end
 		end
-		return lower.bound ~= nil and extends(lower.bound, upper)
+		return lower.bound ~= nil and extends(lower.bound, upper, seen)
 	end
 	types.extends = extends
 
@@ -570,12 +587,13 @@ return function(state)
 	-- test: { kind = "truthy" }, { kind = "nil" }, { kind = "type", name } or { kind = "field", key, value }
 	function types.split(type, test, site)
 		local id = test.kind .. " " .. tostring(test.key) .. " " .. tostring(test.value or test.name)
-		local cache = type.kind == "var" and (type.splits or {}) or {}
-		if type.kind == "var" then
+		local is_own = type.kind == "var" and not type.closed
+		local cache = is_own and type.splits or {}
+		if is_own then
 			type.splits = cache
 		end
 		if not cache[id] then
-			local level = type.kind == "var" and type.level or state.level
+			local level = is_own and type.level or state.level
 			local split = { kind = "split", test = test, yes = var(level), no = var(level) }
 			split.yes.is_settled = types.is_settled(type)
 			split.no.is_settled = split.yes.is_settled
@@ -668,7 +686,7 @@ return function(state)
 			return nil
 		end
 		-- From here on this field tells what the table is, so it has to stay.
-		entry.is_fixed = true
+		entry.is_fixed = entry.is_fixed or not type.closed
 		return tag == test.value
 	end
 	types.passes = passes
@@ -779,6 +797,75 @@ return function(state)
 		return count
 	end
 
+	-- How many results a pack is, or nil if that can be any number or isn't known. seen: the tails that were visited. Second:
+	-- whether it can change, as more arrives at a tail
+	local function count_of(pack, seen)
+		local rest = pack.rest
+		if not rest or pack.is_never then
+			return not pack.is_never and #pack or nil, false
+		elseif not rest.packs then
+			return nil, false
+		elseif seen[rest] then
+			return nil, true
+		end
+		seen[rest] = true
+		local most = nil
+		for _, one in ipairs(rest.packs) do
+			local count = count_of(one.pack, seen)
+			if not count and not one.pack.is_never and not (one.pack.rest and seen[one.pack.rest]) then
+				most = nil
+				break
+			end
+			most = count and math.max(most or 0, count - one.count) or most
+		end
+		seen[rest] = nil
+		return most and #pack + most, true
+	end
+
+	-- As in Luau, a function gives as many results as the type says that it is passed as. All that one call can call give the
+	-- same number. Nothing is the same as one nil. A number that is still open is looked at by check_counts, when the file is done. Returns false if it's
+	-- wrong; second: what check_counts gets
+	local function agree(lhs, rhs, from, to, is_done)
+		local other = rhs
+		if rhs.direct then
+			if (not rhs.first or rhs.first.results.is_never) and rhs.direct.file == state.path then
+				rhs.first = lhs
+			end
+			other = rhs.first or lhs
+		elseif not rhs.results.is_exact then
+			return true
+		end
+		if other == lhs then
+			return true
+		end
+		local given, can_change = count_of(lhs.results, {})
+		local wanted, can_too = count_of(other.results, {})
+		if (can_change or can_too) and not is_done then
+			local later = { lhs = lhs, rhs = rhs, from = from, to = to, site = state.site, inside = state.inside,
+				is_inner = state.is_inner }
+			state.open_counts[#state.open_counts + 1] = later
+			return true, later
+		elseif given and wanted and math.max(given, 1) ~= math.max(wanted, 1) then
+			local can_be_nil = given < wanted
+			for index = given + 1, wanted do
+				can_be_nil = can_be_nil and is_nilable(other.results[index] or NIL)
+			end
+			state.fail(rhs.direct and "counts" or "count", lhs, other, from, to,
+				{ given = given, wanted = wanted, can_be_nil = can_be_nil })
+			return false
+		end
+		return true
+	end
+	function types.check_counts()
+		for _, one in ipairs(state.open_counts) do
+			state.site, state.inside, state.is_inner = one.site, one.inside, one.is_inner
+			if not one.is_reported then
+				agree(one.lhs, one.rhs, one.from, one.to, true)
+			end
+		end
+		state.inside, state.is_inner = nil, false
+	end
+
 	local function constrain_function(lhs, rhs, from, to)
 		local facts = lhs.facts or {}
 		lhs = types.form(lhs, #rhs.params, rhs.params.rest or rhs.params.is_partial)
@@ -790,8 +877,8 @@ return function(state)
 				local where, given = rhs.direct, rhs.sites[index] or rhs.sites.rest
 				origin = { file = where.file, node = given.node, kind = "argument", callee = where.callee, position = index,
 					is_method = where.is_method, func = lhs, is_missing = is_missing or given.is_missing, wanted = param }
-				-- Unless it is about the function, as that is an argument itself.
-				state.site = site.kind == "argument" and site or origin
+				-- Unless it is about the function, as that is an argument itself, or comes from another file.
+				state.site = (site.kind == "argument" or origin.file ~= site.file) and site or origin
 			end
 			-- What the library demands has no place of its own: it is where it is called.
 			constrain(arg, param, origin, lhs.site or origin)
@@ -817,6 +904,11 @@ return function(state)
 		local was_inner = state.is_inner
 		state.is_inner = true
 		local given, wanted = lhs.results, rhs.results
+		local failed, does_agree, later = state.failed, agree(lhs, rhs, from, to)
+		if not does_agree then
+			state.site = site
+			return
+		end
 		local is_open = wanted.rest and wanted.rest.packs
 		for index = 1, is_open and #wanted or math.max(#given, #wanted) do
 			local target = wanted[index] or wanted.rest
@@ -832,6 +924,10 @@ return function(state)
 			constrain(given.rest, wanted.rest, from, to)
 		end
 		state.is_inner = was_inner
+		if later and state.failed > failed then
+			-- One mistake is one error.
+			later.is_reported = true
+		end
 	end
 
 	-- Tables ------------------------------------------------------------------------------------------------------------
@@ -861,7 +957,7 @@ return function(state)
 	-- A table is used for something else than reading and setting its fields. All of them have to be set by then, as those
 	-- of an object in Swift before its initializer may use `self`.
 	function types.complete(table)
-		if not table.open or table.class then
+		if not table.open or table.class or table.closed then
 			return
 		end
 		if table.completed and not table.may_lack then
@@ -920,8 +1016,9 @@ return function(state)
 	-- The entry of a table for a key that is known, or nil if there can't be one; and the table that it is in: for an
 	-- instance, that can be the class. is_set: it is needed to set it
 	local function field(table, key, is_set)
+		local index = table.index
 		if table.class and type(key) == "number" then
-			index_of(table)
+			index = index_of(table)
 		end
 		local entry = table.fields[key]
 		if entry then
@@ -929,22 +1026,23 @@ return function(state)
 		elseif table.class and table.class.fields[key] then
 			return table.class.fields[key], table.class
 		elseif table.completed and not table.bound and type(key) == "number" then
-			index_of(table)
+			index = index_of(table)
 		end
 		-- Once a table has items of any key, a key that isn't set for sure is one of those.
 		local is_item = not table.open or table.bound or table.class and type(key) == "number"
 			or not table.class and (table.completed or not is_set)
-		if table.index and (table.is_map
+		if index and (table.is_map
 			or is_item and not (is_set and table.open and type(key) == "string" and not table.bound)) then
-			if table.index.key.set then
+			if index.key.set then
 				constrain_key(key, table)
 			end
-			return { get = table.index.value.get and optional(table.index.value.get), set = table.index.value.set }, table
-		elseif not table.open or table.bound or not table.class and (table.completed or not is_set)
+			return { get = index.value.get and optional(index.value.get), set = index.value.set }, table
+		elseif not table.open or table.closed or table.bound or not table.class and (table.completed or not is_set)
 			or not is_set and table.class.later[key] then
 			return nil
 		end
 		local value = var(table.level)
+		value.of = { table = table, key = key }
 		if table.class then
 			entry = { get = value, set = value }
 			for _, one in ipairs(table.literals) do
@@ -967,7 +1065,7 @@ return function(state)
 			state.fail("early", table, wanted, from, later, key)
 			return nil
 		elseif not entry then
-			local kind = table.open and not table.class and not table.completed and "unset" or "no field"
+			local kind = table.open and not (table.class or table.closed or table.completed) and "unset" or "no field"
 			state.fail(kind, table, wanted, from, to, key)
 			return nil
 		elseif entry.is_method and wanted and not (wanted.is_method or wanted.call) then
@@ -996,7 +1094,7 @@ return function(state)
 		elseif entry.value and table.instances and table.instances.fields[key] then
 			state.fail("late", table, type, to, from, key)
 		end
-		if type.kind ~= "literal" or type.value ~= entry.tag then
+		if not table.closed and (type.kind ~= "literal" or type.value ~= entry.tag) then
 			entry.tag = nil
 		end
 		if is_followed then
@@ -1009,16 +1107,36 @@ return function(state)
 	-- What a table can be read and written as with keys that aren't known. Made for a literal when it is needed. One that is
 	-- written with them is a map: all its values have one type, and none is known to be there.
 	function index_of(table, is_written)
-		if not table.open then
+		if not table.open or table.closed and (table.class or table.index and (table.is_map or not is_written)) then
 			return table.index
+		elseif table.closed then
+			-- The same as below, but the table stays as it is.
+			local key, value = var(0), var(0)
+			for name, entry in in_order(table.fields) do
+				constrain(literal(name), key, state.site, state.site)
+				constrain(entry.value or entry.get, value, state.site, state.site)
+				if is_written and (not entry.set or entry.is_fixed) then
+					state.fail("not a map", table, value, state.site, state.site)
+					return nil
+				elseif is_written then
+					constrain(value, entry.set, state.site, state.site)
+				end
+			end
+			key.closed, value.closed, key.of, value.of = "read", "read", { table = table }, { table = table }
+			key.file, value.file = table.file, table.file
+			return { key = { get = key, set = key }, value = { get = value, set = value } }
 		elseif table.class then
 			-- An instance can be a list besides. What is in the class has names, so a number never finds it.
 			local value = not table.index and var(table.level)
+			if value then
+				value.of = { table = table }
+			end
 			table.index = table.index or { key = { set = NUMBER }, value = { get = value, set = value } }
 			return table.index
 		end
 		if not table.index then
 			local key, value = var(table.level), var(table.level)
+			key.of, value.of = { table = table }, { table = table }
 			table.index = { key = { get = key, set = key }, value = { get = value, set = value } }
 			for name, entry in in_order(table.fields) do
 				constrain(literal(name), key, state.site, state.site)
@@ -1126,6 +1244,11 @@ return function(state)
 				return state.fail("untyped", lhs, rhs, from, to)
 			end
 			return state.fail("kind", lhs, rhs, from, to)
+		elseif lhs.shape and rhs.shape and lhs.shape ~= rhs.shape then
+			return state.fail("kind", lhs, rhs, from, to)
+		elseif rhs.shape and lhs.open and not lhs.class and not lhs.closed then
+			-- As with a declared type, the first one that it is used as is its own.
+			lhs.shape = rhs.shape
 		end
 		-- What fails from here on is about what is in the table, or comes out of it, and not about the table.
 		local was_inner = state.is_inner
@@ -1188,6 +1311,52 @@ return function(state)
 		state.is_inner = was_inner
 	end
 
+	-- What was handed on for closed variables, by the file that does it, so that no other changes what is reported there.
+	local passed = {}
+	local function is_passed(lhs, rhs)
+		local file = state.site.file or ""
+		passed[file] = passed[file] or {}
+		local seen = passed[file][lhs] or {}
+		passed[file][lhs] = seen
+		if seen[rhs] then
+			return true
+		end
+		seen[rhs] = true
+		return false
+	end
+
+	-- Whether a closed variable tells of a value that arrives in it.
+	local tells
+	tells = deep(function(rhs, lhs, from, to, seen)
+		seen[rhs] = true
+		for _, lower in ipairs(rhs.lower) do
+			if lower.kind == "var" then
+				if not seen[lower] and tells(lower, lhs, from, to, seen) then
+					return true
+				end
+			elseif lower == lhs or lower == base_of(lhs) or lower.kind == "top"
+				or lower.kind == "table" and lhs.kind == "table" and extends(lhs, lower) then
+				return true
+			elseif lower.kind == lhs.kind and (lower.kind == "function" or lower.kind == "table" and not lower.declared)
+				and types.is_ground(lower) then
+				constrain(lhs, lower, from, to)
+				return true
+			end
+		end
+		return false
+	end)
+
+	-- A value of another file arrives in a variable of a finished one. Nothing in that changes by it.
+	local function arrive(lhs, rhs, from)
+		local failed = state.failed
+		for index = 1, #rhs.upper do
+			constrain(lhs, rhs.upper[index], from, rhs.upper_from[index])
+		end
+		if rhs.closed == "read" and state.failed == failed and not tells(rhs, lhs, from, state.site, {}) and state.failed == failed then
+			state.fail("closed", lhs, rhs, from, state.site)
+		end
+	end
+
 	-- constrain(lhs, rhs, from, to): what is an `lhs` also has to be an `rhs`. from, to: the sites where the value and the
 	-- demand come from. state.site is what is being checked now.
 	constrain = deep(function(lhs, rhs, from, to)
@@ -1209,7 +1378,13 @@ return function(state)
 				end
 				lhs.checking[rhs] = nil
 			end
-		elseif left == "var" and (right ~= "var" or rhs.level <= lhs.level) then
+		elseif left == "var" and lhs.closed and (right ~= "var" or rhs.closed) then
+			if not is_passed(lhs, rhs) then
+				for index = 1, #lhs.lower do
+					constrain(lhs.lower[index], rhs, lhs.lower_from[index], to)
+				end
+			end
+		elseif left == "var" and not lhs.closed and (right ~= "var" or rhs.level <= lhs.level) then
 			if lhs.seen_upper[rhs] then
 				return
 			end
@@ -1223,6 +1398,9 @@ return function(state)
 		elseif right == "var" then
 			if left == "table" then
 				types.complete(lhs)
+			end
+			if rhs.closed then
+				return not is_passed(lhs, rhs) and arrive(lhs, rhs, from) or nil
 			end
 			if rhs.seen_lower[lhs] then
 				return
@@ -1252,6 +1430,9 @@ return function(state)
 			local base = base_of(lhs)
 			if base ~= NUMBER and base ~= STRING or rhs.base and rhs.base ~= base then
 				return state.fail("kind", lhs, rhs, from, to)
+			end
+			if rhs.closed and not rhs.base then
+				return state.fail("closed", lhs, rhs, from, to)
 			end
 			rhs.base = rhs.base or base
 		elseif left == "function" and right == "function" then

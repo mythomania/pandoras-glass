@@ -120,8 +120,13 @@ return find({ single }, "One")
 - `Song = ...` declares a type for the whole file. It may contain itself: `Tree = { left = Optional(Tree) }`.
 - `extends(A, B)`: from there on, an `A` can be used as a `B`. It is an error if `A` lacks something that `B` has.
 - `is(x, T)` and `is_function(f, parameters, results)` say what something is. They are checked, never just believed.
-- A function that returns more than its type says doesn't fit it, since `{ f() }` and `g(f())` pass everything on. Only
-  `Function({}, {})` takes a function with any results, and then they can't be used.
+- A function returns as many values as its type says, not more and not fewer: `{ f() }` and `g(f())` pass everything on.
+  What is missing is written as `nil`, as in `return x, nil`. A function without `return` is as one that returns one
+  `nil`. Only `Function({}, {})` takes a function with any results, and then they can't be used. If one call can call
+  several functions, they return the same number of values.
+- `List(T)`, `Map(Number, T)` and `Set(Number)` are different types, although all are tables with numbers as keys. `#`,
+  `ipairs` and the functions of `table` want a list. A table that is written out and has no stated type becomes the first
+  of these that it is used as, and can't be another one later.
 - A function can have fewer parameters than its type, but not more, not even optional ones: `tonumber` isn't a
   `Function({ String }, { Optional(Number) })`, as something else could arrive where it expects a base.
   `|text| -> tonumber(text)` is one.
@@ -319,6 +324,36 @@ end
 return longer({ x = 1, y = 2 }, { x = 0, y = 1 })
 ```
 
+Whether a file has an error depends on that file and on those it requires, and never on who else uses them. So once a file
+is done, its types are fixed. Where it leaves open what something holds, another file can't add that:
+
+```lua
+-- names.lua
+local kept = {}
+local names = {}
+function names.add(name) kept[#kept + 1] = name end
+function names.first() return kept[1] end
+return names
+```
+
+```lua
+local names = require("names")
+names.add("Blur")
+```
+```
+main.lua:2:11: error: 'kept' needs a type in names.lua, as this puts String into it
+  2 | names.add("Blur")
+    |           ^^^^^^
+  in names.lua:
+  2 | local kept = {}
+    |              ^^ has no type here
+  help: write --: is(kept, List(String)) there
+```
+
+It also counts as said if `names.lua` itself puts a String into the list, or uses what is in it as one. A field that other
+files set has to be there already: `names.last = nil`. An `extends` counts in the file that says it and in those that
+require that file.
+
 ### Errors
 
 `attempt(f)` replaces `pcall`. It gives the result of `f`, or `nil` and the message:
@@ -380,12 +415,14 @@ main.lua:5:19: error: cannot use 'found' as String: it can be String or Number, 
 | types with parameters of their own, such as a declared `Stack(T)` | a type for each; functions can be generic without any annotation |
 | C pointers, `ffi` | |
 
-What a file's own code leaves open about its values, such as an empty list that only other files fill, is decided by all
-files that are checked together. Two files can each be right with it and contradict each other: the error then shows up
-when a program that uses both is checked, in the one that is checked later.
-
 Also not known: that an index is within a list, so `names[i]` can be `nil` even in `for i = 1, #names`; and that two
 results are `nil` together, so each needs its own test. The captures of a literal pattern are the exception.
+
+Two mistakes are found late or not at all:
+
+- A parameter that a function only hands on needs no type. So in `local function g(x) return f(x) end`, where `f` takes a
+  `Song`, a misspelled field of what is handed to `g` is reported where `g` is called, and never if nothing calls it.
+- A pattern that is malformed, such as `("abc"):find("[")`, isn't reported. It ends the program when it runs.
 
 There is no type that turns the checker off, no cast, and no comment to ignore an error.
 
@@ -404,7 +441,11 @@ There is no type that turns the checker off, no cast, and no comment to ignore a
 | What is assigned before it is used | Java Language Specification, chapter 16; for fields, the initializers of Swift |
 | Tests of fields hold until a call or an assignment | Flow |
 | Patterns and formats are read | the formats of OCaml's `printf` |
-| Any number of results | the type packs of Luau |
+| Any number of results, and that a function has as many as its type | the type packs of Luau |
+| A table is a list, a map or a set, and stays that | declared types told apart by name; that the first use decides: type inference in ML for what isn't generalized |
+| The types of a file are fixed when it is done, with what is known of them by then | rule 2 of the monomorphism restriction, Haskell 2010 report, 4.5.5; which type that is: the least solution, as in the paper's `coalesce`. OCaml refuses such a file |
+| `false`, where others can set it, is a Boolean | the widening of literals in TypeScript |
+| Where an `extends` counts | instances in Haskell |
 | What has an error fits everything afterwards | the error types of compilers such as rustc |
 | Types that are too large are an error | `type_length_limit` of rustc |
 
@@ -427,7 +468,7 @@ The type of a list doesn't say whether it has a gap, as when `list[1]`, `list[2]
 
 - `table.sort` ends with an error that says where the gap is. It is our own, in `lua/sandbox.lua`: that of LuaJIT hands
   `nil` to the function that compares. A function that contradicts itself, such as one with `<=`, gives some order.
-- `table.concat` ends with an error, too.
+- `table.concat` ends with an error, too, also where its range goes beyond the list.
 - What `unpack` gives can be `nil`, so `string.char(unpack(list))` is refused.
 
 ## What is tested, and what is proven
@@ -444,12 +485,16 @@ an identity, or tests; and nobody has proven the combination of the rules above.
 - `facts_test`: what `facts.lua` tells the compiler to JavaScript about a file
 - `patterns_test`: all short formats and patterns, compared with what LuaJIT makes of them
 - `library_test`: right and wrong uses of each library function, and random calls with unusual arguments. What the
-  checker says of them has to hold in LuaJIT
+  checker says of them has to hold in LuaJIT. Each argument that LuaJIT looks at or can do without has to be one for the
+  checker, too
 - `runner_test`: whether the other tests notice when a program uses a wrong value. When an accepted program runs, each
   `is` in it is compared with the value that is there, and any error counts that isn't known to be harmless
 - `mistakes`: plants mistakes in the checker, such as a condition that always holds or a type swapped with another, and
-  prints those that none of these tests notices. `mistakes all` plants every one, `harmless.txt` has those that can stay
+  prints those that none of these tests notices. `mistakes all` plants every one, `harmless.txt` has those
+  that no test notices. For 606 of them that isn't explained: a search through many random programs found none that tells
+  them from the right checker, which doesn't prove that there is none
 - `order_test`: moving definitions changes nothing
+- `alone_test`: random files that use one module have the same errors alone, together, and in another order
 - `hostile_test`, `growth_test`, `deep_test`: the checker ends soon, also for programs made to prevent it
 
 **Speed.** `lua/`, 76 files, takes about a second. Files full of errors don't take much longer: once a parameter is

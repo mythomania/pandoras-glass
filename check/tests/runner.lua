@@ -16,7 +16,7 @@ local MAY_FAIL = {
 	"malformed pattern", "unbalanced pattern", "missing '%[' after", "malformed number", "unfinished capture", "invalid pattern capture", "invalid capture index",
 	"pattern too complex", "too many captures", "too many results to unpack", "out of range", "%(invalid value%)",
 	"table index is NaN", "invalid key to 'next'", "^[^\n]*: cannot sort a list with a gap",
-	"invalid value %(nil%) at index %d+ in table for 'concat'",
+	"invalid value %(nil%) at index %-?%d+ in table for 'concat'",
 }
 
 return function(outside)

@@ -19,6 +19,7 @@ split() {
 {
 	split tests/random_test.lua "$programs"
 	split tests/order_test.lua "$programs"
+	split tests/alone_test.lua "$((programs * 5))"
 	split tests/fields_test.lua "$((programs * 20))"
 	split tests/routes_test.lua "$((programs * 20))"
 	split tests/variants_test.lua "$((programs * 8))"
@@ -31,7 +32,7 @@ split() {
 	echo "corpus"
 	echo "names"
 	echo "mistakes"
-} | here=$here root=$root seed=$seed count=$count xargs -P "$((($(nproc) + 3) / 4))" -I{} sh -c '
+} | here=$here root=$root seed=$seed count=$count xargs -P "$((($(nproc) + 1) / 2))" -I{} sh -c '
 	set -- {}
 	if [ "$1" = corpus ]; then
 		printed=$(git -C "$root" ls-files -z "*.lua" | sed -z "s|^|$root/|" |

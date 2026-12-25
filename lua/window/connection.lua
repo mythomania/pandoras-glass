@@ -131,6 +131,8 @@ end
 -- Calls added(global) for every global of interface, those there are and
 -- those that come, and removed(global) when one goes.
 function Connection:each_global(interface, added, removed)
+	--: is(added, Function({ wire.Global }, {}))
+	--: is(removed, Function({ wire.Global }, {}))
 	self.watchers[interface] = { added = added, removed = removed }
 	for _, g in ipairs({ unpack(self.globals) }) do
 		if g.interface == interface then added(g) end

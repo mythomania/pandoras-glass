@@ -107,9 +107,16 @@ return function(types)
 			Map = { 2, function(node) return map_of("map", resolve(node.args[1]), resolve(node.args[2])) end },
 			Set = { 1, function(node) return map_of("set", resolve(node.args[1]), types.literal(true)) end },
 			Reads = { 2, function(node)
-				return types.map(resolve(node.args[1]), resolve(node.args[2]), false)
+				local result, key = nil, resolve(node.args[1])
+				result = types.map(key, resolve(node.args[2]), false)
+				result.shape = key == types.NUMBER and "list" or nil
+				return result
 			end },
-			Items = { 1, function(node) return types.map(types.NUMBER, resolve(node.args[1])) end },
+			Items = { 1, function(node)
+				local result = types.map(types.NUMBER, resolve(node.args[1]))
+				result.shape = "list"
+				return result
+			end },
 			Function = { 2, function(node) return function_type(node.args[1], node.args[2]) end },
 			OneOf = { nil, function(node)
 				local members = {}
@@ -178,7 +185,7 @@ return function(types)
 			local result = {}
 			begin(result)
 			result.kind, result.declared, result.name = "table", true, name
-			result.fields, result.order, result.parents, result.node = {}, {}, {}, node
+			result.fields, result.order, result.node = {}, {}, node
 			local position = 0
 			for index, item in ipairs(node.items) do
 				local key = item.key and item.key.value

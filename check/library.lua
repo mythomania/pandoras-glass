@@ -44,8 +44,9 @@ return {
 		["string.match"] = "Function({ String, String, Optional(Number) }, { Rest(" .. CAPTURE .. ") })",
 		["string.rep"] = "Function({ String, Number, Optional(String) }, { String })",
 		["string.sub"] = "Function({ String, Number, Optional(Number) }, { String })",
-		-- Not with a range: one that goes beyond the list finds nil and fails.
-		["table.concat"] = "Function({ Reads(Number, OneOf(String, Number)), Optional(String) }, { String })",
+		-- It fails where it finds nil: at a gap, or if the range goes beyond the list.
+		["table.concat"] = [[Function({ Reads(Number, OneOf(String, Number)), Optional(String), Optional(Number),
+			Optional(Number) }, { String })]],
 		["table.insert"] = { "Function({ Items(a), a }, {})", "Function({ Items(a), Number, a }, {})" },
 		["table.move"] = "Function({ Items(a), Number, Number, Number, Optional(Items(a)) }, { Items(a) })",
 		["table.remove"] = "Function({ List(a), Optional(Number) }, { Optional(a) })",

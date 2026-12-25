@@ -117,6 +117,7 @@ end
 
 return function(conn, shm, new, shared_memory, translucent, on_release)
 	--: is(conn, Connection)
+	--: is(on_release, Function({}, {}))
 	--: is(new, memory.Memory)
 	--: is(translucent, Boolean)
 	--: is(shared_memory, Function({ Number }, { Optional(SharedMemory), Optional(String) }))

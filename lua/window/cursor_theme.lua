@@ -66,6 +66,7 @@ M.NAMES = {
 	zoom_in = { "zoom-in", "zoom_in" },
 	zoom_out = { "zoom-out", "zoom_out" },
 }
+--: is(M.NAMES, Map(String, List(String)))
 
 function M.settings(getenv)
 	--: is(getenv, Getenv)

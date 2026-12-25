@@ -1042,7 +1042,7 @@ make()]] },
 { "4 a format with a call that gives nothing", "refused", "local function f() end\nreturn ('%s'):format(f())" },
 { "4 a format that isn't known", "refused", "local function f(s) return s:format('a') end --: is(f, Function({ String }, { String }))\nreturn f('%d')" },
 { "4 formats", "passes", "return ('%s %d%% %q %-5.2f %x %c'):format(nil, 1, 'a', 2, 3, 65)" },
-{ "4 concat beyond the list", "refused", "return table.concat({ 'a' }, ',', 1, 3)" },
+{ "4 concat beyond the list, which ends with an error like one at a gap", "passes", "return table.concat({ 'a' }, ',', 1, 3)" },
 { "3 a definition that uses itself", "passes", "local M = {}\nfunction M.f(n) if n > 0 then return M.f(n - 1) end return n end\nM.g = function(n) if n > 0 then return M.g(n - 1) end return n end\nreturn M.f(2) + M.g(2)" },
 { "3 a method that uses itself", "passes", "local C = {}\nC.__index = C\nfunction C:f(n) if n > 0 then return self:f(n - 1) end return n end\nreturn setmetatable({}, C):f(2) + 1" },
 { "1 what a method takes is written behind it", "passes", [[
@@ -7524,4 +7524,924 @@ return f]] },
 local a = {} --: is(a, Set(String, Number))
 local b = {} --: is(b, Set)
 return a, b]] },
+{ "43 a range of a list", "passes", [[
+local function f(names, count) --: is(names, List(String)); is(count, Number)
+	return table.concat(names, ", ", 1, math.min(count, #names)) .. table.concat(names, ",", 2)
+end
+f({ "a", "b" }, 1)]] },
+{ "43 too many arguments, the last a call", "refused", [[
+local function f(names) --: is(names, List(String))
+	local a = table.concat(names, ", ", 1, 2, math.min(1, 2))
+	local b = table.concat(names, ", ", 1, 2, unpack(names))
+	return a .. b
+end
+return f]] },
+{ "44 a list that another file fills", "refused", { main = [[
+local m = require("m")
+m.put(1)
+m.put("a")
+local x = m.first()
+if x then return x + 1 end]], m = [[
+local kept = {}
+local M = {}
+function M.put(x) kept[#kept + 1] = x end
+function M.first() return kept[1] end
+return M]] } },
+{ "44 a list whose items the file itself uses", "refused", { main = [[
+local m = require("m")
+m.put(1)
+m.put("a")]], m = [[
+local kept = {}
+local M = {}
+function M.put(x) kept[#kept + 1] = x end
+function M.total() local sum = 0 for _, x in ipairs(kept) do sum = sum + x end return sum end
+function M.first() return kept[1] end
+return M]] } },
+{ "44 fields that another file sets", "refused", { main = [[
+local m = require("m")
+m.last = "a"
+m.on = true
+m.title = "b"
+m.size = 2
+m.limit = 3
+m.fresh = 1]], m = [[
+local M = { on = false, title = "", size = 1, last = nil }
+M.limit = nil --: is(M.limit, Optional(Number))
+return M]] } },
+{ "44 an object that another file changes", "refused", { main = [[
+local m = require("m")
+local one = m.new(1)
+one.value = 2
+one.held = 3
+one.other = 4
+one:set("a")]], m = [[
+local C = {}
+C.__index = C
+function C:set(x) self.value = x end
+local M = {}
+function M.new(value) return setmetatable({ value = value, held = nil }, C) end
+return M]] } },
+{ "44 functions that another file replaces", "refused", { main = [[
+local m = require("m")
+m.change = function(x) return x + 1 end
+m.stated = function(x) return x + 1 end
+m.stated = function(x) return x:upper() end
+function m.first() return 1 end]], m = [[
+local M = { change = function(x) return x end, stated = nil }
+--: is(M.stated, Optional(Function({ Number }, { Number })))
+function M.first() return 2 end
+return M]] } },
+{ "44 what a function of another file returns is kept", "refused", { main = [[
+local m = require("m")
+local x = m.memo("a", |k| -> k:len())
+return x + 1]], m = [[
+local cache = {}
+local M = {}
+function M.memo(k, f) if not cache[k] then cache[k] = f(k) end return cache[k] end
+return M]] } },
+{ "44 the order of another file's values", "refused", { main = [[
+local m = require("m")
+return m.tools.less(1, 2), m.tools.less("a", "b")]], m = [[
+return { tools = { less = function(a, b) return a < b end } }]] } },
+{ "44 a list of another file with a further item", "refused", { main = [[
+local m = require("m")
+table.insert(m.items, 3)
+m.items[4] = 4
+table.insert(m.items, "a")
+table.insert(m.empty, 1)
+m.record["a" .. "b"] = 1
+for k, v in pairs(m.record) do local x = k:upper() local y = v + 1 end]], m = [[
+return { items = { 1, 2 }, empty = {}, record = { a = 1 } }]] } },
+{ "44 a table of another file without a declared type", "refused", { main = [[
+--: Song = { name = String }
+local m = require("m")
+local function f(song) --: is(song, Song)
+	return song.name
+end
+return f(m.song)]], m = [[
+return { song = { name = "a" } }]] } },
+{ "44 a wrong argument that another file uses deep inside", "refused", { main = [[
+local m = require("m")
+m.each({ "a" }, |x| -> x)
+m.each({ 1 }, |x| -> x:upper())]], m = [[
+local M = {}
+function M.each(list, f) for _, x in ipairs(list) do local y = f(x) + 1 end end
+return M]] } },
+{ "44 extends in a file that isn't required", "refused", { main = [[
+local a = require("a")
+require("b")
+return a]], a = [[
+local types = require("types")
+local function f(x, g) --: is(x, types.Dog); is(g, Function({ types.Animal }, {}))
+	g(x)
+end
+return f]], b = [[
+local types = require("types")
+--: extends(types.Dog, types.Animal)
+return 1]], types = [[
+--: Dog = { name = String }
+--: Animal = { name = String }
+return 1]] } },
+{ "44 extends in a file that another one requires", "passes", { main = [[
+require("a")
+local types = require("types")
+local function f(x, g) --: is(x, types.Dog); is(g, Function({ types.Animal }, {}))
+	g(x)
+end
+return f]], a = [[
+return require("b")]], b = [[
+local types = require("types")
+--: extends(types.Dog, types.Animal)
+return 1]], types = [[
+--: Dog = { name = String }
+--: Animal = { name = String }
+return 1]] } },
+{ "45 a table of another file as a type", "passes", { main = [[
+local m = require("m")
+local function f(x) --: is(x, m.kept)
+	x[1] = "a"
+end
+local function g(x) --: is(x, m.C)
+	return x.value + 1
+end
+return g(m.new())]], m = [[
+local kept = {}
+local C = {}
+C.__index = C
+local M = {}
+function M.new() kept[#kept + 1] = 1 return setmetatable({ value = 1 }, C) end
+return M]] } },
+{ "45 keys that another file reads", "refused", { main = [[
+local m = require("m")
+m.set("a")
+for k in pairs(m.by) do local x = k + 1 end]], m = [[
+local M = { by = {} }
+function M.set(k) M.by[k] = true end
+return M]] } },
+{ "46 a number that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+function M.use() return M.v and M.v + 1 end
+return M]] } },
+{ "46 a number that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+function M.use() return M.v and M.v + 1 end
+return M]] } },
+{ "46 a number, by comparing that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+function M.use() return M.v and M.v < 3 end
+return M]] } },
+{ "46 a number, by comparing that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+function M.use() return M.v and M.v < 3 end
+return M]] } },
+{ "46 a text, by comparing that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+function M.use() return M.v and M.v < "c" end
+return M]] } },
+{ "46 a text, by comparing that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+function M.use() return M.v and M.v < "c" end
+return M]] } },
+{ "46 two that are compared that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+M.w = nil
+function M.use() return M.v and M.w and M.v < M.w and M.v + 1 end
+return M]] } },
+{ "46 two that are compared that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+M.w = nil
+function M.use() return M.v and M.w and M.v < M.w and M.v + 1 end
+return M]] } },
+{ "46 compared, then compared with a third that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+M.w = nil
+M.u = nil
+function M.use() return M.v and M.w and M.u and M.w < M.u and M.v < M.w and M.u + 1 end
+return M]] } },
+{ "46 compared, then compared with a third that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+M.w = nil
+M.u = nil
+function M.use() return M.v and M.w and M.u and M.w < M.u and M.v < M.w and M.u + 1 end
+return M]] } },
+{ "46 a declared type that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = m.Song("a")
+return m.use()]], m = [[
+local M = {}
+--: Song = { name = String }
+local function f(s) --: is(s, Song)
+	return s.name
+end
+M.Song = function(n) local s = { name = n } --: is(s, Song)
+	return s
+end
+M.v = nil
+function M.use() return M.v and f(M.v) end
+return M]] } },
+{ "46 a declared type that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = { name = 1 }
+return m.use()]], m = [[
+local M = {}
+--: Song = { name = String }
+local function f(s) --: is(s, Song)
+	return s.name
+end
+M.Song = function(n) local s = { name = n } --: is(s, Song)
+	return s
+end
+M.v = nil
+function M.use() return M.v and f(M.v) end
+return M]] } },
+{ "46 a type and one that extends it that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = m.dog()
+return m.use()]], m = [[
+local M = {}
+--: Animal = { name = String }
+--: Dog = { name = String }
+--: extends(Dog, Animal)
+local function f(a) --: is(a, Animal)
+	return a.name
+end
+local function g(d) --: is(d, Dog)
+	return d.name
+end
+M.v = nil
+function M.use() local v = M.v return v and g(v) .. f(v) end
+function M.animal() local a = { name = "a" } --: is(a, Animal)
+	return a
+end
+function M.dog() local d = { name = "a" } --: is(d, Dog)
+	return d
+end
+return M]] } },
+{ "46 a type and one that extends it that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = m.animal()
+return m.use()]], m = [[
+local M = {}
+--: Animal = { name = String }
+--: Dog = { name = String }
+--: extends(Dog, Animal)
+local function f(a) --: is(a, Animal)
+	return a.name
+end
+local function g(d) --: is(d, Dog)
+	return d.name
+end
+M.v = nil
+function M.use() local v = M.v return v and g(v) .. f(v) end
+function M.animal() local a = { name = "a" } --: is(a, Animal)
+	return a
+end
+function M.dog() local d = { name = "a" } --: is(d, Dog)
+	return d
+end
+return M]] } },
+{ "46 the same, the other way around that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = m.dog()
+return m.use()]], m = [[
+local M = {}
+--: Animal = { name = String }
+--: Dog = { name = String }
+--: extends(Dog, Animal)
+local function f(a) --: is(a, Animal)
+	return a.name
+end
+local function g(d) --: is(d, Dog)
+	return d.name
+end
+M.v = nil
+function M.use() local v = M.v return v and f(v) .. g(v) end
+function M.animal() local a = { name = "a" } --: is(a, Animal)
+	return a
+end
+function M.dog() local d = { name = "a" } --: is(d, Dog)
+	return d
+end
+return M]] } },
+{ "46 the same, the other way around that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = m.animal()
+return m.use()]], m = [[
+local M = {}
+--: Animal = { name = String }
+--: Dog = { name = String }
+--: extends(Dog, Animal)
+local function f(a) --: is(a, Animal)
+	return a.name
+end
+local function g(d) --: is(d, Dog)
+	return d.name
+end
+M.v = nil
+function M.use() local v = M.v return v and f(v) .. g(v) end
+function M.animal() local a = { name = "a" } --: is(a, Animal)
+	return a
+end
+function M.dog() local d = { name = "a" } --: is(d, Dog)
+	return d
+end
+return M]] } },
+{ "46 one of two types that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+local function f(x) --: is(x, OneOf(String, Number))
+	return x
+end
+M.v = nil
+function M.use() return M.v and f(M.v) end
+return M]] } },
+{ "46 one of two types that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = {}
+return m.use()]], m = [[
+local M = {}
+local function f(x) --: is(x, OneOf(String, Number))
+	return x
+end
+M.v = nil
+function M.use() return M.v and f(M.v) end
+return M]] } },
+{ "46 one of two types, and then only one that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+local function f(x) --: is(x, OneOf(String, Number))
+	return x
+end
+M.v = nil
+function M.use() local v = M.v return v and (tostring(f(v)) .. v + 1) end
+return M]] } },
+{ "46 one of two types, and then only one that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+local function f(x) --: is(x, OneOf(String, Number))
+	return x
+end
+M.v = nil
+function M.use() local v = M.v return v and (tostring(f(v)) .. v + 1) end
+return M]] } },
+{ "46 one of two types, and one of two others that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+local function f(x) --: is(x, OneOf(String, Number))
+	return x
+end
+local function g(x) --: is(x, OneOf(Boolean, Number))
+	return x
+end
+M.v = nil
+function M.use() local v = M.v return v and f(v) and g(v) end
+return M]] } },
+{ "46 one of two types, and one of two others that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+local function f(x) --: is(x, OneOf(String, Number))
+	return x
+end
+local function g(x) --: is(x, OneOf(Boolean, Number))
+	return x
+end
+M.v = nil
+function M.use() local v = M.v return v and f(v) and g(v) end
+return M]] } },
+{ "46 tested for a type that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+function M.use() if type(M.v) == "number" then return M.v + 1 end return 0 end
+return M]] } },
+{ "46 tested for a type that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+function M.use() if type(M.v) == "number" then return M.v + 1 end return 0 end
+return M]] } },
+{ "46 tested for a type, with something for each that another file sets", "refused", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+function M.use() local v = M.v if type(v) == "number" then return v + 1 elseif v then return #v:upper() end return 0 end
+return M]] } },
+{ "46 tested for a type, with something for each that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = {}
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+function M.use() local v = M.v if type(v) == "number" then return v + 1 elseif v then return #v:upper() end return 0 end
+return M]] } },
+{ "46 a list that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = { 1 }
+return m.use()]], m = [[
+local M = {}
+local function f(l) --: is(l, List(Number))
+	return #l
+end
+M.v = nil
+function M.use() return M.v and f(M.v) end
+return M]] } },
+{ "46 a list that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = { "a" }
+return m.use()]], m = [[
+local M = {}
+local function f(l) --: is(l, List(Number))
+	return #l
+end
+M.v = nil
+function M.use() return M.v and f(M.v) end
+return M]] } },
+{ "46 a function of a stated type that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = |x| -> x + 1
+return m.use()]], m = [[
+local M = {}
+local function f(g) --: is(g, Function({ Number }, { Number }))
+	return g(1)
+end
+M.v = nil
+function M.use() return M.v and f(M.v) end
+return M]] } },
+{ "46 a function of a stated type that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = |x| -> x .. "a"
+return m.use()]], m = [[
+local M = {}
+local function f(g) --: is(g, Function({ Number }, { Number }))
+	return g(1)
+end
+M.v = nil
+function M.use() return M.v and f(M.v) end
+return M]] } },
+{ "46 a function that is only called that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = |x| -> x + 1
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+function M.use() return M.v and M.v(1) end
+return M]] } },
+{ "46 one of some texts that another file sets", "refused", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+local function f(s) --: is(s, OneOf("a", "b"))
+	return s
+end
+M.v = nil
+function M.use() local v = M.v return v and f(v) and v:upper() end
+return M]] } },
+{ "46 one of some texts that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = "c"
+return m.use()]], m = [[
+local M = {}
+local function f(s) --: is(s, OneOf("a", "b"))
+	return s
+end
+M.v = nil
+function M.use() local v = M.v return v and f(v) and v:upper() end
+return M]] } },
+{ "46 on and off that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = true
+return m.use()]], m = [[
+local M = {}
+M.v = false
+function M.use() return M.v and 1 end
+return M]] } },
+{ "46 on and off that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+M.v = false
+function M.use() return M.v and 1 end
+return M]] } },
+{ "46 on and off, by way of a local that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = true
+return m.use()]], m = [[
+local M = {}
+local is = false
+M.v = is
+function M.use() return M.v and 1 end
+return M]] } },
+{ "46 on and off, by way of a local that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+local is = false
+M.v = is
+function M.use() return M.v and 1 end
+return M]] } },
+{ "46 nil by way of a function that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+local function none() return nil end
+M.v = none()
+function M.use() return M.v and M.v + 1 end
+return M]] } },
+{ "46 nil by way of a function that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+local function none() return nil end
+M.v = none()
+function M.use() return M.v and M.v + 1 end
+return M]] } },
+{ "46 on, or a number that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+M.v = false
+if M.v then M.v = 1 end
+function M.use() return 1 end
+return M]] } },
+{ "46 on, or a number that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+M.v = false
+if M.v then M.v = 1 end
+function M.use() return 1 end
+return M]] } },
+{ "46 anything but nil that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+local held = {} --: is(held, Map(Number, Boolean))
+M.v = nil
+function M.use() if M.v then held[M.v] = true end end
+return M]] } },
+{ "46 anything but nil that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+local held = {} --: is(held, Map(Number, Boolean))
+M.v = nil
+function M.use() if M.v then held[M.v] = true end end
+return M]] } },
+{ "46 a value that is handed on to another function that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+local function f(x) return x + 1 end
+M.v = nil
+function M.use() local v = M.v local w = v return w and f(w) end
+return M]] } },
+{ "46 a value that is handed on to another function that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = "a"
+return m.use()]], m = [[
+local M = {}
+local function f(x) return x + 1 end
+M.v = nil
+function M.use() local v = M.v local w = v return w and f(w) end
+return M]] } },
+{ "46 a value that is only printed that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+function M.use() return tostring(M.v) end
+return M]] } },
+{ "46 an object of a class that another file sets", "passes", { main = [[
+local m = require("m")
+m.v = m.new(2)
+return m.use()]], m = [[
+local M = {}
+local C = {}
+C.__index = C
+function C:get() return self.n end
+function M.new(n) return setmetatable({ n = n }, C) end
+local function f(c) --: is(c, C)
+	return c:get()
+end
+M.v = nil
+function M.use() return M.v and f(M.v) end
+M.first = M.new(1)
+return M]] } },
+{ "46 an object of a class that another file sets wrongly", "refused", { main = [[
+local m = require("m")
+m.v = { n = 1 }
+return m.use()]], m = [[
+local M = {}
+local C = {}
+C.__index = C
+function C:get() return self.n end
+function M.new(n) return setmetatable({ n = n }, C) end
+local function f(c) --: is(c, C)
+	return c:get()
+end
+M.v = nil
+function M.use() return M.v and f(M.v) end
+M.first = M.new(1)
+return M]] } },
+{ "47 a list for a map with numbers", "refused", { main = [[
+local function f(m) --: is(m, Map(Number, String))
+	return m[1]
+end
+local function g(l) --: is(l, List(String))
+	return f(l)
+end
+return g({ "a" })]] } },
+{ "47 a map with numbers for a list", "refused", { main = [[
+local function f(l) --: is(l, List(String))
+	return #l
+end
+local function g(m) --: is(m, Map(Number, String))
+	return f(m)
+end
+return g({ [5] = "a" })]] } },
+{ "47 '#', ipairs and table.insert with a map with numbers", "refused", { main = [[
+local function f(m) --: is(m, Map(Number, String))
+	for _, x in ipairs(m) do print(x) end
+	table.insert(m, "a")
+	return #m
+end
+return f({})]] } },
+{ "47 pairs and keys with a map with numbers", "passes", { main = [[
+local function f(m) --: is(m, Map(Number, String))
+	for k, x in pairs(m) do m[k] = x .. "a" end
+	m[7] = nil
+	return m[5] or next(m)
+end
+return f({ [5] = "a" })]] } },
+{ "47 one table as a list and as a map", "refused", { main = [[
+local function f(m) --: is(m, Map(Number, String))
+	return m[1]
+end
+local function g(l) --: is(l, List(String))
+	return #l
+end
+local t = { "a" }
+return g(t) .. f(t)]] } },
+{ "47 one table as a map and counted", "refused", { main = [[
+local function f(m) --: is(m, Map(Number, String))
+	return m[1]
+end
+local t = {}
+t[5] = "a"
+f(t)
+return #t]] } },
+{ "47 a list with numbers that aren't in order", "passes", { main = [[
+local t = {}
+t[2] = "b"
+t[1] = "a"
+return #t .. table.concat(t)]] } },
+{ "47 a list of another file as a map", "refused", { main = [[
+local m = require("m")
+local function f(t) --: is(t, Map(Number, Number))
+	return t[1]
+end
+return f(m.all)]], m = [[
+local M = { all = {} }
+function M.put(x) --: is(x, Number)
+	M.all[#M.all + 1] = x
+end
+return M]] } },
+{ "47 a table of another file with numbers, as a list", "passes", { main = [[
+local m = require("m")
+m.put(1, "a")
+return #m.all]], m = [[
+local M = { all = {} }
+function M.put(i, x) --: is(i, Number); is(x, String)
+	M.all[i] = x
+end
+return M]] } },
+{ "47 a table of another file with numbers, as a map", "refused", { main = [[
+local m = require("m")
+local function f(t) --: is(t, Map(Number, String))
+	return t[1]
+end
+return f(m.all)]], m = [[
+local M = { all = {} }
+function M.put(i, x) --: is(i, Number); is(x, String)
+	M.all[i] = x
+end
+return M]] } },
+{ "47 a map of another file with texts, as a map", "refused", { main = [[
+local m = require("m")
+local function f(t) --: is(t, Map(String, Number))
+	return t.a
+end
+m.put("a", 1)
+return f(m.all)]], m = [[
+local M = { all = {} }
+function M.put(i, x) --: is(i, String); is(x, Number)
+	M.all[i] = x
+end
+return M]] } },
+{ "47 a set for a map and a map for a set", "refused", { main = [[
+local function f(m) --: is(m, Map(String, Boolean))
+	m.a = false
+end
+local function g(s) --: is(s, Set(String))
+	s.a = true
+end
+local function h(s, m) --: is(s, Set(String)); is(m, Map(String, Boolean))
+	f(s)
+	g(m)
+end
+return h({}, {})]] } },
+{ "47 a table that is made as a list and used as a declared type", "refused", { main = [[
+--: Song = { name = String }
+local function f(s) --: is(s, Song)
+	return s.name
+end
+local t = { name = "a" }
+for i = 1, 3 do t[i] = "b" end
+return f(t)]] } },
+{ "47 a declared type and then a list", "refused", { main = [==[
+--: Song = { name = String }
+local function f(s) --: is(s, Song)
+	return s.name
+end
+local t = { name = "a" }
+f(t)
+t[#t + 1] = "b"
+return t[1]]==] } },
+{ "48 a function with one result for a type with two", "refused", { main = [[
+local function f(g) --: is(g, Function({}, { Number, Optional(String) }))
+	local a, b = g()
+	return a, b
+end
+local function one() return 1 end
+return f(one)]] } },
+{ "48 a function that returns what another one returns", "refused", { main = [[
+local function f(g) --: is(g, Function({}, { Number, Optional(String) }))
+	local a, b = g()
+	return a, b
+end
+local function one() return 1 end
+local function two() return 1, "a" end
+f(function() return two() end)
+return f(function() return one() end)]] } },
+{ "48 a function without a result for a type with an optional one", "passes", { main = [[
+local function f(g) --: is(g, Function({}, { Optional(Number) }))
+	local a = g()
+	return a
+end
+f(function() end)
+return f(function() return 1 end)]] } },
+{ "48 a function that never returns for a type with two results", "passes", { main = [[
+local function f(g, is) --: is(g, Function({}, { Number, String })); is(is, Boolean)
+	if is then return g() end
+	return 1, "a"
+end
+return f(function() error("no") end, false)]] } },
+{ "48 a function with some results for a type without any", "passes", { main = [[
+local function f(g) --: is(g, Function({}, {}))
+	g()
+end
+return f(function() return 1, 2 end)]] } },
+{ "48 a call of functions with one and two results", "refused", { main = [[
+local f = function() return 1 end
+if tostring(f) == "x" then f = function() return 1, 2 end end
+local a = f()
+return a]] } },
+{ "48 a call of functions with no result and one", "passes", { main = [[
+local f = function() end
+if tostring(f) == "x" then f = function() return 1 end end
+f()]] } },
+{ "48 a call of functions of which one never returns", "passes", { main = [[
+local f = function() error("no") end
+if tostring(f) ~= "x" then f = function() return 1, 2 end end
+local a, b = f()
+return a + b]] } },
+{ "48 functions with another number of results in another file", "refused", { main = [[
+local m = require("m")
+m.run = function() return 1 end
+return m.go()]], m = [[
+local M = {}
+M.run = function() return 1, 2 end
+function M.go() return M.run() end
+return M]] } },
+{ "48 a function that calls itself", "passes", { main = [[
+local function f(g) --: is(g, Function({ Number }, { Number, Number }))
+	return g(3)
+end
+local function down(n) if n > 0 then return down(n - 1) end return 1, 2 end
+return f(down)]] } },
+{ "49 a test that can't fail, and code after it", "refused", { main = [[
+--: A = { name = Optional(String) }
+local function g(f, a) --: is(f, A); is(a, Optional(String))
+	if type(f) ~= "function" then error("no") end
+	if not a then return 0 end
+	local function inner() return #a end
+	return inner() + #a
+end
+return g]] } },
+{ "49 code after all cases are handled", "passes", { main = [[
+local function g(f, a) --: is(f, OneOf(String, Number)); is(a, Optional(String))
+	if type(f) == "string" then return 1 elseif type(f) == "number" then return 2 end
+	if not a then return 0 end
+	local function inner() return #a end
+	return inner()
+end
+return g(1, "a")]] } },
+{ "49 a test of what the type says already", "passes", { main = [[
+local function g(f, a) --: is(f, Number); is(a, Optional(String))
+	if type(f) ~= "number" then error("no") end
+	if not a then return 0 end
+	return #a
+end
+return g(1, "a")]] } },
+{ "49 a mistake after a test that can't fail", "passes", { main = [[
+local function g(f) --: is(f, Number)
+	if f then return 1 end
+	return f.name
+end
+return g(1)]] } },
+{ "49 a test that can't fail of a field", "passes", { main = [[
+--: A = { kind = "a", name = String }
+local function g(f) --: is(f, A)
+	if type(f.name) == "string" then return 1 end
+	return 2
+end
+return g({ kind = "a", name = "b" })]] } },
+{ "50 a list in a field that is a map", "refused", { main = [[
+local function f(r, l) --: is(r, { m = Map(Number, Number) }); is(l, List(Number))
+	r.m = l
+end
+return f({ m = {} }, {})]] } },
+{ "51 a test for nil of what was just set", "passes", { main = [[
+local map = {} --: is(map, Map(String, Number))
+map.a = 5
+local value = map.a
+if value ~= nil then return value + 1 end
+return nil]] } },
 }

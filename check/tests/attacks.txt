@@ -327,7 +327,7 @@
 5: '+' needs Number, but 'm.f()' is String
 == a generic function in a list
 4: '+' needs Number, but 'f(1)' is String
-4: '#' needs String or table, but 'f(2)' is Number
+4: '#' needs String or List, but 'f(2)' is Number
 == a closure over a generic parameter
 3: '+' needs Number, but 'b()' is String
 == a cell made by a generic function
@@ -480,8 +480,6 @@
    help: write (f()) in parentheses, which gives nil then
 == 4 a format that isn't known
 1: cannot call 'format' on 's' (String): it needs format that is written there
-== 4 concat beyond the list
-1: expected 2 arguments to 'table.concat', but got 4
 == 2 a stated local is assigned something else
 2: cannot use '"a"' (String) as Number
 == 2 a stated local is assigned another table
@@ -807,8 +805,7 @@
 == 11 a second result of the wrong type, of a function that is handed over
 3: '+' needs Number, but 'b' is String
 == 11 a second result that only one of two functions has
-9: 'b' is possibly nil
-   help: test it first, as in: if b then
+1: 'f' returns 1 or 2 values, depending on which function it is
 == 11 a second result on one path only
 6: 'b' is possibly nil
 == 11 results behind others, one too far
@@ -891,11 +888,11 @@
 3: 'f()' may give no value, but 'tostring' needs one
    help: write (f()) in parentheses, which gives nil then
 == 15 a result more than the type says, passed on
-1: 'bad' may return more values than its type says
+1: 'bad' returns 2 values, but it has to return 1
 == 15 a result more than the type says, in a list
-1: 'bad' may return more values than its type says
+1: 'bad' returns 2 values, but it has to return 1
 == 15 a result more than is_function says
-1: 'f' may return more values than its type says
+1: 'f' returns 2 values, but it has to return 1
 == 15 what a function without results gives
 3: 't.f()' can give more values than the type of its function says
    help: write (t.f()) in parentheses, which gives only the first
@@ -912,7 +909,7 @@
 == 15 table.insert with four arguments, as a value
 3: 'table.insert' takes 3 arguments, but can get more here
 == 15 table.insert with all results of a call
-2: 'f' may return more values than its type says
+2: 'f' returns 3 values, but it has to return 1
 == 15 assert without an argument, as a value
 2: 'assert' takes 1 argument, but can get fewer here
 == 15 two results or none
@@ -952,7 +949,7 @@
 == 15 a result too many from a parameter
 5: this function may return more values than its type says
 == 15 gsub gives two results
-1: 'f' may return more values than its type says
+1: 'f' returns 2 values, but it has to return 1
 == 15 a function without results as one with
 2: 'g' can give more values than the type of its function says
 == 15 tonumber where it could get a base
@@ -963,8 +960,7 @@
 == 15 a table as what ipairs hands over
 1: bad argument #1 to 'f' (Iteration expected, got table)
 == 15 table.concat with all results of a call
-2: 'w()' may give more values than 'table.concat' takes
-   help: write (w()) in parentheses, which gives only the first
+2: bad argument #3 to 'table.concat' (Optional(Number) expected, got String)
 == 15 tonumber of a table with a base
 1: bad argument #1 to 'tonumber' (String or Number expected, got table)
 == 16 a table used as a whole in one branch
@@ -981,7 +977,7 @@
 8: 'C:go' takes an optional argument that its type here doesn't have
    help: add Optional(String) to the parameters that its type has
 == 16 a method with a result more than its type says
-6: 'C:go' may return more values than its type says
+6: 'C:go' returns 2 values, but it has to return 1
 == 16 a method without the result that may be nil
 8: 't:go()' may give no value, but 'tostring' needs one
    help: write (t:go()) in parentheses, which gives nil then
@@ -1513,7 +1509,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 2: 't' is used before its field 'b' is assigned
 3: '+' needs Number, but 't.a' is String
 == 18 further results of a wrong type
-1: 'f' returns String, but it has to return Number
+1: 'f' returns 3 values, but it has to return 2
 == 19 a list of all results, with a wrong second one
 4: '+' needs Number, but 'x' is String
 == 19 a list item that one branch sets, read after it
@@ -1533,9 +1529,10 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 2: bad argument #2 to 'call' (Optional(String) expected, got List(String))
 2: bad argument #3 to 'call' (List(OneOf(String, Number)) expected, got String)
 == 19 table.concat with one argument too many
-2: 'table.concat' takes 2 arguments, but can get more here
+2: argument #1 to 'call' takes Optional(Number), but it is called with String
 == 19 table.concat where a caller can add arguments
-5: 'table.concat' takes 2 arguments, but can get more here
+5: 'table.concat' takes an optional argument that its type here doesn't have
+   help: write a function around it that leaves it out, as in |x| -> table.concat(x)
 == 19 two fields that are missing
 2: 't' is used before its field 'b' is assigned
 == 19 a tag set again, and one that changes
@@ -2052,7 +2049,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
    help: write the name, as in song.name, or give 'song' a type such as Map(String, Number)
 6: the key in [...] has to be the name of a field of Song
    help: write the name, as in song.name, or give 'song' a type such as Map(String, Number)
-7: '#' needs String or table, but 'song' is Song
+7: '#' needs String or List, but 'song' is Song
 == 23 a circle of declared types
 1: 'A' can only be declared as a table or OneOf, as in A = { x = Number }
 2: type 'B' is declared as itself
@@ -2211,11 +2208,12 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 2: '__index' can only be the class itself
    help: write C.__index = C right after local C = {}
 == 26 words of annotations with parentheses
-2: 'f' may return nil, but it has to return Number
+2: 'f' returns nothing, but it has to return 2
 2: 'String' is not a type
    help: write a type, as in String, List(Number) or { name = String }
 2: '(Number)' is not a type
    help: write a type, as in String, List(Number) or { name = String }
+3: 'f' may return nil, but it has to return Function
 3: expected a list of types, as in { String, Number }
 4: 'a' is not a type
    help: write a type, as in String, List(Number) or { name = String }
@@ -2299,7 +2297,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 4: the key in 'song[key]' has to be the name of a field of Song
    help: write the name, as in song.name, or give 'song' a type such as Map(String, Number)
 == 28 table.remove of a list with holes
-2: argument #1 to 'table.remove' contains Number, but only String is allowed
+2: bad argument #1 to 'table.remove' (List expected, got Map(String, Number))
 == 28 unpack of a list, then used
 2: 'a' is possibly nil
    help: test it first, as in: if a then
@@ -2462,7 +2460,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 2: 'b' is Number, which has no field 'kind'
 == 31 found by a search, 19
 1: 'words' is not declared
-2: 'table.concat' takes 2 arguments, but can get more here
+2: 'table.concat' takes 4 arguments, but can get more here
 == 31 found by a search, 20
 2: 'b' is not declared
 2: no field 'c' on 'M'
@@ -2778,14 +2776,15 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 == 32 a function for one that takes less
 5: this function takes an argument that its type here doesn't have
 6: argument #1 to 'run' returns String, but it has to return Number
-7: this function may return more values than its type says
+7: argument #1 to 'run' returns 2 values, but it has to return 1
 8: argument #1 to 'run' may return nil, but it has to return Number
 == 32 a list of one kind for a list of more
 5: bad argument #1 to 'add' (Optional(Number) expected, got String)
 == 32 a map read by a key of another kind
 2: cannot use '1' (Number) as a key of 'm', which takes String
 3: '+' needs Number, but 'k' is String
-4: argument #1 to 'ipairs' contains Number, but only String is allowed
+4: bad argument #1 to 'ipairs' (List expected, got Map(String, Number))
+5: '#' needs String or List, but 'm' is Map(String, Number)
 == 32 a value that comes back changed from '??' and a ternary
 2: '+' needs Number, but '(x ?? "a")' is String
 3: '(x ?? y)' is possibly nil
@@ -3068,10 +3067,155 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 8: the key 'songs[1]' is possibly nil
    help: test it first, as in: if songs[1] then
 == 41 a set and a map
-8: argument #1 to 'set' contains Boolean, but only true is allowed
-9: bad argument #1 to 'map' (true or nil expected, got Boolean)
+8: bad argument #1 to 'set' (Set(String) expected, got Map(String, Boolean))
+9: bad argument #1 to 'map' (Map(String, Boolean) expected, got Set(String))
 == 41 Set with two types
 1: 'Set' needs 1 type in parentheses
    help: write it as in Set(String)
 2: 'Set' needs 1 type in parentheses
    help: write it as in Set(String)
+== 43 too many arguments, the last a call
+2: expected 4 arguments to 'table.concat', but got 5
+3: 'unpack(names)' may give more values than 'table.concat' takes
+   help: write (unpack(names)) in parentheses, which gives only the first
+== 44 a list that another file fills
+2: 'kept' needs a type in m.lua, as this puts Number into it
+   help: write --: is(kept, List(Number)) there
+== 44 a list whose items the file itself uses
+3: bad argument #1 to 'm.put' (Number expected, got String)
+== 44 fields that another file sets
+2: 'M.last' needs a type in m.lua, as this puts String into it
+   help: write --: is(M.last, Optional(String)) there
+4: 'M.title' needs a type in m.lua, as this puts String into it
+7: no field 'fresh' on 'M'
+   help: write fresh = nil in the table where it is made, and assign it here
+== 44 an object that another file changes
+2: 'C.value' needs a type in m.lua, as this puts Number into it
+   help: write --: is(C.value, Number) there
+4: 'held' needs a type in m.lua, as this puts Number into it
+5: no field 'other' on type C
+== 44 functions that another file replaces
+2: 'M.change' needs a type in m.lua, as this puts Function into it
+4: 'x' is Number, which has no method 'upper'
+5: cannot assign to 'm.first' because it is read-only
+== 44 what a function of another file returns is kept
+2: 'cache' needs a type in m.lua, as this puts Number into it
+== 44 the order of another file's values
+2: 'b' needs a type in m.lua, as this puts Number into it
+== 44 a list of another file with a further item
+4: 'items' needs a type in m.lua, as this puts String into it
+5: 'empty' needs a type in m.lua, as this puts Number into it
+6: 'record' needs a type in m.lua, as this puts String into it
+== 44 a table of another file without a declared type
+6: this table has no declared type in m.lua, but is used as Song here
+== 44 a wrong argument that another file uses deep inside
+2: argument #2 to 'm.each' returns String, but it has to return Number
+3: argument #2 to 'm.each' takes table, but it is called with Number
+== 44 extends in a file that isn't required
+a.lua:3: bad argument #1 to 'g' (Animal expected, got Dog)
+   help: if the one may be used as the other, write --: extends(types.Dog, types.Animal)
+== 45 keys that another file reads
+2: 'M.by' needs a type in m.lua, as this puts String into it
+== 46 a number that another file sets wrongly
+2: cannot use '"a"' (String) as Number in assignment to 'm.v'
+== 46 a number, by comparing that another file sets wrongly
+2: cannot use '"a"' (String) as Number in assignment to 'm.v'
+== 46 a text, by comparing that another file sets wrongly
+2: cannot use '1' (Number) as String in assignment to 'm.v'
+== 46 two that are compared that another file sets wrongly
+2: cannot use '"a"' (String) as Number in assignment to 'm.v'
+== 46 compared, then compared with a third that another file sets wrongly
+2: cannot use '"a"' (String) as Number in assignment to 'm.v'
+== 46 a declared type that another file sets wrongly
+2: cannot use '1' (Number) as String in field 'name' of Song
+== 46 a type and one that extends it that another file sets wrongly
+2: cannot use 'm.animal()' (Animal) as Dog in assignment to 'm.v'
+   help: if the one may be used as the other, write --: extends(m.Animal, m.Dog)
+== 46 the same, the other way around that another file sets wrongly
+2: cannot use 'm.animal()' (Animal) as Dog in assignment to 'm.v'
+   help: if the one may be used as the other, write --: extends(m.Animal, m.Dog)
+== 46 one of two types that another file sets wrongly
+2: cannot use '{}' (table) as String or Number in assignment to 'm.v'
+== 46 one of two types, and then only one that another file sets wrongly
+2: cannot use '"a"' (String) as Number in assignment to 'm.v'
+== 46 one of two types, and one of two others that another file sets wrongly
+2: cannot use '"a"' (String) as Boolean or Number in assignment to 'm.v'
+== 46 tested for a type that another file sets wrongly
+2: 'M.v' needs a type in m.lua, as this puts String into it
+== 46 tested for a type, with something for each that another file sets
+2: 'M.v' needs a type in m.lua, as this puts String into it
+== 46 tested for a type, with something for each that another file sets wrongly
+2: no field 'upper' on this table
+== 46 a list that another file sets wrongly
+2: '{ "a" }' contains String, but only Number is allowed
+== 46 a function of a stated type that another file sets wrongly
+2: '|x| -> x .. "a"' returns String, but it has to return Number
+== 46 a function that is only called that another file sets wrongly
+2: 'M.v' needs a type in m.lua, as this puts Number into it
+   help: write --: is(M.v, Number) there
+== 46 one of some texts that another file sets
+2: 'M.v' needs a type in m.lua, as this puts String into it
+   help: write --: is(M.v, String) there
+== 46 one of some texts that another file sets wrongly
+2: cannot use '"c"' as "a" or "b" in assignment to 'm.v'
+== 46 on and off that another file sets wrongly
+2: 'M.v' needs a type in m.lua, as this puts Number into it
+== 46 on and off, by way of a local that another file sets wrongly
+2: 'M.v' needs a type in m.lua, as this puts Number into it
+== 46 nil by way of a function that another file sets wrongly
+2: cannot use '"a"' (String) as Number in assignment to 'm.v'
+== 46 on, or a number that another file sets wrongly
+2: 'M.v' needs a type in m.lua, as this puts String into it
+== 46 anything but nil that another file sets wrongly
+2: cannot use '"a"' (String) as Number in assignment to 'm.v'
+== 46 a value that is handed on to another function that another file sets wrongly
+2: cannot use '"a"' (String) as Number in assignment to 'm.v'
+== 46 a value that is only printed that another file sets wrongly
+2: 'M.v' needs a type in m.lua, as this puts Number into it
+   help: write --: is(M.v, Optional(Number)) there
+== 46 an object of a class that another file sets wrongly
+2: cannot use '{ n = 1 }' (table) as C in assignment to 'm.v'
+== 47 a list for a map with numbers
+5: bad argument #1 to 'f' (Map(Number, String) expected, got List(String))
+== 47 a map with numbers for a list
+5: bad argument #1 to 'f' (List(String) expected, got Map(Number, String))
+== 47 '#', ipairs and table.insert with a map with numbers
+2: bad argument #1 to 'ipairs' (List expected, got Map(Number, String))
+2: 'print' is not declared
+3: bad argument #1 to 'table.insert' (List expected, got Map(Number, String))
+4: '#' needs String or List, but 'm' is Map(Number, String)
+== 47 one table as a list and as a map
+8: 'f(t)' is possibly nil
+   help: put it in a local and test that, as in: local value = f(t)
+8: bad argument #1 to 'f' (Map(Number, String) expected, got List)
+== 47 one table as a map and counted
+7: '#' needs String or List, but 't' is Map(Number, ...)
+== 47 a list of another file as a map
+5: bad argument #1 to 'f' (Map(Number, Number) expected, got List(Number))
+== 47 a table of another file with numbers, as a map
+5: bad argument #1 to 'f' (Map(Number, String) expected, got List(String))
+== 47 a map of another file with texts, as a map
+6: 'M.all' needs a type in m.lua, as this puts nil into it
+== 47 a set for a map and a map for a set
+8: bad argument #1 to 'f' (Map(String, Boolean) expected, got Set(String))
+9: bad argument #1 to 'g' (Set(String) expected, got Map(String, Boolean))
+== 47 a table that is made as a list and used as a declared type
+5: 't' is used as Song, but has no declared type
+   help: write --: is(t, Song) directly below this
+== 47 a declared type and then a list
+5: 't' is used as Song, but has no declared type
+   help: write --: is(t, Song) directly below this
+== 48 a function with one result for a type with two
+6: argument #1 to 'f' returns 1 value, but it has to return 2
+   help: write nil for what is missing, as in: return x, nil
+== 48 a function that returns what another one returns
+8: argument #1 to 'f' returns 1 value, but it has to return 2
+   help: write nil for what is missing, as in: return x, nil
+== 48 a call of functions with one and two results
+3: 'f' returns 1 or 2 values, depending on which function it is
+== 48 functions with another number of results in another file
+2: cannot assign to 'm.run' because it is read-only
+== 49 a test that can't fail, and code after it
+3: this is always true, as 'f' is always A
+== 50 a list in a field that is a map
+2: cannot use 'l' (List(Number)) as Map(Number, Number) in assignment to 'r.m'

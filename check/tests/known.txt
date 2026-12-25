@@ -117,8 +117,8 @@
 == 2/01d without a type
 6: cannot assign to 'N.id' because it is read-only
 == 2/mod
-ids.lua:1: 'M' is used as Api, but has no declared type
-   help: write --: is(M, Api) directly below this
+2: 'M' has no declared type in ids.lua, but is used as Api here
+   help: write --: is(M, Api) there
 == 2/02
 7: cannot assign to 'self.limit': 'limit' belongs to the class Stream
    help: write Stream.limit = ... to change it for all instances, or give the instances another field

@@ -1,6 +1,6 @@
 -- library_test.lua <seed> <calls>: whether the types of check/library.lua hold for what LuaJIT does. Calls the functions
 -- with random arguments, unusual ones among them. What the checker accepts, of a call and of the types of its results,
--- has to hold when it runs.
+-- has to hold when it runs. The other way around, each argument that LuaJIT looks at has to be a parameter in library.lua.
 local outside = ...
 local library = require("library")
 local syntax = require("syntax")
@@ -109,6 +109,7 @@ local RIGHT = {
 	's = (s:gsub("(a)(b)", |a, b| -> b .. a))', "n = s:len()", 'local a, b = s:match("(a)(b)") if a and b then s = a .. b end', "local a = s:match(\"a\", 2) if a then s = a end",
 	's = tostring(s:match("a", nil))', "s = s:rep(2)", "s = s:rep(2, s)", "s = s:rep(2, nil)", "s = s:sub(1)", "s = s:sub(1, 2)", "s = s:sub(1, nil)",
 	"s = s:lower() .. s:reverse() .. s:upper()", "s = table.concat(ns)", "s = table.concat(ss, s)", "s = table.concat(ss, nil)",
+	"s = table.concat(ns, s, 1)", "s = table.concat(ns, s, 1, 2)", "s = table.concat(ss, nil, nil, math.min(#ss, 1))",
 	"local mixed = {} --: is(mixed, List(OneOf(String, Number)))\ns = table.concat(mixed)", "table.insert(ns, n)", "table.insert(ns, 1, n)",
 	"local function one() return s end local x = (\"%s\"):format(one()) .. string.format(\"%d%s\", 1, one()) .. s:rep(n, one())",
 	"table.insert(ns, m[s])", "table.insert(ns, 1, m[s])", "ns = table.move(ns, 1, 2, 3)", "ns = table.move(ns, 1, 2, 3, {})", "ns = table.move(ns, 1, 2, 3, nil)", "local x = table.remove(ns) if x then n = x end",
@@ -140,7 +141,7 @@ local WRONG = {
 	's = s:gsub("a", |c| -> true)', 's = s:gsub("()", |c| -> c:upper())', "local r, k = s:gsub(s, s) s = k", "n = s:gsub(s, s)", "s = s:len()", "local a = s:match(n)",
 	"local a = s:match(s, s)", 's = s:match("a")', 'local a = s:match("a") if a then n = a end', "local a = s:match(s) if a then s = a end", "local a = s:match(s) if a then n = a end",
 	"s = s:rep(s)", "s = s:rep()", "s = s:rep(1, n)", "n = s:rep(1)", "s = s:sub()", "s = s:sub(s)", "s = s:sub(1, s)", "n = s:sub(1)", "n = s:upper()", "s = string.upper(n)",
-	"s = table.concat(n)", "s = table.concat({ ns })", "s = table.concat({ true })", "s = table.concat(ns, n)", "s = table.concat(ns, s, 1)", "n = table.concat(ns)", "s = table.concat(m)",
+	"s = table.concat(n)", "s = table.concat({ ns })", "s = table.concat({ true })", "s = table.concat(ns, n)", "s = table.concat(ns, s, s)", "s = table.concat(ns, s, 1, s)", "s = table.concat(ns, s, 1, 2, 3)", "s = table.concat(ns, s, 1, 2, math.min(n))", "n = table.concat(ns)", "s = table.concat(m)",
 	"table.insert(ns)", "table.insert(ns, s)", "table.insert(ns, 1, s)", "table.insert(ns, s, n)", "table.insert(m, n)",
 	"table.insert(n, n)", "table.insert(ns, 1, n, n)", "local x = table.insert(ns, n) + 1", "local x = table.move(ns, 1, 2, 3, ss)", "local x = table.move(ns, 1, 2)", "local x = table.move(ns, 1, 2, s)",
 	"local x = table.move(ns, 1, s, 1)", "local x = table.move(ns, s, 1, 1)", "ss = table.move(ns, 1, 2, 3)", "n = table.remove(ns)", "n = table.remove(ns, 1)", "local x = table.remove(m)",
@@ -188,6 +189,66 @@ for _, of in ipairs({ "bit", "math", "string", "table" }) do
 	for name in pairs(require("luajit").globals[of]) do
 		if (has[of .. "." .. name] or false) == (ABSENT[of .. "." .. name] or false) then
 			outside.print("FAIL library.lua and " .. of .. "." .. name)
+			failures = failures + 1
+		end
+	end
+end
+
+-- Whether each function takes what LuaJIT looks at. A place whose argument only some values fit is a parameter; one that
+-- can be left out or nil is optional.
+local FITS = { Number = 1, String = "a", Format = "a", Function = function() end }
+-- Here nil has to be a mistake: a value that isn't there, and an order for which the items need no type.
+local REFUSED = { ["table.insert 3"] = true, ["table.sort 2"] = true, ["attempt 1"] = true }
+local PROBES = { false, 1, "a", {}, true, function() end }
+local forms, inside = {}, outside.globals()
+for _, one in ipairs(functions) do
+	local form = forms[one.path]
+	if not form or #one.params > #form.params then
+		one.least = form and form.least
+		forms[one.path], form = one, one
+	end
+	for index = #one.params, 0, -1 do
+		local param = one.params[index]
+		if not param or not (param.is_optional or param.is_rest or param.from == "Top") then
+			form.least = math.min(form.least or index, index)
+			break
+		end
+	end
+end
+for path, form in pairs(forms) do
+	local library_name, name = path:match("^(%w+)%.(%w+)$")
+	local library_table = library_name == "bit" and inside.require("bit") or inside[library_name]
+	local func, params = library_name and library_table[name] or inside[path], form.params
+	-- given: the values by place, or nil for those that fit
+	local function runs(length, at, value)
+		local args = {}
+		for index = 1, length do
+			args[index] = params[index] and (FITS[params[index].from] or { 1 })
+		end
+		if at then
+			args[at] = value
+		end
+		return attempt(function()
+			func(unpack(args, 1, length))
+			return true
+		end) == true
+	end
+	local last = params[#params]
+	for at = #params + 1, last and last.is_rest and 0 or #params + 3 do
+		local ran, failed = false, false
+		for _, value in ipairs(PROBES) do
+			local is_run = runs(at, at, value or nil)
+			ran, failed = ran or is_run, failed or not is_run
+		end
+		if ran and failed then
+			outside.print("FAIL library.lua: " .. path .. " takes an argument #" .. at)
+			failures = failures + 1
+		end
+	end
+	for at = 1, #params do
+		local is_needed = not (params[at].is_optional or params[at].is_rest or params[at].from == "Top")
+		if (is_needed and runs(#params, at, nil) or at <= form.least and runs(at - 1)) and not REFUSED[path .. " " .. at] then
+			outside.print("FAIL library.lua: " .. path .. " doesn't need argument #" .. at)
 			failures = failures + 1
 		end
 	end
