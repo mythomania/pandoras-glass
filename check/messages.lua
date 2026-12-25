@@ -110,9 +110,11 @@ function messages.contains_untyped(what, wanted, whole)
 	return this(what, "this table") .. " contains a table that has no declared type, but only " .. wanted .. " is allowed",
 		whole and "write --: is(" .. what .. ", " .. whole .. ") where " .. quoted(what) .. " gets its value" or nil
 end
--- is_call: the last argument is a call, which can give no value at all
-function messages.value_expected(position, callee, is_call, last)
-	if is_call then
+-- is_call: the last argument is a call, which can give no value at all. is_further: it had to give more than one
+function messages.value_expected(position, callee, is_call, last, is_further)
+	if is_call and is_further then
+		return "argument #" .. position .. " to " .. quoted(callee) .. " may be missing"
+	elseif is_call then
 		return this(last, "this call") .. " may give no value, but " .. quoted(callee) .. " needs one",
 			last and "write (" .. last .. ") in parentheses, which gives nil then" or nil
 	end

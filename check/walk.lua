@@ -70,7 +70,7 @@ return function(state, types, annotations, library)
 			end
 		end
 		local function keep_held(id, type)
-			if kept and locals[id] then
+			if kept then
 				kept.held[id] = kept.held[id] or {}
 				table.insert(kept.held[id], type)
 			end
@@ -318,7 +318,7 @@ return function(state, types, annotations, library)
 		-- What is known of a place where paths meet, from what is known on each; or nil if it isn't known on one.
 		local function meet(list, count, node, declaration)
 			local lost
-			for index = 1, declaration.is_path and count or 0 do
+			for index = 1, count do
 				local type = list[index] or { kind = "lost", rank = math.huge }
 				if type.kind == "lost" and (not lost or lost.rank < type.rank) then
 					lost = type
@@ -478,7 +478,7 @@ return function(state, types, annotations, library)
 		local function object_type(node)
 			local type = node.type == "Name" and locals[declarations[node]] and env[declarations[node]]
 			if type and type.kind == "table" and type.open and type.frame == returns then
-				keep("types", node, not is_dead and type or nil)
+				keep("types", node, type)
 				return type
 			end
 			return expression(node)
@@ -801,9 +801,12 @@ return function(state, types, annotations, library)
 				end
 				args.rest = nil
 			end
-			if types.sure(args) < (facts.counts or 0) then
-				local position = math.min(#args + 1, facts.counts) - (callee == node.method and 1 or 0)
-				report(node, messages.value_expected(position, name, args.is_open, last))
+			-- What a call may leave out arrives as nil, which a parameter of a basic type refuses by itself.
+			local needs = args.is_open and func.params[facts.counts]
+			if types.sure(args) < (facts.counts or 0) and not (needs and needs.kind == "prim") then
+				local own = callee == node.method and 1 or 0
+				local position = (args.is_open and facts.counts or math.min(#args + 1, facts.counts)) - own
+				report(node, messages.value_expected(position, name, args.is_open, last, position > #node.args))
 			end
 			-- More arguments than it takes do no harm, so this is only said where the function is known.
 			if is_over and (facts.is_exact or not args.is_open) then
@@ -982,9 +985,8 @@ return function(state, types, annotations, library)
 			return call_with(func, args, node, node.callee, name), only_library(func, args)
 		end
 		function call(node)
-			local is_unreached = is_dead
 			local results, stays = results_of(node)
-			keep("results", node, not is_unreached and results or nil)
+			keep("results", node, results)
 			if stays ~= true then
 				lose_all(node, stays or "call")
 			end
@@ -1190,9 +1192,8 @@ return function(state, types, annotations, library)
 		-- The type of an expression. A scheme stays one, for what gives it another name. wanted?: the type of the place that
 		-- it is written at. Only literals ask for it, and what can hold one: bidirectional checking (Pierce, Turner 2000).
 		scheme = deep(function(node, wanted)
-			local is_unreached = is_dead
 			local type = expression_of[node.type](node, wanted)
-			keep("types", node, not is_unreached and type or nil)
+			keep("types", node, type)
 			return type
 		end)
 		function expression(node, wanted)
@@ -1252,14 +1253,12 @@ return function(state, types, annotations, library)
 			if self then
 				func.params[1] = self_type or var()
 				env[self] = func.params[1]
-				keep_held(self, func.params[1])
 			end
 			for index, param in ipairs(node.params) do
 				local type = var()
 				type.of = { node = param, name = param.name }
 				func.params[#func.params + 1] = type
 				env[param] = type
-				keep_held(param, type)
 				local given = goal and (goal.params[#func.params] or goal.params.rest)
 				if given then
 					types.constrain(given, type, site("value", param))
@@ -1499,7 +1498,6 @@ return function(state, types, annotations, library)
 			local wanted = type_behind(id, node.func)
 			if locals[id].is_ref then
 				env[id] = var()
-				keep_held(id, env[id])
 				types.constrain(walk_function(node.func, nil, nil, wanted), env[id], site("value", id))
 				return
 			end
@@ -1972,7 +1970,6 @@ return function(state, types, annotations, library)
 						local value = statement.values[index]
 						if required[value] then
 							modules[id] = select(2, require_file(required[value], value))
-							keep("modules", id, modules[id].path)
 						else
 							aliases[id] = resolve(value)
 						end

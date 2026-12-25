@@ -26,11 +26,8 @@ local late = 1
 late = "a" --: is(late, String)
 local function set() shared = 2 end
 local a, b = two({ songs = {}, by = {}, near = nil })
-if false then
-	set()
-end
-error("over")
-set()]],
+local text = ("a"):upper()
+error(text)]],
 }
 
 local failures, tried = 0, 0
@@ -74,9 +71,11 @@ expect("stated", facts.stated(ids.row), row)
 expect("stated of one that is shared", facts.stated(ids.shared).base.name, "Number")
 expect("stated after an assignment", facts.stated(ids.late), nil)
 expect("held", #facts.held(ids.late) >= 2, true)
+expect("held by a function, too", #facts.held(ids.shared) >= 1, true)
 
 local calls, tables, says, functions = {}, {}, {}, {}
 local children = require("syntax").children
+local untyped, methods = 0, 0
 local function visit(node)
 	if node.type == "Call" then
 		calls[#calls + 1] = node
@@ -84,6 +83,10 @@ local function visit(node)
 		tables[#tables + 1] = node
 	elseif node.type == "Function" then
 		functions[#functions + 1] = node
+	elseif node.type == "Index" then
+		untyped = untyped + (facts.type(node.object) and 0 or 1)
+	elseif node.type == "MethodCall" then
+		methods = methods + (facts.called(node) and facts.called(node).kind == "function" and 1 or 0)
 	elseif node.type == "Annotation" then
 		for _, statement in ipairs(node.statements) do
 			says[#says + 1] = facts.says(statement)
@@ -103,20 +106,17 @@ local function visit(node)
 end
 visit(body)
 expect("says", #says, 3)
-local unreached = 0
+-- Those of things.Song in the annotations, which is a type
+expect("objects of fields without a type", untyped, 2)
+expect("methods that are called", methods, 1)
 for _, call in ipairs(calls) do
 	local name = call.callee.name
 	if name == "two" then
 		expect("results", #facts.results(call), 2)
 		expect("the second result", facts.results(call)[2].lower[1].name, "Number")
 		expect("called", facts.called(call) ~= nil, true)
-	elseif name == "error" then
-		expect("the last call that is reached", facts.results(call) ~= nil, true)
-	elseif name == "set" then
-		unreached = unreached + (facts.results(call) == nil and facts.type(call) == nil and 1 or 0)
 	end
 end
-expect("calls that are never reached", unreached, 2)
 local wanted = 0
 for _, one in ipairs(tables) do
 	wanted = wanted + (facts.wanted(one) == row and 1 or 0)

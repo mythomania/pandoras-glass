@@ -1035,7 +1035,7 @@ return function(state)
 	-- and above of it.
 	local function of_entry(entry)
 		local own = entry.definition and state.use(entry.definition)
-		return own and entry.stated or own or entry.value or entry.get
+		return entry.stated or own or entry.value or entry.get
 	end
 	types.of_entry = of_entry
 
@@ -1308,14 +1308,12 @@ return function(state)
 			end
 			state.is_inner = true
 			local key, value = rhs.index.key, rhs.index.value
-			if key.set then
-				local before, where = state.site, key_site(to)
-				if before == to and where ~= to then
-					state.site, state.is_inner = where, false
-				end
-				constrain(key.set, index.key.set, where, from)
-				state.site, state.is_inner = before, true
+			local before, where = state.site, key_site(to)
+			if before == to and where ~= to then
+				state.site, state.is_inner = where, false
 			end
+			constrain(key.set, index.key.set, where, from)
+			state.site, state.is_inner = before, true
 			if key.get then
 				constrain(index.key.get, key.get, from, to)
 			end

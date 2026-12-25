@@ -504,7 +504,7 @@ an identity, or tests; and nobody has proven the combination of the rules above.
   `is` in it is compared with the value that is there, and any error counts that isn't known to be harmless
 - `mistakes`: plants mistakes in the checker, such as a condition that always holds or a type swapped with another, and
   prints those that none of these tests notices. `mistakes all` plants every one, `unnoticed.txt` has those
-  that no test notices. For 606 of them that isn't explained: a search through many random programs found none that tells
+  that no test notices. For 636 of them that isn't explained: a search through many random programs found none that tells
   them from the right checker, which doesn't prove that there is none
 - `order_test`: moving definitions changes nothing
 - `alone_test`: random files that use one module have the same errors alone, together, and in another order

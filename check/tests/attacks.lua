@@ -11777,4 +11777,1425 @@ return assert((""):byte(1))]] },
 { "85 assert with a value and any further ones", "passes", [[
 local function f(...) return assert(1, ...) end
 return f()]] },
+{ "86 a map with numbers as keys that another file gets", "passes", { main = [[
+local m = require("m")
+local function use(t) --: is(t, Map(Number, String))
+	t[7] = "a"
+end
+use(m.t)
+return 1]], m = [[
+local M = { t = {} }
+local function first(t) --: is(t, Map(Number, String))
+	t[5] = "b"
+end
+first(M.t)
+return M]] } },
+{ "86 a list that another file gets as a map", "refused", { main = [[
+local m = require("m")
+local function use(t) --: is(t, Map(Number, String))
+	t[7] = "a"
+end
+use(m.t)
+return 1]], m = [[
+local M = { t = {} }
+local function first(t) --: is(t, List(String))
+	t[1] = "b"
+end
+first(M.t)
+return M]] } },
+{ "86 a call after an assignment, in a loop", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(t, u) --: is(t, T); is(u, T)
+	if t.x then
+		for _ = 1, 2 do
+			u.x = nil
+			math.max(1, 2)
+		end
+		return t.x + 1
+	end
+	return 1
+end
+return f({ x = 1 }, { x = 1 })]] },
+{ "86 an assignment that is never reached, in a loop", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(t, u) --: is(t, T); is(u, T)
+	if t.x then
+		for _ = 1, 2 do
+			do break end
+			u.x = nil
+		end
+		return t.x + 1
+	end
+	return 1
+end
+return f({ x = 1 }, { x = 1 })]] },
+{ "86 two assignments that may change a field", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(t, u, v) --: is(t, T); is(u, T); is(v, T)
+	if t.x then
+		u.x = nil
+		v.x = nil
+		return t.x + 1
+	end
+	return 1
+end
+return f({ x = 1 }, { x = 1 }, { x = 1 })]] },
+{ "86 two assignments in a loop that may change a field", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(t, u, v) --: is(t, T); is(u, T); is(v, T)
+	if t.x then
+		for _ = 1, 2 do
+			u.x = nil
+			v.x = nil
+		end
+		return t.x + 1
+	end
+	return 1
+end
+return f({ x = 1 }, { x = 1 }, { x = 1 })]] },
+{ "86 an assignment on each branch that may change a field", "refused", [[
+--: T = { x = Optional(Number) }
+local function f(t, u, v) --: is(t, T); is(u, T); is(v, T)
+	if t.x then
+		if #"a" > 1 then u.x = nil else v.x = nil end
+		return t.x + 1
+	end
+	return 1
+end
+return f({ x = 1 }, { x = 1 }, { x = 1 })]] },
+{ "87 a function that a local of the loop gets after a continue", "refused", [[
+local n = 0
+repeat
+	n += 1
+	local go
+	if n == 1 then continue end
+	go = function() return 1 end
+until go() == 1
+return n]] },
+{ "87 a function that a local of the loop gets before a continue", "passes", [[
+local n = 0
+repeat
+	n += 1
+	local go
+	go = function() return 1 end
+	if n == 1 then continue end
+until go() == 1
+return n]] },
+{ "87 a local function of the loop before a continue", "passes", [[
+local n = 0
+repeat
+	n += 1
+	local function go() return n end
+	if n == 1 then continue end
+	n += 1
+until go() > 1
+return n]] },
+{ "87 a local function outside of the loop, used in its test", "passes", [[
+local n = 0
+local function go() return n end
+repeat
+	n += 1
+	if n == 1 then continue end
+	n += 1
+until go() > 1
+return n]] },
+{ "87 a function for a field with a type, without types of its own", "passes", [[
+--: Song = { name = String, album = Optional(String) }
+--: Row = { title = Function({ Song }, { String }) }
+local row = { title = function(s) return s.name end } --: is(row, Row)
+function row.title(s) return s.name:upper() end
+return row.title({ name = "a", album = nil })]] },
+{ "87 a function for a field with a type, that uses it wrongly", "refused", [[
+--: Song = { name = String, album = Optional(String) }
+--: Row = { title = Function({ Song }, { String }) }
+local row = { title = function(s) return s.name end } --: is(row, Row)
+function row.title(s) return s.album:upper() end
+return row.title({ name = "a", album = nil })]] },
+{ "87 a function assigned to a field with a type", "passes", [[
+--: Song = { name = String, album = Optional(String) }
+--: Row = { title = Function({ Song }, { String }) }
+local row = { title = function(s) return s.name end } --: is(row, Row)
+row.title = function(s) return s.name:upper() end
+return row.title({ name = "a", album = nil })]] },
+{ "87 a function with its type below, without types of its own", "passes", [[
+--: Song = { name = String, album = Optional(String) }
+local M = {}
+M.title = function(s) return s.name:upper() end
+--: is_function(M.title, { Song }, { String })
+return M.title({ name = "a", album = nil })]] },
+{ "87 a named function with its type below, without types of its own", "passes", [[
+--: Song = { name = String, album = Optional(String) }
+local M = {}
+function M.title(s) return s.name:upper() end
+--: is_function(M.title, { Song }, { String })
+return M.title({ name = "a", album = nil })]] },
+{ "87 a field of a declared type, tested and then stated", "passes", [[
+--: Song = { name = String, album = Optional(String) }
+local function f(s) --: is(s, Song)
+	if s.album then
+		--: is(s.album, String)
+		return s.album:upper()
+	end
+	return ""
+end
+return f({ name = "a", album = "b" })]] },
+{ "87 a field of a declared type, stated without a test", "refused", [[
+--: Song = { name = String, album = Optional(String) }
+local function f(s) --: is(s, Song)
+	--: is(s.album, String)
+	return s.album:upper()
+end
+return f({ name = "a", album = "b" })]] },
+{ "87 a field tested before a sort with a function", "refused", [[
+--: Song = { name = String, album = Optional(String) }
+local function f(s, list) --: is(s, Song); is(list, List(Number))
+	if s.album then
+		table.sort(list, function(a, b) return a < b end)
+		return s.album:upper()
+	end
+	return ""
+end
+return f({ name = "a", album = "b" }, { 2, 1 })]] },
+{ "87 a field tested before a sort with a local function", "refused", [[
+--: Song = { name = String, album = Optional(String) }
+local function less(a, b) return a < b end
+local function f(s, list) --: is(s, Song); is(list, List(Number))
+	if s.album then
+		table.sort(list, less)
+		return s.album:upper()
+	end
+	return ""
+end
+return f({ name = "a", album = "b" }, { 2, 1 })]] },
+{ "87 a field with the type of a map that has a wrong function in it", "refused", [[
+--: Song = { name = String, album = Optional(String) }
+local M, k = {}, "title"
+function M.title(s) return s.name end
+--: is_function(M.title, { Song }, { String })
+local f = M[k]
+if f then return f(1) end
+return M]] },
+{ "88 found by a search, 1", "refused", { main = [[
+ m1 = require("m1") function make85() made { function()
+end, next { } } --
+local made = function() v117 =( Function({(String) }, {( Number) }))
+end --
+for i65 = 1, 3 do function f66() --
+for i68 = 1, 0 do
+end
+end
+end Main()
+if true then function f79()
+end
+f83 = function()
+end is( Function({  }, { }))
+do
+if v124 ~ nil then i125 = 1, 3 do
+end
+end
+end
+end
+end]], m1 = [[
+local C2 = {}
+C2.__index = C2
+function C2:m2()
+f15 = function() --
+if self.k1 then return end
+if true then function f21()
+end
+self.k1 = self.k1
+end
+end
+end
+local function new3(a_k1) --: is(a_k1, Boolean)
+return setmetatable({ k1 = a_k1 }, C2)
+end
+local m1 = {}
+function m1() function f40()
+while n41 () do
+end
+if v44 ~ nil then function f46() --
+end --
+end
+end
+end
+m1 = new3
+return m1]] } },
+{ "88 found by a search, 2", "refused", { main = [[
+local function use(cb)
+	local f = function() return cb() end --: is(f, Function({}, { Number }))
+end
+for x in(use(function() return 1, "" end)) do y = 1 end]] } },
+{ "88 found by a search, 3", "refused", { main = [[
+if nil then
+repeat
+if v35 then
+do
+end
+end
+until n34 function f52() attempt(function()
+return (assert((false)))
+end) function f68()
+end
+end
+repeat v73 = function()
+end                                                                     
+until(function()
+repeat
+until ""
+end)
+if true then
+end
+end]] } },
+{ "88 found by a search, 4", "refused", { main = [[
+require("a")]], a = [[
+local m = require("m")
+m.reply = function() return x, { "" } end]], m = [[
+local M = {}
+M.reply = nil
+function M.asked() if M then return M.reply() end end
+return M]] } },
+{ "88 found by a search, 5", "passes", { main = [[
+local function make()
+	local C = {}
+	function C.new() return({ }) end
+	return C
+end]] } },
+{ "88 found by a search, 6", "refused", { main = [[
+ function d(x) for i in ipairs(x) do for j, z in ipairs() do n = z.name end end end]] } },
+{ "88 found by a search, 8", "passes", { main = [[
+require("c")]], c = [[
+local m = require("m")
+do local x = m.shared.value if x then x:upper()
+end end]], m = [[
+local M = {}
+local C = {}
+C.__index = C
+function M.new(x) return setmetatable({ value = x }, C) end
+M.shared = M.new()
+return M]] } },
+{ "88 found by a search, 9", "refused", { main = [[
+ require("m1") function make85()
+end
+if make85 then
+if ((true)) then
+end
+end]], m1 = [[
+local C6 = {}
+C6.__index = C6
+function C6:m2()
+while p25 do
+local v29 --: is(v29, List(Number))
+if v34 == "" then
+v35[ self.k2]() function step40()
+v29[ nil] = self.k2
+end
+end
+end
+end                                                                                      
+local function new7() --                              
+return setmetatable({ k1, k2 = a_k2 }, C6)
+end
+local m1 = function() function f52()
+end
+end
+m1 = new7
+return m1]] } },
+{ "88 found by a search, 10", "refused", { main = [[
+if nil then
+if (( false)) then function f10()
+if true then function f12()
+end
+end
+end
+end
+end
+function Main:d39(p40) --: is(p40, Optional(Function({ }, { Boolean })))
+end --: is(Main.d39, Function({ Main, Optional(Function({ }, { })) }, {  }))
+function Main()
+return function()
+if v42 then
+if nil then why47(function()
+end)
+end
+if nil then
+if nil then
+end
+end
+end
+end, { }
+end v52(function() function f54()
+if p55 then
+if (type) then
+if nil then
+if v73 then
+end
+end
+end
+end
+end --
+end)
+if nil then function f81()                    
+end
+end]] } },
+{ "88 found by a search, 11", "refused", { main = [[
+local id = function()
+end function set() id = function(x) return x + 1 end end
+set() id()]] } },
+{ "88 found by a search, 12", "refused", { main = [[
+local C34 = {}
+function C34m1() --
+local v39 attempt(function()
+if nil then
+if "" then
+if nil then
+end
+end
+end
+end)
+end --
+function C34:m3(p56, p57) --
+if nil then
+if nil then
+if nil then
+end
+end
+end
+end --
+local v73 = ((new35)) --: is(v73, C34)
+Main = function() --
+local v76 attempt(function()
+if nil then
+if "" then
+v73:m3() do
+end
+end
+end
+end)
+if v82 ~ nil then
+if v76 then
+v73 = new35( (p75 ? { } : ({ })))
+end
+if v87 == "" then i88 = 2 do
+end
+end
+end
+if v95 ~ nil then
+do
+log[ ( 100)] =(((gsub( function()
+end))))
+end
+end
+end --]] } },
+{ "88 found by a search, 13", "refused", { main = [[
+ m1 = require("m1")
+f120 = function()
+do
+if (d33()) then function f123() --
+if true then function f125() --
+end --
+end
+end
+end
+end
+local why182 attempt(function()
+end)(m2(m2(nil, { }) ( ({ })))) do
+if v135 ~ nil then
+repeat
+do
+if "" then
+if v137 ~ nil then
+end --
+end v152 =(function()
+if "" then
+end
+end)
+end
+until n136
+end
+end
+end --]], m1 = [[
+ function make36() make42() made = function()
+end is(({(Number) }))() made = function() v67 (( p66) ? new7() : (( new7())))
+end --
+local v10 = nil function f11()
+v10= 2
+end (v10 or 1)(function()
+log[ v10] =k1
+do function f20()
+end
+end
+end)
+end]] } },
+{ "88 found by a search, 14", "refused", { main = [[
+ require("m2") function make204() made = function()
+end why143(function()
+end)
+if false then
+end
+end]], m2 = [[
+ function make75() made = function()
+end                                                                            
+end
+function C50(p68, p69) --: is(p68, Optional(Number)) is()
+local
+f70 = function() --
+p68 = p72
+if ((false)) then i73 = 1
+end make75 ((make67() > p68))
+end
+if nil then
+if nil then return log[ ( p68)] end
+end C50() --                       
+if (( p52)) then function f64()
+end
+end
+end
+m2 = function() function f107()
+do
+if v109 == "" then
+if ((nil)) then
+if make110() then
+end
+end
+end
+repeat
+until ""
+end
+end
+end]] } },
+{ "88 found by a search, 15", "refused", { main = [[
+local v26                                 
+do
+for i31 in(three) do
+do
+if nil then
+repeat
+until i33
+do why39()
+end
+end
+end
+if (nil == 3) then
+if v65 then
+f66 = function()
+end == nil
+end
+end
+local v86
+if nil then why88(function()
+if (v26 == nil or v86.type == "") then error() end
+end)
+end
+end
+end]] } },
+{ "88 found by a search, 16", "refused", { main = [[
+local m1 = require("m1") function make65() i80 = 1
+local v152 --: is(v152, List(m1.C2))
+end]], m1 = [[
+local C2 = {}
+C2.__index = C2                                                                                   
+function C2() function f16()
+for i18 in(three) do
+end
+end                                                                                                      
+end]] } },
+{ "88 found by a search, 17", "refused", { main = [[
+--: local M = {}, ""
+function M.title() end]] } },
+{ "88 found by a search, 18", "refused", { main = [[
+if v67 then
+while true do string.match((""), ")") function f72()
+end m1(function()
+end)
+end
+end m1( '')]] } },
+{ "88 found by a search, 19", "refused", { main = [[
+local t = { 1 }
+local function get() return t.a end
+local function fill(m, k) m[k] = "" end
+fill(t)]] } },
+{ "88 found by a search, 20", "refused", { main = [[
+local function f(...) u { "", ... }
+end]] } },
+{ "88 found by a search, 21", "refused", { main = [[
+require("c")]], c = [[
+ require("m")]], m = [[
+local seen = {}
+function M() for k in pairs(seen) do f() end end
+function M(k) seen[k] = v end]] } },
+{ "88 found by a search, 22", "refused", { main = [[
+require("b")]], b = [[
+local m = require("m")
+m.v = function() end m()]], m = [[
+local M = {}
+local is = false
+M.v = is
+return M]] } },
+{ "88 found by a search, 23", "refused", { main = [[
+--: Song = { name = String }
+local song = {}
+if false then song.name = "" end
+--: is(song, Song)]] } },
+{ "88 found by a search, 24", "refused", { main = [[
+require("b")]], b = [[
+ require("m")]], m = [[
+local M = {} function f() --
+end
+M.v = nil
+function M()
+end]] } },
+{ "88 found by a search, 25", "refused", { main = [[
+require("c")]], c = [[
+ require("m").see()]], m = [[
+local M = {}
+local seen = {}
+function Meach_seen() for k in pairs(seen) do end end
+function M.see(k) seen[k] = v end
+return M]] } },
+{ "88 found by a search, 26", "refused", { main = [[
+require("b")]], b = [[
+do x() if x then x.name = 1
+end end]] } },
+{ "88 found by a search, 27", "refused", { main = [[
+ function make98()
+if ( 0x10) then
+end
+if v84 then i85(function()
+end) function step73()
+end
+end
+end]] } },
+{ "88 found by a search, 28", "refused", { main = [[
+require("c")]], c = [[
+ require("m")]], m = [[
+function M() for k in pairs(seen) do f() end end]] } },
+{ "88 found by a search, 29", "refused", { main = [[
+local m1 = require("m1") function make115()
+if (3) then v108(function()
+if ( false) then
+repeat
+until i110
+end
+end)
+end
+if ( true) then
+end
+end --
+function Main(p162) --: is(p162, m1.C4)                 
+if ( false) then why165(function()
+end)
+if (( false) ()) then
+repeat
+do
+local function f172()                                                     
+p162 = p162
+for x176 in(p162:m1({ })) do
+end
+end
+end
+until f180()
+end                                        
+end
+end]], m1 = [[
+--: R1 = {(R1) }
+local function make11()
+end
+local C4 = {}
+function C4:m1(p6) --: is(p6, R1)
+for i7 = 0, 0 do
+end
+end --
+function m1()                     
+if (true == false) then function step27() function f28()                                                                          
+end --
+end
+end
+return {(10), C4.twice(), next { } }, (function()
+if ((v16) and v16) then why18 =(function()
+end)
+end
+end)
+end --]] } },
+{ "88 found by a search, 30", "passes", { main = [[
+require("b")]], b = [[
+ require("m")]], m = [[
+local M = {}
+M.to_number = tonumber]] } },
+{ "88 found by a search, 31", "refused", { main = [[
+local function g_pick(any, maybe) return(any) end function g_first()
+end
+local log = {} --: is(log, List(String))
+local C6 = {}
+function C6:m1(p8, p9)                                            
+for x11 in((((7)))) do
+if (g_swap) then
+if v18 == "" then
+for i19 in ipairs do
+log[ 1] = g_pick(((p8)), log[ i19])
+end
+end
+local v20 attempt(function()
+do
+if (v18) then
+repeat
+until 2
+end
+end
+end)
+end
+end
+end                                                                      
+function C6:m2() attempt(function()
+end)
+self:m1({  }, { })
+end]] } },
+{ "88 found by a search, 32", "refused", { main = [[
+local C = {}
+function C.new() return setmetatable({ }, self + by) end
+local function f(s) --: is(s, Shown)
+	return s:show() + 1
+end
+f(C.new())]] } },
+{ "88 found by a search, 33", "refused", { main = [[
+ m1 = require("m1")
+if true then
+end]], m1 = [[
+function m1() --
+if v9 == "" then
+if ( p7 and false or false) then v10 { type, f2 = function()
+end } --
+end
+end
+local function f25() is(p26( {  }))
+if (5) then
+if (true or true) then
+if "" then
+end
+if (false and true or false) then return assert(((2 & 10))) { 7, (10 and 3 or 0x10) } end ((true and function(p40, p41)
+end or nil) or function()
+end)(v39, Function())()
+end --
+end
+end --: is(f25, Function({ Function({ Boolean }, {  }) }, { Number, Optional(List(Number)) }))
+end --]] } },
+{ "88 found by a search, 34", "refused", { main = [[
+local kept, hook function make()
+	if hook then end
+end
+ hook = function() end]] } },
+{ "88 found by a search, 35", "refused", { main = [[
+local f, g
+local function h() return f() + g() end
+f, g = function() end]] } },
+{ "88 found by a search, 36", "refused", { main = [[
+if v248 then
+if m1() then
+if ( false) then
+if true then n271 () do
+end
+if v278 then function f280()
+end
+end
+end is(({(Number) }))
+end
+end
+end
+function Main(p311, p312) --: is(p311, String)
+p311 = ((( { p311, }))), make314()
+end]] } },
+{ "88 found by a search, 37", "refused", { main = [[
+ function make54() made = function()
+end is( Function({  }, {  }))
+for i11 = 1, 3 do function f12()
+while 3 do
+do function f16() --
+end
+end
+end
+end
+end
+end --
+local v61 =(( ""))()
+function Main() do
+if (v61) then
+if p68 ~ nil then v94 =(function()
+v61 = 0
+if (v61) then error() end
+end)
+if v96 ~ nil then
+if v94 then v97 =(function()
+end) v107 = new8((v94 == nil), p68) --
+end
+end
+end
+end
+end
+end v157 = { [ (Main)] = function()
+if make104 then function f158() --
+while i160 do
+end v161 = ( function()
+end or (v49 ? function()
+return new8( function()
+end, nil) {  }
+end : ({ { type "" } })))(( {(Boolean) }))
+end
+end
+end } is((Function({  }, {(Number) })))]] } },
+{ "88 found by a search, 38", "refused", { main = [[
+ require("m1") function make105()
+f77 = function() --
+local function f81()
+end
+end
+end
+repeat
+if v89 then
+if (n88) then
+end
+end
+until(function()
+f97 = function()
+end
+end) function step109()
+v134[ (v94 .. 3)] = function()
+if true then
+if nil then
+if false then
+if nil then
+end
+repeat
+if v123 == nil then i155 = 3 do
+for i157 in(three) do
+end v158((f125(( function()
+end), function()
+end)))
+end
+end
+until 2
+end
+for i163 in((d33())) do
+for i165 in(make168) do
+end
+end
+end
+end
+end
+end]], m1 = [[
+local m1 = {}
+function m1d33()
+if (false) then function f45()
+end function f50( p52) --:                 is(p52, m1)
+local v53 p52.d26({ c1 { } }) function f54()
+end
+end
+end
+end]] } },
+{ "88 found by a search, 39", "refused", { main = [[
+--: K6 = { f1 = K5 }
+--: K5 = { "", f1 =(Boolean) } E4 = OneOf(K5, K6)
+function C9( p12)                      
+for i13 in(((((make15)) ""))) do
+if nil then
+do
+do function f17()
+end
+end
+end v36 (make37()< p12.f1)
+end
+end
+end]] } },
+{ "88 found by a search, 40", "refused", { main = [[
+ function f(e) --
+	if e.type == "" then seen "" elseif function() end then  end
+end]] } },
+{ "88 found by a search, 41", "refused", { main = [[
+if v51 then v54( (string.match("", "(")))
+end]] } },
+{ "88 found by a search, 42", "refused", { main = [[
+ function make48() made = function()
+end(function()
+end)()
+if true then
+if (1 == nil) then function f57() --                                                                                
+if v54 then v75(function() do
+log[ 1] (byte(string.format("%"), i77))
+end
+end)
+end
+end
+end
+end
+end]] } },
+{ "88 found by a search, 43", "refused", { main = [[
+require("a")]], a = [[
+local m = require("m")
+do x = m do y = 2
+end end
+m.set_many(function() end)]], m = [[
+local M = {}
+local many = nil
+function M.set_many(f) many = f end
+function M.many() if many then return many() end end
+return M]] } },
+{ "88 found by a search, 44", "refused", { main = [[
+require("b")]], b = [[
+local m = require("m")
+do x =inner do y = 1
+end end
+m.deep.inner.v = 1]], m = [[
+local M = {}
+M.deep = { inner = { v = nil } }
+function M.dig() return M.deep.inner.v end
+return M]] } },
+{ "88 found by a search, 45", "refused", { main = [[
+require("c")
+require("b")]], b = [[
+local m = require("m")
+do do for k in pairs do k() end
+end end
+do local x = m.counter if x then y = x + 1
+end end]], c = [[
+local m = require("m")
+do local x = m.counter if x then y = x + 1
+end end]], m = [[
+local M = {}
+local D = {}
+D.__index = D
+local d = setmetatable({ }, D)
+M.counter = d
+return M]] } },
+{ "88 found by a search, 46", "refused", { main = [[
+ require("m1") function make77()
+end
+if true then i57 = 1 do
+for x60 in(((m1))) do
+end
+end
+if ( ( nil)) then v66(function()
+repeat
+until v64
+end)
+end attempt(function()gmatch(log[ true]) do i92 = 3 do
+end
+end
+end)
+end]], m1 = [[
+function C3:m1(p5, p6) function f7() --                
+while 3 do
+end
+end
+return function()
+v18[("")] = function()
+p6[ ""] = {  }
+end
+end
+end --: is(C3.m1, Function({ C3, R1, Map(String, Boolean) }, {({(Number) }) }))
+function m1()
+end]] } },
+{ "88 found by a search, 47", "refused", { main = [[
+local C2 = {}
+C2.__index = C2
+function C2m1()
+if ( false) then
+end
+end is(C2({({ }) }, { }))
+function C2:m2() is( Map())
+if nil then do
+do
+return function()
+end
+end                                                                                  
+end
+end ( (self:m1(function()
+end))) { ((function()
+end)) }
+end]] } },
+{ "88 found by a search, 48", "refused", { main = [[
+require("a")]], a = [[
+local m = require("m")
+do local x = m.counter do for k in pairs(x) do y() end
+end end]], m = [[
+local M = {}
+local D = {}
+D.__index = D
+local d = setmetatable({ }, D)
+M.counter = d
+return M]] } },
+{ "88 found by a search, 49", "refused", { main = [==[
+local C9 = {}
+C9.__index = C9
+function C9: is()
+do i23 =5 do i26 = 1 do
+if (false) then function step35()
+end
+end
+end
+end
+end
+end --: is(C9.m3, Function({ Boolean, Function({ Boolean, Optional(Boolean) }, { }) }, { }))
+function C9m1() string([[]]) do function f14() is()
+end
+end
+end
+local function new10() --
+return setmetatable({ k1 }, C9)
+end
+local v41 = new10()
+do log[ v41] = ( (v41:m3(false)))
+repeat why49(function() v41 = log
+end)
+until [[]]
+end]==] } },
+{ "88 found by a search, 50", "refused", { main = [[
+--: K4 = { "" }
+local function make10()
+for i18 in(make20()) do
+if nil then
+if v22 then i25 =5 do
+local v28 --: is(v28, List(K4))
+v28[ make15] = { f1 = {  } }
+end
+end
+end
+end
+end is(({ }))]] } },
+{ "88 found by a search, 51", "refused", { main = [[
+local v3 = (0 >> nil) function Main()                                                                        
+v3 = (tonumber()) v27 = log[ v3]
+end
+if (Main({ }, 7)) then
+if nil then v42(function() function f44()                    
+if nil then why48(function()
+end)
+end
+end
+return ((v41> v3))
+end)
+end
+end]] } },
+{ "88 found by a search, 52", "refused", { main = [[
+local log = {}                          
+function C4() --                
+local v61 = function()
+local n63 = 0
+repeat
+n63= 1
+if nil then function step68()
+end
+for i65 in step68 do
+log[ ((""))], log[ i65] = n63, ((((make69)) ""))
+end
+end
+until false
+do
+if ( true) then
+if nil then
+end
+end
+end
+end
+end
+local Main = {}
+function Main:d163()
+return log[ make10], nil
+end --: is(Main.d163, Function({ }, { Optional(String), Optional(Function({  }, { })) }))]] } },
+{ "88 found by a search, 53", "refused", { main = [==[
+local log = {} --: is(log, List(String))
+function C31() do
+repeat
+until(function()
+end)
+end --
+local v104 = "" function f105()
+v104= 1
+end
+v104 = f105
+return { [ log[ v104]] = m1(), [ make36] = v106[ v104] }
+end]==] } },
+{ "88 found by a search, 54", "refused", { main = [[
+local C31 = {}
+function C31:m1() i33 = 0 do
+repeat
+until (false) i37 = 3 do
+log[log] ((("" .. "" ? function()
+end : (function()
+end))))
+end
+end
+end --: is(C31.m1, Function({ }, { Optional(Number), Function({ }, {  }) }))
+function C31:m3()
+if (self:m1()) then end
+end]] } },
+{ "88 found by a search, 55", "refused", { main = [==[
+for i77 in(log[ v76] "") do
+if v79 == "" then
+if "" then
+if v100 then
+if nil then
+repeat
+until true
+end
+end
+end
+end
+end
+local v107
+function Main()
+if v120 then
+end Main()
+repeat
+if v128 then function f133() --
+v107 = 1
+if v136 then function f143()
+end
+end
+end
+end
+until ""
+end
+log[log] = log[ ( "" ? v107 : (false))]]==] } },
+{ "88 found by a search, 56", "refused", { main = [[
+repeat v111 = function()
+local v112 string((true))
+if nil then why115(function()
+if v112 == nil then error() end
+end)
+if (n110) then
+if ( v105) then
+end
+end
+end
+end
+until n110]] } },
+{ "88 found by a search, 57", "passes", { main = [[
+--: R1 = { b1 = String }
+local function make24()
+end
+local C6 = {}
+C6.__index = C6
+--: extends(C6, R1)]] } },
+{ "88 found by a search, 58", "refused", { main = [[
+require("a")]], a = [[
+ require("m")
+do if x then if x == true then end
+end end]], m = [[
+ function call(g) --: is(g, Function({ }, { }))
+end]] } },
+{ "88 found by a search, 59", "refused", { main = [[
+require("a")]], a = [[
+ require("m")]], m = [[
+local M = {}
+--: Animal = { name = String } Dog = { }
+local function f(a) --: is(a, Animal)
+end
+local function g(d) --: is(d, Dog)
+end
+M.v = nil
+function Muse() local v = M.v return v and f(v) .. g(v) end
+function Msong() local a = { "" } --: is(a, Animal)
+end
+return M]] } },
+{ "88 found by a search, 60", "refused", { main = [[
+--: Row = { Function({ }, { }) }
+local row = { title = function() end } --: is(row, Row)]] } },
+{ "88 found by a search, 61", "refused", { main = [[
+--: R1 = { }
+local function make11()
+if false then
+if.5 then
+if ((v3 or true) ()) then
+if make25() then
+for i28 in step31 do
+f32 = function(p33, p34)
+end
+end
+end
+end
+end
+end why54(function()
+local v55 attempt(function()
+end)
+end)
+if (v3 > p52) then
+do
+end
+end
+local v66 attempt(function()
+if nil then
+end
+end)
+end
+local Main = {}
+function Maind78(p79, p80) --
+if nil then
+end
+end --
+function Main:d81(p82, R2) is(p83()) i84 = 0, 1 do
+if p83 then
+if p83 then function f97() --
+if nil then
+end
+end
+end
+local function f119() --
+v3 = self
+end --: is(f119, Function({ Optional(R1) }, { Number, Optional(Map(String, Boolean)) }))
+end
+end
+end]] } },
+{ "88 found by a search, 62", "refused", { main = [[
+--: local s = { }
+s ""]] } },
+{ "88 found by a search, 63", "refused", { main = [[
+ call( { call() })]] } },
+{ "88 found by a search, 64", "refused", { main = [[
+v23[ nil] = function()
+if true then v24(function()
+end) function step29()
+end
+end
+if v66 then function f79(p80, p81)                                          
+if v82 then
+if (make83) then
+p80, log[ p80] = ((false or true) and (string.find("", "")) or function()
+if m1 then
+end
+end)
+p80 %= p81
+end
+end
+end                                                            
+end
+end]] } },
+{ "88 found by a search, 65", "refused", { main = [[
+require("c")]], c = [[
+local m = require("m")
+do local x = m[1] if x then for _ in ipairs(x) do y = z end
+end end]], m = [[
+local M = {}
+--: Song = { }
+local function named(s) --: is(s, Song)
+end
+M.v = nil
+function Muse() return M and named(M.v) end
+return M]] } },
+{ "88 found by a search, 66", "refused", { main = [[
+require("c")]], c = [[
+ require("m")]], m = [[
+local E = {}
+E.__index = E
+function M() setmetatable({ }, E)
+end]] } },
+{ "88 found by a search, 67", "refused", { main = [[
+ function make33() made = function()
+end --
+local made = { d1R3 = function()
+end }
+end
+local function g_id() end function g_first()
+end
+function C8() is(p84, Map())[ (table())] = function() function f88() v89 { (string()), g_id() } --
+end
+end
+end --
+function is(p10, Number)
+if nil then
+if v14 == "" then i16 = 3, 4, 1 do
+local v18 attempt(function()
+while i20 < 3 do
+end
+end)
+while i29 < 3 do
+end
+end
+end
+end
+if (false or ("" and nil)) then
+f36 = function() --
+do
+if nil then
+do
+if (false or false) then
+if ((nil or true) or false) then function f60()
+end
+end
+end
+end
+end
+end
+end
+if v66 == "" then
+v67[ assert()] = function() function f70()
+end
+end
+if v74 == "" then
+for i75, x76 in ipairs do
+while i77 < 3 do
+end
+end
+end
+end
+end
+end]] } },
+{ "88 found by a search, 68", "refused", { main = [[
+require("b")]], b = [[
+local m = require("m")
+do m.both.pass(|| -> 1) if x then
+end end]], m = [[
+local M = {} function call() --
+end
+M.both = { pass = function(...) return ... end }
+return M]] } },
+{ "88 found by a search, 69", "passes", { main = [[
+local C = {}
+function C:f() --
+end]] } },
+{ "88 found by a search, 70", "refused", { main = [[
+require("b")]], b = [[
+local m = require("m")
+do m.memo( m) if x then y = 2
+end end]], m = [[
+local M = {}
+function M.memo() if cache[k] then f() end --
+end
+return M]] } },
+{ "88 found by a search, 71", "refused", { main = [[
+ require("m2") function make112()
+end
+repeat
+do
+if nil then function f120()
+end
+end
+end
+until n111 > 2 or nil
+if v134 then
+if (m1(false, v134) or nil) then
+if ((true or true)) then
+end
+end
+end]], m1 = [[
+--: K4 = { type = "",(( Number)) }
+--: E7 = OneOf( K4)
+local function make16()( p32)() function f33()
+if v17 then
+if nil then
+end why23 =(function()
+if v24 ~ nil then
+end
+end)
+end
+end
+end]], m2 = [[
+local m1 = require("m1") function make70() i56 = 1, 4 do
+end
+if (nil == 7) then
+if v64 ~ nil ~ nil then
+local v66 --: is(v66, m1.E7)
+local function f67() --
+if (p68 and v66.type == "") then
+if v69 ~ nil then v71 =(function()
+end)
+end
+end
+end --
+end
+end why102 = attempt() (p100("", function()
+end)), nil
+end]] } },
+{ "89 a number for a format, from a function in a table", "passes", [[
+local t = { f = function() return 1 end }
+return ("%d"):format(t.f())]] },
+{ "89 the same from a function that gives nothing", "refused", [[
+local t = { f = function() end }
+return ("%d"):format(t.f())]] },
+{ "89 a number for a format, from a parameter", "passes", [[
+local function show(f) return ("%d"):format(f()) end
+return show(function() return 1 end)]] },
+{ "89 the same with a function that gives nothing", "refused", [[
+local function show(f) return ("%d"):format(f()) end
+return show(function() end)]] },
+{ "89 one of two functions, the later one gives nothing", "refused", [[
+local function show(f, c)
+	local g = function() return 1 end
+	if c then g = f end
+	return ("%d"):format(g())
+end
+return show(function() end, true)]] },
+{ "89 two numbers for a format, the call gives one", "refused", [[
+local t = { f = function() return 1 end }
+return ("%d %d"):format(t.f())]] },
+{ "89 two numbers for a format, the call gives both", "passes", [[
+local t = { f = function() return 1, 2 end }
+return ("%d %d"):format(t.f())]] },
+{ "89 any value and a number for a format, the call gives nothing", "refused", [[
+local t = { f = function() end }
+return ("%s %d"):format(t.f())]] },
+{ "89 any value and a number for a format, the call gives nil only", "refused", [[
+local t = { f = function() return nil end }
+return ("%s %d"):format(t.f())]] },
+{ "89 a number and any value for a format, the call gives one", "refused", [[
+local t = { f = function() return 1 end }
+return ("%d %s"):format(t.f())]] },
+{ "89 two functions of a module that call each other, with a format", "passes", [[
+local M = {}
+function M.a(n)
+	if n == 0 then return 1 end
+	return #("%d"):format(M.b(n - 1))
+end
+function M.b(n)
+	if n == 0 then return 2 end
+	return #("%d"):format(M.a(n - 1))
+end
+return M.a(3)]] },
+{ "89 the same where one can give nothing", "refused", [[
+local M = {}
+function M.a(n)
+	if n == 0 then return end
+	return #("%d"):format(M.b(n - 1))
+end
+function M.b(n)
+	if n == 0 then return 2 end
+	return #("%d"):format(M.a(n - 1))
+end
+return M.a(3)]] },
+{ "89 a function without a result, as text", "refused", [[
+local function show(f) return tostring(f()) end
+return show(function() end)]] },
+{ "89 a number for a format, from a function without results", "refused", [[
+local function f() end
+return ("%d"):format(f())]] },
+{ "89 a format without its number", "refused", [[
+return ("%d"):format()]] },
+{ "89 a number for a format, from a function that another file hands in", "refused", { main = [[
+local m = require("m")
+return m.show(function() end)]], m = [[
+local M = {}
+function M.show(f) return ("%d"):format(f()) end
+return M]] } },
+{ "89 any two values for a format, from a call of a table's function", "refused", [[
+local t = { f = function() return 1 end }
+return ("%s %s"):format(t.f())]] },
+{ "89 a call after a value for a format", "refused", [[
+local t = { f = function() return 1 end }
+return ("%s %s"):format(1, t.f())]] },
+{ "89 table.insert with a call that may give nothing", "refused", [[
+local t, list = { f = function() end }, {}
+table.insert(list, t.f())
+return list]] },
+{ "89 table.insert with nothing but a call", "refused", [[
+local t = { f = function() return {}, 1 end }
+table.insert(t.f())
+return t]] },
+{ "90 two arguments that are missing", "refused", [[
+return ("%d %d"):format()]] },
+{ "90 two arguments that are missing, any value", "refused", [[
+return ("%s %s"):format()]] },
+{ "90 two arguments of an open call that are missing", "refused", [[
+local t = { f = function() return 1 end }
+return ("%s %s %s"):format(t.f())]] },
+{ "90 a call that isn't about any number of values", "passes", [[
+local t = { f = function() return "a" end }
+return ("abc"):find(t.f())]] },
 }

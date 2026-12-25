@@ -3077,10 +3077,8 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 == 40 a call that gives too few values for a format
 4: 'none()' may give no value, but 'format' needs one
    help: write (none()) in parentheses, which gives nil then
-5: 'one()' may give no value, but 'format' needs one
-   help: write (one()) in parentheses, which gives nil then
-6: 'one()' may give no value, but 'string.format' needs one
-   help: write (one()) in parentheses, which gives nil then
+5: argument #2 to 'format' may be missing
+6: argument #3 to 'string.format' may be missing
 7: 'some(true)' may give no value, but 'format' needs one
    help: write (some(true)) in parentheses, which gives nil then
 == 40 a call as the last argument of a method
@@ -4285,3 +4283,661 @@ m.lua:9: no field '1' on type Animal
 == 85 assert with string.byte
 1: '(""):byte(1)' may give no value, but 'assert' needs one
    help: write ((""):byte(1)) in parentheses, which gives nil then
+== 86 a list that another file gets as a map
+5: bad argument #1 to 'use' (Map(Number, String) expected, got List)
+== 86 a call after an assignment, in a loop
+8: 't.x' is possibly nil again after 'u.x'
+   help: test a local instead, which nothing else can change: local x = t.x
+== 86 an assignment that is never reached, in a loop
+8: 't.x' is possibly nil again: a test before a loop doesn't count in it or after it
+   help: test a local instead, which nothing else can change: local x = t.x
+== 86 two assignments that may change a field
+6: 't.x' is possibly nil again after 'u.x'
+   help: test a local instead, which nothing else can change: local x = t.x
+== 86 two assignments in a loop that may change a field
+8: 't.x' is possibly nil again after 'u.x'
+   help: test a local instead, which nothing else can change: local x = t.x
+== 86 an assignment on each branch that may change a field
+5: 't.x' is possibly nil again after 'u.x'
+   help: test a local instead, which nothing else can change: local x = t.x
+== 87 a function that a local of the loop gets after a continue
+7: 'go' is used before its definition
+   help: if it can be nil, write local go = nil
+== 87 a function for a field with a type, that uses it wrongly
+4: 's.album' is possibly nil
+   help: test it first, as in: if s.album then
+== 87 a field of a declared type, stated without a test
+3: cannot use 's.album' as String: it is possibly nil
+   help: test it first, as in: if s.album then
+== 87 a field tested before a sort with a function
+5: 's.album' is possibly nil again after 'table.sort(list, function(a, b) return a < b end)'
+   help: test a local instead, which nothing else can change: local album = s.album
+== 87 a field tested before a sort with a local function
+6: 's.album' is possibly nil again after 'table.sort(list, less)'
+   help: test a local instead, which nothing else can change: local album = s.album
+== 87 a field with the type of a map that has a wrong function in it
+6: bad argument #1 to 'f' (Song expected, got Number)
+== 88 found by a search, 1
+m1.lua:4: 'f15' is not declared
+m1.lua:6: 'f21' is not declared
+m1.lua:16: 'f40' is not declared
+m1.lua:17: 'n41' is not declared
+m1.lua:19: 'v44' is not declared
+m1.lua:19: '~' needs Number, but 'nil' is nil
+m1.lua:19: 'f46' is not declared
+1: 'm1' is not declared
+1: 'make85' is not declared
+1: 'made' is not declared
+3: 'v117' is not declared
+3: 'Function' is not declared for code: only annotations have it
+3: 'String' is not declared for code: only annotations have it
+3: 'Number' is not declared for code: only annotations have it
+5: 'f66' is not declared
+9: 'Main' is not declared
+10: 'f79' is not declared
+12: 'f83' is not declared
+13: 'is' is not declared for code: only annotations have it
+15: 'v124' is not declared
+15: '~' needs Number, but 'nil' is nil
+15: 'i125' is not declared
+== 88 found by a search, 2
+4: '(use(function() return 1, "" end))' is possibly nil
+   help: put it in a local and test that, as in: local value = (use(function() return 1, "" end))
+4: this function may return more values than its type says
+4: 'y' is not declared
+== 88 found by a search, 3
+3: 'v35' is not declared
+7: 'n34' is not declared
+7: 'f52' is not declared
+9: 'f68' is not declared
+12: 'v73' is not declared
+== 88 found by a search, 4
+a.lua:2: 'M.reply' needs a type in m.lua, as its uses there don't tell all of it
+a.lua:2: 'x' is not declared
+m.lua:3: 'M.reply' is possibly nil
+   help: test it first, as in: if M.reply then
+== 88 found by a search, 6
+1: 'd' is not declared
+1: argument #1 to 'ipairs' is missing (List expected)
+1: 'n' is not declared
+== 88 found by a search, 9
+m1.lua:4: 'p25' is not declared
+m1.lua:5: cannot use 'v29' as List(Number): it is possibly nil
+   help: test it first, as in: if v29 then
+m1.lua:6: 'v34' is not declared
+m1.lua:7: 'v35[ self.k2]' is possibly nil
+   help: put it in a local and test that, as in: local value = v35[ self.k2]
+m1.lua:7: 'step40' is not declared
+m1.lua:8: '[]' needs a key, but 'nil' is nil
+m1.lua:14: an instance of C6 can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+m1.lua:14: 'k1' is not declared
+m1.lua:14: 'a_k2' is not declared
+m1.lua:16: 'f52' is not declared
+1: 'make85' is not declared
+== 88 found by a search, 10
+2: 'f10' is not declared
+3: 'f12' is not declared
+9: 'Main' is not declared
+9: 'p40' can give more values than the type of its function says
+13: 'v42' is not declared
+14: 'why47' is not declared
+23: 'v52' is not declared
+23: 'f54' is not declared
+24: 'p55' is not declared
+27: 'v73' is not declared
+34: 'f81' is not declared
+== 88 found by a search, 11
+2: 'set' is not declared
+3: argument #1 to 'id' is missing (Number expected)
+== 88 found by a search, 12
+2: 'C34m1' is not declared
+20: 'new35' is not declared
+21: 'Main' is not declared
+30: 'v82' is not declared
+30: '~' needs Number, but 'nil' is nil
+32: 'p75' is not declared
+34: 'v87' is not declared
+34: 'i88' is not declared
+38: 'v95' is not declared
+38: '~' needs Number, but 'nil' is nil
+40: 'log' is not declared
+40: 'gsub' is not declared
+== 88 found by a search, 13
+m1.lua:1: 'make36' is not declared
+m1.lua:1: 'make42' is not declared
+m1.lua:1: 'made' is not declared
+m1.lua:2: 'is' is not declared for code: only annotations have it
+m1.lua:2: 'Number' is not declared for code: only annotations have it
+m1.lua:2: 'v67' is not declared
+m1.lua:2: 'p66' is not declared
+m1.lua:2: 'new7' is not declared
+m1.lua:4: 'f11' is not declared
+m1.lua:6: cannot call '(v10 or 1)': it is Number, not a function
+m1.lua:7: 'log' is not declared
+m1.lua:7: the key 'v10' is possibly nil
+   help: test it first, as in: if v10 then
+m1.lua:7: 'k1' is not declared
+m1.lua:8: 'f20' is not declared
+1: 'm1' is not declared
+2: 'f120' is not declared
+4: 'd33' is not declared
+4: 'f123' is not declared
+5: 'f125' is not declared
+11: this value is possibly nil
+12: 'm2' is not declared
+13: 'v135' is not declared
+13: '~' needs Number, but 'nil' is nil
+17: 'v137' is not declared
+17: '~' needs Number, but 'nil' is nil
+19: 'v152' is not declared
+24: 'n136' is not declared
+== 88 found by a search, 14
+m2.lua:1: 'make75' is not declared
+m2.lua:1: 'made' is not declared
+m2.lua:4: 'C50' is not declared
+m2.lua:4: 'is' is written as in is(song, Song)
+m2.lua:7: 'p72' is not declared
+m2.lua:8: 'i73' is not declared
+m2.lua:9: 'make67' is not declared
+m2.lua:12: 'log' is not declared
+m2.lua:12: the key '( p68)' is possibly nil
+   help: put it in a local and test that, as in: local value = ( p68)
+m2.lua:14: 'p52' is not declared
+m2.lua:14: 'f64' is not declared
+m2.lua:18: 'm2' is not declared
+m2.lua:18: 'f107' is not declared
+m2.lua:20: 'v109' is not declared
+m2.lua:22: 'make110' is not declared
+1: 'make204' is not declared
+1: 'made' is not declared
+2: 'why143' is not declared
+== 88 found by a search, 15
+3: 'three' is not declared
+7: 'i33' is not declared
+8: 'why39' is not declared
+13: 'v65' is not declared
+14: 'f66' is not declared
+19: 'why88' is not declared
+20: this is always true, as 'v86' is always nil
+20: 'v86' is possibly nil
+   help: test it first, as in: if v86 then
+== 88 found by a search, 16
+m1.lua:3: 'f16' is not declared
+m1.lua:4: 'three' is not declared
+1: 'make65' is not declared
+1: 'i80' is not declared
+2: cannot use 'v152' as List(C2): it is possibly nil
+   help: test it first, as in: if v152 then
+== 88 found by a search, 17
+1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+2: 'M' is not declared for code: only an annotation of level 1 declares it
+== 88 found by a search, 18
+1: 'v67' is not declared
+2: 'f72' is not declared
+3: 'm1' is not declared
+== 88 found by a search, 19
+4: argument #2 to 'fill' is missing (value expected)
+== 88 found by a search, 20
+1: 'u' is not declared
+== 88 found by a search, 21
+m.lua:2: 'M' is not declared
+m.lua:2: 'f' is not declared
+m.lua:3: 'v' is not declared
+== 88 found by a search, 22
+b.lua:2: 'M.v' needs a type in m.lua, as this puts Function into it
+b.lua:2: cannot call 'm': it is a table, not a function
+== 88 found by a search, 23
+3: 'song.name' is used before being assigned
+== 88 found by a search, 24
+m.lua:1: 'f' is not declared
+== 88 found by a search, 25
+c.lua:1: argument #1 to 'require("m").see' is missing (value expected)
+m.lua:3: 'Meach_seen' is not declared
+m.lua:4: 'v' is not declared
+== 88 found by a search, 26
+b.lua:1: 'x' is not declared
+== 88 found by a search, 27
+1: 'make98' is not declared
+4: 'v84' is not declared
+4: 'i85' is not declared
+5: 'step73' is not declared
+== 88 found by a search, 28
+m.lua:1: 'M' is not declared
+m.lua:1: 'seen' is not declared
+m.lua:1: 'f' is not declared
+== 88 found by a search, 29
+m1.lua:1: '(R1)' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+m1.lua:9: 'm1' is not declared
+m1.lua:10: 'step27' is not declared
+m1.lua:10: 'f28' is not declared
+m1.lua:14: no field 'twice' on 'C4'
+m1.lua:15: 'v16' is not declared
+m1.lua:15: 'why18' is not declared
+1: 'make115' is not declared
+2: 'v108' is not declared
+5: 'i110' is not declared
+12: 'Main' is not declared
+13: 'why165' is not declared
+15: cannot call '( false)': it is Boolean, not a function
+20: '(p162:m1({ }))' is possibly nil
+   help: put it in a local and test that, as in: local value = (p162:m1({ }))
+24: 'f180' is not declared
+== 88 found by a search, 31
+1: 'g_first' is not declared
+6: cannot call '((((7))))': it is Number, not a function
+7: 'g_swap' is not declared
+8: 'v18' is not declared
+9: argument #1 to 'ipairs' is missing (List expected)
+10: cannot use 'i19' (Function) as a key of 'log', which takes Number
+26: bad argument #1 to 'm1' (Optional(String) expected, got table)
+== 88 found by a search, 32
+2: 'setmetatable' needs a table literal and a class
+   help: write setmetatable({ ... }, C), with C.__index = C before it
+2: 'self' is not declared
+2: 'by' is not declared
+3: 'Shown' is not declared
+== 88 found by a search, 33
+m1.lua:1: 'm1' is not declared
+m1.lua:2: 'v9' is not declared
+m1.lua:3: 'p7' is not declared
+m1.lua:3: 'v10' is not declared
+m1.lua:7: 'is' is not declared for code: only annotations have it
+m1.lua:7: 'p26' is not declared
+m1.lua:12: cannot call 'assert(((2 & 10)))': it is Number, not a function
+m1.lua:12: this value is possibly nil
+m1.lua:14: 'v39' is not declared
+m1.lua:14: 'Function' is not declared for code: only annotations have it
+m1.lua:17: 'f25' returns nothing, but it has to return 2
+1: 'm1' is not declared
+== 88 found by a search, 34
+1: 'make' is not declared
+2: 'hook' is used before its definition
+   help: if it can be nil, write local hook = nil
+== 88 found by a search, 35
+2: 'f()' is possibly nil
+   help: put it in a local and test that, as in: local value = f()
+== 88 found by a search, 36
+1: 'v248' is not declared
+2: 'm1' is not declared
+4: 'n271' is not declared
+6: 'v278' is not declared
+6: 'f280' is not declared
+9: 'is' is not declared for code: only annotations have it
+9: 'Number' is not declared for code: only annotations have it
+13: 'Main' is not declared
+14: cannot use '((( { p311, })))' (table) as String
+14: 'make314' is not declared
+== 88 found by a search, 37
+1: 'make54' is not declared
+1: 'made' is not declared
+2: 'is' is not declared for code: only annotations have it
+2: 'Function' is not declared for code: only annotations have it
+3: 'f12' is not declared
+5: 'f16' is not declared
+12: cannot call '(( ""))': it is String, not a function
+13: 'Main' is not declared
+15: 'p68' is not declared
+15: '~' needs Number, but 'nil' is nil
+15: 'v94' is not declared
+17: this is always true, as 'v61.nil' is always Number
+19: 'v96' is not declared
+19: '~' needs Number, but 'nil' is nil
+20: 'v97' is not declared
+21: 'v107' is not declared
+21: 'new8' is not declared
+27: 'v157' is not declared
+28: 'make104' is not declared
+28: 'f158' is not declared
+29: 'i160' is not declared
+30: 'v161' is not declared
+31: 'v49' is not declared
+34: 'Boolean' is not declared for code: only annotations have it
+37: 'Number' is not declared for code: only annotations have it
+== 88 found by a search, 38
+m1.lua:2: 'm1d33' is not declared
+m1.lua:3: 'f45' is not declared
+m1.lua:4: 'f50' is not declared
+m1.lua:5: no field 'd26' on 'm1'
+m1.lua:5: 'c1' is not declared
+m1.lua:5: 'f54' is not declared
+1: 'make105' is not declared
+2: 'f77' is not declared
+8: 'v89' is not declared
+9: 'n88' is not declared
+13: 'f97' is not declared
+15: 'step109' is not declared
+16: 'v134' is not declared
+16: 'v94' is not declared
+23: 'v123' is not declared
+23: 'i155' is not declared
+24: 'three' is not declared
+25: 'v158' is not declared
+25: 'f125' is not declared
+32: 'd33' is not declared
+33: 'make168' is not declared
+== 88 found by a search, 39
+2: '(Boolean)' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+2: K5 and K6 in OneOf cannot be told apart
+   help: give each a field with its own text, as in kind = "circle"
+3: 'C9' is not declared
+3: parameter 'p12' needs a type
+   help: write one of --: is(p12, E4), is(p12, K5), is(p12, K6)
+4: 'make15' is not declared
+7: 'f17' is not declared
+10: 'v36' is not declared
+10: 'make37' is not declared
+== 88 found by a search, 40
+1: 'f' is not declared
+1: parameter 'e' needs a type
+   help: write what it is after the parameters, as in --: E = { type = ... }; is(e, E)
+2: 'seen' is not declared
+== 88 found by a search, 41
+1: 'v51' is not declared
+1: 'v54' is not declared
+== 88 found by a search, 42
+1: 'make48' is not declared
+1: 'made' is not declared
+5: 'f57' is not declared
+6: 'v54' is not declared
+6: 'v75' is not declared
+7: 'log' is not declared
+7: 'byte' is not declared
+7: invalid option '%' to 'format'
+7: 'i77' is not declared
+== 88 found by a search, 43
+a.lua:2: 'x' is not declared
+a.lua:2: 'y' is not declared
+a.lua:4: 'f' needs a type in m.lua, as its uses there don't tell all of it
+== 88 found by a search, 44
+b.lua:2: 'x' is not declared
+b.lua:2: 'inner' is not declared
+b.lua:2: 'y' is not declared
+b.lua:4: 'M.deep' needs a type in m.lua, as this puts Number into it
+   help: write --: is(M.deep, Optional(Number)) there
+== 88 found by a search, 45
+b.lua:2: argument #1 to 'pairs' is missing (table expected)
+b.lua:2: argument #1 to 'k' is missing (Iteration expected)
+b.lua:4: 'y' is not declared
+b.lua:4: '+' needs Number, but 'x' is D
+c.lua:2: 'y' is not declared
+c.lua:2: '+' needs Number, but 'x' is D
+== 88 found by a search, 46
+m1.lua:1: 'C3' is not declared
+m1.lua:1: 'f7' is not declared
+m1.lua:6: 'v18' is not declared
+m1.lua:7: cannot use '{  }' (table) as Optional(Boolean) in assignment to 'p6[ ""]'
+m1.lua:10: 'R1' is not declared
+m1.lua:10: '({(Number) })' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+m1.lua:11: 'm1' is not declared
+1: 'make77' is not declared
+3: 'i57' is not declared
+4: 'm1' is not declared
+7: 'v66' is not declared
+9: 'v64' is not declared
+11: 'gmatch' is not declared
+11: 'log' is not declared
+11: 'i92' is not declared
+== 88 found by a search, 47
+3: 'C2m1' is not declared
+6: 'is' is not declared for code: only annotations have it
+6: cannot call 'C2': it is a table, not a function
+7: 'Map' is not declared for code: only annotations have it
+== 88 found by a search, 48
+a.lua:2: an instance of D can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+a.lua:2: 'y' is not declared
+== 88 found by a search, 49
+4: 'i23' is not declared
+4: 'i26' is not declared
+5: 'step35' is not declared
+11: 'C9.m3' is used before being assigned
+12: 'C9m1' is not declared
+12: cannot call 'string': it is string, not a function
+12: 'f14' is not declared
+12: 'is' is not declared for code: only annotations have it
+17: an instance of C9 can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+17: 'k1' is not declared
+19: cannot call 'm3' on 'new10()' (C9): it needs Boolean
+20: 'log' is not declared
+20: argument #1 to 'm3' returns Boolean, but it has to return Function
+21: 'why49' is not declared
+== 88 found by a search, 50
+3: 'make20' is not declared
+5: 'v22' is not declared
+5: 'i25' is not declared
+6: cannot use 'v28' as List(K4): it is possibly nil
+   help: test it first, as in: if v28 then
+7: 'make15' is not declared
+7: this table is used as K4, but has no declared type
+   help: put it in a local, and write --: is(<local>, K4) directly below that
+12: 'is' is not declared for code: only annotations have it
+== 88 found by a search, 51
+1: '>>' needs Number, but 'nil' is nil
+1: 'Main' is not declared
+2: argument #1 to 'tonumber' is missing
+2: 'v27' is not declared
+2: 'log' is not declared
+2: the key 'v3' is possibly nil
+   help: test it first, as in: if v3 then
+5: 'v42' is not declared
+5: 'f44' is not declared
+6: 'why48' is not declared
+10: 'v41' is not declared
+== 88 found by a search, 52
+2: 'C4' is not declared
+7: 'step68' is not declared
+10: cannot use 'n63' (Number) as Optional(String) in assignment to 'log[ ((""))]'
+10: 'make69' is not declared
+24: 'make10' is not declared
+25: 'Main.d163' takes an argument that its type here doesn't have
+== 88 found by a search, 53
+2: 'C31' is not declared
+7: 'f105' is not declared
+11: the key 'log[ v104]' is possibly nil
+   help: test it first, as in: if log[ v104] then
+11: 'm1' is not declared
+11: 'make36' is not declared
+11: 'v106' is not declared
+== 88 found by a search, 54
+2: 'i33' is not declared
+4: 'i37' is not declared
+5: 'log[log]' is possibly nil
+   help: test it first, as in: if log[log] then
+5: 'log' is not declared
+10: 'C31.m1' takes an argument that its type here doesn't have
+12: expected -1 arguments to 'm1', but got 0
+== 88 found by a search, 55
+1: 'log[ v76]' is possibly nil
+   help: test it first, as in: if log[ v76] then
+1: 'v76' is not declared
+2: 'v79' is not declared
+4: 'v100' is not declared
+14: 'Main' is not declared
+15: 'v120' is not declared
+18: 'v128' is not declared
+18: 'f133' is not declared
+20: 'v136' is not declared
+20: 'f143' is not declared
+27: 'log' is not declared
+27: 'v107' is used before being assigned
+   help: if it can be nil, write local v107 = nil
+== 88 found by a search, 56
+1: 'v111' is not declared
+2: cannot call 'string': it is string, not a function
+3: 'why115' is not declared
+4: this is always true, as 'v112' is always nil
+6: 'n110' is not declared
+7: 'v105' is not declared
+== 88 found by a search, 58
+a.lua:2: 'x' is not declared
+m.lua:1: 'call' is not declared
+== 88 found by a search, 59
+m.lua:8: 'Muse' is not declared
+m.lua:8: 'f(v)' is possibly nil
+   help: put it in a local and test that, as in: local value = f(v)
+m.lua:8: 'g(v)' is possibly nil
+   help: put it in a local and test that, as in: local value = g(v)
+m.lua:9: 'Msong' is not declared
+m.lua:9: no field '1' on type Animal
+== 88 found by a search, 60
+2: no field 'title' on type Row
+== 88 found by a search, 61
+5: cannot call '(v3 or true)': it is Boolean, not a function
+5: 'v3' is not declared
+6: 'make25' is not declared
+7: 'step31' is not declared
+8: 'f32' is not declared
+14: 'why54' is not declared
+18: 'p52' is not declared
+28: 'Maind78' is not declared
+32: 'is' is not declared for code: only annotations have it
+32: 'p83' is not declared
+32: 'i84' is not declared
+34: 'f97' is not declared
+41: 'f119' returns nothing, but it has to return 2
+== 88 found by a search, 62
+2: 's' is not declared for code: only an annotation of level 1 declares it
+== 88 found by a search, 63
+1: 'call' is not declared
+== 88 found by a search, 64
+1: 'v23' is not declared
+1: '[]' needs a key, but 'nil' is nil
+2: 'v24' is not declared
+3: 'step29' is not declared
+6: 'v66' is not declared
+6: 'f79' is not declared
+7: 'v82' is not declared
+8: 'make83' is not declared
+9: 'log' is not declared
+10: 'm1' is not declared
+13: '%' needs Number, but 'p80' is a Function
+== 88 found by a search, 65
+c.lua:2: 'M' needs a type in m.lua, as this puts Number into it
+c.lua:2: the key in [...] has to be the name of a field of Song
+   help: write the name, as in x.name, or give 'x' a type such as Map(String, Number)
+c.lua:2: 'y' is not declared
+c.lua:2: 'z' is not declared
+m.lua:6: 'Muse' is not declared
+m.lua:6: bad argument #1 to 'named' (Song expected, but 'M.v' is possibly nil)
+   help: test a local instead, which nothing else can change: local v = M.v
+== 88 found by a search, 66
+m.lua:3: 'M' is not declared
+== 88 found by a search, 67
+1: 'make33' is not declared
+1: 'made' is not declared
+6: 'g_first' is not declared
+8: 'C8' is not declared
+8: 'is' is not declared for code: only annotations have it
+8: 'p84' is not declared
+8: 'Map' is not declared for code: only annotations have it
+8: cannot call 'table': it is a table, not a function
+8: 'f88' is not declared
+8: 'v89' is not declared
+8: cannot call 'string': it is string, not a function
+14: 'v14' is not declared
+14: 'i16' is not declared
+16: 'i20' is not declared
+19: 'i29' is not declared
+25: 'f36' is not declared
+30: 'f60' is not declared
+38: 'v66' is not declared
+39: 'v67' is not declared
+39: argument #1 to 'assert' is missing
+39: 'f70' is not declared
+42: 'v74' is not declared
+43: argument #1 to 'ipairs' is missing (List expected)
+44: 'i77' is not declared
+== 88 found by a search, 68
+b.lua:2: 'M.both.pass' needs a type in m.lua, as its uses there don't tell all of it
+b.lua:2: 'x' is not declared
+m.lua:1: 'call' is not declared
+== 88 found by a search, 70
+b.lua:2: expected 0 arguments to 'm.memo', but got 1
+b.lua:2: 'x' is not declared
+b.lua:2: 'y' is not declared
+m.lua:2: 'cache' is not declared
+m.lua:2: 'k' is not declared
+m.lua:2: 'f' is not declared
+== 88 found by a search, 71
+m1.lua:1: '(( Number))' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+m1.lua:3: 'p32' is not declared
+m1.lua:3: 'f33' is not declared
+m1.lua:4: 'v17' is not declared
+m1.lua:6: 'why23' is not declared
+m1.lua:7: 'v24' is not declared
+m1.lua:7: '~' needs Number, but 'nil' is nil
+m2.lua:1: 'make70' is not declared
+m2.lua:1: 'i56' is not declared
+m2.lua:4: 'v64' is not declared
+m2.lua:4: '~' needs Number, but 'nil' is nil
+m2.lua:4: '~' needs Number, but 'nil' is nil
+m2.lua:5: cannot use 'v66' as K4: it is possibly nil
+   help: test it first, as in: if v66 then
+m2.lua:7: this 'if' has no branch for K4, which 'v66' can also be
+   help: add a branch for K4, or 'else'
+m2.lua:7: 'p68' is not declared
+m2.lua:8: 'v69' is not declared
+m2.lua:8: '~' needs Number, but 'nil' is nil
+m2.lua:8: 'v71' is not declared
+m2.lua:14: 'why102' is not declared
+m2.lua:14: argument #1 to 'attempt' is missing (Function expected)
+m2.lua:14: 'p100' is not declared
+1: 'make112' is not declared
+5: 'f120' is not declared
+9: 'n111' is not declared
+10: 'v134' is not declared
+11: 'm1' is not declared
+== 89 the same from a function that gives nothing
+2: bad argument #1 to 'format' (Number expected, but 't.f()' is possibly nil)
+   help: put it in a local and test that, as in: local value = t.f()
+== 89 the same with a function that gives nothing
+1: bad argument #1 to 'format' (Number expected, but 'f()' is possibly nil)
+   help: put it in a local and test that, as in: local value = f()
+== 89 one of two functions, the later one gives nothing
+4: bad argument #1 to 'format' (Number expected, but 'g()' is possibly nil)
+   help: put it in a local and test that, as in: local value = g()
+== 89 two numbers for a format, the call gives one
+2: argument #2 to 'format' is missing (Number expected)
+== 89 any value and a number for a format, the call gives nothing
+2: argument #2 to 'format' is missing (Number expected)
+== 89 any value and a number for a format, the call gives nil only
+2: argument #2 to 'format' is missing (Number expected)
+== 89 a number and any value for a format, the call gives one
+2: argument #2 to 'format' may be missing
+== 89 the same where one can give nothing
+8: bad argument #1 to 'format' (Number expected, but 'M.a(n - 1)' is possibly nil)
+== 89 a function without a result, as text
+1: 'f()' may give no value, but 'tostring' needs one
+   help: write (f()) in parentheses, which gives nil then
+== 89 a number for a format, from a function without results
+2: argument #1 to 'format' is missing (Number expected)
+== 89 a format without its number
+1: argument #1 to 'format' is missing
+== 89 a number for a format, from a function that another file hands in
+2: argument #1 to 'm.show' may return nil, but it has to return Number
+== 89 any two values for a format, from a call of a table's function
+2: argument #2 to 'format' may be missing
+== 89 a call after a value for a format
+2: 't.f()' may give no value, but 'format' needs one
+   help: write (t.f()) in parentheses, which gives nil then
+== 89 table.insert with a call that may give nothing
+2: 't.f()' may give more values than 'table.insert' takes
+   help: write (t.f()) in parentheses, which gives only the first
+2: bad argument #2 to 'table.insert' (Number expected, but 't.f()' is possibly nil)
+   help: put it in a local and test that, as in: local value = t.f()
+== 89 table.insert with nothing but a call
+2: 't.f()' may give more values than 'table.insert' takes
+   help: write (t.f()) in parentheses, which gives only the first
+2: argument #2 to 'table.insert' is missing (Number expected)
+== 90 two arguments that are missing
+1: argument #1 to 'format' is missing
+== 90 two arguments that are missing, any value
+1: argument #1 to 'format' is missing
+== 90 two arguments of an open call that are missing
+2: argument #3 to 'format' may be missing

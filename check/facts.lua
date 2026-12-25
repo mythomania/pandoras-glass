@@ -3,13 +3,13 @@
 -- check.facts(path) -> facts, or nil if the file isn't checked or can't be parsed
 --   path, source, chunk
 --   declarations: { [Name] = Id }, or the name of a global as text: those of names.lua. locals: those of scan.lua
---   modules: { [Id] = path }: the locals that are a required file, also those of annotations
---   type(expression) -> its type at that place, or nil if the place is never reached
---   results(call) -> the types of all its results: a pack, see types.lua. nil if the call is never reached
+--   modules: { [Id] = path }: the locals that are a required file
+--   type(expression) -> its type at that place
+--   results(call) -> the types of all its results: a pack, see types.lua
 --   called(call) -> the type of the function that is called, or nil
 --   function_type(func) -> the type of a Function, with params and results
 --   wanted(table) -> the type that the place of a Table wants of it, or nil
---   held(id) -> a list of the types that a local has at some time
+--   held(id) -> a list of the types that a local has at some time, but for a parameter only of those assigned to it
 --   stated(id) -> the type that `is` or `is_function` gives a local, or nil. One that comes after an assignment doesn't
 --     count, as it isn't about what the local had before
 --   class(id) -> the type of the instances of a class, or nil
