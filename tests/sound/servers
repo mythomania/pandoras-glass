@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs "sound: on_a_real_server" of tests/sound_test.lua against private sound servers, in a sandbox without devices,
+# Runs on_a_real_server of tests/sound_test.lua and tests/player_test.lua against private sound servers, in a sandbox without devices,
 # network, or anything of the user's, so nothing can be heard and the user's own server can't be reached:
 #
 #   tests/sound/servers pulseaudio PULSEAUDIO
@@ -46,7 +46,7 @@ else
 	"$(dirname "$2")/pipewire-pulse" >>/tmp/log 2>&1 &
 fi
 cd /tmp/repository
-if ! SOUND_SERVER=$socket bin/luajit tests/run.lua "sound: on_a_real_server"; then
+if ! SOUND_SERVER=$socket bin/luajit tests/run.lua on_a_real_server; then
 	tail -n 20 /tmp/log
 	exit 1
 fi

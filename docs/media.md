@@ -1,7 +1,7 @@
 # Sound and film
 
-A design. Its first four steps are built: sound by itself, `lua/sound/`, starting and locking a process, `lua/locked/`, FFmpeg with its bindings, and
-films, `lua/film/`. The player and writing aren't. It uses the words of `types.md` and `c.md`.
+A design. Its first five steps are built: sound by itself, `lua/sound/`, starting and locking a process, `lua/locked/`, FFmpeg with its bindings,
+films and their player, `lua/film/`. Writing isn't. `bin/luajit examples/run.lua film FILE` plays a film. It uses the words of `types.md` and `c.md`.
 
 How each statement is known: **[T]** tried, **[R]** read in the source named, **[C]** concluded, **[M]** from memory and
 not looked up. Tried on a Ryzen 9 9900X with FFmpeg 9.1, built for musl, while other work kept the machine at a load of 28
@@ -26,7 +26,7 @@ the sound servers in the trials ran in a sandbox without devices or network. Sec
 
 ## 1. What a program asks for
 
-Things, not FFmpeg's functions. Films are built, `lua/film/film.lua` says all of it. For the rest, names are first tries.
+Things, not FFmpeg's functions. Films and the player are built, `lua/film/film.lua` and `lua/film/player.lua` say all of it. For writing, names are first tries.
 
 ```lua
 sys.open_film({ path = "a.mkv" }, function(film, why) ... end)   -- or { bytes = ... }
@@ -42,8 +42,8 @@ film:key_picture(at, done)                  -- one shortly before, sooner
 film:sound(1, from, count, done)            -- samples of the first sound, exactly these
 film:close()
 
-local player = media.player(film, { sound = output })
-player:play() player:pause() player:go(at) player:step(1) player:step(-1) player.speed = 0.5
+local player = sys.play_film(film)
+player:play() player:pause() player:go(at) player:step(1) player:step(-1) player:set_speed(0.5)
 player:now()                                -- the picture for the next frame of the window, and the time in the film
 
 media.write(file, { pictures = ..., sounds = ..., as = "webm" }, progress)
@@ -315,14 +315,38 @@ Chromium the picture asks the sound for the time ([README](https://chromium.goog
 - **What the server says comes in steps**, up to 43 ms with PipeWire, as it counts what it takes at once before any of it is heard [R]. So the smallest of its
   answers are right: `playing:heard()` is our own clock, which follows those quickly and the others hardly. It only jumps after a gap.
   In the first second it corrects itself by up to 35 ms, then it ran steadily to 4 ms. [T] Whether that's what one hears, only a real speaker can tell.
-- **For each frame of the window**, the player gives the picture whose time is nearest to when the frame will be seen. If
-  it isn't ready, the last one stays. Those that are too late are thrown away without being shown.
+- **For each frame of the window**, the player gives the picture that is seen in the film when the frame will be. The first design said the one whose time is
+  nearest, but that shows it up to half its length too early. If it isn't ready, the last one stays. Those that are too late are thrown away without being shown, and a player that's
+  more than 100 ms behind asks for the picture where the film will be by then.
 - **Without sound** the clock is our own.
+- **After a jump**, the clock stands until the first picture and the first quarter of a second of sound are there. While somebody drags, there's no sound, and the key frames
+  before that place are shown; if the hand rests for 150 ms, the exact picture.
+- **If FFmpeg keeps dying**, the player tries five times, each time later and further on in the film. Then the pictures, or the sound, are given up until somebody goes elsewhere. The clock goes on,
+  with silence, and `player.problem` says why.
 - **24 pictures on a screen with 60** stand for two or three frames in turn, which some people see. mpv can change the speed a little and stretch
   the sound to match (`display-resample`) [R]. Later, if at all: it needs a steady screen and a resampler in the path of the sound.
-- **Another speed** without another pitch needs a calculation on the sound, some 100 lines of Lua. FFmpeg has it only among its filters. [M]
+- **Another speed** without another pitch is a calculation on the sound, `lua/film/stretch.lua`: pieces of 15 ms are laid over each other at another distance,
+  each at the place nearby where it fits best (WSOLA). It takes 2% of a core for two channels. [T] So sound can be up to 15 ms away from its place.
 
-**Decoding ahead:** eight pictures, 25 MB at 1920×1080. If the UI stops for 33 ms, one or two pictures are left out at 60 a second, none is late for good, and
+**How far apart picture and sound were** [T], against PulseAudio 17.0 and PipeWire 1.6.11, whose pretended speaker says at each moment what it plays. The film's
+sound said which time it belongs to. The machine had a load of 31 to 45. "Wrong" is by how much the picture on display was over already, or too early, for what the speaker played:
+
+| | clock against speaker | picture wrong at most |
+|---|---|---|
+| playing | -7 to 13 ms | 6 ms |
+| after a jump | -11 to 9 ms | 8 ms |
+| after a pause | -8 to 8 ms | 7 ms |
+| after changing to another speaker, or its loss | -10 to 9 ms | 9 ms |
+| 1.5 times as fast | -22 to 4 ms | 15 ms |
+
+That's over 640×360 at 24 and 1920×1080 at 60 pictures a second, the larger one with four more busy processes. Not in the table: in the first frame after a jump, the
+speaker can still play the end of the old place. And in one of six runs, 1920×1080 at 1.5 times the speed, which is 90 pictures a second, came to be 169 ms behind for 0.6 s.
+What is measured is itself only right to about 10 ms, since such a speaker takes its sound in pieces.
+
+**At the end of two hours**, 7,200 s at 24000/1001 pictures a second with 44,100 Hz in AAC, played from the start through the player as fast as possible: 7,192 changes of tone and brightness
+lay at most 1 ms apart, and 0.05 ms in the last ten minutes. [T] That's the film's part of it. The speaker's clock was not run for hours.
+
+**Decoding ahead:** eight pictures, 63 MB at 1920×1080, and at most 100 MB. If the UI stops for 33 ms, one or two pictures are left out at 60 a second, none is late for good, and
 the sound goes on.
 
 **Colors.** Nearly all films have brightness and color separately, with a quarter of the color, by one of several rules. FFmpeg's `libswscale`
@@ -423,7 +447,7 @@ Nothing before step 6 depends on it.
 | 2 | starting and locking the process, messages, shared memory | built: 615 |
 | 3 | FFmpeg, what `lua/bind` lacked, and the claims | built: 700, and 960 of claims |
 | 4 | opening, what is in a file, exact pictures and sounds, the index | built: 1664 |
-| 5 | the player | 400 |
+| 5 | the player | built: 720 |
 | 6 | writing and converting | 500 |
 
 1 and 2 don't depend on each other. Exact access (4) comes before playing (5), which only adds the clock and the sound to it. **It's done when** ten thousand damaged files end in an error or a film and never in anything else; a film of two hours is in step to 20 ms at its
@@ -432,7 +456,8 @@ end; and the picture for a number is the same whether one came to it from the fr
 ## 9. What I didn't find out, and the trials
 
 - **A real speaker, and a real desktop's sound server.** The delay that a server reports was never compared with what is heard.
-- **Whether films stay in step for hours**, and how steady the server's clock is on real devices.
+- **How steady the server's clock is on real devices**, and over hours.
+- **A real window.** `examples/film.lua` was only tried in a pretended one. The compositor doesn't say when a frame will be seen, so it assumes 10 ms.
 - **Real films.** Mine were made by FFmpeg itself, and are easier or harder than what a camera makes.
 - **Exact pictures and samples**, in 71 films of 600 pictures and 38 sounds, made by FFmpeg: H.264, H.265, VP8, VP9, AV1, MPEG-1, 2 and 4 and others; with B-frames, open GOPs, a changing rate
   and times that begin late, or that the file doesn't say. Each of 60 jumps, 33 steps forth and back and 10 numbers gave the same picture as playing up to it. [T] Of the sounds, all are at the same place, and all but
@@ -444,6 +469,8 @@ end; and the picture for a number is the same whether one came to it from the fr
     holds, for which our own code had an error at every question. Both are in `tests/film/`, as `odd.mov` and `when.ivf`.
   - The other 12,000, after that: 1,266 were no film, 8,353 answered everything, 2,192 did and said what they couldn't read, and 189 answered some questions with
     an error. No process died, and none took longer than 1.7 seconds for all questions together.
+  - 900 others went to the player: 99 were no film, 800 were played to their end, 12 of these with an error on the way, and one, which the damage had made 98 seconds
+    long, was still playing when the trial stopped looking.
   - They were changed at random. Somebody who knows a hole in FFmpeg finds more than this.
 - **aarch64**: the list of system calls is made from the headers of each architecture, and all of them exist there. But the lock never ran:
   what I have for aarch64 is an emulator that has no `seccomp`. It says so and the process doesn't start, as it should.
@@ -456,6 +483,8 @@ In `/tmp/claude-1000/s/208316410056/scratchpad/mine/ff/`. The scratchpad can be 
 | | |
 |---|---|
 | `b.sh` | how FFmpeg was built |
+| `../sync/` | picture against speaker |
+| `../fuzz.lua`, `../pfuzz.lua`, `../f2.lua` | damaged films, for films and the player, and exact pictures |
 | `trial/media.lua` | both processes, the locks, the times, exact jumps |
 | `trial/pulse.lua`, `snd.sh`, `pw.sh` | the protocol in Lua, and the two servers in a sandbox |
 | `trial/index.lua`, `headers.lua` | reading a file without decoding, and what `lua/bind` says about the headers |

@@ -28,6 +28,8 @@ local KEPT = 128 * 1024 * 1024
 local NEAR = 2
 -- How often a key frame before the wanted place is looked for, each time twice as far back, before the film is read from its start.
 local TRIES = 8
+-- As many as decode (film.track): they take turns.
+local THREADS = 4
 
 --: Write = Function({ memories.Bytes }, {})
 --: Kept = { frame = ffmpeg.AVFrame, at = Number }
@@ -198,6 +200,7 @@ local function pictures(sys, track, write, words)
 	local f = sys.libraries.ffmpeg
 	local target, scaler = f.av_frame_alloc(), f.sws_alloc_context()
 	if not target or not scaler then error("there isn't enough memory", 0) end
+	f.SwsContext_set_threads(scaler, THREADS)
 	local kept = {}
 	--: is(kept, List(Kept))
 	-- kept: pictures in the order of their times, without a gap; has_first: the first of them is the first of the film.

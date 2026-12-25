@@ -27,6 +27,7 @@
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
+--     play_film(film, options): film.player's play, with the sound above
 --     listen(port, on_connection) -> linux.listeners' Listener, which takes connections from this machine
 --       only, or nil and why
 --     wait(timeout_ms) -> whether something happened: for a program without a window. Until then, or up to
@@ -43,6 +44,7 @@ local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
 local films = require("film.film")
+local players = require("film.player")
 local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
 local fonts = require("text.fonts")
@@ -258,6 +260,9 @@ return function(opts)
 	local start = locked({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, read_file = read_file,
 		now_ms = process.now_ms, log = log })
 
+	local output = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
+		log = log, name = opts.app_id, id = opts.app_id })
+
 	return {
 		now_ms = process.now_ms,
 		memory = memory,
@@ -265,9 +270,9 @@ return function(opts)
 		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
 		decode_png = images.decode,
 		open_window = open_window,
-		sound = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
-			log = log, name = opts.app_id, id = opts.app_id }),
+		sound = output,
 		open_film = films({ files = file, memory = memory, root = opts.root, socket = socket, start = start }),
+		play_film = players({ memory = memory, sound = output, wake = socket.wake, now_ms = process.now_ms }),
 		listen = listen,
 		wait = socket.wait,
 		web = servers.new({ listen = listen, wake = socket.wake, memory = memory, now_ms = process.now_ms, unix_time = process.unix_time, random = random, log = log }),

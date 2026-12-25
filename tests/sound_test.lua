@@ -592,7 +592,7 @@ local function in_a_sandbox(...)
 	local programs = {}
 	for i, program in ipairs({ ... }) do programs[i] = support.program(program:upper(), program) end
 	local ok, printed = support.run(60, support.root .. "/tests/sound/servers", (...), unpack(programs))
-	if not ok or not printed:find("1 passed", 1, true) then error(printed) end
+	if not ok or not printed:find("2 passed", 1, true) then error(printed) end
 end
 
 function T.on_pulseaudio() in_a_sandbox("pulseaudio") end
