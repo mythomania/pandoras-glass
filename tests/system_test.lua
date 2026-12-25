@@ -41,6 +41,57 @@ function T.a_wait_ends_when_something_else_was_served()
 	for _, s in ipairs({ b, c, d }) do s:close() end
 end
 
+function T.a_wait_ends_when_a_time_has_come()
+	local a, b = pair()
+	local start = support.now_ms()
+	local first, second, never = nil, nil, function() error("not at this time") end
+	local function again() second = support.now_ms() - start end
+	sockets.wake(function() first = support.now_ms() - start end, start + 20)
+	sockets.wake(again, start + 5000)
+	sockets.wake(again, start + 40)
+	sockets.wake(never, start + 30)
+	sockets.wake(never, nil)
+	eq(b:recv(16, -1).served, true)
+	assert(first >= 20) eq(second, nil)
+	eq(b:recv(16, -1).served, true)
+	assert(second >= 40)
+	eq(b:recv(16, 1).served, false)
+	-- One that fails is only told of.
+	sockets.wake(function() error("this one fails") end, 0)
+	eq(b:recv(16, 0).served, true)
+	assert(table.remove(log):find("this one fails"))
+	a:close() b:close()
+end
+
+function T.as_much_as_there_is_room_for()
+	local a, b = pair()
+	local data = support.memory.view(("0123456789"):rep(100000))
+	local sent = assert(a:offer(data))
+	assert(sent > 0 and sent < data:size())
+	eq(a:offer(data), 0)
+	-- Room again, and something to read, are both heard of.
+	local heard = 0
+	sockets.watch(a.fd, function() heard = heard + 1 end, "both")
+	b:send("x")
+	local c, d = pair()
+	eq(d:recv(16, 1000).served, true)
+	eq(a:recv(16, 1000).data, "x")
+	eq(d:recv(16, 0).served, false)
+	local got = 0
+	while got < sent do got = got + #b:recv(65536, 1000).data end
+	eq(d:recv(16, 1000).served, true)
+	assert(heard >= 2)
+	eq(a:offer(data:view(sent, 5)), 5) eq(b:recv(16, 1000).data, data:text(sent, 5))
+	sockets.watch(a.fd, nil)
+	b:close()
+	local n, why = a:offer(data)
+	eq(n, nil) assert(why:find("^send: "))
+	a:close()
+	n, why = a:offer(data)
+	eq(n, nil) eq(why, "send: the socket is closed")
+	c:close() d:close()
+end
+
 function T.text_through_a_pipe()
 	local text = ("text "):rep(100000)
 	local pipe = descriptors.pipe()

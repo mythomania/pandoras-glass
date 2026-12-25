@@ -7,7 +7,9 @@
 -- program what it needs.
 --
 --   open(opts) -> sys, as linux.system describes both, but opts without c,
---     hb, memory, getenv and architecture
+--     hb, memory, getenv and architecture. opts.libraries: names of others in
+--     native/ (bind.libraries) which the program uses itself, or nil;
+--     sys.libraries has them by their names
 local ffi = require("ffi")
 
 return function(opts)
@@ -31,6 +33,12 @@ return function(opts)
 	end
 	local given = { c = all(libraries.libc), memory = bind.memory, getenv = os.getenv, architecture = arch,
 		hb = all(libraries.harfbuzz, opts.root .. "/native/linux-" .. arch .. "/libharfbuzz.so") }
+	local own = {}
+	for _, name in ipairs(opts.libraries or {}) do
+		own[name] = all(libraries[name], opts.root .. "/native/linux-" .. arch .. "/lib" .. name .. ".so")
+	end
 	for key, value in pairs(opts) do given[key] = value end
-	return require("linux.system")(given)
+	local sys = require("linux.system")(given)
+	sys.libraries = own
+	return sys
 end

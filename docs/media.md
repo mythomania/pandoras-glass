@@ -1,6 +1,6 @@
 # Sound and film
 
-A design. Nothing of it is built. It uses the words of `types.md` and `c.md`.
+A design. Its first step is built: sound by itself, `lua/sound/`. The rest isn't. It uses the words of `types.md` and `c.md`.
 
 How each statement is known: **[T]** tried, **[R]** read in the source named, **[C]** concluded, **[M]** from memory and
 not looked up. Tried on a Ryzen 9 9900X with FFmpeg 9.1, built for musl, while other work kept the machine at a load of 28
@@ -21,7 +21,7 @@ the sound servers in the trials ran in a sandbox without devices or network. Sec
 - **Decoding on the graphics card waits** for the GPU process. Until then the processor does it: 4K with 60 pictures a
   second took at most 9 ms per picture with eight threads for 95% of them in two of three formats. [T]
 - **Without GPL**, FFmpeg is 13.5 MB with the formats that people have. What needs GPL is writing H.264 and H.265 on the
-  processor. That's a question for the user, with three others, in section 7.
+  processor. That's a question for the user, in section 7.
 
 ## 1. What a program asks for
 
@@ -233,16 +233,44 @@ The speaker was a pretended one, so real devices add their own delay.
 ms (`ui.md`). So:
 
 - **Playing: 200 ms in the server**, as in mpv ([`--audio-buffer`](https://mpv.io/manual/master/#options-audio-buffer), 0.2 s) [R]. Then the
-  collector would have to stop everything for more than 100 ms. Pausing, going elsewhere and volume don't wait for that: the server can
-  throw away what it has, and has its own volume. [M]
-- **A UI that clicks, a game: 50 ms** and what is played is ready before. A gap is possible in the worst frame.
+  collector would have to stop everything for more than 100 ms.
+- **A UI that clicks, a game:** a sound of up to a second goes to the server as a whole, which begins it as soon as it can. No pause of ours can
+  make a gap in it then.
 - **An instrument, below 20 ms: not in the process of the UI.** A second Lua process that makes nearly no garbage could do it; the last
   two rows had no gap with a small heap. Whether that holds for hours is open. Not part of this design.
 - **No Lua ever runs in a real-time thread of somebody else.** `c.md` forbids it, and PipeWire says that nothing there may wait
   ([`stream.h`](https://gitlab.freedesktop.org/pipewire/pipewire/-/blob/master/src/pipewire/stream.h)) [R].
 
-**If the server goes away**, for example when it's updated, the player connects again and goes on. If there's none, the film plays without sound, and the
-player says why.
+### What is built
+
+`sys.sound` of `lua/linux.lua` is an output, which a program is handed like a window. Nobody looks for a server before something is played.
+
+```lua
+local ready = require("sound.output").ready(samples, 48000, 2)       -- all in memory
+local long = { rate = 48000, channels = 2, count = n, read = function(from, count) ... end }
+
+local playing = sys.sound:play(long, { volume = 0.5, from = 0 })
+playing:heard()          -- the sample that is heard now
+playing:set_volume(0.2) playing:stop()
+playing.is_over
+```
+
+- **Each sound is a stream of its own in the server.** So the server mixes, converts rates, and stops one at once, and nothing of that has to be
+  written in Lua. PipeWire has a new one after 4 to 17 ms. A sound of 100 ms was over after 115 to 146 ms, 60 of them within two seconds were
+  no trouble. [T] The price: each shows up in the user's list of what plays, under the program's name.
+- **A sound is asked for any place**, `read(from, count)`, which is what `film:sound` offers. Therefore pausing is stopping and playing from there later,
+  and going elsewhere is playing from elsewhere. Neither needs a word of its own.
+- **Our volume is in the samples, not in the server.** PulseAudio keeps the volume of a stream for the next one of the same program
+  ([`module-stream-restore`](https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/blob/v17.0/src/modules/module-stream-restore.c)) [R]. If we set it, a quiet click would make the next film quiet, and
+  overrule what the user has chosen there. mpv does the same by default [M]. So a change is heard after up to 200 ms.
+- **Time never waits for the server.** If there's none, or it goes away, or doesn't answer for five seconds, sounds go on silently, `heard()` with them, and
+  `sys.sound.problem` says why. It's looked for once a second, and then they are heard from where they are by then. A film without sound
+  needs no other clock.
+- **What the server sends is checked** like what a compositor sends: anything that isn't a message ends the connection and nothing else.
+  A server that stops reading can't block the program either.
+- **What comes out of the server** was recorded once: two sounds at the same time, of different rates and volumes, came out added up, without a gap,
+  from both servers. [T] `tests/sound/servers` starts either in a sandbox, for the tests.
+
 
 Recording from a microphone uses the same protocol. It's left out until somebody wants it, as it needs a decision on who is asked.
 
@@ -254,8 +282,9 @@ of a few milliseconds, but nobody sees a picture that comes 8 ms later. mpv does
 and picks one for all ([its design](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/main/subprojects/gst-docs/markdown/additional/design/clocks.md)) [R]. In
 Chromium the picture asks the sound for the time ([README](https://chromium.googlesource.com/chromium/src/+/HEAD/media/README.md)) [R].
 
-- **What the server says comes in steps**, up to 40 ms with PipeWire. [T] So the time is our own clock, corrected slowly toward the server's. It jumps
-  only after going elsewhere or after a gap.
+- **What the server says comes in steps**, up to 43 ms with PipeWire, as it counts what it takes at once before any of it is heard [R]. So the smallest of its
+  answers are right: `playing:heard()` is our own clock, which follows those quickly and the others hardly. It only jumps after a gap.
+  In the first second it corrects itself by up to 35 ms, then it ran steadily to 4 ms. [T] Whether that's what one hears, only a real speaker can tell.
 - **For each frame of the window**, the player gives the picture whose time is nearest to when the frame will be seen. If
   it isn't ready, the last one stays. Those that are too late are thrown away without being shown.
 - **Without sound** the clock is our own.
@@ -308,7 +337,9 @@ What is in `native/` today is 5.9 MB for each architecture.
   Matroska and WebM, Ogg, MPEG-TS and PS, AVI, WAV; subtitles in SRT, ASS, WebVTT and MP4.
 - **Not built:** filters, devices, network, FFmpeg's programs. Everything that isn't there can't have holes. A program that wants a film from the network
   hands over the bytes.
-- **Rare formats** are one word each when somebody has such a file.
+- **More than this list, if it's small:** in a locked process a rare decoder costs size and little else. So step 3 measures FFmpeg with all of its own
+  decoders and readers, but still without the above and without libraries of others except dav1d, and takes that unless it's much larger than
+  13.5 MB. Then nobody has to ask for a format first.
 
 ### The license
 
@@ -345,23 +376,22 @@ Box2D. Because of the wall, a false claim there harms the media process and noth
 
 | | Recommendation | Why it's yours |
 |---|---|---|
-| **1. Should films be written as H.264 or H.265?** | not at first: AV1 and VP9 with Opus, which need no GPL | everybody's phone and program takes H.264. With x264, the GPL applies at least to the part that uses it, and you haven't said which license `everything` has |
-| **2. Which files should open?** | the list in section 6, 13.5 MB for each architecture | more formats are more size and more holes. All of them would be about 33 MB |
-| **3. What comes first: playing, or editing?** | exact access first, as playing only adds the clock and the sound to it | if you only want to watch and listen, the index and going backwards can wait |
-| **4. Is it fine that FFmpeg's functions can't be called from a program?** | yes, things are asked for instead, and a missing one is added on the other side | you asked for direct bindings. They are direct, but behind a wall. Without the wall, each broken file could reach everything the program can |
+| **Should films be written as H.264 or H.265?** | not at first: AV1 and VP9 with Opus, which need no GPL | everybody's phone and program takes H.264. With x264, the GPL applies at least to the part that uses it, and you haven't said which license `everything` has |
+
+Nothing before step 6 depends on it.
 
 ## 8. The order of building
 
 | | | Lines, estimated |
 |---|---|---|
-| 1 | sound by itself: the protocol, a memory of samples to the speaker | 400 |
+| 1 | sound by itself: the protocol, a memory of samples to the speaker | built: 690 |
 | 2 | starting and locking the process, messages, shared memory | 500 |
 | 3 | what `lua/bind` lacks, and the claims for 55 functions | 700, and as many claims |
 | 4 | opening, what is in a file, exact pictures and sounds, the index | 600 |
 | 5 | the player | 400 |
 | 6 | writing and converting | 500 |
 
-1 and 2 don't depend on each other. **It's done when** ten thousand damaged files end in an error or a film and never in anything else; a film of two hours is in step to 20 ms at its
+1 and 2 don't depend on each other. Exact access (4) comes before playing (5), which only adds the clock and the sound to it. **It's done when** ten thousand damaged files end in an error or a film and never in anything else; a film of two hours is in step to 20 ms at its
 end; and the picture for a number is the same whether one came to it from the front, from behind or by jumping.
 
 ## 9. What I didn't find out, and the trials

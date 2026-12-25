@@ -4,6 +4,7 @@
 --   bin/luajit examples/run.lua songs [scale=1.5] [rtl] [state=FILE]
 --   bin/luajit examples/run.lua songs page=DIR [rtl] [state=FILE]
 --   bin/luajit examples/run.lua controls [the same]
+--   bin/luajit examples/run.lua falling     plays sounds
 --     scale: how much larger the text is; rtl: from right to left; FILE: where it keeps what was done and where one was,
 --     else song-list or controls in $XDG_STATE_HOME/everything. Whoever deletes it starts anew. DIR: where it writes what its
 --     first window shows as a page instead of opening it, in both looks: list.html and tiles.html, and their style sheets.
@@ -16,7 +17,7 @@ local function log(message) io.stderr:write(message, "\n") end
 local cache_home = os.getenv("XDG_CACHE_HOME") or os.getenv("HOME") .. "/.cache"
 local sys = dofile(root .. "/lua/linux.lua")({
 	root = root, app_id = "org.example.Window", shm_name = "example-window",
-	font_cache = cache_home .. "/example-window/fonts", log = log,
+	font_cache = cache_home .. "/example-window/fonts", log = log, libraries = arg[1] == "falling" and { "box2d" } or {},
 })
 local font = root .. "/data/fonts/MPLUS1p-Regular.ttf"
 
@@ -114,9 +115,11 @@ if arg[1] == "songs" then
 	songs(options)
 elseif arg[1] == "controls" then
 	controls(options)
+elseif arg[1] == "falling" then
+	library.load(root .. "/examples/falling.lua")()(sys, require("c.box2d")(sys.libraries.box2d), log)
 elseif not arg[1] or arg[1] == "window" then
 	library.load(root .. "/examples/window.lua")()(sys, sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true }), log)
 else
-	log("There is no example " .. arg[1] .. ", only window, songs and controls.")
+	log("There is no example " .. arg[1] .. ", only window, songs, controls and falling.")
 	os.exit(1)
 end

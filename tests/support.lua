@@ -27,6 +27,7 @@ local c, hb = all(M.libraries.libc), all(M.libraries.harfbuzz, M.HARFBUZZ)
 
 M.memory = bind.memory
 M.files = require("linux.files")(c, M.memory)
+M.now_ms = require("linux.processes")(c).now_ms
 M.zlib = require("inflate")(M.memory)
 M.hb = require("text.harfbuzz")(hb, M.memory)
 M.png = require("draw.png")(M.memory, M.zlib)

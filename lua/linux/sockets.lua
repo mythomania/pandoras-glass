@@ -1,11 +1,12 @@
 -- Stream sockets in the Unix domain that carry file descriptors
 -- (SCM_RIGHTS), and the other descriptors served while waiting on one.
 --
---   sockets(c, memory, log) -> { connect, socket, watch }; c: the C library
+--   sockets(c, memory, log) -> { connect, socket, watch, wake }; c: the C library
 --     (c.libc); memory: bind.memory; log(message) hears of a handler that
 --     failed, which is then no longer called.
 local libc = require("c.libc")
 local memories = require("bind.memory")
+local processes = require("linux.processes")
 
 -- Room for the descriptors of one recvmsg: more than any sender attaches
 -- (Linux allows 253).
@@ -13,7 +14,7 @@ local MOST_DESCRIPTORS = 256
 
 --: local Descriptor = libc.Descriptor
 --: Handler = Function({}, {})
--- served: whether watched descriptors were served meanwhile.
+-- served: whether watched descriptors or wake's handlers were served meanwhile.
 --: Received = { data = String, fds = List(Descriptor), served = Boolean }
 
 return function(c, memory, log)
@@ -32,22 +33,45 @@ return function(c, memory, log)
 	local watched, events_of = {}, {}
 	--: is(watched, Map(Descriptor, Handler))
 	--: is(events_of, Map(Descriptor, Number))
+	local wakes = {}
+	--: is(wakes, Map(Handler, Number))
+	local now_ms = processes(c).now_ms
 	local in_handler = false
 
-	-- Calls handler() whenever fd is readable (with mode "write", writable),
-	-- has hung up or failed, while a recv waits; handler nil stops it. A recv
-	-- inside a handler serves no others.
+	-- Calls handler() whenever fd is readable (with mode "write", writable; with
+	-- "both", either), has hung up or failed, while a recv waits; handler nil
+	-- stops it. A recv inside a handler serves no others.
 	function M.watch(fd, handler, mode)
 		--: is(fd, Descriptor)
 		--: is(handler, Optional(Handler))
 		--: is(mode, Optional(String))
 		watched[fd] = handler
-		events_of[fd] = handler and (mode == "write" and c.POLLOUT or c.POLLIN) or nil
+		events_of[fd] = handler and (mode == "both" and c.POLLIN + c.POLLOUT or mode == "write" and c.POLLOUT or c.POLLIN) or nil
 	end
 
-	-- Waits until fd or a watched descriptor is ready, and serves the
-	-- watched ones. Returns whether fd is ready and whether any were served,
-	-- or nil, false and why.
+	-- Calls handler() once, while a recv waits, when processes.now_ms has reached
+	-- time; time nil stops it. A handler has one time: a new one replaces it.
+	function M.wake(handler, time)
+		--: is(handler, Handler)
+		--: is(time, Optional(Number))
+		wakes[handler] = time
+	end
+
+	-- Returns what went wrong, or nil.
+	local function serve(handler)
+		--: is(handler, Handler)
+		in_handler = true
+		local ok, err = attempt(function()
+			handler()
+			return true
+		end)
+		in_handler = false
+		return not ok and (err or "a handler failed") or nil
+	end
+
+	-- Waits until fd or a watched descriptor is ready or a time of wake has
+	-- come, and serves all but fd. Returns whether fd is ready and whether any
+	-- were served, or nil, false and why.
 	local function wait(fd, timeout_ms)
 		--: is(fd, Descriptor)
 		local list = {}
@@ -55,6 +79,10 @@ return function(c, memory, log)
 		if not in_handler then
 			for other in pairs(watched) do
 				if other ~= fd then list[#list + 1] = other end
+			end
+			for _, time in pairs(wakes) do
+				local left = math.max(0, math.ceil(time - now_ms()))
+				timeout_ms = timeout_ms < 0 and left or math.min(timeout_ms, left)
 			end
 		end
 		-- fd is behind the others.
@@ -75,15 +103,26 @@ return function(c, memory, log)
 			local handler = watched[other]
 			if p:get_revents(i - 1) ~= 0 and handler then
 				served = true
-				in_handler = true
-				local ok, err = attempt(function()
-					handler()
-					return true
-				end)
-				in_handler = false
-				if not ok then
+				local err = serve(handler)
+				if err then
 					M.watch(other, nil)
-					log(err or "a handler failed")
+					log(err)
+				end
+			end
+		end
+		if not in_handler then
+			local due, now = {}, now_ms()
+			--: is(due, List(Handler))
+			for handler, time in pairs(wakes) do
+				if time <= now then due[#due + 1] = handler end
+			end
+			for _, handler in ipairs(due) do
+				-- One before it may have stopped it.
+				if wakes[handler] then
+					wakes[handler] = nil
+					served = true
+					local err = serve(handler)
+					if err then log(err) end
 				end
 			end
 		end
@@ -126,6 +165,21 @@ return function(c, memory, log)
 		return true
 	end
 
+	-- Sends as much of data as there's room for, without waiting. Returns how
+	-- many bytes, or nil and why.
+	function Socket:offer(data)
+		--: is(data, memories.View)
+		local fd = self.fd
+		if not fd then return nil, "send: the socket is closed" end
+		local iov, msg = c.new.iovec(1), c.new.msghdr(1)
+		iov:set_iov_base(0, data)
+		msg:set_msg_iov(0, iov)
+		local n, reason = c.sendmsg(fd, msg, c.MSG_NOSIGNAL + c.MSG_DONTWAIT)
+		if n then return n end
+		if reason == c.EAGAIN or reason == c.EINTR then return 0 end
+		return nil, message("send", reason)
+	end
+
 	-- What is available, at most max bytes, waiting at most timeout_ms (-1:
 	-- until something comes). data is "" when nothing came for this socket.
 	-- The descriptors received are close-on-exec and the caller's to close.
@@ -164,15 +218,17 @@ return function(c, memory, log)
 	end
 
 	-- A socket connected to path, a socket file, or with abstract a name in the
-	-- abstract namespace. nil and why when that fails.
-	function M.connect(path, abstract)
+	-- abstract namespace. nil and why when that fails. With at_once, it also
+	-- fails instead of waiting for a server that takes no more connections.
+	function M.connect(path, abstract, at_once)
 		--: is(path, String)
 		--: is(abstract, Optional(Boolean))
+		--: is(at_once, Optional(Boolean))
 		-- A struct sockaddr_un: the family in two bytes, which are in this order
 		-- on x86_64 and aarch64, then the path, which has room for 108 bytes.
 		local name = abstract and "\0" .. path or path .. "\0"
 		if #name > 108 then return nil, "socket path too long: " .. path end
-		local fd, reason = c.socket(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
+		local fd, reason = c.socket(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC + (at_once and c.SOCK_NONBLOCK or 0), 0)
 		if not fd then return nil, message("socket", reason) end
 		local ok, why = c.connect(fd, memory.view(string.char(c.AF_UNIX, 0) .. name))
 		if not ok then

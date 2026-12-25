@@ -7,7 +7,7 @@
 --     memory: bind.memory
 --     getenv(name) -> an environment variable, or nil
 --     root: the directory that holds native/ and data/
---     app_id: the program's id, for the compositor and input methods
+--     app_id: the program's id, for the compositor, input methods and the sound server
 --     shm_name: names the windows' shared memory in /proc/<pid>/fd
 --     font_cache: a file to keep what is known of the system's fonts in, or
 --       nil for none: each start then reads them all when it first needs them
@@ -22,6 +22,8 @@
 --       width, height, min_width, min_height } (logical pixels), and touch, as
 --       window.window takes it. What
 --       arrives for one window ends the wait of another's poll
+--     sound: sound.output on the user's sound server, which is only looked for when something
+--       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
 local c_harfbuzz = require("c.harfbuzz")
@@ -48,6 +50,7 @@ local path = require("path")
 local png = require("draw.png")
 local processes = require("linux.processes")
 local sockets = require("linux.sockets")
+local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
 local window = require("window.window")
 
@@ -119,7 +122,7 @@ return function(opts)
 
 	local function read_file(p) return (file.read_file(p)) end
 
-	local bus = dbus({ connect = socket.connect, watch = function(fd, handler) socket.watch(fd, handler) end,
+	local bus = dbus({ connect = function(place, abstract) return socket.connect(place, abstract) end, watch = function(fd, handler) socket.watch(fd, handler) end,
 		uid = process.uid(), now_ms = process.now_ms, memory = memory })
 	local function connect_bus(address)
 		--: is(address, Optional(String))
@@ -143,6 +146,45 @@ return function(opts)
 		end
 		return connect_bus(address)
 	end
+
+	local function connect_sound()
+		-- PulseAudio 17, src/pulse/context.c, try_next_connection, and src/pulsecore/parseaddr.c: servers separated by
+		-- spaces, of which the first that can be reached is taken, each maybe after the "{id}" of the machine it's for.
+		local servers = env("PULSE_SERVER")
+		if servers then
+			local reasons = {}
+			for server in servers:gmatch("%S+") do
+				local place = server:gsub("^{.-}", ""):gsub("^unix:", "")
+				local connection, why = nil, "only socket files are supported, not " .. place
+				if path.is_abs(place) then connection, why = socket.connect(place, false, true) end
+				if connection then return connection end
+				reasons[#reasons + 1] = why
+			end
+			return nil, "PULSE_SERVER: " .. table.concat(reasons, "; ")
+		end
+		local dir = env("PULSE_RUNTIME_PATH")
+		local runtime = env("XDG_RUNTIME_DIR")
+		if not dir and runtime then dir = path.join(runtime, "pulse") end
+		if not dir then return nil, "no sound server: XDG_RUNTIME_DIR isn't set" end
+		return socket.connect(path.join(dir, "native"), false, true)
+	end
+	--: is_function(connect_sound, {}, { Optional(sockets.Socket), Optional(String) })
+
+	-- A PulseAudio that has just accepted a connection doesn't yet see whose it is, and only a key lets it in for sure.
+	-- PulseAudio 17, src/pulse/client-conf.c, pa_client_conf_load_cookie, says where it is.
+	local function sound_key()
+		local places, config, home = {}, env("XDG_CONFIG_HOME"), env("HOME")
+		places[#places + 1] = env("PULSE_COOKIE")
+		if not config and home then config = path.join(home, ".config") end
+		if config then places[#places + 1] = path.join(config, "pulse/cookie") end
+		if home then places[#places + 1] = path.join(home, ".pulse-cookie") end
+		for _, place in ipairs(places) do
+			local key = file.read_file(place)
+			if key then return key end
+		end
+		return nil
+	end
+	--: is_function(sound_key, {}, { Optional(String) })
 
 	local function open_window(o)
 		--: is(o, WindowOptions)
@@ -192,6 +234,8 @@ return function(opts)
 		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
 		decode_png = images.decode,
 		open_window = open_window,
+		sound = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
+			log = log, name = opts.app_id, id = opts.app_id }),
 		accessibility_bus = accessibility_bus,
 	}
 end
