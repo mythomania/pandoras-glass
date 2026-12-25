@@ -119,7 +119,7 @@ chmod +x "$work/one"
 		echo "any $library 1 4"
 		echo "any $library 5 8"
 	done
-	for library in libc harfbuzz box2d box3d; do
+	for library in libc harfbuzz box2d box3d ffmpeg; do
 		echo "layouts $library x86_64"
 		echo "layouts $library aarch64"
 		echo "types $library"

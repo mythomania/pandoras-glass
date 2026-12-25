@@ -3,10 +3,11 @@
 --
 --   processes(opts) -> start; opts: { c, memory, architecture, root, socket,
 --     now_ms, log }: as linux.system has them; socket: linux.sockets
---   start({ directory, module, libraries, given, limits, start_ms }) -> a
+--   start({ directory, module, libraries, film, limits, start_ms }) -> a
 --     Process, or nil and why. directory, module, libraries: as in start.lua;
---     given: descriptors for it, which stay the caller's; limits: of locked.lock;
---     start_ms: how long it may take until it's locked
+--     film: a file for it to read, or nil. The descriptor stays the caller's, and
+--     where it is in the file has nothing to do with where the process is;
+--     limits: of locked.lock; start_ms: how long it may take until it's locked
 --   Process:
 --     ask(numbers, text, most_ms, done): done(answer, why) runs while a recv
 --       waits: with { numbers, text }, or with nil and why it has none. It has
@@ -31,7 +32,7 @@ local REAP_MS = 10
 local LEAVE_MS = 200
 
 --: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
---: Work = { directory = String, module = String, libraries = List(String), given = List(libc.Descriptor), limits = lock.Limits, start_ms = Number }
+--: Work = { directory = String, module = String, libraries = List(String), film = Optional(libc.Descriptor), limits = lock.Limits, start_ms = Number }
 --: Done = Function({ Optional(message.Message), Optional(String) }, {})
 --: Question = { bytes = String, most_ms = Number, done = Done }
 
@@ -199,8 +200,8 @@ return function(opts)
 	local loader = bin .. "ld-musl-" .. opts.architecture .. ".so.1"
 	local luajit = bin .. (opts.architecture == "aarch64" and "luajit-aarch64-bin" or "luajit-bin")
 
-	-- The process, with `theirs` as its descriptor 0 and nothing else that is
-	-- open here. Returns its id, or nil and why.
+	-- The process, with the film as its descriptor 0, where FFmpeg looks for it (fd_open in libavformat/file.c), `theirs`
+	-- as 3, and nothing else that is open here. Returns its id, or nil and why.
 	local function spawn(work, theirs)
 		--: is(work, Work)
 		--: is(theirs, libc.Descriptor)
@@ -210,15 +211,23 @@ return function(opts)
 		local open, trouble = files.list("/proc/self/fd")
 		if not open then return nil, trouble end
 		local _, actions = c.posix_spawn_file_actions_init()
-		local ok, reason = c.posix_spawn_file_actions_adddup2(actions, theirs, 0)
-		-- What is written there goes nowhere, as it's opened for reading only.
-		for fd = 1, 2 do
-			if ok then ok, reason = c.posix_spawn_file_actions_addopen(actions, fd, "/dev/null", c.O_RDONLY, 0) end
+		-- What is written to 1 and 2 goes nowhere, as they are opened for reading only.
+		local paths, film = { [0] = "/dev/null", "/dev/null", "/dev/null" }, work.film
+		local ok, reason = true, nil
+		--: is(ok, Boolean); is(reason, Optional(Number))
+		if film then
+			-- First, as 3 can be the film. Opened anew, it has a position of its own, which FFmpeg moves.
+			ok, reason = c.posix_spawn_file_actions_adddup2(actions, film, 0)
+			paths[0] = "/proc/self/fd/0"
 		end
+		for fd = 0, 2 do
+			if ok then ok, reason = c.posix_spawn_file_actions_addopen(actions, fd, paths[fd] or "", c.O_RDONLY, 0) end
+		end
+		if ok then ok, reason = c.posix_spawn_file_actions_adddup2(actions, theirs, 3) end
 		-- Those without O_CLOEXEC too, such as what this program was started with.
 		for _, entry in ipairs(open) do
 			local fd = tonumber(entry.name) or 0
-			if ok and fd > 2 then ok, reason = c.posix_spawn_file_actions_addclose(actions, fd) end
+			if ok and fd > 3 then ok, reason = c.posix_spawn_file_actions_addclose(actions, fd) end
 		end
 		local pid
 		if ok then pid, reason = c.posix_spawn(loader, actions, nil, arguments, {}) end
@@ -248,7 +257,7 @@ return function(opts)
 		function self.on_time() stop(self, "it took too long") end
 		opts.socket.watch(ours, function() receive(self) end)
 		opts.socket.wake(self.on_time, opts.now_ms() + work.start_ms)
-		self.conn:send(message.write("s", {}, ""), work.given)
+
 		return self
 	end
 	--: is_function(start, { Work }, { Optional(Process), Optional(String) })

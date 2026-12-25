@@ -133,6 +133,14 @@ local OTHERS = {
 	{ "nobody asks which numbers are safe", "derive", "self:lack(\"nothing says which numbers are safe for `\"", "local _ = tostring(\"nothing says which numbers are safe for `\"" },
 	{ "nobody asks whether any content is safe", "derive", "self:lack(\"nothing says whether any content of `\"", "local _ = tostring(\"nothing says whether any content of `\"" },
 	{ "nobody asks for new objects", "derive", "self:lack(\"nothing says that nobody else has the result, which keeps `\"", "local _ = tostring(\"nothing says that nobody else has the result, which keeps `\"" },
+	{ "an index in a list of an object isn't compared with its length", "derive", "\t\tif one.length ~= \"\" then\n\t\t\tlocal ask", "\t\tif false then\n\t\t\tlocal ask" },
+	{ "what a field may not be is let through", "wrappers", "(ask.is_not and \"not (\" .. test_ .. \")\" or test_)", "(ask.is_not and \"true\" or test_)" },
+	{ "a NULL on the way to a field is followed", "raw", "\t\t\t\t\tif at == nil then\n\t\t\t\t\t\treturn nil", "\t\t\t\t\tif false then\n\t\t\t\t\t\treturn nil" },
+	{ "texts that C made for us stay", "wrappers", "if result.freed ~= \"\" then", "if false then" },
+	{ "a number below 0 is no failure", "wrappers", "return \"result < \" .. number(failure.value)", "return \"false\"" },
+	{ "a neighbor of the smallest number is taken for it", "raw", " and value == SMALLEST)", ")" },
+	{ "descriptors that can be written to count as only for reading", "raw", "constants.S_IWUSR) == 0 then", "constants.S_IWUSR) ~= 0 then" },
+	{ "a parameter is another field of the object", "wrappers", "values[index] = add_asked(head, asked, param.part) .. \"(\" .. own .. \".cell.pointer)\"", "values[index] = add_asked(head, asked, param.part) .. \"(\" .. own .. \".cell.pointer + 8)\"" },
 }
 
 local first = outside.arguments[1]

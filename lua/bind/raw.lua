@@ -234,6 +234,69 @@ return function(outside)
 	end
 
 	raw.string_at = tools.string_at
+
+	-- Where a field of an object is: an access of fields.lua, without its type. Gives nil if an address on the way is NULL.
+	local function place_at(path)
+		local steps = {}
+		for kind, count in path:gmatch("([+#>])(%d*)") do
+			steps[#steps + 1] = { kind = kind, count = tonumber(count) }
+		end
+		return function(object, ...)
+			local at, index = cast("uint8_t *", object), 0
+			for _, step in ipairs(steps) do
+				if step.kind == "+" then
+					at = at + step.count
+				elseif step.kind == "#" then
+					index = index + 1
+					at = at + (select(index, ...)) * step.count
+				else
+					at = cast("uint8_t **", at)[0]
+					if at == nil then
+						return nil
+					end
+				end
+			end
+			return at
+		end
+	end
+	-- access -> read(address of the object, indexes...) -> what the field holds, or where it is if the access has no type
+	function tools.reader(access)
+		local type, path = access:match("^(.*) (.*)$")
+		local find = place_at(path)
+		if type == "" then
+			return find
+		end
+		local pointer = ffi.typeof(type .. " *")
+		local read = type == "float" and tools.read_float32 or type == "double" and tools.read_float64
+		return function(...)
+			local at = find(...)
+			if at == nil then
+				return nil
+			end
+			return read and read(at, 0) or cast(pointer, at)[0]
+		end
+	end
+	function tools.writer(access)
+		local type, path = access:match("^(.*) (.*)$")
+		local find, pointer = place_at(path), ffi.typeof(type .. " *")
+		return function(object, value)
+			cast(pointer, find(object))[0] = value
+		end
+	end
+	-- For a function that takes the address of an address: the place, and the function that ends an object with it.
+	local one_address = ffi.typeof("void *[1]")
+	function tools.placed(address)
+		return one_address(cast("void *", address))
+	end
+	-- A text that C made for us, for the function that ends it, which takes it without the `const` that it has for us.
+	function tools.unconst(address)
+		return cast("void *", address)
+	end
+	function raw.ending_at(call)
+		return function(address)
+			call(tools.placed(address))
+		end
+	end
 	-- Runs f, and after(), too, if that raises an error.
 	function raw.attempt(f, after)
 		local ok, why = pcall(f)
@@ -406,11 +469,12 @@ return function(outside)
 		end
 	end
 
-	-- A number of 64 bits, which C may give and a Number can't tell from its neighbors.
-	local EXACT = 2 ^ 53 - 1
+	-- A number of 64 bits, which C may give and a Number can't tell from its neighbors. The smallest often stands for none, as
+	-- FFmpeg's AV_NOPTS_VALUE does, and those next to it are refused.
+	local EXACT, SMALLEST = 2 ^ 53 - 1, cast("int64_t", -2 ^ 63)
 	function tools.exact(value)
 		local result = tonumber(value)
-		if not (result <= EXACT and result >= -EXACT) then
+		if not (result <= EXACT and result >= -EXACT) and not (result == -2 ^ 63 and value == SMALLEST) then
 			error("C gave " .. tostring(value) .. ", which is too large for a Number", 3)
 		end
 		return result
@@ -716,11 +780,18 @@ return function(outside)
 	function raw.result_of(call)
 		return call()
 	end
-	-- is_channel(descriptor) -> whether it's of a pipe or a socket. loaded: the C library, as core.load gives it
+	-- is_channel(descriptor) -> whether it's of a pipe or a socket, or was opened without the right to write, so that the
+	-- kernel refuses that to everybody who gets it. loaded: the C library, as core.load gives it
 	function raw.channel_test(loaded, constants)
-		local stat, buffer = loaded.calls.stat, loaded.new.stat(1)
+		local stat, lstat, buffer = loaded.calls.stat, loaded.calls.lstat, loaded.new.stat(1)
 		return function(number)
-			if not stat("/proc/self/fd/" .. ("%d"):format(number), buffer) then
+			local path = "/proc/self/fd/" .. ("%d"):format(number)
+			-- The link itself says what the descriptor may do (tid_fd_update_inode in fs/proc/fd.c of Linux 7.3.5).
+			if not lstat(path, buffer) or bit.band(buffer:get_st_mode(0), constants.S_IFMT) ~= constants.S_IFLNK then
+				return false
+			elseif bit.band(buffer:get_st_mode(0), constants.S_IWUSR) == 0 then
+				return true
+			elseif not stat(path, buffer) then
 				return false
 			end
 			local kind = bit.band(buffer:get_st_mode(0), constants.S_IFMT)

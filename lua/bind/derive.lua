@@ -18,6 +18,7 @@ local bit = require("bit")
 local claims = require("bind.claims")
 local declarations = require("bind.declarations")
 local expressions = require("bind.expressions")
+local fields = require("bind.fields")
 local passing = require("bind.passing")
 local make = require("bind.plan")
 
@@ -41,6 +42,7 @@ local make = require("bind.plan")
 --: local Order = make.Order
 --: local Check = make.Check
 --: local Library = make.Library
+--: local Field_ = fields.Field
 --: Fact = { word = String, question = String, subject = String, rest = List(Argument), claim = Claim, tier = Number }
 --   subject: "p1" for the first parameter in C, "p1.x" for the parameter x of a callback or the field x of a struct,
 --     "result", or "". In rest, the names are likewise. tier: 1 for a claim about this function, 2 for one about the
@@ -50,8 +52,8 @@ local make = require("bind.plan")
 --   question: what nothing says. answers: claims that would. from, to: tokens of the header, or 0
 --   claims: those that contradict each other, or that no rule understands. is_old: they are for another version
 --: Derived = { library = Library, missing = List(Missing), constants = Map(String, Number), strings = Map(String, String),
---:     texts = Map(String, String), signatures = Map(String, String), strange = List(Claim) }
---   texts: the declaration of each type that is mentioned. signatures: the type of each function
+--:     texts = Map(String, String), signatures = Map(String, String), strange = List(Claim), fields = Function({}, { List(String) }) }
+--   fields: gives the names of all fields of objects that can be read. texts: the declaration of each type that is mentioned. signatures: the type of each function
 --: Word = { question = String, shape = String }
 --: Shape = { layout = Layout, trouble = String, inside = List(Inside), record = Record, is_open = Boolean }
 --   What is known of a struct. trouble: why it can't be used at all, or "". is_open: it ends in an array without a length
@@ -73,12 +75,13 @@ local NO_ARGUMENT = { kind = "", text = "", number = 0 }
 
 -- Each word: the question that it answers, and what its arguments are. Two different answers to one question can't both
 -- be true. s: the parameter, result, field or type that it's about. p: another parameter. v: a constant. f: a function of
--- the header. k: a name for something that C has no type for. t: a type. c: a constant or a call. a: anything. A "*"
+-- the header, or a field of an object, which is also a function. e: a field of an object. k: a name for something that C has no type for. t: a type. c: a constant or a call. a: anything. A "*"
 -- after it: any number of them
 local WORDS = {}
 --: is(WORDS, Map(String, Word))
 for word, question, shape in ([[
 	is_string:what:s is_length_of:what:ps is_size_of:what:ps is_count_of:what:psv are_below:each:sp are_together_between:sum:svvp* has_length_times:what:sppv has_length:what:sv is_one:what:s is_length_at:what:ps is_size_at:what:ps
+	is_string_at:what:s is_field_of:part:se is_null_before:before:s releases_at:keeps:s is_never_for:only:sfv*
 	is_data_for:what:sp has_size_at:what:sa is_list_of_strings:what:s has_length_from:what:sfpv*
 	is_handle:handle:sk points_to:target:st is_plain:target:s is_same:same:sp
 	keeps_nothing:keeps:s is_kept_by:keeps:sp releases:keeps:s is_kept_forever:keeps:s releases_on_success:keeps:s
@@ -105,14 +108,14 @@ end
 -- Facts that can be said, and that nothing is built for yet. A function with one of them can't be called.
 local UNBUILT = {
 	is_kept_forever = "keeping something forever", releases_on_success = "ending something only in some cases",
-	is_failure_below = "a failure that is also its reason", is_failure_if = "asking a function whether something failed",
+	is_failure_if = "asking a function whether something failed",
 	has_reason = "asking a function for the reason of a failure", is_written_on_failure = "results of a call that failed",
 	may_change = "changing what C keeps", may_be_used_during = "using something that a running call uses",
 	is_ready_after = "an object that another function has to prepare", changes_limits = "changing what is safe for other functions" }
 
 -- What a claim about a parameter or result can be about, and then what its second argument can be, by letters:
 --   N a number that goes in, or comes back   O an object   M memory   T a text   P a place for numbers
---   H a place for objects
+--   H a place for objects, or for a text   F a field of an object that is given
 --   C a callback   D what callbacks is handed back   A an address inside of a struct, or that a callback gets
 -- `other` is for is_length_of and the like the length, although that comes first. is_one is true of any object.
 -- A claim that isn't about any of these isn't heard by any rule, and still looks as if it said something.
@@ -120,11 +123,12 @@ local UNBUILT = {
 local FITS = {}
 --: is(FITS, Map(String, Fit))
 for word, about, other in ([[
+	is_string_at:H: is_field_of:OF: is_null_before:H: releases_at:O: is_never_for:IONA:
 	is_string:TA: is_length_of:MTA:N is_size_of:MTA:N is_count_of:A:N has_length_times:A:N are_below:MA:NA are_together_between:M:MA is_length_at:MT:P is_size_at:MT:P has_length:MPHA: has_length_from:MA: is_one:MPHOA:
 	is_sealed:M: is_from:M: is_list_of_strings:M: is_never:NMPA:
 	is_data_for:DA:COD has_size_at:MA: is_handle:OHA: points_to:MA: is_plain:MA: is_same:OMT:OMT
-	keeps_nothing:OMTPHAN: is_not_captured:OMTPHA: is_kept_by:OMTA:OI releases:O: takes_reference:O:
-	only_reads:OMTPHA: only_writes:OMPHA: reads_and_writes:OMPHA: may_be_null:OMTPHCDAI: never_null:OMTPHCDAI:
+	keeps_nothing:OMTPHANF: is_not_captured:OMTPHAF: is_kept_by:OMTA:OI releases:O: takes_reference:O:
+	only_reads:OMTPHAF: only_writes:OMPHAF: reads_and_writes:OMPHAF: may_be_null:OMTPHCDAIF: never_null:OMTPHCDAI:
 	is_between:NMPA: takes_any:NMTPA: is_one_of:NMPA: is_flags:NMPA: is_boolean:NMPA:
 	is_released_by:OH: points_into:OMTH:OMT is_valid_until:OMTH: is_static:OMTHA: is_valid_during:OA:C is_called_during:C: is_called_on_other_threads:C: is_called_on_same_thread:C:
 	is_checked_by:IVMNA: is_only_for:IONA: is_below:N:IOA belongs_to:IA:I is_another:IA:IA is_only_through:I: is_never_after:I: is_unfinished_until:O:I is_finished:O: is_true:N: is_false:N: is_unit:V: are_apart:VA:VA are_apart_in_turn:MA: is_at_most:NA:NA is_finite:NMPA:
@@ -315,7 +319,9 @@ function Deriver:wrong_with(claim, place)
 			if why then
 				return why
 			end
-		elseif want == "f" and not self.header.functions[text]
+		elseif want == "e" and not self:field(text, true) then
+			return "there's no field " .. text .. " in an object"
+		elseif want == "f" and not self.header.functions[text] and not self:field(text, false)
 			or want == "c" and argument.kind == "call" and not self.header.functions[text] then
 			return "the header has no function " .. text
 		elseif (want == "v" or want == "c") and argument.kind == "name" and text ~= "NULL"
@@ -739,11 +745,18 @@ function Deriver:passed_type(type)
 	return id and id.type or shape and shape.layout.c_name or ""
 end
 
--- A function that is asked about something before a call. record: what that is, if it's a struct. Returns its name for
--- `library.find`, or "", and the type that it takes, or "" if it takes an address.
+-- A function, or a field, that is asked about something before a call. record: what that is, if it's a struct. Returns its name for
+-- `library.find`, or its access, or "", and the type that it takes, or "" if it takes an address.
 function Deriver:asked(name, record, subject)
 	--: is(name, String); is(record, Optional(Record)); is(subject, String)
 	local fn = self.header.functions[name]
+	local field = not fn and self:field(name, false) or nil
+	if field then
+		if field.record ~= record or field.is_set or #field.indexes > 0 then
+			self:unsupported("`" .. name .. "` isn't one field of `" .. self:show(subject) .. "`", subject)
+		end
+		return field.access, ""
+	end
 	local params = fn and fn.type.params or {}
 	local first, result = params[1], fn and fn.type.to
 	if not fn or not first or not result or #params ~= 1 or fn.type.variadic or fn.is_inline or UNUSUAL[name] then
@@ -761,6 +774,151 @@ function Deriver:asked(name, record, subject)
 	end
 	self:declare("@ask_" .. name, fn.symbol, gives, { type })
 	return "ask_" .. name, to and "" or type
+end
+
+-- Fields of objects ---------------------------------------------------------------------------------------------------
+
+-- What claims say that an address in a field leads to, for lua/bind/fields.lua.
+function Deriver:about_fields()
+	local function about(record, field)
+		--: is(record, Record); is(field, String)
+		for _, claim in ipairs(self.by_type[record.tag .. "/" .. field] or {}) do
+			if claim.name == "is_one" then
+				return "one"
+			elseif claim.name == "is_string" then
+				return "string"
+			elseif claim.name == "is_length_of" then
+				return ((claim.arguments[1] or NO_ARGUMENT).text:match("^[^.]+%.(.+)$"))
+			end
+		end
+		return nil
+	end
+	return about
+end
+
+-- A field of an object, by a name such as "AVFrame.width", or nil and why. is_address: as in fields.find
+function Deriver:field(name, is_address)
+	--: is(name, String); is(is_address, Boolean)
+	local struct, path = name:match("^([^.]+)%.(.+)$")
+	local type = self.header:type(struct or "") or self.header:type("struct " .. (struct or ""))
+	local own = type and resolve(type)
+	local object = own and own.kind == "record" and own.record or nil
+	if not object or not path or not object.is_complete then
+		return nil, "the header doesn't have it"
+	end
+	local found, why = fields.find(object, path, self:about_fields(), is_address)
+	if found and not self.objects[found.record] then
+		return nil, "nothing calls what it is in an object: is_handle(..., " .. (struct or "") .. ")"
+	end
+	return found, why
+end
+
+-- The names of all fields of objects that can be read as functions.
+function Deriver:field_names()
+	local names, about = {}, self:about_fields()
+	--: is(names, List(String))
+	for record, name in pairs(self.objects) do
+		if record.is_complete then
+			for _, path in ipairs(fields.names(record, about, self.objects)) do
+				names[#names + 1] = name .. "." .. path
+			end
+		end
+	end
+	return names
+end
+
+-- A field as a function that takes the object, the indexes, and what is written.
+function Deriver:function_of(field, name)
+	--: is(field, Field_); is(name, String)
+	local function made(kind, to)
+		--: is(kind, String); is(to, Optional(Type))
+		local type = { kind = kind, size = 8, unsigned = false, variadic = false, const = false, to = to }
+		--: is(type, Type)
+		return type
+	end
+	local object = made("record", nil)
+	object.record, object.const = field.record, not field.is_set
+	local params = {}
+	--: is(params, List(Param_))
+	local function add(label, type)
+		--: is(label, String); is(type, Type)
+		params[#params + 1] = { name = label, type = type, from = field.at, to = field.at }
+	end
+	add("object", made("pointer", object))
+	for at = 1, #field.indexes do
+		add(at == 1 and "index" or "index_" .. at, made("integer", nil))
+	end
+	if field.is_set then
+		add("value", field.type)
+	end
+	local type = made("function", not field.is_set and field.type or nil)
+	type.params = params
+	return { type = type, from = field.at, to = field.at, is_inline = false, symbol = name, attributes = {} }
+end
+
+-- A parameter that is a field of an object, which Lua gives in place of the first of them.
+function Deriver:part(index, param, fact)
+	--: is(index, Number); is(param, Param_); is(fact, Fact)
+	local subject = "p" .. index
+	local plan = make.param("part", self:show(subject))
+	local field = self:field((fact.rest[1] or NO_ARGUMENT).text, true)
+	local target = resolve(param.type)
+	if not field then
+		return plan, ""
+	end
+	local own, to = resolve(field.type), target.to
+	local is_place = field.access:sub(1, 1) == " "
+	local theirs = own.kind == "pointer" and own.to or own.kind == "array" and own.to or is_place and own or nil
+	local fits = false
+	if target.kind == "pointer" and to and theirs then
+		local one, other = resolve(to), resolve(theirs)
+		fits = one.kind == other.kind and one.size == other.size and one.record == other.record
+	elseif not theirs then
+		fits = is_number(param.type) and is_number(field.type) and target.size == own.size and (target.kind == "float") == (own.kind == "float")
+	end
+	if not fits or #field.indexes > 0 or field.is_optional or field.is_set then
+		self:unsupported(claims.show(fact.claim) .. " isn't about a field with the type of the parameter, in the object itself", subject)
+	end
+	plan.part, plan.type = field.access, "void *"
+	local first = self.part_plans[1]
+	local known = self.part_record
+	if not first then
+		local name, trouble = self:name_of(field.record)
+		if trouble ~= "" then
+			self:unsupported("the object can't be given to Lua: " .. trouble, subject)
+		end
+		plan.how, plan.kind = "handle", self:kind(name, false, subject)
+		self.part_record, plan.part_of = field.record, index
+		local order = false
+		for _, claim in ipairs(self.by_type[field.record.tag] or {}) do
+			order = order or claim.name == "takes_any_order"
+		end
+		if not order then
+			self:lack("nothing says whether the object of `" .. plan.label .. "` can be used in any state",
+				"takes_any_order(" .. name .. ") for all functions", subject, nil)
+		end
+	elseif known ~= field.record then
+		self:unsupported("its parameters are fields of several objects, which isn't built", subject)
+	else
+		plan.part_of = first.part_of
+	end
+	self.part_plans[#self.part_plans + 1] = plan
+	if to then
+		local null = self:answer(subject, "null")
+		if own.kind == "pointer" and not null then
+			self:lack("nothing says whether `" .. plan.label .. "` can be NULL, as the field may be", "may_be_null(it), or never_null(it)", subject, nil)
+		end
+		local direction = self:answer(subject, "direction")
+		local is_read = to.const or resolve(to).const or direction ~= nil and direction.word == "only_reads"
+		self:keep(plan, subject, is_read, direction, false)
+		if plan.keep ~= "nothing" then
+			self:unsupported("C keeps or ends a field of an object, which isn't built", subject)
+		end
+		for _, one in ipairs(self.part_plans) do
+			one.writes = one.writes or not is_read
+		end
+	end
+	return plan, first and "" or plan.kind
 end
 
 -- Handles and memory -------------------------------------------------------------------------------------------------
@@ -875,7 +1033,13 @@ function Deriver:released_by(release, type, subject)
 		return ""
 	end
 	local own, to = resolve(first.type).to, type and resolve(type).to
-	local is_same = false
+	local is_same, is_at = false, false
+	for _, claim in ipairs(self.by_subject[release] or {}) do
+		is_at = is_at or claim.name == "releases_at"
+	end
+	if is_at then
+		own = own and resolve(own).to
+	end
 	if type then
 		is_same = own ~= nil and to ~= nil and (resolve(own).kind == "void" or resolve(own).record ~= nil
 			and resolve(own).record == resolve(to).record)
@@ -885,7 +1049,7 @@ function Deriver:released_by(release, type, subject)
 	if not is_same then
 		self:unsupported("`" .. release .. "`, which should end it, takes something else", subject)
 	end
-	self.library.releases[fn.symbol] = "release_" .. release
+	self.library.releases[fn.symbol] = (is_at and "*" or "") .. "release_" .. release
 	self:declare("@release_" .. release, fn.symbol, "void", { c_type(first.type) })
 	return fn.symbol
 end
@@ -1474,6 +1638,10 @@ end
 -- What becomes of what C is given, after the call. is_read: C only reads it. is_result: it's a place for something
 function Deriver:keep(plan, subject, is_read, direction, is_result)
 	--: is(plan, Param); is(subject, String); is(is_read, Boolean); is(direction, Optional(Fact)); is(is_result, Boolean)
+	if self.own_field then
+		-- Nothing of C's runs.
+		return
+	end
 	local fact, captured = self:answer(subject, "keeps"), self:answer(subject, "captured")
 	local lives, refers = self:answer(subject, "lives"), self:answer(subject, "refers")
 	plan.refers = refers ~= nil
@@ -1499,8 +1667,11 @@ function Deriver:keep(plan, subject, is_read, direction, is_result)
 			self:lack("C may still write to `" .. self:show(subject) .. "` while it keeps it, which isn't built", "only_reads(it)",
 				subject, nil)
 		end
-	elseif fact.word == "releases" then
+	elseif fact.word == "releases" or fact.word == "releases_at" then
 		plan.keep, plan.nullable = "release", false
+		if (fact.word == "releases_at") ~= plan.is_at then
+			self:unsupported(claims.show(fact.claim) .. " doesn't fit the type of `" .. self:show(subject) .. "`", subject)
+		end
 		if plan.how ~= "handle" then
 			self:unsupported("the call ends `" .. self:show(subject) .. "`, which isn't a handle", subject)
 		end
@@ -1914,6 +2085,16 @@ function Deriver:pointer(param, subject)
 	-- `const` in the header is the library's word.
 	local is_read = to.const or element.const or direction ~= nil and direction.word == "only_reads"
 	local kind = self:kind_at(param.type, subject)
+	if element.kind == "pointer" then
+		for _, fact in ipairs(self.facts) do
+			plan.is_at = plan.is_at or fact.subject == subject and fact.word == "releases_at"
+		end
+		kind = plan.is_at and self:kind_at(to, subject) or nil
+		if plan.is_at then
+			self:adopt(to, subject)
+		end
+		is_read = is_read and not plan.is_at
+	end
 	local lengths = self:lengths_for(subject)
 	plan.writes = not is_read
 	local lives, record = self:answer(subject, "lives"), element.record
@@ -2015,6 +2196,15 @@ function Deriver:pointer(param, subject)
 	local count_argument = what.word == "has_length" ? what.rest[1] : nil
 	local count = count_argument and self:value_of(count_argument, subject) or 1
 	local number_kind = is_number(to) and self:answer(subject, "handle") or nil
+	local text_type = element.to
+	if what.word == "is_string_at" then
+		plan.how, plan.least, plan.type, plan.nullable = "place", 1, "const char *", false
+		if not text_type or resolve(text_type).size ~= 1 or not (direction and direction.word == "only_writes") then
+			self:lack("`" .. plan.label .. "` isn't a place that a text is only written to", "only_writes(it)", subject, nil)
+		end
+		self:keep(plan, subject, false, direction, true)
+		return plan, ""
+	end
 	if not is_read and (what.word == "is_one" and (is_number(to) or element.kind == "pointer") or number_kind) then
 		-- A place that C fills, for numbers or handles. What it makes is asked about in Deriver:results.
 		plan.least, plan.type = count, c_type(to)
@@ -2023,7 +2213,7 @@ function Deriver:pointer(param, subject)
 			self:unsupported("C keeps the place `" .. plan.label .. "`, which isn't built", subject)
 		end
 		plan.nullable = false
-		if direction and direction.word == "only_writes" then
+		if direction and direction.word == "only_writes" or element.kind == "pointer" and self:answer(subject, "before") then
 			plan.how = "place"
 			return plan, ""
 		end
@@ -2088,6 +2278,16 @@ function Deriver:parameter(index, param)
 	--: is(index, Number); is(param, Param_)
 	local subject = "p" .. index
 	local target = resolve(param.type)
+	local own_index = self.own_field and not (self.own_field.is_set) and self.own_field.indexes[index - 1] or nil
+	if own_index then
+		local plan = make.param("number", self:show(subject))
+		plan.hi = own_index.length ~= "" and 2 ^ 31 - 1 or own_index.count - 1
+		return plan, "Number"
+	end
+	local part = self:answer(subject, "part")
+	if part then
+		return self:part(index, param, part)
+	end
 	self:adopt(param.type, subject)
 	if target.kind == "pointer" or target.kind == "array" then
 		return self:pointer(param, subject)
@@ -2273,12 +2473,23 @@ function Deriver:returned_pointer(type, params, failure)
 	if lives and lives.word == "is_released_by" and first and not same then
 		self:unsupported("Lua would have to end memory that C gave, which isn't built", subject)
 	end
+	local own = self.own_field
+	if own and own.length ~= "" and to then
+		-- Copied before anything else can happen, so it doesn't matter how long it's there.
+		result.how, result.length, result.length_call, result.nullable = "copy", 1, own.length, true
+		result.memory = self:memory_at(to, subject)
+		local layout = self.library.layouts[result.memory]
+		if layout and layout.has_addresses then
+			self:unsupported("the result has addresses in it, which isn't built", subject)
+		end
+		return result, result.memory
+	end
 	if not to then
 		self:unsupported("the result has a type that Lua can't be given", subject)
 	elseif not what then
 		self:lack("nothing says what the result points to",
 			"is_string(it), is_length_at(..., it), has_length(it, ...), or is_one(it)", subject, nil)
-	elseif not lives and not (same and what.word == "is_string") then
+	elseif not lives and not ((same or own) and what.word == "is_string") then
 		self:lack("nothing says how long the result is valid",
 			"points_into(it, ...), is_valid_until(it, ...), or is_static(it)", subject, nil)
 	elseif what.word == "is_string" then
@@ -2340,7 +2551,7 @@ function Deriver:failure(type, has_places)
 	--: is(failure, Failure)
 	local target = resolve(type)
 	local fact = self:answer("", "failure")
-	if target.kind == "void" then
+	if target.kind == "void" or self.own_field then
 		return failure
 	elseif not fact then
 		-- A Boolean, an enum's constant or an id hides nothing by itself.
@@ -2355,6 +2566,12 @@ function Deriver:failure(type, has_places)
 	if fact.word == "gives_error_number" then
 		failure.how = "error"
 		if target.kind ~= "integer" or target.size ~= 4 or self:answer("", "errno") then
+			self:unsupported("the result isn't the only number that says what went wrong", "result")
+		end
+		return failure
+	elseif fact.word == "is_failure_below" and argument then
+		failure.how, failure.value = "below", self:value_of(argument, "result")
+		if target.kind ~= "integer" or target.unsigned or self:answer("", "errno") then
 			self:unsupported("the result isn't the only number that says what went wrong", "result")
 		end
 		return failure
@@ -2492,7 +2709,9 @@ function Deriver:results(type, params, failure)
 		elseif zero and can_fail or failure.how == "error" then
 			result.how, text = "done", "Boolean"
 		end
-		results[1], texts[1] = result, can_fail and result.how ~= "done" and "Optional(" .. text .. ")" or text
+		-- An address on the way to a field can be NULL.
+		result.nullable = self.own_field ~= nil and self.own_field.is_optional
+		results[1], texts[1] = result, (can_fail and result.how ~= "done" or result.nullable) and "Optional(" .. text .. ")" or text
 	elseif target.kind ~= "void" then
 		self:unsupported("the result has a type that Lua can't be given", "result")
 	end
@@ -2515,6 +2734,15 @@ function Deriver:results(type, params, failure)
 			elseif kind then
 				result.how, result.kind, text = "handle", self:number_kind(kind.text, subject), kind.text
 				self:owned_by(result, nil, params, subject)
+			elseif param.type == "const char *" and resolve(to).kind == "pointer" then
+				local lives = self:answer(subject, "lives")
+				local release = lives and lives.word == "is_released_by" and lives.rest[1]
+				result.how, result.nullable, text = "string", true, "Optional(String)"
+				if release then
+					result.freed = self:released_by(release.text, to, subject)
+				else
+					self:lack("nothing says who ends the text in `" .. param.label .. "`", "is_released_by(it, ...)", subject, nil)
+				end
 			elseif resolve(to).kind == "pointer" then
 				-- An object in a place.
 				local own_kind = self:kind_at(to, subject)
@@ -2550,13 +2778,21 @@ function Deriver:call(name)
 	--: is(name, String)
 	local c_name = name:match("^[^.]+") or name
 	local fn = self.header.functions[c_name]
+	local own_field, why_none
+	self.own_field, self.part_plans, self.part_record = nil, {}, nil
+	if not fn and name ~= c_name then
+		own_field, why_none = self:field(name, false)
+		if own_field then
+			c_name, self.own_field, fn = name, own_field, self:function_of(own_field, name)
+		end
+	end
 	self.name, self.is_whole, self.params, self.labels, self.from, self.to = name, true, {}, {}, 0, 0
 	self.facts, self.old_facts, self.old, self.used = {}, {}, {}, {}
 	if not fn then
 		local unread = self.header.unread[c_name]
 		local macro = self.header.macros[c_name]
 		self:miss(name, unread and "its declaration can't be read: " .. unread.message
-			or macro and "it's a macro, and not in the library" or "the header doesn't have it", "", "", unread and unread.at or 0,
+			or macro and "it's a macro, and not in the library" or why_none or "the header doesn't have it", "", "", unread and unread.at or 0,
 			unread and unread.at or 0, {})
 		return
 	end
@@ -2632,6 +2868,17 @@ function Deriver:call(name)
 			self.old_facts[#self.old_facts + 1] = fact
 		end
 	end
+	for _, key in ipairs(own_field and not own_field.is_set and own_field.keys or {}) do
+		-- What is claimed about the field itself is about what it gives.
+		for _, claim in ipairs(self.by_type[key] or {}) do
+			local word = WORDS[claim.name]
+			if word and (claim.name == "is_string" or word.question == "null") then
+				local fact = { word = claim.name, question = word.question, subject = "result", rest = {}, claim = claim, tier = 3 }
+				--: is(fact, Fact)
+				self.facts[#self.facts + 1] = fact
+			end
+		end
+	end
 	if fn.type.variadic and name == c_name and not self:answer("", "more") then
 		self:lack("it takes more parameters than the header names, and nothing says when it takes which",
 			"needs_no_more(), or cases such as c." .. name .. ".SOMETHING", "", nil)
@@ -2641,7 +2888,7 @@ function Deriver:call(name)
 	local is_case = name == c_name
 	for index = 1, #params do
 		self:answer("p" .. index, "type")
-		is_case = is_case or self:answer("p" .. index, "case") ~= nil
+		is_case = is_case or self:answer("p" .. index, "case") ~= nil or self:answer("p" .. index, "part") ~= nil
 	end
 	if not is_case then
 		self:lack("nothing says what makes this case", "is_case(..., " .. (name:match("%.(.*)$") or "") .. ")", "", nil)
@@ -2662,7 +2909,8 @@ function Deriver:call(name)
 	--: is(plans, List(Param)); is(arguments, List(String)); is(types, List(String))
 	local call = { name = name, symbol = fn.symbol, c_name = "@" .. name:gsub("%.", "_"), params = plans, results = {},
 		failure = { how = "never", value = 0, name = "" }, sets_errno = self:answer("", "errno") ~= nil,
-		arguments = 0, asks = {}, remembers = 0, unfinished = 0, until_ = "", finisher = 0 }
+		arguments = 0, asks = {}, remembers = 0, unfinished = 0, until_ = "", finisher = 0, access = own_field and own_field.access or "",
+		is_set = own_field ~= nil and own_field.is_set }
 	--: is(call, Call)
 	local has_places, releases = false, 0
 	for index, param in ipairs(params) do
@@ -2695,7 +2943,7 @@ function Deriver:call(name)
 		self:check_plan(plans, call)
 		self:check_fit(call)
 	end
-	if call.sets_errno or call.failure.how == "error" then
+	if call.sets_errno or call.failure.how == "error" or call.failure.how == "below" then
 		texts[#texts + 1] = "Optional(Number)"
 	end
 	self:check_used()
@@ -2704,6 +2952,10 @@ function Deriver:call(name)
 		return
 	end
 	self.library.calls[name] = call
+	if own_field then
+		self.signatures[name] = "Function({ " .. table.concat(arguments, ", ") .. " }, { " .. table.concat(texts, ", ") .. " })"
+		return
+	end
 	local first = call.results[1]
 	local is_text = first and first.from == 0 and first.how == "string"
 	local own_type = first and first.from == 0 and result and resolve(result).kind == "record" and first.type or ""
@@ -2723,6 +2975,11 @@ function Deriver:asks(plans, call)
 		local at, path = subject:match("^p(%d+)%.?(.*)$")
 		local index = at and tonumber(at) or 0
 		local plan, param = plans[index], self.params[index]
+		if plan and plan.how == "handle" and plan.part ~= "" and path == "" then
+			local object = { of = index, path = "", kind = "" }
+			--: is(object, Place)
+			return object, self.part_record
+		end
 		local type = param and follow(param.type, path or "")
 		local target = type and resolve(type)
 		local to = target and target.kind == "pointer" and target.to or nil
@@ -2736,6 +2993,14 @@ function Deriver:asks(plans, call)
 		local place = { of = index, path = path or "", kind = id and id.name or "" }
 		--: is(place, Place)
 		return place, record
+	end
+	for index, one in ipairs(self.own_field and self.own_field.indexes or {}) do
+		if one.length ~= "" then
+			local ask = { how = "below", call = one.length, through = "", place = { of = index + 1, path = "", kind = "" }, other = { of = 1, path = "",
+				kind = "" }, value = 0, high = 0, type = "", fields = {}, values = {}, message = "there aren't so many" }
+			--: is(ask, Ask)
+			call.asks[#call.asks + 1] = ask
+		end
 	end
 	for _, fact in ipairs(self.facts) do
 		-- A number in a struct that this function takes less of than others.
@@ -2864,10 +3129,18 @@ function Deriver:asks(plans, call)
 					ask.call = self:asked(first.text, record, fact.subject)
 					for at = 2, #fact.rest do
 						local value = fact.rest[at] or NO_ARGUMENT
-						ask.values[at - 1], names[at - 1] = self:value_of(value, fact.subject), value.text
+						names[at - 1] = value.text
+						if value.text ~= "NULL" then
+							ask.values[#ask.values + 1] = self:value_of(value, fact.subject)
+						end
+					end
+					ask.is_not = fact.word == "is_never_for" or nil
+					local is_address = ask.call:find("^void") ~= nil
+					if #names == 0 or #ask.values ~= (is_address and 0 or #names) then
+						self:unsupported(claims.show(fact.claim) .. " compares things of different types", fact.subject)
 					end
 				end
-				ask.message = (ask.through ~= "" and second or first).text .. " has to give " .. table.concat(names, " or ") .. " for "
+				ask.message = (ask.through ~= "" and second or first).text .. (ask.is_not and " mustn't give " or " has to give ") .. table.concat(names, " or ") .. " for "
 					.. (ask.through ~= "" and "what " .. first.text .. " gives" or "it")
 			elseif fact.question == "below" or fact.question == "belongs" then
 				local other, theirs = place_of(second.text)
@@ -2954,7 +3227,7 @@ function Deriver:asks(plans, call)
 	end
 end
 
-local ROLES = { id = "I", value = "V", handed = "D", handle = "O", memory = "M", window = "M", copy = "M", string = "T", strings = "M", place = "P", count = "P", exchange = "P",
+local ROLES = { part = "F", id = "I", value = "V", handed = "D", handle = "O", memory = "M", window = "M", copy = "M", string = "T", strings = "M", place = "P", count = "P", exchange = "P",
 	callback = "C", null = "D" }
 --: is(ROLES, Map(String, String))
 
@@ -2966,7 +3239,7 @@ function Deriver:role(subject, call)
 	local param = self.params[at and tonumber(at) or 0]
 	if plan and param and path == "" then
 		for _, result in ipairs(call.results) do
-			if at and result.from == tonumber(at) and result.how ~= "number" and result.how ~= "boolean" then
+			if at and result.from == tonumber(at) and result.from > 0 and result.how ~= "number" and result.how ~= "boolean" then
 				return "H"
 			end
 		end
@@ -3206,7 +3479,7 @@ function Deriver:find_objects(list)
 			local to = target and target.kind == "pointer" and target.to or nil
 			local record = to and resolve(to).record or target and target.record
 			if record then
-				self.objects[record] = true
+				self.objects[record] = self.objects[record] ?? name.text
 			end
 		end
 	end
@@ -3221,7 +3494,7 @@ return function(input)
 		constants = {}, strings = {}, texts = {}, signatures = {}, declared = {}, shapes = {}, objects = {}, lengths = {},
 		by_subject = {}, by_type = {}, old_by_subject = {}, old_by_type = {}, wrong_by_type = {},
 		name = "", is_whole = true, from = 0, to = 0, params = {}, labels = {}, facts = {}, old_facts = {}, old = {},
-		used = {} }, Deriver)
+		used = {}, own_field = nil, part_plans = {}, part_record = nil }, Deriver)
 	self:find_objects(input.claims)
 	self:sort_claims(input.claims)
 	for _, name in ipairs(input.names) do
@@ -3235,7 +3508,9 @@ return function(input)
 		end
 	end
 	local derived = { library = library, missing = self.missing, constants = self.constants, strings = self.strings,
-		texts = self.texts, signatures = self.signatures, strange = self.strange }
+		texts = self.texts, signatures = self.signatures, strange = self.strange, fields = function()
+			return self:field_names()
+		end }
 	--: is(derived, Derived)
 	return derived
 end

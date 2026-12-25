@@ -8,7 +8,7 @@
 --   ffi; uncompiled(f): makes LuaJIT run f in its interpreter; compile(source, name) -> a function; require(name): for raw.lua
 -- load(library, file, name, is_channel) -> { calls = { [name] = function }, new = { [layout] = function(n) } }.
 --   library: what wrappers.lua makes of a plan; file: from `open`, or nil for what the process has already; name: for
---   messages; is_channel(number) -> whether that descriptor is a pipe or a socket
+--   messages; is_channel(number) -> whether that descriptor is a pipe or a socket, or only for reading
 -- open(path, name) -> a file of a library, copied to where nobody can change it, or nil if there is none: { digest,
 --   bytes() -> what is in it, close() }
 -- digest(path) -> 16 characters that nearly always differ if the content of a file does, or "" if there is none. It
@@ -122,7 +122,7 @@ local floor = math.floor
 --:     id_kind = Function({ Loaded, PlanId, Function({ Address }, {}) }, { IdKind }), text_address = Function({ String }, { Address }),
 --:     attempt = Function({ Function({}, {}), Function({}, {}) }, {}),
 --:     number_at = Function({ Memory, Number, Optional(String) }, { Number }),
---:     is_null = Function({ Address }, { Boolean }), string_at = Function({ Address }, { String }),
+--:     is_null = Function({ Address }, { Boolean }), string_at = Function({ Address }, { String }), ending_at = Function({ Function({ Address }, {}) }, { Function({ Address }, {}) }),
 --:     result_of = Function({ Callable }, { Optional(String) }),
 --:     channel_test = Function({ Loaded_, Map(String, Number) }, { Function({ Number }, { Boolean }) }),
 --:     all = Function({ String, Map(String, Callable), Map(String, Maker), Function({ String }, { Optional(Value) }) },
@@ -875,7 +875,7 @@ return function(outside)
 		if cell and not cell.is_writable then
 			if not is_channel or not is_channel(cell.key) then
 				error(label .. ": this " .. handle.kind.name
-					.. " can only be read: it's neither new nor a pipe or a socket", 3)
+					.. " can only be read: writing to it could change any file, as it's neither new nor a pipe or a socket", 3)
 			end
 			cell.is_writable = true
 		end
@@ -1009,7 +1009,9 @@ return function(outside)
 			end
 		end
 		for symbol, c_name in pairs(description.releases) do
-			own.endings[symbol] = own.endings[symbol] or { symbol = symbol, call = own.find(c_name) }
+			own.endings[symbol] = own.endings[symbol] or { symbol = symbol,
+				-- With a star, C takes the address of the address.
+				call = c_name:sub(1, 1) == "*" and raw.ending_at(own.find(c_name:sub(2))) or own.find(c_name) }
 		end
 		for own_name, id in pairs(description.ids) do
 			if not is_known(own.texts, "id " .. own_name, id.type .. " " .. id.check) then

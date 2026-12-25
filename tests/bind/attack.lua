@@ -16,7 +16,10 @@ do
 	local derived = library:derive(outside.victim_names())
 	assert(#derived.missing == 0)
 	local loaded = bind.load(require("bind.wrappers").describe(derived.library), assert(bind.open(path, "victim")), "victim")
-	v, new = loaded.calls, loaded.new
+	v, new = {}, loaded.new
+	for name, call in pairs(loaded.calls) do
+		v[(name:gsub("%.", "_"))] = call
+	end
 end
 
 -- Not math.random, so that a seed gives the same everywhere.
@@ -30,7 +33,7 @@ end
 local EXPECTED = { "is closed", "this is ended by", "the same length in both", "Keep a copy", "the same object twice", "one argument needs the other", "in use by a call", "can only be read", "^index ", "elements from", "nothing says",
 	"overlap", "on purpose", "smaller memory", "as many as", "can't have a size", "too many calls", "too many callbacks",
 	"at least", "is too large", "keeps it may change it", "what it needs itself", "only a callback was shown",
-	"only shown to a callback", "a String of at most", "a whole number from", "a whole number of 32", "a number from", "only the flags", "one of the values" }
+	"only shown to a callback", "a String of at most", "a whole number from", "a whole number of 32", "a number from", "only the flags", "one of the values", "there aren't so many", "has to give", "mustn't give" }
 local function is_expected(why)
 	for _, text in ipairs(EXPECTED) do
 		if tostring(why):gsub("^[^:]*:%d+: ", ""):find(text) then
@@ -54,7 +57,7 @@ local function try(f, ...)
 end
 
 local WORDS = { "a", "hello", ("x"):rep(100), ("long "):rep(400), "" }
-local pools = { bytes = {}, views = {}, boxes = {}, groups = {}, hooks = {}, items = {}, floats = {}, slices = {} }
+local pools = { bytes = {}, views = {}, boxes = {}, groups = {}, hooks = {}, items = {}, floats = {}, slices = {}, films = {}, pictures = {} }
 local LIMIT = 12
 local function put(pool, value)
 	if value ~= nil then
@@ -197,7 +200,53 @@ local actions = {
 	function() try(v.v_hooks_run, any("hooks"), any("groups"), random(5)) end,
 	function() if random(3) == 0 then try(v.v_hooks_destroy, any("hooks")) end end,
 
+	function() put("films", v.v_film_new()) end,
+	function() put("films", (select(2, try(v.v_film_open, odd() < 5 and random(9) - 4 or 1)))) end,
+	function() try(v.v_film_add, any("films"), random(20)) end,
+	function() try(v.v_film_turn, any("films"), random(6) - 1) end,
+	function() try(v.v_film_size, any("films")) end,
+	function() if random(3) == 0 then try(v.v_film_end, any("films")) end end,
+	function()
+		local done, text = try(v.v_film_tell, any("films"))
+		if done and text ~= "somebody" then
+			wrong("the text of a film")
+		end
+	end,
+	function()
+		local film, width = any("films"), odd()
+		local _, why = try(v.v_film_t_set_width, film, width)
+		if not why and v.v_film_t_width(film) ~= width then
+			wrong("a field isn't what was written")
+		end
+	end,
+	function() try(v.v_film_t_set_state, any("films"), odd()) end,
+	function() try(v.v_film_t_rate_set_num, any("films"), odd()) end,
+	function() try(v.v_film_tell_not, any("films")) end,
+	function()
+		local film = any("films")
+		local rows = try(v.v_film_t_rows, film, odd())
+		if rows and rows:text(0, rows:size()) ~= ("rows"):sub(1, rows:size()) then
+			wrong("the rows of a film")
+		end
+	end,
+	function() try(v.v_film_t_sizes, any("films"), odd()) end,
+	function() try(v.v_film_t_maker_name, any("films")) end,
+	function() put("pictures", try(v.v_film_t_pictures, any("films"), odd())) end,
+	function()
+		local title = try(v.v_picture_t_title, any("pictures"))
+		if title and title ~= "a title" and title ~= "refused" then
+			wrong("the title of a picture")
+		end
+	end,
+
 	-- Often enough to be compiled.
+	function()
+		local film, sum = any("films"), 0
+		for index = 0, random(100) do
+			sum = sum + (try(v.v_film_t_sizes, film, index % 4) or 0) + (try(v.v_film_t_width, film) or 0)
+		end
+		return sum
+	end,
 	function()
 		local box = any("boxes")
 		for _ = 1, random(100) do
@@ -214,7 +263,7 @@ local actions = {
 		end
 	end,
 
-	function() pools[({ "bytes", "views", "boxes", "groups", "hooks", "items", "slices" })[random(7) + 1]][random(LIMIT) + 1] = nil end,
+	function() pools[({ "bytes", "views", "boxes", "groups", "hooks", "items", "slices", "films", "pictures" })[random(9) + 1]][random(LIMIT) + 1] = nil end,
 	function() pools.boxes[random(LIMIT) + 1] = nil end,
 	function() pools.groups[random(LIMIT) + 1] = nil end,
 	function() collectgarbage("step", random(200)) end,
@@ -231,6 +280,12 @@ local makers = {
 	{ pool = "items", make = function() return new.v_item_t(2) end },
 	{ pool = "floats", make = function() return new.Floats(3) end },
 	{ pool = "slices", make = function() return new.v_slice_t(1) end },
+	{ pool = "films", make = v.v_film_new },
+	{ pool = "pictures", make = function()
+		local film = v.v_film_new()
+		v.v_film_add(film, 1)
+		return v.v_film_t_pictures(film, 0)
+	end },
 }
 -- So that each pool has something.
 local function refill()

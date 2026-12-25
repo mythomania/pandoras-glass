@@ -98,10 +98,14 @@ end
 outside.victim = { name = "victim", version = "victim 1", headers = { "victim.h" }, directories = { root .. "/tests/bind/" },
 	defines = {}, claims = { root .. "/tests/bind/victim.claims" }, root = root .. "/", kept = "", builds = {} }
 function outside.victim_names()
-	local names = { "v_item_t", "v_slice_t", "v_label_t", "v_thing_def_t", "v_draw_t", "v_point_t", "v_thing_t" }
+	local names = { "v_item_t", "v_slice_t", "v_label_t", "v_thing_def_t", "v_draw_t", "v_point_t", "v_thing_t",
+		"v_film_t.set_width", "v_film_t.set_state", "v_film_t.rate.set_num", "v_film_t.pictures", "v_film_t.width", "v_film_t.state",
+		"v_film_t.start", "v_film_t.speed", "v_film_t.rate.den", "v_film_t.rate.num", "v_film_t.sizes", "v_film_t.rows",
+		"v_film_t.maker.name", "v_film_t.maker.year", "v_film_t.count", "v_film_t.pictures.title", "v_picture_t.width",
+		"v_picture_t.share", "v_picture_t.title", "v_picture_t.rate.num" }
 	for name in read(root .. "/tests/bind/victim.h"):gmatch("(v_[%w_]+)%(") do
-		-- What never returns, and what `new` calls.
-		names[#names + 1] = not (name == "v_stop" or name:find("^v_default_")) and name or nil
+		-- What never returns, what `new` calls, and what only others call.
+		names[#names + 1] = not (name == "v_stop" or name == "v_text_free" or name:find("^v_default_")) and name or nil
 	end
 	return names
 end

@@ -73,6 +73,13 @@ function expressions.integer(number)
 	return integer(hi, lo, 64, false)
 end
 
+-- number: one that fits an int
+function expressions.int(number)
+	--: is(number, Number)
+	local hi, lo = integers.from_number(number)
+	return integer(hi, lo, 32, false)
+end
+
 function expressions.is_true(value)
 	--: is(value, Value)
 	if value.kind == "float" then

@@ -43,7 +43,7 @@ local function lock(c, architecture, limits)
 	-- Everything these need comes from the caller: a descriptor it has open, or
 	-- memory. None of them can open anything.
 	local ALLOWED = {
-		c.SYS_read, c.SYS_write, c.SYS_pread64, c.SYS_lseek, c.SYS_close,
+		c.SYS_read, c.SYS_write, c.SYS_pread64, c.SYS_lseek, c.SYS_fstat, c.SYS_close,
 		-- Both are pwrite (src/unistd/pwrite.c), which looks at F_GETFL in between.
 		c.SYS_pwritev2, c.SYS_pwrite64,
 		c.SYS_brk, c.SYS_munmap, c.SYS_mremap, c.SYS_madvise,
@@ -97,7 +97,10 @@ local function lock(c, architecture, limits)
 		add(IF_EQUAL, THREAD, "allow", "refuse")
 		place("descriptor")
 		add(LOAD, argument_at(1))
-		add(IF_EQUAL, c.F_GETFL, "allow", "refuse")
+		add(IF_EQUAL, c.F_GETFL, "allow")
+		-- FFmpeg reads from a copy of the film's descriptor (fd_dup in libavformat/file.c).
+		add(IF_EQUAL, c.F_DUPFD_CLOEXEC, "allow")
+		add(IF_EQUAL, c.F_SETFD, "allow", "refuse")
 		-- Memory that can be executed is never made: `prot` is the third argument of both.
 		place("memory")
 		add(LOAD, argument_at(2))

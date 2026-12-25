@@ -72,11 +72,23 @@ local function read_path(reading)
 	end
 	reading.at = reading.at + 1
 	local path = token.text
-	while accept(reading, ".") do
-		path = path .. "." .. text_of(reading)
-		reading.at = reading.at + 1
+	while true do
+		local text = text_of(reading)
+		-- C reads the ".0" of `data.0` as one number, and of `data.0.x` all but the x, too.
+		if text:match("^%.%d[%d.]*$") then
+			path = path .. (text:gsub("%.$", ""))
+			reading.at = reading.at + 1
+			if text:sub(-1) == "." then
+				path = path .. "." .. text_of(reading)
+				reading.at = reading.at + 1
+			end
+		elseif accept(reading, ".") then
+			path = path .. "." .. text_of(reading)
+			reading.at = reading.at + 1
+		else
+			return path
+		end
 	end
-	return path
 end
 
 local function read_argument(reading)

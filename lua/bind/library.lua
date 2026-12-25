@@ -99,6 +99,9 @@ function Library:names()
 			seen[claim.subject] = true
 		end
 	end
+	for _, name in ipairs(self:derive({}).fields()) do
+		seen[name] = true
+	end
 	for name in pairs(seen) do
 		names[#names + 1] = name
 	end

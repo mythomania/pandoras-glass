@@ -10,12 +10,13 @@
 -- The rest is what locked.child gets.
 local root, directory, module, parent, most_memory, most_file = ...
 
--- Compiled code needs memory that can be executed, which the lock refuses.
-jit.off()
-
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
 local sys = dofile(root .. "/lua/linux.lua")({ root = root, libraries = { select(7, ...) }, only_c = true })
+-- Compiled code needs memory that can be executed, which the lock refuses. Until
+-- here it saves most of the time, as every byte of a library is looked at.
+jit.off()
+jit.flush()
 local work = modules.load(directory .. module .. ".lua")()
 require("locked.child")({ c = sys.c, memory = sys.memory, architecture = sys.architecture, parent = tonumber(parent),
 	limits = { memory = tonumber(most_memory), file = tonumber(most_file) } }, work(sys))

@@ -126,14 +126,15 @@ function integers.divide_signed(ahi, alo, bhi, blo)
 	return qhi, qlo, rhi, rlo
 end
 
--- An integer as a Number, or nil if a Number can't tell it from its neighbors.
+-- An integer as a Number, or nil if a Number can't tell it from its neighbors. The smallest one is itself all the same: raw.exact
+-- gives it for no other.
 function integers.to_number(hi, lo, unsigned)
 	local negative = not unsigned and hi >= SIGN
 	if negative then
 		hi, lo = integers.negate(hi, lo)
 	end
 	local number = hi * HALF + lo
-	if number > EXACT then
+	if number > EXACT and not (negative and hi == SIGN and lo == 0) then
 		return nil
 	end
 	return negative and -number or number

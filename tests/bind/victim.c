@@ -689,3 +689,82 @@ const char *v_version(void) { return "victim-1"; }
 void v_stop(void) { fail("somebody stopped it"); __builtin_unreachable(); }
 
 unsigned v_alive(void) { return alive; }
+
+enum { FILM = 0xf117 };
+static v_film_t *check_film(const v_film_t *film)
+{
+	if (!film || film->mark != FILM) fail("no film, or one that was freed");
+	return (v_film_t *) film;
+}
+v_film_t *v_film_new(void)
+{
+	v_film_t *film = malloc(sizeof *film);
+	*film = (v_film_t) { FILM, 40, 0, -(1ll << 62) - (1ll << 62), 1.5, { 24000, 1001 }, { 1, 2, 3 }, { malloc(4), 0 }, { 4, 0 }, 0, 0, 0 };
+	for (int i = 0; i < 4; i++) film->rows[0][i] = "rows"[i];
+	alive++;
+	return film;
+}
+int v_film_open(v_film_t **film, int code)
+{
+	if (*film) fail("a place that wasn't empty");
+	if (code >= 0) *film = v_film_new();
+	return code;
+}
+void v_film_end(v_film_t **place)
+{
+	v_film_t *film = check_film(*place);
+	for (unsigned i = 0; i < film->count; i++) free(film->pictures[i]);
+	free(film->pictures);
+	free(film->maker);
+	free(film->rows[0]);
+	film->mark = DEAD;
+	film->width = film->count = 0;
+	film->pictures = 0;
+	alive--;
+	*place = 0;
+#ifdef REUSE
+	free(film);
+#endif
+}
+int v_film_add(v_film_t *film, int width)
+{
+	check_film(film);
+	if (width == 13) return -13;
+	v_picture_t **old = film->pictures;
+	film->pictures = malloc((film->count + 1) * sizeof *old);
+	for (unsigned i = 0; i < film->count; i++) film->pictures[i] = old[i];
+	free(old);
+	v_picture_t *picture = film->pictures[film->count++] = malloc(sizeof *picture);
+	*picture = (v_picture_t) { width, .5f, width ? "a title" : 0, { width, 2 } };
+	if (!film->maker) {
+		film->maker = malloc(sizeof *film->maker);
+		*film->maker = (v_maker_t) { "somebody", 1999 };
+	}
+	return film->count;
+}
+int v_film_size(unsigned char *const rows[2], const int lengths[2], int width)
+{
+	if (!rows[0]) fail("a film without rows");
+	return lengths[0] + width;
+}
+int v_film_tell(const v_maker_t *maker, char **text)
+{
+	if (!maker) return -2;
+	char *own = malloc(16);
+	for (int i = 0; !i || maker->name[i - 1]; i++) own[i] = maker->name[i];
+	alive++;
+	*text = own;
+	return 0;
+}
+int v_film_tell_not(const v_film_t *film)
+{
+	if (check_film(film)->state == 1) fail("a film in the wrong state");
+	return film->state;
+}
+void v_text_free(void *text) { free(text); alive--; }
+void v_film_turn(v_film_t *film, int length)
+{
+	check_film(film)->lengths[0] = length;
+	if (!length) { free(film->rows[0]); film->rows[0] = 0; }
+}
+int v_film_state(v_film_t *film) { return check_film(film)->state; }

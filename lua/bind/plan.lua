@@ -6,11 +6,12 @@
 --: Place = { of = Number, path = String, kind = String }
 --   A value that C gets: the parameter `of`, or, with a path, that place in the struct that it leads to. kind: of an id, or ""
 --: Ask = { how = String, call = String, through = String, type = String, place = Place, other = Place, value = Number, high = Number,
---:     fields = List(String), values = List(Number), message = String }
---   What has to be true before a call. fields: numbers in the struct that is there, or its memories. message: for people
+--:     fields = List(String), values = List(Number), message = String, is_not = Optional(Boolean) }
+--   What has to be true before a call. `call` can also be an access of fields.lua. fields: numbers in the struct that is there, or its memories. message: for people
 --   through: a function that is asked first, and `call` is asked about what that gives, or "". type: of the struct that
 --     `call` takes as a value, or "". how:
---     "checked": `call` says yes for the place. "only": it gives one of `values`. "below": the place is less than what it
+--     "checked": `call` says yes for the place. "only": it gives one of `values`, or NULL if there are
+--       none; with is_not, anything else. "below": the place is less than what it
 --       gives for `other`. "belongs": it gives the id `other`
 --     "after": `call` was never called for the id. "finished": see is_unfinished_until in derive.lua
 --     "another": the ids aren't the same. "most": the number isn't larger than `other`. "between": it's from `value` to
@@ -22,7 +23,7 @@
 --: Piece = { type = String, offset = Number }
 --   A number that C passes, and where in the struct its bytes are.
 --: Param = { how = String, label = String, index = Number, type = String, lo = Number, hi = Number, masks = List(Number),
---:     required = Number, values = List(Number), sizes = List(Size), memory = String, least = Number, writes = Boolean,
+--:     part = String, part_of = Number, is_at = Boolean, required = Number, values = List(Number), sizes = List(Size), memory = String, least = Number, writes = Boolean,
 --:     nullable = Boolean, kind = String, keep = String, keeper = Number, refers = Boolean, leads = Boolean,
 --:     is_read = Boolean, callback = Optional(Callback), reads = List(String), wide = Boolean, is_new = Boolean,
 --:     never = List(Number), pieces = List(Piece), threads = Number, origin = String, is_sealed = Boolean, is_on_stack = Boolean }
@@ -35,8 +36,11 @@
 --     "string". "strings": a list of them, and NULL after the last. "memory": the address of a memory of the layout `memory`, with at least `least` elements
 --     "place": for `least` numbers, handles or structs that C fills. "exchange": a place that has a number at first
 --     "handle": of the kind `kind`. "callback"
+--     "part": a field of the object that the parameter `part_of` has
 --     "value": the first element of a memory of the layout `memory`. "id": of the kind `kind`. "bits": 64 of them, from two
 --       Numbers. "handed": a whole Number in place of an address that C only hands back
+--   part: an access of fields.lua: C gets this field of the object, or its place, and not the object, or "". is_at: C gets the address of the
+--     object's address
 --   never: numbers that "number" doesn't take, although they are between lo and hi
 --   label: what messages call it. index: which argument in Lua, or 0 for none. type: the C type
 --   writes: whether C may change what it leads to. is_read: whether C may read a struct, or a floating-point number, that it leads to
@@ -50,13 +54,14 @@
 --: Result = { how = String, from = Number, type = String, memory = String, kind = String, nullable = Boolean,
 --:     length = Number, times = Number, size_field = String, release = String, owners = List(Number), needs = List(Number),
 --:     count = Number, is_new = Boolean, except = Number, wide = Boolean, is_own = Boolean, length_call = String,
---:     is_sealed = Boolean }
+--:     is_sealed = Boolean, freed = String }
+--   freed: of a text that C made for us: the C function that ends it once it's copied, or ""
 --   how: "number", "boolean", "done" (true, as failure is the only other), "string", "handle"; "copy": the elements,
 --     copied; "window": where they are, as long as the owners live; "value": C returned the struct itself; "id"; "bits": 64 of
 --     them, as two Numbers; "handed": a Number that C was given in place of an address
 --   from: the index of the parameter whose place it is in, or 0 for C's result
 --   length: the index of the parameter with the count, or 0: then `times` elements. length_call: the function that says the
---     count for that parameter, or "". is_sealed: as in a Param. size_field: of a struct whose size is
+--     count for that parameter, or "", or an access of fields.lua. is_sealed: as in a Param. size_field: of a struct whose size is
 --     in it. release: the C function that ends our reference to the object, or "" if there is none. owners: indexes of the
 --     parameters that it lies in. needs: of those that it keeps. count: of values in a place. is_new: the call made it,
 --     unless the parameter `except` has it, or 0.
@@ -64,7 +69,7 @@
 --     returned, or the one in the place
 --: Failure = { how = String, value = Number, name = String }
 --   how: "never", "value", "null", or "object": the one that the function `name` returns. "error": anything but 0, which is
---     then the reason
+--     then the reason. "below": less than `value`, which is likewise
 --: Callback = { type = String, params = List(Param), answer = Number, result = Optional(Param), keeper = Number,
 --:     is_through = Boolean, is_during = Boolean, has_threads = Boolean, unused = Number }
 --   params: how C's arguments become Lua's. answer: C's result after an error. keeper: the parameter that keeps it.
@@ -73,7 +78,8 @@
 --     unused: so many registers have nothing in them, and what is on the stack comes after them
 --: Call = { name = String, symbol = String, c_name = String, params = List(Param), results = List(Result),
 --:     failure = Failure, sets_errno = Boolean, arguments = Number, asks = List(Ask), remembers = Number,
---:     unfinished = Number, until_ = String, finisher = Number }
+--:     unfinished = Number, until_ = String, finisher = Number, access = String, is_set = Boolean }
+--   access: of fields.lua, if it only reads or, with is_set, writes a field of an object, or "". symbol is its name then
 --   remembers: the parameter whose id remembers that the function was called for it, or 0.
 --   unfinished: the object that isn't finished before `until_` is called for the id `finisher`, or 0
 --: Field = { name = String, path = String, how = String, offset = Number, lo = Number, hi = Number, wide = Boolean,
@@ -115,7 +121,7 @@ local plan = {}
 
 function plan.param(how, label)
 	--: is(how, String); is(label, String)
-	return { how = how, label = label, index = 0, type = "", lo = 0, hi = 0, masks = {}, required = 0, values = {}, never = {}, sizes = {},
+	return { how = how, label = label, index = 0, type = "", lo = 0, hi = 0, masks = {}, required = 0, values = {}, never = {}, sizes = {}, part = "", part_of = 0, is_at = false,
 		memory = "", least = 0, writes = false, nullable = false, kind = "", keep = "nothing", keeper = 0, refers = false,
 		leads = false, is_read = false, reads = {}, wide = false, is_new = false, pieces = {}, threads = -1, origin = "", is_sealed = false,
 		is_on_stack = false }
@@ -126,7 +132,7 @@ function plan.result(how, from)
 	--: is(how, String); is(from, Number)
 	return { how = how, from = from, type = "", memory = "", kind = "", nullable = false, length = 0, times = 1,
 		size_field = "", release = "", owners = {}, needs = {}, count = 1, is_new = false, except = 0, wide = false, is_own = false,
-		length_call = "", is_sealed = false }
+		length_call = "", is_sealed = false, freed = "" }
 end
 --: is_function(plan.result, { String, Number }, { Result })
 

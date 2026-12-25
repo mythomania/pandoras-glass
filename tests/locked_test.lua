@@ -15,7 +15,7 @@ local start = processes({ c = c, memory = memory, architecture = support.archite
 	now_ms = support.now_ms, log = function(text) log[#log + 1] = text end })
 
 local function work(changes)
-	local one = { directory = support.root .. "/tests/", module = "locked/work", libraries = {}, given = {},
+	local one = { directory = support.root .. "/tests/", module = "locked/work", libraries = {},
 		limits = { memory = 2 ^ 30, file = 2 ^ 20 }, start_ms = 20000 }
 	for key, value in pairs(changes or {}) do one[key] = value end
 	return one
@@ -103,8 +103,9 @@ T.nothing_of_ours_is_open_in_it = function()
 	local open = {}
 	for number, leads_to in answer.text:gmatch("(%d+) (%S+)") do open[#open + 1] = number .. " " .. leads_to:gsub("%d+", "N") end
 	table.sort(open)
-	-- Its socket twice, nothing twice, what it shares with us, and the list itself.
-	eq(table.concat(open, ", "), "0 socket:[N], 1 /dev/null, 2 /dev/null, 3 socket:[N], 4 /memfd:locked, 5 /proc/N/fd")
+	-- Nothing three times, its socket and a copy, what it shares with us, a copy of the film, and the list itself.
+	eq(table.concat(open, ", "), "0 /dev/null, 1 /dev/null, 2 /dev/null, 3 socket:[N], 4 socket:[N], 5 /memfd:locked, 6 /dev/null, "
+		.. "7 /proc/N/fd")
 	process:close()
 end
 
@@ -112,7 +113,10 @@ T.it_reads_what_it_was_given_and_we_read_what_it_writes = function()
 	local directory = support.directory()
 	directory.write("film", ("0123456789"):rep(1000))
 	local film = assert(c.open(directory.path .. "/film", c.O_RDONLY + c.O_CLOEXEC))
-	local process = assert(start(work({ given = { film } })))
+	local process = assert(start(work({ film = film })))
+	-- Each has a place in the file of its own.
+	eq(assert(ask(process, { 4 }, "go_to")).numbers[1], 4)
+	eq(c.lseek(film, 0, c.SEEK_CUR), 0)
 	local answer = assert(ask(process, { 20, 5, 4000 }, "copy"))
 	eq(answer.numbers[1], 20)
 	eq(answer.numbers[2], 20)
@@ -139,6 +143,9 @@ T.answers_come_in_order = function()
 	local answer, why = ask(process, {}, "fail")
 	eq(answer, nil)
 	eq(why, "this film?has no pictures")
+	answer, why = ask(process, {}, "too_large")
+	eq(answer, nil)
+	assert(why:find("only takes whole numbers", 1, true), why)
 	eq(process:problem(), nil)
 	eq(assert(ask(process, { 5 }, "echo")).numbers[1], 5)
 	process:close()
@@ -177,7 +184,7 @@ T.how_it_ends_by_itself = function()
 	local directory = support.directory()
 	directory.write("film", ("x"):rep(100))
 	local film = assert(c.open(directory.path .. "/film", c.O_RDONLY + c.O_CLOEXEC))
-	local process = assert(start(work({ given = { film } })))
+	local process = assert(start(work({ film = film })))
 	local answer, why = ask(process, { 100, 0, 2 ^ 20 }, "copy")
 	eq(answer, nil)
 	eq(why, "signal 25 ended it")

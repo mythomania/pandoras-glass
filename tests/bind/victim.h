@@ -167,3 +167,25 @@ __attribute__((noreturn)) void v_stop(void);
 
 /* For the tests: how many objects there are. */
 unsigned v_alive(void);
+
+/* A film is read through its fields. `rows` are `lengths` bytes long, and the pictures and the maker are its own. */
+typedef struct { const char *name; int year; } v_maker_t;
+typedef struct { int num, den; } v_ratio_t;
+typedef struct { int width; float share; const char *title; v_ratio_t rate; } v_picture_t;
+typedef struct {
+	unsigned mark; int width, state; long long start; double speed; v_ratio_t rate; int sizes[3];
+	unsigned char *rows[2]; int lengths[2]; v_maker_t *maker; unsigned count; v_picture_t **pictures;
+} v_film_t;
+/* The code is one of an error if it's below 0, and then there's no film. */
+int v_film_open(v_film_t **film, int code);
+v_film_t *v_film_new(void);
+void v_film_end(v_film_t **film);
+int v_film_add(v_film_t *film, int width);
+/* 0, or the length of the rows as it was not expected. */
+int v_film_size(unsigned char *const rows[2], const int lengths[2], int width);
+/* A copy of its title, which has to be given back. Stops the program if there's none. */
+int v_film_tell(const v_maker_t *maker, char **text);
+int v_film_tell_not(const v_film_t *film);
+void v_text_free(void *text);
+void v_film_turn(v_film_t *film, int length);
+int v_film_state(v_film_t *film);

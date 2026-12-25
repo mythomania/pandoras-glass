@@ -23,7 +23,7 @@ end
 local c, new, K = load(libraries.libc, [[open open.O_CREAT close read write pread pwrite lseek unlink mkdir getcwd stat access readlink
 	pipe2 socketpair sendmsg recvmsg memfd_create fcntl.F_GETFL fcntl.F_SETFL opendir readdir closedir getpid poll
 	clock_gettime sigemptyset sigaddset sigismember socket connect
-	O_RDONLY O_WRONLY O_RDWR O_CREAT O_EXCL O_TRUNC O_CLOEXEC O_DIRECTORY O_NONBLOCK O_TMPFILE O_DIRECT EEXIST ENOENT ECONNREFUSED EINVAL MFD_CLOEXEC S_IFMT
+	O_RDONLY O_WRONLY O_RDWR O_CREAT O_EXCL O_TRUNC O_CLOEXEC O_DIRECTORY O_NONBLOCK O_TMPFILE O_DIRECT EEXIST ENOENT EBADF ECONNREFUSED EINVAL MFD_CLOEXEC S_IFMT
 	AF_UNIX SOCK_STREAM SOCK_CLOEXEC CLOCK_MONOTONIC POLLIN SIGTERM SIGINT]])
 
 local entry = {}
@@ -106,6 +106,16 @@ T["memory checks its range"] = function()
 	eq(large:get(0), -2 ^ 53 + 1)
 	large:set(0, 2 ^ 53)
 	refused("too large for a Number", large.get, large, 0)
+	-- The smallest is the only one that is given beyond that.
+	large:bytes():set(0, 0)
+	large:bytes():set(6, 0)
+	large:bytes():set(7, 128)
+	eq(large:get(0), -2 ^ 63)
+	large:bytes():set(0, 1)
+	refused("too large for a Number", large.get, large, 0)
+	local unsigned = new.UInt64s(1)
+	unsigned:bytes():set(7, 128)
+	refused("too large for a Number", unsigned.get, unsigned, 0)
 end
 
 T["memory: a part keeps the whole, and is the same bytes"] = function()
@@ -218,7 +228,9 @@ T["pread and pwrite leave the offset"] = function()
 	refused("can only be read", c.pread, fd, view("abc"), 0)
 	assert(c.close(fd))
 	fd = assert(c.open("/dev/zero", K.O_RDONLY))
-	refused("", c.pwrite, fd, view("x"), 0)
+	got, errno = c.pwrite(fd, view("x"), 0)
+	eq(got, nil)
+	eq(errno, K.EBADF)
 	assert(c.close(fd))
 end
 
@@ -240,7 +252,10 @@ T["files: only new ones are written"] = function()
 	refused("a whole number", c.open, path, 0.5)
 	local fd = assert(c.open_O_CREAT(path, create, 384))
 	eq(c.write(fd, view("hello")), 5)
-	refused("this Descriptor can only be read", c.write, assert(c.open(path, K.O_RDONLY)), view("x"))
+	-- The kernel refuses this one.
+	local written, why = c.write(assert(c.open(path, K.O_RDONLY)), view("x"))
+	eq(written, nil)
+	eq(why, K.EBADF)
 	local file, reason = c.open_O_CREAT(path, create, 384)
 	eq(file, nil)
 	eq(reason, K.EEXIST)
@@ -816,18 +831,25 @@ T["starting a program: lists of texts, objects in our own memory, and numbers th
 	eq(actions:is_open(), false)
 	p.close(to)
 	refused("closed", p.posix_spawn, "/bin/true", actions, nil, { "x" }, {})
-	-- A descriptor of a file that may be somebody's isn't handed on, as that can be written then.
-	local file = p.open(support.root .. "/lua/path.lua", P.O_RDONLY)
-	local same
-	for number = 3, 1000 do
-		local room = new.Bytes(4096)
-		local length = c.readlink("/proc/self/fd/" .. number, room)
-		if not same and length and room:text(0, length):find("/lua/path.lua", 1, true) then
-			same = p.dup(number)
+	-- A descriptor of a file that may be somebody's isn't handed on, as that can be written then. One that is only for reading is.
+	local function another(path)
+		for number = 3, 1000 do
+			local room = new.Bytes(4096)
+			local length = c.readlink("/proc/self/fd/" .. number, room)
+			if length and room:text(0, length):find(path, 1, true) then
+				return (assert(p.dup(number)))
+			end
 		end
+		return nil
 	end
+	local file = assert(c.memfd_create("written", K.MFD_CLOEXEC))
+	local same = another("/memfd:written")
 	_, actions = p.posix_spawn_file_actions_init()
 	refused("pipe or a socket", p.posix_spawn_file_actions_adddup2, actions, same, 1)
+	p.close(file)
+	file = p.open(support.root .. "/lua/path.lua", P.O_RDONLY)
+	local readable = another("/lua/path.lua")
+	eq(p.posix_spawn_file_actions_adddup2(actions, readable, 1), true)
 	-- dup takes any number.
 	none, reason = p.dup(100000)
 	eq(none, nil)
@@ -835,6 +857,7 @@ T["starting a program: lists of texts, objects in our own memory, and numbers th
 	p.close(file)
 	p.close(same)
 	p.posix_spawn_file_actions_destroy(actions)
+	p.close(readable)
 end
 
 T["a filter of system calls has no answer that says that all went well"] = function()

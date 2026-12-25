@@ -18,7 +18,7 @@ if arg[1] == "orphan" then
 	local socket = require("linux.sockets")(c, sys.memory, print)
 	local start = require("locked.process")({ c = c, memory = sys.memory, architecture = sys.architecture, root = root, socket = socket,
 		now_ms = require("linux.processes")(c).now_ms, log = print })
-	local process = assert(start({ directory = root .. "/tests/", module = "locked/work", libraries = {}, given = {},
+	local process = assert(start({ directory = root .. "/tests/", module = "locked/work", libraries = {},
 		limits = { memory = 2 ^ 30, file = 2 ^ 20 }, start_ms = 5000 }))
 	local is_there = false
 	process:ask({ 1 }, "echo", 5000, function(answer) is_there = answer ~= nil end)
@@ -44,7 +44,7 @@ local page = ffi.C.mmap(nil, 65536, READ + WRITE, PRIVATE, -1, 0)
 assert(page ~= FAILED)
 
 local may = {}
-for name in ([[read write pread64 pwrite64 pwritev2 lseek close brk munmap mremap madvise futex sched_yield sched_getaffinity
+for name in ([[read write pread64 pwrite64 pwritev2 lseek fstat close brk munmap mremap madvise futex sched_yield sched_getaffinity
 	set_robust_list gettid clock_gettime gettimeofday clock_nanosleep nanosleep getrandom rt_sigaction rt_sigprocmask
 	rt_sigreturn restart_syscall exit exit_group mmap mprotect]]):gmatch("%S+") do
 	may[c["SYS_" .. name]] = true
@@ -84,9 +84,10 @@ for what, flags in pairs({ ["fork"] = c.SIGCHLD, ["vfork"] = 0x4100 + c.SIGCHLD,
 	refused(what, call(c.SYS_clone, whole(flags), whole(0), whole(0), whole(0), whole(0)))
 end
 
--- F_DUPFD, F_SETFL and F_SETOWN, among others: only F_GETFL is of use.
-for operation = 0, 64 do
-	if operation ~= c.F_GETFL then refused("fcntl " .. operation, call(c.SYS_fcntl, whole(1), whole(operation), whole(0))) end
+-- F_DUPFD, F_SETFL and F_SETOWN, among others.
+local of_use = { [c.F_GETFL] = true, [c.F_SETFD] = true, [c.F_DUPFD_CLOEXEC] = true }
+for operation = 0, 2048 do
+	if not of_use[operation] then refused("fcntl " .. operation, call(c.SYS_fcntl, whole(1), whole(operation), whole(0))) end
 end
 
 local function map(prot) return ffi.C.mmap(nil, 4096, prot, PRIVATE, -1, 0) == FAILED and -1 or 0 end

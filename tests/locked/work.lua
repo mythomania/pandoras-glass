@@ -4,8 +4,9 @@ local message = require("locked.message")
 
 return function(sys)
 	local c, memory = sys.c, sys.memory
-	return function(place, given)
+	return function(place)
 		-- What only works before locking.
+		local film = c.dup(0)
 		local open = {}
 		local dir = c.opendir("/proc/self/fd")
 		local entry = c.readdir(dir)
@@ -18,9 +19,10 @@ return function(sys)
 			entry = c.readdir(dir)
 		end
 		c.closedir(dir)
-		local socket = c.dup(0)
+		local socket = c.dup(3)
 		-- With the first use, lua/bind looks what it is, which a locked process can't.
 		c.write(socket, memory.view(""))
+		c.lseek(film, 0, c.SEEK_CUR)
 
 		local tries = {
 			open = function() return c.open("/dev/null", c.O_RDONLY) end,
@@ -38,12 +40,16 @@ return function(sys)
 			elseif tries[text] then
 				local result, reason = tries[text]()
 				return { result and 1 or 0, reason or 0 }, ""
+			elseif text == "go_to" then
+				return { (c.lseek(film, numbers[1], c.SEEK_SET)) or -1 }, ""
 			elseif text == "copy" then
 				local room = memory.Bytes(numbers[1])
-				local n = assert(c.pread(given[1], room, numbers[2]))
+				local n = assert(c.pread(film, room, numbers[2]))
 				return { n, (c.pwrite(place, room:part(0, n), numbers[3])) or -1 }, ""
 			elseif text == "fail" then
 				error("this film\nhas no pictures", 0)
+			elseif text == "too_large" then
+				return { 2 ^ 60 }, ""
 			elseif text == "forever" then
 				while true do end
 			elseif text == "nonsense" then

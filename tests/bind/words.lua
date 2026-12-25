@@ -24,7 +24,7 @@ local TRUE = { "keeps_nothing(o)", "is_kept_by(q, o)", "keeps_nothing(a)", "is_l
 -- What each letter of a word's shape stands for, see WORDS in derive.lua.
 local PLACES = { s = { "o", "q", "a", "n", "r", "r.p", "r.a", "k", "t", "c", "c.it", "c.number", "c.data", "d", "w", "result" },
 	p = { "o", "q", "a", "n", "t", "c", "w", "result" }, v = { "0" }, f = { "fr", "mk" }, t = { '"row_t"', '"int"' }, c = { "NULL", "0" },
-	x = { "o" }, a = { "o", "fr" }, k = { "ob_t" } }
+	x = { "o" }, a = { "o", "fr" }, k = { "ob_t" }, e = { "row_t.a" } }
 
 local function missing(without, with)
 	local lines = {}

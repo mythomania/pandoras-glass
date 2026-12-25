@@ -410,6 +410,8 @@ function Header:read_constants(record)
 			-- Only until the end of the enum: that there is a negative one.
 			record.align = 8
 		end
+		-- What fits an int is one, also in a macro. For the others it depends on the compiler.
+		value = number < 2 ^ 31 and expressions.int(number) or value
 		previous = value
 		self.constants[name] = value
 		record.constants[#record.constants + 1] = name

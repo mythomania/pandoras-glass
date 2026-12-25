@@ -11,7 +11,9 @@
 #     Built on the other architecture, they are cross-compiled with clang
 #     against an Alpine sysroot that apk installs into the work directory.
 #     Needs: build-base, curl; for a cross build also clang, lld,
-#     llvm.
+#     llvm. ffmpeg also needs meson, nasm and pkgconf.
+#
+# JOBS: how many programs make starts at once, for ffmpeg.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -26,13 +28,13 @@ case "$host" in
 esac
 target=${1:-$host}
 [ $# -gt 0 ] && shift
-libs=${*:-zlib harfbuzz box2d box3d}
+libs=${*:-zlib harfbuzz box2d box3d ffmpeg}
 
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 
 case "$target" in
 	linux-x86_64 | linux-aarch64)
@@ -107,6 +109,51 @@ build_box2d() {
 
 build_box3d() {
 	build_box box3d 3
+}
+
+# FFmpeg with dav1d and zlib in it, as one library: its own ones need each other, and only the public functions of all of
+# them are exported. What reads and decodes is all there, but no filters, devices, network, or anything that writes, and
+# it can open nothing by a name: descriptor 0 is the only file for it (fd_open in libavformat/file.c). Without
+# --enable-gpl and --enable-nonfree, so the LGPL applies.
+build_ffmpeg() {
+	arch=${target#linux-}
+	for name in zlib dav1d ffmpeg; do eval "$name=\$(fetch $name \"\$work\")"; done
+	prefix=$work/prefix
+	mkdir -p "$prefix/include" "$prefix/lib"
+	cd "$zlib"
+	$cc -c -fPIC -O2 adler32.c crc32.c inffast.c inflate.c inftrees.c compress.c deflate.c trees.c uncompr.c zutil.c
+	ar=ar cross=
+	if [ "$target" != "$host" ]; then
+		ar=llvm-ar
+		cross="--enable-cross-compile --target-os=linux --nm=llvm-nm --ranlib=llvm-ranlib"
+		{
+			# meson tries what the compiler can do with warnings as errors, and then unused flags for the linker are one.
+			printf "[binaries]\nc = ['%s']\nar = 'llvm-ar'\nstrip = 'llvm-strip'\n" \
+				"$(echo "$cc" | sed "s/ -fuse-ld.*//; s/ /', '/g")"
+			printf "[built-in options]\nc_link_args = ['-fuse-ld=lld', '-static-libgcc']\n"
+			printf "[host_machine]\nsystem = 'linux'\ncpu_family = '%s'\ncpu = '%s'\nendian = 'little'\n" "$arch" "$arch"
+		} >"$work/cross"
+	fi
+	$ar rcs "$prefix/lib/libz.a" ./*.o
+	cp zlib.h zconf.h "$prefix/include"
+	cd "$dav1d"
+	meson setup build --prefix="$prefix" --libdir=lib --buildtype=release --default-library=static \
+		-Denable_tools=false -Denable_tests=false ${cross:+--cross-file="$work/cross"} >&2
+	ninja -j "$jobs" -C build install >&2
+	cd "$ffmpeg"
+	PKG_CONFIG_LIBDIR=$prefix/lib/pkgconfig ./configure --cc="$cc" --ar=$ar --arch="$arch" $cross \
+		--pkg-config=pkg-config --extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib" \
+		--disable-autodetect --disable-programs --disable-doc --disable-debug --enable-pic \
+		--disable-avdevice --disable-avfilter --disable-network --disable-encoders --disable-muxers --disable-hwaccels \
+		--disable-protocols --enable-protocol=fd --enable-libdav1d --enable-zlib >&2
+	make -j "$jobs" >&2
+	echo "{ global: av_*; avcodec_*; avformat_*; avio_*; avsubtitle_*; avutil_*; sws_*; swscale_*; swr_*; swresample_*;
+		local: *; };" >"$work/public"
+	# -s: the names of what isn't exported are 2 MB.
+	shared libffmpeg.so -Wl,-s -Wl,-Bsymbolic -Wl,-z,defs -Wl,--version-script="$work/public" -Wl,--gc-sections \
+		-Wl,--whole-archive libavformat/libavformat.a libavcodec/libavcodec.a libswscale/libswscale.a \
+		libswresample/libswresample.a libavutil/libavutil.a -Wl,--no-whole-archive \
+		"$prefix/lib/libdav1d.a" "$prefix/lib/libz.a" -lm
 }
 
 for lib in $libs; do

@@ -15,9 +15,14 @@ do
 	c = bind.load(describe(libc:derive(names).library), nil, "libc").calls
 	local library = assert(require("bind.library")(outside.victim, outside.read, outside.architecture))
 	local derived = library:derive(outside.victim_names())
-	assert(#derived.missing == 0)
+	for _, missing in ipairs(derived.missing) do
+		error(missing.name .. ": " .. missing.question)
+	end
 	local loaded = bind.load(describe(derived.library), assert(bind.open(outside.arguments[1], "victim")), "victim")
-	v, new = loaded.calls, loaded.new
+	v, new = {}, loaded.new
+	for name, call in pairs(loaded.calls) do
+		v[(name:gsub("%.", "_"))] = call
+	end
 end
 
 local function eq(got, wanted)
@@ -597,6 +602,104 @@ local CASES = {
 		v.v_heap_create()
 		clean()
 		eq(bind.count(), before)
+	end },
+	{ "fields of an object", function()
+		local film = v.v_film_new()
+		eq(v.v_film_t_width(film), 40)
+		eq(v.v_film_t_start(film), -2 ^ 63)
+		eq(v.v_film_t_speed(film), 1.5)
+		eq(v.v_film_t_rate_den(film), 1001)
+		eq(v.v_film_t_sizes(film, 2), 3)
+		for _, wrong in ipairs({ -1, 3, 0.5, 2 ^ 32, 0 / 0 }) do
+			refused("a whole number from 0 to 2", v.v_film_t_sizes, film, wrong)
+		end
+		-- As many bytes as the other field says, and only an address if there is one.
+		eq(v.v_film_t_rows(film, 0):text(0, 4), "rows")
+		eq(v.v_film_t_rows(film, 0):size(), 4)
+		eq(v.v_film_t_rows(film, 1), nil)
+		v.v_film_turn(film, 2)
+		eq(v.v_film_t_rows(film, 0):size(), 2)
+		v.v_film_turn(film, -1)
+		refused("can't have a size", v.v_film_t_rows, film, 0)
+		-- Writing.
+		eq(v.v_film_t_rate_set_num(film, -5), nil)
+		eq(v.v_film_t_rate_num(film), -5)
+		refused("a whole number from", v.v_film_t_rate_set_num, film, 2 ^ 31)
+		refused("v_film_t.rows.0 has to give NULL for it", v.v_film_t_set_width, film, 10)
+		v.v_film_turn(film, 0)
+		v.v_film_t_set_width(film, 10)
+		eq(v.v_film_t_width(film), 10)
+		refused("a whole number from 1 to 100", v.v_film_t_set_width, film, 101)
+		v.v_film_end(film)
+		refused("is closed", v.v_film_t_width, film)
+		refused("is closed", v.v_film_t_set_state, film, 0)
+		refused("a v_film_t expected", v.v_film_t_width, v.v_group_create())
+	end },
+	{ "objects and addresses in the fields of an object", function()
+		local film = v.v_film_new()
+		eq(v.v_film_t_maker_name(film), nil)
+		eq(v.v_film_t_maker_year(film), nil)
+		refused("there aren't so many", v.v_film_t_pictures, film, 0)
+		eq(v.v_film_add(film, 7), 1)
+		eq(v.v_film_add(film, 0), 2)
+		eq(v.v_film_t_maker_name(film), "somebody")
+		eq(v.v_film_t_maker_year(film), 1999)
+		eq(v.v_film_t_pictures_title(film, 0), "a title")
+		eq(v.v_film_t_pictures_title(film, 1), nil)
+		refused("there aren't so many", v.v_film_t_pictures_title, film, 2)
+		local picture = v.v_film_t_pictures(film, 0)
+		refused("there aren't so many", v.v_film_t_pictures, film, 2)
+		eq(v.v_picture_t_width(picture), 7)
+		eq(v.v_picture_t_share(picture), 0.5)
+		eq(v.v_picture_t_rate_num(picture), 7)
+		-- It lies in the film, which stays as long.
+		v.v_film_end(film)
+		refused("is closed", v.v_film_t_width, film)
+		churn()
+		eq(v.v_picture_t_title(picture), "a title")
+	end },
+	{ "conditions about fields, and parameters that are fields", function()
+		local film = v.v_film_new()
+		eq(v.v_film_tell_not(film), 0)
+		v.v_film_t_set_state(film, 1)
+		refused("v_film_t.state", v.v_film_tell_not, film)
+		v.v_film_t_set_state(film, 2)
+		eq(v.v_film_tell_not(film), 2)
+		refused("v_film_state", v.v_film_t_set_state, film, 0)
+		refused("one of the values", v.v_film_t_set_state, v.v_film_new(), 3)
+		eq(v.v_film_size(film), 44)
+		v.v_film_turn(film, 0)
+		refused("v_film_t.rows.0", v.v_film_size, film)
+		-- A failure, its reason, and a text that is given back.
+		local done, text, why = v.v_film_tell(film)
+		eq(done, false)
+		eq(text, nil)
+		eq(why, -2)
+		v.v_film_add(film, 1)
+		done, text = v.v_film_tell(film)
+		eq(done, true)
+		eq(text, "somebody")
+		local count
+		count, why = v.v_film_add(film, 13)
+		eq(count, nil)
+		eq(why, -13)
+	end },
+	{ "an object that C puts into a place", function()
+		clean()
+		local before = v.v_alive()
+		local code, film, why = v.v_film_open(-9)
+		eq(code, nil)
+		eq(film, nil)
+		eq(why, -9)
+		code, film = v.v_film_open(3)
+		eq(code, 3)
+		eq(v.v_film_t_width(film), 40)
+		eq(v.v_alive(), before + 1)
+		v.v_film_end(film)
+		eq(v.v_alive(), before)
+		v.v_film_open(0)
+		churn()
+		eq(v.v_alive(), before)
 	end },
 	{ "threads of the library, or callbacks that they would call", function()
 		local def = new.v_thing_def_t(1)

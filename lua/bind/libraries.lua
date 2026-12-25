@@ -28,6 +28,12 @@ return function(root)
 			root = root, kept = c .. "kept/box2d.ARCH",
 			-- b2GetVersion gives a struct, which isn't a text to compare.
 			builds = { x86_64 = { ["8c7d66a0914c8ee0"] = "box2d 3.2.0" }, aarch64 = { ["58239a2c61d76bf9"] = "box2d 3.2.0" } } },
+		ffmpeg = { name = "ffmpeg", version = "ffmpeg 9.1", headers = { "libavformat/avformat.h", "libavcodec/avcodec.h", "libavutil/imgutils.h",
+				"libavutil/pixdesc.h", "libavutil/channel_layout.h", "libavutil/mem.h", "libavutil/log.h", "libavutil/display.h",
+				"libswscale/swscale.h", "libswresample/swresample.h" },
+			directories = { c .. "ffmpeg/", c .. "libc/ARCH/", c .. "libc/" }, defines = {},
+			claims = { c .. "claims/ffmpeg/looked-up.claims" },
+			root = root, kept = c .. "kept/ffmpeg.ARCH", builds = {} },
 		box3d = { name = "box3d", version = "box3d 0.1.0", headers = { "box3d.h" },
 			directories = { c .. "box3d/", c .. "libc/ARCH/", c .. "libc/" }, defines = {},
 			claims = { c .. "claims/box3d/checks.claims", c .. "claims/box3d/looked-up.claims" },

@@ -1,0 +1,966 @@
+-- Claims about FFmpeg that were looked up, since no program reads them. Each names its place, and the line below it is what
+-- to look for there. documented: a promise. seen_in_code: only what the code does now. docs/c.md, section 5
+
+--:   needs_no_start()
+--:     seen_in_code("ffmpeg 9.1", "libavformat/allformats.c:631")
+--      f = demuxer_list[i];
+--:   takes_any_order(AVFormatContext)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/demux.c:241")
+--      if (!s && !(s = avformat_alloc_context()))
+--:   takes_any_order(AVStream)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/options.c:270")
+--      st->codecpar = avcodec_parameters_alloc();
+--:   takes_any_order(AVChapter)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/demux_utils.c:69")
+--      chapter = av_mallocz(sizeof(*chapter));
+--:   takes_any_order(AVCodecParameters)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/codec_par.c:63")
+--      codec_parameters_reset(par);
+--:   takes_any_order(AVCodec)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/allcodecs.c:942")
+--      const FFCodec * codec_list[] = {
+-- What only works before or after avcodec_open2 says so itself.
+--:   takes_any_order(AVCodecContext)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/options.c:160")
+--      if (init_context_defaults(avctx, codec) < 0) {
+--:   takes_any_order(AVDictionary)
+--:     documented("ffmpeg 9.1", "libavutil/dict.h:42")
+--      Dictionaries are used for storing key-value pairs.
+--:   takes_any_order(AVPacket)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/packet.c:69")
+--      get_packet_defaults(pkt);
+--:   takes_any_order(AVFrame)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/frame.c:60")
+--      get_frame_defaults(frame);
+--:   takes_any_order(SwsContext)
+--:     seen_in_code("ffmpeg 9.1", "libswscale/utils.c:1059")
+--      av_opt_set_defaults(c);
+--:   takes_any_order(SwrContext)
+--:     seen_in_code("ffmpeg 9.1", "libswresample/swresample_frame.c:144")
+--      if (!swr_is_initialized(s)) {
+--:   takes_any_order(AVSubtitle)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/decode.c:972")
+--      get_subtitle_defaults(sub);
+
+--:   is_length_of(AVFormatContext.nb_streams, AVFormatContext.streams)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:1455")
+--      Number of elements in AVFormatContext.streams.
+--:   is_length_of(AVFormatContext.nb_chapters, AVFormatContext.chapters)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:1494")
+--      Number of chapters in AVChapter array.
+--:   is_one(AVFormatContext.iformat)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:1411")
+--      The input container format.
+--:   is_string(AVInputFormat.name)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:569")
+--      A comma separated list of short names for the format. New names
+--:   is_string(AVInputFormat.long_name)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:575")
+--      Descriptive name for the format, meant to be more human-readable
+--:   is_string(AVCodec.name)
+--:     documented("ffmpeg 9.1", "libavcodec/codec.h:177")
+--      Name of the codec implementation.
+--:   is_length_of(AVCodecParameters.nb_coded_side_data, AVCodecParameters.coded_side_data)
+--:     documented("ffmpeg 9.1", "libavcodec/codec_par.h:86")
+--      Amount of entries in #coded_side_data.
+--:   is_length_of(AVPacketSideData.size, AVPacketSideData.data)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/packet.c:209")
+--      sd->size = size;
+--:   is_length_of(AVFrame.nb_side_data, AVFrame.side_data)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/frame.h:677")
+--      int            nb_side_data;
+--:   is_length_of(AVFrameSideData.size, AVFrameSideData.data)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/side_data.c:172")
+--      ret->size = size;
+-- One row of a picture, or of sound, all samples of the first channel, or of all if they alternate. For the others the length is 0.
+-- Where rows go upwards, it's negative, and then this is an error.
+--:   is_length_of(AVFrame.linesize, AVFrame.data)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:503")
+--      For video, a positive or negative value, which is typically indicating
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:510")
+--      For audio, only linesize[0] may be set. For planar audio, each channel
+--:   is_length_of(AVSubtitle.num_rects, AVSubtitle.rects)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/avcodec.c:426")
+--      for (i = 0; i < sub->num_rects; i++) {
+--:   is_string(AVSubtitleRect.ass)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2097")
+--      0 terminated ASS/SSA compatible event line.
+--:   is_string(AVSubtitleRect.text)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2094")
+--      char *text;                     ///< 0 terminated plain UTF-8 text
+
+--: function c.av_version_info()
+--:   tells_version(result, "")
+--:     documented("ffmpeg 9.1", "libavutil/avutil.h:173")
+--      Return an informative version string. This usually is the actual release
+--:   is_string(result)
+--:     documented("ffmpeg 9.1", "libavutil/avutil.h:173")
+--      Return an informative version string. This usually is the actual release
+--:   is_static(result)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/version.c:33")
+--      return FFMPEG_VERSION;
+--:   never_fails()
+--:     seen_in_code("ffmpeg 9.1", "libavutil/version.c:33")
+--      return FFMPEG_VERSION;
+--:   never_null(result)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/version.c:33")
+--      return FFMPEG_VERSION;
+--: end
+
+-- The name decides what is read: "fd:" is descriptor 0. Whatever it is, it can only fail.
+--: function c.avformat_open_input(ps, url, fmt, options)
+--:   is_handle(ps, AVFormatContext)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2400")
+--      avformat_alloc_context). May be a pointer to NULL, in
+--:   is_one(ps)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2400")
+--      avformat_alloc_context). May be a pointer to NULL, in
+--:   is_null_before(ps)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2400")
+--      avformat_alloc_context). May be a pointer to NULL, in
+--:   reads_and_writes(ps)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2402")
+--      function and written into ps.
+--:   is_released_by(ps, avformat_close_input)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2397")
+--      The stream must be closed with avformat_close_input().
+--:   is_new(ps)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2401")
+--      which case an AVFormatContext is allocated by this
+--:   is_string(url)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2405")
+--      @param url      URL of the stream to open.
+--:   takes_any(url)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2405")
+--      @param url      URL of the stream to open.
+--:   keeps_nothing(url)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/demux.c:261")
+--      if (!(s->url = av_strdup(filename ? filename : ""))) {
+--:   may_be_null(fmt)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2406")
+--      @param fmt      If non-NULL, this parameter forces a specific input format.
+--:   is_one_of(fmt, NULL)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2407")
+--      Otherwise the format is autodetected.
+--:   may_be_null(options)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2411")
+--      a dict containing options that were not found. May be NULL.
+--:   is_one_of(options, NULL)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2411")
+--      a dict containing options that were not found. May be NULL.
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2414")
+--      and returns a negative AVERROR.
+--:   is_zero_on_success(result)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2413")
+--      @return 0 on success; on failure: frees ps, sets its pointer to NULL,
+--: end
+
+--: function c.avformat_close_input(s)
+--:   is_handle(s, AVFormatContext)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2706")
+--      Close an opened input AVFormatContext. Free it and all its contents
+--:   releases_at(s)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2707")
+--      and set *s to NULL.
+--: end
+
+--: function c.avformat_find_stream_info(ic, options)
+--:   is_handle(ic, AVFormatContext)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2429")
+--      @param ic media file handle
+--:   keeps_nothing(ic)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2427")
+--      examined packets may be buffered for later processing.
+--:   may_be_null(options)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2430")
+--      @param options  If non-NULL, an ic.nb_streams long array of pointers to
+--:   is_one_of(options, NULL)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2430")
+--      @param options  If non-NULL, an ic.nb_streams long array of pointers to
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2434")
+--      @return >=0 if OK, AVERROR_xxx on error
+--: end
+
+--: function c.av_find_best_stream(ic, type, wanted_stream_nb, related_stream, decoder_ret, flags)
+--:   is_handle(ic, AVFormatContext)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2480")
+--      @param ic                media file handle
+--:   keeps_nothing(ic)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/avformat.c:595")
+--      return ret;
+--:   is_one_of(type, AVMEDIA_TYPE_VIDEO, AVMEDIA_TYPE_AUDIO, AVMEDIA_TYPE_SUBTITLE, AVMEDIA_TYPE_DATA, AVMEDIA_TYPE_ATTACHMENT)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2481")
+--      @param type              stream type: video, audio, subtitles, etc.
+--:   is_between(wanted_stream_nb, -1, 2147483647)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2483")
+--      or -1 for automatic selection
+--:   is_between(related_stream, -1, 2147483647)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2485")
+--      program) to this one, or -1 if none
+--:   may_be_null(decoder_ret)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2486")
+--      @param decoder_ret       if non-NULL, returns the decoder for the
+--:   is_one_of(decoder_ret, NULL)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2486")
+--      @param decoder_ret       if non-NULL, returns the decoder for the
+--:   is_one_of(flags, 0)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2488")
+--      @param flags             flags; none are currently defined
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2490")
+--      @return  the non-negative stream number in case of success,
+--: end
+
+--: function c.av_read_frame(s, pkt)
+--:   is_handle(s, AVFormatContext)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2506")
+--      Return the next frame of a stream.
+--:   keeps_nothing(s)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2513")
+--      On success, the returned packet is reference-counted (pkt->buf is set) and
+--:   is_handle(pkt, AVPacket)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2513")
+--      On success, the returned packet is reference-counted (pkt->buf is set) and
+--:   keeps_nothing(pkt)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2513")
+--      On success, the returned packet is reference-counted (pkt->buf is set) and
+--:   -- What is in it before would stay in memory.
+--:   is_only_for(pkt, AVPacket.data, NULL)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2530")
+--      contain data that needs to be freed.
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2526")
+--      @return 0 if OK, < 0 on error or end of file. On error, pkt will be blank
+--:   is_zero_on_success(result)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2526")
+--      @return 0 if OK, < 0 on error or end of file. On error, pkt will be blank
+--: end
+
+--: function c.avformat_seek_file(s, stream_index, min_ts, ts, max_ts, flags)
+--:   is_handle(s, AVFormatContext)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2567")
+--      @param s            media file handle
+--:   keeps_nothing(s)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/seek.c:692")
+--      ret = ffifmt(s->iformat)->read_seek2(s, stream_index, min_ts,
+--:   is_between(stream_index, -1, 2147483647)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/seek.c:675")
+--      if (stream_index < -1 || stream_index >= (int)s->nb_streams)
+--:   takes_any(min_ts)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2569")
+--      @param min_ts       smallest acceptable timestamp
+--:   takes_any(ts)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2570")
+--      @param ts           target timestamp
+--:   takes_any(max_ts)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2571")
+--      @param max_ts       largest acceptable timestamp
+--:   is_one_of(flags, 0)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2561")
+--      Otherwise all timestamps are in units of the stream selected by stream_index
+--:   is_flags(flags, AVSEEK_FLAG_BYTE, AVSEEK_FLAG_ANY, AVSEEK_FLAG_FRAME)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2557")
+--      If flags contain AVSEEK_FLAG_BYTE, then all timestamps are in bytes and
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:2573")
+--      @return >=0 on success, error code otherwise
+--: end
+
+--: function c.AVFormatContext.streams(context, index)
+--:   is_handle(result, AVStream)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:1461")
+--      A list of all streams in the file. New streams are created with
+--:   points_into(result, context)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:1464")
+--      - demuxing: streams are created by libavformat in avformat_open_input().
+--:     seen_in_code("ffmpeg 9.1", "libavformat/avformat.c:140")
+--      av_assert0(s->streams[ s->nb_streams - 1 ] == st);
+--: end
+--: function c.AVFormatContext.chapters(context, index)
+--:   is_handle(result, AVChapter)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/avformat.h:1505")
+--      AVChapter **chapters;
+--:   points_into(result, context)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/avformat.c:202")
+--      av_freep(&s->chapters[s->nb_chapters]);
+--: end
+--: function c.AVStream.codecpar(stream)
+--:   is_handle(result, AVCodecParameters)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:785")
+--      Codec parameters associated with this stream. Allocated and freed by
+--:   points_into(result, stream)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:785")
+--      Codec parameters associated with this stream. Allocated and freed by
+--: end
+--: function c.AVStream.set_discard(stream, value)
+--:   is_one_of(value, AVDISCARD_DEFAULT, AVDISCARD_ALL)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:841")
+--      enum AVDiscard discard; ///< Selects which packets can be discarded at will and do not need to be demuxed.
+--: end
+
+--: function c.av_packet_alloc()
+--:   is_handle(result, AVPacket)
+--:     documented("ffmpeg 9.1", "libavcodec/packet.h:684")
+--      Allocate an AVPacket and set its fields to default values.  The resulting
+--:   is_new(result)
+--:     documented("ffmpeg 9.1", "libavcodec/packet.h:684")
+--      Allocate an AVPacket and set its fields to default values.  The resulting
+--:   is_released_by(result, av_packet_free)
+--:     documented("ffmpeg 9.1", "libavcodec/packet.h:685")
+--      struct must be freed using av_packet_free().
+--:   is_failure(NULL)
+--:     documented("ffmpeg 9.1", "libavcodec/packet.h:687")
+--      @return An AVPacket filled with default values or NULL on failure.
+--: end
+--: function c.av_packet_free(pkt)
+--:   is_handle(pkt, AVPacket)
+--:     documented("ffmpeg 9.1", "libavcodec/packet.h:709")
+--      Free the packet, if the packet is reference counted, it will be
+--:   releases_at(pkt)
+--:     documented("ffmpeg 9.1", "libavcodec/packet.h:712")
+--      @param pkt packet to be freed. The pointer will be set to NULL.
+--: end
+--: function c.av_packet_unref(pkt)
+--:   is_handle(pkt, AVPacket)
+--:     documented("ffmpeg 9.1", "libavcodec/packet.h:879")
+--      @param pkt The packet to be unreferenced.
+--:   keeps_nothing(pkt)
+--:     documented("ffmpeg 9.1", "libavcodec/packet.h:876")
+--      Unreference the buffer referenced by the packet and reset the
+--: end
+
+--: function c.avcodec_find_decoder(id)
+--:   is_between(id, 0, 2147483647)
+--:     documented("ffmpeg 9.1", "libavcodec/codec.h:228")
+--      @return A decoder if one was found, NULL otherwise.
+--:   is_handle(result, AVCodec)
+--:     documented("ffmpeg 9.1", "libavcodec/codec.h:225")
+--      Find a registered decoder with a matching codec ID.
+--:   is_static(result)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/allcodecs.c:942")
+--      const FFCodec * codec_list[] = {
+--:   is_failure(NULL)
+--:     documented("ffmpeg 9.1", "libavcodec/codec.h:228")
+--      @return A decoder if one was found, NULL otherwise.
+--: end
+--: function c.avcodec_get_name(id)
+--:   is_between(id, 0, 2147483647)
+--:     documented("ffmpeg 9.1", "libavcodec/codec_id.h:646")
+--      @return  a static string identifying the codec; never NULL
+--:   is_string(result)
+--:     documented("ffmpeg 9.1", "libavcodec/codec_id.h:646")
+--      @return  a static string identifying the codec; never NULL
+--:   is_static(result)
+--:     documented("ffmpeg 9.1", "libavcodec/codec_id.h:646")
+--      @return  a static string identifying the codec; never NULL
+--:   never_null(result)
+--:     documented("ffmpeg 9.1", "libavcodec/codec_id.h:646")
+--      @return  a static string identifying the codec; never NULL
+--:   never_fails()
+--:     documented("ffmpeg 9.1", "libavcodec/codec_id.h:646")
+--      @return  a static string identifying the codec; never NULL
+--: end
+--: function c.avcodec_alloc_context3(codec)
+--:   is_handle(codec, AVCodec)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2132")
+--      @param codec if non-NULL, allocate private data and initialize defaults
+--:   keeps_nothing(codec)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2134")
+--      with a different codec.
+--:   is_handle(result, AVCodecContext)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2129")
+--      Allocate an AVCodecContext and set its fields to default values. The
+--:   is_new(result)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2129")
+--      Allocate an AVCodecContext and set its fields to default values. The
+--:   is_released_by(result, avcodec_free_context)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2130")
+--      resulting struct should be freed with avcodec_free_context().
+--:   is_failure(NULL)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2139")
+--      @return An AVCodecContext filled with default values or NULL on failure.
+--: end
+--: function c.avcodec_free_context(avctx)
+--:   is_handle(avctx, AVCodecContext)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2144")
+--      Free the codec context and everything associated with it and write NULL to
+--:   releases_at(avctx)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2144")
+--      Free the codec context and everything associated with it and write NULL to
+--: end
+--: function c.avcodec_is_open(s)
+--:   is_handle(s, AVCodecContext)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2998")
+--      @return a positive value if s is open (i.e. avcodec_open2() was called on it),
+--:   keeps_nothing(s)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/avcodec.c:705")
+--      return !!s->internal;
+--:   is_boolean(result)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/avcodec.c:705")
+--      return !!s->internal;
+--:   never_fails()
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2999")
+--      0 otherwise.
+--: end
+-- It replaces what the threads of an open decoder read.
+--: function c.avcodec_parameters_to_context(codec, par)
+--:   is_handle(codec, AVCodecContext)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2178")
+--      Fill the codec context based on the values from the supplied codec
+--:   keeps_nothing(codec)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2180")
+--      par are freed and replaced with duplicates of the corresponding field in par.
+--:   is_only_for(codec, avcodec_is_open, 0)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2230")
+--      if (avcodec_open2(context, codec, NULL) < 0)
+--:   is_handle(par, AVCodecParameters)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2178")
+--      Fill the codec context based on the values from the supplied codec
+--:   keeps_nothing(par)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2180")
+--      par are freed and replaced with duplicates of the corresponding field in par.
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2183")
+--      @return >= 0 on success, a negative AVERROR code on failure.
+--: end
+--: function c.avcodec_open2(avctx, codec, options)
+--:   is_handle(avctx, AVCodecContext)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2237")
+--      @param avctx The context to initialize.
+--:   keeps_nothing(avctx)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/avcodec.c:176")
+--      avctx->codec      = codec;
+--:   is_handle(codec, AVCodec)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2238")
+--      @param codec The codec to open this context for. If a non-NULL codec has been
+--:   -- Another one than it was made for is an error.
+--:   keeps_nothing(codec)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/avcodec.c:159")
+--      if (codec && avctx->codec && codec != avctx->codec) {
+--:   may_be_null(options)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2244")
+--      avctx, can be NULL. On return this object will be filled with
+--:   is_one_of(options, NULL)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2244")
+--      avctx, can be NULL. On return this object will be filled with
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2247")
+--      @return zero on success, a negative value on error
+--:   is_zero_on_success(result)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2247")
+--      @return zero on success, a negative value on error
+--: end
+--: function c.avcodec_send_packet(avctx, avpkt)
+--:   is_handle(avctx, AVCodecContext)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2373")
+--      @param avctx codec context
+--:   keeps_nothing(avctx)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/decode.c:744")
+--      if (!avcodec_is_open(avctx) || !av_codec_is_decoder(avctx->codec))
+--:   is_handle(avpkt, AVPacket)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2376")
+--      Ownership of the packet remains with the caller, and the
+--:   may_be_null(avpkt)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2384")
+--      It can be NULL (or an AVPacket with data set to NULL and
+--:   keeps_nothing(avpkt)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2377")
+--      decoder will not write to the packet. The decoder may create
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2402")
+--      @retval "another negative error code" legitimate decoding errors
+--:   is_zero_on_success(result)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2392")
+--      @retval 0                 success
+--: end
+--: function c.avcodec_receive_frame(avctx, frame)
+--:   is_handle(avctx, AVCodecContext)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2429")
+--      Alias for `avcodec_receive_frame_flags(avctx, frame, 0)`.
+--:   keeps_nothing(avctx)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/avcodec.c:713")
+--      if (!avcodec_is_open(avctx) || !avctx->codec)
+--:   is_handle(frame, AVFrame)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2411")
+--      @param frame This will be set to a reference-counted video or audio
+--:   keeps_nothing(frame)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2411")
+--      @param frame This will be set to a reference-counted video or audio
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2424")
+--      @retval "other negative error code" legitimate decoding errors
+--:   is_zero_on_success(result)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2417")
+--      @retval 0                success, a frame was returned
+--: end
+--: function c.avcodec_flush_buffers(avctx)
+--:   is_handle(avctx, AVCodecContext)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2955")
+--      Reset the internal codec state / flush internal buffers. Should be called
+--:   keeps_nothing(avctx)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2958")
+--      @note for decoders, this function just releases any references the decoder
+--:   -- It would follow a NULL.
+--:   is_only_for(avctx, avcodec_is_open, 1)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/avcodec.c:394")
+--      if (av_codec_is_encoder(avctx->codec)) {
+--: end
+--: function c.AVCodecContext.set_thread_count(context, value)
+--:   is_between(value, 0, 16)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:1581")
+--      thread count
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/pthread.c:66")
+--      if (avctx->thread_count > MAX_AUTO_THREADS)
+--:   is_only_for(context, avcodec_is_open, 0)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/pthread.c:87")
+--      ff_frame_thread_free(avctx, avctx->thread_count);
+--: end
+--: function c.AVCodecContext.set_thread_type(context, value)
+--:   is_flags(value, FF_THREAD_FRAME, FF_THREAD_SLICE)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:1589")
+--      Which multithreading methods to use.
+--:   is_one_of(value, 0)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:1589")
+--      Which multithreading methods to use.
+--:   is_only_for(context, avcodec_is_open, 0)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:1589")
+--      Which multithreading methods to use.
+--: end
+--: function c.AVCodecContext.set_max_pixels(context, value)
+--:   is_between(value, 1, 9007199254740991)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:1789")
+--      The number of pixels per image to maximally accept.
+--:   is_only_for(context, avcodec_is_open, 0)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:1789")
+--      The number of pixels per image to maximally accept.
+--: end
+--: function c.AVCodecContext.pkt_timebase.set_num(context, value)
+--:   is_between(value, 1, 2147483647)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:550")
+--      Timebase in which pkt_dts/pts and AVPacket.dts/pts are expressed.
+--:   is_only_for(context, avcodec_is_open, 0)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:693")
+--      - decoding: Set by user.
+--: end
+--: function c.AVCodecContext.pkt_timebase.set_den(context, value)
+--:   is_between(value, 1, 2147483647)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:550")
+--      Timebase in which pkt_dts/pts and AVPacket.dts/pts are expressed.
+--:   is_only_for(context, avcodec_is_open, 0)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:693")
+--      - decoding: Set by user.
+--: end
+
+--: function c.av_frame_alloc()
+--:   is_handle(result, AVFrame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:839")
+--      Allocate an AVFrame and set its fields to default values.  The resulting
+--:   is_new(result)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:839")
+--      Allocate an AVFrame and set its fields to default values.  The resulting
+--:   is_released_by(result, av_frame_free)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:840")
+--      struct must be freed using av_frame_free().
+--:   is_failure(NULL)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:842")
+--      @return An AVFrame filled with default values or NULL on failure.
+--: end
+--: function c.av_frame_free(frame)
+--:   is_handle(frame, AVFrame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:851")
+--      Free the frame and any dynamically allocated objects in it,
+--:   releases_at(frame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:855")
+--      @param frame frame to be freed. The pointer will be set to NULL.
+--: end
+--: function c.av_frame_unref(frame)
+--:   is_handle(frame, AVFrame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:899")
+--      Unreference all the buffers referenced by frame and reset the frame fields.
+--:   keeps_nothing(frame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:899")
+--      Unreference all the buffers referenced by frame and reset the frame fields.
+--: end
+-- What a frame says of itself has to stay true of the picture or sound in it. So it's only written while there's none.
+--: function c.AVFrame.set_width(frame, value)
+--:   is_between(value, 1, 2147483647)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:543")
+--      @name Video dimensions
+--:   is_only_for(frame, AVFrame.data.0, NULL)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:543")
+--      @name Video dimensions
+--: end
+--: function c.AVFrame.set_height(frame, value)
+--:   is_between(value, 1, 2147483647)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:543")
+--      @name Video dimensions
+--:   is_only_for(frame, AVFrame.data.0, NULL)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:543")
+--      @name Video dimensions
+--: end
+-- As a number without a format, sws_scale_frame ends the program.
+--: function c.AVFrame.set_format(frame, value)
+--:   is_one_of(value, AV_PIX_FMT_RGBA, AV_PIX_FMT_BGRA, AV_PIX_FMT_RGB0, AV_PIX_FMT_BGR0, AV_PIX_FMT_RGB24, AV_PIX_FMT_GRAY8, AV_PIX_FMT_YUV420P, AV_PIX_FMT_NV12, AV_PIX_FMT_RGBA64LE, AV_SAMPLE_FMT_S16, AV_SAMPLE_FMT_FLT, AV_SAMPLE_FMT_FLTP)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:562")
+--      format of the frame, -1 if unknown or unset
+--:   is_only_for(frame, AVFrame.data.0, NULL)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:562")
+--      format of the frame, -1 if unknown or unset
+--: end
+--: function c.AVFrame.set_sample_rate(frame, value)
+--:   is_between(value, 1, 2147483647)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:640")
+--      Sample rate of the audio data.
+--:   is_only_for(frame, AVFrame.data.0, NULL)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:640")
+--      Sample rate of the audio data.
+--: end
+--: function c.av_channel_layout_default(ch_layout, nb_channels)
+--:   is_field_of(ch_layout, AVFrame.ch_layout)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:820")
+--      Channel layout of the audio data.
+--:   keeps_nothing(ch_layout)
+--:     documented("ffmpeg 9.1", "libavutil/channel_layout.h:571")
+--      @param ch_layout the layout structure to be initialized
+--:   is_only_for(ch_layout, AVFrame.data.0, NULL)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:820")
+--      Channel layout of the audio data.
+--:   is_between(nb_channels, 1, 64)
+--:     seen_in_code("ffmpeg 9.1", "libswresample/swresample_internal.h:28")
+--      #define SWR_CH_MAX 64
+--: end
+
+--: function c.av_image_get_buffer_size(pix_fmt, width, height, align)
+--:   is_field_of(pix_fmt, AVFrame.format)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:245")
+--      @param pix_fmt  the pixel format of the image
+--:   is_field_of(width, AVFrame.width)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:246")
+--      @param width    the width of the image in pixels
+--:   is_field_of(height, AVFrame.height)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:247")
+--      @param height   the height of the image in pixels
+--:   is_one_of(align, 1)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:248")
+--      @param align    the assumed linesize alignment
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:249")
+--      @return the buffer size in bytes, a negative error code in case of failure
+--: end
+-- If the memory is too small, or the frame has sound, it's an error (libavutil/imgutils.c).
+--: function c.av_image_copy_to_buffer(dst, dst_size, src_data, src_linesize, pix_fmt, width, height, align)
+--:   is_length_of(dst_size, dst)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:260")
+--      @param dst_size      the size in bytes of dst
+--:   only_writes(dst)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:259")
+--      @param dst           a buffer into which picture data will be copied
+--:   keeps_nothing(dst)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/imgutils.c:529")
+--      memcpy(dst, src, linesize[i]);
+--:   is_field_of(src_data, AVFrame.data)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:261")
+--      @param src_data      pointers containing the source image data
+--:   keeps_nothing(src_data)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/imgutils.c:525")
+--      const uint8_t *src = src_data[i];
+--:   is_never_for(src_data, AVFrame.data.0, NULL)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/imgutils.c:529")
+--      memcpy(dst, src, linesize[i]);
+--:   is_field_of(src_linesize, AVFrame.linesize)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:262")
+--      @param src_linesize  linesizes for the image in src_data
+--:   keeps_nothing(src_linesize)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/imgutils.c:531")
+--      src += src_linesize[i];
+--:   is_field_of(pix_fmt, AVFrame.format)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:263")
+--      @param pix_fmt       the pixel format of the source image
+--:   is_field_of(width, AVFrame.width)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:264")
+--      @param width         the width of the source image in pixels
+--:   is_field_of(height, AVFrame.height)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:265")
+--      @param height        the height of the source image in pixels
+--:   is_one_of(align, 1)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:266")
+--      @param align         the assumed linesize alignment for dst
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:267")
+--      @return the number of bytes written to dst, or a negative value
+--: end
+
+--: function c.sws_alloc_context()
+--:   is_handle(result, SwsContext)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:318")
+--      Allocate an empty SwsContext and set its fields to default values.
+--:   is_new(result)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:318")
+--      Allocate an empty SwsContext and set its fields to default values.
+--:   is_released_by(result, sws_free_context)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:323")
+--      Free the context and everything associated with it, and write NULL
+--:   is_failure(NULL)
+--:     seen_in_code("ffmpeg 9.1", "libswscale/utils.c:1056")
+--      return NULL;
+--: end
+--: function c.sws_free_context(ctx)
+--:   is_handle(ctx, SwsContext)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:323")
+--      Free the context and everything associated with it, and write NULL
+--:   releases_at(ctx)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:323")
+--      Free the context and everything associated with it, and write NULL
+--: end
+--: function c.SwsContext.set_flags(context, value)
+--:   is_one_of(value, 0, SWS_BILINEAR, SWS_BICUBIC, SWS_POINT, SWS_AREA, SWS_LANCZOS)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:236")
+--      Bitmask of SWS_*. See `SwsFlags` for details.
+--:   is_flags(value, SWS_ACCURATE_RND, SWS_FULL_CHR_H_INT, SWS_BITEXACT)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:236")
+--      Bitmask of SWS_*. See `SwsFlags` for details.
+--: end
+--: function c.SwsContext.set_threads(context, value)
+--:   is_between(value, 0, 16)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:247")
+--      How many threads to use for processing, or 0 for automatic selection.
+--: end
+-- The target always gets a buffer of its own. Both have to have a format, as the code ends the program otherwise.
+--: function c.sws_scale_frame(c, dst, src)
+--:   is_handle(c, SwsContext)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:420")
+--      This function can be used directly on an allocated context, without setting
+--:   keeps_nothing(c)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:422")
+--      dynamic and does not require reallocation if the frame properties change.
+--:   is_handle(dst, AVFrame)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:430")
+--      @param dst   The destination frame. The data buffers may either be already
+--:   keeps_nothing(dst)
+--:     seen_in_code("ffmpeg 9.1", "libswscale/swscale.c:1473")
+--      ret = frame_alloc_buffers(sws, dst);
+--:   is_only_for(dst, AVFrame.data.0, NULL)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:431")
+--      allocated by the caller or left clear, in which case they will
+--:   is_never_for(dst, AVFrame.format, -1)
+--:     seen_in_code("ffmpeg 9.1", "libswscale/swscale.c:1532")
+--      av_assert0(dst_desc);
+--:   is_handle(src, AVFrame)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:435")
+--      @param src   The source frame. If the data buffers are set to NULL, then
+--:   keeps_nothing(src)
+--:     seen_in_code("ffmpeg 9.1", "libswscale/swscale.c:1467")
+--      ret = frame_ref(dst, src, plane_copy);
+--:   is_never_for(src, AVFrame.format, -1)
+--:     seen_in_code("ffmpeg 9.1", "libswscale/swscale.c:1531")
+--      av_assert0(src_desc);
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libswscale/swscale.h:437")
+--      @return >= 0 on success, a negative AVERROR code on failure.
+--: end
+
+--: function c.swr_alloc()
+--:   is_handle(result, SwrContext)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:206")
+--      Allocate SwrContext.
+--:   is_new(result)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:206")
+--      Allocate SwrContext.
+--:   is_released_by(result, swr_free)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:271")
+--      Free the given SwrContext and set the pointer to NULL.
+--:   is_failure(NULL)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:212")
+--      @return NULL on error, allocated context otherwise
+--: end
+--: function c.swr_free(s)
+--:   is_handle(s, SwrContext)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:271")
+--      Free the given SwrContext and set the pointer to NULL.
+--:   releases_at(s)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:271")
+--      Free the given SwrContext and set the pointer to NULL.
+--: end
+--: function c.swr_convert_frame(swr, output, input)
+--:   is_handle(swr, SwrContext)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:560")
+--      @param swr             audio resample context
+--:   keeps_nothing(swr)
+--:     seen_in_code("ffmpeg 9.1", "libswresample/swresample_frame.c:173")
+--      return convert_frame(s, out, in);
+--:   is_handle(output, AVFrame)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:561")
+--      @param output          output AVFrame
+--:   keeps_nothing(output)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:539")
+--      is called to allocate the frame.
+--:   is_only_for(output, AVFrame.data.0, NULL)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:537")
+--      If the output AVFrame does not have the data pointers allocated the nb_samples
+--:   is_handle(input, AVFrame)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:562")
+--      @param input           input AVFrame
+--:   may_be_null(input)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:549")
+--      swr_convert() with NULL input.
+--:   keeps_nothing(input)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:542")
+--      In this case, any remaining samples not written to the output will be added
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:563")
+--      @return                0 on success, AVERROR on failure or nonmatching
+--:   is_zero_on_success(result)
+--:     documented("ffmpeg 9.1", "libswresample/swresample.h:563")
+--      @return                0 on success, AVERROR on failure or nonmatching
+--: end
+
+-- What a file, a track, a chapter or a picture says about itself, all in one text.
+--: function c.av_dict_get_string(m, buffer, key_val_sep, pairs_sep)
+--:   may_be_null(m)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/dict.c:298")
+--      if (!av_dict_count(m)) {
+--:   keeps_nothing(m)
+--:     documented("ffmpeg 9.1", "libavutil/dict.h:221")
+--      Create a string containing dictionary's entries.
+--:   is_string_at(buffer)
+--:     documented("ffmpeg 9.1", "libavutil/dict.h:228")
+--      @param[out] buffer        Pointer to buffer that will be allocated with string containing entries.
+--:   only_writes(buffer)
+--:     documented("ffmpeg 9.1", "libavutil/dict.h:228")
+--      @param[out] buffer        Pointer to buffer that will be allocated with string containing entries.
+--:   is_released_by(buffer, av_free)
+--:     documented("ffmpeg 9.1", "libavutil/dict.h:229")
+--      Buffer must be freed by the caller when is no longer needed.
+--:     seen_in_code("ffmpeg 9.1", "libavutil/dict.c:299")
+--      buffer = av_strdup("");
+--:   -- Two that are the same are an error.
+--:   is_between(key_val_sep, 1, 127)
+--:     documented("ffmpeg 9.1", "libavutil/dict.h:225")
+--      @warning Separators cannot be neither '\\' nor '\0'. They also cannot be the same.
+--:   is_never(key_val_sep, 92)
+--:     documented("ffmpeg 9.1", "libavutil/dict.h:225")
+--      @warning Separators cannot be neither '\\' nor '\0'. They also cannot be the same.
+--:   is_between(pairs_sep, 1, 127)
+--:     documented("ffmpeg 9.1", "libavutil/dict.h:225")
+--      @warning Separators cannot be neither '\\' nor '\0'. They also cannot be the same.
+--:   is_never(pairs_sep, 92)
+--:     documented("ffmpeg 9.1", "libavutil/dict.h:225")
+--      @warning Separators cannot be neither '\\' nor '\0'. They also cannot be the same.
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavutil/dict.h:233")
+--      @return                   >= 0 on success, negative on error
+--:   is_zero_on_success(result)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/bprint.c:257")
+--      return ret;
+--: end
+--: function c.av_dict_get_string.AVFormatContext(m, buffer, key_val_sep, pairs_sep)
+--:   is_field_of(m, AVFormatContext.metadata)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:1644")
+--      Metadata that applies to the whole file.
+--: end
+--: function c.av_dict_get_string.AVStream(m, buffer, key_val_sep, pairs_sep)
+--:   is_field_of(m, AVStream.metadata)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/avformat.h:850")
+--      AVDictionary *metadata;
+--: end
+--: function c.av_dict_get_string.AVChapter(m, buffer, key_val_sep, pairs_sep)
+--:   is_field_of(m, AVChapter.metadata)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/avformat.h:1366")
+--      AVDictionary *metadata;
+--: end
+
+-- It empties the struct first, so it can always be ended.
+--: function c.avcodec_decode_subtitle2(avctx, sub, got_sub_ptr, avpkt)
+--:   is_handle(avctx, AVCodecContext)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2349")
+--      @param avctx the codec context
+--:   keeps_nothing(avctx)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/decode.c:980")
+--      return ret;
+--:   is_only_for(avctx, avcodec_is_open, 1)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2346")
+--      @note The AVCodecContext MUST have been opened with @ref avcodec_open2()
+--:   is_handle(sub, AVSubtitle)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2350")
+--      @param[out] sub The preallocated AVSubtitle in which the decoded subtitle will be stored,
+--:   only_writes(sub)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/decode.c:972")
+--      get_subtitle_defaults(sub);
+--:   is_new(sub)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/decode.c:972")
+--      get_subtitle_defaults(sub);
+--:   is_released_by(sub, avsubtitle_free)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2351")
+--      must be freed with avsubtitle_free if *got_sub_ptr is set.
+--:   is_one(got_sub_ptr)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2352")
+--      @param[in,out] got_sub_ptr Zero if no subtitle could be decompressed, otherwise, it is nonzero.
+--:   only_writes(got_sub_ptr)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/decode.c:971")
+--      got_sub_ptr = 0;
+--:   keeps_nothing(got_sub_ptr)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/decode.c:971")
+--      got_sub_ptr = 0;
+--:   is_handle(avpkt, AVPacket)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2353")
+--      @param[in] avpkt The input AVPacket containing the input buffer.
+--:   keeps_nothing(avpkt)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/decode.c:980")
+--      return ret;
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2330")
+--      Return a negative value on error, otherwise return the number of bytes used.
+--: end
+--: function c.avsubtitle_free(sub)
+--:   is_handle(sub, AVSubtitle)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2280")
+--      Free all allocated data in the given subtitle struct.
+--:   releases(sub)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2280")
+--      Free all allocated data in the given subtitle struct.
+--: end
+
+--: function c.av_strerror(errnum, errbuf, errbuf_size)
+--:   takes_any(errnum)
+--:     documented("ffmpeg 9.1", "libavutil/error.h:92")
+--      error message indicating the errnum provided to errbuf.
+--:   is_length_of(errbuf_size, errbuf)
+--:     documented("ffmpeg 9.1", "libavutil/error.h:96")
+--      @param errbuf_size the size in bytes of errbuf
+--:   only_writes(errbuf)
+--:     documented("ffmpeg 9.1", "libavutil/error.h:95")
+--      @param errbuf      buffer to which description is written
+--:   keeps_nothing(errbuf)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/error.c:138")
+--      av_strlcpy(errbuf, error_stringtable + error_entries[i].offset, errbuf_size);
+--:   -- Also after a failure, there is a text.
+--:   never_fails()
+--:     documented("ffmpeg 9.1", "libavutil/error.h:91")
+--      error. Even in case of failure av_strerror() will print a generic
+--: end
+--: function c.av_get_pix_fmt_name(pix_fmt)
+--:   is_between(pix_fmt, -1, 2147483647)
+--:     documented("ffmpeg 9.1", "libavutil/pixdesc.h:318")
+--      Return the short name for a pixel format, NULL in case pix_fmt is
+--:   is_string(result)
+--:     documented("ffmpeg 9.1", "libavutil/pixdesc.h:318")
+--      Return the short name for a pixel format, NULL in case pix_fmt is
+--:   is_static(result)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/pixdesc.c:203")
+--      static const AVPixFmtDescriptor av_pix_fmt_descriptors[AV_PIX_FMT_NB] = {
+--:   is_failure(NULL)
+--:     documented("ffmpeg 9.1", "libavutil/pixdesc.h:318")
+--      Return the short name for a pixel format, NULL in case pix_fmt is
+--: end
+--: function c.av_max_alloc(max)
+--:   is_between(max, 1, 9007199254740991)
+--:     documented("ffmpeg 9.1", "libavutil/mem.h:593")
+--      By default, the max value is defined as `INT_MAX`.
+--: end
+--: function c.av_log_set_level(level)
+--:   is_one_of(level, AV_LOG_QUIET, AV_LOG_PANIC, AV_LOG_FATAL, AV_LOG_ERROR, AV_LOG_WARNING, AV_LOG_INFO)
+--:     documented("ffmpeg 9.1", "libavutil/log.h:319")
+--      Set the log level
+--: end

@@ -64,6 +64,8 @@ Each question comes from the C type of a parameter or result. "Needed" says whet
 | Does it hold addresses? | `is_plain(p)`. For a struct that others start with, such as `sockaddr`, it means bytes of any length | yes, for `void *` | addresses inside a struct have no reader or writer in Lua | checked code can write an address, and C follows it |
 | Does C keep it? | `keeps_nothing(p)`; `is_kept_by(p, x)` with a handle or the result as `x`, and `takes_reference(p)` if `x` gets one of its own; `is_kept_forever(p)`° | yes, also for each address inside of a struct: `keeps_nothing(p.bytes)` | what is kept stays alive as long as `x`, and can't be written to, unless `may_change(p)`° | C uses memory that is freed |
 | Does the call end it? | `releases(p)`; `releases_on_success(p)`°, as for `realloc` | yes, as part of the question before | the handle is empty before C is called. Using it later raises an error. Only the function that `is_released_by` named for this very object may end it | freed twice, or used after that |
+| | `releases_at(p)`: ends the object whose address is there, and leaves NULL, as `av_frame_free(AVFrame **)` does | | Lua gives the handle, and the wrapper makes the place | the same |
+| What has to be in a place for an object? | `is_null_before(p)`: NULL, or C would take what's there for an object | yes, unless `only_writes(p)` | the wrapper makes the place, with NULL in it | C follows what is there |
 | Does C write to it? | `only_reads(p)`. `const` in the header counts as this | no. Without it, a `String` can't go there | with it, memory that can't be written is accepted | a Lua string changes, also as a key in tables |
 | Does it have to be prepared? | `takes_any_order(hb_font_t)`, once for the type; or `needs_order(T)`, and then for each function `is_ready_after(p, f)`°: only once `f` has worked with this very object, or `is_always_ready(p)` | yes, for a handle to an object of C's | a function that isn't always ready can't be called | C reads what was never written |
 | Is it only handed back? | `is_only_handed_back(p)`: C never looks at what a `void *` leads to, as with user data | no | it's a whole `Number` in Lua, and no address | C follows a number |
@@ -101,11 +103,13 @@ isn't in the list.
 | Question | Claims | Needed | Enforced | If the claim is false |
 |---|---|---|---|---|
 | Which value means failure? | `is_failure(-1)`, `is_failure(MAP_FAILED)`, `is_failure(hb_blob_get_empty())` for an object that stands for failure, `never_fails()` | yes: a `-1` that looks like a count hides something | becomes `nil` | -1 is used as a count, or an address of -1 is read |
-| | `is_failure_below(0)`°: a smaller result is a failure, and its reason. `is_failure_if(ZSTD_isError)`°: the library's own function decides, and `has_reason(ZSTD_getErrorCode)`° names the one that gives the reason | | | the same |
+| | `is_failure_below(0)`: a smaller result is a failure, and its reason | | becomes `nil` or `false`, and the reason the second result | the same |
+| | `is_failure_if(ZSTD_isError)`°: the library's own function decides, and `has_reason(ZSTD_getErrorCode)`° names the one that gives the reason | | | the same |
 | | `gives_error_number()`: 0 means that it worked, and all else is the reason, as with `posix_spawn` | | becomes `nil` or `false`, and the reason the second result | an error is taken for a result |
 | What do the places hold after a failure? | `is_written_on_failure(p)`°, as for the position of an error in a pattern | no. Without it, they are `nil` | | a number that means nothing |
 | Is the reason in `errno`? | `sets_errno()` | no. Without it, there's no second result | `errno` is set to 0 before the call and read right after it | a wrong reason, nothing worse |
 | What does it point to? | as for parameters, and `is_same(result, p)`; `has_size_at(result, d_reclen)`: a struct whose size is in its own field; `has_length_from(result, f, x, 2)`: twice as many elements as `f(x)` says | yes | text is copied at once. Each field and text is checked against the size that is really there, which can be smaller or larger than the struct | C's memory is read past the end |
+| | `is_string_at(p)`: a place for a text that C makes for us, with `is_released_by(p, av_free)` | | copied and ended at once | the same |
 | How long does it live? | exactly one of `is_released_by(result, close)`; `points_into(result, x)`; `is_valid_until(result, f)`; `is_static(result)` | yes, also for a descriptor: `dirfd` gives one that isn't ours | see section 3 | used after it is freed, or never freed |
 | Did this call make it? | `is_new(result)`: nobody else has it. `is_new_or_kept_by(result, x)`: new, or an object that `x` keeps | only if it keeps something | see "Ours to give" in section 3 | what it keeps is freed too early |
 | May it be NULL? | `never_null(result)` | no. Without it, the result is `Optional` | the wrapper compares | a handle with address 0 |
@@ -115,6 +119,30 @@ and `never_fails()`.
 
 **A descriptor** also needs an answer to where writing to it leads: `is_new(result)` if it's a file, pipe or socket that
 nobody had before. Without it, the handle can only be read (section 6).
+
+### Fields of C's objects
+
+Some libraries have no functions for what is in their objects: whoever uses them reads the fields, and writes some. **So a field of an object is a
+function of its own**, with the same questions and claims as any other, only that the wrapper reads or writes the memory instead of calling C:
+
+| | Claims | Enforced |
+|---|---|---|
+| `c.AVFrame_width(frame)` | none: a number is a number, whatever is in it | the handle, as for any function |
+| `c.AVStream_time_base_num(stream)` | none. A path goes through structs inside of the object | |
+| `c.AVFrame_linesize(frame, 0)` | none, for an array in the object | the index is less than the array's length |
+| `c.AVDictionaryEntry_value(entry)` | `is_string(AVDictionaryEntry.value)` | copied at once |
+| `c.AVFrame_data(frame, 0)` | `is_length_of(AVFrame.linesize, AVFrame.data)`, so many elements for each of them | copied at once. The length is read just before |
+| `c.AVFormatContext_streams(context, 0)` | `is_length_of(AVFormatContext.nb_streams, AVFormatContext.streams)`, and `points_into(result, context)` in a block for the function `c.AVFormatContext.streams` | the index is less than what the other field says just then |
+| `c.AVFrame_set_width(frame, 640)` | as for a parameter: which numbers are safe | the same |
+
+`is_one(T.f)`: the address in a field leads to one struct, through which a path may go. If it's NULL, the result is `nil`. What is claimed about a field with an address has to be true whenever Lua can
+have the handle. Reading is always possible, writing only with a claim in a block for the function that writes. **What an object may only have in some state**
+says `is_only_for` as for any function, and here it can name fields, too: `is_only_for(frame, AVFrame.data.0, NULL)` for writing the width, as a larger one
+would lie about a picture that is there. `is_never_for` is the opposite.
+
+**A function that takes several fields of one object** gets the object: `is_field_of(src_data, AVFrame.data)`, `is_field_of(width, AVFrame.width)` and so on. The
+first of these parameters is the object in Lua, and the others are none. So the addresses, the lengths of the rows and the format always belong together.
+This may also make a case: `c.av_dict_get_string.AVStream`.
 
 ### Callbacks
 
@@ -356,7 +384,8 @@ record is ordinary Lua on top, for whoever wants one.
 
 Copying each struct into a record, as `types.md` says so far, is worse in two ways. It takes 45 times as long, and it
 fails for fields nobody asked for: `readdir` gives a 64-bit number for each file, and if that's above 2^53, listing the
-directory would raise an error. With functions, only reading that field does.
+directory would raise an error. With functions, only reading that field does. Of the numbers beyond ±2^53, only the smallest with 64 bits is
+given, -2^63: a Number has it exactly, and libraries use it for "none", as FFmpeg does with `AV_NOPTS_VALUE`.
 
 **A handle** is a table with C's value in it and a count, as in `types.md`: what C keeps something for counts, and what
 reaches zero is freed. Four additions:
@@ -977,7 +1006,8 @@ uses.** Five rules give that, and none looks at a path:
    there is anything at that path. All else is opened for reading. That's all `everything` does today: it writes a new
    file and renames it.
 2. A descriptor that was received can be read. It can be written to only if `stat` on `/proc/self/fd/N` says that it's a
-   pipe or a socket.
+   pipe or a socket. One that was opened for reading only can go where a new program could write to it, as the kernel refuses that
+   to everybody who has it: `lstat` on the same path says so.
 3. `mmap` isn't offered, so a file that gets shorter harms nobody.
 4. Libraries are loaded from a copy in memory that is sealed: the kernel refuses to change it. HarfBuzz loads that way
    in 1.3 ms, and works.
@@ -1377,7 +1407,7 @@ vulkan.lua:3:15: libvulkan.so.1 needs libc.so.6, and this LuaJIT is built for mu
 
 - **Words that are understood, but make a function uncallable**: `is_list_of_strings` for a result, `changes_limits`: what is safe for
   others depends on this call;
-  `is_kept_forever`, `releases_on_success`, `is_failure_below`, `is_failure_if`, `has_reason`, `is_written_on_failure`,
+  `is_kept_forever`, `releases_on_success`, `is_failure_if`, `has_reason`, `is_written_on_failure`,
   `may_change`, `may_be_used_during`, `is_ready_after`,
   `is_started_by`. Also structs with addresses that C keeps.
 - Libraries of the machine itself, see section 9, and unpacking Alpine's packages.

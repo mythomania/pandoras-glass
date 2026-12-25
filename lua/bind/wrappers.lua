@@ -80,11 +80,14 @@ end
 -- What a function that the library is asked with is called in the text.
 local function add_asked(head, seen, name)
 	--: is(head, Writer); is(seen, Map(String, Boolean)); is(name, String)
-	if not seen[name] then
-		seen[name] = true
-		head:add("local " .. name .. " = library.find(\"" .. name .. "\")")
+	-- An access of fields.lua has spaces.
+	local is_field = name:find(" ", 1, true) ~= nil
+	local own = is_field and "read_" .. name:gsub("[^%w_]", { ["+"] = "_", ["#"] = "x", [">"] = "p" }):gsub("[^%w_]", "_") or name
+	if not seen[own] then
+		seen[own] = true
+		head:add("local " .. own .. " = " .. (is_field and "core.reader" or "library.find") .. "(\"" .. name .. "\")")
 	end
-	return name
+	return own
 end
 
 -- A struct inside of another one, as a value that C takes: LuaJIT has another type for it.
@@ -610,6 +613,8 @@ local function test_of(failure)
 			and " or result == true" or "")
 	elseif failure.how == "error" then
 		return "result ~= 0"
+	elseif failure.how == "below" then
+		return "result < " .. number(failure.value)
 	elseif failure.how == "null" then
 		return "result == nil"
 	elseif failure.how == "object" then
@@ -660,7 +665,11 @@ local function write_call(call, library)
 	body.depth = 1
 	head:add("-- " .. call.name .. (call.name ~= call.symbol and ", which is C's " .. call.symbol or ""))
 	head:add("local core, library = ...")
-	head:add("local C = library.find(" .. quoted(call.c_name:sub(2)) .. ")")
+	if call.access ~= "" then
+		head:add("local C = core." .. (call.is_set and "writer" or "reader") .. "(" .. quoted(call.access) .. ")")
+	else
+		head:add("local C = library.find(" .. quoted(call.c_name:sub(2)) .. ")")
+	end
 
 	-- names: of each parameter; for those that Lua doesn't give, of the place that is made for C.
 	local names, arguments, values, taken = {}, {}, {}, {}
@@ -731,6 +740,8 @@ local function write_call(call, library)
 		body:add("core.sweep()")
 	end
 
+	local asked = {}
+	--: is(asked, Map(String, Boolean))
 	local given, after = {}, {}
 	--: is(given, List(String)); is(after, List(String))
 	local releasing
@@ -769,6 +780,8 @@ local function write_call(call, library)
 			end
 			values[index] = own .. ".p[0]"
 			given[#given + 1] = own
+		elseif how == "part" then
+			values[index] = add_asked(head, asked, param.part) .. "(" .. (names[param.part_of] or "") .. ".cell.pointer)"
 		elseif how == "constant" then
 			values[index] = number(param.lo)
 		elseif how == "null" then
@@ -798,9 +811,12 @@ local function write_call(call, library)
 				body:add("core.channel(" .. quoted(label) .. ", " .. own .. ")")
 			end
 			values[index] = param.nullable and "(" .. own .. " and " .. own .. ".cell.pointer)" or own .. ".cell.pointer"
+			if param.part ~= "" then
+				values[index] = add_asked(head, asked, param.part) .. "(" .. own .. ".cell.pointer)"
+			end
 			if param.keep == "release" then
 				releasing = index
-				values[index] = "cell.pointer"
+				values[index] = param.is_at and "core.placed(cell.pointer)" or "cell.pointer"
 				given[#given + 1] = "cell"
 			else
 				given[#given + 1] = own
@@ -870,8 +886,6 @@ local function write_call(call, library)
 	end
 
 	-- What the library is asked, now that all it's asked about is known to be good.
-	local asked = {}
-	--: is(asked, Map(String, Boolean))
 	local function text_of(place)
 		--: is(place, Place)
 		local param, own = call.params[place.of], names[place.of] or ""
@@ -882,6 +896,8 @@ local function write_call(call, library)
 			return place.kind ~= "" and "core.load_id(" .. id_kind_of(place.kind) .. ", " .. at .. ")" or at
 		elseif param.how == "id" then
 			return own .. ".value"
+		elseif param.how == "handle" then
+			return own .. ".cell.pointer"
 		end
 		return values[place.of] or own
 	end
@@ -901,8 +917,10 @@ local function write_call(call, library)
 			end
 			-- In a block of its own, as there can be several.
 			body:open("do")
-			body:add("local answer = tonumber(" .. call_ .. "(" .. about .. "))")
-			body:add("core.right(" .. table.concat(tests, " or ") .. ", " .. label .. ", " .. quoted(ask.message) .. ")")
+			local is_null = #tests == 0
+			body:add("local answer = " .. (is_null and "" or "tonumber(") .. call_ .. "(" .. about .. ")" .. (is_null and "" or ")"))
+			local test_ = is_null and "answer == nil" or table.concat(tests, " or ")
+			body:add("core.right(" .. (ask.is_not and "not (" .. test_ .. ")" or test_) .. ", " .. label .. ", " .. quoted(ask.message) .. ")")
 			body:close("end")
 			continue
 		elseif ask.how == "after" then
@@ -1082,7 +1100,7 @@ local function write_call(call, library)
 		end
 		if call.sets_errno then
 			missing[#missing + 1] = "reason ~= 0 and reason or nil"
-		elseif call.failure.how == "error" then
+		elseif call.failure.how == "error" or call.failure.how == "below" then
 			missing[#missing + 1] = "tonumber(result)"
 		end
 		body:open("if " .. test .. " then")
@@ -1119,8 +1137,9 @@ local function write_call(call, library)
 			local size = result.type == "float" and 4 or result.type == "double" and 8 or 0
 			local source = result.from == 0 and "result" or result.is_own and place or size == 0 and place .. "[" .. at .. "]"
 				or "core.read_float" .. size * 8 .. "(" .. place .. ", " .. at * size .. ")"
-			local count = result.length_call ~= "" and "tonumber(" .. add_asked(head, asked, result.length_call) .. "("
-				.. (values[result.length] or "") .. "))" or result.length > 0 and "tonumber(" .. (names[result.length] or "") .. "_place[0])" or number(result.times)
+			-- The length of what a field leads to is found with the same indexes.
+			local about = call.access ~= "" and table.concat(values, ", ") or values[result.length] or ""
+			local count = result.length_call ~= "" and "tonumber(" .. add_asked(head, asked, result.length_call) .. "(" .. about .. "))" or result.length > 0 and "tonumber(" .. (names[result.length] or "") .. "_place[0])" or number(result.times)
 			local value = value_of(result, source, count, cells, cell_of)
 			out[#out + 1] = own
 			if result.nullable and result.how ~= "string" and result.how ~= "id" then
@@ -1128,6 +1147,9 @@ local function write_call(call, library)
 				body:add("if " .. source .. " ~= nil then " .. own .. " = " .. value .. " end")
 			else
 				body:add("local " .. own .. " = " .. value)
+			end
+			if result.freed ~= "" then
+				body:add("if " .. source .. " ~= nil then library.endings" .. member(result.freed) .. ".call(core.unconst(" .. source .. ")) end")
 			end
 			if result.is_sealed then
 				body:add((result.nullable and "if " .. own .. " then " or "") .. "core.seal(" .. own .. ", " .. quoted(call.name) .. ", "

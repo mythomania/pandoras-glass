@@ -1,6 +1,6 @@
 # Sound and film
 
-A design. Its first two steps are built: sound by itself, `lua/sound/`, and starting and locking a process, `lua/locked/`. The rest isn't. It uses the words of `types.md` and `c.md`.
+A design. Its first three steps are built: sound by itself, `lua/sound/`, starting and locking a process, `lua/locked/`, and FFmpeg with its bindings. The rest isn't. It uses the words of `types.md` and `c.md`.
 
 How each statement is known: **[T]** tried, **[R]** read in the source named, **[C]** concluded, **[M]** from memory and
 not looked up. Tried on a Ryzen 9 9900X with FFmpeg 9.1, built for musl, while other work kept the machine at a load of 28
@@ -20,7 +20,7 @@ the sound servers in the trials ran in a sandbox without devices or network. Sec
   sound.
 - **Decoding on the graphics card waits** for the GPU process. Until then the processor does it: 4K with 60 pictures a
   second took at most 9 ms per picture with eight threads for 95% of them in two of three formats. [T]
-- **Without GPL**, FFmpeg is 13.5 MB with the formats that people have. What needs GPL is writing H.264 and H.265 on the
+- **Without GPL**, FFmpeg is 24 MB with all that it can read by itself. What needs GPL is writing H.264 and H.265 on the
   processor. That's a question for the user, in section 7.
 
 ## 1. What a program asks for
@@ -119,14 +119,16 @@ that *we* call FFmpeg correctly. They can't make it correct inside.
 ```
 
 - **It's our LuaJIT, started anew, with our bindings**, not a copy of the running program: a copy would have everything in its memory that
-  the program has. It gets two descriptors: a socket to us, and through it the film, opened for reading. All others are closed when it
+  the program has. It gets two descriptors: the film, opened anew for reading, as 0, and a socket to us as 3. All others are closed when it
   starts, also those that something here forgot to mark. It makes the shared memory itself and sends it to us.
 - **It locks itself before it reads the first byte.** After that no way leads back, also not for code that a file has smuggled in.
 - **One process per open file.** So a file can't reach what another one shows either, and closing or killing
   is simple.
-- **FFmpeg reads through callbacks of ours**, not by name. A film that names other files or addresses finds nothing.
+- **FFmpeg reads descriptor 0 and nothing else.** Of all its ways to reach something it's only built with `fd:`, which takes no name, only a number.
+  A film that names other files or addresses finds nothing. [T]
 
-`lua/locked/` is this without the film: `locked.process` starts a process for any module that answers questions, such as `tests/locked/work.lua`.
+`lua/locked/` is this without FFmpeg: `locked.process` starts a process for any module that answers questions, such as `tests/locked/work.lua`, or
+`tests/film/read.lua`, which has FFmpeg. **Nothing of FFmpeg is ever loaded into the program itself**, not even for a short look at a file.
 The module has the whole C library until the process locks itself. So `sys` doesn't offer that to programs: with step 4, FFmpeg becomes
 such a module, and `sys` offers films.
 
@@ -141,7 +143,7 @@ of a system call up to 1023 that isn't listed, the other kinds of `clone`, and e
 | allowed | read the film; write the places in the shared memory; talk to us; memory of its own; threads; the clock; chance |
 | not allowed | open anything; network; start programs; other processes; everything that isn't listed |
 
-- **`seccomp`** has a list of 27 system calls, four more with conditions (`mmap`, `mprotect`, `clone`, `fcntl`), and all others fail. It's the wall
+- **`seccomp`** has a list of 28 system calls, four more with conditions (`mmap`, `mprotect`, `clone`, `fcntl`), and all others fail. It's the wall
   that everything rests on, and is in all kernels since 3.17 [M]. It looks at numbers, not at paths, which is enough here, as nothing has to
   be opened. On x86_64 the kernel lets two more through whatever the list says, `uretprobe` and `uprobe`
   (`seccomp_uprobe_exception` in `kernel/seccomp.c`), which end a process that no debugger prepared for them. [T]
@@ -149,12 +151,12 @@ of a system call up to 1023 that isn't listed, the other kinds of `clone`, and e
   have it since 5.13, more of it in later ones, and one asks which ([documentation](https://docs.kernel.org/userspace-api/landlock.html)) [R].
   Alone, it refused opening a file and signaling us, but not making a socket. [T] Where it's missing, `seccomp` stays.
 - **`clone` is only allowed with exactly the flags with which musl starts a thread**, so it can't start processes.
-- **Nothing that sends or receives descriptors is allowed.** The film and the shared memory go through the socket before the process locks itself.
+- **Nothing that sends or receives descriptors is allowed.** The film is there from the start, and the shared memory goes through the socket before the process
+  locks itself. It may make copies of what it has (`F_DUPFD_CLOEXEC`), as FFmpeg does with the film.
 - **If `seccomp` isn't there** (switched off, or forbidden by a container), `media.open` is an error that says so. Going on without it would be
   a guess about what matters to the user.
-- **The compiler of LuaJIT is switched off there.** Then no memory has to become executable after locking, which takes away the usual next
-  step of an attack. It costs nothing that could be measured: Lua only hands things on. [T] The callbacks need their few
-  bytes of machine code, which are made before. `mmap` and `mprotect` are refused for executable memory.
+- **The compiler of LuaJIT is switched off there**, once the libraries are loaded, which takes 23 ms with it and 700 without, for FFmpeg [T]. Then no memory has to become executable after locking, which takes away the usual next
+  step of an attack. It costs nothing that could be measured: Lua only hands things on. [T] `mmap` and `mprotect` are refused for executable memory.
 - **It ends with us**, also if we are killed. [T]
 
 ### What the program trusts it with
@@ -333,21 +335,21 @@ Yes on this machine, with a few pictures ahead, on films of five seconds that I 
 
 | For x86_64, stripped | Size |
 |---|---|
-| **what the table below has, to read**: `libavcodec` 7.4 MB, `libswscale` 2.3, `libavutil` 1.1, `libavformat` 0.7, `libswresample` 0.2 | 11.7 MB [T] |
-| and `libdav1d` for AV1, as FFmpeg's own decoder only works with a graphics card [R] | 1.8 MB [T] |
+| **`native/linux-x86_64/libffmpeg.so`: all of FFmpeg's own decoders and readers**, `libdav1d` for AV1, as FFmpeg's own decoder only works with a graphics card [R], and zlib | 23.8 MB [T] |
+| the same for aarch64 | 15.9 MB [T] |
+| only the formats that people have, without `libdav1d` | 11.7 MB [T] |
 | everything that FFmpeg has, as Alpine ships it, with filters | 33 MB [T], and the libraries that it needs |
 | for writing: Opus 0.5, SVT-AV1 7.7, libvpx 3.3 | 11.5 MB [T] |
 | for writing with GPL: x264 2.3, x265 20 | 22 MB [T] |
 
-What is in `native/` today is 5.9 MB for each architecture.
+The other libraries in `native/` are 5.9 MB for each architecture.
 
-- **Read:** H.264, H.265, VP8, VP9, AV1, Theora, MPEG-1, 2 and 4, Motion JPEG; AAC, MP3, MP2, FLAC, Vorbis, Opus, ALAC, AC-3 and E-AC-3, PCM; MP4 and QuickTime,
-  Matroska and WebM, Ogg, MPEG-TS and PS, AVI, WAV; subtitles in SRT, ASS, WebVTT and MP4.
-- **Not built:** filters, devices, network, FFmpeg's programs. Everything that isn't there can't have holes. A program that wants a film from the network
+- **Read:** everything that FFmpeg can by itself. In a locked process a rare decoder costs size and little else, and so nobody has to ask for a format
+  first. zlib is for PNG and compressed tracks in Matroska. It's the version that `native/` has already, linked in.
+- **One library**, made of FFmpeg's and the two others, that shows FFmpeg's public functions and nothing else. It needs the C library only.
+- **Not built:** encoders, filters, devices, network, FFmpeg's programs. Everything that isn't there can't have holes. A program that wants a film from the network
   hands over the bytes.
-- **More than this list, if it's small:** in a locked process a rare decoder costs size and little else. So step 3 measures FFmpeg with all of its own
-  decoders and readers, but still without the above and without libraries of others except dav1d, and takes that unless it's much larger than
-  13.5 MB. Then nobody has to ask for a format first.
+
 
 ### The license
 
@@ -364,21 +366,25 @@ fees [R]. AV1, VP9, Opus, FLAC and Vorbis were made to be free of them [M].
 **So writing H.264** has these ways: x264, with GPL; Cisco's OpenH264, BSD, simpler and larger files [M]; the graphics card, later; or not at all, and AV1 or VP9 in WebM instead, which
 all browsers play [M].
 
-### What `lua/bind` has to learn
+### What `lua/bind` learned for it
 
-It read the headers as they are: 582 functions, 35 more only in the header. None is callable without claims, and 3,571 facts are missing. [T]
-The process above needs about 55 of them. What `c.md` has no word for yet, or hasn't built:
+`data/c/claims/ffmpeg/looked-up.claims` has the claims for 39 functions, which is all that reading needs, and what may be written into FFmpeg's objects. Each names its place in
+FFmpeg 9.1. New in `c.md`, and for any library:
 
-- **An order**: a decoder has to be opened before it's used. `needs_order` and `is_ready_after` are understood and not built.
-- **Fields of objects that FFmpeg made**, such as the width of a picture: reading them as long as the object is there, and writing the few that a user may set.
+- **Fields of objects that C made**, such as the width of a picture, are functions of their own. Reading a number needs no claim, writing one does.
 - **Lists inside an object**, whose length is in another field, such as the streams of a file.
-- **Functions that end what an address leads to and empty it** (`av_frame_free(AVFrame **)`).
-- **Memory of a picture**: up to eight addresses, each with its own length of a row, which may be negative. I'd not offer them. `av_image_copy_to_buffer` copies all of them
-  into a memory of ours, whose size it checks, and only needs the claim that the addresses, size and format are of the same picture.
-- **Callbacks by whose thread**: that's built. FFmpeg calls the ones for reading in the thread that asked. [C]
+- **Functions that end what an address leads to and empty it** (`av_frame_free(AVFrame **)`): `releases_at`.
+- **What an object may only have in some state**: a decoder has to be open to be flushed, and `is_only_for(avctx, avcodec_is_open, 1)` asks it. So no order had to be built.
+  The width of a frame is only written while there's no picture in it. And a frame without a format would end the process in `sws_scale_frame`, so that's an error before.
+- **Memory of a picture**: `av_image_copy_to_buffer` takes the addresses, the lengths of the rows, the format and the size from one frame, and Lua gives only the frame. It copies all into a memory of
+  ours, whose size it checks.
+- **`AV_NOPTS_VALUE`**, -2^63, is the only number beyond 2^53 that Lua is given.
 
-FFmpeg writes most of what is needed as comments, "guaranteed to be valid until", but not in a fixed form. So these are looked up by hand, as with
+FFmpeg writes most of what is needed as comments, but not in a fixed form. So these are looked up by hand, as with
 Box2D. Because of the wall, a false claim there harms the media process and nothing else.
+
+**Sound comes with alternating channels** (`AV_SAMPLE_FMT_FLT`), as the length of the other channels isn't in the frame otherwise. For subtitles, AVSubtitle is
+one of the few structs that Lua makes and C fills.
 
 ## 7. What the user decides
 
@@ -394,7 +400,7 @@ Nothing before step 6 depends on it.
 |---|---|---|
 | 1 | sound by itself: the protocol, a memory of samples to the speaker | built: 690 |
 | 2 | starting and locking the process, messages, shared memory | built: 615 |
-| 3 | what `lua/bind` lacks, and the claims for 55 functions | 700, and as many claims |
+| 3 | FFmpeg, what `lua/bind` lacked, and the claims | built: 700, and 960 of claims |
 | 4 | opening, what is in a file, exact pictures and sounds, the index | 600 |
 | 5 | the player | 400 |
 | 6 | writing and converting | 500 |
@@ -407,7 +413,7 @@ end; and the picture for a number is the same whether one came to it from the fr
 - **A real speaker, and a real desktop's sound server.** The delay that a server reports was never compared with what is heard.
 - **Whether films stay in step for hours**, and how steady the server's clock is on real devices.
 - **Real films.** Mine were made by FFmpeg itself, and are easier or harder than what a camera makes.
-- **Damaged files.** None was tried. That the process was killed and we noticed is all I know about crashes.
+- **Damaged files.** `tests/ffmpeg_test.lua` has 12, each an answer or an error of FFmpeg. That isn't ten thousand.
 - **aarch64**: the list of system calls is made from the headers of each architecture, and all of them exist there. But the lock never ran:
   what I have for aarch64 is an emulator that has no `seccomp`. It says so and the process doesn't start, as it should.
 - **The compositor taking brightness and color as they are**, which would save converting. Wayland has it as an option for shared memory [M].

@@ -132,7 +132,7 @@ return function(outside)
 			wanted[index] = name
 		end
 		if needs_channels then
-			for _, name in ipairs({ "stat", "S_IFMT", "S_IFIFO", "S_IFSOCK" }) do
+			for _, name in ipairs({ "stat", "lstat", "S_IFMT", "S_IFIFO", "S_IFSOCK", "S_IFLNK", "S_IWUSR" }) do
 				wanted[#wanted + 1] = name
 			end
 		end

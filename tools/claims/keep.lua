@@ -29,7 +29,7 @@ local function make(root, modules, core, entry, architecture, path, read)
 		return read(name)
 	end, architecture)
 	assert(library, trouble and trouble.file .. ": " .. trouble.message)
-	for _, name in ipairs({ "cells", "checks", "claims", "comments", "core", "declarations", "derive", "deriving", "expressions", "ids", "integers", "kept",
+	for _, name in ipairs({ "cells", "checks", "claims", "comments", "core", "declarations", "derive", "deriving", "expressions", "fields", "ids", "integers", "kept",
 		"library", "passing", "plan", "preprocess", "raw", "records", "tokens", "wrappers" }) do
 		inputs[root .. "lua/bind/" .. name .. ".lua"] = true
 	end
@@ -67,13 +67,8 @@ local function make(root, modules, core, entry, architecture, path, read)
 	end
 
 	local names = {}
-	for name in pairs(library.header.functions) do
+	for _, name in ipairs(library:names()) do
 		names[name] = true
-	end
-	for _, claim in ipairs(library.claims) do
-		if claim.subject:find(".", 1, true) then
-			names[claim.subject] = true
-		end
 	end
 	local texts, needs, constants = {}, {}, {}
 	local shape = { signatures = {}, texts = {}, constants = {} }

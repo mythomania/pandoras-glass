@@ -1,7 +1,7 @@
 -- Leaves out each claim about a shipped library, one at a time. No function may become callable by that, and one that stays
 -- callable may only accept less, or say less about its result.
 --
---   luajit tests/bind/run.lua fewer <libc|harfbuzz|box2d|box3d>
+--   luajit tests/bind/run.lua fewer <libc|harfbuzz|box2d|box3d|ffmpeg>
 --
 -- For a claim about a type or a field, looks at everything that is callable; else at the function that it's about, also at
 -- those that aren't callable.
@@ -22,7 +22,7 @@ local HARMLESS = { may_be_null = true, takes_reference = true, is_flags = true, 
 -- when it's missing: tools/claims/checks.lua reads these in source code that checks its arguments, and tests/bind/any.lua finds
 -- by trying what is still missing.
 for word in ([[are_apart are_apart_in_turn are_below are_together_between belongs_to changes_limits is_another is_at_most
-	is_between is_bits is_called_on_other_threads is_false is_finished is_id is_never_after is_only_for is_only_through
+	is_between is_bits is_called_on_other_threads is_false is_finished is_id is_never is_never_after is_never_for is_only_for is_only_through
 	is_sealed is_set_by_library is_true is_unfinished_until is_unit may_change starts_threads]]):gmatch("%S+") do
 	HARMLESS[word] = true
 end
@@ -60,7 +60,7 @@ end
 local names, known = {}, {}
 for _, claim in ipairs(library.claims) do
 	local subject = claim.subject
-	if subject ~= "" and not known[subject] and library.header.functions[subject:match("^[^.]*")] then
+	if subject ~= "" and not known[subject] and (library.header.functions[subject:match("^[^.]*")] or subject:find(".", 1, true)) then
 		known[subject] = true
 		names[#names + 1] = subject
 	end
