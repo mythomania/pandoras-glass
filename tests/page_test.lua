@@ -34,7 +34,7 @@ local types = require("ui.lays.types")
 --: Directory = { path = String, write = Function({ String, String }, {}), read = Function({ String }, { String }), remove = Function({}, {}) }
 --: Png = { decode = Function({ String }, { Optional(paints.Image), Optional(String) }) }
 --: Support = { root = String, BUNDLED = String, WEIGHTS = String, read = Function({ String }, { String }), weighing = Function({ Number }, { layouts.Fonts }), style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, png = Png, directory = Function({}, { Directory }), run = Function({ Number, String, String, String, String, String, String }, { Boolean, String }), program = Function({ String, String, String, String }, { Optional(String) }), skip = Function({ String }, {}), setting = Function({ String, Number }, { Number }), example = Function({ String }, { Function({ SongOptions }, { Program }) }) }
---: Program = { page = Function({}, { things.Page }) }
+--: Program = { place = String, page = Function({}, { things.Page }) }
 --: SongOptions = { person = elements.Person, count = Optional(Number), now_ms = Function({}, { Number }), open = Optional(Function({ SongWindow }, {})) }
 --: SongWindow = { view = song_view.View }
 local support = ... or error("tests/run.lua runs this", 0)
@@ -1469,12 +1469,12 @@ local function song_cases()
 			cases[#cases + 1] = { name = "songs as " .. form .. ", " .. state, sizes = { 390, 500, 640, 900, 1280 }, page = function()
 				local view = nil
 				--: is(view, Optional(song_view.View))
-				support.example("songs")({ person = persons.new(fonts, 1, false), count = 14, now_ms = function() return 0 end,
+				local program = support.example("songs")({ person = persons.new(fonts, 1, false), count = 14, now_ms = function() return 0 end,
 					open = function(one) view = one.view end })
 				local on = view or error("no window", 0)
 				on:show_as(form)
 				if state ~= "as it begins" then
-					on.songs:rename("s7", "A rather long title that somebody gave to this song")
+					on.songs.rename(program.place, "s7", "A rather long title that somebody gave to this song", function() end)
 					on.choice:only({ "s2" })
 					on:open({ "s2" })
 				end

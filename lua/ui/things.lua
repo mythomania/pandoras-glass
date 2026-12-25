@@ -14,7 +14,9 @@ local M = {}
 -- look: a rule that lies over that of its kind. states: words of the program's own that hold for it, for conditions of looks.
 -- picture: the name of one, which the program hands over to ui.shown and ui.page.
 --: Heading = { kind = "heading", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String }
---: Text = { kind = "text", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String }
+-- live: it says how something went, so who can't see it is told each time it is another text: "status", when they have a moment;
+-- "alert", at once, for what went wrong. A status has to be there before it says something, with "" as long as there's nothing to say.
+--: Text = { kind = "text", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, live = Optional(String) }
 -- label: what is on it, for those who can't see it; "" if it says nothing that isn't said beside it.
 --: Picture = { kind = "picture", key = String, look = Optional(looks.Rule), states = Optional(List(String)), picture = String, label = String }
 -- to: an address, which starts with http:, https:, mailto:, /, # or ?. picture: before the text; with both, `lay` of the

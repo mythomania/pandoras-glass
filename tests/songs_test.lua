@@ -1,10 +1,13 @@
 -- The song program (examples/songs.lua), without a window. Each step also asks whether the UI shows what it should
--- (ui.trial).
+-- (ui.trial). Every test runs twice: with answers and ends of changes that come before the call returns, as in this program, and
+-- with ones that come later, as in a page ("..._later").
 local choices = require("ui.choice")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local fields = require("ui.field")
-local histories = require("things.history")
+local handed_out = require("example.song_handed")
+local handings = require("example.song_handing")
+local late = require("late")
 local images = require("text.glyphs")
 local keeping = require("ui.kept")
 local layouts = require("text.layout")
@@ -17,11 +20,11 @@ local tree = require("ui.tree")
 local trials = require("ui.trial")
 
 --: Shape = { name = String, form = String }
---: Saved = { songs = songs_of.Saved, history = histories.Saved, ui = keeping.Saved, windows = List(Shape) }
+--: Saved = { songs = songs_of.Saved, places = Optional(handings.Saved), ui = keeping.Saved, windows = List(Shape) }
 --: Root = Function({ String }, { elements.Element })
 --: Window = { name = String, root = Root, kept = keeping.Kept, view = song_view.View, closed = Function({}, {}) }
 --: Program = { songs = songs_of.Songs, windows = List(Window), out = Function({}, { Saved }) }
---: Options = { person = elements.Person, count = Number, saved = Optional(Saved), now_ms = Function({}, { Number }), open = Function({ Window }, {}) }
+--: Options = { person = elements.Person, count = Number, saved = Optional(Saved), now_ms = Function({}, { Number }), open = Function({ Window }, {}), handed = Optional(Function({ handed_out.Songs }, { handed_out.Songs })) }
 -- What a test uses: the program, what is in its first window, and all that were opened.
 --: Used = { songs = songs_of.Songs, out = Function({}, { Saved }), kept = keeping.Kept, bar = bars.Bar, source = controls.Source, search = fields.Field, choice = choices.Choice, trials = List(trials.Trial), windows = List(Window) }
 --: Loaded = { load = Function({ String }, { Function({}, { String }) }) }
@@ -37,6 +40,10 @@ local function eq(got, want, what)
 	if got ~= want then error((what or "") .. ": expected " .. tostring(want) .. ", got " .. tostring(got), 2) end
 end
 
+-- late: whether answers and ends come late. between(): how many are to come after each step, or nil for all.
+local is_late, between = false, nil
+--: is(between, Optional(Function({}, { Number })))
+
 -- Windows are of 640 x 480.
 local function start(count, saved, scale, rtl)
 	--: is(count, Number)
@@ -48,11 +55,26 @@ local function start(count, saved, scale, rtl)
 	local opened, windows = {}, {}
 	--: is(opened, List(trials.Trial))
 	--: is(windows, List(Window))
-	local p = new_program({ person = person, count = count, saved = saved, now_ms = function() return clock.now end,
+	local far, left = nil, nil
+	--: is(far, Optional(late.Late))
+	--: is(left, Optional(Number))
+	local function handed(songs)
+		--: is(songs, handed_out.Songs)
+		local one = late(songs)
+		far = one
+		return one.songs
+	end
+	local function came()
+		if between and not left then left = between() end
+		local is_more = far ~= nil and (not left or left > 0) and far.turn()
+		if left then left = is_more and left - 1 or nil end
+		return is_more
+	end
+	local p = new_program({ person = person, count = count, saved = saved, now_ms = function() return clock.now end, handed = is_late and handed or nil,
 		open = function(one)
 			windows[#windows + 1] = one
 			opened[#opened + 1] = trials.new({ person = person, glyphs = glyphs, memory = support.memory, kept = one.kept,
-				root = one.root, w = 640, h = 480, clock = clock })
+				root = one.root, w = 640, h = 480, clock = clock, came = came })
 		end })
 	local t, one = opened[1] or error("no window was opened", 0), windows[1] or error("no window", 0)
 	local view, bar = one.view, t:need("scrollbar", "Songs").el.is
@@ -125,7 +147,10 @@ end
 function T.a_page_needs_nothing_of_a_window()
 	local files = without_a_window()
 	files["main.lua"] = [[
-		local page = require("example.song_page")(require("example.song_view").new({ songs = require("example.songs").new(require("example.songs").invented(3)),
+		local songs = require("example.songs")
+		local handing = require("example.song_handing").new({ songs = songs.new(songs.invented(3)), most = 1000 })
+		handing:let_in("a")
+		local page = require("example.song_page")(require("example.song_view").new({ songs = handing.handed.songs, place = "a",
 			kept = require("ui.kept").new(nil), now_ms = function() return 0 end, form = "list", again = function() end }))
 		return require("ui.page").html(page(require("example.song_looks").list), { language = "en", rows = 200, styles = {} })]]
 	local html = support.sandbox(files).load("main.lua")()
@@ -616,7 +641,8 @@ local function use_at_random(scale, rtl, seed)
 			for _ = 1, 40 do p.songs:rename(id(), id() .. "x") end
 		else
 			local saved = support.through_text(p.out())
-			eq(#saved.history.done, #p.out().history.done)
+			local before, after = p.out().places, saved.places
+			eq(after and #after.window.history.done, before and #before.window.history.done)
 			p.search.on:set_text("") p.search:touched()
 		end
 		t:settle()
@@ -630,5 +656,91 @@ end
 function T.used_at_random() use_at_random(1, false, 7) end
 function T.used_at_random_with_large_text() use_at_random(2, false, 8) end
 function T.used_at_random_from_right_to_left() use_at_random(1, true, 9) end
+
+-- Not among them: a page further, as how far that is depends on what is in sight when the key is pressed; and Enter, as what is typed
+-- goes to the list until there is a field.
+local ACTS = { "down", "up", "home", "end", "delete", "space", "down", "down", "up" }
+
+-- However long the answers take, the same keys do the same in the end.
+function T.quick_keys_do_the_same_with_late_answers()
+	local seed = support.setting("SEED", 1) * 7919 + 1
+	local function random(count)
+		--: is(count, Number)
+		seed = (seed * 16807) % 2147483647
+		return seed % count + 1
+	end
+	for _ = 1, 8 do
+		local acts = {}
+		--: is(acts, List(List(String)))
+		for i = 1, 40 do
+			local what, held = random(20), ({ "", "", "shift", "ctrl" })[random(4)] or ""
+			acts[i] = what == 1 and { "a", "ctrl" } or what <= 3 and { "z", "ctrl" } or what == 4 and { "z", "ctrl shift" } or what == 5 and { "b", "" }
+				or { ACTS[random(#ACTS)] or "", held }
+		end
+		local function run(some, when)
+			--: is(some, List(List(String)))
+			--: is(when, Optional(Function({}, { Number })))
+			is_late, between = when ~= nil, when
+			local t, p = start(300)
+			hit(t, shown(t, 5))
+			for _, act in ipairs(some) do t:key(act[1] or "", act[2]) end
+			between = nil
+			t:settle()
+			is_late = false
+			local out = p.choice:out()
+			return ("%d songs, active %s, from %s, chosen %s"):format(#p.songs:ids(), out.active or "none", out.from or "none", table.concat(out.keys, " "))
+		end
+		--: is_function(run, { List(List(String)), Optional(Function({}, { Number })) }, { String })
+		-- What is different, or nil.
+		local function wrong(some)
+			--: is(some, List(List(String)))
+			local want = run(some, nil)
+			for _, most in ipairs({ 0, 1, 3 }) do
+				local got = run(some, function() return most == 1 and random(3) - 1 or most end)
+				if got ~= want then return "expected " .. want .. ", got " .. got end
+			end
+			return nil
+		end
+		--: is_function(wrong, { List(List(String)) }, { Optional(String) })
+		local ok, why = attempt(function()
+			local difference = wrong(acts)
+			if not difference then return true end
+			-- The fewest that still show it.
+			for i = #acts, 1, -1 do
+				local fewer = {}
+				--: is(fewer, List(List(String)))
+				for k, act in ipairs(acts) do
+					if k ~= i then fewer[#fewer + 1] = act end
+				end
+				local other = wrong(fewer)
+				if other then acts, difference = fewer, other end
+			end
+			local said = {}
+			--: is(said, List(String))
+			for i, act in ipairs(acts) do said[i] = (act[2] or "") .. " " .. (act[1] or "") end
+			error(difference .. "\nafter: " .. table.concat(said, ", "), 0)
+		end)
+		is_late, between = false, nil
+		if not ok then error(why or "", 0) end
+	end
+end
+
+local names = {}
+--: is(names, List(String))
+for name in pairs(T) do names[#names + 1] = name end
+for _, name in ipairs(names) do
+	local test = T[name]
+	if test and name ~= "a_page_needs_nothing_of_a_window" and name ~= "quick_keys_do_the_same_with_late_answers" then
+		T[name .. "_later"] = function()
+			is_late = true
+			local ok, why = attempt(function()
+				test()
+				return true
+			end)
+			is_late = false
+			if not ok then error(why or "", 0) end
+		end
+	end
+end
 
 return T

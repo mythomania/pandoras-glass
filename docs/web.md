@@ -866,14 +866,14 @@ the touch itself, not a trip later. [R] *Not tried on a phone.* While keys are h
 **When the connection is lost:** the text stays in the field, and more can be typed. When it's back, both sides tell what the other
 missed; tried with a search typed while cut off. [T] Presses are different: whoever pressed Delete, saw nothing and went away doesn't want it to happen ten
 minutes later. So once the page knows that it's cut off, buttons do nothing and it says so. What it
-says, and where, is up to the program. *Not built:* the prototype keeps presses as well, and does them later. If the program was started again, the page gets a whole new one with what `ui.kept`
+says, and where, is up to the program. The songs of `examples/run.lua` do it like that. [T] If the program was started again, the page gets a whole new one with what `ui.kept`
 had saved.
 
 **Two devices at once** are two UIs of the same songs, as two windows are: `kept:under(device)`. Each has its own search, choice and place. A
 change by one shows in the other. [T] A device that wants to go on where the other is takes its name, and then they share all of it. Both have to be possible, as what
 is meant depends on what one is up to (`ui.md`, section 14).
 
-*Undo is shared today:* Ctrl+Z on the second device took back what the first one had just done. Whether it should is the program's to say (section 13).
+Undo takes back what was done from the same device. All windows on the computer itself count as one. (`javascript.md`, section 4)
 
 **One connection, a WebSocket.** The prototype used Server-Sent Events, which come back by themselves, and a request for each thing done. But browsers
 allow only six connections to one address without HTTP/2, over all tabs, and won't change that [R]. With seven windows open, the seventh
@@ -897,6 +897,7 @@ the group and scrolls there; tried with `window.find()` and with a link to a tex
 words, and they come afterwards.
 
 - **Safari** has this attribute only partly, from 26.2 on. [R] There, only what is near is found.
+- **Songs over the line** don't have this: the page only knows the names of what is near, so the browser's search finds those alone. The page's own search has all.
 - *Not tried:* the browser's search window itself, and whether the mark on the found word survives when the words are replaced by real lines.
 - Jumping to the middle by the bar showed lines after 40 ms in Chromium. Firefox without a screen took 2 to 5 s, as it hardly draws
   then; that says nothing about a real one. [T]
@@ -1200,6 +1201,8 @@ file. What a control does in it is what a browser does without a script.
 | `lua/ui/markup.lua` | the description as elements of a page, as data. It also compiles to JavaScript (`javascript.md`) |
 | `lua/ui/page.lua`, `styles.lua` | those elements as HTML, and a look as CSS |
 | `lua/example/song_page.lua`, `song_looks.lua` | the songs, and their two looks |
+| `lua/example/song_handed.lua`, `song_handing.lua`, `song_pages.lua`, `examples/songs_page.js` | the songs for pages on other devices (`javascript.md`, section 4) |
+| `tests/songs_shared_test.lua`, `songs_shared.js` | two browsers and a window with the same songs |
 | `lua/example/controls_page.lua`, `controls_look.lua` | one of each control |
 | `tests/page_test.lua`, `browser.js` | the comparison, and what drives the browsers |
 

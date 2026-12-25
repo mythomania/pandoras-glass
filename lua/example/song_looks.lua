@@ -32,6 +32,8 @@ local list = {
 	title = {},
 	artist = { size = 0.8125, color = pale },
 	time = { size = 0.8125, color = pale },
+	status = { size = 0.8125, color = pale },
+	alert = { size = 0.8125, color = color("wrong", 0xffb3261e) },
 }
 --: is(list, song_page.Look)
 
@@ -56,6 +58,8 @@ local tiles = {
 	title = {},
 	artist = { color = gray },
 	time = { color = gray },
+	status = { color = gray },
+	alert = { color = color("wrong", 0xffff8a80) },
 }
 --: is(tiles, song_page.Look)
 

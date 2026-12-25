@@ -46,7 +46,7 @@ function Radios:radio(o, key)
 		key = function(e)
 			local by = STEPS[e.key or ""]
 			if by and o.rtl and (e.key == "left" or e.key == "right") then by = -by end
-			local to = by and source.key_at((source.index_of(key) + by - 1) % source.count() + 1) or e.text == " " and key or nil
+			local to = by and source.key_at(((source.index_of(key) or 1) + by - 1) % source.count() + 1) or e.text == " " and key or nil
 			if not to then return false end
 			if to ~= o.value then
 				self.wants = to

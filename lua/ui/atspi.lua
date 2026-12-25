@@ -34,7 +34,7 @@ local SPI, PROPERTIES = "org.a11y.atspi.", "org.freedesktop.DBus.Properties"
 -- ARIA's roles: the number in AtspiRole, and its name.
 --: Role = { number = Number, name = String }
 local ROLES = {
-	alertdialog = { number = 16, name = "dialog" }, application = { number = 78, name = "embedded" },
+	alert = { number = 2, name = "alert" }, status = { number = 54, name = "status bar" }, alertdialog = { number = 16, name = "dialog" }, application = { number = 78, name = "embedded" },
 	button = { number = 43, name = "button" }, checkbox = { number = 7, name = "check box" },
 	columnheader = { number = 57, name = "table column header" }, combobox = { number = 11, name = "combo box" }, dialog = { number = 16, name = "dialog" },
 	cell = { number = 56, name = "table cell" }, grid = { number = 55, name = "table" },
@@ -71,7 +71,7 @@ local TOLD = { [CHECKED] = "checked", [ENABLED] = "enabled", [EXPANDED] = "expan
 -- What was chosen in the view id when last asked: clients ask for one after the other, and there can be 100,000.
 -- told: that it is another since.
 --: Chosen = { id = String, keys = List(String), reader = changes.Reader, told = Boolean }
---: Window = { number = Number, ui = tree.UI, title = String, meaning = meanings.Meaning, known = Map(String, Known), focus = Optional(String), active = Boolean, typed = Optional(Typed), chosen = Optional(Chosen) }
+--: Window = { number = Number, ui = tree.UI, title = String, meaning = meanings.Meaning, known = Map(String, Known), focus = Optional(String), active = Boolean, typed = Optional(Typed), chosen = Optional(Chosen), said = Map(String, String) }
 --: Object = { window = Window, id = String, about = meanings.About }
 --: Values = List(v.Value)
 --: Answered = { String, Values }
@@ -1092,6 +1092,27 @@ local function tell_text(self, window, id)
 	end
 end
 
+-- AtspiLive: how soon somebody is told of what these say.
+local SOON = { status = 1, alert = 2 }
+--: is(SOON, Map(String, Number))
+
+-- What says how something went is read out, wherever the focus is.
+local function announce(self, window)
+	--: is(self, Reader)
+	--: is(window, Window)
+	local said = {}
+	--: is(said, Map(String, String))
+	for path, node in pairs(window.ui.hub.by_path) do
+		local is = node.el.is
+		local soon, words = is and SOON[is.role], is and is.name or ""
+		if soon then
+			said[path] = words
+			if words ~= "" and words ~= window.said[path] then object_event(self, window, path, "Announcement", "", soon, v.variant("s", v.text(words))) end
+		end
+	end
+	window.said = said
+end
+
 function Reader:sync()
 	if self.listeners == 0 or self.conn.dead then return end
 	for _, window in ipairs(self.order) do
@@ -1117,6 +1138,7 @@ function Reader:sync()
 			if focus then object_event(self, window, focus, "StateChanged", "focused", 1, nil) end
 		end
 		tell_text(self, window, focus)
+		announce(self, window)
 	end
 end
 
@@ -1161,7 +1183,7 @@ function Reader:add(ui, title)
 	--: is(title, String)
 	self.count = self.count + 1
 	local window = { number = self.count, ui = ui, title = title, meaning = meanings.new(ui), known = {}, focus = nil, active = false,
-		typed = nil, chosen = nil }
+		typed = nil, chosen = nil, said = {} }
 	--: is(window, Window)
 	self.windows[self.count] = window
 	self.order[#self.order + 1] = window

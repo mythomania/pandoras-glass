@@ -1,6 +1,7 @@
 // command.mjs chromium|firefox <browser> <directory>: starts the songs with examples/run.lua as a person does, opens the link that it
 // prints, searches, renames and reloads, and stops it with Ctrl+C. Says what is wrong then, one thing on each line. The browser
-// gets a new profile in the directory.
+// gets a new profile in the directory, and the program keeps there what was done: without that it would be with what the person who
+// runs the tests has.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { join, resolve } from "node:path";
@@ -10,7 +11,7 @@ const [kind, binary, directory] = process.argv.slice(2);
 const root = resolve(import.meta.dirname, "../..");
 const wrong = [];
 // In a group of its own, as Ctrl+C reaches all that the terminal runs.
-const program = spawn(join(root, "bin/luajit"), [join(root, "examples/run.lua"), "songs", "browser"], { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+const program = spawn(join(root, "bin/luajit"), [join(root, "examples/run.lua"), "songs", "browser", `state=${join(directory, "state")}`], { detached: true, stdio: ["ignore", "pipe", "pipe"] });
 const ended = once(program, "exit");
 let printed = "", errors = "";
 program.stderr.on("data", (data) => { errors += data; });
@@ -57,9 +58,9 @@ try {
 	await press("enter");
 	await until("the new title is there", '[...document.querySelectorAll("#main\\\\:list tr[id]")].some((line) => line.cells[0].textContent === "Winter by hand")');
 	await evaluate("void setTimeout(() => location.reload())");
-	await until("it loads again", '!document.getElementById("search")?.value');
-	const again = await find_winter();
-	if (again !== found) wrong.push(`after loading it again: ${again}\n  instead of ${found}`);
+	await new Promise((go_on) => setTimeout(go_on, 500));
+	await until("it's as it was", `document.readyState === "complete" && globalThis.view && ${JSON.stringify(found)}.split(" | ").slice(0, 2).join() === ${STATE}.split(" | ").slice(0, 2).join()
+		&& [...document.querySelectorAll("#main\\\\:list tr[id]")].some((line) => line.cells[0].textContent === "Winter by hand")`);
 } catch (error) {
 	wrong.push(String(error).split("\n")[0]);
 } finally {

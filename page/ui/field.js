@@ -49,11 +49,40 @@ export class Field {
 			},
 		};
 		this.before = this.on.text;
+		/** What was selected when it was noted, as a window counts it. @type {[number, number] | undefined} */
+		this.kept = saved && [saved.anchor, saved.caret];
+		/** Whether the element hasn't got that back yet. */
+		this.is_back = !saved;
 	}
 
 	/** @returns {Saved} */
 	out() {
-		return { text: this.on.text, anchor: 0, caret: 0, affinity: "down", done: [], undone: [] };
+		const [anchor, caret] = this.kept ?? [0, 0];
+		return { text: this.on.text, anchor, caret, affinity: "down", done: [], undone: [] };
+	}
+
+	/**
+	 * Remembers what is selected in the element, for out().
+	 * @param {HTMLInputElement | HTMLTextAreaElement} node
+	 */
+	note({ value, selectionStart, selectionEnd, selectionDirection }) {
+		/** @param {number | null} at in UTF-16; a window counts the bytes of UTF-8 */
+		const bytes = (at) => new TextEncoder().encode(value.slice(0, at ?? 0)).length;
+		const from = bytes(selectionStart), to = bytes(selectionEnd);
+		this.kept = selectionDirection === "backward" ? [to, from] : [from, to];
+	}
+
+	/**
+	 * Selects in the element what was selected when it was noted.
+	 * @param {HTMLInputElement | HTMLTextAreaElement} node
+	 */
+	select_again(node) {
+		if (this.is_back || !this.kept) return;
+		this.is_back = true;
+		const bytes = new TextEncoder().encode(node.value);
+		const [anchor, caret] = this.kept.map((at) => new TextDecoder().decode(bytes.slice(0, at)).length);
+		if (anchor === undefined || caret === undefined) return;
+		node.setSelectionRange(Math.min(anchor, caret), Math.max(anchor, caret), caret < anchor ? "backward" : "forward");
 	}
 
 	text() {

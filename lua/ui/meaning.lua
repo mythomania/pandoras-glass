@@ -196,12 +196,12 @@ function Meaning:parent(id)
 	if not node then
 		local above, view, key = unmade(self, id)
 		if not above or not view or not key then return nil, 0 end
-		return above.path, (view.source.index_of(key))
+		return above.path, (view.source.index_of(key)) or 0
 	end
 	local above = node.parent
 	if above and is_item(node) then
 		local view = view_of(above)
-		return above.path, view and (view.source.index_of(node.key)) or 0
+		return above.path, view and view.source.index_of(node.key) or 0
 	end
 	while above and above.parent and not above.el.is do above = above.parent end
 	if not above then return nil, 0 end

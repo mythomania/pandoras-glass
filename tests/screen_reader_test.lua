@@ -13,6 +13,7 @@ local lists = require("ui.list")
 local meanings = require("ui.meaning")
 local memory = require("bind.memory")
 local sockets = require("linux.sockets")
+local things_changes = require("things.changes")
 local trials = require("ui.trial")
 local typing = require("ui.typing")
 local v = require("input.dbus_value")
@@ -63,9 +64,12 @@ end
 
 local NAMES = { "Ada", "Bert", "Cleo", "Dora", "Emil", "Fay", "Gus", "Hal", "Ida", "Jon", "Kim", "Lea" }
 
--- A field, a button, a disabled button and a list of people of which three fit in, or a table of them.
---: Shown = { trial = trials.Trial, loop = Loop, reader = atspi.Reader, choice = choices.Choice, heard = List(String), pressed = List(String), field = fields.Field }
-local function start(listening, password, as_table)
+--: Texts = { status = String, alert = String }
+-- A field, a button, a disabled button and a list of people of which three fit in, or a table of them. says: with a status and an alert
+-- before it.
+--: Shown = { trial = trials.Trial, loop = Loop, reader = atspi.Reader, choice = choices.Choice, heard = List(String), pressed = List(String), field = fields.Field, said = things_changes.Changes, texts = Texts }
+local function start(listening, password, as_table, says)
+	--: is(says, Optional(Boolean))
 	--: is(listening, Boolean)
 	--: is(password, Optional(Boolean))
 	--: is(as_table, Optional(Boolean))
@@ -86,6 +90,8 @@ local function start(listening, password, as_table)
 	--: is(clock, trials.Clock)
 	local list = lists.new({ name = "People", source = source, asked = kept:asking():of(source), choice = choice,
 		open = function() end })
+	local said, texts = things_changes.new(), { status = "", alert = "" }
+	--: is(texts, Texts)
 	local field = kept:field("find", { password = password, now_ms = function() return clock.now end })
 	local function button(name, disabled)
 		--: is(name, String)
@@ -112,6 +118,13 @@ local function start(listening, password, as_table)
 			{ kind = "view", key = "people", fill = arrange.lines, source = source, item = item, is = is },
 		}
 		--: is(children, List(elements.Element))
+		if says then
+			said:read("texts")
+			for i, role in ipairs({ "status", "alert" }) do
+				local text = role == "status" and texts.status or texts.alert
+				table.insert(children, i, { kind = "text", key = role, text = text, style = style, color = 0xff000000, is = { role = role, name = text } })
+			end
+		end
 		return { kind = "group", arrange = COLUMN, children = children }
 	end
 	--: is_function(root, {}, { elements.Element })
@@ -123,7 +136,7 @@ local function start(listening, password, as_table)
 	local conn = l.conn
 	--: is(heard, List(String))
 	for _, member in ipairs({ "StateChanged", "ChildrenChanged", "PropertyChange", "TextChanged", "TextCaretMoved", "TextSelectionChanged",
-		"SelectionChanged", "Activate" }) do
+		"SelectionChanged", "Activate", "Announcement" }) do
 		conn:subscribe({ sender = nil, interface = nil, member = member }, function(body)
 			--: is(body, List(v.Value))
 			heard[#heard + 1] = member .. " " .. (v.as_text(body[1]) or "") .. " " .. (v.as_number(body[2]) or "") .. " "
@@ -136,9 +149,9 @@ local function start(listening, password, as_table)
 		conn:signal("/org/a11y/atspi/registry", SPI .. "Registry", "EventListenerRegistered", "", {})
 		turn(l)
 	end
-	return { trial = trial, loop = l, reader = reader, choice = choice, heard = heard, pressed = pressed, field = field }
+	return { trial = trial, loop = l, reader = reader, choice = choice, heard = heard, pressed = pressed, field = field, said = said, texts = texts }
 end
---: is_function(start, { Boolean, Optional(Boolean), Optional(Boolean) }, { Shown })
+--: is_function(start, { Boolean, Optional(Boolean), Optional(Boolean), Optional(Boolean) }, { Shown })
 
 local function told(shown)
 	--: is(shown, Shown)
@@ -351,6 +364,22 @@ function T.what_happens_is_told_to_who_listens()
 	eq(get(shown, LIST, "Selection", "NSelectedChildren"), "0")
 	shown.trial:key("down")
 	eq(told(shown), "SelectionChanged  0 , StateChanged focused 0 , StateChanged focused 1 , StateChanged selected 1 ")
+end
+
+function T.how_something_went_is_read_out_wherever_the_focus_is()
+	local shown = start(true, false, false, true)
+	told(shown)
+	-- 1: when there is a moment, 2: at once.
+	shown.texts.status = "Taken back"
+	shown.said:wrote("texts")
+	eq(told(shown):match("Announcement[^,]*"), "Announcement  1 Taken back")
+	eq(told(shown):match("Announcement[^,]*"), nil, "only once")
+	shown.texts.alert = "Refused"
+	shown.said:wrote("texts")
+	eq(told(shown):match("Announcement[^,]*"), "Announcement  2 Refused")
+	shown.texts.alert = ""
+	shown.said:wrote("texts")
+	eq(told(shown):match("Announcement[^,]*"), nil, "nothing is said when it goes")
 end
 
 function T.nothing_is_told_while_nobody_listens()

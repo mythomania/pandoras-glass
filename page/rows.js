@@ -1,6 +1,7 @@
 // The lines of a table, in groups (`tbody`). Those near what is seen have their lines. The others are as high as theirs
 // would be, and hold only their names, which the browser's own search finds. So 100,000 songs are 1,000 groups and some hundred
-// lines, and the page scrolls with the browser's bar.
+// lines, and the page scrolls with the browser's bar. A line that isn't here yet (ui/control.js, Source) is asked for by the group
+// that it's in, which shows its lines once it has all of them.
 import * as changes from "./things/changes.js";
 import { match, match_all } from "./match.js";
 /** @import { Element as Wanted } from "./ui/markup.js" */
@@ -19,8 +20,8 @@ const when_idle = typeof requestIdleCallback === "function" ? requestIdleCallbac
  * @typedef {{ id: string, index: number, made: Table["row"], look: Table["row_look"], reader: changes.Reader, wanted: Wanted }} Line
  * top: of the line below the header, in pixels. first: index of the first line that is whole on the screen.
  * @typedef {{ id: string, index: number, top: number, first: number }} Place
- * height: undefined as long as nobody has seen it.
- * @typedef {{ node: HTMLElement, lines: Line[] | undefined, is_near: boolean, names: string, height: number | undefined }} Group
+ * height: undefined as long as nobody has seen it. reader: of which lines are in it.
+ * @typedef {{ node: HTMLElement, lines: Line[] | undefined, is_near: boolean, names: string, height: number | undefined, reader: changes.Reader }} Group
  */
 
 export class Rows {
@@ -38,6 +39,10 @@ export class Rows {
 	#unnamed;
 	/** @type {Element | undefined} */
 	#marked;
+	// Where to go, while it isn't known yet where that is, or its lines aren't here.
+	/** @type {Place | undefined} */
+	#held;
+	#going;
 	#table;
 	#el;
 	#make;
@@ -55,6 +60,7 @@ export class Rows {
 		this.#el = el;
 		this.#make = make;
 		this.#soon = soon;
+		this.#going = changes.reader(soon);
 		// Two screens before and after.
 		this.#sight = new IntersectionObserver((entries) => {
 			for (const { target, isIntersecting } of entries) {
@@ -64,6 +70,8 @@ export class Rows {
 			this.#fill();
 		}, { rootMargin: "200% 0px" });
 		for (const node of table.querySelectorAll("tbody")) this.#add(node);
+		// Whoever scrolls by hand doesn't want to go anywhere else any more.
+		for (const type of ["wheel", "touchmove"]) table.addEventListener(type, () => this.#held = undefined, { passive: true });
 		new ResizeObserver(() => {
 			if (table.clientWidth === this.#width) return;
 			this.#width = table.clientWidth;
@@ -113,13 +121,15 @@ export class Rows {
 	 * @param {string | undefined} active the line that holds its place if one of them grows
 	 */
 	refresh(active) {
-		if (![...this.#lines.values()].some(({ reader }) => reader.changed)) return;
-		const place = this.place(active);
+		if (!this.#going.changed && !this.#groups.some(({ is_near, reader }) => is_near && reader.changed)
+			&& ![...this.#lines.values()].some(({ reader }) => reader.changed)) return;
+		const place = this.#held ?? this.place(active);
 		// Otherwise the browser holds on to something, too.
 		document.documentElement.style.overflowAnchor = "none";
 		this.#groups.forEach((group, at) => {
-			if (group.lines) this.#show(group, at);
+			if (group.lines || group.is_near) this.#show(group, at);
 		});
+		this.#measure();
 		this.go(place);
 		document.documentElement.style.overflowAnchor = "";
 	}
@@ -139,6 +149,7 @@ export class Rows {
 		while (this.#groups.length < count) this.#add(this.#table.appendChild(document.createElement("tbody")));
 		for (const group of this.#groups.splice(count)) {
 			this.#sight.unobserve(group.node);
+			changes.forget(group.reader);
 			this.#forget(group);
 			group.node.remove();
 		}
@@ -155,6 +166,7 @@ export class Rows {
 	 * @returns {Place | undefined}
 	 */
 	place(active) {
+		if (this.#held) return this.#held;
 		const top = header_height();
 		/**
 		 * @param {string} id
@@ -187,34 +199,57 @@ export class Rows {
 	 * @param {Place | undefined} place
 	 */
 	go(place) {
+		this.#held = undefined;
+		changes.forget(this.#going);
 		if (!place) return;
 		const { source } = this.#el;
-		const index = Math.max(1, Math.min(source.index_of(place.id)[0], source.count()));
-		const id = source.key_at(index);
+		const [index] = changes.reading(this.#going, () => {
+			const [at] = source.index_of(place.id);
+			return at === undefined ? 0 : Math.max(1, Math.min(at, source.count()));
+		});
+		// It is told when that is known.
+		if (!index) return void (this.#held = place);
 		const group = this.#groups[Math.floor((index - 1) / this.#size)];
-		if (id === undefined || !group) return;
+		if (!group) return;
 		if (!group.lines) {
 			group.is_near = true;
 			this.#fill();
 		}
-		const node = this.node(id);
+		if (!group.lines) {
+			// So that what is seen there is asked for. Its lines come to where they were as soon as they are here.
+			const { top, bottom } = group.node.getBoundingClientRect();
+			if (bottom < header_height() || top > innerHeight) group.node.scrollIntoView();
+			this.#held = place;
+			return;
+		}
+		const id = source.key_at(index);
+		const node = id === undefined ? undefined : this.node(id);
 		const by = node ? node.getBoundingClientRect().top - header_height() - place.top : 0;
 		// Parts of pixels would add up.
 		if (Math.abs(by) >= 1) scrollBy(0, by);
 	}
 
 	/**
-	 * Has that line in sight, and gives it: at the nearer edge, or at the lower one if it was further down before.
+	 * Has that line in sight, and gives it: at the nearer edge, or at the lower one if it was further down before. Gives nothing if it isn't
+	 * known yet where it is, or it isn't here.
 	 * @param {string} id
 	 * @param {number | undefined} first index of the first line that was on the screen before a change
 	 */
 	reveal(id, first) {
 		const [index, is_there] = this.#el.source.index_of(id);
+		if (index === undefined) return undefined;
 		const group = this.#groups[Math.floor((index - 1) / this.#size)];
 		if (!is_there || !group) return undefined;
+		this.#held = undefined;
 		if (!group.is_near) {
 			group.is_near = true;
 			this.#fill();
+		}
+		if (!group.lines) {
+			// Its lines come later, and are as high as here is room for them.
+			const { top, bottom } = group.node.getBoundingClientRect();
+			if (bottom < header_height() || top > innerHeight) group.node.scrollIntoView();
+			return undefined;
 		}
 		const node = this.node(id);
 		this.mark(node);
@@ -243,7 +278,7 @@ export class Rows {
 
 	/** @param {HTMLElement} node */
 	#add(node) {
-		const group = { node, lines: undefined, is_near: false, names: "", height: undefined };
+		const group = { node, lines: undefined, is_near: false, names: "", height: undefined, reader: changes.reader(this.#soon) };
 		this.#groups.push(group);
 		this.#group_of.set(node, group);
 		this.#sight.observe(node);
@@ -265,6 +300,12 @@ export class Rows {
 		this.#groups.forEach((group, at) => {
 			if (group.is_near) this.#show(group, at);
 		});
+		this.#measure();
+		this.#name();
+	}
+
+	/** Groups without lines are as high as theirs would be. */
+	#measure() {
 		let height = 0, measured = 0;
 		for (const { node, lines } of this.#groups) {
 			if (!lines?.length) continue;
@@ -273,9 +314,8 @@ export class Rows {
 		}
 		this.#groups.forEach((group, at) => {
 			const count = Math.min(this.#size, this.#el.source.count() - at * this.#size);
-			if (!group.is_near) this.#empty(group, measured && (count * height) / measured);
+			if (!group.is_near || !group.lines) this.#empty(group, measured && (count * height) / measured);
 		});
-		this.#name();
 	}
 
 	/**
@@ -285,18 +325,29 @@ export class Rows {
 	#show(group, at) {
 		const { node } = group;
 		const from = at * this.#size + 1;
-		const to = Math.min(from + this.#size - 1, this.#el.source.count());
+		const { row, row_look, source } = this.#el;
+		const [ids, wrong] = changes.reading(group.reader, () => {
+			const to = Math.min(from + this.#size - 1, source.count());
+			/** @type {string[]} */
+			const all = [];
+			for (let index = from; index <= to; index++) {
+				const id = source.key_at(index);
+				if (id !== undefined) all.push(id);
+			}
+			return { all, is_here: all.length === Math.max(0, to - from + 1) };
+		});
+		if (!ids) throw new Error(wrong);
+		// Until all are here, those that were there stay.
+		if (!ids.is_here) return;
 		if (!group.lines) {
 			if (group.names) node.textContent = group.names = "";
 			node.hidden = false;
 			node.style.blockSize = node.style.lineHeight = node.style.whiteSpace = "";
 		}
-		const { row, row_look, source } = this.#el;
 		/** @type {Line[]} */
 		const lines = [];
-		for (let index = from; index <= to; index++) {
-			const id = source.key_at(index);
-			if (id === undefined) continue;
+		for (const [at, id] of ids.all.entries()) {
+			const index = from + at;
 			let line = this.#lines.get(id);
 			if (!line || line.reader.changed || line.index !== index || line.made !== row || line.look !== row_look) {
 				const reader = line?.reader ?? changes.reader(this.#soon);
@@ -332,6 +383,7 @@ export class Rows {
 	 */
 	#empty(group, height) {
 		const { node } = group;
+		if (!group.is_near) changes.forget(group.reader);
 		if (group.lines) {
 			group.height = node.offsetHeight;
 			this.#forget(group);
@@ -347,6 +399,7 @@ export class Rows {
 
 	/** Puts their names into the groups that have no lines, a few at a time. */
 	#name() {
+		if (this.#el.source.is_far) return;
 		const is_going_on = this.#unnamed !== undefined;
 		this.#unnamed = 0;
 		if (is_going_on) return;

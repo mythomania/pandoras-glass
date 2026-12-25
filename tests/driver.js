@@ -60,7 +60,11 @@ async function connect(address) {
 }
 
 async function chromium(start, dir, text, front) {
-	const { ask: ask_all, heard } = await connect(await start(["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}/profile-chromium`, "--no-first-run",
+	const profile = `${dir}/profile-chromium`;
+	// If Chromium can't make it, it takes the profile of whoever runs the tests, without a word.
+	fs.mkdirSync(profile, { recursive: true });
+	fs.accessSync(profile, fs.constants.W_OK | fs.constants.X_OK);
+	const { ask: ask_all, heard } = await connect(await start(["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run",
 		`--blink-settings=defaultFontSize=${text}`, "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
 		"--font-render-hinting=none", "--disable-background-networking", "--disable-component-update",
 		// Port 9 discards what it gets, if there is anything. A browser doesn't use it for the addresses of this machine.

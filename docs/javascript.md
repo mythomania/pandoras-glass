@@ -268,11 +268,41 @@ refusals that only the computer knows: after 3,000 random runs, both pages alway
 - Undo isn't guessed: what it does depends on what others did. It's asked.
 - Which functions can run in both places is up to the thing: they get only its state and say why they can't. A thing without them works too, a trip later.
 
-**100,000 songs.** The page gets those it shows, some around, and how many there are. All ids alone are 0.9 MB, 0.3 MB packed; all songs 4.7 and 1.2 MB. [T] That's 2.4 s at 1 Mbit/s, so never first. After Ctrl+A the page has all ids. If that is too much, `choice` needs "all but these". *Not built.* The words for the browser's search (`web.md`, section 6) come later, as there.
+**100,000 songs.** The page gets those it shows, some around, and how many there are. All ids alone are 0.9 MB, 0.3 MB packed; all songs 4.7 and 1.2 MB. [T] That's 2.4 s at 1 Mbit/s, so never first. After Ctrl+A the page has all ids. If that is too much, `choice` needs "all but these". *Not built.* The words for the browser's search (`web.md`, section 6) aren't there: a page over the line only has the names of what is near.
 
 **When the line is lost,** what is here can still be read, chosen and scrolled. Changes are refused at once and say so, as `web.md` has it for presses. Text stays in its field.
 
 **Two devices** are two UIs of the same things. `kept` lives in the page and is saved on the computer under the device's name.
+
+### The songs over it
+
+`examples/run.lua songs browser` has one list of songs, for its windows and for all pages. [T] The files: `lua/example/song_handed.lua` is the type of what is handed out, `song_handing.lua` gives it, `song_view.lua` is the same for the window and the page, `song_pages.lua` gives the pages, `examples/songs_page.js` runs in them.
+
+- **Songs come in parts of 100,** whole, with how many there are. Reading a part is one trip, and the page has those that it shows and some around.
+- **While a search is on its way, the old list stays,** until the count and the first part of the new one are here. So the list isn't empty in between.
+- **Undo takes back what was done from this device,** and only the songs that are still as that step left them. The rest stays as somebody else has made it, and it's said how many. If none is left, that is refused with the reason.
+- **What is open** goes to the computer 0.3 s after something in it has changed, and when the page is left. Firefox has ended the connection by the time of `pagehide`, so it's saved at `beforeunload` as well. [T]
+- **A refused change** is said beside the field where it was typed, as an alert; what has no field, such as Delete, above the list. A status says that there is no connection, and what was taken back. "There is no connection right now" goes when there is one again, and what was typed stays.
+- **All is saved in one file:** the songs, what each device did and has open, and what the line needs so as not to do anything twice.
+
+**What runs late.** `tests/late.lua` has all answers and ends come late, and the tests of the window run a second time with it. Four things relied on the order: a second quick key acted on what was active before the first; Undo was off while a delete was on its way; how far a key goes was decided too early; a press was lost when an answer moved its button between down and up. [T]
+
+**What a person notices,** in ms, median of five, 100,000 songs. The delay is each way, so a trip takes twice that. [T]
+
+| | nothing | 50 | 200 |
+|---|---|---|---|
+| **as `tailscale serve` hands it on,** HTTP/2: the first songs can be read | 44 | 248 | 848 |
+| the page works | 86 | 1,294 | 4,905 |
+| the same if the page named all its modules at once | 112 | 1,025 | 3,784 |
+| **straight from the program,** a connection for each file: can be read | 76 | 464 | 1,672 |
+| the page works | 170 | 2,205 | 8,235 |
+| a rename is seen, after Enter | 31 | 132 | 445 |
+| undo | 38 | 123 | 429 |
+| End, to the last song | 41 | 235 | 845 |
+| the first letter of a search | 46 | 252 | 842 |
+| Down, to a song that's near | 6 | 9 | 7 |
+
+Chromium; Firefox, tried straight from the program, is within 5 %. A rename takes one trip, End and a search two. What takes long is the start: 33 files, each asked for anew at every load, as nothing of ours may stay in the browser's store. Guessing changes nothing about that. What would: one file instead of 33, keeping them under an address with the stamp in it, and the values with the first page. *Not built.*
 
 ### The messages
 
@@ -514,7 +544,7 @@ After 2, one knows whether the output pleases; after 4, whether the page does.
 - **Asking is a function in a function.** Two in a row are still readable, five wouldn't be. `list` has at most two.
 - **Things have to be designed for the line.** One that has twenty small questions takes twenty trips.
 - **The first page is made by one engine and taken over by another.** Section 6 has to hold.
-- **An old page and a new program** can meet. Page and things carry the same stamp, and a page with another one loads itself again, once. [T] That `kept` is saved before is *not built.*
+- **An old page and a new program** can meet. Page and things carry the same stamp, and a page with another one loads itself again, once. [T] What was typed or opened in it while there was no line is lost then. [C]
 - **Without script, a page can be read, and not used.**
 
 **Not tried:** any of it with real elements, a real network, real fields or a phone; Safari; the reader and writer made from types; `kept` and the song view with the compiler, as they need modules that stay on the computer.

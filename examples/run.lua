@@ -11,7 +11,9 @@
 --     scale: how much larger the text is; rtl: from right to left; FILE: where it keeps what was done and where one was,
 --     else song-list or controls in $XDG_STATE_HOME/everything. Whoever deletes it starts anew. DIR: where it writes what its
 --     first window shows as a page instead of opening it: controls.html, or list.html and tiles.html, and their style sheets.
---     browser: hands the page out to browsers on this machine, until it's stopped with Ctrl+C, and prints a link to it.
+--     browser: hands the page out to browsers on this machine, until it's stopped with Ctrl+C, and prints a link to it. All of them show
+--     the same songs, those that a window of the songs has, and what was done and what is open in them is kept there, too: so
+--     only one program at a time can have that FILE.
 --     address: for a phone, which can't reach "localhost": under which address the page is reached, such as
 --     https://machine.example.ts.net. Something has to stand there and hand everything on to PORT, as the page is still handed out on
 --     this machine only. With Tailscale 1.52 or later:
@@ -20,9 +22,9 @@
 --       tailscale serve --https=8443 PORT  if something else is at 443 already; the address then ends in :8443
 --       tailscale serve status             shows what there is
 --     All devices in that network can then reach it, but only who has a link gets in. Not "tailscale funnel": that is the whole internet.
---     window: opens a window with the link, a picture of it to scan and who is connected, instead of printing it; closing
---     that ends it.
---     The page has the whole program with it, with songs of its own; nothing is kept.
+--     window: opens a window with the link, a picture of it to scan and who is connected, instead of printing it, and the songs in
+--     another; closing the last one ends it.
+--     The page of the controls has the whole program with it, and nothing of that is kept. So have the songs with page=DIR.
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
@@ -104,29 +106,38 @@ end
 -- Until the last one is closed, or Ctrl+C.
 local function run(windows) until_ended(function() windows:run() end, function() end) end
 
+-- What was done in browsers is saved so long after (ms).
+local SAVED_AFTER = 1000
+
 local TYPES = { html = "text/html; charset=utf-8", css = "text/css; charset=utf-8", js = "text/javascript; charset=utf-8" }
 
--- Hands out the page in options.page -> the handing, and a function that shows the link until the window is closed. first: the file
--- that it begins with.
-local function hand_out(options, name, first)
+-- All files in the directory, by path.
+local function files_in(directory)
 	local content = {}
-	local found = assert(io.popen("cd " .. quoted(options.page) .. " && find . -type f"))
+	local found = assert(io.popen("cd " .. quoted(directory) .. " && find . -type f"))
 	for path in found:lines() do
-		local file = assert(io.open(options.page .. "/" .. path, "rb"))
+		local file = assert(io.open(directory .. "/" .. path, "rb"))
 		content[path:sub(2)] = { type = TYPES[path:match("%w+$")] or "application/octet-stream", body = file:read("*a") }
 		file:close()
 	end
 	found:close()
-	content["/"] = content["/" .. first]
+	return content
+end
+
+-- Hands something out -> the handing, and a function that shows the link until the last window is closed. what: { name, content, things,
+-- stamp, saved } as for web.server; gives: what whoever is connected can do, as a sentence. Optional: person, windows: those that
+-- it has already; turn(): called whenever something has happened, if there is no window -> in how many ms it has to be called again, or nil
+local function hand_out(options, what)
 	local port = tonumber(options.browser) or 0
 	local function origins(at) return { options.address or ("http://localhost:%d"):format(at), ("http://localhost:%d"):format(at) } end
-	local handing = assert(sys.web:hand_out({ name = name, port = port, things = {}, stamp = "", content = function(path) return content[path] end,
+	local handing = assert(sys.web:hand_out({ name = what.name, port = port, things = what.things, stamp = what.stamp, saved = what.saved, content = what.content,
 		origins = origins }))
 	return handing, function()
 		if options.window then
-			local person, windows = person_and_windows(options, "Connect a device")
+			local person, windows = what.person, what.windows
+			if not windows then person, windows = person_and_windows(options, "Connect a device") end
 			local kept, look = require("ui.kept").new(nil), require("example.connecting_look")
-			local view = require("web.connecting").new({ handing = handing, gives = "Whoever is connected gets this page, with songs or controls of its own. Nothing here is changed by it.",
+			local view = require("web.connecting").new({ handing = handing, gives = what.gives,
 				copy = function(text) windows:copy(text) end, timers = kept:timers(), memory = sys.memory })
 			local function page()
 				return { title = "Connect a device", look = look, top = {}, main = { kind = "group", key = "all", look = look.everything, children = view:things(look) } }
@@ -143,19 +154,21 @@ local function hand_out(options, name, first)
 				print((count == 0 and ("Open this in a browser%s within five minutes. It works once:\n  "):format(options.address and "" or " on this machine") or "For another browser:\n  ") .. handing:invite())
 				io.stdout:flush()
 			end
-			sys.wait(-1)
+			sys.wait(what.turn and what.turn() or -1)
 		end
 	end
 end
 
--- Has make write a page, builds what belongs to it, and hands it out if that is wanted.
-local function as_page(options, name, first, make)
+-- Has make write a page and builds what belongs to it. For browsers it lies in a directory of its own, which use(directory) is told, and
+-- which is gone when that has returned the handing, what shows its link, and optional, what has to be done at the end.
+-- handed: "handed=FILE:TYPE" for page/build, or "".
+local function as_page(options, handed, make, use)
 	local function build(before, after)
 		make()
-		return os.execute(before .. quoted(root .. "/page/build") .. " " .. quoted(options.page) .. after)
+		return os.execute(before .. quoted(root .. "/page/build") .. " " .. quoted(options.page) .. " " .. handed .. after)
 	end
 	if not options.browser then return assert(build("", "") == 0, "page/build failed") end
-	local handing, act, directory
+	local handing, act, finish, directory
 	until_ended(function()
 		local made = assert(io.popen("mktemp -d"))
 		directory = made:read("*l")
@@ -170,28 +183,22 @@ local function as_page(options, name, first, make)
 			file:close()
 			error((status % 128 == 2 or status == 130 * 256 or why:find(INTERRUPTED, 1, true)) and INTERRUPTED or why .. "page/build failed", 0)
 		end
-		handing, act = hand_out(options, name, first)
+		handing, act, finish = use(directory)
 	end, function()
 		if directory then os.execute("rm -r " .. quoted(directory)) end
 	end)
-	if handing then until_ended(act, function() handing:stop() end) end
-end
-
-local function songs(options)
-	if options.page or options.browser then
-		return as_page(options, "songs", "list.html", function()
-			local all, looks = library.load(root .. "/examples/songs.lua")()({ person = person_alone(options), now_ms = sys.now_ms, count = 100000,
-				open = function() end }), require("example.song_looks")
-			local describe = require("example.song_page")(all.windows[1].view)
-			write_pages(options, { list = describe(looks.list), tiles = describe(looks.tiles) }, { rows = 100, scripts = { "example/song_program.js" } })
+	if handing then
+		until_ended(act, function()
+			if finish then finish() end
+			handing:stop()
 		end)
 	end
-	local saved, keep = state(options, "song-list")
-	local person, windows = person_and_windows(options, "Songs")
-	local program
-	local function save() keep(program.out()) end
-	program = library.load(root .. "/examples/songs.lua")()({ person = person, now_ms = sys.now_ms, count = 100000, saved = saved,
-		open = function(one)
+end
+
+-- windows: ui.window's, or nil for none. save(): called when it's a good time for that.
+local function songs_program(person, saved, windows, save)
+	return library.load(root .. "/examples/songs.lua")()({ person = person, now_ms = sys.now_ms, count = 100000, saved = saved,
+		open = windows and function(one)
 			local ok, why = windows:open({ title = one.title, person = person, kept = one.kept, frame = one.frame, root = one.root,
 				paused = save, closed = function()
 					one.closed()
@@ -199,6 +206,91 @@ local function songs(options)
 				end, log = log })
 			if not ok then log(why) end
 		end })
+end
+
+-- With the songs in it, as the other half of the program: what the pages do is done there, and what is open in them is kept with it.
+local function songs_for_browsers(options)
+	local pages, changes = require("example.song_pages"), require("things.changes")
+	-- Only the program and its style sheets. What there is to see is made for each device as it comes.
+	local function make()
+		assert(os.execute("mkdir -p " .. quoted(options.page)) == 0, "there is no " .. options.page)
+		local function write(name, text)
+			local file = assert(io.open(options.page .. "/" .. name, "wb"))
+			file:write(text)
+			file:close()
+		end
+		local program = library.load(root .. "/examples/songs.lua")()({ person = person_alone(options), now_ms = sys.now_ms, count = 1 })
+		local _, page = program.page(program.place, "")
+		for name, text in pairs(pages.sheets(page)) do write(name, text) end
+		local file = assert(io.open(root .. "/examples/songs_page.js", "rb"))
+		write("songs_page.js", file:read("*a"))
+		file:close()
+	end
+	as_page(options, "handed=lua/example/song_handed.lua:Handed", make, function(directory)
+		local saved, keep = state(options, "song-list")
+		local made = library.load(directory .. "/handed.lua")()
+		local file = assert(io.open(directory .. "/stamp", "rb"))
+		local stamp = file:read("*l")
+		file:close()
+		local person, windows, program, handing, act, noted, due
+		if options.window then person, windows = person_and_windows(options, "Songs") else person = person_alone(options) end
+		-- The songs, what is open, and what the line has to know so as not to do anything twice: all at once, as the parts belong together.
+		local function save()
+			if not handing then return end
+			due = nil
+			-- Only who is still let in has something that is kept.
+			local there = {}
+			for _, device in ipairs(handing.devices:list()) do there[device.id] = true end
+			for _, place in ipairs(program.handing:places()) do
+				if place ~= program.place and not there[place] then program.handing:let_out(place) end
+			end
+			local out = program.out()
+			out.handing = handing:out()
+			keep(out)
+			changes.reading(noted, function()
+				for _, of in ipairs({ program.songs.changes, program.handing.changes, handing.devices.changes }) do of:read("*") end
+				return true
+			end)
+		end
+		-- What was done in a browser is saved soon after.
+		noted = changes.reader(function()
+			due = sys.now_ms() + SAVED_AFTER
+			local one = windows and windows.all[1]
+			if one then one.ui.hub.kept:timers():after(SAVED_AFTER, function() if due then save() end end) end
+		end)
+		program = songs_program(person, saved, windows, save)
+		handing, act = hand_out(options, { name = "songs", person = person, windows = windows, things = made(program.handing.handed), stamp = stamp,
+			saved = saved and saved.handing, gives = "Whoever is connected sees the same songs as here, and can change them.",
+			content = pages.new(program, files_in(options.page), options.rtl ~= nil), turn = function()
+				if due and sys.now_ms() >= due then save() end
+				return due and math.max(0, math.ceil(due - sys.now_ms()))
+			end })
+		-- They may come over the line before they ask for a page.
+		for _, device in ipairs(handing.devices:list()) do program.handing:let_in(device.id) end
+		save()
+		return handing, act, save
+	end)
+end
+
+local function songs(options)
+	if options.browser then return songs_for_browsers(options) end
+	if options.page then
+		return as_page(options, "", function()
+			local all, looks = songs_program(person_alone(options)), require("example.song_looks")
+			local _, page = all.page(all.place, "1")
+			write_pages(options, { list = page(looks.list), tiles = page(looks.tiles) }, { rows = 100, scripts = { "example/song_program.js" } })
+		end)
+	end
+	local saved, keep = state(options, "song-list")
+	local person, windows = person_and_windows(options, "Songs")
+	local program
+	local function save()
+		local out = program.out()
+		-- What devices have, for the next time that they can come.
+		out.handing = saved and saved.handing
+		keep(out)
+	end
+	program = songs_program(person, saved, windows, save)
 	run(windows)
 	save()
 end
@@ -206,9 +298,14 @@ end
 local function controls(options)
 	local saved, keep = state(options, "controls")
 	if options.page or options.browser then
-		return as_page(options, "controls", "controls.html", function()
+		return as_page(options, "", function()
 			write_pages(options, { controls = library.load(root .. "/examples/controls.lua")()({ person = person_alone(options), now_ms = sys.now_ms }).page() },
 				{ rows = 200, scripts = { "example/controls_program.js" } })
+		end, function()
+			local content = files_in(options.page)
+			content["/"] = content["/controls.html"]
+			return hand_out(options, { name = "controls", things = {}, stamp = "", content = function(path) return content[path] end,
+				gives = "Whoever is connected gets this page, with controls of its own. Nothing here is changed by it." })
 		end)
 	end
 	local person, windows = person_and_windows(options, "Controls")

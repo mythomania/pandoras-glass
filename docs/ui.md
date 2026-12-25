@@ -136,7 +136,8 @@ checker, not at run time. [T]
 
 `examples/songs.lua`: a list of songs with a search field, a selection, a rename in place, deleting, and undo that says
 what it would take back. The songs are in `lua/example/songs.lua`, what one window does with them in `song_view.lua`, and
-each look in a file of its own. The look as a list is about 170 lines. Two of its parts, without the menu of a song:
+each look in a file of its own. The view asks for songs as a page does over a line, where answers come later
+(`javascript.md`, section 4), so one file serves both. The look as a list is about 170 lines. Two of its parts, without the menu of a song:
 
 ```lua
 local function title(id)
@@ -304,10 +305,14 @@ typed before the restart. [T] What it looks like, shortened:
 
 ```lua
 {
-	["songs"] = {
-		["done"] = { { ["kind"] = "rename", ["says"] = "rename “Winter Garden 21883” to “Zebra”", ["ids"] = { "s21883" },
-			["before"] = "Winter Garden 21883", ["after"] = "Zebra" } },
-		["undone"] = {},
+	["songs"] = { ["titles"] = { ["s21883"] = "Zebra" }, ["gone"] = {} },
+	-- What was done, for the windows and for each device.
+	["places"] = {
+		["window"] = { ["windows"] = {}, ["history"] = {
+			["done"] = { { ["says"] = "rename “Winter Garden 21883” to “Zebra”", ["changes"] = { { ["keys"] = { "s21883" },
+				["before"] = { ["title"] = "Winter Garden 21883" }, ["after"] = { ["title"] = "Zebra" } } } } },
+			["undone"] = {},
+		} },
 	},
 	["ui"] = {
 		["focus"] = { [""] = "/list/found winter/s22147/title/rename/field" },
@@ -940,12 +945,13 @@ What there is that supposes that the person sits at the machine where the progra
 | `lua/ui/meaning.lua`, `atspi.lua` | what a UI says apart from its looks, and the same for screen readers |
 | `lua/ui/window.lua`, `person.lua` | UIs in windows; what the person asked for |
 | `lua/ui/trial.lua` | a UI without a window, for tests |
+| `lua/example/song_handed.lua`, `song_handing.lua`, `song_pages.lua` | the songs for windows and for pages on other devices; `bin/luajit examples/run.lua songs browser` |
 | `lua/things/` | for things, without any UI: what changed, keys in order, a history, plain data as text |
 | `lua/example/` | what the examples share: the songs, what a window does with them, how menus and buttons look |
 | `lua/ui/things.lua`, `looks.lua`, `lays.lua`, `lays/`, `shown.lua`, `state.lua`, `dress.lua`, `marks.lua`, `shifted.lua`, `markup.lua`, `styles.lua`, `page.lua` | described once for a window and a page (`web.md`, section 14) |
 | `examples/songs.lua`, `lua/example/song_page.lua`, `song_looks.lua` | the song program, what it shows, and its two looks; `bin/luajit examples/run.lua songs` |
 | `examples/controls.lua`, `lua/example/controls_page.lua`, `controls_look.lua` | one of each control; `bin/luajit examples/run.lua controls` |
-| `tests/ui_test.lua`, `ui_window_test.lua`, `songs_test.lua`, `controls_test.lua`, `screen_reader_test.lua`, `history_test.lua`, `things_test.lua`, `page_test.lua` | `tests/all` runs all tests, in parts at the same time |
+| `tests/ui_test.lua`, `ui_window_test.lua`, `asking_test.lua`, `songs_test.lua`, `songs_shared_test.lua`, `controls_test.lua`, `screen_reader_test.lua`, `history_test.lua`, `things_test.lua`, `page_test.lua` | `tests/all` runs all tests, in parts at the same time |
 
 Sources: the [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) for list box, menu, menu button, select-only
 combobox and modal dialog; the [Core Accessibility API Mappings](https://www.w3.org/TR/core-aam-1.2/) and at-spi2-core's

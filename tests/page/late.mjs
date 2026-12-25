@@ -50,7 +50,7 @@ try {
 	await browser.press("left");
 	await go_on();
 	await same("the field", "document.getElementById('search').value", "winter");
-	await same("what is searched for", "view.looks_for()", "winter");
+	await same("what is searched for", "view.text()", "winter");
 	await same("the caret", "document.getElementById('search').selectionStart", 5);
 	await same("the focus", "document.activeElement.id", "search");
 	await browser.type("x");

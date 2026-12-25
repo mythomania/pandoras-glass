@@ -49,7 +49,6 @@ function is_typing(key, has_lines) {
 
 /**
  * A table on the page. shows, active, asked: as it was described last. first: the first line that was seen before that.
- * places: where one was in each of what it has shown.
  * @typedef {object} Shown
  * @property {Rows} rows
  * @property {Table} el
@@ -58,14 +57,16 @@ function is_typing(key, has_lines) {
  * @property {number} asked
  * @property {string | undefined} active
  * @property {number | undefined} first
- * @property {Map<string | undefined, Place | undefined>} places
  */
 
 /**
- * pictures: as for ui/markup.js. styles: the style sheet of each look.
- * @param {{ kept: Kept, page: () => Page, styles: Map<Sheet, HTMLLinkElement>, pictures?: markup.Options["pictures"] }} options
+ * pictures: as for ui/markup.js. styles: the style sheet of each look. noted: called when something may have changed that is
+ * worth keeping. What is given back puts into `kept` where one is by now, which only the browser knows: the places in tables, the focus and
+ * what is selected in fields. What was kept before is there again at the start.
+ * @param {{ kept: Kept, page: () => Page, styles: Map<Sheet, HTMLLinkElement>, pictures?: markup.Options["pictures"], noted?: () => void }} options
+ * @returns {() => void}
  */
-export function show({ kept, page, styles, pictures }) {
+export function show({ kept, page, styles, pictures, noted = () => {} }) {
 	const asking = kept.asking(), timers = kept.timers();
 	const is_rtl = document.dir === "rtl";
 	/** @type {markup.Options} */
@@ -76,7 +77,9 @@ export function show({ kept, page, styles, pictures }) {
 	const opened = new Map();
 	/** @type {Page} */
 	let now;
-	let is_due = false, is_updating = false;
+	let is_due = false, is_updating = false, is_by_key = false;
+	// What had the focus when it was kept, until it's there or the person goes elsewhere. A line can take a while to come.
+	let wanted = kept.focus();
 
 	function soon() {
 		if (is_due) return;
@@ -94,7 +97,11 @@ export function show({ kept, page, styles, pictures }) {
 		for (const table of tables.values()) table.rows.refresh(table.active);
 		for (const [id, table] of tables) update_active(table, id === list_with_focus);
 		for (const [id, { menu }] of opened) show_menu(id, menu);
-		for (const node of document.querySelectorAll("input, textarea")) give_focus(node);
+		for (const node of document.querySelectorAll("input, textarea")) {
+			if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) field_of(node)?.select_again(node);
+			give_focus(node);
+		}
+		focus_again();
 		for (const node of document.querySelectorAll("dialog")) {
 			const from = origin(node)?.from;
 			if (from?.is !== "dialog" || from.dialog.open === node.open) continue;
@@ -102,6 +109,40 @@ export function show({ kept, page, styles, pictures }) {
 			else node.close();
 		}
 		is_updating = false;
+		noted();
+	}
+
+	/**
+	 * Where one was in that of what a table shows; undefined for its beginning.
+	 * @param {string} id
+	 * @param {string | undefined} shows
+	 * @returns {Place | undefined}
+	 */
+	function kept_place(id, shows) {
+		const { key, index, offset } = kept.place(`${id} ${shows ?? ""}`);
+		return key === undefined || index <= 1 ? undefined : { id: key, index, top: offset, first: index };
+	}
+	/**
+	 * One that was left at its beginning begins there again, whatever is first by then.
+	 * @param {string} id
+	 * @param {string | undefined} shows
+	 * @param {Place | undefined} place
+	 */
+	function keep_place(id, shows, place) {
+		const name = `${id} ${shows ?? ""}`;
+		kept.place(name).set(place && place.index > 1 ? { key: place.id, index: place.index, offset: place.top } : { index: 1, offset: 0 });
+		kept.let_go(name);
+	}
+	function keep() {
+		for (const [id, { rows, shows, active }] of tables) keep_place(id, shows, rows.place(active));
+		const node = document.activeElement;
+		// A line stands for its list, which says itself which one is active.
+		const path = node?.localName === "tr" ? node.closest("table")?.id : node?.id;
+		// While the window hasn't the focus, the page still says who has it there.
+		if (!wanted) kept.set_focus(path || undefined, is_by_key);
+		for (const one of document.querySelectorAll("input, textarea")) {
+			if (one instanceof HTMLInputElement || one instanceof HTMLTextAreaElement) field_of(one)?.note(one);
+		}
 	}
 
 	/**
@@ -157,10 +198,11 @@ export function show({ kept, page, styles, pictures }) {
 				if (wanted.kind === "words") throw new Error("a line is an element");
 				return wanted;
 			}, soon);
-			table = { rows, el, reader: changes.reader(soon), shows: el.shows, ...asked_of(el), first: undefined, places: new Map() };
+			table = { rows, el, reader: changes.reader(soon), shows: el.shows, ...asked_of(el), first: undefined };
 			tables.set(node.id, table);
+			place ??= kept_place(node.id, el.shows);
 		}
-		const { shows, rows, places } = table;
+		const { shows, rows } = table;
 		// Otherwise the browser holds on to something, too.
 		document.documentElement.style.overflowAnchor = "none";
 		table.el = el;
@@ -168,12 +210,12 @@ export function show({ kept, page, styles, pictures }) {
 		table.first = place?.first;
 		rows.update(el);
 		if (shows !== el.shows) {
-			// One that was left at its beginning begins there again, whatever is first by then.
-			places.set(shows, place && place.index > 1 ? place : undefined);
+			keep_place(node.id, shows, place);
 			// Another list begins where it begins, not at its active line.
 			Object.assign(table, asked_of(el));
-			if (places.get(el.shows)) rows.go(places.get(el.shows));
-			else scrollTo(0, 0);
+			const before = kept_place(node.id, el.shows);
+			rows.go(before);
+			if (!before) scrollTo(0, 0);
 		} else rows.go(place);
 		document.documentElement.style.overflowAnchor = "";
 	}
@@ -201,15 +243,27 @@ export function show({ kept, page, styles, pictures }) {
 		const { active, asked = 0 } = is;
 		const wants_view = asked !== table.asked || active !== table.active;
 		const { first } = table;
-		table.asked = asked;
-		table.active = active;
-		table.first = undefined;
 		const node = active === undefined ? undefined : wants_view ? table.rows.reveal(active, first) : table.rows.node(active);
+		// It is brought into view once it's here.
+		if (!wants_view || node || active === undefined) Object.assign(table, { asked, active, first: undefined });
 		table.rows.mark(node);
 		const { activeElement } = document;
 		const is_elsewhere = activeElement instanceof HTMLInputElement || activeElement instanceof HTMLTextAreaElement;
 		const heir = node instanceof HTMLElement ? node : table.rows.table;
 		if (had_focus && !is_elsewhere && heir !== activeElement) heir.focus({ preventScroll: true });
+	}
+
+	function focus_again() {
+		if (!wanted) return;
+		const { activeElement } = document, { path, by_key } = wanted;
+		// The person was faster.
+		if (activeElement && activeElement !== document.body && !activeElement.matches("[autofocus]") && !tables.has(activeElement.id)) return void (wanted = undefined);
+		const node = document.getElementById(path), table = tables.get(path);
+		if (!(node instanceof HTMLElement)) return;
+		wanted = undefined;
+		is_by_key = by_key;
+		const line = table?.active === undefined ? undefined : table.rows.node(table.active);
+		(line instanceof HTMLElement ? line : node).focus({ preventScroll: true });
 	}
 
 	/** @param {Element} node */
@@ -474,16 +528,15 @@ export function show({ kept, page, styles, pictures }) {
 	}
 
 	// A press beside an open menu only closes it, as in a window.
-	let is_closing = false, is_by_key = false;
-	// The button that a press began on, where it was, and how far it went by what the press took the focus from.
-	/** @type {{ node: Element, x: number, y: number, by_x: number, by_y: number } | undefined} */
+	let is_closing = false;
+	// The button that a press began on, and where it was. What the press took the focus from can move it, and what others do.
+	/** @type {{ node: Element, box: DOMRect } | undefined} */
 	let pressed;
 	on("pointerdown", (e) => {
 		const { target } = e;
 		is_by_key = false;
 		const node = target instanceof Element ? target.closest("button") : null;
-		const { x, y } = node?.getBoundingClientRect() ?? { x: 0, y: 0 };
-		pressed = node ? { node, x, y, by_x: 0, by_y: 0 } : undefined;
+		pressed = node ? { node, box: node.getBoundingClientRect() } : undefined;
 		const open = [...opened.values()].filter(({ menu }) => menu.open);
 		is_closing = open.length > 0 && !(target instanceof Element && target.closest("menu"));
 		if (!is_closing) return begin_hold(e);
@@ -507,8 +560,7 @@ export function show({ kept, page, styles, pictures }) {
 		}
 		if (pressed && e.target instanceof Element && !pressed.node.contains(e.target) && e.target.contains(pressed.node)) {
 			// The browser gives the click to what is around both places.
-			const { left, right, top, bottom } = pressed.node.getBoundingClientRect();
-			const x = e.clientX + pressed.by_x, y = e.clientY + pressed.by_y;
+			const { left, right, top, bottom } = pressed.box, { clientX: x, clientY: y } = e;
 			if (pressed.node instanceof HTMLElement && x >= left && x < right && y >= top && y < bottom) return pressed.node.click();
 		}
 		const from = origin(e.target)?.from;
@@ -592,13 +644,10 @@ export function show({ kept, page, styles, pictures }) {
 	on("focusout", ({ target }) => {
 		if (target instanceof Element) leave(target);
 		const from = origin(target)?.from;
-		if (from?.is === "thing" && from.thing.kind === "field" && document.hasFocus()) from.thing.done?.("left");
+		// Firefox also takes the focus away as it leaves the page, which isn't the person going elsewhere in it.
+		const is_here = document.hasFocus() && document.visibilityState === "visible";
+		if (from?.is === "thing" && from.thing.kind === "field" && is_here) from.thing.done?.("left");
 	});
-	document.addEventListener("focusout", () => {
-		if (!pressed) return;
-		const { x, y } = pressed.node.getBoundingClientRect();
-		Object.assign(pressed, { by_x: x - pressed.x, by_y: y - pressed.y });
-	}, { capture: true });
 	on("focusin", ({ target }) => {
 		const from = origin(target)?.from;
 		const el = from?.is === "row" ? from.table : from?.is === "thing" && from.thing.kind === "table" ? from.thing : undefined;
@@ -653,7 +702,8 @@ export function show({ kept, page, styles, pictures }) {
 				if (is_typing(key, field.has_lines())) return false;
 			} else if (thing?.kind === "table") {
 				const by = steps_of(at.node.id, thing, key.key ?? "");
-				if (thing.list?.grid().key?.(by === undefined ? key : { ...key, by })) return true;
+				const by_then = () => steps_of(at.node.id, thing, key.key ?? "");
+				if (thing.list?.grid().key?.(by === undefined ? key : { ...key, by, by_then })) return true;
 			} else if (thing?.kind === "button" && thing.menu && !thing.off && (key.key === "up" || key.key === "down")) {
 				return menu_of(`menu:${at.node.id}`, thing, before)?.menu.button().key?.(key) ?? false;
 			} else if (thing && (key.key === "enter" || key.key === "space")) return key.again;
@@ -682,7 +732,7 @@ export function show({ kept, page, styles, pictures }) {
 		const rows = tables.get(id)?.rows;
 		if (!rows || !el.list || !/^(up|down|left|right|page_up|page_down)$/.test(key)) return undefined;
 		const { active } = el.list.grid();
-		const index = active === undefined ? 0 : el.source.index_of(active)[0];
+		const index = active === undefined ? 0 : el.source.index_of(active)[0] ?? 0;
 		return steps(key, rows.across, is_rtl, rows.seen(), index, el.source.count());
 	}
 
@@ -700,6 +750,10 @@ export function show({ kept, page, styles, pictures }) {
 	update();
 	for (const again of done) again();
 	settle();
+	document.addEventListener("scroll", noted, { passive: true });
+	document.addEventListener("selectionchange", noted);
+	for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, () => wanted = undefined, { capture: true });
+	return keep;
 }
 
 /**

@@ -1,7 +1,8 @@
-// The song program in a page of its own: with invented songs, and nothing that goes over the network.
-import * as histories from "../things/history.js";
+// The song program in a page of its own: with invented songs, and nothing that goes over the network. examples/songs_page.js is the one
+// that shows those of a program on the computer.
 import * as keeping from "../ui/kept.js";
 import * as looks from "./song_looks.js";
+import { Handing } from "./song_handing.js";
 import song_page from "./song_page.js";
 import * as song_view from "./song_view.js";
 import * as songs_of from "./songs.js";
@@ -11,10 +12,12 @@ import { show } from "../show.js";
 const HISTORY = 4e6;
 
 const count = Number(new URLSearchParams(location.search).get("count") ?? 100_000);
-const songs = new songs_of.Songs(songs_of.invented(count), new histories.History(HISTORY));
+const songs = new songs_of.Songs(songs_of.invented(count));
+const handing = new Handing({ songs, most: HISTORY });
+handing.let_in("page");
 const kept = keeping.new();
 const view = new song_view.View({
-	songs, kept, form: "list", now_ms: () => performance.now(), again: () => open(location.href),
+	songs: handing.handed.songs, place: "page", kept, form: "list", now_ms: () => performance.now(), again: () => open(location.href),
 });
 const page = song_page(view);
 /** @param {string} name */

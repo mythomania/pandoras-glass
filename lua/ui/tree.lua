@@ -747,7 +747,8 @@ local function fill_items(node, seen, el)
 	--: is(room, elements.Room)
 	-- If the item it stood at is gone, the one that took its place stands where that was.
 	local index = at.index
-	if at.key then index = source.index_of(at.key) end
+	-- As long as that isn't known, it's where it was.
+	if at.key then index = source.index_of(at.key) or index end
 	local first, offset = el.fill.fill(items, room, max(1, min(index, count)), at.offset)
 	local shown, i = no_nodes(), first
 	while true do
@@ -844,7 +845,7 @@ local function reveal(node, key)
 	local el, seen = node.el, node.seen
 	if el.kind ~= "view" or not seen then return end
 	local index, there = el.source.index_of(key)
-	if not there then return end
+	if not index or not there then return end
 	local child = seen.items[key]
 	if child and child.y >= 0 and child.y + child.h <= node.h then return end
 	local first = seen.was_first or seen.first

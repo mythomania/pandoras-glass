@@ -5,6 +5,7 @@
 --     steps go first, but never the last one. saved: what out() gave some time
 --   history:did(step): what was just done. What could be done again until now can't be any more
 --   history:back(), history:forth() -> the step that is taken back or done again, for the thing to do, or nil
+--   history:instead(redo, step): only this much of the step that back or, with redo, forth has just given was done; nil: nothing
 --   history:says() -> what back() would take back and forth() do again, in words, or nil
 --   history:forget(); history:out() -> plain data
 --   history.bytes: about how much it takes; history.changes: "" is written when it says something else
@@ -90,6 +91,19 @@ function History:forth()
 		self.changes:wrote("")
 	end
 	return step
+end
+
+function History:instead(redo, step)
+	--: is(redo, Boolean)
+	--: is(step, Optional(Step))
+	local list = redo and self.done or self.undone
+	local whole = table.remove(list)
+	if whole then self.bytes = self.bytes - size_of(whole) end
+	if step then
+		list[#list + 1] = step
+		self.bytes = self.bytes + size_of(step)
+	end
+	self.changes:wrote("")
 end
 
 function History:says()

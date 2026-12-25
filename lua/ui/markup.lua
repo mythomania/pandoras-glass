@@ -316,7 +316,7 @@ local function thing(on, el)
 	local all, from = attributes():add("id", id):add("class", class(el.look, el.states)), { is = "thing", thing = el, before = on.before }
 	--: is(from, From)
 	if el.kind == "heading" then return { element("h1", all.list, { words(el.text) }, from) }
-	elseif el.kind == "text" then return { element("p", all.list, { words(el.text) }, from) }
+	elseif el.kind == "text" then return { element("p", all:add("role", el.live).list, { words(el.text) }, from) }
 	elseif el.kind == "picture" then return { picture_of(on, el.picture, all, el.label, from) }
 	elseif el.kind == "link" then
 		if not things.is_address(el.to) then error("a link can't lead to " .. el.to, 0) end

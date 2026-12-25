@@ -9,6 +9,7 @@
 --   trial:find(role, name) -> node, or nil; trial:need(role, name) -> node, or an error that says what there is
 --   trial:point(x, y): moves the mouse there; trial:wait(ms)
 --   trial:settle(): after anything that was done past the trial
+--   options.came() -> whether something came from elsewhere: asked after each step, until there's nothing more
 --   trial.now: the clock (ms), which only the test moves. trial.clipboard, trial.primary: what was copied
 local controls = require("ui.control")
 local elements = require("ui.elements")
@@ -23,7 +24,7 @@ local M = {}
 
 -- clock: as the program needs one before there is a trial: { now }, which now_ms of the program reads.
 --: Clock = { now = Number }
---: Options = { person = elements.Person, glyphs = images.M, memory = memory.Memory, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Optional(Number), clock = Clock }
+--: Options = { person = elements.Person, glyphs = images.M, memory = memory.Memory, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Optional(Number), clock = Clock, came = Optional(Function({}, { Boolean })) }
 --: How = { shift = Optional(Boolean), ctrl = Optional(Boolean), touch = Optional(Boolean) }
 
 local Trial = {}
@@ -41,13 +42,14 @@ function M.new(o)
 		set = function(which, text) copied[which] = text end,
 		get = function(which, fn) fn(copied[which]) end,
 	})
-	local self = setmetatable({ ui = ui, input = input, clock = clock, copied = copied,
+	local self = setmetatable({ ui = ui, input = input, clock = clock, copied = copied, came = o.came,
 		surface = raster.new(o.memory, math.ceil(o.w * scale), math.ceil(o.h * scale)) }, Trial)
 	self:settle()
 	return self
 end
 
-function Trial:settle()
+local function show(self)
+	--: is(self, Trial)
 	self.ui.hub.kept:timers():run(self.clock.now)
 	self.ui:draw(self.surface)
 	self.input:hover()
@@ -55,6 +57,11 @@ function Trial:settle()
 	local wrong = self.ui:take_errors()
 	for _, missed in ipairs(self.ui:missed()) do wrong[#wrong + 1] = "not shown: " .. missed end
 	if #wrong > 0 then error(table.concat(wrong, "\n"), 0) end
+end
+
+function Trial:settle()
+	show(self)
+	while self.came and self.came() do show(self) end
 end
 
 function Trial:point(x, y)

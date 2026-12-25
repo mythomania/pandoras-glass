@@ -33,8 +33,9 @@ local Input = {}
 Input.__index = Input
 
 -- paths: what lay under the pointer, from the inside out. selecting: the field; scrolling: the view; dragging: who has drag.
--- moved_x, moved_y: how far what was pressed went by that.
---: Gesture = { how = How, x = Number, y = Number, last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String), over = Boolean, count = Number, moved_x = Number, moved_y = Number }
+-- was: where what was pressed was then, nil if it wasn't there. is_loose: it can go elsewhere among others like it, as an item can;
+-- it is held only as long as it is at `at`, where the press itself has moved it.
+--: Gesture = { how = How, x = Number, y = Number, last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String), over = Boolean, count = Number, was = Optional(controls.Box), at = Optional(controls.Box), is_loose = Boolean }
 
 function M.new(ui, now_ms, clipboard)
 	--: is(ui, tree.UI)
@@ -177,14 +178,18 @@ local function is_of(node)
 end
 --: is_function(is_of, { Optional(tree.Node) }, { Optional(controls.Is) })
 
--- Whether the pointer is on what was pressed, or was before the press itself moved that, as going elsewhere can change what is
--- beside it.
+-- Whether the pointer is on what was pressed, or on where that was as it went down: the press itself can have moved it, as going
+-- elsewhere can change what is beside it, or something that somebody else did. But a press belongs to an item and not to its place, so
+-- on one that has gone elsewhere since it does nothing.
 local function holds(node, gesture, x, y)
 	--: is(node, tree.Node)
 	--: is(gesture, Gesture)
 	--: is(x, Number)
 	--: is(y, Number)
-	return is_at(node, x, y) or is_at(node, x + gesture.moved_x, y + gesture.moved_y)
+	if is_at(node, x, y) then return true end
+	local now, was, at = tree.laid(node), gesture.was, gesture.at
+	if not now or not was or gesture.is_loose and not (at and at.x == now.x and at.y == now.y) then return false end
+	return is_at(node, x + now.x - was.x, y + now.y - was.y)
 end
 
 -- The first of paths that says what happens to a press there.
@@ -358,14 +363,17 @@ function Input:down(x, y, button, how)
 	if node and field then press_field(node, field, x, y, self.last_count, how.shift) end
 	local gesture = { how = how, x = x, y = y, last_y = y, paths = paths, selecting = nil, scrolling = nil,
 		dragging = is and is.drag and not is.disabled and path or nil, over = false,
-		count = self.last_count, moved_x = 0, moved_y = 0 }
+		count = self.last_count, was = before, at = nil, is_loose = false }
 	--: is(gesture, Gesture)
 	self.gesture = gesture
 	if gesture.dragging then drag(node, x, y, true, how.device) end
 	catch_up(self)
-	pressed = node_of(self, path)
-	local after = pressed and tree.laid(pressed)
-	if before and after then gesture.moved_x, gesture.moved_y = after.x - before.x, after.y - before.y end
+	local now = node_of(self, path)
+	gesture.at = now and tree.laid(now)
+	while now do
+		gesture.is_loose = gesture.is_loose or now.seen ~= nil
+		now = now.parent
+	end
 	self:hover()
 end
 
@@ -549,10 +557,12 @@ end
 --: is_function(common_key, { Input, controls.Key }, { Boolean })
 
 -- How many items further key goes, if node is a view and its arrangement knows that key.
-local function steps(node, key, rtl)
+-- active: nil for the one that was active when it was drawn.
+local function steps(node, key, rtl, active)
 	--: is(node, tree.Node)
 	--: is(key, Optional(String))
 	--: is(rtl, Boolean)
+	--: is(active, Optional(String))
 	local el, seen, is = node.el, node.seen, node.el.is
 	local field = is and is.edit
 	if field and field.on.multiline then
@@ -562,7 +572,7 @@ local function steps(node, key, rtl)
 		return key == "up" and -1 or key == "down" and 1 or key == "page_up" and -page or key == "page_down" and page or nil
 	end
 	if el.kind ~= "view" or not seen or not key then return nil end
-	local active = is and is.active
+	active = active or is and is.active
 	return el.fill.by(key, { w = node.w, h = node.h, rtl = rtl }, max(1, seen.last - seen.first),
 		active and el.source.index_of(active) or 0, el.source.count())
 end
@@ -603,7 +613,12 @@ local function hand_on(self, e)
 	while node do
 		local is = node.el.is
 		local key = is and is.key
-		e.by = steps(node, e.key, self.ui.hub.person.rtl)
+		local path = node.path
+		e.by = steps(node, e.key, self.ui.hub.person.rtl, nil)
+		e.by_then = e.by and function(active)
+			local now = node_of(self, path)
+			return now and steps(now, e.key, self.ui.hub.person.rtl, active)
+		end or nil
 		if key and is and not is.disabled and key(e) then return true end
 		local view = node.el.kind == "view" and node or node_of(self, is and is.scrolls and is.scrolls.view)
 		if view and not e.ctrl and not e.alt and not e.super then

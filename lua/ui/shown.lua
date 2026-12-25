@@ -312,8 +312,15 @@ function M.new(o)
 			mask, may = met(worn, near_of(kind, look, around, around.path .. "/" .. tree.step(key), false, states))
 		end
 		local ink = inked(around.ink, rule_of(worn, mask))
+		if words == "" and not worn.boxed and not worn.felt then
+			-- As in a page, where a paragraph without words has no line.
+			return { kind = "group", key = key, is = is, arrange = PLAIN, children = {} }
+		end
 		if not worn.boxed and not worn.felt then return text_in(words, ink, key, is) end
-		return box(worn, mask, may, ink, { key = key, is = is, names = NO_NAMES, children = { text_in(words, ink, nil, nil) } })
+		local children = {}
+		--: is(children, List(elements.Element))
+		if words ~= "" then children[1] = text_in(words, ink, nil, nil) end
+		return box(worn, mask, may, ink, { key = key, is = is, names = NO_NAMES, children = children })
 	end
 	--: is_function(words_of, { Dress, Around, String, Optional(looks.Rule), Optional(List(String)), String, String, Optional(controls.Is) }, { elements.Element })
 
@@ -1010,7 +1017,7 @@ function M.new(o)
 		if el.kind == "heading" then
 			return words_of(dress, around, "heading", el.look, el.states, el.key, el.text, { role = "heading", name = el.text })
 		elseif el.kind == "text" then
-			return words_of(dress, around, "text", el.look, el.states, el.key, el.text, nil)
+			return words_of(dress, around, "text", el.look, el.states, el.key, el.text, el.live and { role = el.live, name = el.text } or nil)
 		elseif el.kind == "picture" then
 			return picture_of(dress, around, el.picture, el.label, el.look, el.states, el.key)
 		elseif el.kind == "link" then

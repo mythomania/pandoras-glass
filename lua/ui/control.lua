@@ -8,9 +8,9 @@ local M = {}
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 
 -- by: how many items further this key goes in the view that it goes to, if it goes anywhere there. Only the arrangement
--- knows. again: the key is held down. time: when it was pressed, in ms of a clock of which only differences count; it may have
+-- knows. by_then(active): the same from another active item, once what was to be done before has been done. again: the key is held down. time: when it was pressed, in ms of a clock of which only differences count; it may have
 -- waited before anybody hears of it. The clock can begin again at 0.
---: Key = { by = Optional(Number), key = Optional(String), text = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, again = Boolean, time = Number }
+--: Key = { by = Optional(Number), by_then = Optional(Function({ Optional(String) }, { Optional(Number) })), key = Optional(String), text = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, again = Boolean, time = Number }
 -- Where, in the element's own coordinates; device: "mouse", "touch", "pen", "keyboard", or "reader" for a screen reader.
 --: Press = { x = Number, y = Number, w = Number, h = Number, count = Number, shift = Boolean, ctrl = Boolean, device = String }
 
@@ -41,7 +41,8 @@ local M = {}
 --   key_at(index): nil if there is one but it isn't here yet. Being asked is the time to get it; when it is here, the source
 --   changes in what count or key_at reads.
 --   index_of(key) -> index, there: if it isn't there, the index of the one that took its place, which can be one more than
---   there are. name(key): what typing finds it by, without making its element.
---: Source = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Number, Boolean }), name = Function({ String }, { String }) }
+--   there are. No index: that isn't known yet, and whoever asked is told as with key_at. is_far: not all of it is here, so nobody
+--   should ask for more than is shown. name(key): what typing finds it by, without making its element.
+--: Source = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Optional(Number), Boolean }), name = Function({ String }, { String }), is_far = Optional(Boolean) }
 
 return M
