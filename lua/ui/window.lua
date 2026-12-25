@@ -89,7 +89,7 @@ local function open_one(system, o)
 		end
 		return o.root(given)
 	end
-	local ui = tree.new({ person = o.person, glyphs = system.glyphs, kept = o.kept, root = root,
+	local ui = tree.new({ opens = true, person = o.person, glyphs = system.glyphs, kept = o.kept, root = root,
 		w = win.w / win.scale, h = win.h / win.scale, scale = win.scale })
 	local input = inputs.new(ui, system.now_ms, {
 		set = function(which, text) win:set_clipboard(which, text) end,

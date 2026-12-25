@@ -18,8 +18,8 @@ local M = {}
 -- there: it lay on the element before it moved.
 --: Pointer = { x = Number, y = Number, above = List(Box), there = Boolean }
 
--- A pointer that was put down on an element and is held. start: it was put down just now. x, y: also outside of it.
---: Drag = { x = Number, y = Number, w = Number, h = Number, start = Boolean, device = String }
+-- A pointer that was put down on an element and is held. start: it was put down just now. ends: it is let go now. x, y: also outside of it.
+--: Drag = { x = Number, y = Number, w = Number, h = Number, start = Boolean, ends = Boolean, device = String }
 
 -- What is chosen in a view, for those who can't see it. many: any number can be. keys(): in the order of the view.
 --: Chosen = { many = Boolean, keys = Function({}, { List(String) }), choose = Function({ List(String) }, {}) }

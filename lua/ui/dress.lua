@@ -40,8 +40,8 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 -- A condition of a rule. fluid: it is only about the pointer and the focus and changes no size, so that the drawing can
 -- see to it by itself, and nothing is described anew when the pointer moves.
 --: Condition = { when = looks.When, fluid = Boolean }
--- names: of the rules of what is in it. more: what else its place depends on. bar: of what scrolls.
---: Box = { names = List(String), more = String, bar = Optional(bars.Bar), arrange = elements.Arrange }
+-- names: of the rules of what is in it. more: what else its place depends on. bar: of what scrolls; size: of what scrolls both ways (Across).
+--: Box = { names = List(String), more = String, bar = Optional(bars.Bar), size = Optional(Size), arrange = elements.Arrange }
 -- A rule with the conditions that are met. boxes: its arrangements, one for each row of names. bare: how wide it is with nothing in
 -- it, logical pixels; least: how narrow it can be, if it says so.
 --: Now = { rule = looks.Rule, boxes = List(Box), as = Optional(elements.As), clip = elements.Clip, bare = Number, least = Optional(Number) }
@@ -65,7 +65,8 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 -- most: how high it gets if the rule doesn't say it, logical pixels. sides: whether there is room at the sides.
 -- across: it can also be scrolled from side to side; thumb: of the bar for that; size: how large all of it is in so much room.
 -- high: how high it is if nobody says it. within: whether it is never wider than the room, whatever its rule says. over: what is open there, above everything else.
---: Across = { thumb = elements.Element, size = Function({ Number, Number }, { Number, Number }) }
+--: Size = Function({ Number, Number }, { Number, Number })
+--: Across = { thumb = elements.Element, size = Size }
 --: Scrolled = { across = Optional(Across), key = Optional(String), is = Optional(controls.Is), view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)), most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean), above = Optional(elements.Above), ring = Optional(Boolean), alone = Optional(Boolean) }
 
 -- How wide the scroll bar of a window is.
@@ -761,7 +762,7 @@ function M.new(o)
 		dress.worn[kind] = by
 		local known = by[look or NONE]
 		if known then return known end
-		local under, over = dress.sheet[kind], look
+		local under, over = dress.sheet[kind] or kind == "draft" and looks.DRAFT or nil, look
 		local usual = looks.focus(kind, under, over)
 		if usual then
 			local when = {}
@@ -888,20 +889,21 @@ function M.new(o)
 	--: is_function(rule_of, { Worn, Number }, { looks.Rule })
 
 	-- The arrangement of now for these names; make(): if there is none yet.
-	local function known(now, names, more, bar, make)
+	local function known(now, names, more, bar, make, size)
 		--: is(now, Now)
 		--: is(names, List(String))
 		--: is(more, String)
 		--: is(bar, Optional(bars.Bar))
 		--: is(make, Function({}, { elements.Arrange }))
+		--: is(size, Optional(Size))
 		for _, one in ipairs(now.boxes) do
-			if one.more == more and one.bar == bar and same_names(one.names, names) then return one.arrange end
+			if one.more == more and one.bar == bar and one.size == size and same_names(one.names, names) then return one.arrange end
 		end
 		local made = make()
-		now.boxes[#now.boxes + 1] = { names = names, more = more, bar = bar, arrange = made }
+		now.boxes[#now.boxes + 1] = { names = names, more = more, bar = bar, size = size, arrange = made }
 		return made
 	end
-	--: is_function(known, { Now, List(String), String, Optional(bars.Bar), Function({}, { elements.Arrange }) }, { elements.Arrange })
+	--: is_function(known, { Now, List(String), String, Optional(bars.Bar), Function({}, { elements.Arrange }), Optional(Size) }, { elements.Arrange })
 
 	-- ring: whether it can have the focus itself. full: whether something in it would hide a ring.
 	local function overs(worn, ring, full)
@@ -960,13 +962,13 @@ function M.new(o)
 		--: is(d, Scrolled)
 		local now, own, ring = now_of(worn.rules, mask, em), d.own, d.ring == true
 		local rule, bar, both = now.rule, d.bar, d.across
-		-- The arrangement asks the bar, so there is one for each.
+		-- The arrangement asks the bar and the size, so there is one for each.
 		local arranged = known(now, NO_NAMES, (own and table.concat(own, " ") or "") .. (OVERS[overs(worn, ring, false) + 1] or ""), bar, function()
 			local shape = { em = em, rtl = rtl, plate = worn.plate, overs = overs(worn, ring, false), middle = false, own = own }
 			--: is(shape, Shape)
 			if both then return around_both(rule, shape, d, both.size) end
 			return around_view(rule, bar, shape, d)
-		end)
+		end, both and both.size)
 		local children = { d.view, d.thumb, both and both.thumb }
 		--: is(children, List(elements.Element))
 		drawings(worn, mask, may, ink, ring, children, false)

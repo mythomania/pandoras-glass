@@ -81,7 +81,7 @@ local M = {}
 -- All rules of a look by name. Those named like a kind of ui.things (page, top, heading, text, link, button, field, check,
 -- one_of, picture, unfold, group, table, row, cell, plane, mark, dialog) hold for everything of that kind, and so do those for the
 -- parts that some have: box, what is ticked of a check; summary, the line of an unfold that is always there;
--- menu, item and separator. choices holds instead of one_of where that is `spread`.
+-- menu, item and separator; draft, what somebody is drawing on a plane, which is M.DRAFT if the look says nothing of it. choices holds instead of one_of where that is `spread`.
 --: Sheet = Map(String, Rule)
 
 function M.color(name, value)
@@ -92,6 +92,9 @@ end
 --: is_function(M.color, { String, Number }, { Color })
 
 M.INK, M.NONE = M.color("currentcolor", 0xff000000), M.color("transparent", 0)
+-- Dark in light, so that it can be seen on any picture.
+M.DRAFT = { name = "draft", ring = M.color("draft-line", 0xff000000), shadows = { { x = 0, y = 0, blur = 0, spread = 0.125, color = M.color("draft-around", 0xffffffff) } } }
+--: is(M.DRAFT, Rule)
 
 -- Puts what w says over what rule says.
 local function put(rule, w)
@@ -203,7 +206,7 @@ M.TAKES = TAKES
 local WHOLE = { page = true, top = true }
 --: is(WHOLE, Map(String, Boolean))
 -- In a page nothing can lie over what is in these.
-local BARE = { page = true, top = true, field = true, box = true, one_of = true, picture = true, summary = true, table = true, plane = true, mark = true, separator = true }
+local BARE = { page = true, top = true, field = true, box = true, one_of = true, picture = true, summary = true, table = true, plane = true, mark = true, draft = true, separator = true }
 --: is(BARE, Map(String, Boolean))
 
 local function is_frame(layer)
@@ -235,11 +238,11 @@ function M.check(kind, rule)
 		if kind == "plane" and (w.lay or w.across or w.down or w.before or w.after or w.top or w.bottom) then
 			error(name .. ": what is on a plane has its place there, up to the edge", 0)
 		end
-		if kind == "mark" and (w.lay or w.across or w.down or w.before or w.after or w.top or w.bottom or w.least_w or w.most_w or w.least_h or w.most_h) then
-			error(name .. ": a mark is as large as it is on its plane, and there is nothing in it", 0)
+		if (kind == "mark" or kind == "draft") and (w.lay or w.across or w.down or w.before or w.after or w.top or w.bottom or w.least_w or w.most_w or w.least_h or w.most_h) then
+			error(name .. ": it is as large as it is on its plane, and there is nothing in it", 0)
 		end
-		if kind == "mark" and not w.within and (w.active or w.open or w.off) then
-			error(name .. ": a mark can be chosen, but the keys are never there; its row has them", 0)
+		if (kind == "mark" or kind == "draft") and not w.within and (w.active or w.open or w.off) then
+			error(name .. ": the keys are never there; the row of a mark has them, or the plane", 0)
 		end
 		if kind == "page" and (w.shadows or w.line or w.ring or w.round) then
 			error(name .. ": the page has no edge that could have a shadow, a line, a ring or round corners", 0)

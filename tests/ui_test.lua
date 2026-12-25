@@ -557,6 +557,38 @@ function T.what_is_above_a_view_moves_nothing_in_it()
 end
 
 -- As :hover and :active of a page: what is held down and all around it, even where nothing happens.
+-- As a result of a query does, which is asked for when it's read, and may be there at once.
+function T.what_grows_in_a_view_after_it_changed_while_it_was_filled()
+	local change, count, is_asked, bar, inner_bar = changes.new(), 0, false, bars.new(), bars.new()
+	local source = { count = function()
+		change:read("")
+		if is_asked then
+			is_asked, count = false, 1
+			change:wrote("")
+		end
+		return count
+	end, key_at = function(i) return ("k%d"):format(i) end, index_of = function(key) return tonumber(key:sub(2)) or 1, true end, name = function(key) return key end }
+	--: is(source, controls.Source)
+	local function item() return { kind = "drawing", w = 0, h = 20, draw = box, args = {} } end
+	--: is_function(item, { String }, { elements.Element })
+	local inner = { kind = "view", key = "v", source = source, item = item, fill = arrange.lines, bar = inner_bar, grows = true }
+	--: is(inner, elements.Element)
+	local t = start(function() return elements.only(column({ column({ inner }) }), arrange.lines, bar, true) end)
+	local function high()
+		local view = t.ui.root.nodes[1] or error("no view", 0)
+		return view.h
+	end
+	eq(high(), 0)
+	is_asked = true
+	change:wrote("") t:settle()
+	eq(count, 1)
+	for n = 2, 4 do
+		count = n
+		change:wrote("") t:settle()
+		eq(high(), n * 20, "with " .. n)
+	end
+end
+
 function T.what_is_held_down()
 	local function felt(key, text)
 		return { kind = "group", key = key, felt = true, arrange = COLUMN, children = { words(text) } }

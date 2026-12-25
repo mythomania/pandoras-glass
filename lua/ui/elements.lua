@@ -66,10 +66,10 @@ local M = {}
 -- pixels. It takes the room that it would have otherwise, and lies over what stands beside it, as in a page.
 -- under: drawn behind it as large as the window and from its corner, but seen only where the picture is.
 --: Under = { draw = Draw, args = List(Number) }
--- last: it lies over all of the others. bare: how wide it is with nothing in it, logical pixels.
+-- begins: when a window opens and nobody has the focus or asks for it, the first in here that can have it gets it. last: it lies over all of the others. bare: how wide it is with nothing in it, logical pixels.
 --: As = { under = Optional(Under), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(looks.Cut) }
 --: Clip = { border = Number, round = Number }
---: Group = { kind = "group", key = Optional(String), is = Optional(controls.Is), children = List(Element), arrange = Arrange, above = Optional(Above), one = Optional(Boolean), felt = Optional(Boolean), least = Optional(Number), bare = Optional(Number), clip = Optional(Clip), as = Optional(As), last = Optional(Boolean) }
+--: Group = { kind = "group", key = Optional(String), is = Optional(controls.Is), children = List(Element), arrange = Arrange, above = Optional(Above), one = Optional(Boolean), felt = Optional(Boolean), least = Optional(Number), bare = Optional(Number), clip = Optional(Clip), as = Optional(As), last = Optional(Boolean), begins = Optional(Boolean) }
 -- place: where it stands, from ui.kept, for views that share that; without it, it has one of its own. bar: told what is
 -- seen of the whole. waiting(index): what stands for an item that isn't here yet, for sources that have such.
 -- grows: it is as high as what is in it, up to the room that it's given, and would like to be as wide as its first item.

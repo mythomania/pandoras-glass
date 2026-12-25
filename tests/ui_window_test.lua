@@ -10,8 +10,10 @@ local paints = require("draw.paint")
 local persons = require("ui.person")
 local memory = require("bind.memory")
 local plane_page = require("page.plane")
+local planes = require("ui.plane")
 local shown = require("ui.shown")
 local shows = require("ui.window")
+local trials = require("ui.trial")
 local windows = require("window.window")
 local wire = require("window.wire")
 
@@ -125,7 +127,7 @@ function T.a_wheel_with_ctrl_and_shift()
 	local kept, picture = keeping.new(nil), { px = support.memory.UInt32s(1), w = 1, h = 1 }
 	--: is(picture, paints.Image)
 	local plane = kept:plane("map")
-	local model = { list = plane_page.list(kept), plane = plane, turned = function() return 0 end, turn = function() end, w = 1200, h = 1800 }
+	local model = { area = function() return "" end, give = function() end, list = plane_page.list(kept), plane = plane, turned = function() return 0 end, turn = function() end, w = 1200, h = 1800 }
 	--: is(model, plane_page.Model)
 	local function wheel(axis, steps)
 		--: is(axis, Number)
@@ -147,7 +149,7 @@ function T.a_wheel_with_ctrl_and_shift()
 		function()
 			comp:event(comp:id("wl_keyboard"), 0, u32(1) .. u32(#KEYMAP + 1), { KEYMAP .. "\0" })
 			comp:event(comp:id("wl_keyboard"), 1, u32(3) .. u32(comp.surface) .. u32(0))
-			comp:event(comp:id("wl_pointer"), 0, u32(7) .. u32(comp.surface) .. u32(150 * 256) .. u32(300 * 256))
+			comp:event(comp:id("wl_pointer"), 0, u32(7) .. u32(comp.surface) .. u32(150 * 256) .. u32(750 * 256))
 			comp:event(comp:id("wl_pointer"), 5, "")
 		end,
 		function()
@@ -190,7 +192,7 @@ function T.a_wheel_with_ctrl_and_shift()
 	end
 	local person = persons.new(support.style(16).fonts, 1, false)
 	local system = { now_ms = function() return comp.now end, glyphs = support.glyphs(), open_window = function()
-		return comp:open({ width = 300, height = 500, read_keymap = function(text) return keyboards.from_text(text, function() return nil end) end }), nil
+		return comp:open({ width = 300, height = 800, read_keymap = function(text) return keyboards.from_text(text, function() return nil end) end }), nil
 	end }
 	--: is(system, shows.System)
 	local all = shows.new(system)
@@ -198,6 +200,42 @@ function T.a_wheel_with_ctrl_and_shift()
 		root = shown.new({ person = person, kept = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
 	all:run()
 	assert(at == #steps)
+end
+
+-- In a window somebody has the focus from the start: who asks for it, else who had it the last time, else the first of what the page is about.
+function T.who_has_the_focus_when_a_window_opens()
+	local function focus(prepare, opens)
+		--: is(prepare, Function({ keeping.Kept, planes.Plane }, {}))
+		--: is(opens, Boolean)
+		local kept = keeping.new(nil)
+		local plane, list, clock = kept:plane("map"), plane_page.list(kept), { now = 0 }
+		--: is(clock, trials.Clock)
+		local model = { area = function() return "" end, give = function() end, list = list, plane = plane, turned = function() return 0 end, turn = function() end, w = 1200, h = 1800 }
+		--: is(model, plane_page.Model)
+		prepare(kept, plane)
+		local picture = { px = support.memory.UInt32s(1), w = 1, h = 1 }
+		--: is(picture, paints.Image)
+		local person = persons.new(support.style(16).fonts, 1, false)
+		local t = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 700, h = 700, clock = clock, opens = opens,
+			root = shown.new({ person = person, kept = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
+		return t.ui.hub.focus or "nobody"
+	end
+	--: is_function(focus, { Function({ keeping.Kept, planes.Plane }, {}), Boolean }, { String })
+	local function nothing() end
+	assert(focus(nothing, true) == "/map/all", focus(nothing, true))
+	assert(focus(nothing, false) == "nobody", "a browser gives it to nobody")
+	local function before(kept)
+		--: is(kept, keeping.Kept)
+		kept:set_focus("/actions/whole", false)
+	end
+	assert(focus(before, true) == "/actions/whole", "as it was")
+	local function asks(kept, plane)
+		--: is(kept, keeping.Kept)
+		--: is(plane, planes.Plane)
+		before(kept)
+		plane:ask()
+	end
+	assert(focus(asks, true) == "/map/all", "who asks")
 end
 
 return T

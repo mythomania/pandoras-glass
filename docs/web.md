@@ -1307,11 +1307,33 @@ how large it has to be and where to scroll to, so the window and the page run th
 - **A press** is found by `ui/plane.lua` from the places of the marks, not by the browser: the last one that lies there has it. Once the pointer has moved 4 pixels it moves the
   plane instead, also from a mark on, as one can fill all that is seen.
 - **Nothing on it is positioned,** only arranged in a grid with margins. What is positioned would lie over the ring of the plane, and over what is turned beside it.
-- **With a CSP** without `'unsafe-inline'` for styles (`web/server.lua` sends one), a browser ignores the `style` that comes with the HTML, so nothing is seen of the
-  picture until the script sets it. No page over the network has a plane yet.
+- **With a CSP** without `'unsafe-inline'` for styles, as `web/server.lua` sends one, a browser ignores each `style` that comes with the HTML, so nothing is seen of the
+  picture and the marks until the script sets it, which is allowed. The test runs with that. [T] No page over the network has a plane yet; `style-src-attr 'unsafe-inline'`
+  would show it before.
+- **An area** is given by a person who draws it: a new one, or another place for one that is there. `plane:give(done, area)` asks for it, and `done` gets it once, in whole
+  units of the plane, or nothing if they left it. The program's button for that is all it takes.
+  - *By dragging.* A new one is done when it's let go. One that is changed is moved by its middle and resized by its edges and corners, and is done by Enter or a button.
+  - *By a press on each of two opposite corners,* as nothing may need dragging (WCAG 2.5.7). The first is shown meanwhile, and one can scroll and zoom in between.
+  - *By keyboard.* An arrow or Enter begins with an area in the middle of what is seen, a third as wide and high. Arrows move it, with Shift its right and lower edges, by 8
+    logical pixels, so the larger the plane is shown, the finer. Enter is done, Escape leaves it.
+  - A finger draws as long as an area is asked for, and scrolls otherwise. Two fingers still make the plane larger and move it, and end what one of them was drawing.
+  - It looks as the rule `draft` says; without one, dark in light, which can be seen on any picture.
+  - All of that is in `ui/plane.lua`, so the window and the page do the same. Neither has another pointer for it yet, nor handles at the corners.
 
 `tests/plane_test.lua` does the same steps in a window and in both browsers, also random ones, and compares which marks are chosen and where the plane is after each: within 1.6 pixels, times
-what it was made larger by since. [T] Safari wasn't tried; on a Mac it tells of two fingers in a way of its own (`gesturechange`), which isn't listened to.
+what it was made larger by since. [T] A browser moves what scrolls by itself when it gets another size (scroll anchoring), which is turned off here. Safari wasn't tried; on a Mac it tells of two fingers in a way of its own (`gesturechange`), which isn't listened to.
+
+### Beside what fills the page
+
+A plane, or a text of several lines, fills the page below the top. `side` of a page is a group that stands beside it, in an `aside`: 22 heights of the text wide, and scrolled by
+itself. In a page that is narrower than 48 of them it's below, with two fifths of the height. A table as `main` can't have one, as the whole page scrolls with it.
+
+### Who has the focus at first
+
+- **In a window** somebody always has it, so that the keys work at once: who asks for it; else who had it the last time; else the first control of `main`, or of the page if there is
+  none in it. It's shown, as if they had come there by Tab. Windows' guide gives it to the control that people are most likely to use first and always shows it [R], and
+  GTK gives it to the first control [S]. A list then has its first item active but not chosen, which is what the ARIA practices say of a list of several [R].
+- **In a page** nobody has it unless something asks for it. The arrows scroll the page then, and a screen reader begins at its start.
 
 ### With a finger, 390 pixels wide
 

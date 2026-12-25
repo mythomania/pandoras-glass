@@ -42,7 +42,7 @@ function measure() {
 			// As large as it fits between its borders and the room inside them.
 			const [t, , b, l] = ["Top", "Right", "Bottom", "Left"].map((side) => parseFloat(s[`padding${side}`]) + parseFloat(s[`border${side}Width`]));
 			const w = r.width - l - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth), h = r.height - t - b;
-			const by = Math.min(w / el.naturalWidth, h / el.naturalHeight), wide = el.naturalWidth * by, high = el.naturalHeight * by;
+			const by = Math.min(w / el.naturalWidth, h / el.naturalHeight), fills = s.objectFit === "fill", wide = fills ? w : el.naturalWidth * by, high = fills ? h : el.naturalHeight * by;
 			if (by > 0) out.push(["picture", "", f(r.x + l + (w - wide) / 2), f(r.y + t + (h - high) / 2), f(wide), f(high)]);
 		}
 		// Where a browser writes what is chosen, it doesn't say.
@@ -100,7 +100,7 @@ try {
 		const [name, file, w, h, action, x, y, id, words = "", , more] = job.split("\t");
 		if (words !== before) await browser.so(words.split(" ").filter(Boolean));
 		await browser.size(+w, +h);
-		// Where no thing reaches: page_test only takes pages that end above it. It can't be where a thing may be, as Firefox can send
+		// Where nothing is but what fills the page: page_test only takes pages of which all else ends above it. It can't be where a thing may be, as Firefox can send
 		// where the pointer was to a page that is opened later.
 		const away = () => browser.move(w - 1, h - 1);
 		if (file !== open || touched || words !== before) {

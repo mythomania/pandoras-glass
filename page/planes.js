@@ -3,7 +3,7 @@
 import * as changes from "./things/changes.js";
 import { plane_style } from "./ui/markup.js";
 import { origin } from "./match.js";
-/** @import { Press } from "./ui/control.js" */
+/** @import { Key, Press } from "./ui/control.js" */
 /** @import { At } from "./ui/place.js" */
 /** @import { Kept } from "./ui/kept.js" */
 /** @import { Plane } from "./ui/things.js" */
@@ -96,6 +96,7 @@ export class Planes {
 		const [, top, start] = plane.put(el.w, el.h, room, document.dir === "rtl", x, y);
 		const left = Math.max(0, -start) * (document.dir === "rtl" ? -1 : 1), down = Math.max(0, -top);
 		if (Math.abs(node.scrollLeft - left) >= 1 || Math.abs(node.scrollTop - down) >= 1) node.scrollTo({ left, top: down, behavior: "instant" });
+		stand(node, el);
 		known.at = place_of(node, on);
 		known.wide = on.getBoundingClientRect().width;
 		if (plane.asks) {
@@ -129,6 +130,27 @@ function place_of(node, on) {
 	return { index: 1, offset: all.top - around.top - node.clientTop, x };
 }
 
+/**
+ * Tells it where it is, as the browser may have scrolled it.
+ * @param {HTMLElement} node
+ * @param {Plane} el
+ */
+function stand(node, el) {
+	const { left, top } = node.getBoundingClientRect(), all = (node.firstElementChild ?? node).getBoundingClientRect();
+	el.plane.stands(all.left - left - node.clientLeft, all.top - top - node.clientTop);
+}
+
+/**
+ * Whether it has taken the key.
+ * @param {HTMLElement} node
+ * @param {Plane} el
+ * @param {Key} key
+ */
+export function key_on(node, el, key) {
+	stand(node, el);
+	return el.plane.is(el).key?.(key) ?? false;
+}
+
 // The pointer that was put down on one last.
 /** @type {{ node: HTMLElement, id: number, from: PointerEvent, moved: boolean, up: boolean } | undefined} */
 let held;
@@ -142,10 +164,13 @@ let held;
 export function press_on({ node, el }, e, press) {
 	const on = node.firstElementChild, [x, y] = inside(node, e);
 	if (held?.moved || !on || x >= node.clientWidth || y >= node.clientHeight) return;
-	const { left, top } = node.getBoundingClientRect(), all = on.getBoundingClientRect();
-	el.plane.stands(all.left - left - node.clientLeft, all.top - top - node.clientTop);
+	stand(node, el);
 	el.plane.is(el).press?.({ ...press, x, y, w: node.clientWidth, h: node.clientHeight });
 }
+
+// How far a pointer moves before it is a drag, as in ui/input.lua.
+/** @type {Record<string, number>} */
+const SLOP = { mouse: 4, pen: 6, touch: 10 };
 
 /**
  * Has them made larger and smaller, and moved with the pointer.
@@ -162,10 +187,11 @@ export function listen_to_planes(settle) {
 	}, { capture: true, passive: false });
 
 	document.addEventListener("pointerdown", (e) => {
+		if (held && !held.up && held.id !== e.pointerId) return give_up();
 		held = undefined;
 		const at = plane_at(e.target);
-		// A finger scrolls it by itself.
-		if (!at || e.button !== 0 || e.pointerType === "touch") return;
+		// A finger scrolls it by itself, as long as it has nothing to draw.
+		if (!at || e.button !== 0 || (e.pointerType === "touch" && !at.el.plane.gives())) return;
 		const [x, y] = inside(at.node, e);
 		// Not on its bars.
 		if (x < 0 || y < 0 || x >= at.node.clientWidth || y >= at.node.clientHeight) return;
@@ -175,25 +201,40 @@ export function listen_to_planes(settle) {
 	 * @param {HTMLElement} node
 	 * @param {PointerEvent} e
 	 * @param {boolean} start
+	 * @param {boolean} [ends]
 	 */
-	function drag(node, e, start) {
+	function drag(node, e, start, ends = false) {
 		const el = plane_at(node)?.el, [x, y] = inside(node, e);
-		el?.plane.is(el).drag?.({ x, y, w: node.clientWidth, h: node.clientHeight, start, device: e.pointerType });
+		if (!el) return;
+		stand(node, el);
+		el.plane.is(el).drag?.({ x, y, w: node.clientWidth, h: node.clientHeight, start, ends, device: e.pointerType });
+		settle();
+	}
+	// A second finger came, or the browser took the pointer away.
+	function give_up() {
+		if (!held || held.up) return;
+		held.up = true;
+		plane_at(held.node)?.el.plane.let_go();
 		settle();
 	}
 	document.addEventListener("pointermove", (e) => {
 		if (held?.id !== e.pointerId || held.up) return;
 		const { node, from } = held;
 		if (!held.moved) {
-			// As in ui/input.lua. Until then what lies under the pointer is pressed.
-			if (Math.max(Math.abs(e.clientX - from.clientX), Math.abs(e.clientY - from.clientY)) < (e.pointerType === "pen" ? 6 : 4)) return;
+			// Until then what lies under the pointer is pressed.
+			if (Math.max(Math.abs(e.clientX - from.clientX), Math.abs(e.clientY - from.clientY)) < (SLOP[e.pointerType] ?? 4)) return;
 			held.moved = true;
 			node.setPointerCapture(e.pointerId);
 			drag(node, from, true);
 		}
 		drag(node, e, false);
 	}, { capture: true });
-	for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => { if (held) held.up = true; }, { capture: true });
+	document.addEventListener("pointerup", (e) => {
+		if (held?.id !== e.pointerId || held.up) return;
+		held.up = true;
+		if (held.moved) drag(held.node, e, false, true);
+	}, { capture: true });
+	document.addEventListener("pointercancel", (e) => { if (held?.id === e.pointerId) give_up(); }, { capture: true });
 	// The browser would carry the picture away.
 	document.addEventListener("dragstart", (e) => { if (plane_at(e.target)) e.preventDefault(); }, { capture: true });
 

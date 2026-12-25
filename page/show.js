@@ -5,7 +5,7 @@ import * as markup from "./ui/markup.js";
 import * as menus from "./ui/menu.js";
 import steps from "./ui/steps.js";
 import { leave, match, match_all, origin } from "./match.js";
-import { Planes, has_way, listen_to_planes, plane_at, press_on } from "./planes.js";
+import { Planes, has_way, key_on, listen_to_planes, plane_at, press_on } from "./planes.js";
 import { Rows } from "./rows.js";
 import { look_after_place } from "./seen.js";
 import { hold_still, uncover } from "./still.js";
@@ -741,7 +741,7 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 			} else if (thing?.kind === "button" && thing.menu && !thing.off && (key.key === "up" || key.key === "down")) {
 				return menu_of(`menu:${at.node.id}`, thing, before)?.menu.button().key?.(key) ?? false;
 			} else if (thing?.kind === "plane") {
-				if (thing.plane.is(thing).key?.(key)) return true;
+				if (at.node instanceof HTMLElement && key_on(at.node, thing, key)) return true;
 				if (!key.ctrl && !key.alt && !key.super && has_way(at.node, key.key ?? "")) return false;
 			} else if (thing && (key.key === "enter" || key.key === "space")) return key.again;
 		}

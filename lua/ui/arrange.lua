@@ -52,6 +52,37 @@ function M.column(gap, shares)
 end
 --: is_function(M.column, { Number, Optional(List(Number)) }, { elements.Arrange })
 
+-- What is always there; what fills the rest; and what is beside that, `wide`, or below it if there is less than `least`. All of them have a height then.
+function M.beside_main(wide, least)
+	--: is(wide, Number)
+	--: is(least, Number)
+	return {
+		widths = function(children)
+			local least_w, most_w = children.at(1):widths()
+			return least_w, most_w
+		end,
+		place = function(children, room)
+			local top, main, side = children.at(1), children.at(2), children.at(3)
+			local w, y = top:measure(room.w, nil)
+			top:put(room.rtl and room.w - w or 0, 0)
+			local left = max(0, (room.h or 0) - y)
+			if room.w < least then
+				main:measure(room.w, left * 3 / 5)
+				main:put(0, y)
+				side:measure(room.w, left * 2 / 5)
+				side:put(0, y + left * 3 / 5)
+			else
+				main:measure(room.w - wide, left)
+				main:put(room.rtl and wide or 0, y)
+				side:measure(wide, left)
+				side:put(room.rtl and 0 or room.w - wide, y)
+			end
+			return room.w, y + left
+		end,
+	}
+end
+--: is_function(M.beside_main, { Number, Number }, { elements.Arrange })
+
 -- Children side by side, from where the person starts to read, centered on each other. What doesn't fit gets narrower,
 -- each in proportion to how much it can.
 function M.row(gap, shares)
@@ -303,9 +334,9 @@ function M.plane(plane, w, h, across, path, on)
 end
 --: is_function(M.plane, { planes.Plane, Number, Number, bars.Bar, String, Function({}, { planes.On }) }, { elements.Fill })
 
--- What is on a plane: the picture under the marks, which are where they are on it. w, h: of the plane.
-function M.marks(marks, w, h)
-	--: is(marks, List(planes.Mark))
+-- What is on a plane: its picture under all the others, which are at those places on it. w, h: of the plane.
+function M.places_on(places, w, h)
+	--: is(places, List(planes.Area))
 	--: is(w, Number)
 	--: is(h, Number)
 	return {
@@ -313,10 +344,10 @@ function M.marks(marks, w, h)
 		place = function(children, room)
 			local wide, high = room.w, room.h or 0
 			for i = 1, children.count do
-				local child, mark = children.at(i), marks[i - 1]
-				if mark then
-					child:measure(mark.w * wide / w, mark.h * high / h)
-					child:put(mark.x * wide / w, mark.y * high / h)
+				local child, at = children.at(i), places[i - 1]
+				if at then
+					child:measure(at.w * wide / w, at.h * high / h)
+					child:put(at.x * wide / w, at.y * high / h)
 				else
 					child:measure(wide, high)
 					child:put(0, 0)
@@ -326,7 +357,7 @@ function M.marks(marks, w, h)
 		end,
 	}
 end
---: is_function(M.marks, { List(planes.Mark), Number, Number }, { elements.Arrange })
+--: is_function(M.places_on, { List(planes.Area), Number, Number }, { elements.Arrange })
 
 local LINES = { up = -1, down = 1 }
 --: is(LINES, Map(String, Number))

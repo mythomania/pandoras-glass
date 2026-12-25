@@ -8,7 +8,7 @@
 --   An element says what it was made `from`, for who passes on events.
 --   An id is the way to a thing, as in a window: the keys of what it is in, and its own, with "/" between them; in a row also the
 --   name of the cell. So it's another one for each thing, as long as no two beside each other have the same key, and it stays while
---   others come and go. Before that, "main:" and "dialog:" say that it is in those, and "menu:" that it is the menu of
+--   others come and go. Before that, "main:", "side:" and "dialog:" say that it is in those, and "menu:" that it is the menu of
 --   what follows; after "//" comes what in the menu has one of its own. No key has a ":" in there, and none is empty.
 --   Links, menus of buttons, dialogs, what unfolds, and fields and checks work by themselves. Menus that belong to a place
 --   are there, but nothing opens them without a script; nor is a check seen to be partly on by those who can't see.
@@ -211,9 +211,19 @@ function M.plane_style(el)
 	local plane, wide = el.plane, ""
 	if plane.fits == "wide" then wide = "; --wide: 100%"
 	elseif not plane.fits then wide = ("; --wide: calc(%dpx * %d / 1000000)"):format(el.w, math.floor(plane.scale * 1000000 + 0.5)) end
-	return ("--w: %d; --h: %d"):format(el.w, el.h) .. wide
+	-- A finger draws then, and doesn't scroll.
+	return ("--w: %d; --h: %d"):format(el.w, el.h) .. wide .. (plane:gives() and "; touch-action: none" or "")
 end
 --: is_function(M.plane_style, { things.Plane }, { String })
+
+-- What says where something is on a plane.
+local function place_on(el, at)
+	--: is(el, things.Plane)
+	--: is(at, planes.Area)
+	return ("margin-left: calc(100%% * %d / %d); margin-top: calc(100%% * %d / %d); width: calc(100%% * %d / %d); height: calc(100%% * %d / %d)")
+		-- Margins are always parts of the width.
+		:format(at.x, el.w, at.y, el.w, at.w, el.w, at.h, el.h)
+end
 
 local function mark_of(el, mark, before)
 	--: is(el, things.Plane)
@@ -224,9 +234,7 @@ local function mark_of(el, mark, before)
 	for i, state in ipairs(mark.states or {}) do states[i] = state end
 	-- There is no word of ARIA's for something that nobody is told of.
 	if list and list.o.choice:has(mark.key) then states[#states + 1] = "is-chosen" end
-	return element("span", attributes():add("id", before .. id_of(mark.key)):add("class", class(mark.look, states)):add("style", ("margin-left: calc(100%% * %d / %d); margin-top: calc(100%% * %d / %d); width: calc(100%% * %d / %d); height: calc(100%% * %d / %d)")
-		-- Margins are always parts of the width.
-		:format(mark.x, el.w, mark.y, el.w, mark.w, el.w, mark.h, el.h)).list, {})
+	return element("span", attributes():add("id", before .. id_of(mark.key)):add("class", class(mark.look, states)):add("style", place_on(el, { x = mark.x, y = mark.y, w = mark.w, h = mark.h })).list, {})
 end
 --: is_function(mark_of, { things.Plane, planes.Mark, String }, { Piece })
 
@@ -239,8 +247,10 @@ local function plane_of(on, el, all, from, id)
 	local name, inside = el.picture, {}
 	--: is(inside, List(Piece))
 	if el.plane.asks then on.asks = all end
+	local area = el.plane:area()
 	if name then inside[1] = picture_of(on, name, attributes(), "", nil) end
 	for _, mark in ipairs(el.marks or {}) do inside[#inside + 1] = mark_of(el, mark, id .. "/") end
+	if area then inside[#inside + 1] = element("b", attributes():add("style", place_on(el, area)).list, {}) end
 	return element("figure", all:add("role", "group"):add("aria-label", el.label):add("tabindex", "0"):add("style", M.plane_style(el)).list, { element("span", {}, inside) }, from)
 end
 --: is_function(plane_of, { Writing, things.Plane, Attributes, From, String }, { Piece })
@@ -437,6 +447,8 @@ function M.page(page, o)
 	local on = writing(page, o, "")
 	local out = { element("header", {}, all_of(on, page.top, "")), element("main", {}, all_of(on, { page.main }, "main:")) }
 	--: is(out, List(Piece))
+	local side = things.side_of(page)
+	if side then out[#out + 1] = element("aside", {}, all_of(on, { side }, "side:")) end
 	for _, one in ipairs(page.dialogs or {}) do
 		out[#out + 1] = element("dialog", attributes():add("id", dialog_id(one.key)):add("class", class(one.look, one.states)):add("aria-label", one.name):on("open", one.open).list,
 			all_of(on, one.children, dialog_id(one.key) .. "/"), { is = "dialog", dialog = one })

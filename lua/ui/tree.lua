@@ -41,7 +41,8 @@ Node.__index = Node
 
 -- kept: where the UI keeps focus and scroll positions; one of its own for each window. w, h: logical pixels; scale: device
 -- pixels in one of them.
---: Options = { person = elements.Person, glyphs = images.M, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Number }
+-- opens: it is a window that has just been opened, so somebody in it has the focus from the start, as if they had come there by a key.
+--: Options = { opens = Optional(Boolean), person = elements.Person, glyphs = images.M, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Number }
 
 --: Twins = { one = Node, other = Node }
 -- What all elements of one UI share.
@@ -52,7 +53,7 @@ Node.__index = Node
 --   tops: the groups above the others, by age. opened: a modal one that is new.
 --   wholes: how many there are that are drawn as one picture.
 --   is_anew: the root was made since the last update. sized: how often the UI got another size.
---: Hub = { is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, child = Function({ Node }, { elements.Child }), state = states.State }
+--: Hub = { opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, child = Function({ Node }, { elements.Child }), state = states.State }
 
 -- What only views have.
 --   items: those that are made, by key. at: where it stands; place: the same for others to see. version: of the place's
@@ -254,8 +255,9 @@ local function unfit(node)
 	--: is(node, Node)
 	node.narrow, node.fits = -1, false
 	if above_of(node.el) then return end
+	-- One that has to be measured already doesn't mean that those around it know, as it may be so since a view stopped this below.
 	local above = node.parent
-	while above and (above.fits or above.narrow >= 0) do
+	while above do
 		local seen = above.seen
 		-- What it makes while it is measured is new to those around it anyway, and they have to stay as they are measured.
 		if seen and seen.filling then return end
@@ -1017,7 +1019,7 @@ function M.new(o)
 	--: is(o, Options)
 	local kept = o.kept
 	local focus = kept:focus()
-	local hub = { is_anew = false, sized = 0, wholes = 0, tops = {}, opened = nil, person = o.person, kept = kept, waiting = {}, unfilled = {}, by_path = {}, damage = {}, spoiled = 0, stale = true,
+	local hub = { opens = o.opens == true, is_anew = false, sized = 0, wholes = 0, tops = {}, opened = nil, person = o.person, kept = kept, waiting = {}, unfilled = {}, by_path = {}, damage = {}, spoiled = 0, stale = true,
 		scale = o.scale, focus = focus and focus.path, by_key = focus ~= nil and focus.by_key, active = true, hovered = nil, pressed = nil, came_from = {},
 		errors = {}, twins = {}, wants = nil, show = nil, made = 0, child = as_child, state = kept:state() }
 	--: is(hub, Hub)
@@ -1282,6 +1284,27 @@ function UI:in_reach(node)
 	return not top or lies_inside(node, top)
 end
 
+-- The first stop of who begins, or else of all.
+local function first_stop(root)
+	--: is(root, Node)
+	local function beginner(node)
+		--: is(node, Node)
+		if node.el.kind == "group" and node.el.begins then return node end
+		for _, child in ipairs(node.nodes) do
+			local found = beginner(child)
+			if found then return found end
+		end
+		return nil
+	end
+	--: is_function(beginner, { Node }, { Optional(Node) })
+	local found, begins = {}, beginner(root)
+	--: is(found, List(String))
+	if begins then stops(begins, found, nil) end
+	if not found[1] then stops(root, found, nil) end
+	return found[1]
+end
+--: is_function(first_stop, { Node }, { Optional(String) })
+
 -- Whatever a part does while it is made can make others wait, but not for ever.
 local ROUNDS = 10
 
@@ -1333,6 +1356,11 @@ function UI:update()
 		elseif focus and not hub.by_path[focus] then
 			local back = hub.came_from[focus]
 			self:set_focus(back and hub.by_path[back] and back or focusable_above(hub, focus), hub.by_key)
+		end
+		if hub.opens then
+			hub.opens = false
+			local first = not hub.focus and first_stop(self.root)
+			if first then self:set_focus(first, true) end
 		end
 		local opened = hub.opened
 		hub.opened = nil

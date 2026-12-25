@@ -292,7 +292,7 @@ the UI.
 | scroll position, focus | `ui.kept`, by name | forever, unless it is at the start |
 | how large a plane is shown | a `Plane` from `ui.kept` | forever, unless all of it is seen |
 | which items are chosen, which one is active | a `Choice` from `ui.kept` | the program lets go of it |
-| whether the focus came by keyboard, so that it is shown | `ui.kept`, with the focus | |
+| whether the focus came by keyboard, so that it is shown. A window begins like that; `web.md`, "Who has the focus at first" | `ui.kept`, with the focus | |
 | whether a menu or select is open | the `Menu` or `Select`, one for each UI | it is closed; not kept |
 | a half-typed text with its undo and caret | a `Field` from `ui.kept`, by the id of the song | the rename ends |
 | a running gesture | the layer | the gesture or its element ends |
@@ -411,6 +411,8 @@ mark that was pressed stays where it is, under the pointer.
 **A large picture** is a drawing that is told which part of it is seen (`parted`). `picture/large.lua` then reads all of it once, as sharp as it fits into the
 view, and beyond that only what is seen, with a quarter more on each side, as sharp as the screen shows it. Until that is there, what there is already
 stands in its place. So one of 4,000 by 6,000 pixels never takes more room than a few screens. [T]
+
+**An area of a plane,** such as what is to be marked on a scan, is drawn by dragging, by a press on each of two corners, or by keyboard; `web.md`, section "A plane", says how.
 
 **Against it:**
 - **The scroll bar** only knows items: from where to where of 100,000 the view shows, as parts of the whole. With very

@@ -244,17 +244,18 @@ function Input:hover()
 	return true
 end
 
-local function drag(node, x, y, start, device)
+local function drag(node, x, y, start, device, ends)
 	--: is(node, Optional(tree.Node))
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(start, Boolean)
 	--: is(device, String)
+	--: is(ends, Optional(Boolean))
 	local is = is_of(node)
 	local to = is and is.drag
 	if not node or not to then return end
 	x, y = tree.place_in(node, x, y)
-	to({ x = x - node.sx, y = y - node.sy, w = node.w, h = node.h, start = start, device = device })
+	to({ x = x - node.sx, y = y - node.sy, w = node.w, h = node.h, start = start, ends = ends or false, device = device })
 end
 
 -- Several events can come between two frames. Each meets the UI as the one before has left it.
@@ -462,6 +463,7 @@ function Input:up(x, y)
 	catch_up(self)
 	local gesture = self.gesture
 	self.gesture = nil
+	if gesture and gesture.dragging and not gesture.over then drag(node_of(self, gesture.dragging), x, y, false, gesture.how.device, true) end
 	if not gesture or gesture.over or gesture.scrolling or gesture.dragging then
 		self:hover()
 		return

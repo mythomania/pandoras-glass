@@ -56,7 +56,7 @@ M.BASE = [[
 		outline-offset: -2px;
 	}
 
-	header, main, div, tbody, tr, menu, fieldset, details, details::details-content, dialog[open], td:has(> *) {
+	header, main, aside, div, tbody, tr, menu, fieldset, details, details::details-content, dialog[open], td:has(> *) {
 		display: grid;
 		grid-template-columns: 100%;
 	}
@@ -73,6 +73,12 @@ M.BASE = [[
 	textarea { display: block; height: 10em; overflow: auto; resize: none; }
 	body:has(> main > :is(textarea, figure)) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
 	main > :is(textarea, figure) { height: auto; }
+	body:has(> header + main + aside) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 22rem; }
+	body:has(> aside) > header { grid-column: 1 / -1; }
+	aside { overflow: auto; align-content: start; }
+	@media (width < 48rem) {
+		body:has(> header + main + aside) { grid-template: auto minmax(0, 3fr) minmax(0, 2fr) / 100%; }
+	}
 
 	/* What is seen of a plane. Its element says --w and --h, its size, and --wide, how wide it is shown, if that isn't so that all of it is seen. */
 	figure {
@@ -81,6 +87,8 @@ M.BASE = [[
 		overflow: auto;
 		container-type: size;
 		contain-intrinsic-inline-size: 20rem;
+		/* Where it stands is up to ui.plane alone. */
+		overflow-anchor: none;
 		/* Two fingers make it larger, not the page. */
 		touch-action: pan-x pan-y;
 		-webkit-user-select: none;
@@ -205,10 +213,10 @@ M.BASE = M.BASE:gsub("%u%u%u%u+", { TICK = TICK, DASH = DASH, DOWN = DOWN, BESID
 
 -- What has the rule that is named like a kind, in the order in which they are written.
 local KINDS = { "page", "top", "heading", "text", "picture", "link", "button", "field", "check", "box", "one_of", "choices", "unfold", "summary",
-	"group", "table", "row", "cell", "plane", "mark", "dialog", "menu", "item", "separator" }
+	"group", "table", "row", "cell", "plane", "mark", "draft", "dialog", "menu", "item", "separator" }
 --: is(KINDS, List(String))
 local ELEMENTS = { page = "body", top = "header", heading = "h1", text = "p", picture = "img", link = "a", button = "button", field = "input", check = "label",
-	box = "label > input", one_of = "select", choices = "fieldset", unfold = "details", summary = "summary", group = "div", plane = "figure", mark = "figure > span > span", table = "table", row = "tr",
+	box = "label > input", one_of = "select", choices = "fieldset", unfold = "details", summary = "summary", group = "div", plane = "figure", mark = "figure > span > span", draft = "figure > span > b", table = "table", row = "tr",
 	cell = "td", dialog = "dialog", menu = "menu", item = "menu button", separator = 'menu > [role="separator"]' }
 --: is(ELEMENTS, Map(String, String))
 -- What stands for a kind in a page that has things of others that are written with the same element.
@@ -871,6 +879,8 @@ local function uses_of(page)
 	--: is_function(walk, { things.Thing }, {})
 	for _, el in ipairs(page.top) do walk(el) end
 	walk(page.main)
+	local side = page.side
+	if side then walk(side) end
 	for _, dialog in ipairs(page.dialogs or {}) do
 		use(dialog.look, "dialog")
 		for _, el in ipairs(dialog.children) do walk(el) end
@@ -964,7 +974,7 @@ body {
 
 	&::before {
 		content: "";
-		grid-area: 1 / 1;
+		grid-area: 1 / 1 / 2 / -1;
 		position: sticky;
 		top: 0;
 		z-index: 1;
@@ -973,7 +983,7 @@ body {
 }
 
 header {
-	grid-area: 1 / 1;
+	grid-area: 1 / 1 / 2 / -1;
 }]=]
 
 local function no_pictures() return nil end
@@ -998,6 +1008,7 @@ function M.css(page, pictures)
 		if kind then uses[#uses + 1] = { name = name, kinds = { kind } } end
 	end
 	local look = with_focus(sheet, uses)
+	if has.planes and not look.draft then look.draft = looks.DRAFT end
 	local on = { look = look, colors = {}, known = {}, areas = {}, nested = {}, lays = {}, kinds = {}, elements = elements_of(has), pictures = pictures or no_pictures,
 		layered = false, framed = false, page_layers = most_layers(look.page), under = false }
 	--: is(on, Sheet)
@@ -1108,7 +1119,7 @@ function M.css(page, pictures)
 		if all then rules[#rules + 1] = written(on, kind, kind, all) end
 	end
 	for _, use in ipairs(uses) do rules[#rules + 1] = written(on, use.name, use.kinds[1] or "", conditions[use.name] or {}) end
-	if leaves_room(look.top) then rules[#rules + 1] = COVER end
+	if leaves_room(look.top) then rules[#rules + 1] = page.side and (COVER:gsub("\tgrid%-template: auto 1fr / 100%%;\n", "")) or COVER end
 	if #on.colors > 0 then table.insert(rules, 1, block(":root", on.colors, {})) end
 	return table.concat(rules, "\n\n") .. "\n"
 end

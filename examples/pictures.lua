@@ -225,7 +225,7 @@ return function(o)
 	end
 	--: is_function(page, {}, { things.Page })
 
-	if #paths == 1 then show(1) end
+	if #paths == 1 then show(1) else choice:only({ key_of(1) }) end
 	return { kept = kept, close = function()
 		let_go()
 		for _, its in pairs(small) do its.request:cancel() end

@@ -53,8 +53,8 @@ local max, min, huge = math.max, math.min, math.huge
 --: Image = { image = paints.Image, draw = elements.Draw }
 --: Under = { large = Optional(Large), image = Optional(paints.Image), draw = elements.Draw }
 
--- What is kept of a plane; el: as it was described last. dress, ink, sign: what else its marks were made with, as for a table. arranged: for the marks that `marks` says.
---: Plane = { el = things.Plane, dress = Dress, ink = Ink, sign = String, near = Near, marks = String, arranged = elements.Arrange, across = bars.Bar, fill = elements.Fill, size = Function({ Number, Number }, { Number, Number }), make = Function({ String }, { elements.Element }) }
+-- What is kept of a plane; el: as it was described last. dress, ink, sign: what else its marks were made with, as for a table. arranged: for the places that `places` says.
+--: Plane = { el = things.Plane, dress = Dress, ink = Ink, sign = String, near = Near, places = String, arranged = elements.Arrange, across = bars.Bar, fill = elements.Fill, size = Function({ Number, Number }, { Number, Number }), make = Function({ String }, { elements.Element }) }
 
 -- How small the thumb of a scroll bar gets, logical pixels.
 local THUMB, BAR = 28, dresses.BAR
@@ -746,16 +746,29 @@ function M.new(o)
 		--: is(kept, Plane)
 		--: is(path, String)
 		local el, dress, list = kept.el, kept.dress, kept.el.list
-		local children = { under_of(el) }
+		local children, places, area = { under_of(el) }, {}, el.plane:area()
 		--: is(children, List(elements.Element))
+		--: is(places, List(surfaces.Area))
 		for _, mark in ipairs(el.marks or {}) do
 			local worn = wear(dress, "mark", mark.look)
 			local near = { kind = "mark", name = mark.look and mark.look.name, path = path .. "/" .. tree.step(mark.key), chosen = list ~= nil and list.o.choice:has(mark.key), open = false,
 				off = false, states = mark.states, above = kept.near }
 			--: is(near, Near)
 			local mask, may = met(worn, near)
-			children[#children + 1] = box(worn, mask, may, inked(kept.ink, rule_of(worn, mask)), { key = mark.key, names = NO_NAMES, children = {} })
+			children[#children + 1], places[#places + 1] = box(worn, mask, may, inked(kept.ink, rule_of(worn, mask)), { key = mark.key, names = NO_NAMES, children = {} }),
+				{ x = mark.x, y = mark.y, w = mark.w, h = mark.h }
 		end
+		if area then
+			local worn = wear(dress, "draft", nil)
+			local mask, may = met(worn, { kind = "draft", path = path .. "/draft", chosen = false, open = false, off = false, above = kept.near })
+			children[#children + 1], places[#places + 1] = box(worn, mask, may, inked(kept.ink, rule_of(worn, mask)), { names = NO_NAMES, children = {} }), area
+		end
+		local texts = {}
+		--: is(texts, List(String))
+		for i, at in ipairs(places) do texts[i] = ("%g %g %g %g"):format(at.x, at.y, at.w, at.h) end
+		local text = table.concat(texts, "\n")
+		-- Always the same one for the same places.
+		if kept.places ~= text then kept.places, kept.arranged = text, arrange.places_on(places, el.w, el.h) end
 		return { kind = "group", arrange = kept.arranged, children = children }
 	end
 	--: is_function(on_plane, { Plane, String }, { elements.Element })
@@ -779,11 +792,11 @@ function M.new(o)
 		local worn, path = wear(dress, "plane", el.look), around.path .. "/" .. tree.step(el.key)
 		local near = near_of("plane", el.look, around, path, false, el.states)
 		local mask, may = met(worn, near)
-		local ink, bar, kept, sign, placed = inked(around.ink, rule_of(worn, mask)), bar_of(path), planes[path], sign_of(near), marks_as_text(el.marks)
+		local ink, bar, kept, sign, given = inked(around.ink, rule_of(worn, mask)), bar_of(path), planes[path], sign_of(near), marks_as_text(el.marks)
 		if not kept or kept.el.plane ~= el.plane or kept.el.w ~= el.w or kept.el.h ~= el.h or kept.el.picture ~= el.picture or kept.el.list ~= el.list or kept.dress ~= dress
 			or kept.ink ~= ink or kept.sign ~= sign then
 			local plane, w, h, across = el.plane, el.w, el.h, kept and kept.across or bars.new()
-			local new = { el = el, dress = dress, ink = ink, sign = sign, near = near, marks = "", arranged = arrange.marks({}, w, h), across = across,
+			local new = { el = el, dress = dress, ink = ink, sign = sign, near = near, places = "", arranged = arrange.places_on({}, w, h), across = across,
 				fill = arrange.lines, size = function(wide, high) return plane:size(w, h, { w = wide, h = high }) end, make = nothing }
 			--: is(new, Plane)
 			new.fill = arrange.plane(plane, w, h, across, path .. "/all", function() return new.el end)
@@ -792,8 +805,7 @@ function M.new(o)
 			kept = new
 		end
 		kept.el, kept.near = el, near
-		if kept.marks ~= placed then kept.marks, kept.arranged = placed, arrange.marks(el.marks or {}, el.w, el.h) end
-		local view = elements.only(elements.part("all", kept.make, placed), kept.fill, bar, false)
+		local view = elements.only(elements.part("all", kept.make, given), kept.fill, bar, false)
 		if view.kind == "view" then view.is, view.ends = el.plane:is(el), true else end
 		local em_of = dresser.style(ink).size
 		return dresser.scrolls(worn, mask, may, ink, { key = el.key, one = true, ring = true, sides = false, bar = bar, high = not fills_page and LINES * em_of or nil,
@@ -1089,6 +1101,7 @@ function M.new(o)
 		--: is(all, List(things.Thing))
 		for i, el in ipairs(page.top) do all[i] = el end
 		all[#all + 1] = page.main
+		if page.side then all[#all + 1] = page.side end
 		return button_of(all, function(el) return el.opens == key end)
 	end
 	--: is_function(opener_of, { String }, { Optional(things.Button) })
@@ -1187,6 +1200,12 @@ function M.new(o)
 		return thing(p.dress, p.around, p.page.main)
 	end
 	--: is_function(main_of, { String }, { elements.Element })
+	local function side_of()
+		local p = page_now("/side/all/all")
+		return p.page.side and thing(p.dress, p.around, p.page.side) or { kind = "group", arrange = PLAIN, children = {} }
+	end
+	--: is_function(side_of, { String }, { elements.Element })
+	local side_bar, BESIDE = bars.new(), arrange.beside_main(22 * em, 48 * em)
 	local MAIN = dresser.around_main(wear(dresser.of({}), "inside", nil), 0)
 
 	local looked = elements.part("", function()
@@ -1206,7 +1225,16 @@ function M.new(o)
 				thumb_of(page.title, bar, ink, "main"),
 			} }
 		end
-		local all = { { kind = "group", arrange = SPLIT, children = children } }
+		local about = children[2]
+		if about and about.kind == "group" then about.begins = true else end
+		local side = things.side_of(page)
+		if side then
+			children[3] = { kind = "group", key = "side", arrange = MAIN, clip = { border = 0, round = 0 }, children = {
+				{ kind = "view", key = "all", source = ONE, item = side_of, fill = arrange.lines, bar = side_bar, holds = dress.sheet },
+				thumb_of(side.label or page.title, side_bar, ink, "side"),
+			} }
+		end
+		local all = { { kind = "group", arrange = side and BESIDE or SPLIT, children = children } }
 		--: is(all, List(elements.Element))
 		for _, one in ipairs(page.dialogs or {}) do
 			if one.open and not opener_of(one.key) then all[#all + 1] = dialog_of(dress, "", one) end
@@ -1219,7 +1247,7 @@ function M.new(o)
 					return has(el.keys, keys)
 				end
 				--: is_function(ok, { things.Button }, { Boolean })
-				local found = button_of(page.top, ok) or button_of({ main }, ok)
+				local found = button_of(page.top, ok) or button_of({ main, side }, ok)
 				if not found then return false end
 				if found.press and not found.off and not e.again then found.press() end
 				return true

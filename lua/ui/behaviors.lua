@@ -101,7 +101,7 @@ function M.scroll_bar(o)
 		drag = function(d)
 			local from, to = bar.from, bar.to
 			local seen = to - from
-			if seen >= 1 then return end
+			if seen >= 1 or d.ends then return end
 			local at, long = o.across and d.x or d.y, o.across and d.w or d.h
 			local start, size = bars.thumb(from, to, long, o.least)
 			local free = max(1e-9, long - size)

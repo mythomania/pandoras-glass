@@ -9,6 +9,7 @@
 --   trial:find(role, name) -> node, or nil; trial:need(role, name) -> node, or an error that says what there is
 --   trial:point(x, y): moves the mouse there; trial:wait(ms)
 --   trial:settle(): after anything that was done past the trial
+--   options.opens: as a window that opens (tree's opens); a browser gives nobody the focus
 --   options.came() -> whether something came from elsewhere: asked after each step, until there's nothing more
 --   trial.now: the clock (ms), which only the test moves. trial.clipboard, trial.primary: what was copied
 local controls = require("ui.control")
@@ -24,7 +25,7 @@ local M = {}
 
 -- clock: as the program needs one before there is a trial: { now }, which now_ms of the program reads.
 --: Clock = { now = Number }
---: Options = { person = elements.Person, glyphs = images.M, memory = memory.Memory, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Optional(Number), clock = Clock, came = Optional(Function({}, { Boolean })) }
+--: Options = { person = elements.Person, glyphs = images.M, memory = memory.Memory, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Optional(Number), clock = Clock, came = Optional(Function({}, { Boolean })), opens = Optional(Boolean) }
 --: How = { shift = Optional(Boolean), ctrl = Optional(Boolean), touch = Optional(Boolean) }
 
 local Trial = {}
@@ -33,7 +34,7 @@ Trial.__index = Trial
 function M.new(o)
 	--: is(o, Options)
 	local scale, clock = o.scale or 1, o.clock
-	local ui = tree.new({ person = o.person, glyphs = o.glyphs, kept = o.kept, root = o.root, w = o.w, h = o.h,
+	local ui = tree.new({ opens = o.opens, person = o.person, glyphs = o.glyphs, kept = o.kept, root = o.root, w = o.w, h = o.h,
 		scale = scale })
 	ui:resize(o.w, o.h, scale)
 	local copied = { clipboard = "", primary = "" }

@@ -58,7 +58,7 @@ local function with_viewer(names, act, scale)
 	local program = support.example("pictures")({ person = person, memory = memory, paths = paths, open = open, read = read, scale = function() return scale end })
 	local t
 	local give_up = support.now_ms() + 60000
-	t = trials.new({ person = person, glyphs = support.glyphs(), memory = memory, kept = program.kept, root = program.root, w = W, h = H, clock = clock, scale = scale,
+	t = trials.new({ person = person, glyphs = support.glyphs(), memory = memory, kept = program.kept, root = program.root, w = W, h = H, clock = clock, scale = scale, opens = true,
 		came = function()
 			if waits == 0 then return false end
 			assert(other_end.fd and support.now_ms() < give_up, "nothing happens")
@@ -126,6 +126,17 @@ function T.side_by_side_and_one_of_them()
 		t:type("fo")
 		t:key("enter")
 		eq(title(t):match("^%S+"), "four.jpg")
+	end)
+end
+
+function T.the_keys_work_from_the_start()
+	with_viewer({ "alpha.png", "bits.bmp", "four.jpg" }, function(t)
+		t:key("enter")
+		eq(title(t):match("^%S+"), "alpha.png")
+		t:key("escape")
+		t:key("right")
+		t:key("enter")
+		eq(title(t):match("^%S+"), "bits.bmp")
 	end)
 end
 

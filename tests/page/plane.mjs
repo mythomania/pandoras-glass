@@ -7,7 +7,8 @@ import { serve } from "../../page/serve.mjs";
 import { launch } from "../driver.js";
 
 const [kind, binary, directory, width, height, bars] = process.argv.slice(2);
-const { server, address } = await serve(directory);
+// As lua/web/server.lua has it.
+const { server, address } = await serve(directory, 0, { "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'" });
 const browser = await launch(kind, binary, directory, 16, undefined, Number(bars));
 const { evaluate } = browser;
 
@@ -17,7 +18,7 @@ function state() {
 	const at = document.activeElement, round = (n) => n.toFixed(1);
 	const x = all.x - around.x - node.clientLeft, y = all.y - around.y - node.clientTop;
 	return [`${document.getElementById("last").textContent}, ${chosen()}`, `${node.clientWidth} ${node.clientHeight}`, [x, y, all.width, all.height].map(round).join(" "),
-		at === document.body ? "nobody" : at.closest("table") ? "Marks" : at.ariaLabel ?? at.textContent].join(" | ");
+		at === document.body ? "nobody" : at.closest("table") ? "Marks" : at.ariaLabel ?? at.textContent, area()].join(" | ");
 }
 const inner = async (x, y) => evaluate(`(() => { const node = document.querySelector("figure"), box = node.getBoundingClientRect();
 	return [box.x + node.clientLeft + ${x}, box.y + node.clientTop + ${y}]; })()`);
@@ -61,6 +62,7 @@ async function step(line) {
 			return browser.click(...at);
 		}
 		case "click": return browser.click(...await inner(n[0], n[1]));
+		case "finger": return browser.tap(...await inner(n[0], n[1]), { to: await inner(n[2], n[3]) });
 		case "drag": {
 			await browser.hold(...await inner(n[0], n[1]));
 			await browser.move(...await inner(n[2], n[3]));
@@ -69,13 +71,15 @@ async function step(line) {
 		default: throw new Error(`nobody knows ${does}`);
 	}
 }
+// Of the styles in the HTML, which that policy forbids, until the script sets them.
+const problems = () => browser.problems.splice(0).filter((one) => !/style-src-attr|inline style/.test(one));
 const said = [];
 try {
 	for (const line of readFileSync(join(directory, "steps"), "utf8").split("\n").filter((one) => one)) {
 		try {
 			await step(line);
 			await settled();
-			said.push(`${line}\n  ${[await evaluate(`(${state})()`), ...browser.problems.splice(0)].join(" | ")}`);
+			said.push(`${line}\n  ${[await evaluate(`(${state})()`), ...problems()].join(" | ")}`);
 		} catch (error) {
 			said.push(`${line}\n  ${String(error).split("\n")[0]}`);
 		}

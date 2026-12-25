@@ -240,6 +240,17 @@ local function window(case, page, kept, w, rtl, scale)
 			end, pictures = function() return CAT end }) })
 	local act, x, y, clear = case.act, 0, 0, true
 	local node = act and t.ui.hub.by_path[act.path]
+	-- Where tests/browser.js leaves the pointer, too, if something fills the page and so is there. A table doesn't: in a window it reaches down to
+	-- the edge, in a page to its last row.
+	local main, fills = page.main, false
+	if main.kind == "plane" then fills = true elseif main.kind == "field" then fills = main.field.on.multiline else fills = false end
+	local function away()
+		if fills then t.input:move(w - 1, (case.high or HIGH) - 1) else t.input:move(0, 0) end
+	end
+	if fills and (not act or act.does == "focus") then
+		away()
+		t:settle()
+	end
 	if act and node then
 		local at_x, at_y = tree.box_around(node, node.sx + math.min(node.w / 2, 30), node.sy + node.h / 2, 0, 0)
 		-- Between two boxes, browsers round to one or the other.
@@ -262,7 +273,7 @@ local function window(case, page, kept, w, rtl, scale)
 				t:settle()
 				t.input:up(x, y)
 				t:settle()
-				t.input:move(0, 0)
+				away()
 			end
 		end
 		t:settle()
@@ -286,7 +297,7 @@ end
 local SAME = [[
 @font-face { font-family: same; src: url(/font); }
 html { font-family: same; line-height: 1.485; }
-main:not(:has(> :is(textarea, figure))) { padding-inline-end: 14px; }
+main:not(:has(> :is(textarea, figure))), aside { padding-inline-end: 14px; }
 ]]
 
 local WEIGHTS = [[
@@ -1584,6 +1595,16 @@ local function random_case(kind, seed)
 		--: is(top, List(things.Thing))
 		for i = 1, random(1, 4) do top[i] = any_thing(made, "", {}, 3) end
 		local main = maybe(0.7) and any_table(made) or any_thing(made, "/main/all/all", {}, 3)
+		local side = nil
+		--: is(side, Optional(things.Group))
+		local fills = false
+		if main.kind == "plane" then fills = true elseif main.kind == "field" then fills = main.field.on.multiline else fills = false end
+		if fills then
+			local beside = {}
+			--: is(beside, List(things.Thing))
+			for i = 1, random(1, 5) do beside[i] = any_thing(made, "/side/all/all/beside", { "beside" }, 2) end
+			side = { kind = "group", key = "beside", children = beside }
+		end
 		for _, one in ipairs({ "heading", "text", "button", "field", "group", "row", "cell", "check", "box", "one_of", "choices", "link", "unfold", "summary", "picture", "plane", "mark" }) do
 			if maybe(0.4) then
 				local rule = any_rule(one, {}, nil)
@@ -1607,7 +1628,7 @@ local function random_case(kind, seed)
 		if maybe(0.7) then sheet.top = any_rule("top", {}, {})
 			for _, w in ipairs(sheet.top.when or {}) do w.hovered, w.pressed, w.active = nil, nil, nil end end
 		looks.sheet(sheet)
-		return { title = "Random", look = sheet, top = top, main = main }, made.targets
+		return { title = "Random", look = sheet, top = top, main = main, side = side }, made.targets
 	end
 	--: is_function(make, { keeping.Kept }, { things.Page, List(Act) })
 	local _, targets = make(keeping.new())
@@ -1769,6 +1790,20 @@ local function paint_cases()
 		add(drawn, "frame", "group", false)
 		add(drawn, "push", "button", false)
 	end
+	-- What somebody draws on a plane, as a look says it and as it is if none does.
+	local ITS = { line = RED, round = 0.5, fill = HALF }
+	--: is(ITS, looks.Rule)
+	for name, own in pairs({ ["a look of its own"] = ITS, ["no look"] = false }) do
+		local sheet = looks.sheet({ page = { fill = color(0xe0e8f0) }, plane = { fill = color(0xc8d8f8) }, mark = { line = RED, fill = color(0xf0c8a8) }, draft = own or nil })
+		cases[#cases + 1] = { name = "an area with " .. name, sizes = { 480 }, high = 500, painted = true, page = function(kept)
+			local plane = kept:plane("map")
+			plane:give(nothing, { x = 60, y = 50, w = 120, h = 77 })
+			-- There is no focus here.
+			plane.asks = false
+			return { title = "Drawing", look = sheet, top = {}, main = { kind = "plane", key = "map", label = "Map", w = 400, h = 240, picture = "cat", plane = plane,
+				marks = { { key = "one", x = 20, y = 30, w = 120, h = 90 } } } }
+		end }
+	end
 	for _, drawn in ipairs(SEVERAL) do
 		for name, kind in pairs({ page = "page", top = "top", words = "text", field = "field", rows = "table", line = "row", first = "cell" }) do add(drawn, name, kind, false) end
 		for name, kind in pairs({ seen = "picture", link_to = "link", tick = "check", box = "box", pick = "one_of", beside = "choices", more = "unfold", summary = "summary",
@@ -1819,6 +1854,36 @@ local function top_cases()
 	return cases
 end
 --: is_function(top_cases, {}, { List(Case) })
+
+-- What stands beside a main that fills the page, and below it in a narrow one.
+local function side_cases()
+	local cases = {}
+	--: is(cases, List(Case))
+	for _, long in ipairs({ false, true }) do
+		for _, main in ipairs({ "plane", "field" }) do
+			cases[#cases + 1] = { name = ("%s beside a %s"):format(long and "much" or "little", main), sizes = { 390, 640, 767, 768, 1000 }, high = 600, painted = true, page = function(kept)
+				local sheet = unwritten(plain())
+				sheet.beside = { fill = color(0xdbe7ff), line = RED, across = 1, down = 0.5, lay = { kind = "down", gap = 0.5 } }
+				-- With room beside it, so that the page is seen there.
+				sheet.top = { most_w = 30, fill = HALF, down = 0.5 }
+				looks.sheet(sheet)
+				local all = sample(sheet, kept)
+				local children = {}
+				--: is(children, List(things.Thing))
+				for i = 1, long and 40 or 2 do
+					children[i] = { kind = "group", key = ("part %d"):format(i), children = { { kind = "text", key = "words", text = ("Some words. "):rep(i % 9 + 1) },
+						{ kind = "button", key = "press", text = ("Press %d"):format(i), press = nothing } } }
+				end
+				all.side = { kind = "group", key = "beside", look = sheet.beside, children = children }
+				if main == "plane" then all.main = { kind = "plane", key = "map", label = "Map", w = 400, h = 640, picture = "cat", plane = kept:plane("map") }
+				else all.main = { kind = "field", key = "writing", label = "Writing", field = kept:field("writing", { text = ("Many more words. "):rep(4), multiline = true, now_ms = function() return 0 end }) } end
+				return all
+			end }
+		end
+	end
+	return cases
+end
+--: is_function(side_cases, {}, { List(Case) })
 
 -- Those that are compared by themselves only. Whether half a tile more is one more hangs by a hair, and so does where each of
 -- many thin rings goes. Browsers smooth what they enlarge without what of the picture is cut off. Firefox doesn't smooth where one tile meets the next, and lets a turned shadow shine through where two
@@ -1934,6 +1999,7 @@ for _, kind in ipairs({ "chromium", "firefox" }) do
 			if not there[open] then cases[#cases + 1] = case end
 			there[open] = true
 		end
+		for _, case in ipairs(side_cases()) do cases[#cases + 1] = case end
 		for _, case in ipairs(cases) do case.said, case.sizes = true, { 640 } end
 		check(kind, cases)
 	end
@@ -1954,6 +2020,7 @@ for _, kind in ipairs({ "chromium", "firefox" }) do
 	M["each_condition_of_others_in_" .. kind] = function() check(kind, condition_cases(kind, OTHER_CONDITIONS)) end
 	M["a_rule_over_a_kind_in_" .. kind] = function() check(kind, over_cases()) end
 	M["the_focus_in_" .. kind] = function() check(kind, focus_cases()) end
+	M["beside_main_in_" .. kind] = function() check(kind, side_cases()) end
 	M["behind_the_top_in_" .. kind] = function() check(kind, top_cases()) end
 	M["an_arrow_over_a_field_in_" .. kind] = function() check(kind, arrow_cases()) end
 	M["random_drawn_in_" .. kind] = function()

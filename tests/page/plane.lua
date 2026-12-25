@@ -1,5 +1,6 @@
 -- What tests/plane_test.lua shows in a window and as a page: a plane that fills what is left of it, what makes it larger and smaller, and a table
 -- of what stands on it.
+local changes = require("things.changes")
 local controls = require("ui.control")
 local keeping = require("ui.kept")
 local lists = require("ui.list")
@@ -26,6 +27,28 @@ M.MARKS = { { key = "a", x = 100, y = 150, w = 200, h = 300 }, { key = "b", x = 
 	{ key = "d", x = 10, y = 1700, w = 60, h = 40 } }
 --: is(M.MARKS, List(planes.Mark))
 
+-- What a person gave last, and asks for another.
+function M.areas(plane, noted)
+	--: is(plane, planes.Plane)
+	--: is(noted, changes.Changes)
+	local last = nil
+	--: is(last, Optional(planes.Area))
+	local function words(area)
+		--: is(area, Optional(planes.Area))
+		return area and ("%d %d %d %d"):format(area.x, area.y, area.w, area.h) or "none"
+	end
+	return function()
+		noted:read("area")
+		return (plane:gives() and "gives " or "has ") .. words(plane:gives() and plane:area() or last)
+	end, function(is_new)
+		plane:give(function(area)
+			last = area or last
+			noted:wrote("area")
+		end, not is_new and last or nil)
+	end
+end
+--: is_function(M.areas, { planes.Plane, changes.Changes }, { Function({}, { String }), Function({ Boolean }, {}) })
+
 function M.list(kept)
 	--: is(kept, keeping.Kept)
 	local source = { count = function() return #M.MARKS end, key_at = function(i)
@@ -51,7 +74,8 @@ end
 --: is_function(row, { String }, { List(things.Cell) })
 
 -- turned: how often somebody went on to the next one. w, h: of the plane.
---: Model = { list = lists.ListBox, plane = planes.Plane, turned = Function({}, { Number }), turn = Function({ Number }, {}), w = Number, h = Number }
+-- areas: what was given last, or what is drawn; give(is_new): asks for one.
+--: Model = { area = Function({}, { String }), give = Function({ Boolean }, {}), list = lists.ListBox, plane = planes.Plane, turned = Function({}, { Number }), turn = Function({ Number }, {}), w = Number, h = Number }
 
 function M.page(model)
 	--: is(model, Model)
@@ -73,6 +97,10 @@ function M.page(model)
 			button("larger", "Larger", function() plane:by(1.25) end, nil),
 			button("whole", "Whole", function() plane:fit("whole") end, nil),
 			button("wide", "Wide", function() plane:fit("wide") end, nil),
+			button("new", "New", function() model.give(true) end, nil),
+			button("change", "Change", function() model.give(false) end, nil),
+			button("keep", "Keep", function() plane:keep() end, nil),
+			button("leave", "Leave", function() plane:leave() end, nil),
 		} },
 		{ kind = "table", key = "marks", look = look.marks, name = "Marks", columns = { { name = "Name" } }, source = model.list.o.source, row = row, list = model.list },
 	}, main = { kind = "plane", key = "map", label = "Map", w = model.w, h = model.h, picture = "map", plane = plane, marks = M.MARKS, list = model.list } }

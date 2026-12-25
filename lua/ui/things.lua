@@ -61,6 +61,7 @@ local M = {}
 -- marks: what stands on it, by key, each with a look of the kind "mark"; a later one lies over those before it. list: which of them are chosen; the same one as of
 -- a table that has a row for each. They are only for the pointer: the table is what says them to those who can't see them, and what the keys
 -- are for. The mark whose row is chosen is brought into sight, and so is the row of a mark.
+-- What a person is drawing there (plane:give()) lies over them.
 --: Plane = { kind = "plane", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, w = Number, h = Number, picture = Optional(String), plane = planes.Plane, marks = Optional(List(planes.Mark)), list = Optional(lists.ListBox) }
 --: extends(Plane, planes.On)
 --: Thing = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Unfold, Group, Table, Plane)
@@ -69,9 +70,21 @@ local M = {}
 --: Dialog = { kind = "dialog", key = String, look = Optional(looks.Rule), states = Optional(List(String)), name = String, open = Boolean, close = Function({}, {}), children = List(Thing) }
 
 -- look: all rules, by name. top: stays in sight. main: what the page is about; if it is longer than the page, that scrolls. A
--- field of several lines or a plane as main fills the page.
---: Page = { title = String, look = looks.Sheet, top = List(Thing), main = Thing, dialogs = Optional(List(Dialog)) }
+-- field of several lines or a plane as main fills the page. side: stands beside such a main, or below it in a page that is narrower than 48 heights of the
+-- text, and scrolls by itself.
+--: Page = { title = String, look = looks.Sheet, top = List(Thing), main = Thing, side = Optional(Group), dialogs = Optional(List(Dialog)) }
 
+
+-- What a page has beside its main, or nil.
+function M.side_of(page)
+	--: is(page, Page)
+	local main, side = page.main, page.side
+	if side and not (main.kind == "plane" or main.kind == "field" and main.field:has_lines()) then
+		error("only what fills the page can have something beside it: a plane, or a field of several lines", 0)
+	end
+	return side
+end
+--: is_function(M.side_of, { Page }, { Optional(Group) })
 
 -- Whether an address is one of those that a link can have. Others can run as a program in the page (javascript:).
 function M.is_address(to)
