@@ -6,6 +6,7 @@
 --   list:grid(), list:row(key): the same if the items have cells of their own
 --   Keys move the active item, which has the focus as far as drawings are told, chosen or not. If it is gone, the one that
 --   took its place is active, until it comes back or the person goes elsewhere.
+--   list:ask(): it wants the focus; list.asks: until it has it
 --   What is done is done to the chosen items, never to one that is only active. list:chosen() -> the keys of the chosen items that are in the list as it is now, in its order
 local asking = require("ui.asking")
 local choices = require("ui.choice")
@@ -25,7 +26,7 @@ ListBox.__index = ListBox
 
 function M.new(o)
 	--: is(o, Options)
-	return setmetatable({ o = o, ahead = type_ahead.new() }, ListBox)
+	return setmetatable({ o = o, ahead = type_ahead.new(), asks = false }, ListBox)
 end
 
 local function active_now(self)
@@ -73,6 +74,11 @@ local function go(self, e, is_from_start, by)
 		if not key then return end
 		if e.shift then up_to(self, key) elseif e.ctrl then choice:activate(key) else choice:only({ key }) end
 	end)
+end
+
+function ListBox:ask()
+	self.asks = true
+	self.o.choice.changes:wrote("active")
 end
 
 function ListBox:chosen()
@@ -124,10 +130,11 @@ function ListBox:is()
 	local _, asked = choice:the_active()
 	local active = active_now(self)
 	return {
-		role = "listbox", name = o.name, focusable = true, active = active, asked = asked,
+		role = "listbox", name = o.name, focusable = true, active = active, asked = asked, asks = self.asks,
 		choice = { many = true, keys = function() return self:chosen() end, choose = function(keys) choice:choose(keys) end },
 		-- Only for keys: whoever presses an item has chosen where to start, and the list mustn't move under the pointer.
 		focused = function(got, by_key)
+			if got then self.asks = false end
 			if not got or not by_key or choice.active then return end
 			o.asked.among(all_chosen(self), function(keys)
 				--: is(keys, List(String))

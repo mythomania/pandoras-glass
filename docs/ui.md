@@ -290,6 +290,7 @@ the UI.
 | what | who holds it | until when |
 |---|---|---|
 | scroll position, focus | `ui.kept`, by name | forever, unless it is at the start |
+| how large a plane is shown | a `Plane` from `ui.kept` | forever, unless all of it is seen |
 | which items are chosen, which one is active | a `Choice` from `ui.kept` | the program lets go of it |
 | whether the focus came by keyboard, so that it is shown | `ui.kept`, with the focus | |
 | whether a menu or select is open | the `Menu` or `Select`, one for each UI | it is closed; not kept |
@@ -410,6 +411,18 @@ until the view is full, and what comes before.
 neither knows the other: the view says what it shows, the bar says where to go. Dragging keeps the thumb under the
 pointer at the place where it was grabbed. What a press beside the thumb does is up to the program (section 15). [T]
 
+**Both ways.** A view can hold its place to the side as well, from the side where the person begins to read. Only the arrangement of a plane gives one: it has
+a single item, as large as the plane is shown at the moment. When that changes, a place in it stays where it was: the one under the pointer, else the
+middle. `ui/plane.lua` calculates that, and the page asks the same module, so both end up at the same pixel. [T] A bar takes up room, so one can
+make the other necessary; both come only where they are.
+
+**What was chosen elsewhere is brought into sight** on a plane as in a list, as little as it takes; what is larger than the room is not moved as long as it fills it. The
+mark that was pressed stays where it is, under the pointer.
+
+**A large picture** is a drawing that is told which part of it is seen (`parted`). `picture/large.lua` then reads all of it once, as sharp as it fits into the
+view, and beyond that only what is seen, with a quarter more on each side, as sharp as the screen shows it. Until that is there, what there is already
+stands in its place. So one of 4,000 by 6,000 pixels never takes more room than a few screens. [T]
+
 **Against it:**
 - **The scroll bar** only knows items: from where to where of 100,000 the view shows, as parts of the whole. With very
   uneven heights it moves unevenly, and there is no "5,000 pixels from the start". In a view of one single item, such as a
@@ -448,12 +461,12 @@ window can open those now (`win:open_popup`), but menus don't use them yet. And 
 | | who gets it |
 |---|---|
 | **a press** | the innermost one that takes presses, when it's let go. If the pointer has left it, or it has gone, nobody. |
-| **a drag** | who has `drag`, from the moment it is pressed: the scroll bar. Choosing text and scrolling by finger begin once the pointer moved 4 pixels (finger: 10), and from then on nobody was pressed. Moving things by hand is *prototype*. |
+| **a drag** | who has `drag`, from the moment it is pressed: the scroll bar. What can be pressed as well, such as a plane, once the pointer moved 4 pixels. Choosing text and scrolling by finger begin once the pointer moved 4 pixels (finger: 10), and from then on nobody was pressed. Moving things by hand is *prototype*. |
 | **a finger that moves** | whatever comes first from the inside out: something that can be dragged, or a view, if it's more down than across |
 | **the right button, the menu key, Shift+F10** | the innermost one that has a menu (`context`), at the pointer or under the active item |
-| **the wheel** | the innermost view that can still go there; over a scroll bar, the view of that bar. It keeps it until there's a pause of 150 ms, so what's around doesn't take off at its end. |
+| **the wheel** | the innermost view that can still go there; over a scroll bar, the view of that bar. It keeps it until there's a pause of 150 ms, so what's around doesn't take off at its end. With Shift it goes to the side. With Ctrl it makes what has `zoom` larger and smaller, which is a plane |
 | **copy, cut, paste** | from who has the focus outward, the first that has something to copy or takes text |
-| **a key** | the input method first, then who has the focus, then whoever is around it, step by step, up to the edge of a menu or dialog. If nobody has a use for the arrows or Page Down, a view around scrolls, as in browsers. Tab last. |
+| **a key** | the input method first, then who has the focus, then whoever is around it, step by step, up to the edge of a menu or dialog. If nobody has a use for the arrows or Page Down, a view around scrolls, as in browsers, to the side as well if it can. Tab last. |
 
 **When the UI changes during a gesture:** a gesture belongs to a name, not to an element of that moment. Three rules
 came out of tests, and each was wrong before. [T]
@@ -480,7 +493,8 @@ description. The text of items that aren't made comes from the source of the vie
 in lines, Down is the next item, among tiles it is the one below. The list itself doesn't know that it is shown as
 tiles.
 
-Touch was tried through the input layer only. The window has touch events now, which the UI layer doesn't ask for yet.
+Touch was tried through the input layer only. The window has touch events now, which the UI layer doesn't ask for yet. Of two fingers on a
+touchpad that make something larger, not even the window hears yet (Wayland's `zwp_pointer_gestures_v1`).
 
 ### Chosen, and active
 
@@ -940,6 +954,8 @@ What there is that supposes that the person sits at the machine where the progra
 | `lua/ui/input.lua` | who gets a press, a key, the wheel |
 | `lua/ui/behaviors.lua`, `list.lua`, `menu.lua`, `select.lua`, `radios.lua`, `type_ahead.lua`, `asking.lua`, `timer.lua` | what controls do, what they ask about items that may not be here, and what happens after some time |
 | `lua/ui/bar.lua` | between a view and its scroll bar |
+| `lua/ui/plane.lua`, `lua/picture/large.lua` | how large something is shown and which part of it; a picture that is read as it is seen |
+| `examples/pictures.lua` | the picture viewer; `bin/luajit examples/run.lua pictures FILE...` |
 | `lua/ui/kept.lua`, `choice.lua`, `field.lua`, `place.lua` | what belongs only to the UI |
 | `lua/text/edit.lua`; `lua/ui/typing.lua`, `lua/text/editor.lua` | a text that is edited, its selection and undo; only for windows, how it's laid out and what the keys do in it |
 | `lua/ui/meaning.lua`, `atspi.lua` | what a UI says apart from its looks, and the same for screen readers |
@@ -951,7 +967,7 @@ What there is that supposes that the person sits at the machine where the progra
 | `lua/ui/things.lua`, `looks.lua`, `lays.lua`, `lays/`, `shown.lua`, `state.lua`, `dress.lua`, `marks.lua`, `shifted.lua`, `markup.lua`, `styles.lua`, `page.lua` | described once for a window and a page (`web.md`, section 14) |
 | `examples/songs.lua`, `lua/example/song_page.lua`, `song_looks.lua` | the song program, what it shows, and its two looks; `bin/luajit examples/run.lua songs` |
 | `examples/controls.lua`, `lua/example/controls_page.lua`, `controls_look.lua` | one of each control; `bin/luajit examples/run.lua controls` |
-| `tests/ui_test.lua`, `ui_window_test.lua`, `asking_test.lua`, `songs_test.lua`, `songs_shared_test.lua`, `controls_test.lua`, `screen_reader_test.lua`, `history_test.lua`, `things_test.lua`, `page_test.lua` | `tests/all` runs all tests, in parts at the same time |
+| `tests/ui_test.lua`, `ui_window_test.lua`, `asking_test.lua`, `songs_test.lua`, `songs_shared_test.lua`, `controls_test.lua`, `screen_reader_test.lua`, `history_test.lua`, `things_test.lua`, `page_test.lua`, `plane_test.lua`, `pictures_test.lua` | `tests/all` runs all tests, in parts at the same time |
 
 Sources: the [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) for list box, menu, menu button, select-only
 combobox and modal dialog; the [Core Accessibility API Mappings](https://www.w3.org/TR/core-aam-1.2/) and at-spi2-core's

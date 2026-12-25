@@ -10,8 +10,9 @@
 //   await browser.press("ctrl+shift+z"), browser.type("text")
 //   await browser.click(x, y, { button, count, ctrl, shift }); button: "left" or "right"
 //   await browser.move(x, y), browser.hold(x, y), browser.release(x, y): the left button goes down and stays there until release
-//   await browser.tap(x, y, { ms, to, during }), browser.wheel(x, y, pixels down); ms: for how long the finger stays, 0 if it isn't said; to:
+//   await browser.tap(x, y, { ms, to, during }), browser.wheel(x, y, pixels down, across, ctrl); ms: for how long the finger stays, 0 if it isn't said; to:
 //     [x, y], where it moves to at once; during(): awaited while it is there. Neither browser sends a contextmenu for that.
+//   await browser.pinch(x, y, from, to): two fingers beside each other, that far apart, with x and y in the middle
 //   browser.problems: errors of the page, and what it wrote as such; to be emptied by who reads them
 //   await browser.so(words): what the person or the device is like: dark, still, no_hover; only in Chromium
 //   await browser.picture() -> a PNG in base64; browser.said(asked) -> what a screen reader is told, see below
@@ -47,7 +48,8 @@ const KEYS = {
 const HELD = { ctrl: ["Control", "ControlLeft", 17, "\uE009", 2], shift: ["Shift", "ShiftLeft", 16, "\uE008", 8], alt: ["Alt", "AltLeft", 18, "\uE00A", 1] };
 
 function split(combo) {
-	const names = combo.split("+"), name = names.pop();
+	// "+" itself, too.
+	const names = combo.split(/\+(?=.)/), name = names.pop();
 	return { name, held: names.map((one) => HELD[one]) };
 }
 
@@ -73,13 +75,13 @@ async function connect(address) {
 	return { ask, heard };
 }
 
-async function chromium(start, dir, text, front) {
+async function chromium(start, dir, text, front, bars) {
 	const profile = `${dir}/profile-chromium`;
 	// If Chromium can't make it, it takes the profile of whoever runs the tests, without a word.
 	fs.mkdirSync(profile, { recursive: true });
 	fs.accessSync(profile, fs.constants.W_OK | fs.constants.X_OK);
 	const { ask: ask_all, heard } = await connect(await start(["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run",
-		`--blink-settings=defaultFontSize=${text}`, "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
+		`--blink-settings=defaultFontSize=${text}`, "--no-default-browser-check", "--disable-gpu", ...bars ? [] : ["--hide-scrollbars"], "--force-device-scale-factor=1",
 		"--font-render-hinting=none", "--disable-background-networking", "--disable-component-update",
 		// Port 9 discards what it gets, if there is anything. A browser doesn't use it for the addresses of this machine.
 		"--proxy-server=127.0.0.1:9", ...front ? ["--proxy-bypass-list=" + front.name, `--host-resolver-rules=MAP ${front.name} 127.0.0.1`,
@@ -156,7 +158,15 @@ async function chromium(start, dir, text, front) {
 			await ask("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 			await ask("Emulation.setTouchEmulationEnabled", { enabled: touch });
 		},
-		wheel: (x, y, by) => mouse("mouseWheel", x, y, { deltaX: 0, deltaY: by }),
+		async pinch(x, y, from, to) {
+			const fingers = (apart) => [{ x: x - apart / 2, y, id: 0 }, { x: x + apart / 2, y, id: 1 }];
+			await ask("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+			await ask("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(from) });
+			for (let i = 1; i <= 4; i++) await ask("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(from + (to - from) * i / 4) });
+			await ask("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+			await ask("Emulation.setTouchEmulationEnabled", { enabled: touch });
+		},
+		wheel: (x, y, by, across = 0, ctrl = false) => mouse("mouseWheel", x, y, { deltaX: across, deltaY: by, modifiers: ctrl ? 2 : 0 }),
 		async so(words) {
 			await ask("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: words.includes("dark") ? "dark" : "light" },
 				{ name: "prefers-reduced-motion", value: words.includes("still") ? "reduce" : "no-preference" }] });
@@ -184,7 +194,7 @@ async function chromium(start, dir, text, front) {
 // What page_test calls the same.
 const ALSO = { textbox: ["textbox", "searchbox"], img: ["image"] };
 
-async function firefox(start, dir, text, front) {
+async function firefox(start, dir, text, front, bars) {
 	const profile = `${dir}/profile-firefox`;
 	fs.mkdirSync(profile, { recursive: true });
 	const settings = { "browser.shell.checkDefaultBrowser": false, "browser.startup.homepage_override.mstone": "ignore",
@@ -192,7 +202,7 @@ async function firefox(start, dir, text, front) {
 		"network.proxy.type": 1, "network.proxy.http": "127.0.0.1", "network.proxy.http_port": 9, "network.proxy.ssl": "127.0.0.1",
 		"network.proxy.ssl_port": 9,
 		// Bars that take up no room, as in Chromium, where there is none.
-		"widget.gtk.overlay-scrollbars.enabled": true, "ui.useOverlayScrollbars": 1,
+		"widget.gtk.overlay-scrollbars.enabled": !bars, "ui.useOverlayScrollbars": bars ? 0 : 1, "widget.non-native-theme.scrollbar.size.override": bars,
 		"font.size.variable.x-western": text, "layout.css.devPixelsPerPx": "1.0", "layout.css.prefers-color-scheme.content-override": 1,
 		"ui.systemUsesDarkTheme": 0, "browser.theme.content-theme": 1, "browser.theme.toolbar-theme": 1,
 		...front ? { "network.proxy.no_proxies_on": front.name, "network.dns.localDomains": front.name } : {} };
@@ -245,7 +255,11 @@ async function firefox(start, dir, text, front) {
 			await during?.();
 			await finger([up]);
 		},
-		wheel: (x, y, by) => act([{ type: "wheel", id: "wheel", actions: [{ type: "scroll", x, y, deltaX: 0, deltaY: by }] }]),
+		pinch: (x, y, from, end) => act([-1, 1].map((side) => ({ type: "pointer", id: `finger ${side}`, parameters: { pointerType: "touch" }, actions: [
+			to(x + side * from / 2, y), { type: "pointerDown", button: 0 }, ...[1, 2, 3, 4].map((i) => to(x + side * (from + (end - from) * i / 4) / 2, y)),
+			{ type: "pointerUp", button: 0 }] }))),
+		wheel: (x, y, by, across = 0, ctrl = false) => act([{ type: "key", id: "keys", actions: ctrl ? [key("keyDown", HELD.ctrl[3]), pause, key("keyUp", HELD.ctrl[3])] : [] },
+			{ type: "wheel", id: "wheel", actions: [...ctrl ? [pause] : [], { type: "scroll", x: Math.round(x), y: Math.round(y), deltaX: across, deltaY: by }] }]),
 		async so(words) { if (words.length) throw new Error("Firefox can't be told what the person wants"); },
 		picture: async () => (await ask("browsingContext.captureScreenshot", { context })).data,
 		// It only answers how many there are with a role and a name, or with a role.
@@ -257,6 +271,8 @@ async function firefox(start, dir, text, front) {
 				for (const r of ALSO[role] ?? [role]) n += await count(name ? { role: r, name } : { role: r });
 				// It has no role to ask for what unfolds something.
 				if (role === "button") n += await this.evaluate(`[...(document.querySelector(":modal") ?? document).querySelectorAll("summary")].filter((el) => ${JSON.stringify(name)} === "" || el.textContent.trim() === ${JSON.stringify(name)}).length`);
+				// Nor does it say in Chromium's way that this is one.
+				if (role === "group" && !name) n -= await this.evaluate(`[...(document.querySelector(":modal") ?? document).querySelectorAll("details")].filter((el) => el.checkVisibility()).length`);
 				out.push(one + "\t" + n);
 			}
 			return out;
@@ -265,7 +281,8 @@ async function firefox(start, dir, text, front) {
 	};
 }
 
-export async function launch(kind, binary, dir, text = 16, front) {
+// bars: how wide scroll bars are, which take up room then, as on many desktops; the page has to tell Chromium the same with ::-webkit-scrollbar.
+export async function launch(kind, binary, dir, text = 16, front, bars = 0) {
 	let child;
 	// It has processes of its own, all in the group that it leads.
 	const kill = () => { try { process.kill(-child.pid, "SIGKILL"); } catch {} };
@@ -287,7 +304,7 @@ export async function launch(kind, binary, dir, text = 16, front) {
 		child.on("exit", (code) => bad(new Error(`${kind} ended with ${code}: ${said.slice(-2000)}`)));
 	});
 	try {
-		const browser = await (kind === "firefox" ? firefox : chromium)(start, dir, text, front);
+		const browser = await (kind === "firefox" ? firefox : chromium)(start, dir, text, front, bars);
 		browser.end = async () => {
 			const ended = new Promise((good) => child.once("exit", good));
 			browser.close().catch(() => {});

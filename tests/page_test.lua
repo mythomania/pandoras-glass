@@ -20,6 +20,7 @@ local memory = require("bind.memory")
 local pages = require("ui.page")
 local paints = require("draw.paint")
 local persons = require("ui.person")
+local planes = require("ui.plane")
 local png = require("draw.png")
 local raster = require("draw.raster")
 local shown = require("ui.shown")
@@ -209,17 +210,18 @@ end
 local function weighing(weight) return support.weighing(weight) end
 --: is_function(weighing, { Number }, { layouts.Fonts })
 
--- Whether something in it begins or ends less than a pixel from there.
-local function on_an_edge(node, y)
+-- Whether something in it that can be there begins or ends less than a pixel from there.
+local function on_an_edge(node, x, y)
+	--: is(x, Number)
 	--: is(node, tree.Node)
 	--: is(y, Number)
-	if math.abs(node.sy - y) < 1 or math.abs(node.sy + node.h - y) < 1 then return true end
+	if x >= node.sx and x <= node.sx + node.w and (math.abs(node.sy - y) < 1 or math.abs(node.sy + node.h - y) < 1) then return true end
 	for _, child in ipairs(node.nodes) do
-		if on_an_edge(child, y) then return true end
+		if on_an_edge(child, x, y) then return true end
 	end
 	return false
 end
---: is_function(on_an_edge, { tree.Node, Number }, { Boolean })
+--: is_function(on_an_edge, { tree.Node, Number, Number }, { Boolean })
 
 local function window(case, page, kept, w, rtl, scale)
 	--: is(scale, Number)
@@ -243,7 +245,7 @@ local function window(case, page, kept, w, rtl, scale)
 		-- Between two boxes, browsers round to one or the other.
 		x, y = floor(at_x), floor(at_y)
 		for _ = 1, 5 do
-			if on_an_edge(node, y) then y = y + 2 end
+			if on_an_edge(t.ui.root, x, y) then y = y + 2 end
 		end
 		if act.does == "focus" then t.ui:set_focus(act.path, true) else
 			-- Where the edge of something turned is, a browser can find what is beside it.
@@ -284,7 +286,7 @@ end
 local SAME = [[
 @font-face { font-family: same; src: url(/font); }
 html { font-family: same; line-height: 1.485; }
-main:not(:has(> textarea)) { padding-inline-end: 14px; }
+main:not(:has(> :is(textarea, figure))) { padding-inline-end: 14px; }
 ]]
 
 local WEIGHTS = [[
@@ -667,6 +669,7 @@ local function check(kind, cases, scale)
 				end
 			end
 		end
+		if #jobs == 0 then error("none of these pages is seen as a whole, so none can be compared", 0) end
 		directory.write("jobs", table.concat(jobs, "\n"))
 		local ok, printed = support.run(support.LONGEST, bun, support.root .. "/tests/browser.js", kind, path, directory.path, support.BUNDLED)
 		if not ok then
@@ -835,6 +838,9 @@ local function others(sheet, kept)
 	local dialog = { kind = "dialog", key = "ask", look = sheet.ask, name = "Really?", open = false, close = nothing, children = {
 		{ kind = "text", key = "asked", text = "Something is asked here" }, { kind = "button", key = "yes", text = "Yes", press = nothing, closes = "ask" } } }
 	--: is(dialog, things.Dialog)
+	local choice = kept:choice("spots")
+	choice:only({ "two" })
+	local spots = lists.new({ name = "Spots", source = few, asked = kept:asking():of(few), choice = choice, open = nothing })
 	return { title = "Others", look = sheet, top = {
 		{ kind = "group", key = "bar", look = sheet.bar, children = {
 			{ kind = "button", key = "menu", look = sheet.push, text = "Menu", menu = items },
@@ -855,6 +861,8 @@ local function others(sheet, kept)
 		{ kind = "unfold", key = "unfold", look = sheet.more, text = "Unfold it", open = true, set = nothing, inside = { kind = "text", key = "hidden", look = sheet.inner, text = "What is inside" } },
 		{ kind = "unfold", key = "folded", text = "Folded", open = false, set = nothing, inside = { kind = "text", key = "unseen", text = "Not seen" } },
 		{ kind = "field", key = "long", look = sheet.area, label = "Words", field = long },
+		{ kind = "plane", key = "map", look = sheet.map, label = "Map", w = 400, h = 240, picture = "cat", plane = kept:plane("map"), list = spots,
+			marks = { { key = "one", look = sheet.spot, x = 20, y = 30, w = 120, h = 90 }, { key = "two", x = 201, y = 101, w = 99, h = 77 } } },
 		{ kind = "table", key = "small", name = "Small", look = sheet.rows, row_look = sheet.line, columns = { { name = "What" }, { name = "Which" } }, source = few,
 			row = function(id) return { { look = cell, text = id }, { look = last, thing = { kind = "check", key = "each", text = "It is", checked = id == "Beta" and "true" or "false", set = nothing } } } end },
 	} }, dialogs = { dialog } }
@@ -865,10 +873,10 @@ end
 local function plain_others()
 	local sheet = plain()
 	local all = { picture = 0xb0c0d0, link = 0xc0d0b0, check = 0xd0b0c0, box = 0xffffff, one_of = 0xc0b0d0, choices = 0xb0d0c0, unfold = 0xd0c0b0, summary = 0xe0c0e0,
-		menu = 0xf8f8f0, item = 0xe8e8d0, dialog = 0xf0f8f8 }
+		menu = 0xf8f8f0, item = 0xe8e8d0, dialog = 0xf0f8f8, plane = 0xc8d8f8, mark = 0xf0c8a8 }
 	--: is(all, Map(String, Number))
 	for kind, fill in pairs(all) do sheet[kind] = { fill = color(fill) } end
-	for _, name in ipairs({ "seen", "link_to", "tick", "pick", "beside", "more", "area", "ask", "bar" }) do sheet[name] = {} end
+	for _, name in ipairs({ "seen", "link_to", "tick", "pick", "beside", "more", "area", "map", "spot", "ask", "bar" }) do sheet[name] = {} end
 	return looks.sheet(sheet)
 end
 --: is_function(plain_others, {}, { looks.Sheet })
@@ -911,14 +919,18 @@ local PRESSED_MENU, PRESSED_ASK = { does = "click", path = "/bar/menu", id = "me
 --: is(PRESSED_MENU, Act)
 --: is(PRESSED_ASK, Act)
 -- on: rules of `others`. Those of a menu and of a dialog are only seen while it is open.
-local OTHERS = { "seen", "link_to", "tick", "box", "pick", "beside", "more", "summary", "area", "ask", "menu", "item", "push" }
+local NO_PLANE = { "seen", "link_to", "tick", "box", "pick", "beside", "more", "summary", "area", "ask", "menu", "item", "push" }
+local OTHERS = { "map", "spot", unpack(NO_PLANE) }
+--: is(NO_PLANE, List(String))
 --: is(OTHERS, List(String))
 local PARTLY = {
+	-- A plane can't have any room inside, and neither can a mark.
+	across = NO_PLANE, down = NO_PLANE, before = NO_PLANE, after = NO_PLANE, top = NO_PLANE, bottom = NO_PLANE,
 	["lay: down"] = { "ask", "more", "tick", "beside" }, ["lay: across"] = { "beside", "tick" }, ["lay: tiles"] = {}, ["lay: places"] = {}, ["lay: places in rows"] = {},
-	least_w = { "link_to", "tick", "pick", "beside", "more", "area", "ask", "menu", "push" },
-	most_w = { "link_to", "tick", "pick", "beside", "more", "area", "push" },
-	least_h = { "link_to", "tick", "pick", "beside", "more", "area", "ask", "menu", "item", "push" },
-	size = { "link_to", "tick", "pick", "beside", "more", "summary", "area", "ask", "menu", "item", "push" },
+	least_w = { "link_to", "tick", "pick", "beside", "more", "area", "map", "ask", "menu", "push" },
+	most_w = { "link_to", "tick", "pick", "beside", "more", "area", "map", "push" },
+	least_h = { "link_to", "tick", "pick", "beside", "more", "area", "map", "ask", "menu", "item", "push" },
+	size = { "link_to", "tick", "pick", "beside", "more", "summary", "area", "map", "ask", "menu", "item", "push" },
 }
 --: is(PARTLY, Map(String, List(String)))
 
@@ -1028,6 +1040,10 @@ local TICK, PICK, AREA, LINK = { does = "", path = "/main/all/all/all/yes-or-no"
 --: is(PICK, Act)
 --: is(AREA, Act)
 --: is(LINK, Act)
+local MAP = { does = "", path = "/main/all/all/all/map/all", id = "map" }
+local SPOT = { does = "", path = "/main/all/all/all/map/all/all/one", id = "map/one" }
+--: is(SPOT, Act)
+--: is(MAP, Act)
 local RADIO, UNFOLD, EACH = { does = "", path = "/main/all/all/all/all-of/Gamma", id = "all-of" }, { does = "", path = "/main/all/all/all/unfold/summary", id = "unfold" },
 	{ does = "", path = "/main/all/all/all/small/rows/Beta/second/each", id = "Beta/second/each" }
 --: is(RADIO, Act)
@@ -1052,6 +1068,12 @@ local OTHER_CONDITIONS = {
 	{ name = "active link", on = "link_to", when = { active = true }, act = does("focus", LINK), met = 1 },
 	{ name = "active field of several lines", on = "area", when = { active = true }, act = does("focus", AREA), met = 1 },
 	{ name = "hovered field of several lines", on = "area", when = { hovered = true }, act = does("hover", AREA), met = 1 },
+	{ name = "active plane", on = "map", when = { active = true }, act = does("focus", MAP), met = 1 },
+	{ name = "hovered plane", on = "map", when = { hovered = true }, act = does("hover", MAP), met = 1 },
+	{ name = "hovered mark", on = "spot", when = { hovered = true }, act = does("hover", SPOT), met = 1 },
+	{ name = "pressed mark", on = "spot", when = { pressed = true }, act = does("press", SPOT), met = 1 },
+	{ name = "chosen mark", on = "mark", when = { chosen = true }, met = 1 },
+	{ name = "mark within a hovered plane", on = "mark", when = { within = "plane", hovered = true }, act = does("hover", SPOT), met = 2 },
 	{ name = "hovered summary", on = "summary", when = { hovered = true }, act = does("hover", UNFOLD), met = 1 },
 	{ name = "active summary", on = "summary", when = { active = true }, act = does("focus", UNFOLD), met = 1 },
 	{ name = "active unfold", on = "more", when = { active = true }, act = does("focus", UNFOLD), met = 1 },
@@ -1109,6 +1131,9 @@ local function focus_cases()
 end
 --: is_function(focus_cases, {}, { List(Case) })
 
+local NO_ROOM = { map = true, spot = true, mark = true }
+--: is(NO_ROOM, Map(String, Boolean))
+
 local function condition_cases(kind, all)
 	--: is(kind, String)
 	--: is(all, List(Asked))
@@ -1118,7 +1143,7 @@ local function condition_cases(kind, all)
 		-- A paint that needs nothing arranged anew, and one that does.
 		for _, large in ipairs({ false, true }) do
 			if not asked.only or asked.only == kind then
-				local when = looks.words({ fill = color(MET), down = large and 0.5 or nil, size = large and 1.25 or nil })
+				local when = looks.words({ fill = color(MET), down = large and not NO_ROOM[asked.on] and 0.5 or nil, size = large and 1.25 or nil })
 				local w = asked.when
 				when.hovered, when.pressed, when.chosen, when.active, when.open, when.off, when.state = w.hovered, w.pressed, w.chosen, w.active, w.open, w.off, w.state
 				when.within, when.below, when.above, when.dark, when.still, when.no_hover = w.within, w.below, w.above, w.dark, w.still, w.no_hover
@@ -1415,16 +1440,27 @@ local function like_a_field(rule)
 	for _, w in ipairs(rule.when or {}) do w.across, w.before, w.after, w.line = nil, nil, nil, nil end
 end
 
+-- What can't be said of a mark.
+local function like_a_mark(rule)
+	--: is(rule, looks.Rule)
+	for _, w in ipairs({ rule, unpack(rule.when or {}) }) do
+		w.across, w.down, w.before, w.after, w.top, w.bottom, w.least_w, w.most_w, w.least_h = nil, nil, nil, nil, nil, nil, nil, nil, nil
+	end
+	for _, w in ipairs(rule.when or {}) do
+		if not w.within then w.active, w.open, w.off = nil, nil, nil end
+	end
+end
+
 -- One of the kinds that came later. The same as in any_thing holds for what is as wide as a field.
 function any_other(made, path, around, deep)
 	--: is(made, Made)
 	--: is(path, String)
 	--: is(around, List(String))
 	--: is(deep, Number)
-	local which = random(8)
-	if deep < 3 and not made.fields and (which == 2 or which == 5) then which = 1 end
+	local which = random(9)
+	if deep < 3 and (which == 9 or not made.fields and (which == 2 or which == 5)) then which = 1 end
 	if deep < 1 and which == 6 then which = 7 end
-	local kind = ({ "check", "one_of", "choices", "link", "field", "unfold", "picture", "button" })[which] or ""
+	local kind = ({ "check", "one_of", "choices", "link", "field", "unfold", "picture", "button", "plane" })[which] or ""
 	local key, states, picture, menu = name_for(made, kind), maybe(0.3) and { "warm" } or nil, maybe(0.5), maybe(0.5)
 	path = path .. "/" .. key
 	-- Only what has a picture is arranged by its rule.
@@ -1465,6 +1501,23 @@ function any_other(made, path, around, deep)
 		for _, one in ipairs(around) do inner[#inner + 1] = one end
 		targets(path .. "/summary")
 		return { kind = "unfold", key = key, look = rule, states = states, text = some(3), open = maybe(0.7), set = nothing, inside = any_thing(made, path, inner, deep - 1) }
+	elseif kind == "plane" then
+		for _, one in ipairs({ rule, unpack(rule.when or {}) }) do one.across, one.down, one.before, one.after, one.top, one.bottom = nil, nil, nil, nil, nil, nil end
+		targets(path .. "/all")
+		-- As flat as the picture that stands for all.
+		local w, marks = random(4, 200) * 5, {}
+		--: is(marks, List(planes.Mark))
+		for i = 1, maybe(0.5) and random(3) or 0 do
+			local name, inner = name_for(made, "mark"), { key, "plane" }
+			--: is(inner, List(String))
+			for _, one in ipairs(around) do inner[#inner + 1] = one end
+			local own = any_rule("mark", inner, nil)
+			like_a_mark(own)
+			made.sheet[name] = own
+			marks[i] = { key = name, look = own, states = maybe(0.3) and { "warm" } or nil, x = random(0, w - 4), y = random(0, w / 5), w = random(1, w / 4), h = random(1, w / 4) }
+			for _, what in ipairs({ "hover", "press" }) do made.targets[#made.targets + 1] = { does = what, path = path .. "/all/all/" .. name, id = key .. "/" .. name } end
+		end
+		return { kind = "plane", key = key, look = rule, states = states, label = key, w = w, h = w * 3 / 5, picture = maybe(0.7) and "cat" or nil, plane = made.kept:plane(key), marks = marks }
 	elseif kind == "picture" then return { kind = "picture", key = key, look = rule, states = states, picture = "cat", label = key } end
 	targets(path)
 	return { kind = "button", key = key, look = rule, states = states, text = some(3), picture = picture and "cat" or nil,
@@ -1531,11 +1584,15 @@ local function random_case(kind, seed)
 		--: is(top, List(things.Thing))
 		for i = 1, random(1, 4) do top[i] = any_thing(made, "", {}, 3) end
 		local main = maybe(0.7) and any_table(made) or any_thing(made, "/main/all/all", {}, 3)
-		for _, one in ipairs({ "heading", "text", "button", "field", "group", "row", "cell", "check", "box", "one_of", "choices", "link", "unfold", "summary", "picture" }) do
+		for _, one in ipairs({ "heading", "text", "button", "field", "group", "row", "cell", "check", "box", "one_of", "choices", "link", "unfold", "summary", "picture", "plane", "mark" }) do
 			if maybe(0.4) then
 				local rule = any_rule(one, {}, nil)
+				if one == "mark" then like_a_mark(rule) end
 				-- What holds for each of a kind has no lengths of its own that would stand in the way of all others.
 				rule.least_w, rule.most_w = nil, nil
+				if one == "plane" then
+					for _, w in ipairs({ rule, unpack(rule.when or {}) }) do w.across, w.down, w.before, w.after, w.top, w.bottom = nil, nil, nil, nil, nil, nil end
+				end
 				if one == "group" then
 					for _, w in ipairs(rule.when or {}) do w.most_w = nil end
 				end
@@ -1703,7 +1760,7 @@ local function paint_cases()
 			return true
 		end) then return end
 
-		cases[#cases + 1] = { name = drawn.name .. " of " .. name .. (other and " among others" or ""), sizes = { 480 }, high = 700, painted = true,
+		cases[#cases + 1] = { name = drawn.name .. " of " .. name .. (other and " among others" or ""), sizes = { 480 }, high = other and 1500 or 700, painted = true,
 			act = (name == "menu" or name == "item") and PRESSED_MENU or name == "ask" and PRESSED_ASK or nil,
 			page = function(kept) return (other and others or sample)(sheet, kept) end }
 	end
@@ -1715,7 +1772,7 @@ local function paint_cases()
 	for _, drawn in ipairs(SEVERAL) do
 		for name, kind in pairs({ page = "page", top = "top", words = "text", field = "field", rows = "table", line = "row", first = "cell" }) do add(drawn, name, kind, false) end
 		for name, kind in pairs({ seen = "picture", link_to = "link", tick = "check", box = "box", pick = "one_of", beside = "choices", more = "unfold", summary = "summary",
-			area = "field", ask = "dialog", menu = "menu", item = "item", rows = "table", line = "row", first = "cell" }) do add(drawn, name, kind, true) end
+			area = "field", map = "plane", spot = "mark", ask = "dialog", menu = "menu", item = "item", rows = "table", line = "row", first = "cell" }) do add(drawn, name, kind, true) end
 	end
 	return cases
 end

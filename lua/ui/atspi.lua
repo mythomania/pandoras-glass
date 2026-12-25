@@ -55,7 +55,7 @@ local UNKNOWN = { number = 67, name = "unknown" }
 
 -- Bits of AtspiStateType.
 local ACTIVE, CHECKED, COLLAPSED, EDITABLE, ENABLED, EXPANDABLE, EXPANDED = 1, 4, 5, 7, 8, 9, 10
-local FOCUSABLE, FOCUSED, MODAL, MULTI_LINE, MULTISELECTABLE, SELECTABLE, SELECTED = 11, 12, 16, 17, 18, 22, 23
+local FOCUSABLE, FOCUSED, HORIZONTAL, MODAL, MULTI_LINE, MULTISELECTABLE, SELECTABLE, SELECTED = 11, 12, 14, 16, 17, 18, 22, 23
 local SENSITIVE, SHOWING, SINGLE_LINE, VERTICAL, VISIBLE, MANAGES, INDETERMINATE = 24, 25, 26, 29, 30, 31, 32
 local SELECTABLE_TEXT, CHECKABLE, HAS_POPUP = 38, 41, 42
 -- Those that somebody who has asked is told of.
@@ -159,7 +159,7 @@ local function states_of(object)
 	end
 	if about.many then states[MANAGES] = true end
 	if is.choice and is.choice.many then states[MULTISELECTABLE] = true end
-	if is.role == "scrollbar" then states[VERTICAL] = true end
+	if is.role == "scrollbar" then states[is.across and HORIZONTAL or VERTICAL] = true end
 	if object.id == "" and object.window.ui.hub.active then states[ACTIVE] = true end
 	return states
 end

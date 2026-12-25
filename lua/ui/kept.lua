@@ -4,7 +4,7 @@
 --   kept.new(saved) -> kept; saved: what out() gave some time, or nil
 --   kept:out() -> all of it as plain data: tables, strings, numbers and booleans. Whether that is written somewhere is up
 --     to whoever asks. Texts of passwords aren't in it.
---   kept:choice(name), kept:place(name), kept:field(name, options): always the same one for a name; made when first asked for
+--   kept:choice(name), kept:place(name), kept:plane(name), kept:field(name, options): always the same one for a name; made when first asked for
 --   kept:state() -> what is so at the moment (ui.state), which isn't kept for the next start
 --   kept:asking() -> what lists, selects and menus ask with (ui.asking); one for all names
 --   kept:timers() -> what happens after some time (ui.timer); one for all names
@@ -17,6 +17,7 @@ local asking = require("ui.asking")
 local choices = require("ui.choice")
 
 local fields = require("ui.field")
+local planes = require("ui.plane")
 local spots = require("ui.place")
 local states = require("ui.state")
 local texts = require("unicode.texts")
@@ -26,10 +27,11 @@ local M = {}
 
 -- The element that has the focus, by its path; by_key: it came there by Tab, so that is shown.
 --: Focus = { path = String, by_key = Boolean }
---: Saved = { choices = Map(String, choices.Saved), places = Map(String, spots.At), fields = Map(String, fields.Saved), focus = Map(String, Focus) }
+--: Saved = { choices = Map(String, choices.Saved), places = Map(String, spots.At), fields = Map(String, fields.Saved), focus = Map(String, Focus), planes = Optional(Map(String, planes.Saved)) }
 
 -- saved: what nobody has asked for yet since the start.
---: Store = { asking = asking.Asking, timers = timers.Timers, saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus), states = Map(String, states.State) }
+-- waiting: the same of planes.
+--: Store = { planes = Map(String, planes.Plane), waiting = Map(String, planes.Saved), asking = asking.Asking, timers = timers.Timers, saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus), states = Map(String, states.State) }
 
 local Kept = {}
 Kept.__index = Kept
@@ -47,7 +49,9 @@ end
 
 function M.new(saved)
 	--: is(saved, Optional(Saved))
-	local waiting, by_choice, by_place, by_field, by_focus, by_window = empty(), {}, {}, {}, {}, {}
+	local waiting, by_choice, by_place, by_field, by_focus, by_window, by_plane, of_planes = empty(), {}, {}, {}, {}, {}, {}, {}
+	--: is(by_plane, Map(String, planes.Plane))
+	--: is(of_planes, Map(String, planes.Saved))
 	--: is(by_window, Map(String, states.State))
 	--: is(by_choice, Map(String, choices.Choice))
 	--: is(by_place, Map(String, spots.Place))
@@ -58,8 +62,9 @@ function M.new(saved)
 		for name, value in pairs(saved.places) do waiting.places[name] = value end
 		for name, value in pairs(saved.fields) do waiting.fields[name] = value end
 		for name, value in pairs(saved.focus) do by_focus[name] = value end
+		for name, value in pairs(saved.planes or {}) do of_planes[name] = value end
 	end
-	local store = { asking = asking.new(), timers = timers.new(), saved = waiting, choices = by_choice, places = by_place, fields = by_field, focus = by_focus, states = by_window }
+	local store = { planes = by_plane, waiting = of_planes, asking = asking.new(), timers = timers.new(), saved = waiting, choices = by_choice, places = by_place, fields = by_field, focus = by_focus, states = by_window }
 	--: is(store, Store)
 	return setmetatable({ store = store, inside = "" }, Kept)
 end
@@ -99,6 +104,18 @@ function Kept:let_go(name)
 	name = self.inside .. name
 	local place = self.store.places[name]
 	if place and place:at_start() then self.store.places[name] = nil end
+end
+
+function Kept:plane(name)
+	--: is(name, String)
+	local store = self.store
+	name = self.inside .. name
+	local plane = store.planes[name]
+	if not plane then
+		plane = planes.new(store.waiting[name])
+		store.planes[name], store.waiting[name] = plane, nil
+	end
+	return plane
 end
 
 -- options.text counts only if there is none kept. Whoever asks last says who hears of changes, so a field
@@ -159,13 +176,21 @@ function Kept:forget(name)
 	forget_in(store.fields, name)
 	forget_in(store.focus, name)
 	forget_in(store.states, name)
+	forget_in(store.planes, name)
+	forget_in(store.waiting, name)
 	forget_in(store.saved.choices, name)
 	forget_in(store.saved.places, name)
 	forget_in(store.saved.fields, name)
 end
 
 function Kept:out()
-	local store, out = self.store, empty()
+	local store, out, seen, any = self.store, empty(), {}, false
+	--: is(seen, Map(String, planes.Saved))
+	for name, value in pairs(store.waiting) do seen[name], any = value, true end
+	for name, plane in pairs(store.planes) do
+		if plane.fits ~= "whole" then seen[name], any = plane:out(), true end
+	end
+	if any then out.planes = seen end
 	for name, value in pairs(store.saved.choices) do out.choices[name] = value end
 	for name, value in pairs(store.saved.places) do out.places[name] = value end
 	for name, value in pairs(store.saved.fields) do out.fields[name] = value end

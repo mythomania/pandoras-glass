@@ -39,7 +39,7 @@ local VOID = { input = true, meta = true, link = true, img = true }
 --: is(VOID, Map(String, Boolean))
 -- Those whose children stand on lines of their own: room between them doesn't count there.
 local BLOCK = { html = true, head = true, body = true, header = true, main = true, table = true, thead = true, tbody = true, div = true, menu = true, search = true,
-	fieldset = true, details = true, dialog = true, select = true }
+	fieldset = true, details = true, dialog = true, select = true, figure = true }
 --: is(BLOCK, Map(String, Boolean))
 
 -- ids: those that are written already.

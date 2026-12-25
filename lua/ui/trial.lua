@@ -4,7 +4,7 @@
 --
 --   trial.new(options) -> trial; what each does is settled when it returns.
 --   trial:press(role, name, how), trial:double(role, name): presses the middle of the element of this role and name
---   trial:press_at(x, y, how), trial:key(key, mods), trial:type(text), trial:wheel(x, y, dy)
+--   trial:press_at(x, y, how), trial:key(key, mods), trial:type(text), trial:wheel(x, y, dy, dx, mods)
 --   trial:drag(x, y, to_x, to_y): with the mouse, in one move
 --   trial:find(role, name) -> node, or nil; trial:need(role, name) -> node, or an error that says what there is
 --   trial:point(x, y): moves the mouse there; trial:wait(ms)
@@ -190,11 +190,13 @@ function Trial:type(text)
 	end
 end
 
-function Trial:wheel(x, y, dy)
+function Trial:wheel(x, y, dy, dx, mods)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(dy, Number)
-	local moved = self.input:wheel(x, y, dy)
+	--: is(dx, Optional(Number))
+	--: is(mods, Optional(String))
+	local moved = self.input:wheel(x, y, dy, dx, mods == "ctrl")
 	self:settle()
 	return moved
 end

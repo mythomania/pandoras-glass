@@ -3,8 +3,9 @@
 --
 --   shown.new({ person, kept, page, pictures, open }) -> root, for ui.tree and ui.window. page(): the description;
 --     it is asked again when something that it read has changed. kept: the one of this window. pictures(name): what the program
---     has under that name. open(address): a link was followed.
+--     has under that name; large(name): the same for a plane, if it is read as it's seen, such as by picture.large. open(address): a link was followed.
 local arrange = require("ui.arrange")
+local changes = require("things.changes")
 local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
 local display = require("draw.list")
@@ -19,6 +20,7 @@ local menus = require("ui.menu")
 local paints = require("draw.paint")
 local radios = require("ui.radios")
 local selects = require("ui.select")
+local surfaces = require("ui.plane")
 local things = require("ui.things")
 local tree = require("ui.tree")
 local typing = require("ui.typing")
@@ -28,7 +30,10 @@ local M = {}
 
 local max, min, huge = math.max, math.min, math.huge
 
---: Options = { person = elements.Person, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(paints.Image) })), open = Optional(Function({ String }, {})) }
+-- draw(list, w, h, seen, scale): what is there of it by now, as large as w and h; seen: which part of that is, scale: how many device pixels
+-- a logical one has. changes: "" when it would draw something else.
+--: Large = { changes = changes.Changes, draw = Method({ display.DisplayList, Number, Number, controls.Box, Number }, {}) }
+--: Options = { large = Optional(Function({ String }, { Optional(Large) })), person = elements.Person, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(paints.Image) })), open = Optional(Function({ String }, {})) }
 
 --: local Ink = dresses.Ink
 --: local Near = dresses.Near
@@ -46,6 +51,10 @@ local max, min, huge = math.max, math.min, math.huge
 
 -- A picture as it was handed over last; it can be another one under the same name.
 --: Image = { image = paints.Image, draw = elements.Draw }
+--: Under = { large = Optional(Large), image = Optional(paints.Image), draw = elements.Draw }
+
+-- What is kept of a plane; el: as it was described last. dress, ink, sign: what else its marks were made with, as for a table. arranged: for the marks that `marks` says.
+--: Plane = { el = things.Plane, dress = Dress, ink = Ink, sign = String, near = Near, marks = String, arranged = elements.Arrange, across = bars.Bar, fill = elements.Fill, size = Function({ Number, Number }, { Number, Number }), make = Function({ String }, { elements.Element }) }
 
 -- How small the thumb of a scroll bar gets, logical pixels.
 local THUMB, BAR = 28, dresses.BAR
@@ -70,6 +79,13 @@ local function draw_thumb(list, w, h, args, status)
 	list:round_rect(3, y, w - 6, size, 4, dresses.thin(args[3] or 0, status.pressed and 0.6 or status.hovered and 0.45 or 0.3))
 end
 --: is(draw_thumb, elements.Draw)
+local function draw_across(list, w, h, args, status)
+	local from, to = args[1] or 0, args[2] or 1
+	if to - from >= 1 then return end
+	local x, size = bars.thumb(from, to, w, THUMB)
+	list:round_rect(x, 3, size, h - 6, 4, dresses.thin(args[3] or 0, status.pressed and 0.6 or status.hovered and 0.45 or 0.3))
+end
+--: is(draw_across, elements.Draw)
 
 -- Two pieces that a window with a title bar has: what is always there, and what is left.
 local SPLIT, ALONE, PLAIN = arrange.column(0, { 0, 1 }), arrange.column(0, { 1 }), arrange.behind(0, 0)
@@ -196,7 +212,9 @@ function M.new(o)
 	local person, rtl, asking = o.person, o.person.rtl, o.kept:asking()
 	local dresser = dresses.new({ person = person, state = o.kept:state(), pictures = o.pictures })
 	local em, wear, met, inked, rule_of, box, text_in = dresser.em, dresser.wear, dresser.met, dresser.inked, dresser.rule, dresser.box, dresser.text
-	local tables, fills, beside, opened, choosing, viewing, lines, signs, images = {}, {}, {}, {}, {}, {}, {}, {}, {}
+	local tables, fills, beside, opened, choosing, viewing, lines, signs, images, planes, unders = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+	--: is(unders, Map(String, Under))
+	--: is(planes, Map(String, Plane))
 	--: is(tables, Map(String, Table))
 	--: is(fills, Map(looks.Rule, elements.Fill))
 	--: is(beside, Map(looks.Rule, elements.Arrange))
@@ -363,27 +381,29 @@ function M.new(o)
 	-- The thumb of the bar at path; a part of its own, as it changes with each step.
 	local thumbs = {}
 	--: is(thumbs, Map(String, Function({ String }, { elements.Element })))
-	local function thumb_of(name, bar, ink, path)
+	-- across: it goes from side to side.
+	local function thumb_of(name, bar, ink, path, across)
+		--: is(across, Optional(Boolean))
 		--: is(name, String)
 		--: is(bar, bars.Bar)
 		--: is(ink, Ink)
 		--: is(path, String)
-		local sort = path .. "\n" .. name .. "\n" .. ink.color.value
+		local sort = path .. "\n" .. name .. "\n" .. ink.color.value .. (across and " across" or "")
 		local known = thumbs[sort]
-		if known then return elements.part("bar", known) end
+		if known then return elements.part(across and "across" or "bar", known) end
 		local function make()
 			local from, to = bar:shows()
-			return { kind = "drawing", draw = draw_thumb, args = { from, to, ink.color.value }, w = BAR, h = 0,
-				is = behaviors.scroll_bar({ name = name, bar = bar, least = THUMB, track = function(at)
+			return { kind = "drawing", draw = across and draw_across or draw_thumb, args = { from, to, ink.color.value }, w = across and 0 or BAR, h = across and BAR or 0,
+				is = behaviors.scroll_bar({ across = across, name = name, bar = bar, least = THUMB, track = function(at)
 					bar:go(at)
 					return true
 				end }) }
 		end
 		--: is_function(make, { String }, { elements.Element })
 		thumbs[sort] = make
-		return elements.part("bar", make)
+		return elements.part(across and "across" or "bar", make)
 	end
-	--: is_function(thumb_of, { String, bars.Bar, Ink, String }, { elements.Element })
+	--: is_function(thumb_of, { String, bars.Bar, Ink, String, Optional(Boolean) }, { elements.Element })
 
 	-- What of a rule holds for what is scrolled in the box that has the rest of it.
 	local inners = {}
@@ -681,6 +701,107 @@ function M.new(o)
 	end
 	--: is_function(choose_of, { Dress, Around, things.Choose }, { elements.Element })
 
+	-- Planes -----------------------------------------------------------------------------------------
+
+	-- The picture of one, as large as there is room.
+	local function under_of(el)
+		--: is(el, things.Plane)
+		local name = el.picture
+		if not name then return nothing() end
+		local large, known = o.large and o.large(name), unders[name]
+		local image = not large and (dresser.picture(name) or error("nobody handed over the picture " .. name, 0)) or nil
+		if not known or known.large ~= large or known.image ~= image then
+			local function draw(list, w, h, _, status)
+				local seen, scale = status.seen, status.scale
+				if large and seen and scale then large:draw(list, w, h, seen, scale)
+				elseif image then list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "picture", image = image, x = 0, y = 0, w = w, h = h }) end
+			end
+			--: is(draw, elements.Draw)
+			known = { large = large, image = image, draw = draw }
+			--: is(known, Under)
+			unders[name] = known
+		end
+		local version = 0
+		if large then
+			large.changes:read("")
+			version = large.changes.version
+		end
+		return { kind = "drawing", w = 0, h = 0, parted = large ~= nil, args = { version }, draw = known.draw }
+	end
+	--: is_function(under_of, { things.Plane }, { elements.Element })
+
+	-- All that rows and marks are made with beyond what they read: what is so of those around them.
+	local function sign_of(near)
+		--: is(near, Optional(Near))
+		local out = ""
+		while near do
+			out = out .. near.kind .. " " .. (near.name or "") .. (near.off and " off" or "") .. " " .. table.concat(near.states or NO_NAMES, " ") .. "/"
+			near = near.above
+		end
+		return out
+	end
+
+	-- The picture and the marks. path: of all of it.
+	local function on_plane(kept, path)
+		--: is(kept, Plane)
+		--: is(path, String)
+		local el, dress, list = kept.el, kept.dress, kept.el.list
+		local children = { under_of(el) }
+		--: is(children, List(elements.Element))
+		for _, mark in ipairs(el.marks or {}) do
+			local worn = wear(dress, "mark", mark.look)
+			local near = { kind = "mark", name = mark.look and mark.look.name, path = path .. "/" .. tree.step(mark.key), chosen = list ~= nil and list.o.choice:has(mark.key), open = false,
+				off = false, states = mark.states, above = kept.near }
+			--: is(near, Near)
+			local mask, may = met(worn, near)
+			children[#children + 1] = box(worn, mask, may, inked(kept.ink, rule_of(worn, mask)), { key = mark.key, names = NO_NAMES, children = {} })
+		end
+		return { kind = "group", arrange = kept.arranged, children = children }
+	end
+	--: is_function(on_plane, { Plane, String }, { elements.Element })
+
+	-- All that says where marks are and how they look.
+	local function marks_as_text(marks)
+		--: is(marks, Optional(List(surfaces.Mark)))
+		local out = {}
+		--: is(out, List(String))
+		for i, mark in ipairs(marks or {}) do
+			out[i] = ("%s\0%s\0%s\0%g %g %g %g"):format(mark.key, mark.look and mark.look.name or "", table.concat(mark.states or NO_NAMES, " "), mark.x, mark.y, mark.w, mark.h)
+		end
+		return table.concat(out, "\0")
+	end
+
+	local function plane_of(dress, around, el, fills_page)
+		--: is(dress, Dress)
+		--: is(around, Around)
+		--: is(el, things.Plane)
+		--: is(fills_page, Boolean)
+		local worn, path = wear(dress, "plane", el.look), around.path .. "/" .. tree.step(el.key)
+		local near = near_of("plane", el.look, around, path, false, el.states)
+		local mask, may = met(worn, near)
+		local ink, bar, kept, sign, placed = inked(around.ink, rule_of(worn, mask)), bar_of(path), planes[path], sign_of(near), marks_as_text(el.marks)
+		if not kept or kept.el.plane ~= el.plane or kept.el.w ~= el.w or kept.el.h ~= el.h or kept.el.picture ~= el.picture or kept.el.list ~= el.list or kept.dress ~= dress
+			or kept.ink ~= ink or kept.sign ~= sign then
+			local plane, w, h, across = el.plane, el.w, el.h, kept and kept.across or bars.new()
+			local new = { el = el, dress = dress, ink = ink, sign = sign, near = near, marks = "", arranged = arrange.marks({}, w, h), across = across,
+				fill = arrange.lines, size = function(wide, high) return plane:size(w, h, { w = wide, h = high }) end, make = nothing }
+			--: is(new, Plane)
+			new.fill = arrange.plane(plane, w, h, across, path .. "/all", function() return new.el end)
+			new.make = function() return on_plane(new, path .. "/all/all") end
+			planes[path] = new
+			kept = new
+		end
+		kept.el, kept.near = el, near
+		if kept.marks ~= placed then kept.marks, kept.arranged = placed, arrange.marks(el.marks or {}, el.w, el.h) end
+		local view = elements.only(elements.part("all", kept.make, placed), kept.fill, bar, false)
+		if view.kind == "view" then view.is, view.ends = el.plane:is(el), true else end
+		local em_of = dresser.style(ink).size
+		return dresser.scrolls(worn, mask, may, ink, { key = el.key, one = true, ring = true, sides = false, bar = bar, high = not fills_page and LINES * em_of or nil,
+			own = { 0, TABLE * em }, view = view, thumb = thumb_of(el.label, bar, ink, path),
+			across = { size = kept.size, thumb = thumb_of(el.label, kept.across, ink, path, true) } })
+	end
+	--: is_function(plane_of, { Dress, Around, things.Plane, Boolean }, { elements.Element })
+
 	-- Tables -----------------------------------------------------------------------------------------
 
 	local thing
@@ -760,17 +881,6 @@ function M.new(o)
 		return fill
 	end
 	--: is_function(fill_of, { looks.Rule }, { elements.Fill })
-
-	-- All that rows are made with beyond what they read: what is so of those around them.
-	local function sign_of(near)
-		--: is(near, Optional(Near))
-		local out = ""
-		while near do
-			out = out .. near.kind .. " " .. (near.name or "") .. (near.off and " off" or "") .. " " .. table.concat(near.states or NO_NAMES, " ") .. "/"
-			near = near.above
-		end
-		return out
-	end
 
 	-- is_main: it has the whole page below what is always there.
 	local function table_of(dress, around, el, is_main)
@@ -1045,6 +1155,8 @@ function M.new(o)
 			return unfold_of(dress, around, el)
 		elseif el.kind == "group" then
 			return all_of(dress, around, "group", el)
+		elseif el.kind == "plane" then
+			return plane_of(dress, around, el, false)
 		else
 			return table_of(dress, around, el, false)
 		end
@@ -1085,6 +1197,8 @@ function M.new(o)
 		elseif main.kind == "field" and main.field.on.multiline then
 			-- What sticks out of it as it is turned or larger doesn't lie over the top.
 			children[2] = { kind = "group", arrange = ALONE, clip = { border = 0, round = 0 }, children = { field_of(dress, p.around, main, true) } }
+		elseif main.kind == "plane" then
+			children[2] = { kind = "group", arrange = ALONE, clip = { border = 0, round = 0 }, children = { plane_of(dress, p.around, main, true) } }
 		else
 			children[2] = { kind = "group", key = "main", arrange = MAIN, children = {
 				{ kind = "view", key = "all", source = ONE, item = main_of, fill = arrange.lines, bar = bar, holds = dress.sheet },

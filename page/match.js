@@ -69,12 +69,16 @@ export function match(node, piece) {
 		wanted.set("aria-disabled", "true");
 	} else if (!wanted.has("aria-disabled")) node.removeAttribute("aria-disabled");
 	// Whether a dialog is open is said by showModal() and close().
-	const is_own = (/** @type {string} */ name) => piece.tag === "dialog" && name === "open";
+	// And how large a plane is shown, by planes.js.
+	const is_own = (/** @type {string} */ name) => (piece.tag === "dialog" && name === "open") || (piece.tag === "figure" && name === "style");
 	for (const name of before ? before.attributes.map(([name]) => name) : node.getAttributeNames()) {
 		if (!wanted.has(name) && !is_own(name)) node.removeAttribute(name);
 	}
 	for (const [name, value] of wanted) {
-		if (node.getAttribute(name) !== value && !is_own(name)) node.setAttribute(name, value);
+		if (node.getAttribute(name) === value || is_own(name)) continue;
+		// A page can forbid the attribute (CSP), but not this; and the browser writes it in a way of its own.
+		if (name !== "style") node.setAttribute(name, value);
+		else if (node instanceof HTMLElement && before?.attributes.find(([one]) => one === name)?.[1] !== value) node.style.cssText = value;
 	}
 	// A text is always alone.
 	const first = piece.children[0];

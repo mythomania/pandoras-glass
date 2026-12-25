@@ -5,6 +5,7 @@ local controls = require("ui.control")
 local fields = require("ui.field")
 local lists = require("ui.list")
 local looks = require("ui.looks")
+local planes = require("ui.plane")
 
 local M = {}
 
@@ -53,13 +54,21 @@ local M = {}
 -- list: which are chosen, and what the keys do; without it, nothing can be chosen. keys: those that it has a use for beyond
 -- those of every list. menu(): what can be done with what is chosen.
 --: Table = { kind = "table", key = String, look = Optional(looks.Rule), states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = controls.Source, shows = Optional(String), row = Function({ String }, { List(Cell) }), row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })) }
---: Thing = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Unfold, Group, Table)
+-- A surface that can be shown larger and smaller, and scrolled both ways where it is larger than its room. w, h: how large it is, in units of its
+-- own, whole numbers; shown as large as it is, one of them is a logical pixel. picture: fills it, whatever its own size is. label: what the plane is
+-- called. plane: from ui.kept: how large it is shown at the moment. A look can't say any room between its edge and what is on it.
+-- marks: what stands on it, by key, each with a look of the kind "mark"; a later one lies over those before it. list: which of them are chosen; the same one as of
+-- a table that has a row for each. They are only for the pointer: the table is what says them to those who can't see them, and what the keys
+-- are for. The mark whose row is chosen is brought into sight, and so is the row of a mark.
+--: Plane = { kind = "plane", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, w = Number, h = Number, picture = Optional(String), plane = planes.Plane, marks = Optional(List(planes.Mark)), list = Optional(lists.ListBox) }
+--: extends(Plane, planes.On)
+--: Thing = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Unfold, Group, Table, Plane)
 
 -- Something that has to be answered before anything else can be used. close(): Escape.
 --: Dialog = { kind = "dialog", key = String, look = Optional(looks.Rule), states = Optional(List(String)), name = String, open = Boolean, close = Function({}, {}), children = List(Thing) }
 
 -- look: all rules, by name. top: stays in sight. main: what the page is about; if it is longer than the page, that scrolls. A
--- field of several lines as main fills the page.
+-- field of several lines or a plane as main fills the page.
 --: Page = { title = String, look = looks.Sheet, top = List(Thing), main = Thing, dialogs = Optional(List(Dialog)) }
 
 

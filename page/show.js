@@ -5,6 +5,7 @@ import * as markup from "./ui/markup.js";
 import * as menus from "./ui/menu.js";
 import steps from "./ui/steps.js";
 import { leave, match, match_all, origin } from "./match.js";
+import { Planes, has_way, listen_to_planes, plane_at, press_on } from "./planes.js";
 import { Rows } from "./rows.js";
 import { look_after_place } from "./seen.js";
 import { hold_still, uncover } from "./still.js";
@@ -89,6 +90,7 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 		queueMicrotask(update);
 	}
 	const reader = changes.reader(soon);
+	const planes = new Planes(kept, soon);
 
 	function update() {
 		is_due = false;
@@ -96,8 +98,13 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 		const focused = document.activeElement;
 		const list_with_focus = list_around(focused);
 		if (!now || reader.changed) describe();
+		planes.update();
 		for (const table of tables.values()) table.rows.refresh(table.active);
-		for (const [id, table] of tables) update_active(table, id === list_with_focus);
+		for (const [id, table] of tables) {
+			const { list } = table.el;
+			update_active(table, id === list_with_focus || list?.asks === true);
+			if (list) list.asks = false;
+		}
 		for (const [id, { menu }] of opened) show_menu(id, menu);
 		for (const node of document.querySelectorAll("input, textarea")) {
 			if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) field_of(node)?.select_again(node);
@@ -137,6 +144,7 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 	}
 	function keep() {
 		for (const [id, { rows, shows, active }] of tables) keep_place(id, shows, rows.place(active));
+		planes.keep();
 		const node = document.activeElement;
 		// A line stands for its list, which says itself which one is active.
 		const path = node?.localName === "tr" ? node.closest("table")?.id : node?.id;
@@ -585,6 +593,10 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 			if (from.item.items) e.preventDefault();
 			item_at(e.target)?.press?.(press_of(e));
 		} else if (from?.is === "thing" && from.thing.kind === "button" && !from.thing.off) press_button(e, from.thing);
+		else {
+			const at = plane_at(e.target);
+			if (at) press_on(at, e, press_of(e));
+		}
 	});
 	/**
 	 * @param {Event} e
@@ -667,6 +679,10 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 		if (from?.is === "thing" && from.thing.kind === "field" && is_here) from.thing.done?.("left");
 	});
 	on("focusin", ({ target }) => {
+		if (target instanceof HTMLElement && target.localName === "figure") {
+			const el = plane_at(target)?.el;
+			el?.plane.is(el).focused?.(true, is_by_key);
+		}
 		const from = origin(target)?.from;
 		const el = from?.is === "row" ? from.table : from?.is === "thing" && from.thing.kind === "table" ? from.thing : undefined;
 		el?.list?.grid().focused?.(true, is_by_key);
@@ -724,6 +740,9 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 				if (thing.list?.grid().key?.(by === undefined ? key : { ...key, by, by_then })) return true;
 			} else if (thing?.kind === "button" && thing.menu && !thing.off && (key.key === "up" || key.key === "down")) {
 				return menu_of(`menu:${at.node.id}`, thing, before)?.menu.button().key?.(key) ?? false;
+			} else if (thing?.kind === "plane") {
+				if (thing.plane.is(thing).key?.(key)) return true;
+				if (!key.ctrl && !key.alt && !key.super && has_way(at.node, key.key ?? "")) return false;
 			} else if (thing && (key.key === "enter" || key.key === "space")) return key.again;
 		}
 		const wanted = (key.ctrl ? "ctrl+" : "") + (key.alt ? "alt+" : "") + (key.shift ? "shift+" : "") + (key.super ? "super+" : "") + key.key;
@@ -768,7 +787,8 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 	update();
 	for (const again of done) again();
 	settle();
-	document.addEventListener("scroll", noted, { passive: true });
+	document.addEventListener("scroll", noted, { capture: true, passive: true });
+	listen_to_planes(settle);
 	document.addEventListener("selectionchange", noted);
 	for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, () => wanted = undefined, { capture: true });
 	return keep;

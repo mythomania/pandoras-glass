@@ -29,7 +29,7 @@ local TICK, DASH = marks.polygon(marks.of("tick", false)), marks.polygon(marks.o
 M.BASE = [[
 @layer base {
 	*, ::before, ::after { box-sizing: border-box; }
-	body, h1, p, td, menu, fieldset, dialog { margin: 0; padding: 0; border: 0; }
+	body, h1, p, td, menu, fieldset, dialog, figure { margin: 0; padding: 0; border: 0; }
 	/* Browsers don't agree on what a fieldset does with more height than it needs. */
 	fieldset, dialog, menu { align-content: start; }
 	fieldset { min-inline-size: auto; }
@@ -71,8 +71,32 @@ M.BASE = [[
 		contain-intrinsic-inline-size: 12em;
 	}
 	textarea { display: block; height: 10em; overflow: auto; resize: none; }
-	body:has(> main > textarea) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
-	main > textarea { height: auto; }
+	body:has(> main > :is(textarea, figure)) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
+	main > :is(textarea, figure) { height: auto; }
+
+	/* What is seen of a plane. Its element says --w and --h, its size, and --wide, how wide it is shown, if that isn't so that all of it is seen. */
+	figure {
+		display: grid;
+		height: 10em;
+		overflow: auto;
+		container-type: size;
+		contain-intrinsic-inline-size: 20rem;
+		/* Two fingers make it larger, not the page. */
+		touch-action: pan-x pan-y;
+		-webkit-user-select: none;
+		user-select: none;
+
+		> span {
+			/* Nothing is positioned, as that would lie over the ring of the plane, and over what is turned beside it. */
+			display: grid;
+			grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+			width: var(--wide, min(var(--w) * 1px, 100cqw, 100cqh * var(--w) / var(--h)));
+			aspect-ratio: var(--w) / var(--h);
+			margin: auto;
+		}
+		> span > * { grid-area: 1 / 1; place-self: start left; }
+		> span > img { width: 100%; height: 100%; object-fit: fill; }
+	}
 
 	/* --after is the room after its text; the arrow stands before that. */
 	select {
@@ -181,14 +205,14 @@ M.BASE = M.BASE:gsub("%u%u%u%u+", { TICK = TICK, DASH = DASH, DOWN = DOWN, BESID
 
 -- What has the rule that is named like a kind, in the order in which they are written.
 local KINDS = { "page", "top", "heading", "text", "picture", "link", "button", "field", "check", "box", "one_of", "choices", "unfold", "summary",
-	"group", "table", "row", "cell", "dialog", "menu", "item", "separator" }
+	"group", "table", "row", "cell", "plane", "mark", "dialog", "menu", "item", "separator" }
 --: is(KINDS, List(String))
 local ELEMENTS = { page = "body", top = "header", heading = "h1", text = "p", picture = "img", link = "a", button = "button", field = "input", check = "label",
-	box = "label > input", one_of = "select", choices = "fieldset", unfold = "details", summary = "summary", group = "div", table = "table", row = "tr",
+	box = "label > input", one_of = "select", choices = "fieldset", unfold = "details", summary = "summary", group = "div", plane = "figure", mark = "figure > span > span", table = "table", row = "tr",
 	cell = "td", dialog = "dialog", menu = "menu", item = "menu button", separator = 'menu > [role="separator"]' }
 --: is(ELEMENTS, Map(String, String))
 -- What stands for a kind in a page that has things of others that are written with the same element.
---: Has = { menus = Boolean, checks = Boolean, lines = Boolean }
+--: Has = { menus = Boolean, checks = Boolean, lines = Boolean, planes = Boolean }
 local function elements_of(has)
 	--: is(has, Has)
 	local out = {}
@@ -196,6 +220,7 @@ local function elements_of(has)
 	for kind, element in pairs(ELEMENTS) do out[kind] = element end
 	if has.menus then out.button = "button:where(:not(menu *))" end
 	if has.checks then out.field = 'input:where(:not([type="checkbox"], [type="radio"]))' end
+	if has.planes then out.picture = "img:where(:not(figure *))" end
 	if has.lines then out.field = ":is(" .. (out.field or "") .. ", textarea)" end
 	return out
 end
@@ -215,13 +240,13 @@ local ARRANGES = { table = "tbody", dialog = "&:where([open])", menu = "&:where(
 local HOLDS = { top = true, group = true, table = true, row = true, menu = true, dialog = true, unfold = true, choices = true, check = true, button = true, link = true }
 --: is(HOLDS, Map(String, Boolean))
 -- Those that scroll if they can't be as high as what is in them, and don't by themselves.
-local SCROLLS = { top = true, group = true, dialog = true, menu = true, table = true }
+local SCROLLS = { plane = true, top = true, group = true, dialog = true, menu = true, table = true }
 --: is(SCROLLS, Map(String, Boolean))
 -- Those that show at all times that the keys go there, as in ui.dress.
 local ALWAYS = { field = true, row = true, item = true }
 --: is(ALWAYS, Map(String, Boolean))
 -- Those that count as active if something in them is.
-local AROUND = { group = true, table = true, cell = true, dialog = true, unfold = true, choices = true }
+local AROUND = { plane = true, group = true, table = true, cell = true, dialog = true, unfold = true, choices = true }
 --: is(AROUND, Map(String, Boolean))
 
 -- What each word of a look is about. Two that are about the same can't both hold.
@@ -279,7 +304,7 @@ local function settle(conditions)
 end
 
 -- How kinds say that something is so, where that isn't as it is for the others.
-local CHOSEN = { item = '[aria-checked="true"]', check = ":has(:checked)", box = ":checked" }
+local CHOSEN = { mark = ".is-chosen", item = '[aria-checked="true"]', check = ":has(:checked)", box = ":checked" }
 --: is(CHOSEN, Map(String, String))
 local OFF = { item = '[aria-disabled="true"]', check = ":has(:disabled)" }
 --: is(OFF, Map(String, String))
@@ -795,7 +820,7 @@ local ROWS = 100
 --: Use = { name = String, kinds = List(String) }
 local function uses_of(page)
 	--: is(page, things.Page)
-	local has = { menus = false, checks = false, lines = false }
+	local has = { menus = false, checks = false, lines = false, planes = false }
 	--: is(has, Has)
 	local uses, by = {}, {}
 	--: is(uses, List(Use))
@@ -837,6 +862,9 @@ local function uses_of(page)
 			end
 		elseif el.kind == "unfold" then walk(el.inside)
 		elseif el.kind == "button" then has.menus = has.menus or el.menu ~= nil
+		elseif el.kind == "plane" then
+			has.planes = true
+			for _, mark in ipairs(el.marks or {}) do use(mark.look, "mark") end
 		elseif el.kind == "field" then has.lines = has.lines or el.field.on.multiline
 		else has.checks = has.checks or spread or el.kind == "check" end
 	end

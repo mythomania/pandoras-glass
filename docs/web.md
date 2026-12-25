@@ -772,6 +772,7 @@ Left what `ui.md`, section 6, records. Only the grid needs a script of ours; the
 | menu | is above everything, Escape, closes by a press elsewhere | that press also does what lies there [M]; the window only closes it. Arrow keys are ours |
 | scroll bar | all, also what a press beside the thumb does | there is no element for it any more |
 | grid | nothing | keys and choosing are ours, the same as in the window |
+| plane | scrolling both ways, by wheel, finger, keys and bars | how far an arrow scrolls. Larger and smaller, and moving it with the mouse, are ours, the same as in the window |
 
 `ui.md`, section 15, leaves some of these open. In the page the browser has already decided them. The window
 could follow it, or the page could be brought to do what the window does. That is a matter of how it feels to use, so I leave it open.
@@ -1192,7 +1193,7 @@ file. What a control does in it is what a browser does without a script.
 
 | | |
 |---|---|
-| `lua/ui/things.lua` | what a page is described with: `page`, `heading`, `text`, `picture`, `link`, `button`, `field`, `check`, `one_of`, `unfold`, `group`, `table`, `dialog`, and menus |
+| `lua/ui/things.lua` | what a page is described with: `page`, `heading`, `text`, `picture`, `link`, `button`, `field`, `check`, `one_of`, `unfold`, `group`, `table`, `plane`, `dialog`, and menus |
 | `lua/ui/looks.lua` | rules and conditions, as data; what can't be said of a kind |
 | `lua/ui/lays.lua`, `lays/` | the four ready arrangements, a file each. Each says how it places things in a window and what it is in CSS |
 | `lua/ui/shown.lua`, `state.lua` | the description as elements for a window, and which conditions hold |
@@ -1272,6 +1273,8 @@ states and order are compared in Chromium alone. These aren't compared:
 It's left out of the random ones where browsers don't agree with each other, or nobody can say who is right:
 
 - In Firefox: fields and tiles in a group that is as wide as what is in it. It gives a field the width of 20 letters there.
+- Planes in a group. Where that is as wide as what is in it, a page never makes them narrower than they would like to be, which is 20 heights of the text, and a window does.
+  CSS can say that something would like to be so wide, but may be narrower, only of what is replaced, such as fields. The same goes for tables.
 - In Firefox: something that covers a share and another column. If it says how wide it has to be, the share gets no wider there.
 - Tiles with a widest width, in a group that is as wide as what is in it.
 - Lines that fill their room to within 0.35 pixels, if that makes a difference. That may be one page in ten at most; it was about one in fifty.
@@ -1284,6 +1287,31 @@ It's left out of the random ones where browsers don't agree with each other, or 
 - How far a key goes in a list comes from the arrangement (`by`).
 - `song_view:undo` changes the songs, the search and what is chosen in one go.
 - In the description, `press`, `done` and `row` are functions that reach into all three.
+
+### A plane
+
+Something that is seen from above, such as a map or a scan: a picture as large as the plane, shown larger or smaller, and scrolled both ways. It is a `figure` with
+`role="group"`, as HTML has no element for it. The browser scrolls it; `page/planes.js` tells `ui/plane.lua` how much room there is and where it stands, and is told
+how large it has to be and where to scroll to, so the window and the page run the same calculation.
+
+- **All of it** needs no script: `width: min(4000px, 100cqw, 100cqh * 4000 / 6000)`, from the numbers in its `style`. Any other size is `--wide` there.
+- **Larger and smaller:** the wheel with Ctrl, which is also what browsers make of two fingers on a touchpad; two fingers on a screen; `+`, `-` and `0`; and
+  buttons of the program, as nothing may need two fingers (WCAG 2.5.1). A wheel alone scrolls. Between 1/64 and 32 times.
+- **The arrows** scroll it as long as there is something further that way. Otherwise a button that has the arrow as a key gets it.
+- **100 %** is one unit of the plane for one logical pixel, as browsers do it.
+- **What a look can't say** of it is room inside, as what is on it has its place up to the edge.
+- **Marks** stand on it by place and size in its units, and the table beside it has a row for each. Both have the same `list`, so a chosen row is a chosen mark, and each
+  side brings into sight what was chosen on the other. The marks are only for the pointer: the table is what a screen reader reads and where the keys are, once instead
+  of for each of forty marks. It's also what WCAG 2.5.8 asks for where a mark is smaller than 24 pixels. A look says `mark`, with `hovered`, `pressed` and `chosen`, but not
+  `active`, as the keys are never there.
+- **A press** is found by `ui/plane.lua` from the places of the marks, not by the browser: the last one that lies there has it. Once the pointer has moved 4 pixels it moves the
+  plane instead, also from a mark on, as one can fill all that is seen.
+- **Nothing on it is positioned,** only arranged in a grid with margins. What is positioned would lie over the ring of the plane, and over what is turned beside it.
+- **With a CSP** without `'unsafe-inline'` for styles (`web/server.lua` sends one), a browser ignores the `style` that comes with the HTML, so nothing is seen of the
+  picture until the script sets it. No page over the network has a plane yet.
+
+`tests/plane_test.lua` does the same steps in a window and in both browsers, also random ones, and compares which marks are chosen and where the plane is after each: within 1.6 pixels, times
+what it was made larger by since. [T] Safari wasn't tried; on a Mac it tells of two fingers in a way of its own (`gesturechange`), which isn't listened to.
 
 ### With a finger, 390 pixels wide
 

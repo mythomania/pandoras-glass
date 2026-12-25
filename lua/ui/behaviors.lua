@@ -90,27 +90,28 @@ end
 -- bar: the one that the view was given. least: how small the thumb gets, as it is drawn (bar.thumb). track(from, before):
 -- the track was pressed beside the thumb. from: where the view would begin with the thumb's middle there; before: whether
 -- that is before the thumb. Desktops differ in what this does, so it is up to the program.
--- It says whether the pointer holds the thumb by its middle from then on.
---: BarOptions = { name = String, bar = bars.Bar, least = Number, track = Function({ Number, Boolean }, { Boolean }) }
+-- It says whether the pointer holds the thumb by its middle from then on. across: it goes from side to side.
+--: BarOptions = { across = Optional(Boolean), name = String, bar = bars.Bar, least = Number, track = Function({ Number, Boolean }, { Boolean }) }
 
 function M.scroll_bar(o)
 	--: is(o, BarOptions)
 	local bar = o.bar
 	return {
-		role = "scrollbar", name = o.name, bar = bar, stays = true,
+		role = "scrollbar", name = o.name, bar = bar, stays = true, across = o.across,
 		drag = function(d)
 			local from, to = bar.from, bar.to
 			local seen = to - from
 			if seen >= 1 then return end
-			local start, size = bars.thumb(from, to, d.h, o.least)
-			local free = max(1e-9, d.h - size)
+			local at, long = o.across and d.x or d.y, o.across and d.w or d.h
+			local start, size = bars.thumb(from, to, long, o.least)
+			local free = max(1e-9, long - size)
 			if d.start then
 				bar.held = nil
-				if d.y >= start and d.y < start + size then bar.held = d.y - start
-				elseif o.track(max(0, min((d.y - size / 2) / free, 1)) * (1 - seen), d.y < start) then bar.held = size / 2 end
+				if at >= start and at < start + size then bar.held = at - start
+				elseif o.track(max(0, min((at - size / 2) / free, 1)) * (1 - seen), at < start) then bar.held = size / 2 end
 			else
 				local held = bar.held
-				if held then bar:go(max(0, min((d.y - held) / free, 1)) * (1 - seen)) end
+				if held then bar:go(max(0, min((at - held) / free, 1)) * (1 - seen)) end
 			end
 		end,
 	}

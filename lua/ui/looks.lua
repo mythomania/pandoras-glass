@@ -49,7 +49,7 @@ local M = {}
 -- after, top, bottom: on that side alone, where before is the side at which the person begins to read.
 -- line: a border of one pixel, which takes up room. ring: a frame of two pixels that lies over the edge and takes up none.
 -- least_w, most_w, least_h, most_h: how small and large it can be, all of it, with room and border. What is higher than most_h
--- scrolls in a group, a table, a dialog, a menu and a field of several lines, and is cut off in others.
+-- scrolls in a group, a table, a plane, a dialog, a menu and a field of several lines, and is cut off in others.
 -- spread: only for one_of: all that can be chosen is seen at once, each with a button. It can't depend on a condition, as it is
 -- something else in a page.
 -- weight: from 100 to 900, 400 is usual. align: "start", "center" or "end", where a line of text is; as the person reads,
@@ -79,7 +79,7 @@ local M = {}
 --: When = { hovered = Optional(Boolean), pressed = Optional(Boolean), chosen = Optional(Boolean), active = Optional(Boolean), open = Optional(Boolean), off = Optional(Boolean), state = Optional(String), within = Optional(String), below = Optional(Number), above = Optional(Number), dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean), usual = Optional(Boolean), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), most_h = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color), behind = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(Cut) }
 
 -- All rules of a look by name. Those named like a kind of ui.things (page, top, heading, text, link, button, field, check,
--- one_of, picture, unfold, group, table, row, cell, dialog) hold for everything of that kind, and so do those for the
+-- one_of, picture, unfold, group, table, row, cell, plane, mark, dialog) hold for everything of that kind, and so do those for the
 -- parts that some have: box, what is ticked of a check; summary, the line of an unfold that is always there;
 -- menu, item and separator. choices holds instead of one_of where that is `spread`.
 --: Sheet = Map(String, Rule)
@@ -203,7 +203,7 @@ M.TAKES = TAKES
 local WHOLE = { page = true, top = true }
 --: is(WHOLE, Map(String, Boolean))
 -- In a page nothing can lie over what is in these.
-local BARE = { page = true, top = true, field = true, box = true, one_of = true, picture = true, summary = true, table = true, separator = true }
+local BARE = { page = true, top = true, field = true, box = true, one_of = true, picture = true, summary = true, table = true, plane = true, mark = true, separator = true }
 --: is(BARE, Map(String, Boolean))
 
 local function is_frame(layer)
@@ -231,6 +231,15 @@ function M.check(kind, rule)
 		end
 		if (kind == "menu" or kind == "dialog") and w.lay and w.lay.kind == "tiles" then
 			error(name .. ": it is as wide as what is in it, so how many columns there are would be a guess", 0)
+		end
+		if kind == "plane" and (w.lay or w.across or w.down or w.before or w.after or w.top or w.bottom) then
+			error(name .. ": what is on a plane has its place there, up to the edge", 0)
+		end
+		if kind == "mark" and (w.lay or w.across or w.down or w.before or w.after or w.top or w.bottom or w.least_w or w.most_w or w.least_h or w.most_h) then
+			error(name .. ": a mark is as large as it is on its plane, and there is nothing in it", 0)
+		end
+		if kind == "mark" and not w.within and (w.active or w.open or w.off) then
+			error(name .. ": a mark can be chosen, but the keys are never there; its row has them", 0)
 		end
 		if kind == "page" and (w.shadows or w.line or w.ring or w.round) then
 			error(name .. ": the page has no edge that could have a shadow, a line, a ring or round corners", 0)

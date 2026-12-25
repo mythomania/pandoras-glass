@@ -13,6 +13,7 @@
 --   Links, menus of buttons, dialogs, what unfolds, and fields and checks work by themselves. Menus that belong to a place
 --   are there, but nothing opens them without a script; nor is a check seen to be partly on by those who can't see.
 local looks = require("ui.looks")
+local planes = require("ui.plane")
 local things = require("ui.things")
 
 local M = {}
@@ -204,6 +205,46 @@ end
 --: is_function(with_menu, { Writing, Piece, Optional(Function({}, { List(things.Item) })), String, String }, { List(Piece) })
 
 
+-- What only the element itself can say of a plane, which base.css reads: its size, and how wide it is shown.
+function M.plane_style(el)
+	--: is(el, things.Plane)
+	local plane, wide = el.plane, ""
+	if plane.fits == "wide" then wide = "; --wide: 100%"
+	elseif not plane.fits then wide = ("; --wide: calc(%dpx * %d / 1000000)"):format(el.w, math.floor(plane.scale * 1000000 + 0.5)) end
+	return ("--w: %d; --h: %d"):format(el.w, el.h) .. wide
+end
+--: is_function(M.plane_style, { things.Plane }, { String })
+
+local function mark_of(el, mark, before)
+	--: is(el, things.Plane)
+	--: is(mark, planes.Mark)
+	--: is(before, String)
+	local states, list = {}, el.list
+	--: is(states, List(String))
+	for i, state in ipairs(mark.states or {}) do states[i] = state end
+	-- There is no word of ARIA's for something that nobody is told of.
+	if list and list.o.choice:has(mark.key) then states[#states + 1] = "is-chosen" end
+	return element("span", attributes():add("id", before .. id_of(mark.key)):add("class", class(mark.look, states)):add("style", ("margin-left: calc(100%% * %d / %d); margin-top: calc(100%% * %d / %d); width: calc(100%% * %d / %d); height: calc(100%% * %d / %d)")
+		-- Margins are always parts of the width.
+		:format(mark.x, el.w, mark.y, el.w, mark.w, el.w, mark.h, el.h)).list, {})
+end
+--: is_function(mark_of, { things.Plane, planes.Mark, String }, { Piece })
+
+local function plane_of(on, el, all, from, id)
+	--: is(on, Writing)
+	--: is(el, things.Plane)
+	--: is(all, Attributes)
+	--: is(from, From)
+	--: is(id, String)
+	local name, inside = el.picture, {}
+	--: is(inside, List(Piece))
+	if el.plane.asks then on.asks = all end
+	if name then inside[1] = picture_of(on, name, attributes(), "", nil) end
+	for _, mark in ipairs(el.marks or {}) do inside[#inside + 1] = mark_of(el, mark, id .. "/") end
+	return element("figure", all:add("role", "group"):add("aria-label", el.label):add("tabindex", "0"):add("style", M.plane_style(el)).list, { element("span", {}, inside) }, from)
+end
+--: is_function(plane_of, { Writing, things.Plane, Attributes, From, String }, { Piece })
+
 local function row_of(on, el, id, index)
 	--: is(on, Writing)
 	--: is(el, things.Table)
@@ -352,6 +393,7 @@ local function thing(on, el)
 		end
 		return with_menu(on, element("div", all:add("role", (el.label or menu) and "group" or nil):add("aria-label", el.label):add("tabindex", menu and "0" or nil).list,
 			all_of(on, el.children, before), from), menu, el.label or "", id)
+	elseif el.kind == "plane" then return { plane_of(on, el, all, from, id) }
 	else return table_of(on, el) end
 end
 --: is_function(thing, { Writing, things.Thing }, { List(Piece) })

@@ -324,7 +324,13 @@ elseif arg[1] == "film" and arg[2] then
 	if sys.sound.problem then log("nothing was heard: " .. sys.sound.problem) end
 	sys.sound:close()
 elseif arg[1] == "pictures" and arg[2] then
-	library.load(root .. "/examples/pictures.lua")()(sys, sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true }), { unpack(arg, 2) }, log)
+	local person, windows = person_and_windows({}, "Pictures")
+	local program = library.load(root .. "/examples/pictures.lua")()({ person = person, memory = sys.memory, paths = { unpack(arg, 2) }, open = sys.open_picture, read = sys.read_picture,
+		scale = function() return windows.all[1] and windows.all[1].win.scale or 1 end })
+	local ok, why = windows:open({ title = "Pictures", person = person, kept = program.kept, root = program.root, paused = function() end, closed = program.close,
+		frame = require("example.frame")(person, "Pictures"), log = log })
+	if not ok then log(why) end
+	run(windows)
 elseif not arg[1] or arg[1] == "window" then
 	library.load(root .. "/examples/window.lua")()(sys, sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true }), log)
 else

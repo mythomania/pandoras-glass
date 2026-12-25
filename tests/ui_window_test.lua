@@ -4,17 +4,22 @@ local behaviors = require("ui.behaviors")
 local elements = require("ui.elements")
 local images = require("text.glyphs")
 local keeping = require("ui.kept")
+local keyboards = require("input.keyboard")
 local layouts = require("text.layout")
+local paints = require("draw.paint")
 local persons = require("ui.person")
+local memory = require("bind.memory")
+local plane_page = require("page.plane")
+local shown = require("ui.shown")
 local shows = require("ui.window")
 local windows = require("window.window")
 local wire = require("window.wire")
 
 --: Request = { payload = String }
---: Compositor = { waiting = Optional(Function({ Number }, { Boolean })), now = Number, surface = Number, open = Method({ Size }, { windows.Window }), event = Method({ Number, Number, String }, {}), id = Method({ String }, { Number }), find = Method({ String, Number }, { Optional(Request) }), frame = Method({}, {}), release = Method({}, {}) }
---: Size = { width = Number, height = Number }
+--: Compositor = { waiting = Optional(Function({ Number }, { Boolean })), now = Number, surface = Number, open = Method({ Size }, { windows.Window }), event = Method({ Number, Number, String, Optional(List(String)) }, {}), id = Method({ String }, { Number }), find = Method({ String, Number }, { Optional(Request) }), frame = Method({}, {}), release = Method({}, {}) }
+--: Size = { width = Number, height = Number, read_keymap = Optional(Function({ String }, { Optional(keyboards.Kb), Optional(String) })) }
 --: Globals = { globals = Map(String, Number) }
---: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), compositor = { new = Function({ Globals }, { Compositor }) } }
+--: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, compositor = { new = Function({ Globals }, { Compositor }) } }
 local support = ... or error("tests/run.lua runs this", 0)
 --: is(support, Support)
 
@@ -99,6 +104,100 @@ function T.a_title_bar_where_the_compositor_draws_none()
 		closed = function() closed = closed + 1 end, log = function(message) error(message, 0) end })
 	shown:run()
 	assert(ok and pressed == 1 and paused == 0 and closed == 1 and at == #steps)
+end
+
+local KEYMAP = [=[
+xkb_keymap {
+	xkb_keycodes { <SHIFT> = 50; <CTRL> = 37; };
+	xkb_types { type "ONE_LEVEL" { modifiers = none; level_name[1] = "Any"; }; };
+	xkb_compat { };
+	xkb_symbols {
+		key <SHIFT> { type = "ONE_LEVEL", [ Shift_L ] };
+		key <CTRL> { type = "ONE_LEVEL", [ Control_L ] };
+		modifier_map Shift { <SHIFT> };
+		modifier_map Control { <CTRL> };
+	};
+};
+]=]
+
+function T.a_wheel_with_ctrl_and_shift()
+	local comp = support.compositor.new({ globals = { wl_seat = 8 } })
+	local kept, picture = keeping.new(nil), { px = support.memory.UInt32s(1), w = 1, h = 1 }
+	--: is(picture, paints.Image)
+	local plane = kept:plane("map")
+	local model = { list = plane_page.list(kept), plane = plane, turned = function() return 0 end, turn = function() end, w = 1200, h = 1800 }
+	--: is(model, plane_page.Model)
+	local function wheel(axis, steps)
+		--: is(axis, Number)
+		--: is(steps, Number)
+		comp:event(comp:id("wl_pointer"), 9, u32(axis) .. u32(steps * 120))
+		comp:event(comp:id("wl_pointer"), 4, u32(0) .. u32(axis) .. u32(steps * 15 * 256))
+		comp:event(comp:id("wl_pointer"), 5, "")
+	end
+	local function hold(mask)
+		--: is(mask, Number)
+		comp:event(comp:id("wl_keyboard"), 4, u32(5) .. u32(mask) .. u32(0) .. u32(0) .. u32(0))
+	end
+	local before, place = 0, kept:place("/map/all")
+	local function x() return place:out().x or 0 end
+	local function y() return place:out().offset end
+	local was_x, was_y = 0, 0
+	local steps = {
+		function() comp:event(comp:id("wl_seat"), 0, u32(3)) end,
+		function()
+			comp:event(comp:id("wl_keyboard"), 0, u32(1) .. u32(#KEYMAP + 1), { KEYMAP .. "\0" })
+			comp:event(comp:id("wl_keyboard"), 1, u32(3) .. u32(comp.surface) .. u32(0))
+			comp:event(comp:id("wl_pointer"), 0, u32(7) .. u32(comp.surface) .. u32(150 * 256) .. u32(300 * 256))
+			comp:event(comp:id("wl_pointer"), 5, "")
+		end,
+		function()
+			before = plane:shows()
+			hold(4)
+			for _ = 1, 6 do wheel(0, -1) end
+		end,
+		function()
+			assert(plane:shows() > 2 * before, "ctrl makes it larger")
+			was_x, was_y = x(), y()
+			hold(1)
+			wheel(0, 1)
+		end,
+		function()
+			assert(x() < was_x and y() == was_y, "shift goes to the side")
+			was_x = x()
+			hold(0)
+			wheel(0, 1)
+		end,
+		function()
+			assert(x() == was_x and y() < was_y, "down")
+			wheel(1, -1)
+		end,
+		function()
+			assert(x() > was_x, "a wheel for that")
+			comp:event(comp:id("xdg_toplevel"), 1, "")
+		end,
+	}
+	--: is(steps, List(Function({}, {})))
+	local at = 0
+	comp.waiting = function()
+		-- As long as something is still to be drawn.
+		comp.now = comp.now + 1000
+		comp:frame()
+		comp:release()
+		at = at + 1
+		local step = steps[at] or error("the window is still open", 0)
+		step()
+		return true
+	end
+	local person = persons.new(support.style(16).fonts, 1, false)
+	local system = { now_ms = function() return comp.now end, glyphs = support.glyphs(), open_window = function()
+		return comp:open({ width = 300, height = 500, read_keymap = function(text) return keyboards.from_text(text, function() return nil end) end }), nil
+	end }
+	--: is(system, shows.System)
+	local all = shows.new(system)
+	all:open({ title = "Test", person = person, kept = kept, frame = frame, paused = function() end, closed = function() end, log = function(message) error(message, 0) end,
+		root = shown.new({ person = person, kept = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
+	all:run()
+	assert(at == #steps)
 end
 
 return T

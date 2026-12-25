@@ -1,6 +1,8 @@
 -- Arrangements: ordinary functions. Whoever needs another one writes it; nothing else has to know.
 local controls = require("ui.control")
+local bars = require("ui.bar")
 local elements = require("ui.elements")
+local planes = require("ui.plane")
 
 local steps = require("ui.steps")
 
@@ -272,6 +274,59 @@ M.whole = { fill = function(items, room, _, offset)
 	return 1, offset
 end, by = function() return nil end }
 --: is(M.whole, elements.Fill)
+
+-- For the view of a plane, whose only item is as large as the plane is shown. w, h: in the units of the plane; across: the bar from side to
+-- side; path: of the view; on(): what is on it.
+function M.plane(plane, w, h, across, path, on)
+	--: is(plane, planes.Plane)
+	--: is(w, Number)
+	--: is(h, Number)
+	--: is(across, bars.Bar)
+	--: is(path, String)
+	--: is(on, Function({}, { planes.On }))
+	return { fill = function(items, room, _, offset)
+		plane.changes:read("wanted")
+		plane:follow(on())
+		across.changes:read("wanted")
+		local all, x, from = { w = room.w, h = room.h or 0 }, room.x or 0, across.wanted
+		--: is(all, planes.Room)
+		local wide, high = plane:size(w, h, all)
+		if from then x, across.wanted = room.rtl and room.w - wide + from * wide or -from * wide, nil end
+		local left, top
+		left, top, room.x = plane:put(w, h, all, room.rtl, x, offset)
+		local child = items.at(1)
+		child:measure(wide, high)
+		child:put(left, top)
+		across:set(path, max(0, -left) / wide, min(wide, room.w - left) / wide)
+		return 1, top
+	end, by = function() return nil end }
+end
+--: is_function(M.plane, { planes.Plane, Number, Number, bars.Bar, String, Function({}, { planes.On }) }, { elements.Fill })
+
+-- What is on a plane: the picture under the marks, which are where they are on it. w, h: of the plane.
+function M.marks(marks, w, h)
+	--: is(marks, List(planes.Mark))
+	--: is(w, Number)
+	--: is(h, Number)
+	return {
+		widths = function() return 0, 0 end,
+		place = function(children, room)
+			local wide, high = room.w, room.h or 0
+			for i = 1, children.count do
+				local child, mark = children.at(i), marks[i - 1]
+				if mark then
+					child:measure(mark.w * wide / w, mark.h * high / h)
+					child:put(mark.x * wide / w, mark.y * high / h)
+				else
+					child:measure(wide, high)
+					child:put(0, 0)
+				end
+			end
+			return wide, high
+		end,
+	}
+end
+--: is_function(M.marks, { List(planes.Mark), Number, Number }, { elements.Arrange })
 
 local LINES = { up = -1, down = 1 }
 --: is(LINES, Map(String, Number))

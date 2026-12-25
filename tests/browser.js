@@ -97,7 +97,7 @@ try {
 	browser = await launch(kind, binary, dir, TEXT);
 	let open, touched = false, before = "";
 	for (const job of fs.readFileSync(dir + "/jobs", "utf8").trim().split("\n")) {
-		const [name, file, w, h, action, x, y, id, words, , more] = job.split("\t");
+		const [name, file, w, h, action, x, y, id, words = "", , more] = job.split("\t");
 		if (words !== before) await browser.so(words.split(" ").filter(Boolean));
 		await browser.size(+w, +h);
 		// Where no thing reaches: page_test only takes pages that end above it. It can't be where a thing may be, as Firefox can send

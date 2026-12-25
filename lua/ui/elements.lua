@@ -18,8 +18,9 @@ local M = {}
 --: Person = { style = Function({ Number, Optional(Number) }, { layouts.Wanted }), rtl = Boolean, dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean) }
 
 -- An arrangement asks its children how wide they'd be, gives each a room, and puts them somewhere.
--- over, under: of a view: how much further than to its first item and past its last one it can be scrolled.
---: Room = { w = Number, h = Optional(Number), rtl = Boolean, over = Optional(Number), under = Optional(Number) }
+-- over, under: of a view: how much further than to its first item and past its last one it can be scrolled. x: where it is from side to
+-- side (place.At); an arrangement that can be scrolled that way puts there where it is by now, and others nil.
+--: Room = { x = Optional(Number), w = Number, h = Optional(Number), rtl = Boolean, over = Optional(Number), under = Optional(Number) }
 -- content(): of a view that ends: how high all that it shows is, if that is less than its own height.
 -- least(): the width that a group says it can have in any case (Group.least), if it does; and how wide it is with nothing in it.
 --: Child = { widths = Method({}, { Number, Number }), least = Method({}, { Optional(Number), Number }), content = Method({}, { Optional(Number) }), measure = Method({ Number, Optional(Number) }, { Number, Number }), put = Method({ Number, Number }, {}) }
@@ -34,7 +35,8 @@ local M = {}
 
 -- What the nearest element around a drawing that has an `is` is at the moment. focused: also the active item
 -- of a view that has the focus. by_key: it got the focus by Tab.
---: Status = { focused = Boolean, by_key = Boolean, hovered = Boolean, pressed = Boolean }
+-- seen: only for drawings that ask for it: which part of it is seen, and how many device pixels a logical one has.
+--: Status = { seen = Optional(controls.Box), scale = Optional(Number), focused = Boolean, by_key = Boolean, hovered = Boolean, pressed = Boolean }
 
 -- For a group that is drawn above everything else, and takes no room where it is described: a menu is described in its
 -- button, and so has its focus, keys and place in the order from there. The arrangement around it doesn't count it.
@@ -53,9 +55,9 @@ local M = {}
 -- one line, and what doesn't fit isn't seen.
 --: Text = { kind = "text", key = Optional(String), is = Optional(controls.Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), selection = Optional(Number), caret = Optional(Number), wide = Optional(Boolean), whole = Optional(Boolean) }
 -- draw(list, w, h, args, status): called again only if draw, args, the size or status differ. So it must not be a function
--- that is made in the part. w, h: 0 for as large as there is room.
+-- that is made in the part. w, h: 0 for as large as there is room. parted: it is told which part of it is seen, and called again when that is another.
 --: Draw = Function({ display.DisplayList, Number, Number, List(Number), Status }, {})
---: Drawing = { kind = "drawing", key = Optional(String), is = Optional(controls.Is), draw = Draw, args = List(Number), w = Number, h = Number }
+--: Drawing = { kind = "drawing", key = Optional(String), is = Optional(controls.Is), draw = Draw, args = List(Number), w = Number, h = Number, parted = Optional(Boolean) }
 -- one: it counts as the same as the one inside that has an `is`: a press beside that but in here is a press on it, and
 -- drawings in here are told how it is. felt: ui.state says whether the pointer is over it, though it has no `is`.
 -- clip: nothing in it, except drawings right in it, is seen outside of it less a border on all sides, nor beyond corners

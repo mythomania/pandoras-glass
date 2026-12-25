@@ -141,8 +141,11 @@ local function open_one(system, o)
 		elseif e.type == "pointer_button" then
 			button(e)
 		elseif e.type == "scroll" then
-			local steps = e.steps_y
-			input:wheel(e.x / win.scale, e.y / win.scale, steps and steps * STEP or e.dy / win.scale)
+			local steps, across, shift, ctrl = e.steps_y, e.steps_x, win:modifiers()
+			local dx, dy = across and across * STEP or e.dx / win.scale, steps and steps * STEP or e.dy / win.scale
+			-- As in browsers.
+			if shift and dx == 0 then dx, dy = dy, 0 end
+			input:wheel(e.x / win.scale, e.y / win.scale, dy, dx, ctrl)
 		elseif e.type == "key" then
 			input:key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super,
 				again = e["repeat"] or false, time = e.time })

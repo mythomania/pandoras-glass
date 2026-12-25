@@ -2,12 +2,13 @@
 --
 -- A gesture begins when a button or finger goes down, with all that lies under it, from the inside out. The first that
 -- claims it has it until it ends, and nobody else hears of it. Selecting text and scrolling by finger claim once the
--- pointer has moved far enough, an element with `drag` at once, a press only when it is let go; so whoever is scrolled was not pressed. What the gesture
+-- pointer has moved far enough, an element with `drag` at once, or if it can be pressed, too, once the pointer has moved so far; a press only when it is let go.
+-- So whoever is scrolled was not pressed. What the gesture
 -- belongs to is a path and not a node: the UI can be made again in between. If that element is gone, the gesture is over.
 --
 --   input.new(ui, now_ms, clipboard) -> input; coordinates are logical pixels in the UI
 --   input:down(x, y, button, how), input:move(x, y), input:up(x, y), input:cancel(), input:leave()
---   input:wheel(x, y, dy) -> whether something scrolled; input:key(e) -> whether somebody took it
+--   input:wheel(x, y, dy, dx, ctrl) -> whether something scrolled; input:key(e) -> whether somebody took it
 --   input:hover(): after drawing, as another element may lie under the pointer now; -> whether one does
 --   input:field() -> the field that has the focus, and where its text starts on the screen; or nil
 local controls = require("ui.control")
@@ -367,7 +368,7 @@ function Input:down(x, y, button, how)
 	local field = is and is.edit
 	if node and field then press_field(node, field, x, y, self.last_count, how.shift) end
 	local gesture = { how = how, x = x, y = y, last_y = y, paths = paths, selecting = nil, scrolling = nil,
-		dragging = is and is.drag and not is.disabled and path or nil, over = false,
+		dragging = is and is.drag and not is.press and not is.disabled and path or nil, over = false,
 		count = self.last_count, was = before, at = nil, is_loose = false }
 	--: is(gesture, Gesture)
 	self.gesture = gesture
@@ -399,6 +400,11 @@ local function claim(self, gesture, x, y)
 			return
 		end
 	end
+	local path, is = pressable(self, gesture.paths)
+	if is and is.drag and not is.disabled then
+		gesture.dragging = path
+		drag(node_of(self, path), gesture.x, gesture.y, true, gesture.how.device)
+	end
 end
 
 function Input:move(x, y)
@@ -425,14 +431,14 @@ function Input:move(x, y)
 	end
 	if gesture.over then return end
 	catch_up(self)
+	if not gesture.selecting and not gesture.scrolling and not gesture.dragging
+		and max(abs(x - gesture.x), abs(y - gesture.y)) >= (SLOP[gesture.how.device] or 4) then
+		claim(self, gesture, x, y)
+	end
 	if gesture.dragging then
 		drag(node_of(self, gesture.dragging), x, y, false, gesture.how.device)
 		self:hover()
 		return
-	end
-	if not gesture.selecting and not gesture.scrolling
-		and max(abs(x - gesture.x), abs(y - gesture.y)) >= (SLOP[gesture.how.device] or 4) then
-		claim(self, gesture, x, y)
 	end
 	local scrolling, node = gesture.scrolling, node_of(self, gesture.selecting)
 	local is = is_of(node)
@@ -487,23 +493,36 @@ function Input:leave()
 end
 
 -- A wheel or two fingers. The innermost view that can still go there gets it, and keeps it until there was a pause: at
--- its end, what surrounds it doesn't take off.
-function Input:wheel(x, y, dy)
+-- its end, what surrounds it doesn't take off. dx: to the right. ctrl: what can be shown larger is.
+function Input:wheel(x, y, dy, dx, ctrl)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(dy, Number)
+	--: is(dx, Optional(Number))
+	--: is(ctrl, Optional(Boolean))
 	catch_up(self)
+	if ctrl then
+		for _, node in ipairs(self:at(x, y)) do
+			local is = node.el.is
+			local zoom = is and is.zoom
+			if zoom then
+				local at_x, at_y = tree.place_in(node, x, y)
+				zoom(dy, at_x - node.sx, at_y - node.sy)
+				return true
+			end
+		end
+	end
 	local now, path = self.now_ms(), self.scroll_path
 	if path and now - self.scroll_at < HOLD_SCROLL_MS and node_of(self, path) then
 		self.scroll_at = now
-		return self.ui:scroll(path, dy)
+		return self.ui:scroll(path, dy, dx)
 	end
 	self.scroll_path = nil
 	for _, node in ipairs(self:at(x, y)) do
 		local is = node.el.is
 		local bar = is and is.bar
 		local view = node.el.kind == "view" and node.path or bar and bar.view
-		if view and self.ui:scroll(view, dy) then
+		if view and self.ui:scroll(view, dy, dx) then
 			self.scroll_path, self.scroll_at = view, now
 			return true
 		end
@@ -597,6 +616,8 @@ end
 -- Logical pixels, or 1 for most of the view.
 local SCROLLS = { up = -40, down = 40, page_up = -1, page_down = 1 }
 --: is(SCROLLS, Map(String, Number))
+local ACROSS = { left = -40, right = 40 }
+--: is(ACROSS, Map(String, Number))
 
 -- From who has the focus outwards, until somebody takes it; without a focus, only the outermost is asked, as the body of a
 -- page is.
@@ -630,6 +651,8 @@ local function hand_on(self, e)
 			-- As in browsers: what nobody inside has a use for scrolls.
 			local by = SCROLLS[e.key or ""]
 			if by and self.ui:scroll(view.path, by * (abs(by) == 1 and view.h * 0.9 or 1)) then return true end
+			local across = ACROSS[e.key or ""]
+			if across and self.ui:scroll(view.path, 0, across) then return true end
 		end
 		node = node.parent
 	end

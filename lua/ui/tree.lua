@@ -6,7 +6,7 @@
 --     what the last call left there
 --   ui:resize(w, h, scale); ui:set_active(active): whether the window has the keyboard
 --   ui:set_focus(path, by_key); ui:point(hovered, pressed): paths of what the pointer is over, and what it holds down
---   ui:scroll(path, dy) -> whether the view there moved
+--   ui:scroll(path, dy, dx) -> whether the view there moved, down and to the right
 --   ui:show(path) -> whether there is such an element or item, which is brought into view
 --   tree.step(key), tree.key_of(step): a key as a part of a path, and back
 --   ui:take_errors() -> what went wrong since the last call, as text: a part that failed (it still shows what it showed
@@ -200,11 +200,12 @@ local function new_node(hub, parent, key, el)
 	end
 	-- x, y: in the parent's coordinates; y is -huge for an item that is made but not seen. given_w, given_h: the room that
 	-- w and h answer to, -1 for none; fits: whether they still do. narrow, wide: -1 if not known. sx, sy: where it was last
-	-- placed on the screen. back: who had the focus when a group above the others was opened.
+	-- placed on the screen. back: who had the focus when a group above the others was opened. part: which one of a drawing was seen.
 	-- There are thousands of these while one scrolls, and a table of more than 32 fields takes twice as much.
 	local node = setmetatable({ hub = hub, parent = parent, key = key, path = path, name = name, el = el, nodes = no_nodes(),
 		x = 0, y = 0, w = 0, h = 0, given_w = -1, given_h = -1, fits = false, narrow = -1, wide = -1, layout = nil, list = nil,
-		reader = nil, seen = nil, typing = nil, drawn = nil, whole = nil, cuts = nil, pass = 0, back = nil, sx = -huge, sy = 0 }, Node)
+		reader = nil, seen = nil, typing = nil, drawn = nil, whole = nil, cuts = nil, pass = 0, back = nil, sx = -huge, sy = 0, part = nil }, Node)
+	--: is(node.part, Optional(controls.Box))
 	local before = hub.by_path[path]
 	-- Usually the old one goes right after this; update() looks.
 	if before then hub.twins[#hub.twins + 1] = { one = before, other = node } end
@@ -764,7 +765,7 @@ local function fill_items(node, seen, el)
 	--: is_function(at_index, { Number }, { Node })
 	local items = { count = count, at = function(i) return hub.child(at_index(i)) end }
 	--: is(items, elements.Items)
-	local room = { w = node.w, h = node.h, rtl = hub.person.rtl, over = seen.is_moved and huge or seen.over, under = seen.is_moved and huge or seen.under }
+	local room = { w = node.w, h = node.h, rtl = hub.person.rtl, x = at.x, over = seen.is_moved and huge or seen.over, under = seen.is_moved and huge or seen.under }
 	--: is(room, elements.Room)
 	-- If the item it stood at is gone, the one that took its place stands where that was.
 	local index = at.index
@@ -813,7 +814,7 @@ local function fill_items(node, seen, el)
 	end
 	local held = shown[hold]
 	-- Without a key it holds on to the index.
-	seen.at = { key = held and held.key:sub(1, 1) ~= ABSENT and held.key or nil, index = first + hold - 1, offset = held and held.y or offset }
+	seen.at = { key = held and held.key:sub(1, 1) ~= ABSENT and held.key or nil, index = first + hold - 1, offset = held and held.y or offset, x = room.x }
 	spot:set(seen.at)
 	if focused then
 		local other = seen.items[focused]
@@ -852,14 +853,15 @@ local function fill(node)
 	seen.due, seen.filling = false, false
 end
 
--- Has the item key start at offset, and tells the others that show the same place.
-local function go_to(node, seen, key, index, offset)
+-- Has the item key start at offset, and tells the others that show the same place. x: nil for where it is.
+local function go_to(node, seen, key, index, offset, x)
 	--: is(node, Node)
 	--: is(seen, Seen)
 	--: is(key, Optional(String))
 	--: is(index, Number)
 	--: is(offset, Number)
-	local at = { key = key, index = index, offset = offset }
+	--: is(x, Optional(Number))
+	local at = { key = key, index = index, offset = offset, x = x or seen.at.x }
 	--: is(at, place.At)
 	local spot = seen.place
 	-- It is filled right here, so what it is told itself need not fill it again.
@@ -1555,11 +1557,25 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 				node.list, typing.top, typing.bottom = nil, top - (bottom - top), 2 * bottom - top
 			end
 		end
+		local part = nil
+		--: is(part, Optional(controls.Box))
+		local is_parted = el.kind == "drawing" and el.parted == true
+		if is_parted then
+			local left, top = max(0, x0 / scale - x), max(0, y0 / scale - y)
+			local before = node.part
+			part = { x = left, y = top, w = max(0, min(node.w, x1 / scale - x) - left), h = max(0, min(node.h, y1 / scale - y) - top) }
+			if not before or before.x ~= part.x or before.y ~= part.y or before.w ~= part.w or before.h ~= part.h then node.list = nil end
+			node.part = part
+		end
 		local list = node.list
 		local fresh = not list
 		if not list then
 			list = display.new()
-			if el.kind == "text" then draw_text(list, node, el) else el.draw(list, node.w, node.h, el.args, status_of(hub, owner)) end
+			if el.kind == "text" then draw_text(list, node, el) else
+				local status = status_of(hub, owner)
+				if part then status.seen, status.scale = part, scale end
+				el.draw(list, node.w, node.h, el.args, status)
+			end
 			node.list = list
 		end
 		if not on.whole then drawn_at(hub, node, x, y, fresh, list) end
@@ -1724,15 +1740,16 @@ end
 
 -- Scrolling -----------------------------------------------------------------------------
 
-function UI:scroll(path, dy)
+function UI:scroll(path, dy, dx)
 	--: is(path, String)
 	--: is(dy, Number)
+	--: is(dx, Optional(Number))
 	local node = self.hub.by_path[path]
 	local seen = node and node.seen
 	if not node or not seen then return false end
-	local key, offset = seen.at.key, seen.at.offset
-	go_to(node, seen, key, seen.at.index, offset - dy)
-	return seen.at.key ~= key or seen.at.offset ~= offset
+	local key, offset, x = seen.at.key, seen.at.offset, seen.at.x
+	go_to(node, seen, key, seen.at.index, offset - dy, x and x - (dx or 0) * (self.hub.person.rtl and -1 or 1))
+	return seen.at.key ~= key or seen.at.offset ~= offset or seen.at.x ~= x
 end
 
 function UI:show(path)

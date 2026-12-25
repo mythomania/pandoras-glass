@@ -1,0 +1,238 @@
+// The planes on the page (ui/things.js, Plane). The browser scrolls them; how large one is shown is said by ui/plane.js, as in a window,
+// and also what is seen of it once that has changed.
+import * as changes from "./things/changes.js";
+import { plane_style } from "./ui/markup.js";
+import { origin } from "./match.js";
+/** @import { Press } from "./ui/control.js" */
+/** @import { At } from "./ui/place.js" */
+/** @import { Kept } from "./ui/kept.js" */
+/** @import { Plane } from "./ui/things.js" */
+
+/**
+ * The plane that something is on, and its element.
+ * @param {EventTarget | null} target
+ * @returns {{ node: HTMLElement, el: Plane } | undefined}
+ */
+export function plane_at(target) {
+	const node = target instanceof Element ? target.closest("figure") : null, from = origin(node)?.from;
+	return node && from?.is === "thing" && from.thing.kind === "plane" ? { node, el: from.thing } : undefined;
+}
+
+/**
+ * Whether the browser can scroll it for that key.
+ * @param {Element} node
+ * @param {string} key
+ */
+export function has_way(node, key) {
+	const { scrollLeft: x, scrollTop: y, clientWidth, clientHeight, scrollWidth, scrollHeight } = node;
+	const across = Math.abs(x), is_rtl = document.dir === "rtl", more = across + clientWidth < scrollWidth - 1;
+	switch (key) {
+		case "up": case "page_up": case "home": return y > 0;
+		case "down": case "page_down": case "end": return y + clientHeight < scrollHeight - 1;
+		case "left": return is_rtl ? more : across > 0;
+		case "right": return is_rtl ? across > 0 : more;
+		default: return false;
+	}
+}
+
+export class Planes {
+	#kept;
+	#soon;
+	// at: where it was when it was as wide as that.
+	/** @type {Map<HTMLElement, { reader: changes.Reader, style: string, at: Place | undefined, wide: number }>} */
+	#all = new Map();
+	#sizes;
+
+	/**
+	 * @param {Kept} kept
+	 * @param {() => void} soon to be called when update() has something to do
+	 */
+	constructor(kept, soon) {
+		this.#kept = kept;
+		this.#soon = soon;
+		this.#sizes = new ResizeObserver((entries) => {
+			for (const { target } of entries) if (target instanceof HTMLElement && target.isConnected) this.#put(target, true);
+		});
+		document.addEventListener("scroll", ({ target }) => {
+			const known = target instanceof HTMLElement ? this.#all.get(target) : undefined, on = known && target instanceof HTMLElement ? target.firstElementChild : null;
+			if (known && on && target instanceof HTMLElement && Math.abs(on.getBoundingClientRect().width - known.wide) < 0.5) known.at = place_of(target, on);
+		}, { capture: true, passive: true });
+	}
+
+	/** Brings all of them up to date. */
+	update() {
+		for (const [node] of this.#all) {
+			if (node.isConnected) continue;
+			this.#all.delete(node);
+			this.#sizes.unobserve(node);
+		}
+		for (const node of document.querySelectorAll("figure")) {
+			const known = this.#all.get(node), at = plane_at(node);
+			if (!at || (known && !known.reader.changed && known.style === plane_style(at.el))) continue;
+			this.#put(node);
+			if (!known) this.#sizes.observe(node);
+		}
+	}
+
+	/**
+	 * @param {HTMLElement} node
+	 * @param {boolean} [is_resized] the browser has scrolled it already, if there is less of it now
+	 */
+	#put(node, is_resized = false) {
+		const el = plane_at(node)?.el, on = node.firstElementChild;
+		if (!el || !on) return;
+		let known = this.#all.get(node);
+		/** @type {At | undefined} */
+		const before = known ? is_resized ? known.at : undefined : this.#kept.place(node.id);
+		if (!known) this.#all.set(node, known = { reader: changes.reader(this.#soon), style: "", at: undefined, wide: 0 });
+		const { x = 0, offset: y } = before ?? place_of(node, on);
+		const { plane } = el, style = plane_style(el);
+		changes.reading(known.reader, () => (plane.changes.read("wanted"), plane.follow(el), true));
+		if (known.style !== style) node.style.cssText = known.style = style;
+		// Its bars take up room, and are there as long as it is so large.
+		const { width, height } = node.getBoundingClientRect(), { offsetWidth, offsetHeight, clientWidth, clientHeight } = node;
+		// To the fraction, which clientWidth hasn't.
+		const room = { w: width - offsetWidth + clientWidth, h: height - offsetHeight + clientHeight };
+		const [, top, start] = plane.put(el.w, el.h, room, document.dir === "rtl", x, y);
+		const left = Math.max(0, -start) * (document.dir === "rtl" ? -1 : 1), down = Math.max(0, -top);
+		if (Math.abs(node.scrollLeft - left) >= 1 || Math.abs(node.scrollTop - down) >= 1) node.scrollTo({ left, top: down, behavior: "instant" });
+		known.at = place_of(node, on);
+		known.wide = on.getBoundingClientRect().width;
+		if (plane.asks) {
+			plane.asks = false;
+			node.focus({ preventScroll: true });
+		}
+	}
+
+	/** Where each is goes into what is kept. */
+	keep() {
+		for (const [node] of this.#all) {
+			const on = node.firstElementChild;
+			if (!on || !node.isConnected) continue;
+			this.#kept.place(node.id).set(place_of(node, on));
+			this.#kept.let_go(node.id);
+		}
+	}
+}
+
+/** @typedef {At & { x: number }} Place */
+
+/**
+ * As in a window: where it begins from the top, and from the side where the person begins to read.
+ * @param {HTMLElement} node
+ * @param {Element} on
+ * @returns {Place}
+ */
+function place_of(node, on) {
+	const all = on.getBoundingClientRect(), around = node.getBoundingClientRect(), left = around.left + node.clientLeft;
+	const x = document.dir === "rtl" ? left + node.clientWidth - all.right : all.left - left;
+	return { index: 1, offset: all.top - around.top - node.clientTop, x };
+}
+
+// The pointer that was put down on one last.
+/** @type {{ node: HTMLElement, id: number, from: PointerEvent, moved: boolean, up: boolean } | undefined} */
+let held;
+
+/**
+ * Something on it was pressed, if the pointer didn't move it.
+ * @param {{ node: HTMLElement, el: Plane }} at
+ * @param {MouseEvent} e
+ * @param {Press} press
+ */
+export function press_on({ node, el }, e, press) {
+	const on = node.firstElementChild, [x, y] = inside(node, e);
+	if (held?.moved || !on || x >= node.clientWidth || y >= node.clientHeight) return;
+	const { left, top } = node.getBoundingClientRect(), all = on.getBoundingClientRect();
+	el.plane.stands(all.left - left - node.clientLeft, all.top - top - node.clientTop);
+	el.plane.is(el).press?.({ ...press, x, y, w: node.clientWidth, h: node.clientHeight });
+}
+
+/**
+ * Has them made larger and smaller, and moved with the pointer.
+ * @param {() => void} settle called after something was done
+ */
+export function listen_to_planes(settle) {
+	document.addEventListener("wheel", (e) => {
+		// Browsers also say so of two fingers on a touchpad.
+		const at = e.ctrlKey ? plane_at(e.target) : undefined;
+		if (!at) return;
+		e.preventDefault();
+		at.el.plane.is(at.el).zoom?.(e.deltaY, ...inside(at.node, e));
+		settle();
+	}, { capture: true, passive: false });
+
+	document.addEventListener("pointerdown", (e) => {
+		held = undefined;
+		const at = plane_at(e.target);
+		// A finger scrolls it by itself.
+		if (!at || e.button !== 0 || e.pointerType === "touch") return;
+		const [x, y] = inside(at.node, e);
+		// Not on its bars.
+		if (x < 0 || y < 0 || x >= at.node.clientWidth || y >= at.node.clientHeight) return;
+		held = { node: at.node, id: e.pointerId, from: e, moved: false, up: false };
+	}, { capture: true });
+	/**
+	 * @param {HTMLElement} node
+	 * @param {PointerEvent} e
+	 * @param {boolean} start
+	 */
+	function drag(node, e, start) {
+		const el = plane_at(node)?.el, [x, y] = inside(node, e);
+		el?.plane.is(el).drag?.({ x, y, w: node.clientWidth, h: node.clientHeight, start, device: e.pointerType });
+		settle();
+	}
+	document.addEventListener("pointermove", (e) => {
+		if (held?.id !== e.pointerId || held.up) return;
+		const { node, from } = held;
+		if (!held.moved) {
+			// As in ui/input.lua. Until then what lies under the pointer is pressed.
+			if (Math.max(Math.abs(e.clientX - from.clientX), Math.abs(e.clientY - from.clientY)) < (e.pointerType === "pen" ? 6 : 4)) return;
+			held.moved = true;
+			node.setPointerCapture(e.pointerId);
+			drag(node, from, true);
+		}
+		drag(node, e, false);
+	}, { capture: true });
+	for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => { if (held) held.up = true; }, { capture: true });
+	// The browser would carry the picture away.
+	document.addEventListener("dragstart", (e) => { if (plane_at(e.target)) e.preventDefault(); }, { capture: true });
+
+	// Two fingers. How far apart they are, and where their middle is.
+	/** @type {{ apart: number, x: number, y: number } | undefined} */
+	let pinch;
+	/**
+	 * @param {HTMLElement} node
+	 * @param {TouchList} touches
+	 */
+	function between(node, { 0: a, 1: b }) {
+		if (!a || !b) return undefined;
+		const [x, y] = inside(node, { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 });
+		return { apart: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), x, y };
+	}
+	for (const type of /** @type {const} */ (["touchstart", "touchend", "touchcancel"])) document.addEventListener(type, ({ target, touches }) => {
+		const at = plane_at(target);
+		pinch = at && touches.length === 2 ? between(at.node, touches) : undefined;
+	}, { capture: true, passive: true });
+	document.addEventListener("touchmove", (e) => {
+		const at = plane_at(e.target), before = pinch;
+		if (!at || !before || e.touches.length !== 2) return;
+		if (e.cancelable) e.preventDefault();
+		pinch = between(at.node, e.touches);
+		if (!pinch) return;
+		const { plane } = at.el;
+		plane.by(pinch.apart / before.apart, pinch.x, pinch.y);
+		plane.move(before.x - pinch.x, before.y - pinch.y);
+		settle();
+	}, { capture: true, passive: false });
+}
+
+/**
+ * Where a pointer is in what is seen of the plane.
+ * @param {HTMLElement} node
+ * @param {{ clientX: number, clientY: number }} e
+ * @returns {[number, number]}
+ */
+function inside(node, { clientX, clientY }) {
+	const { left, top } = node.getBoundingClientRect();
+	return [clientX - left - node.clientLeft, clientY - top - node.clientTop];
+}

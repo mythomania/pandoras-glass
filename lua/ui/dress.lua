@@ -8,7 +8,7 @@
 --   dresser.wear(dress, kind, rule) -> worn: what holds for things of that kind that name that rule
 --   dresser.met(worn, near) -> mask, may; dresser.rule(worn, mask) -> the rule at the moment
 --   dresser.box(worn, mask, may, ink, dressed) -> element: children in a box with all that the rule says
---   dresser.scrolls(worn, mask, may, ink, scrolled) -> element: the same around a view, with a scroll bar where it doesn't fit
+--   dresser.scrolls(worn, mask, may, ink, scrolled) -> element: the same around a view, with a scroll bar where it doesn't fit, or two
 --   dresser.ink(size, color, weight, align), dresser.inked(ink, rule), dresser.style(ink): what is passed on to texts inside
 --   dresser.text(words, ink, key, is) -> element
 local bars = require("ui.bar")
@@ -63,8 +63,10 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 -- alone: what blends in it sees nothing of what is behind it, as in a page, but for `behind` if its rule has no fill.
 -- view: what scrolls; its rule's room around is seen to: at the sides by this, above and below by what is in it.
 -- most: how high it gets if the rule doesn't say it, logical pixels. sides: whether there is room at the sides.
+-- across: it can also be scrolled from side to side; thumb: of the bar for that; size: how large all of it is in so much room.
 -- high: how high it is if nobody says it. within: whether it is never wider than the room, whatever its rule says. over: what is open there, above everything else.
---: Scrolled = { key = Optional(String), is = Optional(controls.Is), view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)), most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean), above = Optional(elements.Above), ring = Optional(Boolean), alone = Optional(Boolean) }
+--: Across = { thumb = elements.Element, size = Function({ Number, Number }, { Number, Number }) }
+--: Scrolled = { across = Optional(Across), key = Optional(String), is = Optional(controls.Is), view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)), most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean), above = Optional(elements.Above), ring = Optional(Boolean), alone = Optional(Boolean) }
 
 -- How wide the scroll bar of a window is.
 M.BAR = 14
@@ -334,6 +336,51 @@ local function around_view(rule, bar, o, d)
 end
 --: is_function(around_view, { looks.Rule, bars.Bar, Shape, Scrolled }, { elements.Arrange })
 
+-- The same around what is scrolled both ways: the plate if there is one, the view, both bars, what is in front.
+local function around_both(rule, o, d, size)
+	--: is(rule, looks.Rule)
+	--: is(o, Shape)
+	--: is(d, Scrolled)
+	--: is(size, Function({ Number, Number }, { Number, Number }))
+	local first, own, natural, s = o.plate and 1 or 0, o.own, d.high, sizes_of(rule, o.em, o.own)
+	local border = s.border
+	local arrangement = {
+		widths = function()
+			-- What a plane would like to have is said without its border there.
+			local a = max(s.least_w, min(s.most_w, own and own[1] or 0))
+			return a, max(a, min(s.most_w, (own and own[2] or 0) + 2 * border))
+		end,
+		place = function(children, room)
+			local w, view, down, across = max(s.least_w, min(s.most_w, room.w), 2 * border), children.at(first + 1), children.at(first + 2), children.at(first + 3)
+			local high = max(s.least_h, min(s.most_h, natural or room.h or 0), 2 * border)
+			local inside, inner = w - 2 * border, high - 2 * border
+			-- A bar takes up room, so that the other one can be needed, too.
+			local beside, below = 0, 0
+			for _ = 1, 2 do
+				local _, tall = size(max(0, inside - beside), max(0, inner - below))
+				if tall > inner - below + 0.01 and inside > BAR then beside = BAR end
+				local wide = size(max(0, inside - beside), max(0, inner - below))
+				if wide > inside - beside + 0.01 and inner > BAR then below = BAR end
+			end
+			view:measure(inside - beside, inner - below)
+			view:put(border + (o.rtl and beside or 0), border)
+			if beside > 0 then
+				down:measure(BAR, inner - below)
+				down:put(o.rtl and border or w - border - BAR, border)
+			else down:put(0, -huge) end
+			if below > 0 then
+				across:measure(inside - beside, BAR)
+				across:put(border + (o.rtl and beside or 0), high - border - BAR)
+			else across:put(0, -huge) end
+			put_drawings(children, w, high, o)
+			return w, high
+		end,
+	}
+	--: is(arrangement, elements.Arrange)
+	return arrangement
+end
+--: is_function(around_both, { looks.Rule, Shape, Scrolled, Function({ Number, Number }, { Number, Number }) }, { elements.Arrange })
+
 -- What a picture is as large as when its width and height each have to be within limits: its shape is kept as long as they
 -- allow it (CSS 2.2, 10.4).
 local function kept_shape(w, h, least_w, most_w, least_h, most_h)
@@ -601,10 +648,10 @@ local ALONE = { link = true, button = true, field = true, item = true, check = t
 local ALWAYS = { field = true, row = true, item = true }
 --: is(ALWAYS, Map(String, Boolean))
 -- Those that can't have the focus themselves, but what is in them can.
-local HOLDS = { group = true, table = true, cell = true, dialog = true, unfold = true, choices = true }
+local HOLDS = { group = true, table = true, plane = true, cell = true, dialog = true, unfold = true, choices = true }
 --: is(HOLDS, Map(String, Boolean))
 -- Those with other things in them, over which a ring has to lie.
-local FULL = { top = true, page = true, group = true, table = true, row = true, cell = true, dialog = true, unfold = true, choices = true, menu = true, picture = true, check = true }
+local FULL = { top = true, page = true, group = true, table = true, plane = true, row = true, cell = true, dialog = true, unfold = true, choices = true, menu = true, picture = true, check = true }
 --: is(FULL, Map(String, Boolean))
 
 -- For telling arrangements apart by how many drawings lie over what they arrange.
@@ -912,12 +959,15 @@ function M.new(o)
 		--: is(ink, Ink)
 		--: is(d, Scrolled)
 		local now, own, ring = now_of(worn.rules, mask, em), d.own, d.ring == true
-		local rule, bar = now.rule, d.bar
+		local rule, bar, both = now.rule, d.bar, d.across
 		-- The arrangement asks the bar, so there is one for each.
 		local arranged = known(now, NO_NAMES, (own and table.concat(own, " ") or "") .. (OVERS[overs(worn, ring, false) + 1] or ""), bar, function()
-			return around_view(rule, bar, { em = em, rtl = rtl, plate = worn.plate, overs = overs(worn, ring, false), middle = false, own = own }, d)
+			local shape = { em = em, rtl = rtl, plate = worn.plate, overs = overs(worn, ring, false), middle = false, own = own }
+			--: is(shape, Shape)
+			if both then return around_both(rule, shape, d, both.size) end
+			return around_view(rule, bar, shape, d)
 		end)
-		local children = { d.view, d.thumb }
+		local children = { d.view, d.thumb, both and both.thumb }
 		--: is(children, List(elements.Element))
 		drawings(worn, mask, may, ink, ring, children, false)
 		children[#children + 1] = d.over
