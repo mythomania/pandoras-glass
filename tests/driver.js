@@ -2,8 +2,9 @@
 // profile of its own in dir, listens on this machine only, and can't reach any other: the machine's settings can have it load
 // extensions, which change pages and open tabs in front of ours, and no test needs the network.
 //
-//   const browser = await launch(kind, binary, dir, text); kind: "chromium", by the DevTools protocol, or "firefox", by WebDriver BiDi;
-//     text: how large the person wants text, 16 if they didn't say
+//   const browser = await launch(kind, binary, dir, text, front); kind: "chromium", by the DevTools protocol, or "firefox", by WebDriver BiDi;
+//     text: how large the person wants text, 16 if they didn't say; front: { name, pin }: a name that leads to this machine for this
+//     browser only, and which certificate it takes there (front.js)
 //   await browser.open(address, width, height), browser.size(width, height); without a size it stays as it was
 //   await browser.evaluate(expression) -> its value, or what it promises, as JSON has it
 //   await browser.press("ctrl+shift+z"), browser.type("text")
@@ -57,12 +58,13 @@ async function connect(address) {
 	return { ask, heard };
 }
 
-async function chromium(start, dir, text) {
+async function chromium(start, dir, text, front) {
 	const { ask: ask_all, heard } = await connect(await start(["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}/profile-chromium`, "--no-first-run",
 		`--blink-settings=defaultFontSize=${text}`, "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
 		"--font-render-hinting=none", "--disable-background-networking", "--disable-component-update",
 		// Port 9 discards what it gets, if there is anything. A browser doesn't use it for the addresses of this machine.
-		"--proxy-server=127.0.0.1:9", "about:blank"], /DevTools listening on (ws:\/\/\S+)/));
+		"--proxy-server=127.0.0.1:9", ...front ? ["--proxy-bypass-list=" + front.name, `--host-resolver-rules=MAP ${front.name} 127.0.0.1`,
+			"--ignore-certificate-errors-spki-list=" + front.pin] : [], "about:blank"], /DevTools listening on (ws:\/\/\S+)/));
 	const { targetId } = await ask_all("Target.createTarget", { url: "about:blank" });
 	const { sessionId } = await ask_all("Target.attachToTarget", { targetId, flatten: true });
 	const ask = (method, params) => ask_all(method, params, { sessionId });
@@ -160,7 +162,7 @@ async function chromium(start, dir, text) {
 // What page_test calls the same.
 const ALSO = { textbox: ["textbox", "searchbox"], img: ["image"] };
 
-async function firefox(start, dir, text) {
+async function firefox(start, dir, text, front) {
 	const profile = `${dir}/profile-firefox`;
 	fs.mkdirSync(profile, { recursive: true });
 	const settings = { "browser.shell.checkDefaultBrowser": false, "browser.startup.homepage_override.mstone": "ignore",
@@ -170,11 +172,12 @@ async function firefox(start, dir, text) {
 		// Bars that take up no room, as in Chromium, where there is none.
 		"widget.gtk.overlay-scrollbars.enabled": true, "ui.useOverlayScrollbars": 1,
 		"font.size.variable.x-western": text, "layout.css.devPixelsPerPx": "1.0", "layout.css.prefers-color-scheme.content-override": 1,
-		"ui.systemUsesDarkTheme": 0, "browser.theme.content-theme": 1, "browser.theme.toolbar-theme": 1 };
+		"ui.systemUsesDarkTheme": 0, "browser.theme.content-theme": 1, "browser.theme.toolbar-theme": 1,
+		...front ? { "network.proxy.no_proxies_on": front.name, "network.dns.localDomains": front.name } : {} };
 	fs.writeFileSync(profile + "/user.js", Object.entries(settings).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join("\n"));
 	const address = await start(["--headless", "--no-remote", "--profile", profile, "--remote-debugging-port=0"], /WebDriver BiDi listening on (ws:\/\/\S+)/);
 	const { ask, heard } = await connect(address + "/session");
-	await ask("session.new", { capabilities: {} });
+	await ask("session.new", { capabilities: front ? { alwaysMatch: { acceptInsecureCerts: true } } : {} });
 	await ask("session.subscribe", { events: ["log.entryAdded"] });
 	// The window that it begins with doesn't always count as the active one, and then a page isn't told of the focus.
 	const { context } = await ask("browsingContext.create", { type: "window" });
@@ -233,7 +236,7 @@ async function firefox(start, dir, text) {
 	};
 }
 
-export async function launch(kind, binary, dir, text = 16) {
+export async function launch(kind, binary, dir, text = 16, front) {
 	let child;
 	// It has processes of its own, all in the group that it leads.
 	const kill = () => { try { process.kill(-child.pid, "SIGKILL"); } catch {} };
@@ -251,7 +254,7 @@ export async function launch(kind, binary, dir, text = 16) {
 		child.on("exit", (code) => bad(new Error(`${kind} ended with ${code}: ${said.slice(-2000)}`)));
 	});
 	try {
-		const browser = await (kind === "firefox" ? firefox : chromium)(start, dir, text);
+		const browser = await (kind === "firefox" ? firefox : chromium)(start, dir, text, front);
 		browser.end = async () => {
 			const ended = new Promise((good) => child.once("exit", good));
 			browser.close().catch(() => {});

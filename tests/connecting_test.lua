@@ -72,7 +72,8 @@ end
 
 -- time: unix_time's
 --: Started = { trial = trials.Trial, handing = servers.Handing, copied = List(String), picture = Function({}, { Optional(paints.Image) }), time = { now = Number } }
-local function start()
+local function start(origin)
+	--: is(origin, Optional(String))
 	local clock, time, copied, count = { now = 0 }, { now = 1766600000 }, {}, 0
 	--: is(clock, trials.Clock)
 	--: is(copied, List(String))
@@ -86,7 +87,7 @@ local function start()
 		end })
 	local none = {}
 	--: is(none, lines.Things)
-	local handing = server:hand_out({ name = "songs", port = 8443, origins = function() return { "https://songs.example" } end,
+	local handing = server:hand_out({ name = "songs", port = 8443, origins = function() return { origin or "https://songs.example" } end,
 		content = function() return nil end, things = none, stamp = "1" }) or error("nothing is handed out", 0)
 	local kept, person = keeping.new(nil), persons.new(support.style(16).fonts, 1, false)
 	local view = connecting.new({ handing = handing, gives = "Whoever is connected can see and change your songs.", copy = function(text) copied[#copied + 1] = text end,
@@ -104,7 +105,7 @@ local function start()
 		root = shown.new({ person = person, kept = kept, page = page, pictures = function(name) return view:picture(name) end }) })
 	return { trial = trial, handing = handing, copied = copied, picture = picture, time = time }
 end
---: is_function(start, {}, { Started })
+--: is_function(start, { Optional(String) }, { Started })
 
 local function word_of(link)
 	--: is(link, String)
@@ -133,6 +134,22 @@ function T.a_link_is_there_until_it_was_used_or_is_too_old()
 	eq(copied[3] ~= second, true) eq(handing:left(second), nil) eq(handing:left(copied[3] or ""), 299000)
 	-- The timer of the one that was used changes nothing for its successor.
 	t:wait(200000) eq(handing:left(copied[3] or ""), 99000) t:need("button", "Copied")
+end
+
+-- A picture to scan would lead a phone to itself.
+function T.a_link_for_this_computer_only_says_so()
+	for link, is in pairs({ ["http://localhost:80/#a"] = true, ["https://songs.localhost/#a"] = true, ["http://127.0.0.1:80/#a"] = true, ["http://127.1.2.3/#a"] = true,
+		["http://[::1]:80/#a"] = true, ["https://machine.example.ts.net/#a"] = false, ["http://localhost.example/#a"] = false, ["http://127.0.0.1.example/#a"] = false,
+		["http://192.168.1.5:80/#a"] = false, ["http://[fd7a::1]:80/#a"] = false }) do
+		eq(connecting.is_here(link), is, link)
+	end
+	local one = start("http://localhost:8443")
+	local t = one.trial
+	eq(t:find("img", "QR code of the link"), nil) eq(one.picture(), nil)
+	t:press("button", "Copy link")
+	assert((one.copied[1] or ""):find("^http://localhost:8443/#%x+$"))
+	-- The next one, too.
+	t:wait(300000) t:need("button", "Copy link") eq(t:find("img", "QR code of the link"), nil) eq(one.picture(), nil)
 end
 
 local function says(t, id)

@@ -2,14 +2,23 @@
 --
 --   bin/luajit examples/run.lua [window]
 --   bin/luajit examples/run.lua songs [scale=1.5] [rtl] [state=FILE]
---   bin/luajit examples/run.lua songs browser[=PORT] [window] [rtl]
+--   bin/luajit examples/run.lua songs browser[=PORT] [address=ADDRESS] [window] [rtl]
 --   bin/luajit examples/run.lua songs page=DIR [rtl]
 --   bin/luajit examples/run.lua controls [the same]
 --   bin/luajit examples/run.lua falling     plays sounds
+--   bin/luajit examples/run.lua film FILE   plays a film or a sound; examples/film.lua has the keys
 --     scale: how much larger the text is; rtl: from right to left; FILE: where it keeps what was done and where one was,
 --     else song-list or controls in $XDG_STATE_HOME/everything. Whoever deletes it starts anew. DIR: where it writes what its
 --     first window shows as a page instead of opening it: controls.html, or list.html and tiles.html, and their style sheets.
 --     browser: hands the page out to browsers on this machine, until it's stopped with Ctrl+C, and prints a link to it.
+--     address: for a phone, which can't reach "localhost": under which address the page is reached, such as
+--     https://machine.example.ts.net. Something has to stand there and hand everything on to PORT, as the page is still handed out on
+--     this machine only. With Tailscale 1.52 or later:
+--       tailscale serve PORT               until Ctrl+C, at the address that it prints; or in the background, also after a restart:
+--       tailscale serve --bg PORT          and to end that: tailscale serve --https=443 off
+--       tailscale serve --https=8443 PORT  if something else is at 443 already; the address then ends in :8443
+--       tailscale serve status             shows what there is
+--     All devices in that network can then reach it, but only who has a link gets in. Not "tailscale funnel": that is the whole internet.
 --     window: opens a window with the link, a picture of it to scan and who is connected, instead of printing it; closing
 --     that ends it.
 --     The page has the whole program with it, with songs of its own; nothing is kept.
@@ -86,9 +95,22 @@ end
 
 local function quoted(text) return "'" .. text:gsub("'", "'\\''") .. "'" end
 
+-- LuaJIT's own error at Ctrl+C.
+local INTERRUPTED = "interrupted!"
+-- Does act, then finish, also if it was interrupted, which is a way to end it and no error, or failed.
+local function until_ended(act, finish)
+	local ok, why = xpcall(act, function(why)
+		why = tostring(why)
+		return why:sub(-#INTERRUPTED) == INTERRUPTED and INTERRUPTED or debug.traceback(why, 2)
+	end)
+	finish()
+	if not ok and why ~= INTERRUPTED then error(why, 0) end
+end
+
 local TYPES = { html = "text/html; charset=utf-8", css = "text/css; charset=utf-8", js = "text/javascript; charset=utf-8" }
 
--- Hands out the page in options.page; first: the file that it begins with.
+-- Hands out the page in options.page -> the handing, and a function that shows the link until the window is closed. first: the file
+-- that it begins with.
 local function hand_out(options, name, first)
 	local content = {}
 	local found = assert(io.popen("cd " .. quoted(options.page) .. " && find . -type f"))
@@ -98,46 +120,64 @@ local function hand_out(options, name, first)
 		file:close()
 	end
 	found:close()
-	os.execute("rm -r " .. quoted(options.page))
 	content["/"] = content["/" .. first]
 	local port = tonumber(options.browser) or 0
+	local function origins(at) return { options.address or ("http://localhost:%d"):format(at), ("http://localhost:%d"):format(at) } end
 	local handing = assert(sys.web:hand_out({ name = name, port = port, things = {}, stamp = "", content = function(path) return content[path] end,
-		origins = function(at) return { ("http://localhost:%d"):format(at) } end }))
-	if options.window then
-		local person, windows = person_and_windows(options, "Connect a device")
-		local kept, look = require("ui.kept").new(nil), require("example.connecting_look")
-		local view = require("web.connecting").new({ handing = handing, gives = "Whoever is connected gets this page, with songs or controls of its own. Nothing here is changed by it.",
-			copy = function(text) windows:copy(text) end, timers = kept:timers(), memory = sys.memory })
-		local function page()
-			return { title = "Connect a device", look = look, top = {}, main = { kind = "group", key = "all", look = look.everything, children = view:things(look) } }
+		origins = origins }))
+	return handing, function()
+		if options.window then
+			local person, windows = person_and_windows(options, "Connect a device")
+			local kept, look = require("ui.kept").new(nil), require("example.connecting_look")
+			local view = require("web.connecting").new({ handing = handing, gives = "Whoever is connected gets this page, with songs or controls of its own. Nothing here is changed by it.",
+				copy = function(text) windows:copy(text) end, timers = kept:timers(), memory = sys.memory })
+			local function page()
+				return { title = "Connect a device", look = look, top = {}, main = { kind = "group", key = "all", look = look.everything, children = view:things(look) } }
+			end
+			assert(windows:open({ title = "Connect a device", person = person, kept = kept, paused = function() end, closed = function() end, log = log,
+				root = require("ui.shown").new({ person = person, kept = kept, page = page, pictures = function(which) return view:picture(which) end }),
+				frame = require("example.frame")(person, "Connect a device") }))
+			return windows:run()
 		end
-		assert(windows:open({ title = "Connect a device", person = person, kept = kept, paused = function() end, closed = function() end, log = log,
-			root = require("ui.shown").new({ person = person, kept = kept, page = page, pictures = function(which) return view:picture(which) end }),
-			frame = require("example.frame")(person, "Connect a device") }))
-		windows:run()
-		return handing:stop()
-	end
-	local count
-	while true do
-		if #handing.devices:list() ~= count then
-			count = #handing.devices:list()
-			print((count == 0 and "Open this in a browser on this machine within five minutes. It works once:\n  " or "For another browser:\n  ") .. handing:invite())
-			io.stdout:flush()
+		local count
+		while true do
+			if #handing.devices:list() ~= count then
+				count = #handing.devices:list()
+				print((count == 0 and ("Open this in a browser%s within five minutes. It works once:\n  "):format(options.address and "" or " on this machine") or "For another browser:\n  ") .. handing:invite())
+				io.stdout:flush()
+			end
+			sys.wait(-1)
 		end
-		sys.wait(-1)
 	end
 end
 
 -- Has make write a page, builds what belongs to it, and hands it out if that is wanted.
 local function as_page(options, name, first, make)
-	if options.browser then
-		local made = assert(io.popen("mktemp -d"))
-		options.page = made:read("*l")
-		made:close()
+	local function build(before, after)
+		make()
+		return os.execute(before .. quoted(root .. "/page/build") .. " " .. quoted(options.page) .. after)
 	end
-	make()
-	assert(os.execute(quoted(root .. "/page/build") .. " " .. quoted(options.page)) == 0, "page/build failed")
-	if options.browser then hand_out(options, name, first) end
+	if not options.browser then return assert(build("", "") == 0, "page/build failed") end
+	local handing, act, directory
+	until_ended(function()
+		local made = assert(io.popen("mktemp -d"))
+		directory = made:read("*l")
+		made:close()
+		options.page = directory .. "/page"
+		-- What it needs for itself is gone with the rest. As long as this waits, only what it waits for gets Ctrl+C, and says so.
+		local errors = directory .. "/errors"
+		local status = build("TMPDIR=" .. quoted(directory) .. " ", " 2> " .. quoted(errors))
+		if status ~= 0 then
+			local file = assert(io.open(errors, "rb"))
+			local why = file:read("*a")
+			file:close()
+			error((status % 128 == 2 or status == 130 * 256 or why:find(INTERRUPTED, 1, true)) and INTERRUPTED or why .. "page/build failed", 0)
+		end
+		handing, act = hand_out(options, name, first)
+	end, function()
+		if directory then os.execute("rm -r " .. quoted(directory)) end
+	end)
+	if handing then until_ended(act, function() handing:stop() end) end
 end
 
 local function songs(options)
@@ -185,15 +225,26 @@ end
 
 local options = {}
 for i = 2, #arg do options[arg[i]:match("^[^=]*")] = arg[i]:match("=(.*)") or "" end
+if options.address then
+	options.address = require("web.server").origin(options.address)
+	if not options.address or not tonumber(options.browser) then
+		log("address= is for the name alone, such as https://machine.example.ts.net, and needs browser=PORT, so that it's known where to hand things on to.")
+		os.exit(1)
+	end
+end
 if arg[1] == "songs" then
 	songs(options)
 elseif arg[1] == "controls" then
 	controls(options)
 elseif arg[1] == "falling" then
 	library.load(root .. "/examples/falling.lua")()(sys, require("c.box2d")(sys.libraries.box2d), log)
+elseif arg[1] == "film" and arg[2] then
+	library.load(root .. "/examples/film.lua")()(sys, sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true }), arg[2], log)
+	if sys.sound.problem then log("nothing was heard: " .. sys.sound.problem) end
+	sys.sound:close()
 elseif not arg[1] or arg[1] == "window" then
 	library.load(root .. "/examples/window.lua")()(sys, sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true }), log)
 else
-	log("There is no example " .. arg[1] .. ", only window, songs, controls and falling.")
+	log("There is no example " .. arg[1] .. ", only window, songs, controls, falling and film FILE.")
 	os.exit(1)
 end

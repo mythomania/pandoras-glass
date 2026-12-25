@@ -6,7 +6,7 @@
 --     gives: what others can do then, as a sentence, such as "Whoever is connected can see and change your songs."
 --   connecting:things(look) -> a list of things. look: the rules named "scan", "code", "address", "actions", "device" and "about" in
 --     it are for the picture with all that belongs to it, the picture, the link, the button that copies it, a device, and what is
---     said about that.
+--     said about that. There is no picture if the link only leads a device to itself, as one to "localhost" does.
 --   connecting:picture(name) -> the picture of that name, for ui.shown
 --
 -- A link that was used or is too old is replaced by a new one, as long as somebody looks. One that nobody used stays good
@@ -58,6 +58,14 @@ local function code_of(memory, link)
 end
 --: is_function(code_of, { memories.Memory, String }, { paints.Image })
 
+-- Whether a link leads every device to itself, so that only a browser on this computer gets here by it.
+local function is_here(link)
+	--: is(link, String)
+	local host = link:match("^%l+://(%[[^%]]*%])") or link:match("^%l+://([^:/]+)") or ""
+	return host == "localhost" or host:sub(-10) == ".localhost" or host == "[::1]" or host:find("^127%.%d+%.%d+%.%d+$") ~= nil
+end
+M.is_here = is_here
+
 -- The link that works at the moment.
 local function current(self)
 	--: is(self, Connecting)
@@ -66,7 +74,7 @@ local function current(self)
 	local left = o.handing:left(self.link)
 	if not left then
 		self.link = o.handing:invite()
-		self.code = code_of(o.memory, self.link)
+		self.code = not is_here(self.link) and code_of(o.memory, self.link) or nil
 		left = o.handing:left(self.link)
 		o.timers:after(left or 0, function() noted:wrote("link") end)
 	end
@@ -129,19 +137,22 @@ function Connecting:things(look)
 	local o, noted = self.o, self.noted
 	local devices, link = o.handing.devices:list(), current(self)
 	noted:read("copied")
+	local scan = {
+		{ kind = "text", key = "how", text = self.code and "Scan this with the other device, or open the link there. It lets one device in, within five minutes."
+			or "Open this link in a browser on this computer. It lets one browser in, within five minutes. It doesn't work on a phone or another computer: they need an address that they can reach." },
+		{ kind = "text", key = "address", look = look.address, text = link },
+		{ kind = "group", key = "actions", look = look.actions, children = { { kind = "button", key = "copy", text = self.copied == link and "Copied" or "Copy link", press = function()
+			o.copy(link)
+			self.copied = link
+			noted:wrote("copied")
+		end } } },
+	}
+	--: is(scan, List(things.Thing))
+	if self.code then table.insert(scan, 1, { kind = "picture", key = "code", look = look.code, picture = "code", label = "QR code of the link" }) end
 	local all = {
 		{ kind = "heading", key = "title", text = "Connect a device" },
 		{ kind = "text", key = "gives", text = o.gives },
-		{ kind = "group", key = "scan", look = look.scan, children = {
-			{ kind = "picture", key = "code", look = look.code, picture = "code", label = "QR code of the link" },
-			{ kind = "text", key = "how", text = "Scan this with the other device, or open the link there. It lets one device in, within five minutes." },
-			{ kind = "text", key = "address", look = look.address, text = link },
-			{ kind = "group", key = "actions", look = look.actions, children = { { kind = "button", key = "copy", text = self.copied == link and "Copied" or "Copy link", press = function()
-				o.copy(link)
-				self.copied = link
-				noted:wrote("copied")
-			end } } },
-		} },
+		{ kind = "group", key = "scan", look = look.scan, children = scan },
 		{ kind = "heading", key = "devices", text = #devices == 0 and "No device is connected" or #devices == 1 and "1 device" or ("%d devices"):format(#devices) },
 	}
 	--: is(all, List(things.Thing))

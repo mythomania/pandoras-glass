@@ -8,11 +8,12 @@
 --   server:hand_out(what) -> handing, or nil and why; what:
 --     name: a word of small letters, for the cookie: programs under one name of a machine would otherwise share it
 --     port: 0 for any that is free; origins(port) -> list: under which addresses the page is reached, as "https://machine.example.ts.net". Requests
---       for any other are refused. The first is used for links.
+--       for any other are refused. The first is used for links. What stands in front has to hand on the Host that the browser sent.
 --     content(path, device) -> { type, body }, or nil: the page, "/", and its files. Only devices that were let in get any. For
 --       a browser all of it lies in a path of the device's own (web.devices), so addresses in it have to be relative: "ui.js", "line".
 --       A body can't contain scripts that a browser would run: only files are allowed as such.
 --     things, stamp: web.line's. saved: what handing:out() gave
+--   server.origin(text) -> an address as a browser writes it, small and without the usual port, or nil if it isn't one of a whole name
 --   handing:invite() -> a link that lets one device in, once and for five minutes
 --   handing:left(link) -> for how many ms it still lets somebody in, or nil
 --   handing.devices: web.devices, to list them; handing:pages(id) -> how many pages it has open
@@ -351,11 +352,9 @@ function Visitor:ready()
 	-- The line may have held back until there is room.
 	if self.state == "line" and self.unsent < before then self.handing:soon() end
 	if self.state == "over" or self.is_full then return end
-	local got, why = self.connection:read(READ)
-	if not got then
-		if why ~= "closed" then self.log("a connection of a page ended: " .. (why or "no reason given")) end
-		return close(self)
-	end
+	local got = self.connection:read(READ)
+	-- Closed, or lost on the way, as happens with each phone. Its page tries again.
+	if not got then return close(self) end
 	if got == "" then return end
 	if self.state == "line" then
 		self.reader:add(got)
@@ -441,6 +440,15 @@ local function turn(self)
 	self.wake(self.turn, self.is_soon and now or next_time)
 end
 
+local function origin_of(text)
+	--: is(text, String)
+	local scheme, host = text:lower():match("^(https?)://([%w._:%[%]-]+)/?$")
+	if not scheme or not host then return nil end
+	return scheme .. "://" .. (host:gsub(scheme == "https" and ":443$" or ":80$", ""))
+end
+--: is_function(origin_of, { String }, { Optional(String) })
+M.origin = origin_of
+
 local Server = {}
 Server.__index = Server
 
@@ -457,10 +465,14 @@ function Server:hand_out(what)
 	--: is(came, Function({ Connection }, {}))
 	local listener, why = o.listen(what.port, function(connection) came(connection) end)
 	if not listener then return nil, why end
-	local origins, hosts, visitors = what.origins(listener.port), {}, {}
+	local origins, hosts, visitors = {}, {}, {}
+	--: is(origins, List(String))
 	--: is(hosts, List(String))
 	--: is(visitors, List(Visitor))
-	for i, origin in ipairs(origins) do hosts[i] = origin:match("^https?://([^/]+)$") or error("not an origin: " .. origin, 0) end
+	for i, text in ipairs(what.origins(listener.port)) do
+		local origin = origin_of(text) or error("not an origin: " .. text, 0)
+		origins[i], hosts[i] = origin, origin:match("//(.*)$") or ""
+	end
 	local devices = devices_of.new({ random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, saved = saved and saved.devices })
 	local run, soon = function() end, function() end
 	--: is(run, Function({}, {}))

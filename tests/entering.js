@@ -1,14 +1,23 @@
 // What a device goes through that comes in by a link, and what another program under the same name gets of it, for
-// tests/web_test.lua, which hands something out meanwhile:
+// tests/entering_test.lua, which hands something out meanwhile:
 //
-//   bun tests/entering.js chromium|firefox BINARY DIR
+//   bun tests/entering.js chromium|firefox BINARY DIR [NAME]
 //
-// DIR/link and DIR/link2: links of the program, whose page has the title "Songs". It writes DIR/end when the test is to end the
+// NAME: under this name something stands in front of both programs, over HTTPS, as `tailscale serve` does (front.js); its address is
+// then in DIR/front, and in DIR/port, which has to be there before the first link, the port that it hands on to.
+// DIR/link and DIR/link2: links of the program, whose page has the title "Songs"; it waits for them. It writes DIR/end when the test is to end the
 // device, and goes on when DIR/ended is there. DIR/out: what was not as it should be, a line for each; it comes last.
 import fs from "node:fs";
 import { launch } from "./driver.js";
+import { stand } from "./front.js";
 
-const [kind, binary, dir] = process.argv.slice(2);
+const [kind, binary, dir, name] = process.argv.slice(2);
+const front = name && await stand(name, () => +fs.readFileSync(dir + "/port", "utf8"));
+if (front) {
+	fs.writeFileSync(dir + "/front.new", `https://${name}:${front.port}`);
+	fs.renameSync(dir + "/front.new", dir + "/front");
+}
+while (!fs.existsSync(dir + "/link2")) await Bun.sleep(20);
 const wrong = [], link = fs.readFileSync(dir + "/link", "utf8"), own = new URL(link).origin;
 const is = (got, want, what) => { if (got !== want) wrong.push(`${what}: ${JSON.stringify(got)} instead of ${JSON.stringify(want)}`); };
 
@@ -18,11 +27,12 @@ const other = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(request) {
 	if (pathname !== "/favicon.ico") got.push({ pathname, cookie: request.headers.get("cookie"), referrer: request.headers.get("referer"), all: request.url + JSON.stringify([...request.headers]) });
 	return new Response("<!doctype html><title>Other</title>", { headers: { "content-type": "text/html" } });
 } });
-const theirs = `http://${new URL(link).hostname}:${other.port}`;
+const other_front = name && await stand(name, () => other.port);
+const theirs = front ? `https://${name}:${other_front.port}` : `http://${new URL(link).hostname}:${other.port}`;
 
 let browser;
 try {
-	browser = await launch(kind, binary, dir);
+	browser = await launch(kind, binary, dir, 16, front && { name, pin: [front.pin, other_front.pin].join(",") });
 	// Until the page says so: scripts of it can open another one.
 	const until = async (expression, what) => {
 		for (const end = Date.now() + 10000; Date.now() < end; await Bun.sleep(30)) {
@@ -34,7 +44,7 @@ try {
 	const KEPT = "localStorage.getItem('path')", PATH = "location.pathname";
 	// What the live connection says first, or the reason why it ended.
 	const LINE = `new Promise((done) => {
-		const line = new WebSocket(Object.assign(new URL("line", location), { protocol: "ws:" }));
+		const line = new WebSocket(Object.assign(new URL("line", location), { protocol: location.protocol.replace("http", "ws") }));
 		line.onopen = () => line.send('[["hello","s1","${"a1".repeat(16)}",0,0]]');
 		line.onmessage = (e) => done(e.data);
 		line.onclose = (e) => done(String(e.code));
@@ -47,6 +57,23 @@ try {
 	is(await browser.evaluate(KEPT), path, "it's kept");
 	is(await browser.evaluate("location.hash + document.cookie"), "", "nothing of the word or the key is left");
 	is(await browser.evaluate(LINE), '[["hello",0]]', "the line");
+
+	if (front) {
+		// What reached our program, by the one in front.
+		is(front.seen.every((one) => one.headers.host === new URL(own).host), true, "Host as the browser has it");
+		is(front.seen.filter((one) => one.headers.origin).every((one) => one.headers.origin === own), true, "Origin as the browser has it");
+		is(front.seen.filter((one) => one.method === "POST").map((one) => `${one.path} ${one.version} ${one.status}`).join(), "/enter 2.0 200", "the word");
+		is(front.seen.filter((one) => one.path === path + "line").map((one) => `${one.method} ${one.version} ${one.status}`).join(), "GET 1.1 101", "the line's request");
+		const set = front.seen.flatMap((one) => one.cookies);
+		is(set.length === 1 && set[0].endsWith("; Secure"), true, "one cookie, for encrypted connections only");
+		is(await browser.evaluate("isSecureContext"), true, "a page over HTTPS");
+		// One in front that says another Host than the browser: it's refused, whichever it is.
+		for (const [host, status] of [["evil.example", 421], ["localhost:" + fs.readFileSync(dir + "/port", "utf8"), 403]]) {
+			front.host = host;
+			is(await browser.evaluate('fetch("/enter", { method: "POST", body: "' + "0".repeat(32) + '" }).then((r) => r.status)'), status, "with Host " + host);
+		}
+		front.host = null;
+	}
 
 	// The other program, by a link in our own page, and as any page can lead there.
 	await browser.evaluate(`(location.href = ${JSON.stringify(theirs)}, true)`);

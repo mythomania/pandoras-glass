@@ -985,6 +985,20 @@ name:
 itself isn't something to write ourselves: that needs a library (C agent), or a program in front. First step: `tailscale serve` or
 another one in front, and the program listens only on this machine.
 
+**What `tailscale serve` does to a request,** by its source, version 1.106.7 [R]:
+
+| | what arrives here |
+|---|---|
+| `Host`, `Origin` | as the browser sent them, so the program has to know the address outside, as the first of its origins |
+| WebSocket | gets through, over HTTP/1.1. The rest is HTTP/2 between browser and Tailscale, HTTP/1.1 from there on |
+| added | `X-Forwarded-Host`, `X-Forwarded-Proto: https`, `X-Forwarded-For` (the device's address in the network), `Tailscale-User-Login`, `-Name`, `-Profile-Pic`. Not the last three if the device has a tag. What a browser sends under these names is taken out |
+
+The program uses none of what is added. One in front that sends another `Host` than the browser's gets 421, or 403 for the word of a link and the live line if that `Host` is one of ours too, so it has to be told to leave it alone.
+
+*Tried in Chromium and Firefox* [T] with a small one that does the same, with HTTPS and HTTP/2 (`tests/front.js`): a device comes in, the live line works, the cookie is only for encrypted connections, and another program at another port of the same name gets nothing. Not tried with Tailscale itself.
+
+**On this computer only.** If the first origin is `localhost` or another name of the machine for itself, a phone that opens the link would look for the program on the phone. So the window with the link then shows no picture to scan, and says that the link is for a browser on this computer.
+
 ## 8. How window and page can't drift apart
 
 What's on one side can't be missing on the other if there's no place to write it only once:
@@ -1266,6 +1280,23 @@ It's left out of the random ones where browsers don't agree with each other, or 
 - `song_view:undo` changes the songs, the search and what is chosen in one go.
 - In the description, `press`, `done` and `row` are functions that reach into all three.
 
+### With a finger, 390 pixels wide
+
+Tried with the songs and the controls, with emulated touch in Chromium 158 and Firefox 160 without a window [T]. No phone, no Safari and no keyboard on the screen were part of it. For the long press,
+the test itself sent the `contextmenu` that a phone's browser sends, as neither sends one in this emulation.
+
+**What works:** searching, choosing a song, scrolling, undo, both looks, the menu with its submenu, the dialog, and after a long press renaming and deleting. Nothing sticks out sideways, down to 320 pixels.
+
+**What can't be done:**
+
+| | where |
+|---|---|
+| opening a menu that belongs to a place or a song: Safari on an iPhone sends no `contextmenu` for a long press [R]. So no song can be deleted there; whether two taps rename one has to be tried | iPhone |
+| choosing several songs: that takes Ctrl or Shift | every phone |
+| renaming by two taps in Firefox: here it counted each tap as a first one. By its source, on a phone it counts the second as a second [R] | to be tried on a phone |
+
+**What can be done but isn't good:** nothing shows that there is a menu to press long for. Close to the right edge a menu gets so narrow that its texts break. Buttons and lines of menus are 28 to 33 pixels high.
+
 ## Sources
 
 [Numbers of siblings in CSS](https://web.dev/blog/web-platform-08-2026) ·
@@ -1275,7 +1306,7 @@ Android ending processes: [Termux](https://github.com/termux/termux-app/issues/2
 [grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/) ·
 [ARIA practices, list box](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) ·
 Cookies and ports: [RFC 6265, section 8.5](https://www.rfc-editor.org/rfc/rfc6265#section-8.5) ·
-Safari's 7 days: [WebKit](https://bugs.webkit.org/show_bug.cgi?id=209501) ·
+Safari's 7 days: [WebKit](https://bugs.webkit.org/show_bug.cgi?id=209501) · Its `contextmenu`: [WebKit](https://bugs.webkit.org/show_bug.cgi?id=213953) · Firefox and taps: [source](https://github.com/mozilla-firefox/firefox/blob/main/gfx/layers/apz/util/ChromeProcessController.cpp) ·
 [Tailscale Services](https://tailscale.com/docs/features/tailscale-services) ·
 LiveView: [syncing changes](https://phoenix-live-view.hexdocs.pm/syncing-changes.html), [forms](https://phoenix-live-view.hexdocs.pm/form-bindings.html), [forum](https://elixirforum.com/t/shortcomings-in-liveview-are-there-any-i-should-look-out-for/31831) ·
 Turbo: [morphing](https://fly.io/ruby-dispatch/8-turbo-8-gotchas.md), [focus](https://github.com/hotwired/turbo/pull/436) ·
@@ -1291,7 +1322,7 @@ Broadway: [in GTK 4](https://blogs.gnome.org/alexl/2019/03/29/broadway-adventure
 [six connections](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) ·
 [secure contexts](https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts) ·
 [Chrome and HTTP](https://www.searchenginejournal.com/chrome-to-warn-users-before-loading-http-sites-starting-next-year/559583/) ·
-Tailscale: [serve](https://tailscale.com/kb/1312/serve), [HTTPS](https://tailscale.com/kb/1153/enabling-https) ·
+Tailscale: [serve](https://tailscale.com/kb/1312/serve), [its source](https://github.com/tailscale/tailscale/blob/v1.106.7/ipn/ipnlocal/serve.go), and that of [Go's proxy](https://github.com/golang/go/blob/master/src/net/http/httputil/reverseproxy.go), [HTTPS](https://tailscale.com/kb/1153/enabling-https) ·
 [Jupyter](https://jupyter-server.readthedocs.io/en/latest/operators/security.html). For Blazor, Turbo, the largest elements, the
 support tables, Android, Safari's keyboard and Chrome I read what a search or a reader gave, not the whole pages. run-game: `docs/ui.md`, `web.md`, `appearance.md`, `web/`,
 commits `69793b0` and `ee498bb`.

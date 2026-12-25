@@ -768,4 +768,29 @@ function T.nonsense_over_sockets()
 	house.handing:stop()
 end
 
+-- A browser that closes a page, or a phone that loses its network, resets a connection. That is no mistake of anybody.
+function T.a_connection_that_is_reset_ends_quietly()
+	local house = house_of()
+	local cookie = enter(house)
+	local one = open(house, cookie)
+	one:send(masked("[" .. hello(P1, 0, 0) .. "]")) pump()
+	eq(house.handing:pages((house.handing.devices:list()[1] or error("nobody")).id), 1)
+	-- What was sent to it and not read makes the kernel reset it (tcp.7).
+	one:close() pump()
+	eq(house.handing:pages((house.handing.devices:list()[1] or error("nobody")).id), 0) eq(#house.log, 0, house.log[1])
+	house.handing:stop()
+end
+
+-- A browser leaves out the usual port, and writes names small.
+function T.addresses_are_compared_as_browsers_write_them()
+	for text, want in pairs({ ["https://Machine.Example.ts.net/"] = "https://machine.example.ts.net", ["https://machine.example:443"] = "https://machine.example",
+		["https://machine.example:8443"] = "https://machine.example:8443", ["http://localhost:80"] = "http://localhost", ["https://localhost:80"] = "https://localhost:80",
+		["http://[::1]:8000"] = "http://[::1]:8000" }) do
+		eq(servers.origin(text), want, text)
+	end
+	for _, text in ipairs({ "machine.example", "https://machine.example/songs", "https://a@machine.example", "https://machine.example?a", "ftp://machine.example", "https://" }) do
+		eq(servers.origin(text), nil, text)
+	end
+end
+
 return T
