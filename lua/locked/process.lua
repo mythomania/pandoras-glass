@@ -26,10 +26,9 @@ local libc = require("c.libc")
 local memories = require("bind.memory")
 local lock = require("locked.lock")
 local message = require("locked.message")
+local programs = require("linux.programs")
 local sockets = require("linux.sockets")
 
--- Until a process that was told to end is gone, it's asked about this often (ms).
-local REAP_MS = 10
 -- How long one that closed its socket has until it's told to end.
 local LEAVE_MS = 200
 -- How often one that hasn't answered yet is looked after, and after which time without any sign it won't answer any more.
@@ -58,31 +57,6 @@ local function tell(self, done, answer, why)
 		return true
 	end)
 	if not ok then self.opts.log(trouble or "") end
-end
-
--- Asks for its end until it's there. kill_at: when it's told to, or nil if it
--- has been. told: gets how it ended, for people.
-local function reap(self, kill_at, told)
-	--: is(self, Process)
-	--: is(kill_at, Optional(Number))
-	--: is(told, Function({ String }, {}))
-	local c, opts = self.opts.c, self.opts
-	local function step()
-		local pid, status = c.waitpid(self.pid, c.WNOHANG)
-		if pid == 0 then
-			local now = opts.now_ms()
-			if kill_at and now >= kill_at then
-				kill_at = nil
-				c.kill(self.pid, c.SIGKILL)
-			end
-			return opts.socket.wake(step, now + REAP_MS)
-		end
-		-- WIFSIGNALED, WTERMSIG and WEXITSTATUS of sys/wait.h.
-		local signal = (status or 0) % 128
-		told(not pid and "it ended" or signal > 0 and "signal " .. signal .. " ended it"
-			or "it ended with " .. math.floor((status or 0) / 256) % 256)
-	end
-	step()
 end
 
 -- For how long it has calculated (ms), and how many bytes it has read. Also of one that has just ended. Nil if this system doesn't
@@ -129,7 +103,7 @@ local function stop(self, why)
 	--: is(why, String)
 	if self.why or self.is_leaving then return ended(self, why) end
 	self.opts.c.kill(self.pid, self.opts.c.SIGKILL)
-	reap(self, nil, function() end)
+	self.programs.reap(self.pid, nil, function() end)
 	ended(self, why)
 end
 
@@ -180,7 +154,7 @@ local function receive(self)
 		-- It closed the socket, and most likely ends now, or has, which says more.
 		self.is_leaving = true
 		self.opts.socket.watch(self.fd, nil)
-		return reap(self, self.opts.now_ms() + LEAVE_MS, function(how) ended(self, how) end)
+		return self.programs.reap(self.pid, self.opts.now_ms() + LEAVE_MS, function(how) ended(self, how) end)
 	end
 	self.heard = self.heard .. got.data
 	for _, fd in ipairs(got.fds) do self.fds[#self.fds + 1] = fd end
@@ -228,44 +202,16 @@ function Process:close() stop(self, "it was closed") end
 return function(opts)
 	--: is(opts, Options)
 	local c = opts.c
-	local files = require("linux.files")(c, opts.memory)
-	local bin = opts.root .. "/bin/"
-	local loader = bin .. "ld-musl-" .. opts.architecture .. ".so.1"
-	local luajit = bin .. (opts.architecture == "aarch64" and "luajit-aarch64-bin" or "luajit-bin")
+	local program = programs({ c = c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
 
-	-- The process, with the film as its descriptor 0, where FFmpeg looks for it (fd_open in libavformat/file.c), `theirs`
-	-- as 3, and nothing else that is open here. Returns its id, or nil and why.
+	-- The process, with the film as its descriptor 0, where FFmpeg looks for it (fd_open in libavformat/file.c). Returns its id, or nil and why.
 	local function spawn(work, theirs)
 		--: is(work, Work)
 		--: is(theirs, libc.Descriptor)
-		local arguments = { "luajit", luajit, opts.root .. "/lua/locked/start.lua", opts.root, work.directory, work.module,
+		local arguments = { opts.root .. "/lua/locked/start.lua", opts.root, work.directory, work.module,
 			("%d"):format(c.getpid()), ("%d"):format(work.limits.memory), ("%d"):format(work.limits.file) }
 		for _, library in ipairs(work.libraries) do arguments[#arguments + 1] = library end
-		local open, trouble = files.list("/proc/self/fd")
-		if not open then return nil, trouble end
-		local _, actions = c.posix_spawn_file_actions_init()
-		-- What is written to 1 and 2 goes nowhere, as they are opened for reading only.
-		local paths, film = { [0] = "/dev/null", "/dev/null", "/dev/null" }, work.film
-		local ok, reason = true, nil
-		--: is(ok, Boolean); is(reason, Optional(Number))
-		if film then
-			-- First, as 3 can be the film. Opened anew, it has a position of its own, which FFmpeg moves.
-			ok, reason = c.posix_spawn_file_actions_adddup2(actions, film, 0)
-			paths[0] = "/proc/self/fd/0"
-		end
-		for fd = 0, 2 do
-			if ok then ok, reason = c.posix_spawn_file_actions_addopen(actions, fd, paths[fd] or "", c.O_RDONLY, 0) end
-		end
-		if ok then ok, reason = c.posix_spawn_file_actions_adddup2(actions, theirs, 3) end
-		-- Those without O_CLOEXEC too, such as what this program was started with.
-		for _, entry in ipairs(open) do
-			local fd = tonumber(entry.name) or 0
-			if ok and fd > 3 then ok, reason = c.posix_spawn_file_actions_addclose(actions, fd) end
-		end
-		local pid
-		if ok then pid, reason = c.posix_spawn(loader, actions, nil, arguments, {}) end
-		c.posix_spawn_file_actions_destroy(actions)
-		return pid, not pid and "cannot start a process: " .. (reason and c.strerror(reason) or "") or nil
+		return program.start(arguments, work.film, theirs)
 	end
 
 	local function start(work)
@@ -280,7 +226,7 @@ return function(opts)
 		end
 		-- heard, fds: of a message that isn't whole yet. is_leaving: the socket is
 		-- closed, and its end is waited for. why: it's no longer there.
-		local self = setmetatable({ opts = opts, pid = pid, conn = opts.socket.socket(ours), fd = ours, heard = "", fds = {},
+		local self = setmetatable({ opts = opts, programs = program, pid = pid, conn = opts.socket.socket(ours), fd = ours, heard = "", fds = {},
 			questions = {}, place = nil, is_ready = false, by_landlock = false, is_leaving = false, why = nil,
 			on_time = function() end, most_ms = 0, began_at = 0, changed_at = 0, calculated = 0, calculated_before = 0, read_bytes = 0 }, Process)
 		--: is(self.fds, List(libc.Descriptor))

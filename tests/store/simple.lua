@@ -129,7 +129,7 @@ function Model:fits(id, query, root, at)
 	end
 	if not query.words then return true end
 	for _, list in pairs(self.said) do
-		local value = list.id == id and list.item == "" and self:heard(id, list.field, "", at)
+		local value = list.id == id and list.item == "" and list.field ~= "kind" and self:heard(id, list.field, "", at)
 		if value and value:sub(1, 1) == "s" and value:sub(2):lower():find(query.words:lower(), 1, true) then return true end
 	end
 	return false

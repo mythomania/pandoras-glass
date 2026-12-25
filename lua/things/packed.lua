@@ -76,6 +76,8 @@ local function is_text(s)
 	return true
 end
 
+M.is_text = is_text
+
 function M.value(value)
 	--: is(value, Plain)
 	if type(value) == "string" then

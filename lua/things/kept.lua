@@ -1,27 +1,34 @@
 -- What a store has on disk: who said what about which thing, how it was before, and which change did it. It knows nothing of who may see
 -- what; that's things.store, the only one that should have this. docs/store.md says what is promised.
 --
---   kept.open({ library, memory, path, random, clock }) -> kept, or nil and why
---     library: c.rows; random(count) -> bytes that nobody can guess; clock() -> seconds since 1970
+--   kept.open({ library, memory, path, random, clock, is_helped }) -> kept, or nil and why
+--     library: c.rows; random(count) -> bytes that nobody can guess; clock() -> seconds since 1970; is_helped: another process does what
+--     `tidy` does, and waits for the disk, so this one doesn't
 --   Things, fields and programs are numbers in here: kept:find(id), kept:id(thing); kept:name(text) -> number, or nil if it was never used.
 --     Source 0 is the person, item 0 a single value, change 0 before everything. Values are written as packed.lua has them
---   kept:change(change, f): what f puts is stored as a whole, or after an error not at all
+--   kept:change(change, f) -> true: what f puts is stored as a whole, or after an error not at all. False: another process is writing, and
+--     f wasn't run
 --   kept:put(thing, field, source, item, value): value nil ends what was said. Only inside of a change
 --   kept:valid(thing, field, source, item, at) -> value, made: what was said after the change `at`; at nil: now
 --   kept:notice() -> whether another process wrote something. kept.changes is told of all that is written, here or there:
 --     the id of the thing, "parts/" and its id when something was put on it or taken off, "doing/" and a name
+--   What isn't done at once, as somebody would notice: kept:tidy() does a small piece of it -> whether there is more, and whether another process
+--     is writing, so that nothing was done
+--     the words of what was changed go into the index of words. Until then, kept:is_unread(thing)
+--     the things of a kind are sorted by another field for the first time. Until then, not kept:is_sorted(kind, field)
 local c_rows = require("c.rows")
 local changes = require("things.changes")
 local memories = require("bind.memory")
 local packed = require("things.packed")
 local rows = require("things.rows")
+local fold = require("unicode.folding")
 local hash = require("web.hash")
 
 local M = {}
 
 --: local Statement = packed.Statement
 --: local Address = packed.Address
---: Options = { library = c_rows.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }) }
+--: Options = { library = c_rows.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }), is_helped = Optional(Boolean) }
 -- What is known of a change before it's made. says: packed. doing: whose undo it belongs to, "" for none
 --: Making = { says = String, program = String, version = String, doing = String }
 --: Changed = { n = Number, time = Number, says = String, program = String, version = String, wrote = String }
@@ -32,13 +39,21 @@ local M = {}
 -- What `sorted` and `links` have of a thing, by what the row is
 --: Row = { table = String, a = Number, b = Number, value = Optional(rows.Value) }
 --: Rows = Map(String, Row)
+-- A place in an order: what a thing is sorted by there
+--: Sorted = { thing = Number, by = rows.Value }
+--: Order = { kind = Number, field = Number }
+--: Folded = { thing = Number, text = String }
 --: Queries = Map(String, rows.Query)
 
-local VERSION = 1
+local VERSION = 2
 
 -- sorted: what lists are made of. For each kind, its things by their titles, and by each other field that a list was once wanted by
 -- (orders). Without things that were deleted.
+-- orders.is_made: 0 while the things of the kind are still being sorted by that field, in the order of their titles; value and thing: the
+-- last one that was.
 -- links: what leads to a thing, also from those.
+-- words: the folded texts of each thing. The first piece of a thing has its number, further ones of a long text those from piece_of on;
+-- pieces: how many it has, if there are several. unread: things whose words aren't in there as they are now; done: how many pieces are.
 -- changes.n: in which order they came here, also those from other places; place and number: what they are everywhere.
 -- undone: 1 taken back, 2 taken back and then something else was done.
 local TABLES = [[
@@ -53,12 +68,18 @@ create table changes (n integer primary key, place integer not null, number inte
 create index doings on changes (doing, undone, n) where doing is not null;
 create table sorted (kind, field, value, thing, primary key (kind, field, value, thing)) without rowid;
 create table links (field, target, thing, primary key (field, target, thing)) without rowid;
-create table orders (kind, field, primary key (kind, field)) without rowid;
+create table orders (kind, field, is_made integer not null, value, thing, primary key (kind, field)) without rowid;
+create virtual table words using fts5(text, content='', contentless_delete=1, tokenize='pairs', prefix='1');
+create table pieces (thing integer primary key, count integer not null);
+create table unread (thing integer primary key, done integer not null);
 ]]
 
 local SQL = {
 	last = "select last from store",
 	advance = "update store set last = ?",
+	store_log = "pragma wal_checkpoint(passive)",
+	log_length = "pragma wal_checkpoint(noop)",
+	store_all_log = "pragma wal_checkpoint(restart)",
 	settle = "update store set settled = settled + 1",
 	name = "select n from names where text = ?",
 	text = "select text from names where n = ?",
@@ -84,7 +105,7 @@ local SQL = {
 	next_past = "select field, source, item from past where thing = ? and (field, source, item) > (?, ?, ?) order by field, source, item limit 1",
 	change = "select time, says, program, version, wrote from changes where n = ?",
 	add_change = "insert into changes (n, place, number, time, program, version, says, doing, wrote) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-	wrote_since = "select n, wrote from changes where n > ? order by n",
+	wrote_since = "select n, wrote from changes where n > ? and n <= ? order by n limit ?",
 	until_time = "select n from changes where time <= ? order by n desc limit 1",
 	back = "select n from changes where doing = ? and undone = 0 order by n desc limit 1",
 	forth = "select n from changes where doing = ? and undone = 1 order by n limit 1",
@@ -94,10 +115,26 @@ local SQL = {
 	drop_sorted = "delete from sorted where kind = ? and field = ? and value = ? and thing = ?",
 	add_links = "insert or ignore into links values (?, ?, ?)",
 	drop_links = "delete from links where field = ? and target = ? and thing = ?",
-	linking = "select thing from links where field = ? and target = ? order by thing",
-	in_order = "select thing from sorted where kind = ? and field = ? order by value, thing",
-	orders = "select kind, field from orders",
-	add_order = "insert or ignore into orders values (?, ?)",
+	linking = "select thing from links where field = ? and target = ? and thing > ? order by thing limit ?",
+	first_sorted = "select thing, value from sorted where kind = ? and field = ? order by value, thing limit ?",
+	next_sorted = "select thing, value from sorted where kind = ? and field = ? and (value, thing) > (?, ?) order by value, thing limit ?",
+	orders = "select kind, field, is_made from orders",
+	add_order = "insert or ignore into orders values (?, ?, ?, null, null)",
+	order = "select value, thing from orders where kind = ? and field = ?",
+	order_until = "update orders set value = ?, thing = ? where kind = ? and field = ?",
+	order_made = "update orders set is_made = 1, value = null, thing = null where kind = ? and field = ?",
+	matching = "select rowid from words where words match ? and rowid > ? order by rowid limit ?",
+	add_words = "insert into words (rowid, text) values (?, ?)",
+	drop_words = "delete from words where rowid = ?",
+	pieces = "select count from pieces where thing = ?",
+	keep_pieces = "insert or replace into pieces values (?, ?)",
+	drop_pieces = "delete from pieces where thing = ?",
+	add_unread = "insert or replace into unread values (?, 0)",
+	next_unread = "select thing, done from unread order by thing limit ?",
+	unread_after = "select thing from unread where thing > ? order by thing limit ?",
+	read_until = "update unread set done = ? where thing = ?",
+	drop_unread = "delete from unread where thing = ?",
+	is_unread = "select 1 from unread where thing = ?",
 }
 --: is(SQL, Map(String, String))
 
@@ -107,11 +144,33 @@ local SHORT = 1000
 local STEPS = 1000
 -- How many records are remembered, and how many changed ones wait before they are written.
 local REMEMBERED = 2000
+-- As in things.rows.
+local WAIT_MS, OPENING_MS = 50, 5000
 local WAITING = 1000
+-- With another process that brings the log into the file, this one only does it from so many pages of 4 KB on. The other one can't begin
+-- the log anew while somebody writes without a pause, and then it would grow until the disk is full.
+local LOG_PAGES = 16000
+-- While the other one is at it, this one can't. If the log gets as long as this, who writes has to wait for it.
+local MOST_LOG_PAGES = 64000
 -- How much of a text a list is sorted by.
 local SORTED_BY = 200
 -- So many addresses are put together at once.
 local TOGETHER = 4096
+-- With more bytes of addresses than this, not each thing is told of one by one.
+local MUCH = 50000
+-- How much one piece of `tidy` does: things to sort or to read, and pieces of long texts. A few milliseconds.
+-- A test makes it small.
+M.AMOUNTS = { things = 100, pieces = 20 }
+local AMOUNTS = M.AMOUNTS
+-- Bytes of one piece of a long text, and how many of them are in the next one again, so that nothing is lost between them. Whoever looks
+-- for more bytes than that finds what begins with them, and has to look at the thing itself.
+local PIECE, SHARED = 4000, 200
+-- As pieces begin and end with whole characters, they can share a few bytes less.
+M.FOUND = SHARED - 4
+-- Numbers of the pieces of long texts after the first: PIECE_OF + thing * PIECES + n.
+local PIECE_OF, PIECES = 2 ^ 48, 2 ^ 16
+-- Folded texts from so many bytes on are remembered, one at a time.
+local LONG = 10000
 
 local Kept = {}
 Kept.__index = Kept
@@ -123,17 +182,23 @@ end
 
 local function read_orders(self)
 	--: is(self, Kept)
-	local orders = {}
+	local orders, unmade = {}, {}
 	--: is(orders, Map(Number, List(Number)))
-	local query = self:query("orders")
+	--: is(unmade, List(Order))
+	local query, all = self:query("orders"), {}
+	--: is(all, List(Number))
 	query:each({}, function()
+		for i = 1, 3 do all[#all + 1] = query:number(i) or 0 end
 		local kind = query:number(1) or 0
 		local fields = orders[kind] or {}
 		orders[kind] = fields
 		fields[#fields + 1] = query:number(2) or 0
+		if query:number(3) == 0 then unmade[#unmade + 1] = { kind = kind, field = query:number(2) or 0 } end
 		return false
 	end)
-	self.orders = orders
+	-- Lists look anew when `orders` is another table.
+	local now = table.concat(all, " ")
+	if now ~= self.orders_read then self.orders, self.unmade, self.orders_read = orders, unmade, now end
 end
 
 function M.open(options)
@@ -142,11 +207,12 @@ function M.open(options)
 	if not database then return nil, why end
 	local db, version = database, 0
 	local ok, reason = attempt(function()
+		db:wait(OPENING_MS)
 		local asked = db:query("pragma user_version")
 		asked:one({})
 		version = asked:number(1) or 0
 		if version == 0 then
-			db:change(function()
+			local is_done = db:change(function()
 				-- Another process may have done it since.
 				asked:one({})
 				version = asked:number(1) or 0
@@ -159,15 +225,18 @@ function M.open(options)
 				db:query("insert into store values (?, 0, 0)"):run({ name:number(1) or 0 })
 				version = VERSION
 			end)
+			if not is_done then error("another process is writing", 0) end
 		end
+		db:wait(WAIT_MS)
 		return true
 	end)
-	if ok and version ~= VERSION then ok, reason = nil, "made by a newer version" end
+	if ok and version ~= VERSION then ok, reason = nil, version < VERSION and "made by an older version" or "made by a newer version" end
 	if not ok then
 		db:close()
 		return nil, "cannot open " .. options.path .. ": " .. (reason or "")
 	end
-	local records, waiting, before, ids, numbers, names, texts, orders, queries = {}, {}, {}, {}, {}, {}, {}, {}, {}
+	local records, waiting, before, ids, numbers, names, texts, orders, queries, unmade, wished = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+	--: is(wished, List(Order))
 	--: is(records, Map(Number, List(Statement)))
 	--: is(waiting, Map(Number, List(Statement)))
 	--: is(before, Map(Number, Rows))
@@ -177,18 +246,24 @@ function M.open(options)
 	--: is(texts, Map(Number, String))
 	--: is(orders, Map(Number, List(Number)))
 	--: is(queries, Queries)
+	--: is(unmade, List(Order))
+	-- unmade: the orders that aren't made yet. folded: of the last thing with a long text
 	-- records: what was read lately, by thing. waiting: those that this change has written to, not stored yet; before: their rows in
 	-- `sorted` and `links` until then. seen: the last change that `changes` was told of. orders: by kind
 	local self = setmetatable({ database = db, random = options.random, clock = options.clock, memory = options.memory, queries = queries,
 		changes = changes.new(), records = records, remembered = 0, waiting = waiting, waits = 0, before = before, ids = ids, numbers = numbers,
-		names = names, texts = texts, orders = orders, current = nil, seen = 0, place = 0 }, Kept)
+		names = names, texts = texts, orders = orders, current = nil, seen = 0, place = 0, unmade = unmade, wished = wished, folded = nil,
+		is_helped = options.is_helped == true, most_log = MOST_LOG_PAGES }, Kept)
 	--: is(self.current, Optional(Current))
+	--: is(self.folded, Optional(Folded))
 	for name, sql in pairs(SQL) do queries[name] = db:query(sql) end
 	local place = db:query("select place from store")
 	place:one({})
 	self.place = place:number(1) or 0
 	self.seen = self:last()
 	read_orders(self)
+	-- Else, now and then, a change would wait for the disk, twice.
+	if options.is_helped then db:run(("pragma wal_autocheckpoint = %d"):format(LOG_PAGES)) end
 	return self
 end
 --: is_function(M.open, { Options }, { Optional(Kept), Optional(String) })
@@ -208,15 +283,22 @@ function Kept:last()
 	return last:number(1) or 0
 end
 
--- Everything until now survives a power cut from here on.
+-- Everything until now survives a power cut from here on. False: another process is writing, and nothing was done.
 function Kept:settle()
 	self.database:run("pragma synchronous = full")
-	local ok, why = attempt(function()
-		self.database:change(function() self:query("settle"):run({}) end)
-		return true
-	end)
+	local done, why = attempt(function() return self.database:change(function() self:query("settle"):run({}) end) and "done" or "locked" end)
 	self.database:run("pragma synchronous = normal")
-	if not ok then error(why or "", 0) end
+	if not done then error(why or "", 0) end
+	return done == "done"
+end
+
+-- Brings the log into the file and waits for the disk -> how many pages the log has, and whether all of it was. For who helps others:
+-- nobody has to wait for this, but it can take long.
+function Kept:store_log()
+	local query = self:query("store_log")
+	query:one({})
+	local pages, stored = query:number(2) or 0, query:number(3) or 0
+	return pages, query:number(1) == 0 and pages == stored
 end
 
 -- Names and things --------------------------------------------------------------------------------------------------------
@@ -235,6 +317,7 @@ end
 
 function Kept:add_name(text)
 	--: is(text, String)
+	if not packed.is_text(text) then error("not a name: it isn't UTF-8", 0) end
 	local known = self:name(text)
 	if known then return known end
 	local query = self:query("add_name")
@@ -541,14 +624,25 @@ function Kept:kind(thing, at)
 	return type(kind) == "string" and self:name(kind) or 0
 end
 
--- What a thing is sorted by: numbers, then texts, in which upper and lower case are the same (only of ASCII), then those without.
+-- At most so many bytes of a text, and whole characters.
+local function beginning(text, most)
+	--: is(text, String)
+	--: is(most, Number)
+	while most < #text and (text:byte(most + 1) or 0) % 256 >= 128 and (text:byte(most + 1) or 0) < 192 do most = most - 1 end
+	return text:sub(1, most)
+end
+--: is_function(beginning, { String, Number }, { String })
+
+M.beginning = beginning
+
+-- What a thing is sorted by: numbers, then texts, for which small letters, accents and so on don't count, then those without.
 function Kept:sorted_by(thing, field, at)
 	--: is(thing, Number); is(field, Number)
 	--: is(at, Optional(Number))
 	local value = self:heard(thing, field, 0, at)
 	local plain = value and packed.plain(value)
 	if type(plain) == "number" then return plain end
-	if type(plain) == "string" then return plain:sub(1, SORTED_BY):lower() end
+	if type(plain) == "string" then return fold(beginning(plain, SORTED_BY)) end
 	return rows.bytes("")
 end
 --: is_function(Kept.sorted_by, { Kept, Number, Number, Optional(Number) }, { rows.Value })
@@ -608,10 +702,14 @@ local function rows_of(self, thing)
 end
 --: is_function(rows_of, { Kept, Number }, { Rows })
 
-local function add_order(self, kind, field)
+local function add_order(self, kind, field, is_made)
 	--: is(self, Kept)
 	--: is(kind, Number); is(field, Number)
-	self:query("add_order"):run({ kind, field })
+	--: is(is_made, Boolean)
+	self:query("add_order"):run({ kind, field, is_made and 1 or 0 })
+	local order = { kind = kind, field = field }
+	--: is(order, Order)
+	if not is_made then self.unmade[#self.unmade + 1] = order end
 	local fields = self.orders[kind] or {}
 	self.orders[kind] = fields
 	fields[#fields + 1] = field
@@ -625,7 +723,9 @@ local function flush(self, n)
 		self:query("keep_record"):run({ rows.bytes(packed.record(list)), n, thing })
 		-- By its title everything can be found, so each kind is sorted by that as soon as there's one.
 		local kind = self:kind(thing, nil)
-		if not self.orders[kind] then add_order(self, kind, self:add_name("title")) end
+		if not self.orders[kind] then add_order(self, kind, self:add_name("title"), true) end
+		self:query("add_unread"):run({ thing })
+		if self.folded and self.folded.thing == thing then self.folded = nil end
 		local before, after = self.before[thing] or {}, rows_of(self, thing)
 		for key, row in pairs(before) do
 			if not after[key] then
@@ -633,7 +733,8 @@ local function flush(self, n)
 			end
 		end
 		for key, row in pairs(after) do
-			if not before[key] then
+			-- What is still being sorted may not have the row that it should have.
+			if not before[key] or row.table == "sorted" and not self:is_sorted(row.a, row.b) then
 				self:query("add_" .. row.table):run(row.value and { row.a, row.b, row.value, thing } or { row.a, row.b, thing })
 			end
 		end
@@ -641,67 +742,265 @@ local function flush(self, n)
 	self.waiting, self.before, self.waits = {}, {}, 0
 end
 
--- The things of a kind in the order of a field.
-function Kept:in_order(kind, field, f)
+-- What was put until now is found from here on, also in the middle of a change.
+function Kept:flush() if self.current then flush(self, self.current.n) end end
+
+-- What is still being sorted.
+function Kept:unsorted() return self.unmade end
+
+-- What the things of a kind are sorted by, or being sorted by.
+function Kept:fields(kind)
+	--: is(kind, Number)
+	local none = {}
+	--: is(none, List(Number))
+	return self.orders[kind] or none
+end
+
+function Kept:is_being_sorted(kind, field)
 	--: is(kind, Number); is(field, Number)
-	--: is(f, Function({ Number }, {}))
-	if self.current then flush(self, self.current.n) end
-	local is_sorted = false
-	for _, one in ipairs(self.orders[kind] or {}) do is_sorted = is_sorted or one == field end
-	if not is_sorted then
-		-- Wanted for the first time. All things of the kind are found by their titles.
-		local function sort()
-			read_orders(self)
-			for _, one in ipairs(self.orders[kind] or {}) do if one == field then return end end
-			local things, title = {}, self:add_name("title")
-			--: is(things, List(Number))
-			-- Nothing is of this kind yet, and what comes later has to be found by its title, too.
-			if not self.orders[kind] then add_order(self, kind, title) end
-			if field == title then return end
-			local query = self:query("in_order")
-			query:each({ kind, title }, function()
-				things[#things + 1] = query:number(1) or 0
-				return false
-			end)
-			add_order(self, kind, field)
-			for _, thing in ipairs(things) do self:query("add_sorted"):run({ kind, field, self:sorted_by(thing, field, nil), thing }) end
-		end
-		if self.current then sort() else self.database:change(sort) end
+	for _, one in ipairs(self.unmade) do if one.kind == kind and one.field == field then return true end end
+	return false
+end
+
+-- The largest number that a thing has.
+function Kept:newest()
+	local query = self:query("newest")
+	query:one({})
+	return query:number(1) or 0
+end
+
+function Kept:is_sorted(kind, field)
+	--: is(kind, Number); is(field, Number)
+	local is_there = false
+	for _, one in ipairs(self.orders[kind] or {}) do is_there = is_there or one == field end
+	for _, one in ipairs(self.unmade) do if one.kind == kind and one.field == field then return false end end
+	return is_there
+end
+
+-- All kinds that there ever were.
+function Kept:kinds()
+	local kinds = {}
+	--: is(kinds, List(Number))
+	for kind in pairs(self.orders) do kinds[#kinds + 1] = kind end
+	table.sort(kinds)
+	return kinds
+end
+
+-- A change that doesn't wait for another process. -> whether it was done
+local function at_once(self, f)
+	--: is(self, Kept)
+	--: is(f, Function({}, {}))
+	self.database:wait(0)
+	local done, why = attempt(function() return self.database:change(f) and "done" or "locked" end)
+	self.database:wait(WAIT_MS)
+	if not done then error(why or "", 0) end
+	return done == "done"
+end
+
+-- Has the things of a kind sorted by a field from now on, which `tidy` does. If another process is writing, `has_orders` does it later.
+function Kept:sort(kind, field)
+	--: is(kind, Number); is(field, Number)
+	-- `has_orders` is at it.
+	for _, one in ipairs(self.wished) do if one.kind == kind and one.field == field then return end end
+	local function add()
+		read_orders(self)
+		for _, one in ipairs(self.orders[kind] or {}) do if one == field then return end end
+		local title = self:add_name("title")
+		-- Nothing is of this kind yet, and what comes later has to be found by its title, too.
+		if not self.orders[kind] then add_order(self, kind, title, true) end
+		if field ~= title then add_order(self, kind, field, false) end
 	end
-	local query = self:query("in_order")
-	query:each({ kind, field }, function()
-		f(query:number(1) or 0)
+	if self.current then return add() end
+	if at_once(self, add) then return end
+	local wish = { kind = kind, field = field }
+	--: is(wish, Order)
+	self.wished[#self.wished + 1] = wish
+end
+
+-- Whether all that should be sorted is. As long as it isn't, whoever waits for that has to ask again: another process may be the one that
+-- sorts, and none has to say when it's done.
+function Kept:has_orders()
+	if self.current then return false end
+	local wished = self.wished
+	self.wished = {}
+	for _, one in ipairs(wished) do self:sort(one.kind, one.field) end
+	if self.unmade[1] then read_orders(self) end
+	return self.wished[1] == nil and self.unmade[1] == nil
+end
+
+-- The next things of a kind in the order of a field, at most `most`: f(thing, by). after: nil for the first ones, else the last one before.
+-- Asked again and again, nothing stays open, so changes can be made in between.
+function Kept:in_order(kind, field, after, most, f)
+	--: is(kind, Number); is(field, Number); is(most, Number)
+	--: is(after, Optional(Sorted))
+	--: is(f, Function({ Number, Function({}, { rows.Value }) }, {}))
+	local query = self:query(after and "next_sorted" or "first_sorted")
+	local function by() return query:number(2) or query:is_bytes(2) and rows.bytes("") or query:text(2) or "" end
+	--: is_function(by, {}, { rows.Value })
+	query:each(after and { kind, field, after.by, after.thing, most } or { kind, field, most }, function()
+		f(query:number(1) or 0, by)
 		return false
 	end)
 end
 
--- All things that weren't deleted.
-function Kept:everything()
-	if self.current then flush(self, self.current.n) end
-	local list, title = {}, self:name("title")
-	--: is(list, List(Number))
-	local query = self:query("in_order")
-	for kind in pairs(self.orders) do
-		query:each({ kind, title or 0 }, function()
-			list[#list + 1] = query:number(1) or 0
-			return false
-		end)
-	end
-	return list
-end
-
--- What leads to a thing through a field.
-function Kept:linking(field, target)
-	--: is(field, Number); is(target, Number)
-	if self.current then flush(self, self.current.n) end
+-- What leads to a thing through a field: at most `most` things with larger numbers than `after`, by their numbers.
+function Kept:linking(field, target, after, most)
+	--: is(field, Number); is(target, Number); is(after, Number); is(most, Number)
 	local list = {}
 	--: is(list, List(Number))
 	local query = self:query("linking")
-	query:each({ field, target }, function()
+	query:each({ field, target, after, most }, function()
 		list[#list + 1] = query:number(1) or 0
 		return false
 	end)
 	return list
+end
+
+-- Words -------------------------------------------------------------------------------------------------------------------
+
+-- All that can be found in a thing, folded, with a line break after each value.
+function Kept:words(thing, at)
+	--: is(thing, Number)
+	--: is(at, Optional(Number))
+	local known = self.folded
+	if known and known.thing == thing and not at then return known.text end
+	local parts, seen, kind = {}, {}, self:name("kind")
+	--: is(parts, List(String))
+	--: is(seen, Map(Number, Boolean))
+	local function add(field)
+		--: is(field, Number)
+		if seen[field] or field == kind then return end
+		seen[field] = true
+		local value = self:heard(thing, field, 0, at)
+		local plain = value and packed.plain(value)
+		if type(plain) == "string" and plain ~= "" then parts[#parts + 1] = fold(plain) .. "\n" end
+	end
+	if at then
+		for _, one in ipairs(self:addresses(thing, nil)) do if one.item == 0 then add(one.field) end end
+	else
+		for _, one in ipairs(self:statements(thing)) do add(one.field) end
+	end
+	local text = table.concat(parts)
+	local folded = { thing = thing, text = text }
+	--: is(folded, Folded)
+	if #text > LONG and not at and not self.current then self.folded = folded end
+	return text
+end
+--: is_function(Kept.words, { Kept, Number, Optional(Number) }, { String })
+
+-- Pieces of texts that contain a folded one of at most FOUND bytes: at most `most` numbers larger than `after`, and the thing of each.
+function Kept:matching(words, after, most, f)
+	--: is(words, String)
+	--: is(after, Number); is(most, Number)
+	--: is(f, Function({ Number, Number }, {}))
+	local query = self:query("matching")
+	local quoted = '"' .. words:gsub('"', '""') .. '"'
+	-- One character isn't a pair, but the beginning of some.
+	local is_one = not words:find("^[%z\1-\127\192-\255][\128-\191]*[%z\1-\127\192-\255]")
+	query:each({ is_one and quoted .. "*" or quoted, after, most }, function()
+		local n = query:number(1) or 0
+		f(n, n < PIECE_OF and n or math.floor((n - PIECE_OF) / PIECES))
+		return false
+	end)
+end
+
+function Kept:is_unread(thing)
+	--: is(thing, Number)
+	return self:query("is_unread"):one({ thing })
+end
+
+-- At most `most` things with larger numbers than `after` whose words aren't in the index as they are now.
+function Kept:unread(after, most)
+	--: is(after, Number); is(most, Number)
+	local list = {}
+	--: is(list, List(Number))
+	local query = self:query("unread_after")
+	query:each({ after, most }, function()
+		list[#list + 1] = query:number(1) or 0
+		return false
+	end)
+	return list
+end
+
+-- Puts pieces of what a thing says into the index, from the first that isn't there yet. -> how many
+local function read_words(self, thing, done)
+	--: is(self, Kept)
+	--: is(thing, Number); is(done, Number)
+	local text = self:words(thing, nil)
+	local function number(n)
+		--: is(n, Number)
+		return n == 0 and thing or PIECE_OF + thing * PIECES + n
+	end
+	if done == 0 then
+		local pieces = self:query("pieces")
+		local count = pieces:one({ thing }) and pieces:number(1) or 1
+		for n = 0, count - 1 do self:query("drop_words"):run({ number(n) }) end
+		if count > 1 then self:query("drop_pieces"):run({ thing }) end
+	end
+	local n, is_last = done, false
+	while n < done + AMOUNTS.pieces and not is_last do
+		-- Where each one begins follows from its number, but for the rest of a character.
+		local from = n * (PIECE - SHARED) + 1
+		while (text:byte(from) or 0) >= 128 and (text:byte(from) or 0) < 192 do from = from - 1 end
+		local piece = beginning(text:sub(from, from + PIECE + 3), PIECE)
+		if piece ~= "" then self:query("add_words"):run({ number(n), piece }) end
+		n = n + 1
+		-- More than 250 MB in one thing isn't in the index.
+		is_last = from + #piece > #text or n == PIECES
+	end
+	if n > 1 then self:query("keep_pieces"):run({ thing, n }) end
+	if is_last then self:query("drop_unread"):run({ thing }) else self:query("read_until"):run({ n, thing }) end
+	return n - done
+end
+
+-- Sorts some more things of a kind by a field.
+local function sort_some(self, kind, field)
+	--: is(self, Kept)
+	--: is(kind, Number); is(field, Number)
+	local order, things, last = self:query("order"), {}, nil
+	--: is(things, List(Number))
+	--: is(last, Optional(Sorted))
+	if not order:one({ kind, field }) then return end
+	local thing = order:number(2)
+	if thing then last = { thing = thing, by = order:number(1) or order:is_bytes(1) and rows.bytes("") or order:text(1) or "" } end
+	self:in_order(kind, self:name("title") or 0, last, AMOUNTS.things, function(one, by)
+		things[#things + 1] = one
+		last = { thing = one, by = by() }
+	end)
+	for _, one in ipairs(things) do self:query("add_sorted"):run({ kind, field, self:sorted_by(one, field, nil), one }) end
+	local reached = last
+	if reached and #things == AMOUNTS.things then
+		self:query("order_until"):run({ reached.by, reached.thing, kind, field })
+	else
+		self:query("order_made"):run({ kind, field })
+		read_orders(self)
+	end
+end
+
+-- -> whether there may be more, and whether nothing was done. If another process is writing, nothing is done: who writes for a person comes first.
+function Kept:tidy()
+	if self.current then return false, false end
+	-- Another process may have asked for a list by another field, which is no change that `notice` sees.
+	read_orders(self)
+	local next_order = self.unmade[1]
+	local query = self:query("next_unread")
+	if not next_order and not query:one({ 1 }) then return false, false end
+	local is_done = at_once(self, function()
+		-- It may be of what another process has written since.
+		self:notice()
+		-- What was sorted there is no change that `notice` sees.
+		read_orders(self)
+		local order = self.unmade[1]
+		if order then return sort_some(self, order.kind, order.field) end
+		local things, left = {}, AMOUNTS.pieces * 5
+		--: is(things, List({ thing = Number, done = Number }))
+		query:each({ AMOUNTS.things }, function()
+			things[#things + 1] = { thing = query:number(1) or 0, done = query:number(2) or 0 }
+			return false
+		end)
+		for _, one in ipairs(things) do if left > 0 then left = left - read_words(self, one.thing, one.done) end end
+	end)
+	return true, not is_done
 end
 
 -- Changes -----------------------------------------------------------------------------------------------------------------
@@ -728,31 +1027,57 @@ local function tell(self, n, wrote)
 end
 
 function Kept:notice()
+	-- What was sorted there is no change.
+	if self.unmade[1] then read_orders(self) end
 	local last = self:last()
 	if last == self.seen then return false end
 	local new = {}
 	--: is(new, List({ n = Number, wrote = String }))
 	local query = self:query("wrote_since")
-	query:each({ self.seen }, function()
+	query:each({ self.seen, last, 2 ^ 31 }, function()
 		new[#new + 1] = { n = query:number(1) or 0, wrote = query:text(2) or "" }
 		return false
 	end)
 	forget(self)
 	read_orders(self)
-	self.seen = last
+	self.seen, self.folded = last, nil
+	local size = 0
+	for _, one in ipairs(new) do size = size + #one.wrote end
+	if size > MUCH then
+		self.changes:wrote_much()
+		return true
+	end
 	for _, one in ipairs(new) do tell(self, one.n, one.wrote) end
 	-- Their undo, too: which one isn't written down.
 	self.changes:wrote("doing/*")
 	return true
 end
 
-function Kept:change(making, f)
+-- Keeps the log from filling the disk, however fast somebody writes and however slow the disk is.
+local function shorten_log(self)
+	--: is(self, Kept)
+	local length = self:query("log_length")
+	length:one({})
+	local pages = length:number(2) or 0
+	if pages < self.most_log then return end
+	self.database:wait(OPENING_MS)
+	local all = self:query("store_all_log")
+	all:one({})
+	self.database:wait(WAIT_MS)
+	-- If somebody reads it all the time, or the disk is that slow, not every change from now on has to wait for that.
+	self.most_log = all:number(1) == 0 and MOST_LOG_PAGES or pages + LOG_PAGES
+end
+
+-- is_again: it waited its turn already, so if another process still writes, that's said at once.
+function Kept:change(making, f, is_again)
 	--: is(making, Making)
 	--: is(f, Function({}, {}))
+	--: is(is_again, Optional(Boolean))
 	if self.current then error("a change inside of a change", 0) end
 	local wrote, n = "", 0
-	local ok, why = attempt(function()
-		self.database:change(function()
+	if is_again then self.database:wait(0) end
+	local done, why = attempt(function()
+		return self.database:change(function()
 			-- Nobody else can write any more, so what f reads is what there is.
 			self:notice()
 			read_orders(self)
@@ -775,24 +1100,27 @@ function Kept:change(making, f)
 			self:query("add_change"):run({ n, self.place, n, self.clock(), making.program == "" and 0 or self:add_name(making.program),
 				self:add_name(making.version), rows.bytes(making.says), doing or rows.NOTHING, rows.bytes(wrote) })
 			self:query("advance"):run({ n })
-		end)
-		return true
+		end) and "done" or "locked"
 	end)
 	self.current = nil
-	if not ok or wrote == "" then
+	if is_again then self.database:wait(WAIT_MS) end
+	if done == "locked" then return false end
+	if not done or wrote == "" then
 		-- What was read or made meanwhile may be of what isn't there now.
 		self.waiting, self.before, self.waits = {}, {}, 0
 		forget(self)
 		read_orders(self)
+		self.folded = nil
 	end
-	if not ok then error(why or "", 0) end
-	if wrote == "" then return nil end
+	if not done then error(why or "", 0) end
+	if wrote == "" then return true end
+	if self.is_helped then shorten_log(self) end
 	self.seen = n
-	tell(self, n, wrote)
+	if #wrote > MUCH then self.changes:wrote_much() else tell(self, n, wrote) end
 	if making.doing ~= "" then self.changes:wrote("doing/" .. making.doing) end
-	return n
+	return true
 end
---: is_function(Kept.change, { Kept, Making, Function({}, {}) }, { Optional(Number) })
+--: is_function(Kept.change, { Kept, Making, Function({}, {}), Optional(Boolean) }, { Boolean })
 
 function Kept:put(thing, field, source, item, value)
 	--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
@@ -873,22 +1201,24 @@ function Kept:changed(n)
 end
 --: is_function(Kept.changed, { Kept, Number }, { Optional(Changed) })
 
--- The things that changes after n wrote to, each once.
-function Kept:changed_since(n)
-	--: is(n, Number)
-	local list, known = {}, {}
-	--: is(list, List(Number))
-	--: is(known, Map(Number, Boolean))
-	local query = self:query("wrote_since")
-	query:each({ n }, function()
+-- What each of at most `most` changes after n wrote to, until the change `last`: f(thing), a thing maybe several times. -> the last of them,
+-- nil if there was none
+function Kept:changed_since(n, last, most, f)
+	--: is(n, Number); is(last, Number); is(most, Number)
+	--: is(f, Function({ Number }, {}))
+	local query, found = self:query("wrote_since"), nil
+	--: is(found, Optional(Number))
+	query:each({ n, last, most }, function()
+		found = query:number(1)
 		packed.each_address(query:text(2) or "", function(thing)
 			--: is(thing, Number)
-			if not known[thing] then list[#list + 1], known[thing] = thing, true end
+			f(thing)
 		end)
 		return false
 	end)
-	return list
+	return found
 end
+--: is_function(Kept.changed_since, { Kept, Number, Number, Number, Function({ Number }, {}) }, { Optional(Number) })
 
 -- The last change until a time, 0 for none.
 function Kept:moment(time)

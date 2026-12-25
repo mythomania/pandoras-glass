@@ -24,7 +24,27 @@ local function clock()
 	return time
 end
 
-local function open(path) return assert(stores.open({ library = support.rows, memory = memory, path = path, random = bytes, clock = clock })) end
+-- In no time, so that nothing depends on how fast this machine is.
+local passed, tick = 0, 0.1
+local function now_ms()
+	passed = passed + tick
+	return passed
+end
+
+local logged, unfinished = {}, 0
+local function options(path)
+	return { library = support.rows, memory = memory, path = path, random = bytes, clock = clock, now_ms = now_ms, log = function(message) logged[#logged + 1] = message end }
+end
+local function open(path) return assert(stores.open(options(path))) end
+
+-- Until nothing is left to do.
+local function finish(keeper)
+	local times = 0
+	while keeper.work(5) do
+		times = times + 1
+		assert(times < 1e5, "it never ends")
+	end
+end
 
 local function with_file(f)
 	local directory = support.directory()
@@ -82,7 +102,7 @@ function T.what_is_said_is_there_after_opening_again()
 			one.set_link("next", other)
 			one.add("tags", other, "b")
 		end)
-		keeper.settle()
+		keeper.settle(function() end)
 		keeper.close()
 		keeper = open(path)
 		one = assert(keeper.person.thing(one.id))
@@ -165,7 +185,7 @@ function T.what_is_handed_out_leads_no_further()
 		assert(ocr.named("song/1").id ~= song.id)
 		eq(ocr.named("song/1").text("title"), nil)
 		-- What is found, listed and looked up is only from in here.
-		eq(ocr.find({}).count(), 2) eq(#ocr.at(1).find({}), 2) eq(ocr.find({ words = "secret" }).count(), 0)
+		eq(ocr.find({}).count(), 2) eq(ocr.at(1).find({}).count(), 2) eq(ocr.find({ words = "secret" }).count(), 0)
 		for _, entry in ipairs(ocr.log()) do
 			eq(entry.says, nil, "words of others")
 			for _, id in ipairs(entry.things()) do assert(id == page.id or id == mark.id) end
@@ -190,6 +210,7 @@ function T.a_smaller_store_shows_only_the_titles_of_what_it_links_to()
 			function() shown.put_back(0) end, function() shown.set_link("of", ocr.thing(page.id)) end, function() shown.add("tags", shown, "a") end }) do
 			pcall(ocr.change, { "x" }, change)
 		end
+		refused("this can't be changed here", ocr.change, { "x" }, function() shown.put_back(0) end)
 		eq(#sword.log(), 1, "nobody changed it")
 		-- The page itself leads to its entries.
 		eq(page.parts()[1].links("shows")[1].text("text"), "about the sword")
@@ -388,8 +409,8 @@ function T.any_earlier_state_can_be_seen_and_brought_back()
 		eq(page.at(2).text("title"), "Chapter 3") eq(page.at(2).text("language"), "ja") eq(page.at(1).text("language"), nil) eq(page.at(0).text("title"), nil)
 		eq(#mark.at(2).links("shows"), 1) eq(#mark.at(3).links("shows"), 0) eq(sword.at(2).is_gone(), false) eq(sword.at(3).is_gone(), true)
 		-- Everything.
-		eq(#store.at(2).find({ kind = "page" }), 1) eq(store.at(2).find({ kind = "page" })[1].text("title"), "Chapter 3")
-		eq(#store.at(2).find({ kind = "entry" }), 1) eq(#store.at(3).find({ kind = "entry" }), 0) eq(#store.at(0).find({}), 0)
+		eq(store.at(2).find({ kind = "page" }).count(), 1) eq(store.at(2).thing(store.at(2).find({ kind = "page" }).key_at(1)).text("title"), "Chapter 3")
+		eq(store.at(2).find({ kind = "entry" }).count(), 1) eq(store.at(3).find({ kind = "entry" }).count(), 0) eq(store.at(0).find({}).count(), 0)
 		eq(store.moment(was[2].time), 1) eq(store.moment(0), 0) eq(store.moment(math.huge), 5)
 		eq(#store.log(), 5) eq(store.log(4, 2)[1].change, 3) eq(#store.log(4, 2), 2) eq(words(store.log()[1].things()), later.id)
 		-- Back: one field, all of it, and that taken back again.
@@ -462,7 +483,7 @@ end
 -- Finding -----------------------------------------------------------------------------------------------------------------------
 
 function T.a_list_stays_right_while_things_change()
-	with_store(function(store)
+	with_store(function(store, keeper)
 		local songs = {}
 		store.change({ "begin" }, function()
 			for i = 1, 200 do
@@ -471,6 +492,10 @@ function T.a_list_stays_right_while_things_change()
 			end
 		end)
 		local by_title, by_length = store.find({ kind = "song" }), store.find({ kind = "song", order = "seconds" })
+		-- Never sorted by that, so by title until it is.
+		eq(by_length.count(), 200) eq(by_length.key_at(1), songs[1].id) eq(by_length.is_done(), false)
+		finish(keeper)
+		eq(by_length.is_done(), true)
 		eq(by_title.count(), 200) eq(by_title.key_at(1), songs[1].id) eq(by_length.key_at(1), songs[200].id) eq(by_title.key_at(201), nil) eq(by_title.key_at(0), nil)
 		eq(by_title.index_of(songs[7].id), 7)
 		store.change({ "x" }, function() songs[7].set("title", "a first one") songs[8].delete() songs[9].set("seconds", 1) end)
@@ -486,15 +511,469 @@ function T.a_list_stays_right_while_things_change()
 end
 
 function T.a_kind_first_sorted_by_another_field_is_in_every_list()
-	with_store(function(store)
+	with_store(function(store, keeper)
 		-- The kind has a name, but nothing is of it.
 		local one = store.new()
 		store.change({ "x" }, function() one.set("kind", "page") one.set("size", 1) end)
 		store.change({ "x" }, function() one.set("kind", "other") one.set("a", "song") end)
 		store.change({ "x" }, function() one.set("kind", "song") one.set("kind", "other") end)
 		eq(store.find({ kind = "song", order = "size" }).count(), 0)
+		finish(keeper)
 		store.change({ "x" }, function() one.set("kind", "song") end)
 		eq(store.find({ kind = "song", order = "size" }).count(), 1) eq(store.find({ kind = "song" }).count(), 1) eq(store.find({}).count(), 1)
+	end)
+end
+
+-- What isn't done at once -----------------------------------------------------------------------------------------------------------
+
+-- Runs f with everything in pieces as small as these.
+local function in_small_pieces(f)
+	local before = {}
+	for amounts, small in pairs({ [require("things.found").AMOUNTS] = { few = 2, rows = 4, walked = 3, read = 2, first = 1 },
+		[require("things.kept").AMOUNTS] = { things = 2, pieces = 1 } }) do
+		local usual = {}
+		for name, value in pairs(small) do usual[name], amounts[name] = amounts[name], value end
+		before[amounts] = usual
+	end
+	tick = 10
+	local ok, why = pcall(f)
+	tick = 0.1
+	for amounts, usual in pairs(before) do for name, value in pairs(usual) do amounts[name] = value end end
+	if not ok then error(why, 0) end
+end
+
+-- 60 songs, "Song 01" to "Song 60", in a store that does everything in small pieces.
+local function with_songs(f)
+	in_small_pieces(function()
+		with_store(function(store, keeper)
+			local songs = {}
+			store.change({ "begin" }, function()
+				for i = 1, 60 do
+					songs[i] = store.new()
+					songs[i].set("kind", "song") songs[i].set("title", ("Song %02d"):format(i)) songs[i].set("size", 100 - i)
+				end
+			end)
+			f(store, keeper, songs)
+		end)
+	end)
+end
+
+local function titles(store, list)
+	local all, seen = {}, {}
+	for i = 1, list.count() do
+		local id = list.key_at(i)
+		assert(not seen[id], "twice")
+		seen[id] = true
+		all[i] = store.thing(id).text("title")
+	end
+	return table.concat(all, ","), #all
+end
+
+function T.a_list_grows_only_at_its_end()
+	with_songs(function(store, keeper, songs)
+		local list, before, growing = store.find({ kind = "song" }), "", 0
+		while not list.is_done() do
+			local now = titles(store, list)
+			eq(now:sub(1, #before), before)
+			if now ~= before then growing = growing + 1 end
+			before = now
+			-- The last one isn't in it yet, and whether it will be isn't known.
+			if list.count() < 60 then
+				local index, is_there = list.index_of(songs[60].id)
+				eq(index, nil) eq(is_there, false) eq(list.index_of("nothing"), nil)
+			end
+			keeper.work(0)
+		end
+		eq(list.index_of(songs[60].id), 60) eq(list.index_of("nothing"), 1)
+		assert(growing > 5)
+		eq(select(2, titles(store, list)), 60)
+	end)
+end
+
+-- What was found already moves behind the place that was reached, and the other way around.
+function T.what_changes_while_a_list_is_made_is_in_it_once()
+	for reached = 1, 20 do
+		with_songs(function(store, keeper, songs)
+			local list = store.find({ kind = "song" })
+			for _ = 1, reached do keeper.work(0) end
+			list.count()
+			store.change({ "x" }, function() songs[1].set("title", "Song 99") songs[59].set("title", "Song 00") end)
+			while not list.is_done() do
+				titles(store, list)
+				keeper.work(0)
+			end
+			local all, count = titles(store, list)
+			eq(count, 60) eq(all:sub(1, 15), "Song 00,Song 02") eq(all:sub(-15), "Song 60,Song 99")
+		end)
+	end
+end
+
+function T.very_many_changes_while_a_list_is_made_leave_nothing_twice()
+	for reached = 1, 20 do
+		with_songs(function(store, keeper, songs)
+			local list = store.find({ kind = "song" })
+			list.count()
+			finish(keeper)
+			eq(list.count(), 60)
+			-- So many that it's made anew, and the old one stays until then.
+			store.change({ "x" }, function() for i = 1, 10 do songs[i].set("size", 1) end end)
+			for _ = 1, reached do titles(store, list) keeper.work(0) end
+			store.change({ "x" }, function() for i = 1, 10 do songs[i].set("title", "Song 9" .. i % 10) songs[60 - i].set("title", "Song 0" .. i % 10) end end)
+			while not list.is_done() do titles(store, list) keeper.work(0) end
+			local all, count = titles(store, list)
+			eq(count, 60) eq(all:sub(1, 15), "Song 00,Song 01") eq(all:sub(-15), "Song 98,Song 99")
+		end)
+	end
+end
+
+function T.the_past_is_right_whatever_changes_while_it_is_looked_up()
+	for reached = 1, 60, 3 do
+		with_songs(function(store, keeper, songs)
+			store.change({ "x" }, function() for i = 1, 60, 5 do songs[i].set("title", "Other " .. i) end end)
+			local list = store.at(1).find({ kind = "song" })
+			for _ = 1, reached do list.count() keeper.work(0) end
+			store.change({ "x" }, function() for i = 2, 60, 3 do songs[i].set("title", "A " .. i) end end)
+			finish(keeper)
+			eq(list.is_done(), true) eq(list.count(), 60)
+			for i = 1, 60 do eq(list.key_at(i), songs[i].id) end
+		end)
+	end
+end
+
+function T.what_changes_while_things_are_sorted_is_sorted_as_well()
+	for reached = 1, 40, 2 do
+		with_songs(function(store, keeper, songs)
+			local list = store.find({ kind = "song", order = "size" })
+			eq(list.key_at(1), songs[1].id, "by title until then") eq(list.is_done(), false)
+			for _ = 1, reached do keeper.work(0) end
+			-- From behind the place that sorting has reached to before it, by its title.
+			store.change({ "x" }, function() songs[60].set("title", "A") songs[1].set("title", "Z") songs[30].set("size", 0) end)
+			finish(keeper)
+			eq(list.is_done(), true) eq(list.count(), 60) eq(list.key_at(1), songs[30].id) eq(list.key_at(2), songs[60].id) eq(list.key_at(60), songs[1].id)
+		end)
+	end
+end
+
+-- The first thing of a kind that was never sorted by this comes while a list is there, or is being made.
+function T.a_new_kind_leaves_lists_sorted()
+	for reached = 0, 30 do
+		with_songs(function(store, keeper, songs)
+			finish(keeper)
+			local all = store.find({ order = "size" })
+			all.count()
+			finish(keeper)
+			eq(all.is_done(), true) eq(all.key_at(1), songs[60].id)
+			local some = store.find({ order = "size", words = "song" })
+			some.count()
+			for _ = 1, reached do keeper.work(0) end
+			local new = store.new()
+			store.change({ "x" }, function() new.set("kind", "other") new.set("title", "A song") new.set("size", 70) end)
+			-- 40 is the size of the last one, 99 that of the first.
+			eq(all.is_done(), true) eq(all.key_at(1), songs[60].id) eq(all.index_of(new.id), 32)
+			while not some.is_done() do keeper.work(0) end
+			eq(some.count(), 61) eq(some.key_at(1), songs[60].id) eq(some.index_of(new.id), 32) eq(some.key_at(61), songs[1].id)
+		end)
+	end
+end
+
+-- So many of them that the lists are made anew, which are by title until the new ones are sorted.
+function T.a_list_by_a_field_that_nothing_has_yet_is_sorted_once_something_has()
+	with_store(function(store, keeper)
+		local first, second = store.new(), store.new()
+		store.change({ "make" }, function()
+			first.set("title", "a") second.set("title", "b")
+		end)
+		local list, told = store.find({ order = "size" }), 0
+		finish(keeper)
+		eq(words(list_of(list)), words({ first.id, second.id })) eq(list.is_done(), true)
+		local changes = require("things.changes")
+		local reader = changes.reader(function() told = told + 1 end)
+		changes.reading(reader, function() list_of(list) return true end)
+		store.change({ "sizes" }, function()
+			first.set("size", 2) second.set("size", 1)
+		end)
+		changes.reading(reader, function() list_of(list) return true end)
+		told = 0
+		finish(keeper)
+		eq(list.is_done(), true) eq(words(list_of(list)), words({ second.id, first.id }))
+		assert(told > 0, "nobody was told that it's sorted now")
+	end)
+end
+
+-- Both at once: it's sorted now, and something else was changed.
+function T.a_list_of_the_past_is_sorted_though_things_changed_meanwhile()
+	with_file(function(path)
+		local keeper, other = open(path), open(path)
+		local store = keeper.person
+		local first, second = store.new(), store.new()
+		store.change({ "make" }, function()
+			first.set("title", "a") first.set("size", 2) second.set("title", "b") second.set("size", 1)
+		end)
+		local list = store.at(store.moment(math.huge)).find({ order = "size" })
+		eq(list.count(), 2) eq(list.is_done(), false)
+		other.notice()
+		finish(other)
+		other.person.change({ "more" }, function() other.person.new().set("title", "c") end)
+		keeper.notice()
+		list.count()
+		finish(keeper)
+		eq(list.is_done(), true) eq(words(list_of(list)), words({ second.id, first.id }))
+		other.close()
+		keeper.close()
+	end)
+end
+
+function T.many_of_a_new_kind_are_sorted_before_a_list_is_done()
+	for reached = 0, 40 do
+		with_songs(function(store, keeper, songs)
+			local all, some = store.find({ order = "size" }), store.find({ order = "size", words = "song" })
+			all.count()
+			finish(keeper)
+			all.count() some.count()
+			for _ = 1, reached do keeper.work(0) end
+			store.change({ "x" }, function()
+				for i = 1, 6 do
+					local new = store.new()
+					new.set("kind", "other") new.set("title", "Song " .. i) new.set("size", i)
+				end
+			end)
+			for _, list in ipairs({ some, all, some }) do
+				while not list.is_done() do keeper.work(0) end
+				eq(list.count(), 66)
+				for i = 1, 6 do eq(store.thing(list.key_at(i)).number("size"), i) end
+				eq(list.key_at(7), songs[60].id) eq(list.key_at(66), songs[1].id)
+			end
+		end)
+	end
+end
+
+-- A search begins with the list of all, which is made anew by title in between, as much has changed since anybody looked at it.
+function T.a_search_is_sorted_though_the_list_it_begins_with_is_not()
+	for reached = 0, 40 do
+		with_songs(function(store, keeper, songs)
+			local all = store.find({ order = "size" })
+			all.count()
+			finish(keeper)
+			all.count()
+			store.change({ "x" }, function() for i = 1, 6 do songs[i].set("size", i) end end)
+			local some = store.find({ order = "size", words = "song" })
+			some.count()
+			for _ = 1, reached do keeper.work(0) end
+			store.change({ "x" }, function()
+				local new = store.new()
+				new.set("kind", "other") new.set("title", "Song") new.set("size", 0)
+			end)
+			while not some.is_done() do keeper.work(0) end
+			local last = -1
+			eq(some.count(), 61)
+			for i = 1, 61 do
+				local size = store.thing(some.key_at(i)).number("size")
+				assert(size >= last, "not sorted")
+				last = size
+			end
+		end)
+	end
+end
+
+-- Words ------------------------------------------------------------------------------------------------------------------------------
+
+function T.words_are_found_in_any_language_and_in_the_middle()
+	with_store(function(store, keeper)
+		local things = {}
+		local texts = { garden = "The Garden of Words", ecole = "L'École", sword = "剣の道", ringo = "リンゴ", street = "Hauptstraße", moscow = "Йошкар-Ола", one = "x" }
+		store.change({ "begin" }, function() for name, text in pairs(texts) do things[name] = store.new() things[name].set("text", text) things[name].set("kind", "note") end end)
+		local function found(words)
+			local names = {}
+			local list = store.find({ words = words })
+			for i = 1, list.count() do for name, thing in pairs(things) do if thing.id == list.key_at(i) then names[#names + 1] = name end end end
+			table.sort(names)
+			return table.concat(names, " ")
+		end
+		-- At once, and as well after they are in the index.
+		for _ = 1, 2 do
+			for words, names in pairs({ arden = "garden", ["GARDEN of"] = "garden", ecole = "ecole", ["ÉCOLE"] = "ecole", ["剣"] = "sword", ["の道"] = "sword", ["剣道"] = "",
+				["りんご"] = "ringo", ["ﾘﾝｺﾞ"] = "ringo", ["リンコ"] = "", strasse = "street", ["ошк"] = "moscow", ["ИОШ"] = "", o = "ecole garden", x = "one", ['"'] = "", [" garden "] = "garden", note = "",
+				["*"] = "", ["\0"] = "ecole garden moscow one ringo street sword", ["a\0rden"] = "garden" }) do eq(found(words), names, words) end
+			finish(keeper)
+		end
+		store.change({ "x" }, function() things.garden.set("text", "The Sea") things.sword.delete() end)
+		for _ = 1, 2 do
+			eq(found("garden"), "") eq(found("sea"), "garden") eq(found("剣"), "")
+			finish(keeper)
+		end
+	end)
+end
+
+-- Over the ends of the pieces that a long text is cut into, and for more than two pieces share.
+function T.words_are_found_anywhere_in_a_long_text()
+	with_store(function(store, keeper)
+		local parts = {}
+		for i = 1, 9000 do parts[i] = (i % 3 == 0 and "時間" or "w") .. i end
+		local text = table.concat(parts, " ")
+		local book, other = store.new(), store.new()
+		store.change({ "begin" }, function() book.set("text", text) other.set("text", table.concat(parts, " ", 1, 3000)) end)
+		finish(keeper)
+		local function count(words) return store.find({ words = words }).count() end
+		for i = 1, 9000, 37 do eq(count(parts[i] .. " " .. (parts[i + 1] or "")) >= 1, true, i) end
+		for at = 30000, 34000, 91 do
+			local from = at
+			while (text:byte(from) or 0) >= 128 and (text:byte(from) or 0) < 192 do from = from + 1 end
+			local long = text:sub(from, from + 600):gsub("[\194-\244][\128-\191]*$", "")
+			eq(count(long), 1, at) eq(count(long .. "?"), 0)
+		end
+		-- Shorter now: nothing of the old pieces is left.
+		store.change({ "x" }, function() book.set("text", "short") end)
+		finish(keeper)
+		eq(count("w8000"), 0) eq(count("w1000"), 1) eq(count("short"), 1)
+	end)
+end
+
+-- Not even the index of words is asked, so neither the answer nor the time it takes says anything about the rest.
+function T.a_smaller_store_looks_for_words_only_in_itself()
+	with_store(function(store, keeper)
+		local page, _, mark, diary = manga(keeper)
+		local ocr = keeper.for_program(OCR, page)
+		finish(keeper)
+		local Kept = require("things.kept").Kept
+		local asked, was = 0, { Kept.matching, Kept.in_order, Kept.unread }
+		Kept.matching = function(...) asked = asked + 1 return was[1](...) end
+		Kept.in_order = function(...) asked = asked + 1 return was[2](...) end
+		Kept.unread = function(...) asked = asked + 1 return was[3](...) end
+		local ok, why = pcall(function()
+			eq(ocr.find({ words = "chapter" }).count(), 1) eq(ocr.find({ words = "secret" }).count(), 0) eq(ocr.find({ words = "sword" }).count(), 0)
+			eq(ocr.find({ kind = "part", order = "size" }).key_at(1), mark.id)
+			eq(asked, 0)
+			eq(store.find({ words = "secret" }).key_at(1), diary.id) assert(asked > 0)
+		end)
+		Kept.matching, Kept.in_order, Kept.unread = was[1], was[2], was[3]
+		if not ok then error(why, 0) end
+	end)
+end
+
+-- While another process writes -----------------------------------------------------------------------------------------------------------
+
+function T.a_change_waits_its_turn_while_another_process_writes()
+	with_store(function(store, keeper, path)
+		local page = store.new()
+		store.change({ "begin" }, function() page.set("title", "One") page.set("size", 1) end)
+		local other = assert(require("things.rows").open(support.rows, memory, path))
+		local ended, back = {}, nil
+		other:change(function()
+			eq(store.change({ "two" }, function() page.set("title", "Two") end, function(why) ended[#ended + 1] = why or "two" end), false)
+			eq(page.text("title"), "One") eq(keeper.waiting(), 1)
+			-- Later ones come after it, and each reads what the one before wrote.
+			eq(store.doing("d").change({ "size" }, function() page.set("size", #page.text("title") + 10) end, function(why) ended[#ended + 1] = why or "size" end), false)
+			eq(store.change({ "wrong" }, function() page.set("title", "Never") error("no", 0) end, function(why) ended[#ended + 1] = why or "wrong" end), false)
+			eq(store.change({ "wrong" }, function() error("nobody waits for this", 0) end), false)
+			eq(keeper.work(1), 20) eq(keeper.waiting(), 4)
+			eq(keeper.settle(function() end), false)
+		end)
+		logged = {}
+		while keeper.waiting() > 0 do keeper.work(1) end
+		eq(table.concat(ended, " "), "two size no") eq(page.text("title"), "Two") eq(page.number("size"), 13)
+		eq(#logged, 1) assert(logged[1]:find("nobody waits for this", 1, true))
+		eq(store.log()[1].says, "size") eq(#store.log(), 3)
+		other:change(function() eq(store.doing("d").step(false, function(why, what) back = why or what end), nil) end)
+		-- What is done next goes after it, though nobody is in the way any more.
+		eq(store.change({ "three" }, function() page.set("title", "Three") end), true)
+		eq(back.changed[1], page.id) eq(page.number("size"), 1) eq(page.text("title"), "Three")
+		other:change(function() store.change({ "last" }, function() page.set("title", "Last") end) end)
+		eq(keeper.close(), 0)
+		other:close()
+		local again = open(path)
+		eq(again.person.thing(page.id).text("title"), "Last")
+		again.close()
+		-- with_store closes it once more otherwise.
+		keeper.close = function() end
+	end)
+end
+
+-- The wish for an order is written as well, and nobody is told of it by a change.
+function T.a_list_is_sorted_though_another_process_wrote_when_it_was_asked_for()
+	-- With a helper that never says anything, too: then another one has to sort, or this process once it's gone.
+	for _, is_helped in ipairs({ false, true }) do
+		with_file(function(path)
+			local given, is_there = options(path), true
+			if is_helped then
+				given.helper = { tidy = function() end, settle = function() end, is_there = function() return is_there end, close = function() end }
+			end
+			local keeper, second = assert(stores.open(given)), open(path)
+			local other = assert(require("things.rows").open(support.rows, memory, path))
+			local store, last = keeper.person, nil
+			store.change({ "x" }, function()
+				for i = 1, 5 do last = store.new() last.set("kind", "song") last.set("title", "Song " .. i) last.set("size", -i) end
+			end)
+			finish(second)
+			local list = store.find({ kind = "song", order = "size" })
+			other:change(function()
+				eq(list.count(), 5)
+				for _ = 1, 3 do eq(keeper.work(1), 20) end
+				eq(list.is_done(), false)
+			end)
+			for _ = 1, 20 do
+				keeper.work(1)
+				finish(second)
+			end
+			eq(list.is_done(), true) eq(list.key_at(1), last.id) eq(keeper.work(1), nil)
+			-- And if who should sort is gone before it did.
+			local again = store.find({ kind = "song", order = "title 2" })
+			store.change({ "x" }, function() last.set("title 2", "a") end)
+			eq(again.is_done(), false)
+			is_there = false
+			finish(keeper)
+			eq(again.is_done(), true) eq(again.key_at(1), last.id)
+			other:close() second.close() keeper.close()
+		end)
+	end
+end
+
+function T.settling_goes_on_after_another_process_wrote()
+	with_store(function(store, keeper, path)
+		local other = assert(require("things.rows").open(support.rows, memory, path))
+		store.change({ "x" }, function() store.new().set("a", 1) end)
+		finish(keeper)
+		local settled = 0
+		other:change(function()
+			eq(keeper.settle(function() settled = settled + 1 end), false)
+			eq(keeper.work(1), 20) eq(settled, 0)
+		end)
+		finish(keeper)
+		eq(settled, 1)
+		other:close()
+	end)
+end
+
+function T.closing_says_what_it_could_not_store()
+	with_store(function(store, keeper, path)
+		local other = assert(require("things.rows").open(support.rows, memory, path))
+		store.change({ "x" }, function() store.new().set("a", 1) end)
+		logged, tick = {}, 1000
+		local ok, why = pcall(other.change, other, function()
+			for _ = 1, 2 do store.change({ "x" }, function() store.new().set("a", 2) end) end
+			eq(keeper.close(), 2)
+		end)
+		tick = 0.1
+		other:close()
+		keeper.close = function() end
+		if not ok then error(why, 0) end
+		eq(#logged, 1) assert(logged[1]:find("2 changes are lost", 1, true))
+	end)
+end
+
+function T.what_is_no_text_is_refused_wherever_it_comes_in()
+	with_store(function(store, keeper)
+		local one, bad = store.new(), "a\255"
+		for _, f in ipairs({ function() one.set(bad, "e") end, function() one.set("a", bad) end, function() one.set_link(bad, one) end, function() one.add(bad, one, "a") end,
+			function() one.add("a", one, bad) end, function() one.set("kind", bad) end }) do refused("UTF-8", store.change, { "x" }, f) end
+		refused("UTF-8", store.change, { bad }, function() one.set("a", 1) end)
+		refused("UTF-8", store.change, { one.before(bad) }, function() one.set("a", 1) end)
+		refused("UTF-8", store.doing, bad)
+		refused("UTF-8", one.doing, bad)
+		refused("UTF-8", keeper.for_program, { program = bad, version = "1" })
+		refused("UTF-8", keeper.for_program, { program = "a", version = bad })
+		eq(#store.log(), 0) eq(store.thing(one.id), nil)
+		-- Looking for it finds nothing.
+		eq(one.text(bad), nil) eq(store.find({ kind = bad }).count(), 0) eq(store.find({ words = bad }).count(), 0)
 	end)
 end
 
@@ -513,23 +992,28 @@ function T.processes_with_the_same_store_see_what_the_others_did()
 		assert(support.run(10, "sh", "-c", [[for name in one other; do
 			("$1" "$2" other "$3" $name 300 >"$3/$name.txt" 2>&1; echo $? >"$3/$name.part"; mv "$3/$name.part" "$3/$name.done") >/dev/null 2>&1 &
 		done]], "sh", LUAJIT, RUN, directory.path))
-		local mine, seen, is_done = 0, 0, false
+		local mine, seen, done, is_done = 0, 0, 0, false
 		while not is_done do
 			for _ = 1, 20 do
 				local before = counter.number("count") or 0
-				store.change({ "count" }, function()
+				local was_done = store.change({ "count" }, function()
 					local now = counter.number("count") or 0
 					-- Theirs is there as soon as this one's turn has come.
 					if now > before then seen = seen + 1 end
 					counter.set("count", now + 1)
+				end, function(why)
+					assert(not why, why)
+					done = done + 1
 				end)
-				mine = mine + 1
+				mine, done = mine + 1, done + (was_done and 1 or 0)
 			end
 			is_done = support.run(5, "sh", "-c", [[sleep 0.01; test -e "$1/one.done" && test -e "$1/other.done"]], "sh", directory.path)
 			assert(mine < 100000, "they don't end")
 		end
 		for _, name in ipairs({ "one", "other" }) do eq(directory.read(name .. ".done"), "0\n", directory.read(name .. ".txt")) end
+		finish(keeper)
 		keeper.notice()
+		eq(done, mine) eq(keeper.waiting(), 0)
 		eq(counter.number("count"), mine + 600) assert(mine > 0 and seen > 0, "never at the same time")
 		-- A list from before they began, and the numbers of their changes.
 		eq(all.count(), 3) eq(store.named("one").text("title"), "one")
@@ -544,7 +1028,7 @@ function T.a_newer_store_is_left_alone()
 		local database = assert(require("things.rows").open(support.rows, memory, path))
 		database:run("pragma user_version = 99")
 		database:close()
-		local keeper, why = stores.open({ library = support.rows, memory = memory, path = path, random = bytes, clock = clock })
+		local keeper, why = stores.open(options(path))
 		eq(keeper, nil) assert(why:find("newer", 1, true), why)
 	end)
 end
@@ -609,7 +1093,8 @@ local function random_steps(seed, count)
 		local model = simple.new()
 		-- Two that have it open, as two processes would.
 		local keepers = { open(path), open(path) }
-		local things, roots, sources = {}, {}, { {}, {} }
+		-- carried: lists that go on being made while things change, each with what it's of
+		local things, roots, sources, carried = {}, {}, { {}, {} }, { {}, {} }
 		local long = ("a longer text to be changed at one place; "):rep(30)
 		local function scopes(k)
 			local all = { { store = keepers[k].person, program = "" }, { store = keepers[k].for_program({ program = "all", version = "1" }), program = "all" } }
@@ -745,23 +1230,67 @@ local function random_steps(seed, count)
 			end
 			local query = one_of(QUERIES)
 			if random(3) == 1 then query = { links = { [one_of(FIELDS)] = one_of(things) } } end
-			same_list(list_of(scope.store.find(query)), query, scope.root)
-			local then_ = {}
-			for i, look in ipairs(scope.store.at(at).find(query)) do then_[i] = look.id end
-			same_list(then_, query, scope.root, at)
+			if random(2) == 1 then query = { kind = one_of({ "song", "page", false }) or nil, order = one_of(FIELDS), words = query.words, links = query.links } end
+			for i = #carried[k], 1, -1 do
+				local one = carried[k][i]
+				local ids = list_of(one.list)
+				if one.list.is_done() then
+					same_list(list_of(one.list), one.query, one.root, one.at)
+					if one.at or random(4) == 1 then table.remove(carried[k], i) end
+				else
+					unfinished = unfinished + 1
+					local seen = {}
+					for _, id in ipairs(ids) do
+						if seen[id] then error("twice in a list that isn't done", 0) end
+						seen[id] = true
+					end
+				end
+			end
+			if #carried[k] < 4 and not scope.root then
+				local then_ = random(2) == 1 and at or nil
+				carried[k][#carried[k] + 1] = { list = then_ and scope.store.at(then_).find(query) or scope.store.find(query), query = query, at = then_ }
+				return
+			end
+			local now, then_ = scope.store.find(query), scope.store.at(at).find(query)
+			while not (now.is_done() and then_.is_done()) do keepers[k].work(0.3) end
+			same_list(list_of(now), query, scope.root)
+			same_list(list_of(then_), query, scope.root, at)
 			-- Lists that are kept from step to step, and only look at what changed.
 			for i, one in ipairs(QUERIES) do
 				sources[k][i] = sources[k][i] or keepers[k].person.find(one)
-				if random(2) == 1 then same_list(list_of(sources[k][i]), one) end
+				local list = list_of(sources[k][i])
+				if sources[k][i].is_done() then
+					if random(2) == 1 then same_list(list, one) end
+				else
+					unfinished = unfinished + 1
+					local seen = {}
+					for _, id in ipairs(list) do
+						if seen[id] then error("twice in a list that isn't done", 0) end
+						seen[id] = true
+					end
+				end
 			end
 			if scope.root then same_past(scope.store.log(nil, 1000), model:log(nil, scope.root)) else eq(#scope.store.log(nil, 1000), last) end
 		end
 
+		local writer = assert(require("things.rows").open(support.rows, memory, path))
 		for step = 1, count do
 			local ok, why = xpcall(function()
 				local k = random(2)
+				-- Some of what isn't done at once, or none, or all of it.
+				if random(3) == 1 then keepers[k].work(random(20) / 10) elseif random(9) == 1 then finish(keepers[k]) end
 				-- As a program does it before it shows anything.
 				keepers[k].notice()
+				if random(5) == 1 and #carried[k] < 6 then
+					-- Asked for while somebody else is writing.
+					local query = { kind = one_of({ "song", "page", false }) or nil, order = one_of(FIELDS) }
+					eq(writer:change(function()
+						local list = keepers[k].person.find(query)
+						list.count()
+						for _ = 1, random(3) do keepers[k].work(1) end
+						carried[k][#carried[k] + 1] = { list = list, query = query }
+					end), true)
+				end
 				local all = scopes(k)
 				local scope, what = one_of(all), random(20)
 				local doing = random(2) == 1 and "d" .. random(2) or nil
@@ -817,20 +1346,37 @@ local function random_steps(seed, count)
 					keepers[other].notice()
 					compare(other)
 				end
-				if random(60) == 1 then
+				if random(tick > 1 and 12 or 60) == 1 then
 					keepers[k].close()
-					keepers[k], sources[k] = open(path), {}
+					keepers[k], sources[k], carried[k] = open(path), {}, {}
 				end
 			end, support.traceback)
 			if not ok then error(("step %d: %s"):format(step, why), 0) end
 		end
+		for k = 1, 2 do
+			finish(keepers[k])
+			for _, one in ipairs(carried[k]) do
+				-- What it had is made anew after a change, and then sorted.
+				one.list.count()
+				finish(keepers[k])
+				eq(one.list.is_done(), true, "never done")
+				same_list(list_of(one.list), one.query, one.root, one.at)
+			end
+		end
+		writer:close()
 		for k = 1, 2 do keepers[k].close() end
 	end)
 end
 
 function T.random_steps_do_what_plain_tables_do()
 	local first = support.setting("SEED", 1)
-	for seed = first, first + 3 do random_steps(seed, support.setting("COUNT", 150)) end
+	random_steps(first, support.setting("COUNT", 150))
+end
+
+function T.random_steps_in_small_pieces_do_what_plain_tables_do()
+	local first = support.setting("SEED", 1)
+	in_small_pieces(function() for seed = first, first + 2 do random_steps(seed, support.setting("COUNT", 150)) end end)
+	assert(unfinished > 20, "all was done at once")
 end
 
 return T

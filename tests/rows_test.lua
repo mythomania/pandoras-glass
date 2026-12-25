@@ -91,8 +91,8 @@ function T.two_can_have_the_same_file_open()
 		one:change(function()
 			put:run({ 1 })
 			eq(counted(), 0, "not before it's done")
-			other:run("pragma busy_timeout = 1")
-			fails("database is locked", other.change, other, function() end)
+			other:wait(1)
+			eq(other:change(function() error("it must not run", 0) end), false)
 		end)
 		eq(counted(), 1)
 		other:change(function() end)
@@ -100,6 +100,27 @@ function T.two_can_have_the_same_file_open()
 	end)
 end
 
+-- Whatever the characters, each pair of neighbors is found, and nothing across the end of a line.
+function T.words_are_found_by_pairs_of_characters()
+	with_file(function(path)
+		local db = open(path)
+		db:query("select 1")
+		db:run("create virtual table words using fts5(text, content='', contentless_delete=1, tokenize='pairs', prefix='1')")
+		local texts = { "the garden\nof words\n", "剣の道\n", "x\n", "😀剣\n", "\255\254\n", "", "\n", "no end" }
+		db:change(function() for i, text in ipairs(texts) do db:query("insert into words (rowid, text) values (?, ?)"):run({ i, text }) end end)
+		local query = db:query("select rowid from words where words match ? order by rowid")
+		local function found(words)
+			local list = {}
+			query:each({ words }, function() list[#list + 1] = query:number(1) return false end)
+			return table.concat(list, " ")
+		end
+		for words, ids in pairs({ ['"arden"'] = "1", ['"en of"'] = "", ['"words"'] = "1", ['"剣の"'] = "2", ['"剣"*'] = "2 4", ['"道"*'] = "2", ['"x"*'] = "3", ['"😀剣"'] = "4", ['"d"*'] = "1",
+			['"zz"'] = "", ['"no end"'] = "8", ['"s"*'] = "1", ['""'] = "" }) do eq(found(words), ids, words) end
+		db:close()
+	end)
+end
+
+-- As a view that shows the first of many would.
 -- As a view that shows the first of many would. A reading that is left there would keep this one from writing, and the log from
 -- being emptied.
 function T.a_reading_ends_wherever_it_stops()
@@ -178,7 +199,7 @@ function T.bytes_that_mean_nothing_are_refused()
 	with_file(function(path)
 		local db = assert(library.rows_open(path))
 		local query = assert(library.rows_prepare(db, "select ?, ?, ?"))
-		eq(library.rows_columns(query), 3) eq(library.rows_version(), "rows-2")
+		eq(library.rows_columns(query), 3) eq(library.rows_version(), "rows-3")
 		local function asked(bytes) return (library.rows_ask(query, memory.view(bytes))) end
 		eq(asked("\0\0\0"), 1)
 		for _, bytes in ipairs({ "\1", "\2\0\0", "\3\0\0", "\3\5\0\0\0abc", "\4\255\255\255\255", "\5", "\255\0" }) do eq(asked(bytes), nil) end

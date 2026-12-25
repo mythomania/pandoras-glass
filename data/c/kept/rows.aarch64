@@ -1,13 +1,13 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
-version rows 2
-entry rows rows 2 aarch64 rows.h ; data/c/rows/ data/c/libc/ARCH/ data/c/libc/ ; data/c/claims/rows/looked-up.claims ; ;
-file 30076342c73c76c6
-input c0bfc50505f4e440 data/c/claims/rows/looked-up.claims
+version rows 3
+entry rows rows 3 aarch64 rows.h ; data/c/rows/ data/c/libc/ARCH/ data/c/libc/ ; data/c/claims/rows/looked-up.claims ; ;
+file cc8c2cec8878a830
+input 3b7fa7fbdb0ed8f6 data/c/claims/rows/looked-up.claims
 input 3b1c295fc87408bb data/c/libc/aarch64/bits/alltypes.h
 input - data/c/libc/aarch64/stddef.h
 input f0dab6ae717396b4 data/c/libc/stddef.h
 input - data/c/rows/bits/alltypes.h
-input 3f04b7271d4985fc data/c/rows/rows.h
+input 7e86df1269800a31 data/c/rows/rows.h
 input - data/c/rows/stddef.h
 input 9da1a241dde6bb00 lua/bind/cells.lua
 input 37216ace9c4e2f3f lua/bind/checks.lua

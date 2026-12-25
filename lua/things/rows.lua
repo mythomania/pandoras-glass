@@ -5,12 +5,14 @@
 --     directory. Several processes can have the same file open; it has to be on a disk of this machine
 --   database:run(sql): statements without values
 --   database:query(sql) -> query, with ? for its values. Made once and asked often
---   database:change(f): all that f writes, or after an error, nothing. Another process waits meanwhile, and what f reads was
---     written by nobody else since
+--   database:change(f) -> true: all that f writes, or after an error, nothing. Another process waits meanwhile, and what f reads was
+--     written by nobody else since. False: another process is writing, and still was after a moment, so f wasn't run
+--   database:wait(ms): how long that moment is from now on. 50 at first, which nobody notices
 --   database:close(), its queries as well
 --   query:run(values): for what gives no rows. query:one(values) -> whether there's a row
 --   query:each(values, f): runs f for each row, until it returns true. Meanwhile nothing can be changed, and the query not asked again
---     The columns of the row are query:text(i), a text or bytes, and query:number(i), from 1. nil if there's nothing, or something else
+--     The columns of the row are query:text(i), a text or bytes, and query:number(i), from 1. nil if there's nothing, or something else.
+--     query:is_bytes(i): whether it's bytes and not a text
 --   rows.bytes(s), rows.NOTHING: values that are bytes, not text, or none
 --   What goes wrong is an error, in SQLite's words.
 local c_rows = require("c.rows")
@@ -32,8 +34,10 @@ function M.bytes(bytes)
 end
 --: is_function(M.bytes, { String }, { Value })
 
--- How long a change waits for another process.
-local WAIT_MS = 5000
+-- How long a change waits for another process, and how long opening does, when there is nothing to show yet.
+local WAIT_MS, OPENING_MS = 50, 5000
+-- SQLITE_BUSY, with whatever more it says in the higher bits (sqlite.org/rescode.html).
+local BUSY = 5
 -- Whole numbers from here on aren't all doubles.
 local LARGEST = 2 ^ 53
 local FIRST_ROOM = 4096
@@ -71,11 +75,12 @@ function M.open(library, memory, path)
 	--: is(numbers, Numbers)
 	local self = setmetatable({ library = library, memory = memory, db = db, numbers = numbers, queries = queries, changing = false, reading = 0 }, Database)
 	-- Only now it reads the file. A small change then costs no wait for the disk, and a power cut never leaves half of one.
-	if not library.rows_do(db, "pragma busy_timeout = " .. WAIT_MS .. "; pragma journal_mode = wal") then
+	if not library.rows_do(db, "pragma busy_timeout = " .. OPENING_MS .. "; pragma journal_mode = wal") then
 		local reason = why(self)
 		library.rows_close(db)
 		return nil, "cannot open " .. path .. ": " .. reason
 	end
+	self:wait(WAIT_MS)
 	return self
 end
 --: is_function(M.open, { c_rows.Library, memories.Memory, String }, { Optional(Database), Optional(String) })
@@ -83,6 +88,11 @@ end
 function Database:run(sql)
 	--: is(sql, String)
 	if not self.library.rows_do(self.db, sql) then error(why(self) .. ": " .. sql, 0) end
+end
+
+function Database:wait(ms)
+	--: is(ms, Number)
+	self:run(("pragma busy_timeout = %d"):format(ms))
 end
 
 function Database:query(sql)
@@ -103,9 +113,13 @@ function Database:change(f)
 	if self.changing then error("a change inside of a change", 0) end
 	if self.reading > 0 then error("a change while rows are read", 0) end
 	-- Immediate: else another process could write between what f reads and what it writes, and the change would fail.
-	self:run("begin immediate")
+	local begun, reason = self.library.rows_do(self.db, "begin immediate")
+	if not begun then
+		if -(reason or 0) % 256 == BUSY then return false end
+		error(why(self) .. ": begin immediate", 0)
+	end
 	self.changing = true
-	local ok, reason = attempt(function()
+	local ok, trouble = attempt(function()
 		f()
 		self:run("commit")
 		return true
@@ -114,9 +128,11 @@ function Database:change(f)
 	if not ok then
 		-- After some errors, such as a full disk, SQLite has already done it, and this fails.
 		self.library.rows_do(self.db, "rollback")
-		error(reason or "", 0)
+		error(trouble or "", 0)
 	end
+	return true
 end
+--: is_function(Database.change, { Database, Function({}, {}) }, { Boolean })
 
 -- With its queries, as the file stays open while there is one.
 function Database:close()
@@ -255,6 +271,13 @@ function Query:text(i)
 	return self.room:text(start + 5, get_size(self.room, start + 1))
 end
 --: is_function(Query.text, { Query, Number }, { Optional(String) })
+
+-- Whether it's bytes, not a text.
+function Query:is_bytes(i)
+	--: is(i, Number)
+	local start = self.starts[i]
+	return start ~= nil and self.room:get(start) == 4
+end
 
 function Query:number(i)
 	--: is(i, Number)

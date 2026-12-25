@@ -88,7 +88,8 @@ function Changes:read(key)
 	end
 end
 
-local function tell(self, key)
+-- Tells who reads a key, without remembering it: for what follows from the things and isn't one, such as how far a list is.
+function Changes:tell(key)
 	--: is(self, Changes)
 	--: is(key, String)
 	local noted = self.readers[key]
@@ -108,8 +109,18 @@ function Changes:wrote(key)
 	self.version = self.version + 1
 	self.log[self.version] = key
 	self.log[self.version - REMEMBERED] = nil
-	tell(self, key)
-	tell(self, "*")
+	self:tell(key)
+	self:tell("*")
+end
+
+-- For so many writes at once that each reader is told sooner than each key. Whoever asks since(version) gets nil.
+function Changes:wrote_much()
+	local keys, log = {}, {}
+	--: is(keys, List(String))
+	--: is(log, Map(Number, String))
+	self.version, self.log = self.version + REMEMBERED + 1, log
+	for key in pairs(self.readers) do keys[#keys + 1] = key end
+	for _, key in ipairs(keys) do self:tell(key) end
 end
 
 function Changes:since(version)

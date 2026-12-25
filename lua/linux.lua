@@ -8,7 +8,7 @@
 --
 --   open(opts) -> sys, as linux.system describes both, but opts without c,
 --     hb, memory, getenv and architecture. opts.libraries: names of others in
---     native/ (bind.libraries) which the program uses itself, or nil;
+--     native/ (bind.libraries) which the program uses itself, or nil; "rows" for sys.open_store;
 --     sys.libraries has them by their names. opts.only_c: sys only has c,
 --     memory, architecture and libraries, for a process that needs no more
 --     (locked/start.lua)
@@ -43,6 +43,7 @@ return function(opts)
 	end
 	if opts.only_c then return { c = given.c, memory = given.memory, architecture = arch, libraries = own } end
 	for key, value in pairs(opts) do given[key] = value end
+	given.rows = own.rows
 	local sys = require("linux.system")(given)
 	sys.libraries = own
 	return sys

@@ -39,7 +39,7 @@ return function(root)
 			claims = { c .. "claims/box3d/checks.claims", c .. "claims/box3d/looked-up.claims" },
 			root = root, kept = c .. "kept/box3d.ARCH",
 			builds = { x86_64 = { ["748d4ec6986ac7cb"] = "box3d 0.1.0" }, aarch64 = { ["6ab1e8b80ec3b267"] = "box3d 0.1.0" } } },
-		rows = { name = "rows", version = "rows 2", headers = { "rows.h" },
+		rows = { name = "rows", version = "rows 3", headers = { "rows.h" },
 			directories = { c .. "rows/", c .. "libc/ARCH/", c .. "libc/" }, defines = {},
 			claims = { c .. "claims/rows/looked-up.claims" },
 			root = root, kept = c .. "kept/rows.ARCH", builds = {} },

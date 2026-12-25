@@ -5,6 +5,7 @@
 --   system(opts) -> sys; opts:
 --     c, hb: the C library and HarfBuzz (c.libc, c.harfbuzz)
 --     memory: bind.memory
+--     rows: c.rows, or nil for a program that opens no store
 --     architecture: "x86_64" or "aarch64"
 --     getenv(name) -> an environment variable, or nil
 --     root: the directory that holds native/ and data/
@@ -24,6 +25,8 @@
 --       window.window takes it. What
 --       arrives for one window ends the wait of another's poll
 --     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
+--     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
+--       another process, and while the program waits for something (linux.stores)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
@@ -39,6 +42,7 @@
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
 local c_harfbuzz = require("c.harfbuzz")
+local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
 local cursor_theme = require("window.cursor_theme")
 local dbus = require("input.dbus")
@@ -68,6 +72,7 @@ local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
 local sockets = require("linux.sockets")
+local stores = require("linux.stores")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
 local window = require("window.window")
@@ -77,7 +82,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { c = libc.Library, hb = c_harfbuzz.Library, memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, shm_name = String, font_cache = Optional(String), log = Function({ String }, {}) }
+--: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, shm_name = String, font_cache = Optional(String), log = Function({ String }, {}) }
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean) }
 --: extends(files.File, font_file.File)
 --: extends(listeners.Connection, servers.Connection)
@@ -268,6 +273,11 @@ return function(opts)
 
 	local picture = pictures({ files = file, memory = memory, root = opts.root, socket = socket, start = start, now_ms = process.now_ms })
 
+	local rows = opts.rows
+	local open_store = rows and stores({ c = opts.c, memory = memory, library = rows, architecture = opts.architecture, root = opts.root, socket = socket,
+		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
+		or function() return nil, "this program was started without what stores need" end
+
 	return {
 		now_ms = process.now_ms,
 		memory = memory,
@@ -276,6 +286,7 @@ return function(opts)
 		decode_png = images.decode,
 		open_window = open_window,
 		replace_file = file.replace_file,
+		open_store = open_store,
 		sound = output,
 		open_film = films({ files = file, memory = memory, root = opts.root, socket = socket, start = start }),
 		open_picture = picture.open,

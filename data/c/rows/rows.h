@@ -4,10 +4,13 @@
 // bytes. Numbers are as the processor has them. What fails gives -(the code of sqlite.org/rescode.html), and rows_why says it in words.
 #include <stddef.h>
 
+// An index of words (sqlite.org/fts5.html) can have the tokenizer "pairs": each character of a text together with the next one, but no
+// line break as the first. Whoever looks for a word finds it anywhere in a text then, in any language: "arden" is ar rd de en. A text
+// ends with a line break, so that its last character is in a pair, too, and what is looked for doesn't. It's there once anything was prepared.
 typedef struct rows_db rows_db;
 typedef struct rows_query rows_query;
 
-// "rows-2". Another number as soon as anything here changes.
+// "rows-3". Another number as soon as anything here changes.
 const char *rows_version(void);
 
 // Makes the file if there is none, for this user only. NULL if it can't be opened.

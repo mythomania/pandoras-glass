@@ -14,6 +14,7 @@
 struct rows_db {
 	sqlite3 *sqlite;
 	const char *why; // what went wrong last, if it wasn't SQLite that said it
+	int has_pairs;
 };
 
 struct rows_query {
@@ -22,7 +23,56 @@ struct rows_query {
 };
 
 const char *rows_version(void) {
-	return "rows-2";
+	return "rows-3";
+}
+
+static int start_pairs(void *context, const char **arguments, int count, Fts5Tokenizer **made) {
+	(void)context, (void)arguments, (void)count;
+	*made = (Fts5Tokenizer *)&start_pairs; // it needs nothing, and NULL would be an error
+	return SQLITE_OK;
+}
+
+static void end_pairs(Fts5Tokenizer *made) {
+	(void)made;
+}
+
+// Where the character after the one at `at` begins, for UTF-8; for anything else, somewhere after it, up to `length`.
+static int after(const char *text, int at, int length) {
+	do
+		at++;
+	while (at < length && (text[at] & 0xC0) == 0x80);
+	return at;
+}
+
+static int cut_into_pairs(Fts5Tokenizer *made, void *context, int why, const char *text, int length,
+                          int (*found)(void *, int, const char *, int, int, int)) {
+	(void)made;
+	int at = 0, next = length > 0 ? after(text, 0, length) : 0, result = SQLITE_OK;
+	// One character alone is only looked for, as the beginning of a pair.
+	if (length > 0 && next == length && why & FTS5_TOKENIZE_QUERY)
+		result = found(context, 0, text, length, 0, length);
+	while (!result && next < length) {
+		int end = after(text, next, length);
+		if (text[at] != '\n')
+			result = found(context, 0, text + at, end - at, at, end);
+		at = next;
+		next = end;
+	}
+	return result == SQLITE_DONE ? SQLITE_OK : result;
+}
+
+// fts5.html, section 7.1: how a tokenizer is added.
+static int add_pairs(sqlite3 *sqlite) {
+	fts5_api *api = NULL;
+	sqlite3_stmt *statement = NULL;
+	fts5_tokenizer pairs = { start_pairs, end_pairs, cut_into_pairs };
+	int result = sqlite3_prepare_v2(sqlite, "select fts5(?1)", -1, &statement, NULL);
+	if (!result)
+		result = sqlite3_bind_pointer(statement, 1, (void *)&api, "fts5_api_ptr", NULL);
+	if (!result)
+		sqlite3_step(statement);
+	sqlite3_finalize(statement);
+	return result ? result : api ? api->xCreateTokenizer(api, "pairs", NULL, &pairs, NULL) : SQLITE_ERROR;
 }
 
 rows_db *rows_open(const char *path) {
@@ -85,7 +135,11 @@ rows_query *rows_prepare(rows_db *db, const char *sql) {
 		db->why = "out of memory";
 		return NULL;
 	}
-	int result = sqlite3_prepare_v3(db->sqlite, sql, -1, SQLITE_PREPARE_PERSISTENT, &query->statement, &rest);
+	// Not in rows_open, as it reads the file, and what's wrong with that couldn't be said there.
+	int result = db->has_pairs ? SQLITE_OK : add_pairs(db->sqlite);
+	db->has_pairs = !result;
+	if (!result)
+		result = sqlite3_prepare_v3(db->sqlite, sql, -1, SQLITE_PREPARE_PERSISTENT, &query->statement, &rest);
 	if (!result && !query->statement)
 		db->why = "no statement";
 	else if (!result && is_statement(db, rest))
