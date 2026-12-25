@@ -10,7 +10,8 @@
 //   await browser.press("ctrl+shift+z"), browser.type("text")
 //   await browser.click(x, y, { button, count, ctrl, shift }); button: "left" or "right"
 //   await browser.move(x, y), browser.hold(x, y), browser.release(x, y): the left button goes down and stays there until release
-//   await browser.tap(x, y), browser.wheel(x, y, pixels down)
+//   await browser.tap(x, y, { ms, to, during }), browser.wheel(x, y, pixels down); ms: for how long the finger stays, 0 if it isn't said; to:
+//     [x, y], where it moves to at once; during(): awaited while it is there. Neither browser sends a contextmenu for that.
 //   browser.problems: errors of the page, and what it wrote as such; to be emptied by who reads them
 //   await browser.so(words): what the person or the device is like: dark, still, no_hover; only in Chromium
 //   await browser.picture() -> a PNG in base64; browser.said(asked) -> what a screen reader is told, see below
@@ -128,9 +129,12 @@ async function chromium(start, dir, text, front) {
 			await mouse("mousePressed", x, y, { button: "left", buttons: 1, clickCount: 1 });
 		},
 		release: (x, y) => mouse("mouseReleased", x, y, { button: "left", clickCount: 1 }),
-		async tap(x, y) {
+		async tap(x, y, { ms = 0, to, during } = {}) {
 			await ask("Emulation.setTouchEmulationEnabled", { enabled: true });
 			await ask("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+			if (to) await ask("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: to[0], y: to[1] }] });
+			await new Promise((good) => setTimeout(good, ms));
+			await during?.();
 			await ask("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 			await ask("Emulation.setTouchEmulationEnabled", { enabled: touch });
 		},
@@ -215,7 +219,14 @@ async function firefox(start, dir, text, front) {
 		move: (x, y) => act([mouse([to(x, y)])]),
 		hold: (x, y) => act([mouse([to(x, y), { type: "pointerDown", button: 0 }])]),
 		release: () => ask("input.releaseActions", { context }),
-		tap: (x, y) => act([{ type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions: [to(x, y), { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }] }]),
+		async tap(x, y, { ms = 0, to: there, during } = {}) {
+			const finger = (actions) => act([{ type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions }]);
+			const up = { type: "pointerUp", button: 0 };
+			if (!ms && !there && !during) return finger([to(x, y), { type: "pointerDown", button: 0 }, up]);
+			await finger([to(x, y), { type: "pointerDown", button: 0 }, ...there ? [to(...there)] : [], { type: "pause", duration: ms }]);
+			await during?.();
+			await finger([up]);
+		},
 		wheel: (x, y, by) => act([{ type: "wheel", id: "wheel", actions: [{ type: "scroll", x, y, deltaX: 0, deltaY: by }] }]),
 		async so(words) { if (words.length) throw new Error("Firefox can't be told what the person wants"); },
 		picture: async () => (await ask("browsingContext.captureScreenshot", { context })).data,

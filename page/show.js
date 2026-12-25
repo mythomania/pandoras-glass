@@ -285,6 +285,12 @@ export function show({ kept, page, styles, pictures }) {
 			return;
 		}
 		if (!is_open) {
+			if (hold?.held) {
+				// A mouse gives what the menu is about the focus as it goes down, a finger only when it comes up, which then does
+				// nothing else. Coming up also closes the menu, so it can be the second time.
+				if (hold.held instanceof HTMLElement) hold.held.focus({ preventScroll: true });
+				menu.asks = true;
+			}
 			const { activeElement } = document;
 			const [, x, y] = menu.opened();
 			node.removeAttribute("style");
@@ -295,8 +301,9 @@ export function show({ kept, page, styles, pictures }) {
 			// The browser gives the first item the focus. The menu says below which one gets it, if any.
 			if (activeElement instanceof HTMLElement) activeElement.focus({ preventScroll: true });
 			if (is_at_place) {
-				node.style.left = `${Math.max(0, Math.min(x, innerWidth - node.offsetWidth))}px`;
-				node.style.top = `${Math.max(0, Math.min(y, innerHeight - node.offsetHeight))}px`;
+				const { width, height } = node.getBoundingClientRect();
+				node.style.left = `${Math.max(0, Math.min(is_rtl ? x - width : x, innerWidth - width))}px`;
+				node.style.top = `${Math.max(0, Math.min(y, innerHeight - height))}px`;
 			}
 		}
 		for (const item of menu.items()) {
@@ -385,17 +392,74 @@ export function show({ kept, page, styles, pictures }) {
 		when_up = undefined;
 	});
 	/**
-	 * @param {MouseEvent} e
-	 * @param {Thing} owner
-	 * @param {string} id
-	 * @param {string} before
+	 * What opens the menu there of what target belongs to, if that has one.
+	 * @param {EventTarget | null} target
+	 * @param {number} x
+	 * @param {number} y
+	 * @returns {{ node: Element, choose?: () => void, open: () => void } | undefined} node: what it belongs to
 	 */
-	function open_at(e, owner, id, before) {
-		const act = () => open_menu(owner, id, before, [e.clientX, e.clientY]);
-		if (e.buttons) when_up = act;
-		else act();
-		e.preventDefault();
+	function menu_for(target, x, y) {
+		for (let at = origin(target); at; at = origin(at.node.parentElement)) {
+			const { node, from } = at;
+			if (from.is === "thing" && from.thing.kind === "field") return undefined;
+			if (from.is === "row" && from.table.menu && from.table.list) {
+				const { choice } = from.table.list.o, { table, before, id } = from, of = node.closest("table")?.id ?? "";
+				return {
+					node, choose: () => { if (!choice.has(id)) choice.only([id]); },
+					open: () => open_menu(table, of, before, [x, y]),
+				};
+			}
+			if (from.is === "thing" && from.thing.kind === "group" && from.thing.menu) {
+				const { thing, before } = from;
+				return { node, open: () => open_menu(thing, node.id, before, [x, y]) };
+			}
+		}
+		return undefined;
 	}
+
+	// Safari on iPhones and iPads sends no contextmenu for a long press (bugs.webkit.org/show_bug.cgi?id=213953), so it is
+	// noticed here: after the time and within the distance (CSS pixels) of the system itself there, UILongPressGestureRecognizer's.
+	// React Aria waits as long. Elsewhere the browser does it, after the time that the person has set.
+	const HOLD_MS = 500, HOLD_NEAR = 10;
+	// Only Safari there knows this property.
+	const is_without_contextmenu = () => CSS.supports("-webkit-touch-callout", "none");
+	// The finger that is down, or was a moment ago. held: what it has opened the menu of. Then it does nothing else.
+	/** @type {{ x: number, y: number, held?: Element, timer?: ReturnType<typeof setTimeout> } | undefined} */
+	let hold;
+	function let_go() {
+		clearTimeout(hold?.timer);
+		hold = undefined;
+	}
+	/** @param {PointerEvent} e */
+	function begin_hold({ target, clientX: x, clientY: y, pointerType, isPrimary }) {
+		let_go();
+		// With a second finger it is another gesture.
+		if (pointerType !== "touch" || !isPrimary) return;
+		/** @type {NonNullable<typeof hold>} */
+		const one = { x, y };
+		hold = one;
+		if (!is_without_contextmenu() || (target instanceof Element && target.closest("menu")) || !menu_for(target, x, y)) return;
+		one.timer = setTimeout(() => {
+			// The page may have changed under the finger.
+			const menu = target instanceof Element && target.isConnected ? menu_for(target, x, y) : undefined;
+			if (!menu || is_updating) return;
+			one.held = menu.node;
+			menu.choose?.();
+			menu.open();
+			settle();
+		}, HOLD_MS);
+	}
+	document.addEventListener("pointermove", ({ clientX, clientY }) => {
+		if (hold && !hold.held && Math.hypot(clientX - hold.x, clientY - hold.y) > HOLD_NEAR) let_go();
+	}, { capture: true });
+	// A browser that begins to scroll cancels it.
+	for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => {
+		const one = hold;
+		if (!one?.held) return let_go();
+		// What the browser makes of the press still follows: a click, and closing the menu, as the finger came up beside it.
+		setTimeout(() => { if (hold === one) let_go(); }, 100);
+	}, { capture: true });
+	document.addEventListener("touchend", (e) => { if (hold?.held && e.cancelable) e.preventDefault(); }, { capture: true, passive: false });
 
 	/**
 	 * How it was pressed. A screen reader's press comes without a pointer; those of keys don't get here, as keydown took them.
@@ -414,18 +478,20 @@ export function show({ kept, page, styles, pictures }) {
 	// The button that a press began on, where it was, and how far it went by what the press took the focus from.
 	/** @type {{ node: Element, x: number, y: number, by_x: number, by_y: number } | undefined} */
 	let pressed;
-	on("pointerdown", ({ target }) => {
+	on("pointerdown", (e) => {
+		const { target } = e;
 		is_by_key = false;
 		const node = target instanceof Element ? target.closest("button") : null;
 		const { x, y } = node?.getBoundingClientRect() ?? { x: 0, y: 0 };
 		pressed = node ? { node, x, y, by_x: 0, by_y: 0 } : undefined;
 		const open = [...opened.values()].filter(({ menu }) => menu.open);
 		is_closing = open.length > 0 && !(target instanceof Element && target.closest("menu"));
-		if (!is_closing) return;
+		if (!is_closing) return begin_hold(e);
+		let_go();
 		for (const { menu } of open) menu.hide();
 	});
 	on("mousedown", (e) => {
-		if (is_closing) return e.preventDefault();
+		if (is_closing || hold?.held) return e.preventDefault();
 		const at = origin(e.target);
 		if (at?.from.is === "item" && at.from.item.off) return e.preventDefault();
 		// Shift and a second press would select text.
@@ -434,7 +500,7 @@ export function show({ kept, page, styles, pictures }) {
 		if (at.node instanceof HTMLElement) at.node.focus({ preventScroll: true });
 	});
 	on("click", (e) => {
-		if (is_closing) {
+		if (is_closing || hold?.held) {
 			is_closing = false;
 			e.preventDefault();
 			return e.stopPropagation();
@@ -486,18 +552,19 @@ export function show({ kept, page, styles, pictures }) {
 		settle();
 	});
 	on("contextmenu", (e) => {
-		for (let at = origin(e.target); at; at = origin(at.node.parentElement)) {
-			const { node, from } = at;
-			if (from.is === "thing" && from.thing.kind === "field") return;
-			if (from.is === "row" && from.table.menu && from.table.list) {
-				const { choice } = from.table.list.o;
-				if (!choice.has(from.id)) choice.only([from.id]);
-				return open_at(e, from.table, node.closest("table")?.id ?? "", from.before);
-			}
-			if (from.is === "thing" && from.thing.kind === "group" && from.thing.menu) {
-				return open_at(e, from.thing, node.id, from.before);
-			}
+		if (hold?.held) return e.preventDefault();
+		const menu = menu_for(e.target, e.clientX, e.clientY);
+		if (!menu) return;
+		e.preventDefault();
+		menu.choose?.();
+		if (hold) {
+			clearTimeout(hold.timer);
+			hold.held = menu.node;
+		} else if (e.buttons) {
+			when_up = menu.open;
+			return;
 		}
+		menu.open();
 	});
 	// The browser has opened or closed a menu by itself. It takes no other changes before it is done with that.
 	on("toggle", ({ target: node }) => {
@@ -506,6 +573,8 @@ export function show({ kept, page, styles, pictures }) {
 		const owner = origin(node.previousElementSibling)?.from;
 		if (is_open && owner?.is === "thing") menu_of(node.id, owner.thing, owner.before);
 		const menu = menu_at(node);
+		// The finger that opened it came up beside it. It is shown again, if it isn't yet.
+		if (!is_open && hold?.held) return;
 		if (!is_open) menu?.hide();
 		else if (menu && !menu.open) menu.show();
 	});

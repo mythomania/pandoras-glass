@@ -164,6 +164,24 @@ key tab
 key delete
 press undo
 
+== the menu by a finger
+press 1
+hold 4
+key escape
+key down
+hold 5
+press item Rename
+type By a finger
+key enter
+key home
+hold 3
+press beside
+hold 6
+press item Delete
+press 2 shift
+hold 2
+press item Delete
+
 == the menu by keyboard, not in Firefox
 press 2
 key shift+f10

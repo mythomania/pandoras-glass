@@ -134,7 +134,10 @@ M.BASE = [[
 		position-area: block-end span-inline-end;
 		position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
 		inset: auto;
+		/* Where there isn't room it goes elsewhere, instead of getting narrower. */
+		width: max-content;
 		min-width: min(anchor-size(width, 0px), var(--most, 100vw));
+		max-width: 100vw;
 		max-height: 100dvh;
 		overflow: auto;
 		color: inherit;
@@ -142,6 +145,12 @@ M.BASE = [[
 
 		menu & { position-area: inline-end span-block-end; min-width: 0; }
 		&:not(:popover-open) { display: none; }
+	}
+
+	/* A long press on what has a menu opens that, and not what the browser does with texts and links there. */
+	@media (pointer: coarse) {
+		:is(table, div):has(+ menu) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+		input, textarea { -webkit-user-select: text; user-select: text; }
 	}
 
 	dialog {

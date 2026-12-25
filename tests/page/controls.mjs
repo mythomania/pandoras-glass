@@ -108,6 +108,51 @@ try {
 		await click("Leave it"); await settled();
 		if (!(await evaluate(STATE)).endsWith("|  | Leave it")) wrong.push(`chosen: ${await evaluate(STATE)}`);
 	});
+	const AT = "(({ x, y }) => [x + 50, y + 10])(document.getElementById('place').getBoundingClientRect())", after = () => wait(150);
+	// How a phone's browser asks for the menu while the finger is down.
+	const ask = ([x, y]) => evaluate(`document.elementFromPoint(${x}, ${y}).dispatchEvent(new PointerEvent("contextmenu", { bubbles: true, cancelable: true,
+		clientX: ${x}, clientY: ${y}, pointerType: "touch" }))`);
+	await begin("a long press where the browser sends a contextmenu", async () => {
+		const at = await evaluate(AT);
+		await browser.tap(...at, { ms: 700 }); await after(); 
+		if (!(await evaluate(STATE)).includes("|  | Nothing yet")) wrong.push("a menu that the browser didn't ask for");
+		await browser.tap(...at, { ms: 300, during: () => ask(at) }); await after(); await so("asked by it", "Look at it", "A place", "Nothing yet");
+		await browser.tap(...await middle("Leave it")); await after();
+		if (!(await evaluate(STATE)).endsWith("|  | Leave it")) wrong.push(`chosen with a finger: ${await evaluate(STATE)}`);
+	});
+	await begin("a long press where it sends none", async () => {
+		const at = await evaluate(AT), [x, y] = at;
+		await evaluate("(CSS.supports = () => true, true)");
+		await browser.tap(x, y, { ms: 250 }); await after(); await so("a short one", "A place", "", "Nothing yet");
+		await browser.tap(x, y, { ms: 700, to: [x + 14, y] }); await after(); await so("one that moved", "A place", "", "Nothing yet");
+		await browser.tap(x, y, { ms: 700, to: [x + 6, y] }); await after(); await so("held", "Look at it", "A place", "Nothing yet");
+		await keys("escape"); await so("closed", "A place", "", "Nothing yet");
+		// Both, should it send one some day.
+		await browser.tap(x, y, { ms: 700, during: () => ask([x + 5, y]) }); await after(); await so("only once", "Look at it", "A place", "Nothing yet");
+		const is = await evaluate("document.querySelector('menu:popover-open').getBoundingClientRect().x");
+		if (Math.abs(is - x) > 1) wrong.push(`the second one has moved the menu to ${is}`);
+		await browser.tap(600, 600); await after();
+		if (!(await evaluate(STATE)).includes("|  | Nothing yet")) wrong.push(`beside: ${await evaluate(STATE)}`);
+		await browser.tap(x, y, { ms: 700 }); await after(); await browser.tap(...await middle("Leave it")); await after();
+		if (!(await evaluate(STATE)).endsWith("|  | Leave it")) wrong.push(`chosen: ${await evaluate(STATE)}`);
+	});
+	await begin("a menu at the edge", async () => {
+		const [x, y] = await evaluate("(({ right, y }) => [right - 5, y + 10])(document.getElementById('place').getBoundingClientRect())");
+		const SIZE = "(({ x, y, right, width, height }) => [x, y, right, width, height])(document.querySelector('menu:popover-open').getBoundingClientRect())";
+		await browser.click(...await evaluate(AT), { button: "right" }); await settled();
+		const [, , , width, height] = await evaluate(SIZE);
+		await keys("escape"); await browser.click(x, y, { button: "right" }); await settled();
+		const [, top, right, w, h] = await evaluate(SIZE);
+		if (Math.abs(w - width) > .1 || Math.abs(h - height) > .1) wrong.push(`the menu is ${w} x ${h} there, not ${width} x ${height}`);
+		if (right > 1000.1 || Math.abs(top - y) > 1) wrong.push(`the menu ends at ${right} and begins at ${top}`);
+		// Nor does a submenu, where there is room on neither side of the menu.
+		const SUB = "(({ x, right, width, height }) => [x, right, width, height])([...document.querySelectorAll('menu:popover-open')][1].getBoundingClientRect())";
+		await keys("escape"); await click("File"); await click("Share"); await settled();
+		const wide = await evaluate(SUB);
+		await browser.open(`${address}controls.html`, 200, 700); await click("File"); await click("Share"); await settled();
+		const narrow = await evaluate(SUB);
+		if (Math.abs(wide[2] - narrow[2]) > .1 || Math.abs(wide[3] - narrow[3]) > .1 || narrow[0] < 0 || narrow[1] > 200.1) wrong.push(`the submenu is at ${narrow}, and with room at ${wide}`);
+	});
 	await begin("a checkbox and a select", async () => {
 		await click("Wrap"); await settled();
 		await evaluate("document.getElementById('actions/size').focus()");

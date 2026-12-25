@@ -107,6 +107,9 @@ local function until_ended(act, finish)
 	if not ok and why ~= INTERRUPTED then error(why, 0) end
 end
 
+-- Until the last one is closed, or Ctrl+C.
+local function run(windows) until_ended(function() windows:run() end, function() end) end
+
 local TYPES = { html = "text/html; charset=utf-8", css = "text/css; charset=utf-8", js = "text/javascript; charset=utf-8" }
 
 -- Hands out the page in options.page -> the handing, and a function that shows the link until the window is closed. first: the file
@@ -202,7 +205,7 @@ local function songs(options)
 				end, log = log })
 			if not ok then log(why) end
 		end })
-	windows:run()
+	run(windows)
 	save()
 end
 
@@ -220,7 +223,8 @@ local function controls(options)
 	local ok, why = windows:open({ title = "Controls", person = person, kept = program.kept, root = program.root, paused = save, closed = save,
 		frame = require("example.frame")(person, "Controls"), log = log })
 	if not ok then log(why) end
-	windows:run()
+	run(windows)
+	save()
 end
 
 local options = {}

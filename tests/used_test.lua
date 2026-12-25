@@ -6,7 +6,8 @@
 -- And random steps: STEPS of them (150) from SEED (1).
 -- CHROMIUM and FIREFOX say where the browsers are, if not in PATH, and are skipped if they are nowhere. KEEP=1 keeps the
 -- page of a test that failed. A step is a line:
---   press N [ctrl] [shift], double N, menu N (the right button): the N-th song of the list, which has to be in sight
+--   press N [ctrl] [shift], double N, menu N (the right button), hold N (a finger, in a browser that sends no contextmenu, as Safari on
+--   an iPhone; in the window it is the right button as well): the N-th song of the list, which has to be in sight
 --   press search, undo, redo, form: what has that key; press item NAME: in the open menu; press beside: next to it
 --   key KEYS, type TEXT, wait: until the letters of a name count as a new one; wheel PIXELS: down
 -- "== NAME" begins anew.
@@ -144,7 +145,7 @@ local function step(used, line)
 	else
 		t.clock.now = t.clock.now + 1000
 		local node = n and song(used, n)
-		if does == "menu" and node then
+		if (does == "menu" or does == "hold") and node then
 			t.input:down(node.sx + 40, node.sy + 8, "right", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
 			t:settle()
 			t.input:up(node.sx + 40, node.sy + 8)
@@ -201,9 +202,9 @@ local function next_step(used)
 	end
 	local kind = random(1, 20)
 	if #inside > 0 and kind <= 9 then
-		local does, how = one_of({ "press", "press", "press", "press", "menu", "double" }), one_of({ "", "", " ctrl", " shift", " ctrl shift" })
+		local does, how = one_of({ "press", "press", "press", "press", "menu", "hold", "double" }), one_of({ "", "", " ctrl", " shift", " ctrl shift" })
 		-- The right button gives the focus to the line in a browser, and to nothing in a window, so it is there already.
-		if does == "menu" and not focus:find("^/list") then does = "press" end
+		if (does == "menu" or does == "hold") and not focus:find("^/list") then does = "press" end
 		return ("%s %d%s"):format(does, inside[random(1, #inside)] or 1, does == "press" and how or "")
 	elseif kind == 10 then return "press form"
 	elseif kind == 11 and focus:find("^/list") then return ("wheel %d"):format(random(-900, 900))

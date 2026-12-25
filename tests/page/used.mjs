@@ -60,6 +60,13 @@ const PRESSED = 40;
 
 const browser = await launch(kind, binary, directory);
 const said = [];
+/** A long press, in the page as in Safari on an iPhone. */
+async function hold(x, y) {
+	await browser.evaluate("(CSS.supports = () => true, true)");
+	await browser.tap(x, y, { ms: 700 });
+	// What still follows from the press.
+	return browser.evaluate("new Promise((go_on) => setTimeout(go_on, 150))");
+}
 async function settled() {
 	await browser.evaluate("new Promise((go_on) => requestAnimationFrame(() => requestAnimationFrame(go_on)))");
 }
@@ -94,6 +101,7 @@ async function step(line) {
 	const [x, y] = await place(n ? `document.getElementById("main:list/" + view.source.key_at(${n}))`
 		: what.startsWith("item ") ? `[...document.querySelectorAll("menu:popover-open button")].find((one) => one.textContent === ${JSON.stringify(what.slice(5))})`
 		: `document.getElementById(${JSON.stringify(what === "search" ? what : `actions/${what}`)})`, n !== undefined);
+	if (does === "hold") return hold(x, y);
 	return browser.click(x, y, how);
 }
 try {

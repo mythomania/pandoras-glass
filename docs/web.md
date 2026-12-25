@@ -1282,20 +1282,29 @@ It's left out of the random ones where browsers don't agree with each other, or 
 
 ### With a finger, 390 pixels wide
 
-Tried with the songs and the controls, with emulated touch in Chromium 158 and Firefox 160 without a window [T]. No phone, no Safari and no keyboard on the screen were part of it. For the long press,
-the test itself sent the `contextmenu` that a phone's browser sends, as neither sends one in this emulation.
+Tried with the songs and the controls, with emulated touch in Chromium 158 and Firefox 160 without a window [T]. No phone, no Safari and no keyboard on the screen were part of it.
 
 **What works:** searching, choosing a song, scrolling, undo, both looks, the menu with its submenu, the dialog, and after a long press renaming and deleting. Nothing sticks out sideways, down to 320 pixels.
 
-**What can't be done:**
+**A long press opens the menu** of what is there. Android's browsers send a `contextmenu` for that, after the time that the person has set. Safari on an iPhone or iPad sends none [R], so there the page notices it itself:
 
-| | where |
-|---|---|
-| opening a menu that belongs to a place or a song: Safari on an iPhone sends no `contextmenu` for a long press [R]. So no song can be deleted there; whether two taps rename one has to be tried | iPhone |
-| choosing several songs: that takes Ctrl or Shift | every phone |
-| renaming by two taps in Firefox: here it counted each tap as a first one. By its source, on a phone it counts the second as a second [R] | to be tried on a phone |
+- After 500 ms within 10 pixels, which is what iOS itself takes [R]. React Aria waits as long, Leaflet 600 ms within 15 pixels, Radix 700 ms [R].
+- Not when the browser begins to scroll, not with a second finger, and not in a field, where a long press belongs to the text.
+- The click that follows does nothing. Should Safari send a `contextmenu` one day, there is still only one menu.
+- On devices whose main pointer is a finger, texts can't be selected and links have no preview where there is such a menu.
 
-**What can be done but isn't good:** nothing shows that there is a menu to press long for. Close to the right edge a menu gets so narrow that its texts break. Buttons and lines of menus are 28 to 33 pixels high.
+It's only Safari that knows `-webkit-touch-callout`, by which the page tells. The tests say so for the browser. *Not tried on an iPhone.*
+
+**A menu keeps its width at the edge** and moves to where there is room, as in a window. A submenu without room on either side covers a part of its menu.
+
+**What stays open:**
+
+- **Deleting a song takes the menu or the Delete key.** On a phone that is a long press and nothing else. WCAG allows it: 2.5.1 counts a long press among the simple ways, and 2.5.2 and 2.5.7 are about taking a press back and about dragging [R]. Apple asks for more: what is in such a menu is always to be in the main interface, too [R].
+- Nothing shows that there is a menu to press long for.
+- Several songs can't be chosen with a finger, as that takes Ctrl or Shift.
+- Buttons and lines of menus are 28 to 33 pixels high.
+- Whether two taps rename a song. In this emulation Firefox counted each tap as a first one. By its source, on a phone it counts the second as a second [R].
+- In a window, a finger can't open such a menu at all: only the right button and the keys do.
 
 ## Sources
 
@@ -1306,7 +1315,7 @@ Android ending processes: [Termux](https://github.com/termux/termux-app/issues/2
 [grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/) ·
 [ARIA practices, list box](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) ·
 Cookies and ports: [RFC 6265, section 8.5](https://www.rfc-editor.org/rfc/rfc6265#section-8.5) ·
-Safari's 7 days: [WebKit](https://bugs.webkit.org/show_bug.cgi?id=209501) · Its `contextmenu`: [WebKit](https://bugs.webkit.org/show_bug.cgi?id=213953) · Firefox and taps: [source](https://github.com/mozilla-firefox/firefox/blob/main/gfx/layers/apz/util/ChromeProcessController.cpp) ·
+Safari's 7 days: [WebKit](https://bugs.webkit.org/show_bug.cgi?id=209501) · Its `contextmenu`: [WebKit](https://bugs.webkit.org/show_bug.cgi?id=213953) · Long presses: [iOS, time](https://developer.apple.com/documentation/uikit/uilongpressgesturerecognizer/minimumpressduration) and [distance](https://developer.apple.com/documentation/uikit/uilongpressgesturerecognizer/allowablemovement), [React Aria](https://github.com/adobe/react-spectrum/blob/main/packages/react-aria/src/interactions/useLongPress.ts), [Leaflet](https://github.com/Leaflet/Leaflet/blob/v1.9.4/src/map/handler/Map.TapHold.js), [Radix](https://github.com/radix-ui/primitives/blob/main/packages/react/context-menu/src/context-menu.tsx), [WCAG 2.5.1](https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures.html), [Apple's context menus](https://developer.apple.com/design/human-interface-guidelines/context-menus) · Firefox and taps: [source](https://github.com/mozilla-firefox/firefox/blob/main/gfx/layers/apz/util/ChromeProcessController.cpp) ·
 [Tailscale Services](https://tailscale.com/docs/features/tailscale-services) ·
 LiveView: [syncing changes](https://phoenix-live-view.hexdocs.pm/syncing-changes.html), [forms](https://phoenix-live-view.hexdocs.pm/form-bindings.html), [forum](https://elixirforum.com/t/shortcomings-in-liveview-are-there-any-i-should-look-out-for/31831) ·
 Turbo: [morphing](https://fly.io/ruby-dispatch/8-turbo-8-gotchas.md), [focus](https://github.com/hotwired/turbo/pull/436) ·
