@@ -59,6 +59,7 @@ local message = require("locked.message")
 local processes = require("locked.process")
 local raster = require("draw.raster")
 local sockets = require("linux.sockets")
+local source = require("film.source")
 local styled = require("film.styled")
 
 -- For how long a process may calculate until it's ready, for one step, until a question has its answer, and until a film is
@@ -81,6 +82,7 @@ function Request:cancel() self.is_cancelled = true end
 --: Start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) })
 --: Options = { files = files.M, memory = memories.Memory, root = String, socket = sockets.M, start = Start }
 --: From = { path = Optional(String), bytes = Optional(String) }
+--: extends(From, source.From)
 --: Size = { width = Number, height = Number }
 --: Pictures = { width = Number, height = Number, rate = Optional(Number), turned = Number, codec = String, count = Optional(Number) }
 --: Sound = { rate = Number, channels = Number, language = String, title = String, codec = String, length = Optional(Number), is_measured = Boolean }
@@ -615,28 +617,10 @@ end
 local function films(opts)
 	--: is(opts, Options)
 	local memory = opts.memory
-	-- The film as an open file, or nil and why.
-	local function file_of(from)
-		--: is(from, From)
-		local path, bytes = from.path, from.bytes
-		if not path then
-			if not bytes or bytes == "" then return nil, "there is nothing in it" end
-			return opts.files.in_memory("film", bytes)
-		end
-		local file, why = opts.files.open(path)
-		if not file then return nil, why end
-		local size
-		size, why = file:size()
-		if size and size > 0 then return file end
-		file:close()
-		return nil, why or path .. " is empty"
-	end
-	--: is_function(file_of, { From }, { Optional(files.File), Optional(String) })
-
 	local function open(from, done)
 		--: is(from, From)
 		--: is(done, Opened)
-		local file, trouble = file_of(from)
+		local file, trouble = source(opts.files, from)
 		if not file then
 			opts.socket.wake(function() done(nil, trouble) end, 0)
 			return

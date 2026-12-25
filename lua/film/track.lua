@@ -3,8 +3,9 @@
 --
 --   new(sys) -> what follows; sys: as a module of locked.process gets it. For
 --     before the process is locked
---   open() -> the opened film (an AVFormatContext), and FFmpeg has looked for
---     its tracks. Raises an error with FFmpeg's words, as all of this does
+--   open(is_quick) -> the opened film (an AVFormatContext), and FFmpeg has looked for
+--     its tracks, unless is_quick (optional): then it only knows what the head of the file says. Raises an error with
+--     FFmpeg's words, as all of this does
 --   track(film, number, clock) -> a Track, before its first frame. The film is the
 --     track's from then on. clock (optional): another track whose packets are read too, and by whose times enter() goes
 --   Track:
@@ -61,16 +62,18 @@ function M.new(sys)
 		if not ok then error(words(what, reason), 0) end
 	end
 
-	local function open()
+	local function open(is_quick)
+		--: is(is_quick, Optional(Boolean))
 		c.lseek(film_file, 0, c.SEEK_SET)
 		local ok, film, reason = f.avformat_open_input("fd:")
-		if not ok or not film then error(words("this isn't a film that can be read", reason), 0) end
+		if not ok or not film then error(words("this isn't a file that can be read", reason), 0) end
+		if is_quick then return film end
 		local found
 		found, reason = f.avformat_find_stream_info(film)
 		check(found, "what is in it can't be found out", reason)
 		return film
 	end
-	--: is_function(open, {}, { ffmpeg.AVFormatContext })
+	--: is_function(open, { Optional(Boolean) }, { ffmpeg.AVFormatContext })
 
 	-- What read() reads of an object of FFmpeg, or `otherwise` if it's larger than any number of a message: a broken file can say so, and
 	-- reading more than 2^53 is an error.
@@ -285,7 +288,7 @@ function M.new(sys)
 	end
 	--: is_function(track, { ffmpeg.AVFormatContext, Number, Optional(Number) }, { Track })
 
-	return { open = open, track = track, time_of = time_of, packet_times = packet_times, sane = sane, words = words }
+	return { open = open, check = check, track = track, time_of = time_of, packet_times = packet_times, sane = sane, words = words }
 end
 
 return M

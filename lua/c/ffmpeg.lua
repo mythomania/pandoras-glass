@@ -26,6 +26,7 @@ local memory = require("bind.memory")
 --: AVPacket = { is_open = Method({}, { Boolean }) }
 --: AVPixFmtDescriptor = { is_open = Method({}, { Boolean }) }
 --: AVStream = { is_open = Method({}, { Boolean }) }
+--: AVStreamGroup = { is_open = Method({}, { Boolean }) }
 --: AVSubtitle = { is_open = Method({}, { Boolean }) }
 --: SwrContext = { is_open = Method({}, { Boolean }) }
 --: SwsContext = { is_open = Method({}, { Boolean }) }
@@ -147,7 +148,10 @@ local memory = require("bind.memory")
 --: 	AVCodecContext_sample_fmt = Function({ AVCodecContext }, { Number }),
 --: 	AVCodecContext_sample_rate = Function({ AVCodecContext }, { Number }),
 --: 	AVCodecContext_seek_preroll = Function({ AVCodecContext }, { Number }),
+--: 	AVCodecContext_set_err_recognition = Function({ AVCodecContext, Number }, {}),
+--: 	AVCodecContext_set_lowres = Function({ AVCodecContext, Number }, {}),
 --: 	AVCodecContext_set_max_pixels = Function({ AVCodecContext, Number }, {}),
+--: 	AVCodecContext_set_skip_frame = Function({ AVCodecContext, Number }, {}),
 --: 	AVCodecContext_set_thread_count = Function({ AVCodecContext, Number }, {}),
 --: 	AVCodecContext_set_thread_type = Function({ AVCodecContext, Number }, {}),
 --: 	AVCodecContext_skip_alpha = Function({ AVCodecContext }, { Number }),
@@ -263,6 +267,7 @@ local memory = require("bind.memory")
 --: 	AVFormatContext_skip_initial_bytes = Function({ AVFormatContext }, { Number }),
 --: 	AVFormatContext_start_time = Function({ AVFormatContext }, { Number }),
 --: 	AVFormatContext_start_time_realtime = Function({ AVFormatContext }, { Number }),
+--: 	AVFormatContext_stream_groups = Function({ AVFormatContext, Number }, { Optional(AVStreamGroup) }),
 --: 	AVFormatContext_streams = Function({ AVFormatContext, Number }, { Optional(AVStream) }),
 --: 	AVFormatContext_strict_std_compliance = Function({ AVFormatContext }, { Number }),
 --: 	AVFormatContext_subtitle_codec_id = Function({ AVFormatContext }, { Number }),
@@ -303,6 +308,10 @@ local memory = require("bind.memory")
 --: 	AVFrame_set_color_primaries = Function({ AVFrame, Number }, {}),
 --: 	AVFrame_set_color_trc = Function({ AVFrame, Number }, {}),
 --: 	AVFrame_set_colorspace = Function({ AVFrame, Number }, {}),
+--: 	AVFrame_set_crop_bottom = Function({ AVFrame, Number }, {}),
+--: 	AVFrame_set_crop_left = Function({ AVFrame, Number }, {}),
+--: 	AVFrame_set_crop_right = Function({ AVFrame, Number }, {}),
+--: 	AVFrame_set_crop_top = Function({ AVFrame, Number }, {}),
 --: 	AVFrame_set_flags = Function({ AVFrame, Number }, {}),
 --: 	AVFrame_set_format = Function({ AVFrame, Number }, {}),
 --: 	AVFrame_set_height = Function({ AVFrame, Number }, {}),
@@ -362,6 +371,14 @@ local memory = require("bind.memory")
 --: 	AVStream_start_time = Function({ AVStream }, { Number }),
 --: 	AVStream_time_base_den = Function({ AVStream }, { Number }),
 --: 	AVStream_time_base_num = Function({ AVStream }, { Number }),
+--: 	AVStreamGroup_disposition = Function({ AVStreamGroup }, { Number }),
+--: 	AVStreamGroup_id = Function({ AVStreamGroup }, { Number }),
+--: 	AVStreamGroup_index = Function({ AVStreamGroup }, { Number }),
+--: 	AVStreamGroup_nb_coded_side_data = Function({ AVStreamGroup }, { Number }),
+--: 	AVStreamGroup_nb_entries = Function({ AVStreamGroup }, { Number }),
+--: 	AVStreamGroup_nb_streams = Function({ AVStreamGroup }, { Number }),
+--: 	AVStreamGroup_streams = Function({ AVStreamGroup, Number }, { Optional(AVStream) }),
+--: 	AVStreamGroup_type = Function({ AVStreamGroup }, { Number }),
 --: 	AVSubtitle_end_display_time = Function({ AVSubtitle }, { Number }),
 --: 	AVSubtitle_format = Function({ AVSubtitle }, { Number }),
 --: 	AVSubtitle_num_rects = Function({ AVSubtitle }, { Number }),
@@ -408,6 +425,8 @@ local memory = require("bind.memory")
 --: 	av_dict_get_string_AVStream = Function({ AVStream, Number, Number }, { Boolean, Optional(String), Optional(Number) }),
 --: 	av_find_best_stream = Function({ AVFormatContext, Number, Number, Number, Number }, { Optional(Number), Optional(Number) }),
 --: 	av_frame_alloc = Function({}, { Optional(AVFrame) }),
+--: 	av_frame_apply_cropping = Function({ AVFrame, Number }, { Boolean, Optional(Number) }),
+--: 	av_frame_clone = Function({ AVFrame }, { Optional(AVFrame) }),
 --: 	av_frame_free = Function({ AVFrame }, {}),
 --: 	av_frame_unref = Function({ AVFrame }, {}),
 --: 	av_get_pix_fmt_name = Function({ Number }, { Optional(String) }),

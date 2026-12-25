@@ -1,0 +1,502 @@
+-- Pictures from files: JPEG, PNG, WebP, AVIF, GIF, TIFF, BMP and what else FFmpeg reads. It does so in locked processes
+-- (locked.process, picture.work), and if one of those dies or takes too long, that's an error here. docs/media.md has the reasons.
+--
+--   pictures(opts) -> { open, read }; opts: { files, memory, socket, root, start, now_ms }: as film.film has them
+--   open(from, done): from: { path } or { bytes }. done(picture, why) gets the Picture, or nil and why. Whoever has one closes it: it
+--     has an open file, and it can have a process that keeps the picture decoded
+--   read(from, options, done): opens it, reads it once and closes it. For many pictures at once, such as a list. options: as Picture:read's
+--
+-- Nothing here waits. `done` is called while the program waits for something else; and what asks gives back a request,
+-- whose cancel() makes that nobody hears of it any more. At most four processes work at a time, and the others wait their turn, in the
+-- order in which they were asked for.
+--
+--   Picture:
+--     width, height: as it's meant to be seen, which can be turned from how it's stored
+--     format: as FFmpeg calls it, such as "mjpeg", "png" and "av1"
+--     count: how many pictures it has, one after the other; lengths: how long each is seen (seconds), or nil if there's only one
+--     has_alpha: whether it can have transparent pixels
+--     profile: the ICC profile, a String, or nil
+--     problem: that a part of it may be broken, of the first one if there are several, or why its colors aren't exact; or nil
+--     read(options, done): done(image, why). options, all optional:
+--       number: which of its pictures, from 0
+--       part: { x, y, width, height }: only this part of it
+--       size: { width, height } of the image; or fit: { width, height }: as large as it fits in there, but not larger than the part is
+--       is_stored: true for the colors as they are in the file, whatever they mean, and not multiplied by the alpha: for a program that
+--         changes the picture. An image like that isn't one to draw
+--     close(): what was asked for and isn't there yet never comes
+--   Image: { px, w, h }, as draw.list's image takes them; and { number, length }; and { width, height }: the picture's
+--
+-- An image has the colors of sRGB with 8 bits. More bits in the file are rounded.
+local colors = require("picture.colors")
+local files = require("linux.files")
+local finishing = require("picture.finish")
+local lock = require("locked.lock")
+local memories = require("bind.memory")
+local message = require("locked.message")
+local processes = require("locked.process")
+local raster = require("draw.raster")
+local sockets = require("linux.sockets")
+local source = require("film.source")
+
+local floor, max, min = math.floor, math.max, math.min
+
+-- For how long a process may calculate until it's ready, and for one question (ms, all threads together).
+local START_MS, STEP_MS = 20000, 120000
+-- What a process may have: addresses, and shared memory. The largest pictures need 4 bytes for each pixel in one piece, and some for the file.
+local LIMITS = { memory = 2 ^ 32, file = 2 ^ 27 }
+--: is(LIMITS, lock.Limits)
+-- How many processes there are at a time. One that has nothing to do is ended for another one.
+local PROCESSES = 4
+-- The most pixels that a process gives at once, and that an image has.
+local BAND, MOST = 2 ^ 22, 2 ^ 28
+-- For how long this side calculates until the program can do something else (ms), and after how many pixels it looks.
+local SLICE, LOOK = 4, 65536
+local MOST_TEXT = 2 ^ 25
+
+--: Options = { files = files.M, memory = memories.Memory, root = String, socket = sockets.M, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }) }
+--: Size = { width = Number, height = Number }
+--: Part = { x = Number, y = Number, width = Number, height = Number }
+--: Wanted = { number = Optional(Number), part = Optional(Part), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean) }
+--: Image = { px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), width = Number, height = Number }
+--: extends(Image, raster.Image)
+
+-- Of whoever asked for something. ends: what cancelling does besides, or nil.
+local Request = {}
+Request.__index = Request
+
+local function new_request() return setmetatable({ is_cancelled = false, ends = nil }, Request) end
+--: is_function(new_request, {}, { Request })
+function Request:cancel()
+	if self.is_cancelled then return end
+	self.is_cancelled = true
+	local ends = self.ends
+	if ends then ends() end
+end
+
+local Picture = {}
+Picture.__index = Picture
+
+--: Shown = Function({ Optional(Image), Optional(String) }, {})
+-- run: does it, with a process that knows the picture, and calls the function when it's done, whatever came of it. failed: gets why
+-- it couldn't begin.
+--: Job = { request = Request, fit = Optional(Size), run = Function({ processes.Process, Function({}, {}) }, {}), failed = Function({ Optional(String) }, {}) }
+-- All pictures of a program. waiting: those that have jobs, in the order of these. working: how many processes there are.
+--: Pool = { opts = Options, waiting = List(Picture), working = List(Picture) }
+
+local go_on
+
+-- Processes -----------------------------------------------------------------
+
+local function remove(list, one)
+	--: is(list, List(Picture))
+	--: is(one, Picture)
+	for i = #list, 1, -1 do
+		if list[i] == one then table.remove(list, i) end
+	end
+end
+
+local function stop(self)
+	--: is(self, Picture)
+	local process = self.process
+	self.process = nil
+	remove(self.pool.working, self)
+	if process then process:close() end
+end
+
+-- What "about" of picture.work wrote.
+local function read_about(self, all, profile)
+	--: is(self, Picture)
+	--: is(all, String)
+	--: is(profile, Optional(String))
+	local list = {}
+	--: is(list, List(String))
+	for text in all:gmatch("(%Z*)%z") do list[#list + 1] = text end
+	local w, h, way = tonumber(list[1]), tonumber(list[2]), tonumber(list[3])
+	if not w or not h or not way or not (w >= 1 and h >= 1 and w <= 2 ^ 24 and h <= 2 ^ 24 and w % 1 == 0 and h % 1 == 0 and w * h <= 2 ^ 32)
+		or not (way >= 1 and way <= 8 and way % 1 == 0) or #list ~= 8 then
+		error("it doesn't say what is in the file", 0)
+	end
+	local lengths = {}
+	--: is(lengths, List(Number))
+	for length in (list[8] or ""):gmatch("%S+") do
+		local seconds = tonumber(length)
+		lengths[#lengths + 1] = seconds and seconds >= 0 and seconds < 2 ^ 32 and seconds or 0
+	end
+	self.stored_w, self.stored_h, self.way = w, h, way
+	self.width, self.height = way > 4 and h or w, way > 4 and w or h
+	self.has_alpha, self.alpha_apart, self.format = list[4] == "1", list[5] == "1", list[6] or ""
+	self.count, self.lengths = max(1, #lengths), #lengths > 1 and lengths or nil
+	self.problem, self.profile = list[7] ~= "" and list[7] or nil, profile
+	self.change = nil
+	if profile then
+		local change, why = colors.colors(profile, self.pool.opts.memory)
+		self.change = change
+		if why then self.problem = self.problem or "its colors aren't exact: of its profile, " .. why end
+	end
+end
+
+-- Has the process say what is in the file, then goes on.
+local function look(self, process, fit, done)
+	--: is(self, Picture)
+	--: is(process, processes.Process)
+	--: is(fit, Optional(Size))
+	--: is(done, Function({ Optional(String) }, {}))
+	local function whole(v) return min(2 ^ 30, max(1, floor(v))) end
+	process:ask({ fit and whole(fit.width) or 0, fit and whole(fit.height) or 0 }, "about", STEP_MS, function(answer, why)
+		if not answer then return done(why or "it can't be read") end
+		local size, more = answer.numbers[1] or -1, answer.numbers[2] or -1
+		if size < 0 or more < 0 or size + more > MOST_TEXT then return done("it doesn't say what is in the file") end
+		local room = self.pool.opts.memory.Bytes(size + more)
+		if not process:read(0, room) then return done("it doesn't say what is in the file") end
+		local ok, wrong = attempt(function()
+			read_about(self, room:text(0, size), more > 0 and room:text(size, more) or nil)
+			return true
+		end)
+		done(not ok and (wrong or "") or nil)
+	end)
+end
+
+local function begin(self)
+	--: is(self, Picture)
+	local pool = self.pool
+	local job = table.remove(self.jobs, 1)
+	if not job then return end
+	self.is_busy, self.running = true, job.request
+	local is_ended = false
+	local function finish()
+		if is_ended then return end
+		is_ended = true
+		self.is_busy, self.running, job.request.ends = false, nil, nil
+		if self.is_once then self:close() end
+		pool.opts.socket.wake(function() go_on(pool) end, 0)
+	end
+	local function fail(why)
+		--: is(why, Optional(String))
+		if is_ended then return end
+		-- The next one gets a new one.
+		stop(self)
+		if not job.request.is_cancelled then job.failed(why) end
+		finish()
+	end
+	-- What nobody else wants needn't come to its end.
+	if self.is_once then
+		job.request.ends = function()
+			stop(self)
+			finish()
+		end
+	end
+	local process = self.process
+	if process and not process:problem() then return job.run(process, finish) end
+	if process then stop(self) end
+	local file, why = self.file, nil
+	if not file then
+		file, why = source(pool.opts.files, self.from)
+		if not file then return fail(why) end
+		self.file = file
+	end
+	--: is(file, files.File)
+	local work = { directory = pool.opts.root .. "/lua/", module = "picture/work", libraries = { "ffmpeg" }, film = file.fd,
+		limits = LIMITS, start_ms = START_MS }
+	--: is(work, processes.Work)
+	local started
+	started, why = pool.opts.start(work)
+	if not started then return fail(why) end
+	local new = started
+	--: is(new, processes.Process)
+	self.process = new
+	pool.working[#pool.working + 1] = self
+	look(self, new, job.fit, function(trouble)
+		--: is(trouble, Optional(String))
+		if trouble then return fail(trouble) end
+		if job.request.is_cancelled then return finish() end
+		job.run(new, finish)
+	end)
+end
+
+function go_on(pool)
+	--: is(pool, Pool)
+	local waiting = pool.waiting
+	local i = 1
+	while i <= #waiting do
+		local one = waiting[i]
+		if not one then return end
+		local job = one.jobs[1]
+		while job and job.request.is_cancelled do
+			table.remove(one.jobs, 1)
+			job = one.jobs[1]
+		end
+		if not job or one.is_closed then
+			table.remove(waiting, i)
+		elseif one.is_busy then
+			i = i + 1
+		else
+			if not one.process and #pool.working >= PROCESSES then
+				-- The one that has done nothing for longest.
+				local idle = nil
+				for _, other in ipairs(pool.working) do
+					if not other.is_busy then idle = idle or other end
+				end
+				if not idle then return end
+				stop(idle)
+			end
+			if one.process then
+				remove(pool.working, one)
+				pool.working[#pool.working + 1] = one
+			end
+			table.remove(waiting, i)
+			if one.jobs[2] then waiting[#waiting + 1] = one end
+			begin(one)
+		end
+	end
+end
+
+local function add(self, job)
+	--: is(self, Picture)
+	--: is(job, Job)
+	local pool = self.pool
+	self.jobs[#self.jobs + 1] = job
+	if #self.jobs == 1 then pool.waiting[#pool.waiting + 1] = self end
+	-- Never before whoever asks has the request.
+	pool.opts.socket.wake(function() go_on(pool) end, 0)
+end
+
+-- Reading -------------------------------------------------------------------
+
+local function whole(value, least, most, what)
+	--: is(least, Number)
+	--: is(most, Number)
+	--: is(what, String)
+	if not (value >= least and value <= most and value % 1 == 0) then error(what .. " can't be " .. value, 0) end
+	return value
+end
+--: is_function(whole, { Number, Number, Number, String }, { Number })
+
+-- Which part of the picture is wanted and how large, as it's seen. Raises an error if that isn't in it.
+local function wanted(self, options)
+	--: is(self, Picture)
+	--: is(options, Wanted)
+	whole(options.number or 0, 0, self.count - 1, "the number of a picture")
+	local all = { x = 0, y = 0, width = self.width, height = self.height }
+	--: is(all, Part)
+	local part = options.part or all
+	whole(part.x, 0, self.width - 1, "the left of a part") whole(part.y, 0, self.height - 1, "the top of a part")
+	whole(part.width, 1, self.width - part.x, "the width of a part") whole(part.height, 1, self.height - part.y, "the height of a part")
+	local w, h, fit = part.width, part.height, options.fit
+	if options.size then
+		w, h = options.size.width, options.size.height
+	elseif fit then
+		local by = min(1, fit.width / w, fit.height / h)
+		if not (by > 0) then error("a picture can't fit in " .. fit.width .. "x" .. fit.height, 0) end
+		w, h = max(1, floor(w * by + 0.5)), max(1, floor(h * by + 0.5))
+	end
+	whole(w, 1, 2 ^ 24, "the width of an image") whole(h, 1, 2 ^ 24, "the height of an image")
+	if w * h > MOST then error("an image can't have " .. w .. "x" .. h .. " pixels", 0) end
+	return part, w, h
+end
+--: is_function(wanted, { Picture, Wanted }, { Part, Number, Number })
+
+-- Asks for some rows of the piece. done(pixels, alpha, why).
+local function get_rows(self, process, from, count, wide, done)
+	--: is(self, Picture)
+	--: is(process, processes.Process)
+	--: is(from, Number)
+	--: is(count, Number)
+	--: is(wide, Number)
+	--: is(done, Function({ Optional(memories.UInt32s), Optional(memories.Bytes), Optional(String) }, {}))
+	local memory = self.pool.opts.memory
+	process:ask({ from, count, 0 }, "rows", STEP_MS, function(answer, why)
+		if not answer then return done(nil, nil, why) end
+		local px = memory.UInt32s(wide * count)
+		if not process:read(0, px:bytes()) then return done(nil, nil, "the picture isn't there") end
+		if not self.alpha_apart then return done(px, nil, nil) end
+		process:ask({ from, count, 1 }, "rows", STEP_MS, function(its, trouble)
+			local alpha = memory.Bytes(wide * count)
+			if not its then return done(nil, nil, trouble) end
+			if not process:read(0, alpha) then return done(nil, nil, "the picture isn't there") end
+			done(px, alpha, nil)
+		end)
+	end)
+end
+
+local function read_with(self, process, options, request, done)
+	--: is(self, Picture)
+	--: is(process, processes.Process)
+	--: is(options, Wanted)
+	--: is(request, Request)
+	--: is(done, Shown)
+	local opts = self.pool.opts
+	local memory, now_ms, wake = opts.memory, opts.now_ms, opts.socket.wake
+	local part, w, h = wanted(self, options)
+	local way, change = self.way, not options.is_stored and self.change or nil
+	-- From here on as it's stored: turned the other way.
+	local to_w, to_h, part_w, part_h = w, h, part.width, part.height
+	if way > 4 then to_w, to_h, part_w, part_h = h, w, part_h, part_w end
+	local first, right, down = finishing.spread(way, self.stored_w, self.stored_h)
+	-- The corner of the part that is stored first: where its upper left and lower right pixels are, as numbers of pixels as seen.
+	local a_x, a_y, b_x, b_y = part.x, part.y, part.x + part.width - 1, part.y + part.height - 1
+	local function stored(x, y)
+		local swaps = way > 4
+		local along, across = swaps and y or x, swaps and x or y
+		return right > 0 and along or self.stored_w - 1 - along, down > 0 and across or self.stored_h - 1 - across
+	end
+	--: is_function(stored, { Number, Number }, { Number, Number })
+	local x1, y1 = stored(a_x, a_y)
+	local x2, y2 = stored(b_x, b_y)
+	first, right, down = finishing.spread(way, to_w, to_h)
+
+	-- The mean of pixels that are transparent isn't what FFmpeg makes of them.
+	local reduces = self.has_alpha and to_w <= part_w and to_h <= part_h and (to_w < part_w or to_h < part_h)
+	local ask_w, ask_h = reduces and part_w or to_w, reduces and part_h or to_h
+	local px = memory.UInt32s(w * h)
+	local reducer = reduces and finishing.reducer(memory, part_w, part_h, to_w, to_h) or nil
+	local band = max(1, floor(BAND / ask_w))
+
+	local function finish_all()
+		local number, lengths = options.number or 0, self.lengths
+		done({ px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, width = self.width, height = self.height })
+	end
+	-- Goes through count rows, a few at a time.
+	local function rows(count, row, wide, after)
+		--: is(count, Number)
+		--: is(row, Function({ Number }, {}))
+		--: is(wide, Number)
+		--: is(after, Function({}, {}))
+		local y, look_after = 0, max(1, floor(LOOK / wide))
+		local function some()
+			if request.is_cancelled then return after() end
+			local until_ = now_ms() + SLICE
+			while y < count do
+				row(y)
+				y = y + 1
+				if y % look_after == 0 and now_ms() >= until_ and y < count then return wake(some, 0) end
+			end
+			after()
+		end
+		some()
+	end
+	local function get(from)
+		--: is(from, Number)
+		if request.is_cancelled then return done(nil) end
+		if from >= ask_h then
+			if not reducer then return finish_all() end
+			return rows(to_h, function(y) finishing.finish(reducer.px:part(y * to_w, to_w), nil, to_w, change, px, first + y * down, right, options.is_stored) end, to_w, finish_all)
+		end
+		local count = min(band, ask_h - from)
+		get_rows(self, process, from, count, ask_w, function(pixels, alpha, why)
+			if not pixels then return done(nil, why) end
+			rows(count, function(y)
+				local row, its_alpha = pixels:part(y * ask_w, ask_w), alpha and alpha:part(y * ask_w, ask_w)
+				if reducer then
+					reducer:row(row, its_alpha)
+				else
+					finishing.finish(row, its_alpha, ask_w, change, px, first + (from + y) * down, right, options.is_stored)
+				end
+			end, ask_w, function() get(from + count) end)
+		end)
+	end
+	process:ask({ options.number or 0, min(x1, x2), min(y1, y2), part_w, part_h, ask_w, ask_h, options.is_stored and 1 or 0 }, "piece", STEP_MS,
+		function(answer, why)
+			if not answer then return done(nil, why) end
+			get(0)
+		end)
+end
+
+local function read(self, options, done)
+	--: is(self, Picture)
+	--: is(options, Wanted)
+	--: is(done, Shown)
+	local request = new_request()
+	local part, size = options.part, options.size
+	-- Only for a whole picture is it known now how small it may be decoded.
+	local fit = not part and (size or options.fit) or nil
+	add(self, { request = request, fit = fit or { width = 2 ^ 30, height = 2 ^ 30 }, failed = function(why) done(nil, why) end, run = function(process, finish)
+		--: is(process, processes.Process)
+		--: is(finish, Function({}, {}))
+		local ok, trouble = attempt(function()
+			read_with(self, process, options, request, function(image, why)
+				--: is(image, Optional(Image))
+				--: is(why, Optional(String))
+				finish()
+				if not request.is_cancelled then done(image, why) end
+			end)
+			return true
+		end)
+		if ok then return end
+		finish()
+		if not request.is_cancelled then done(nil, trouble) end
+	end })
+	return request
+end
+--: is_function(read, { Picture, Wanted, Shown }, { Request })
+
+function Picture:read(options, done)
+	if self.is_closed then error("the picture is closed") end
+	return read(self, options, done)
+end
+--: is_function(Picture.read, { Picture, Wanted, Shown }, { Request })
+
+function Picture:close()
+	if self.is_closed then return end
+	self.is_closed, self.jobs = true, {}
+	local running = self.running
+	if running then running.is_cancelled = true end
+	stop(self)
+	remove(self.pool.waiting, self)
+	local file = self.file
+	if file then file:close() end
+	self.file = nil
+	local pool = self.pool
+	pool.opts.socket.wake(function() go_on(pool) end, 0)
+end
+
+-- Opening -------------------------------------------------------------------
+
+--: Opened = Function({ Optional(Picture), Optional(String) }, {})
+
+local function new(pool, from, is_once)
+	--: is(pool, Pool)
+	--: is(from, source.From)
+	--: is(is_once, Boolean)
+	-- running: whose job it does now, if is_busy.
+	-- from: what it's opened from, when it's its turn; file: once it is. is_once: closed after its first job. stored_w, stored_h, way: how
+	-- large it's stored, and how it's turned (picture.finish). alpha_apart: its alpha is another picture. change: of its colors
+	-- (picture.colors).
+	local jobs = {}
+	--: is(jobs, List(Job))
+	local self = setmetatable({ pool = pool, from = from, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
+		width = 0, height = 0, stored_w = 0, stored_h = 0, way = 1, format = "", count = 1, lengths = nil, has_alpha = false,
+		alpha_apart = false, profile = nil, change = nil, problem = nil }, Picture)
+	--: is(self.running, Optional(Request)); is(self.file, Optional(files.File)); is(self.process, Optional(processes.Process)); is(self.lengths, Optional(List(Number)))
+	--: is(self.profile, Optional(String)); is(self.change, Optional(colors.Change)); is(self.problem, Optional(String))
+	return self
+end
+--: is_function(new, { Pool, source.From, Boolean }, { Picture })
+
+return function(opts)
+	--: is(opts, Options)
+	local pool = { opts = opts, waiting = {}, working = {} }
+	--: is(pool, Pool)
+	local function open(from, done)
+		--: is(from, source.From)
+		--: is(done, Opened)
+		local self, request = new(pool, from, false), new_request()
+		request.ends = function() self:close() end
+		add(self, { request = request, fit = nil, failed = function(why)
+			self:close()
+			done(nil, why)
+		end, run = function(_, finish)
+			finish()
+			done(self)
+		end })
+		return request
+	end
+	--: is_function(open, { source.From, Opened }, { Request })
+	local function read_once(from, options, done)
+		--: is(from, source.From)
+		--: is(options, Wanted)
+		--: is(done, Shown)
+		return read(new(pool, from, true), options, done)
+	end
+	--: is_function(read_once, { source.From, Wanted, Shown }, { Request })
+	return { open = open, read = read_once }
+end

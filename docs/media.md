@@ -1,7 +1,8 @@
 # Sound and film
 
-A design. Its first six steps are built: sound by itself, `lua/sound/`, starting and locking a process, `lua/locked/`, FFmpeg with its bindings,
-films, their subtitles and their player, `lua/film/`. Writing isn't. `bin/luajit examples/run.lua film FILE` plays a film. It uses the words of `types.md` and `c.md`.
+A design. Its first seven steps are built: sound by itself, `lua/sound/`, starting and locking a process, `lua/locked/`, FFmpeg with its bindings,
+films, their subtitles and their player, `lua/film/`. So are pictures, `lua/picture/`. Writing isn't. `bin/luajit examples/run.lua film FILE` plays a film, and
+`bin/luajit examples/run.lua pictures FOLDER/*` shows pictures. It uses the words of `types.md` and `c.md`.
 
 How each statement is known: **[T]** tried, **[R]** read in the source named, **[C]** concluded, **[M]** from memory and
 not looked up. Tried on a Ryzen 9 9900X with FFmpeg 9.1, built for musl, while other work kept the machine at a load of 28
@@ -87,6 +88,77 @@ FFmpeg makes events of ASS, the richest of the formats, of all that are text. `l
   same for Matroska, with [an option](https://mpv.io/manual/master/#options-demuxer-mkv-subtitle-preroll) for how much [R].
 - **The next lines after a jump take** 11 to 42 ms on average, 121 at most: 40 jumps in each of four films of an hour (Matroska by FFmpeg and by mkvmerge, MP4, and one without sound).
   All lines were right. [T]
+
+### Pictures
+
+`lua/draw/png.lua` reads PNG alone, up to 2^24 pixels, without its color profile. It stays for what the program itself needs, such as colored letters. What people have goes
+through FFmpeg in the locked process.
+
+```lua
+sys.open_picture({ path = "a.jpg" }, function(picture, why) ... end)    -- or { bytes = ... }
+picture.width, picture.height               -- as it's meant to be seen, so already turned
+picture.count, picture.lengths              -- several in one file (GIF, WebP, APNG, AVIF), and how long each is seen
+picture.has_alpha, picture.profile, picture.problem
+
+picture:read({}, done)                      -- done(image, why): all of it, ready for draw.list
+picture:read({ part = { x = 9000, y = 9000, width = 1920, height = 1080 } }, done)
+picture:read({ fit = { width = 256, height = 256 }, number = 2 }, done)
+picture:read({ is_stored = true }, done)    -- the numbers in the file: no colors converted, not multiplied by the alpha
+picture:close()
+
+sys.read_picture(from, { fit = ... }, done) -- opens, reads once, closes: for a list. request:cancel() for what scrolled away
+```
+
+- **Two ways to ask**, as there are two needs. Who shows or edits one picture asks for it again and again, and its process keeps it decoded. A list wants each one once.
+- **One file, one process**, so that a stranger's picture can't touch another one. At most four work at once, and the rest wait their turn. A picture that
+  stays open longer than there are processes loses its process and gets a new one when it's asked again.
+- **What FFmpeg does and what we do:**
+
+| | FFmpeg | here |
+|---|---|---|
+| Turning (EXIF; `irot` and `imir` of AVIF and HEIC) | only says how | turned. All 8 ways are as ImageMagick has them [T] |
+| ICC profiles | only hands them over | those with a matrix and curves, and gray: `lua/picture/colors.lua`. 11 profiles, 17,129 pixels each: at most one step of 255 beside lcms2 [T] |
+| Profiles with tables, and for CMYK (printing) | nothing | not used, and `picture.problem` says so. FFmpeg makes RGB of CMYK by a simple rule |
+| Colors that are only named (Display P3, BT.2020, PQ, HLG, linear) | converts them to sRGB if told to | told to. What names nothing is sRGB, but numbers with a point are light |
+| Making it smaller | also from the colors of transparent pixels, which gives edges a wrong color | with transparency, we do it, by how opaque each pixel is |
+| The alpha of AVIF | a second picture | put together |
+
+- **8 bits for a color.** Files with more are rounded. An editor that needs all of them gets them together with writing. Brighter than white is cut off, or, for PQ and HLG, as FFmpeg does it.
+- **Broken pictures** show what is there. FFmpeg decodes strictly first, and if that fails once more without; then `picture.problem` says that a part may be broken. It
+  can't say more: its documentation warns that good parts can be taken for broken ones. TIFF isn't decoded strictly, as FFmpeg refused good files from ImageMagick then. Of an animation, only the
+  first picture is tried that way. A changed byte that still makes a picture is never noticed in most formats.
+- **How often an animation repeats** isn't known, as FFmpeg doesn't say it.
+
+What it costs, with times that contain starting the process [T]:
+
+| | Open and read | Memory of the process |
+|---|---|---|
+| 1600×1200: JPEG, PNG, WebP, AVIF | 50 to 140 ms | 30 to 50 MB |
+| what named colors like those of Display P3 add for each reading, for FFmpeg's table | 0.2 s | |
+| 200 JPEGs of 4000×3000 as 256×192, first and all | 53 ms, 2.4 s | 4 processes |
+| 200 JPEGs of 1600×1200, the same | 38 ms, 1.8 s, so a thousand 9 s | |
+| 8000×8000 whole: JPEG, PNG | 0.8 s, 1.0 s | 193, 275 MB |
+| 8000×8000 as 300×300: JPEG, PNG, WebP, TIFF | 0.15, 0.39, 0.47, 1.4 s | 30, 233, 108, 323 MB |
+| 20,000×20,000 as 300×300: JPEG, progressive JPEG, PNG (*) | 1.3, 2.3, 2.5 s | 183, 1325, 1300 MB |
+| 1920×1080 out of 20,000×20,000: JPEG, PNG (*) | 2.0, 2.2 s, then 30 ms for another part of the PNG | 749, 1264 MB |
+
+- **(*) FFmpeg refuses these.** For a size without a known format it takes 8 bytes for a pixel and allows 2^31 in all, so at most some 268 million pixels, or 16,256×16,256
+  (`av_image_check_size2` in `libavutil/imgutils.c`). The measurements are from a private build with 4 instead of 8 in one line, which allows some 23,000×23,000. That goes
+  into `native/` with the next build of FFmpeg, for the interlaced films: each build stays in the history with 40 MB.
+- **Only JPEG can be decoded smaller**, by 2, 4 or 8. All others are decoded whole for a small version, also for a part, as FFmpeg has no way to skip the rest.
+- **Starting the process is most of it** for small files, some 25 ms. One process for a whole list would save it, but strangers' files would share it. Whoever shows a list again
+  and again should keep the small versions, which is something for the store.
+
+**What can't be read, and what it would take.** Nothing of it is added.
+
+| | Now | What it takes |
+|---|---|---|
+| HEIC from iPhones, and large AVIF | an error: they're made of tiles, and FFmpeg gives each alone. HEIC in one piece works | no library: where the tiles go is in a union, which `lua/bind` can't read yet, and then putting them together |
+| JPEG XL | an error: FFmpeg only knows its name | libjxl, 5.9 MB as Nix builds it with the encoder, and the libraries that it needs; and FFmpeg built with it |
+| SVG | an error | librsvg, 7.6 MB, and Cairo and Pango [M] besides. Or our own reader: `draw.list` has shapes, gradients and groups already |
+| TGA | not recognized, as it has no mark at its beginning | handing over the ending of its name |
+| PSD | the only one tried, by ImageMagick, is an error in FFmpeg's decoder | files from Photoshop to try. FFmpeg would only read the picture that is merged from the layers |
+| TIFF with several pages | the first one | FFmpeg reads no more, so libtiff or our own list of the pages |
 
 ### What editing needs that playing doesn't
 
@@ -454,7 +526,7 @@ one of the few structs that Lua makes and C fills.
 |---|---|---|
 | **Should films be written as H.264 or H.265?** | not at first: AV1 and VP9 with Opus, which need no GPL | everybody's phone and program takes H.264. With x264, the GPL applies at least to the part that uses it, and you haven't said which license `everything` has |
 
-Nothing before step 7 depends on it.
+Nothing before step 8 depends on it.
 
 ## 8. The order of building
 
@@ -466,7 +538,8 @@ Nothing before step 7 depends on it.
 | 4 | opening, what is in a file, exact pictures and sounds, the index | built: 1664 |
 | 5 | the player | built: 720 |
 | 6 | the text of subtitles | built: 600 |
-| 7 | writing and converting | 500 |
+| 7 | pictures | built: 1300 |
+| 8 | writing and converting | 500 |
 
 1 and 2 don't depend on each other. Exact access (4) comes before playing (5), which only adds the clock and the sound to it. **It's done when** ten thousand damaged files end in an error or a film and never in anything else; a film of two hours is in step to 20 ms at its
 end; and the picture for a number is the same whether one came to it from the front, from behind or by jumping.
@@ -490,6 +563,11 @@ end; and the picture for a number is the same whether one came to it from the fr
   - 900 others went to the player: 99 were no film, 800 were played to their end, 12 of these with an error on the way, and one, which the damage had made 98 seconds
     long, was still playing when the trial stopped looking.
   - They were changed at random. Somebody who knows a hole in FFmpeg finds more than this.
+- **Damaged pictures.** 27 small ones in 14 formats were damaged in 15,000 ways, as the films were. Each was opened and read whole, small and in part. No process died, and none
+  took longer than 6.7 seconds for all of it together. [T] Of the last 6,000, with what is built now: 2,389 were no picture, 2,874 showed one, 725 showed one and said that a part may be broken,
+  and 12 were opened and then had an error, all of them the AVIF whose alpha is a second picture, when that one was broken. 500 others were compared with ImageMagick 7.1.2: 229 were read by both, and 184 of these looked the same. The other 45 are
+  JPEGs, where the missing part is green here and gray there, and what comes after the damage can differ. 83 were read only here, 8 only by ImageMagick, 180 by neither.
+- **Pictures from cameras and phones.** Mine were made by ImageMagick, avifenc, heif-enc and FFmpeg. The raw formats of cameras weren't tried.
 - **aarch64**: the list of system calls is made from the headers of each architecture, and all of them exist there. But the lock never ran:
   what I have for aarch64 is an emulator that has no `seccomp`. It says so and the process doesn't start, as it should.
 - **The compositor taking brightness and color as they are**, which would save converting. Wayland has it as an option for shared memory [M].

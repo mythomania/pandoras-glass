@@ -26,6 +26,7 @@
 --     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
+--     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
 --     play_film(film, options): film.player's play, with the sound above
@@ -62,6 +63,7 @@ local memories = require("bind.memory")
 local outline = require("text.outline")
 local paint = require("text.paint")
 local path = require("path")
+local pictures = require("picture.picture")
 local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
@@ -264,6 +266,8 @@ return function(opts)
 	local output = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
 		log = log, name = opts.app_id, id = opts.app_id })
 
+	local picture = pictures({ files = file, memory = memory, root = opts.root, socket = socket, start = start, now_ms = process.now_ms })
+
 	return {
 		now_ms = process.now_ms,
 		memory = memory,
@@ -274,6 +278,8 @@ return function(opts)
 		replace_file = file.replace_file,
 		sound = output,
 		open_film = films({ files = file, memory = memory, root = opts.root, socket = socket, start = start }),
+		open_picture = picture.open,
+		read_picture = picture.read,
 		play_film = players({ memory = memory, sound = output, wake = socket.wake, now_ms = process.now_ms }),
 		listen = listen,
 		wait = socket.wait,

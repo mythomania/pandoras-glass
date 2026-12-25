@@ -10,6 +10,9 @@
 --:   takes_any_order(AVStream)
 --:     seen_in_code("ffmpeg 9.1", "libavformat/options.c:270")
 --      st->codecpar = avcodec_parameters_alloc();
+--:   takes_any_order(AVStreamGroup)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/options.c:491")
+--      stg = &stgi->pub;
 --:   takes_any_order(AVChapter)
 --:     seen_in_code("ffmpeg 9.1", "libavformat/demux_utils.c:69")
 --      chapter = av_mallocz(sizeof(*chapter));
@@ -51,6 +54,12 @@
 --:   is_length_of(AVFormatContext.nb_streams, AVFormatContext.streams)
 --:     documented("ffmpeg 9.1", "libavformat/avformat.h:1455")
 --      Number of elements in AVFormatContext.streams.
+--:   is_length_of(AVFormatContext.nb_stream_groups, AVFormatContext.stream_groups)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:1474")
+--      Number of elements in AVFormatContext.stream_groups.
+--:   is_length_of(AVStreamGroup.nb_streams, AVStreamGroup.streams)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/options.c:624")
+--      stg->nb_streams = 0;
 --:   is_length_of(AVFormatContext.nb_chapters, AVFormatContext.chapters)
 --:     documented("ffmpeg 9.1", "libavformat/avformat.h:1494")
 --      Number of chapters in AVChapter array.
@@ -286,6 +295,22 @@
 --:   points_into(result, context)
 --:     documented("ffmpeg 9.1", "libavformat/avformat.h:1464")
 --      - demuxing: streams are created by libavformat in avformat_open_input().
+--:     seen_in_code("ffmpeg 9.1", "libavformat/avformat.c:140")
+--      av_assert0(s->streams[ s->nb_streams - 1 ] == st);
+--: end
+--: function c.AVFormatContext.stream_groups(context, index)
+--:   is_handle(result, AVStreamGroup)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:1480")
+--      A list of all stream groups in the file. New groups are created with
+--:   points_into(result, context)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:1489")
+--      Freed by libavformat in avformat_free_context().
+--: end
+--: function c.AVStreamGroup.streams(group, index)
+--:   is_handle(result, AVStream)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/options.c:555")
+--      AVStream **streams = av_realloc_array(stg->streams, stg->nb_streams + 1,
+--:   points_into(result, group)
 --:     seen_in_code("ffmpeg 9.1", "libavformat/avformat.c:140")
 --      av_assert0(s->streams[ s->nb_streams - 1 ] == st);
 --: end
@@ -553,6 +578,28 @@
 --:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:1589")
 --      Which multithreading methods to use.
 --: end
+-- A larger number than the decoder has, avcodec_open2 makes smaller.
+--: function c.AVCodecContext.set_lowres(context, value)
+--:   is_between(value, 0, 3)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:1705")
+--      low resolution decoding, 1-> 1/2 size, 2->1/4 size
+--:   is_only_for(context, avcodec_is_open, 0)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/decode.c:2083")
+--      if (avctx->codec->max_lowres < avctx->lowres || avctx->lowres < 0) {
+--: end
+--: function c.AVCodecContext.set_skip_frame(context, value)
+--:   is_one_of(value, AVDISCARD_DEFAULT, AVDISCARD_ALL)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:1670")
+--      Skip decoding for selected frames.
+--: end
+--: function c.AVCodecContext.set_err_recognition(context, value)
+--:   is_flags(value, AV_EF_CRCCHECK, AV_EF_EXPLODE)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:1414")
+--      This is a bitfield of the AV_EF_* values defined in defs.h.
+--:   is_one_of(value, 0)
+--:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:1414")
+--      This is a bitfield of the AV_EF_* values defined in defs.h.
+--: end
 --: function c.AVCodecContext.set_max_pixels(context, value)
 --:   is_between(value, 1, 9007199254740991)
 --:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:1789")
@@ -608,6 +655,66 @@
 --:     documented("ffmpeg 9.1", "libavutil/frame.h:899")
 --      Unreference all the buffers referenced by frame and reset the frame fields.
 --: end
+-- Another frame with the same picture in memory, which is there until the last of them is gone.
+--: function c.av_frame_clone(src)
+--:   is_handle(src, AVFrame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:890")
+--      Create a new frame that references the same data as src.
+--:   keeps_nothing(src)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:890")
+--      Create a new frame that references the same data as src.
+--:   is_handle(result, AVFrame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:894")
+--      @return newly created AVFrame on success, NULL on error.
+--:   is_new(result)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:894")
+--      @return newly created AVFrame on success, NULL on error.
+--:   is_released_by(result, av_frame_free)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:892")
+--      This is a shortcut for av_frame_alloc()+av_frame_ref().
+--:   is_failure(NULL)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:894")
+--      @return newly created AVFrame on success, NULL on error.
+--: end
+-- It checks that the numbers fit, and forgets them.
+--: function c.AVFrame.set_crop_top(frame, value)
+--:   is_between(value, 0, 2147483647)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:797")
+--      Video frames only. The number of pixels to discard from the
+--: end
+--: function c.AVFrame.set_crop_bottom(frame, value)
+--:   is_between(value, 0, 2147483647)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:797")
+--      Video frames only. The number of pixels to discard from the
+--: end
+--: function c.AVFrame.set_crop_left(frame, value)
+--:   is_between(value, 0, 2147483647)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:797")
+--      Video frames only. The number of pixels to discard from the
+--: end
+--: function c.AVFrame.set_crop_right(frame, value)
+--:   is_between(value, 0, 2147483647)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:797")
+--      Video frames only. The number of pixels to discard from the
+--: end
+--: function c.av_frame_apply_cropping(frame, flags)
+--:   is_handle(frame, AVFrame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:1067")
+--      @param frame the frame which should be cropped
+--:   keeps_nothing(frame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:1058")
+--      Crop the given video AVFrame according to its crop_left/crop_top/crop_right/
+--:   is_one_of(flags, 0, AV_FRAME_CROP_UNALIGNED)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:1068")
+--      @param flags Some combination of AV_FRAME_CROP_* flags, or 0.
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:1070")
+--      @return >= 0 on success, a negative AVERROR on error. If the cropping fields
+--:   is_zero_on_success(result)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/frame.c:791")
+--      return 0;
+--: end
+
 -- What a frame says of itself has to stay true of the picture or sound in it. So it's only written while there's none.
 --: function c.AVFrame.set_width(frame, value)
 --:   is_between(value, 1, 2147483647)
@@ -646,12 +753,12 @@
 --      YUV colorspace type.
 --: end
 --: function c.AVFrame.set_color_primaries(frame, value)
---:   is_one_of(value, AVCOL_PRI_UNSPECIFIED)
+--:   is_one_of(value, AVCOL_PRI_UNSPECIFIED, AVCOL_PRI_BT709)
 --:     seen_in_code("ffmpeg 9.1", "libavutil/frame.h:732")
 --      enum AVColorPrimaries color_primaries;
 --: end
 --: function c.AVFrame.set_color_trc(frame, value)
---:   is_one_of(value, AVCOL_TRC_UNSPECIFIED)
+--:   is_one_of(value, AVCOL_TRC_UNSPECIFIED, AVCOL_TRC_LINEAR, AVCOL_TRC_IEC61966_2_1)
 --:     seen_in_code("ffmpeg 9.1", "libavutil/frame.h:734")
 --      enum AVColorTransferCharacteristic color_trc;
 --: end

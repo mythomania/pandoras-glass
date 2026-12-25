@@ -213,7 +213,7 @@ T.what_is_no_film = function()
 	refused({ path = "/nowhere/film.mkv" }, "cannot open /nowhere/film.mkv")
 	refused({ path = support.root }, "")
 	refused({ bytes = "" }, "nothing in it")
-	refused({ bytes = ("no film at all, "):rep(1000) }, "this isn't a film that can be read")
+	refused({ bytes = ("no film at all, "):rep(1000) }, "this isn't a file that can be read")
 end
 
 local function lines(film, n, from, to) return wait(function(done) film:lines(n, from, to, done) end) end

@@ -2,7 +2,7 @@ Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version ffmpeg 9.1
 entry ffmpeg ffmpeg 9.1 aarch64 libavformat/avformat.h libavcodec/avcodec.h libavutil/imgutils.h libavutil/pixdesc.h libavutil/channel_layout.h libavutil/mem.h libavutil/log.h libavutil/display.h libswscale/swscale.h libswresample/swresample.h ; data/c/ffmpeg/ data/c/libc/ARCH/ data/c/libc/ ; data/c/claims/ffmpeg/looked-up.claims ; ;
 file e1386e3660d4123b
-input d00316ddedd5a1c6 data/c/claims/ffmpeg/looked-up.claims
+input 07b1afc51306b720 data/c/claims/ffmpeg/looked-up.claims
 input - data/c/ffmpeg/alloca.h
 input - data/c/ffmpeg/bits/alltypes.h
 input - data/c/ffmpeg/bits/errno.h
@@ -267,7 +267,10 @@ needs AVCodecContext.sample_aspect_ratio.num	kind AVCodecContext;
 needs AVCodecContext.sample_fmt	kind AVCodecContext;
 needs AVCodecContext.sample_rate	kind AVCodecContext;
 needs AVCodecContext.seek_preroll	kind AVCodecContext;
+needs AVCodecContext.set_err_recognition	kind AVCodecContext;
+needs AVCodecContext.set_lowres	declare ask_avcodec_is_open;kind AVCodecContext;
 needs AVCodecContext.set_max_pixels	declare ask_avcodec_is_open;kind AVCodecContext;
+needs AVCodecContext.set_skip_frame	kind AVCodecContext;
 needs AVCodecContext.set_thread_count	declare ask_avcodec_is_open;kind AVCodecContext;
 needs AVCodecContext.set_thread_type	declare ask_avcodec_is_open;kind AVCodecContext;
 needs AVCodecContext.skip_alpha	kind AVCodecContext;
@@ -383,6 +386,7 @@ needs AVFormatContext.skip_estimate_duration_from_pts	kind AVFormatContext;
 needs AVFormatContext.skip_initial_bytes	kind AVFormatContext;
 needs AVFormatContext.start_time	kind AVFormatContext;
 needs AVFormatContext.start_time_realtime	kind AVFormatContext;
+needs AVFormatContext.stream_groups	kind AVFormatContext;kind AVStreamGroup;
 needs AVFormatContext.streams	kind AVFormatContext;kind AVStream;
 needs AVFormatContext.strict_std_compliance	kind AVFormatContext;
 needs AVFormatContext.subtitle_codec_id	kind AVFormatContext;
@@ -423,6 +427,10 @@ needs AVFrame.sample_rate	kind AVFrame;
 needs AVFrame.set_color_primaries	kind AVFrame;
 needs AVFrame.set_color_trc	kind AVFrame;
 needs AVFrame.set_colorspace	kind AVFrame;
+needs AVFrame.set_crop_bottom	kind AVFrame;
+needs AVFrame.set_crop_left	kind AVFrame;
+needs AVFrame.set_crop_right	kind AVFrame;
+needs AVFrame.set_crop_top	kind AVFrame;
 needs AVFrame.set_flags	kind AVFrame;
 needs AVFrame.set_format	kind AVFrame;
 needs AVFrame.set_height	kind AVFrame;
@@ -482,6 +490,14 @@ needs AVStream.set_discard	kind AVStream;
 needs AVStream.start_time	kind AVStream;
 needs AVStream.time_base.den	kind AVStream;
 needs AVStream.time_base.num	kind AVStream;
+needs AVStreamGroup.disposition	kind AVStreamGroup;
+needs AVStreamGroup.id	kind AVStreamGroup;
+needs AVStreamGroup.index	kind AVStreamGroup;
+needs AVStreamGroup.nb_coded_side_data	kind AVStreamGroup;
+needs AVStreamGroup.nb_entries	kind AVStreamGroup;
+needs AVStreamGroup.nb_streams	kind AVStreamGroup;
+needs AVStreamGroup.streams	kind AVStream;kind AVStreamGroup;
+needs AVStreamGroup.type	kind AVStreamGroup;
 needs AVSubtitle.end_display_time	kind AVSubtitle;
 needs AVSubtitle.format	kind AVSubtitle;
 needs AVSubtitle.num_rects	kind AVSubtitle;
@@ -537,6 +553,8 @@ needs av_dict_get_string.AVFormatContext	declare release_av_free;declare av_dict
 needs av_dict_get_string.AVStream	declare release_av_free;declare av_dict_get_string_AVStream;kind AVStream;release av_free;
 needs av_find_best_stream	declare av_find_best_stream;kind AVFormatContext;
 needs av_frame_alloc	declare release_av_frame_free;declare av_frame_alloc;kind AVFrame;release av_frame_free;
+needs av_frame_apply_cropping	declare av_frame_apply_cropping;kind AVFrame;
+needs av_frame_clone	declare release_av_frame_free;declare av_frame_clone;kind AVFrame;release av_frame_free;
 needs av_frame_free	declare av_frame_free;kind AVFrame;
 needs av_frame_unref	declare av_frame_unref;kind AVFrame;
 needs av_get_pix_fmt_name	declare av_get_pix_fmt_name;
@@ -691,304 +709,322 @@ call AVCodecContext.sample_aspect_ratio.num	50656 465
 call AVCodecContext.sample_fmt	51122 439
 call AVCodecContext.sample_rate	51562 441
 call AVCodecContext.seek_preroll	52004 443
-call AVCodecContext.set_max_pixels	52448 734
-call AVCodecContext.set_thread_count	53183 728
-call AVCodecContext.set_thread_type	53912 812
-call AVCodecContext.skip_alpha	54725 439
-call AVCodecContext.skip_bottom	55165 441
-call AVCodecContext.skip_frame	55607 439
-call AVCodecContext.skip_idct	56047 437
-call AVCodecContext.skip_loop_filter	56485 451
-call AVCodecContext.skip_pred	56937 437
-call AVCodecContext.skip_top	57375 435
-call AVCodecContext.slice_flags	57811 441
-call AVCodecContext.slices	58253 431
-call AVCodecContext.spatial_cplx_masking	58685 457
-call AVCodecContext.strict_std_compliance	59143 461
-call AVCodecContext.sub_charenc_mode	59605 451
-call AVCodecContext.subtitle_header	60057 614
-call AVCodecContext.subtitle_header_size	60672 459
-call AVCodecContext.sw_pix_fmt	61132 439
-call AVCodecContext.temporal_cplx_masking	61572 459
-call AVCodecContext.thread_count	62032 443
-call AVCodecContext.thread_type	62476 441
-call AVCodecContext.time_base.den	62918 444
-call AVCodecContext.time_base.num	63363 444
-call AVCodecContext.trailing_padding	63808 451
-call AVCodecContext.trellis	64260 433
-call AVCodecContext.width	64694 429
-call AVCodecContext.workaround_bugs	65124 449
-call AVCodecDescriptor.id	65574 429
-call AVCodecDescriptor.props	66004 437
-call AVCodecDescriptor.type	66442 434
-call AVCodecParameters.alpha_mode	66877 449
-call AVCodecParameters.bit_rate	67327 445
-call AVCodecParameters.bits_per_coded_sample	67773 469
-call AVCodecParameters.bits_per_raw_sample	68243 465
-call AVCodecParameters.block_align	68709 450
-call AVCodecParameters.ch_layout.nb_channels	69160 470
-call AVCodecParameters.ch_layout.order	69631 459
-call AVCodecParameters.ch_layout.u.mask	70091 463
-call AVCodecParameters.chroma_location	70555 459
-call AVCodecParameters.codec_id	71015 443
-call AVCodecParameters.codec_tag	71459 445
-call AVCodecParameters.codec_type	71905 444
-call AVCodecParameters.coded_side_data.data	72350 952
-call AVCodecParameters.coded_side_data.size	73303 803
-call AVCodecParameters.coded_side_data.type	74107 802
-call AVCodecParameters.color_primaries	74910 459
-call AVCodecParameters.color_range	75370 451
-call AVCodecParameters.color_space	75822 451
-call AVCodecParameters.color_trc	76274 447
-call AVCodecParameters.extradata_size	76722 455
-call AVCodecParameters.field_order	77178 450
-call AVCodecParameters.format	77629 439
-call AVCodecParameters.frame_size	78069 448
-call AVCodecParameters.framerate.den	78518 453
-call AVCodecParameters.framerate.num	78972 453
-call AVCodecParameters.height	79426 439
-call AVCodecParameters.initial_padding	79866 458
-call AVCodecParameters.level	80325 437
-call AVCodecParameters.nb_coded_side_data	80763 463
-call AVCodecParameters.profile	81227 441
-call AVCodecParameters.sample_aspect_ratio.den	81669 473
-call AVCodecParameters.sample_aspect_ratio.num	82143 473
-call AVCodecParameters.sample_rate	82617 450
-call AVCodecParameters.seek_preroll	83068 452
-call AVCodecParameters.trailing_padding	83521 460
-call AVCodecParameters.video_delay	83982 450
-call AVCodecParameters.width	84433 437
-call AVFormatContext.audio_codec_id	84871 451
-call AVFormatContext.audio_preload	85323 448
-call AVFormatContext.avio_flags	85772 442
-call AVFormatContext.avoid_negative_ts	86215 456
-call AVFormatContext.bit_rate	86672 440
-call AVFormatContext.chapters	87113 830
-call AVFormatContext.correct_ts_overflow	87944 461
-call AVFormatContext.ctx_flags	88406 439
-call AVFormatContext.data_codec_id	88846 449
-call AVFormatContext.debug	89296 432
-call AVFormatContext.duration	89729 440
-call AVFormatContext.duration_estimation_method	90170 475
-call AVFormatContext.duration_probesize	90646 460
-call AVFormatContext.error_recognition	91107 456
-call AVFormatContext.event_flags	91564 444
-call AVFormatContext.flags	92009 432
-call AVFormatContext.flush_packets	92442 448
-call AVFormatContext.format_probesize	92891 454
-call AVFormatContext.fps_probe_size	93346 450
-call AVFormatContext.iformat.flags	93797 486
-call AVFormatContext.iformat.long_name	94284 462
-call AVFormatContext.iformat.name	94747 450
-call AVFormatContext.io_repositioned	95198 452
-call AVFormatContext.keylen	95651 434
-call AVFormatContext.max_analyze_duration	96086 464
-call AVFormatContext.max_chunk_duration	96551 458
-call AVFormatContext.max_chunk_size	97010 450
-call AVFormatContext.max_delay	97461 440
-call AVFormatContext.max_index_size	97902 451
-call AVFormatContext.max_interleave_delta	98354 464
-call AVFormatContext.max_picture_buffer	98819 459
-call AVFormatContext.max_probe_packets	99279 456
-call AVFormatContext.max_streams	99736 444
-call AVFormatContext.max_ts_probe	100181 446
-call AVFormatContext.metadata_header_padding	100628 468
-call AVFormatContext.nb_chapters	101097 444
-call AVFormatContext.nb_programs	101542 445
-call AVFormatContext.nb_stream_groups	101988 454
-call AVFormatContext.nb_streams	102443 442
-call AVFormatContext.output_ts_offset	102886 456
-call AVFormatContext.packet_size	103343 445
-call AVFormatContext.probe_score	103789 444
-call AVFormatContext.probesize	104234 442
-call AVFormatContext.recursion_limit	104677 452
-call AVFormatContext.seek2any	105130 438
-call AVFormatContext.skip_estimate_duration_from_pts	105569 484
-call AVFormatContext.skip_initial_bytes	106054 460
-call AVFormatContext.start_time	106515 443
-call AVFormatContext.start_time_realtime	106959 462
-call AVFormatContext.streams	107422 825
-call AVFormatContext.strict_std_compliance	108248 464
-call AVFormatContext.subtitle_codec_id	108713 457
-call AVFormatContext.use_wallclock_as_timestamps	109171 476
-call AVFormatContext.video_codec_id	109648 451
-call AVFrame.alpha_mode	110100 419
-call AVFrame.best_effort_timestamp	110520 442
-call AVFrame.ch_layout.nb_channels	110963 440
-call AVFrame.ch_layout.order	111404 429
-call AVFrame.ch_layout.u.mask	111834 433
-call AVFrame.chroma_location	112268 429
-call AVFrame.color_primaries	112698 429
-call AVFrame.color_range	113128 421
-call AVFrame.color_trc	113550 417
-call AVFrame.colorspace	113968 419
-call AVFrame.crop_bottom	114388 423
-call AVFrame.crop_left	114812 419
-call AVFrame.crop_right	115232 421
-call AVFrame.crop_top	115654 417
-call AVFrame.data	116072 641
-call AVFrame.decode_error_flags	116714 434
-call AVFrame.duration	117149 416
-call AVFrame.flags	117566 408
-call AVFrame.format	117975 410
-call AVFrame.height	118386 410
-call AVFrame.linesize	118797 481
-call AVFrame.nb_extended_buf	119279 428
-call AVFrame.nb_samples	119708 418
-call AVFrame.nb_side_data	120127 422
-call AVFrame.pict_type	120550 417
-call AVFrame.pkt_dts	120968 414
-call AVFrame.pts	121383 406
-call AVFrame.quality	121790 412
-call AVFrame.repeat_pict	122203 420
-call AVFrame.sample_aspect_ratio.den	122624 444
-call AVFrame.sample_aspect_ratio.num	123069 444
-call AVFrame.sample_rate	123514 420
-call AVFrame.set_color_primaries	123935 504
-call AVFrame.set_color_trc	124440 486
-call AVFrame.set_colorspace	124927 513
-call AVFrame.set_flags	125441 473
-call AVFrame.set_format	125915 821
-call AVFrame.set_height	126737 644
-call AVFrame.set_sample_rate	127382 664
-call AVFrame.set_width	128047 640
-call AVFrame.side_data.data	128688 890
-call AVFrame.side_data.size	129579 734
-call AVFrame.side_data.type	130314 729
-call AVFrame.time_base.den	131044 424
-call AVFrame.time_base.num	131469 424
-call AVFrame.width	131894 408
-call AVPacket.dts	132303 408
-call AVPacket.duration	132712 418
-call AVPacket.flags	133131 410
-call AVPacket.pos	133542 408
-call AVPacket.pts	133951 407
-call AVPacket.side_data_elems	134359 430
-call AVPacket.size	134790 408
-call AVPacket.stream_index	135199 424
-call AVPacket.time_base.den	135624 427
-call AVPacket.time_base.num	136052 426
-call AVPixFmtDescriptor.comp.depth	136479 535
-call AVPixFmtDescriptor.comp.offset	137015 537
-call AVPixFmtDescriptor.comp.plane	137553 532
-call AVPixFmtDescriptor.comp.shift	138086 535
-call AVPixFmtDescriptor.comp.step	138622 531
-call AVPixFmtDescriptor.flags	139154 443
-call AVPixFmtDescriptor.log2_chroma_h	139598 456
-call AVPixFmtDescriptor.log2_chroma_w	140055 455
-call AVPixFmtDescriptor.nb_components	140511 455
-call AVStream.attached_pic.dts	140967 435
-call AVStream.attached_pic.duration	141403 445
-call AVStream.attached_pic.flags	141849 437
-call AVStream.attached_pic.pos	142287 435
-call AVStream.attached_pic.pts	142723 435
-call AVStream.attached_pic.side_data_elems	143159 457
-call AVStream.attached_pic.size	143617 435
-call AVStream.attached_pic.stream_index	144053 451
-call AVStream.attached_pic.time_base.den	144505 453
-call AVStream.attached_pic.time_base.num	144959 453
-call AVStream.avg_frame_rate.den	145413 436
-call AVStream.avg_frame_rate.num	145850 436
-call AVStream.codecpar	146287 548
-call AVStream.discard	146836 414
-call AVStream.disposition	147251 422
-call AVStream.duration	147674 418
-call AVStream.event_flags	148093 423
-call AVStream.id	148517 404
-call AVStream.index	148922 409
-call AVStream.nb_frames	149332 420
-call AVStream.pts_wrap_bits	149753 427
-call AVStream.r_frame_rate.den	150181 433
-call AVStream.r_frame_rate.num	150615 433
-call AVStream.sample_aspect_ratio.den	151049 446
-call AVStream.sample_aspect_ratio.num	151496 446
-call AVStream.set_discard	151943 495
-call AVStream.start_time	152439 422
-call AVStream.time_base.den	152862 426
-call AVStream.time_base.num	153289 426
-call AVSubtitle.end_display_time	153716 438
-call AVSubtitle.format	154155 416
-call AVSubtitle.num_rects	154572 425
-call AVSubtitle.pts	154998 414
-call AVSubtitle.rects.ass	155413 694
-call AVSubtitle.rects.flags	156108 733
-call AVSubtitle.rects.h	156842 717
-call AVSubtitle.rects.linesize	157560 830
-call AVSubtitle.rects.nb_colors	158391 749
-call AVSubtitle.rects.text	159141 698
-call AVSubtitle.rects.type	159840 730
-call AVSubtitle.rects.w	160571 716
-call AVSubtitle.rects.x	161288 714
-call AVSubtitle.rects.y	162003 716
-call AVSubtitle.start_display_time	162720 442
-call SwsContext.alpha_blend	163163 429
-call SwsContext.backends	163593 424
-call SwsContext.dither	164018 419
-call SwsContext.dst_format	164438 426
-call SwsContext.dst_h	164865 416
-call SwsContext.dst_h_chr_pos	165282 433
-call SwsContext.dst_range	165716 424
-call SwsContext.dst_v_chr_pos	166141 432
-call SwsContext.dst_w	166574 416
-call SwsContext.flags	166991 417
-call SwsContext.gamma_flag	167409 426
-call SwsContext.intent	167836 419
-call SwsContext.scaler	168256 420
-call SwsContext.scaler_params	168677 507
-call SwsContext.scaler_sub	169185 428
-call SwsContext.set_flags	169614 609
-call SwsContext.set_threads	170224 446
-call SwsContext.src_format	170671 426
-call SwsContext.src_h	171098 416
-call SwsContext.src_h_chr_pos	171515 432
-call SwsContext.src_range	171948 424
-call SwsContext.src_v_chr_pos	172373 432
-call SwsContext.src_w	172806 416
-call SwsContext.threads	173223 420
-call av_channel_layout_default	173644 778
-call av_dict_get_string	174423 1046
-call av_dict_get_string.AVChapter	175470 1155
-call av_dict_get_string.AVFormatContext	176626 1194
-call av_dict_get_string.AVStream	177821 1149
-call av_find_best_stream	178971 986
-call av_frame_alloc	179958 441
-call av_frame_free	180400 468
-call av_frame_unref	180869 352
-call av_get_pix_fmt_name	181222 441
-call av_image_copy_to_buffer	181664 1614
-call av_image_get_buffer_size	183279 902
-call av_log_set_level	184182 406
-call av_max_alloc	184589 292
-call av_packet_alloc	184882 445
-call av_packet_free	185328 466
-call av_packet_unref	185795 344
-call av_pix_fmt_desc_get	186140 520
-call av_read_frame	186661 835
-call av_strerror	187497 614
-call av_version_info	188112 294
-call avcodec_alloc_context3	188407 600
-call avcodec_decode_subtitle2	189008 1392
-call avcodec_descriptor_get	190401 507
-call avcodec_find_decoder	190909 491
-call avcodec_flush_buffers	191401 618
-call avcodec_free_context	192020 510
-call avcodec_get_name	192531 355
-call avcodec_is_open	192887 408
-call avcodec_open2	193296 686
-call avcodec_parameters_to_context	193983 1011
-call avcodec_receive_frame	194995 720
-call avcodec_send_packet	195716 774
-call avformat_close_input	196491 495
-call avformat_find_stream_info	196987 506
-call avformat_open_input	197494 696
-call avformat_seek_file	198191 1033
-call avsubtitle_free	199225 460
-call swr_alloc	199686 429
-call swr_convert_frame	200116 1267
-call swr_free	201384 430
-call sws_alloc_context	201815 453
-call sws_free_context	202269 478
-call sws_scale_frame	202748 4799
+call AVCodecContext.set_err_recognition	52448 575
+call AVCodecContext.set_lowres	53024 703
+call AVCodecContext.set_max_pixels	53728 734
+call AVCodecContext.set_skip_frame	54463 529
+call AVCodecContext.set_thread_count	54993 728
+call AVCodecContext.set_thread_type	55722 812
+call AVCodecContext.skip_alpha	56535 439
+call AVCodecContext.skip_bottom	56975 441
+call AVCodecContext.skip_frame	57417 439
+call AVCodecContext.skip_idct	57857 437
+call AVCodecContext.skip_loop_filter	58295 451
+call AVCodecContext.skip_pred	58747 437
+call AVCodecContext.skip_top	59185 435
+call AVCodecContext.slice_flags	59621 441
+call AVCodecContext.slices	60063 431
+call AVCodecContext.spatial_cplx_masking	60495 457
+call AVCodecContext.strict_std_compliance	60953 461
+call AVCodecContext.sub_charenc_mode	61415 451
+call AVCodecContext.subtitle_header	61867 614
+call AVCodecContext.subtitle_header_size	62482 459
+call AVCodecContext.sw_pix_fmt	62942 439
+call AVCodecContext.temporal_cplx_masking	63382 459
+call AVCodecContext.thread_count	63842 443
+call AVCodecContext.thread_type	64286 441
+call AVCodecContext.time_base.den	64728 444
+call AVCodecContext.time_base.num	65173 444
+call AVCodecContext.trailing_padding	65618 451
+call AVCodecContext.trellis	66070 433
+call AVCodecContext.width	66504 429
+call AVCodecContext.workaround_bugs	66934 449
+call AVCodecDescriptor.id	67384 429
+call AVCodecDescriptor.props	67814 437
+call AVCodecDescriptor.type	68252 434
+call AVCodecParameters.alpha_mode	68687 449
+call AVCodecParameters.bit_rate	69137 445
+call AVCodecParameters.bits_per_coded_sample	69583 469
+call AVCodecParameters.bits_per_raw_sample	70053 465
+call AVCodecParameters.block_align	70519 450
+call AVCodecParameters.ch_layout.nb_channels	70970 470
+call AVCodecParameters.ch_layout.order	71441 459
+call AVCodecParameters.ch_layout.u.mask	71901 463
+call AVCodecParameters.chroma_location	72365 459
+call AVCodecParameters.codec_id	72825 443
+call AVCodecParameters.codec_tag	73269 445
+call AVCodecParameters.codec_type	73715 444
+call AVCodecParameters.coded_side_data.data	74160 952
+call AVCodecParameters.coded_side_data.size	75113 803
+call AVCodecParameters.coded_side_data.type	75917 802
+call AVCodecParameters.color_primaries	76720 459
+call AVCodecParameters.color_range	77180 451
+call AVCodecParameters.color_space	77632 451
+call AVCodecParameters.color_trc	78084 447
+call AVCodecParameters.extradata_size	78532 455
+call AVCodecParameters.field_order	78988 450
+call AVCodecParameters.format	79439 439
+call AVCodecParameters.frame_size	79879 448
+call AVCodecParameters.framerate.den	80328 453
+call AVCodecParameters.framerate.num	80782 453
+call AVCodecParameters.height	81236 439
+call AVCodecParameters.initial_padding	81676 458
+call AVCodecParameters.level	82135 437
+call AVCodecParameters.nb_coded_side_data	82573 463
+call AVCodecParameters.profile	83037 441
+call AVCodecParameters.sample_aspect_ratio.den	83479 473
+call AVCodecParameters.sample_aspect_ratio.num	83953 473
+call AVCodecParameters.sample_rate	84427 450
+call AVCodecParameters.seek_preroll	84878 452
+call AVCodecParameters.trailing_padding	85331 460
+call AVCodecParameters.video_delay	85792 450
+call AVCodecParameters.width	86243 437
+call AVFormatContext.audio_codec_id	86681 451
+call AVFormatContext.audio_preload	87133 448
+call AVFormatContext.avio_flags	87582 442
+call AVFormatContext.avoid_negative_ts	88025 456
+call AVFormatContext.bit_rate	88482 440
+call AVFormatContext.chapters	88923 830
+call AVFormatContext.correct_ts_overflow	89754 461
+call AVFormatContext.ctx_flags	90216 439
+call AVFormatContext.data_codec_id	90656 449
+call AVFormatContext.debug	91106 432
+call AVFormatContext.duration	91539 440
+call AVFormatContext.duration_estimation_method	91980 475
+call AVFormatContext.duration_probesize	92456 460
+call AVFormatContext.error_recognition	92917 456
+call AVFormatContext.event_flags	93374 444
+call AVFormatContext.flags	93819 432
+call AVFormatContext.flush_packets	94252 448
+call AVFormatContext.format_probesize	94701 454
+call AVFormatContext.fps_probe_size	95156 450
+call AVFormatContext.iformat.flags	95607 486
+call AVFormatContext.iformat.long_name	96094 462
+call AVFormatContext.iformat.name	96557 450
+call AVFormatContext.io_repositioned	97008 452
+call AVFormatContext.keylen	97461 434
+call AVFormatContext.max_analyze_duration	97896 464
+call AVFormatContext.max_chunk_duration	98361 458
+call AVFormatContext.max_chunk_size	98820 450
+call AVFormatContext.max_delay	99271 440
+call AVFormatContext.max_index_size	99712 451
+call AVFormatContext.max_interleave_delta	100164 464
+call AVFormatContext.max_picture_buffer	100629 459
+call AVFormatContext.max_probe_packets	101089 456
+call AVFormatContext.max_streams	101546 444
+call AVFormatContext.max_ts_probe	101991 446
+call AVFormatContext.metadata_header_padding	102438 468
+call AVFormatContext.nb_chapters	102907 444
+call AVFormatContext.nb_programs	103352 445
+call AVFormatContext.nb_stream_groups	103798 454
+call AVFormatContext.nb_streams	104253 442
+call AVFormatContext.output_ts_offset	104696 456
+call AVFormatContext.packet_size	105153 445
+call AVFormatContext.probe_score	105599 444
+call AVFormatContext.probesize	106044 442
+call AVFormatContext.recursion_limit	106487 452
+call AVFormatContext.seek2any	106940 438
+call AVFormatContext.skip_estimate_duration_from_pts	107379 484
+call AVFormatContext.skip_initial_bytes	107864 460
+call AVFormatContext.start_time	108325 443
+call AVFormatContext.start_time_realtime	108769 462
+call AVFormatContext.stream_groups	109232 854
+call AVFormatContext.streams	110087 825
+call AVFormatContext.strict_std_compliance	110913 464
+call AVFormatContext.subtitle_codec_id	111378 457
+call AVFormatContext.use_wallclock_as_timestamps	111836 476
+call AVFormatContext.video_codec_id	112313 451
+call AVFrame.alpha_mode	112765 419
+call AVFrame.best_effort_timestamp	113185 442
+call AVFrame.ch_layout.nb_channels	113628 440
+call AVFrame.ch_layout.order	114069 429
+call AVFrame.ch_layout.u.mask	114499 433
+call AVFrame.chroma_location	114933 429
+call AVFrame.color_primaries	115363 429
+call AVFrame.color_range	115793 421
+call AVFrame.color_trc	116215 417
+call AVFrame.colorspace	116633 419
+call AVFrame.crop_bottom	117053 423
+call AVFrame.crop_left	117477 419
+call AVFrame.crop_right	117897 421
+call AVFrame.crop_top	118319 417
+call AVFrame.data	118737 641
+call AVFrame.decode_error_flags	119379 434
+call AVFrame.duration	119814 416
+call AVFrame.flags	120231 408
+call AVFrame.format	120640 410
+call AVFrame.height	121051 410
+call AVFrame.linesize	121462 481
+call AVFrame.nb_extended_buf	121944 428
+call AVFrame.nb_samples	122373 418
+call AVFrame.nb_side_data	122792 422
+call AVFrame.pict_type	123215 417
+call AVFrame.pkt_dts	123633 414
+call AVFrame.pts	124048 406
+call AVFrame.quality	124455 412
+call AVFrame.repeat_pict	124868 420
+call AVFrame.sample_aspect_ratio.den	125289 444
+call AVFrame.sample_aspect_ratio.num	125734 444
+call AVFrame.sample_rate	126179 420
+call AVFrame.set_color_primaries	126600 516
+call AVFrame.set_color_trc	127117 511
+call AVFrame.set_colorspace	127629 513
+call AVFrame.set_crop_bottom	128143 456
+call AVFrame.set_crop_left	128600 450
+call AVFrame.set_crop_right	129051 453
+call AVFrame.set_crop_top	129505 447
+call AVFrame.set_flags	129953 473
+call AVFrame.set_format	130427 821
+call AVFrame.set_height	131249 644
+call AVFrame.set_sample_rate	131894 664
+call AVFrame.set_width	132559 640
+call AVFrame.side_data.data	133200 890
+call AVFrame.side_data.size	134091 734
+call AVFrame.side_data.type	134826 729
+call AVFrame.time_base.den	135556 424
+call AVFrame.time_base.num	135981 424
+call AVFrame.width	136406 408
+call AVPacket.dts	136815 408
+call AVPacket.duration	137224 418
+call AVPacket.flags	137643 410
+call AVPacket.pos	138054 408
+call AVPacket.pts	138463 407
+call AVPacket.side_data_elems	138871 430
+call AVPacket.size	139302 408
+call AVPacket.stream_index	139711 424
+call AVPacket.time_base.den	140136 427
+call AVPacket.time_base.num	140564 426
+call AVPixFmtDescriptor.comp.depth	140991 535
+call AVPixFmtDescriptor.comp.offset	141527 537
+call AVPixFmtDescriptor.comp.plane	142065 532
+call AVPixFmtDescriptor.comp.shift	142598 535
+call AVPixFmtDescriptor.comp.step	143134 531
+call AVPixFmtDescriptor.flags	143666 443
+call AVPixFmtDescriptor.log2_chroma_h	144110 456
+call AVPixFmtDescriptor.log2_chroma_w	144567 455
+call AVPixFmtDescriptor.nb_components	145023 455
+call AVStream.attached_pic.dts	145479 435
+call AVStream.attached_pic.duration	145915 445
+call AVStream.attached_pic.flags	146361 437
+call AVStream.attached_pic.pos	146799 435
+call AVStream.attached_pic.pts	147235 435
+call AVStream.attached_pic.side_data_elems	147671 457
+call AVStream.attached_pic.size	148129 435
+call AVStream.attached_pic.stream_index	148565 451
+call AVStream.attached_pic.time_base.den	149017 453
+call AVStream.attached_pic.time_base.num	149471 453
+call AVStream.avg_frame_rate.den	149925 436
+call AVStream.avg_frame_rate.num	150362 436
+call AVStream.codecpar	150799 548
+call AVStream.discard	151348 414
+call AVStream.disposition	151763 422
+call AVStream.duration	152186 418
+call AVStream.event_flags	152605 423
+call AVStream.id	153029 404
+call AVStream.index	153434 409
+call AVStream.nb_frames	153844 420
+call AVStream.pts_wrap_bits	154265 427
+call AVStream.r_frame_rate.den	154693 433
+call AVStream.r_frame_rate.num	155127 433
+call AVStream.sample_aspect_ratio.den	155561 446
+call AVStream.sample_aspect_ratio.num	156008 446
+call AVStream.set_discard	156455 495
+call AVStream.start_time	156951 422
+call AVStream.time_base.den	157374 426
+call AVStream.time_base.num	157801 426
+call AVStreamGroup.disposition	158228 437
+call AVStreamGroup.id	158666 421
+call AVStreamGroup.index	159088 426
+call AVStreamGroup.nb_coded_side_data	159515 451
+call AVStreamGroup.nb_entries	159967 436
+call AVStreamGroup.nb_streams	160404 436
+call AVStreamGroup.streams	160841 815
+call AVStreamGroup.type	161657 424
+call AVSubtitle.end_display_time	162082 438
+call AVSubtitle.format	162521 416
+call AVSubtitle.num_rects	162938 425
+call AVSubtitle.pts	163364 414
+call AVSubtitle.rects.ass	163779 694
+call AVSubtitle.rects.flags	164474 733
+call AVSubtitle.rects.h	165208 717
+call AVSubtitle.rects.linesize	165926 830
+call AVSubtitle.rects.nb_colors	166757 749
+call AVSubtitle.rects.text	167507 698
+call AVSubtitle.rects.type	168206 730
+call AVSubtitle.rects.w	168937 716
+call AVSubtitle.rects.x	169654 714
+call AVSubtitle.rects.y	170369 716
+call AVSubtitle.start_display_time	171086 442
+call SwsContext.alpha_blend	171529 429
+call SwsContext.backends	171959 424
+call SwsContext.dither	172384 419
+call SwsContext.dst_format	172804 426
+call SwsContext.dst_h	173231 416
+call SwsContext.dst_h_chr_pos	173648 433
+call SwsContext.dst_range	174082 424
+call SwsContext.dst_v_chr_pos	174507 432
+call SwsContext.dst_w	174940 416
+call SwsContext.flags	175357 417
+call SwsContext.gamma_flag	175775 426
+call SwsContext.intent	176202 419
+call SwsContext.scaler	176622 420
+call SwsContext.scaler_params	177043 507
+call SwsContext.scaler_sub	177551 428
+call SwsContext.set_flags	177980 609
+call SwsContext.set_threads	178590 446
+call SwsContext.src_format	179037 426
+call SwsContext.src_h	179464 416
+call SwsContext.src_h_chr_pos	179881 432
+call SwsContext.src_range	180314 424
+call SwsContext.src_v_chr_pos	180739 432
+call SwsContext.src_w	181172 416
+call SwsContext.threads	181589 420
+call av_channel_layout_default	182010 778
+call av_dict_get_string	182789 1046
+call av_dict_get_string.AVChapter	183836 1155
+call av_dict_get_string.AVFormatContext	184992 1194
+call av_dict_get_string.AVStream	186187 1149
+call av_find_best_stream	187337 986
+call av_frame_alloc	188324 441
+call av_frame_apply_cropping	188766 625
+call av_frame_clone	189392 550
+call av_frame_free	189943 468
+call av_frame_unref	190412 352
+call av_get_pix_fmt_name	190765 441
+call av_image_copy_to_buffer	191207 1614
+call av_image_get_buffer_size	192822 902
+call av_log_set_level	193725 406
+call av_max_alloc	194132 292
+call av_packet_alloc	194425 445
+call av_packet_free	194871 466
+call av_packet_unref	195338 344
+call av_pix_fmt_desc_get	195683 520
+call av_read_frame	196204 835
+call av_strerror	197040 614
+call av_version_info	197655 294
+call avcodec_alloc_context3	197950 600
+call avcodec_decode_subtitle2	198551 1392
+call avcodec_descriptor_get	199944 507
+call avcodec_find_decoder	200452 491
+call avcodec_flush_buffers	200944 618
+call avcodec_free_context	201563 510
+call avcodec_get_name	202074 355
+call avcodec_is_open	202430 408
+call avcodec_open2	202839 686
+call avcodec_parameters_to_context	203526 1011
+call avcodec_receive_frame	204538 720
+call avcodec_send_packet	205259 774
+call avformat_close_input	206034 495
+call avformat_find_stream_info	206530 506
+call avformat_open_input	207037 696
+call avformat_seek_file	207734 1033
+call avsubtitle_free	208768 460
+call swr_alloc	209229 429
+call swr_convert_frame	209659 1267
+call swr_free	210927 430
+call sws_alloc_context	211358 453
+call sws_free_context	211812 478
+call sws_scale_frame	212291 4799
 declare ask_avcodec_is_open	int32_t @ask_avcodec_is_open(void *) __asm__("avcodec_is_open");
 declare av_channel_layout_default	void @av_channel_layout_default(void *, int32_t) __asm__("av_channel_layout_default");
 declare av_dict_get_string	int32_t @av_dict_get_string(void *, void *, uint8_t, uint8_t) __asm__("av_dict_get_string");
@@ -997,6 +1033,8 @@ declare av_dict_get_string_AVFormatContext	int32_t @av_dict_get_string_AVFormatC
 declare av_dict_get_string_AVStream	int32_t @av_dict_get_string_AVStream(void *, void *, uint8_t, uint8_t) __asm__("av_dict_get_string");
 declare av_find_best_stream	int32_t @av_find_best_stream(void *, int32_t, int32_t, int32_t, void *, int32_t) __asm__("av_find_best_stream");
 declare av_frame_alloc	void * @av_frame_alloc(void) __asm__("av_frame_alloc");
+declare av_frame_apply_cropping	int32_t @av_frame_apply_cropping(void *, int32_t) __asm__("av_frame_apply_cropping");
+declare av_frame_clone	void * @av_frame_clone(void *) __asm__("av_frame_clone");
 declare av_frame_free	void @av_frame_free(void *) __asm__("av_frame_free");
 declare av_frame_unref	void @av_frame_unref(void *) __asm__("av_frame_unref");
 declare av_get_pix_fmt_name	const char * @av_get_pix_fmt_name(int32_t) __asm__("av_get_pix_fmt_name");
@@ -1054,6 +1092,7 @@ kind AVFrame	address
 kind AVPacket	address
 kind AVPixFmtDescriptor	address
 kind AVStream	address
+kind AVStreamGroup	address
 kind AVSubtitle	address
 kind SwrContext	address
 kind SwsContext	address
@@ -1065,7 +1104,7 @@ release avformat_close_input	*release_avformat_close_input
 release avsubtitle_free	release_avsubtitle_free
 release swr_free	*release_swr_free
 release sws_free_context	*release_sws_free_context
-values 207548
+values 217091
 
 -- AVChapter.end
 local core, library = ...
@@ -2714,6 +2753,39 @@ return function(object)
 	return o1
 end
 
+-- AVCodecContext.set_err_recognition
+local core, library = ...
+local C = core.writer("int32_t +528")
+local value_masks = { 1, 8 }
+local value_values = { [0] = true }
+
+return function(object, value)
+	core.handle("AVCodecContext.set_err_recognition, object", library.kinds.AVCodecContext, object)
+	core.flags("AVCodecContext.set_err_recognition, value", value, value_masks, 0, value_values)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- AVCodecContext.set_lowres
+local core, library = ...
+local C = core.writer("int32_t +720")
+local ask_avcodec_is_open = library.find("ask_avcodec_is_open")
+
+return function(object, value)
+	core.handle("AVCodecContext.set_lowres, object", library.kinds.AVCodecContext, object)
+	core.whole("AVCodecContext.set_lowres, value", value, 0, 3)
+	do
+		local answer = tonumber(ask_avcodec_is_open(object.cell.pointer))
+		core.right(answer == 0, "AVCodecContext.set_lowres, object", "avcodec_is_open has to give 0 for it")
+	end
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
 -- AVCodecContext.set_max_pixels
 local core, library = ...
 local C = core.writer("int64_t +792")
@@ -2726,6 +2798,20 @@ return function(object, value)
 		local answer = tonumber(ask_avcodec_is_open(object.cell.pointer))
 		core.right(answer == 0, "AVCodecContext.set_max_pixels, object", "avcodec_is_open has to give 0 for it")
 	end
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- AVCodecContext.set_skip_frame
+local core, library = ...
+local C = core.writer("int32_t +704")
+local value_values = { [0] = true, [48] = true }
+
+return function(object, value)
+	core.handle("AVCodecContext.set_skip_frame, object", library.kinds.AVCodecContext, object)
+	core.choice("AVCodecContext.set_skip_frame, value", value, value_values)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
 	call(object.cell.pointer, value)
@@ -4373,6 +4459,25 @@ return function(object)
 	return o1
 end
 
+-- AVFormatContext.stream_groups
+local core, library = ...
+local C = core.reader("void * +64>#8")
+local read_uint32_t__56 = core.reader("uint32_t +56")
+
+return function(object, index)
+	core.sweep()
+	core.handle("AVFormatContext.stream_groups, object", library.kinds.AVFormatContext, object)
+	core.whole("AVFormatContext.stream_groups, index", index, 0, 2147483647)
+	core.right(index < tonumber(read_uint32_t__56(object.cell.pointer)), "AVFormatContext.stream_groups, index", "there aren't so many")
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer, index)
+	local o1 = nil
+	if result ~= nil then o1 = core.object(library.kinds.AVStreamGroup, result, nil, false, core.list(object.cell), core.none) end
+	core.raise()
+	return o1
+end
+
 -- AVFormatContext.streams
 local core, library = ...
 local C = core.reader("void * +48>#8")
@@ -4903,7 +5008,7 @@ end
 -- AVFrame.set_color_primaries
 local core, library = ...
 local C = core.writer("uint32_t +284")
-local value_values = { [2] = true }
+local value_values = { [2] = true, [1] = true }
 
 return function(object, value)
 	core.handle("AVFrame.set_color_primaries, object", library.kinds.AVFrame, object)
@@ -4917,7 +5022,7 @@ end
 -- AVFrame.set_color_trc
 local core, library = ...
 local C = core.writer("uint32_t +288")
-local value_values = { [2] = true }
+local value_values = { [2] = true, [8] = true, [13] = true }
 
 return function(object, value)
 	core.handle("AVFrame.set_color_trc, object", library.kinds.AVFrame, object)
@@ -4936,6 +5041,58 @@ local value_values = { [2] = true, [1] = true, [6] = true }
 return function(object, value)
 	core.handle("AVFrame.set_colorspace, object", library.kinds.AVFrame, object)
 	core.choice("AVFrame.set_colorspace, value", value, value_values)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- AVFrame.set_crop_bottom
+local core, library = ...
+local C = core.writer("uint64_t +352")
+
+return function(object, value)
+	core.handle("AVFrame.set_crop_bottom, object", library.kinds.AVFrame, object)
+	core.whole("AVFrame.set_crop_bottom, value", value, 0, 2147483647)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- AVFrame.set_crop_left
+local core, library = ...
+local C = core.writer("uint64_t +360")
+
+return function(object, value)
+	core.handle("AVFrame.set_crop_left, object", library.kinds.AVFrame, object)
+	core.whole("AVFrame.set_crop_left, value", value, 0, 2147483647)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- AVFrame.set_crop_right
+local core, library = ...
+local C = core.writer("uint64_t +368")
+
+return function(object, value)
+	core.handle("AVFrame.set_crop_right, object", library.kinds.AVFrame, object)
+	core.whole("AVFrame.set_crop_right, value", value, 0, 2147483647)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	call(object.cell.pointer, value)
+	core.raise()
+end
+
+-- AVFrame.set_crop_top
+local core, library = ...
+local C = core.writer("uint64_t +344")
+
+return function(object, value)
+	core.handle("AVFrame.set_crop_top, object", library.kinds.AVFrame, object)
+	core.whole("AVFrame.set_crop_top, value", value, 0, 2147483647)
 	local call = C
 	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
 	call(object.cell.pointer, value)
@@ -5805,6 +5962,123 @@ return function(object)
 	return o1
 end
 
+-- AVStreamGroup.disposition
+local core, library = ...
+local C = core.reader("int32_t +72")
+
+return function(object)
+	core.handle("AVStreamGroup.disposition, object", library.kinds.AVStreamGroup, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- AVStreamGroup.id
+local core, library = ...
+local C = core.reader("int64_t +24")
+
+return function(object)
+	core.handle("AVStreamGroup.id, object", library.kinds.AVStreamGroup, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- AVStreamGroup.index
+local core, library = ...
+local C = core.reader("uint32_t +16")
+
+return function(object)
+	core.handle("AVStreamGroup.index, object", library.kinds.AVStreamGroup, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- AVStreamGroup.nb_coded_side_data
+local core, library = ...
+local C = core.reader("int32_t +96")
+
+return function(object)
+	core.handle("AVStreamGroup.nb_coded_side_data, object", library.kinds.AVStreamGroup, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- AVStreamGroup.nb_entries
+local core, library = ...
+local C = core.reader("uint32_t +76")
+
+return function(object)
+	core.handle("AVStreamGroup.nb_entries, object", library.kinds.AVStreamGroup, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- AVStreamGroup.nb_streams
+local core, library = ...
+local C = core.reader("uint32_t +56")
+
+return function(object)
+	core.handle("AVStreamGroup.nb_streams, object", library.kinds.AVStreamGroup, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- AVStreamGroup.streams
+local core, library = ...
+local C = core.reader("void * +64>#8")
+local read_uint32_t__56 = core.reader("uint32_t +56")
+
+return function(object, index)
+	core.sweep()
+	core.handle("AVStreamGroup.streams, object", library.kinds.AVStreamGroup, object)
+	core.whole("AVStreamGroup.streams, index", index, 0, 2147483647)
+	core.right(index < tonumber(read_uint32_t__56(object.cell.pointer)), "AVStreamGroup.streams, index", "there aren't so many")
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer, index)
+	local o1 = nil
+	if result ~= nil then o1 = core.object(library.kinds.AVStream, result, nil, false, core.list(object.cell), core.none) end
+	core.raise()
+	return o1
+end
+
+-- AVStreamGroup.type
+local core, library = ...
+local C = core.reader("uint32_t +32")
+
+return function(object)
+	core.handle("AVStreamGroup.type, object", library.kinds.AVStreamGroup, object)
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
 -- AVSubtitle.end_display_time
 local core, library = ...
 local C = core.reader("uint32_t +8")
@@ -6552,6 +6826,45 @@ return function()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call()
+	if result == nil then
+		core.raise()
+		return nil
+	end
+	local o1 = core.object(library.kinds.AVFrame, result, library.endings.av_frame_free, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- av_frame_apply_cropping
+local core, library = ...
+local C = library.find("av_frame_apply_cropping")
+local flags_values = { [0] = true, [1] = true }
+
+return function(frame, flags)
+	core.handle("av_frame_apply_cropping, frame", library.kinds.AVFrame, frame)
+	core.choice("av_frame_apply_cropping, flags", flags, flags_values)
+	local call = C
+	if library.callback_count > 0 or frame.cell.leads_back then call = core.calling(library, C, core.list(frame)) end
+	local result = call(frame.cell.pointer, flags)
+	if result < 0 then
+		core.raise()
+		return false, tonumber(result)
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- av_frame_clone
+local core, library = ...
+local C = library.find("av_frame_clone")
+
+return function(src)
+	core.sweep()
+	core.handle("av_frame_clone, src", library.kinds.AVFrame, src)
+	local call = C
+	if library.callback_count > 0 or src.cell.leads_back then call = core.calling(library, C, core.list(src)) end
+	local result = call(src.cell.pointer)
 	if result == nil then
 		core.raise()
 		return nil

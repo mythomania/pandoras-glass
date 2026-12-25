@@ -7,6 +7,7 @@
 --   bin/luajit examples/run.lua controls [the same]
 --   bin/luajit examples/run.lua falling     plays sounds
 --   bin/luajit examples/run.lua film FILE   plays a film or a sound; examples/film.lua has the keys
+--   bin/luajit examples/run.lua pictures FILE...   shows a picture, or those of a folder with FOLDER/*; examples/pictures.lua has the keys
 --     scale: how much larger the text is; rtl: from right to left; FILE: where it keeps what was done and where one was,
 --     else song-list or controls in $XDG_STATE_HOME/everything. Whoever deletes it starts anew. DIR: where it writes what its
 --     first window shows as a page instead of opening it: controls.html, or list.html and tiles.html, and their style sheets.
@@ -239,9 +240,11 @@ elseif arg[1] == "film" and arg[2] then
 	library.load(root .. "/examples/film.lua")()(sys, sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true }), arg[2], log)
 	if sys.sound.problem then log("nothing was heard: " .. sys.sound.problem) end
 	sys.sound:close()
+elseif arg[1] == "pictures" and arg[2] then
+	library.load(root .. "/examples/pictures.lua")()(sys, sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true }), { unpack(arg, 2) }, log)
 elseif not arg[1] or arg[1] == "window" then
 	library.load(root .. "/examples/window.lua")()(sys, sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true }), log)
 else
-	log("There is no example " .. arg[1] .. ", only window, songs, controls, falling and film FILE.")
+	log("There is no example " .. arg[1] .. ", only window, songs, controls, falling, film FILE and pictures FILE...")
 	os.exit(1)
 end
