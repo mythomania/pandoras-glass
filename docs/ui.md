@@ -947,6 +947,8 @@ What there is that supposes that the person sits at the machine where the progra
 | `lua/ui/bar.lua` | between a view and its scroll bar |
 | `lua/ui/plane.lua`, `lua/picture/large.lua` | how large something is shown and which part of it; a picture that is read as it is seen |
 | `examples/pictures.lua` | the picture viewer; `bin/luajit examples/run.lua pictures FILE...` |
+| `examples/scans.lua`, `lua/example/scan_look.lua` | scanned pages in the store: who is on them, and what is said there (`store.md`, "A manga page"); `bin/luajit examples/run.lua scans PICTURE...` |
+| `lua/example/scan_reader.lua` | what stands in for a program that reads a page: it always finds the same four lines |
 | `lua/ui/kept.lua`, `choice.lua`, `field.lua`, `place.lua` | what belongs only to the UI |
 | `lua/text/edit.lua`; `lua/ui/typing.lua`, `lua/text/editor.lua` | a text that is edited, its selection and undo; only for windows, how it's laid out and what the keys do in it |
 | `lua/ui/meaning.lua`, `atspi.lua` | what a UI says apart from its looks, and the same for screen readers |
