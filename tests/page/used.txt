@@ -240,3 +240,19 @@ says
 press form
 wheel -900
 press 1
+
+== songs come back right above those that are seen
+press 2
+press 9 shift
+key delete
+wheel 20
+key ctrl+z
+
+== a title is typed in while there is room below the last song
+press search
+type garden 10
+says Something happened.
+press 3
+key f2
+says
+key escape

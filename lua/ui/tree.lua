@@ -56,10 +56,10 @@ Node.__index = Node
 
 -- What only views have.
 --   items: those that are made, by key. at: where it stands; place: the same for others to see. version: of the place's
---   changes, up to which it went along. first, last: indices of the items seen; was_first: when `reveal` was set.
+--   changes, up to which it went along. first, last: indices of the items seen; was_first: the first that began in sight when `reveal` was set.
 --   pass: how often it was filled. due: it has to be filled again; filling: it is just making what is in it. reveal: the key of an item to bring into view.
---   sheet, sized: elements.View's holds, and hub.sized, when it got its height. over, under: as in elements.Room. is_moved: it is placed where nothing moves, however far that is from its beginning or end.
---: Seen = { sheet = Optional(looks.Sheet), sized = Number, over = Number, under = Number, is_moved = Boolean, items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
+--   sheet, sized: elements.View's holds, and hub.sized, when it got its height. over, under: as in elements.Room. is_moved: it is placed where nothing moves, however far that is from its beginning or end. has_gone: it is filled because it goes somewhere.
+--: Seen = { sheet = Optional(looks.Sheet), sized = Number, over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
 
 -- Paths and names --------------------------------------------------------------
 
@@ -404,7 +404,7 @@ local function new_seen(node, at, before)
 	--: is(before, Optional(Seen))
 	local items = before and before.items or {}
 	--: is(items, Map(String, Node))
-	local seen = { sheet = nil, sized = 0, over = 0, under = 0, is_moved = false, items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = nil,
+	local seen = { sheet = nil, sized = 0, over = 0, under = 0, is_moved = false, has_gone = false, items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = nil,
 		count = 0, pass = before and before.pass or 0, due = before ~= nil and before.due, filling = false, reveal = nil }
 	--: is(seen, Seen)
 	node.seen = seen
@@ -514,6 +514,12 @@ local function settle_view(node, el, old)
 	if seen and is and is.active and was and (was.active ~= is.active or was.asked ~= is.asked) then
 		-- What has changed may have filled it anew by the time that it's brought into view.
 		seen.reveal, seen.was_first = is.active, seen.first
+		for n, child in ipairs(node.nodes) do
+			if child.y > -1 then
+				seen.was_first = seen.first + n - 1
+				break
+			end
+		end
 	end
 	-- One that is there already, and may stand elsewhere, is as the person left it; one that opens shows where it begins.
 	if seen and is and is.active and not was and (is.asks or is.reveals) then seen.reveal = is.active end
@@ -778,12 +784,14 @@ local function fill_items(node, seen, el)
 	if #shown == 0 then seen.last = first - 1 end
 	node.nodes, seen.first, seen.count = shown, first, count
 	if el.holds then
-		-- Once somebody has scrolled past such room, it is gone.
+		-- Once somebody has scrolled past such room, it is gone. What only gets higher for a while, as a line whose title is typed in,
+		-- doesn't take it, or the lines would move when that is over.
 		local bottom, over = 0, first == 1 and offset - (el.fill.lead or 0) or -huge
 		for _, child in ipairs(shown) do bottom = max(bottom, child.y + child.h) end
-		seen.over = max(0, over)
-		seen.under = over < 0 and seen.last == count and max(0, node.h - bottom - (el.fill.tail or 0)) or 0
+		local under = over < 0 and seen.last == count and max(0, node.h - bottom - (el.fill.tail or 0)) or 0
+		seen.over, seen.under = max(0, over), (seen.has_gone or seen.is_moved) and under or max(seen.under, under)
 	end
+	seen.has_gone = false
 	local focused, is = focused_item(node), el.is
 	local on_it = not in_a_menu(node) and focused or nil
 	-- What it holds on to: the active item, while that is seen, or the one that has the focus, or else the first whose start
@@ -855,7 +863,7 @@ local function go_to(node, seen, key, index, offset)
 	--: is(at, place.At)
 	local spot = seen.place
 	-- It is filled right here, so what it is told itself need not fill it again.
-	seen.at, seen.due = at, true
+	seen.at, seen.due, seen.has_gone = at, true, true
 	spot:set(at)
 	spot.changes:wrote("")
 	seen.version = spot.changes.version

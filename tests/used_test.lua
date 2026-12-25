@@ -249,6 +249,17 @@ local function next_step(used)
 end
 --: is_function(next_step, { Used }, { String })
 
+-- Pixels between what a line needs to be one that the list can hold on to (fill_items in lua/ui/tree.lua), and what it has: at the top, where it
+-- has to begin in sight, and at the bottom, where the active one has to end. A browser's lines are up to 1/60 lower or higher, each of them, so
+-- where little is missing it can hold on to the next one, and both are right. That shows once one of the two is deleted.
+local function to_spare(used)
+	--: is(used, Used)
+	local list = used.trial:need("grid", "Songs")
+	local least = math.huge
+	for _, node in ipairs(list.nodes) do least = math.min(least, math.abs(node.y + 1), math.abs(node.y + node.h - list.h - 1)) end
+	return least
+end
+
 -- has_messages: some come and go.
 local function random_steps(has_messages)
 	--: is(has_messages, Boolean)
@@ -262,6 +273,10 @@ local function random_steps(has_messages)
 			return true
 		end)
 		if ok then steps[#steps + 1] = line end
+		if ok and line:find("^wheel") and to_spare(used) < 1 then
+			step(used, "wheel -3")
+			steps[#steps + 1] = "wheel -3"
+		end
 	end
 	return table.concat(steps, "\n")
 end

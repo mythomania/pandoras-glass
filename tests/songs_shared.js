@@ -84,6 +84,7 @@ try {
 	is(await one.evaluate(COUNT), "99999 songs", "what the other one did stays");
 	await click(two, press("actions/undo"));
 	await sees(one, COUNT, "100000 songs", "the second one takes its own back");
+	await sees(two, COUNT, "100000 songs", "and sees it itself");
 	await sees(two, chosen, [await two.evaluate(title(second))], "what came back is chosen");
 	is((await program("steps")).replaceAll(" ", ""), "000", "nobody has anything more to take back");
 

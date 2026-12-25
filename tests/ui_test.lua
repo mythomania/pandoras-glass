@@ -503,7 +503,11 @@ function T.what_is_above_a_view_moves_nothing_in_it()
 	--: is_function(above, { String }, { elements.Element })
 	for _, most in ipairs({ 100, 1000 }) do
 		high = 20
-		local function item() return { kind = "drawing", draw = box, args = {}, w = 0, h = most } end
+		local more = 0
+		local function item()
+			told:read("item")
+			return { kind = "drawing", draw = box, args = {}, w = 0, h = most + more }
+		end
 		--: is_function(item, { String }, { elements.Element })
 		local source = { count = function() return 1 end, key_at = function() return "all" end, index_of = function() return 1, true end, name = function(key) return key end }
 		--: is(source, controls.Source)
@@ -530,6 +534,9 @@ function T.what_is_above_a_view_moves_nothing_in_it()
 		high = 20 told:wrote("high") t:settle()
 		eq(y_of(), 20)
 		set(50) eq(y_of(), 20, "it grows")
+		more = 14 told:wrote("item") t:settle()
+		more = 0 told:wrote("item") t:settle()
+		eq(y_of(), 20, "what was higher for a while took none of the room below")
 		set(20) eq(y_of(), 20, "and is as before")
 		set(50)
 		t:wheel(100, 200, -100) eq(y_of(), 50, "scrolled up while it is higher")
