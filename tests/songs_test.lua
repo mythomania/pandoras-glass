@@ -25,7 +25,7 @@ local trials = require("ui.trial")
 -- What a test uses: the program, what is in its first window, and all that were opened.
 --: Used = { songs = songs_of.Songs, out = Function({}, { Saved }), kept = keeping.Kept, bar = bars.Bar, source = controls.Source, search = fields.Field, choice = choices.Choice, trials = List(trials.Trial), windows = List(Window) }
 --: Loaded = { load = Function({ String }, { Function({}, { String }) }) }
---: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, read = Function({ String }, { String }), root = String, sandbox = Function({ Map(String, String) }, { Loaded }), library_files = List(String), example = Function({ String }, { Function({ Options }, { Program }) }), through_text = Function({ Saved }, { Saved }) }
+--: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, read = Function({ String }, { String }), root = String, setting = Function({ String, Number }, { Number }), sandbox = Function({ Map(String, String) }, { Loaded }), library_files = List(String), example = Function({ String }, { Function({ Options }, { Program }) }), through_text = Function({ Saved }, { Saved }) }
 local support = ... or error("tests/run.lua runs this", 0)
 --: is(support, Support)
 
@@ -108,8 +108,8 @@ end
 
 local T = {}
 
--- Where there is no screen, there may be no fonts and no HarfBuzz either.
-function T.a_page_needs_nothing_of_a_window()
+-- What there is without a window, and so perhaps without fonts and HarfBuzz.
+local function without_a_window()
 	local files = {}
 	--: is(files, Map(String, String))
 	for _, file in ipairs(support.library_files) do
@@ -119,12 +119,24 @@ function T.a_page_needs_nothing_of_a_window()
 			files[name] = support.read(support.root .. "/lua/" .. name)
 		end
 	end
+	return files
+end
+
+function T.a_page_needs_nothing_of_a_window()
+	local files = without_a_window()
 	files["main.lua"] = [[
 		local page = require("example.song_page")(require("example.song_view").new({ songs = require("example.songs").new(require("example.songs").invented(3)),
 			kept = require("ui.kept").new(nil), now_ms = function() return 0 end, form = "list", again = function() end }))
 		return require("ui.page").html(page(require("example.song_looks").list), { language = "en", rows = 200, styles = {} })]]
 	local html = support.sandbox(files).load("main.lua")()
 	assert(html:find("<table", 1, true)) assert(html:find('type="search"', 1, true))
+end
+
+function T.each_id_is_there_once_whatever_the_keys_are()
+	local files = without_a_window()
+	files["marked.lua"] = support.read(support.root .. "/tests/page/marked.lua")
+	files["main.lua"] = ('require("marked").run(%d, %d, function() end)'):format(support.setting("SEED", 1), support.setting("COUNT", 3000))
+	support.sandbox(files).load("main.lua")()
 end
 
 function T.rename_and_undo_say_what_they_do()

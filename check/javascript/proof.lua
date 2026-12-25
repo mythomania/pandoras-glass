@@ -14,6 +14,7 @@
 --   returned_by(function_type, index) -> what stands behind the returns of a function of this file
 --   called_type(call) -> the function type that is called, or nil if that isn't proven
 --   given_to(parameter), said[parameter], is_only_called(id): of functions of this file, see there
+local shapes = require("javascript.shapes")
 local tree = require("javascript.tree")
 local strip, each = tree.strip, tree.each
 
@@ -146,6 +147,28 @@ return function(c)
 				end
 			end
 			add(result, #narrower > 0 and narrower or is_there and { one } or {})
+		end
+		return result
+	end
+	-- Of all that is stated of a local, the cases that a test before that place has left. type: what it has there; only what
+	-- is stated arrives in that, and what is assigned.
+	local function cases_left(source, type)
+		local list, any = shapes.members(type or NIL)
+		if not source or any or #list == 0 then
+			return source
+		end
+		local is_left, is_known, result = {}, {}, {}
+		for _, one in ipairs(source) do
+			is_known[one] = true
+		end
+		for _, one in ipairs(list) do
+			if one.kind == "table" and not is_known[one] then
+				return source
+			end
+			is_left[one] = true
+		end
+		for _, one in ipairs(source) do
+			result[#result + 1] = (one.kind ~= "table" or not one.declared or is_left[one]) and one or nil
 		end
 		return result
 	end
@@ -648,8 +671,9 @@ return function(c)
 			return c.proven_result(node, 1)
 		end
 		local list = of_type(facts.type(node))
-		if kind == "Name" and said[declarations[node]] then
-			return better(list, from_where(node))
+		local id = kind == "Name" and declarations[node]
+		if id and (said[id] or is_vague(list) and facts.stated(id)) then
+			return better(list, cases_left(from_where(node), facts.type(node)))
 		end
 		local is_all = is_ground(facts.type(node)) and not (kind == "Name" and looped[declarations[node]])
 		return is_vague(list) and not is_all and better(list, from_where(node)) or list

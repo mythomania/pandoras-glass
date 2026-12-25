@@ -9,7 +9,8 @@
 --     name: a word of small letters, for the cookie: programs under one name of a machine would otherwise share it
 --     port: 0 for any that is free; origins(port) -> list: under which addresses the page is reached, as "https://machine.example.ts.net". Requests
 --       for any other are refused. The first is used for links.
---     content(path, device) -> { type, body }, or nil: the page, "/", and its files. Only devices that were let in get any.
+--     content(path, device) -> { type, body }, or nil: the page, "/", and its files. Only devices that were let in get any. For
+--       a browser all of it lies in a path of the device's own (web.devices), so addresses in it have to be relative: "ui.js", "line".
 --       A body can't contain scripts that a browser would run: only files are allowed as such.
 --     things, stamp: web.line's. saved: what handing:out() gave
 --   handing:invite() -> a link that lets one device in, once and for five minutes
@@ -67,16 +68,25 @@ local ENTRY = [[<!DOCTYPE html>
 <script src="/enter.js"></script>
 </html>
 ]]
+-- The path of the device is kept for this origin, port included; a cookie would tell it to other ports.
 local ENTER = [[
-const word = location.hash.slice(1);
-if (word) {
-	const says = document.getElementById("says");
+const says = document.getElementById("says"), word = location.hash.slice(1), here = location.pathname;
+let kept = null;
+try { kept = localStorage.getItem("path"); } catch {}
+const keep = (path) => { try { if (path) localStorage.setItem("path", path); else localStorage.removeItem("path"); } catch {} };
+const enter = async () => {
 	says.textContent = "Connecting…";
-	fetch("/enter", { method: "POST", body: word }).then((answer) => {
-		if (answer.ok) location.replace("/");
-		else says.textContent = "This link was used already or is too old. Open a new one from the computer.";
-	}, () => { says.textContent = "The computer can't be reached."; });
-}
+	// One that is connected already isn't connected a second time.
+	if (kept && (await fetch(kept, { method: "HEAD" })).ok) return location.replace(kept);
+	const answer = await fetch("/enter", { method: "POST", body: word });
+	if (!answer.ok) return says.textContent = "This link was used already or is too old. Open a new one from the computer.";
+	const path = await answer.text();
+	keep(path);
+	location.replace(path);
+};
+if (word) enter().catch(() => { says.textContent = "The computer can't be reached."; });
+else if (kept && here === "/") location.replace(kept);
+else if (kept && here.startsWith(kept)) keep(null);
 ]]
 
 local Handing = {}
@@ -289,27 +299,29 @@ local function respond(self, request)
 	if not has(handing.hosts, headers.host) then return plain(self, 421, "There is nothing of this name here.") end
 	local is_own = has(handing.origins, headers.origin) and (headers.origin or ""):match("//(.*)$") == headers.host
 	if headers.origin and not is_own then return plain(self, 403, "This is only for its own page.") end
-	local device = nil
+	local device, own, path = nil, request.path:match("^/(%x+)(/.*)$")
 	--: is(device, Optional(String))
+	if not own or not path or #own ~= 32 then own, path = "", request.path end
 	for _, key in ipairs(http.cookies(request, handing.cookie)) do
 		-- As a stranger can send any number of them.
-		if not device and #key == 64 then device = handing.devices:of(key) end
+		if not device and #key == 64 then device = handing.devices:of(own, key) end
 	end
 	self.device = device
-	local path = request.path
 	if path == "/line" then
 		if not is_own then return plain(self, 403, "This is only for its own page.") end
 		return open_line(self, request, device)
 	end
-	if path == "/enter" then
+	if request.path == "/enter" then
 		if not is_own then return plain(self, 403, "This is only for its own page.") end
 		if request.method ~= "POST" then return plain(self, 405, "This is only for the page.") end
-		local key = handing.devices:enter(request.body, headers["user-agent"] or "")
-		if not key then return plain(self, 403, "This link was used already or is too old.") end
+		local way, key = handing.devices:enter(request.body, headers["user-agent"] or "")
+		if not way or not key then return plain(self, 403, "This link was used already or is too old.") end
 		local is_secure = (headers.origin or ""):sub(1, 6) == "https:"
-		local cookie = { { "Set-Cookie", handing.cookie .. "=" .. key .. ("; Max-Age=%d; Path=/; HttpOnly; SameSite=Lax"):format(COOKIE_AGE) .. (is_secure and "; Secure" or "") } }
-		--: is(cookie, List(Header))
-		return answer(self, 204, cookie, "")
+		way = "/" .. way .. "/"
+		local more = { { "Content-Type", "text/plain; charset=utf-8" },
+			{ "Set-Cookie", handing.cookie .. "=" .. key .. ("; Max-Age=%d; Path=%s; HttpOnly; SameSite=Lax"):format(COOKIE_AGE, way) .. (is_secure and "; Secure" or "") } }
+		--: is(more, List(Header))
+		return answer(self, 200, more, way)
 	end
 	if request.method ~= "GET" and request.method ~= "HEAD" then return plain(self, 405, "This can only be read.") end
 	local without_body = request.method == "HEAD"
@@ -321,7 +333,9 @@ local function respond(self, request)
 		--: is(type_of, List(Header))
 		answer(self, status, type_of, body, without_body)
 	end
-	if path == "/enter.js" then return give(200, "text/javascript; charset=utf-8", ENTER) end
+	if request.path == "/enter.js" then return give(200, "text/javascript; charset=utf-8", ENTER) end
+	if request.path == "/" then return give(200, "text/html; charset=utf-8", ENTRY) end
+	-- The same for a path that a device has and for one that nobody has.
 	if not device then return give(403, "text/html; charset=utf-8", ENTRY) end
 	local content = handing.content(path, device)
 	-- What gave it may have ended the device.

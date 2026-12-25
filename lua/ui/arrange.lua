@@ -2,6 +2,8 @@
 local controls = require("ui.control")
 local elements = require("ui.elements")
 
+local steps = require("ui.steps")
+
 local M = {}
 
 local ceil, floor, max, min, huge = math.ceil, math.floor, math.max, math.min, math.huge
@@ -178,17 +180,11 @@ local function lines(items, room, index, offset, lead, tail)
 end
 --: is_function(lines, { elements.Items, elements.Room, Number, Number, Number, Number }, { Number, Number })
 
--- Up and down stay in their column, as in GTK's grids. columns(room) -> how many.
+-- columns(room) -> how many are side by side.
 local function by_columns(columns)
 	--: is(columns, Function({ elements.Room }, { Number }))
 	return function(key, room, seen, index, count)
-		local n = columns(room)
-		if n > 1 and key == "right" then return room.rtl and -1 or 1 elseif n > 1 and key == "left" then return room.rtl and 1 or -1 end
-		local rows = max(1, floor(seen / n) - 1)
-		local by = key == "down" and 1 or key == "up" and -1 or key == "page_down" and rows or key == "page_up" and -rows or nil
-		if not by then return nil end
-		if index == 0 then return 1 end
-		return max(-floor((index - 1) / n), min(by, floor((count - index) / n))) * n
+		return steps(key, columns(room), room.rtl, seen, index, count)
 	end
 end
 --: is_function(by_columns, { Function({ elements.Room }, { Number }) }, { Function({ String, elements.Room, Number, Number, Number }, { Optional(Number) }) })

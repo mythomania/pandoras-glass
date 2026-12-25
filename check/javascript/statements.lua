@@ -921,6 +921,7 @@ return function(c)
 				local lead, groups = c.comments.take_leading(last, node)
 				if node.type == "Return" and plan.value then
 					c.lead_of_value = lead
+					c.trail_of_value = plan.value.type == "Call" and c.comments.take_trailing(node) or nil
 				else
 					lead[#lead + 1] = node.type ~= "Return" and c.comments.take_trailing(node) or nil
 					groups[#groups + 1] = #lead > 0 and lead or nil

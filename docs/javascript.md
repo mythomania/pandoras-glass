@@ -186,10 +186,12 @@ types of its own in JavaScript. TypeScript checks every place where the compiled
 
 `ui.control` has the types of what a control does, without fonts or drawing. `ui.elements`, with both, is only for windows.
 
-**First the page comes as HTML,** made on the computer in LuaJIT, so it's there after one trip. Then the script takes over the elements that exist, with the data that the page was made of. Known as hydration. Its usual trouble, that the two versions differ,
-is what section 6 is for. *Not built.*
+**First the page comes as HTML,** made on the computer in LuaJIT, so it's there after one trip. Then the script takes over the elements that exist. Known as hydration. Its usual trouble, that the two versions differ, can't happen
+here, as both come from `ui.markup`. Tried in both browsers with the songs: no element is made anew, and what was typed, the caret, the focus and where it's scrolled to stay as they are. [T] What the person did before the script came is told to the program then, as if it were done at that moment. *Not built:* that the data comes along; the songs are invented on both sides.
 
-**Size:** list, choice, select, menu, type-ahead and what they need: 9.8 KB, 3.4 KB packed. [T] With the program's view, the writer of elements and the line, about 15 KB packed. [C]
+**The page's side** is written by hand, in `page/`, about 1,000 lines without the examples: `show.js` hands on what is done, `match.js` brings the elements up to date with what `ui.markup` says, and `rows.js` has the lines of a table (`web.md`, section 6). They leave to the browser what it does by itself: typing and taking it back, checkboxes, selects, scrolling, dialogs and where a menu is put. `bin/luajit examples/run.lua songs browser` prints a link for trying it, `controls browser` too.
+
+**Size:** the whole song program: 55 KB, 19 KB packed. [T] That is made smaller by a tool; as `page/build` writes it, with comments, it's 188 KB, 51 KB packed. The line comes on top.
 
 ### The line
 
@@ -420,7 +422,7 @@ This is how Cap'n Web and CapTP hand out objects. [M] *Not built.*
 4. **`pairs` goes in random order** in LuaJIT in all of these, to find code that depends on it. [T]
 5. **TypeScript under strictest** over each output, together with what is written by hand and what the compiled files use of it. [T]
 6. **With delays:** the same steps, with answers late, refused, and lost. In part [T].
-7. **In browsers,** Chromium and Firefox. [T] Safari isn't here; it has a JavaScript engine that can be run alone. *Not tried.*
+7. **In browsers,** Chromium and Firefox. [T] Safari isn't here; it has a JavaScript engine that can be run alone. *Not tried.* With real keys and presses, `tests/used_test.lua` does the same steps in a window and in a page, written and random ones, and compares what one sees after each. [T]
 8. **What is refused:** each message has an example that has to give it, at the right place, and one that does what its help says and has to compile. And there are pieces of Lua with the JavaScript that somebody has looked at. [T]
 9. **Source maps:** each name in the JavaScript has to lead to the same name in the Lua. [T]
 10. **Alone or together:** each file gives the same. [T]

@@ -1,0 +1,647 @@
+// Shows a description (ui/things.js) as the page, as lua/ui/shown.lua does in a window: keeps the elements up to date and
+// passes on what is done. Whatever a browser does by itself is left to it.
+import * as changes from "./things/changes.js";
+import * as markup from "./ui/markup.js";
+import * as menus from "./ui/menu.js";
+import steps from "./ui/steps.js";
+import { leave, match, match_all, origin } from "./match.js";
+import { Rows } from "./rows.js";
+/** @import { Place } from "./rows.js" */
+/** @import { Is, Key } from "./ui/control.js" */
+/** @import { Kept } from "./ui/kept.js" */
+/** @import { Field } from "./ui/field.js" */
+/** @import { Sheet } from "./ui/looks.js" */
+/** @import { Item, Page, Table, Thing } from "./ui/things.js" */
+
+const KEYS = new Map(Object.entries({
+	ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", PageUp: "page_up", PageDown: "page_down",
+	Home: "home", End: "end", Enter: "enter", Escape: "escape", Tab: "tab", Backspace: "backspace", Delete: "delete",
+	Insert: "insert", " ": "space",
+}));
+
+/**
+ * @param {KeyboardEvent} e
+ * @returns {Key}
+ */
+function key_of(e) {
+	// AltGr is told as Ctrl and Alt together, but only types.
+	const types = e.getModifierState("AltGraph");
+	return {
+		key: KEYS.get(e.key) ?? e.key.toLowerCase(),
+		text: [...e.key].length === 1 ? e.key : undefined,
+		shift: e.shiftKey, ctrl: e.ctrlKey && !types, alt: e.altKey && !types, super: e.metaKey,
+		again: e.repeat, time: e.timeStamp,
+	};
+}
+
+/**
+ * Whether a text that is being typed has a use for the key, as in lua/ui/behaviors.lua.
+ * @param {Key} key
+ * @param {boolean} has_lines
+ */
+function is_typing(key, has_lines) {
+	const { key: name = "", text } = key;
+	if (["left", "right", "home", "end", "backspace", "delete"].includes(name)) return true;
+	if (["up", "down", "page_up", "page_down", "enter"].includes(name)) return has_lines && !key.ctrl;
+	if (key.ctrl) return !key.alt && !key.super && ["a", "c", "v", "x", "y", "z"].includes(name);
+	return text !== undefined && !key.alt && !key.super;
+}
+
+/**
+ * A table on the page. shows, active, asked: as it was described last. first: the first line that was seen before that.
+ * places: where one was in each of what it has shown.
+ * @typedef {object} Shown
+ * @property {Rows} rows
+ * @property {Table} el
+ * @property {changes.Reader} reader
+ * @property {string | undefined} shows
+ * @property {number} asked
+ * @property {string | undefined} active
+ * @property {number | undefined} first
+ * @property {Map<string | undefined, Place | undefined>} places
+ */
+
+/**
+ * pictures: as for ui/markup.js. styles: the style sheet of each look.
+ * @param {{ kept: Kept, page: () => Page, styles: Map<Sheet, HTMLLinkElement>, pictures?: markup.Options["pictures"] }} options
+ */
+export function show({ kept, page, styles, pictures }) {
+	const asking = kept.asking(), timers = kept.timers();
+	const is_rtl = document.dir === "rtl";
+	/** @type {markup.Options} */
+	const options = { pictures, rows: () => [1, 0] };
+	/** @type {Map<string, Shown>} */
+	const tables = new Map();
+	/** @type {Map<string, { menu: menus.Menu, owner: Thing }>} */
+	const opened = new Map();
+	/** @type {Page} */
+	let now;
+	let is_due = false, is_updating = false;
+
+	function soon() {
+		if (is_due) return;
+		is_due = true;
+		queueMicrotask(update);
+	}
+	const reader = changes.reader(soon);
+
+	function update() {
+		is_due = false;
+		is_updating = true;
+		const focused = document.activeElement;
+		const list_with_focus = list_around(focused);
+		if (!now || reader.changed) describe();
+		for (const table of tables.values()) table.rows.refresh(table.active);
+		for (const [id, table] of tables) update_active(table, id === list_with_focus);
+		for (const [id, { menu }] of opened) show_menu(id, menu);
+		for (const node of document.querySelectorAll("input, textarea")) give_focus(node);
+		for (const node of document.querySelectorAll("dialog")) {
+			const from = origin(node)?.from;
+			if (from?.is !== "dialog" || from.dialog.open === node.open) continue;
+			if (from.dialog.open) node.showModal();
+			else node.close();
+		}
+		is_updating = false;
+	}
+
+	/**
+	 * The table that has that in it, or whose menu has it and is closing.
+	 * @param {Element | null} node
+	 */
+	function list_around(node) {
+		for (const [id, { menu, owner }] of opened) {
+			const element = document.getElementById(id);
+			if (!menu.open && owner.kind === "table" && element?.contains(node)) return element.previousElementSibling?.id;
+		}
+		return node?.closest("table")?.id;
+	}
+
+	function describe() {
+		const [made, why] = changes.reading(reader, () => {
+			const described = page();
+			return { described, pieces: markup.page(described, options) };
+		});
+		if (!made) throw new Error(why);
+		now = made.described;
+		// Before another look moves them. The line that was active: what has changed may have made another one that.
+		const places = new Map([...tables].map(([id, { rows, active }]) => [id, rows.place(active)]));
+		if (document.title !== now.title) document.title = now.title;
+		for (const [sheet, link] of styles) {
+			const media = sheet === now.look ? "all" : "not all";
+			if (link.media === media) continue;
+			link.media = media;
+			for (const { rows } of tables.values()) rows.forget_heights();
+		}
+		const old = new Map([...tables].map(([id, table]) => [id, table.shows]));
+		match_all(document.body, made.pieces);
+		for (const node of document.querySelectorAll("table")) {
+			const from = origin(node)?.from;
+			if (from?.is === "thing" && from.thing.kind === "table") update_table(node, from.thing, from.before, places.get(node.id));
+		}
+		for (const id of old.keys()) {
+			if (!document.getElementById(id)) tables.delete(id);
+		}
+	}
+
+	/**
+	 * @param {HTMLElement} node
+	 * @param {Table} el
+	 * @param {string} before what comes before its key in its id
+	 * @param {Place | undefined} place where it stood
+	 */
+	function update_table(node, el, before, place) {
+		let table = tables.get(node.id);
+		if (!table) {
+			const rows = new Rows(node, el, (id, index) => {
+				const wanted = markup.row(now, tables.get(node.id)?.el ?? el, id, index, options, before);
+				if (wanted.kind === "words") throw new Error("a line is an element");
+				return wanted;
+			}, soon);
+			table = { rows, el, reader: changes.reader(soon), shows: el.shows, ...asked_of(el), first: undefined, places: new Map() };
+			tables.set(node.id, table);
+		}
+		const { shows, rows, places } = table;
+		// Otherwise the browser holds on to something, too.
+		document.documentElement.style.overflowAnchor = "none";
+		table.el = el;
+		table.shows = el.shows;
+		table.first = place?.first;
+		rows.update(el);
+		if (shows !== el.shows) {
+			// One that was left at its beginning begins there again, whatever is first by then.
+			places.set(shows, place && place.index > 1 ? place : undefined);
+			// Another list begins where it begins, not at its active line.
+			Object.assign(table, asked_of(el));
+			if (places.get(el.shows)) rows.go(places.get(el.shows));
+			else scrollTo(0, 0);
+		} else rows.go(place);
+		document.documentElement.style.overflowAnchor = "";
+	}
+
+	/**
+	 * The active line, and how often it was asked to be in view.
+	 * @param {Table} el
+	 */
+	function asked_of(el) {
+		const { active, asked = 0 } = el.list?.grid() ?? {};
+		return { active, asked };
+	}
+
+	/**
+	 * The active line of a list has the focus if the list has it, or the table itself while that line isn't there. It is
+	 * brought into view when that is asked for.
+	 * @param {Shown} table
+	 * @param {boolean} had_focus
+	 */
+	function update_active(table, had_focus) {
+		const { list } = table.el;
+		if (!list) return;
+		const [is, why] = changes.reading(table.reader, () => list.grid());
+		if (!is) throw new Error(why);
+		const { active, asked = 0 } = is;
+		const wants_view = asked !== table.asked || active !== table.active;
+		const { first } = table;
+		table.asked = asked;
+		table.active = active;
+		table.first = undefined;
+		const node = active === undefined ? undefined : wants_view ? table.rows.reveal(active, first) : table.rows.node(active);
+		table.rows.mark(node);
+		const { activeElement } = document;
+		const is_elsewhere = activeElement instanceof HTMLInputElement || activeElement instanceof HTMLTextAreaElement;
+		const heir = node instanceof HTMLElement ? node : table.rows.table;
+		if (had_focus && !is_elsewhere && heir !== activeElement) heir.focus({ preventScroll: true });
+	}
+
+	/** @param {Element} node */
+	function give_focus(node) {
+		const field = field_of(node);
+		if (!field?.asks || !(node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement)) return;
+		field.asks = false;
+		node.focus();
+		if (field.on.is_selected) node.select();
+		field.on.is_selected = false;
+	}
+
+	/**
+	 * @param {EventTarget | null} node
+	 * @returns {Field | undefined}
+	 */
+	function field_of(node) {
+		const from = origin(node)?.from;
+		return from?.is === "thing" && from.thing.kind === "field" ? from.thing.field : undefined;
+	}
+
+	// Menus --------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * @param {Item[]} items
+	 * @returns {menus.Item[]}
+	 */
+	function items_of(items) {
+		return items.map(({ key, text, press, off, checked, line, items }) => ({
+			key, name: text, run: press, disabled: off, checked, line, items: items && (() => items_of(items())),
+		}));
+	}
+
+	/**
+	 * The menu of a button, a group or a table, with its items as they are now.
+	 * @param {string} id
+	 * @param {Thing} owner
+	 * @param {string} before what comes before the key of the owner in its id
+	 */
+	function menu_of(id, owner, before) {
+		const known = opened.get(id);
+		if (known) known.owner = owner;
+		else {
+			const items = () => {
+				const thing = opened.get(id)?.owner;
+				return items_of((thing && "menu" in thing && thing.menu?.()) || []);
+			};
+			const menu = new menus.Menu({ name: "", asking, timers, rtl: is_rtl, items });
+			opened.set(id, { menu, owner });
+		}
+		const [, wanted] = markup.thing(now, owner, options, before);
+		const node = document.getElementById(id);
+		if (node && wanted?.kind === "element") match(node, wanted);
+		return opened.get(id);
+	}
+
+	/**
+	 * Opens or closes its element, and gives the active item the focus.
+	 * @param {string} id
+	 * @param {menus.Menu} menu
+	 */
+	function show_menu(id, menu) {
+		const node = document.getElementById(id);
+		if (!node) return;
+		const is_open = node.matches(":popover-open");
+		const owner = node.previousElementSibling;
+		if (!menu.open) {
+			if (!is_open) return;
+			const had_focus = node.contains(document.activeElement);
+			node.hidePopover();
+			// The browser gives the focus back only from the outermost menu.
+			if (had_focus && owner instanceof HTMLElement && node.parentElement?.closest("menu")) owner.focus();
+			return;
+		}
+		if (!is_open) {
+			const { activeElement } = document;
+			const [, x, y] = menu.opened();
+			node.removeAttribute("style");
+			const is_at_place = x !== undefined && y !== undefined;
+			// Before it's shown, as it gets the focus then, and the page scrolls to wherever it is.
+			if (is_at_place) Object.assign(node.style, { positionArea: "none", margin: "0", left: "0", top: "0" });
+			node.showPopover(owner instanceof HTMLElement && !is_at_place ? { source: owner } : {});
+			// The browser gives the first item the focus. The menu says below which one gets it, if any.
+			if (activeElement instanceof HTMLElement) activeElement.focus({ preventScroll: true });
+			if (is_at_place) {
+				node.style.left = `${Math.max(0, Math.min(x, innerWidth - node.offsetWidth))}px`;
+				node.style.top = `${Math.max(0, Math.min(y, innerHeight - node.offsetHeight))}px`;
+			}
+		}
+		for (const item of menu.items()) {
+			const button = [...node.querySelectorAll("button")].find((one) => {
+				const from = origin(one)?.from;
+				return one.closest("menu") === node && from?.is === "item" && from.item.key === item.key;
+			});
+			const inner = button?.nextElementSibling;
+			if (item.items && inner) show_menu(inner.id, menu.sub(item));
+			if (menu.asks && menu.active === item.key) {
+				menu.asks = false;
+				button?.focus();
+			}
+		}
+	}
+
+	// What is done ---------------------------------------------------------------------------------------------------------
+
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let timer;
+	// What follows from something that was done, or from time that has passed.
+	function settle() {
+		clearTimeout(timer);
+		const wait = timers.run(performance.now());
+		if (wait !== undefined) timer = setTimeout(settle, wait);
+		asking.answer();
+		// A menu that closes gives the focus back.
+		if (is_due || opened.size > 0) update();
+	}
+
+	/**
+	 * @template {keyof DocumentEventMap} K
+	 * @param {K} type
+	 * @param {(e: DocumentEventMap[K]) => void} act
+	 */
+	function on(type, act) {
+		document.addEventListener(type, (e) => {
+			if (is_updating) return;
+			act(e);
+			settle();
+		}, { capture: true });
+	}
+
+	/**
+	 * @param {Element} node a `menu`
+	 * @returns {menus.Menu | undefined}
+	 */
+	function menu_at(node) {
+		const above = node.parentElement?.closest("menu");
+		if (!above) return opened.get(node.id)?.menu;
+		const menu = menu_at(above), from = origin(node.previousElementSibling)?.from;
+		const item = menu?.items().find(({ key }) => from?.is === "item" && from.item.key === key);
+		return item && menu?.sub(item);
+	}
+
+	/**
+	 * What the item of a menu that node is in does, if it is there to be chosen.
+	 * @param {EventTarget | null} node
+	 */
+	function item_at(node) {
+		const at = origin(node);
+		if (at?.from.is !== "item" || at.from.item.off) return undefined;
+		const { key } = at.from.item;
+		const above = at.node.closest("menu"), menu = above && menu_at(above);
+		const item = menu?.items().find((one) => one.key === key);
+		return item && menu?.item(item);
+	}
+
+	/**
+	 * @param {Thing} owner
+	 * @param {string} id of its element
+	 * @param {string} before
+	 * @param {[number, number]} [at]
+	 */
+	function open_menu(owner, id, before, at) {
+		const menu = menu_of(`menu:${id}`, owner, before)?.menu;
+		if (at) menu?.show_at(...at);
+		else menu?.show();
+	}
+
+	// A browser that asks for the menu while the button is down would close it when the button comes up.
+	/** @type {(() => void) | undefined} */
+	let when_up;
+	on("mouseup", () => {
+		when_up?.();
+		when_up = undefined;
+	});
+	/**
+	 * @param {MouseEvent} e
+	 * @param {Thing} owner
+	 * @param {string} id
+	 * @param {string} before
+	 */
+	function open_at(e, owner, id, before) {
+		const act = () => open_menu(owner, id, before, [e.clientX, e.clientY]);
+		if (e.buttons) when_up = act;
+		else act();
+		e.preventDefault();
+	}
+
+	/**
+	 * How it was pressed. A screen reader's press comes without a pointer; those of keys don't get here, as keydown took them.
+	 * @param {MouseEvent} e
+	 */
+	function press_of(e) {
+		const pointer = e instanceof PointerEvent ? e.pointerType : "mouse";
+		return {
+			x: 0, y: 0, w: 0, h: 0, count: e.detail, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey,
+			device: pointer || (e.detail === 0 ? "reader" : "mouse"),
+		};
+	}
+
+	// A press beside an open menu only closes it, as in a window.
+	let is_closing = false, is_by_key = false;
+	on("pointerdown", ({ target }) => {
+		is_by_key = false;
+		const open = [...opened.values()].filter(({ menu }) => menu.open);
+		is_closing = open.length > 0 && !(target instanceof Element && target.closest("menu"));
+		if (!is_closing) return;
+		for (const { menu } of open) menu.hide();
+	});
+	on("mousedown", (e) => {
+		if (is_closing) return e.preventDefault();
+		const at = origin(e.target);
+		if (at?.from.is === "item" && at.from.item.off) return e.preventDefault();
+		// Shift and a second press would select text.
+		if (at?.from.is !== "row" || !at.from.table.list || (!e.shiftKey && e.detail < 2)) return;
+		e.preventDefault();
+		if (at.node instanceof HTMLElement) at.node.focus({ preventScroll: true });
+	});
+	on("click", (e) => {
+		if (is_closing) {
+			is_closing = false;
+			e.preventDefault();
+			return e.stopPropagation();
+		}
+		const from = origin(e.target)?.from;
+		if (from?.is === "row") {
+			from.table.list?.row(from.id).press?.(press_of(e));
+		} else if (from?.is === "item") {
+			// The menu says whether its submenu is open.
+			if (from.item.items) e.preventDefault();
+			item_at(e.target)?.press?.(press_of(e));
+		} else if (from?.is === "thing" && from.thing.kind === "button" && !from.thing.off) press_button(e, from.thing);
+	});
+	/**
+	 * @param {Event} e
+	 * @param {Thing & { kind: "button" }} button
+	 */
+	function press_button(e, button) {
+		button.press?.();
+		if (!button.menu) return;
+		// The browser would open it as well.
+		e.preventDefault();
+		const at = origin(e.target);
+		if (at?.from.is === "thing") open_menu(button, at.node.id, at.from.before);
+	}
+	/** @type {{ node: Element | undefined, is: Is | undefined }} */
+	let over = { node: undefined, is: undefined };
+	document.addEventListener("pointermove", (e) => {
+		const open = e.pointerType === "touch" ? [] : [...document.querySelectorAll("menu:popover-open")];
+		if (open.length === 0 && !over.is) return;
+		const is = open.length > 0 ? item_at(e.target) : undefined, node = is && origin(e.target)?.node;
+		if (node !== over.node) over.is?.left?.();
+		over = { node, is };
+		const above = open.map((menu) => {
+			const { x, y, width: w, height: h } = menu.getBoundingClientRect();
+			return { x, y, w, h };
+		});
+		is?.entered?.({ x: e.clientX, y: e.clientY, above });
+		settle();
+	});
+	on("contextmenu", (e) => {
+		for (let at = origin(e.target); at; at = origin(at.node.parentElement)) {
+			const { node, from } = at;
+			if (from.is === "thing" && from.thing.kind === "field") return;
+			if (from.is === "row" && from.table.menu && from.table.list) {
+				const { choice } = from.table.list.o;
+				if (!choice.has(from.id)) choice.only([from.id]);
+				return open_at(e, from.table, node.closest("table")?.id ?? "", from.before);
+			}
+			if (from.is === "thing" && from.thing.kind === "group" && from.thing.menu) {
+				return open_at(e, from.thing, node.id, from.before);
+			}
+		}
+	});
+	// The browser has opened or closed a menu by itself. It takes no other changes before it is done with that.
+	on("toggle", ({ target: node }) => {
+		if (!(node instanceof HTMLElement) || node.localName !== "menu") return;
+		const is_open = node.matches(":popover-open");
+		const owner = origin(node.previousElementSibling)?.from;
+		if (is_open && owner?.is === "thing") menu_of(node.id, owner.thing, owner.before);
+		const menu = menu_at(node);
+		if (!is_open) menu?.hide();
+		else if (menu && !menu.open) menu.show();
+	});
+
+	// The rest of the page follows in the next frame: Firefox brings the caret into view only after this event, and scrolls
+	// anywhere if the page is another one by then.
+	document.addEventListener("input", ({ target }) => {
+		const field = field_of(target);
+		if (!field || !(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
+		if (!is_due) requestAnimationFrame(() => is_due && update());
+		is_due = true;
+		field.on.text = target.value;
+		field.touched();
+	});
+	on("focusout", ({ target }) => {
+		if (target instanceof Element) leave(target);
+		const from = origin(target)?.from;
+		if (from?.is === "thing" && from.thing.kind === "field" && document.hasFocus()) from.thing.done?.("left");
+	});
+	on("focusin", ({ target }) => {
+		const from = origin(target)?.from;
+		const el = from?.is === "row" ? from.table : from?.is === "thing" && from.thing.kind === "table" ? from.thing : undefined;
+		el?.list?.grid().focused?.(true, is_by_key);
+		item_at(target)?.focused?.(true, is_by_key);
+	});
+	// What the browser shows already is taken back; the description says whether it is so.
+	on("change", ({ target }) => {
+		const from = origin(target)?.from;
+		if (from?.is === "one") {
+			from.of.set(from.key);
+			reader.told(reader);
+		} else if (from?.is !== "thing") return;
+		else if (from.thing.kind === "check" && target instanceof HTMLInputElement) {
+			const { checked } = target;
+			target.checked = from.thing.checked === "true";
+			from.thing.set(checked);
+		} else if (from.thing.kind === "one_of" && target instanceof HTMLSelectElement) {
+			const { value } = target;
+			target.value = from.thing.value ?? "";
+			from.thing.set(value);
+		}
+	});
+	on("toggle", ({ target }) => {
+		const from = origin(target)?.from;
+		if (from?.is !== "thing" || from.thing.kind !== "unfold" || !(target instanceof HTMLDetailsElement)) return;
+		if (target.open !== from.thing.open) from.thing.set(target.open);
+	});
+	on("cancel", (e) => {
+		const from = origin(e.target)?.from;
+		if (from?.is !== "dialog") return;
+		e.preventDefault();
+		from.dialog.close();
+	});
+
+	/**
+	 * Hands a key to what has the focus, and on to what is around that. Whether anybody took it.
+	 * @param {EventTarget | null} target
+	 * @param {Key} key
+	 */
+	function press_key(target, key) {
+		const menu = target instanceof Element && target.closest("menu");
+		if (menu) return menu_at(menu)?.is().key?.(key) ?? false;
+		for (let at = origin(target); at; at = origin(at.node.parentElement)) {
+			const { thing, before } = at.from.is === "thing" ? at.from : { thing: undefined, before: "" };
+			if (thing?.kind === "field") {
+				const { done, field } = thing;
+				if (done && (key.key === "escape" || (key.key === "enter" && !field.has_lines() && !key.again))) {
+					done(key.key);
+					return true;
+				}
+				if (is_typing(key, field.has_lines())) return false;
+			} else if (thing?.kind === "table") {
+				const by = steps_of(at.node.id, thing, key.key ?? "");
+				if (thing.list?.grid().key?.(by === undefined ? key : { ...key, by })) return true;
+			} else if (thing?.kind === "button" && thing.menu && !thing.off && (key.key === "up" || key.key === "down")) {
+				return menu_of(`menu:${at.node.id}`, thing, before)?.menu.button().key?.(key) ?? false;
+			} else if (thing && (key.key === "enter" || key.key === "space")) return key.again;
+		}
+		const wanted = (key.ctrl ? "ctrl+" : "") + (key.alt ? "alt+" : "") + (key.shift ? "shift+" : "") + (key.super ? "super+" : "") + key.key;
+		// Also taken if the button is off: a browser would undo in a field that somebody was in before.
+		let is_known = false;
+		for (const node of (document.querySelector("dialog:modal") ?? document).querySelectorAll("[aria-keyshortcuts]")) {
+			const from = origin(node)?.from;
+			if (from?.is !== "thing" || from.thing.kind !== "button" || !from.thing.keys?.includes(wanted)) continue;
+			is_known = true;
+			if (from.thing.off) continue;
+			from.thing.press?.();
+			break;
+		}
+		return is_known;
+	}
+
+	/**
+	 * How many items further the key goes in that table.
+	 * @param {string} id
+	 * @param {Table} el
+	 * @param {string} key
+	 */
+	function steps_of(id, el, key) {
+		const rows = tables.get(id)?.rows;
+		if (!rows || !el.list || !/^(up|down|left|right|page_up|page_down)$/.test(key)) return undefined;
+		const { active } = el.list.grid();
+		const index = active === undefined ? 0 : el.source.index_of(active)[0];
+		return steps(key, rows.across, is_rtl, rows.seen(), index, el.source.count());
+	}
+
+	on("keydown", (e) => {
+		is_by_key = true;
+		// A press leaves a caret in the text. If that text is gone since, Firefox takes the focus from the line at an arrow key
+		// that nobody uses.
+		const selection = getSelection();
+		if (origin(e.target)?.from.is === "row" && selection?.isCollapsed) selection.removeAllRanges();
+		if (!e.isComposing && press_key(e.target, key_of(e))) e.preventDefault();
+	});
+
+	// The person may have been faster than this script. The program hears of it as if it were done now.
+	const done = [...document.querySelectorAll("input, textarea, select, details, menu:popover-open")].flatMap((node) => redo(node) ?? []);
+	update();
+	for (const again of done) again();
+	settle();
+}
+
+/**
+ * What does again what the person has done to that element of the HTML, if anything.
+ * @param {Element} node
+ * @returns {(() => void) | undefined}
+ */
+function redo(node) {
+	/** @param {string} type */
+	const tell = (type) => node.dispatchEvent(new Event(type, { bubbles: true }));
+	if (node instanceof HTMLInputElement && ["checkbox", "radio"].includes(node.type)) {
+		const { checked } = node;
+		if (checked !== node.defaultChecked && (checked || node.type === "checkbox")) return () => {
+			node.checked = checked;
+			tell("change");
+		};
+	} else if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) {
+		const { value, selectionStart, selectionEnd } = node;
+		if (value !== node.defaultValue) return () => {
+			node.value = value;
+			node.setSelectionRange(selectionStart, selectionEnd);
+			tell("input");
+		};
+	} else if (node instanceof HTMLSelectElement) {
+		const { value } = node;
+		if (node.selectedOptions[0]?.defaultSelected === false) return () => {
+			node.value = value;
+			tell("change");
+		};
+	} else if (node instanceof HTMLDetailsElement) {
+		const { open } = node;
+		return () => node.open = open;
+	} else return () => tell("toggle");
+	return undefined;
+}

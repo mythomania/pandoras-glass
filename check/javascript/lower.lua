@@ -139,7 +139,7 @@ local function take_comments_of_methods(c)
 	end
 end
 
--- What a file gives that ends with `return function` or `return { ... }`. lead: the comments before it
+-- What a file gives that ends with `return function`, `return f(...)` or `return { ... }`. lead: the comments before it
 local function add_value(c, made, lead)
 	local value = c.plan.value
 	local function add_function(name, func, comment, more)
@@ -155,6 +155,10 @@ local function add_value(c, made, lead)
 	if value.type == "Function" then
 		local name = paths.name(c.facts.path):gsub("^.*__", "")
 		add_function(names.bind(c.module_scope, name), value, lead, { is_exported = true, is_default = true })
+		return
+	elseif value.type == "Call" then
+		made[#made + 1] = { k = "default", value = c.value_in(made, value), is_default = true, lead = lead, trail = c.trail_of_value,
+			gap = true, at = value.from }
 		return
 	elseif #lead > 0 then
 		made[#made + 1] = { k = "comment", lead = lead, gap = true }
@@ -295,8 +299,8 @@ return function(facts_of, path)
 		local from = ' from "' .. paths.relative(path, one.path) .. '"'
 		if one.binding.is_used then
 			local other = c.plan_of(one.path)
-			local is_function = other.value and other.value.type == "Function"
-			top[#top + 1] = { k = "text", text = "import " .. (is_function and "" or "* as ") .. one.binding.js .. from .. ";" }
+			local is_default = other.value and other.value.type ~= "Table"
+			top[#top + 1] = { k = "text", text = "import " .. (is_default and "" or "* as ") .. one.binding.js .. from .. ";" }
 		elseif next(one.types) and c.named[one.binding.js] then
 			top[#top + 1] = { k = "comment", docs = { "@import * as " .. one.binding.js .. from } }
 		end

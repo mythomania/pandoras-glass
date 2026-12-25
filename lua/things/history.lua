@@ -9,6 +9,7 @@
 --   history:forget(); history:out() -> plain data
 --   history.bytes: about how much it takes; history.changes: "" is written when it says something else
 local changes = require("things.changes")
+local texts = require("unicode.texts")
 
 local M = {}
 
@@ -28,12 +29,12 @@ local TABLE, FIELD, ITEM = 64, 40, 16
 
 local function size_of(step)
 	--: is(step, Step)
-	local bytes = 3 * TABLE + #step.says
+	local bytes = 3 * TABLE + texts.size(step.says)
 	for _, change in ipairs(step.changes) do
 		-- The keys themselves are the thing's anyway.
 		bytes = bytes + 4 * TABLE + #change.keys * ITEM
 		for _, fields in ipairs({ change.before, change.after }) do
-			for _, value in pairs(fields) do bytes = bytes + FIELD + (type(value) == "string" and #value or 0) end
+			for _, value in pairs(fields) do bytes = bytes + FIELD + (type(value) == "string" and texts.size(value) or 0) end
 		end
 	end
 	return bytes

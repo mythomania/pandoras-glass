@@ -110,6 +110,7 @@ function View:close(id, how)
 	--: is(id, String)
 	--: is(how, String)
 	local text = self:title(id).on.text
+	--: is(text, String)
 	self.renames:set(id, false)
 	self.kept:forget("rename/" .. id)
 	if how ~= "escape" and text:find("%S") then self.songs:rename(id, text) end

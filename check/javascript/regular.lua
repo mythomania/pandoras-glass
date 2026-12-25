@@ -6,7 +6,9 @@
 -- Lua's patterns match bytes, a regular expression with `u` matches characters. They agree on what is ASCII, and on any
 -- number of other characters together, but not on a single one: `.` is only the first byte of "é".
 local CLASSES = { a = "A-Za-z", c = "\\x00-\\x1f\\x7f", d = "0-9", l = "a-z", p = "!-\\/:-@\\[-`\\{-~", s = "\\t-\\r ", u = "A-Z",
-	w = "A-Za-z0-9", x = "0-9A-Fa-f" }
+	w = "A-Za-z0-9", x = "0-9A-Fa-f", z = "\\x00" }
+
+local CONTROLS = { ["\t"] = "\\t", ["\n"] = "\\n", ["\r"] = "\\r" }
 
 local SINGLE = "'.', '%A' or '[^...]' without '*' or '+' behind it, which is one byte in Lua and one letter in JavaScript"
 
@@ -109,5 +111,7 @@ return function(pattern, use)
 	if use == "all" and can_be_empty then
 		return nil, "a pattern that also matches nothing"
 	end
-	return table.concat(parts), captures
+	-- A line can't end in a regular expression.
+	local text = table.concat(parts):gsub("%c", function(char) return CONTROLS[char] or ("\\x%02x"):format(char:byte()) end)
+	return text, captures
 end

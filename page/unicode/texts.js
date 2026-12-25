@@ -25,3 +25,23 @@ export function repeats(text, part) {
 	const times = text.length / part.length;
 	return part !== "" && times >= 1 && Number.isInteger(times) && text === part.repeat(times);
 }
+
+/**
+ * Its first characters, that many or all it has.
+ * @param {string} text
+ * @param {number} count
+ */
+export function first(text, count) {
+	// A character is one or two units.
+	return Array.from(text.slice(0, 2 * count)).slice(0, count).join("");
+}
+
+const utf8 = new TextEncoder();
+
+/**
+ * How many bytes it takes in UTF-8.
+ * @param {string} text
+ */
+export function size(text) {
+	return utf8.encode(text).length;
+}

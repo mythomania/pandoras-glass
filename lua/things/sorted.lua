@@ -10,6 +10,7 @@
 --     one more than there are.
 --   sorted.changes: "order" is written when something moves, comes or goes
 local changes = require("things.changes")
+local texts = require("unicode.texts")
 
 local M = {}
 
@@ -21,8 +22,8 @@ local FEW = 32
 -- So many texts are remembered with what contains them.
 local SEARCHES = 8
 
--- filed: under what each key is sorted at the moment, its words and then itself. gone: the same as it was, for those that
--- aren't there any more. all: every key in that order.
+-- filed: under what words each key is sorted at the moment; those with the same words, by the key. gone: the same as it was, for
+-- those that aren't there any more. all: every key in that order.
 --: Filed = Map(String, String)
 -- What contains a text. shown: in order. left: for keys that were shown and don't contain it any more, what they were filed
 -- under then. stale: shown has to be made anew. used: larger for those asked for later.
@@ -31,44 +32,51 @@ local SEARCHES = 8
 local Sorted = {}
 Sorted.__index = Sorted
 
-local function matches(wanted, key, text)
+local function matches(wanted, words)
 	--: is(wanted, String)
-	--: is(key, String)
-	--: is(text, String)
-	if wanted == "" then return true end
-	local _, last = text:find(wanted, 1, true)
-	return last ~= nil and last < #text - #key
+	--: is(words, String)
+	return wanted == "" or words:find(wanted, 1, true) ~= nil
 end
 
--- Where a text is in a list, or would be.
-local function place(filed, list, text)
+local function comes_before(words, key, other_words, other)
+	--: is(words, String)
+	--: is(key, String)
+	--: is(other_words, String)
+	--: is(other, String)
+	if words == other_words then return key < other end
+	return words < other_words
+end
+
+-- Where a key with these words is in a list, or would be.
+local function place(filed, list, key, words)
 	--: is(filed, Filed)
 	--: is(list, List(String))
-	--: is(text, String)
+	--: is(key, String)
+	--: is(words, String)
 	local low, high = 1, #list + 1
 	while low < high do
 		local middle = floor((low + high) / 2)
-		local key = list[middle]
-		if key and (filed[key] or "") < text then low = middle + 1 else high = middle end
+		local one = list[middle]
+		if one and comes_before(filed[one] or "", one, words, key) then low = middle + 1 else high = middle end
 	end
 	return low
 end
 
-local function take(filed, list, key, text)
+local function take(filed, list, key, words)
 	--: is(filed, Filed)
 	--: is(list, List(String))
 	--: is(key, String)
-	--: is(text, String)
-	local at = place(filed, list, text)
+	--: is(words, String)
+	local at = place(filed, list, key, words)
 	if list[at] == key then table.remove(list, at) end
 end
 
-local function put(filed, list, key, text)
+local function put(filed, list, key, words)
 	--: is(filed, Filed)
 	--: is(list, List(String))
 	--: is(key, String)
-	--: is(text, String)
-	table.insert(list, place(filed, list, text), key)
+	--: is(words, String)
+	table.insert(list, place(filed, list, key, words), key)
 end
 
 -- Files key under its words of now, or as gone. Returns where it was and is filed; nil: nowhere.
@@ -76,12 +84,12 @@ local function file(self, key)
 	--: is(self, Sorted)
 	--: is(key, String)
 	local before, words = self.filed[key], self.words(key)
-	local after = words and words:lower() .. "\0" .. key
+	local after = words and texts.fold(words)
 	self.filed[key] = after
 	if after then self.gone[key] = nil elseif before then self.gone[key] = before end
 	for _, search in pairs(self.searches) do
-		if after and matches(search.wanted, key, after) then search.left[key] = nil
-		elseif before and matches(search.wanted, key, before) then search.left[key] = before end
+		if after and matches(search.wanted, after) then search.left[key] = nil
+		elseif before and matches(search.wanted, before) then search.left[key] = before end
 	end
 	return before, after
 end
@@ -99,7 +107,7 @@ local function move(self, key)
 	--: is(key, String)
 	-- What is still filed the old way has to be found before it is filed anew.
 	local before, words = self.filed[key], self.words(key)
-	if before and words and words:lower() .. "\0" .. key == before then return end
+	if before and words and texts.fold(words) == before then return end
 	if before then
 		take(self.filed, self.all, key, before)
 		for _, search in pairs(self.searches) do
@@ -110,7 +118,7 @@ local function move(self, key)
 	if after then
 		put(self.filed, self.all, key, after)
 		for _, search in pairs(self.searches) do
-			if is_own(self, search) and matches(search.wanted, key, after) then put(self.filed, search.shown, key, after) end
+			if is_own(self, search) and matches(search.wanted, after) then put(self.filed, search.shown, key, after) end
 		end
 	end
 end
@@ -122,7 +130,7 @@ local function filter(self, wanted, among)
 	local shown, filed = {}, self.filed
 	--: is(shown, List(String))
 	for _, key in ipairs(among) do
-		if matches(wanted, key, filed[key] or "") then shown[#shown + 1] = key end
+		if matches(wanted, filed[key] or "") then shown[#shown + 1] = key end
 	end
 	return shown
 end
@@ -142,13 +150,17 @@ local function move_many(self, keys)
 			if after then fresh[#fresh + 1] = key end
 		end
 	end
-	table.sort(fresh, function(a, b) return (filed[a] or "") < (filed[b] or "") end)
+	table.sort(fresh, function(a, b)
+		--: is(a, String)
+		--: is(b, String)
+		return comes_before(filed[a] or "", a, filed[b] or "", b)
+	end)
 	local all, next_fresh = {}, 1
 	--: is(all, List(String))
 	for _, key in ipairs(self.all) do
 		if not moved[key] then
 			local text, other = filed[key] or "", fresh[next_fresh]
-			while other and (filed[other] or "") < text do
+			while other and comes_before(filed[other] or "", other, text, key) do
 				all[#all + 1] = other
 				next_fresh = next_fresh + 1
 				other = fresh[next_fresh]
@@ -211,7 +223,7 @@ local function search_for(self, text)
 	--: is(text, String)
 	self.changes:read("order")
 	catch_up(self)
-	local wanted = text:lower()
+	local wanted = texts.fold(text)
 	self.uses = self.uses + 1
 	local known = self.searches[wanted]
 	if known and not known.stale then
@@ -256,9 +268,9 @@ function Sorted:index_of(text, key)
 	--: is(text, String)
 	--: is(key, String)
 	local search = search_for(self, text)
-	local filed = search.left[key] or self.gone[key] or self.filed[key]
-	if not filed then return 1, false end
-	local at = place(self.filed, search.shown, filed)
+	local words = search.left[key] or self.gone[key] or self.filed[key]
+	if not words then return 1, false end
+	local at = place(self.filed, search.shown, key, words)
 	return at, search.shown[at] == key
 end
 

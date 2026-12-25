@@ -212,8 +212,9 @@ function T.things_are_handed_out_without_a_window()
 	eq(#first:match("#(%x+)$"), 32) eq(first ~= second, true)
 	local own = "Host: localhost:" .. handing.port .. "\r\n"
 	local entered = answer("POST /enter HTTP/1.1\r\n" .. own .. "Origin: http://localhost:" .. handing.port .. "\r\nContent-Length: 32\r\n\r\n" .. second:match("#(%x+)$"))
-	local key = assert(entered:match("Set%-Cookie: (key%-test=%x+)"), entered)
-	eq(answer("GET / HTTP/1.1\r\n" .. own .. "Cookie: " .. key .. "\r\n\r\n"):match("\r\n\r\n(.*)$"), "Come in")
+	local key, path = entered:match("Set%-Cookie: (key%-test=%x+); Max%-Age=%d+; Path=(/%x+/)")
+	assert(key, entered)
+	eq(answer("GET " .. path .. " HTTP/1.1\r\n" .. own .. "Cookie: " .. key .. "\r\n\r\n"):match("\r\n\r\n(.*)$"), "Come in")
 	-- Seconds since 1970, and later than when this was written.
 	local since = handing.devices:list()[1].since
 	eq(since > 1766600000 and since < 2 ^ 33, true, since)

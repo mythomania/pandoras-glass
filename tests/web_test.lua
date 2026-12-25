@@ -484,15 +484,27 @@ end
 local ORIGIN = "Origin: " .. OWN .. "\r\n"
 local UPGRADE = "Upgrade: websocket\r\nConnection: keep-alive, Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
 
+-- By the cookie of each device, the path that it belongs to.
+local ways = {}
+--: is(ways, Map(String, String))
+local function at(cookie, path)
+	--: is(cookie, String)
+	--: is(path, String)
+	return (ways[cookie] or "") .. path
+end
+
 -- The cookie that a new device got.
 local function enter(house)
 	--: is(house, House)
 	local found = house.handing:invite():match("^https://machine%.example/#(%x+)$")
 	assert(found)
 	local answer = fetch(house, request("POST", "/enter", ORIGIN .. "User-Agent: Telephone\r\n", found))
-	has(answer, "HTTP/1.1 204 ") has(answer, "; HttpOnly; SameSite=Lax; Secure\r\n")
-	local key = answer:match("Set%-Cookie: (key%-songs=%x+);")
-	return "Cookie: " .. (key or error("no key")) .. "\r\n"
+	has(answer, "HTTP/1.1 200 ") has(answer, "; HttpOnly; SameSite=Lax; Secure\r\n")
+	local key, path = answer:match("Set%-Cookie: (key%-songs=%x+); Max%-Age=%d+; Path=/(%x+)/;")
+	assert(key and path) eq(#path, 32) has(answer, "\r\n\r\n/" .. path .. "/")
+	local cookie = "Cookie: " .. key .. "\r\n"
+	ways[cookie] = "/" .. path
+	return cookie
 end
 --: is_function(enter, { House }, { String })
 
@@ -523,7 +535,7 @@ local function open(house, cookie)
 	--: is(house, House)
 	--: is(cookie, String)
 	local socket = house.come()
-	socket:send(request("GET", "/line", ORIGIN .. UPGRADE .. cookie))
+	socket:send(request("GET", at(cookie, "/line"), ORIGIN .. UPGRADE .. cookie))
 	local answer = hear(socket)
 	has(answer, "HTTP/1.1 101 ") has(answer, "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n")
 	return socket, answer:match("\r\n\r\n(.*)$") or ""
@@ -533,20 +545,20 @@ end
 function T.getting_in_and_being_ended()
 	local house = house_of()
 	-- Nobody is let in without a key, and says so in words.
-	has(fetch(house, request("GET", "/")), "HTTP/1.1 403 ") has(fetch(house, request("GET", "/")), "This device isn't connected") has(fetch(house, request("GET", "/large")), "HTTP/1.1 403 ")
+	has(fetch(house, request("GET", "/")), "HTTP/1.1 200 ") has(fetch(house, request("GET", "/")), "This device isn't connected") has(fetch(house, request("GET", "/large")), "HTTP/1.1 403 ")
 	has(fetch(house, request("GET", "/enter.js")), "HTTP/1.1 200 ")
 	local _, code = open(house, "") eq(code, "\136\2" .. string.char(math.floor(4001 / 256), 4001 % 256))
 	-- A word works once, and for five minutes.
 	local word_of = house.handing:invite():match("#(.*)$") or ""
-	has(fetch(house, request("POST", "/enter", ORIGIN, word_of)), "HTTP/1.1 204 ") has(fetch(house, request("POST", "/enter", ORIGIN, word_of)), "HTTP/1.1 403 ")
+	has(fetch(house, request("POST", "/enter", ORIGIN, word_of)), "HTTP/1.1 200 ") has(fetch(house, request("POST", "/enter", ORIGIN, word_of)), "HTTP/1.1 403 ")
 	word_of = house.handing:invite():match("#(.*)$") or ""
 	house.clock.now = 5 * 60 * 1000 has(fetch(house, request("POST", "/enter", ORIGIN, word_of)), "HTTP/1.1 403 ")
 	has(fetch(house, request("POST", "/enter", ORIGIN, "")), "HTTP/1.1 403 ")
 	local cookie = enter(house)
-	local page = fetch(house, request("GET", "/", "Cookie: other=1; key-songs=" .. ("0"):rep(64) .. "\r\n" .. cookie))
+	local page = fetch(house, request("GET", at(cookie, "/"), "Cookie: other=1; key-songs=" .. ("0"):rep(64) .. "\r\n" .. cookie))
 	has(page, "HTTP/1.1 200 ") has(page, "<p>Songs") has(page, "Content-Security-Policy: default-src 'none'")
-	eq(fetch(house, request("HEAD", "/", cookie)):find("<p>", 1, true), nil) has(fetch(house, request("GET", "/none", cookie)), "HTTP/1.1 404 ") has(fetch(house, request("PUT", "/", cookie)), "HTTP/1.1 405 ")
-	eq(#fetch(house, request("GET", "/large", cookie)) > 3000000, true)
+	eq(fetch(house, request("HEAD", at(cookie, "/"), cookie)):find("<p>", 1, true), nil) has(fetch(house, request("GET", at(cookie, "/none"), cookie)), "HTTP/1.1 404 ") has(fetch(house, request("PUT", at(cookie, "/"), cookie)), "HTTP/1.1 405 ")
+	eq(#fetch(house, request("GET", at(cookie, "/large"), cookie)) > 3000000, true)
 	local list = house.handing.devices:list()
 	local device = list[2]
 	assert(device and #list == 2) eq(device.says, "Telephone") eq(device.since, 1000)
@@ -564,10 +576,55 @@ function T.getting_in_and_being_ended()
 	eq(house.songs.titles.a, "First")
 	one:send(masked('[["change",1,"songs","rename",["a","Late"]]]')) hear(one) eq(house.songs.titles.a, "First")
 	one:close() two:close()
-	eq(#house.handing.devices:list(), 1) has(fetch(house, request("GET", "/", cookie)), "HTTP/1.1 403 ")
+	eq(#house.handing.devices:list(), 1) has(fetch(house, request("GET", at(cookie, "/"), cookie)), "HTTP/1.1 403 ")
 	local after
 	_, after = open(house, cookie) eq(after, frames.close(4001))
 	house.handing:stop() eq(attempt(function() return connect(house.handing.port) end) == nil, true) eq(#house.log, 0)
+end
+
+-- A browser sends the key wherever that path is asked for, also to another port. So it is as secret as the key.
+function T.nobody_is_told_the_path_of_a_device()
+	local house = house_of()
+	local cookie, other = enter(house), enter(house)
+	local own, unknown = ways[cookie] or "", "/" .. ("0f"):rep(16)
+	eq(own ~= ways[other], true)
+	local no = fetch(house, request("GET", unknown .. "/"))
+	has(no, "HTTP/1.1 403 ") has(no, "This device isn't connected") eq(no:find("0f0f", 1, true), nil)
+	for _, more in ipairs({ "", other, "Cookie: key-songs=" .. ("0"):rep(64) .. "\r\n" }) do
+		for _, path in ipairs({ own .. "/", own .. "/large", own .. "/none", own, unknown .. "/large" }) do eq(fetch(house, request("GET", path, more)), no, path .. " with " .. more) end
+	end
+	-- The key alone is of no use, wherever it's sent.
+	eq(fetch(house, request("GET", "/large", cookie)), no) eq(fetch(house, request("GET", unknown .. "/", cookie)), no)
+	eq(fetch(house, request("GET", "/", cookie)), fetch(house, request("GET", "/")))
+	local function line_at(path, more)
+		--: is(path, String)
+		--: is(more, String)
+		return fetch(house, request("GET", path .. "/line", ORIGIN .. UPGRADE .. more))
+	end
+	for _, one in ipairs({ { own, "" }, { own, other }, { "", cookie }, { unknown, cookie } }) do
+		eq(line_at(one[1] or "", one[2] or ""):match("\r\n\r\n(.*)$"), frames.close(4001))
+	end
+	-- What is kept, shown and written down.
+	local list = house.handing.devices:list()
+	local device = list[1] or error("nobody")
+	local text = device.id .. " " .. device.says
+	for _, one in ipairs(house.handing:out().devices) do text = text .. " " .. one.id .. " " .. one.hash .. " " .. one.says end
+	local path, key = own:sub(2), cookie:match("=(%x+)") or ""
+	eq(text:find(path, 1, true), nil) eq(text:find(key, 1, true), nil) eq(text:find(hash.hex(hash.sha256(path)), 1, true), nil)
+	-- Once it's ended, its path is like any other.
+	has(fetch(house, request("GET", own .. "/", cookie)), "HTTP/1.1 200 ")
+	house.handing:finish(device.id)
+	eq(fetch(house, request("GET", own .. "/", cookie)), no) eq(line_at(own, cookie):match("\r\n\r\n(.*)$"), frames.close(4001))
+	house.handing:stop() eq(#house.log, 0)
+end
+
+-- A request that fails is written down without its path.
+function T.a_path_is_in_no_message()
+	local house = house_of(nil, nil, function() error("no such song") end)
+	local cookie = enter(house)
+	fetch(house, request("GET", at(cookie, "/"), cookie)) fetch(house, request("GET", at(cookie, "/line"), ORIGIN .. UPGRADE .. cookie) .. masked("nonsense")) fetch(house, "GET " .. at(cookie, "/") .. " nonsense\r\n\r\n")
+	eq(#house.log > 1, true) eq(table.concat(house.log, " "):find((ways[cookie] or ""):sub(2), 1, true), nil)
+	house.handing:stop()
 end
 
 function T.a_device_stays_after_a_new_start()
@@ -590,12 +647,12 @@ function T.requests_of_others()
 	local function status(text) return fetch(house, (text:gsub("PORT", ("%d"):format(house.handing.port)))):match("^HTTP/1%.1 (%d+)") end
 	--: is_function(status, { String }, { Optional(String) })
 	-- A name that somebody else points here, another page, and one of ours for another of our names.
-	eq(status("GET / HTTP/1.1\r\nHost: evil.example\r\n" .. cookie .. "\r\n"), "421") eq(status("GET / HTTP/1.1\r\n" .. cookie .. "\r\n"), "421")
-	eq(status("GET / HTTP/1.1\r\nHost: localhost:PORT\r\n" .. cookie .. "\r\n"), "200")
-	eq(status(request("GET", "/", cookie .. "Origin: https://evil.example\r\n")), "403") eq(status(request("GET", "/", cookie .. "Origin: null\r\n")), "403")
-	eq(status(request("GET", "/line", cookie .. UPGRADE)), "403") eq(status(request("GET", "/line", cookie .. UPGRADE .. "Origin: https://evil.example\r\n")), "403")
-	eq(status(request("GET", "/line", cookie .. UPGRADE .. "Origin: http://localhost:PORT\r\n")), "403")
-	eq(status(request("POST", "/enter", "", "x")), "403") eq(status(request("GET", "/enter", ORIGIN)), "405") eq(status(request("GET", "/line", cookie .. ORIGIN)), "400")
+	eq(status("GET " .. at(cookie, "/") .. " HTTP/1.1\r\nHost: evil.example\r\n" .. cookie .. "\r\n"), "421") eq(status("GET " .. at(cookie, "/") .. " HTTP/1.1\r\n" .. cookie .. "\r\n"), "421")
+	eq(status("GET " .. at(cookie, "/") .. " HTTP/1.1\r\nHost: localhost:PORT\r\n" .. cookie .. "\r\n"), "200")
+	eq(status(request("GET", at(cookie, "/"), cookie .. "Origin: https://evil.example\r\n")), "403") eq(status(request("GET", at(cookie, "/"), cookie .. "Origin: null\r\n")), "403")
+	eq(status(request("GET", at(cookie, "/line"), cookie .. UPGRADE)), "403") eq(status(request("GET", at(cookie, "/line"), cookie .. UPGRADE .. "Origin: https://evil.example\r\n")), "403")
+	eq(status(request("GET", at(cookie, "/line"), cookie .. UPGRADE .. "Origin: http://localhost:PORT\r\n")), "403")
+	eq(status(request("POST", "/enter", "", "x")), "403") eq(status(request("GET", "/enter", ORIGIN)), "405") eq(status(request("GET", at(cookie, "/line"), cookie .. ORIGIN)), "400")
 	for _, text in ipairs({ "\r\n\r\n", "GET /\r\n\r\n", "GET / HTTP/1.0\r\nHost: machine.example\r\n\r\n", "get / HTTP/1.1\r\n\r\n", "GET http://machine.example/ HTTP/1.1\r\n\r\n", "GET / HTTP/1.1\nHost: machine.example\n\n\r\n\r\n",
 		request("GET", "/", "Host: evil.example\r\n"), request("GET", "/", "Bad header: 1\r\n"), request("GET", "/", " folded\r\n"), request("GET", "/", "A: \1\r\n"), request("GET", "/", "Content-Length: x\r\n"),
 		request("POST", "/enter", ORIGIN .. "Transfer-Encoding: chunked\r\n"), request("POST", "/enter", ORIGIN .. "Content-Length: 99999\r\n"), request("GET", "/", "A: " .. ("x"):rep(20000) .. "\r\n"), ("x"):rep(20000) }) do
@@ -614,7 +671,7 @@ function T.requests_of_others()
 	_, is_closed = hear(last) eq(is_closed, true)
 	_, is_closed = hear(first) eq(is_closed, false)
 	for _, one in ipairs(all) do one:close() end
-	pump() eq(status(request("GET", "/", cookie)), "200")
+	pump() eq(status(request("GET", at(cookie, "/"), cookie)), "200")
 	house.handing:stop()
 end
 
@@ -687,9 +744,9 @@ function T.nonsense_over_sockets()
 	local house = house_of()
 	local cookie = enter(house)
 	for _ = 1, support.setting("COUNT", 3000) / 10 do
-		local all = request("GET", "/line", ORIGIN .. UPGRADE .. cookie) .. masked("[" .. hello(P1, 0, 0) .. ',["read",1,"songs","get",["a"]]]') .. masked("hi", 9)
+		local all = request("GET", at(cookie, "/line"), ORIGIN .. UPGRADE .. cookie) .. masked("[" .. hello(P1, 0, 0) .. ',["read",1,"songs","get",["a"]]]') .. masked("hi", 9)
 			.. masked('[["change",1,"songs","rename",["b","x"]]]') .. masked("", 8)
-		local from = random(3) == 0 and 1 or #request("GET", "/line", ORIGIN .. UPGRADE .. cookie)
+		local from = random(3) == 0 and 1 or #request("GET", at(cookie, "/line"), ORIGIN .. UPGRADE .. cookie)
 		for _ = 1, random(4) do
 			local at = from + random(#all - from)
 			all = all:sub(1, at - 1) .. string.char(random(256)) .. all:sub(at + random(3))
@@ -703,7 +760,7 @@ function T.nonsense_over_sockets()
 		end
 		hear(socket, 0) socket:close() pump()
 	end
-	eq(#house.handing.visitors, 0) has(fetch(house, request("GET", "/", cookie)), "HTTP/1.1 200 ")
+	eq(#house.handing.visitors, 0) has(fetch(house, request("GET", at(cookie, "/"), cookie)), "HTTP/1.1 200 ")
 	for _, message in ipairs(house.log) do
 		if message:find("%.lua:") then error("a mistake of our own: " .. message) end
 	end

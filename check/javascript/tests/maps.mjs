@@ -26,6 +26,7 @@ for (const path of readdirSync(directory, { recursive: true })) {
 	const js = readFileSync(join(directory, path.slice(0, -4)), "utf8").split("\n");
 	const lua = map.sourcesContent[0].split("\n");
 	const entries = new SourceMap(map);
+	const names_before = names;
 	let found = 0;
 	js.forEach((text, line) => {
 		let before = -1;
@@ -52,7 +53,7 @@ for (const path of readdirSync(directory, { recursive: true })) {
 			}
 		}
 	});
-	if (found === 0) wrong.push(`${path}: no name leads to the same name`);
+	if (found === 0 && names > names_before) wrong.push(`${path}: no name leads to the same name`);
 }
 console.log(`${places} places, ${names} names, ${wrong.length} wrong`);
 if (wrong.length > 0 || names === 0) { console.log(wrong.join("\n")); process.exitCode = 1; }

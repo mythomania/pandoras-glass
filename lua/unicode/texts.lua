@@ -1,9 +1,13 @@
 -- Operations on text that mean the same in UTF-8 and in UTF-16, for code that also runs in a page. There,
--- page/unicode/texts.js stands for this file. No position and no length ever comes out of them.
+-- page/unicode/texts.js stands for this file. No position ever comes out of them, and no length but that of size.
 --
 --   starts(text, beginning) -> whether it begins with that
 --   fold(text) -> with small letters for A to Z, and nothing else changed
 --   repeats(text, part) -> whether it is part again and again, at least once
+--   size(text) -> how many bytes it takes in UTF-8, to know how much is kept
+--   first(text, count) -> its first characters, that many or all it has; characters are those of Unicode
+local utf8 = require("unicode.utf8")
+
 local M = {}
 
 function M.starts(text, beginning)
@@ -22,6 +26,18 @@ function M.repeats(text, part)
 	--: is(part, String)
 	local times = #text / #part
 	return part ~= "" and times >= 1 and times % 1 == 0 and text == part:rep(times)
+end
+
+function M.size(text)
+	--: is(text, String)
+	return #text
+end
+
+function M.first(text, count)
+	--: is(text, String)
+	--: is(count, Number)
+	local _, starts = utf8.decode(text)
+	return text:sub(1, starts[count + 1] or #text)
 end
 
 return M

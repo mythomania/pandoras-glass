@@ -1,0 +1,115 @@
+// Brings the elements of the page up to date with what ui/markup.js says is to be there. It changes only what is different, so
+// a field keeps its caret, and elements that came as HTML are taken over as they are.
+/** @import { Element as Wanted, Piece, From } from "./ui/markup.js" */
+
+/** @type {WeakMap<Element, Wanted>} */
+const made = new WeakMap();
+
+/**
+ * What the innermost element from node on was made from, and that element.
+ * @param {EventTarget | null} node
+ * @returns {{ node: Element, from: From } | undefined}
+ */
+export function origin(node) {
+	for (let one = node instanceof Element ? node : null; one; one = one.parentElement) {
+		const from = made.get(one)?.from;
+		if (from) return { node: one, from };
+	}
+	return undefined;
+}
+
+/**
+ * The focus leaves it.
+ * @param {Element} node
+ */
+export function leave(node) {
+	if (!made.get(node)?.attributes.some(([name]) => name === "disabled")) return;
+	node.removeAttribute("aria-disabled");
+	node.setAttribute("disabled", "");
+}
+
+/** @param {Wanted} piece */
+function create(piece) {
+	const node = document.createElement(piece.tag);
+	match(node, piece);
+	return node;
+}
+
+/**
+ * What the person can change is said by properties; the attributes are only what it begins with.
+ * @param {Element} node
+ * @param {From | undefined} from
+ */
+function set_state(node, from) {
+	if (from?.is === "one" && node instanceof HTMLInputElement) node.checked = from.key === from.of.value;
+	if (from?.is !== "thing") return;
+	const { thing } = from;
+	if (thing.kind === "field" && (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement)) {
+		const text = thing.field.text();
+		if (node.value !== text) node.value = text;
+	} else if (thing.kind === "check" && node instanceof HTMLInputElement) {
+		node.checked = thing.checked === "true";
+		node.indeterminate = thing.checked === "mixed";
+	} else if (thing.kind === "one_of" && node instanceof HTMLSelectElement) {
+		node.value = thing.value ?? "";
+	}
+}
+
+/**
+ * @param {Element} node
+ * @param {Wanted} piece
+ */
+export function match(node, piece) {
+	const before = made.get(node);
+	made.set(node, piece);
+	const wanted = new Map(piece.attributes);
+	// One that can't be pressed any more keeps the focus as long as the person leaves it there, as in a window.
+	if (wanted.has("disabled") && node === document.activeElement && !node.hasAttribute("disabled")) {
+		wanted.delete("disabled");
+		wanted.set("aria-disabled", "true");
+	} else if (!wanted.has("aria-disabled")) node.removeAttribute("aria-disabled");
+	// Whether a dialog is open is said by showModal() and close().
+	const is_own = (/** @type {string} */ name) => piece.tag === "dialog" && name === "open";
+	for (const name of before ? before.attributes.map(([name]) => name) : node.getAttributeNames()) {
+		if (!wanted.has(name) && !is_own(name)) node.removeAttribute(name);
+	}
+	for (const [name, value] of wanted) {
+		if (node.getAttribute(name) !== value && !is_own(name)) node.setAttribute(name, value);
+	}
+	// A text is always alone.
+	const first = piece.children[0];
+	if (first?.kind === "words") {
+		if (node.textContent !== first.text) node.textContent = first.text;
+	} else {
+		if (before?.children[0]?.kind === "words") node.replaceChildren();
+		// The lines of a table are those of rows.js.
+		const is_table = piece.from?.is === "thing" && piece.from.thing.kind === "table";
+		match_all(node, is_table ? piece.children.slice(0, 1) : piece.children, is_table ? node.children[1] : null);
+	}
+	set_state(node, piece.from);
+}
+
+/**
+ * The children of parent, up to the one that they end before.
+ * @param {Element} parent
+ * @param {Piece[]} pieces
+ * @param {Element | null} [end]
+ */
+export function match_all(parent, pieces, end = null) {
+	let next = parent.firstElementChild;
+	for (const piece of pieces) {
+		if (piece.kind === "words") throw new Error("a text stands beside elements");
+		const id = piece.attributes.find(([name]) => name === "id")?.[1];
+		const known = next !== end && next?.id === (id ?? "") ? next : id !== undefined ? document.getElementById(id) : null;
+		const node = known?.localName === piece.tag ? known : create(piece);
+		if (node === next) next = next.nextElementSibling;
+		else if (node === known && parent.isConnected && "moveBefore" in parent) parent.moveBefore(node, next);
+		else parent.insertBefore(node, next);
+		if (node === known) match(node, piece);
+	}
+	while (next && next !== end) {
+		const gone = next;
+		next = next.nextElementSibling;
+		gone.remove();
+	}
+}

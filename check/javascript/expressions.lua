@@ -434,7 +434,12 @@ return function(c)
 			shape = node.items[1].key and "record" or "list"
 		elseif not shape then
 			local own = facts.type(node)
-			shape = own and own.kind == "table" and shapes.shape(own) or "record"
+			shape = own and own.kind == "table" and shapes.shape(own)
+			if not shape and not (own and own.instances) then
+				-- What makes use of it may know more, but that's another place.
+				c.refuse(node, "unknown_table")
+				return UNDEFINED
+			end
 		end
 		if #node.items == 0 and of and of.kind == "table" and not of.index and not of.class then
 			local fields = (of.bound or of).fields
@@ -561,7 +566,8 @@ return function(c)
 		if node.suffix then
 			return c.refuse(node, "syntax", "a number with LL, ULL or i")
 		end
-		return { k = "number", value = node.value }
+		-- A color is easier to read as it was written.
+		return { k = "number", value = node.value, text = tree.text(facts.source, node):match("^0[xX]%x+$") }
 	end
 	function expression_of.Vararg(node) return c.refuse(node, "syntax", "'...'") end
 	function expression_of.Chain(node) return c.refuse(node, "syntax", "'?.'") end

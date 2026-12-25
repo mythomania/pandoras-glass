@@ -10,7 +10,7 @@
 --   songs.changes: the id of a song is written when it is another one, gone or back
 local changes = require("things.changes")
 local histories = require("things.history")
-local utf8 = require("unicode.utf8")
+local texts = require("unicode.texts")
 
 local M = {}
 
@@ -21,9 +21,8 @@ local QUOTED = 24
 
 local function quote(text)
 	--: is(text, String)
-	local _, starts = utf8.decode(text)
-	local past = starts[QUOTED + 1]
-	return "“" .. (past and past < #text and text:sub(1, past) .. "…" or text) .. "”"
+	local first = texts.first(text, QUOTED)
+	return "“" .. first .. (first ~= text and "…" or "") .. "”"
 end
 
 --: Song = { id = String, title = String, artist = String, seconds = Number }

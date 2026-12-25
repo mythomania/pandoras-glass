@@ -2520,6 +2520,26 @@ return M
 
 export {};
 == Module
+-- Colors.
+local function sheet(of)
+	--: is(of, Map(String, Number))
+	return of
+end
+
+-- All of them.
+return sheet({ paper = 0xfff4f5f8 }) -- one
+== JavaScript
+/**
+ * Colors.
+ * @param {Map<string, number>} of
+ */
+function sheet(of) {
+	return of;
+}
+
+// All of them.
+export default sheet(new Map([["paper", 0xfff4f5f8]])); // one
+== Module
 -- A counter.
 --   counter.new(first) -> counter
 local M = {}
@@ -3146,3 +3166,18 @@ export function third(f) {
 	if (result === undefined) throw new Error(why ?? "");
 	return result;
 }
+== Lua
+local function sizes(of) --: is(of, Shape)
+if of.kind == "circle" then return { of.r } end return { 0 } end
+return sizes
+== JavaScript
+/** @param {Shape} of */
+const sizes = (of) => {
+	if (of.kind === "circle") return [of.r];
+	return [0];
+};
+return sizes;
+== Lua
+return (text:gsub("\n", " "):gsub("[\r\v]", ""):gsub("%z", "0"))
+== JavaScript
+return text.replace(/\n/gsu, " ").replace(/[\r\x0b]/gsu, "").replace(/[\x00]/gsu, "0");

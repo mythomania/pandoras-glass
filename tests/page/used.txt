@@ -1,0 +1,175 @@
+== choosing
+press 3
+press 5 ctrl
+press 8 shift
+press 7 ctrl
+key down
+key shift+down
+key ctrl+down
+key space
+key ctrl+a
+press 2
+key delete
+key delete
+key down
+key delete
+key ctrl+z
+key ctrl+z
+key ctrl+z
+key ctrl+shift+z
+key ctrl+y
+press undo
+press redo
+wheel -9999
+press 1
+press 1 ctrl
+key delete
+key f2
+key enter
+
+== the ends
+press 2
+key end
+key shift+up
+key delete
+key home
+key page_down
+key page_up
+key ctrl+a
+key delete
+key down
+key delete
+key ctrl+z
+
+== renaming
+press 3
+key f2
+type New title
+key enter
+key home
+press undo
+press redo
+wheel -9999
+press 4
+key enter
+type Not this
+key escape
+key down
+double 2
+type But this
+press search
+wheel -9999
+press 3
+key f2
+key left
+type x
+key ctrl+z
+key enter
+press 1
+press 2 ctrl
+key f2
+press 5
+key f2
+type Zebra
+press undo
+key ctrl+z
+
+== searching
+type winter
+key tab
+press 3
+key f2
+type Zebra
+key enter
+key down
+key delete
+press search
+key ctrl+a
+key delete
+type nothing has this
+key ctrl+a
+type river
+press 2
+key delete
+press search
+key ctrl+a
+type winter
+press 1
+
+== the menu
+press 1
+press 2 shift
+menu 2
+key escape
+menu 5
+key down
+key down
+key up
+key end
+key enter
+press 2
+menu 2
+key delete
+key enter
+type By the menu
+key enter
+wheel -9999
+menu 4
+press beside
+key down
+menu 6
+press item Delete
+menu 3
+press 8
+press 8
+
+== tiles
+press 3
+press form
+press 4
+key right
+key down
+key left
+key up
+key shift+down
+key shift+right
+key delete
+key ctrl+z
+press form
+wheel -9999
+press 2
+key down
+
+== a name that is typed
+key tab
+key tab
+key tab
+type wi
+type nter r
+wait
+type s
+type s
+wait
+key home
+type w
+
+== tab
+key tab
+key tab
+key tab
+key shift+tab
+press 4
+key shift+tab
+key tab
+key delete
+press undo
+
+== the menu by keyboard, not in Firefox
+press 2
+key shift+f10
+key down
+key escape
+key shift+f10
+key enter
+type By keys
+key enter

@@ -1,12 +1,18 @@
 #!/bin/sh
-# build <directory> <file.lua>...: writes the files, and all that they require, as JavaScript into the directory, together
-# with what is in page/. Needs nothing but what is in the repository.
+# build <directory> [file.lua]...: writes what is in page/ into the directory, and as JavaScript the files, what the
+# JavaScript in page/ imports, and all that those require. Needs nothing but what is in the repository.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 case $1 in /*) out=$1 ;; *) out=$PWD/$1 ;; esac
 shift
 cd "$here/.."
 mkdir -p "$out"
+for one in $(find page -name '*.js'); do
+	for name in $(sed -n 's/^import .* from "\(\..*\)\.js";$/\1/p; s/^\/\*\* @import .* from "\(\..*\)\.js" \*\/$/\1/p' "$one"); do
+		path=$(realpath -m --relative-to=page "$(dirname "$one")/$name")
+		[ -e "page/$path.js" ] || set -- "$@" "lua/$path.lua"
+	done
+done
 all=$(mktemp)
 trap 'rm -f "$all"' EXIT
 find . -name .git -prune -o \( -name '*.lua' -o -path './page/*.js' \) -printf '%P\0' | LC_ALL=C sort -z |

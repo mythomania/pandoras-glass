@@ -1,0 +1,130 @@
+// controls.mjs <browser> <directory>: uses <directory>/controls.html with real events, as tests/controls_test.lua does the
+// window. Says what is wrong then, one thing on each line. The browser gets a new profile in the directory.
+import { join } from "node:path";
+import { serve } from "../../page/serve.mjs";
+import { start } from "./driver.mjs";
+
+const [binary, directory] = process.argv.slice(2);
+const { server, address } = await serve(directory);
+const wrong = [];
+const browser = await start(binary, join(directory, "profile"));
+const { press, type, evaluate } = browser;
+
+// What an element is called: its label, or what is written on it.
+const named = (name) => `[...document.querySelectorAll("button, select, input, textarea, label, #place")].find((node) => node.checkVisibility()
+	&& (node.ariaLabel ?? node.textContent) === ${JSON.stringify(name)})`;
+async function middle(name) {
+	const at = await evaluate(`(() => {
+		const box = ${named(name)}?.getBoundingClientRect();
+		return box ? [box.x + box.width / 2, box.y + box.height / 2] : null;
+	})()`);
+	if (!at) throw new Error(`there is no ${name}`);
+	return at;
+}
+const settled = () => evaluate("new Promise((go_on) => requestAnimationFrame(() => requestAnimationFrame(go_on)))");
+const wait = (ms) => evaluate(`new Promise((go_on) => setTimeout(go_on, ${ms}))`);
+const click = async (name, how) => browser.click(...await middle(name), how);
+const point = async (name) => browser.move(...await middle(name));
+/** What has the focus, which menus are open, and what was done last. */
+const STATE = `(() => {
+	const at = document.activeElement;
+	const open = [...document.querySelectorAll("menu:popover-open")].map((menu) => menu.ariaLabel);
+	return [at === document.body ? "nobody" : at.ariaLabel ?? at.textContent, open.join(" > "), document.getElementById("last").textContent].join(" | ");
+})()`;
+async function so(what, focus, menus, last) {
+	await settled();
+	const is = await evaluate(STATE), wanted = [focus, menus, last].join(" | ");
+	if (is !== wanted) wrong.push(`${what}: ${is}\n  instead of ${wanted}`);
+	for (const problem of browser.problems.splice(0)) wrong.push(`${what}: ${problem}`);
+}
+async function begin(what, act) {
+	await browser.open(`${address}controls.html`, 1000, 700);
+	try {
+		await browser.move(1, 690);
+		await act();
+	} catch (error) {
+		wrong.push(`${what}: ${String(error).split("\n")[0]}`);
+	}
+}
+async function keys(...all) {
+	for (const key of all) await press(key);
+}
+
+try {
+	await begin("a menu by keys", async () => {
+		await keys("tab", "enter"); await so("enter opens it", "New", "File", "Nothing yet");
+		await keys("up"); await so("round the end", "Print", "File", "Nothing yet");
+		await keys("enter"); await so("one that is off", "Print", "File", "Nothing yet");
+		await keys("home", "escape"); await so("escape", "File", "", "Nothing yet");
+		await keys("enter", "enter"); await so("chosen", "File", "", "New");
+	});
+	await begin("a submenu by keys", async () => {
+		await keys("tab", "enter", "down", "right"); await so("into it", "As text", "File > Share", "Nothing yet");
+		await keys("left"); await so("out of it", "Share", "File", "Nothing yet");
+		await keys("enter"); await so("enter opens it", "As text", "File > Share", "Nothing yet");
+		await keys("escape"); await so("one menu for each escape", "Share", "File", "Nothing yet");
+		await keys("right", "down", "enter"); await so("chosen", "File", "", "As picture");
+		await keys("enter", "w"); await so("letters", "Wrap", "File", "As picture");
+		await wait(1100);
+		await keys("space"); await so("space leaves it open", "Wrap", "File", "Wrap is off");
+		await keys("tab"); await so("tab leaves it", "Size", "", "Wrap is off");
+	});
+	await begin("a menu by pointer", async () => {
+		await click("File"); await so("opened", "New", "File", "Nothing yet");
+		await click("Share"); await so("a click opens it at once", "Share", "File > Share", "Nothing yet");
+		await click("Share"); await so("and doesn't close it", "Share", "File > Share", "Nothing yet");
+		await click("By mail"); await so("chosen", "File", "", "By mail");
+		await click("File");
+		await browser.click(...await evaluate("(({ x, y }) => [x + 6, y + 6])(document.getElementById('actions/wrap').getBoundingClientRect())"));
+		await so("a press beside it only closes it", "File", "", "By mail");
+	});
+	await begin("resting", async () => {
+		await click("File"); await point("Share"); await so("not yet", "Share", "File", "Nothing yet");
+		await wait(400); await so("rested", "Share", "File > Share", "Nothing yet");
+		await keys("escape"); await so("escape closes only it", "Share", "File", "Nothing yet");
+		const [x, y] = await middle("Share");
+		await browser.move(x + 2, y); await wait(400); await so("it stays closed", "Share", "File", "Nothing yet");
+		await point("New"); await browser.move(x, y); await browser.move(1, 690); await wait(400); await so("left before", "Share", "File", "Nothing yet");
+		await click("Share"); await point("By mail"); await so("in it", "By mail", "File > Share", "Nothing yet");
+		await point("Share"); await so("back", "Share", "File > Share", "Nothing yet");
+		await point("New"); await wait(400); await so("resting on another", "New", "File", "Nothing yet");
+	});
+	await begin("a finger", async () => {
+		await browser.tap(...await middle("File")); await so("opened", "New", "File", "Nothing yet");
+		await browser.tap(...await middle("Share")); await so("opened", "Share", "File > Share", "Nothing yet");
+		await browser.tap(...await middle("Share")); await so("closed", "Share", "File", "Nothing yet");
+	});
+	await begin("a screen reader", async () => {
+		const read = (name) => evaluate(`void ${named(name)}.click()`);
+		await read("File"); await so("opened", "New", "File", "Nothing yet");
+		await read("Share"); await so("brought into it", "As text", "File > Share", "Nothing yet");
+		await read("Share"); await so("closed", "Share", "File", "Nothing yet");
+	});
+	await begin("a context menu", async () => {
+		const [x, y] = await evaluate("(({ x, y }) => [x + 50, y + 10])(document.getElementById('place').getBoundingClientRect())");
+		await browser.click(x, y, { button: "right" }); await so("opened", "Look at it", "A place", "Nothing yet");
+		const at = await evaluate("(({ x, y }) => [x, y])(document.querySelector('menu:popover-open').getBoundingClientRect())");
+		if (Math.abs(at[0] - x) > 1 || Math.abs(at[1] - y) > 1) wrong.push(`the menu is at ${at}, not at ${x}, ${y}`);
+		await click("Leave it"); await settled();
+		if (!(await evaluate(STATE)).endsWith("|  | Leave it")) wrong.push(`chosen: ${await evaluate(STATE)}`);
+	});
+	await begin("a checkbox and a select", async () => {
+		await click("Wrap"); await settled();
+		await evaluate("document.getElementById('actions/size').focus()");
+		await keys("l"); await settled();
+		const is = await evaluate("[document.getElementById('actions/wrap').querySelector('input').checked, document.getElementById('actions/size').value, document.getElementById('last').textContent].join(' ')");
+		if (is !== "false Large Size is Large") wrong.push(`a checkbox and a select: ${is}`);
+	});
+	await begin("a dialog", async () => {
+		await click("Rename…"); await so("its first control", "Name", "", "Rename…");
+		await keys("tab"); await so("tab", "Cancel", "", "Rename…");
+		await keys("escape"); await so("escape", "Rename…", "", "Closed the dialog");
+		await keys("enter", "end"); await type("d"); await click("Rename"); await so("done", "Rename…", "", "It is called “Untitledd”");
+		await keys("shift+tab", "shift+tab", "shift+tab", "shift+tab", "enter", "r", "enter"); await so("from the menu", "Name", "", "Rename…");
+	});
+} finally {
+	browser.close();
+	server.close();
+	server.closeAllConnections();
+}
+console.log(wrong.join("\n"));

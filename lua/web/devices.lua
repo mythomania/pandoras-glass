@@ -1,10 +1,11 @@
 -- Which devices are let in (docs/web.md, section 7). A word that works once and for a few minutes gets a device a key of its
--- own. Of both, only hashes are kept, so whoever reads what is saved can't get in with it.
+-- own, and a path that the key belongs to: a browser sends the key to each port of our name, but only if it's asked for that path.
+-- So both are secrets. Only hashes are kept, so whoever reads what is saved can't get in with it.
 --
 --   devices.new({ random(count) -> bytes, now_ms(), unix_time() -> seconds since 1970, saved }) -> devices
 --   devices:invite() -> a word
---   devices:enter(word, says) -> a key, or nil. says: what the device tells of itself
---   devices:of(key) -> the device's id, or nil
+--   devices:enter(word, says) -> a path and a key, or nil: 32 and 64 hex digits. says: what the device tells of itself
+--   devices:of(path, key) -> the device's id, or nil
 --   devices:list() -> { id, since (seconds since 1970), says }, the first first
 --   devices:finish(id): its key counts no more
 --   devices:close(): no word that was given out works any more
@@ -57,25 +58,27 @@ function Devices:enter(word, says)
 	local ends = self.words[known]
 	self.words[known] = nil
 	if not ends or ends <= self.now_ms() then return nil end
-	local key = hash.hex(self.random(32))
+	local path, key = hash.hex(self.random(16)), hash.hex(self.random(32))
 	if #says > SAYS or not json.is_utf8(says) then says = "" end
-	local device = { id = hash.hex(self.random(8)), since = self.unix_time(), says = says, hash = hashed(key) }
+	local device = { id = hash.hex(self.random(8)), since = self.unix_time(), says = says, hash = hashed(path .. "/" .. key) }
 	--: is(device, Device)
 	self.all[#self.all + 1] = device
 	self.changes:wrote("list")
-	return key
+	return path, key
 end
+--: is_function(Devices.enter, { Devices, String, String }, { Optional(String), Optional(String) })
 
-function Devices:of(key)
+function Devices:of(path, key)
+	--: is(path, String)
 	--: is(key, String)
-	-- By their hashes, so how long it takes says nothing about a key.
-	local known = hashed(key)
+	-- By their hashes, so how long it takes says nothing about them.
+	local known = hashed(path .. "/" .. key)
 	for _, one in ipairs(self.all) do
 		if one.hash == known then return one.id end
 	end
 	return nil
 end
---: is_function(Devices.of, { Devices, String }, { Optional(String) })
+--: is_function(Devices.of, { Devices, String, String }, { Optional(String) })
 
 function Devices:out()
 	local all = {}

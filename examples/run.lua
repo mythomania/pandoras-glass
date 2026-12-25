@@ -2,14 +2,15 @@
 --
 --   bin/luajit examples/run.lua [window]
 --   bin/luajit examples/run.lua songs [scale=1.5] [rtl] [state=FILE]
---   bin/luajit examples/run.lua songs page=DIR [rtl] [state=FILE]
+--   bin/luajit examples/run.lua songs browser[=PORT] [rtl]
+--   bin/luajit examples/run.lua songs page=DIR [rtl]
 --   bin/luajit examples/run.lua controls [the same]
 --   bin/luajit examples/run.lua falling     plays sounds
 --     scale: how much larger the text is; rtl: from right to left; FILE: where it keeps what was done and where one was,
 --     else song-list or controls in $XDG_STATE_HOME/everything. Whoever deletes it starts anew. DIR: where it writes what its
 --     first window shows as a page instead of opening it: controls.html, or list.html and tiles.html, and their style sheets.
---     The songs are the first 200. In these pages only what a browser does by itself does anything: menus, dialogs and
---     fields open and take what is typed, but the program doesn't hear of it.
+--     browser: hands the page out to browsers on this machine, until it's stopped with Ctrl+C, and prints a link to it.
+--     The page has the whole program with it, with songs of its own; nothing is kept.
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
@@ -64,8 +65,8 @@ local function person_alone(options)
 	return require("ui.person").new(sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true }), 1, options.rtl ~= nil)
 end
 
--- described: descriptions by the name that their files get.
-local function write_pages(options, described)
+-- described: descriptions by the name that their files get. more: of pages.html, what else they have
+local function write_pages(options, described, more)
 	local pages = require("ui.page")
 	local function write(name, text)
 		local file = assert(io.open(options.page .. "/" .. name, "wb"))
@@ -76,18 +77,63 @@ local function write_pages(options, described)
 	write("base.css", pages.BASE)
 	for name, page in pairs(described) do
 		write(name .. ".css", pages.css(page))
-		write(name .. ".html", pages.html(page, { language = "en", rtl = options.rtl ~= nil, rows = 200, styles = { "base.css", name .. ".css" } }))
+		write(name .. ".html", pages.html(page, { language = "en", rtl = options.rtl ~= nil, rows = more.rows, scripts = more.scripts,
+			styles = { "base.css", name .. ".css" } }))
 	end
 end
 
-local function songs(options)
-	local saved, keep = state(options, "song-list")
-	if options.page then
-		local all, looks = library.load(root .. "/examples/songs.lua")()({ person = person_alone(options), now_ms = sys.now_ms, count = 100000, saved = saved,
-			open = function() end }), require("example.song_looks")
-		local describe = require("example.song_page")(all.windows[1].view)
-		return write_pages(options, { list = describe(looks.list), tiles = describe(looks.tiles) })
+local function quoted(text) return "'" .. text:gsub("'", "'\\''") .. "'" end
+
+local TYPES = { html = "text/html; charset=utf-8", css = "text/css; charset=utf-8", js = "text/javascript; charset=utf-8" }
+
+-- Hands out the page in options.page; first: the file that it begins with.
+local function hand_out(options, name, first)
+	local content = {}
+	local found = assert(io.popen("cd " .. quoted(options.page) .. " && find . -type f"))
+	for path in found:lines() do
+		local file = assert(io.open(options.page .. "/" .. path, "rb"))
+		content[path:sub(2)] = { type = TYPES[path:match("%w+$")] or "application/octet-stream", body = file:read("*a") }
+		file:close()
 	end
+	found:close()
+	os.execute("rm -r " .. quoted(options.page))
+	content["/"] = content["/" .. first]
+	local port = tonumber(options.browser) or 0
+	local handing = assert(sys.web:hand_out({ name = name, port = port, things = {}, stamp = "", content = function(path) return content[path] end,
+		origins = function(at) return { ("http://localhost:%d"):format(at) } end }))
+	local count
+	while true do
+		if #handing.devices:list() ~= count then
+			count = #handing.devices:list()
+			print((count == 0 and "Open this in a browser on this machine within five minutes. It works once:\n  " or "For another browser:\n  ") .. handing:invite())
+			io.stdout:flush()
+		end
+		sys.wait(-1)
+	end
+end
+
+-- Has make write a page, builds what belongs to it, and hands it out if that is wanted.
+local function as_page(options, name, first, make)
+	if options.browser then
+		local made = assert(io.popen("mktemp -d"))
+		options.page = made:read("*l")
+		made:close()
+	end
+	make()
+	assert(os.execute(quoted(root .. "/page/build") .. " " .. quoted(options.page)) == 0, "page/build failed")
+	if options.browser then hand_out(options, name, first) end
+end
+
+local function songs(options)
+	if options.page or options.browser then
+		return as_page(options, "songs", "list.html", function()
+			local all, looks = library.load(root .. "/examples/songs.lua")()({ person = person_alone(options), now_ms = sys.now_ms, count = 100000,
+				open = function() end }), require("example.song_looks")
+			local describe = require("example.song_page")(all.windows[1].view)
+			write_pages(options, { list = describe(looks.list), tiles = describe(looks.tiles) }, { rows = 100, scripts = { "example/song_program.js" } })
+		end)
+	end
+	local saved, keep = state(options, "song-list")
 	local person, windows = person_and_windows(options, "Songs")
 	local program
 	local function save() keep(program.out()) end
@@ -106,8 +152,11 @@ end
 
 local function controls(options)
 	local saved, keep = state(options, "controls")
-	if options.page then
-		return write_pages(options, { controls = library.load(root .. "/examples/controls.lua")()({ person = person_alone(options), now_ms = sys.now_ms, saved = saved }).page() })
+	if options.page or options.browser then
+		return as_page(options, "controls", "controls.html", function()
+			write_pages(options, { controls = library.load(root .. "/examples/controls.lua")()({ person = person_alone(options), now_ms = sys.now_ms }).page() },
+				{ rows = 200, scripts = { "example/controls_program.js" } })
+		end)
 	end
 	local person, windows = person_and_windows(options, "Controls")
 	local program = library.load(root .. "/examples/controls.lua")()({ person = person, now_ms = sys.now_ms, saved = saved })

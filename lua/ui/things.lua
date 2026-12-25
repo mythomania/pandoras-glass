@@ -8,8 +8,9 @@ local looks = require("ui.looks")
 
 local M = {}
 
--- key: who it is; no two things of a page have the same one, except in different rows of a table. It says what is kept: the
--- focus, and where one has scrolled to.
+-- key: who it is; no two things beside each other have the same one. A group whose key is "" is nobody: what is in it
+-- stands beside what is around it, and it can't have a menu. Together with the keys of what it is in, it says what is kept: the focus, and where one has
+-- scrolled to.
 -- look: a rule that lies over that of its kind. states: words of the program's own that hold for it, for conditions of looks.
 -- picture: the name of one, which the program hands over to ui.shown and ui.page.
 --: Heading = { kind = "heading", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String }

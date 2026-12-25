@@ -863,6 +863,7 @@ function M.new(o)
 		local above = nil
 		--: is(above, Optional(elements.Element))
 		if items then
+			if el.key == "" then error("a group with a menu needs a key", 0) end
 			local menu = menu_at(path, el.label or "", items)
 			is = { role = "group", name = el.label, focusable = true, context = function(p) menu:show_at(p.x, p.y) end }
 			if menu:opened() then above = menu_of(dress, around, menu, path) end

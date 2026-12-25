@@ -44,7 +44,7 @@ There is more, and `ui.md`, section 16, doesn't name it either:
 | The scroll bar is an element | the browser has one |
 | A text field is a drawing of our editor | the browser has one, with spelling and the phone's keyboard |
 | Nothing says what is different when there is little room | a phone gets a squeezed desktop |
-| Names are different among siblings only | an `id` has to be different in the whole page. The prototype had a field and a menu item both called `rename`, and changes went to the wrong one [T] |
+| Names are different among siblings only | an `id` has to be different in the whole page. The prototype had a field and a menu item both called `rename`, and changes went to the wrong one [T]. *Solved:* an `id` is the whole way to the thing, such as `main:list/s7`, so what is a right description for a window is one for a page |
 | A song is an `option` in a `listbox`, and holds a text field while it is renamed | ARIA has no place for that: options can't hold controls. It says to use a grid [R] |
 
 The last one is a mistake in the window too, that nobody noticed as Orca read it anyway.
@@ -799,7 +799,7 @@ browser. For the page nothing is different: the line is just short. What it need
 - **It can end at any moment.** Android ends processes in the background, by a limit of 32 for all apps together or for using much processor time; since Android 14 a switch in the developer settings turns that off. [R] So `ui.kept` saves
   after a change, not at the end, the program starts no helpers, and does nothing while nothing happens.
 - **The page can be thrown away as well.** Loaded again, it's where it was. Its connection comes back by itself.
-- **A key is needed there too:** every app on the phone can reach a port of the phone. And browsers don't separate cookies by port, so each program gets a name of its own, such as
+- **A key is needed there too:** every app on the phone can reach a port of the phone. And browsers don't separate cookies by port, which section 7 deals with. So each program also gets a name of its own, such as
   `songs.localhost`. *Not tried on a phone.*
 - **No HTTPS is needed there,** as browsers trust the machine itself. [R]
 
@@ -917,7 +917,7 @@ computer "show this on another device". Then:
 
 1. The window shows a link and the same as a picture to scan. *The picture isn't built.* In it is a random word that works once and for a few minutes. It stands after the `#`, so it isn't sent
    along or written down anywhere on the way.
-2. The device opens it and gets a key of its own: a cookie of 32 random bytes that scripts can't read and other pages can't use. The program keeps only its hash.
+2. The device opens it and gets a key of its own: a cookie of 32 random bytes that scripts can't read and other pages can't use. It belongs to a path that is random, too, and that only this device has (see "Other programs under the same name"). The program keeps only one hash of both.
 3. The computer shows who is connected and since when, and can end it for each one.
 
 What such a device can do is what the description offers, no more: press what is shown, type into what is shown. The program checks that for each thing done (section 5), so leaving a button out is enough. *What a program lets one do with files, it lets a connected device do as well*, so what is handed out has to be shown when it's handed out.
@@ -925,6 +925,38 @@ What such a device can do is what the description offers, no more: press what is
 **On top of that,** as is usual: only requests for its own name are answered (otherwise any web page could reach it through a name that it
 points at this address), only those from its own page, and the page runs no script but ours, which `Content-Security-Policy` says. Programs send
 descriptions, never HTML or scripts, so no title of a song can become one.
+
+### Other programs under the same name
+
+**A browser sends a cookie to each port of a name,** whatever the cookie is called [R]. So another program under our name, such as `machine.example:8443`, would get our key as soon as the device opens it, and any web page can lead a browser there with a link. That scripts can't read the key, and that other pages can't use it, doesn't help: it's a server that reads it, and a server can write any `Host` and `Origin` itself.
+
+Without anything against it, it would be like this:
+
+| who | would get the key |
+|---|---|
+| one of another user, in a container or in a sandbox, or on a phone another app | yes, on an address without HTTPS, such as `localhost` |
+| one that anybody can reach at the name of the machine, without HTTPS | no, if ours has HTTPS: the cookie is then only for encrypted connections, and the certificate belongs to what stands in front |
+| one that the same `tailscale serve` hands out at another port | yes |
+
+**So each device has a path of its own,** `/3f9a…/`, 16 random bytes, and all that is ours lies in it. The cookie is only for this path, so a browser sends it to no port that isn't asked for exactly that. The path is as secret as the key: who knows it can lead the browser to it at another port, and gets the key.
+
+- **How `/` leads there:** the page keeps the path in `localStorage`, which browsers separate by port, too [T]. Never in a cookie, which would go to each port. If it was deleted (Safari does that after 7 days of use without a visit [R]), the device needs a new link, or somebody opens the address with the path, such as from a bookmark.
+- **Where it doesn't get:** into a `Referer`, a message of the program, or an answer to anybody without the key. The program keeps only one hash of path and key together. An unknown path, a known one without the key and a key at the wrong path get the same answer.
+- **Who sees the address,** in a photo of the screen, say, has no key by that. They would also need a program under our name. Ending the device helps against both.
+- **It costs** an address that nobody can type, and nothing else: the first page, pictures and sounds work as before. All addresses in a page have to be relative.
+
+*Tried in Chromium and Firefox with a second server under the same name* [T]: it's opened from our page, then at `/`, `/line` and a guessed path, and gets no cookie, no path and nothing of what is kept. At the right path it gets the key, which shows that the test would notice. After a device is ended, its path leads nowhere (`tests/entering_test.lua`, `tests/web_test.lua`).
+
+**What stays open:**
+
+- **Programs of the same user on this computer** can read what we keep and what the browser keeps, or press the keys of the person. Nothing here is against that; only a sandbox around them would be.
+- **Another program can crowd our cookie out** by setting many for our name. Then the device has to come in again. A key it sets itself gives it nothing.
+- **It can look like us,** at its own port, and ask for a new link. A page can't prevent that.
+- **Several programs under one name and one port,** `machine.example/songs`: for a browser they're one page with one storage. So ours refuses to be handed out like that: an origin has no path.
+
+*Not taken:* a second secret that the page says in `/line`: the other one would still get the cookie, so nothing of the program could be in the first page, pictures and sounds. A name for each program, `songs.example`: closes nothing by itself on this machine, as each program here can listen there at another port. With Tailscale each name is a service, which only a machine with a tag can offer and somebody has to allow [R]. It stays good on top, against crowding out.
+
+### What others do
 
 | others | how | what one gets |
 |---|---|---|
@@ -1242,6 +1274,9 @@ It's left out of the random ones where browsers don't agree with each other, or 
 Android ending processes: [Termux](https://github.com/termux/termux-app/issues/2366), [explained](https://github.com/agnostic-apollo/Android-Docs/blob/master/en/docs/apps/processes/phantom-cached-and-empty-processes.md) ·
 [grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/) ·
 [ARIA practices, list box](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) ·
+Cookies and ports: [RFC 6265, section 8.5](https://www.rfc-editor.org/rfc/rfc6265#section-8.5) ·
+Safari's 7 days: [WebKit](https://bugs.webkit.org/show_bug.cgi?id=209501) ·
+[Tailscale Services](https://tailscale.com/docs/features/tailscale-services) ·
 LiveView: [syncing changes](https://phoenix-live-view.hexdocs.pm/syncing-changes.html), [forms](https://phoenix-live-view.hexdocs.pm/form-bindings.html), [forum](https://elixirforum.com/t/shortcomings-in-liveview-are-there-any-i-should-look-out-for/31831) ·
 Turbo: [morphing](https://fly.io/ruby-dispatch/8-turbo-8-gotchas.md), [focus](https://github.com/hotwired/turbo/pull/436) ·
 Blazor: [state](https://learn.microsoft.com/en-us/aspnet/core/blazor/state-management/server) ·

@@ -55,9 +55,9 @@ Node.__index = Node
 
 -- What only views have.
 --   items: those that are made, by key. at: where it stands; place: the same for others to see. version: of the place's
---   changes, up to which it went along. first, last: indices of the items seen; was_first: before the last filling.
+--   changes, up to which it went along. first, last: indices of the items seen; was_first: when `reveal` was set.
 --   pass: how often it was filled. due: it has to be filled again; filling: it is just making what is in it. reveal: the key of an item to bring into view.
---: Seen = { items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Number, count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
+--: Seen = { items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
 
 -- Paths and names --------------------------------------------------------------
 
@@ -401,7 +401,7 @@ local function new_seen(node, at, before)
 	--: is(before, Optional(Seen))
 	local items = before and before.items or {}
 	--: is(items, Map(String, Node))
-	local seen = { items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = 1,
+	local seen = { items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = nil,
 		count = 0, pass = before and before.pass or 0, due = before ~= nil and before.due, filling = false, reveal = nil }
 	--: is(seen, Seen)
 	node.seen = seen
@@ -508,7 +508,10 @@ local function settle_view(node, el, old)
 		restate(node.hub, node.path, was.active)
 		restate(node.hub, node.path, is.active)
 	end
-	if seen and is and is.active and was and (was.active ~= is.active or was.asked ~= is.asked) then seen.reveal = is.active end
+	if seen and is and is.active and was and (was.active ~= is.active or was.asked ~= is.asked) then
+		-- What has changed may have filled it anew by the time that it's brought into view.
+		seen.reveal, seen.was_first = is.active, seen.first
+	end
 	-- One that is there already, and may stand elsewhere, is as the person left it; one that opens shows where it begins.
 	if seen and is and is.active and not was and is.asks then seen.reveal = is.active end
 	refill(node)
@@ -759,9 +762,9 @@ local function fill_items(node, seen, el)
 	if #shown == 0 then seen.last = first - 1 end
 	node.nodes, seen.first, seen.count = shown, first, count
 	local focused, is = focused_item(node), el.is
-	-- What it holds on to: the item that has the focus or stands for it, while that is seen, or else the first whose start
+	-- What it holds on to: the active item, while that is seen, or the one that has the focus, or else the first whose start
 	-- is seen. One that begins above may still grow, which mustn't move what is below it.
-	local hold = 1
+	local hold, is_active = 1, false
 	for n, child in ipairs(shown) do
 		if child.y >= 0 then
 			hold = n
@@ -771,8 +774,9 @@ local function fill_items(node, seen, el)
 	local line = shown[hold]
 	for n, child in ipairs(shown) do
 		-- Of several side by side, the one it already held on to, so that one that shows fewer of them stands there again.
-		if line and child.key == at.key and child.y == line.y then hold = n end
-		if (is and is.active == child.key or focused == child.key) and child.y >= 0 and child.y + child.h <= node.h then hold = n end
+		local is_whole = child.y >= 0 and child.y + child.h <= node.h
+		if is_whole and is and is.active == child.key then hold, is_active = n, true
+		elseif not is_active and (is_whole and focused == child.key or line and child.key == at.key and child.y == line.y) then hold = n end
 	end
 	local held = shown[hold]
 	-- Without a key it holds on to the index.
@@ -843,7 +847,9 @@ local function reveal(node, key)
 	if not there then return end
 	local child = seen.items[key]
 	if child and child.y >= 0 and child.y + child.h <= node.h then return end
-	if index <= seen.was_first or child and child.y > -huge and child.y < 0 then
+	local first = seen.was_first or seen.first
+	seen.was_first = nil
+	if index <= first or child and child.y > -huge and child.y < 0 then
 		-- With the room above it, if it is the first.
 		return go_to(node, seen, key, index, index == 1 and huge or 0)
 	end
@@ -1243,10 +1249,7 @@ function UI:update()
 				if from then
 					seen.count = el.kind == "view" and el.source.count() or 0
 					begin_at(node, from)
-				elseif seen.due then
-					seen.was_first = seen.first
-					fill(node)
-				end
+				elseif seen.due then fill(node) end
 				local wanted = seen.reveal
 				seen.reveal = nil
 				if wanted then reveal(node, wanted) end

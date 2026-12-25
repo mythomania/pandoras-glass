@@ -59,7 +59,7 @@ return function(facts, refuse)
 		local value = strip(last.values[1])
 		if value.type == "Name" and type(declarations[value]) == "table" and not facts.modules[declarations[value]] then
 			plan.module = declarations[value]
-		elseif value.type == "Table" or value.type == "Function" then
+		elseif value.type == "Table" or value.type == "Function" or value.type == "Call" then
 			plan.value = value
 		else
 			refuse(value, "module_result")

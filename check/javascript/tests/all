@@ -112,12 +112,7 @@ export tmp
 mkdir "$tmp/page"
 cp check/javascript/tests/package.json "$tmp/page/"
 # shellcheck disable=SC2086
-if ! list | check/run to_js.lua $files > "$tmp/all" 2> "$tmp/errors"; then
-	cat "$tmp/errors"
-	exit 1
-fi
-unpack "$tmp/all" "$tmp/page"
-(cd page && find . -name '*.js') | while read -r file; do cp "page/$file" "$tmp/page/$file"; done
+page/build "$tmp/page" $files 2>&1
 
 chromium=${CHROMIUM-$(command -v chromium || command -v google-chrome || true)}
 firefox=${FIREFOX-$(command -v firefox || true)}

@@ -963,7 +963,7 @@ local TICK, PICK, AREA, LINK = { does = "", path = "/main/all/all/all/yes-or-no"
 --: is(AREA, Act)
 --: is(LINK, Act)
 local RADIO, UNFOLD, EACH = { does = "", path = "/main/all/all/all/all-of/Gamma", id = "all-of" }, { does = "", path = "/main/all/all/all/unfold/summary", id = "unfold" },
-	{ does = "", path = "/main/all/all/all/small/rows/Beta/second/each", id = "Beta-each" }
+	{ does = "", path = "/main/all/all/all/small/rows/Beta/second/each", id = "Beta/second/each" }
 --: is(RADIO, Act)
 --: is(UNFOLD, Act)
 --: is(EACH, Act)

@@ -156,7 +156,7 @@ function expressions.global(node) return node.name end
 function expressions.this() return "this" end
 function expressions.undefined() return "undefined" end
 function expressions.string(node) return quoted(node.value) end
-function expressions.number(node) return number_text(node.value) end
+function expressions.number(node) return node.text or number_text(node.value) end
 function expressions.boolean(node) return tostring(node.value) end
 function expressions.regular(node) return "/" .. node.source .. "/" .. node.flags end
 function expressions.spread(node) return { "...", part(node.value, ARROW) } end
@@ -334,6 +334,7 @@ end
 function kinds.set(node)
 	return { expression(node.target), " " .. (node.op or "") .. "= ", part(node.value, ARROW), ";" }
 end
+function kinds.default(node) return { "export default ", part(node.value, ARROW), ";" } end
 function kinds.step(node) return { expression(node.target), node.op .. ";" } end
 function kinds.run(node)
 	local doc = expression(node.value)

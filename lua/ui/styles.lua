@@ -285,7 +285,7 @@ local function state_of(w, kind)
 	--: is(w, looks.When)
 	--: is(kind, String)
 	local state = w.state
-	return (state and (state == "one" and ONE[kind] or "." .. state) or "") .. (w.off and (OFF[kind] or ":disabled") or "")
+	return (state and (state == "one" and ONE[kind] or "." .. state) or "") .. (w.off and (OFF[kind] or ':is(:disabled, [aria-disabled="true"])') or "")
 		.. (w.open and (OPEN[kind] or NEVER) or "") .. (w.chosen and (CHOSEN[kind] or '[aria-selected="true"]') or "") .. (w.hovered and ":hover" or "") .. (w.pressed and ":active" or "")
 		.. (w.active and (AROUND[kind] and ":focus-within" or ALWAYS[kind] and ":focus" or kind == "check" and ":has(:focus-visible)" or ":focus-visible") or "")
 end

@@ -41,9 +41,11 @@ local BLOCK = { html = true, head = true, body = true, header = true, main = tru
 	fieldset = true, details = true, dialog = true, select = true }
 --: is(BLOCK, Map(String, Boolean))
 
-local function write(piece, out, indent)
+-- ids: those that are written already.
+local function write(piece, out, ids, indent)
 	--: is(piece, Piece)
 	--: is(out, List(String))
+	--: is(ids, Map(String, Boolean))
 	--: is(indent, Optional(String))
 	if piece.kind == "words" then
 		out[#out + 1] = escape(piece.text)
@@ -52,6 +54,10 @@ local function write(piece, out, indent)
 	if indent then out[#out + 1] = indent end
 	out[#out + 1] = "<" .. piece.tag
 	for _, a in ipairs(piece.attributes) do
+		if a[1] == "id" then
+			if ids[a[2]] then error("two things beside each other have the same key: " .. a[2], 0) end
+			ids[a[2]] = true
+		end
 		-- An empty one means the same as none, but for these it isn't what one would expect.
 		out[#out + 1] = a[2] == "" and a[1] ~= "alt" and a[1] ~= "value" and " " .. a[1] or (' %s="%s"'):format(a[1], quoted(a[2]))
 	end
@@ -60,11 +66,11 @@ local function write(piece, out, indent)
 	if piece.tag == "textarea" then out[#out + 1] = "\n" end
 	if VOID[piece.tag] then return end
 	local deep = indent and (BLOCK[piece.tag] or piece.tag == "li" and #piece.children > 1) and #piece.children > 0
-	for _, child in ipairs(piece.children) do write(child, out, deep and (indent or "") .. (piece.tag == "html" and "" or "\t") or nil) end
+	for _, child in ipairs(piece.children) do write(child, out, ids, deep and (indent or "") .. (piece.tag == "html" and "" or "\t") or nil) end
 	if deep and indent then out[#out + 1] = indent end
 	out[#out + 1] = "</" .. piece.tag .. ">"
 end
---: is_function(write, { Piece, List(String), Optional(String) }, {})
+--: is_function(write, { Piece, List(String), Map(String, Boolean), Optional(String) }, {})
 
 function M.html(page, o)
 	--: is(page, things.Page)
@@ -76,7 +82,9 @@ function M.html(page, o)
 	for _, address in ipairs(o.scripts or {}) do head[#head + 1] = element("script", { { "type", "module" }, { "src", address } }, {}) end
 	local body, out = markup.page(page, { pictures = o.pictures, rows = function() return 1, o.rows end }), { "<!doctype html>" }
 	--: is(out, List(String))
-	write(element("html", o.rtl and { { "lang", o.language }, { "dir", "rtl" } } or { { "lang", o.language } }, { element("head", {}, head), element("body", {}, body) }), out, "\n")
+	local ids = {}
+	--: is(ids, Map(String, Boolean))
+	write(element("html", o.rtl and { { "lang", o.language }, { "dir", "rtl" } } or { { "lang", o.language } }, { element("head", {}, head), element("body", {}, body) }), out, ids, "\n")
 	return table.concat(out) .. "\n"
 end
 --: is_function(M.html, { things.Page, Options }, { String })

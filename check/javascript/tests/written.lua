@@ -67,6 +67,10 @@ M.refused = {
 	{ "to_text", "return tostring(n)", "tostring(n)", fixed = [=[return ("%d"):format(n)]=] },
 	{ "unknown_order", "table.sort(list, function(a, b) return a < b end) local function less(a, b) return a < b end return less", "a < b", fixed = [=[local function less(a, b) --: is(a, String) is(b, String)
 return a < b end return less]=] },
+	{ "unknown_table", "local function f(m) --: is(m, Number)\nif m > 1 then return { m } end return {} end return #f(n)", "{}", fixed = [=[local function f(m) --: is(m, Number)
+if m > 1 then return { m } end return {} end
+--: is_function(f, { Number }, { List(Number) })
+return #f(n)]=] },
 	{ "unknown_table", "local function at(t, k) return t[k] end return at", "t[k]", fixed = [=[local function at(t, k) --: is(t, Map(String, Number))
 return t[k] end return at]=] },
 	-- A parameter without a type may be anything, but not nil.
