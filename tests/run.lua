@@ -11,6 +11,14 @@
 -- The tests run inside, as the library does. Each file is handed what
 -- tests/support.lua returns, which is made from what this file hands it.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
+if not os.getenv("TESTS_APART") then
+	-- Again, as the same process, where no test can reach what the person has.
+	local ffi = require("ffi")
+	ffi.cdef('int tests_execv(const char *path, const char *const *words) __asm__("execv")')
+	local words = { here .. "/apart", here .. "/../bin/luajit", unpack(arg, 0) }
+	ffi.C.tests_execv(words[1], ffi.new("const char *[?]", #words + 1, words))
+	error("tests/apart can't be run")
+end
 local root = here .. "/.."
 local dump = string.dump
 local sandbox = dofile(root .. "/lua/sandbox.lua")
@@ -73,6 +81,9 @@ function support.directory()
 		end,
 		remove = function() os.execute("rm -r " .. quoted(path)) end }
 end
+-- Seconds for a program that notices itself if something doesn't come (PATIENCE in tests/driver.js), or that has a set amount
+-- to do: only for one that does neither any more, as nobody knows how busy the computer is.
+support.LONGEST = 1800
 -- Runs a program for at most so many seconds -> whether it went well, and all it printed.
 function support.run(seconds, ...)
 	local words = { "timeout", "-k", "5", tostring(seconds) }

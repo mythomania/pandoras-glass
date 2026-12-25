@@ -72,7 +72,7 @@ end
 --: is(draw_thumb, elements.Draw)
 
 -- Two pieces that a window with a title bar has: what is always there, and what is left.
-local SPLIT, PLAIN = arrange.column(0, { 0, 1 }), arrange.behind(0, 0)
+local SPLIT, ALONE, PLAIN = arrange.column(0, { 0, 1 }), arrange.column(0, { 1 }), arrange.behind(0, 0)
 
 -- In a box of w by h. A mark without corners is a dot.
 local function draw_mark(list, mark, w, h, color)
@@ -821,6 +821,7 @@ function M.new(o)
 					now.shown = is.asked
 				end
 				return { kind = "view", key = el.shows or "rows", source = el.source, item = item, fill = fill, bar = bar, grows = not is_main, ends = is_main,
+					holds = is_main and dress.sheet or nil,
 					is = is }
 			end
 			--: is_function(view, { String }, { elements.Element })
@@ -1075,16 +1076,18 @@ function M.new(o)
 	--: is_function(main_of, { String }, { elements.Element })
 	local MAIN = dresser.around_main(wear(dresser.of({}), "inside", nil), 0)
 
-	return function()
+	local looked = elements.part("", function()
 		local p = page_now("")
 		local page, dress, main, ink = p.page, p.dress, p.page.main, p.around.ink
 		local children = { all_of(dress, p.around, "top", { kind = "group", key = "", children = page.top }) }
 		--: is(children, List(elements.Element))
 		if main.kind == "table" then children[2] = table_of(dress, p.around, main, true)
-		elseif main.kind == "field" and main.field.on.multiline then children[2] = field_of(dress, p.around, main, true)
+		elseif main.kind == "field" and main.field.on.multiline then
+			-- What sticks out of it as it is turned or larger doesn't lie over the top.
+			children[2] = { kind = "group", arrange = ALONE, clip = { border = 0, round = 0 }, children = { field_of(dress, p.around, main, true) } }
 		else
 			children[2] = { kind = "group", key = "main", arrange = MAIN, children = {
-				{ kind = "view", key = "all", source = ONE, item = main_of, fill = arrange.lines, bar = bar },
+				{ kind = "view", key = "all", source = ONE, item = main_of, fill = arrange.lines, bar = bar, holds = dress.sheet },
 				thumb_of(page.title, bar, ink, "main"),
 			} }
 		end
@@ -1106,6 +1109,12 @@ function M.new(o)
 				if found.press and not found.off and not e.again then found.press() end
 				return true
 			end } })
+	end)
+	looked.key = nil
+	-- Made again only for another description, and not because somebody points at something: elements.View's holds.
+	return function()
+		o.page()
+		return looked
 	end
 end
 --: is_function(M.new, { Options }, { Function({ String }, { elements.Element }) })

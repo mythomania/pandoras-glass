@@ -36,7 +36,8 @@ local M = {}
 --: Tiled = { kind = "tiled", picture = String, size = Optional(Number) }
 --: Frame = { kind = "frame", picture = String, cut = List(Number), sides = List(Number), tiled = Optional(Boolean) }
 --: Layer = OneOf(Linear, Radial, Conic, Whole, Filling, Tiled, Frame)
--- blur: over how much of the way its edge fades. spread: how much larger than the box it is. inside: it falls into the box.
+-- blur: over how much of the way its edge fades. spread: how much larger than the box it is. inside: it falls into the box, below a
+-- frame.
 --: Shadow = { x = Number, y = Number, blur = Number, spread = Optional(Number), color = Color, inside = Optional(Boolean) }
 -- points: in parts of the box, y down.
 --: Round = { kind = "round", round = Number }
@@ -54,12 +55,13 @@ local M = {}
 -- weight: from 100 to 900, 400 is usual. align: "start", "center" or "end", where a line of text is; as the person reads,
 -- whatever language the text is in.
 -- behind: over `fill`, a later one over the earlier. front: over what is inside, but within the border.
+-- of: for things of which kind it is. Without it, a rule that nothing has yet where the style sheet of a page is made isn't in there, and what comes later with it has no look.
 -- All of it: solid: from 0, not to be seen, to 1. turned: degrees, clockwise, around its middle. scaled: how many times as large.
 -- These two take up the room that it would have otherwise. blend: how it's mixed with what is behind it, as
 -- draw.list has it. cut: only what lies in this shape is seen, with shadows and border.
 -- Any of these, and front, make it a group of its own: what blends in there sees only what is in there, and it lies over
 -- what stands beside it.
---: Rule = { name = Optional(String), spread = Optional(Boolean), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), most_h = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color), behind = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(Cut), when = Optional(List(When)) }
+--: Rule = { name = Optional(String), of = Optional(String), spread = Optional(Boolean), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), most_h = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color), behind = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(Cut), when = Optional(List(When)) }
 
 -- What a rule says while something is so; all that is named has to be. Of several that are met, a later one wins.
 --   hovered, pressed, chosen: also if that is something inside of it. chosen: also that a check is on. active: the keys go
@@ -124,7 +126,7 @@ M.words = words
 function M.over(rule, other)
 	--: is(rule, Optional(Rule))
 	--: is(other, Optional(Rule))
-	local out, all = { name = other and other.name }, {}
+	local out, all = { name = other and other.name, of = other and other.of }, {}
 	--: is(out, Rule)
 	--: is(all, List(When))
 	for _, one in ipairs({ rule or out, other or out }) do

@@ -138,7 +138,7 @@ local function lines(items, room, index, offset, lead, tail)
 	--: is(offset, Number)
 	--: is(lead, Number)
 	--: is(tail, Number)
-	local height, count = room.h or 0, items.count
+	local height, count, over = room.h or 0, items.count, room.over or 0
 	if count == 0 then return 1, 0 end
 	index = max(1, min(index, count))
 	local function height_of(i)
@@ -157,7 +157,7 @@ local function lines(items, room, index, offset, lead, tail)
 				index, offset, past = index - skip, offset - skip * past / passed, -huge
 			end
 		end
-		offset = min(offset, index == 1 and lead or 0)
+		offset = min(offset, index == 1 and lead + over or 0)
 		local first, first_offset, y = index, offset, offset
 		passed, past = 0, 0
 		while index <= count and y < height do
@@ -172,7 +172,7 @@ local function lines(items, room, index, offset, lead, tail)
 			end
 			if y <= 0 and index <= count then first, first_offset = index, y end
 		end
-		if index > count then y = y + tail end
+		if index > count then y = y + tail + (room.under or 0) end
 		if y >= height or first == 1 and first_offset >= lead then return first, first_offset end
 		-- The end is above the bottom of the view, and there is more above.
 		index, offset = first, first_offset + height - y
@@ -242,7 +242,7 @@ function M.grid(least, gap, lead, tail)
 		--: is(room, elements.Room)
 		return least and max(1, floor((room.w + gap) / (least + gap) + 1e-6)) or 1
 	end
-	return { by = by_columns(columns), tail = after, fill = function(items, room, index, offset)
+	return { by = by_columns(columns), lead = before, tail = after, fill = function(items, room, index, offset)
 		local n, count = columns(room), items.count
 		if n == 1 and gap == 0 then return lines(items, room, index, offset, before, after) end
 		local w, rows, made = (room.w - (n - 1) * gap) / n, ceil(count / n), {}

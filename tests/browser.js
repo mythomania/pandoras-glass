@@ -72,6 +72,14 @@ function measure() {
 	return out.map((one) => one.join("\t")).join("\n");
 }
 const MEASURE = `(${measure})()`;
+// What is turned has its lines and boxes askew, so what is painted is measured without that.
+const STRAIGHT = `(() => {
+	const style = document.head.appendChild(document.createElement("style"));
+	style.textContent = "* { rotate: none !important; scale: none !important; }";
+	const said = ${MEASURE};
+	style.remove();
+	return said;
+})()`;
 // For people who wonder why something looks as it does.
 const SO = `[...["hover", "active", "focus", "focus-visible"].map((so) => so + ": " + ([...document.querySelectorAll(":" + so)]
 	.map((el) => el.tagName.toLowerCase() + (el.id && "#" + el.id)).join(" ") || "nothing")), document.visibilityState, document.hasFocus() ? "with the focus" : "without the focus"].join(", ")`;
@@ -111,10 +119,10 @@ try {
 		}
 		// Firefox then shows late, or not at all, what an action changes.
 		if (await browser.evaluate("document.visibilityState") !== "visible") throw new Error("something is in front of the page, so it's hidden");
-		if (action !== "none") await browser.evaluate(PAINTED);
-		fs.writeFileSync(`${dir}/${name}.out`, await browser.evaluate(MEASURE) + "\n");
+		if (action !== "none" || more === "painted") await browser.evaluate(PAINTED);
 		fs.writeFileSync(`${dir}/${name}.so`, await browser.evaluate(SO));
 		if (more === "painted") fs.writeFileSync(`${dir}/${name}.png`, Buffer.from(await browser.picture(), "base64"));
+		fs.writeFileSync(`${dir}/${name}.out`, await browser.evaluate(more === "painted" ? STRAIGHT : MEASURE) + "\n");
 		if (more === "said") {
 			const asked = fs.readFileSync(`${dir}/${name}.ask`, "utf8").split("\n");
 			fs.writeFileSync(`${dir}/${name}.said`, (await browser.said(asked)).join("\n"));

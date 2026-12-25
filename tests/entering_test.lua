@@ -7,8 +7,7 @@ local T = {}
 local PAGE = [[<!DOCTYPE html>
 <html lang="en"><meta charset="utf-8"><title>Songs</title><p>Come in</p></html>
 ]]
--- What it takes is much less (seconds).
-local LONGEST = 60
+local LONGEST = support.LONGEST
 
 -- name: something stands in front under this name, over HTTPS
 local function check(kind, name)

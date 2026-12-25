@@ -4,6 +4,7 @@
 #   CHROMIUM=... FIREFOX=... tests/looks/all DIR [SCALE]
 # DIR: a new directory for the pictures and the browsers' profiles.
 set -e
+[ -n "${TESTS_APART:-}" ] || exec "$(dirname "$0")/../apart" "$0" "$@"
 here=$(cd "$(dirname "$0")" && pwd); lua=$here/../../bin/luajit; dir=$(mkdir -p "$1" && cd "$1" && pwd); scale=${2:-1}
 size=$("$lua" "$here/compare.lua" page "$dir" "$scale" | tr '\t' ,)
 mkdir -p "$dir/c" "$dir/g" "$dir/f" "$dir/home"

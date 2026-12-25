@@ -3,14 +3,16 @@
 # printed once it is done. What tests/page_test.lua takes from the environment is passed on.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+[ -n "${TESTS_APART:-}" ] || exec "$here/apart" "$here/all" "$@"
 
 {
 	for test in "$here"/*_test.lua; do
 		name=$(basename "$test" _test.lua)
 		[ "$name" = page ] || echo "$name: "
 	done
+	echo "page: the_look_of_what_comes_later"
 	for browser in chromium firefox; do
-		for part in each_word each_word_of_others each_condition each_condition_of_others the_focus the_songs the_controls \
+		for part in each_word each_word_of_others each_condition each_condition_of_others a_rule_over_a_kind the_focus the_songs the_controls \
 			large_text what_is_said what_is_drawn behind_the_top an_arrow_over_a_field weights random_drawn; do echo "page: ${part}_in_$browser"; done
 		for part in 1 2 3 4; do echo "page: random_${part}_in_$browser"; done
 	done

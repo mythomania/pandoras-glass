@@ -8,7 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const PARTS = ["check", "lua", "page", "tests/page"];
+const PARTS = ["check", "lua", "page", "tests/page", "tests/apart"];
 // What is replaced, and by what.
 const KINDS = [
 	[/ and /g, " or "], [/ or /g, " and "], [/ == /g, " ~= "], [/ ~= /g, " == "], [/\bnot /g, ""], [/ \+ 1\b/g, ""], [/ - 1\b/g, ""],

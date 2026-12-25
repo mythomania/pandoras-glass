@@ -5,7 +5,7 @@
 // DIR/link and DIR/link2: links; it waits for them. It writes a number and what the program has to do into DIR/ask, and
 // goes on when that number is in DIR/did. DIR/out: what was not as it should be, a line for each; it comes last.
 import fs from "node:fs";
-import { launch } from "./driver.js";
+import { launch, PATIENCE } from "./driver.js";
 
 const [kind, binary, dir] = process.argv.slice(2);
 const wrong = [], browsers = [];
@@ -18,7 +18,7 @@ async function program(does) {
 }
 async function sees(browser, want, what) {
 	let got;
-	for (const end = Date.now() + 15000; Date.now() < end; await Bun.sleep(30)) {
+	for (const end = Date.now() + PATIENCE; Date.now() < end; await Bun.sleep(30)) {
 		got = await browser.evaluate('document.querySelector("p")?.textContent').catch(() => undefined);
 		if (want instanceof RegExp ? want.test(got) : got === want) return;
 	}

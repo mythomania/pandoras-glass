@@ -18,7 +18,8 @@ local M = {}
 --: Person = { style = Function({ Number, Optional(Number) }, { layouts.Wanted }), rtl = Boolean, dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean) }
 
 -- An arrangement asks its children how wide they'd be, gives each a room, and puts them somewhere.
---: Room = { w = Number, h = Optional(Number), rtl = Boolean }
+-- over, under: of a view: how much further than to its first item and past its last one it can be scrolled.
+--: Room = { w = Number, h = Optional(Number), rtl = Boolean, over = Optional(Number), under = Optional(Number) }
 -- content(): of a view that ends: how high all that it shows is, if that is less than its own height.
 -- least(): the width that a group says it can have in any case (Group.least), if it does; and how wide it is with nothing in it.
 --: Child = { widths = Method({}, { Number, Number }), least = Method({}, { Optional(Number), Number }), content = Method({}, { Optional(Number) }), measure = Method({ Number, Optional(Number) }, { Number, Number }), put = Method({ Number, Number }, {}) }
@@ -27,9 +28,9 @@ local M = {}
 --: Arrange = { widths = Function({ Items }, { Number, Number }), place = Function({ Items, Room }, { Number, Number }) }
 
 -- fill(items, room, index, offset): places the items that are seen, and gives the first of them and its offset. An offset
--- of math.huge is as far down as it can be. tail: room that it leaves after the last one.
+-- of math.huge is as far down as it can be. lead, tail: room that it leaves before the first and after the last one.
 -- by(key, room, seen, index, count): for Key; seen: how many are; index: of the active item, 0 for none.
---: Fill = { tail = Optional(Number), fill = Function({ Items, Room, Number, Number }, { Number, Number }), by = Function({ String, Room, Number, Number, Number }, { Optional(Number) }) }
+--: Fill = { lead = Optional(Number), tail = Optional(Number), fill = Function({ Items, Room, Number, Number }, { Number, Number }), by = Function({ String, Room, Number, Number, Number }, { Optional(Number) }) }
 
 -- What the nearest element around a drawing that has an `is` is at the moment. focused: also the active item
 -- of a view that has the focus. by_key: it got the focus by Tab.
@@ -71,8 +72,11 @@ local M = {}
 -- seen of the whole. waiting(index): what stands for an item that isn't here yet, for sources that have such.
 -- grows: it is as high as what is in it, up to the room that it's given, and would like to be as wide as its first item.
 -- ends: it is as high as it's told, and its content() is asked for, so what is around it is placed anew when that changes.
+-- holds: it is below something that can get higher or lower. What is seen in it stays where it is in the window then, so that nobody
+-- presses something else than what was there, if the root was made again, and this sheet and the window's size are as before.
+-- Otherwise only the look of what is above changes, such as when somebody points at it; then it goes along, as in a page.
 -- only: all that is in it, for a view of a single thing (M.only), which is then described right here.
---: View = { kind = "view", only = Optional(Element), grows = Optional(Boolean), ends = Optional(Boolean), key = Optional(String), is = Optional(controls.Is), place = Optional(place.Place), bar = Optional(bars.Bar), waiting = Optional(Function({ String }, { Element })), source = controls.Source, item = Function({ String }, { Element }), fill = Fill }
+--: View = { kind = "view", only = Optional(Element), grows = Optional(Boolean), ends = Optional(Boolean), holds = Optional(looks.Sheet), key = Optional(String), is = Optional(controls.Is), place = Optional(place.Place), bar = Optional(bars.Bar), waiting = Optional(Function({ String }, { Element })), source = controls.Source, item = Function({ String }, { Element }), fill = Fill }
 -- make(given): called again only if it is another function, given differs, or something that it read has changed.
 --: Part = { kind = "part", key = Optional(String), is = Optional(controls.Is), make = Function({ String }, { Element }), given = String }
 --: Element = OneOf(Text, Drawing, Group, View, Part)

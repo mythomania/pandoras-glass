@@ -6,6 +6,8 @@ import * as menus from "./ui/menu.js";
 import steps from "./ui/steps.js";
 import { leave, match, match_all, origin } from "./match.js";
 import { Rows } from "./rows.js";
+import { look_after_place } from "./seen.js";
+import { hold_still, uncover } from "./still.js";
 /** @import { Place } from "./rows.js" */
 /** @import { Is, Key } from "./ui/control.js" */
 /** @import { Kept } from "./ui/kept.js" */
@@ -163,7 +165,16 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 			return { described, pieces: markup.page(described, options) };
 		});
 		if (!made) throw new Error(why);
+		const was = now;
 		now = made.described;
+		/** @param {Page} page */
+		const shows = ({ main }) => main.kind === "table" ? main.shows : undefined;
+		const is_other = !was || was.look !== now.look || was.main.kind !== now.main.kind || was.main.key !== now.main.key || shows(was) !== shows(now)
+			// Nothing is there that could stay where it is.
+			|| now.main.kind === "table" && now.main.source.count() === 0;
+		// Otherwise the browser holds on to something, too.
+		document.documentElement.style.overflowAnchor = "none";
+		const let_go = hold_still(is_other);
 		// Before another look moves them. The line that was active: what has changed may have made another one that.
 		const places = new Map([...tables].map(([id, { rows, active }]) => [id, rows.place(active)]));
 		if (document.title !== now.title) document.title = now.title;
@@ -174,7 +185,10 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 			for (const { rows } of tables.values()) rows.forget_heights();
 		}
 		const old = new Map([...tables].map(([id, table]) => [id, table.shows]));
+		const y = scrollY;
 		match_all(document.body, made.pieces);
+		// Firefox 160 can go to the beginning of a short page when something in its top goes.
+		if (scrollY !== y) scrollTo(0, y);
 		for (const node of document.querySelectorAll("table")) {
 			const from = origin(node)?.from;
 			if (from?.is === "thing" && from.thing.kind === "table") update_table(node, from.thing, from.before, places.get(node.id));
@@ -182,6 +196,9 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 		for (const id of old.keys()) {
 			if (!document.getElementById(id)) tables.delete(id);
 		}
+		let_go();
+		document.documentElement.style.overflowAnchor = "";
+		look_after_place();
 	}
 
 	/**
@@ -203,8 +220,6 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 			place ??= kept_place(node.id, el.shows);
 		}
 		const { shows, rows } = table;
-		// Otherwise the browser holds on to something, too.
-		document.documentElement.style.overflowAnchor = "none";
 		table.el = el;
 		table.shows = el.shows;
 		table.first = place?.first;
@@ -217,7 +232,6 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 			rows.go(before);
 			if (!before) scrollTo(0, 0);
 		} else rows.go(place);
-		document.documentElement.style.overflowAnchor = "";
 	}
 
 	/**
@@ -633,9 +647,13 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 
 	// The rest of the page follows in the next frame: Firefox brings the caret into view only after this event, and scrolls
 	// anywhere if the page is another one by then.
+	document.addEventListener("keydown", (e) => {
+		if (e.target instanceof HTMLInputElement && field_of(e.target) && is_typing(key_of(e), false)) uncover(e.target);
+	});
 	document.addEventListener("input", ({ target }) => {
 		const field = field_of(target);
 		if (!field || !(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
+		uncover(target);
 		if (!is_due) requestAnimationFrame(() => is_due && update());
 		is_due = true;
 		field.on.text = target.value;

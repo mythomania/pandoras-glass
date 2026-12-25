@@ -160,6 +160,38 @@ try {
 		const is = await evaluate("[document.getElementById('actions/wrap').querySelector('input').checked, document.getElementById('actions/size').value, document.getElementById('last').textContent].join(' ')");
 		if (is !== "false Large Size is Large") wrong.push(`a checkbox and a select: ${is}`);
 	});
+	// Of things that aren't a list, where the page can't be scrolled, and where it can.
+	for (const count of [3, 60]) await begin(`the top grows over ${count} buttons`, async () => {
+		const wants = [];
+		const same = async (what, wanted) => {
+			const is = await evaluate("[third.getBoundingClientRect().top - start, header.getBoundingClientRect().top]");
+			if (Math.abs(is[0] - wanted) > 1 || is[1] !== 0) wants.push(`${what}: ${is}, not ${wanted}`);
+		};
+		await evaluate(`(async () => {
+			const { hold_still } = await import("/still.js");
+			globalThis.header = document.querySelector("header");
+			document.querySelector("main").replaceChildren(...Array.from({ length: ${count} }, (_, i) => Object.assign(document.createElement("button"), { textContent: "Button " + i })));
+			document.body.style.cssText = "display: block; height: auto";
+			globalThis.third = document.querySelectorAll("main button")[2];
+			globalThis.start = third.getBoundingClientRect().top;
+			globalThis.grow = (by) => {
+				const let_go = hold_still(false);
+				if (by) header.append(Object.assign(document.createElement("p"), { id: "more", style: "margin: 0; height: " + by + "px" }));
+				else document.getElementById("more").remove();
+				let_go();
+			};
+		})()`);
+		await evaluate("grow(38)"); await same("it grows", 0);
+		await evaluate("grow(0)"); await same("and is as before", 0);
+		// The top has 12 px between its parts.
+		await evaluate("(grow(38), scrollTo(0, 0))"); await wait(200); await same("scrolled up", 50);
+		await evaluate("grow(0)"); await same("with room above", 50);
+		if (count > 3) {
+			await evaluate("scrollBy(0, 80)"); await wait(200); await same("scrolled past that room", -30);
+			await evaluate("scrollTo(0, 0)"); await wait(200); await same("it is gone", 0);
+		}
+		wrong.push(...wants);
+	});
 	await begin("a dialog", async () => {
 		await click("Rename…"); await so("its first control", "Name", "", "Rename…");
 		await keys("tab"); await so("tab", "Cancel", "", "Rename…");

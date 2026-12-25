@@ -13,6 +13,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
+[ -n "${TESTS_APART:-}" ] || exec "$root/tests/apart" "$here/all" "$@"
 export root here CLANG="${CLANG:-clang}" LLD="${LLD:-ld.lld}" QEMU="${QEMU:-}" ASAN_LUAJIT="${ASAN_LUAJIT:-}"
 export ASAN_OPTIONS=detect_leaks=0
 seed=${SEED:-1}

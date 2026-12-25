@@ -5,7 +5,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { join, resolve } from "node:path";
-import { launch } from "../driver.js";
+import { launch, PATIENCE } from "../driver.js";
 
 const [kind, binary, directory] = process.argv.slice(2);
 const root = resolve(import.meta.dirname, "../..");
@@ -28,9 +28,9 @@ const { press, type, evaluate } = browser;
 
 /** Until the expression is true in the page; also while it loads another one. */
 async function until(what, expression) {
-	const end = performance.now() + 20000;
+	const end = performance.now() + PATIENCE;
 	while (!await evaluate(`!!(${expression})`).catch(() => false)) {
-		if (performance.now() > end) throw new Error(`not within 20 s: ${what}`);
+		if (performance.now() > end) throw new Error(`it never happens: ${what}`);
 		await new Promise((go_on) => setTimeout(go_on, 50));
 	}
 }

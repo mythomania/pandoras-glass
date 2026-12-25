@@ -11,6 +11,7 @@ local inputs = require("ui.input")
 local keeping = require("ui.kept")
 local layouts = require("text.layout")
 local lists = require("ui.list")
+local looks = require("ui.looks")
 local memory = require("bind.memory")
 local tree = require("ui.tree")
 local typing = require("ui.typing")
@@ -150,6 +151,24 @@ function T.a_button_by_mouse_and_keyboard()
 	off = true
 	noted:wrote("off") t:settle()
 	t:press("button", "Go") t:key("enter") eq(pressed, 3, "disabled")
+end
+
+function T.a_text_drawn_larger_covers_a_button()
+	local pressed, larger, noted = 0, 1.5, changes.new()
+	local t = start(function()
+		noted:read("larger")
+		return column({ control("b", behaviors.button({ name = "Go", press = function() pressed = pressed + 1 end })),
+			{ kind = "group", key = "over", arrange = COLUMN, as = { scaled = larger }, children = { words("Some words") } } })
+	end)
+	local function press()
+		t.input:down(40, 4, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
+		t.input:up(40, 4)
+		t:settle()
+	end
+	press() eq(pressed, 1, "beside it")
+	larger = 4
+	noted:wrote("larger") t:settle()
+	press() eq(pressed, 1, "behind it")
 end
 
 function T.a_checkbox_with_three_states()
@@ -472,6 +491,62 @@ function T.beside_a_view_as_high_as_its_items()
 	told:wrote("high")
 	t:settle()
 	eq(below.y, 50)
+end
+
+-- What is below something that gets higher stays where it is in the window, wherever it was scrolled to, and also if all of it is one thing.
+function T.what_is_above_a_view_moves_nothing_in_it()
+	local high, told, sheet = 20, changes.new(), looks.sheet({})
+	local function above()
+		told:read("high")
+		return { kind = "drawing", draw = box, args = {}, w = 0, h = high }
+	end
+	--: is_function(above, { String }, { elements.Element })
+	for _, most in ipairs({ 100, 1000 }) do
+		high = 20
+		local function item() return { kind = "drawing", draw = box, args = {}, w = 0, h = most } end
+		--: is_function(item, { String }, { elements.Element })
+		local source = { count = function() return 1 end, key_at = function() return "all" end, index_of = function() return 1, true end, name = function(key) return key end }
+		--: is(source, controls.Source)
+		local column = arrange.column(0, { 0, 1 })
+		local t = start(function()
+			told:read("all")
+			return { kind = "group", arrange = column, children = { elements.part("above", above, ""),
+				{ kind = "view", key = "v", source = source, item = item, fill = arrange.lines, holds = sheet } } }
+		end)
+		local function y_of()
+			local view = t.ui.hub.by_path["/v"]
+			local one = view and view.nodes[1]
+			return one and one.sy or error("nothing is there", 0)
+		end
+		--: is_function(y_of, {}, { Number })
+		local function set(to)
+			--: is(to, Number)
+			high = to
+			told:wrote("high") told:wrote("all") t:settle()
+		end
+		eq(y_of(), 20)
+		high = 30 told:wrote("high") t:settle()
+		eq(y_of(), 30, "only another look of what is above")
+		high = 20 told:wrote("high") t:settle()
+		eq(y_of(), 20)
+		set(50) eq(y_of(), 20, "it grows")
+		set(20) eq(y_of(), 20, "and is as before")
+		set(50)
+		t:wheel(100, 200, -100) eq(y_of(), 50, "scrolled up while it is higher")
+		set(20) eq(y_of(), 50, "with room above")
+		if most == 1000 then
+			t:wheel(100, 200, 40) eq(y_of(), 10)
+			t:wheel(100, 200, -100) eq(y_of(), 20, "that room is gone")
+			t:wheel(100, 200, 5000) eq(y_of(), -600, "at the end")
+			set(60) eq(y_of(), -600) set(10) eq(y_of(), -600)
+		end
+		-- Whoever makes the window larger or smaller sees it start below that.
+		t:wheel(100, 200, -5000)
+		high = 30
+		t.ui:resize(300, 300, 1)
+		told:wrote("high") t:settle()
+		eq(y_of(), 30, "another size")
+	end
 end
 
 -- As :hover and :active of a page: what is held down and all around it, even where nothing happens.

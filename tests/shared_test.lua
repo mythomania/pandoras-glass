@@ -9,7 +9,7 @@ local PAGE = [[<!DOCTYPE html>
 <html lang="en"><meta charset="utf-8"><title>Songs</title><p></p><script type="module" src="shared_program.js"></script></html>
 ]]
 -- What it takes is much less (seconds).
-local LONGEST = 120
+local LONGEST = support.LONGEST
 
 local function check(kind)
 	local bun = support.program("BUN", "bun")
@@ -22,7 +22,7 @@ local function check(kind)
 		root = support.root, app_id = "org.example.Test", shm_name = "test", log = function(message) log[#log + 1] = message end })
 	local handing
 	local ok, why = pcall(function()
-		local built, said = support.run(60, support.root .. "/page/build", directory.path .. "/page", "handed=tests/page/things.lua:Handed")
+		local built, said = support.run(LONGEST, support.root .. "/page/build", directory.path .. "/page", "handed=tests/page/things.lua:Handed")
 		if not built then error(said, 0) end
 		directory.write("page/shared_program.js", support.read(support.root .. "/tests/page/shared_program.js"))
 		local program, made = new_program(sys.now_ms), support.made(directory.path .. "/handed.lua")

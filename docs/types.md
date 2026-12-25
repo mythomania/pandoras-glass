@@ -6,7 +6,7 @@
     git ls-files -z '*.lua' | check/run check.lua lua/text/editor.lua
 
 checks `lua/text/editor.lua` and all files that it requires. The list on the standard input is that of all files that `require`
-can find. `check/all` checks the types of all files in `lua/` and `examples/`, and names those that can't be checked. In all
+can find. `check/all` checks the types of all files in `lua/` and `examples/` and of the tests that say theirs, and names those that can't be checked. In all
 other Lua files of the repository it only checks syntax and names.
 
 **What it promises.** An accepted program doesn't index, call or calculate with a value of the wrong kind, and `nil`

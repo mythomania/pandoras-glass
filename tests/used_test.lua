@@ -10,6 +10,7 @@
 --   an iPhone; in the window it is the right button as well): the N-th song of the list, which has to be in sight
 --   press search, undo, redo, form: what has that key; press item NAME: in the open menu; press beside: next to it
 --   key KEYS, type TEXT, wait: until the letters of a name count as a new one; wheel PIXELS: down
+--   says TEXT: above the list, without anybody having done something; says: no longer. No line may move for that
 -- "== NAME" begins anew.
 local elements = require("ui.elements")
 local images = require("text.glyphs")
@@ -30,7 +31,7 @@ local trials = require("ui.trial")
 --: Options = { person = elements.Person, count = Optional(Number), now_ms = Function({}, { Number }), open = Optional(Function({ Window }, {})) }
 --: Program = { page = Optional(Function({}, { things.Page })) }
 --: Directory = { path = String, write = Function({ String, String }, {}), read = Function({ String }, { String }), remove = Function({}, {}) }
---: Support = { root = String, BUNDLED = String, read = Function({ String }, { String }), style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, directory = Function({}, { Directory }), run = Function({ Number, String, String, Optional(String), Optional(String), Optional(String) }, { Boolean, String }), program = Function({ String, String, String, String }, { Optional(String) }), skip = Function({ String }, {}), setting = Function({ String, Number }, { Number }), example = Function({ String }, { Function({ Options }, { Program }) }) }
+--: Support = { root = String, BUNDLED = String, read = Function({ String }, { String }), style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, directory = Function({}, { Directory }), LONGEST = Number, run = Function({ Number, String, String, Optional(String), Optional(String), Optional(String) }, { Boolean, String }), program = Function({ String, String, String, String }, { Optional(String) }), skip = Function({ String }, {}), setting = Function({ String, Number }, { Number }), example = Function({ String }, { Function({ Options }, { Program }) }) }
 local support = ... or error("tests/run.lua runs this", 0)
 --: is(support, Support)
 
@@ -67,6 +68,9 @@ local function texts_in(node)
 end
 --: is_function(texts_in, { tree.Node }, { String })
 
+-- Pixels. A browser puts what is scrolled on whole ones each time that a message comes or goes, which can add up a little.
+local OFF = 2
+
 -- What one sees, as one line. tests/page/used.mjs says the same of a page.
 local function state(used)
 	--: is(used, Used)
@@ -88,9 +92,11 @@ local function state(used)
 	local active = view.list:grid().active
 	local seen = list.seen
 	local node = active and seen and seen.items[active]
-	local is_seen = node and node.y > -node.h / 2 and node.y + node.h / 2 < list.h
+	-- Whether its middle is in sight, by so many pixels.
+	local function is_seen(by) return node ~= nil and node.y + node.h / 2 > by and node.y + node.h / 2 < list.h - by end
+	--: is_function(is_seen, { Number }, { Boolean })
 	-- The first of which more than half is in sight. A browser puts what is scrolled on whole pixels, so where it's close,
-	-- there are two that it can be: "top 18/19".
+	-- there are two that it can be: "top 18/19", and " perhaps in sight".
 	local function first_beyond(more)
 		--: is(more, Number)
 		for i = seen and seen.first or 1, seen and seen.last or 0 do
@@ -101,7 +107,7 @@ local function state(used)
 		return "none"
 	end
 	--: is_function(first_beyond, { Number }, { String })
-	local top, other = first_beyond(-1.5), first_beyond(1.5)
+	local top, other = first_beyond(-OFF), first_beyond(OFF)
 	if top ~= other then top = top .. "/" .. other end
 	local focus, role = t.ui.hub.focus or "none", "none"
 	local at = t.ui.hub.by_path[focus]
@@ -114,7 +120,7 @@ local function state(used)
 	local id = title and next(view.renames:all())
 	return table.concat({ ("%d songs"):format((source.count())), button("Undo"), button("Redo"), "form " .. view:form(),
 		"search '" .. view:search().on.text .. "'", ("%d chosen: %s"):format(view.choice.count, table.concat(chosen, "; ")),
-		"active " .. (active and source.name(active) or "none") .. (is_seen and " in sight" or ""), "focus " .. role:gsub("^/", ""),
+		"active " .. (active and source.name(active) or "none") .. (is_seen(OFF) and " in sight" or is_seen(-OFF) and " perhaps in sight" or ""), "focus " .. role:gsub("^/", ""),
 		"top " .. top, "title " .. (id and "'" .. view:title(id).on.text .. "'" or "none"), "menu " .. (menu and texts_in(menu) or "none") }, " | ")
 end
 
@@ -127,6 +133,28 @@ local function song(used, n)
 	return node or error("song " .. (n or 0) .. " isn't there", 0)
 end
 
+-- Without having done anything, which nobody expects to move what is under the pointer.
+local function says(used, text)
+	--: is(used, Used)
+	--: is(text, String)
+	local t, view = used.trial, used.view
+	local function places()
+		local all, list = {}, t:need("grid", "Songs")
+		--: is(all, Map(String, Number))
+		for _, node in ipairs(list.nodes) do all[node.key] = node.sy end
+		return all
+	end
+	--: is_function(places, {}, { Map(String, Number) })
+	local before = places()
+	view.wrong = text ~= "" and { text = "", why = text, offline = false } or nil
+	view.changes:wrote("problem")
+	t:settle()
+	for key, y in pairs(places()) do
+		local was = before[key]
+		if was and math.abs(was - y) > 1.5 then error(("%s moves by %.2f"):format(key, y - was), 0) end
+	end
+end
+
 local function step(used, line)
 	--: is(used, Used)
 	--: is(line, String)
@@ -137,6 +165,7 @@ local function step(used, line)
 	local how = { ctrl = what:find("ctrl", 1, true) ~= nil, shift = what:find("shift", 1, true) ~= nil }
 	--: is(how, trials.How)
 	if does == "type" then t:type(what)
+	elseif does == "says" then says(used, what)
 	elseif does == "wheel" then t:wheel(300, 300, n or 0)
 	elseif does == "wait" then t.clock.now = t.clock.now + 2000
 	elseif does == "key" then
@@ -215,16 +244,19 @@ local function next_step(used)
 		-- Whether one of which less than four pixels are in sight counts, browsers may see otherwise.
 		if not (is_close and key:find("^page")) then return "key " .. key end
 	end
-	return "press " .. ("%d"):format(inside[1] or 1)
+	-- What a message covers can't be pressed.
+	return inside[1] and ("press %d"):format(inside[1]) or "wheel -300"
 end
 --: is_function(next_step, { Used }, { String })
 
-local function random_steps()
+-- has_messages: some come and go.
+local function random_steps(has_messages)
+	--: is(has_messages, Boolean)
 	drawn = support.setting("SEED", 1) * 7919 + 1
 	local used, steps = start(), { "== random" }
 	--: is(steps, List(String))
 	for _ = 1, support.setting("STEPS", 150) do
-		local line = next_step(used)
+		local line = has_messages and random(1, 5) == 1 and one_of({ "says Something else happened.", "says", "says It is another one." }) or next_step(used)
 		local ok = attempt(function()
 			step(used, line)
 			return true
@@ -276,8 +308,9 @@ local function with_page(kind, use)
 	local done, why = attempt(function()
 		directory.write("base.css", pages.BASE)
 		directory.write("font", support.read(support.BUNDLED))
-		-- The font of the window, so that as many songs are in sight.
-		directory.write("same.css", '@font-face { font-family: Same; src: url(font); } html { font-family: Same; line-height: 1.485; }')
+		-- The font of the window, so that as many songs are in sight, and the room that its scroll bar takes: without a screen, browsers have
+		-- none that takes any.
+		directory.write("same.css", '@font-face { font-family: Same; src: url(font); } html { font-family: Same; line-height: 1.485; } main { padding-inline-end: 14px; }')
 		local view = start().view
 		-- As in a new window, which has got that already.
 		view:search():ask()
@@ -290,10 +323,10 @@ local function with_page(kind, use)
 		directory.write("controls.css", pages.css(controls()))
 		directory.write("controls.html", pages.html(controls(), { language = "en", rtl = false, rows = 200, styles = { "base.css", "controls.css", "same.css" },
 			scripts = { "example/controls_program.js" } }))
-		local built, problem = support.run(60, support.root .. "/page/build", directory.path)
+		local built, problem = support.run(support.LONGEST, support.root .. "/page/build", directory.path)
 		if not built then error("page/build: " .. problem, 0) end
 		use(directory, function(script)
-			local ok, printed = support.run(170, bun, support.root .. "/tests/page/" .. script, kind, browser, directory.path, ("%d"):format(COUNT), ("%d"):format(W), ("%d"):format(H))
+			local ok, printed = support.run(support.LONGEST, bun, support.root .. "/tests/page/" .. script, kind, browser, directory.path, ("%d"):format(COUNT), ("%d"):format(W), ("%d"):format(H))
 			if not ok then error(kind .. " didn't work: " .. printed, 0) end
 			return printed
 		end)
@@ -322,8 +355,12 @@ local function check(kind, steps)
 			if entry:find("^== ") then is_wrong = false end
 			local line = want[n] or ""
 			local one, two = line:match("| top (%d+)/(%w+) |")
-			local is_same = entry == line
-				or one ~= nil and two ~= nil and (entry == line:gsub("| top %S+ |", "| top " .. one .. " |") or entry == line:gsub("| top %S+ |", "| top " .. two .. " |"))
+			local said = entry
+			if one and two and (said:find("| top " .. one .. " |", 1, true) or said:find("| top " .. two .. " |", 1, true)) then
+				said = said:gsub("| top %S+ |", "| top " .. one .. "/" .. two .. " |")
+			end
+			if line:find(" perhaps in sight |", 1, true) then said = said:gsub(" in sight |", " |"):gsub(" | focus ", " perhaps in sight | focus ", 1) end
+			local is_same = said == line
 			if not is_same and not is_wrong then
 				is_wrong = true
 				wrong[#wrong + 1] = ("step %d is different in %s:\n%s\nin the window:\n%s"):format(n, kind, entry, want[n] or "nothing")
@@ -334,13 +371,17 @@ local function check(kind, steps)
 	end)
 end
 
+-- What the window has to do in any case: no message moves a line.
+function M.the_steps_in_a_window() in_window(support.read(support.root .. "/tests/page/used.txt")) end
+
 for _, kind in ipairs({ "chromium", "firefox" }) do
 	M["the_same_steps_in_" .. kind] = function() check(kind, support.read(support.root .. "/tests/page/used.txt")) end
-	M["random_steps_in_" .. kind] = function() check(kind, random_steps()) end
+	M["random_steps_in_" .. kind] = function() check(kind, random_steps(false)) end
+	M["random_messages_in_" .. kind] = function() check(kind, random_steps(true)) end
 	M["through_the_command_in_" .. kind] = function()
 		local bun, browser = programs(kind)
 		local directory = support.directory()
-		local ok, printed = support.run(170, bun, support.root .. "/tests/page/command.mjs", kind, browser, directory.path)
+		local ok, printed = support.run(support.LONGEST, bun, support.root .. "/tests/page/command.mjs", kind, browser, directory.path)
 		directory.remove()
 		if not ok or printed:find("%S") then error(printed, 0) end
 	end

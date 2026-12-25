@@ -8,7 +8,7 @@
 // DIR/link and DIR/link2: links of the program, whose page has the title "Songs"; it waits for them. It writes DIR/end when the test is to end the
 // device, and goes on when DIR/ended is there. DIR/out: what was not as it should be, a line for each; it comes last.
 import fs from "node:fs";
-import { launch } from "./driver.js";
+import { launch, PATIENCE } from "./driver.js";
 import { stand } from "./front.js";
 
 const [kind, binary, dir, name] = process.argv.slice(2);
@@ -35,7 +35,7 @@ try {
 	browser = await launch(kind, binary, dir, 16, front && { name, pin: [front.pin, other_front.pin].join(",") });
 	// Until the page says so: scripts of it can open another one.
 	const until = async (expression, what) => {
-		for (const end = Date.now() + 10000; Date.now() < end; await Bun.sleep(30)) {
+		for (const end = Date.now() + PATIENCE; Date.now() < end; await Bun.sleep(30)) {
 			try { if (await browser.evaluate(expression)) return; } catch {}
 		}
 		throw new Error(`${what}: ${await browser.evaluate("location.pathname.replace(/[0-9a-f]{32}/, 'PATH') + ' ' + document.title + ' ' + document.body?.textContent")}`);

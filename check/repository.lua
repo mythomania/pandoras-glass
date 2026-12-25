@@ -36,7 +36,11 @@ return {
 	},
 
 	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
-	typed = { "lua/", "examples/" },
+	-- Of the tests, those that say their types.
+	typed = { "lua/", "examples/", "tests/asking_test.lua", "tests/controls_test.lua", "tests/history_test.lua", "tests/late.lua", "tests/page_test.lua",
+		"tests/page/arranged.lua", "tests/page/basics.lua", "tests/page/marked.lua", "tests/page/numbers.lua", "tests/page/steps.lua",
+		"tests/page/things.lua", "tests/screen_reader_test.lua", "tests/songs_test.lua", "tests/things_test.lua", "tests/ui_test.lua",
+		"tests/ui_window_test.lua", "tests/used_test.lua", "tests/web_test.lua" },
 	untyped = {
 		["examples/run.lua"] = "starts a program, with arg, io, os and dofile",
 		["lua/bind/raw.lua"] = "calls C, whose values have no types",

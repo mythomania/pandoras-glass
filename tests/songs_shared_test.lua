@@ -9,7 +9,7 @@ local trials = require("ui.trial")
 local T = {}
 
 -- What it takes is much less (seconds).
-local LONGEST = 160
+local LONGEST = support.LONGEST
 local COUNT = 100000
 
 local function check(kind)
@@ -26,7 +26,7 @@ local function check(kind)
 	local ok, why = pcall(function()
 		support.run(5, "mkdir", directory.path .. "/page")
 		directory.write("page/songs_page.js", support.read(support.root .. "/examples/songs_page.js"))
-		local built, said = support.run(100, support.root .. "/page/build", directory.path .. "/page", "handed=lua/example/song_handed.lua:Handed", "one=songs_page.js")
+		local built, said = support.run(LONGEST, support.root .. "/page/build", directory.path .. "/page", "handed=lua/example/song_handed.lua:Handed", "one=songs_page.js")
 		if not built then error(said, 0) end
 		local made, stamp = support.made(directory.path .. "/handed.lua"), directory.read("stamp"):match("%x+")
 		local files

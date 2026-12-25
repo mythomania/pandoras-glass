@@ -522,7 +522,7 @@ function T.as_tiles_it_is_the_same_view()
 	assert(item(t, first), "which is seen") t:need("button", "List")
 	-- The keys go by its arrangement.
 	hit(t, shown(t, 4)) t:key("right") eq(p.choice.active, shown(t, 5).key)
-	t:key("down") eq(item(t, p.choice.active or "") and p.source.index_of(p.choice.active or ""), p.source.index_of(shown(t, 5).key) + 3)
+	t:key("down") eq(item(t, p.choice.active or "") and p.source.index_of(p.choice.active or ""), (p.source.index_of(shown(t, 5).key) or 0) + 3)
 	t:key("delete") eq(p.source.count(), count - 1) t:key("z", "ctrl") eq(p.source.count(), count)
 	t:key("f10", "shift") t:need("menuitem", "Delete") t:key("escape") eq(t:find("menuitem", "Delete"), nil)
 	t:press("button", "List") eq(p.choice.count, 1) assert(item(t, p.choice.active or ""))
@@ -641,7 +641,8 @@ local function use_at_random(scale, rtl, seed)
 		else
 			local saved = support.through_text(p.out())
 			local before, after = p.out().places, saved.places
-			eq(after and #after.window.history.done, before and #before.window.history.done)
+			local one, other = before and before.window, after and after.window
+			eq(other and #other.history.done, one and #one.history.done)
 			p.search.on:set_text("") p.search:touched()
 		end
 		t:settle()
@@ -724,13 +725,13 @@ function T.quick_keys_do_the_same_with_late_answers()
 	end
 end
 
-local names = {}
---: is(names, List(String))
-for name in pairs(T) do names[#names + 1] = name end
-for _, name in ipairs(names) do
-	local test = T[name]
+-- Each of them, and again with answers that come late.
+local all = {}
+--: is(all, Map(String, Function({}, {})))
+for name, test in pairs(T) do
+	all[name] = test
 	if test and name ~= "a_page_needs_nothing_of_a_window" and name ~= "quick_keys_do_the_same_with_late_answers" then
-		T[name .. "_later"] = function()
+		all[name .. "_later"] = function()
 			is_late = true
 			local ok, why = attempt(function()
 				test()
@@ -742,4 +743,4 @@ for _, name in ipairs(names) do
 	end
 end
 
-return T
+return all

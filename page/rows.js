@@ -4,6 +4,7 @@
 // that it's in, which shows its lines once it has all of them.
 import * as changes from "./things/changes.js";
 import { match, match_all } from "./match.js";
+import { header_height } from "./still.js";
 /** @import { Element as Wanted } from "./ui/markup.js" */
 /** @import { Table } from "./ui/things.js" */
 
@@ -42,6 +43,9 @@ export class Rows {
 	// Where to go, while it isn't known yet where that is, or its lines aren't here.
 	/** @type {Place | undefined} */
 	#held;
+	// The line that it stood at last.
+	/** @type {string | undefined} */
+	#stood;
 	#going;
 	#table;
 	#el;
@@ -68,10 +72,12 @@ export class Rows {
 				if (group) group.is_near = isIntersecting;
 			}
 			this.#fill();
+			// The active one may have come with them.
+			soon();
 		}, { rootMargin: "200% 0px" });
 		for (const node of table.querySelectorAll("tbody")) this.#add(node);
 		// Whoever scrolls by hand doesn't want to go anywhere else any more.
-		for (const type of ["wheel", "touchmove"]) table.addEventListener(type, () => this.#held = undefined, { passive: true });
+		for (const type of ["wheel", "touchmove"]) table.addEventListener(type, () => this.#held = this.#stood = undefined, { passive: true });
 		new ResizeObserver(() => {
 			if (table.clientWidth === this.#width) return;
 			this.#width = table.clientWidth;
@@ -190,8 +196,12 @@ export class Rows {
 			}
 			return undefined;
 		};
-		const place = first();
-		return (active === undefined ? undefined : place_of(active, place?.index)) ?? place;
+		const begins = first(), stood = this.#stood === undefined ? undefined : place_of(this.#stood, begins?.index);
+		// Of several side by side, the one it already held on to, so that a look that shows fewer of them stands there again.
+		const place = begins && stood && Math.abs(stood.top - begins.top) < 1 ? stood : begins;
+		const found = (active === undefined ? undefined : place_of(active, begins?.index)) ?? place;
+		this.#stood = found?.id;
+		return found;
 	}
 
 	/**
@@ -200,6 +210,7 @@ export class Rows {
 	 */
 	go(place) {
 		this.#held = undefined;
+		this.#stood = place?.id;
 		changes.forget(this.#going);
 		if (!place) return;
 		const { source } = this.#el;
@@ -424,8 +435,4 @@ export class Rows {
 		};
 		when_idle(go_on);
 	}
-}
-
-function header_height() {
-	return document.querySelector("header")?.getBoundingClientRect().height ?? 0;
 }

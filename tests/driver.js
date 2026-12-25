@@ -16,8 +16,19 @@
 //   await browser.so(words): what the person or the device is like: dark, still, no_hover; only in Chromium
 //   await browser.picture() -> a PNG in base64; browser.said(asked) -> what a screen reader is told, see below
 //   await browser.end(): also of whatever else it has started
+//
+// It starts nothing outside of tests/apart: Chromium writes to the folders of whoever runs it even with a profile of its own.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+
+if (!process.env.TESTS_APART) throw new Error("tests/apart has to run this, so that no browser reaches the folders and the screen of whoever does");
+
+/**
+ * How long a test waits for something that has to come (ms). Only what never comes takes so long. A computer that is busy with
+ * other things can need many times as long as usual, which is no fault of what is tested, and how long a whole test takes
+ * doesn't say either whether something is stuck.
+ */
+export const PATIENCE = 120000;
 
 const env = { ...process.env };
 // Set for other programs; a browser with libraries of its own can only load them wrongly.
@@ -49,11 +60,14 @@ async function connect(address) {
 		const said = JSON.parse(data), wait = waiting.get(said.id);
 		if (!wait) return heard.forEach((hear) => hear(said));
 		waiting.delete(said.id);
+		clearTimeout(wait.late);
 		if (said.error) wait.bad(new Error(`${wait.method}: ${JSON.stringify(said.error)} ${said.message ?? ""}`));
 		else wait.good(said.result);
 	};
 	const ask = (method, params = {}, more = {}) => new Promise((good, bad) => {
-		waiting.set(++last, { good, bad, method });
+		const late = setTimeout(() => bad(new Error(`${method}: no answer for ${PATIENCE / 1000} s`)), PATIENCE);
+		late.unref();
+		waiting.set(++last, { good, bad, method, late });
 		socket.send(JSON.stringify({ id: last, method, params, ...more }));
 	});
 	return { ask, heard };
@@ -260,10 +274,14 @@ export async function launch(kind, binary, dir, text = 16, front) {
 	const start = (args, ready) => new Promise((good, bad) => {
 		child = spawn(binary, args, { stdio: ["ignore", "ignore", "pipe"], env, detached: true });
 		let said = "";
+		const late = setTimeout(() => bad(new Error(`${kind} doesn't start: ${said.slice(-2000)}`)), PATIENCE);
+		late.unref();
 		child.stderr.on("data", (bytes) => {
 			said += bytes;
 			const found = ready.exec(said);
-			if (found) good(found[1]);
+			if (!found) return;
+			clearTimeout(late);
+			good(found[1]);
 		});
 		child.on("error", bad);
 		child.on("exit", (code) => bad(new Error(`${kind} ended with ${code}: ${said.slice(-2000)}`)));

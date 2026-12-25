@@ -72,8 +72,8 @@ local function hits_beside(node, x, y, found)
 	--: is(y, Number)
 	--: is(found, List(tree.Node))
 	if node.sx == -huge or node.y == -huge then return end
-	local inside, is_view = lies_in(node, x, y), node.el.kind == "view"
-	if is_view and not inside then return end
+	local inside = lies_in(node, x, y)
+	if tree.clips(node.el) and not inside then return end
 	for i = #node.nodes, 1, -1 do
 		local before, child = #found, node.nodes[i]
 		if child and not tree.above_of(child.el) and not tree.as_of(child.el) then hits_beside(child, x, y, found) end
@@ -84,42 +84,42 @@ local function hits_beside(node, x, y, found)
 end
 --: is_function(hits_beside, { tree.Node, Number, Number, List(tree.Node) }, {})
 
--- What is drawn as one picture in node, which lies over all that is beside it in there, the last over the others.
+-- What is drawn as one picture in node, which lies over all that is beside it in there, the last over the others. True if there is
+-- one at x, y: it covers what is behind it, also if nothing in it takes anything, as in browsers.
 local function hits_over(node, x, y, found)
 	--: is(node, tree.Node)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(found, List(tree.Node))
-	if node.hub.wholes == 0 then return end
+	if node.hub.wholes == 0 then return false end
 	local wholes = tree.wholes_in(node)
 	for i = #wholes, 1, -1 do
 		local whole = wholes[i]
 		local around, seen = whole and whole.parent, true
 		while around and around ~= node.parent do
-			if around.el.kind == "view" and not lies_in(around, x, y) then seen = false end
+			if tree.clips(around.el) and not lies_in(around, x, y) then seen = false end
 			around = around.parent
 		end
-		if whole and seen then
-			hits_whole(whole, x, y, found)
+		if whole and seen and hits_whole(whole, x, y, found) then
 			around = whole.parent
-			while #found > 0 and around and around ~= node do
+			while around and around ~= node do
 				add(around, found)
 				around = around.parent
 			end
-			if #found > 0 then return end
+			return true
 		end
 	end
+	return false
 end
---: is_function(hits_over, { tree.Node, Number, Number, List(tree.Node) }, {})
+--: is_function(hits_over, { tree.Node, Number, Number, List(tree.Node) }, { Boolean })
 
 local function hits(node, x, y, found)
 	--: is(node, tree.Node)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(found, List(tree.Node))
-	if tree.as_of(node.el) then return hits_whole(node, x, y, found) end
-	hits_over(node, x, y, found)
-	if #found > 0 then add(node, found) else hits_beside(node, x, y, found) end
+	if tree.as_of(node.el) then hits_whole(node, x, y, found)
+	elseif hits_over(node, x, y, found) then add(node, found) else hits_beside(node, x, y, found) end
 end
 --: is_function(hits, { tree.Node, Number, Number, List(tree.Node) }, {})
 
@@ -129,15 +129,17 @@ function hits_whole(node, x, y, found)
 	--: is(y, Number)
 	--: is(found, List(tree.Node))
 	x, y = tree.inward(node, x, y)
-	if not tree.in_cut(node, x, y) then return end
-	hits_over(node, x, y, found)
+	if not tree.in_cut(node, x, y) then return false end
+	local covered = hits_over(node, x, y, found)
 	for i = #node.nodes, 1, -1 do
 		local child = node.nodes[i]
-		if child and #found == 0 and not tree.above_of(child.el) and not tree.as_of(child.el) then hits_beside(child, x, y, found) end
+		if child and not covered and #found == 0 and not tree.above_of(child.el) and not tree.as_of(child.el) then hits_beside(child, x, y, found) end
 	end
-	if x >= 0 and y >= 0 and x < node.w and y < node.h then add(node, found) end
+	local inside = x >= 0 and y >= 0 and x < node.w and y < node.h
+	if inside then add(node, found) end
+	return covered or inside or #found > 0
 end
---: is_function(hits_whole, { tree.Node, Number, Number, List(tree.Node) }, {})
+--: is_function(hits_whole, { tree.Node, Number, Number, List(tree.Node) }, { Boolean })
 
 -- x, y: in the UI.
 local function is_at(node, x, y)
@@ -214,10 +216,13 @@ function Input:hover()
 		local node = node_of(self, path)
 		if node and (gesture.dragging or holds(node, gesture, self.x, self.y)) then hovered, pressed = path, path end
 		if gesture.dragging then held = pressed else
-			-- The innermost that the pointer is still on.
+			-- The innermost that the pointer is still on, or on what sticks out of it.
+			local here = {}
+			--: is(here, Map(String, Boolean))
+			for _, node in ipairs(self:at(self.x, self.y)) do here[node.path] = true end
 			for _, inner in ipairs(gesture.paths) do
 				local one = node_of(self, inner)
-				if one and holds(one, gesture, self.x, self.y) then
+				if one and (here[inner] or holds(one, gesture, self.x, self.y)) then
 					held = inner
 					break
 				end

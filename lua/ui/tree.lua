@@ -51,13 +51,15 @@ Node.__index = Node
 --   wants: who asked for the focus; show: who got it by keyboard and has to be brought into view. child(node): the node as arrangements see it.
 --   tops: the groups above the others, by age. opened: a modal one that is new.
 --   wholes: how many there are that are drawn as one picture.
---: Hub = { wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, child = Function({ Node }, { elements.Child }), state = states.State }
+--   is_anew: the root was made since the last update. sized: how often the UI got another size.
+--: Hub = { is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, child = Function({ Node }, { elements.Child }), state = states.State }
 
 -- What only views have.
 --   items: those that are made, by key. at: where it stands; place: the same for others to see. version: of the place's
 --   changes, up to which it went along. first, last: indices of the items seen; was_first: when `reveal` was set.
 --   pass: how often it was filled. due: it has to be filled again; filling: it is just making what is in it. reveal: the key of an item to bring into view.
---: Seen = { items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
+--   sheet, sized: elements.View's holds, and hub.sized, when it got its height. over, under: as in elements.Room. is_moved: it is placed where nothing moves, however far that is from its beginning or end.
+--: Seen = { sheet = Optional(looks.Sheet), sized = Number, over = Number, under = Number, is_moved = Boolean, items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
 
 -- Paths and names --------------------------------------------------------------
 
@@ -384,6 +386,7 @@ local function make(node)
 		reader = changes.reader(function() hub.waiting[#hub.waiting + 1] = node end)
 		node.reader = reader
 	end
+	if not node.parent then hub.is_anew = true end
 	local result, why = changes.reading(reader, function() return el.make(el.given) end)
 	if not result then
 		hub.errors[#hub.errors + 1] = node.path .. ": " .. (why or "")
@@ -401,7 +404,7 @@ local function new_seen(node, at, before)
 	--: is(before, Optional(Seen))
 	local items = before and before.items or {}
 	--: is(items, Map(String, Node))
-	local seen = { items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = nil,
+	local seen = { sheet = nil, sized = 0, over = 0, under = 0, is_moved = false, items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = nil,
 		count = 0, pass = before and before.pass or 0, due = before ~= nil and before.due, filling = false, reveal = nil }
 	--: is(seen, Seen)
 	node.seen = seen
@@ -686,6 +689,18 @@ local function focused_item(node)
 	return key_of(focus:sub(#node.path + 2):match("^[^/]*") or "")
 end
 
+-- Whether that has the focus only by a menu of it, or something else that lies above it. It can be another than the active one.
+local function in_a_menu(node)
+	--: is(node, Node)
+	local at = node.hub.by_path[node.hub.focus or ""]
+	while at and at ~= node do
+		if above_of(at.el) then return true end
+		at = at.parent
+	end
+	return false
+end
+--: is_function(in_a_menu, { Node }, { Boolean })
+
 -- From where to where of the whole the items shown go, 0 to 1. Those at the same height are a row, of which each stands for
 -- an equal part, so this works for any arrangement that goes down.
 local function extent(shown, first, count, h)
@@ -743,7 +758,7 @@ local function fill_items(node, seen, el)
 	--: is_function(at_index, { Number }, { Node })
 	local items = { count = count, at = function(i) return hub.child(at_index(i)) end }
 	--: is(items, elements.Items)
-	local room = { w = node.w, h = node.h, rtl = hub.person.rtl }
+	local room = { w = node.w, h = node.h, rtl = hub.person.rtl, over = seen.is_moved and huge or seen.over, under = seen.is_moved and huge or seen.under }
 	--: is(room, elements.Room)
 	-- If the item it stood at is gone, the one that took its place stands where that was.
 	local index = at.index
@@ -762,12 +777,21 @@ local function fill_items(node, seen, el)
 	end
 	if #shown == 0 then seen.last = first - 1 end
 	node.nodes, seen.first, seen.count = shown, first, count
+	if el.holds then
+		-- Once somebody has scrolled past such room, it is gone.
+		local bottom, over = 0, first == 1 and offset - (el.fill.lead or 0) or -huge
+		for _, child in ipairs(shown) do bottom = max(bottom, child.y + child.h) end
+		seen.over = max(0, over)
+		seen.under = over < 0 and seen.last == count and max(0, node.h - bottom - (el.fill.tail or 0)) or 0
+	end
 	local focused, is = focused_item(node), el.is
+	local on_it = not in_a_menu(node) and focused or nil
 	-- What it holds on to: the active item, while that is seen, or the one that has the focus, or else the first whose start
-	-- is seen. One that begins above may still grow, which mustn't move what is below it.
+	-- is seen. One that begins above may still grow, which mustn't move what is below it. A part of a pixel, which a page
+	-- can't scroll by, doesn't count.
 	local hold, is_active = 1, false
 	for n, child in ipairs(shown) do
-		if child.y >= 0 then
+		if child.y > -1 then
 			hold = n
 			break
 		end
@@ -775,9 +799,9 @@ local function fill_items(node, seen, el)
 	local line = shown[hold]
 	for n, child in ipairs(shown) do
 		-- Of several side by side, the one it already held on to, so that one that shows fewer of them stands there again.
-		local is_whole = child.y >= 0 and child.y + child.h <= node.h
+		local is_whole = child.y > -1 and child.y + child.h < node.h + 1
 		if is_whole and is and is.active == child.key then hold, is_active = n, true
-		elseif not is_active and (is_whole and focused == child.key or line and child.key == at.key and child.y == line.y) then hold = n end
+		elseif not is_active and (is_whole and on_it == child.key or line and child.key == at.key and child.y == line.y) then hold = n end
 	end
 	local held = shown[hold]
 	-- Without a key it holds on to the index.
@@ -891,8 +915,12 @@ end
 function Node:measure(w, h)
 	--: is(w, Number)
 	--: is(h, Optional(Number))
-	if self.fits and self.given_w == w and self.given_h == (h or -1) then return self.w, self.h end
-	local el, old_w, old_h = self.el, self.w, self.h
+	local el, old_w, old_h, seen = self.el, self.w, self.h, self.seen
+	local holds = seen and el.kind == "view" and el.holds or nil
+	if self.fits and self.given_w == w and self.given_h == (h or -1) then
+		if seen then seen.sized = self.hub.sized end
+		return self.w, self.h
+	end
 	self.given_w, self.given_h, self.fits = w, h or -1, true
 	if el.kind == "text" then
 		local long = long_editor(el)
@@ -916,7 +944,20 @@ function Node:measure(w, h)
 		--: is(room, elements.Room)
 		self.w, self.h = el.arrange.place(items_of(self), room)
 	elseif el.kind == "view" then
-		self.w, self.h = w, h or grows(el) and huge or 0
+		local new_h = h or grows(el) and huge or 0
+		if seen and holds then
+			local by = old_h - new_h
+			if by ~= 0 and self.hub.is_anew and seen.sheet == holds and seen.sized == self.hub.sized and w == old_w then
+				-- First what has changed in it, as if it was as high as before.
+				fill(self)
+				self.h, seen.is_moved = new_h, true
+				local at = seen.at
+				go_to(self, seen, at.key, at.index, at.offset - by)
+				seen.is_moved = false
+			elseif seen.sheet ~= holds or seen.sized ~= self.hub.sized then seen.over, seen.under = 0, 0 end
+			seen.sheet, seen.sized = holds, self.hub.sized
+		end
+		self.w, self.h = w, new_h
 		fill(self)
 		if grows(el) then self.h = self:content() or self.h end
 	else
@@ -966,7 +1007,7 @@ function M.new(o)
 	--: is(o, Options)
 	local kept = o.kept
 	local focus = kept:focus()
-	local hub = { wholes = 0, tops = {}, opened = nil, person = o.person, kept = kept, waiting = {}, unfilled = {}, by_path = {}, damage = {}, spoiled = 0, stale = true,
+	local hub = { is_anew = false, sized = 0, wholes = 0, tops = {}, opened = nil, person = o.person, kept = kept, waiting = {}, unfilled = {}, by_path = {}, damage = {}, spoiled = 0, stale = true,
 		scale = o.scale, focus = focus and focus.path, by_key = focus ~= nil and focus.by_key, active = true, hovered = nil, pressed = nil, came_from = {},
 		errors = {}, twins = {}, wants = nil, show = nil, made = 0, child = as_child, state = kept:state() }
 	--: is(hub, Hub)
@@ -979,6 +1020,7 @@ function UI:resize(w, h, scale)
 	--: is(scale, Number)
 	local hub = self.hub
 	self.w, self.h, hub.scale, hub.stale = w, h, scale, true
+	hub.sized = hub.sized + 1
 	hub.state:resize(w)
 	hub.damage = { { 0, 0, ceil(w * scale), ceil(h * scale) } }
 end
@@ -1062,6 +1104,16 @@ local function tell_focus(hub)
 	hub.state:go(name, hub.by_key)
 end
 
+-- A list holds on to the item that has the focus, so where the focus was, the list has to look for another.
+local function let_go_of(hub, old)
+	--: is(hub, Hub)
+	--: is(old, String)
+	for at in old:gmatch("()/") do
+		local around = hub.by_path[old:sub(1, at - 1)]
+		if around and around.seen then refill(around) end
+	end
+end
+
 function UI:set_focus(path, by_key)
 	--: is(path, Optional(String))
 	--: is(by_key, Boolean)
@@ -1076,7 +1128,10 @@ function UI:set_focus(path, by_key)
 	if by_key then hub.show = path end
 	restate(hub, old)
 	restate(hub, path)
-	if old then hub.came_from[old] = nil end
+	if old then
+		hub.came_from[old] = nil
+		let_go_of(hub, old)
+	end
 	if path and old then hub.came_from[path] = old end
 	local lost = before and before.el.is and before.el.is.focused
 	if lost then lost(false, by_key) end
@@ -1281,6 +1336,7 @@ function UI:update()
 		tell_focus(hub)
 		if #hub.waiting == 0 and #hub.unfilled == 0 then break end
 	end
+	hub.is_anew = false
 	find_twins(hub)
 end
 
@@ -1905,7 +1961,7 @@ local function wholes_in(node)
 end
 --: is_function(wholes_in, { Node }, { List(Node) })
 
-M.as_of = as_of
+M.as_of, M.clips = as_of, clips
 M.inward = inward
 M.in_cut = in_cut
 M.wholes_in = wholes_in

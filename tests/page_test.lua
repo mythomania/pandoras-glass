@@ -33,7 +33,7 @@ local types = require("ui.lays.types")
 
 --: Directory = { path = String, write = Function({ String, String }, {}), read = Function({ String }, { String }), remove = Function({}, {}) }
 --: Png = { decode = Function({ String }, { Optional(paints.Image), Optional(String) }) }
---: Support = { root = String, BUNDLED = String, WEIGHTS = String, read = Function({ String }, { String }), weighing = Function({ Number }, { layouts.Fonts }), style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, png = Png, directory = Function({}, { Directory }), run = Function({ Number, String, String, String, String, String, String }, { Boolean, String }), program = Function({ String, String, String, String }, { Optional(String) }), skip = Function({ String }, {}), setting = Function({ String, Number }, { Number }), example = Function({ String }, { Function({ SongOptions }, { Program }) }) }
+--: Support = { root = String, BUNDLED = String, WEIGHTS = String, read = Function({ String }, { String }), weighing = Function({ Number }, { layouts.Fonts }), style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, png = Png, directory = Function({}, { Directory }), LONGEST = Number, run = Function({ Number, String, String, String, String, String, String }, { Boolean, String }), program = Function({ String, String, String, String }, { Optional(String) }), skip = Function({ String }, {}), setting = Function({ String, Number }, { Number }), example = Function({ String }, { Function({ SongOptions }, { Program }) }) }
 --: Program = { place = String, page = Function({}, { things.Page }) }
 --: SongOptions = { person = elements.Person, count = Optional(Number), now_ms = Function({}, { Number }), open = Optional(Function({ SongWindow }, {})) }
 --: SongWindow = { view = song_view.View }
@@ -74,6 +74,8 @@ local HIGH = 3000
 -- they put on whole pixels; where the line is, the boxes around it say.
 -- A line that fits by less may not fit there.
 local NEAR, NEAR_LINE = 0.35, 1.5
+-- What browsers round the widths of the letters of a line by, together: 64ths, and 60ths in Firefox.
+local HAIR = 0.1
 local glyphs, fonts = support.glyphs(), support.style(16).fonts
 
 local function hex(color)
@@ -234,7 +236,7 @@ local function window(case, page, kept, w, rtl, scale)
 				opened:read("dialog")
 				return page
 			end, pictures = function() return CAT end }) })
-	local act, x, y = case.act, 0, 0
+	local act, x, y, clear = case.act, 0, 0, true
 	local node = act and t.ui.hub.by_path[act.path]
 	if act and node then
 		local at_x, at_y = tree.box_around(node, node.sx + math.min(node.w / 2, 30), node.sy + node.h / 2, 0, 0)
@@ -244,6 +246,14 @@ local function window(case, page, kept, w, rtl, scale)
 			if on_an_edge(node, y) then y = y + 2 end
 		end
 		if act.does == "focus" then t.ui:set_focus(act.path, true) else
+			-- Where the edge of something turned is, a browser can find what is beside it.
+			local over = nil
+			--: is(over, Optional(String))
+			for _, by in ipairs(case.painted and { { -2, 0 }, { 2, 0 }, { 0, -2 }, { 0, 2 } } or {}) do
+				t.input:move(x + by[1], y + by[2])
+				local there = t.input.over or ""
+				clear, over = clear and (over or there) == there, there
+			end
 			t.input:move(x, y)
 			if act.does == "press" or act.does == "click" then t.input:down(x, y, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now }) end
 			if act.does == "click" then
@@ -260,7 +270,11 @@ local function window(case, page, kept, w, rtl, scale)
 	--: is(last, List(Seen))
 	walk(t.ui.root, seen, last)
 	for _, one in ipairs(last) do seen[#seen + 1] = one end
-	return seen, t.surface, x, y, not act or node ~= nil and x >= 0 and x < w and y >= 0 and y < (case.high or HIGH), t.ui
+	-- A browser opens its list as the button goes down on a select, which may be what lies over the thing that was meant.
+	local held = t.ui.hub.pressed
+	local under = held and t.ui.hub.by_path[held]
+	if case.painted and under and under.el.is and under.el.is.role == "combobox" then return seen, t.surface, x, y, false, t.ui end
+	return seen, t.surface, x, y, clear and (not act or node ~= nil and x >= 0 and x < w and y >= 0 and y < (case.high or HIGH)), t.ui
 end
 --: is_function(window, { Case, things.Page, keeping.Kept, Number, Boolean, Number }, { List(Seen), raster.Surface, Number, Number, Boolean, tree.UI })
 
@@ -462,8 +476,24 @@ local function keeps_too_wide(want, got, near)
 end
 --: is_function(keeps_too_wide, { List(Seen), List(Seen), Optional(Number) }, { Boolean })
 
--- Seconds for all pages of a test.
-local LONGEST = 170
+-- Whether all that differs is that Firefox doesn't break a word which the window breaks: something across several columns, in what
+-- gives way, it makes as wide as its longest word, though the look says that it can be narrower. Chromium does as it says. What
+-- stands beside it, and comes before it, can break elsewhere then, too.
+local function keeps_whole(want, got)
+	--: is(want, List(Seen))
+	--: is(got, List(Seen))
+	if contents(want, 1) ~= contents(got, 1) then return false end
+	local there = {}
+	--: is(there, Map(String, Boolean))
+	for _, other in ipairs(got) do there[other.name] = true end
+	for _, one in ipairs(want) do
+		for _, other in ipairs(one.kind == "text" and not there[one.name] and got or {}) do
+			if other.kind == "text" and other.name:sub(1, #one.name) == one.name and other.name:sub(#one.name, #one.name + 1):find("^%w%w$") then return true end
+		end
+	end
+	return false
+end
+--: is_function(keeps_whole, { List(Seen), List(Seen) }, { Boolean })
 
 -- What each says to a screen reader -------------------------------------------------------------------
 
@@ -585,6 +615,9 @@ local function check(kind, cases, scale)
 	local directory, jobs, wants, n = support.directory(), {}, {}, 0
 	--: is(jobs, List(String))
 	--: is(wants, Map(String, List(Seen)))
+	-- The same in a window that is so much wider.
+	local again = {}
+	--: is(again, Map(String, Function({ Number }, { List(Seen), raster.Surface })))
 	local drawn_by = {}
 	--: is(drawn_by, Map(String, raster.Surface))
 	local allowed = {}
@@ -613,11 +646,17 @@ local function check(kind, cases, scale)
 					local also = case.also
 					if also then also(seen, rtl) end
 					for _, one in ipairs(seen) do
-						local y, h = one.numbers[2] or 0, one.kind == "box" and one.name ~= "/#1/#1" and not one.name:find("^/[%w-]+/#1$") and one.numbers[4] or 0
+						local y, h = one.numbers[2] or 0, one.kind == "box" and one.name ~= "/#1/#1/#1" and not one.name:find("^/[%w-]+/#1$") and one.numbers[4] or 0
 						whole = whole and y + h < (case.high or HIGH)
 					end
 					local name = ("%s, %d wide, from the %s"):format(case.name, w, rtl and "right" or "left")
 					wants[name] = seen
+					again[name] = function(by)
+						local its = keeping.new()
+						local other, drawn = window(case, case.page(its), its, w + by, rtl, scale or 1)
+						if also then also(other, rtl) end
+						return other, drawn
+					end
 					if case.painted then drawn_by[name], allowed[name] = surface, case.some end
 					local act = case.act
 					if whole then
@@ -629,14 +668,20 @@ local function check(kind, cases, scale)
 			end
 		end
 		directory.write("jobs", table.concat(jobs, "\n"))
-		local ok, printed = support.run(LONGEST, bun, support.root .. "/tests/browser.js", kind, path, directory.path, support.BUNDLED)
+		local ok, printed = support.run(support.LONGEST, bun, support.root .. "/tests/browser.js", kind, path, directory.path, support.BUNDLED)
 		if not ok then
-			error(printed == "" and ("%s didn't get through its %d pages in %d s"):format(kind, #jobs, LONGEST) or kind .. " didn't work: " .. printed, 0)
+			error(printed == "" and ("%s didn't get through its %d pages in %d s"):format(kind, #jobs, support.LONGEST) or kind .. " didn't work: " .. printed, 0)
 		end
-		local wrong, doubtful = {}, 0
+		local wrong = {}
 		--: is(wrong, List(String))
+		-- By page: a line that hardly fits in one width often does in the others, and in both directions.
+		local pages_of, doubtful, all, unsure = {}, {}, 0, 0
+		--: is(pages_of, Map(String, Boolean))
+		--: is(doubtful, Map(String, Boolean))
 		for i, job in ipairs(jobs) do
 			local name = job:gsub("\tpainted$", ""):gsub("\tsaid$", ""):match("[^\t]*$") or ""
+			local of = name:gsub(", %d+ wide.*", "")
+			if not pages_of[of] then pages_of[of], all = true, all + 1 end
 			local want, near = wants[name] or {}, NEAR
 			for _, one in ipairs(kind == "firefox" and want or {}) do
 				if one.kind == "box" and one.name:find("field") or one.name:find("/search/") then near = near + FIELD_OFF end
@@ -654,18 +699,36 @@ local function check(kind, cases, scale)
 				local other = there[i]
 				if other and one.kind == "text" and other.name ~= one.name then
 					local room = one.room
-					tight = tight or room ~= nil and other.name:sub(1, #one.name) == one.name and math.abs((other.numbers[3] or 0) - room) < NEAR
+					tight = tight or one.tight == true or room ~= nil and other.name:sub(1, #one.name) == one.name and math.abs((other.numbers[3] or 0) - room) < NEAR
+					-- Nor does a line always fit in Firefox in a box that is as wide as the line is.
+					for _, box in ipairs(kind == "firefox" and one.name:sub(1, #other.name) == other.name and got or {}) do
+						local x, y, w, h = box.numbers[1] or 0, box.numbers[2] or 0, box.numbers[3] or 0, box.numbers[4] or 0
+						local at, down = other.numbers[1] or 0, other.numbers[2] or 0
+						tight = tight or box.kind == "box" and math.abs(w - (one.numbers[3] or 0)) < NEAR and at > x - NEAR and at < x + w and down > y - NEAR and down < y + h
+					end
 					break
 				end
 			end
 			if different and kind == "firefox" and keeps_too_wide(wanted, there, not surface and near or nil) then tight = true end
+			if different and kind == "firefox" and keeps_whole(wanted, there) then tight = true end
 			if job:find("\tsaid$") then different, tight = compare_said(kind, directory.read(i .. ".ask"), directory.read(i .. ".said")), false end
+			-- A window doesn't say of a line that fits how much room there was. If the page is like a window that is wider or narrower by a
+			-- hair, a line hardly fits.
+			local anew = again[name]
+			if different and anew and not tight and not surface and not job:find("\tsaid$") then
+				for _, by in ipairs({ -HAIR, HAIR }) do tight = tight or not compare(anew(by), got, near, kind == "firefox" and CUT or 0) end
+			end
 			-- Nothing says where the boxes of what is painted are, but it can be seen.
 			if surface then different = compare_pixels(surface, directory.read(i .. ".png"), allowed[name] or SOME) end
+			if surface and different and anew then
+				-- If a line hardly fits, a window that is narrower by a hair is as the page.
+				local _, narrower = anew(-HAIR)
+				tight = tight or narrower.w == surface.w and not compare_pixels(narrower, directory.read(i .. ".png"), allowed[name] or SOME)
+			end
 			local body = got[1]
 			-- Sometimes only the page says that it is higher.
 			local high = body and (body.numbers[4] or 0) > (tonumber(job:match("^[^\t]*\t[^\t]*\t[^\t]*\t(%d+)") or "") or 0)
-			if different and not high and tight then doubtful = doubtful + 1 end
+			if different and not high and tight and not doubtful[of] then doubtful[of], unsure = true, unsure + 1 end
 			if different and not high and not tight then
 				wrong[#wrong + 1] = ("%s\n%s\nin the page, %s"):format(name, different, directory.read(i .. ".so"))
 				if keep_all then
@@ -678,8 +741,8 @@ local function check(kind, cases, scale)
 			end
 		end
 		-- They are only left out where they differ, but there mustn't be many.
-		if keep_all then directory.write("doubtful", ("%d of %d"):format(doubtful, #jobs)) end
-		if doubtful > math.max(6, #jobs / 10) then error(("%d of %d aren't the same, but have lines that hardly fit"):format(doubtful, #jobs), 0) end
+		if keep_all then directory.write("doubtful", ("%d of %d"):format(unsure, all)) end
+		if unsure > math.max(3, all / 10) then error(("%d of %d pages aren't the same, but have lines that hardly fit"):format(unsure, all), 0) end
 		if #wrong > 0 then
 			local first = {}
 			--: is(first, List(String))
@@ -1078,6 +1141,26 @@ local function condition_cases(kind, all)
 end
 --: is_function(condition_cases, { String, List(Asked) }, { List(Case) })
 
+-- Where what a kind says on conditions and what a rule over it says have to be told apart by more than their order.
+local function over_cases()
+	local red, blue, green = color(0xc03020), color(0x2040c0), color(0x20c040)
+	local twice, own = plain(), plain()
+	-- The first gives way to how the focus is shown, but the second wins over it.
+	twice.button = { when = { { hovered = true, ring = red, fill = red, size = 1.25 }, { hovered = true, fill = blue, size = 2 } } }
+	twice.push = { fill = green, size = 1.75 }
+	-- With a way of its own to show the focus, a row keeps the ring that all have.
+	own.row, own.line = { ring = red }, { when = { { active = true, fill = blue } } }
+	looks.sheet(twice)
+	looks.sheet(own)
+	local cases = {
+		{ name = "two of the kind on the same condition", sizes = { 700 }, high = 1200, act = does("hover", BUTTON), page = function(kept) return sample(twice, kept) end },
+		{ name = "the ring of the kind", sizes = { 700 }, high = 1200, act = { does = "focus", path = "/table/rows", id = "two" }, page = function(kept) return sample(own, kept) end },
+	}
+	--: is(cases, List(Case))
+	return cases
+end
+--: is_function(over_cases, {}, { List(Case) })
+
 -- Random ones ----------------------------------------------------------------------------------------
 
 local TEXTS = { "a", "of", "song", "winter", "Lanterns", "mountain", "sunrise", "extraordinary", "1,204", "it’s", "日本", "歌の名前", "(live)", "re-recorded",
@@ -1101,20 +1184,34 @@ local function any_color() return color(random(0, 0xffffff)) end
 --: is_function(any_color, {}, { looks.Color })
 
 -- Something that covers a share and another column, and has a width of its own or says how narrow it can be, makes the share
--- wider, but not in Firefox. So its random pages have nothing that covers both.
+-- wider, but not in Firefox. So its random pages have nothing that covers both. Nor do they have something that covers two shares
+-- if something else stands in only one of them: Firefox looks at that first, and the others at both at once. With two that are as wide as
+-- what is in them, it makes what is around them narrower than both are then, and a line in there breaks.
 local for_firefox = false
 local function covers_a_share(columns, lines)
 	--: is(columns, List(types.Size))
 	--: is(lines, List(List(String)))
-	for _, line in ipairs(lines) do
-		for c = 2, #columns do
-			local a, b = columns[c - 1], columns[c]
-			if a and b and line[c] == line[c - 1] and line[c] ~= "." and (a.kind == "share") ~= (b.kind == "share") then return true end
+	for c = 2, #columns do
+		local a, b, both, one = columns[c - 1], columns[c], false, false
+		for _, line in ipairs(lines) do
+			if line[c] ~= line[c - 1] then one = true elseif line[c] ~= "." then both = true end
 		end
+		if a and b and both and ((a.kind == "share") ~= (b.kind == "share") or a.kind == "share" and one) then return true end
 	end
 	return false
 end
 --: is_function(covers_a_share, { List(types.Size), List(List(String)) }, { Boolean })
+local function covers_what_fits(columns, lines, c)
+	--: is(columns, List(types.Size))
+	--: is(lines, List(List(String)))
+	--: is(c, Number)
+	local a, b, both, one = columns[c - 1], columns[c], false, false
+	for _, line in ipairs(lines) do
+		if line[c] ~= line[c - 1] then one = true elseif line[c] ~= "." then both = true end
+	end
+	return a ~= nil and b ~= nil and a.kind == "fit" and b.kind == "fit" and both and one
+end
+--: is_function(covers_what_fits, { List(types.Size), List(List(String)), Number }, { Boolean })
 
 -- names: what is in it, each with a rule of its own, for places.
 local function any_lay(names)
@@ -1147,6 +1244,9 @@ local function any_lay(names)
 		for c, column in ipairs(columns) do
 			columns[c] = column.kind == "share" and { kind = "fit" } or column
 		end
+	end
+	for c = 2, for_firefox and #columns or 0 do
+		if covers_what_fits(columns, lines, c) then columns[c] = { kind = "fixed", size = 4 } end
 	end
 	return { kind = "places", gap = gap, columns = columns, lines = lines }
 end
@@ -1545,6 +1645,8 @@ local PAINTS = {
 	{ name = "two over a color", says = { fill = BLUE, behind = { { kind = "tiled", picture = "cat" }, FAINT } } },
 	{ name = "a frame", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } } } },
 	{ name = "a frame with repeated sides", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 }, tiled = true } } } },
+	{ name = "a frame over a shadow inside", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } },
+		shadows = { { x = 0, y = 0.5, blur = 1, color = SHADE_OF, inside = true } } } },
 	{ name = "something in front", says = { front = { FAINT } } },
 	{ name = "something in front within a line", says = { front = { DIAGONAL }, line = RED, round = 0.5 } },
 	{ name = "a shadow", says = { shadows = { { x = 0.25, y = 0.25, blur = 0.75, color = SHADE_OF } } } },
@@ -1651,6 +1753,12 @@ local function top_cases()
 			end
 		end
 	end
+	-- Beside it and at its corners the page is seen, and not what sticks out of main.
+	local narrow = unwritten(plain())
+	narrow.page, narrow.top = { fill = color(0xffffff), behind = { DIAGONAL } }, { most_w = 15, round = 1.5, fill = color(0xe0e0e0) }
+	narrow.line = looks.over(narrow.line, { turned = 20, scaled = 1.25 })
+	looks.sheet(narrow)
+	cases[#cases + 1] = { name = "a narrow top with round corners", sizes = { 480 }, high = 700, painted = true, some = 1000, page = function(kept) return sample(narrow, kept) end }
 	return cases
 end
 --: is_function(top_cases, {}, { List(Case) })
@@ -1689,8 +1797,6 @@ local function drawn_case(kind, seed)
 			rule.line = nil
 			for _, w in ipairs(rule.when or {}) do w.line = nil end
 		end
-		-- Beside a narrow top, a page shows what of main sticks out upward because it's turned; in a window main ends there.
-		if sheet.top then sheet.top.most_w = nil end
 		for _, name in ipairs(names) do
 			local rule, one = sheet[name], PAINTS[random(#PAINTS)]
 			if one and BY_A_HAIR[one.name] then one = nil end
@@ -1741,6 +1847,13 @@ local function weight_cases()
 end
 --: is_function(weight_cases, {}, { List(Case) })
 
+-- What comes later has its look already, if its rule says for which kind it is.
+function M.the_look_of_what_comes_later()
+	local sheet = plain()
+	sheet.later = { of = "text", fill = color(0x123456) }
+	if not pages.css(sample(looks.sheet(sheet), keeping.new())):find(".later {", 1, true) then error("it isn't in the style sheet", 0) end
+end
+
 local PARTS = 4
 local count, first = support.setting("PAGES", 30), support.setting("SEED", 1)
 for _, kind in ipairs({ "chromium", "firefox" }) do
@@ -1782,6 +1895,7 @@ for _, kind in ipairs({ "chromium", "firefox" }) do
 	M["each_word_of_others_in_" .. kind] = function() check(kind, other_cases()) end
 	M["each_condition_in_" .. kind] = function() check(kind, condition_cases(kind, CONDITIONS)) end
 	M["each_condition_of_others_in_" .. kind] = function() check(kind, condition_cases(kind, OTHER_CONDITIONS)) end
+	M["a_rule_over_a_kind_in_" .. kind] = function() check(kind, over_cases()) end
 	M["the_focus_in_" .. kind] = function() check(kind, focus_cases()) end
 	M["behind_the_top_in_" .. kind] = function() check(kind, top_cases()) end
 	M["an_arrow_over_a_field_in_" .. kind] = function() check(kind, arrow_cases()) end

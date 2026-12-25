@@ -576,10 +576,19 @@ local function draw_plate(list, r, w, h, em, ink, pictures, ring)
 		-- Something solid over it hides where it ends.
 		local base = line and is_solid(line) and inside_of(box, 0.5) or box
 		if fill then list:shape(base, fill) end
-		for _, layer in ipairs(behind) do draw_layer(list, layer, base, w, h, em, ink, pictures) end
-		for _, one in ipairs(shadows) do
-			if one.inside then draw_shadow(list, one, w, h, round, border, em, ink, false) end
+		local function shade()
+			for _, one in ipairs(shadows) do
+				if one.inside then draw_shadow(list, one, w, h, round, border, em, ink, false) end
+			end
 		end
+		-- A frame takes the place of the line, so such a shadow falls below it.
+		local last = behind[#behind]
+		local framed = last ~= nil and last.kind == "frame"
+		for i, layer in ipairs(behind) do
+			if framed and i == #behind then shade() end
+			draw_layer(list, layer, base, w, h, em, ink, pictures)
+		end
+		if not framed then shade() end
 		if line then list:shape({ x = 0, y = 0, w = w, h = h, round = round, border = 1 }, line) end
 	end
 	if ring and r.ring and r.ring ~= looks.NONE then list:round_rect(0, 0, w, h, round, 0, 2, value_of(r.ring, ink)) end

@@ -191,3 +191,52 @@ key shift+f10
 key enter
 type By keys
 key enter
+
+== a message moves nothing: at the beginning, further down, at the end
+says Something happened.
+press 3
+says
+press 3
+says Something happened.
+wheel 690
+says
+says Something else happened.
+wheel -690
+says
+wheel -100
+press 2
+key end
+says Something happened.
+says
+key home
+press 1
+
+== a message, and somebody scrolls before it goes
+press 2
+says Something happened.
+wheel -300
+says
+press 2
+wheel 200
+wheel -300
+press 1
+
+== a message over a few songs
+press search
+type garden 10
+says Something happened.
+wheel -300
+says
+says Something happened.
+key ctrl+a
+key delete
+says
+
+== a message, and another look
+wheel 500
+says Something happened.
+press form
+says
+press form
+wheel -900
+press 1

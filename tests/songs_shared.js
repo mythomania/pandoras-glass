@@ -6,7 +6,7 @@
 // DIR/link and DIR/link2: links; it waits for them. It writes a number and what the program has to do into DIR/ask, and goes on
 // when that number and what the program says are in DIR/did. DIR/out: what was not as it should be, a line for each; it comes last.
 import fs from "node:fs";
-import { launch } from "./driver.js";
+import { launch, PATIENCE } from "./driver.js";
 
 const [kind, binary, dir] = process.argv.slice(2);
 const wrong = [], browsers = [];
@@ -22,10 +22,10 @@ async function program(does) {
 	}
 }
 const is = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) wrong.push(`${what}: ${JSON.stringify(got)} instead of ${JSON.stringify(want)}`); };
-/** Waits until the expression has that value, for so long (ms). */
-async function sees(browser, expression, want, what, most = 10000) {
+/** Waits until the expression has that value. */
+async function sees(browser, expression, want, what) {
 	let got;
-	for (const end = Date.now() + most; Date.now() < end; await Bun.sleep(20)) {
+	for (const end = Date.now() + PATIENCE; Date.now() < end; await Bun.sleep(20)) {
 		got = await browser.evaluate(expression).catch((error) => String(error));
 		if (want instanceof RegExp ? want.test(got) : JSON.stringify(got) === JSON.stringify(want)) return;
 	}
@@ -45,8 +45,8 @@ async function click(browser, expression, how) {
 	const { x, y } = await browser.evaluate(`new Promise((good) => { let last; (function look() { const { left, top, height } = ${expression}.getBoundingClientRect(); if (top === last) good({ x: left + 20, y: top + height / 2 }); else { last = top; requestAnimationFrame(look); } })(); })`);
 	await browser.click(x, y, how);
 }
-/** A page waits up to 37.5 s before it tries again (page/line.js). Its rows move when it's connected, as what it said goes. */
-const connected = (browser, what) => sees(browser, STATUS, "", what, 45000);
+/** A page waits up to 37.5 s before it tries again (page/line.js). */
+const connected = (browser, what) => sees(browser, STATUS, "", what);
 const press = (id) => `document.getElementById("${id}")`;
 /** The id of the n-th row that is there. */
 const at = (n) => `document.querySelectorAll("tbody tr")[${n - 1}]?.id.replace("main:list/", "")`;

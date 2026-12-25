@@ -869,10 +869,12 @@ local function with_focus(look, uses)
 	local out = {}
 	--: is(out, looks.Sheet)
 	for name, rule in pairs(look) do out[name] = rule end
-	local function other(name, rule, usual)
+	-- ring: what is there instead of what a browser does, if the rule has none
+	local function other(name, rule, usual, ring)
 		--: is(name, String)
 		--: is(rule, looks.Rule)
 		--: is(usual, Optional(looks.Shown))
+		--: is(ring, Optional(looks.Color))
 		local new = looks.over(rule, nil)
 		new.name = name
 		if usual then
@@ -881,24 +883,28 @@ local function with_focus(look, uses)
 			for i, w in ipairs(rule.when or {}) do when[i] = w end
 			table.insert(when, usual.at, usual.when)
 			new.when = when
-		elseif not new.ring then new.ring = looks.NONE end
+		elseif not new.ring then new.ring = ring or looks.NONE end
 		out[name] = new
 	end
-	--: is_function(other, { String, looks.Rule, Optional(looks.Shown) }, {})
+	--: is_function(other, { String, looks.Rule, Optional(looks.Shown), Optional(looks.Color) }, {})
 	for kind in pairs(looks.TAKES) do
 		local rule = look[kind]
 		if rule then
 			local usual = looks.focus(kind, rule, nil)
-			if not usual then other(kind, rule, nil)
-			elseif says_ring(rule) then other(kind, rule, { when = usual.when, at = #(rule.when or {}) + 1 }) end
+			if not usual then other(kind, rule, nil, nil)
+			elseif says_ring(rule) then other(kind, rule, { when = usual.when, at = #(rule.when or {}) + 1 }, nil) end
 		end
 	end
 	for _, use in ipairs(uses) do
 		local rule, kind = look[use.name], use.kinds[1] or ""
 		if rule and looks.TAKES[kind] then
 			local usual = looks.focus(kind, look[kind], rule)
-			if usual and says_ring(rule) then other(use.name, rule, usual)
-			elseif not usual and looks.focus(kind, look[kind], nil) and not (look[kind] and look[kind].ring) then other(use.name, rule, nil) end
+			if usual and says_ring(rule) then other(use.name, rule, usual, nil)
+			elseif not usual and looks.focus(kind, look[kind], nil) then
+				-- What the kind says of the focus was for those that have no way of their own.
+				local under = look[kind]
+				other(use.name, rule, nil, under and under.ring)
+			end
 		end
 	end
 	return out
@@ -911,6 +917,37 @@ local function has_frame(layers)
 	if last and last.kind == "frame" then return true else return false end
 end
 
+-- Whether the page can be seen beside the top, or at its corners.
+local function leaves_room(top)
+	--: is(top, Optional(looks.Rule))
+	if not top then return false end
+	if top.most_w or top.round then return true end
+	for _, w in ipairs(top.when or {}) do
+		if w.most_w or w.round then return true end
+	end
+	return false
+end
+
+-- What the page is about is scrolled behind the top, also where that doesn't reach.
+local COVER = [=[
+body {
+	display: grid;
+	grid-template: auto 1fr / 100%;
+
+	&::before {
+		content: "";
+		grid-area: 1 / 1;
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		background: inherit;
+	}
+}
+
+header {
+	grid-area: 1 / 1;
+}]=]
+
 local function no_pictures() return nil end
 --: is(no_pictures, Pictures)
 
@@ -918,7 +955,21 @@ function M.css(page, pictures)
 	--: is(page, things.Page)
 	--: is(pictures, Optional(Pictures))
 	local uses, has = uses_of(page)
-	local look = with_focus(looks.sheet(page.look), uses)
+	local sheet, used = looks.sheet(page.look), {}
+	--: is(used, Map(String, Boolean))
+	for _, use in ipairs(uses) do used[use.name] = true end
+	local later = {}
+	--: is(later, List(String))
+	for name, rule in pairs(sheet) do
+		if not ELEMENTS[name] and not used[name] and rule.of then later[#later + 1] = name end
+	end
+	table.sort(later)
+	for _, name in ipairs(later) do
+		local rule = sheet[name]
+		local kind = rule and rule.of
+		if kind then uses[#uses + 1] = { name = name, kinds = { kind } } end
+	end
+	local look = with_focus(sheet, uses)
 	local on = { look = look, colors = {}, known = {}, areas = {}, nested = {}, lays = {}, kinds = {}, elements = elements_of(has), pictures = pictures or no_pictures,
 		layered = false, framed = false, page_layers = most_layers(look.page), under = false }
 	--: is(on, Sheet)
@@ -1008,11 +1059,11 @@ function M.css(page, pictures)
 		for _, kind in ipairs(use.kinds) do
 			for _, c in ipairs(conditions[kind] or {}) do
 				-- How the focus is shown if nobody says it only wins over what the kind says, if the rule has a way of its own.
-				local over = not c.when.usual and clash(c.when, base)
+				local again = not c.when.usual and (c.weak or c.selectors == 0) and clash(c.when, base)
 				if not c.when.usual or not has_usual and looks.focus(kind, page.look[kind], page.look[use.name]) then
-					for _, before in ipairs(taken) do over = over or clash(c.when, before.when) end
+					for _, before in ipairs(taken) do again = again or clash(c.when, before.when) end
 				end
-				if (c.weak or c.selectors == 0) and over then
+				if again then
 					if #use.kinds > 1 then error(use.name .. " lies over several kinds, whose conditions a page can't tell apart", 0) end
 					taken[#taken + 1] = condition_of(c.when)
 				end
@@ -1029,6 +1080,7 @@ function M.css(page, pictures)
 		if all then rules[#rules + 1] = written(on, kind, kind, all) end
 	end
 	for _, use in ipairs(uses) do rules[#rules + 1] = written(on, use.name, use.kinds[1] or "", conditions[use.name] or {}) end
+	if leaves_room(look.top) then rules[#rules + 1] = COVER end
 	if #on.colors > 0 then table.insert(rules, 1, block(":root", on.colors, {})) end
 	return table.concat(rules, "\n\n") .. "\n"
 end

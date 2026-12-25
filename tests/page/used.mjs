@@ -68,7 +68,12 @@ async function hold(x, y) {
 	return browser.evaluate("new Promise((go_on) => setTimeout(go_on, 150))");
 }
 async function settled() {
-	await browser.evaluate("new Promise((go_on) => requestAnimationFrame(() => requestAnimationFrame(go_on)))");
+	// Firefox can show another place for a moment, which page/seen.js sees to.
+	await browser.evaluate(`new Promise((go_on) => {
+		const end = performance.now() + 1000;
+		const look = () => { if (visualViewport.offsetTop >= 1 && performance.now() < end) requestAnimationFrame(look); else go_on(); };
+		requestAnimationFrame(() => requestAnimationFrame(look));
+	})`);
 }
 /** Where to press: beside the left edge of a line, or in the middle of anything else. */
 async function place(expression, is_line) {
@@ -94,6 +99,21 @@ async function step(line) {
 			const look = () => { count = scrollY === at ? count + 1 : 0; at = scrollY; if (count < 12) requestAnimationFrame(look); else go_on(); };
 			look();
 		})`);
+	}
+	if (does === "says") {
+		const moved = await browser.evaluate(`(async () => {
+			const places = () => new Map([...document.querySelectorAll("tbody tr")].map((line) => [line.id, line.getBoundingClientRect().top]));
+			const before = places();
+			view.wrong = ${what ? `{ why: ${JSON.stringify(what)}, offline: false }` : "undefined"};
+			view.changes.wrote("problem");
+			await new Promise((go_on) => requestAnimationFrame(() => requestAnimationFrame(go_on)));
+			for (const [id, y] of places()) {
+				if (before.has(id) && y > -500 && y < 1000 && Math.abs(y - before.get(id)) > 1.5) return id + " moves by " + (y - before.get(id));
+			}
+			return "";
+		})()`);
+		if (moved) throw new Error(moved);
+		return;
 	}
 	if (does === "wait") return browser.evaluate("new Promise((go_on) => setTimeout(go_on, 1200))");
 	const how = { ctrl: what.includes("ctrl"), shift: what.includes("shift"), button: does === "menu" ? "right" : "left", count: does === "double" ? 2 : 1 };
