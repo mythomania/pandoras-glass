@@ -28,12 +28,17 @@ If nobody says whether `path` may be NULL, `path` just isn't `Optional`, and pas
 missing fact. But if nobody says whether C keeps `buf` after the call, no signature would show that danger, so the
 function can't be called. Its neighbors in the same library can.
 
+**Limits are the one kind of fact that can be missing without a sign.** Nothing in a header says that a function is only
+for wheels, that two points may not be the same, or that an angle ends at π. So nobody can ask for it. This came up with
+Box2D and Box3D; section 5 says how such facts are found, and what is left.
+
 **Where facts come from.** On somebody's machine, `everything` reads what programs can read: headers, comments in a
 fixed notation, tables. Nothing there asks a model, and what's missing stays an error. While a library's claims are
 developed, agents and people may also look facts up, in the source code or in prose. They write them down as claims that
 ship with it, each with the place that shows it.
 
-**What it gives today.** All that the library uses can be called: 38 functions of the C library and 76 of HarfBuzz. The
+**What it gives today.** All that the library uses can be called: 38 functions of the C library and 76 of HarfBuzz. Of
+Box2D 487 of 506 functions can be, and of Box3D 532 of 578. The
 numbers here and in section 7 are from before it moved, when it used 126 C functions, needed 114 of them from C, and 7 more that name the
 objects by which HarfBuzz reports failure. With what programs read, 12 of these 121 are callable. With claims that were
 looked up, it's 118. The other three aren't needed (section 7). Neither number counts two questions that are answered
@@ -61,6 +66,7 @@ Each question comes from the C type of a parameter or result. "Needed" says whet
 | Does the call end it? | `releases(p)`; `releases_on_success(p)`°, as for `realloc` | yes, as part of the question before | the handle is empty before C is called. Using it later raises an error. Only the function that `is_released_by` named for this very object may end it | freed twice, or used after that |
 | Does C write to it? | `only_reads(p)`. `const` in the header counts as this | no. Without it, a `String` can't go there | with it, memory that can't be written is accepted | a Lua string changes, also as a key in tables |
 | Does it have to be prepared? | `takes_any_order(hb_font_t)`, once for the type; or `needs_order(T)`, and then for each function `is_ready_after(p, f)`°: only once `f` has worked with this very object, or `is_always_ready(p)` | yes, for a handle to an object of C's | a function that isn't always ready can't be called | C reads what was never written |
+| Is it only handed back? | `is_only_handed_back(p)`: C never looks at what a `void *` leads to, as with user data | no | it's a whole `Number` in Lua, and no address | C follows a number |
 | May it be NULL? | `may_be_null(p)` | no. Without it, `nil` is refused | by the type | C reads address 0, which kills the process |
 
 ° Understood, but not built: a function with such a claim can't be called. Section 10 has the list.
@@ -94,7 +100,7 @@ isn't in the list.
 | | `is_failure_below(0)`°: a smaller result is a failure, and its reason. `is_failure_if(ZSTD_isError)`°: the library's own function decides, and `has_reason(ZSTD_getErrorCode)`° names the one that gives the reason | | | the same |
 | What do the places hold after a failure? | `is_written_on_failure(p)`°, as for the position of an error in a pattern | no. Without it, they are `nil` | | a number that means nothing |
 | Is the reason in `errno`? | `sets_errno()` | no. Without it, there's no second result | `errno` is set to 0 before the call and read right after it | a wrong reason, nothing worse |
-| What does it point to? | as for parameters, and `is_same(result, p)`; `has_size_at(result, d_reclen)`: a struct whose size is in its own field; `has_length_from(result, f, x, 2)`°: twice as many elements as `f(x)` says | yes | text is copied at once. Each field and text is checked against the size that is really there, which can be smaller or larger than the struct | C's memory is read past the end |
+| What does it point to? | as for parameters, and `is_same(result, p)`; `has_size_at(result, d_reclen)`: a struct whose size is in its own field; `has_length_from(result, f, x, 2)`: twice as many elements as `f(x)` says | yes | text is copied at once. Each field and text is checked against the size that is really there, which can be smaller or larger than the struct | C's memory is read past the end |
 | How long does it live? | exactly one of `is_released_by(result, close)`; `points_into(result, x)`; `is_valid_until(result, f)`; `is_static(result)` | yes, also for a descriptor: `dirfd` gives one that isn't ours | see section 3 | used after it is freed, or never freed |
 | Did this call make it? | `is_new(result)`: nobody else has it. `is_new_or_kept_by(result, x)`: new, or an object that `x` keeps | only if it keeps something | see "Ours to give" in section 3 | what it keeps is freed too early |
 | May it be NULL? | `never_null(result)` | no. Without it, the result is `Optional` | the wrapper compares | a handle with address 0 |
@@ -109,12 +115,13 @@ nobody had before. Without it, the handle can only be read (section 6).
 
 | Question | Claims | Needed | If the claim is false |
 |---|---|---|---|
-| When is it called? | `is_called_until(cb, x)`: as long as `x` lives; `is_called_during(cb)`°: only until this call returns | yes. `is_called_on_other_threads(cb)` is never callable | a call into a callback that is gone |
+| When is it called? | `is_called_until(cb, x)`: as long as `x` lives; `is_called_during(cb)`: only until this call returns, and by the thread that made it | yes | a call into a callback that is gone |
+| By which threads? | `is_called_on_other_threads(cb)`; `is_called_on_same_thread(cb)` | yes, if the library starts threads and keeps the callback | two threads run Lua at once |
 | By which functions? | `is_called_through(cb, x)`: only by calls that are given `x`, or something connected to it | no. Without it, any function of the library may call it | a compiled loop calls C, which calls back, and the process ends; or an object changes while C uses it |
 | What does it get? | the claims above, for its own parameters, and `is_valid_during(p, cb)`: until the callback returns | yes | as above, the other way round |
 | Is an object it gets one that others use? | nothing to claim if Lua has a handle to it, as the core compares addresses. Otherwise `is_new(p)`: it was made for this call, nothing else depends on it, and it needs nothing but what the call was given and what the library's callbacks are connected to. All of that is kept with it | only to call something with it | C goes on with an object that was changed or freed |
 | What to answer after an error in Lua? | `is_answer_after_error(cb, 0)` | only if it has a result | C goes on with a wrong answer |
-| Is any answer safe? | `takes_any_answer(cb)` | only if it has a result | memory corruption inside C, see `qsort` in section 8 |
+| Is any answer safe? | `takes_any_answer(cb)`; `answers_between(cb, 0, 10)` | only if it has a result | memory corruption inside C, see `qsort` in section 8 |
 
 ### Variadic functions
 
@@ -400,6 +407,95 @@ LuaJIT has room for some hundred callbacks at once; one more is an error. One th
 it, also if another took its place. **If its function mentions the very handle that keeps it, neither is ever freed**:
 LuaJIT holds on to the function, and that to the handle. Such a handle has to be closed.
 
+### Values, ids, and asking the library
+
+Box2D and Box3D have what no library before them had: structs that are passed as values, objects that are numbers in
+such structs, and functions that say whether a value is good. All of this is general; section 7 has what it was tried on.
+
+**A struct as a value.** A parameter takes a memory of that struct, and C gets its first element. A result is a new
+memory with one element. Fields in it are checked as for any struct that C reads. If C gives back a struct with an
+address and a length in it, what's there is copied at once, so it doesn't matter that it only holds until the next step.
+A claim still has to say how long it's there.
+
+**An id is a value that only names something**: `is_id(b2BodyId)`. It has no handle, needs nothing, and nothing ends it:
+the body is there whether Lua has its id or not. The library knows what it names, so the library is asked, before each
+call: `is_checked_by(b2BodyId, b2Body_IsValid)`, which an id has to have. So it doesn't matter *why* something is gone,
+whether it was destroyed itself, with its body or with its world, and no claim has to say it. In Lua:
+
+- an id is an object with `is_open()`. The same id is the same object, so `==` works, and it can be a key in a table;
+- a result is `nil` if all its bytes are 0 and the library says that it's no valid id. An event about a shape that is gone
+  still gives its id, which isn't open: a program needs it to clean up what it had for it;
+- while a call of the library runs that can call back, none of its ids can be used, as for handles;
+- **what an id keeps** (`is_kept_by(mesh, shapeId)`, `is_called_until(callback, worldId)`) lives until the library says
+  that the id is gone. That's looked at now and then, not at the moment it happens: something may live longer than it has
+  to, and never shorter.
+
+Such ids have a generation of 16 bits. After 65,536 others in the same place, an old id names a new object. Then a program
+moves the wrong body, and no memory is harmed.
+
+**Asking the library** is general, too. The function is called just before the call, with what the call gets:
+
+| Claim | The call goes on only if |
+|---|---|
+| `is_checked_by(T, f)` | `f(value)` is true: for each value of the type `T`, also inside of other structs |
+| `is_only_for(x, f, v)` | `f(x)` is `v`, as for the functions of one kind of joint |
+| `is_below(n, f, x)` | `n` is at least 0 and less than `f(x)` |
+| `belongs_to(x, f, y)` | `f(x)` is the id `y` |
+| `is_another(x, y)` | the two ids aren't the same |
+| `is_at_most(x, y)` | the number `x` isn't larger than `y` |
+| `is_only_through(x, g, f, v)` | `f(g(x))` is `v`: something about the body of a shape |
+| `is_never_after(x, g)` | `g` was never called for this id |
+| `is_true(x)`, `is_false(x)` | the truth value is that one |
+| `are_apart(p, q, d)`, `are_apart_in_turn(p, d)` | two points are farther than `d` from each other; or each point of a memory from the next one, and the last from the first |
+| `is_unit(v, d)` | the length of `v` is 1, give or take `d` |
+
+A number in a struct can have narrower limits for one function than for others: `is_between(def.count, 3, 8)`.
+
+`f` may have no effect and has to take any value of its type; that's part of what these claims say.
+
+**Other words for values:** `is_finite(x)`: any number that a `float` can hold, without infinities and NaN. `is_bits(x)`: 64
+bits that mean something to the caller, or a hash: two Numbers of 32 bits each, the low half first, as a Number can't hold
+all of them. `starts_as(T, f)`: new memory of `T` has what `f()` returns, instead of zeros. `is_set_by_library(x)`: Lua
+can read it, and has no function to change it; so it's what the library put there, or the zeros of new memory. If zeros
+aren't allowed there, using it is an error that says that nothing has filled it yet.
+
+**Memories that belong together.** These are about addresses inside of one struct:
+
+| Claim | |
+|---|---|
+| `is_length_of(T.n, T.p)`, also for several | they have the same length |
+| `is_count_of(T.n, T.p, 3)` | three elements of `p` count as one in `n`, as with the corners of triangles |
+| `has_length_times(T.p, T.a, T.b, 1)` | the length is `(a - 1) * (b - 1)`, as for the cells of a grid of points |
+| `are_below(x.p, x.n)` | each number in `p` is an index into the memory whose length is `n` |
+| `are_together_between(x, 1, 4, x.p, x.q)` | the lengths of `p` and `q` add up to 1 to 4 |
+| `is_handle(T.p, K)` | an object belongs there, and not memory |
+
+**What only the library can make.** A snapshot of a world is bytes, and loading it trusts them: one changed byte can end
+up as an index. `is_sealed(p)` says that Lua can't write what the function put there, and `is_from(p, f)` that only what
+`f` made is accepted, whole. So a snapshot can be kept and restored while the program runs. **It can't be read back from a
+file**, as nothing shows then who wrote it.
+
+**Something can be unfinished.** `is_unfinished_until(recording, b3World_StopRecording, worldId)`: from this call on, what
+needs `is_finished(recording)` refuses it, until the function named was called for that id.
+
+**Callbacks for one call** (`is_called_during`) are made before it and freed after it. A field of a struct can be one, too.
+
+**LuaJIT can't give a callback a struct as a value.** So the wrapper tells it what the calling convention makes of one:
+an id of 8 bytes is a 64-bit number, two floats are a `double` on x86_64 and two `float`s on aarch64. `lua/bind/passing.lua`
+has these rules, from the two documents that define them. A struct of more than 16 bytes is on the stack on x86_64, after
+all registers. The callback then declares enough numbers to use those up, and the struct after them. On aarch64 it's the
+address of a copy.
+
+**The bits of a floating-point number can be anything, and LuaJIT doesn't look at them.** It writes `nil`, booleans and its
+own addresses as NaNs with certain bits. A program that wrote bytes and read them as a `double` got a boolean, and could
+as well have made a table at an address of its choice. So the bits are looked at before a number is read from memory, and
+C isn't given such a NaN to read. Section 6 has what's left.
+
+**Threads of the library.** `starts_threads(n, 1)`: with more than 1, the library starts threads. `is_called_on_other_threads(cb)`:
+those may call the callback. Lua runs in one thread, so a library can have one or the other: whichever a program uses
+first, the other is an error from then on. Threads that call nothing of ours are harmless. If a library has a claim of
+the first kind, each callback that it keeps needs one about its threads.
+
 ### Cost
 
 **A call that can lead to a callback of ours costs about 1.4 µs instead of 22 ns**: it isn't compiled, and all that is
@@ -444,6 +540,19 @@ from using that.
 | `m:part(from, n)`, used and dropped | | 16 ns | |
 | the same, stored | | 73 ns | |
 | a handle without and with a finalizer | 20 ns | 497 ns | so small memory has none: LuaJIT frees it by itself |
+
+An id costs almost nothing, a struct that is passed as a value costs a lot, as LuaJIT doesn't compile such calls. With
+Box2D, the first column in C:
+
+| | C | here |
+|---|---|---|
+| the angular velocity of a body: an id in, a number out | 4.2 ns | 5.4 ns |
+| the position of a body: a struct of two floats out | 5.6 ns | 574 ns |
+| pushing a body: such a struct in | | 253 ns |
+| making and destroying a body | 53 ns | 5,800 ns |
+
+So asking for 1,000 positions 60 times a second takes 3.4% of a core. `b2World_GetBodyEvents` gives all that moved as one
+memory, which is read at full speed.
 | sorting 100,000 numbers: `table.sort`, `qsort` with a callback | 29 ms | 342 ms | callbacks are slow whatever the wrapper does |
 
 ## 4. Names, types, layouts and constants
@@ -460,6 +569,8 @@ the core compares both.
 | musl 1.2.6, all headers but 3 that need the kernel's, x86_64 | 1,413 | 299 and 1,586 | 7,816 |
 | the same, aarch64 | 1,401 | 303 and 1,499 | 7,698 |
 | HarfBuzz 15.2.0, both | 550 | 40 and 211 | 636 and 637 |
+| Box2D 3.2.0, and the headers of the C library that it includes, both | 748 | 170 and 939 | 304 and 305 |
+| Box3D 0.1.0, likewise | 848 | 221 and 1,358 | 353 and 354 |
 
 No layout and no value is wrong. It treats `long long` as `long`, which has the same size on both.
 
@@ -719,6 +830,22 @@ broke a claim on purpose was reported.
 used, and aborts if an object was freed or its memory changed. Random calls close, free, collect garbage, fail inside of
 callbacks and call back in. Its weakness is that whoever wrote the rules also wrote the library.
 
+### Libraries that check what they're given
+
+Box2D and Box3D begin their functions with conditions, such as `B2_ASSERT( b2IsValidFloat( hertz ) && hertz >= 0.0f )`.
+`tools/claims/checks.lua` reads them, also through the functions that the parameters are passed on to, and makes claims
+of them. What it can't read it prints, and somebody looks at it.
+
+**These checks stay in the libraries that we build.** Nobody can ask for a limit that isn't claimed, so they are what
+is left: the program ends at the function that a claim should have refused, instead of going on with memory that is
+wrong.
+
+They also show what is missing. `tests/bind/any.lua` calls everything that is callable, in random order, with everything
+that the claims allow. When the library stops the program, a claim is missing, or the library has a mistake. Of the last 20
+runs of Box3D with 5,000 calls each, 18 got through, and 10 of 12 of Box2D. The others ended where numbers that were
+allowed one by one made another one too large for a `float`: a mass, or a speed some steps later. No claim about a single
+call can say that.
+
 ### Random libraries
 
 So `tests/bind/random` makes the libraries, too. Each has 2 to 4 types of objects, and about 60 functions: objects that
@@ -779,24 +906,26 @@ relies on it for every C library it compiles for, musl included.
 | Kind | Lines |
 |---|---|
 | LuaJIT, the kernel, and each library do what they do when used as claimed | |
-| each claim is true, and means what section 3 says. 511 were looked up, and 264 of them only rest on code | |
+| each claim is true, and means what section 3 says. For the C library and HarfBuzz, 511 were looked up, and 264 of them only rest on code; for Box2D and Box3D it's 1,266 and 310 | |
 | **the type checker**, `check/`. The core trusts the types of its callers: a program that isn't checked, or a mistake in the checker, can pass a table that looks like memory | about 8,300 |
 | **the sandbox**, `lua/sandbox.lua`, which keeps `ffi`, `debug` and the rest away from checked code | 150 |
-| what touches C's values, `lua/bind/raw.lua`: the only file that uses `ffi`. No type checker sees it, see below | 540 |
+| what touches C's values, `lua/bind/raw.lua`: the only file that uses `ffi`. No type checker sees it, see below | 730 |
 | the types of what `raw.lua` gives: declared at the top of `core.lua`, and for memory in `memory.lua`. Nothing compares them with it | 90 |
 | `lua/linux.lua`, which gives `raw.lua` the FFI and opens the libraries | 40 |
-| the core, `lua/bind/core.lua`: what C may be given and when, structs, callbacks, loading | 720, checked |
+| the core, `lua/bind/core.lua`: what C may be given and when, structs, callbacks, loading | 1,100, checked |
+| when ids are gone, and what is kept for them; how structs are passed: `ids.lua`, `passing.lua` | 290, checked |
 | which file belongs to a library, and what of it is read when: `bind.lua`, `deriving.lua` | 360, checked |
 | which things live how long: `cells.lua`. Checked, but a wrong rule there is a hole | 510 |
 | checks of numbers and texts, and `struct cmsghdr`: `checks.lua`, `records.lua` | 150, checked |
-| what `derive` makes of claims and C types | 2,310, checked |
-| the text that `wrappers.lua` makes of that | 750, checked |
+| what `derive` makes of claims and C types | 3,140, checked |
+| the text that `wrappers.lua` makes of that | 1,160, checked |
 | the reader for headers. Its result can be compared with a compiler's by us, as above, though not on the user's machine | 2,350, checked |
-| the readers of sources. A mistake is a false claim | 530 |
-| what is kept between starts, `data/c/kept/`: Lua that runs as it is, made by the files above. A test makes it again and compares | 4 files |
+| the readers of sources. A mistake is a false claim | 1,060 |
+| what is kept between starts, `data/c/kept/`: Lua that runs as it is, made by the files above. A test makes it again and compares | 8 files |
 | the header describes the loaded library, beyond what section 4 checks | |
 | a function returns once and in the same thread, unless it's on the list | |
 | files don't lead into our memory: see below | |
+| a floating-point number that a C function returns, or gives a callback, has the bits of a number. LuaJIT has it as a value before anything can look at it. A NaN that C calculates is harmless. C would have to take the bits from a file or from bytes, and hand them on without calculating | |
 
 "Checked" only says that types fit. It rules out crashes and mix-ups, but not a wrong rule.
 
@@ -812,7 +941,8 @@ relies on it for every C library it compiles for, musl included.
 It decides nothing that can be decided without these: which memories may overlap, how long something lives, or when a
 library may be loaded is in checked files. Everything else in `lua/bind/` has no errors in the checker.
 
-The part that nothing checks was 1,740 lines at first, 910 when it was all in the core, and is 540 now.
+The part that nothing checks was 1,740 lines at first, 910 when it was all in the core, 540 before structs were passed as
+values, and is 730 now.
 
 **Nothing makes sure at runtime that a program was checked**: all that is said here holds for programs that somebody did
 check, with the types in `lua/c/`. `lua/system/`, which this replaced, had 1,440 lines in 8 files that used C without any
@@ -903,6 +1033,61 @@ Of the 104 functions that only looked-up claims make callable, 19 rest on docume
 only seen in the code, mostly that C doesn't keep something: nobody writes that down.
 
 It's still taken for granted that a type called `hb_bool_t` is a boolean.
+
+### Box2D and Box3D
+
+Box2D 3.2.0 and Box3D 0.1.0 are the first libraries that nobody had in mind when this was built. Both are built from
+unchanged sources, and nothing in `lua/bind/` mentions either. `tests/box_test.lua` uses them.
+
+| | Box2D | Box3D |
+|---|---|---|
+| functions in the library | 506 | 578 |
+| callable, and called by `new`, for the first values of a struct | 487 and 4 | 532 and 4 |
+| only in the header, as `static inline`: arithmetic with vectors, mostly | 91 | 119 |
+| claims that `checks.lua` read from the code | 687 | 756 |
+| claims that were looked up, for how many functions and callbacks | 503, 137 | 763, 175 |
+| of the entries that say where a looked-up claim is from: documentation, and only code | 389 and 114 | 567 and 196 |
+
+**Why so much had to be looked up**: no source says in a form that a program can read what an address leads to, whether C
+keeps it, for how long a result is there, and when a callback is called. Neither library has a notation for it, although
+the comments of both answer most of that in prose. All limits that are written as conditions were read by the program.
+
+What isn't callable:
+
+| | |
+|---|---|
+| `b2DestroyTreeProxy`, `b3DynamicTree_MoveProxy` and others that take a proxy | a number that only means something in one tree, and only until it's destroyed. There's no word for that yet. Trees can be filled and searched |
+| `b3CollideSpheres` and eight others that compare two shapes outside of a world | the room for points is in a struct, and its length in another argument |
+| `b3CreateCone` | stops the program for ordinary sizes, such as a radius of 1.7 m and a height of 5 cm |
+| `b3Shape_GetHull`, `b3GetCompoundHull`, `b2Replay_GetWorldId` and others | what they give is there until something else changes, which isn't built (`may_change`), or takes an index and nothing says how many there are |
+| `b2CreateRecordingFromFile`, `b3LoadHeightField` and others that read files | nothing says that a file may contain anything, and the code trusts it |
+| `b2SetLengthUnitsPerMeter`, and the one of Box3D | changes the limits of all others |
+| `b2SetAllocator`, `b2SetAssertCallback`, `b2SetLogCallback`, and those of Box3D | called by any thread, and until the process ends |
+
+What the claims take away because the library has a mistake there, or stops the program:
+
+- `b2Body_SetAwake` and `b3Body_SetAwake` only wake a body. Putting one to sleep writes to the wrong place if the body was
+  disabled, got another type, or was restored from a snapshot since the last step.
+- In Box3D, contacts can't be asked about before they are solved (`enablePreSolveEvents`): a fast body then calls a
+  callback without looking whether there is one.
+- In Box3D, meshes, height fields and compounds are only for static bodies, which don't change their type, and give no
+  sensor events. `b3Body_SetType` leaves the world locked for the last two.
+- Shapes are from 0.01 to 100,000 m large, positions up to 10⁸ m from the origin, and steps from 0.1 ms to 1 s long.
+
+**The same steps give the same bits** in both, and both promise it, in their sources: Box2D in `docs/questions.md` and
+`docs/simulation.md`, Box3D in `docs/faq.md` and `docs/simulation.md`. Compared: 12 scenes with Box2D and 9 with Box3D, among them the ones that upstream tests this with; with one
+thread and four; with and without the checks; on x86_64 and on aarch64 in qemu. All bits were the same, and those of
+upstream's scenes are the ones that upstream expects. What the promise asks for:
+
+| | Box2D | Box3D |
+|---|---|---|
+| the same version of the library | yes | yes |
+| the same order in which everything was made, and the same length and number of steps | yes | yes |
+| a world that was restored goes on in the same way | yes, from `b2World_GetSnapshot` | there are no snapshots |
+| a function that compares two worlds | `b2World_GetStateHash` | no |
+
+So a history can store what was done instead of where everything was, **as long as it's played with the version of the
+library that it was made with**. To outlive that, or to jump into the middle, it has to store positions, too.
 
 ### Three libraries that nobody had looked at
 
@@ -1174,9 +1359,10 @@ vulkan.lua:3:15: libvulkan.so.1 needs libc.so.6, and this LuaJIT is built for mu
 
 ### What isn't built
 
-- **Words that are understood, but make a function uncallable**: `is_list_of_strings`, `has_length_from`,
+- **Words that are understood, but make a function uncallable**: `is_list_of_strings`, `changes_limits`: what is safe for
+  others depends on this call; `has_unknown_limits`: it fails for values that nothing describes;
   `is_kept_forever`, `releases_on_success`, `is_failure_below`, `is_failure_if`, `has_reason`, `is_written_on_failure`,
-  `may_change`, `may_be_used_during`, `is_called_during`, `is_called_on_other_threads`, `is_ready_after`,
+  `may_change`, `may_be_used_during`, `is_ready_after`,
   `is_started_by`. Also structs with addresses that C keeps.
 - Libraries of the machine itself, see section 9, and unpacking Alpine's packages.
 - A reader of compiled code, and the others that section 7 compares.

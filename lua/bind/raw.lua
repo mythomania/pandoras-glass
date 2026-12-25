@@ -6,6 +6,9 @@
 --
 -- What everything here relies on:
 --   * Lua code can't see a cell or an address: they are in fields that no type mentions.
+--   * LuaJIT takes a floating-point number from C as it is, and the bits of some NaNs are how it writes nil, or an address of
+--     its own. So none is read from memory before its bits were looked at, and C isn't given one to read. A NaN that C
+--     calculates has harmless bits; only what C makes a number of without calculating, as from a file, is C's to check.
 --   * An address is read from its object inside of the call that passes it to C. LuaJIT can free an object as soon as
 --     nothing mentions it any more, even if its address is in a local.
 return function(outside)
@@ -86,10 +89,178 @@ return function(outside)
 		end
 	end
 
+	-- Values that C passes ---------------------------------------------------------------------------------------------
+
+	-- What `library.ids` has, for ids.lua. describe: { name, type, size }; check(value): the library's function
+	function raw.id_kind(library, describe, check)
+		local own_type = library.type(describe.type)
+		local kind = { name = describe.name, owner = library, known = setmetatable({}, { __mode = "v" }), size = describe.size,
+			array = ffi.typeof("$[1]", own_type), pointer = ffi.typeof("$ *", own_type), zero = ("\0"):rep(describe.size) }
+		function kind.is_there(value)
+			local result = check(value)
+			return result ~= 0 and result ~= false
+		end
+		-- Of a struct, [0] gives a reference, which doesn't keep the array alive.
+		kind.scratch, kind.zeros = kind.array(), kind.array()
+		kind.none = kind.zeros[0]
+		return kind
+	end
+	-- The id in C's memory. It's copied, and the copy lives as long as the id.
+	local function id_at(kind, place)
+		local address = cast(kind.pointer, place)
+		local key = C_string(address, kind.size)
+		local known = kind.known[key]
+		if known then
+			return known, key
+		end
+		local own = kind.array()
+		copy(own, address, kind.size)
+		local id = tools.new(kind, key, own[0])
+		id.base = own
+		return id, key
+	end
+	tools.id_at = id_at
+	-- The same for a value that C passed.
+	local function id_of(kind, value)
+		kind.scratch[0] = value
+		return id_at(kind, kind.scratch)
+	end
+	tools.id_of = id_of
+	-- nil if all of it is 0, and the library says that this isn't one.
+	function tools.id_or_nil(kind, value)
+		local id, key = id_of(kind, value)
+		return (key ~= kind.zero or kind.is_there(id.value)) and id or nil
+	end
+	-- The id that a field has, or nil if it's all zeros.
+	function tools.get_id(kind, place)
+		local id, key = id_at(kind, place)
+		return key ~= kind.zero and id or nil
+	end
+	-- Whether a field has the id of something that is there. is_optional: or nothing
+	function tools.has_id(kind, place, is_optional)
+		local address = cast(kind.pointer, place)
+		return is_optional and C_string(address, kind.size) == kind.zero or kind.is_there(address[0])
+	end
+	function tools.load(pointer, place)
+		return cast(pointer, place)[0]
+	end
+	function tools.load_id(kind, place)
+		return cast(kind.pointer, place)[0]
+	end
+	function tools.store_id(kind, place, id)
+		cast(kind.pointer, place)[0] = id and id.value or kind.none
+	end
+
+	-- 64 bits as two Numbers.
+	local uint64_t = ffi.typeof("uint64_t")
+	function tools.low(value)
+		return tonumber(cast(uint64_t, value) % 0x100000000ULL)
+	end
+	function tools.high(value)
+		return tonumber(cast(uint64_t, value) / 0x100000000ULL)
+	end
+	function tools.bits(low, high)
+		return cast(uint64_t, high) * 0x100000000ULL + cast(uint64_t, low)
+	end
+	-- A Number in place of an address that C only hands back.
+	function tools.handed(value)
+		return cast("void *", cast("uintptr_t", value))
+	end
+	function tools.handed_back(value)
+		return tonumber(cast("uintptr_t", value))
+	end
+
+	-- A struct that a callback got in pieces: a list of { offset, type } for them.
+	local function put_pieces(address, pieces, ...)
+		for index, piece in ipairs(pieces) do
+			cast(piece.pointer, address + piece[1])[0] = (select(index, ...))
+		end
+	end
+	function tools.pieces(list)
+		for _, piece in ipairs(list) do
+			piece.pointer = ffi.typeof(piece[2] .. " *")
+		end
+		return list
+	end
+	function tools.id_from(kind, pieces, ...)
+		-- The last piece may be smaller than what it's passed in.
+		local room = ffi.new("uint8_t[32]")
+		put_pieces(cast("uint8_t *", room), pieces, ...)
+		return (id_at(kind, room))
+	end
+	function tools.value_from(layout, pieces, ...)
+		local memory = raw.core.allocate(layout, 1)
+		put_pieces(cast("uint8_t *", memory.p), pieces, ...)
+		return memory
+	end
+	-- What C returned as a struct.
+	function tools.value(layout, value, library)
+		local memory = raw.core.allocate(layout, 1)
+		memory.p[0] = value
+		if layout.links then
+			raw.core.fetch(memory, library)
+		end
+		return memory
+	end
+	-- An object that is a struct in our own memory.
+	function tools.own(type_, value)
+		local own = ffi.new(ffi.typeof("$[1]", type_))
+		own[0] = value
+		return own
+	end
+	-- The address of a text for a field, and that of a field.
+	function raw.text_address(text)
+		return cast("void *", cast("const char *", text))
+	end
+	-- An element of a memory of numbers, or a field of one of its structs, once `check` found nothing wrong with them.
+	function raw.number_at(memory, index, name)
+		local element = memory.p[index]
+		return tonumber(name and element[name] or element)
+	end
+	function raw.is_null(address)
+		return address == nil
+	end
+
+	raw.string_at = tools.string_at
+	-- Runs f, and after(), too, if that raises an error.
+	function raw.attempt(f, after)
+		local ok, why = pcall(f)
+		if not ok then
+			after()
+			error(why, 0)
+		end
+	end
+
 	-- Keeps something alive as long as a cell.
 	function raw.anchor(cell, value)
 		cell.anchor = value
 	end
+
+	-- Floating-point numbers -------------------------------------------------------------------------------------------
+
+	local words_at, float_at, double_at = ffi.typeof("const int32_t *"), ffi.typeof("const float *"), ffi.typeof("const double *")
+	local bytes_at, band, NAN = ffi.typeof("const uint8_t *"), bit.band, 0 / 0
+	-- LuaJIT's own NaN and the one that processors calculate, 0x7fc00000 or 0xffc00000, are the only ones that C may read.
+	local function is_float32(p, i)
+		local word = band(cast(words_at, p)[i], 0x7fffffff)
+		return word <= 0x7fc00000 and (word <= 0x7f800000 or word == 0x7fc00000)
+	end
+	local function is_float64(p, i)
+		local words = cast(words_at, p)
+		local low, high = words[2 * i], band(words[2 * i + 1], 0x7fffffff)
+		return high < 0x7ff00000 or low == 0 and (high == 0x7ff00000 or high == 0x7ff80000)
+	end
+	local function read_float32(p, i)
+		return is_float32(p, i) and tonumber(cast(float_at, p)[i]) or NAN
+	end
+	local function read_float64(p, i)
+		return is_float64(p, i) and tonumber(cast(double_at, p)[i]) or NAN
+	end
+	-- offset: in bytes, from an address
+	function tools.is_float32(p, offset) return is_float32(cast(bytes_at, p) + offset, 0) end
+	function tools.is_float64(p, offset) return is_float64(cast(bytes_at, p) + offset, 0) end
+	function tools.read_float32(p, offset) return read_float32(cast(bytes_at, p) + offset, 0) end
+	function tools.read_float64(p, offset) return read_float64(cast(bytes_at, p) + offset, 0) end
 
 	-- Memory -----------------------------------------------------------------------------------------------------------
 
@@ -165,6 +336,23 @@ return function(outside)
 					tools.out_of_range(self, i)
 				end
 				return exact(self.p[i])
+			end
+		end
+		local read_float = layout.name == "Floats" and read_float32 or layout.name == "Doubles" and read_float64
+		local is_float = layout.name == "Floats" and is_float32 or is_float64
+		if read_float then
+			function class:get(i)
+				if not (i >= 0 and i < self.length) then
+					tools.out_of_range(self, i)
+				end
+				return read_float(self.p, floor(i))
+			end
+			function layout.check(label, memory)
+				for i = 0, memory.length - 1 do
+					if not is_float(memory.p, i) then
+						error(label .. ": the bits of element " .. i .. " aren't those of a number", 3)
+					end
+				end
 			end
 		end
 		function class:set(i, v)
@@ -256,14 +444,19 @@ return function(outside)
 	end
 	-- What goes into a field with an address or a handle.
 	function tools.put_link(label, memory, index, link, value, library)
-		if link.how == "handle" then
+		if link.how == "string" then
+			return raw.core.put_text(label, memory, index, link, value)
+		elseif link.how == "callback" then
+			return raw.core.put_function(label, memory, index, link, value)
+		elseif link.how == "handle" then
 			return raw.core.put_handle(label, memory, index, link, value, library)
 		end
 		return raw.core.put_memory(label, memory, index, link, value, library)
 	end
+	local OF_LINKS = { string = "texts", callback = "functions", handle = "handles", memory = "memories" }
 	function tools.get_link(memory, index, link)
 		local own = memory.links[floor(index)]
-		return own and (link.how == "handle" and own.handles or own.memories)[link.name]
+		return own and own[OF_LINKS[link.how]][link.name]
 	end
 	-- given: { memory, is_written, reads, ... }: three for each, the first false if there is none
 	function tools.separate(label, given)
@@ -280,6 +473,7 @@ return function(outside)
 		local own, handles, memories = {}, {}, {}
 		for _, value in ipairs(given) do
 			if type(value) ~= "string" then
+				-- An id leads to nothing here.
 				local list = value.keeps and own or value.layout and memories or handles
 				list[#list + 1] = value
 			end
@@ -441,6 +635,7 @@ return function(outside)
 		local prefix = "bind" .. number .. "_"
 		loaded = loaded or C
 		return { kinds = {}, layouts = {}, endings = {}, empties = {}, callbacks = {}, callback_count = 0, through_count = 0, texts = {},
+			ids = {}, busy = 0, kept = {}, next_purge = 32, rounds = 0,
 			declare = function(text)
 				ffi.cdef((text:gsub("@", prefix)))
 			end,

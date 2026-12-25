@@ -49,25 +49,27 @@ input da561a739089be34 data/c/libc/features.h
 input 6721d52e69e4ed31 data/c/libc/inttypes.h
 input f0dab6ae717396b4 data/c/libc/stddef.h
 input d620fd436ccfcd1b data/c/libc/stdint.h
-input 0a0b5f110b94f415 lua/bind/cells.lua
+input 9da1a241dde6bb00 lua/bind/cells.lua
 input c05856d991b14ac1 lua/bind/checks.lua
 input 0a8315081fd8866a lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
-input d66c507765594862 lua/bind/core.lua
+input 2e2e675da85bdcb5 lua/bind/core.lua
 input d4be8cd21efa70e0 lua/bind/declarations.lua
-input 8f089d5573529e26 lua/bind/derive.lua
+input 2cd82d17cef2b8b1 lua/bind/derive.lua
 input a3ccc8998c9f2663 lua/bind/deriving.lua
 input 4fa835b541282d4c lua/bind/expressions.lua
+input a89ce1a74fec04b3 lua/bind/ids.lua
 input 7eb1ec4c54e9ce02 lua/bind/integers.lua
-input 67849f06d6a4eac9 lua/bind/kept.lua
-input d68ef22b02cb2197 lua/bind/library.lua
-input e977a7d718ac4009 lua/bind/plan.lua
+input 110e7b2b44ca53d1 lua/bind/kept.lua
+input 4cb360a878bb2f19 lua/bind/library.lua
+input d5f127d58db6a1f6 lua/bind/passing.lua
+input 90c678ee87ac757b lua/bind/plan.lua
 input bb770ef781b66f55 lua/bind/preprocess.lua
-input 5c3cf6c472e2fc2c lua/bind/raw.lua
+input 3ae1de60d9754e29 lua/bind/raw.lua
 input 22266a8a33757514 lua/bind/records.lua
 input 09b0ffd515bc94ba lua/bind/tokens.lua
-input 54d2bd26d88e9982 lua/bind/wrappers.lua
-input 3bb6dd5235e1e33f tools/claims/keep.lua
+input 55aea7a7cc26216b lua/bind/wrappers.lua
+input 69d12f87ab343274 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -212,80 +214,80 @@ call hb_draw_funcs_create	17098 522
 call hb_draw_funcs_destroy	17621 507
 call hb_draw_funcs_get_empty	18129 456
 call hb_draw_funcs_make_immutable	18586 408
-call hb_draw_funcs_set_close_path_func	18995 942
-call hb_draw_funcs_set_cubic_to_func	19938 1050
-call hb_draw_funcs_set_line_to_func	20989 948
-call hb_draw_funcs_set_move_to_func	21938 948
-call hb_draw_funcs_set_quadratic_to_func	22887 1022
-call hb_face_builder_add_table	23910 888
-call hb_face_builder_create	24799 508
-call hb_face_collect_unicodes	25308 591
-call hb_face_count	25900 473
-call hb_face_create	26374 749
-call hb_face_destroy	27124 463
-call hb_face_get_empty	27588 432
-call hb_face_get_glyph_count	28021 503
-call hb_face_get_upem	28525 409
-call hb_face_reference_table	28935 798
-call hb_font_create	29734 676
-call hb_font_destroy	30411 463
-call hb_font_draw_glyph_or_fail	30875 792
-call hb_font_funcs_destroy	31668 507
-call hb_font_get_empty	32176 432
-call hb_font_get_extents_for_direction	32609 897
-call hb_font_get_glyph_extents	33507 812
-call hb_font_get_nominal_glyph	34320 701
-call hb_font_paint_glyph_or_fail	35022 1023
-call hb_font_set_scale	36046 545
-call hb_font_set_variations	36592 900
-call hb_glyph_info_get_glyph_flags	37493 534
-call hb_language_from_string	38028 669
-call hb_language_matches	38698 617
-call hb_language_to_string	39316 514
-call hb_map_destroy	39831 453
-call hb_ot_color_glyph_get_layers	40285 1494
-call hb_ot_color_glyph_has_paint	41780 543
-call hb_ot_color_glyph_reference_png	42324 835
-call hb_ot_color_has_layers	43160 442
-call hb_ot_color_has_paint	43603 439
-call hb_ot_color_has_png	44043 433
-call hb_ot_layout_get_horizontal_baseline_tag_for_script	44477 4309
-call hb_ot_layout_has_positioning	48787 460
-call hb_ot_meta_reference_entry	49248 915
-call hb_ot_name_get_utf8	50164 1516
-call hb_ot_name_list_names	51681 683
-call hb_ot_var_get_axis_infos	52365 1425
-call hb_paint_funcs_create	53791 527
-call hb_paint_funcs_destroy	54319 509
-call hb_paint_funcs_get_empty	54829 460
-call hb_paint_funcs_make_immutable	55290 406
-call hb_paint_funcs_set_color_func	55697 910
-call hb_paint_funcs_set_image_func	56608 1166
-call hb_paint_funcs_set_linear_gradient_func	57775 1020
-call hb_paint_funcs_set_pop_clip_func	58796 850
-call hb_paint_funcs_set_pop_group_func	59647 868
-call hb_paint_funcs_set_pop_transform_func	60516 880
-call hb_paint_funcs_set_push_clip_glyph_func	61397 969
-call hb_paint_funcs_set_push_clip_path_end_func	62367 910
-call hb_paint_funcs_set_push_clip_rectangle_func	63278 964
-call hb_paint_funcs_set_push_group_func	64243 862
-call hb_paint_funcs_set_push_transform_func	65106 934
-call hb_paint_funcs_set_radial_gradient_func	66041 1020
-call hb_paint_funcs_set_sweep_gradient_func	67062 1030
-call hb_script_from_string	68093 525
-call hb_script_get_horizontal_direction	68619 4258
-call hb_set_create	72878 487
-call hb_set_destroy	73366 453
-call hb_set_get_empty	73820 428
-call hb_set_next_range	74249 799
-call hb_shape	75049 1183
-call hb_shape_plan_destroy	76233 523
-call hb_style_get_value	76757 687
-call hb_unicode_combining_class	77445 553
-call hb_unicode_funcs_destroy	77999 525
-call hb_unicode_funcs_get_default	78525 511
-call hb_unicode_funcs_get_empty	79037 468
-call hb_version_string	79506 298
+call hb_draw_funcs_set_close_path_func	18995 949
+call hb_draw_funcs_set_cubic_to_func	19945 1057
+call hb_draw_funcs_set_line_to_func	21003 955
+call hb_draw_funcs_set_move_to_func	21959 955
+call hb_draw_funcs_set_quadratic_to_func	22915 1029
+call hb_face_builder_add_table	23945 888
+call hb_face_builder_create	24834 508
+call hb_face_collect_unicodes	25343 591
+call hb_face_count	25935 473
+call hb_face_create	26409 749
+call hb_face_destroy	27159 463
+call hb_face_get_empty	27623 432
+call hb_face_get_glyph_count	28056 503
+call hb_face_get_upem	28560 409
+call hb_face_reference_table	28970 798
+call hb_font_create	29769 676
+call hb_font_destroy	30446 463
+call hb_font_draw_glyph_or_fail	30910 792
+call hb_font_funcs_destroy	31703 507
+call hb_font_get_empty	32211 432
+call hb_font_get_extents_for_direction	32644 897
+call hb_font_get_glyph_extents	33542 812
+call hb_font_get_nominal_glyph	34355 701
+call hb_font_paint_glyph_or_fail	35057 1023
+call hb_font_set_scale	36081 545
+call hb_font_set_variations	36627 900
+call hb_glyph_info_get_glyph_flags	37528 534
+call hb_language_from_string	38063 669
+call hb_language_matches	38733 617
+call hb_language_to_string	39351 514
+call hb_map_destroy	39866 453
+call hb_ot_color_glyph_get_layers	40320 1494
+call hb_ot_color_glyph_has_paint	41815 543
+call hb_ot_color_glyph_reference_png	42359 835
+call hb_ot_color_has_layers	43195 442
+call hb_ot_color_has_paint	43638 439
+call hb_ot_color_has_png	44078 433
+call hb_ot_layout_get_horizontal_baseline_tag_for_script	44512 4309
+call hb_ot_layout_has_positioning	48822 460
+call hb_ot_meta_reference_entry	49283 915
+call hb_ot_name_get_utf8	50199 1516
+call hb_ot_name_list_names	51716 683
+call hb_ot_var_get_axis_infos	52400 1425
+call hb_paint_funcs_create	53826 527
+call hb_paint_funcs_destroy	54354 509
+call hb_paint_funcs_get_empty	54864 460
+call hb_paint_funcs_make_immutable	55325 406
+call hb_paint_funcs_set_color_func	55732 917
+call hb_paint_funcs_set_image_func	56650 1173
+call hb_paint_funcs_set_linear_gradient_func	57824 1027
+call hb_paint_funcs_set_pop_clip_func	58852 857
+call hb_paint_funcs_set_pop_group_func	59710 875
+call hb_paint_funcs_set_pop_transform_func	60586 887
+call hb_paint_funcs_set_push_clip_glyph_func	61474 976
+call hb_paint_funcs_set_push_clip_path_end_func	62451 917
+call hb_paint_funcs_set_push_clip_rectangle_func	63369 971
+call hb_paint_funcs_set_push_group_func	64341 869
+call hb_paint_funcs_set_push_transform_func	65211 941
+call hb_paint_funcs_set_radial_gradient_func	66153 1027
+call hb_paint_funcs_set_sweep_gradient_func	67181 1037
+call hb_script_from_string	68219 525
+call hb_script_get_horizontal_direction	68745 4258
+call hb_set_create	73004 487
+call hb_set_destroy	73492 453
+call hb_set_get_empty	73946 428
+call hb_set_next_range	74375 799
+call hb_shape	75175 1183
+call hb_shape_plan_destroy	76359 523
+call hb_style_get_value	76883 687
+call hb_unicode_combining_class	77571 553
+call hb_unicode_funcs_destroy	78125 525
+call hb_unicode_funcs_get_default	78651 511
+call hb_unicode_funcs_get_empty	79163 468
+call hb_version_string	79632 298
 declare callback_hb_draw_funcs_set_close_path_func_func	typedef void (*@callback_hb_draw_funcs_set_close_path_func_func)(void *, void *, void *, void *);
 declare callback_hb_draw_funcs_set_cubic_to_func_func	typedef void (*@callback_hb_draw_funcs_set_cubic_to_func_func)(void *, void *, void *, float, float, float, float, float, float, void *);
 declare callback_hb_draw_funcs_set_line_to_func_func	typedef void (*@callback_hb_draw_funcs_set_line_to_func_func)(void *, void *, void *, float, float, void *);
@@ -451,17 +453,17 @@ kind hb_paint_funcs_t	address
 kind hb_set_t	address
 kind hb_shape_plan_t	address
 kind hb_unicode_funcs_t	address
-layout hb_color_stop_t	79805 565
-layout hb_draw_state_t	80371 6208
-layout hb_feature_t	86580 1195
-layout hb_font_extents_t	87776 1542
-layout hb_glyph_extents_t	89319 642
-layout hb_glyph_info_t	89962 3484
-layout hb_glyph_position_t	93447 1272
-layout hb_ot_color_layer_t	94720 436
-layout hb_ot_name_entry_t	95157 1169
-layout hb_ot_var_axis_info_t	96327 1092
-layout hb_variation_t	97420 705
+layout hb_color_stop_t	79931 746
+layout hb_draw_state_t	80678 6393
+layout hb_feature_t	87072 1195
+layout hb_font_extents_t	88268 1542
+layout hb_glyph_extents_t	89811 642
+layout hb_glyph_info_t	90454 3484
+layout hb_glyph_position_t	93939 1272
+layout hb_ot_color_layer_t	95212 436
+layout hb_ot_name_entry_t	95649 1169
+layout hb_ot_var_axis_info_t	96819 1100
+layout hb_variation_t	97920 909
 release hb_blob_destroy	release_hb_blob_destroy
 release hb_buffer_destroy	release_hb_buffer_destroy
 release hb_draw_funcs_destroy	release_hb_draw_funcs_destroy
@@ -470,7 +472,7 @@ release hb_font_destroy	release_hb_font_destroy
 release hb_paint_funcs_destroy	release_hb_paint_funcs_destroy
 release hb_set_destroy	release_hb_set_destroy
 release hb_unicode_funcs_destroy	release_hb_unicode_funcs_destroy
-values 98126
+values 98830
 
 -- hb_blob_create.HB_MEMORY_MODE_DUPLICATE, which is C's hb_blob_create
 local core, library = ...
@@ -894,7 +896,7 @@ end
 return function(dfuncs, func)
 	core.sweep()
 	core.handle("hb_draw_funcs_set_close_path_func, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
-	local func_cell = core.callback(library, "hb_draw_funcs_set_close_path_func, func", "@callback_hb_draw_funcs_set_close_path_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_draw_funcs_set_close_path_func, func", "@callback_hb_draw_funcs_set_close_path_func_func", func, call_func, nil, true, false)
 	core.attach("hb_draw_funcs_set_close_path_func, func", dfuncs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or dfuncs.cell.leads_back then call = core.calling(library, C, core.list(dfuncs)) end
@@ -912,7 +914,7 @@ end
 return function(dfuncs, func)
 	core.sweep()
 	core.handle("hb_draw_funcs_set_cubic_to_func, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
-	local func_cell = core.callback(library, "hb_draw_funcs_set_cubic_to_func, func", "@callback_hb_draw_funcs_set_cubic_to_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_draw_funcs_set_cubic_to_func, func", "@callback_hb_draw_funcs_set_cubic_to_func_func", func, call_func, nil, true, false)
 	core.attach("hb_draw_funcs_set_cubic_to_func, func", dfuncs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or dfuncs.cell.leads_back then call = core.calling(library, C, core.list(dfuncs)) end
@@ -930,7 +932,7 @@ end
 return function(dfuncs, func)
 	core.sweep()
 	core.handle("hb_draw_funcs_set_line_to_func, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
-	local func_cell = core.callback(library, "hb_draw_funcs_set_line_to_func, func", "@callback_hb_draw_funcs_set_line_to_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_draw_funcs_set_line_to_func, func", "@callback_hb_draw_funcs_set_line_to_func_func", func, call_func, nil, true, false)
 	core.attach("hb_draw_funcs_set_line_to_func, func", dfuncs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or dfuncs.cell.leads_back then call = core.calling(library, C, core.list(dfuncs)) end
@@ -948,7 +950,7 @@ end
 return function(dfuncs, func)
 	core.sweep()
 	core.handle("hb_draw_funcs_set_move_to_func, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
-	local func_cell = core.callback(library, "hb_draw_funcs_set_move_to_func, func", "@callback_hb_draw_funcs_set_move_to_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_draw_funcs_set_move_to_func, func", "@callback_hb_draw_funcs_set_move_to_func_func", func, call_func, nil, true, false)
 	core.attach("hb_draw_funcs_set_move_to_func, func", dfuncs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or dfuncs.cell.leads_back then call = core.calling(library, C, core.list(dfuncs)) end
@@ -966,7 +968,7 @@ end
 return function(dfuncs, func)
 	core.sweep()
 	core.handle("hb_draw_funcs_set_quadratic_to_func, dfuncs", library.kinds.hb_draw_funcs_t, dfuncs)
-	local func_cell = core.callback(library, "hb_draw_funcs_set_quadratic_to_func, func", "@callback_hb_draw_funcs_set_quadratic_to_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_draw_funcs_set_quadratic_to_func, func", "@callback_hb_draw_funcs_set_quadratic_to_func_func", func, call_func, nil, true, false)
 	core.attach("hb_draw_funcs_set_quadratic_to_func, func", dfuncs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or dfuncs.cell.leads_back then call = core.calling(library, C, core.list(dfuncs)) end
@@ -1729,7 +1731,7 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_color_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_color_func, func", "@callback_hb_paint_funcs_set_color_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_color_func, func", "@callback_hb_paint_funcs_set_color_func_func", func, call_func, nil, true, false)
 	core.attach("hb_paint_funcs_set_color_func, func", funcs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -1749,7 +1751,7 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_image_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_image_func, func", "@callback_hb_paint_funcs_set_image_func_func", func, call_func, 0, true)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_image_func, func", "@callback_hb_paint_funcs_set_image_func_func", func, call_func, 0, true, false)
 	core.attach("hb_paint_funcs_set_image_func, func", funcs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -1767,7 +1769,7 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_linear_gradient_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_linear_gradient_func, func", "@callback_hb_paint_funcs_set_linear_gradient_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_linear_gradient_func, func", "@callback_hb_paint_funcs_set_linear_gradient_func_func", func, call_func, nil, true, false)
 	core.attach("hb_paint_funcs_set_linear_gradient_func, func", funcs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -1785,7 +1787,7 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_pop_clip_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_pop_clip_func, func", "@callback_hb_paint_funcs_set_pop_clip_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_pop_clip_func, func", "@callback_hb_paint_funcs_set_pop_clip_func_func", func, call_func, nil, true, false)
 	core.attach("hb_paint_funcs_set_pop_clip_func, func", funcs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -1803,7 +1805,7 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_pop_group_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_pop_group_func, func", "@callback_hb_paint_funcs_set_pop_group_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_pop_group_func, func", "@callback_hb_paint_funcs_set_pop_group_func_func", func, call_func, nil, true, false)
 	core.attach("hb_paint_funcs_set_pop_group_func, func", funcs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -1821,7 +1823,7 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_pop_transform_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_pop_transform_func, func", "@callback_hb_paint_funcs_set_pop_transform_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_pop_transform_func, func", "@callback_hb_paint_funcs_set_pop_transform_func_func", func, call_func, nil, true, false)
 	core.attach("hb_paint_funcs_set_pop_transform_func, func", funcs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -1839,7 +1841,7 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_push_clip_glyph_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_push_clip_glyph_func, func", "@callback_hb_paint_funcs_set_push_clip_glyph_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_push_clip_glyph_func, func", "@callback_hb_paint_funcs_set_push_clip_glyph_func_func", func, call_func, nil, true, false)
 	core.attach("hb_paint_funcs_set_push_clip_glyph_func, func", funcs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -1857,7 +1859,7 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_push_clip_path_end_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_push_clip_path_end_func, func", "@callback_hb_paint_funcs_set_push_clip_path_end_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_push_clip_path_end_func, func", "@callback_hb_paint_funcs_set_push_clip_path_end_func_func", func, call_func, nil, true, false)
 	core.attach("hb_paint_funcs_set_push_clip_path_end_func, func", funcs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -1875,7 +1877,7 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_push_clip_rectangle_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_push_clip_rectangle_func, func", "@callback_hb_paint_funcs_set_push_clip_rectangle_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_push_clip_rectangle_func, func", "@callback_hb_paint_funcs_set_push_clip_rectangle_func_func", func, call_func, nil, true, false)
 	core.attach("hb_paint_funcs_set_push_clip_rectangle_func, func", funcs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -1893,7 +1895,7 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_push_group_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_push_group_func, func", "@callback_hb_paint_funcs_set_push_group_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_push_group_func, func", "@callback_hb_paint_funcs_set_push_group_func_func", func, call_func, nil, true, false)
 	core.attach("hb_paint_funcs_set_push_group_func, func", funcs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -1911,7 +1913,7 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_push_transform_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_push_transform_func, func", "@callback_hb_paint_funcs_set_push_transform_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_push_transform_func, func", "@callback_hb_paint_funcs_set_push_transform_func_func", func, call_func, nil, true, false)
 	core.attach("hb_paint_funcs_set_push_transform_func, func", funcs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -1929,7 +1931,7 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_radial_gradient_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_radial_gradient_func, func", "@callback_hb_paint_funcs_set_radial_gradient_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_radial_gradient_func, func", "@callback_hb_paint_funcs_set_radial_gradient_func_func", func, call_func, nil, true, false)
 	core.attach("hb_paint_funcs_set_radial_gradient_func, func", funcs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -1947,7 +1949,7 @@ end
 return function(funcs, func)
 	core.sweep()
 	core.handle("hb_paint_funcs_set_sweep_gradient_func, funcs", library.kinds.hb_paint_funcs_t, funcs)
-	local func_cell = core.callback(library, "hb_paint_funcs_set_sweep_gradient_func, func", "@callback_hb_paint_funcs_set_sweep_gradient_func_func", func, call_func, nil, true)
+	local func_cell = core.callback(library, "hb_paint_funcs_set_sweep_gradient_func, func", "@callback_hb_paint_funcs_set_sweep_gradient_func_func", func, call_func, nil, true, false)
 	core.attach("hb_paint_funcs_set_sweep_gradient_func, func", funcs.cell, func_cell)
 	local call = C
 	if library.callback_count > 0 or funcs.cell.leads_back then call = core.calling(library, C, core.list(funcs)) end
@@ -2194,11 +2196,17 @@ local class = {}
 
 function class:get_offset(i)
 	core.index(self, i)
-	return tonumber(self.p[i].offset)
+	return core.read_float32(self.p + i, 0)
 end
 function class:get_is_foreground(i)
 	core.index(self, i)
 	return self.p[i].is_foreground ~= 0 and self.p[i].is_foreground ~= false
+end
+function class:set_is_foreground(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.boolean("set_is_foreground", value)
+	self.p[i].is_foreground = value and 1 or 0
 end
 function class:get_color(i)
 	core.index(self, i)
@@ -2217,25 +2225,31 @@ function class:get_path_open(i)
 	core.index(self, i)
 	return self.p[i].path_open ~= 0 and self.p[i].path_open ~= false
 end
+function class:set_path_open(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.boolean("set_path_open", value)
+	self.p[i].path_open = value and 1 or 0
+end
 function class:get_path_start_x(i)
 	core.index(self, i)
-	return tonumber(self.p[i].path_start_x)
+	return core.read_float32(self.p + i, 4)
 end
 function class:get_path_start_y(i)
 	core.index(self, i)
-	return tonumber(self.p[i].path_start_y)
+	return core.read_float32(self.p + i, 8)
 end
 function class:get_current_x(i)
 	core.index(self, i)
-	return tonumber(self.p[i].current_x)
+	return core.read_float32(self.p + i, 12)
 end
 function class:get_current_y(i)
 	core.index(self, i)
-	return tonumber(self.p[i].current_y)
+	return core.read_float32(self.p + i, 16)
 end
 function class:get_reserved1_f(i)
 	core.index(self, i)
-	return tonumber(self.p[i].reserved1.f)
+	return core.read_float32(self.p + i, 20)
 end
 function class:get_reserved1_u32(i)
 	core.index(self, i)
@@ -2265,7 +2279,7 @@ function class:get_reserved1_i8(i)
 end
 function class:get_reserved2_f(i)
 	core.index(self, i)
-	return tonumber(self.p[i].reserved2.f)
+	return core.read_float32(self.p + i, 24)
 end
 function class:get_reserved2_u32(i)
 	core.index(self, i)
@@ -2295,7 +2309,7 @@ function class:get_reserved2_i8(i)
 end
 function class:get_reserved3_f(i)
 	core.index(self, i)
-	return tonumber(self.p[i].reserved3.f)
+	return core.read_float32(self.p + i, 28)
 end
 function class:get_reserved3_u32(i)
 	core.index(self, i)
@@ -2325,7 +2339,7 @@ function class:get_reserved3_i8(i)
 end
 function class:get_reserved4_f(i)
 	core.index(self, i)
-	return tonumber(self.p[i].reserved4.f)
+	return core.read_float32(self.p + i, 32)
 end
 function class:get_reserved4_u32(i)
 	core.index(self, i)
@@ -2355,7 +2369,7 @@ function class:get_reserved4_i8(i)
 end
 function class:get_reserved5_f(i)
 	core.index(self, i)
-	return tonumber(self.p[i].reserved5.f)
+	return core.read_float32(self.p + i, 36)
 end
 function class:get_reserved5_u32(i)
 	core.index(self, i)
@@ -2385,7 +2399,7 @@ function class:get_reserved5_i8(i)
 end
 function class:get_reserved6_f(i)
 	core.index(self, i)
-	return tonumber(self.p[i].reserved6.f)
+	return core.read_float32(self.p + i, 40)
 end
 function class:get_reserved6_u32(i)
 	core.index(self, i)
@@ -2415,7 +2429,7 @@ function class:get_reserved6_i8(i)
 end
 function class:get_reserved7_f(i)
 	core.index(self, i)
-	return tonumber(self.p[i].reserved7.f)
+	return core.read_float32(self.p + i, 44)
 end
 function class:get_reserved7_u32(i)
 	core.index(self, i)
@@ -2849,15 +2863,15 @@ function class:get_flags(i)
 end
 function class:get_min_value(i)
 	core.index(self, i)
-	return tonumber(self.p[i].min_value)
+	return core.read_float32(self.p + i, 16)
 end
 function class:get_default_value(i)
 	core.index(self, i)
-	return tonumber(self.p[i].default_value)
+	return core.read_float32(self.p + i, 20)
 end
 function class:get_max_value(i)
 	core.index(self, i)
-	return tonumber(self.p[i].max_value)
+	return core.read_float32(self.p + i, 24)
 end
 function class:get_reserved(i)
 	core.index(self, i)
@@ -2884,7 +2898,7 @@ function class:set_tag(i, value)
 end
 function class:get_value(i)
 	core.index(self, i)
-	return tonumber(self.p[i].value)
+	return core.read_float32(self.p + i, 4)
 end
 function class:set_value(i, value)
 	core.index(self, i)
@@ -2895,6 +2909,12 @@ end
 return {
 	name = "hb_variation_t", type = library.type("@type_hb_variation_t"), size = 8, smallest = 5, class = class,
 	offsets = { tag = 0, value = 4 },
+	check = function(label, memory)
+		local p = memory.p
+		for i = 0, memory.length - 1 do
+			core.right(core.is_float32(p + i, 4), label .. ".value", "its bits aren't those of a number")
+		end
+	end,
 }
 
 

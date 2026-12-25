@@ -3,9 +3,9 @@
 --
 -- reader(read, list, header, add): read(path) -> a file of the source; list(directory, ending) -> the names in it;
 --   header: of the library, from lua/bind; add(function, parameters, place, claims): claims as text
--- comments: bind/comments.lua
+-- comments: bind/comments.lua. checks: checks.lua
 -- A source is only believed about a function if its parameters fit the header's: as many, and pointers in the same places.
-local comments = ...
+local comments, checks = ...
 
 local readers = {}
 
@@ -521,6 +521,75 @@ readers.comments = function(read, list, header, add)
 			end
 		end
 	end
+end
+
+-- Checks ------------------------------------------------------------------------------------------------------------
+
+-- Box2D and Box3D, which are written alike: "b2" and "B2_" in one are "b3" and "B3_" in the other.
+readers.checks = function(read, list, header, add, note, digit)
+	local files = {}
+	for _, one in ipairs({ { "src/", ".c" }, { "src/", ".h" }, { "include/box" .. digit .. "d/", ".h" } }) do
+		for _, name in ipairs(list(one[1], one[2])) do
+			files[#files + 1] = { path = one[1] .. name, text = (read(one[1] .. name):gsub("\r", "")) }
+		end
+	end
+	local function resolve(type)
+		while type.kind == "name" do
+			type = type.to
+		end
+		return type
+	end
+	local b, B = "b" .. digit, "B" .. digit .. "_"
+	local function own_names(texts, before)
+		local set = {}
+		for name in texts:gmatch("%S+") do
+			set[before .. name] = true
+		end
+		return set
+	end
+	local ids, shapes = own_names("WorldId BodyId ShapeId ChainId JointId ContactId", b), {}
+	for _, name in ipairs(resolve(header.typedefs[b .. "ShapeType"]).record.constants) do
+		shapes[#shapes + 1] = name ~= b .. "_shapeTypeCount" and name or nil
+	end
+	checks(files, header, {
+		macros = own_names("ASSERT CHECK_INPUT CHECK_INPUT_RETURN", B), resolve = resolve,
+		-- What they get is written into the recording. src/recording.h
+		copying = own_names("REC REC_CREATE REC_QUERY UNUSED CHECK_DEF CHECK_JOINT_DEF", B),
+		finite = own_names("IsValidFloat IsValidVec2 IsValidVec3 IsValidPos IsValidPosition", b),
+		kinds = { { call = b .. "GetJointSimCheckType", question = b .. "Joint_GetType" } },
+		fields = { { field = "shape.type", from = b .. "ShapeId", question = b .. "Shape_GetType", all = shapes },
+			{ field = "joint.type", from = b .. "JointId", question = b .. "Joint_GetType", all = {} },
+			{ field = "base.type", from = b .. "JointId", question = b .. "Joint_GetType", all = {} } },
+		-- What the ids check before each call, and that nothing is called while a world is locked.
+		impossible = { "world == NULL", "world->locked", "world->locked == true" },
+		ids = ids, type_of = function(fn, path)
+			local type, is_in_id, owner = nil, false, nil
+			local first, rest = path:match("^([^.]+)%.?(.*)$")
+			for index, param in ipairs(fn.params) do
+				if param.name == first then
+					type = header.functions[fn.name].type.params[index].type
+				end
+			end
+			if not type then
+				return nil, false
+			end
+			for part in rest:gmatch("[^.]+") do
+				is_in_id = is_in_id or ids[type.name] == true
+				local whole = resolve(type).kind == "pointer" and resolve(type).to or type
+				owner, type = whole.name, resolve(whole)
+				local found = nil
+				for _, field in ipairs(type.kind == "record" and type.record.fields or {}) do
+					found = field.name == part and field.type or found
+				end
+				if not found then
+					return nil, false
+				end
+				type = found
+			end
+			local own = resolve(type)
+			local target = own.kind == "pointer" and own.to or type
+			return setmetatable({ label = target.name }, { __index = own }), is_in_id, owner
+		end }, add, note)
 end
 
 return readers

@@ -20,9 +20,12 @@
 -- state.is_in_use: whether any C function was called by a wrapper
 -- result_of, channel_test, all: see raw.lua
 local make_cells = require("bind.cells")
+local ids_ = require("bind.ids")
+local kept = require("bind.kept")
 local checks = require("bind.checks")
 local make_records = require("bind.records")
 local memories = require("bind.memory")
+local make = require("bind.plan")
 local wrappers = require("bind.wrappers")
 
 local floor = math.floor
@@ -37,13 +40,24 @@ local floor = math.floor
 --: local Words = make_records.Words
 --: local Constant = make_records.Constant
 --: local Description = wrappers.Description
+--: local PlanId = make.Id
+--: local IdKind = ids_.Kind
+--: local IdValue = ids_.Id
+--: local Kept = ids_.Kept
 -- A field that holds an address or a handle, as wrappers.lua describes it. write(p, index, value, size): p is the first
 -- struct, size the length that C is told in another field
---: Link = { name = String, how = String, nullable = Boolean, memory = String, kind = String, scale = Number, most = Number,
+--: Link = { name = String, how = String, nullable = Boolean, memory = String, kind = String, scale = Number, per = Number, least = Number,
+--:     most = Number, length_of = String, needed = Optional(Function({ Address, Number }, { Number })),
 --:     reads = Boolean, write = Function({ Address, Number, Optional(Address), Number }, {}),
---:     length = Optional(Function({ Address, Number }, { Number })) }
+--:     length = Optional(Function({ Address, Number }, { Number })), read = Function({ Address, Number }, { Address }),
+--:     type = String, convert = Optional(Address), answer = Optional(Address), has_threads = Boolean, starts = Boolean }
+--   per: so many elements count as one. length_of: where the length is. Two can have the same one, and have to agree.
+--     needed: the exact length, if other fields give it
+--   read: the address that is there. type, convert, answer, has_threads: of a callback, as tools.callback takes them. starts:
+--     what a new struct has there may stay
 -- What Lua put into such fields of one struct, by their names.
---: Links = { memories = Map(String, Memory), handles = Map(String, Handle) }
+--: Links = { memories = Map(String, Memory), handles = Map(String, Handle), texts = Map(String, String),
+--:     functions = Map(String, Function({}, {})) }
 -- One struct with handles after it, see records.lua. Its size is the number of handles that there is room for.
 --: Tail = { head = Number, size_at = Number, constants = List(Constant), kind = String, ending = String }
 --: extends(Tail, make_records.Shape)
@@ -59,13 +73,16 @@ local floor = math.floor
 -- extent: how many bytes there are, for one struct that isn't as large as its declaration
 --: Memory = { layout = Layout, store = Cell, p = Address, length = Number, links = Map(Number, Links),
 --:     handles = Optional(List(Handle)), extent = Optional(Number) }
+--: extends(Loaded, ids_.Owner)
 -- What wrappers.lua's texts are given as `library`: C's functions, structs, and kinds of handles.
 --: Loaded = { kinds = Map(String, Kind), layouts = Map(String, Layout), endings = Map(String, Ending),
 --:     empties = Map(String, Address), callbacks = Map(Cell, Boolean), callback_count = Number, through_count = Number, texts = Map(String, String),
+--:     ids = Map(String, IdKind), busy = Number, kept = List(Kept), next_purge = Number, rounds = Number,
+--:     has_threads = Optional(Boolean), calls_from_threads = Optional(Boolean),
 --:     declare = Function({ String }, {}), find = Function({ String }, { Function({ Address }, {}) }) }
 -- failed: whether a callback raised an error, with message. given: the cells that C may use. anchors: what has to stay
 -- alive
---: Running = { given = List(Cell), anchors = Optional(Address), failed = Boolean, message = Optional(Address) }
+--: Running = { library = Optional(Loaded), given = List(Cell), anchors = Optional(Address), failed = Boolean, message = Optional(Address) }
 --: Shown = { given = List(Cell), list = List(ShownCell) }
 --: Region = { memory = Memory, is_written = Boolean, reads = Map(String, Boolean) }
 --: File = { digest = String, bytes = Function({}, { String }), close = Function({}, {}), load = Function({}, { Address }) }
@@ -73,7 +90,10 @@ local floor = math.floor
 --:     finish = Function({ Running }, {}), enter = Function({}, { Optional(Running), Optional(Shown) }),
 --:     leave = Function({ Running, Shown, Boolean, Address }, {}), separate = Function({ String, List(Region) }, {}),
 --:     put_handle = Function({ String, Memory, Number, Link, Optional(Handle), Loaded }, {}),
---:     put_memory = Function({ String, Memory, Number, Link, Optional(Memory), Loaded }, {}) }
+--:     put_memory = Function({ String, Memory, Number, Link, Optional(Memory), Loaded }, {}),
+--:     put_text = Function({ String, Memory, Number, Link, Optional(String) }, {}),
+--:     put_function = Function({ String, Memory, Number, Link, Optional(Function({}, {})) }, {}),
+--:     allocate = Function({ Layout, Number }, { Memory }), fetch = Function({ Memory, Loaded }, {}) }
 -- A function that calls C, or a table of them. Their types are in lua/c/, which is made from the same headers.
 --: Callable = {}
 --: Value = OneOf(Number, String)
@@ -92,13 +112,17 @@ local floor = math.floor
 --:     words = Function({ Memory, Number, Cell }, { Words }),
 --:     add_records = Function({ Layout, Function({ Memory, List(Handle) }, {}), Function({ Memory }, { List(Handle) }) }, {}),
 --:     view = Function({ String, Cell }, { Memory }),
---:     callback = Function({ Loaded, String, Function({}, {}), Address, Address }, { Optional(Address) }),
+--:     callback = Function({ Loaded, String, Function({}, {}), Address, Optional(Address) }, { Optional(Address) }),
 --:     free_callback = Function({ Address }, {}), address = Function({ Number }, { Address }),
 --:     digest = Function({ String }, { String }), open = Function({ String, String }, { Optional(File) }),
 --:     libc_image = Function({}, { Optional(Function({ Number, Number }, { String })) }),
 --:     new_library = Function({ Optional(Address), Number }, { Loaded }), empty = Function({ Loaded, String }, { Address }),
 --:     layout = Function({ String, String, Loaded }, { Layout }),
 --:     wrapper = Function({ String, String, Loaded, Function({}, {}) }, { Callable }),
+--:     id_kind = Function({ Loaded, PlanId, Function({ Address }, {}) }, { IdKind }), text_address = Function({ String }, { Address }),
+--:     attempt = Function({ Function({}, {}), Function({}, {}) }, {}),
+--:     number_at = Function({ Memory, Number, Optional(String) }, { Number }),
+--:     is_null = Function({ Address }, { Boolean }), string_at = Function({ Address }, { String }),
 --:     result_of = Function({ Callable }, { Optional(String) }),
 --:     channel_test = Function({ Loaded_, Map(String, Number) }, { Function({ Number }, { Boolean }) }),
 --:     all = Function({ String, Map(String, Callable), Map(String, Maker), Function({ String }, { Optional(Value) }) },
@@ -155,6 +179,7 @@ return function(outside)
 	--: is(objects, Map(Number, Cell))
 	local cells = make_cells({ number_of = raw.number_of, guard = raw.guard, unguard = raw.unguard, handles = raw.handles })
 	raw.uncompiled(cells.drop)
+	local ids = ids_(cells.drop)
 	-- What the texts of wrappers.lua call as `core`, besides what is in raw.lua.
 	local tools = {}
 
@@ -185,6 +210,23 @@ return function(outside)
 		--: is(memory, Memory)
 		if memory.store.count ~= 0 then
 			error("this " .. memory.layout.name .. " can only be read" .. (memory.store.pointer and "" or ", as C uses it"), 3)
+		end
+	end
+
+	-- What a function of the library wrote, if there was room for it: it's never changed again, so that it can be given back.
+	function tools.seal(memory, name, length)
+		--: is(memory, Memory); is(name, String); is(length, Number)
+		if length > 0 and length <= memory.length then
+			memory.store.count = memory.store.count + 1
+			memory.store.made = { name = name, address = memory.p, length = length }
+		end
+	end
+
+	function tools.from(label, memory, name)
+		--: is(label, String); is(memory, Memory); is(name, String)
+		local made = memory.store.made
+		if not made or made.name ~= name or made.address ~= memory.p or made.length ~= memory.length then
+			error(label .. " has to be all that " .. name .. " wrote, and nothing else", 3)
 		end
 	end
 
@@ -359,7 +401,7 @@ return function(outside)
 		index = floor(index)
 		local own = memory.links[index]
 		if not own then
-			local new = { memories = {}, handles = {} }
+			local new = { memories = {}, handles = {}, texts = {}, functions = {} }
 			--: is(new, Links)
 			own = new
 			memory.links[index] = own
@@ -383,6 +425,69 @@ return function(outside)
 		links_of(memory, index).memories[link.name] = value
 	end
 
+	local function put_text(label, memory, index, link, value)
+		--: is(label, String); is(memory, Memory); is(index, Number); is(link, Link); is(value, Optional(String))
+		if value ~= nil then
+			checks.text(label, value)
+		end
+		links_of(memory, index).texts[link.name] = value
+	end
+	local function put_function(label, memory, index, link, value)
+		--: is(label, String); is(memory, Memory); is(index, Number); is(link, Link); is(value, Optional(Function({}, {})))
+		if value ~= nil and type(value) ~= "function" then
+			checks.refuse(label, "a function", value)
+		end
+		links_of(memory, index).functions[link.name] = value
+	end
+
+	-- Copies what a struct that C returned leads to, as nothing says that it's there any longer.
+	local function fetch(memory, library)
+		--: is(memory, Memory); is(library, Loaded)
+		for index = 0, memory.length - 1 do
+			for _, link in ipairs(memory.layout.links or {}) do
+				local address, length = link.read(memory.p, index), link.length
+				if raw.is_null(address) then
+					-- Nothing is there.
+				elseif link.how == "string" then
+					links_of(memory, index).texts[link.name] = raw.string_at(address)
+				elseif link.how == "memory" and length then
+					local layout = layout_of(library, link.memory)
+					local copy = tools.copied(layout, address, length(memory.p, index) / link.scale)
+					fetch(copy, library)
+					links_of(memory, index).memories[link.name] = copy
+				end
+				link.write(memory.p, index, nil, 0)
+			end
+		end
+	end
+
+	-- What callbacks in structs replaced, until the call returns.
+	--: Lent = { memory = Memory, index = Number, link = Link, before = Address, cell = Cell }
+	local lent = {}
+	--: is(lent, List(Lent))
+	local function lend(label, memory, index, link, f, library)
+		--: is(label, String); is(memory, Memory); is(index, Number); is(link, Link); is(f, Function({}, {}))
+		--: is(library, Loaded)
+		local convert = link.convert
+		if convert then
+			local cell = tools.callback(library, label, link.type, f, convert, link.answer, false, link.has_threads)
+			cell.count = 1
+			lent[#lent + 1] = { memory = memory, index = index, link = link, before = link.read(memory.p, index), cell = cell }
+			link.write(memory.p, index, cell.pointer, 0)
+		end
+	end
+	-- Gives back all that was lent since there were `count`.
+	local function give_back(count)
+		--: is(count, Number)
+		while #lent > count do
+			local one = table.remove(lent)
+			if one then
+				one.link.write(one.memory.p, one.index, one.before, 0)
+				cells.drop(one.cell)
+			end
+		end
+	end
+
 	-- Puts addresses and lengths into a struct, just before C gets it. is_read: whether C reads it. reads: paths of what C
 	-- only reads. Everything that is checked here can have changed since Lua put it there. before: the path to the struct
 	local function connect(label, memory, is_read, reads, library, before)
@@ -393,10 +498,21 @@ return function(outside)
 			check(label, memory)
 		end
 		for index = 0, layout.links and memory.length - 1 or -1 do
+			local sizes = {}
+			--: is(sizes, Map(String, Number))
 			for _, link in ipairs(layout.links or {}) do
 				local own, path = memory.links[index], before .. link.name
 				local value, handle = own and own.memories[link.name], own and own.handles[link.name]
-				if handle then
+				local text, f = own and own.texts[link.name], own and own.functions[link.name]
+				if link.how == "callback" then
+					if f then
+						lend(label .. "." .. path, memory, index, link, f, library)
+					elseif not link.starts then
+						link.write(p, index, nil, 0)
+					end
+				elseif text then
+					link.write(p, index, raw.text_address(text), 0)
+				elseif handle then
 					cells.handle(label .. "." .. path, kind_of(library, link.kind), handle)
 					local cell = handle.cell
 					link.write(p, index, cell and cell.pointer, 0)
@@ -405,14 +521,25 @@ return function(outside)
 					if not only_reads or value.layout.links then
 						tools.writable(value)
 					end
-					local size, carrier = value.length * link.scale, value.layout.carrier
+					local size, carrier = value.length * link.scale / link.per, value.layout.carrier
 					if carrier then
 						size = carrier.prepare(value, only_reads, label)
 					else
 						connect(label, value, true, reads, library, path .. ".")
 					end
-					if size > link.most then
-						error(label .. ": " .. path .. " is too large", 3)
+					if size > link.most or size < link.least then
+						error(label .. ": " .. path .. (size > link.most and " is too large" or " is too small"), 3)
+					end
+					if size % 1 ~= 0 then
+						error(label .. ": " .. path .. (" needs a multiple of %d elements"):format(link.per), 3)
+					elseif (sizes[link.length_of] or size) ~= size then
+						error(label .. ": " .. path .. " has another length than what it belongs to", 3)
+					elseif link.length_of ~= "" then
+						sizes[link.length_of] = size
+					end
+					local needed = link.needed and link.needed(p, index) or size
+					if needed ~= size then
+						error(label .. ": " .. path .. (" needs %d elements, and has %d"):format(needed, size), 3)
 					end
 					link.write(p, index, value.p, size)
 				elseif link.nullable then
@@ -428,6 +555,19 @@ return function(outside)
 		--: is(library, Loaded)
 		return connect(label, memory, is_read, reads, library, "")
 	end
+	-- The same for one with callbacks, which are lent until give_back. Returns how many were before.
+	function tools.lend(label, memory, is_read, reads, library)
+		--: is(label, String); is(memory, Memory); is(is_read, Boolean); is(reads, Map(String, Boolean))
+		--: is(library, Loaded)
+		local count = #lent
+		raw.attempt(function()
+			connect(label, memory, is_read, reads, library, "")
+		end, function()
+			give_back(count)
+		end)
+		return count
+	end
+	tools.give_back = give_back
 
 	-- Reads the handles that C put behind a struct. has_worked: whether C wrote anything
 	local function settle(memory, reads, has_worked, before)
@@ -470,9 +610,9 @@ return function(outside)
 		end
 	end
 
-	local function new_running(given, anchors)
-		--: is(given, List(Cell)); is(anchors, Optional(Address))
-		local call = { given = given, anchors = anchors, failed = false }
+	local function new_running(given, anchors, library)
+		--: is(given, List(Cell)); is(anchors, Optional(Address)); is(library, Optional(Loaded))
+		local call = { given = given, anchors = anchors, failed = false, library = library }
 		--: is(call, Running)
 		return call
 	end
@@ -507,6 +647,10 @@ return function(outside)
 		end
 		make_room(40)
 		cells.sweep()
+		library.rounds = library.rounds + 1
+		if library.rounds % 64 == 0 then
+			ids.purge(library)
+		end
 		failed = nil
 		for _, handle in ipairs(handles) do
 			add_handle(used, handle)
@@ -518,13 +662,18 @@ return function(outside)
 			used[#used + 1] = callback
 		end
 		-- What C shows to a callback can need anything that the call was given, or that a callback is connected to.
-		local call = new_running(cells.enter(used), given)
+		local call = new_running(cells.enter(used), given, library)
 		running[#running + 1] = call
+		library.busy = library.busy + 1
 		return call
 	end
 	local function finish(call)
 		--: is(call, Running)
 		running[#running] = nil
+		local library = call.library
+		if library then
+			library.busy = library.busy - 1
+		end
 		cells.leave(call.given)
 		failed, stray = call.failed and call or stray, nil
 	end
@@ -553,13 +702,17 @@ return function(outside)
 
 	-- A Lua function that C keeps, as a cell. convert(f, shown, ...) calls f with what C's arguments are in Lua, and returns
 	-- what C gets. answer: what it gets after an error
-	-- is_through: C only calls it in calls that are given what it's connected to
-	function tools.callback(library, label, type_, f, convert, answer, is_through)
+	-- is_through: C only calls it in calls that are given what it's connected to. has_threads: threads of the library may call
+	-- it, if it has any
+	function tools.callback(library, label, type_, f, convert, answer, is_through, has_threads)
 		--: is(library, Loaded); is(label, String); is(type_, String); is(f, Function({}, {})); is(convert, Address)
-		--: is(answer, Address); is(is_through, Boolean)
+		--: is(answer, Optional(Address)); is(is_through, Boolean); is(has_threads, Boolean)
 		if type(f) ~= "function" then
 			checks.refuse(label, "a function", f)
+		elseif has_threads and library.has_threads then
+			error(label .. ": the library was allowed to start threads, and Lua can't be called from those", 3)
 		end
+		library.calls_from_threads = library.calls_from_threads or has_threads
 		local pointer = raw.callback(library, type_, f, convert, answer)
 		if not pointer then
 			error(label .. ": too many callbacks are kept at once", 3)
@@ -582,6 +735,126 @@ return function(outside)
 			raw.free_callback(address)
 		end }
 		return cell
+	end
+
+	-- That a library may start threads, if a number of them is above `most`.
+	function tools.threads(label, value, most, library)
+		--: is(label, String); is(value, Number); is(most, Number); is(library, Loaded)
+		if value > most then
+			if library.calls_from_threads then
+				error(label .. (": at most %d, as a callback was set that the library's threads would call, and Lua can't be called from those")
+					:format(most), 3)
+			end
+			library.has_threads = true
+		end
+	end
+
+	-- What a callback for one call counts for, while the call runs.
+	function tools.lend_callback(cell)
+		--: is(cell, Cell)
+		cell.count = cell.count + 1
+	end
+	-- That a function was called for an id, for as long as that names something.
+	-- How often each function was called for an id. Such an id is kept, so that it's still the same one.
+	local function calls_for(library, id)
+		--: is(library, Loaded); is(id, IdValue)
+		local called = id.called
+		if not called then
+			called = {}
+			id.called = called
+			ids.keep(library, id, nil)
+		end
+		return called
+	end
+	function tools.remember(library, id, name)
+		--: is(library, Loaded); is(id, IdValue); is(name, String)
+		local called = calls_for(library, id)
+		called[name] = (called[name] or 0) + 1
+	end
+	function tools.was_called(id, name)
+		--: is(id, IdValue); is(name, String)
+		return id.called ~= nil and id.called[name] ~= nil
+	end
+	-- That something isn't finished before a function is called for an id once more.
+	function tools.leave_unfinished(library, cell, id, name)
+		--: is(library, Loaded); is(cell, Cell); is(id, IdValue); is(name, String)
+		local called = calls_for(library, id)
+		cell.waits = { called = called, name = name, count = called[name] or 0 }
+	end
+	function tools.is_finished(cell)
+		--: is(cell, Cell)
+		local waits = cell.waits
+		return not waits or (waits.called[waits.name] or 0) > waits.count
+	end
+	-- Keeps something until an id is gone.
+	function tools.keep_for(library, id, cell)
+		--: is(library, Loaded); is(id, Optional(IdValue)); is(cell, Cell)
+		if id then
+			cell.count = cell.count + 1
+			ids.keep(library, id, cell)
+		end
+	end
+
+	-- That what a wrapper asked the library, or saw itself, is true.
+	function tools.right(is_right, label, message)
+		--: is(is_right, Boolean); is(label, String); is(message, String)
+		if not is_right then
+			error(label .. ": " .. message, 3)
+		end
+	end
+	-- Whether the memories that a struct leads to have so many elements in all
+	function tools.is_sum_between(memory, fields, low, high)
+		--: is(memory, Memory); is(fields, List(String)); is(low, Number); is(high, Number)
+		local own, sum = memory.links[0], 0
+		for _, field in ipairs(fields) do
+			local value = own and own.memories[field]
+			sum = sum + (value and value.length or 0)
+		end
+		return sum >= low and sum <= high
+	end
+	-- Whether each number of a memory that a struct leads to is less than the length of another one, and not negative
+	function tools.are_below(memory, field, other)
+		--: is(memory, Memory); is(field, String); is(other, String)
+		local own = memory.links[0]
+		local value, limit = own and own.memories[field], own and own.memories[other]
+		if not value or not limit then
+			return false
+		end
+		local most = limit.length
+		for index = 0, value.length - 1 do
+			local number = raw.number_at(value, index, nil)
+			if not (number >= 0 and number < most) then
+				return false
+			end
+		end
+		return true
+	end
+	-- Whether each struct of a memory is farther than `least` from the next one, and the last from the first. field: a memory
+	-- that the first struct leads to, or ""
+	function tools.are_apart(memory, field, names, least)
+		--: is(memory, Memory); is(field, String); is(names, List(String)); is(least, Number)
+		if field ~= "" then
+			local own = memory.links[0]
+			local value = own and own.memories[field]
+			if not value then
+				return false
+			end
+			memory = value
+		end
+		local count = memory.length
+		for index = 0, count - 1 do
+			local squares = 0
+			for _, name in ipairs(names) do
+				squares = squares + (raw.number_at(memory, index, name) - raw.number_at(memory, (index + 1) % count, name)) ^ 2
+			end
+			if not (squares > least * least) then
+				return false
+			end
+		end
+		return true
+	end
+	function tools.has_worked(value)
+		return value ~= 0 and value ~= false
 	end
 
 	-- An object that a callback was given.
@@ -725,7 +998,7 @@ return function(outside)
 		end
 		local own = library
 		for _, text in ipairs(description.declarations) do
-			if not is_known(own.texts, text:match("@[%w_]+") or "", text) then
+			if not is_known(own.texts, "@" .. kept.label(text), text) then
 				own.declare(text)
 			end
 		end
@@ -737,6 +1010,11 @@ return function(outside)
 		end
 		for symbol, c_name in pairs(description.releases) do
 			own.endings[symbol] = own.endings[symbol] or { symbol = symbol, call = own.find(c_name) }
+		end
+		for own_name, id in pairs(description.ids) do
+			if not is_known(own.texts, "id " .. own_name, id.type .. " " .. id.check) then
+				own.ids[own_name] = raw.id_kind(own, id, own.find(id.check))
+			end
 		end
 		for own_name, text in pairs(description.layouts) do
 			add_layout(own, own_name, text)
@@ -800,14 +1078,21 @@ return function(outside)
 	end
 
 	local functions = { begin = begin, finish = finish, enter = enter, leave = leave, separate = separate,
-		put_handle = put_handle, put_memory = put_memory }
+		put_handle = put_handle, put_memory = put_memory, put_text = put_text, put_function = put_function, allocate = allocate, fetch = fetch }
 	--: is(functions, Functions)
 	raw.core = functions
 	raw.add_tools(function() return checks end)
 	raw.add_tools(function() return cells end)
+	raw.add_tools(function() return ids end)
 	raw.add_tools(function() return tools end)
 	-- tools: for tests, which look at the calls and at what is alive.
-	local core = { load = load, view = view, count = cells.count, open = raw.open, digest = raw.digest,
+	local function count()
+		for _, library in pairs(by_file) do
+			ids.purge(library)
+		end
+		return cells.count()
+	end
+	local core = { load = load, view = view, count = count, open = raw.open, digest = raw.digest,
 		libc_build = libc_build, memory = raw.memories(allocate, view), state = state, result_of = raw.result_of,
 		channel_test = raw.channel_test, all = raw.all, tools = raw.tools }
 	--: is(core, Core)

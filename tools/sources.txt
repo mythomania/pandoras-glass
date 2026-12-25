@@ -1,6 +1,8 @@
 # name     version  sha256                                                            url
 zlib       1.3.1    9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23  https://zlib.net/fossils/zlib-1.3.1.tar.gz
 harfbuzz   15.2.0   e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb  https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-15.2.0.tar.xz
+box2d      3.2.0    ffec747b27a2267016f8d0240d658c82d187fb2271fa0f69fcbe53fbc067180d  https://github.com/erincatto/box2d/archive/refs/tags/v3.2.0.tar.gz
+box3d      0.1.0    df232c7618c0d0d3927b798044559ee56eabadeb9d8ff9dc526d4b384d7b415d  https://github.com/erincatto/box3d/archive/refs/tags/v0.1.0.tar.gz
 luajit     b82d612fe6d4d9901e63cb9fb9d7ddd201b03180  f3d3ac2702e8fac5e7db30d8ac8092e5180113f769d6f5ae0ac88d1f79c2ae9e  https://github.com/LuaJIT/LuaJIT/archive/b82d612fe6d4d9901e63cb9fb9d7ddd201b03180.tar.gz
 libx11     1.8.14   bbc78c46217174655c2b32b138ad119f3ac15f50808b4d0b3a2677a4b1afc950  https://www.x.org/releases/individual/lib/libX11-1.8.14.tar.xz
 libc6-x86_64  2.19-18+deb8u10  0a95ee1c5bff7f73c1279b2b78f32d40da9025a76f93cb67c03f2867a7133e61  https://archive.debian.org/debian/pool/main/g/glibc/libc6_2.19-18+deb8u10_amd64.deb

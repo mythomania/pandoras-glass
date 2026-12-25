@@ -2,10 +2,12 @@
 --
 --   luajit tests/bind/run.lua <test> [argument ...]
 --
--- attack, cases, fewer, guarded, layouts, mistakes, random, types, or words: the files here. Each is handed `outside`, below.
+-- any, attack, cases, fewer, guarded, layouts, mistakes, random, types, or words: the files here. Each is handed `outside`, below.
 -- With an ordinary LuaJIT that isn't built for musl, such as one with AddressSanitizer, attack, cases and random work
 -- too.
 local root = arg[0]:match("^(.*)tests/bind/[^/]*$") .. "."
+-- What a library prints before it stops the program would be lost otherwise.
+io.stdout:setvbuf("no")
 local ffi = require("ffi")
 local sandbox = dofile(root .. "/lua/sandbox.lua")
 local library = sandbox.modules(root .. "/lua/")
@@ -50,6 +52,10 @@ function outside.write(path, text)
 	file:close()
 end
 
+function outside.open_log(path)
+	return io.open(path, "wb")
+end
+
 outside.remove = os.remove
 -- An empty file that no other run has.
 outside.temporary = os.tmpname
@@ -92,10 +98,10 @@ end
 outside.victim = { name = "victim", version = "victim 1", headers = { "victim.h" }, directories = { root .. "/tests/bind/" },
 	defines = {}, claims = { root .. "/tests/bind/victim.claims" }, root = root .. "/", kept = "", builds = {} }
 function outside.victim_names()
-	local names = { "v_item_t", "v_slice_t", "v_label_t" }
+	local names = { "v_item_t", "v_slice_t", "v_label_t", "v_thing_def_t", "v_draw_t", "v_point_t", "v_thing_t" }
 	for name in read(root .. "/tests/bind/victim.h"):gmatch("(v_[%w_]+)%(") do
-		-- It can't be called.
-		names[#names + 1] = name ~= "v_stop" and name or nil
+		-- What never returns, and what `new` calls.
+		names[#names + 1] = not (name == "v_stop" or name:find("^v_default_")) and name or nil
 	end
 	return names
 end

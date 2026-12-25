@@ -1,0 +1,1456 @@
+-- Claims about Box2D that were looked up, since no program reads them. Each names its place, and the line below it
+-- is what to look for there. documented: a promise. seen_in_code: only what the code does now. docs/c.md, section 5
+
+--: needs_no_start()
+--:   documented("box2d 3.2.0", "docs/hello.md:11")
+--    Every Box2D program begins with the creation of a world object. The world is the physics hub that
+--: is_finite(float)
+--:   documented("box2d 3.2.0", "docs/foundation.md:8")
+--    Box2D may assert on bad input. This includes things like sending in NaN or infinity for values. It
+--: is_id(b2WorldId)
+--:   documented("box2d 3.2.0", "include/box2d/id.h:30")
+--: is_id(b2BodyId)
+--:   documented("box2d 3.2.0", "include/box2d/id.h:30")
+--: is_id(b2ShapeId)
+--:   documented("box2d 3.2.0", "include/box2d/id.h:30")
+--: is_id(b2ChainId)
+--:   documented("box2d 3.2.0", "include/box2d/id.h:30")
+--: is_id(b2JointId)
+--:   documented("box2d 3.2.0", "include/box2d/id.h:30")
+--: is_id(b2ContactId)
+--:   documented("box2d 3.2.0", "include/box2d/id.h:30")
+--    @warning Do not use the internals of these ids. They are subject to change. Ids should be treated
+--: is_checked_by(b2WorldId, b2World_IsValid)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:42")
+--    World id validation. Provides validation for up to 64K allocations.
+--: is_checked_by(b2ShapeId, b2Shape_IsValid)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:732")
+--    Shape identifier validation. Provides validation for up to 64K allocations.
+--: is_checked_by(b2ChainId, b2Chain_IsValid)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:956")
+--    Chain identifier validation. Provides validation for up to 64K allocations.
+--: is_checked_by(b2JointId, b2Joint_IsValid)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:971")
+--    Joint identifier validation. Provides validation for up to 64K allocations.
+--: is_checked_by(b2ContactId, b2Contact_IsValid)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:1588")
+--    Contact identifier validation. Provides validation for up to 2^32 allocations.
+--: starts_as(b2WorldDef, b2DefaultWorldDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:104")
+--: is_set_by_library(b2WorldDef.internalValue)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:104")
+--    World definition used to create a simulation world. Must be initialized using
+--: starts_as(b2BodyDef, b2DefaultBodyDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:220")
+--: is_set_by_library(b2BodyDef.internalValue)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:220")
+--    objects used to bundle creation parameters. Must be initialized using b2DefaultBodyDef().
+--: starts_as(b2ShapeDef, b2DefaultShapeDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:429")
+--: is_set_by_library(b2ShapeDef.internalValue)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:429")
+--    may use the same shape definition to create multiple shapes. Must be initialized using
+--: starts_as(b2ChainDef, b2DefaultChainDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:505")
+--: is_set_by_library(b2ChainDef.internalValue)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:505")
+--    Must be initialized using b2DefaultChainDef().
+--: starts_as(b2DistanceJointDef, b2DefaultDistanceJointDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:717")
+--: is_set_by_library(b2DistanceJointDef.internalValue)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:717")
+--    B2_API b2DistanceJointDef b2DefaultDistanceJointDef( void );
+--: starts_as(b2FilterJointDef, b2DefaultFilterJointDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:733")
+--: is_set_by_library(b2FilterJointDef.internalValue)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:733")
+--    B2_API b2FilterJointDef b2DefaultFilterJointDef( void );
+--: starts_as(b2MotorJointDef, b2DefaultMotorJointDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:779")
+--: is_set_by_library(b2MotorJointDef.internalValue)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:779")
+--    B2_API b2MotorJointDef b2DefaultMotorJointDef( void );
+--: starts_as(b2MoverJointDef, b2DefaultMoverJointDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:801")
+--: is_set_by_library(b2MoverJointDef.internalValue)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:801")
+--    B2_API b2MoverJointDef b2DefaultMoverJointDef( void );
+--: starts_as(b2PogoJointDef, b2DefaultPogoJointDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:842")
+--: is_set_by_library(b2PogoJointDef.internalValue)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:842")
+--    B2_API b2PogoJointDef b2DefaultPogoJointDef( void );
+--: starts_as(b2PrismaticJointDef, b2DefaultPrismaticJointDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:890")
+--: is_set_by_library(b2PrismaticJointDef.internalValue)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:890")
+--    B2_API b2PrismaticJointDef b2DefaultPrismaticJointDef( void );
+--: starts_as(b2RevoluteJointDef, b2DefaultRevoluteJointDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:936")
+--: is_set_by_library(b2RevoluteJointDef.internalValue)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:936")
+--    B2_API b2RevoluteJointDef b2DefaultRevoluteJointDef( void );
+--: starts_as(b2WeldJointDef, b2DefaultWeldJointDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:965")
+--: is_set_by_library(b2WeldJointDef.internalValue)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:965")
+--    B2_API b2WeldJointDef b2DefaultWeldJointDef( void );
+--: starts_as(b2WheelJointDef, b2DefaultWheelJointDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1008")
+--: is_set_by_library(b2WheelJointDef.internalValue)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1008")
+--    B2_API b2WheelJointDef b2DefaultWheelJointDef( void );
+--: starts_as(b2ExplosionDef, b2DefaultExplosionDef)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1035")
+--    B2_API b2ExplosionDef b2DefaultExplosionDef( void );
+--: starts_as(b2Filter, b2DefaultFilter)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:355")
+--    B2_API b2Filter b2DefaultFilter( void );
+--: starts_as(b2QueryFilter, b2DefaultQueryFilter)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:373")
+--    B2_API b2QueryFilter b2DefaultQueryFilter( void );
+--: starts_as(b2SurfaceMaterial, b2DefaultSurfaceMaterial)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:426")
+--    B2_API b2SurfaceMaterial b2DefaultSurfaceMaterial( void );
+--: starts_as(b2DebugDraw, b2DefaultDebugDraw)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1604")
+--    B2_API b2DebugDraw b2DefaultDebugDraw( void );
+--: is_only_handed_back(b2WorldDef.userData)
+--:   documented("box2d 3.2.0", "docs/simulation.md:412")
+--: is_only_handed_back(b2BodyDef.userData)
+--:   documented("box2d 3.2.0", "docs/simulation.md:412")
+--: is_only_handed_back(b2ShapeDef.userData)
+--:   documented("box2d 3.2.0", "docs/simulation.md:412")
+--: is_only_handed_back(b2ChainDef.userData)
+--:   documented("box2d 3.2.0", "docs/simulation.md:412")
+--: is_only_handed_back(b2JointDef.userData)
+--:   documented("box2d 3.2.0", "docs/simulation.md:412")
+--: is_only_handed_back(b2BodyMoveEvent.userData)
+--:   documented("box2d 3.2.0", "docs/simulation.md:412")
+--: is_only_handed_back(b2JointEvent.userData)
+--:   documented("box2d 3.2.0", "docs/simulation.md:412")
+--    User data is a void pointer. This gives you a hook to link your application objects to bodies. You
+--: may_be_null(b2WorldDef.frictionCallback)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:143")
+--: may_be_null(b2WorldDef.restitutionCallback)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:143")
+--    Optional mixing callback for friction. The default uses sqrt(frictionA * frictionB).
+--: may_be_null(b2WorldDef.enqueueTask)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:158")
+--: may_be_null(b2WorldDef.finishTask)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:158")
+--: may_be_null(b2WorldDef.userTaskContext)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:158")
+--: is_between(b2WorldDef.workerCount, 0, B2_MAX_WORKERS)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:158")
+--: starts_threads(b2WorldDef.workerCount, 1)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:158")
+--    task callbacks are provided then Box2D will use the user provided task system. If no task
+--: is_between(b2WorldDef.restitutionIterations, 0, B2_MAX_RESTITUTION_ITERATIONS)
+--:   documented("box2d 3.2.0", "include/box2d/constants.h:85")
+--    #define B2_MAX_RESTITUTION_ITERATIONS 63
+--: is_between(b2Capacity.staticShapeCount, 0, 1048576)
+--:   seen_in_code("box2d 3.2.0", "src/physics_world.c:193")
+--: is_between(b2Capacity.dynamicShapeCount, 0, 1048576)
+--:   seen_in_code("box2d 3.2.0", "src/physics_world.c:193")
+--: is_between(b2Capacity.staticBodyCount, 0, 1048576)
+--:   seen_in_code("box2d 3.2.0", "src/physics_world.c:193")
+--: is_between(b2Capacity.dynamicBodyCount, 0, 1048576)
+--:   seen_in_code("box2d 3.2.0", "src/physics_world.c:193")
+--: is_between(b2Capacity.contactCount, 0, 1048576)
+--:   seen_in_code("box2d 3.2.0", "src/physics_world.c:193")
+--: is_between(b2Capacity.arenaByteCount, 0, 1073741824)
+--:   seen_in_code("box2d 3.2.0", "src/physics_world.c:193")
+--    int bodyCapacity = b2MaxInt( 16, def->capacity.staticBodyCount + def->capacity.dynamicBodyCount );
+--: is_between(b2BodyDef.type, b2_staticBody, b2_dynamicBody)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:224")
+--    The body type: static, kinematic, or dynamic.
+--: is_string(b2BodyDef.name)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:266")
+--: takes_any(b2BodyDef.name)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:266")
+--: may_be_null(b2BodyDef.name)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:266")
+--    Optional body name for debugging. Up to B2_NAME_LENGTH characters
+--: is_bits(b2Filter.categoryBits)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:323")
+--: is_bits(b2Filter.maskBits)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:323")
+--: is_bits(b2QueryFilter.categoryBits)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:323")
+--: is_bits(b2QueryFilter.maskBits)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:323")
+--: is_bits(b2ExplosionDef.maskBits)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:323")
+--    The collision category bits. Normally you would just set one bit. The category bits should
+--: is_between(b2Filter.groupIndex, -2147483648, 2147483647)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:345")
+--    Collision groups allow a certain group of objects to never collide (negative) or always
+--: is_bits(b2SurfaceMaterial.userMaterialId)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:416")
+--    User material identifier. This is passed with query results and to friction and restitution
+--: is_between(b2SurfaceMaterial.customColor, 0, 0xFFFFFF)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:420")
+--    Custom debug draw color.
+--: is_set_by_library(b2Polygon)
+--:   documented("box2d 3.2.0", "include/box2d/collision.h:152")
+--: is_between(b2Polygon.count, 1, B2_MAX_POLYGON_VERTICES)
+--:   documented("box2d 3.2.0", "include/box2d/collision.h:152")
+--    @warning DO NOT fill this out manually, instead use a helper function like b2MakePolygon or
+--: is_set_by_library(b2Hull)
+--:   documented("box2d 3.2.0", "include/box2d/collision.h:204")
+--: is_between(b2Hull.count, 0, B2_MAX_POLYGON_VERTICES)
+--:   documented("box2d 3.2.0", "include/box2d/collision.h:204")
+--    @warning Do not manually fill in the hull data, it must come directly from b2ComputeHull
+--: is_set_by_library(b2SimplexCache)
+--:   documented("box2d 3.2.0", "include/box2d/collision.h:372")
+--: is_between(b2SimplexCache.count, 0, 3)
+--:   documented("box2d 3.2.0", "include/box2d/collision.h:372")
+--    Used to warm start the GJK simplex. If you call b2ComputeShapeDistance multiple times with
+--: is_set_by_library(b2ChainSegment.chainId)
+--:   documented("box2d 3.2.0", "include/box2d/collision.h:196")
+--: is_between(b2ChainSegment.chainId, -1, 2147483647)
+--:   documented("box2d 3.2.0", "include/box2d/collision.h:196")
+--    The owning chain shape index (internal usage only)
+--: is_between(b2ShapeProxy.count, 1, B2_MAX_POLYGON_VERTICES)
+--:   documented("box2d 3.2.0", "include/box2d/collision.h:48")
+--    The number of points. Must be greater than 0.
+--: is_between(b2ShapeProxy.radius, 0, FLT_MAX)
+--:   documented("box2d 3.2.0", "include/box2d/collision.h:51")
+--    The external radius of the point cloud. May be zero.
+--: is_between(b2Manifold.pointCount, 0, 2)
+--:   documented("box2d 3.2.0", "include/box2d/collision.h:590")
+--    int pointCount;
+--: is_length_of(b2BodyEvents.moveCount, b2BodyEvents.moveEvents)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:59")
+--: is_valid_until(b2BodyEvents.moveEvents, b2World_Step)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:59")
+--    Get the body events for the current time step. The event data is transient. Do not store a
+--: is_length_of(b2SensorEvents.beginCount, b2SensorEvents.beginEvents)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:63")
+--: is_valid_until(b2SensorEvents.beginEvents, b2World_Step)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:63")
+--: is_length_of(b2SensorEvents.endCount, b2SensorEvents.endEvents)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:63")
+--: is_valid_until(b2SensorEvents.endEvents, b2World_Step)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:63")
+--    Get sensor events for the current time step. The event data is transient. Do not store a
+--: is_length_of(b2ContactEvents.beginCount, b2ContactEvents.beginEvents)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:67")
+--: is_valid_until(b2ContactEvents.beginEvents, b2World_Step)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:67")
+--: is_length_of(b2ContactEvents.endCount, b2ContactEvents.endEvents)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:67")
+--: is_valid_until(b2ContactEvents.endEvents, b2World_Step)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:67")
+--: is_length_of(b2ContactEvents.hitCount, b2ContactEvents.hitEvents)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:67")
+--: is_valid_until(b2ContactEvents.hitEvents, b2World_Step)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:67")
+--    Get contact events for the current time step. The event data is transient. Do not store a
+--: is_length_of(b2JointEvents.count, b2JointEvents.jointEvents)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:71")
+--: is_valid_until(b2JointEvents.jointEvents, b2World_Step)
+--:   documented("box2d 3.2.0", "include/box2d/box2d.h:71")
+--    Get the joint events for the current time step. The event data is transient. Do not store a
+--: is_called_during(b2DebugDraw.DrawPolygonFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_data_for(b2DebugDraw.DrawPolygonFcn.context, b2DebugDraw.DrawPolygonFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_length_of(b2DebugDraw.DrawPolygonFcn.vertexCount, b2DebugDraw.DrawPolygonFcn.vertices)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_valid_during(b2DebugDraw.DrawPolygonFcn.vertices, b2DebugDraw.DrawPolygonFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_called_during(b2DebugDraw.DrawSolidPolygonFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_data_for(b2DebugDraw.DrawSolidPolygonFcn.context, b2DebugDraw.DrawSolidPolygonFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_length_of(b2DebugDraw.DrawSolidPolygonFcn.vertexCount, b2DebugDraw.DrawSolidPolygonFcn.vertices)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_valid_during(b2DebugDraw.DrawSolidPolygonFcn.vertices, b2DebugDraw.DrawSolidPolygonFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_called_during(b2DebugDraw.DrawCircleFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_data_for(b2DebugDraw.DrawCircleFcn.context, b2DebugDraw.DrawCircleFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_called_during(b2DebugDraw.DrawSolidCircleFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_data_for(b2DebugDraw.DrawSolidCircleFcn.context, b2DebugDraw.DrawSolidCircleFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_called_during(b2DebugDraw.DrawSolidCapsuleFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_data_for(b2DebugDraw.DrawSolidCapsuleFcn.context, b2DebugDraw.DrawSolidCapsuleFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_called_during(b2DebugDraw.DrawLineFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_data_for(b2DebugDraw.DrawLineFcn.context, b2DebugDraw.DrawLineFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_called_during(b2DebugDraw.DrawTransformFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_data_for(b2DebugDraw.DrawTransformFcn.context, b2DebugDraw.DrawTransformFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_called_during(b2DebugDraw.DrawPointFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_data_for(b2DebugDraw.DrawPointFcn.context, b2DebugDraw.DrawPointFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_called_during(b2DebugDraw.DrawStringFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_data_for(b2DebugDraw.DrawStringFcn.context, b2DebugDraw.DrawStringFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_string(b2DebugDraw.DrawStringFcn.s)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_valid_during(b2DebugDraw.DrawStringFcn.s, b2DebugDraw.DrawStringFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_called_during(b2DebugDraw.DrawBoundsFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: is_data_for(b2DebugDraw.DrawBoundsFcn.context, b2DebugDraw.DrawBoundsFcn)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--: may_be_null(b2DebugDraw.context)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1501")
+--    This struct holds callbacks you can implement to draw a Box2D world. Callbacks receive world
+--: takes_any_order(b2Recording)
+--:   seen_in_code("box2d 3.2.0", "src/recording.c:753")
+--    Reset so a recording handle can be reused for a fresh session
+--: takes_any_order(b2DynamicTree)
+--:   seen_in_code("box2d 3.2.0", "src/dynamic_tree.c:78")
+--    The root and the empty node always exist
+--: takes_any_order(b2Replay)
+--:   seen_in_code("box2d 3.2.0", "src/replay.c:2385")
+--    Restore the frame-0 image in place so the replay world id stays stable across a restart or
+--: is_between(b2Polygon.radius, 0, FLT_MAX)
+--:   seen_in_code("box2d 3.2.0", "src/shape.c:245")
+--    if ( b2IsValidFloat( polygon->radius ) == false || polygon->radius < 0.0f )
+--: is_between(b2Vec2.x, -1e8, 1e8)
+--:   documented("box2d 3.2.0", "include/box2d/constants.h:17")
+--: is_between(b2Vec2.y, -1e8, 1e8)
+--:   documented("box2d 3.2.0", "include/box2d/constants.h:17")
+--    broad-phase starts to have excessive padding at 10,000km, so a value beyond 100,000km is
+--: is_length_of(b2ChainDef.pointCount, b2ChainDef.points)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:518")
+--    The point count. At least 2 for an open chain and at least 3 for a loop.
+--: only_reads(b2ChainDef.points)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:514")
+--    Array of chain points. Each consecutive pair forms a segment. For a loop the last and first
+--: is_length_of(b2ChainDef.materialCount, b2ChainDef.materials)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:533")
+--    The material count. Must be 1 or the segment count.
+--: only_reads(b2ChainDef.materials)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:530")
+--    One material for the whole chain or one for each segment. Cloned.
+--: takes_any(b2DebugDraw.drawingBounds.lowerBound.x)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1543")
+--: takes_any(b2DebugDraw.drawingBounds.lowerBound.y)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1543")
+--: takes_any(b2DebugDraw.drawingBounds.upperBound.x)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1543")
+--: takes_any(b2DebugDraw.drawingBounds.upperBound.y)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:1543")
+--    World bounds used for debug draw. An empty box draws nothing.
+--: takes_any(b2ChainDef.ghost1.x)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:523")
+--: takes_any(b2ChainDef.ghost1.y)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:523")
+--: takes_any(b2ChainDef.ghost2.x)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:523")
+--: takes_any(b2ChainDef.ghost2.y)
+--:   documented("box2d 3.2.0", "include/box2d/types.h:523")
+--    B2_LINEAR_SLOP. Ignored for loops.
+--: function c.b2Atan2(y, x)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/math_functions.h:98")
+--    Compute an approximate arctangent in the range [-pi, pi] This is hand coded for cross-platform
+--: end
+--: function c.b2Body_ComputeBounds(bodyId)
+--:   never_fails()
+--:     seen_in_code("box2d 3.2.0", "src/body.c:509")
+--    No shapes, bracket the body origin so the box still contains the true position far away
+--: end
+--: function c.b2Body_GetAngularVelocity(bodyId)
+--:   never_fails()
+--:     seen_in_code("box2d 3.2.0", "src/body.c:640")
+--    b2BodyState* state = b2GetBodyState( world, body );
+--: end
+--: function c.b2Body_GetContactData(bodyId, contactData, capacity)
+--:   is_length_of(capacity, contactData)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:665")
+--:   only_writes(contactData)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:665")
+--    Get the touching contact data for a body.
+--: end
+--: function c.b2Body_GetJoints(bodyId, jointArray, capacity)
+--:   is_length_of(capacity, jointArray)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:658")
+--:   only_writes(jointArray)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:658")
+--    Get the joint ids for all joints on this body, up to the provided capacity
+--: end
+--: function c.b2Body_GetLinearVelocity(bodyId)
+--:   never_fails()
+--:     seen_in_code("box2d 3.2.0", "src/body.c:640")
+--: end
+--: function c.b2Body_GetLocalPointVelocity(bodyId, localPoint)
+--:   never_fails()
+--:     seen_in_code("box2d 3.2.0", "src/body.c:640")
+--: end
+--: function c.b2Body_GetName(bodyId)
+--:   is_string(result)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:404")
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:404")
+--    Get the body name.
+--:   is_valid_until(result, b2Body_SetName)
+--:     seen_in_code("box2d 3.2.0", "src/body.c:1383")
+--    return body->name;
+--: end
+--: function c.b2Body_GetShapes(bodyId, shapeArray, capacity)
+--:   is_length_of(capacity, shapeArray)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:651")
+--:   only_writes(shapeArray)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:651")
+--    Get the shape ids for all shapes on this body, up to the provided capacity.
+--: end
+--: function c.b2Body_GetUserData(bodyId)
+--:   is_only_handed_back(result)
+--:     documented("box2d 3.2.0", "docs/simulation.md:412")
+--:   never_fails()
+--:     documented("box2d 3.2.0", "docs/simulation.md:412")
+--: end
+--: function c.b2Body_GetWorldPointVelocity(bodyId, worldPoint)
+--:   never_fails()
+--:     seen_in_code("box2d 3.2.0", "src/body.c:640")
+--: end
+--: function c.b2Body_SetAwake(bodyId, awake)
+--:   is_true(awake)
+--:     seen_in_code("box2d 3.2.0", "src/solver_set.c:236")
+--    b2BodyMoveEvent* moveEvent = b2Array_Get( world->bodyMoveEvents, body->bodyMoveIndex );
+--: end
+--: function c.b2Body_SetName(bodyId, name)
+--:   is_string(name)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:401")
+--:   takes_any(name)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:401")
+--    Set the body name. See B2_NAME_LENGTH.
+--:   may_be_null(name)
+--:     seen_in_code("box2d 3.2.0", "src/body.c:1369")
+--    strncpy( body->name, name, B2_NAME_LENGTH );
+--: end
+--: function c.b2Body_SetType(bodyId, type)
+--:   is_between(type, b2_staticBody, b2_dynamicBody)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:224")
+--: end
+--: function c.b2Body_SetUserData(bodyId, userData)
+--:   is_only_handed_back(userData)
+--:     documented("box2d 3.2.0", "docs/simulation.md:412")
+--: end
+--: function c.b2CastRayPolygon(shape, input)
+--:   is_one(input)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:559")
+--:   keeps_nothing(input)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:559")
+--    B2_ASSERT( b2IsValidRay( input ) );
+--: end
+--: function c.b2CastShapeCapsule(shape, input)
+--:   is_one(shape)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:946")
+--:   keeps_nothing(shape)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:946")
+--    pairInput.proxyA = b2MakeProxy( &shape->center, 1, shape->radius );
+--: end
+--: function c.b2CastShapeCircle(shape, input)
+--:   is_one(shape)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:946")
+--:   keeps_nothing(shape)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:946")
+--: end
+--: function c.b2CastShapeSegment(shape, input)
+--:   is_one(shape)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:946")
+--:   keeps_nothing(shape)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:946")
+--: end
+--: function c.b2Chain_GetSegments(chainId, segmentArray, capacity)
+--:   is_length_of(capacity, segmentArray)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:942")
+--:   only_writes(segmentArray)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:942")
+--    Fill a user array with chain segment shape ids up to the specified capacity. Returns the actual
+--: end
+--: function c.b2Chain_GetSurfaceMaterial(chainId, segmentIndex)
+--:   is_below(segmentIndex, b2Chain_GetSegmentCount, chainId)
+--:     seen_in_code("box2d 3.2.0", "src/shape.c:741")
+--    B2_ASSERT( 0 <= segmentIndex && segmentIndex < chainShape->segmentCount );
+--: end
+--: function c.b2Chain_SetSurfaceMaterial(chainId, material, segmentIndex)
+--:   is_below(segmentIndex, b2Chain_GetSegmentCount, chainId)
+--:     seen_in_code("box2d 3.2.0", "src/shape.c:741")
+--: end
+--: function c.b2ClipVector(vector, planes, count)
+--:   is_length_of(count, planes)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:875")
+--:   keeps_nothing(planes)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:875")
+--    Solves the position of a mover that satisfies the given collision planes.
+--: end
+--: function c.b2CollideCapsules(capsuleA, capsuleB, xf)
+--:   are_apart(capsuleA.center1, capsuleA.center2, 0.001)
+--:     seen_in_code("box2d 3.2.0", "src/manifold.c:261")
+--:   are_apart(capsuleB.center1, capsuleB.center2, 0.001)
+--:     seen_in_code("box2d 3.2.0", "src/manifold.c:261")
+--    B2_ASSERT( dd1 > epsSqr && dd2 > epsSqr );
+--: end
+--: function c.b2CollideChainSegmentAndCapsule(segmentA, capsuleB, xf, cache)
+--:   is_one(segmentA)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:661")
+--    Compute the contact manifold between a chain segment and a capsule
+--:   are_apart(capsuleB.center1, capsuleB.center2, 0.001)
+--:     seen_in_code("box2d 3.2.0", "src/manifold.c:28")
+--    B2_ASSERT( b2LengthSquared( d ) > FLT_EPSILON );
+--:   is_between(cache.count, 0, 0)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:373")
+--    nearby transforms this might improve performance. The distance cache must be initialized to zero
+--: end
+--: function c.b2CollideChainSegmentAndPolygon(segmentA, polygonB, xf, cache)
+--:   is_one(segmentA)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:661")
+--:   is_between(cache.count, 0, 0)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:373")
+--: end
+--: function c.b2CollidePolygonAndCapsule(polygonA, capsuleB, xf)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:590")
+--:   are_apart(capsuleB.center1, capsuleB.center2, 0.001)
+--:     seen_in_code("box2d 3.2.0", "src/manifold.c:28")
+--: end
+--: function c.b2CollidePolygons(polygonA, polygonB, xf)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:590")
+--: end
+--: function c.b2CollideSegmentAndCapsule(segmentA, capsuleB, xf)
+--:   are_apart(segmentA.point1, segmentA.point2, 0.001)
+--:     seen_in_code("box2d 3.2.0", "src/manifold.c:261")
+--:   are_apart(capsuleB.center1, capsuleB.center2, 0.001)
+--:     seen_in_code("box2d 3.2.0", "src/manifold.c:261")
+--: end
+--: function c.b2CollideSegmentAndPolygon(segmentA, polygonB, xf)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:590")
+--:   are_apart(segmentA.point1, segmentA.point2, 0.001)
+--:     seen_in_code("box2d 3.2.0", "src/manifold.c:28")
+--: end
+--: function c.b2ComputeCapsuleMass(shape, density)
+--:   is_between(density, 0, 1e15)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:440")
+--    The density, usually in kg/m^2. This is not part of the surface material because this is for
+--: end
+--: function c.b2ComputeCircleMass(shape, density)
+--:   is_between(density, 0, 1e15)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:440")
+--: end
+--: function c.b2ComputeHull(points, count)
+--:   is_length_of(count, points)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:319")
+--:   only_reads(points)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:319")
+--    Compute the convex hull of a set of points. Returns an empty hull if it fails. Some failure
+--: end
+--: function c.b2ComputePolygonMass(shape, density)
+--:   is_between(density, 0, 1e15)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:440")
+--: end
+--: function c.b2ComputeRotationBetweenUnitVectors(v1, v2)
+--:   is_unit(v1, 0.00001)
+--:     seen_in_code("box2d 3.2.0", "src/math_functions.c:187")
+--:   is_unit(v2, 0.00001)
+--:     seen_in_code("box2d 3.2.0", "src/math_functions.c:187")
+--    B2_ASSERT( b2AbsFloat( 1.0f - b2Length( v1 ) ) < 100.0f * FLT_EPSILON );
+--: end
+--: function c.b2ComputeShapeDistance(input, cache, simplexes, simplexCapacity)
+--:   is_length_of(simplexCapacity, simplexes)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:435")
+--:   only_writes(simplexes)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:435")
+--:   may_be_null(simplexes)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:435")
+--:   is_one(input)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:435")
+--:   keeps_nothing(input)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:435")
+--    Compute the closest points between two shapes represented as point clouds. b2SimplexCache cache
+--:   is_between(cache.count, 0, 0)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:373")
+--: end
+--: function c.b2ComputeTimeOfImpact(input)
+--:   is_one(input)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:559")
+--:   keeps_nothing(input)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:559")
+--: end
+--: function c.b2CreateBody(worldId, def)
+--:   keeps_nothing(def.name)
+--:     seen_in_code("box2d 3.2.0", "src/body.c:286")
+--    strncpy( body->name, def->name, B2_NAME_LENGTH );
+--: end
+--: function c.b2CreateCapsuleShape(bodyId, def, capsule)
+--:   keeps_nothing(def)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:694")
+--    Create a circle shape and attach it to a body. The shape definition and geometry are fully
+--:   is_true(def.updateBodyMass)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:481")
+--    Warning: if this is false, you MUST call b2Body_UpdateMassFromShapes or b2Body_SetMassData
+--: end
+--: function c.b2CreateChain(bodyId, def)
+--:   is_between(def.pointCount, 3, 100000)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:518")
+--:   is_between(def.materialCount, 1, 1)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:533")
+--:   are_apart_in_turn(def.points, 0.00501)
+--:     seen_in_code("box2d 3.2.0", "src/shape.c:586")
+--    B2_ASSERT( b2DistanceSquared( chainSegment.segment.point1, chainSegment.segment.point2 ) > tolSqr );
+--:   is_true(def.isLoop)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:522")
+--    Leading ghost point for an open chain. Distance from first point must be greater than
+--:   keeps_nothing(def.points)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:514")
+--:   keeps_nothing(def.materials)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:530")
+--: end
+--: function c.b2CreateChainSegmentShape(bodyId, def, chainSegment)
+--:   are_apart(chainSegment.segment.point1, chainSegment.segment.point2, 0.00501)
+--:     seen_in_code("box2d 3.2.0", "src/shape.c:316")
+--    if ( lengthSqr <= B2_LINEAR_SLOP * B2_LINEAR_SLOP )
+--:   is_true(def.updateBodyMass)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:481")
+--: end
+--: function c.b2CreateCircleShape(bodyId, def, circle)
+--:   keeps_nothing(def)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:694")
+--:   is_true(def.updateBodyMass)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:481")
+--: end
+--: function c.b2CreateDistanceJoint(worldId, def)
+--:   belongs_to(def.base.bodyIdA, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   belongs_to(def.base.bodyIdB, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--    B2_ASSERT( world->worldId == def->bodyIdA.world0 );
+--:   is_another(def.base.bodyIdA, def.base.bodyIdB)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:219")
+--    B2_ASSERT( B2_ID_EQUALS( def->bodyIdA, def->bodyIdB ) == false );
+--: end
+--: function c.b2CreateDynamicTree(proxyCapacity)
+--:   is_handle(result, b2DynamicTree)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:702")
+--:   is_new(result)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:702")
+--:   is_released_by(result, b2DestroyDynamicTree)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:702")
+--    Constructing the tree initializes the node pool.
+--:   never_fails()
+--:     seen_in_code("box2d 3.2.0", "src/core.c:148")
+--    B2_ASSERT( ptr != NULL );
+--:   is_between(proxyCapacity, 0, 16777216)
+--:     seen_in_code("box2d 3.2.0", "src/dynamic_tree.c:73")
+--    tree->nodeCapacity = 2 * capacity;
+--: end
+--: function c.b2CreateFilterJoint(worldId, def)
+--:   belongs_to(def.base.bodyIdA, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   belongs_to(def.base.bodyIdB, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   is_another(def.base.bodyIdA, def.base.bodyIdB)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:219")
+--: end
+--: function c.b2CreateMotorJoint(worldId, def)
+--:   belongs_to(def.base.bodyIdA, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   belongs_to(def.base.bodyIdB, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   is_another(def.base.bodyIdA, def.base.bodyIdB)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:219")
+--: end
+--: function c.b2CreateMoverJoint(worldId, def)
+--:   belongs_to(def.base.bodyIdA, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   belongs_to(def.base.bodyIdB, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   is_another(def.base.bodyIdA, def.base.bodyIdB)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:219")
+--: end
+--: function c.b2CreatePogoJoint(worldId, def)
+--:   belongs_to(def.base.bodyIdA, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   belongs_to(def.base.bodyIdB, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   is_another(def.base.bodyIdA, def.base.bodyIdB)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:219")
+--: end
+--: function c.b2CreatePolygonShape(bodyId, def, polygon)
+--:   keeps_nothing(def)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:694")
+--:   is_true(def.updateBodyMass)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:481")
+--: end
+--: function c.b2CreatePrismaticJoint(worldId, def)
+--:   belongs_to(def.base.bodyIdA, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   belongs_to(def.base.bodyIdB, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   is_another(def.base.bodyIdA, def.base.bodyIdB)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:219")
+--: end
+--: function c.b2CreateRecording(byteCapacity)
+--:   is_handle(result, b2Recording)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:287")
+--:   is_new(result)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:287")
+--:   is_released_by(result, b2DestroyRecording)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:287")
+--    @return A recording handle, freed with b2DestroyRecording
+--:   never_fails()
+--:     seen_in_code("box2d 3.2.0", "src/core.c:148")
+--:   is_between(byteCapacity, 0, 1073741824)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:286")
+--    reallocations during a known-length session. Pass 0 for a small default.
+--: end
+--: function c.b2CreateReplay(data, size, workerCount)
+--:   is_length_of(size, data)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1605")
+--:   is_from(data, b2Recording_GetData)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1605")
+--:   is_plain(data)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1605")
+--    @param data Recorded bytes.
+--:   is_between(workerCount, 0, B2_MAX_WORKERS)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1607")
+--:   starts_threads(workerCount, 1)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1607")
+--    @param workerCount Worker count to use for replay. 0 uses the serial single-worker fallback.
+--:   is_failure(NULL)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1616")
+--:   is_handle(result, b2Replay)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1616")
+--:   is_new(result)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1616")
+--    @return A player handle, or NULL if the recording is malformed
+--:   is_released_by(result, b2DestroyReplay)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1619")
+--    Close a player and free its replay world and file buffer.
+--: end
+--: function c.b2CreateRevoluteJoint(worldId, def)
+--:   belongs_to(def.base.bodyIdA, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   belongs_to(def.base.bodyIdB, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   is_another(def.base.bodyIdA, def.base.bodyIdB)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:219")
+--: end
+--: function c.b2CreateSegmentShape(bodyId, def, segment)
+--:   keeps_nothing(def)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:694")
+--:   are_apart(segment.point1, segment.point2, 0.00501)
+--:     seen_in_code("box2d 3.2.0", "src/shape.c:316")
+--:   is_true(def.updateBodyMass)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:481")
+--: end
+--: function c.b2CreateTreeProxy(tree, aabb, categoryBits, userData)
+--:   is_bits(categoryBits)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:708")
+--:   is_bits(userData)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:708")
+--    Create a proxy. Provide an AABB and a userData value.
+--: end
+--: function c.b2CreateWeldJoint(worldId, def)
+--:   belongs_to(def.base.bodyIdA, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   belongs_to(def.base.bodyIdB, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   is_another(def.base.bodyIdA, def.base.bodyIdB)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:219")
+--: end
+--: function c.b2CreateWheelJoint(worldId, def)
+--:   belongs_to(def.base.bodyIdA, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   belongs_to(def.base.bodyIdB, b2Body_GetWorld, worldId)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:217")
+--:   is_another(def.base.bodyIdA, def.base.bodyIdB)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:219")
+--: end
+--: function c.b2CreateWorldFromSnapshot(image, size, workerCount)
+--:   is_length_of(size, image)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:354")
+--:   is_from(image, b2World_GetSnapshot)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:354")
+--    @param image A snapshot image produced by b2World_GetSnapshot
+--:   keeps_nothing(image)
+--:     seen_in_code("box2d 3.2.0", "src/snapshot.c:913")
+--    if ( b2OpenSnapshotImage( image, size, r ) == false )
+--:   is_between(workerCount, 0, B2_MAX_WORKERS)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:365")
+--:   starts_threads(workerCount, 1)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:365")
+--    @param workerCount Worker count for the new world. 0 uses the serial single-worker fallback.
+--: end
+--: function c.b2DestroyDynamicTree(tree)
+--:   releases(tree)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:705")
+--    Destroy the tree, freeing the node pool.
+--: end
+--: function c.b2DestroyRecording(recording)
+--:   releases(recording)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:290")
+--    Destroy a recording buffer and free its memory.
+--: end
+--: function c.b2DestroyReplay(player)
+--:   releases(player)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1619")
+--: end
+--: function c.b2DestroyShape(shapeId, updateBodyMass)
+--:   is_true(updateBodyMass)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:481")
+--: end
+--: function c.b2DistanceJoint_GetSpringForce(jointId)
+--:   never_fails()
+--:     seen_in_code("box2d 3.2.0", "src/distance_joint.c:184")
+--    return joint->impulse * world->inv_h;
+--: end
+--: function c.b2DynamicTree_CastBox(tree, input, maskBits, callback, context)
+--:   is_bits(maskBits)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_data_for(context, callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_data_for(callback.context, callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_called_during(callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_bits(callback.userData)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   takes_any_answer(callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_answer_after_error(callback, 0)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   keeps_nothing(tree)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_one(callback.input)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_valid_during(callback.input, callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--    Query an AABB for overlapping proxies. The callback is called for each proxy that overlaps the
+--: end
+--: function c.b2DynamicTree_CastRay(tree, input, maskBits, callback, context)
+--:   is_bits(maskBits)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_data_for(context, callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_data_for(callback.context, callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_called_during(callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_bits(callback.userData)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   takes_any_answer(callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_answer_after_error(callback, 0)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   keeps_nothing(tree)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_one(callback.input)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_valid_during(callback.input, callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--: end
+--: function c.b2DynamicTree_GetAreaRatio(tree)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:803")
+--    Get the ratio of the sum of the internal node areas to the root area.
+--: end
+--: function c.b2DynamicTree_GetRootBounds(tree)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:806")
+--    Get the bounding box that contains the entire tree
+--: end
+--: function c.b2DynamicTree_OverlapAABB(tree, aabb, maskBits, callback, context)
+--:   is_bits(maskBits)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_data_for(context, callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_data_for(callback.context, callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_called_during(callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_bits(callback.userData)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   takes_any_answer(callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_answer_after_error(callback, 0)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   keeps_nothing(tree)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--: end
+--: function c.b2DynamicTree_OverlapAABBAll(tree, aabb, callback, context)
+--:   is_data_for(context, callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_data_for(callback.context, callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_called_during(callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_bits(callback.userData)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   takes_any_answer(callback)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   is_answer_after_error(callback, 0)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--:   keeps_nothing(tree)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:729")
+--: end
+--: function c.b2GetGraphColor(index)
+--:   is_between(index, 0, 23)
+--:     seen_in_code("box2d 3.2.0", "src/constraint_graph.c:363")
+--    B2_ASSERT( 0 <= index && index < B2_GRAPH_COLOR_COUNT );
+--: end
+--: function c.b2GetMilliseconds(ticks)
+--:   is_bits(ticks)
+--:     documented("box2d 3.2.0", "include/box2d/base.h:187")
+--    Get the milliseconds passed from an initial tick value.
+--: end
+--: function c.b2GetMillisecondsAndReset(ticks)
+--:   is_bits(ticks)
+--:     documented("box2d 3.2.0", "include/box2d/base.h:190")
+--    Get the milliseconds passed from an initial tick value. Resets the passed in value to the
+--: end
+--: function c.b2GetTicks()
+--:   is_bits(result)
+--:     documented("box2d 3.2.0", "include/box2d/base.h:184")
+--    Get the absolute number of system ticks. The value is platform specific.
+--: end
+--: function c.b2Hash(hash, data, count)
+--:   is_between(hash, 0, 0xFFFFFFFF)
+--:     documented("box2d 3.2.0", "include/box2d/base.h:200")
+--:   is_length_of(count, data)
+--:     documented("box2d 3.2.0", "include/box2d/base.h:200")
+--:   only_reads(data)
+--:     documented("box2d 3.2.0", "include/box2d/base.h:200")
+--:   takes_any(data)
+--:     documented("box2d 3.2.0", "include/box2d/base.h:200")
+--    Simple djb2 hash function for determinism testing
+--: end
+--: function c.b2Joint_GetAngularSeparation(jointId)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1019")
+--    Get the current linear separation error for this joint. Does not consider admissible movement.
+--:   is_only_for(jointId, b2Joint_GetType, b2_distanceJoint, b2_filterJoint, b2_motorJoint, b2_prismaticJoint, b2_revoluteJoint, b2_weldJoint, b2_wheelJoint)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:1169")
+--    case b2_filterJoint:
+--: end
+--: function c.b2Joint_GetConstraintForce(jointId)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1013")
+--    Get the current constraint force for this joint. Usually in Newtons.
+--: end
+--: function c.b2Joint_GetConstraintTorque(jointId)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1013")
+--:   is_only_for(jointId, b2Joint_GetType, b2_distanceJoint, b2_filterJoint, b2_motorJoint, b2_prismaticJoint, b2_revoluteJoint, b2_weldJoint, b2_wheelJoint)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:1169")
+--: end
+--: function c.b2Joint_GetLinearSeparation(jointId)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1019")
+--:   is_only_for(jointId, b2Joint_GetType, b2_distanceJoint, b2_filterJoint, b2_motorJoint, b2_prismaticJoint, b2_revoluteJoint, b2_weldJoint, b2_wheelJoint)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:1169")
+--: end
+--: function c.b2Joint_GetUserData(jointId)
+--:   is_only_handed_back(result)
+--:     documented("box2d 3.2.0", "docs/simulation.md:412")
+--:   never_fails()
+--:     documented("box2d 3.2.0", "docs/simulation.md:412")
+--: end
+--: function c.b2Joint_SetUserData(jointId, userData)
+--:   is_only_handed_back(userData)
+--:     documented("box2d 3.2.0", "docs/simulation.md:412")
+--: end
+--: function c.b2MakeBox(halfWidth, halfHeight)
+--:   is_between(halfWidth, 0.01, 100000)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:46")
+--:     overrules("box2d 3.2.0", "a smaller one has no area, for which other functions stop")
+--:   is_between(halfHeight, 0.01, 100000)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:46")
+--:     overrules("box2d 3.2.0", "a smaller one has no area, for which other functions stop")
+--    B2_ASSERT( area > FLT_EPSILON );
+--: end
+--: function c.b2MakeOffsetBox(halfWidth, halfHeight, center, rotation)
+--:   is_between(halfWidth, 0.01, 100000)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:46")
+--:     overrules("box2d 3.2.0", "a smaller one has no area, for which other functions stop")
+--:   is_between(halfHeight, 0.01, 100000)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:46")
+--:     overrules("box2d 3.2.0", "a smaller one has no area, for which other functions stop")
+--:   is_between(center.x, -100000, 100000)
+--:     documented("box2d 3.2.0", "include/box2d/constants.h:16")
+--:   is_between(center.y, -100000, 100000)
+--:     documented("box2d 3.2.0", "include/box2d/constants.h:16")
+--    single precision, so 100km as a limit should be fine in all cases. In large world mode the
+--: end
+--: function c.b2MakeOffsetPolygon(hull, position, rotation)
+--:   is_between(position.x, -100000, 100000)
+--:     documented("box2d 3.2.0", "include/box2d/constants.h:16")
+--:   is_between(position.y, -100000, 100000)
+--:     documented("box2d 3.2.0", "include/box2d/constants.h:16")
+--: end
+--: function c.b2MakeOffsetProxy(points, count, radius, position, rotation)
+--:   is_length_of(count, points)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:458")
+--:   only_reads(points)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:458")
+--    Make a proxy for use in overlap, shape cast, and related functions. This is a deep copy of the
+--: end
+--: function c.b2MakeOffsetRoundedBox(halfWidth, halfHeight, center, rotation, radius)
+--:   is_between(halfWidth, 0.01, 100000)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:46")
+--:     overrules("box2d 3.2.0", "a smaller one has no area, for which other functions stop")
+--:   is_between(halfHeight, 0.01, 100000)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:46")
+--:     overrules("box2d 3.2.0", "a smaller one has no area, for which other functions stop")
+--:   is_between(center.x, -100000, 100000)
+--:     documented("box2d 3.2.0", "include/box2d/constants.h:16")
+--:   is_between(center.y, -100000, 100000)
+--:     documented("box2d 3.2.0", "include/box2d/constants.h:16")
+--: end
+--: function c.b2MakeOffsetRoundedPolygon(hull, position, rotation, radius)
+--:   is_between(position.x, -100000, 100000)
+--:     documented("box2d 3.2.0", "include/box2d/constants.h:16")
+--:   is_between(position.y, -100000, 100000)
+--:     documented("box2d 3.2.0", "include/box2d/constants.h:16")
+--:   is_between(radius, 0, 100000)
+--:     seen_in_code("box2d 3.2.0", "src/shape.c:245")
+--: end
+--: function c.b2MakePolygon(hull, radius)
+--:   is_between(radius, 0, 100000)
+--:     seen_in_code("box2d 3.2.0", "src/shape.c:245")
+--: end
+--: function c.b2MakeProxy(points, count, radius)
+--:   is_length_of(count, points)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:458")
+--:   only_reads(points)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:458")
+--: end
+--: function c.b2MakeRoundedBox(halfWidth, halfHeight, radius)
+--:   is_between(halfWidth, 0.01, 100000)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:46")
+--:     overrules("box2d 3.2.0", "a smaller one has no area, for which other functions stop")
+--:   is_between(halfHeight, 0.01, 100000)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:46")
+--:     overrules("box2d 3.2.0", "a smaller one has no area, for which other functions stop")
+--: end
+--: function c.b2MakeSquare(halfWidth)
+--:   is_between(halfWidth, 0.01, 100000)
+--:     seen_in_code("box2d 3.2.0", "src/geometry.c:46")
+--:     overrules("box2d 3.2.0", "a smaller one has no area, for which other functions stop")
+--: end
+--: function c.b2Recording_GetData(recording)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:293")
+--:   is_valid_until(result, b2World_Step)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:293")
+--:   is_sealed(result)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:293")
+--    Get a pointer to the recorded bytes, for saving to a file or transmitting. Valid until the next
+--:   has_length_from(result, b2Recording_GetSize, recording)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:297")
+--    Get the number of recorded bytes.
+--: end
+--: function c.b2Recording_SaveToFile(recording, path)
+--:   is_string(path)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:312")
+--:   takes_any(path)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:312")
+--    Save a recording buffer to a file. Convenience wrapper over your own file I/O.
+--:   keeps_nothing(path)
+--:     seen_in_code("box2d 3.2.0", "src/recording.c:826")
+--    FILE* f = fopen( path, "wb" );
+--: end
+--: function c.b2Replay_DrawFrameQueries(player, draw, queryIndex)
+--:   keeps_nothing(player)
+--:     seen_in_code("box2d 3.2.0", "src/replay.c:2083")
+--    b2Replay* b2CreateReplay( const void* data, int size, int workerCount )
+--:   is_between(queryIndex, -1, 2147483647)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1676")
+--    @param queryIndex Index into the frame's queries to draw, or -1 to draw all of them.
+--: end
+--: function c.b2Replay_GetFrameQuery(player, index)
+--:   is_between(index, 0, 2147483647)
+--:     seen_in_code("box2d 3.2.0", "src/replay.c:2778")
+--    if ( player == NULL || index < 0 || index >= player->frameQueryCount )
+--:   keeps_nothing(player)
+--:     seen_in_code("box2d 3.2.0", "src/replay.c:2083")
+--: end
+--: function c.b2Replay_GetWorldId(player)
+--:   may_change(result)
+--:     seen_in_code("box2d 3.2.0", "src/replay.c:2340")
+--    Run this frame's Step, then consume the records that trail it (StateHash, queries, any
+--: end
+--: function c.b2Replay_SeekFrame(player, targetFrame)
+--:   is_between(targetFrame, 0, 2147483647)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1632")
+--    Seek to a recorded step. Seeking backward rewinds and re-runs from the nearest keyframe. Clamps
+--:   keeps_nothing(player)
+--:     seen_in_code("box2d 3.2.0", "src/replay.c:2083")
+--: end
+--: function c.b2Replay_SetKeyframePolicy(player, budgetBytes, minIntervalFrames)
+--:   is_between(budgetBytes, 0, 9007199254740991)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1654")
+--    @param budgetBytes Memory cap for the kept snapshots. The spacing widens to stay under it.
+--:   is_between(minIntervalFrames, 0, 1073741823)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1655")
+--    @param minIntervalFrames Finest spacing between keyframes, in frames.
+--: end
+--: function c.b2Replay_StepFrame(player)
+--:   keeps_nothing(player)
+--:     seen_in_code("box2d 3.2.0", "src/replay.c:2083")
+--: end
+--: function c.b2SetLengthUnitsPerMeter(lengthUnits)
+--:   changes_limits()
+--:     documented("box2d 3.2.0", "include/box2d/math_functions.h:754")
+--    @warning This must be modified before any calls to Box2D
+--: end
+--: function c.b2Shape_ApplyWind(shapeId, wind, drag, lift, wake)
+--:   is_only_through(shapeId, b2Shape_GetBody, b2Body_IsEnabled, 1)
+--:     seen_in_code("box2d 3.2.0", "src/shape.c:1967")
+--    B2_ASSERT( body->setIndex == b2_awakeSet );
+--: end
+--: function c.b2Shape_ComputeMassData(shapeId)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:904")
+--    Compute the mass data for a shape
+--: end
+--: function c.b2Shape_GetContactCapacity(shapeId)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:889")
+--    @returns the required capacity to get all the overlaps in b2Shape_GetSensorData
+--: end
+--: function c.b2Shape_GetContactData(shapeId, contactData, capacity)
+--:   is_length_of(capacity, contactData)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:665")
+--:   only_writes(contactData)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:665")
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:889")
+--: end
+--: function c.b2Shape_GetSensorCapacity(shapeId)
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:889")
+--: end
+--: function c.b2Shape_GetSensorData(shapeId, visitorIds, capacity)
+--:   is_length_of(capacity, visitorIds)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:892")
+--:   only_writes(visitorIds)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:892")
+--    Get the overlap data for a sensor shape computed during the previous world step.
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:889")
+--: end
+--: function c.b2Shape_GetUserData(shapeId)
+--:   is_only_handed_back(result)
+--:     documented("box2d 3.2.0", "docs/simulation.md:412")
+--:   never_fails()
+--:     documented("box2d 3.2.0", "docs/simulation.md:412")
+--: end
+--: function c.b2Shape_GetUserMaterial(shapeId)
+--:   is_bits(result)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:777")
+--    Get the user material identifier
+--: end
+--: function c.b2Shape_SetChainSegment(shapeId, chainSegment)
+--:   are_apart(chainSegment.segment.point1, chainSegment.segment.point2, 0.00501)
+--:     seen_in_code("box2d 3.2.0", "src/shape.c:316")
+--: end
+--: function c.b2Shape_SetDensity(shapeId, density, updateBodyMass)
+--:   is_true(updateBodyMass)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:481")
+--: end
+--: function c.b2Shape_SetSegment(shapeId, segment)
+--:   are_apart(segment.point1, segment.point2, 0.00501)
+--:     seen_in_code("box2d 3.2.0", "src/shape.c:316")
+--: end
+--: function c.b2Shape_SetUserData(shapeId, userData)
+--:   is_only_handed_back(userData)
+--:     documented("box2d 3.2.0", "docs/simulation.md:412")
+--: end
+--: function c.b2Shape_SetUserMaterial(shapeId, material)
+--:   is_bits(material)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:774")
+--    Set the user material identifier
+--: end
+--: function c.b2SolvePlanes(targetDelta, planes, count)
+--:   is_length_of(count, planes)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:875")
+--:   keeps_nothing(planes)
+--:     documented("box2d 3.2.0", "include/box2d/collision.h:875")
+--: end
+--: function c.b2TransformPolygon(transform, polygon)
+--:   is_between(transform.p.x, -100000, 100000)
+--:     documented("box2d 3.2.0", "include/box2d/constants.h:16")
+--:   is_between(transform.p.y, -100000, 100000)
+--:     documented("box2d 3.2.0", "include/box2d/constants.h:16")
+--: end
+--: function c.b2ValidateRecording(data, size, workerCount)
+--:   is_length_of(size, data)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1605")
+--:   is_from(data, b2Recording_GetData)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1605")
+--:   is_plain(data)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1605")
+--:   is_between(workerCount, 0, B2_MAX_WORKERS)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1607")
+--:   starts_threads(workerCount, 1)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:1607")
+--: end
+--: function c.b2World_CastMover(worldId, origin, mover, translation, filter)
+--:   is_between(mover.radius, 0.0100001, FLT_MAX)
+--:     seen_in_code("box2d 3.2.0", "src/physics_world.c:2914")
+--    B2_ASSERT( mover->radius > 2.0f * B2_LINEAR_SLOP );
+--: end
+--: function c.b2World_CastRay(worldId, origin, translation, filter, fcn, context)
+--:   is_data_for(context, fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   is_data_for(fcn.context, fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   is_called_during(fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--    @param context A user context that is passed along to the callback function
+--:   takes_any_answer(fcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1306")
+--:   is_answer_after_error(fcn, 0)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1306")
+--    Prototype callback for overlap queries. Called for each shape found in the query.
+--: end
+--: function c.b2World_CastShape(worldId, origin, proxy, translation, filter, fcn, context)
+--:   is_data_for(context, fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   is_data_for(fcn.context, fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   is_called_during(fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   takes_any_answer(fcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1306")
+--:   is_answer_after_error(fcn, 0)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1306")
+--: end
+--: function c.b2World_CollideMover(worldId, origin, mover, filter, fcn, context)
+--:   is_data_for(context, fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   is_data_for(fcn.context, fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   is_called_during(fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   takes_any_answer(fcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1306")
+--:   is_answer_after_error(fcn, 0)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1306")
+--:   is_one(fcn.plane)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1306")
+--:   is_valid_during(fcn.plane, fcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1306")
+--: end
+--: function c.b2World_Draw(worldId, draw)
+--:   is_one(draw)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:53")
+--:   only_reads(draw)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:53")
+--:   keeps_nothing(draw)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:53")
+--    Call this to draw shapes and other debug draw data
+--:   is_false(draw.drawJointExtras)
+--:     seen_in_code("box2d 3.2.0", "src/joint.c:1845")
+--    float torque = b2GetJointConstraintTorque( world, joint );
+--: end
+--: function c.b2World_Explode(worldId, explosionDef)
+--:   is_between(explosionDef.radius, 0, FLT_MAX)
+--:     seen_in_code("box2d 3.2.0", "src/physics_world.c:3208")
+--    B2_CHECK_INPUT( b2IsValidFloat( radius ) && radius >= 0.0f );
+--:   is_between(explosionDef.falloff, 0, FLT_MAX)
+--:     seen_in_code("box2d 3.2.0", "src/physics_world.c:3209")
+--    B2_CHECK_INPUT( b2IsValidFloat( falloff ) && falloff >= 0.0f );
+--: end
+--: function c.b2World_GetSnapshot(worldId, image, capacity)
+--:   is_length_of(capacity, image)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:344")
+--:   may_be_null(image)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:344")
+--:   only_writes(image)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:344")
+--    @param image Destination buffer, or NULL to query the size
+--:   is_sealed(image)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:346")
+--:   never_fails()
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:346")
+--    @return The number of bytes the snapshot needs. If it exceeds capacity nothing is written.
+--: end
+--: function c.b2World_GetStateHash(worldId)
+--:   is_bits(result)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:269")
+--    Compute a hash of the simulation state. Use this to detect desyncs, for example in rollback
+--: end
+--: function c.b2World_GetUserData(worldId)
+--:   is_only_handed_back(result)
+--:     documented("box2d 3.2.0", "docs/simulation.md:412")
+--:   never_fails()
+--:     documented("box2d 3.2.0", "docs/simulation.md:412")
+--: end
+--: function c.b2World_OverlapAABB(worldId, origin, aabb, filter, fcn, context)
+--:   is_data_for(context, fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   is_data_for(fcn.context, fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   is_called_during(fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   takes_any_answer(fcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1306")
+--:   is_answer_after_error(fcn, 0)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1306")
+--: end
+--: function c.b2World_OverlapShape(worldId, origin, proxy, filter, fcn, context)
+--:   is_data_for(context, fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   is_data_for(fcn.context, fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   is_called_during(fcn)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:96")
+--:   takes_any_answer(fcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1306")
+--:   is_answer_after_error(fcn, 0)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1306")
+--:   is_one(proxy)
+--:     seen_in_code("box2d 3.2.0", "src/physics_world.c:2535")
+--:   keeps_nothing(proxy)
+--:     seen_in_code("box2d 3.2.0", "src/physics_world.c:2535")
+--    b2AABB aabb = b2OffsetAABB( b2MakeAABB( proxy->points, proxy->count, proxy->radius ), origin );
+--: end
+--: function c.b2World_RestoreFromSnapshot(worldId, image, size)
+--:   is_length_of(size, image)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:354")
+--:   is_from(image, b2World_GetSnapshot)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:354")
+--:   keeps_nothing(image)
+--:     seen_in_code("box2d 3.2.0", "src/snapshot.c:913")
+--: end
+--: function c.b2World_SetCustomFilterCallback(worldId, fcn, context)
+--:   is_called_until(fcn, worldId)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1267")
+--:   is_called_on_other_threads(fcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1267")
+--:   is_data_for(context, fcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1267")
+--:   is_data_for(fcn.context, fcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1267")
+--:   takes_any_answer(fcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1267")
+--:   is_answer_after_error(fcn, 1)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1267")
+--    Prototype for a contact filter callback. This is called when a contact pair is considered for
+--:   may_be_null(fcn)
+--:     seen_in_code("box2d 3.2.0", "src/physics_world.c:3073")
+--    world->customFilterFcn = fcn;
+--:   is_never_after(worldId, b2World_StartRecording)
+--:     seen_in_code("box2d 3.2.0", "src/physics_world.c:3069")
+--    B2_ASSERT( false && "customFilter callbacks are not supported while recording" );
+--: end
+--: function c.b2World_SetFrictionCallback(worldId, callback)
+--:   may_be_null(callback)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:251")
+--:   is_called_until(callback, worldId)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:251")
+--    Set the friction callback. Passing NULL resets to default.
+--:   is_called_on_other_threads(callback)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:39")
+--:   is_bits(callback.userMaterialIdA)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:39")
+--:   is_bits(callback.userMaterialIdB)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:39")
+--:   takes_any_answer(callback)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:39")
+--:   is_answer_after_error(callback, 0)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:39")
+--    Optional friction mixing callback. This intentionally provides no context objects because this
+--: end
+--: function c.b2World_SetPreSolveCallback(worldId, preSolveFcn, preContinuousFcn, context)
+--:   is_called_until(preSolveFcn, worldId)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1279")
+--:   is_called_on_other_threads(preSolveFcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1279")
+--:   is_data_for(context, preSolveFcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1279")
+--:   is_data_for(preSolveFcn.context, preSolveFcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1279")
+--:   is_one(preSolveFcn.manifold)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1279")
+--:   is_valid_during(preSolveFcn.manifold, preSolveFcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1279")
+--    Prototype for a pre-solve callback. This is called after a contact manifold is updated. This
+--:   is_called_until(preContinuousFcn, worldId)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1293")
+--:   is_called_on_other_threads(preContinuousFcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1293")
+--:   is_data_for(preContinuousFcn.context, preContinuousFcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1293")
+--:   takes_any_answer(preContinuousFcn)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1293")
+--:   is_answer_after_error(preContinuousFcn, 1)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1293")
+--    Prototype for a pre-continuous callback. This is called when a time of impact event is computed
+--:   may_be_null(preSolveFcn)
+--:     seen_in_code("box2d 3.2.0", "src/physics_world.c:3088")
+--:   may_be_null(preContinuousFcn)
+--:     seen_in_code("box2d 3.2.0", "src/physics_world.c:3088")
+--    world->preSolveFcn = preSolveFcn;
+--:   only_reads(preSolveFcn.manifold)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:1280")
+--    allows you to inspect a manifold before it goes to the solver. If you are careful, you can
+--:   is_never_after(worldId, b2World_StartRecording)
+--:     seen_in_code("box2d 3.2.0", "src/physics_world.c:3084")
+--    B2_ASSERT( false && "preSolve callbacks are not supported while recording" );
+--: end
+--: function c.b2World_SetRestitutionCallback(worldId, callback)
+--:   may_be_null(callback)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:251")
+--:   is_called_until(callback, worldId)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:251")
+--:   is_called_on_other_threads(callback)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:39")
+--:   is_bits(callback.userMaterialIdA)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:39")
+--:   is_bits(callback.userMaterialIdB)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:39")
+--:   takes_any_answer(callback)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:39")
+--:   is_answer_after_error(callback, 0)
+--:     documented("box2d 3.2.0", "include/box2d/types.h:39")
+--: end
+--: function c.b2World_SetRestitutionIterations(worldId, iterations)
+--:   is_between(iterations, 0, B2_MAX_RESTITUTION_ITERATIONS)
+--:     documented("box2d 3.2.0", "include/box2d/constants.h:85")
+--: end
+--: function c.b2World_SetUserData(worldId, userData)
+--:   is_only_handed_back(userData)
+--:     documented("box2d 3.2.0", "docs/simulation.md:412")
+--: end
+--: function c.b2World_SetWorkerCount(worldId, count)
+--:   is_between(count, 1, B2_MAX_WORKERS)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:257")
+--:   starts_threads(count, 1)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:257")
+--    Set the worker count. Must be in the range [1, B2_MAX_WORKERS]
+--: end
+--: function c.b2World_StartRecording(worldId, recording)
+--:   is_kept_by(recording, worldId)
+--:     documented("box2d 3.2.0", "include/box2d/box2d.h:308")
+--    Stop recording. The recording buffer keeps its bytes. Save and destroy it yourself.
+--: end
+--: function c.b2World_Step(worldId, timeStep, subStepCount)
+--:   is_between(subStepCount, 1, 1000)
+--:     seen_in_code("box2d 3.2.0", "src/physics_world.c:887")
+--    B2_ASSERT( 0 < subStepCount );
+--:   is_between(timeStep, 0.0001, 1)
+--:     seen_in_code("box2d 3.2.0", "src/physics_world.c:901")
+--:     overrules("box2d 3.2.0", "after a step of no time, putting a body to sleep stops the program (src/solver_set.c, b2TrySleepIsland)")
+--    Ensure user does not access stale data if there is an early return
+--: end

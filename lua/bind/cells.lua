@@ -26,7 +26,11 @@ local refuse = checks.refuse
 --:     blocked = Number, keeps = Map(Cell, Boolean), users = Map(Cell, Boolean), owners = List(Cell), stale = Number,
 --:     is_new = Optional(Boolean), is_shown = Optional(Boolean), is_loose = Optional(Boolean),
 --:     is_unknown = Optional(Boolean), is_writable = Optional(Boolean), leads_back = Optional(Boolean),
---:     is_held = Optional(Boolean) }
+--:     is_held = Optional(Boolean), made = Optional(Made),
+--:     waits = Optional(Waiting) }
+--: Waiting = { called = Map(String, Number), name = String, count = Number }
+--   Not finished before the function `name` was called more often than `count` for the id that has `called`.
+--: Made = { name = String, address = Address, length = Number }
 --   Each memory has a cell, so a new one has no field that says no: with 17 of them it took 832 bytes, and now 256.
 --   ending: what ends it, if it's ours to end. blocked: how many running calls use it. keeps: what it needs. users: what
 --     needs it. owners: what it lies in, if it isn't ours to end
@@ -35,6 +39,7 @@ local refuse = checks.refuse
 --     may use it. is_writable: writing to where this descriptor leads harms nobody.
 --   leads_back: a callback that C only calls through what a call was given is connected to it. Never false: it's absent
 --     until it's true, and then stays
+--   made: which function wrote what is in this memory, where, and how many elements. Then its count is never 0 again.
 --   is_held: its count includes a handle. stale: how many handles don't count any more, but haven't been noted as gone
 --: Guard = {}
 --: Shown = { cell = Cell, is_new = Boolean }

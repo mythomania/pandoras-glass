@@ -51,25 +51,27 @@ input b8000df9acc7cad0 data/c/libc/sys/socket.h
 input 4c7992af4a919182 data/c/libc/sys/stat.h
 input 7270d06eeea12e62 data/c/libc/time.h
 input 7b8aa8b34d5a07b0 data/c/libc/unistd.h
-input 0a0b5f110b94f415 lua/bind/cells.lua
+input 9da1a241dde6bb00 lua/bind/cells.lua
 input c05856d991b14ac1 lua/bind/checks.lua
 input 0a8315081fd8866a lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
-input d66c507765594862 lua/bind/core.lua
+input 2e2e675da85bdcb5 lua/bind/core.lua
 input d4be8cd21efa70e0 lua/bind/declarations.lua
-input 8f089d5573529e26 lua/bind/derive.lua
+input 2cd82d17cef2b8b1 lua/bind/derive.lua
 input a3ccc8998c9f2663 lua/bind/deriving.lua
 input 4fa835b541282d4c lua/bind/expressions.lua
+input a89ce1a74fec04b3 lua/bind/ids.lua
 input 7eb1ec4c54e9ce02 lua/bind/integers.lua
-input 67849f06d6a4eac9 lua/bind/kept.lua
-input d68ef22b02cb2197 lua/bind/library.lua
-input e977a7d718ac4009 lua/bind/plan.lua
+input 110e7b2b44ca53d1 lua/bind/kept.lua
+input 4cb360a878bb2f19 lua/bind/library.lua
+input d5f127d58db6a1f6 lua/bind/passing.lua
+input 90c678ee87ac757b lua/bind/plan.lua
 input bb770ef781b66f55 lua/bind/preprocess.lua
-input 5c3cf6c472e2fc2c lua/bind/raw.lua
+input 3ae1de60d9754e29 lua/bind/raw.lua
 input 22266a8a33757514 lua/bind/records.lua
 input 09b0ffd515bc94ba lua/bind/tokens.lua
-input 54d2bd26d88e9982 lua/bind/wrappers.lua
-input 3bb6dd5235e1e33f tools/claims/keep.lua
+input 55aea7a7cc26216b lua/bind/wrappers.lua
+input 69d12f87ab343274 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -83,7 +85,7 @@ needs access	declare access;
 needs clock_gettime	declare type_timespec;declare clock_gettime;layout timespec;
 needs close	declare close;kind Descriptor;
 needs closedir	declare closedir;kind DIR;
-needs cmsghdr	declare release_close;declare type_cmsghdr;layout cmsghdr;kind Descriptor;release close;
+needs cmsghdr	declare type_cmsghdr;declare release_close;layout cmsghdr;kind Descriptor;release close;
 needs connect	declare connect;kind Descriptor;
 needs dirent	declare type_dirent;layout dirent;
 needs endusershell	declare endusershell;
@@ -110,7 +112,7 @@ needs lseek	declare lseek;kind Descriptor;
 needs lstat	declare type_stat;declare lstat;layout stat;
 needs memfd_create	declare release_close;declare memfd_create;kind Descriptor;release close;
 needs mkdir	declare mkdir;
-needs msghdr	declare type_iovec;declare release_close;declare type_cmsghdr;declare type_msghdr;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
+needs msghdr	declare type_msghdr;declare type_iovec;declare type_cmsghdr;declare release_close;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
 needs open	declare release_close;declare open;kind Descriptor;release close;
 needs open.O_CREAT	declare release_close;declare open_O_CREAT;kind Descriptor;release close;
 needs opendir	declare release_closedir;declare opendir;kind DIR;release closedir;
@@ -123,10 +125,10 @@ needs read	declare read;kind Descriptor;
 needs readdir	declare type_dirent;declare readdir;layout dirent;kind DIR;
 needs readlink	declare readlink;
 needs realpath	declare realpath;
-needs recvmsg	declare type_iovec;declare release_close;declare type_cmsghdr;declare type_msghdr;declare recvmsg;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
+needs recvmsg	declare type_msghdr;declare type_iovec;declare type_cmsghdr;declare release_close;declare recvmsg;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
 needs rename	declare rename;
 needs rmdir	declare rmdir;
-needs sendmsg	declare type_iovec;declare release_close;declare type_cmsghdr;declare type_msghdr;declare sendmsg;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
+needs sendmsg	declare type_msghdr;declare type_iovec;declare type_cmsghdr;declare release_close;declare sendmsg;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
 needs setusershell	declare setusershell;
 needs sigaddset	declare type_sigset_t;declare sigaddset;layout sigset_t;
 needs sigemptyset	declare type_sigset_t;declare sigemptyset;layout sigset_t;
@@ -279,16 +281,16 @@ kind DIR	address
 kind Descriptor	number
 layout cmsghdr	35420 466
 layout dirent	35887 864
-layout iovec	36752 944
-layout msghdr	37697 2497
-layout pollfd	40195 1562
-layout siginfo_t	41758 2295
-layout sigset_t	44054 195
-layout stat	44250 3062
-layout timespec	47313 759
+layout iovec	36752 1037
+layout msghdr	37790 2792
+layout pollfd	40583 1642
+layout siginfo_t	42226 2295
+layout sigset_t	44522 195
+layout stat	44718 3062
+layout timespec	47781 759
 release close	release_close
 release closedir	release_closedir
-values 48073
+values 48541
 
 -- access
 local core, library = ...
@@ -1592,7 +1594,9 @@ local core, library = ...
 local class = {}
 local link_iov_base = {
 	name = "iov_base", how = "memory", nullable = false, memory = "Bytes", kind = "",
-	scale = 1, most = 9007199254740991, reads = false,
+	per = 1, length_of = "iov_len",
+	scale = 1, least = 0, most = 9007199254740991, reads = false,
+	read = function(p, i) return p[i].iov_base end,
 	write = function(p, i, value, size)
 		p[i].iov_base = value
 		p[i].iov_len = size
@@ -1626,7 +1630,9 @@ local core, library = ...
 local class = {}
 local link_msg_name = {
 	name = "msg_name", how = "null", nullable = true, memory = "", kind = "",
-	scale = 1, most = 0, reads = false,
+	per = 1, length_of = "msg_namelen",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].msg_name end,
 	write = function(p, i, value, size)
 		p[i].msg_name = value
 		p[i].msg_namelen = size
@@ -1635,7 +1641,9 @@ local link_msg_name = {
 }
 local link_msg_iov = {
 	name = "msg_iov", how = "memory", nullable = false, memory = "iovec", kind = "",
-	scale = 1, most = 2147483647, reads = true,
+	per = 1, length_of = "msg_iovlen",
+	scale = 1, least = 0, most = 2147483647, reads = true,
+	read = function(p, i) return p[i].msg_iov end,
 	write = function(p, i, value, size)
 		p[i].msg_iov = value
 		p[i].msg_iovlen = size
@@ -1644,7 +1652,9 @@ local link_msg_iov = {
 }
 local link_msg_control = {
 	name = "msg_control", how = "memory", nullable = true, memory = "cmsghdr", kind = "",
-	scale = 16, most = 4294967295, reads = false,
+	per = 1, length_of = "msg_controllen",
+	scale = 16, least = 0, most = 4294967295, reads = false,
+	read = function(p, i) return p[i].msg_control end,
 	write = function(p, i, value, size)
 		p[i].msg_control = value
 		p[i].msg_controllen = size
@@ -1707,7 +1717,9 @@ local core, library = ...
 local class = {}
 local link_fd = {
 	name = "fd", how = "handle", nullable = true, memory = "", kind = "Descriptor",
-	scale = 1, most = 0, reads = false,
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].fd end,
 	write = function(p, i, value, size)
 		p[i].fd = value or -1
 	end,

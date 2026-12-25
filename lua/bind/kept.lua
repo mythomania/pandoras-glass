@@ -8,6 +8,7 @@
 --   input <digest or -> <path>    what the rest is made from, below the root. "-": there was no such file
 -- Then what core.load's description consists of, with a tab after each name:
 --   declare <name> <C>, kind <name> <number or address>, release <symbol> <C name>, empty <name> <C name>
+--   id <name> <type> <struct> <size> <C name>    as in plan.lua
 --   needs <name> <kind of line> <name>;...    what a function or struct needs besides itself
 --   call <name> <offset> <length>, layout <name> <offset> <length>    where its Lua is, after the first empty line
 --   values <offset>    where the constants start: constant <name> <number>, string <name> <text>
@@ -35,6 +36,12 @@ local wrappers = require("bind.wrappers")
 --: Selected = { description = Description, constants = Map(String, Number), strings = Map(String, String) }
 
 local kept = {}
+
+-- The name of ours that a declaration makes, without "@".
+function kept.label(text)
+	--: is(text, String)
+	return text:match("@([%w_]+)%b() __asm__") or text:match("^typedef [^@]*%(%*@([%w_]+)%)") or text:match("@([%w_]+);$") or ""
+end
 
 function kept.header(text, word)
 	--: is(text, String); is(word, String)
@@ -110,7 +117,7 @@ function kept.select(text, names)
 	for key, value in text:sub(1, stop):gmatch("\n(%l+ [^\t\n]+)\t([^\n]*)") do
 		lines[key or ""] = value
 	end
-	local description = { declarations = {}, layouts = {}, calls = {}, kinds = {}, releases = {}, empties = {} }
+	local description = { declarations = {}, layouts = {}, calls = {}, kinds = {}, releases = {}, empties = {}, ids = {} }
 	--: is(description, Description)
 	local constants, strings, values = {}, {}, nil
 	--: is(constants, Map(String, Number)); is(strings, Map(String, String))
@@ -132,6 +139,9 @@ function kept.select(text, names)
 			description.releases[name] = value
 		elseif kind == "empty" then
 			description.empties[name] = value
+		elseif kind == "id" then
+			local type, struct, size, check = value:match("^(%S+) (%S+) (%d+) (%S+)$")
+			description.ids[name] = { name = name, type = type or "", struct = struct or "", size = tonumber(size or "") or 0, check = check or "" }
 		else
 			local from, length = value:match("^(%d+) (%d+)$")
 			local start = stop + 1 + (tonumber(from or "") or 0)

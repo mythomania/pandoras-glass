@@ -71,18 +71,30 @@ case $1 in
 		headers=
 		define=
 		# All headers of the C library, but those that need the kernel's.
-		[ "$2" = harfbuzz ] || define=-D_GNU_SOURCE=1
-		[ "$2" = harfbuzz ] || headers=$(cd "$root/data/c/libc" && ls ./*.h sys/*.h net/*.h netinet/*.h arpa/*.h |
+		[ "$2" != libc ] || define=-D_GNU_SOURCE=1
+		[ "$2" != libc ] || headers=$(cd "$root/data/c/libc" && ls ./*.h sys/*.h net/*.h netinet/*.h arpa/*.h |
 			sed 's|^\./||' | grep -v '^sys/\(kd\|soundcard\|vt\)\.h$')
 		# shellcheck disable=SC2086
 		$run layouts "$2" "$3" "$file" $headers || exit 1
 		# Known: `long long` and `long` are the same size but not the same type; what clang declares itself; a `restrict`
 		# inside of an array; and two functions that are declared as in old C.
-		"$CLANG" "--target=$3-linux-musl" -std=gnu11 -w -nostdinc $define -isystem "$root/data/c/harfbuzz" \
+		"$CLANG" "--target=$3-linux-musl" -std=gnu11 -w -nostdinc $define -isystem "$root/data/c" -isystem "$root/data/c/$2" \
 			-isystem "$root/data/c/libc/$3" -isystem "$root/data/c/libc" -fsyntax-only -ferror-limit=0 "$file" 2>&1 |
 			grep 'error:' | grep -v 'compatible_p([^:]*long long\|compatible_p([^:]*aiocb \*const restrict\|(struct ucontext \*, void (\*)()\|requires a named parameter\|builtin functions must be directly called' &&
 			exit 1
 		exit 0 ;;
+	any)
+		# Some calls write files, by names from here.
+		cd "$(mktemp -d "$work/any.XXXXXX")"
+		for seed in $(seq "$3" "$4"); do
+			$run any "$2" "$seed" 3000 "$work/$2.$seed" > "$work/$2.$seed.out" 2>&1 && continue
+			# Known: with some numbers that are allowed one by one, a step or a mass gets too large for a float.
+			grep -q 'ASSERTION: \(b[23]IsValidVec[23]( [vw]A\? )\|det >= 0.0f\),' "$work/$2.$seed.out" && continue
+			echo "seed $seed, the last call was"
+			tail -n 1 "$work/$2.$seed"
+			grep -v 'never worked' "$work/$2.$seed.out"
+			exit 1
+		done ;;
 	types)
 		cd "$work" && $run types "$2" "types_$2.lua" &&
 			printf 'types_%s.lua\0' "$2" | "$root/check/run" check.lua "types_$2.lua" ;;
@@ -103,7 +115,11 @@ chmod +x "$work/one"
 	echo words
 	for what in cases attack tests false "random 1" "random 2" "random 3"; do echo "guarded $what"; done
 	[ -z "$QEMU" ] || echo aarch64
-	for library in libc harfbuzz; do
+	for library in box2d box3d; do
+		echo "any $library 1 4"
+		echo "any $library 5 8"
+	done
+	for library in libc harfbuzz box2d box3d; do
 		echo "layouts $library x86_64"
 		echo "layouts $library aarch64"
 		echo "types $library"

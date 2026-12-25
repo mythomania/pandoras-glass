@@ -21,12 +21,14 @@ local memory = require("bind.memory")
 --: hb_color_stop_t = { size = Method({}, { Number }),
 --: 	get_offset = Method({ Number }, { Number }),
 --: 	get_is_foreground = Method({ Number }, { Boolean }),
+--: 	set_is_foreground = Method({ Number, Boolean }, {}),
 --: 	get_color = Method({ Number }, { Number }),
 --: 	part = Method({ Number, Number }, { hb_color_stop_t }),
 --: 	copy = Method({ Number, hb_color_stop_t, Number, Number }, {}) }
 --: hb_draw_funcs_t = { is_open = Method({}, { Boolean }) }
 --: hb_draw_state_t = { size = Method({}, { Number }),
 --: 	get_path_open = Method({ Number }, { Boolean }),
+--: 	set_path_open = Method({ Number, Boolean }, {}),
 --: 	get_path_start_x = Method({ Number }, { Number }),
 --: 	get_path_start_y = Method({ Number }, { Number }),
 --: 	get_current_x = Method({ Number }, { Number }),

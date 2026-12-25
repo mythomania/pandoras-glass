@@ -17,8 +17,10 @@ local make = require("bind.plan")
 --: local Layout = make.Layout
 --: local Kind = make.Kind
 --: local Library = make.Library
+--: local Id = make.Id
+--: local Place = make.Place
 --: Description = { declarations = List(String), layouts = Map(String, String), calls = Map(String, String),
---:     kinds = Map(String, Kind), releases = Map(String, String), empties = Map(String, String) }
+--:     kinds = Map(String, Kind), releases = Map(String, String), empties = Map(String, String), ids = Map(String, Id) }
 --   layouts, calls: Lua, by name. The rest is as in a Library
 local wrappers = {}
 
@@ -30,7 +32,7 @@ for name in ([[core library C library_C call result reason cell shown answer fun
 end
 
 -- What a wrapper adds to the name of a parameter.
-local ENDINGS = { "_size", "_place", "_cell", "_masks", "_values", "_reads" }
+local ENDINGS = { "_size", "_place", "_cell", "_masks", "_values", "_reads", "_low", "_high", "_lent", "_pieces" }
 
 -- Whether a parameter's name can be used in the text.
 local function is_usable(name)
@@ -41,7 +43,7 @@ local function is_usable(name)
 		end
 	end
 	return name:find("^[%a_][%w_]*$") ~= nil and not TAKEN[name] and not name:find("^[op]%d+$") and not name:find("^new_")
-		and not name:find("^call_")
+		and not name:find("^call_") and not name:find("^ask_")
 end
 
 local Writer = {}
@@ -73,6 +75,30 @@ end
 
 function Writer:finish()
 	return table.concat(self.lines, "\n") .. "\n"
+end
+
+-- What a function that the library is asked with is called in the text.
+local function add_asked(head, seen, name)
+	--: is(head, Writer); is(seen, Map(String, Boolean)); is(name, String)
+	if not seen[name] then
+		seen[name] = true
+		head:add("local " .. name .. " = library.find(\"" .. name .. "\")")
+	end
+	return name
+end
+
+-- A struct inside of another one, as a value that C takes: LuaJIT has another type for it.
+local function loaded(head, seen, type, place)
+	--: is(head, Writer); is(seen, Map(String, Boolean)); is(type, String); is(place, String)
+	if type == "" then
+		return place
+	end
+	local name = "ask_" .. type:gsub("[^%w_]", "")
+	if not seen[name] then
+		seen[name] = true
+		head:add("local " .. name .. " = library.type(\"" .. type .. " *\")")
+	end
+	return "core.load(" .. name .. ", " .. place .. ")"
 end
 
 local function number(value)
@@ -158,30 +184,82 @@ end
 
 -- Structs ------------------------------------------------------------------------------------------------------------
 
+local function id_kind_of(name)
+	--: is(name, String)
+	return "library.ids" .. member(name)
+end
+
+local LINKS = { memory = true, handle = true, null = true, string = true, callback = true }
+--: is(LINKS, Map(String, Boolean))
+
+-- Where a field is, seen from the struct.
+local function place_of(field)
+	--: is(field, Field)
+	return (field.outer ~= "" and access(field.outer) .. "[j]" or "") .. access(field.path)
+end
+
+-- The text that calls a function of raw.lua with where a floating-point number is: in p[i], in the element j of an array of
+-- structs, and the number `place` of an array, or "".
+local function of_float(call, p, field, place)
+	--: is(call, String); is(p, String); is(field, Field); is(place, String)
+	local offset = tostring(field.offset)
+	if field.outer ~= "" then
+		offset = offset .. " + j * " .. field.outer_size
+	end
+	return "core." .. call .. field.float * 8 .. "(" .. p .. " + i, " .. offset .. (place ~= "" and " + " .. place .. " * " .. field.float or "") .. ")"
+end
+
+-- The same as place_of for people.
+local function shown_path(field)
+	--: is(field, Field)
+	return (field.outer ~= "" and "." .. field.outer .. "[]" or "") .. (field.path ~= "" and "." .. field.path or "")
+end
+
 local function write_field(head, body, layout, field)
 	--: is(head, Writer); is(body, Writer); is(layout, Layout); is(field, Field)
-	local at = "self.p[i]" .. access(field.path)
+	local at = "self.p[i]" .. place_of(field)
+	local index = field.outer ~= "" and "i, j" or "i"
 	local getter, setter = "get_" .. field.name, "set_" .. field.name
 	local how = field.how
 	if how == "null" then
 		return
 	end
-	body:open("function class:" .. getter .. "(i" .. (how == "numbers" and ", j" or "") .. ")")
+	body:open("function class:" .. getter .. "(" .. index .. (how == "numbers" and ", j" or "") .. ")")
 	body:add("core.index(self, i)")
+	if field.outer ~= "" then
+		body:add("core.within(j, " .. field.outer_count .. ")")
+	end
 	local read = field.wide and "core.exact" or "tonumber"
-	if how == "boolean" then
+	local counted = nil
+	--: is(counted, Optional(Field))
+	for _, other in ipairs(layout.fields) do
+		counted = other.is_copied and other.how == "memory" and other.length_path == field.path and field.outer == "" and other or counted
+	end
+	if counted then
+		-- What C put there is Lua's by now, and the struct has neither its address nor its length.
+		body:add("local copy = core.get_link(self, i, links" .. member(counted.name) .. ")")
+		body:add("return copy and copy:size()" .. (counted.scale ~= 1 and " * " .. number(counted.scale) or "") .. " or 0")
+	elseif how == "boolean" then
 		body:add("return " .. at .. " ~= 0 and " .. at .. " ~= false")
 	elseif how == "numbers" then
 		body:add("core.within(j, " .. field.count .. ")")
-		body:add("return " .. read .. "(" .. at .. "[j])")
+		body:add("return " .. (field.float > 0 and of_float("read_float", "self.p", field, "j") or read .. "(" .. at .. "[j])"))
 	elseif how == "bytes" or how == "text" then
 		body:add("return core.bytes_at(self, i, " .. field.offset .. ", " .. field.count .. ", " .. tostring(how == "text") .. ")")
 	elseif how == "owner" then
 		body:add("local result = " .. at)
 		body:add("if result == nil then return nil end")
 		body:add("return core.object(" .. kind_of(field.kind) .. ", result, nil, false, core.none, core.none)")
-	elseif how == "memory" or how == "handle" then
+	elseif LINKS[how] then
 		body:add("return core.get_link(self, i, links" .. member(field.name) .. ")")
+	elseif how == "id" then
+		body:add("return core.get_id(" .. id_kind_of(field.kind) .. ", " .. at .. ")")
+	elseif how == "bits" then
+		body:add("return core.low(" .. at .. "), core.high(" .. at .. ")")
+	elseif how == "handed" then
+		body:add("return core.handed_back(" .. at .. ")")
+	elseif field.float > 0 then
+		body:add("return " .. of_float("read_float", "self.p", field, ""))
 	else
 		body:add("return " .. read .. "(" .. at .. ")")
 	end
@@ -189,10 +267,28 @@ local function write_field(head, body, layout, field)
 	if not field.can_set then
 		return
 	end
-	body:open("function class:" .. setter .. "(i, value)")
+	body:open("function class:" .. setter .. "(" .. index .. ", " .. (how == "bits" and "low, high" or "value") .. ")")
 	body:add("core.index(self, i)")
+	if field.outer ~= "" then
+		body:add("core.within(j, " .. field.outer_count .. ")")
+	end
 	body:add("core.writable(self)")
-	if how == "memory" or how == "handle" then
+	if how == "id" then
+		body:open("if value ~= nil then")
+		body:add("core.id(" .. quoted(setter) .. ", " .. id_kind_of(field.kind) .. ", value)")
+		body:close("end")
+		body:add("core.store_id(" .. id_kind_of(field.kind) .. ", " .. at .. ", value)")
+	elseif how == "bits" then
+		body:add("core.whole(" .. quoted(setter) .. ", low, 0, 4294967295)")
+		body:add("core.whole(" .. quoted(setter) .. ", high, 0, 4294967295)")
+		body:add(at .. " = core.bits(low, high)")
+	elseif how == "handed" then
+		body:add("core.whole(" .. quoted(setter) .. ", value, 0, " .. number(field.hi) .. ")")
+		body:add(at .. " = core.handed(value)")
+	elseif how == "boolean" then
+		body:add("core.boolean(" .. quoted(setter) .. ", value)")
+		body:add(at .. " = value and 1 or 0")
+	elseif LINKS[how] then
 		body:add("core.put_link(" .. quoted(setter) .. ", self, i, links" .. member(field.name) .. ", value, library)")
 	elseif how == "bytes" or how == "text" then
 		body:add("core.put_bytes(" .. quoted(setter) .. ", self, i, " .. field.offset .. ", " .. field.count .. ", value, "
@@ -210,7 +306,9 @@ end
 -- What a memory of these structs starts with, where zeros aren't allowed.
 local function first_value(field)
 	--: is(field, Field)
-	if field.how == "choice" then
+	if field.is_fixed then
+		return nil
+	elseif field.how == "choice" then
 		for _, value in ipairs(field.values) do
 			if value == 0 then
 				return nil
@@ -225,6 +323,19 @@ local function first_value(field)
 	return nil
 end
 
+local write_callback
+
+-- Whether the length of a memory is also that of another one, which can't be left out.
+local function is_shared(layout, field)
+	--: is(layout, Layout); is(field, Field)
+	for _, other in ipairs(field.nullable and layout.fields or {}) do
+		if other ~= field and other.how == "memory" and other.length_path == field.length_path and not other.nullable then
+			return true
+		end
+	end
+	return false
+end
+
 local function write_layout(layout)
 	--: is(layout, Layout)
 	local head, body = new_writer(), new_writer()
@@ -234,52 +345,117 @@ local function write_layout(layout)
 	local offsets, links, link_names, first, checked, smallest = {}, {}, {}, {}, {}, 0
 	--: is(offsets, List(String)); is(links, List(String)); is(link_names, List(String)); is(first, List(String))
 	--: is(checked, List(String))
+	-- The lines for each array of structs in it.
+	local inner, outers, asked = {}, {}, {}
+	--: is(inner, Map(String, List(String))); is(outers, List(Field)); is(asked, Map(String, Boolean))
+	local function add_checked(field, line)
+		--: is(field, Field); is(line, String)
+		local list = field.outer ~= "" and inner[field.outer] or checked
+		if field.outer ~= "" and not inner[field.outer] then
+			list = {}
+			inner[field.outer] = list
+			outers[#outers + 1] = field
+		end
+		list[#list + 1] = line
+	end
+	for _, check in ipairs(layout.checks) do
+		local name = add_asked(head, asked, check.call)
+		local field = make.field(check.path, "")
+		field.outer, field.outer_count = check.outer, check.outer_count
+		add_checked(field, "core.right(core.has_worked(" .. name .. "(" .. loaded(head, asked, check.type, "p[i]" .. place_of(field)) .. ")), label .. "
+			.. quoted(shown_path(field)) .. ", " .. quoted(name:gsub("^ask_", "") .. " says that it's no good") .. ")")
+	end
 	for _, field in ipairs(layout.fields) do
 		local how = field.how
-		if not field.path:find(".", 1, true) then
+		if field.outer == "" and field.path ~= "" and not field.path:find(".", 1, true) then
 			offsets[#offsets + 1] = key_for(field.path) .. " = " .. field.offset
 		end
-		if how ~= "text" then
+		if how ~= "text" and field.outer == "" then
 			smallest = math.max(smallest, field.offset + 1)
 		end
 		local value = first_value(field)
-		if value then
+		if value and field.outer == "" and layout.starts == "" then
 			first[#first + 1] = "p[i]" .. access(field.path) .. " = " .. number(value)
 		end
-		if how == "memory" or how == "handle" or how == "null" then
+		if field.threads >= 0 then
+			add_checked(field, "core.threads(label .. " .. quoted(shown_path(field)) .. ", tonumber(p[i]" .. place_of(field) .. "), "
+				.. number(field.threads) .. ", library)")
+		end
+		local callback = field.callback
+		if callback then
+			write_callback(head, callback, layout.name .. "." .. field.path, "call_" .. field.name)
+		end
+		if LINKS[how] then
 			links[#links + 1] = "links" .. member(field.name)
 			link_names[#link_names + 1] = field.name
 			head:open("local link_" .. field.name .. " = {")
 			head:add("name = " .. quoted(field.name) .. ", how = " .. quoted(how) .. ", nullable = " .. tostring(field.nullable)
 				.. ", memory = " .. quoted(field.memory) .. ", kind = " .. quoted(field.kind) .. ",")
-			head:add("scale = " .. field.scale .. ", most = " .. number(field.hi) .. ", reads = " .. tostring(field.reads) .. ",")
+			head:add("per = " .. number(field.per) .. ", length_of = " .. quoted(field.length_path) .. ",")
+			head:add("scale = " .. field.scale .. ", least = " .. number(field.lo) .. ", most = " .. number(field.hi) .. ", reads = " .. tostring(field.reads) .. ",")
+			if callback then
+				head:add("type = " .. quoted(callback.type) .. ", convert = call_" .. field.name .. ", answer = "
+					.. (callback.result and number(callback.answer) or "nil") .. ", has_threads = " .. tostring(callback.has_threads) .. ", starts = "
+					.. tostring(layout.starts ~= "") .. ",")
+			end
+			head:add("read = function(p, i) return p[i]" .. access(field.path) .. " end,")
 			head:open("write = function(p, i, value, size)")
 			local place = "p[i]" .. access(field.path)
-			if how == "handle" then
+			if how == "handle" and field.nothing ~= "nil" then
 				-- No descriptor is -1, while 0 is one.
-				head:add(place .. " = value or -1")
+				head:add(place .. " = value or " .. field.nothing)
 			else
 				head:add(place .. " = value")
 			end
-			if field.length_path ~= "" then
+			if field.length_path ~= "" and is_shared(layout, field) then
+				-- The other one, which has to be there, writes the length if this is NULL.
+				head:add("if value ~= nil then p[i]" .. access(field.length_path) .. " = size end")
+			elseif field.length_path ~= "" then
 				head:add("p[i]" .. access(field.length_path) .. " = size")
 			end
 			head:close("end,")
+			if field.factors[2] then
+				local factors = {}
+				for at, factor in ipairs(field.factors) do
+					factors[at] = "(tonumber(p[i]" .. access(factor) .. ") - " .. number(field.less) .. ")"
+				end
+				head:add("needed = function(p, i) return " .. table.concat(factors, " * ") .. " end,")
+			end
 			if field.length_path ~= "" then
 				head:add("length = function(p, i) return tonumber(p[i]" .. access(field.length_path) .. ") end,")
 			end
 			head:close("}")
 		elseif field.is_limited and how == "text" then
-			checked[#checked + 1] = "core.ends(label .. " .. quoted("." .. field.path) .. ", memory, i, " .. field.offset .. ", "
-				.. field.count .. ")"
+			add_checked(field, "core.ends(label .. " .. quoted("." .. field.path) .. ", memory, i, " .. field.offset .. ", "
+				.. field.count .. ")")
+		elseif field.is_limited and how == "id" then
+			add_checked(field, "core.right(core.has_id(" .. id_kind_of(field.kind) .. ", p[i]" .. place_of(field) .. ", "
+				.. tostring(field.nullable) .. "), label .. " .. quoted(shown_path(field)) .. ", "
+				.. quoted("the " .. field.kind .. " is gone, or there's none") .. ")")
 		elseif field.is_limited then
-			local line = number_check(head, how, "", "tonumber(p[i]" .. access(field.path) .. ")", "read_" .. field.name, field.lo,
-				field.hi, field.masks, 0, field.values)
+			local value = field.float > 0 and of_float("read_float", "p", field, "") or "tonumber(p[i]" .. place_of(field) .. ")"
+			if field.float > 0 and field.lo == -math.huge and field.hi == math.huge then
+				add_checked(field, "core.right(" .. of_float("is_float", "p", field, "") .. ", label .. " .. quoted(shown_path(field)) .. ", "
+					.. quoted("its bits aren't those of a number") .. ")")
+				continue
+			end
+			local line = number_check(head, how, "", value, "read_" .. field.name, field.lo, field.hi, field.masks, 0, field.values)
 			-- The label isn't known before the call.
-			checked[#checked + 1] = line:gsub('^([%w_.]+)%(""', function(name)
-				return name .. "(label .. " .. quoted("." .. field.path)
-			end)
+			add_checked(field, (line:gsub('^([%w_.]+)%(""', function(name)
+				return name .. "(label .. " .. quoted(shown_path(field))
+			end)))
 		end
+	end
+	for _, field in ipairs(outers) do
+		checked[#checked + 1] = "for j = 0, " .. field.outer_count - 1 .. " do"
+		for _, line in ipairs(inner[field.outer] or {}) do
+			checked[#checked + 1] = "\t" .. line
+		end
+		checked[#checked + 1] = "end"
+	end
+	for _, order in ipairs(layout.orders) do
+		checked[#checked + 1] = "core.right(p[i]" .. access(order.low) .. " <= p[i]" .. access(order.high) .. ", label .. "
+			.. quoted("." .. order.low) .. ", " .. quoted("it can't be larger than ." .. order.high) .. ")"
 	end
 	if #links > 0 then
 		local names = {}
@@ -317,7 +493,14 @@ local function write_layout(layout)
 		if #links > 0 then
 			body:add("links = { " .. table.concat(links, ", ") .. " },")
 		end
-		if #first > 0 then
+		if layout.starts ~= "" then
+			body:open("start = function(p, count)")
+			body:add("local first = library.find(" .. quoted(layout.starts) .. ")()")
+			body:open("for i = 0, count - 1 do")
+			body:add("p[i] = first")
+			body:close("end")
+			body:close("end,")
+		elseif #first > 0 then
 			body:open("start = function(p, count)")
 			body:open("for i = 0, count - 1 do")
 			for _, line in ipairs(first) do
@@ -344,16 +527,29 @@ end
 -- Callbacks ----------------------------------------------------------------------------------------------------------
 
 -- The function that turns C's arguments into Lua's, calls `func_`, and turns its answer into C's.
-local function write_callback(head, callback, label, name)
+function write_callback(head, callback, label, name)
 	--: is(head, Writer); is(callback, Callback); is(label, String); is(name, String)
-	local names, given = {}, {}
-	--: is(names, List(String)); is(given, List(String))
+	local names, given, passed, stacked = {}, {}, {}, {}
+	--: is(names, List(String)); is(given, List(String)); is(passed, List(String)); is(stacked, List(String))
 	local seen = { shown = true, func_ = true }
 	--: is(seen, Map(String, Boolean))
 	for index, param in ipairs(callback.params) do
 		local own = param.label:match("([%a_][%w_]*)$") or ""
 		names[index] = (seen[own] or not is_usable(own)) and "p" .. index or own
 		seen[names[index] or ""] = true
+		if #param.pieces == 0 then
+			passed[#passed + 1] = names[index] or ""
+		end
+		for at in ipairs(param.pieces) do
+			local list = param.is_on_stack and stacked or passed
+			list[#list + 1] = (names[index] or "") .. "_" .. at
+		end
+	end
+	for index = 1, callback.unused do
+		passed[#passed + 1] = "unused_" .. index
+	end
+	for _, piece in ipairs(stacked) do
+		passed[#passed + 1] = piece
 	end
 	for index, param in ipairs(callback.params) do
 		local own, how = names[index] or "", param.how
@@ -363,6 +559,19 @@ local function write_callback(head, callback, label, name)
 			given[#given + 1] = own
 		elseif how == "boolean" then
 			given[#given + 1] = "(" .. own .. " ~= 0 and " .. own .. " ~= false)"
+		elseif how == "bits" then
+			given[#given + 1] = "core.low(" .. own .. "), core.high(" .. own .. ")"
+		elseif how == "handed" then
+			given[#given + 1] = "core.handed_back(" .. own .. ")"
+		elseif how == "id" or how == "value" then
+			local pieces, values = {}, {}
+			--: is(pieces, List(String)); is(values, List(String))
+			for at, piece in ipairs(param.pieces) do
+				pieces[at], values[at] = "{ " .. piece.offset .. ", " .. quoted(piece.type) .. " }", own .. "_" .. at
+			end
+			head:add("local " .. name .. "_" .. own .. "_pieces = core.pieces({ " .. table.concat(pieces, ", ") .. " })")
+			given[#given + 1] = (how == "id" and "core.id_from(" .. id_kind_of(param.kind) or "core.value_from(" .. layout_of(param.memory))
+				.. ", " .. name .. "_" .. own .. "_pieces, " .. table.concat(values, ", ") .. ")"
 		elseif how == "string" then
 			given[#given + 1] = "core.string_at(" .. own .. ")"
 		elseif how == "memory" then
@@ -375,7 +584,7 @@ local function write_callback(head, callback, label, name)
 		end
 	end
 	local result = callback.result
-	head:open("local function " .. name .. "(func_, shown" .. (#names > 0 and ", " or "") .. table.concat(names, ", ") .. ")")
+	head:open("local function " .. name .. "(func_, shown" .. (#passed > 0 and ", " or "") .. table.concat(passed, ", ") .. ")")
 	head:add((result and "local answer = " or "") .. "func_(" .. table.concat(given, ", ") .. ")")
 	if result then
 		-- Its lists aren't constants of the file, but callbacks aren't compiled anyway.
@@ -417,7 +626,16 @@ local function value_of(result, source, count, cells, cell_of)
 		return source .. " ~= 0 and " .. source .. " ~= false"
 	elseif how == "string" then
 		return "core.string_at(" .. source .. ")"
+	elseif how == "id" then
+		return "core.id_o" .. (result.nullable and "r_nil" or "f") .. "(" .. id_kind_of(result.kind) .. ", " .. source .. ")"
+	elseif how == "value" then
+		return "core.value(" .. layout_of(result.memory) .. ", " .. source .. ", library)"
+	elseif how == "handed" then
+		return "core.handed_back(" .. source .. ")"
 	elseif how == "handle" then
+		if result.is_own then
+			source = "core.own(library.type(" .. quoted(result.type) .. "), " .. source .. ")"
+		end
 		return "core.object(" .. kind_of(result.kind) .. ", " .. source .. ", "
 			.. (result.release ~= "" and "library.endings" .. member(result.release) or "nil") .. ", " .. tostring(result.is_new)
 			.. ", " .. cells(result.owners) .. ", " .. cells(result.needs)
@@ -447,14 +665,31 @@ local function write_call(call, library)
 			own = "p" .. index
 		end
 		names[index], taken[own] = own, true
-		if param.index > 0 then
+		if param.index > 0 and param.how == "bits" then
+			arguments[param.index], arguments[param.index + 1] = own .. "_low", own .. "_high"
+		elseif param.index > 0 then
 			arguments[param.index] = own
 		end
 	end
+	local function is_memory(param)
+		--: is(param, Param)
+		return param.how == "memory" or param.how == "value"
+	end
 	local function has_links(param)
 		--: is(param, Param)
-		local layout = param.how == "memory" and library.layouts[param.memory] or nil
+		local layout = is_memory(param) and library.layouts[param.memory] or nil
 		return layout and layout.has_addresses or false
+	end
+	-- Whether it has callbacks, which C may have until the call returns.
+	local function lends(param)
+		--: is(param, Param)
+		local layout = is_memory(param) and library.layouts[param.memory] or nil
+		for _, field in ipairs(layout and layout.fields or {}) do
+			if field.how == "callback" then
+				return true
+			end
+		end
+		return false
 	end
 	-- How the cell of a parameter is written.
 	local function cell_of(index)
@@ -507,6 +742,27 @@ local function write_call(call, library)
 			if how == "boolean" and param.type ~= "bool" then
 				values[index] = own .. " and 1 or 0"
 			end
+			if param.threads >= 0 then
+				body:add("core.threads(" .. quoted(label) .. ", " .. own .. ", " .. number(param.threads) .. ", library)")
+			end
+		elseif how == "bits" then
+			body:add("core.whole(" .. quoted(label) .. ", " .. own .. "_low, 0, 4294967295)")
+			body:add("core.whole(" .. quoted(label) .. ", " .. own .. "_high, 0, 4294967295)")
+			values[index] = "core.bits(" .. own .. "_low, " .. own .. "_high)"
+		elseif how == "handed" then
+			body:add("core.whole(" .. quoted(label) .. ", " .. own .. ", 0, " .. number(param.hi) .. ")")
+			values[index] = "core.handed(" .. own .. ")"
+		elseif how == "id" then
+			body:add("core.id(" .. quoted(label) .. ", " .. id_kind_of(param.kind) .. ", " .. own .. ")")
+			values[index] = param.nullable and "(" .. own .. " and " .. own .. ".value or " .. id_kind_of(param.kind) .. ".none)"
+				or own .. ".value"
+		elseif how == "value" then
+			body:add("core.memory(" .. quoted(label) .. ", " .. layout_of(param.memory) .. ", " .. own .. ", 1)")
+			if has_links(param) then
+				body:add("core.writable(" .. own .. ")")
+			end
+			values[index] = own .. ".p[0]"
+			given[#given + 1] = own
 		elseif how == "constant" then
 			values[index] = number(param.lo)
 		elseif how == "null" then
@@ -519,10 +775,14 @@ local function write_call(call, library)
 			if param.writes or has_links(param) then
 				body:add("core.writable(" .. own .. ")")
 			end
+			if param.origin ~= "" then
+				body:add("core.from(" .. quoted(label) .. ", " .. own .. ", " .. quoted(param.origin) .. ")")
+			end
 			values[index] = param.nullable and "(" .. own .. " and " .. own .. ".p)" or own .. ".p"
 			given[#given + 1] = own
 		elseif how == "exchange" then
-			body:add(number_check(head, "number", label, own, own, param.lo, param.hi, {}, 0, {}))
+			local is_float = param.type == "float" or param.type == "double"
+			body:add(number_check(head, is_float and "float" or "number", label, own, own, param.lo, param.hi, {}, 0, {}))
 		elseif how == "handle" then
 			body:add("core.handle(" .. quoted(label) .. ", " .. kind_of(param.kind) .. ", " .. own .. ")")
 			if param.leads then
@@ -552,15 +812,15 @@ local function write_call(call, library)
 		local own = names[index] or ""
 		for other = 1, index - 1 do
 			local before = call.params[other]
-			local is_thing = param.how == "handle" or param.how == "memory"
-			local was_thing = before and (before.how == "handle" or before.how == "memory")
+			local is_thing = param.how == "handle" or is_memory(param)
+			local was_thing = before and (before.how == "handle" or is_memory(before))
 			if before and is_thing and was_thing and (param.how == "handle" or before.how == "handle")
 				and (param.writes or before.writes) then
 				body:add("core.apart(" .. quoted(call.name .. ", " .. before.label .. " and " .. param.label) .. ", " .. cell_of(other)
 					.. ", " .. cell_of(index) .. ", " .. tostring(before.writes) .. ", " .. tostring(param.writes) .. ")")
 			end
 		end
-		if param.how == "memory" then
+		if is_memory(param) then
 			local reads = {}
 			--: is(reads, List(String))
 			for at, path in ipairs(param.reads) do
@@ -578,9 +838,13 @@ local function write_call(call, library)
 	for _, param in ipairs(call.params) do
 		is_written = is_written or param.how == "memory" and param.writes
 	end
+	local lending = {}
+	--: is(lending, List(Number))
 	for index, param in ipairs(call.params) do
-		local layout = param.how == "memory" and library.layouts[param.memory] or nil
-		if layout then
+		local layout = is_memory(param) and library.layouts[param.memory] or nil
+		if lends(param) then
+			lending[#lending + 1] = index
+		elseif layout or is_memory(param) and param.is_read then
 			local own = names[index] or ""
 			local line = "core.connect(" .. quoted(call.name .. ", " .. param.label) .. ", " .. own .. ", "
 				.. tostring(param.is_read) .. ", " .. (has_links(param) and own .. "_reads" or "core.none") .. ", library)"
@@ -594,6 +858,92 @@ local function write_call(call, library)
 	end
 	if is_written and (#memories > 1 or links) then
 		body:add("core.separate(" .. quoted(call.name) .. ", { " .. table.concat(memories, ", ") .. " })")
+	end
+
+	-- What the library is asked, now that all it's asked about is known to be good.
+	local asked = {}
+	--: is(asked, Map(String, Boolean))
+	local function text_of(place)
+		--: is(place, Place)
+		local param, own = call.params[place.of], names[place.of] or ""
+		if not param then
+			return ""
+		elseif place.path ~= "" then
+			local at = own .. ".p[0]" .. access(place.path)
+			return place.kind ~= "" and "core.load_id(" .. id_kind_of(place.kind) .. ", " .. at .. ")" or at
+		elseif param.how == "id" then
+			return own .. ".value"
+		end
+		return values[place.of] or own
+	end
+	for _, ask in ipairs(call.asks) do
+		local param = call.params[ask.place.of]
+		local label = quoted(call.name .. ", " .. (param and param.label or "") .. (ask.place.path ~= "" and "." .. ask.place.path or ""))
+		local one, other = text_of(ask.place), text_of(ask.other)
+		local call_ = ask.call ~= "" and ask.how ~= "after" and add_asked(head, asked, ask.call) or ""
+		local test = ""
+		if ask.how == "checked" then
+			test = "core.has_worked(" .. call_ .. "(" .. (ask.place.path ~= "" and loaded(head, asked, ask.type, one) or one) .. "))"
+		elseif ask.how == "only" then
+			local about = ask.through ~= "" and add_asked(head, asked, ask.through) .. "(" .. one .. ")" or one
+			local tests = {}
+			for at, value in ipairs(ask.values) do
+				tests[at] = "answer == " .. number(value)
+			end
+			-- In a block of its own, as there can be several.
+			body:open("do")
+			body:add("local answer = tonumber(" .. call_ .. "(" .. about .. "))")
+			body:add("core.right(" .. table.concat(tests, " or ") .. ", " .. label .. ", " .. quoted(ask.message) .. ")")
+			body:close("end")
+			continue
+		elseif ask.how == "after" then
+			test = "not core.was_called(" .. (names[ask.place.of] or "") .. ", " .. quoted(ask.call) .. ")"
+		elseif ask.how == "truth" then
+			test = one .. " == " .. tostring(ask.value == 1)
+		elseif ask.how == "unit" then
+			local squares = {}
+			for at, field in ipairs(ask.fields) do
+				squares[at] = one .. member(field) .. " ^ 2"
+			end
+			test = "math.abs((" .. table.concat(squares, " + ") .. ") ^ 0.5 - 1) < " .. number(ask.value)
+		elseif ask.how == "below" then
+			test = one .. " < tonumber(" .. call_ .. "(" .. other .. "))"
+		elseif ask.how == "belongs" then
+			test = call_ .. "(" .. one .. ") == " .. other
+		elseif ask.how == "another" then
+			test = one .. " ~= " .. other
+		elseif ask.how == "apart" then
+			local squares = {}
+			for at, field in ipairs(ask.fields) do
+				squares[at] = "(" .. one .. member(field) .. " - " .. other .. member(field) .. ") ^ 2"
+			end
+			test = table.concat(squares, " + ") .. " > " .. number(ask.value * ask.value)
+		elseif ask.how == "between" then
+			test = one .. " >= " .. number(ask.value) .. " and " .. one .. " <= " .. number(ask.high)
+		else
+			test = one .. " <= " .. other
+		end
+		if ask.how == "finished" then
+			test = "core.is_finished(" .. (names[ask.place.of] or "") .. ".cell)"
+		elseif ask.how == "sum" then
+			local fields = {}
+			--: is(fields, List(String))
+			for at, field in ipairs(ask.fields) do
+				fields[at] = quoted(field)
+			end
+			test = "core.is_sum_between(" .. (names[ask.place.of] or "") .. ", { " .. table.concat(fields, ", ") .. " }, " .. number(ask.value)
+				.. ", " .. number(ask.high) .. ")"
+		elseif ask.how == "below_all" then
+			test = "core.are_below(" .. (names[ask.place.of] or "") .. ", " .. quoted(ask.place.path) .. ", " .. quoted(ask.other.path) .. ")"
+		elseif ask.how == "turn" then
+			local fields = {}
+			for at, field in ipairs(ask.fields) do
+				fields[at] = quoted(field)
+			end
+			test = "core.are_apart(" .. (names[ask.place.of] or "") .. ", " .. quoted(ask.place.path) .. ", core.list("
+				.. table.concat(fields, ", ") .. "), " .. number(ask.value) .. ")"
+		end
+		body:add("core.right(" .. test .. ", " .. label .. ", " .. quoted(ask.message) .. ")")
 	end
 
 	-- Lengths, and places for C.
@@ -636,28 +986,57 @@ local function write_call(call, library)
 	end
 
 	-- What C keeps is kept before the call, so that no error in between can leave it out.
+	local after_call = {}
+	--: is(after_call, List(String))
 	for index, param in ipairs(call.params) do
 		local own, callback = names[index] or "", param.callback
 		local label = call.name .. ", " .. param.label
 		if callback then
 			write_callback(head, callback, label, "call_" .. own)
 			body:add("local " .. own .. "_cell = core.callback(library, " .. quoted(label) .. ", " .. quoted(callback.type) .. ", "
-				.. own .. ", call_" .. own .. ", " .. (callback.result and number(callback.answer) or "nil") .. ", " .. tostring(callback.is_through) .. ")")
-			body:add("core.attach(" .. quoted(label) .. ", " .. cell_of(callback.keeper) .. ", " .. own .. "_cell)")
+				.. own .. ", call_" .. own .. ", " .. (callback.result and number(callback.answer) or "nil") .. ", " .. tostring(callback.is_through) .. ", "
+				.. tostring(callback.has_threads) .. ")")
+			local keeper = call.params[callback.keeper]
+			if callback.is_during then
+				body:add("core.lend_callback(" .. own .. "_cell)")
+				after_call[#after_call + 1] = "core.drop(" .. own .. "_cell)"
+			elseif keeper and keeper.how == "id" then
+				body:add("core.keep_for(library, " .. (names[callback.keeper] or "") .. ", " .. own .. "_cell)")
+			else
+				body:add("core.attach(" .. quoted(label) .. ", " .. cell_of(callback.keeper) .. ", " .. own .. "_cell)")
+			end
 			values[index] = own .. "_cell.pointer"
+		elseif param.keep == "param" and (call.params[param.keeper] or param).how == "id" then
+			body:add((param.nullable and "if " .. own .. " then " or "") .. "core.keep_for(library, " .. (names[param.keeper] or "")
+				.. ", " .. cell_of(index) .. ")" .. (param.nullable and " end" or ""))
 		elseif param.keep == "param" then
 			body:add((param.nullable and "if " .. own .. " then " or "") .. "core.attach(" .. quoted(label) .. ", "
 				.. cell_of(param.keeper) .. ", " .. cell_of(index) .. ")" .. (param.nullable and " end" or ""))
 		end
 	end
 
+	for _, index in ipairs(lending) do
+		local own, param = names[index] or "", call.params[index]
+		if param then
+			body:add("local " .. own .. "_lent = core.lend(" .. quoted(call.name .. ", " .. param.label) .. ", " .. own .. ", "
+				.. tostring(param.is_read) .. ", " .. own .. "_reads, library)")
+			table.insert(after_call, 1, "core.give_back(" .. own .. "_lent)")
+		end
+	end
+	if call.remembers > 0 then
+		body:add("core.remember(library, " .. (names[call.remembers] or "") .. ", " .. quoted(call.name) .. ")")
+	end
+	if call.unfinished > 0 then
+		body:add("core.leave_unfinished(library, " .. (names[call.unfinished] or "") .. ".cell, " .. (names[call.finisher] or "") .. ", "
+			.. quoted(call.until_) .. ")")
+	end
 	body:add("local call = C")
 	local back = { "library.callback_count > 0" }
 	--: is(back, List(String))
 	for index, param in ipairs(call.params) do
 		if has_links(param) then
 			back[#back + 1] = "library.through_count > 0"
-		elseif param.how == "handle" or param.how == "memory" then
+		elseif param.how == "handle" or is_memory(param) then
 			local own = names[index] or ""
 			back[#back + 1] = index == releasing and "cell.leads_back" or (param.nullable and own .. " and " or "") .. own .. (param.how == "handle" and ".cell" or ".store")
 				.. ".leads_back"
@@ -678,6 +1057,9 @@ local function write_call(call, library)
 	if releasing then
 		body:add("core.drop(cell)")
 	end
+	for _, line in ipairs(after_call) do
+		body:add(line)
+	end
 	for _, own in ipairs(after) do
 		body:add("core.settle(" .. own .. ", " .. own .. "_reads, " .. (test and "not (" .. test .. ")" or "true") .. ")")
 	end
@@ -697,6 +1079,13 @@ local function write_call(call, library)
 		body:add("return " .. table.concat(missing, ", "))
 		body:close("end")
 	end
+	for index, param in ipairs(call.params) do
+		if param.is_sealed then
+			local own = names[index] or ""
+			body:add((param.nullable and "if " .. own .. " then " or "") .. "core.seal(" .. own .. ", " .. quoted(call.name)
+				.. ", tonumber(result))" .. (param.nullable and " end" or ""))
+		end
+	end
 	-- C has lowered a count to what it wrote.
 	for index, param in ipairs(call.params) do
 		local own = names[index] or ""
@@ -711,16 +1100,35 @@ local function write_call(call, library)
 	for _, result in ipairs(call.results) do
 		for at = 0, result.count - 1 do
 			local own = "o" .. #out + 1
-			local source = result.from > 0 and (names[result.from] or "") .. "_place[" .. at .. "]" or "result"
-			local count = result.length > 0 and "tonumber(" .. (names[result.length] or "") .. "_place[0])" or number(result.times)
+			if result.how == "bits" then
+				out[1], out[2] = "core.low(result)", "core.high(result)"
+				continue
+			end
+			local place = (names[result.from] or "") .. "_place"
+			local size = result.type == "float" and 4 or result.type == "double" and 8 or 0
+			local source = result.from == 0 and "result" or size == 0 and place .. "[" .. at .. "]"
+				or "core.read_float" .. size * 8 .. "(" .. place .. ", " .. at * size .. ")"
+			local count = result.length_call ~= "" and "tonumber(" .. add_asked(head, asked, result.length_call) .. "("
+				.. (values[result.length] or "") .. "))" or result.length > 0 and "tonumber(" .. (names[result.length] or "") .. "_place[0])" or number(result.times)
 			local value = value_of(result, source, count, cells, cell_of)
 			out[#out + 1] = own
-			if result.nullable and result.how ~= "string" then
+			if result.nullable and result.how ~= "string" and result.how ~= "id" then
 				body:add("local " .. own .. " = nil")
 				body:add("if " .. source .. " ~= nil then " .. own .. " = " .. value .. " end")
 			else
 				body:add("local " .. own .. " = " .. value)
 			end
+			if result.is_sealed then
+				body:add((result.nullable and "if " .. own .. " then " or "") .. "core.seal(" .. own .. ", " .. quoted(call.name) .. ", "
+					.. own .. ".length)" .. (result.nullable and " end" or ""))
+			end
+		end
+	end
+	for index, param in ipairs(call.params) do
+		if first and first.how == "id" and param.keep == "result" then
+			local own = names[index] or ""
+			body:add((param.nullable and "if " .. own .. " then " or "") .. "core.keep_for(library, o1, " .. cell_of(index) .. ")"
+				.. (param.nullable and " end" or ""))
 		end
 	end
 	body:add("core.raise()")
@@ -743,7 +1151,7 @@ function wrappers.describe(library)
 		calls[name] = write_call(call, library)
 	end
 	local description = { declarations = library.declarations, layouts = layouts, calls = calls, kinds = library.kinds,
-		releases = library.releases, empties = library.empties }
+		releases = library.releases, empties = library.empties, ids = library.ids }
 	--: is(description, Description)
 	return description
 end

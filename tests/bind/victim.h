@@ -60,6 +60,103 @@ int v_flags(unsigned flags, int mode, float share);
 void v_label_fill(v_label_t *label);
 unsigned v_label_size(const v_label_t *label);
 
+/* Things are named by ids. One that is gone has another generation, and `group` is the thing that it was made in, or 0. */
+typedef struct { int index; unsigned short group, generation; } v_thing_t;
+typedef struct { int index; unsigned generation; int kind; } v_pair_t;
+typedef struct { float x, y; } v_point_t;
+typedef struct { double x; float y, z; } v_place_t;
+typedef struct { v_point_t corners[3]; int count; float round; } v_outline_t;
+typedef struct {
+	const char *name; v_point_t at; unsigned long long bits; void *user; int threads; float low, high; v_thing_t inside;
+	v_outline_t outline; _Bool is_round; int cookie;
+} v_thing_def_t;
+typedef struct { v_thing_t thing; v_point_t at; const char *name; } v_event_t;
+typedef struct { const v_event_t *events; int count; } v_events_t;
+typedef struct { unsigned mark; unsigned count; } v_heap_t;
+typedef float (*v_touch_t)(v_thing_t thing, v_point_t at, v_place_t place, float share, unsigned long long bits, void *user,
+	void *data);
+typedef struct { void (*point)(v_point_t at, int color, void *data); void (*text)(const char *text, void *data); int flags;
+	void *data; } v_draw_t;
+
+v_thing_def_t v_default_thing(void);
+v_draw_t v_default_draw(void);
+v_outline_t v_outline(float size);
+v_bool_t v_thing_is_there(v_thing_t thing);
+v_bool_t v_pair_is_there(v_pair_t pair);
+v_bool_t v_point_is_good(v_point_t point);
+v_thing_t v_thing_create(const v_thing_def_t *def);
+/* Also all that is in it. */
+void v_thing_destroy(v_thing_t thing);
+v_thing_t v_thing_inside(v_thing_t thing);
+v_point_t v_thing_at(v_thing_t thing);
+void v_thing_move(v_thing_t thing, v_point_t to);
+void v_thing_limit(v_thing_t thing, float low, float high);
+void *v_thing_user(v_thing_t thing);
+unsigned long long v_thing_bits(v_thing_t thing);
+void v_thing_set_bits(v_thing_t thing, unsigned long long bits);
+int v_thing_kind(v_thing_t thing);
+int v_thing_corners(v_thing_t thing);
+/* Only for those whose kind is 1, and 0 <= index < v_thing_corners. */
+v_point_t v_thing_corner(v_thing_t thing, int index);
+/* The second has to be in the first, and not be the same. */
+v_pair_t v_thing_join(v_thing_t one, v_thing_t other);
+int v_pair_kind(v_pair_t pair);
+int v_things(v_thing_t *things, int room);
+/* What moved since the last call. Valid until the next call. */
+v_events_t v_moved(void);
+/* The thing keeps the box and the callback. */
+void v_thing_keep(v_thing_t thing, v_box_t *box);
+void v_thing_on_touch(v_thing_t thing, v_touch_t touch, void *data);
+float v_things_touch(void);
+/* Calls it for each thing until it gives 0. */
+void v_each(v_touch_t touch, void *data);
+void v_draw(v_draw_t *draw);
+v_heap_t v_heap_create(void);
+void v_heap_destroy(v_heap_t *heap);
+unsigned v_heap_add(v_heap_t *heap);
+
+/* Writes what every thing is, if there's room, and returns how many bytes that takes. Loading trusts them. */
+int v_things_save(unsigned char *image, int room);
+void v_things_load(const unsigned char *image, int size);
+/* The bytes of its name, until the next call. */
+const unsigned char *v_thing_letters(v_thing_t thing);
+int v_thing_length(v_thing_t thing);
+void v_thing_spell(v_thing_t thing, const unsigned char *letters, int length);
+
+/* What memories of a struct have to do with each other. */
+typedef struct { const v_point_t *points; const int *corners; const unsigned char *colors; int point_count, triangle_count; } v_surface_t;
+typedef struct { const float *heights; const unsigned char *cells; int across, down; } v_grid_t;
+typedef struct { const v_item_t *some; int some_count; const v_item_t *others; int other_count; } v_parts_t;
+typedef struct { v_box_t *box; float scale; } v_frame_t;
+/* Three corners for each triangle, each below point_count, and one color, or NULL for no colors. Returns the sum of all. */
+int v_surface_sum(const v_surface_t *surface);
+/* across * down heights, and a cell between each four of them. */
+float v_grid_sum(const v_grid_t *grid);
+/* From one to four in both together. */
+int v_parts_sum(const v_parts_t *parts);
+unsigned v_frames_sum(const v_frame_t *frames, int count);
+/* The points are farther than 0.01 from each other, `along` has a length of 1, and `is_sure` has to be true. */
+float v_line(v_point_t from, v_point_t to, v_point_t along, v_bool_t is_sure);
+/* Each point is farther than 0.01 from the next one. */
+float v_loop(const v_point_t *points, int count);
+
+/* Its argument has more than registers have room for. It has to answer 0 to 10. */
+typedef struct { double x, y, z; int kind; } v_solid_t;
+typedef int (*v_weigh_t)(v_solid_t solid, int index, v_thing_t thing, v_solid_t other, float share, long long last, void *data);
+int v_weigh(v_weigh_t weigh, void *data);
+
+/* A tape is only complete after v_thing_stop. The thing keeps it, and can't be limited any more. */
+typedef struct v_tape v_tape_t;
+v_tape_t *v_tape_create(void);
+void v_tape_destroy(v_tape_t *tape);
+void v_thing_record(v_thing_t thing, v_tape_t *tape);
+void v_thing_stop(v_thing_t thing);
+int v_tape_length(v_tape_t *tape);
+/* What the thing is in, or itself. */
+v_thing_t v_thing_outer(v_thing_t thing);
+/* Only if the kind of v_thing_outer is 1. */
+int v_thing_ask_outer(v_thing_t thing);
+
 /* Says it wrote more than there was room for. */
 void v_lie(unsigned char *out, unsigned *length);
 

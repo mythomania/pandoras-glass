@@ -349,6 +349,339 @@ int v_flags(unsigned flags, int mode, float share)
 	return flags * 10 + mode;
 }
 
+enum { THINGS = 64, COOKIE = 0xc00c1e };
+static struct { v_thing_t inside; v_point_t at; unsigned long long bits; void *user; v_outline_t outline; unsigned short generation;
+	v_bool_t is_there, has_moved, was_recorded; int kind; char name[8]; v_box_t *box; v_touch_t touch; v_tape_t *tape; } things[THINGS];
+static v_pair_t pair;
+static v_event_t events[THINGS];
+static int busy;
+
+static v_bool_t is_finite(float value) { return value - value == 0; }
+
+v_thing_def_t v_default_thing(void)
+{
+	v_thing_def_t def = { "none", { 0, 0 }, ~0ull, 0, 1, -1, 1, { 0, 0, 0 }, v_outline(1), 0, COOKIE };
+	return def;
+}
+
+v_outline_t v_outline(float size)
+{
+	if (!is_finite(size)) fail("a number that isn't finite");
+	v_outline_t outline = { { { -size, 0 }, { size, 0 }, { 0, size } }, 3, 0 };
+	return outline;
+}
+
+v_bool_t v_thing_is_there(v_thing_t thing)
+{
+	return thing.index > 0 && thing.index <= THINGS && things[thing.index - 1].is_there
+		&& things[thing.index - 1].generation == thing.generation && things[thing.index - 1].inside.index == thing.group;
+}
+
+v_bool_t v_pair_is_there(v_pair_t other) { return other.index == 1 && pair.index == 1 && other.generation == pair.generation; }
+
+v_bool_t v_point_is_good(v_point_t point) { return is_finite(point.x) && is_finite(point.y) && point.x >= -100; }
+
+static int index_of(v_thing_t thing)
+{
+	if (!v_thing_is_there(thing)) fail("no thing, or one that is gone");
+	if (busy) fail("a thing is used while a call uses them");
+	return thing.index - 1;
+}
+
+v_thing_t v_thing_create(const v_thing_def_t *def)
+{
+	v_thing_t none = { 0, 0, 0 };
+	if (def->cookie != COOKIE) fail("a definition that nobody made");
+	if (!v_point_is_good(def->at)) fail("a bad point");
+	if (def->low > def->high || !is_finite(def->low) || !is_finite(def->high)) fail("bad limits");
+	if (def->inside.index) index_of(def->inside);
+	if (def->outline.count != 3 || def->threads < 0) fail("bad numbers in a definition");
+	for (int i = 0; i < THINGS; i++) {
+		if (things[i].is_there) continue;
+		things[i].inside = def->inside;
+		things[i].at = def->at;
+		things[i].bits = def->bits;
+		things[i].user = def->user;
+		things[i].outline = def->outline;
+		things[i].kind = def->is_round;
+		things[i].is_there = 1;
+		things[i].has_moved = 1;
+		things[i].box = 0;
+		things[i].touch = 0;
+		things[i].tape = 0;
+		things[i].was_recorded = 0;
+		int length = 0;
+		for (; def->name && def->name[length] && length < 7; length++) things[i].name[length] = def->name[length];
+		things[i].name[length] = 0;
+		if (!++things[i].generation) things[i].generation = 1;
+		v_thing_t thing = { i + 1, def->inside.index, things[i].generation };
+		return thing;
+	}
+	return none;
+}
+
+void v_thing_destroy(v_thing_t thing)
+{
+	int at = index_of(thing);
+	if (things[at].box) check_box(things[at].box);
+	v_thing_stop(thing);
+	things[at].is_there = 0;
+	pair.index = 0;
+	for (int i = 0; i < THINGS; i++) {
+		if (things[i].is_there && things[i].inside.index == at + 1) {
+			v_thing_t other = { i + 1, at + 1, things[i].generation };
+			v_thing_destroy(other);
+		}
+	}
+}
+
+v_thing_t v_thing_inside(v_thing_t thing) { return things[index_of(thing)].inside; }
+v_point_t v_thing_at(v_thing_t thing) { return things[index_of(thing)].at; }
+void v_thing_move(v_thing_t thing, v_point_t to)
+{
+	int at = index_of(thing);
+	if (!v_point_is_good(to)) fail("a bad point");
+	things[at].at = to;
+	things[at].has_moved = 1;
+}
+void v_thing_limit(v_thing_t thing, float low, float high)
+{
+	if (things[index_of(thing)].was_recorded) fail("a thing with a tape was limited");
+	if (!(low <= high)) fail("bad limits");
+}
+void *v_thing_user(v_thing_t thing) { return things[index_of(thing)].user; }
+unsigned long long v_thing_bits(v_thing_t thing) { return things[index_of(thing)].bits; }
+void v_thing_set_bits(v_thing_t thing, unsigned long long bits) { things[index_of(thing)].bits = bits; }
+int v_thing_kind(v_thing_t thing) { return things[index_of(thing)].kind; }
+int v_thing_corners(v_thing_t thing) { return things[index_of(thing)].outline.count; }
+v_point_t v_thing_corner(v_thing_t thing, int index)
+{
+	int at = index_of(thing);
+	if (things[at].kind != 1) fail("a thing of another kind");
+	if (index < 0 || index >= 3) fail("no such corner");
+	return things[at].outline.corners[index];
+}
+v_pair_t v_thing_join(v_thing_t one, v_thing_t other)
+{
+	if (index_of(one) == index_of(other)) fail("a thing with itself");
+	if (things[other.index - 1].inside.index != one.index) fail("a thing that isn't in the other");
+	pair.index = 1;
+	pair.generation++;
+	pair.kind = 7;
+	return pair;
+}
+int v_pair_kind(v_pair_t other) { if (!v_pair_is_there(other)) fail("no pair"); return other.kind; }
+int v_things(v_thing_t *list, int room)
+{
+	int count = 0;
+	for (int i = 0; i < THINGS && count < room; i++) {
+		if (!things[i].is_there) continue;
+		v_thing_t thing = { i + 1, things[i].inside.index, things[i].generation };
+		list[count++] = thing;
+	}
+	return count;
+}
+v_events_t v_moved(void)
+{
+	int count = 0;
+	for (int i = 0; i < THINGS; i++) {
+		if (!things[i].has_moved) continue;
+		things[i].has_moved = 0;
+		v_event_t event = { { i + 1, things[i].inside.index, things[i].generation }, things[i].at, things[i].name };
+		events[count++] = event;
+	}
+	v_events_t moved = { events, count };
+	return moved;
+}
+void v_thing_keep(v_thing_t thing, v_box_t *box) { check_box(box); things[index_of(thing)].box = box; }
+void v_thing_on_touch(v_thing_t thing, v_touch_t touch, void *data) { things[index_of(thing)].touch = touch; }
+
+static float touch_one(int i, v_touch_t touch)
+{
+	v_thing_t thing = { i + 1, things[i].inside.index, things[i].generation };
+	v_place_t place = { 0.1, i, -i };
+	return touch(thing, things[i].at, place, 0.5f, things[i].bits, things[i].user, 0);
+}
+float v_things_touch(void)
+{
+	float total = 0;
+	for (int i = 0; i < THINGS; i++) {
+		if (!things[i].is_there) continue;
+		if (things[i].box) check_box(things[i].box);
+		if (!things[i].touch) continue;
+		busy++;
+		total += touch_one(i, things[i].touch);
+		busy--;
+	}
+	return total;
+}
+void v_each(v_touch_t touch, void *data)
+{
+	busy++;
+	for (int i = 0; i < THINGS; i++) if (things[i].is_there && touch_one(i, touch) == 0) break;
+	busy--;
+}
+
+static void draw_point(v_point_t at, int color, void *data) { }
+static void draw_text(const char *text, void *data) { }
+v_draw_t v_default_draw(void) { v_draw_t draw = { draw_point, draw_text, 0, 0 }; return draw; }
+void v_draw(v_draw_t *draw)
+{
+	busy++;
+	for (int i = 0; i < THINGS; i++) {
+		if (!things[i].is_there) continue;
+		draw->point(things[i].at, i, draw->data);
+		if (draw->flags) draw->text(things[i].name, draw->data);
+	}
+	busy--;
+}
+
+v_heap_t v_heap_create(void) { v_heap_t heap = { BOX, 0 }; alive++; return heap; }
+void v_heap_destroy(v_heap_t *heap) { v_heap_add(heap); heap->mark = DEAD; alive--; }
+unsigned v_heap_add(v_heap_t *heap) { if (heap->mark != BOX) fail("no heap"); return ++heap->count; }
+
+#define SEED 0x5a
+int v_things_save(unsigned char *image, int room)
+{
+	if (image && room >= 4) for (int i = 0; i < 4; i++) image[i] = SEED + i;
+	return 4;
+}
+void v_things_load(const unsigned char *image, int size)
+{
+	if (size != 4) fail("an image that was cut");
+	for (int i = 0; i < 4; i++) if (image[i] != SEED + i) fail("an image that was changed");
+}
+const unsigned char *v_thing_letters(v_thing_t thing) { return (const unsigned char *)things[index_of(thing)].name; }
+int v_thing_length(v_thing_t thing) { return __builtin_strlen(things[index_of(thing)].name); }
+void v_thing_spell(v_thing_t thing, const unsigned char *letters, int length)
+{
+	if (length != v_thing_length(thing) || __builtin_memcmp(letters, things[index_of(thing)].name, length)) fail("another name");
+}
+
+int v_surface_sum(const v_surface_t *surface)
+{
+	int total = 0;
+	for (int i = 0; i < surface->triangle_count * 3; i++) {
+		int corner = surface->corners[i];
+		if (corner < 0 || corner >= surface->point_count) fail("a corner that isn't there");
+		total += surface->points[corner].x;
+	}
+	for (int i = 0; surface->colors && i < surface->triangle_count; i++) total += surface->colors[i];
+	return total;
+}
+float v_grid_sum(const v_grid_t *grid)
+{
+	float total = 0;
+	if (grid->across < 2 || grid->down < 2) fail("a grid without cells");
+	for (int i = 0; i < grid->across * grid->down; i++) total += grid->heights[i];
+	for (int i = 0; i < (grid->across - 1) * (grid->down - 1); i++) total += grid->cells[i];
+	return total;
+}
+int v_parts_sum(const v_parts_t *parts)
+{
+	int count = parts->some_count + parts->other_count, total = 0;
+	if (count < 1 || count > 4) fail("no parts, or too many");
+	for (int i = 0; i < parts->some_count; i++) total += parts->some[i].weight;
+	for (int i = 0; i < parts->other_count; i++) total += parts->others[i].weight;
+	return total;
+}
+unsigned v_frames_sum(const v_frame_t *frames, int count)
+{
+	unsigned total = 0;
+	for (int i = 0; i < count; i++) check_box(frames[i].box), total += frames[i].box->length;
+	return total;
+}
+static int is_apart(v_point_t one, v_point_t other)
+{
+	float x = one.x - other.x, y = one.y - other.y;
+	return x * x + y * y > 0.0001f;
+}
+float v_line(v_point_t from, v_point_t to, v_point_t along, v_bool_t is_sure)
+{
+	float length = along.x * along.x + along.y * along.y;
+	if (!is_apart(from, to)) fail("a line without a length");
+	if (!(length > 0.99f && length < 1.01f)) fail("a direction without a length of 1");
+	if (!is_sure) fail("nobody was sure");
+	return (to.x - from.x) * along.x + (to.y - from.y) * along.y;
+}
+float v_loop(const v_point_t *points, int count)
+{
+	float total = 0;
+	if (count < 3) fail("a loop of too few points");
+	for (int i = 0; i < count; i++) {
+		if (!is_apart(points[i], points[(i + 1) % count])) fail("points at the same place");
+		total += points[i].x;
+	}
+	return total;
+}
+int v_weigh(v_weigh_t weigh, void *data)
+{
+	v_thing_t thing = { 7, 8, 9 };
+	int total = 0;
+	for (int i = 0; i < 3; i++) {
+		v_solid_t one = { i, 0.5, -i, i }, other = { 100 + i, 200, 300, -1 };
+		busy++;
+		int answer = weigh(one, i, thing, other, 0.25f, -5, data);
+		busy--;
+		if (answer < 0 || answer > 10) fail("a weight that isn't allowed");
+		total = total * 100 + answer;
+	}
+	return total;
+}
+
+struct v_tape { unsigned mark; int length, is_running; };
+v_tape_t *v_tape_create(void)
+{
+	v_tape_t *tape = malloc(sizeof *tape);
+	*tape = (v_tape_t) { BOX, 0, 0 };
+	alive++;
+	return tape;
+}
+static v_tape_t *check_tape(v_tape_t *tape)
+{
+	if (!tape || tape->mark != BOX) fail("no tape, or one that was freed");
+	return tape;
+}
+void v_tape_destroy(v_tape_t *tape)
+{
+	if (check_tape(tape)->is_running) fail("a tape was freed while it ran");
+	tape->mark = DEAD;
+	alive--;
+#ifdef REUSE
+	free(tape);
+#endif
+}
+void v_thing_record(v_thing_t thing, v_tape_t *tape)
+{
+	int at = index_of(thing);
+	if (things[at].tape || check_tape(tape)->is_running) return;
+	tape->is_running = things[at].was_recorded = 1;
+	things[at].tape = tape;
+}
+void v_thing_stop(v_thing_t thing)
+{
+	int at = index_of(thing);
+	if (!things[at].tape) return;
+	check_tape(things[at].tape)->is_running = 0;
+	things[at].tape->length++;
+	things[at].tape = 0;
+}
+int v_tape_length(v_tape_t *tape)
+{
+	if (check_tape(tape)->is_running) fail("a tape was asked while it ran");
+	return tape->length;
+}
+v_thing_t v_thing_outer(v_thing_t thing)
+{
+	v_thing_t inside = things[index_of(thing)].inside;
+	return inside.index ? inside : thing;
+}
+int v_thing_ask_outer(v_thing_t thing)
+{
+	if (v_thing_kind(v_thing_outer(thing)) != 1) fail("the wrong kind of outer thing");
+	return 1;
+}
+
 void v_lie(unsigned char *out, unsigned *length) { ++*length; }
 
 const char *v_version(void) { return "victim-1"; }

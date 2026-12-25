@@ -26,7 +26,7 @@ case "$host" in
 esac
 target=${1:-$host}
 [ $# -gt 0 ] && shift
-libs=${*:-zlib harfbuzz}
+libs=${*:-zlib harfbuzz box2d box3d}
 
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
@@ -85,6 +85,28 @@ build_harfbuzz() {
 	shared -c++ libharfbuzz.so -fno-exceptions -fno-rtti -fno-threadsafe-statics -DNDEBUG -DHB_HAS_SUBSET \
 		-DHAVE_PTHREAD -fvisibility=hidden -fvisibility-inlines-hidden \
 		"-DHB_EXTERN=__attribute__((visibility(\"default\"))) extern" -Wl,-z,defs src/harfbuzz-world.cc
+}
+
+# Box2D and Box3D (box2d, box3d). Without -ffp-contract=off, compilers for aarch64 join multiplications and additions, and
+# the same simulation gives something else there than on x86_64: "Cross-platform determinism is achieved on 64-bit
+# platforms by using compiler flags", docs/simulation.md of both. Their assertions stay in, as each access to one of their
+# arrays has one (b2Array_Get in src/container.h): what a wrong claim lets through ends the program, instead of writing
+# into what lies next to the array.
+build_box() {
+	name=$1 letter=$2
+	src=$(fetch "$name" "$work")
+	upper=$(echo "$name" | tr '[:lower:]' '[:upper:]')
+	cd "$src"
+	shared "lib$name.so" -std=gnu17 -ffp-contract=off -fvisibility=hidden -DNDEBUG "-DB${letter}_ENABLE_ASSERT" \
+		"-D${upper}_EXPORT=__attribute__((visibility(\"default\")))" -Iinclude -Isrc -Wl,-z,defs src/*.c -lm
+}
+
+build_box2d() {
+	build_box box2d 2
+}
+
+build_box3d() {
+	build_box box3d 3
 }
 
 for lib in $libs; do

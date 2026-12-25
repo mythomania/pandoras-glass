@@ -1,6 +1,6 @@
 -- Writes the claims that programs read from their sources, into data/c/claims:
 --
---   bin/luajit tools/claims/write.lua <directory>
+--   bin/luajit tools/claims/write.lua <directory> [library [notes]]
 --
 -- The directory holds the sources, by the names below. Only needed when a source or a header changes.
 local ROOT = arg[0]:match("^(.*)/tools/claims/[^/]*$") or "."
@@ -16,10 +16,17 @@ local SOURCES = {
 		url = "https://gitlab.gnome.org/GNOME/vala" },
 	{ library = "harfbuzz", reader = "comments", directory = "harfbuzz-15.2.0/src/", version = "harfbuzz 15.2.0",
 		url = "https://github.com/harfbuzz/harfbuzz" },
+	-- What only the code says holds for this version alone.
+	{ library = "box2d", reader = "checks", directory = "box2d-3.2.0/", version = "box2d 3.2.0", is_code = true, digit = "2",
+		url = "https://github.com/erincatto/box2d" },
+	{ library = "box3d", reader = "checks", directory = "box3d-0.1.0/", version = "box3d 0.1.0", is_code = true, digit = "3",
+		url = "https://github.com/erincatto/box3d" },
 }
+-- `notes` as the last argument also prints what a reader saw and didn't understand.
 
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
-local readers = modules.load(ROOT .. "/tools/claims/readers.lua")(modules.require("bind.comments"))
+local readers = modules.load(ROOT .. "/tools/claims/readers.lua")(modules.require("bind.comments"),
+	modules.load(ROOT .. "/tools/claims/checks.lua")())
 local open_library = modules.require("bind.library")
 local libraries = modules.require("bind.libraries")(ROOT .. "/")
 
@@ -35,6 +42,9 @@ end
 
 local directory = assert(arg[1], "the directory of the sources is missing"):gsub("/?$", "/")
 for _, source in ipairs(SOURCES) do
+	if arg[2] and arg[2] ~= source.library then
+		continue
+	end
 	local entry = {}
 	for key, value in pairs(libraries[source.library]) do
 		entry[key] = value
@@ -82,7 +92,11 @@ for _, source in ipairs(SOURCES) do
 		if #lines > 0 then
 			found[#found + 1] = { name = name, params = params, place = place, claims = lines, at = #found }
 		end
-	end)
+	end, function(place, text)
+		if arg[3] == "notes" then
+			print("not understood", place, text)
+		end
+	end, source.digit)
 	table.sort(found, function(a, b)
 		if a.name ~= b.name then
 			return a.name < b.name
@@ -98,13 +112,15 @@ for _, source in ipairs(SOURCES) do
 			lines[#lines + 1] = "--: function c." .. head
 		end
 		local indent = one.name ~= "" and "  " or ""
-		if one.name ~= "" then
+		if one.name ~= "" and not source.is_code then
 			lines[#lines + 1] = '--:   from("' .. source.version .. '", "' .. one.place .. '")'
 		end
 		for _, claim in ipairs(one.claims) do
 			lines[#lines + 1] = "--: " .. indent .. claim
 			if one.name == "" then
-				lines[#lines + 1] = '--:   documented("' .. source.version .. '", "' .. one.place .. '")'
+				lines[#lines + 1] = (source.is_code and '--:   seen_in_code("' or '--:   documented("') .. source.version .. '", "' .. one.place .. '")'
+			elseif source.is_code then
+				lines[#lines + 1] = '--:     seen_in_code("' .. source.version .. '", "' .. one.place .. '")'
 			end
 		end
 		before = head

@@ -84,7 +84,8 @@ end
 
 function Library:derive(names, version)
 	--: is(names, List(String)); is(version, Optional(String))
-	return derive({ header = self.header, claims = self.claims, version = version ?? self.entry.version, names = names })
+	return derive({ header = self.header, claims = self.claims, version = version ?? self.entry.version, names = names,
+		architecture = self.architecture })
 end
 
 -- All that somebody could ask for by name, but constants.
@@ -235,5 +236,5 @@ return function(entry, read, architecture)
 		end
 	end
 	from_comments(header, list)
-	return setmetatable({ entry = entry, header = header, claims = list }, Library), nil
+	return setmetatable({ entry = entry, header = header, claims = list, architecture = architecture }, Library), nil
 end

@@ -29,8 +29,8 @@ local function make(root, modules, core, entry, architecture, path, read)
 		return read(name)
 	end, architecture)
 	assert(library, trouble and trouble.file .. ": " .. trouble.message)
-	for _, name in ipairs({ "cells", "checks", "claims", "comments", "core", "declarations", "derive", "deriving", "expressions", "integers", "kept",
-		"library", "plan", "preprocess", "raw", "records", "tokens", "wrappers" }) do
+	for _, name in ipairs({ "cells", "checks", "claims", "comments", "core", "declarations", "derive", "deriving", "expressions", "ids", "integers", "kept",
+		"library", "passing", "plan", "preprocess", "raw", "records", "tokens", "wrappers" }) do
 		inputs[root .. "lua/bind/" .. name .. ".lua"] = true
 	end
 	inputs[root .. "tools/claims/keep.lua"] = true
@@ -96,7 +96,7 @@ local function make(root, modules, core, entry, architecture, path, read)
 		end
 		local list = {}
 		for _, text in ipairs(own.declarations) do
-			local label = text:match("@([%w_]+)")
+			local label = modules.require("bind.kept").label(text)
 			note("declare", label, text)
 			list[#list + 1] = "declare " .. label .. ";"
 		end
@@ -104,7 +104,11 @@ local function make(root, modules, core, entry, architecture, path, read)
 		for key, kind in pairs(own.kinds) do
 			kinds[key] = kind.is_number and "number" or "address"
 		end
-		for _, one in ipairs({ { "layout", own.layouts }, { "kind", kinds }, { "release", own.releases },
+		local ids = {}
+		for key, id in pairs(own.ids) do
+			ids[key] = table.concat({ id.type, id.struct, id.size, id.check }, " ")
+		end
+		for _, one in ipairs({ { "id", ids }, { "layout", own.layouts }, { "kind", kinds }, { "release", own.releases },
 			{ "empty", own.empties } }) do
 			for _, key in ipairs(sorted(one[2])) do
 				note(one[1], key, one[2][key])
@@ -215,7 +219,9 @@ local function make_types(entry, shapes)
 	end
 	for _, name in ipairs(sorted(first.constants)) do
 		if everywhere("constants", name) then
-			fields[#fields + 1] = name .. " = " .. (type(first.constants[name]) == "number" and "Number" or "String")
+			-- <stdbool.h> has `true` and `false`, which Lua only takes as a name in quotes.
+			local is_word = name == "true" or name == "false"
+			fields[#fields + 1] = (is_word and '["' .. name .. '"]' or name) .. " = " .. (type(first.constants[name]) == "number" and "Number" or "String")
 		end
 	end
 	fields[#fields + 1] = "new = New"

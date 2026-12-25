@@ -21,6 +21,17 @@ return function(root)
 			directories = { c .. "harfbuzz/", c .. "libc/ARCH/", c .. "libc/" }, defines = {},
 			claims = { c .. "claims/harfbuzz/comments.claims", c .. "claims/harfbuzz/looked-up.claims" },
 			root = root, kept = c .. "kept/harfbuzz.ARCH", builds = {} },
+		box2d = { name = "box2d", version = "box2d 3.2.0", headers = { "box2d.h" },
+			directories = { c .. "box2d/", c .. "libc/ARCH/", c .. "libc/" }, defines = {},
+			claims = { c .. "claims/box2d/checks.claims", c .. "claims/box2d/looked-up.claims" },
+			root = root, kept = c .. "kept/box2d.ARCH",
+			-- b2GetVersion gives a struct, which isn't a text to compare.
+			builds = { x86_64 = { ["8c7d66a0914c8ee0"] = "box2d 3.2.0" }, aarch64 = { ["58239a2c61d76bf9"] = "box2d 3.2.0" } } },
+		box3d = { name = "box3d", version = "box3d 0.1.0", headers = { "box3d.h" },
+			directories = { c .. "box3d/", c .. "libc/ARCH/", c .. "libc/" }, defines = {},
+			claims = { c .. "claims/box3d/checks.claims", c .. "claims/box3d/looked-up.claims" },
+			root = root, kept = c .. "kept/box3d.ARCH",
+			builds = { x86_64 = { ["748d4ec6986ac7cb"] = "box3d 0.1.0" }, aarch64 = { ["6ab1e8b80ec3b267"] = "box3d 0.1.0" } } },
 	}
 	--: is(list, Map(String, Entry))
 	return list
