@@ -24,6 +24,7 @@ local function all(entry, path)
 	return library or error(problems[1].file .. ": " .. problems[1].message)
 end
 local c, hb = all(M.libraries.libc), all(M.libraries.harfbuzz, M.HARFBUZZ)
+M.rows = all(M.libraries.rows, root .. "/native/linux-" .. outside.architecture .. "/librows.so")
 
 M.memory = bind.memory
 M.libc, M.harfbuzz = c, hb

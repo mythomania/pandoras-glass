@@ -1,0 +1,33 @@
+// SQLite, as much of it as Lua needs. What a statement is given and what it finds are bytes, so no address of SQLite's gets out.
+//
+// Values, in both directions: 0 nothing | 1 and an int64_t | 2 and a double | 3 (text) or 4 (bytes), a uint32_t length and as many
+// bytes. Numbers are as the processor has them. What fails gives -(the code of sqlite.org/rescode.html), and rows_why says it in words.
+#include <stddef.h>
+
+typedef struct rows_db rows_db;
+typedef struct rows_query rows_query;
+
+// "rows-1". Another number as soon as anything here changes.
+const char *rows_version(void);
+
+// Makes the file if there is none, for this user only. NULL if it can't be opened.
+rows_db *rows_open(const char *path);
+// The file stays open until its queries have ended, too, and they can still be asked.
+void rows_close(rows_db *db);
+// Any number of statements without values, whose rows nobody wants.
+int rows_do(rows_db *db, const char *sql);
+// Writes what went wrong last, as much of it as fits. Returns its length.
+int rows_why(rows_db *db, unsigned char *room, size_t size);
+
+// One statement, with ? for its values. NULL if it's wrong: rows_why.
+rows_query *rows_prepare(rows_db *db, const char *sql);
+void rows_end(rows_query *query);
+// How many values each of its rows has.
+int rows_columns(rows_query *query);
+// Starts it anew with these values; ? without one are nothing. 1: there are rows to get, 0: there are none, and it's done.
+// While rows are left, the file is still being read as it was, and its log can't be emptied.
+int rows_ask(rows_query *query, const unsigned char *values, size_t length);
+// Writes as many whole rows as fit. Returns how many bytes, 0 after the last row, or ROWS_LARGER - n if the next row alone needs n.
+int rows_next(rows_query *query, unsigned char *room, size_t size);
+
+#define ROWS_LARGER (-(1 << 30))

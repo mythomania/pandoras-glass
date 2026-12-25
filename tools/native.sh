@@ -28,7 +28,7 @@ case "$host" in
 esac
 target=${1:-$host}
 [ $# -gt 0 ] && shift
-libs=${*:-zlib harfbuzz box2d box3d ffmpeg}
+libs=${*:-zlib harfbuzz box2d box3d ffmpeg rows}
 
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
@@ -154,6 +154,17 @@ build_ffmpeg() {
 		-Wl,--whole-archive libavformat/libavformat.a libavcodec/libavcodec.a libswscale/libswscale.a \
 		libswresample/libswresample.a libavutil/libavutil.a -Wl,--no-whole-archive \
 		"$prefix/lib/libdav1d.a" "$prefix/lib/libz.a" -lm
+}
+
+# SQLite behind rows.c, whose functions are all that is exported. One process has one thread for it. A write-ahead log is
+# only stored as a whole when asked (WAL_SYNCHRONOUS=1); what that promises is in docs/store.md. The files are for this
+# user only.
+build_rows() {
+	src=$(fetch sqlite "$work")
+	shared librows.so -I"$src" -I"$here/../data/c/rows" -fvisibility=hidden -DNDEBUG -DSQLITE_ENABLE_FTS5 \
+		-DSQLITE_THREADSAFE=0 -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 -DSQLITE_DEFAULT_FILE_PERMISSIONS=0600 \
+		-DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DQS=0 -DSQLITE_TRUSTED_SCHEMA=0 -DSQLITE_OMIT_LOAD_EXTENSION \
+		-DSQLITE_OMIT_DEPRECATED -DSQLITE_OMIT_SHARED_CACHE -Wl,-z,defs "$src/sqlite3.c" "$here/rows.c" -lm
 }
 
 for lib in $libs; do
