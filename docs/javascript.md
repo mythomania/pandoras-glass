@@ -240,7 +240,7 @@ refusals that only the computer knows: after 3,000 random runs, both pages alway
 
 ### The messages
 
-What crosses the line, for whoever builds one of its two sides. The computer's side is built: `lua/web/line.lua` for the messages, `shape.lua` for values by type, `json.lua`, `frames.lua` and `server.lua` below them. The page's side is *not built.* All of it is [C] unless marked.
+What crosses the line, for whoever builds one of its two sides. The computer's side is built: `lua/web/line.lua` for the messages, `values.lua` for the arguments, `json.lua`, `frames.lua` and `server.lua` below them. The page's side is *not built.* All of it is [C] unless marked.
 
 **A message is a text frame of a WebSocket with a list of entries in JSON,** and each entry a list that begins with its kind. All entries of a message belong together: whoever gets it deals with all of them, in order, and only then
 shows something. `[]` says only that somebody is there.
@@ -276,9 +276,10 @@ page      ["known",1]
 |---|---|---|
 | asking | takes a function last, which takes one value | none |
 | reading | takes none | one value that has the case `{ is = "waiting" }` |
-| changing | takes none | none, or `Optional(String)`: why it's refused |
+| changing | takes none | none, or exactly `OneOf({ is = "done" }, { is = "refused", why = String })` |
 
-Every other function on a thing that is handed out is refused when the page is built, with the reason. So is one that takes or gives something that can't cross (below). *A change says no by what it returns.* An error is a mistake
+Every other function on a thing that is handed out is refused when the page is built, with the reason. So a reading whose type forgets `waiting` can't be taken for something else. Refused, too, is one that takes or gives something that can't cross (below).
+What is handed out is a record of functions, `songs.get(id)`, not an object with methods, so nothing crosses that nobody named. *A change says no by what it returns.* An error is a mistake
 in the program: the page is told `["refused", n, ""]` and says "it failed" in its own words.
 
 **Values** are written and read by their type:
@@ -302,7 +303,7 @@ This is how it fits, *not built:*
 - **The computer goes that way each time,** and checks each step like any other reading. In a reading, the steps run inside `changes.reading` too, so it runs again if one of them gives another thing. If a step gives nothing, a reading has the
   case `gone`, a question fails, and a change is refused.
 - **What leads there has to stay the same thing:** arguments are ids, not places in a list. Otherwise a change that is sent again could reach another file.
-- **The type** of such a result is one more `Shape`, `{ is = "thing", name = String }`, and the table of functions is then by type, not only by what was handed out. In a message the value itself is only whether it's there.
+- **The table of functions** is then by type, not only by what was handed out. In a message the value itself is only whether it's there.
 - *What has to hold today so that this isn't blocked:* what looks up the thing of an entry is one function on each side, and nothing else takes `thing` for a text.
 
 **What a function gives depends on its arguments and on the things alone,** never on what this page asked before. So a search text is an argument, not something one sets first. Then a page that comes back has only to read again.
@@ -370,16 +371,30 @@ done before the end stays done. The same goes for one page whose connection ends
 
 **With the first page** come the answers to what it reads, in the form of these messages, so that it can be shown and taken over without a trip. They are read again when the line is there, about 10 KB for a screen of songs. That is simpler than saying what one has.
 
-**What the build gives the computer:** for each thing its functions, with their kind and the types of arguments and result, as a Lua table, and the `stamp` over that and the page's code. Both sides are made from this one table:
+**What the build gives the computer:** a Lua module that is made from the types, and checked like any other. It has a function that takes what is handed out and gives the calls (`Things` in `lua/web/line.lua`):
 
 ```lua
---: Shape = OneOf({ is = "text" }, { is = "number" }, { is = "boolean" }, { is = "optional", of = Shape }, { is = "list", of = Shape }, { is = "set", of = Shape }, { is = "map", key = Shape, of = Shape }, { is = "record", name = String, fields = List(Field) }, { is = "literal", value = String }, { is = "one of", cases = List(Shape) }, { is = "again", name = String })
---: Field = { name = String, of = Shape }
---: Crossing = { kind = String, takes = List(Shape), gives = Optional(Shape) }
---: Handed = { stamp = String, things = Map(String, Map(String, Crossing)) }
+--: Reading = { kind = "read", prepare = Function({ List(Json) }, { Function({}, { Optional(String) }) }) }
+--: Answer = Function({ Function({}, { String }) }, {})
+--: Asking = { kind = "ask", prepare = Function({ List(Json) }, { Function({ Answer }, {}) }) }
+--: Changing = { kind = "change", prepare = Function({ List(Json) }, { Function({}, { Optional(String) }) }) }
+--: Things = Map(String, Map(String, OneOf(Reading, Asking, Changing)))
+
+local get = { kind = "read", prepare = function(given)
+	values.count(given, 1)
+	local id = values.text(given[1])
+	return function() return write_got(songs.get(id)) end
+end }
 ```
 
-`again` is a record inside itself, by its name. `kind` is `"read"`, `"ask"` or `"change"`; for `ask`, `gives` is what the function that goes on takes.
+- **`prepare` reads the arguments, and what it gives does the call.** So an error of `prepare` is the page's fault and ends the connection, and an error of the call is the thing's: `failed`, or `refused` with `""`. A reading that runs again doesn't read
+  its arguments again.
+- **A reading** gives its value as JSON, or nil while it's `waiting`. **A change** gives why it's refused, as it is, or nil.
+- **A question** is told its answer as a function that writes it. If that raises an error, because a text isn't valid, say, the page hears `failed` and doesn't wait for ever.
+- **Nothing describes the types a second time** while the program runs. A wrong name or type in this module is found by the checker.
+- **The `stamp`** is a hash of all files of the page and of this module. It's written beside the module and into the page.
+
+*The module is written by hand so far,* for the tests: `things_of` in `tests/web_test.lua`. The build doesn't make it yet.
 
 **Not part of this:** pictures and sounds, which have an address of their own; and numbers that move by themselves (`web.md`, section 5), which come when something needs them.
 

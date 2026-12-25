@@ -182,6 +182,45 @@ function T.files()
 	eq(files.kind(dir), nil)
 end
 
+-- As a program without a window has it: its clock, its random bytes, and a device that comes in while it waits.
+function T.things_are_handed_out_without_a_window()
+	local said = {}
+	local sys = require("linux.system")({ c = support.libc, hb = support.harfbuzz, memory = support.memory, getenv = function() end,
+		root = support.root, app_id = "org.example.Test", shm_name = "test", log = function(message) said[#said + 1] = message end })
+	local handing = assert(sys.web:hand_out({ name = "test", port = 0, things = {}, stamp = "1",
+		origins = function(port) return { "http://localhost:" .. port } end,
+		content = function(path) return path == "/" and { type = "text/plain", body = "Come in" } or nil end }))
+	-- What the server answers.
+	local function answer(text)
+		local came, is_closed = {}, false
+		local c = support.libc
+		local fd = assert(c.socket(c.AF_INET, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0))
+		assert(c.connect(fd, support.memory.view(string.char(c.AF_INET, 0, math.floor(handing.port / 256), handing.port % 256, 127, 0, 0, 1) .. ("\0"):rep(8))))
+		local socket = sockets.socket(fd)
+		socket:send(text)
+		local stop = sys.now_ms() + 5000
+		while not is_closed and sys.now_ms() < stop do
+			sys.wait(5)
+			local got = socket:recv(65536, 0)
+			is_closed = got == nil
+			came[#came + 1] = got and got.data
+		end
+		socket:close()
+		return table.concat(came)
+	end
+	local first, second = handing:invite(), handing:invite()
+	eq(#first:match("#(%x+)$"), 32) eq(first ~= second, true)
+	local own = "Host: localhost:" .. handing.port .. "\r\n"
+	local entered = answer("POST /enter HTTP/1.1\r\n" .. own .. "Origin: http://localhost:" .. handing.port .. "\r\nContent-Length: 32\r\n\r\n" .. second:match("#(%x+)$"))
+	local key = assert(entered:match("Set%-Cookie: (key%-test=%x+)"), entered)
+	eq(answer("GET / HTTP/1.1\r\n" .. own .. "Cookie: " .. key .. "\r\n\r\n"):match("\r\n\r\n(.*)$"), "Come in")
+	-- Seconds since 1970, and later than when this was written.
+	local since = handing.devices:list()[1].since
+	eq(since > 1766600000 and since < 2 ^ 33, true, since)
+	handing:stop()
+	eq(#said, 0, said[1])
+end
+
 function T.every_module_loads_with_nothing()
 	for _, file in ipairs(support.library_files) do
 		assert(support.library(file:match("^%./(.*)%.lua$"):gsub("/", ".")), file)

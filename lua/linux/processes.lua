@@ -15,6 +15,13 @@ return function(c)
 		return time:get_tv_sec(0) * 1000 + time:get_tv_nsec(0) / 1e6
 	end
 
+	-- Seconds since 1970. This clock can be set back or forward at any time, so it only says when something was, never how long
+	-- it took; that's now_ms.
+	function M.unix_time()
+		c.clock_gettime(c.CLOCK_REALTIME, time)
+		return time:get_tv_sec(0)
+	end
+
 	-- This process's user.
 	function M.uid() return c.getuid() end
 

@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 x86_64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/mman.h sys/prctl.h sys/resource.h sys/socket.h sys/stat.h sys/syscall.h sys/wait.h time.h unistd.h linux/filter.h linux/landlock.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file d1656128169ecc566bb0afcbbcbda02c5ac8cd74
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input bb2383dcb2f03ae6 data/c/claims/libc/looked-up.claims
+input 953f3a528c4a98f3 data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -260,82 +260,82 @@ needs write	declare write;kind Descriptor;
 call accept4	0 768
 call access	769 584
 call bind	1354 685
-call clock_gettime	2040 626
-call close	2667 591
-call closedir	3259 599
-call connect	3859 700
-call dup	4560 556
-call endusershell	5117 227
-call fcntl.F_GETFD	5345 551
-call fcntl.F_GETFL	5897 551
-call fcntl.F_GETLEASE	6449 563
-call fcntl.F_GETOWN	7013 554
-call fcntl.F_GETPIPE_SZ	7568 569
-call fcntl.F_GETSIG	8138 555
-call fcntl.F_GET_SEALS	8694 566
-call fcntl.F_SETFL	9261 693
-call ftruncate	9955 635
-call getcwd	10591 631
-call getegid	11223 272
-call geteuid	11496 272
-call getgid	11769 270
-call getpgrp	12040 411
-call getpid	12452 270
-call getppid	12723 272
-call getsockname	12996 1050
-call getuid	14047 270
-call kill	14318 521
-call listen	14840 580
-call lseek	15421 726
-call lstat	16148 552
-call memfd_create	16701 714
-call mkdir	17416 605
-call open	18022 709
-call open.O_CREAT	18732 928
-call opendir	19661 549
-call pipe2	20211 856
-call poll	21068 893
-call posix_spawn	21962 1065
-call posix_spawn_file_actions_addclose	23028 607
-call posix_spawn_file_actions_adddup2	23636 1065
-call posix_spawn_file_actions_addopen	24702 928
-call posix_spawn_file_actions_destroy	25631 613
-call posix_spawn_file_actions_init	26245 590
-call prctl.PR_SET_NO_NEW_PRIVS	26836 901
-call prctl.PR_SET_PDEATHSIG	27738 515
-call prctl.PR_SET_SECCOMP	28254 992
-call pread	29247 885
-call pwrite	30133 837
-call read	30971 789
-call readdir	31761 555
-call readlink	32317 687
-call realpath	33005 662
-call recvmsg	33668 1071
-call rename	34740 485
-call rmdir	35226 441
-call sendmsg	35668 1083
-call setrlimit	36752 690
-call setsockopt.SO_REUSEADDR	37443 943
-call setsockopt.TCP_NODELAY	38387 937
-call setusershell	39325 227
-call sigaddset	39553 658
-call sigemptyset	40212 531
-call sigismember	40744 658
-call sigpending	41403 528
-call sigprocmask	41932 1024
-call sigtimedwait	42957 1104
-call socket	44062 881
-call socketpair	44944 1083
-call stat	46028 548
-call strerror	46577 357
-call sync	46935 211
-call syscall.SYS_landlock_create_ruleset	47147 1091
-call syscall.SYS_landlock_restrict_self	48239 785
-call tzset	49025 213
-call unlink	49239 444
-call vhangup	49684 401
-call waitpid	50086 771
-call write	50858 740
+call clock_gettime	2040 638
+call close	2679 591
+call closedir	3271 599
+call connect	3871 700
+call dup	4572 556
+call endusershell	5129 227
+call fcntl.F_GETFD	5357 551
+call fcntl.F_GETFL	5909 551
+call fcntl.F_GETLEASE	6461 563
+call fcntl.F_GETOWN	7025 554
+call fcntl.F_GETPIPE_SZ	7580 569
+call fcntl.F_GETSIG	8150 555
+call fcntl.F_GET_SEALS	8706 566
+call fcntl.F_SETFL	9273 693
+call ftruncate	9967 635
+call getcwd	10603 631
+call getegid	11235 272
+call geteuid	11508 272
+call getgid	11781 270
+call getpgrp	12052 411
+call getpid	12464 270
+call getppid	12735 272
+call getsockname	13008 1050
+call getuid	14059 270
+call kill	14330 521
+call listen	14852 580
+call lseek	15433 726
+call lstat	16160 552
+call memfd_create	16713 714
+call mkdir	17428 605
+call open	18034 709
+call open.O_CREAT	18744 928
+call opendir	19673 549
+call pipe2	20223 856
+call poll	21080 893
+call posix_spawn	21974 1065
+call posix_spawn_file_actions_addclose	23040 607
+call posix_spawn_file_actions_adddup2	23648 1065
+call posix_spawn_file_actions_addopen	24714 928
+call posix_spawn_file_actions_destroy	25643 613
+call posix_spawn_file_actions_init	26257 590
+call prctl.PR_SET_NO_NEW_PRIVS	26848 901
+call prctl.PR_SET_PDEATHSIG	27750 515
+call prctl.PR_SET_SECCOMP	28266 992
+call pread	29259 885
+call pwrite	30145 837
+call read	30983 789
+call readdir	31773 555
+call readlink	32329 687
+call realpath	33017 662
+call recvmsg	33680 1071
+call rename	34752 485
+call rmdir	35238 441
+call sendmsg	35680 1083
+call setrlimit	36764 690
+call setsockopt.SO_REUSEADDR	37455 943
+call setsockopt.TCP_NODELAY	38399 937
+call setusershell	39337 227
+call sigaddset	39565 658
+call sigemptyset	40224 531
+call sigismember	40756 658
+call sigpending	41415 528
+call sigprocmask	41944 1024
+call sigtimedwait	42969 1104
+call socket	44074 881
+call socketpair	44956 1083
+call stat	46040 548
+call strerror	46589 357
+call sync	46947 211
+call syscall.SYS_landlock_create_ruleset	47159 1091
+call syscall.SYS_landlock_restrict_self	48251 785
+call tzset	49037 213
+call unlink	49251 444
+call vhangup	49696 401
+call waitpid	50098 771
+call write	50870 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -436,23 +436,23 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	51599 466
-layout dirent	52066 864
-layout iovec	52931 1037
-layout landlock_ruleset_attr	53969 3979
-layout msghdr	57949 2792
-layout pollfd	60742 1642
-layout rlimit	62385 739
-layout siginfo_t	63125 2295
-layout sigset_t	65421 195
-layout sock_filter	65617 1692
-layout sock_fprog	67310 995
-layout stat	68306 3066
-layout timespec	71373 759
+layout cmsghdr	51611 466
+layout dirent	52078 864
+layout iovec	52943 1037
+layout landlock_ruleset_attr	53981 3979
+layout msghdr	57961 2792
+layout pollfd	60754 1642
+layout rlimit	62397 739
+layout siginfo_t	63137 2295
+layout sigset_t	65433 195
+layout sock_filter	65629 1692
+layout sock_fprog	67322 995
+layout stat	68318 3066
+layout timespec	71385 759
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
-values 72133
+values 72145
 
 -- accept4
 local core, library = ...
@@ -527,7 +527,7 @@ end
 -- clock_gettime
 local core, library = ...
 local C = library.find("clock_gettime")
-local clk_values = { [1] = true }
+local clk_values = { [1] = true, [0] = true }
 
 return function(clk, ts)
 	core.choice("clock_gettime, clk", clk, clk_values)

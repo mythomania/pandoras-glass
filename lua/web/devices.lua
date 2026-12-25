@@ -1,0 +1,112 @@
+-- Which devices are let in (docs/web.md, section 7). A word that works once and for a few minutes gets a device a key of its
+-- own. Of both, only hashes are kept, so whoever reads what is saved can't get in with it.
+--
+--   devices.new({ random(count) -> bytes, now_ms(), unix_time() -> seconds since 1970, saved }) -> devices
+--   devices:invite() -> a word
+--   devices:enter(word, says) -> a key, or nil. says: what the device tells of itself
+--   devices:of(key) -> the device's id, or nil
+--   devices:list() -> { id, since (seconds since 1970), says }, the first first
+--   devices:finish(id): its key counts no more
+--   devices:close(): no word that was given out works any more
+--   devices:out() -> what has to be kept, as plain data; words aren't
+--   devices.changes: "list" is written when one comes or goes
+local changes = require("things.changes")
+local hash = require("web.hash")
+local json = require("web.json")
+
+local M = {}
+
+local MINUTES = 5 * 60 * 1000
+-- What a device says of itself is only for a person to recognize it by.
+local SAYS = 400
+
+--: Device = { id = String, since = Number, says = String, hash = String }
+--: Saved = List(Device)
+--: Options = { random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), saved = Optional(Saved) }
+
+local Devices = {}
+Devices.__index = Devices
+
+local function hashed(secret) return hash.hex(hash.sha256(secret)) end
+--: is_function(hashed, { String }, { String })
+
+function M.new(o)
+	--: is(o, Options)
+	local all, words = {}, {}
+	--: is(all, List(Device))
+	--: is(words, Map(String, Number))
+	for i, one in ipairs(o.saved or {}) do all[i] = { id = one.id, since = one.since, says = one.says, hash = one.hash } end
+	-- words: until when each works, by its hash.
+	return setmetatable({ all = all, words = words, random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, changes = changes.new() }, Devices)
+end
+
+function Devices:invite()
+	local word, now = hash.hex(self.random(16)), self.now_ms()
+	for other, ends in pairs(self.words) do
+		if ends <= now then self.words[other] = nil end
+	end
+	self.words[hashed(word)] = now + MINUTES
+	return word
+end
+--: is_function(Devices.invite, { Devices }, { String })
+
+function Devices:enter(word, says)
+	--: is(word, String)
+	--: is(says, String)
+	local known = hashed(word)
+	local ends = self.words[known]
+	self.words[known] = nil
+	if not ends or ends <= self.now_ms() then return nil end
+	local key = hash.hex(self.random(32))
+	if #says > SAYS or not json.is_utf8(says) then says = "" end
+	local device = { id = hash.hex(self.random(8)), since = self.unix_time(), says = says, hash = hashed(key) }
+	--: is(device, Device)
+	self.all[#self.all + 1] = device
+	self.changes:wrote("list")
+	return key
+end
+
+function Devices:of(key)
+	--: is(key, String)
+	-- By their hashes, so how long it takes says nothing about a key.
+	local known = hashed(key)
+	for _, one in ipairs(self.all) do
+		if one.hash == known then return one.id end
+	end
+	return nil
+end
+--: is_function(Devices.of, { Devices, String }, { Optional(String) })
+
+function Devices:out()
+	local all = {}
+	--: is(all, Saved)
+	for i, one in ipairs(self.all) do all[i] = { id = one.id, since = one.since, says = one.says, hash = one.hash } end
+	return all
+end
+--: is_function(Devices.out, { Devices }, { Saved })
+
+--: Listed = { id = String, since = Number, says = String }
+function Devices:list()
+	self.changes:read("list")
+	local all = {}
+	--: is(all, List(Listed))
+	for i, one in ipairs(self.all) do all[i] = { id = one.id, since = one.since, says = one.says } end
+	return all
+end
+
+function Devices:finish(id)
+	--: is(id, String)
+	for i, one in ipairs(self.all) do
+		if one.id == id then
+			table.remove(self.all, i)
+			self.changes:wrote("list")
+			return
+		end
+	end
+end
+
+function Devices:close() self.words = {} end
+
+M.Devices = Devices
+
+return M

@@ -26,7 +26,7 @@ end
 local c, hb = all(M.libraries.libc), all(M.libraries.harfbuzz, M.HARFBUZZ)
 
 M.memory = bind.memory
-M.libc = c
+M.libc, M.harfbuzz = c, hb
 M.files = require("linux.files")(c, M.memory)
 M.now_ms = require("linux.processes")(c).now_ms
 M.zlib = require("inflate")(M.memory)

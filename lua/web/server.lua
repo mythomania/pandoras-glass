@@ -1,0 +1,498 @@
+-- Hands things to pages on other devices: the page and its files over HTTP, then the line (web.line) over a WebSocket. A
+-- program is handed it like a window. Nothing listens until something is handed out, and then only on this machine;
+-- something like `tailscale serve` stands in front.
+--
+--   server.new(opts) -> server; opts: { listen (linux.listeners'), wake (linux.sockets'), memory, now_ms(), unix_time(), random(count), log(message) }
+--     now_ms(): never goes back; all that ends after a while is measured by it. unix_time() -> seconds since 1970, only
+--       for people to read; random(count) -> as many bytes that nobody can guess
+--   server:hand_out(what) -> handing, or nil and why; what:
+--     name: a word of small letters, for the cookie: programs under one name of a machine would otherwise share it
+--     port: 0 for any that is free; origins(port) -> list: under which addresses the page is reached, as "https://machine.example.ts.net". Requests
+--       for any other are refused. The first is used for links.
+--     content(path, device) -> { type, body }, or nil: the page, "/", and its files. Only devices that were let in get any.
+--       A body can't contain scripts that a browser would run: only files are allowed as such.
+--     things, stamp: web.line's. saved: what handing:out() gave
+--   handing:invite() -> a link that lets one device in, once and for five minutes
+--   handing.devices: web.devices, to list them; handing:pages(id) -> how many pages it has open
+--   handing:finish(id): ends a device, all of its pages at once
+--   handing:stop(): ends all, and listens no more. Devices stay let in, for the next time
+--   handing:out() -> what has to be kept together with the things
+local devices_of = require("web.devices")
+local frames = require("web.frames")
+local hash = require("web.hash")
+local http = require("web.http")
+local lines = require("web.line")
+local memories = require("bind.memory")
+
+local M = {}
+
+local max, min = math.max, math.min
+
+-- A message (bytes): the ids of 100,000 things are 1.3 MB.
+local MOST = 4 * 1024 * 1024
+-- Read or written at once (bytes).
+local READ = 65536
+-- With so many connections, further ones are closed at once.
+local MOST_CONNECTIONS = 128
+-- How long a request may take to come, an answer without any progress, and the other side to close (ms).
+local REQUEST_MS, STUCK_MS, CLOSE_MS = 10000, 30000, 2000
+-- RFC 6455, section 1.3
+local HANDSHAKE = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+-- As long as browsers allow (seconds).
+local COOKIE_AGE = 400 * 24 * 3600
+
+--: local Header = http.Header
+--: Connection = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}) }
+--: Listener = { port = Number, close = Method({}, {}) }
+--: Listen = Function({ Number, Function({ Connection }, {}) }, { Optional(Listener), Optional(String) })
+--: Content = { type = String, body = String }
+--: Options = { listen = Listen, wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
+--: Saved = { devices = devices_of.Saved, pages = lines.Saved }
+--: What = { name = String, port = Number, origins = Function({ Number }, { List(String) }), content = Function({ String, String }, { Optional(Content) }), things = lines.Things, stamp = String, saved = Optional(Saved) }
+
+local SAFE = {
+	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
+	{ "X-Content-Type-Options", "nosniff" }, { "Referrer-Policy", "no-referrer" }, { "Cross-Origin-Resource-Policy", "same-origin" },
+	{ "Cross-Origin-Opener-Policy", "same-origin" }, { "Cache-Control", "no-store" },
+}
+--: is(SAFE, List(Header))
+
+-- What a device gets that isn't let in. The word of a link stands after "#", which a browser sends to nobody, so it takes a script.
+local ENTRY = [[<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Not connected</title>
+<p id="says">This device isn't connected. Open a new link from the computer.</p>
+<script src="/enter.js"></script>
+</html>
+]]
+local ENTER = [[
+const word = location.hash.slice(1);
+if (word) {
+	const says = document.getElementById("says");
+	says.textContent = "Connecting…";
+	fetch("/enter", { method: "POST", body: word }).then((answer) => {
+		if (answer.ok) location.replace("/");
+		else says.textContent = "This link was used already or is too old. Open a new one from the computer.";
+	}, () => { says.textContent = "The computer can't be reached."; });
+}
+]]
+
+local Handing = {}
+Handing.__index = Handing
+
+-- One connection. As a request comes; as "line", a WebSocket; or "ending": what is still to be sent goes out, and then
+-- the other side closes.
+local Visitor = {}
+Visitor.__index = Visitor
+
+local function mode_of(self)
+	--: is(self, Visitor)
+	local writes, reads = #self.out > 0, not self.is_full
+	return writes and (reads and "both" or "write") or reads and "read" or nil
+end
+--: is_function(mode_of, { Visitor }, { Optional(String) })
+
+local function close(self)
+	--: is(self, Visitor)
+	local line = self.line
+	self.out, self.unsent = {}, 0
+	self.state = "over"
+	if line then
+		self.line = nil
+		line:gone()
+	end
+	self.connection:close()
+	local visitors = self.handing.visitors
+	for i, one in ipairs(visitors) do
+		if one == self then
+			table.remove(visitors, i)
+			break
+		end
+	end
+end
+
+local function watch(self)
+	--: is(self, Visitor)
+	if self.state == "over" then return end
+	local mode = mode_of(self)
+	if mode == self.mode then return end
+	self.mode = mode
+	self.connection:watch(mode and function() self:ready() end or nil, mode)
+end
+
+-- Sends what there's room for.
+local function push(self)
+	--: is(self, Visitor)
+	while true do
+		local first = self.out[1]
+		if not first then break end
+		local n = self.connection:write((first:sub(self.at + 1, self.at + READ)))
+		if not n then return close(self) end
+		if n == 0 then break end
+		self.at, self.unsent, self.moved = self.at + n, self.unsent - n, self.now_ms()
+		if self.at == #first then
+			table.remove(self.out, 1)
+			self.at = 0
+		end
+	end
+	watch(self)
+end
+
+local function send(self, text)
+	--: is(self, Visitor)
+	--: is(text, String)
+	if #self.out == 0 then self.moved = self.now_ms() end
+	self.out[#self.out + 1] = text
+	self.unsent = self.unsent + #text
+	push(self)
+end
+
+local function finish(self)
+	--: is(self, Visitor)
+	if self.state == "over" then return end
+	self.state, self.is_full, self.ends = "ending", false, self.now_ms() + CLOSE_MS
+	watch(self)
+	self.handing:soon()
+end
+
+-- Ends a WebSocket. What hasn't left yet doesn't leave any more; if a frame has left in part, not even the reason can.
+local function hang_up(self, code)
+	--: is(self, Visitor)
+	--: is(code, Number)
+	if self.state ~= "line" then return end
+	if self.at > 0 then return close(self) end
+	self.out, self.unsent, self.line = {}, 0, nil
+	self.state = "ending"
+	send(self, frames.close(code))
+	finish(self)
+end
+
+local function answer(self, status, more, body, without_body)
+	--: is(self, Visitor)
+	--: is(status, Number)
+	--: is(more, List(Header))
+	--: is(body, String)
+	--: is(without_body, Optional(Boolean))
+	local headers = {}
+	--: is(headers, List(Header))
+	for _, header in ipairs(SAFE) do headers[#headers + 1] = header end
+	for _, header in ipairs(more) do headers[#headers + 1] = header end
+	self.state = "ending"
+	send(self, http.answer(status, headers, body, without_body))
+	finish(self)
+end
+
+local function plain(self, status, text)
+	--: is(self, Visitor)
+	--: is(status, Number)
+	--: is(text, String)
+	local headers = { { "Content-Type", "text/plain; charset=utf-8" } }
+	--: is(headers, List(Header))
+	answer(self, status, headers, text)
+end
+
+-- The next message for the line; whatever else a browser says is dealt with here.
+local function next_message(self)
+	--: is(self, Visitor)
+	local reader, pong = self.reader, nil
+	--: is(pong, Optional(String))
+	while self.state == "line" do
+		local got, why = nil, nil
+		local ok, reason = attempt(function()
+			got = reader:next()
+			return true
+		end)
+		--: is(got, Optional(frames.Got))
+		if not ok then why = reason or "nonsense" end
+		if why then
+			self.log("a page was refused: " .. why)
+			local line = self.line
+			if line then line:gone() end
+			hang_up(self, 4000)
+			return nil
+		end
+		-- Of many pings, only the last wants an answer (RFC 6455, section 5.5.3).
+		if got and got.is == "ping" then
+			pong = got.data
+		elseif got and got.is == "close" then
+			local line = self.line
+			if line then line:gone() end
+			hang_up(self, 1000)
+			return nil
+		else
+			local text = got and got.is == "text" and got.text or nil
+			if text or not got then
+				if pong then send(self, frames.pong(pong)) end
+				if text and self.state == "line" then return text end
+				if not got then
+					self.is_full = false
+					watch(self)
+					return nil
+				end
+			end
+		end
+	end
+	return nil
+end
+--: is_function(next_message, { Visitor }, { Optional(String) })
+
+local function open_line(self, request, device)
+	--: is(self, Visitor)
+	--: is(request, http.Request)
+	--: is(device, Optional(String))
+	local headers, handing = request.headers, self.handing
+	local key = headers["sec-websocket-key"] or ""
+	if request.method ~= "GET" or (headers.upgrade or ""):lower() ~= "websocket" or not (headers.connection or ""):lower():find("upgrade", 1, true)
+		or headers["sec-websocket-version"] ~= "13" or #key ~= 24 or not key:find("^[%w+/]+==$") then
+		return plain(self, 400, "This is only for the page.")
+	end
+	self.state, self.is_line = "line", true
+	local upgrade = { { "Upgrade", "websocket" }, { "Connection", "Upgrade" }, { "Sec-WebSocket-Accept", hash.base64(hash.sha1(key .. HANDSHAKE)) } }
+	--: is(upgrade, List(Header))
+	send(self, http.answer(101, upgrade, ""))
+	if self.state ~= "line" then return end
+	-- A page can't see why a request was refused, only why a connection ended.
+	if not device then
+		-- The answer has to leave as a whole, else the reason can't follow it.
+		if #self.out > 0 then return close(self) end
+		return hang_up(self, 4001)
+	end
+	self.reader:add(request.rest)
+	self.is_full = true
+	local wire = {
+		next = function() return next_message(self) end,
+		send = function(text) send(self, frames.text(text)) end,
+		unsent = function() return self.unsent end,
+		close = function(code) hang_up(self, code) end,
+	}
+	--: is(wire, lines.Wire)
+	self.line = handing.line:connect(device, wire)
+	handing:soon()
+end
+
+local function has(list, text)
+	--: is(list, List(String))
+	--: is(text, Optional(String))
+	for _, one in ipairs(list) do
+		if one == text then return true end
+	end
+	return false
+end
+
+local function respond(self, request)
+	--: is(self, Visitor)
+	--: is(request, http.Request)
+	local handing, headers = self.handing, request.headers
+	-- Any web page can give a name of its own this machine's address, and would then count as this page (DNS rebinding).
+	if not has(handing.hosts, headers.host) then return plain(self, 421, "There is nothing of this name here.") end
+	local is_own = has(handing.origins, headers.origin) and (headers.origin or ""):match("//(.*)$") == headers.host
+	if headers.origin and not is_own then return plain(self, 403, "This is only for its own page.") end
+	local device = nil
+	--: is(device, Optional(String))
+	for _, key in ipairs(http.cookies(request, handing.cookie)) do
+		-- As a stranger can send any number of them.
+		if not device and #key == 64 then device = handing.devices:of(key) end
+	end
+	self.device = device
+	local path = request.path
+	if path == "/line" then
+		if not is_own then return plain(self, 403, "This is only for its own page.") end
+		return open_line(self, request, device)
+	end
+	if path == "/enter" then
+		if not is_own then return plain(self, 403, "This is only for its own page.") end
+		if request.method ~= "POST" then return plain(self, 405, "This is only for the page.") end
+		local key = handing.devices:enter(request.body, headers["user-agent"] or "")
+		if not key then return plain(self, 403, "This link was used already or is too old.") end
+		local is_secure = (headers.origin or ""):sub(1, 6) == "https:"
+		local cookie = { { "Set-Cookie", handing.cookie .. "=" .. key .. ("; Max-Age=%d; Path=/; HttpOnly; SameSite=Lax"):format(COOKIE_AGE) .. (is_secure and "; Secure" or "") } }
+		--: is(cookie, List(Header))
+		return answer(self, 204, cookie, "")
+	end
+	if request.method ~= "GET" and request.method ~= "HEAD" then return plain(self, 405, "This can only be read.") end
+	local without_body = request.method == "HEAD"
+	local function give(status, kind, body)
+		--: is(status, Number)
+		--: is(kind, String)
+		--: is(body, String)
+		local type_of = { { "Content-Type", kind } }
+		--: is(type_of, List(Header))
+		answer(self, status, type_of, body, without_body)
+	end
+	if path == "/enter.js" then return give(200, "text/javascript; charset=utf-8", ENTER) end
+	if not device then return give(403, "text/html; charset=utf-8", ENTRY) end
+	local content = handing.content(path, device)
+	-- What gave it may have ended the device.
+	if self.state == "over" then return end
+	if not content then return plain(self, 404, "There is nothing here.") end
+	give(200, content.type, content.body)
+end
+
+function Visitor:ready()
+	local before = self.unsent
+	push(self)
+	-- The line may have held back until there is room.
+	if self.state == "line" and self.unsent < before then self.handing:soon() end
+	if self.state == "over" or self.is_full then return end
+	local got, why = self.connection:read(READ)
+	if not got then
+		if why ~= "closed" then self.log("a connection of a page ended: " .. (why or "no reason given")) end
+		return close(self)
+	end
+	if got == "" then return end
+	if self.state == "line" then
+		self.reader:add(got)
+		-- Nothing more is read until the line has taken what is here.
+		self.is_full = true
+		watch(self)
+		local line = self.line
+		if line then line:alive() end
+		self.handing:soon()
+	elseif self.state == "request" then
+		self.text = self.text .. got
+		local request, reason = nil, nil
+		local ok, problem = attempt(function()
+			request = http.read(self.text)
+			return true
+		end)
+		--: is(request, Optional(http.Request))
+		if not ok then reason = problem or "nonsense" end
+		if reason then return plain(self, 400, "This isn't a request.") end
+		local whole = request
+		if whole then
+			self.text = ""
+			local done, mistake = attempt(function()
+				respond(self, whole)
+				return true
+			end)
+			if not done then
+				self.log("a request failed: " .. (mistake or "no reason given"))
+				close(self)
+			end
+		end
+	end
+end
+
+-- In a turn that is going on, it says when the next one is; that must not forget this one.
+function Handing:soon()
+	self.is_soon = true
+	self.wake(self.turn, self.now_ms())
+end
+
+local function accept(self, connection)
+	--: is(self, Handing)
+	--: is(connection, Connection)
+	if #self.visitors >= MOST_CONNECTIONS then return connection:close() end
+	local now, out = self.now_ms(), {}
+	--: is(out, List(String))
+	local one = setmetatable({ handing = self, connection = connection, state = "request", text = "", reader = frames.new(self.memory, MOST), line = nil,
+		device = nil, out = out, at = 0, unsent = 0, moved = now, is_line = false, is_full = false, ends = now + REQUEST_MS, mode = nil,
+		now_ms = self.now_ms, log = self.log }, Visitor)
+	--: is(one.line, Optional(lines.Connection))
+	--: is(one.device, Optional(String))
+	--: is(one.mode, Optional(String))
+	self.visitors[#self.visitors + 1] = one
+	watch(one)
+	self:soon()
+end
+
+local function visitors_of(self)
+	--: is(self, Handing)
+	local some = {}
+	--: is(some, List(Visitor))
+	for i, one in ipairs(self.visitors) do some[i] = one end
+	return some
+end
+
+local function turn(self)
+	--: is(self, Handing)
+	if self.is_over then return end
+	self.is_soon = false
+	local wait = self.line:turn()
+	local now, next_time = self.now_ms(), nil
+	--: is(next_time, Optional(Number))
+	if wait then next_time = now + wait end
+	for _, one in ipairs(visitors_of(self)) do
+		local ends = nil
+		--: is(ends, Optional(Number))
+		if one.state ~= "line" then ends = one.ends end
+		if #one.out > 0 then ends = one.state == "line" and one.moved + STUCK_MS or max(one.ends, one.moved + STUCK_MS) end
+		if ends then
+			if ends <= now then close(one) else next_time = next_time and min(next_time, ends) or ends end
+		end
+	end
+	self.wake(self.turn, self.is_soon and now or next_time)
+end
+
+local Server = {}
+Server.__index = Server
+
+function M.new(o)
+	--: is(o, Options)
+	return setmetatable({ o = o }, Server)
+end
+
+function Server:hand_out(what)
+	--: is(what, What)
+	local o, saved = self.o, what.saved
+	if not what.name:find("^[a-z][a-z0-9-]*$") then error("not a name for a cookie: " .. what.name, 0) end
+	local came = function() end
+	--: is(came, Function({ Connection }, {}))
+	local listener, why = o.listen(what.port, function(connection) came(connection) end)
+	if not listener then return nil, why end
+	local origins, hosts, visitors = what.origins(listener.port), {}, {}
+	--: is(hosts, List(String))
+	--: is(visitors, List(Visitor))
+	for i, origin in ipairs(origins) do hosts[i] = origin:match("^https?://([^/]+)$") or error("not an origin: " .. origin, 0) end
+	local devices = devices_of.new({ random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, saved = saved and saved.devices })
+	local run, soon = function() end, function() end
+	--: is(run, Function({}, {}))
+	--: is(soon, Function({}, {}))
+	local function on_time() run() end
+	local line = lines.new({ things = what.things, stamp = what.stamp, now_ms = o.now_ms, log = o.log, soon = function() soon() end,
+		saved = saved and saved.pages })
+	local one = setmetatable({ listener = listener, origins = origins, hosts = hosts, visitors = visitors, devices = devices, line = line, content = what.content,
+		cookie = "key-" .. what.name, port = listener.port, is_over = false, is_soon = false, turn = on_time, wake = o.wake, memory = o.memory, now_ms = o.now_ms,
+		log = o.log }, Handing)
+	run, soon = function() turn(one) end, function() one:soon() end
+	came = function(connection) accept(one, connection) end
+	return one
+end
+--: is_function(Server.hand_out, { Server, What }, { Optional(Handing), Optional(String) })
+
+function Handing:invite() return (self.origins[1] or "") .. "/#" .. self.devices:invite() end
+
+function Handing:pages(id)
+	--: is(id, String)
+	return self.line:pages(id)
+end
+
+function Handing:finish(id)
+	--: is(id, String)
+	self.devices:finish(id)
+	self.line:forget(id)
+	-- Also a page or a file that is on its way.
+	for _, one in ipairs(visitors_of(self)) do
+		if one.device == id and not one.is_line then close(one) end
+	end
+end
+
+function Handing:stop()
+	if self.is_over then return end
+	self.is_over = true
+	self.wake(self.turn, nil)
+	self.listener:close()
+	self.devices:close()
+	self.line:stop()
+	for _, one in ipairs(visitors_of(self)) do close(one) end
+end
+
+function Handing:out() return { devices = self.devices:out(), pages = self.line:out() } end
+--: is_function(Handing.out, { Handing }, { Saved })
+
+M.Handing = Handing
+M.Server = Server
+
+return M

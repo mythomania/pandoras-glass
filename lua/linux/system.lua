@@ -29,6 +29,7 @@
 --     wait(timeout_ms) -> whether something happened: for a program without a window. Until then, or up to
 --       timeout_ms (-1: without an end), nothing runs; then what sound, connections and so on have to do.
 --       With a window, its poll does this. An error in a handler, such as that of a connection
+--     web: web.server, which hands things to pages on other devices; it listens only once something is handed out
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
 local c_harfbuzz = require("c.harfbuzz")
@@ -55,6 +56,7 @@ local paint = require("text.paint")
 local path = require("path")
 local png = require("draw.png")
 local processes = require("linux.processes")
+local servers = require("web.server")
 local sockets = require("linux.sockets")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
@@ -68,6 +70,8 @@ local BUS_MS = 250
 --: Options = { c = libc.Library, hb = c_harfbuzz.Library, memory = memories.Memory, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, shm_name = String, font_cache = Optional(String), log = Function({ String }, {}) }
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean) }
 --: extends(files.File, font_file.File)
+--: extends(listeners.Connection, servers.Connection)
+--: extends(listeners.Listener, servers.Listener)
 
 return function(opts)
 	--: is(opts, Options)
@@ -124,6 +128,17 @@ return function(opts)
 			} })
 	else
 		log("no system fonts: " .. tostring(config_error))
+	end
+
+	-- Bytes that nobody can guess (random.4).
+	local function random(count)
+		--: is(count, Number)
+		local source, why = file.open("/dev/urandom")
+		if not source then error(why or "no random bytes", 0) end
+		local bytes, reason = source:read(count)
+		source:close()
+		if not bytes or #bytes < count then error(reason or "too few random bytes", 0) end
+		return bytes
 	end
 
 	local function read_file(p) return (file.read_file(p)) end
@@ -233,6 +248,8 @@ return function(opts)
 			touch = o.touch, app_id = opts.app_id, shm_name = opts.shm_name })
 	end
 
+	local listen = listeners(opts.c, memory, socket, log)
+
 	return {
 		now_ms = process.now_ms,
 		memory = memory,
@@ -242,8 +259,9 @@ return function(opts)
 		open_window = open_window,
 		sound = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
 			log = log, name = opts.app_id, id = opts.app_id }),
-		listen = listeners(opts.c, memory, socket, log),
+		listen = listen,
 		wait = socket.wait,
+		web = servers.new({ listen = listen, wake = socket.wake, memory = memory, now_ms = process.now_ms, unix_time = process.unix_time, random = random, log = log }),
 		accessibility_bus = accessibility_bus,
 	}
 end

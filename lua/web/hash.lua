@@ -1,0 +1,122 @@
+-- Hashes, for what a browser and a WebSocket need: SHA-1 (only for the handshake, RFC 6455, section 4.2.2) and SHA-256
+-- (FIPS 180-4), of short texts.
+--
+--   hash.sha1(s), hash.sha256(s) -> their bytes; hash.hex(s); hash.base64(s)
+local bit = require("bit")
+
+local M = {}
+
+local band, bnot, bor, bxor, rol, ror, rshift, tobit = bit.band, bit.bnot, bit.bor, bit.bxor, bit.rol, bit.ror, bit.rshift, bit.tobit
+local byte, char, floor = string.byte, string.char, math.floor
+
+local function be(n) return char(band(rshift(n, 24), 255), band(rshift(n, 16), 255), band(rshift(n, 8), 255), band(n, 255)) end
+
+-- Each block of 64 bytes as its 16 words.
+local function blocks(s)
+	--: is(s, String)
+	local bits = #s * 8
+	s = s .. "\128" .. ("\0"):rep((55 - #s) % 64) .. be(floor(bits / 2 ^ 32)) .. be(tobit(bits % 2 ^ 32))
+	local all = {}
+	--: is(all, List(Map(Number, Number)))
+	for at = 1, #s, 64 do
+		local words = {}
+		--: is(words, Map(Number, Number))
+		for i = 0, 15 do
+			local p = at + 4 * i
+			words[i] = tobit((byte(s, p) or 0) * 2 ^ 24 + (byte(s, p + 1) or 0) * 65536 + (byte(s, p + 2) or 0) * 256 + (byte(s, p + 3) or 0))
+		end
+		all[#all + 1] = words
+	end
+	return all
+end
+
+function M.sha1(s)
+	--: is(s, String)
+	local h0, h1, h2, h3, h4 = 0x67452301, tobit(0xEFCDAB89), tobit(0x98BADCFE), 0x10325476, tobit(0xC3D2E1F0)
+	for _, w in ipairs(blocks(s)) do
+		for i = 16, 79 do w[i] = rol(bxor(w[i - 3] or 0, w[i - 8] or 0, w[i - 14] or 0, w[i - 16] or 0), 1) end
+		local a, b, c, d, e = h0, h1, h2, h3, h4
+		for i = 0, 79 do
+			local f, k = bxor(b, c, d), 0xCA62C1D6
+			if i < 20 then f, k = bor(band(b, c), band(bnot(b), d)), 0x5A827999
+			elseif i < 40 then k = 0x6ED9EBA1
+			elseif i < 60 then f, k = bor(band(b, c), band(b, d), band(c, d)), 0x8F1BBCDC end
+			a, b, c, d, e = tobit(rol(a, 5) + f + e + k + (w[i] or 0)), a, rol(b, 30), c, d
+		end
+		h0, h1, h2, h3, h4 = tobit(h0 + a), tobit(h1 + b), tobit(h2 + c), tobit(h3 + d), tobit(h4 + e)
+	end
+	return be(h0) .. be(h1) .. be(h2) .. be(h3) .. be(h4)
+end
+
+-- The first 32 bits of the fractions of the square roots of the first 8 primes and of the cube roots of the first 64. A
+-- double has 53 bits, of which at most 3 are before the point.
+local START, ROUND = {}, {}
+--: is(START, List(Number))
+--: is(ROUND, List(Number))
+local candidate = 2
+while #ROUND < 64 do
+	local is_prime = true
+	for d = 2, floor(candidate ^ 0.5) do
+		if candidate % d == 0 then is_prime = false end
+	end
+	if is_prime then
+		if #START < 8 then START[#START + 1] = tobit(floor(candidate ^ 0.5 % 1 * 2 ^ 32)) end
+		ROUND[#ROUND + 1] = tobit(floor(candidate ^ (1 / 3) % 1 * 2 ^ 32))
+	end
+	candidate = candidate + 1
+end
+
+function M.sha256(s)
+	--: is(s, String)
+	local h = {}
+	--: is(h, List(Number))
+	for i, n in ipairs(START) do h[i] = n end
+	for _, w in ipairs(blocks(s)) do
+		for i = 16, 63 do
+			local x, y = w[i - 15] or 0, w[i - 2] or 0
+			w[i] = tobit((w[i - 16] or 0) + bxor(ror(x, 7), ror(x, 18), rshift(x, 3)) + (w[i - 7] or 0) + bxor(ror(y, 17), ror(y, 19), rshift(y, 10)))
+		end
+		local v = {}
+		--: is(v, List(Number))
+		for i, n in ipairs(h) do v[i] = n end
+		for i = 0, 63 do
+			local a, b, c, d = v[1] or 0, v[2] or 0, v[3] or 0, v[4] or 0
+			local e, f, g, last = v[5] or 0, v[6] or 0, v[7] or 0, v[8] or 0
+			local one = last + bxor(ror(e, 6), ror(e, 11), ror(e, 25)) + bxor(band(e, f), band(bnot(e), g)) + (ROUND[i + 1] or 0) + (w[i] or 0)
+			local two = bxor(ror(a, 2), ror(a, 13), ror(a, 22)) + bxor(band(a, b), band(a, c), band(b, c))
+			v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8] = tobit(one + two), a, b, c, tobit(d + one), e, f, g
+		end
+		for i, n in ipairs(v) do h[i] = tobit((h[i] or 0) + n) end
+	end
+	local out = {}
+	--: is(out, List(String))
+	for i, n in ipairs(h) do out[i] = be(n) end
+	return table.concat(out)
+end
+
+function M.hex(s)
+	--: is(s, String)
+	return (s:gsub(".", function(c)
+		--: is(c, String)
+		return ("%02x"):format(byte(c) or 0)
+	end))
+end
+
+local LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+function M.base64(s)
+	--: is(s, String)
+	local out = {}
+	--: is(out, List(String))
+	for at = 1, #s, 3 do
+		local a, b, c = byte(s, at) or 0, byte(s, at + 1), byte(s, at + 2)
+		local n = a * 65536 + (b or 0) * 256 + (c or 0)
+		for k = 3, 0, -1 do
+			local i = floor(n / 64 ^ k) % 64 + 1
+			out[#out + 1] = (k == 1 and not b or k == 0 and not c) and "=" or LETTERS:sub(i, i)
+		end
+	end
+	return table.concat(out)
+end
+
+return M

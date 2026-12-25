@@ -34,9 +34,11 @@
 --    timeout was invalid.
 
 --: function c.clock_gettime(clk, ts)
---:   is_one_of(clk, CLOCK_MONOTONIC)
+--:   is_one_of(clk, CLOCK_MONOTONIC, CLOCK_REALTIME)
 --:     documented("man-pages 6d4c5b67b948", "man2/clock_getres.2:178-179")
 --      A nonsettable system-wide clock that represents monotonic time since
+--:     documented("man-pages 6d4c5b67b948", "man2/clock_getres.2:108")
+--      A settable system-wide clock that measures real (i.e., wall-clock) time.
 --:   keeps_nothing(ts)
 --:     seen_in_code("linux 7.3.5", "kernel/time/posix-timers.c:1153")
 --      if (!error && put_timespec64(&kernel_tp, tp))
