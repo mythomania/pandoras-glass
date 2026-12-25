@@ -1,4 +1,4 @@
--- What names.lua is handed for this repository.
+-- What names.lua and checker.lua are handed for this repository, and what check/all checks.
 return {
 	provided = require("luajit"),
 
@@ -28,5 +28,14 @@ return {
 		["tests/run.lua"] = true,
 		["tools/claims/keep.lua"] = true,
 		["tools/claims/write.lua"] = true,
+	},
+
+	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
+	typed = { "lua/", "examples/" },
+	untyped = {
+		["examples/run.lua"] = "starts a program, with arg, io, os and dofile",
+		["lua/bind/raw.lua"] = "calls C, whose values have no types",
+		["lua/linux.lua"] = "takes the FFI, files and the environment from LuaJIT",
+		["lua/sandbox.lua"] = "loads the files of the program, with load",
 	},
 }

@@ -28,5 +28,5 @@ for _, path in ipairs(files) do
 		end))
 	end
 end
-outside.print(("%d files, %d errors"):format(#files, failures))
+outside.print(("names: %d files, %d errors"):format(#files, failures))
 return failures == 0 and #files > 0
