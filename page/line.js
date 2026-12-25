@@ -41,7 +41,7 @@ const STILL_THERE = 15_000, SILENT = 35_000, KEPT = 5_000, TICK = 1000, HURRY = 
 // A line that lasted for so long was a good one, so the next is tried at once.
 const LASTED = 10_000, LONGEST_WAIT = 30_000;
 // In letters. The program takes 4 MB in a message.
-const MOST_AT_ONCE = 1_000_000;
+const MOST_AT_ONCE = 3_800_000;
 // AGAIN: this page has connected again, which it never does without closing the old connection first.
 const WRONG = 4000, NOT_LET_IN = 4001, AGAIN = 4002, OTHER_STAMP = 4003;
 /** @type {{ is: "waiting" }} */

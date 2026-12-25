@@ -2,65 +2,39 @@
 -- of that back. All show the same songs. What there is to see is described in example.song_page, how it looks in example.song_looks;
 -- this has no windows of its own.
 --
---   program(options) -> { songs, place, handing, windows, page, out }
---     open: called for each window, also for those that the person asks for later; without it there are none. saved: what out() gave some time.
---     handed: what windows get in place of what is handed out, for tests.
---     songs: the thing, which knows of no UI. place: that of the windows. handing: example.song_handing, what each device is handed and what belongs
+--   program(options) -> { place, handing, windows, page, out }
+--     songs, opened, storing: song_handing's; without songs, count of them that are only in memory (example.songs). open: called for each window, also for those that the person asks for later; without it there
+--     are none. saved: what out() gave some time. handed: what windows get in place of what is handed out, for tests.
+--     place: that of the windows. handing: example.song_handing, what each device is handed and what belongs
 --       to it. page(place, window) -> form, page(look) of ui.things, view: what there is to see for that device in that window of it. windows: those that are open, each { title, root, frame, kept, view, closed }
 --       for ui.window or ui.trial; closed() has to be called when it was
---     out() -> all that the person has done and where they are, as plain data
+--     out() -> which windows are open, and what in them
 local elements = require("ui.elements")
 local frames = require("example.frame")
 local handed_out = require("example.song_handed")
 local handings = require("example.song_handing")
-local histories = require("things.history")
 local keeping = require("ui.kept")
 local shown = require("ui.shown")
 local song_looks = require("example.song_looks")
 local song_page = require("example.song_page")
 local song_view = require("example.song_view")
 local songs_of = require("example.songs")
+local song_opened = require("example.song_opened")
 
--- How much the history of each place may take before the oldest steps go, bytes.
+-- How much what can be taken back at a place may take before the oldest steps go, bytes, of songs that are only in memory.
 local HISTORY = 4e6
 -- The place of all windows, as somebody sits before all of them. Devices have ids of hex digits.
 local HERE = "window"
 
 --: Root = Function({ String }, { elements.Element })
 --: Window = { title = String, name = String, root = Root, frame = Function({ elements.Element, Function({}, {}) }, { elements.Element }), kept = keeping.Kept, view = song_view.View, closed = Function({}, {}) }
---: Shape = { name = String, form = String }
--- history: only of an older version, which had a single one.
---: Saved = { songs = songs_of.Saved, history = Optional(histories.Saved), places = Optional(handings.Saved), ui = keeping.Saved, windows = List(Shape) }
---: Options = { person = elements.Person, now_ms = Function({}, { Number }), count = Number, saved = Optional(Saved), open = Optional(Function({ Window }, {})), handed = Optional(Function({ handed_out.Songs }, { handed_out.Songs })) }
-
--- Where things were in the first two looks, which were written by hand and each had names of its own.
-local BEFORE = { ["/undo/button"] = "/actions/undo", ["/redo/button"] = "/actions/redo", ["/form/button"] = "/actions/form",
-	["/again/button"] = "/actions/again", ["/List"] = "/actions/form", ["/New window"] = "/actions/again" }
---: is(BEFORE, Map(String, String))
-
--- What was kept by an older version of this program, with the names of today.
-local function brought_over(ui)
-	--: is(ui, keeping.Saved)
-	for _, focus in pairs(ui.focus) do
-		focus.path = BEFORE[focus.path] or focus.path:match("^/list/.*/title/rename$") and focus.path .. "/field" or focus.path
-	end
-	return ui
-end
+--: Options = { person = elements.Person, now_ms = Function({}, { Number }), songs = Optional(handings.Source), count = Optional(Number), opened = Optional(handings.Opened), storing = Optional(handings.Storing), saved = Optional(song_opened.Windows), open = Optional(Function({ Window }, {})), handed = Optional(Function({ handed_out.Songs }, { handed_out.Songs })) }
 
 return function(o)
 	--: is(o, Options)
 	local person, saved, open = o.person, o.saved, o.open
-	local songs, kept, places = songs_of.new(songs_of.invented(o.count)), keeping.new(saved and brought_over(saved.ui)), saved and saved.places
-	if saved and saved.history and not places then
-		local windows = {}
-		--: is(windows, Map(String, handings.Open))
-		local one = { history = saved.history, windows = windows }
-		--: is(one, handings.SavedPlace)
-		places = { [HERE] = one }
-	end
-	local handing = handings.new({ songs = songs, most = HISTORY, saved = places })
-	-- Only now, so that it's known where the songs were that are deleted.
-	if saved then songs:restore(saved.songs) end
+	local kept = keeping.new(saved and saved.ui)
+	local handing = handings.new({ songs = o.songs or songs_of.new(songs_of.invented(o.count or 0)):source(HISTORY), opened = o.opened, storing = o.storing })
 	local handed = handing:of(HERE).songs
 	if o.handed then handed = o.handed(handed) end
 	local windows = {}
@@ -111,7 +85,7 @@ return function(o)
 		if #windows == 0 then again() end
 	end
 
-	return { songs = songs, place = HERE, handing = handing, windows = windows, page = function(place, name)
+	return { place = HERE, handing = handing, windows = windows, page = function(place, name)
 		--: is(place, String)
 		--: is(name, String)
 		local form, its = handing:open(place, name)
@@ -122,10 +96,10 @@ return function(o)
 		return form, song_page(view), view
 	end, out = function()
 		local shapes = {}
-		--: is(shapes, List(Shape))
+		--: is(shapes, List(song_opened.Shape))
 		for i, one in ipairs(windows) do shapes[i] = { name = one.name, form = one.view.as } end
-		local out = { songs = songs:out(), places = handing:out(), ui = kept:out(), windows = open and shapes or saved and saved.windows or shapes }
-		--: is(out, Saved)
+		local out = { ui = kept:out(), windows = open and shapes or saved and saved.windows or shapes }
+		--: is(out, song_opened.Windows)
 		return out
 	end }
 end

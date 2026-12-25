@@ -13,7 +13,7 @@
 --   asked.step(from, by, f): f(the key `by` items away from `from`), or from before the first if from is nil; no further than
 --     the ends; nil if there are none
 --   asked.between(a, b, f): f(the keys from a to b), whichever comes first
---   asked.all(f): f(all keys)
+--   asked.all(f): f(all keys, or a set of them, as ui.choice has it)
 --   asked.next(text, from, later, f): f(the key of the next one whose name begins with text, from `from` on, round the end),
 --     or nil. text: with small letters, as texts.fold makes them. later: `from` itself comes last.
 --   asked.among(keys, f): f(those of them that are there, in their order)
@@ -24,6 +24,7 @@
 --   If one of the keys is gone, the item that took its place counts. Answers come in the order of the questions. What is asked
 --   in an answer or a turn is answered before all that was waiting.
 local changes = require("things.changes")
+local choices = require("ui.choice")
 local controls = require("ui.control")
 local texts = require("unicode.texts")
 
@@ -33,7 +34,7 @@ local huge, max, min = math.huge, math.max, math.min
 
 --: Step = Function({ Optional(String), Number, Function({ Optional(String) }, {}) }, {})
 --: Between = Function({ String, String, Function({ List(String) }, {}) }, {})
---: All = Function({ Function({ List(String) }, {}) }, {})
+--: All = Function({ Function({ choices.Some }, {}) }, {})
 --: Next = Function({ String, Optional(String), Boolean, Function({ Optional(String) }, {}) }, {})
 --: Among = Function({ List(String), Function({ List(String) }, {}) }, {})
 --: Answers = { step = Step, between = Between, all = All, next = Next, among = Among }
@@ -212,7 +213,7 @@ function Asking:asked(answers)
 		end,
 		all = function(f)
 			ask(self, function(answer)
-				answers.all(function(keys) answer(function() f(keys) end) end)
+				answers.all(function(some) answer(function() f(some) end) end)
 			end)
 		end,
 		next = function(text, from, later, f)
@@ -253,7 +254,7 @@ function Asking:of(source)
 			f(key)
 		end,
 		between = function(a, b, f) f(now.between(a, b)) end,
-		all = function(f) f(now.all()) end,
+		all = function(f) f({ keys = now.all(), many = nil, but = nil }) end,
 		next = function(text, from, later, f)
 			local key = now.next(text, from, later)
 			f(key)

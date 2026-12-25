@@ -135,7 +135,7 @@ checker, not at run time. [T]
 ### The small program
 
 `examples/songs.lua`: a list of songs with a search field, a selection, a rename in place, deleting, and undo that says
-what it would take back. The songs are in `lua/example/songs.lua`, what one window does with them in `song_view.lua`, and
+what it would take back. The songs are in `lua/example/stored_songs.lua`, or only in memory in `songs.lua`, what one window does with them in `song_view.lua`, and
 each look in a file of its own. The view asks for songs as a page does over a line, where answers come later
 (`javascript.md`, section 4), so one file serves both. The look as a list is about 170 lines. Two of its parts, without the menu of a song:
 
@@ -195,7 +195,7 @@ Being asked is the moment to get it. The view shows what `waiting(index)` descri
 that something changed. Tried with a source that is only partly there; the songs are all in memory. [T]
 
 **A history is a thing of its own**, and nobody has to have one. `things/history.lua` keeps steps in words and as data. A
-thing that is given one tells it what it did and can take it back; the songs also work without. It takes a limit in bytes
+thing that is given one tells it what it did and can take it back; the songs that are only in memory (`lua/example/songs.lua`) also work without. Those in a store have the store's (`store.md`, section 8), which has no limit. It takes a limit in bytes
 and forgets the oldest steps beyond it, but never the last one. The example gives it 4 MB, about 6,000 renames. That is
 the honest answer to "it grows without limit": what can be taken back has to be kept, so somebody has to say how much
 that is worth, and only the program knows. [T]
@@ -299,32 +299,21 @@ the UI.
 | the title of a song, and what was done to it | the songs | |
 
 **After a restart** everything is as it was. `kept:out()` gives all of it as plain data, and `kept.new(saved)` takes it
-back. The layer never writes a file; that is up to the program. The songs add what was done to them, and
-`things/plain.lua` turns both into text that a person can read. A test takes the state out in the middle of a rename,
+back. The layer never writes a file; that is up to the program. The examples put it into their store (`store.md`, section 8), and
+`things/plain.lua` turns it into text that a person can read. A test takes the state out in the middle of a rename,
 starts a new UI with it, and compares the two pictures: they are the same to the pixel. Undo then takes back what was
 typed before the restart. [T] What it looks like, shortened:
 
 ```lua
 {
-	["songs"] = { ["titles"] = { ["s21883"] = "Zebra" }, ["gone"] = {} },
-	-- What was done, for the windows and for each device.
-	["places"] = {
-		["window"] = { ["windows"] = {}, ["history"] = {
-			["done"] = { { ["says"] = "rename “Winter Garden 21883” to “Zebra”", ["changes"] = { { ["keys"] = { "s21883" },
-				["before"] = { ["title"] = "Winter Garden 21883" }, ["after"] = { ["title"] = "Zebra" } } } } },
-			["undone"] = {},
-		} },
-	},
-	["ui"] = {
-		["focus"] = { [""] = "/list/found winter/s22147/title/rename/field" },
-		["places"] = { ["/list/found winter"] = { ["key"] = "s22147", ["index"] = 102, ["offset"] = 111.76 } },
-		["choices"] = { ["songs"] = { ["active"] = "s22147", ["from"] = "s22147", ["keys"] = { "s22147" } },
-			["renames"] = { ["keys"] = { "s22147" } } },
-		["fields"] = {
-			["search"] = { ["text"] = "winter", ... },
-			["rename/s22147"] = { ["text"] = "Half a ti", ["anchor"] = 9, ["caret"] = 9, ["affinity"] = "down",
-				["done"] = { ... }, ["undone"] = {} },   -- three steps: “Half ”, “a ”, “ti”
-		},
+	["focus"] = { [""] = "/list/found winter/6f23…/title/rename/field" },
+	["places"] = { ["/list/found winter"] = { ["key"] = "6f23…", ["index"] = 102, ["offset"] = 111.76 } },
+	["choices"] = { ["songs"] = { ["active"] = "6f23…", ["from"] = "6f23…", ["keys"] = { "6f23…" } },
+		["renames"] = { ["keys"] = { "6f23…" } } },
+	["fields"] = {
+		["search"] = { ["text"] = "winter", ... },
+		["rename/6f23…"] = { ["text"] = "Half a ti", ["anchor"] = 9, ["caret"] = 9, ["affinity"] = "down",
+			["done"] = { ... }, ["undone"] = {} },   -- three steps: “Half ”, “a ”, “ti”
 	},
 }
 ```

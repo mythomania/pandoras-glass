@@ -519,7 +519,7 @@ const cases = {
 		same(w.said(), [["change", 2, "kept", "save", [3]]]);
 	},
 	"much goes in several messages, and too much not at all"() {
-		const w = world(), got = [], long = "x".repeat(600_000);
+		const w = world(), got = [], long = "x".repeat(2_000_000);
 		w.here();
 		for (const i of [1, 2, 3]) w.line.change("t", "set", [i, long], () => {});
 		w.run();

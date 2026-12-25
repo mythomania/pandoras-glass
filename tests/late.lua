@@ -14,7 +14,7 @@ return function(songs)
 		way[#way + 1] = work
 	end
 	local handed = {
-		count = songs.count, part = songs.part, where = songs.where, get = songs.get, says = songs.says,
+		count = songs.count, part = songs.part, where = songs.where, get = songs.get, says = songs.says, storing = songs.storing, which = songs.which,
 		step = function(text, from, by, f)
 			later(function() songs.step(text, from, by, function(found) later(function() f(found) end) end) end)
 		end,

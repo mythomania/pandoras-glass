@@ -48,6 +48,8 @@ async function find_winter() {
 
 try {
 	await browser.open(link, 1040, 700);
+	// The first start brings the songs in bit by bit.
+	for (const end = performance.now() + 150_000; performance.now() < end && await evaluate('document.getElementById("count")?.textContent').catch(() => "") !== "100000 songs";) await new Promise((go_on) => setTimeout(go_on, 200));
 	const found = await find_winter();
 	const [x, y] = await evaluate(`(() => { const box = ${FIRST}.getBoundingClientRect(); return [box.x + 40, box.y + 8]; })()`);
 	await browser.click(x, y);

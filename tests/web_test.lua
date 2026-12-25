@@ -12,6 +12,7 @@ local lines = require("web.line")
 local libc = require("c.libc")
 local listeners = require("linux.listeners")
 local memories = require("bind.memory")
+local noted = require("noted")
 local servers = require("web.server")
 local sockets_of = require("linux.sockets")
 local values = require("web.values")
@@ -82,14 +83,15 @@ end
 
 -- Songs as they'd be handed out -------------------------------------------------------------------------
 
---: Songs = { titles = Map(String, String), changes = changes.Changes, waiting = List(lines.Answer), done = List(String), during = Function({ String }, {}) }
+--: Songs = { titles = Map(String, String), changes = changes.Changes, waiting = List(lines.Answer), ends = List(lines.End), done = List(String), during = Function({ String }, {}) }
 
 local function songs_of()
-	local waiting, done, during = {}, {}, function() end
+	local waiting, ends, done, during = {}, {}, {}, function() end
 	--: is(waiting, List(lines.Answer))
+	--: is(ends, List(lines.End))
 	--: is(done, List(String))
 	--: is(during, Function({ String }, {}))
-	local songs = { titles = { a = "Blue", b = "Green" }, changes = changes.new(), waiting = waiting, done = done, during = during }
+	local songs = { titles = { a = "Blue", b = "Green" }, changes = changes.new(), waiting = waiting, ends = ends, done = done, during = during }
 	--: is(songs, Songs)
 	return songs
 end
@@ -112,14 +114,24 @@ local function things_of(songs)
 	local rename = { kind = "change", prepare = function(given)
 		values.count(given, 2)
 		local id, to = values.text(given[1]), values.text(given[2])
-		return function()
+		return function(ended)
 			songs.during(id)
 			songs.done[#songs.done + 1] = id .. "=" .. to
-			if to == "" then return "A title can't be empty." end
+			if to == "" then return ended("A title can't be empty.") end
 			if to == "boom" then error("/home/secret is full") end
-			songs.titles[id] = to
-			songs.changes:wrote(id)
-			return nil
+			local function change()
+				songs.titles[id] = to
+				songs.changes:wrote(id)
+			end
+			if to:sub(1, 5) == "later" then
+				songs.ends[#songs.ends + 1] = function(why)
+					if not why then change() end
+					ended(why)
+				end
+				return
+			end
+			change()
+			ended(nil)
 		end
 	end }
 	--: is(rename, lines.Changing)
@@ -136,19 +148,19 @@ end
 -- A page on a line without sockets. came: messages that the line gets; got: what it said; code: why it ended.
 --: Clock = { now = Number }
 --: Tab = { came = List(String), got = List(String), code = Optional(Number), unsent = Number, connection = Optional(lines.Connection) }
---: Desk = { songs = Songs, line = lines.Line, clock = Clock, log = List(String) }
+--: Desk = { songs = Songs, line = lines.Line, clock = Clock, log = List(String), noted = noted.Noted }
 
 local function desk_of(saved, songs)
-	--: is(saved, Optional(lines.Saved))
+	--: is(saved, Optional(noted.Saved))
 	--: is(songs, Optional(Songs))
 	local clock, log = { now = 0 }, {}
 	--: is(clock, Clock)
 	--: is(log, List(String))
-	local its = songs or songs_of()
-	return { songs = its, clock = clock, log = log, line = lines.new({ things = function() return things_of(its) end, stamp = "s1", now_ms = function() return clock.now end,
-		log = function(message) log[#log + 1] = message end, soon = function() end, saved = saved }) }
+	local its, kept = songs or songs_of(), noted.new(saved)
+	return { songs = its, clock = clock, log = log, noted = kept, line = lines.new({ things = function() return things_of(its) end, stamp = "s1", now_ms = function() return clock.now end,
+		log = function(message) log[#log + 1] = message end, soon = function() end, records = kept.records }) }
 end
---: is_function(desk_of, { Optional(lines.Saved), Optional(Songs) }, { Desk })
+--: is_function(desk_of, { Optional(noted.Saved), Optional(Songs) }, { Desk })
 
 local function tab_of(desk, device)
 	--: is(desk, Desk)
@@ -220,8 +232,8 @@ function T.each_device_is_handed_its_own()
 		local its = songs_of()
 		made[device] = its
 		return things_of(its)
-	end, stamp = "s1", now_ms = function() return clock.now end, log = function(message) error(message, 0) end, soon = function() end, saved = nil })
-	local desk = { songs = songs_of(), line = line, clock = clock, log = named }
+	end, stamp = "s1", now_ms = function() return clock.now end, log = function(message) error(message, 0) end, soon = function() end, records = nil })
+	local desk = { songs = songs_of(), line = line, clock = clock, log = named, noted = noted.new(nil) }
 	--: is(desk, Desk)
 	local first = line:first("d1", { '["songs","get",["a"]]', '["songs","get",["slow"]]', '["songs","get",["x"]]' })
 	eq(first, '[["songs","get",["a"],"Blue"],["songs","get",["x"],null]]', "what a page brings along, without what isn't there yet")
@@ -276,7 +288,7 @@ function T.a_line_that_breaks()
 	eq(say(desk, third, "[" .. hello(P1, 1, 3) .. "]"), '[["hello",3],["refused",2,"A title can\'t be empty."],["done",3]]')
 	eq(again.code, 4002)
 	-- After a new start, with what was saved together with the songs, and without it.
-	local saved = desk.line:out()
+	local saved = desk.noted.out()
 	eq(say(desk, third, '[["change",4,"songs","rename",["b","y"]]]'), '[["done",4]]')
 	local new = desk_of(saved, desk.songs)
 	local fourth = tab_of(new, "d1")
@@ -290,6 +302,114 @@ function T.a_line_that_breaks()
 	say(empty, fifth, '[["change",1,"songs","rename",["b","z"]]]') eq(fifth.code, 4000)
 	local stamp = tab_of(empty, "d1")
 	say(empty, stamp, '[["hello","s2","' .. P2 .. '",0,0],["change",1,"songs","rename",["b","z"]]]') eq(stamp.code, 4003) eq(desk.songs.titles.b, "y")
+end
+
+-- Something else is storing, or it's very much, so it takes a while until a change is done. What the page changes after it waits, and only that page.
+-- What it reads and asks is answered.
+function T.a_change_that_ends_later()
+	local desk = desk_of()
+	local one, two = tab_of(desk, "d1"), tab_of(desk, "d1")
+	say(desk, two, "[" .. hello(P2, 0, 0) .. "]")
+	eq(say(desk, one, "[" .. hello(P1, 0, 0) .. ',["read",1,"songs","get",["a"]],["change",1,"songs","rename",["a","later"]],["read",2,"songs","get",["a"]],["change",2,"songs","rename",["a",""]]]'),
+		'[["hello",0],["value",1,"Blue"],["value",2,"Blue"]]')
+	eq(say(desk, one, '[["read",3,"songs","get",["b"]],["change",3,"songs","rename",["a","later too"]]]'), '[["value",3,"' .. (desk.songs.titles.b or "") .. '"]]')
+	eq(say(desk, two, '[["change",1,"songs","rename",["b","x"]]]'), '[["done",1]]', "another page doesn't wait")
+	-- It says that it's still there, and hears the same.
+	desk.clock.now = 40000 say(desk, one, "[]") desk.clock.now = 50000 desk.line:turn() eq(one.code, nil)
+	one.got = {}
+	local first = desk.songs.ends[1]
+	assert(first) first(nil)
+	eq(say(desk, one, "[]"), '[["value",1,"later"],["value",2,"later"],["done",1],["refused",2,"A title can\'t be empty."]]')
+	eq(table.concat(desk.songs.done, " "), "a=later b=x a= a=later too", "the next one comes after this one")
+	first("twice") desk.line:turn()
+	-- The line breaks while one is open: it isn't begun again, and its end comes over the new one.
+	desk.line:turn() eq(#desk.songs.done, 4)
+	local connection = one.connection
+	assert(connection) connection:gone()
+	local again = tab_of(desk, "d1")
+	eq(say(desk, again, "[" .. hello(P1, 2, 3) .. ',["read",1,"songs","get",["a"]]]'), '[["hello",3],["value",1,"later"]]', "it can read meanwhile")
+	local second = desk.songs.ends[2]
+	assert(second) second("No.")
+	eq(say(desk, again, "[]"), '[["refused",3,"No."]]') eq(#desk.songs.done, 4)
+	-- What was noted is how it ended, and not that it was open.
+	local page = (desk.noted.out().d1 or {})[P1]
+	eq(page and page.last, 3) eq(page and page.answers[3], '["refused",3,"No."]')
+	-- Its device is ended meanwhile: nothing of it is noted any more.
+	say(desk, again, '[["change",4,"songs","rename",["a","later"]]]') desk.line:turn() desk.line:forget("d1")
+	local third = desk.songs.ends[3]
+	assert(third) third(nil) desk.line:turn() assert(not desk.noted.out().d1)
+end
+
+-- A page doesn't wait for ever for somebody who forgets to say how it ended.
+function T.a_change_that_never_says_how_it_ended()
+	local desk = desk_of()
+	local one = tab_of(desk, "d1")
+	eq(say(desk, one, "[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["a","later"]],["change",2,"songs","rename",["a","x"]]]'), '[["hello",0]]')
+	desk.clock.now = 40000 say(desk, one, "[]")
+	desk.clock.now = 59000 desk.line:turn() eq(#desk.songs.done, 1) eq(one.code, nil)
+	one.got = {}
+	desk.clock.now = 60000 desk.line:turn()
+	eq(table.concat(one.got), '[["refused",1,"It took too long, so it isn\'t known whether this was done."],["done",2]]')
+	local first = desk.songs.ends[1]
+	assert(first) first(nil)
+	eq(say(desk, one, "[]"), "", "too late")
+end
+
+-- One of which it's certain that its end will be told, such as a large one, takes as long as it takes.
+function T.a_change_that_takes_very_long()
+	local desk = desk_of()
+	local one, is_going = tab_of(desk, "d1"), true
+	desk.line.is_going = function() return is_going end
+	say(desk, one, "[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["a","later"]],["change",2,"songs","rename",["a","x"]]]')
+	one.got = {}
+	for i = 1, 9 do
+		desk.clock.now = i * 30000 say(desk, one, "[]")
+	end
+	eq(#desk.songs.done, 1)
+	is_going = false
+	for i = 10, 11 do
+		desk.clock.now = i * 30000 say(desk, one, "[]")
+	end
+	assert(table.concat(one.got):find('["refused",1,"It took too long', 1, true)) eq(#desk.songs.done, 2)
+end
+
+-- Many of them don't fill the memory while the first one takes long.
+function T.a_page_that_changes_too_much_meanwhile()
+	local desk = desk_of()
+	local one = tab_of(desk, "d1")
+	say(desk, one, "[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["a","later"]]]')
+	for n = 2, 65 do say(desk, one, '[["change",' .. n .. ',"songs","rename",["a","x"]]]') end
+	eq(one.code, nil) say(desk, one, '[["change",66,"songs","rename",["a","x"]]]') eq(one.code, 4000)
+end
+
+-- If the program were killed before that is noted, the page would know more than the next one.
+function T.an_end_is_told_once_it_is_noted()
+	local desk = desk_of()
+	local records, waiting = desk.noted.records, {}
+	--: is(waiting, List(Function({}, {})))
+	local put = records.put
+	records.put = function(device, id, page, ended)
+		waiting[#waiting + 1] = function() put(device, id, page, ended) end
+	end
+	local one = tab_of(desk, "d1")
+	eq(say(desk, one, "[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["a","x"]],["change",2,"songs","rename",["a",""]]]'), '[["hello",0]]')
+	eq(table.concat(desk.songs.done, " "), "a=x a=", "both are done")
+	-- Neither is it told to the page when it comes again.
+	local connection = one.connection
+	assert(connection) connection:gone()
+	local again = tab_of(desk, "d1")
+	eq(say(desk, again, "[" .. hello(P1, 0, 2) .. "]"), '[["hello",2]]')
+	for _, f in ipairs(waiting) do f() end
+	eq(say(desk, again, "[]"), '[["done",1],["refused",2,"A title can\'t be empty."]]')
+	eq(say(desk, again, "[]"), "", "once")
+end
+
+-- What isn't noted could be done twice, so it isn't done at all.
+function T.a_change_that_cannot_be_noted()
+	local desk = desk_of()
+	desk.noted.records.begins = function(_, _, _, ended) ended("This couldn't be stored: the disk is full") end
+	eq(say(desk, tab_of(desk, "d1"), "[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["a","x"]]]'), '[["hello",0],["refused",1,"This couldn\'t be stored: the disk is full"]]')
+	eq(#desk.songs.done, 0)
 end
 
 -- It counts at once: for the rest of the message, and for all pages of the device.
@@ -310,7 +430,7 @@ function T.ending_a_device_while_it_is_being_served()
 	eq(table.concat(desk.songs.done, " "), "b=One a=Last")
 	eq(one.code, 4001) eq(two.code, 4001) eq(#two.got, 0) eq(other.code, nil) eq(desk.line:pages("d1"), 0)
 	eq(table.concat(other.got), '[["value",1,"Last"]]')
-	eq(desk.line:out().d1 == nil, true)
+	assert(not desk.noted.out().d1)
 	-- Also when somebody else does it, between two pages of one turn.
 	desk.songs.during = function() desk.line:forget("d2") end
 	other.got = {}
@@ -436,7 +556,7 @@ local function pump()
 end
 
 local OWN = "https://machine.example"
---: House = { songs = Songs, handing = servers.Handing, clock = Clock, come = Function({}, { sockets_of.Socket }), log = List(String) }
+--: House = { noted = noted.Noted, devices = Function({}, { devices_of.Saved }), songs = Songs, handing = servers.Handing, clock = Clock, come = Function({}, { sockets_of.Socket }), log = List(String) }
 
 local listen = listeners(support.libc, support.memory, sockets, function(message) log[#log + 1] = message end)
 local function connect(port)
@@ -449,10 +569,12 @@ end
 --: is_function(connect, { Number }, { sockets_of.Socket })
 
 local function house_of(saved, songs, content)
-	--: is(saved, Optional(servers.Saved))
+	--: is(saved, Optional(House))
 	--: is(songs, Optional(Songs))
 	--: is(content, Optional(Function({ String, String }, { Optional(servers.Content) })))
-	local clock, its, count, said = { now = 0 }, songs or songs_of(), 0, {}
+	local clock, its, count, said, kept = { now = 0 }, songs or songs_of(), 0, {}, noted.new(saved and saved.noted.out())
+	local devices = saved and saved.devices() or {}
+	--: is(devices, devices_of.Saved)
 	--: is(clock, Clock)
 	--: is(said, List(String))
 	local server = servers.new({ listen = listen, wake = function(handler, time) sockets.wake(handler, time and (time <= clock.now and 0 or nil)) end, memory = support.memory,
@@ -460,16 +582,16 @@ local function house_of(saved, songs, content)
 			count = count + 1
 			return hash.sha256("secret " .. count):sub(1, n)
 		end, log = function(message) said[#said + 1] = message end })
-	local handing, why = server:hand_out({ name = "songs", port = 0, origins = function(port) return { OWN, "http://localhost:" .. port } end, things = function() return things_of(its) end, stamp = "s1", saved = saved,
+	local handing, why = server:hand_out({ name = "songs", port = 0, origins = function(port) return { OWN, "http://localhost:" .. port } end, things = function() return things_of(its) end, stamp = "s1", records = kept.records, devices = devices, keep = function(list) devices = list end,
 		content = content or function(path) return path == "/" and { type = "text/html", body = "<p>Songs" } or path == "/large" and { type = "text/plain", body = ("x"):rep(3000000) } or nil end })
 	if not handing then error(why or "not handed out") end
-	return { songs = its, handing = handing, clock = clock, log = said, come = function()
+	return { songs = its, handing = handing, clock = clock, log = said, noted = kept, devices = function() return devices end, come = function()
 		local socket = connect(handing.port)
 		pump()
 		return socket
 	end }
 end
---: is_function(house_of, { Optional(servers.Saved), Optional(Songs), Optional(Function({ String, String }, { Optional(servers.Content) })) }, { House })
+--: is_function(house_of, { Optional(House), Optional(Songs), Optional(Function({ String, String }, { Optional(servers.Content) })) }, { House })
 
 -- The kernel can hold back a small piece until the one before has been acknowledged, which takes up to 40 ms (tcp.7).
 local QUIET = 60
@@ -597,8 +719,7 @@ function T.getting_in_and_being_ended()
 	local device = list[2]
 	assert(device and #list == 2) eq(device.says, "Telephone") eq(device.since, 1000)
 	-- What is saved lets nobody in who reads it.
-	local saved = house.handing:out()
-	eq((saved.devices[2] or error("nobody")).hash:find(cookie:match("=(%x+)") or "", 1, true), nil)
+	eq((house.devices()[2] or error("nobody")).hash:find(cookie:match("=(%x+)") or "", 1, true), nil)
 	-- Two pages of it, one with a message on its way, are ended at once.
 	local one, two = open(house, cookie), open(house, cookie)
 	one:send(masked("[" .. hello(P1, 0, 0) .. ',["read",1,"songs","get",["a"]]]')) eq((hear(one)), frames.text('[["hello",0],["value",1,"Blue"]]'))
@@ -642,7 +763,7 @@ function T.nobody_is_told_the_path_of_a_device()
 	local list = house.handing.devices:list()
 	local device = list[1] or error("nobody")
 	local text = device.id .. " " .. device.says
-	for _, one in ipairs(house.handing:out().devices) do text = text .. " " .. one.id .. " " .. one.hash .. " " .. one.says end
+	for _, one in ipairs(house.devices()) do text = text .. " " .. one.id .. " " .. one.hash .. " " .. one.says end
 	local path, key = own:sub(2), cookie:match("=(%x+)") or ""
 	eq(text:find(path, 1, true), nil) eq(text:find(key, 1, true), nil) eq(text:find(hash.hex(hash.sha256(path)), 1, true), nil)
 	-- Once it's ended, its path is like any other.
@@ -708,10 +829,9 @@ function T.a_device_stays_after_a_new_start()
 	local cookie = enter(house)
 	local one = open(house, cookie)
 	one:send(masked("[" .. hello(P1, 0, 0) .. ',["change",1,"songs","rename",["a","x"]]]')) hear(one)
-	local saved = house.handing:out()
 	house.handing:stop()
 	local rest, is_closed = hear(one) eq(rest, frames.close(1001)) eq(is_closed, true)
-	local again = house_of(saved, house.songs)
+	local again = house_of(house, house.songs)
 	local other = open(again, cookie)
 	other:send(masked("[" .. hello(P1, 0, 1) .. "]")) eq((hear(other)), frames.text('[["hello",1],["done",1]]'))
 	again.handing:stop()

@@ -906,7 +906,7 @@ words, and they come afterwards.
   Beyond, the browser's bar can't be used as it is.
 - The window has no height of the whole and never jumps. The page has a guess for each group and corrects it; browsers keep in place what is seen, Safari only from
   27 on. [R]
-- All 100,000 chosen is said as "all", not as 100,000 changes. *Not built.*
+- All 100,000 chosen is said as "all", not as 100,000 changes: the page gets the name of a set (`store.md`, section 8).
 
 ## 7. Who may connect
 
@@ -1202,7 +1202,7 @@ file. What a control does in it is what a browser does without a script.
 | `lua/ui/markup.lua` | the description as elements of a page, as data. It also compiles to JavaScript (`javascript.md`) |
 | `lua/ui/page.lua`, `styles.lua` | those elements as HTML, and a look as CSS |
 | `lua/example/song_page.lua`, `song_looks.lua` | the songs, and their two looks |
-| `lua/example/song_handed.lua`, `song_handing.lua`, `song_pages.lua`, `song_saving.lua`, `examples/songs_page.js` | the songs for pages on other devices (`javascript.md`, section 4) |
+| `lua/example/song_handed.lua`, `song_handing.lua`, `song_pages.lua`, `stored_songs.lua`, `song_opened.lua`, `line_records.lua`, `own.lua`, `examples/songs_page.js` | the songs for pages on other devices (`javascript.md`, section 4), and where they are kept (`store.md`, section 8) |
 | `tests/songs_shared_test.lua`, `songs_shared.js` | two browsers and a window with the same songs |
 | `lua/example/controls_page.lua`, `controls_look.lua` | one of each control |
 | `tests/page_test.lua`, `browser.js` | the comparison, and what drives the browsers |

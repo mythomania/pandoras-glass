@@ -10,14 +10,16 @@ local make, say = ...
 local json = require("web.json")
 local lines = require("web.line")
 local new_program = require("page.shared")
+local noted = require("noted")
 
 local time, wires, saved = 0, {}, nil
 local function now_ms() return time end
 local program = new_program(now_ms)
 
-local line
+local line, kept
 local function start()
-	line = lines.new({ things = function() return make({ songs = program.songs }) end, stamp = "s1", now_ms = now_ms, soon = function() end, saved = saved,
+	kept = noted.new(saved)
+	line = lines.new({ things = function() return make({ songs = program.songs }) end, stamp = "s1", now_ms = now_ms, soon = function() end, records = kept.records,
 		log = function(message) say("log", message) end })
 end
 start()
@@ -45,7 +47,7 @@ return function(command)
 	elseif what == "own" then
 		program.own(c, rest ~= "" and rest or nil)
 	elseif what == "restart" then
-		saved = c == "keep" and line:out() or nil
+		saved = c == "keep" and kept.out() or nil
 		line:stop()
 		wires = {}
 		start()

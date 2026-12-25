@@ -1128,7 +1128,8 @@ function M.new(o)
 		if el.kind == "heading" then
 			return words_of(dress, around, "heading", el.look, el.states, el.key, el.text, { role = "heading", name = el.text })
 		elseif el.kind == "text" then
-			return words_of(dress, around, "text", el.look, el.states, el.key, el.text, el.live and { role = el.live, name = el.text } or nil)
+			local role = el.done and "progressbar" or el.live
+			return words_of(dress, around, "text", el.look, el.states, el.key, el.text, role and { role = role, name = el.done and el.label or el.text, value = el.done and tostring(el.done) or nil } or nil)
 		elseif el.kind == "picture" then
 			return picture_of(dress, around, el.picture, el.label, el.look, el.states, el.key)
 		elseif el.kind == "link" then

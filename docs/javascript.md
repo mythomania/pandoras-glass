@@ -255,7 +255,7 @@ o.asked.step(from, by, function(key) … end)
 
 - **It's told exactly once for each change,** also over a new connection. `refused` has a reason for people to read. `unknown`: nobody knows whether it was done, see below. [T]
 - **The order is another one.** On the desktop the end comes before `rename` returns, in the page after it. What relies on the first works in a window and breaks in a page.
-- **What takes long** has ended once it's begun, such as an installation or writing to a slow disk. How far it is, whether it worked and how to stop it is something to read. A thing that hasn't told the end when its function returns is a mistake: the page hears `refused`, and the program's log says which function it was. [T]
+- **What takes long** has ended once it's begun, such as an installation or writing to a slow disk. How far it is, whether it worked and how to stop it is something to read. So is a change to very many things in a store: the thing tells its end when it's stored, and until then a reading says how far it is (`store.md`, section 8). Meanwhile the page can read and ask; only its other changes wait. A thing that never tells the end is a mistake: after a minute the page hears `refused`, and the program's log says so. [T]
 - **A change may leave the function out,** such as `kept.save`. Then the thing has no way to say no. If it fails all the same, or nobody knows, the page itself says so. It can't go unnoticed.
 
 *Not built,* and what works without it, a trip later: guessing. The page runs the same function on its copy, shows it, and sends it with a number. When the computer answers, the page takes the computer's state and does its unanswered
@@ -264,11 +264,11 @@ refusals that only the computer knows: after 3,000 random runs, both pages alway
 
 - What is sent again after a break had arrived before in 10,365 cases. The number makes that harmless, so the computer remembers the last number of each page.
 - **A refusal can be lost with the line.** The computer has to keep it until the page says it got it. The prototype didn't.
-- If the program on the computer is started again, it can't know about the last changes before. So that number is saved together with the change.
+- If the program on the computer is started again, it can't know about the last changes before. So that number is saved before the change, and how it ended after it.
 - Undo isn't guessed: what it does depends on what others did. It's asked.
 - Which functions can run in both places is up to the thing: they get only its state and say why they can't. A thing without them works too, a trip later.
 
-**100,000 songs.** The page gets those it shows, some around, and how many there are. All ids alone are 0.9 MB, 0.3 MB packed; all songs 4.7 and 1.2 MB. [T] That's 2.4 s at 1 Mbit/s, so never first. After Ctrl+A the page has all ids. If that is too much, `choice` needs "all but these". *Not built.* The words for the browser's search (`web.md`, section 6) aren't there: a page over the line only has the names of what is near.
+**100,000 songs.** The page gets those it shows, some around, and how many there are. All ids alone are 3.5 MB (0.9 when they were short); all songs 4.7 and 1.2 MB. [T] That's 2.4 s at 1 Mbit/s, so never first. So after Ctrl+A the page has the name of a set and how many are in it, and says "all of this set, except these" (`store.md`, section 8). [T] A range with Shift still comes as ids. The words for the browser's search (`web.md`, section 6) aren't there: a page over the line only has the names of what is near.
 
 **When the line is lost,** what is here can still be read, chosen and scrolled. Changes are refused at once and say so, as `web.md` has it for presses. Text stays in its field.
 
@@ -306,7 +306,7 @@ So it takes two trips the first time, plus those for a connection, for the key a
 - **Undo takes back what was done from this device,** and only the songs that are still as that step left them. The rest stays as somebody else has made it, and it's said how many. If none is left, that is refused with the reason.
 - **What is open** goes to the computer 0.3 s after something in it has changed, and when the page is left. Firefox has ended the connection by the time of `pagehide`, so it's saved at `beforeunload` as well. [T]
 - **A refused change** is said beside the field where it was typed, as an alert; what has no field, such as Delete, above the list. A status says that there is no connection, and what was taken back. "There is no connection right now" goes when there is one again, and what was typed stays.
-- **All is saved in one file,** a second after something was done (`song_saving.lua`): the songs, what each device did and has open, and what the line needs so as not to do anything twice.
+- **All is in the program's own store** (`store.md`, section 8): the songs, what each device did and has open, and what the line needs so as not to do anything twice.
 
 **What runs late.** `tests/late.lua` has all answers and ends come late, and the tests of the window run a second time with it. Four things relied on the order: a second quick key acted on what was active before the first; Undo was off while a delete was on its way; how far a key goes was decided too early; a press was lost when an answer moved its button between down and up. [T]
 
@@ -428,7 +428,7 @@ What is read beyond 4,096, as when somebody scrolls quickly, is `waiting` until 
 | who remembers what | until |
 |---|---|
 | the computer: for each page the last number, and the answers after `known` | the device is ended. At most 16 pages for each device; the one that said `hello` the longest time ago goes first, and if it's still connected, that ends with 4000 |
-| the program: the same, saved together with what was changed, in one file | as above. If it doesn't, `last` is `null` after a new start |
+| the program, if it hands the line `records`: the same, noted before and after each change, so that a new start can tell whether the last one was done (`store.md`, section 8) | as above. If it doesn't, `last` is `null` after a new start |
 | the page: its changes without an answer | it is closed |
 
 **If `last` is `null`,** also because the page knows of later answers than the computer, which then lost them, nobody knows whether the unanswered changes were done. The page doesn't send them again. It shows what there is now, says that these may not have been done, takes a new `page` and begins at 1. Guessing would do things twice.
@@ -440,7 +440,7 @@ What is read beyond 4,096, as when somebody scrolls quickly, is `waiting` until 
 | | |
 |---|---|
 | before there is a connection | the request (`web.md`, section 7): at most 16 KB, own name in `Host`, own page in `Origin`; else it's refused. A device that isn't let in gets 4001, below |
-| frames | only text, masked, whole messages up to 4 MB (100,000 ids after Ctrl+A are 1.3), valid UTF-8 |
+| frames | only text, masked, whole messages up to 4 MB (a range of 100,000 ids is 3.5), valid UTF-8 |
 | JSON | one value; at most 32 deep; no field twice |
 | entries | `hello` first and once; known kinds; the right number of parts, of the right kind |
 | numbers | whole, from 1. `r` and `q` are always the next one. `n` is the next one, or one that was dealt with: then it isn't done again, only answered again. `known` never goes back and never beyond the last answer. In `hello`, `sent` is at least `known` and at least the last one that was dealt with |
@@ -476,7 +476,8 @@ done before the end stays done. The same goes for one page whose connection ends
 --: Reading = { kind = "read", prepare = Function({ List(Json) }, { Function({}, { Optional(String) }) }) }
 --: Answer = Function({ Function({}, { String }) }, {})
 --: Asking = { kind = "ask", prepare = Function({ List(Json) }, { Function({ Answer }, {}) }) }
---: Changing = { kind = "change", prepare = Function({ List(Json) }, { Function({}, { Optional(String) }) }) }
+--: End = Function({ Optional(String) }, {})
+--: Changing = { kind = "change", prepare = Function({ List(Json) }, { Function({ End }, {}) }) }
 --: Things = Map(String, Map(String, OneOf(Reading, Asking, Changing)))
 
 local get = { kind = "read", prepare = function(given)
@@ -488,7 +489,7 @@ end }
 
 - **`prepare` reads the arguments, and what it gives does the call.** So an error of `prepare` is the page's fault and ends the connection, and an error of the call is the thing's: `failed`, or `refused` with `""`. A reading that runs again doesn't read
   its arguments again.
-- **A reading** gives its value as JSON, or nil while it's `waiting`. **A change** gives why it's refused, as it is, or nil.
+- **A reading** gives its value as JSON, or nil while it's `waiting`. **A change** is told where to say its end, with why it's refused, as it is, or nil. That can be later; the next changes of the same page wait so long, but not what it reads and asks, nor other pages. After a minute the page hears that it isn't known, unless `is_going()` says that the program knows its end will come, as for a large change.
 - **A question** is told its answer as a function that writes it. If that raises an error, because a text isn't valid, say, the page hears `failed` and doesn't wait for ever.
 - **Nothing describes the types a second time** while the program runs. A wrong name or type in this module is found by the checker.
 - **The `stamp`** is a hash of all files of the page and of this module. It's written beside the module and into the page.
@@ -525,7 +526,7 @@ This is how Cap'n Web and CapTP hand out objects. [M] *Not built.*
 10. **Alone or together:** each file gives the same. [T]
 11. **Every kind of value by every way to every use:** `forms.lua`, see section 3. It found what 3 didn't, as those functions stay in one file and use few kinds. [T]
 12. **The line:** `tests/page/line_cases.mjs` has the page's side against a program that says exactly what a case needs, and `line_random.mjs` against the real other side; `tests/shared_test.lua` has two real browsers with one program, which is stopped, started again and changed meanwhile. [T]
-13. **The songs over it:** `songs_random.mjs` has three pages on two devices and somebody at the computer do random things to the same few songs, while lines break, the program ends or loses its power, and a device is ended. A model written from what `songs.lua` and `history.lua` say decides what each change has to do. Each change ends once and is done once, only the last second before a power cut is lost, and all pages show the same in the end. Of ten faults that were planted, it notices nine; the tenth, a change that is sent twice, our page never does, and `tests/web_test.lua` has it. [T]
+13. **The songs over it:** `songs_random.mjs` has three pages on two devices and somebody at the computer do random things to the same few songs, while lines break, the program ends or loses its power, and a device is ended. The songs are in a real store, which sometimes has to wait, is cut back to an earlier change, or is left in the middle of the three steps of a change. A model written from what `stored_songs.lua` and the store say decides what each change has to do. Each change ends once and is done once, only the last second before a power cut is lost, and all pages show the same in the end. Of ten faults that were planted, it notices nine; the tenth, a change that is sent twice, our page never does, and `tests/web_test.lua` has it. [T]
 14. **All in one file:** the programs of the page say the same joined as apart. [T]
 
 Speed: 2,000,000 steps took LuaJIT 26 s and Node 10.5 s, with the prototype. [T] Mostly joining text, so it says only that it isn't slower.

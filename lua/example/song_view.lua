@@ -11,11 +11,14 @@
 --   view:delete(): what is chosen; view:undo(redo): the songs that changed are chosen afterwards and in sight, even if a search had left
 --     them out; view:rename(): the chosen song, if it's only one
 --   view:says() -> what undo would take back and redo do again, or nil; whether something is on its way that can still make that something else
---   view:status() -> how it's going, "" if there's nothing to say; view:problem(id) -> why that song hasn't got its new title, or
+--     While a large change made here is under way, and says so, neither does anything: what was pressed again out of impatience must not take back
+--     more, or delete something else. The other keys work, on the list as it still is
+--   view:status() -> how it's going, "" if there's nothing to say; view:progress() -> how far a large change is, from 0 to 1, or nil; view:problem(id) -> why that song hasn't got its new title, or
 --     nil; view:problem() -> why anything else wasn't done
 --   view:form() -> "list" or "tiles"; view:show_as(form): the same view, in another form
 local asking = require("ui.asking")
 local changes = require("things.changes")
+local choices = require("ui.choice")
 local controls = require("ui.control")
 local fields = require("ui.field")
 local handed_out = require("example.song_handed")
@@ -31,6 +34,8 @@ local PART = handed_out.PART
 local FEW = 32
 -- Of so many songs it is remembered where they were seen.
 local REMEMBERED = 4000
+-- Who has typed something else into the search while a step was taken back for longer than this has gone on with something else (ms).
+local LONG = 300
 
 -- songs: those handed to this place. kept: of this window alone. again(): opens another window. form: how it is shown at
 -- first. connection(): "here", or why there is none: "broken", "not let in" or "stopped"; nil: nothing is far. It says that it has
@@ -41,6 +46,11 @@ local REMEMBERED = 4000
 -- Why a song hasn't got the title text, or, with "" as text, why something else wasn't done. offline: there was no connection, which is
 -- said only as long as that is so.
 --: Problem = { why = String, text = String, offline = Boolean }
+-- A delete or a step of undo that hasn't ended. says: what is being done. since: when it was begun. choice: which version of what is chosen
+-- it is about, nil until its turn comes. search: what was searched for then. is_large: the person was told that it takes a while.
+-- let_go: has what is pressed next no longer wait for it, nil if it doesn't. is_gone: whether nobody will end it, as the keys were let go before its
+-- turn came or while an answer was missing
+--: Going = { is_gone = Function({}, { Boolean }), says = String, since = Number, choice = Optional(Number), search = String, is_large = Boolean, let_go = Optional(Function({}, {})) }
 
 local View = {}
 View.__index = View
@@ -170,6 +180,74 @@ local function answers_of(self)
 end
 --: is_function(answers_of, { View }, { asking.Answers })
 
+-- Whether the song is in a set that is chosen. As the song is shown, that part of the list is here. What isn't known yet is taken to be in it.
+local function is_in(self, name, id)
+	--: is(self, View)
+	--: is(name, String)
+	--: is(id, String)
+	local index = known_index(self, id)
+	if not index then return true end
+	local n = floor((index - 1) / PART) + 1
+	local which = self.songs.which(name, self:text(), n)
+	if which.is ~= "here" then return true end
+	for _, k in ipairs(which.out) do
+		if (n - 1) * PART + k == index then return false end
+	end
+	return true
+end
+--: is_function(is_in, { View, String, String }, { Boolean })
+
+-- What is under way here, once it's known to be large. What was pressed after it waits for it for a while; from then on it needn't.
+local function large(self)
+	--: is(self, View)
+	for i = #self.going, 1, -1 do
+		local one = self.going[i]
+		if one and one.is_gone() then table.remove(self.going, i) end
+	end
+	local first = self.going[1]
+	if not first then return nil end
+	local storing = self.songs.storing()
+	local is_large = storing.is == "here" and storing.done ~= nil
+	for _, one in ipairs(self.going) do one.is_large = one.is_large or is_large end
+	return first.is_large and first or nil
+end
+--: is_function(large, { View }, { Optional(Going) })
+
+-- A function that says whether all that was asked until now was let go, as after a break of the line.
+local function broken(self)
+	--: is(self, View)
+	local asking = self.kept:asking()
+	local round = asking.round
+	return function() return asking.round ~= round end
+end
+--: is_function(broken, { View }, { Function({}, { Boolean }) })
+
+local function let_go(self)
+	--: is(self, View)
+	local going = large(self)
+	local f = going and going.let_go
+	if not going or not f then return end
+	going.let_go = nil
+	f()
+end
+
+-- The same questions, but what is pressed doesn't wait for a large change.
+local function impatient(asked, view)
+	--: is(asked, asking.Asked)
+	--: is(view, Function({}, { View }))
+	return { step = asked.step, between = asked.between, next = asked.next, among = asked.among, all = function(f)
+		let_go(view())
+		asked.all(f)
+	end, turn = function(f)
+		let_go(view())
+		asked.turn(f)
+	end, act = function(f)
+		let_go(view())
+		asked.act(f)
+	end }
+end
+--: is_function(impatient, { asking.Asked, Function({}, { View }) }, { asking.Asked })
+
 function M.new(o)
 	--: is(o, Options)
 	local view_changes, seen, problems, sent = changes.new(), {}, {}, {}
@@ -213,7 +291,8 @@ function M.new(o)
 		among = function(keys, f) answers_of(view()).among(keys, f) end,
 	}
 	--: is(answers, asking.Answers)
-	local asked = o.kept:asking():asked(answers)
+	local asked = impatient(o.kept:asking():asked(answers), view)
+	choice.is_in = function(name, id) return is_in(view(), name, id) end
 	local list = lists.new({ name = "Songs", source = source, asked = asked, choice = choice,
 		open = function(ids) view():open(ids) end, key = function(e)
 			if e.key == "f2" then view():rename()
@@ -222,10 +301,12 @@ function M.new(o)
 			return true
 		end })
 	-- shown: what the list shows is searched for, which isn't what is typed until that is here. sent: titles that wait for their end.
-	-- said: what was taken back last. problem: why something else wasn't done.
+	-- said: what was done last. wrong: why something else wasn't done. going: what was pressed of delete and undo, each until it has ended.
+	local going = {}
+	--: is(going, List(Going))
 	local made = setmetatable({ songs = o.songs, kept = o.kept, source = source, choice = choice, asked = asked,
 		renames = o.kept:choice("renames"), list = list, again = o.again, now_ms = o.now_ms, as = o.form, connection = o.connection,
-		changes = view_changes, shown = search.on.text, seen = seen, seen_count = 0, problems = problems, sent = sent, said = "", wrong = nil }, View)
+		changes = view_changes, shown = search.on.text, seen = seen, seen_count = 0, problems = problems, sent = sent, said = "", wrong = nil, going = going }, View)
 	--: is(made.wrong, Optional(Problem))
 	self = made
 	return made
@@ -278,18 +359,10 @@ function View:open(ids)
 	self.choice:activate(id)
 end
 
-local function all_chosen(self)
-	--: is(self, View)
-	local ids = {}
-	--: is(ids, List(String))
-	for id in pairs(self.choice:all()) do ids[#ids + 1] = id end
-	return ids
-end
---: is_function(all_chosen, { View }, { List(String) })
-
 function View:rename()
 	self.asked.turn(function()
-		self.asked.among(all_chosen(self), function(ids) self:open(ids) end)
+		local some = self.choice:some()
+		if not some.many then self.asked.among(some.keys, function(ids) self:open(ids) end) end
 	end)
 end
 
@@ -364,28 +437,64 @@ local function ended_with(self, ended)
 	self.changes:wrote("problem")
 end
 
-function View:delete()
+-- f(going, before, finish) is run when its turn comes, unless this was pressed again while a large one was under way. before: the one that
+-- hadn't ended when this was pressed. finish: to be called once it has ended.
+local function go(self, f)
+	--: is(self, View)
+	--: is(f, Function({ Going, Optional(Going), Function({}, {}) }, {}))
+	local storing = self.songs.storing()
+	-- While it's under way. Once it's stored, what is pressed counts, though it can take a while until its end is told.
+	local is_large = large(self) ~= nil
+	if is_large and not (storing.is == "here" and not storing.done) then return end
+	local before = self.going[#self.going]
+	local going = { is_gone = broken(self), says = "", since = self.now_ms(), choice = nil, search = "", is_large = false, let_go = nil }
+	--: is(going, Going)
+	self.going[#self.going + 1] = going
 	self.asked.act(function(done)
 		--: is(done, Function({}, {}))
-		local ids = all_chosen(self)
-		if #ids == 0 then return done() end
-		begin(self)
-		self.songs.delete(self:text(), ids, function(ended)
-			ended_with(self, ended)
+		local function finish()
+			for i = #self.going, 1, -1 do
+				if self.going[i] == going then table.remove(self.going, i) end
+			end
+			self.changes:wrote("status")
 			done()
+		end
+		-- Pressed before that was known.
+		if before and before.is_large and not is_large then return finish() end
+		going.is_gone = function() return false end
+		going.since, going.search, going.let_go = self.now_ms(), self:search().on.text, done
+		f(going, before, finish)
+	end)
+end
+
+function View:delete()
+	go(self, function(going, before, finish)
+		local some, version = self.choice:some(), self.choice.changes.version
+		-- Pressed twice for the same songs.
+		if self.choice.count == 0 or before and before.choice == version then return finish() end
+		begin(self)
+		going.says, going.choice = "Deleting what is chosen", version
+		self.songs.delete(self:text(), some, function(ended)
+			ended_with(self, ended)
+			local is_done = ended.is == "done"
+			if not is_done then going.choice = nil end
+			if is_done and going.is_large then self.said = "What was chosen is deleted" end
+			finish()
 		end)
 	end)
 end
 
-local function took(self, one, redo)
+local function took(self, one, redo, going)
 	--: is(self, View)
 	--: is(one, handed_out.Took)
 	--: is(redo, Boolean)
-	self.said = (redo and "Done again: " or "Taken back: ") .. one.says .. (one.left > 0
-		and (". %d of these have been changed since and stay as they are"):format(one.left) or "")
+	--: is(going, Going)
+	self.said = (redo and "Done again: " or "Taken back: ") .. one.says .. (one.left and ". But " .. one.left or "")
 	self.changes:wrote("status")
-	local first = one.ids[1]
+	local first = one.first
 	if not first then return end
+	-- The person has gone on with something else meanwhile.
+	if self.choice.changes.version ~= going.choice or self.now_ms() - going.since > LONG and self:search().on.text ~= going.search then return end
 	if one.there then
 		told_place(self, { id = first, index = one.index })
 	elseif not one.gone then
@@ -393,31 +502,41 @@ local function took(self, one, redo)
 		search.on:set_text("")
 		search:touched()
 	end
-	self.choice:only(one.ids)
+	self.choice:take(one.some)
+	self.choice.from = first
+	self.choice:activate(first)
 end
 
 function View:undo(redo)
 	--: is(redo, Boolean)
-	self.asked.act(function(done)
-		--: is(done, Function({}, {}))
+	go(self, function(going, _, ended_now)
+		-- What is chosen was noted for `took`. Left there, a Delete that comes next would take this for a first press of the same.
+		local function finish()
+			going.choice = nil
+			ended_now()
+		end
 		begin(self)
+		local back, forth = self:says()
+		going.says, going.choice = (redo and "Doing again: " or "Taking back: ") .. (redo and forth or not redo and back or "the last step"), self.choice.changes.version
 		-- Asked in the same message, so what was changed is known as soon as it is.
-		local is_done, is_answered, what = false, false, nil
+		local is_done, is_answered, what, is_broken = false, false, nil, broken(self)
 		--: is(what, Optional(handed_out.Took))
+		-- After a break of the line no answer comes.
+		going.is_gone = function() return is_done and is_broken() end
 		self.songs.undo(redo, function(ended)
 			--: is(ended, handed_out.Ended)
 			ended_with(self, ended)
 			is_done = ended.is == "done"
-			if is_done and what then took(self, what, redo) end
-			if not is_done or is_answered then done() end
+			if is_done and what then took(self, what, redo, going) end
+			if not is_done or is_answered or is_broken() then finish() end
 		end)
 		self.songs.took(self:text(), function(one)
 			--: is(one, Optional(handed_out.Took))
 			-- Nothing, if another window of this place has tried to undo something since.
 			is_answered, what = true, one
 			if not is_done then return end
-			if one then took(self, one, redo) end
-			done()
+			if one then took(self, one, redo, going) end
+			finish()
 		end)
 	end)
 end
@@ -432,12 +551,23 @@ end
 function View:status()
 	self.changes:read("status")
 	local connection = self.connection and self.connection() or "here"
-	if connection == "here" then return self.said
+	if connection == "here" then
+		local storing, going = self.songs.storing(), large(self)
+		if storing.is ~= "here" or not storing.why then return self.said end
+		if going and storing.done and storing.mine and going.says ~= "" then return going.says .. ". Until that's done, everything stays as it was." end
+		return storing.why or ""
 	elseif connection == "broken" then return "No connection. What you see may have changed."
 	elseif connection == "not let in" then return "This device is no longer let in. What you see may have changed." end
 	return "No connection. Load the page again."
 end
 --: is_function(View.status, { View }, { String })
+
+function View:progress()
+	local storing = self.songs.storing()
+	if storing.is ~= "here" or self.connection and self.connection() ~= "here" then return nil end
+	return storing.done
+end
+--: is_function(View.progress, { View }, { Optional(Number) })
 
 function View:problem(id)
 	--: is(id, Optional(String))

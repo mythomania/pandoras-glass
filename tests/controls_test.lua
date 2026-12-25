@@ -345,15 +345,6 @@ function T.an_open_dialog_is_kept()
 	eq(focus(t), "button Rename…")
 end
 
--- What this program kept before it was a description.
-function T.an_older_state()
-	local started = start()
-	started.trial:press("button", "Rename…")
-	local saved = support.through_text(started.program.out())
-	for _, focus in pairs(saved.ui.focus) do focus.path = "/naming/Rename…/dialog/Rename/Cancel" end
-	eq(focus(start(saved).trial), "button Cancel")
-end
-
 -- What is too large or too far to the side is moved to where there is room.
 function T.where_there_is_room()
 	local t = start().trial

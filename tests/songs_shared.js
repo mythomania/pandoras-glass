@@ -23,14 +23,16 @@ async function program(does) {
 }
 const is = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) wrong.push(`${what}: ${JSON.stringify(got)} instead of ${JSON.stringify(want)}`); };
 /** Waits until the expression has that value. */
-async function sees(browser, expression, want, what) {
+async function sees(browser, expression, want, what, most = PATIENCE) {
 	let got;
-	for (const end = Date.now() + PATIENCE; Date.now() < end; await Bun.sleep(20)) {
+	for (const end = Date.now() + most; Date.now() < end; await Bun.sleep(20)) {
 		got = await browser.evaluate(expression).catch((error) => String(error));
 		if (want instanceof RegExp ? want.test(got) : JSON.stringify(got) === JSON.stringify(want)) return;
 	}
 	throw new Error(`${what}: ${JSON.stringify(got)} instead of ${want}`);
 }
+/** Everything in one change takes that long (ms) when the computer is busy. */
+const ALL = 300_000;
 const COUNT = 'document.getElementById("count")?.textContent', STATUS = 'document.getElementById("actions/status")?.textContent';
 const ALERTS = '[...document.querySelectorAll("[role=alert]")].map((one) => (one.closest("tr") ? "row: " : "top: ") + one.textContent).join()';
 const row = (id) => `document.getElementById("main:list/${id}")`;
@@ -86,7 +88,7 @@ try {
 	await sees(one, COUNT, "100000 songs", "the second one takes its own back");
 	await sees(two, COUNT, "100000 songs", "and sees it itself");
 	await sees(two, chosen, [await two.evaluate(title(second))], "what came back is chosen");
-	is((await program("steps")).replaceAll(" ", ""), "000", "nobody has anything more to take back");
+	is(await program("steps"), "nothing, nothing, nothing", "nobody has anything more to take back");
 
 	// The window.
 	await program(`row ${third}`);
@@ -117,17 +119,57 @@ try {
 	await sees(one, `document.activeElement.id === "main:list/" + view.source.key_at(2) && ${seen}[0] === "main:list/" + view.source.key_at(1)`, true, "the second song");
 	is(await one.evaluate("view.seen_count <= 3000"), true, "still only some");
 	// All of them.
-	await one.press("ctrl+a"); await one.press("delete");
-	await sees(two, COUNT, "0 songs", "all are deleted");
-	await sees(one, `${press("actions/undo")}.textContent`, "Undo delete 100000 songs", "and can come back");
+	await one.press("ctrl+a");
+	await sees(one, "view.choice.count", 100000, "all are chosen");
+	is(await one.evaluate("[view.choice.keys.size, view.choice.many?.count]"), [0, 100000], "without all their ids");
+	// While that is under way, everybody sees how far it is, and all as it was. What is pressed again does nothing.
+	const progress = 'document.getElementById("progress")', DELETING = "Deleting what is chosen. Until that's done, everything stays as it was.";
+	await program("hold");
+	await one.press("delete");
+	for (const browser of browsers) {
+		await sees(browser, `${progress}?.getAttribute("role")`, "progressbar", "it is under way", ALL);
+		await sees(browser, `Number(${progress}.getAttribute("aria-valuenow")) >= 20`, true, "how far it is", ALL);
+		is(await browser.evaluate(`[${COUNT}, ${progress}.getAttribute("aria-label"), ${progress}.textContent === ${progress}.getAttribute("aria-valuetext")]`), ["100000 songs", "Being stored", true], "what is seen meanwhile");
+	}
+	is(await one.evaluate(STATUS), DELETING, "where it was done");
+	is(await two.evaluate(STATUS), "Something large is being stored. What is done now comes after it.", "and elsewhere");
+	await one.press("delete"); await one.press("ctrl+z"); await one.press("delete");
+	is(await one.evaluate("view.going.length"), 1, "nothing more was begun");
+	// What isn't here yet still comes, and the keys go on.
+	await one.press("home"); await one.press("end");
+	await sees(one, `document.activeElement.id === "main:list/" + view.source.key_at(100000)`, true, "the last song meanwhile");
+	await program("go");
+	await sees(two, COUNT, "0 songs", "all are deleted", ALL);
+	await sees(one, STATUS, "What was chosen is deleted", "it says that it's done", ALL);
+	is(await one.evaluate(`[${progress}, ${ALERTS}]`), [null, ""], "and nothing else");
+	await sees(one, `${press("actions/undo")}.textContent`, "Undo delete 100000 songs", "and can come back", ALL);
 	await click(one, press("actions/undo"));
-	await sees(two, COUNT, "100000 songs", "they are back");
+	await sees(two, COUNT, "100000 songs", "they are back", ALL);
 	await sees(one, `${chosen}.length > 0 && view.choice.count`, 100000, "and chosen");
+	// The program is killed in the middle, and starts again: the page says it again, and it's done once.
+	await sees(one, `${seen}[0] !== undefined`, true, "rows are there");
+	// Not all of them were asked for, when none had been there.
+	is(await two.evaluate("document.querySelectorAll('tbody tr').length < 2000"), true, "only what is near");
+	await click(one, press(await one.evaluate(`${seen}[0]`)));
+	await one.press("ctrl+a");
+	await sees(one, "view.choice.count", 100000, "all are chosen again");
+	await program("hold");
+	await one.press("delete");
+	await sees(one, `Number(${progress}?.getAttribute("aria-valuenow")) >= 20`, true, "deleted again", ALL);
+	await program("kill");
+	await sees(one, STATUS, "No connection. What you see may have changed.", "no connection in the middle of it");
+	is(await one.evaluate(`[${COUNT}, ${progress}]`), ["100000 songs", null], "all as it was");
+	await program("start");
+	await sees(two, COUNT, "0 songs", "it was done after that", ALL);
+	await sees(one, `${press("actions/undo")}.textContent`, "Undo delete 100000 songs", "once", ALL);
+	await one.press("ctrl+z");
+	await sees(two, COUNT, "100000 songs", "and taken back", ALL);
+	await sees(one, `${progress} === null && view.choice.count`, 100000, "and all is chosen again", ALL);
 
 	// What is open is there again: search, choice, place, a title that is half typed, and the focus.
 	await click(one, press("search"));
 	await one.type("winter");
-	await sees(one, `${COUNT} + view.text()`, /^[1-9]\d{3} songswinter$/, "searched");
+	await sees(one, `${COUNT} + view.text()`, /^[1-9]\d{3} songswinter$/, "searched", ALL);
 	const found = await one.evaluate(COUNT);
 	await click(one, row(await one.evaluate(at(1))));
 	for (let i = 0; i < 40; i++) await one.press("down");
@@ -177,15 +219,14 @@ try {
 		await sees(two, "view.choice.active", id, `${cut}: the song that was pressed`);
 		await two.press("f2"); await two.type(to);
 		is(await two.evaluate("document.activeElement.value"), to, `${cut}: what was typed is in the field`);
-		const steps = await program("steps");
+		const before = Number(await program("changes"));
 		await two.press("enter");
 		await program(cut);
 		await program("start");
 		await connected(two, "connected again");
 		await sees(two, `${ALERTS} !== "" || !document.querySelector("tr input") || view.kept.asking().is_busy() === false`, true, "it has heard the end");
 		const alert = await two.evaluate(ALERTS), is_open = await two.evaluate('!!document.querySelector("tr input")'), is_done = (await program(`says ${id}`)).split(", ")[1] === to;
-		const more = (sum) => sum.split(" ").reduce((all, one) => all + Number(one), 0);
-		is(more(await program("steps")), more(steps) + (is_done ? 1 : 0), `${cut}: done once or not at all`);
+		is(Number(await program("changes")), before + (is_done ? 1 : 0), `${cut}: done once or not at all`);
 		if (alert !== "" && alert !== "row: The connection was lost, so it isn't known whether this was done.") wrong.push(`${cut}: ${alert}`);
 		// What was done in the last moment before the power went is gone, as it wasn't saved yet.
 		if (cut === "stop" && !is_open && !is_done) wrong.push(`${cut}: it says that it is done, and it isn't (${was})`);

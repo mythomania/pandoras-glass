@@ -26,9 +26,11 @@ local function check(kind)
 		if not built then error(said, 0) end
 		directory.write("page/shared_program.js", support.read(support.root .. "/tests/page/shared_program.js"))
 		local program, made = new_program(sys.now_ms), support.made(directory.path .. "/handed.lua")
-		local port, stamp, saved = 0, directory.read("stamp"):match("%x+"), nil
+		local port, stamp, saved, devices, kept = 0, directory.read("stamp"):match("%x+"), nil, {}, nil
 		local function start(of)
-			handing = assert(sys.web:hand_out({ name = "songs", port = port, things = function() return made({ songs = program.songs }) end, stamp = of or stamp, saved = saved,
+			kept = require("noted").new(saved)
+			handing = assert(sys.web:hand_out({ name = "songs", port = port, things = function() return made({ songs = program.songs }) end, stamp = of or stamp, records = kept.records, devices = devices,
+				keep = function(list) devices = list end,
 				origins = function(at) return { "http://songs.localhost:" .. at } end, content = function(path)
 					if path == "/" then return { type = "text/html; charset=utf-8", body = PAGE } end
 					local there, text = pcall(directory.read, "page" .. path)
@@ -37,8 +39,7 @@ local function check(kind)
 			port = handing.port
 		end
 		local function stop(loses)
-			saved = handing:out()
-			if loses then saved.pages = nil end
+			saved = not loses and kept.out() or nil
 			handing:stop()
 			handing = nil
 		end

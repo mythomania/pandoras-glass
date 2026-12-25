@@ -16,24 +16,6 @@ local things = require("ui.things")
 --: Saved = { values = controls_page.Values, ui = keeping.Saved }
 --: Options = { person = elements.Person, now_ms = Function({}, { Number }), saved = Optional(Saved) }
 
--- Where things were before this was a description.
-local BEFORE = { ["/File/#1"] = "/actions/file", ["/Size/#1"] = "/actions/size", ["/Number/#1"] = "/actions/number", ["/wrap/Wrap"] = "/actions/wrap",
-	["/naming/Rename…"] = "/actions/rename", ["/place/#1"] = "/place", ["/writing/text/Text"] = "/text/all/all/field",
-	["/naming/Rename…/dialog/Rename/Name"] = "/actions/rename/naming/all/all/name/field",
-	["/naming/Rename…/dialog/Rename/Cancel"] = "/actions/rename/naming/all/all/answers/cancel",
-	["/naming/Rename…/dialog/Rename/Rename"] = "/actions/rename/naming/all/all/answers/rename" }
---: is(BEFORE, Map(String, String))
-local function brought_over(ui)
-	--: is(ui, keeping.Saved)
-	for _, focus in pairs(ui.focus) do focus.path = BEFORE[focus.path] or focus.path end
-	local place = ui.places["/writing"]
-	if place then
-		place.key = "all"
-		ui.places["/text/all"], ui.places["/writing"] = place, nil
-	end
-	return ui
-end
-
 local SIZES, NUMBERS = { "Small", "Medium", "Large" }, {}
 --: is(SIZES, List(String))
 --: is(NUMBERS, List(String))
@@ -53,7 +35,7 @@ end
 return function(o)
 	--: is(o, Options)
 	local person, saved, noted, last = o.person, o.saved, changes.new(), "Nothing yet"
-	local values, kept = saved and saved.values or { wrap = true, size = "Medium", number = "50", naming = false }, keeping.new(saved and brought_over(saved.ui))
+	local values, kept = saved and saved.values or { wrap = true, size = "Medium", number = "50", naming = false }, keeping.new(saved and saved.ui)
 	--: is(values, controls_page.Values)
 
 	local function did(what)

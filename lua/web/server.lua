@@ -14,14 +14,13 @@
 --       keep: a browser may keep it for ever, as for web.files'; nothing of the person's is to be kept. first(asked): web.line's line:first
 --       for this device, for the page to bring along.
 --       A body can't contain scripts that a browser would run: only files are allowed as such.
---     things(device), stamp: web.line's. saved: what handing:out() gave
+--     things(device), stamp, records, is_going(): web.line's. devices, keep(list): what web.devices has as `saved` and `keep`
 --   server.origin(text) -> an address as a browser writes it, small and without the usual port, or nil if it isn't one of a whole name
 --   handing:invite() -> a link that lets one device in, once and for five minutes
 --   handing:left(link) -> for how many ms it still lets somebody in, or nil
 --   handing.devices: web.devices, to list them; handing:pages(id) -> how many pages it has open
 --   handing:finish(id): ends a device, all of its pages at once
 --   handing:stop(): ends all, and listens no more. Devices stay let in, for the next time
---   handing:out() -> what has to be kept together with the things
 local deflate = require("deflate")
 local devices_of = require("web.devices")
 local frames = require("web.frames")
@@ -56,8 +55,7 @@ local PACKED_FROM = 1000
 --: Content = { type = String, body = String, keep = Optional(Boolean) }
 --: First = Function({ List(String) }, { String })
 --: Options = { listen = Listen, wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
---: Saved = { devices = devices_of.Saved, pages = lines.Saved }
---: What = { name = String, port = Number, origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), things = Function({ String }, { lines.Things }), stamp = String, saved = Optional(Saved) }
+--: What = { name = String, port = Number, origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), things = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), keep = Optional(Function({ devices_of.Saved }, {})) }
 
 local SAFE = {
 	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
@@ -480,7 +478,7 @@ end
 
 function Server:hand_out(what)
 	--: is(what, What)
-	local o, saved = self.o, what.saved
+	local o = self.o
 	if not what.name:find("^[a-z][a-z0-9-]*$") then error("not a name for a cookie: " .. what.name, 0) end
 	local came = function() end
 	--: is(came, Function({ Connection }, {}))
@@ -494,15 +492,14 @@ function Server:hand_out(what)
 		local origin = origin_of(text) or error("not an origin: " .. text, 0)
 		origins[i], hosts[i] = origin, origin:match("//(.*)$") or ""
 	end
-	local devices = devices_of.new({ random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, saved = saved and saved.devices })
+	local devices = devices_of.new({ random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, saved = what.devices, keep = what.keep })
 	local packed = {}
 	--: is(packed, Map(String, String))
 	local run, soon = function() end, function() end
 	--: is(run, Function({}, {}))
 	--: is(soon, Function({}, {}))
 	local function on_time() run() end
-	local line = lines.new({ things = what.things, stamp = what.stamp, now_ms = o.now_ms, log = o.log, soon = function() soon() end,
-		saved = saved and saved.pages })
+	local line = lines.new({ things = what.things, stamp = what.stamp, now_ms = o.now_ms, log = o.log, soon = function() soon() end, records = what.records, is_going = what.is_going })
 	local one = setmetatable({ listener = listener, origins = origins, hosts = hosts, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, packed = packed,
 		cookie = "key-" .. what.name, port = listener.port, is_over = false, is_soon = false, turn = on_time, wake = o.wake, memory = o.memory, now_ms = o.now_ms,
 		log = o.log }, Handing)
@@ -544,9 +541,6 @@ function Handing:stop()
 	self.line:stop()
 	for _, one in ipairs(visitors_of(self)) do close(one) end
 end
-
-function Handing:out() return { devices = self.devices:out(), pages = self.line:out() } end
---: is_function(Handing.out, { Handing }, { Saved })
 
 M.Handing = Handing
 M.Server = Server

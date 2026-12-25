@@ -35,7 +35,7 @@ local function late()
 			end
 		end,
 		between = function(a, b, f) held[#held + 1] = function() f(now.between(a, b)) end end,
-		all = function(f) held[#held + 1] = function() f(now.all()) end end,
+		all = function(f) held[#held + 1] = function() f({ keys = now.all(), many = nil, but = nil }) end end,
 		next = function(text, from, after, f)
 			held[#held + 1] = function()
 				local key = now.next(text, from, after)
@@ -57,7 +57,7 @@ function T.what_was_done_later_waits_for_the_answer()
 	--: is(did, List(String))
 	l.asked.step(nil, 1, function(key) did[#did + 1] = "first " .. (key or "none") end)
 	l.asked.turn(function() did[#did + 1] = "turn" end)
-	l.asked.all(function(keys) did[#did + 1] = #keys .. " keys" end)
+	l.asked.all(function(some) did[#did + 1] = #some.keys .. " keys" end)
 	l.asking:answer()
 	eq(table.concat(did, ", "), "") eq(l.asking:is_busy(), true)
 	l.come()

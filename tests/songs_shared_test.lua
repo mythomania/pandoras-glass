@@ -3,10 +3,11 @@ local support = ...
 local files_of = require("web.files")
 local pages = require("example.song_pages")
 local persons = require("ui.person")
+local stored = require("stored")
 local servers = require("linux.system")
 local trials = require("ui.trial")
 
-local T = {}
+local eq, T = support.eq, {}
 
 -- What it takes is much less (seconds).
 local LONGEST = support.LONGEST
@@ -22,7 +23,15 @@ local function check(kind)
 	local sys = servers({ c = support.libc, hb = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
 		root = support.root, app_id = "org.example.Test", shm_name = "test", log = function(message) log[#log + 1] = message end })
 	local person, clock = persons.new(support.style(16).fonts, 1, false), { now = 0 }
-	local program, trial, handing, port, saved = nil, nil, nil, 0, nil
+	local program, trial, handing, port = nil, nil, nil, 0
+	-- now: the program's store and what it uses of it, on the disk of its own that store is. kept: how that was at the last "keep".
+	local store, now, kept = nil, nil, nil
+	-- Whether a large change stands still once some of it is done. ticked: when time went on there last.
+	local is_held, ticked = false, support.now_ms()
+	local function is_standing()
+		local _, done = now.own:says()
+		return is_held and done ~= nil and done >= 0.2
+	end
 	local ok, why = pcall(function()
 		support.run(5, "mkdir", directory.path .. "/page")
 		directory.write("page/songs_page.js", support.read(support.root .. "/examples/songs_page.js"))
@@ -30,18 +39,18 @@ local function check(kind)
 		if not built then error(said, 0) end
 		local made, stamp = support.made(directory.path .. "/handed.lua"), directory.read("stamp"):match("%x+")
 		local files
+		store = stored.new(support, COUNT, function(message) log[#log + 1] = message end)
+		local line_records = require("example.line_records")
 		local function start()
-			program = support.example("songs")({ person = person, now_ms = function() return clock.now end, count = COUNT, saved = saved, open = function(one)
+			now = store.start()
+			local own = now.own
+			program = support.example("songs")({ person = person, now_ms = function() return clock.now end, songs = now.source, opened = now.opened, saved = now.saved, storing = function() return own:says() end, open = function(one)
 				trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = one.kept, root = one.root, w = 640, h = 480, clock = clock })
 			end })
-			handing = assert(sys.web:hand_out({ name = "songs", port = port, things = function(device) return made(program.handing:of(device)) end, stamp = stamp, saved = saved and saved.handing,
+			handing = assert(sys.web:hand_out({ name = "songs", port = port, things = function(device) return made(program.handing:of(device)) end, stamp = stamp, records = now.records, devices = line_records.devices(own),
+				keep = function(list) line_records.keep(own, list) end,
 				origins = function(at) return { "http://songs.localhost:" .. at } end, content = pages.new(program, files, false) }))
 			port = handing.port
-		end
-		local function out()
-			local all = program.out()
-			all.handing = handing:out()
-			return support.through_text(all)
 		end
 		local _, page = support.example("songs")({ person = person, now_ms = function() return clock.now end, count = 1 }).page("window", "")
 		files = pages.sheets(page)
@@ -51,13 +60,29 @@ local function check(kind)
 		directory.write("link", handing:invite())
 		directory.write("link2", handing:invite())
 		local does = {
-			-- Everything is as it was at the last "keep" or "stop", as if the power had gone.
-			keep = function() saved = out() end,
+			keep = function() kept = store.files() end,
+			hold = function() is_held = true end,
+			["go"] = function() is_held = false end,
 			stop = function()
-				saved = out()
+				now.keep(program.out())
 				handing:stop()
+				eq(now.close(), 0)
+				now = nil
 			end,
-			["power off"] = function() handing:stop() end,
+			-- The next start finds everything as it was at the last "keep".
+			["power off"] = function()
+				handing:stop()
+				store.cut(kept)
+				now, is_held = nil, false
+			end,
+			-- What is stored by then stays, and what isn't is lost, which nobody is there to say.
+			kill = function()
+				local count = #log
+				handing:stop()
+				store.cut()
+				now, is_held = nil, false
+				for i = #log, count + 1, -1 do log[i] = nil end
+			end,
 			start = start,
 			key = function(what)
 				local held, key = what:match("^(.*)%+(.-)$")
@@ -75,17 +100,20 @@ local function check(kind)
 			-- What the window says of the songs.
 			says = function(id)
 				trial:settle()
-				local song = program.songs:get(id)
+				local song = now.source.get(id)
 				local node = trial:need("grid", "Songs").seen.items[id]
 				return ("%s, %s, %s"):format(program.windows[1].view.source.count() .. " songs", song and song.title or "gone", node and "seen" or "not seen")
 			end,
 			steps = function()
 				local all = {}
-				for _, place in ipairs(program.handing:places()) do
-					all[#all + 1] = #program.handing:out()[place].history.done
-				end
-				table.sort(all)
-				return table.concat(all, " ")
+				for _, place in ipairs(program.handing:places()) do all[#all + 1] = program.handing:of(place).songs.says().back or "nothing" end
+				return table.concat(all, ", ")
+			end,
+			-- How often a person changed something.
+			changes = function()
+				local count = 0
+				for _, entry in ipairs(now.own.person.log(nil, 1e6)) do if entry.author.program == "" then count = count + 1 end end
+				return tostring(count)
 			end,
 			finish = function()
 				handing:finish(handing.devices:list()[tonumber(1)].id)
@@ -97,6 +125,13 @@ local function check(kind)
 		local function has(name) return (pcall(directory.read, name)) end
 		while not has("out") and sys.now_ms() < last do
 			sys.wait(10)
+			-- As linux.stores does it, a piece each time.
+			if now then
+				if not is_standing() then now.keeper.work(500) end
+				local time = support.now_ms()
+				now.tick(time - ticked)
+				ticked = time
+			end
 			if has("ask") then
 				local number, what, more = directory.read("ask"):match("^(%d+) (%S+) ?(.*)$")
 				if tonumber(number) > done then
@@ -114,6 +149,7 @@ local function check(kind)
 		support.eq(table.concat(log, "\n"), "", "what the program logged")
 	end)
 	if handing then handing:stop() end
+	if store then store.remove() end
 	directory.remove()
 	if not ok then error(why, 0) end
 end

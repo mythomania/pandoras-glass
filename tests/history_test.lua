@@ -1,4 +1,4 @@
--- What was done to things (things.history), and that they need no history.
+-- What was done to things (things.history), and that they need no history: with the songs that are only in memory.
 local histories = require("things.history")
 local songs_of = require("example.songs")
 
@@ -12,11 +12,8 @@ local T = {}
 function T.a_thing_works_without_one()
 	local songs = songs_of.new(songs_of.invented(5))
 	songs:rename("s1", "Other") songs:delete({ "s2" })
-	eq(#songs:ids(), 4)
-	local again = songs_of.new(songs_of.invented(5))
-	again:restore(songs:out())
-	local song = again:get("s1")
-	eq(song and song.title, "Other") eq(again:get("s2"), nil)
+	local song = songs:get("s1")
+	eq(#songs:ids(), 4) eq(song and song.title, "Other") eq(songs:get("s2"), nil)
 end
 
 function T.throwing_it_away_changes_nothing_else()
@@ -45,7 +42,7 @@ function T.a_limit()
 	songs:delete(songs:ids(), history)
 	assert(history.bytes > 20000) eq(#history.done, 1)
 	local undone = songs:undo(history, false)
-	eq(undone and #undone.ids, 2000) eq(#songs:ids(), 2000)
+	eq(undone and undone.some.many and undone.some.many.count, 2000) eq(#songs:ids(), 2000)
 end
 
 -- Two who change the same songs, each with a history of their own.
@@ -59,7 +56,7 @@ function T.only_what_was_done_here_is_taken_back()
 	end
 	songs:rename("s1", "Mine", mine) songs:rename("s2", "Theirs", theirs)
 	local undone, why = songs:undo(mine, false)
-	eq(undone and undone.ids[1], "s1") eq(title("s2"), "Theirs") assert(title("s1") ~= "Mine")
+	eq(undone and undone.first, "s1") eq(title("s2"), "Theirs") assert(title("s1") ~= "Mine")
 	undone, why = songs:undo(mine, false)
 	eq(undone, nil) eq(why, "There is nothing to take back.")
 	-- The other one has changed it since: that stays, and the step is gone, so that the one before can be taken back.
@@ -67,14 +64,14 @@ function T.only_what_was_done_here_is_taken_back()
 	undone, why = songs:undo(mine, false)
 	eq(undone, nil) eq(why and why:sub(1, 29), "This has been changed since: ") eq(title("s1"), "Theirs")
 	undone = songs:undo(mine, false)
-	eq(undone and undone.ids[1], "s3") eq(undone and undone.left, 0) eq(#mine.undone, 1)
+	eq(undone and undone.first, "s3") eq(undone and undone.left, nil) eq(#mine.undone, 1)
 	-- Of several, those that nobody else has changed.
 	songs:delete({ "s1", "s2", "s3" }, mine)
 	songs:undo(mine, false) songs:delete({ "s2" }, theirs)
 	undone = songs:undo(mine, true)
-	eq(undone and #undone.ids, 2) eq(undone and undone.left, 1) eq(#songs:ids(), 2)
+	eq(undone and #undone.some.keys, 2) eq(undone and undone.left, "one of these has been changed since and stays as it is") eq(#songs:ids(), 2)
 	undone = songs:undo(mine, false)
-	eq(undone and #undone.ids, 2) eq(undone and undone.left, 0) eq(title("s2"), nil) eq(#songs:ids(), 4)
+	eq(undone and #undone.some.keys, 2) eq(undone and undone.left, nil) eq(title("s2"), nil) eq(#songs:ids(), 4)
 	-- A title can't be given back to a song that is gone.
 	songs:rename("s4", "Mine", mine) songs:delete({ "s4" }, theirs)
 	undone, why = songs:undo(mine, false)

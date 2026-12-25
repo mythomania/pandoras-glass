@@ -25,8 +25,8 @@ local M = {}
 --: System = { now_ms = Function({}, { Number }), glyphs = images.M, open_window = Function({ Wanted }, { Optional(windows.Window), Optional(String) }) }
 -- frame(program, close): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
--- paused(): the person goes to another window: a good time to save. closed(): the window is gone. log: told what goes wrong.
---: Options = { title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}) }, { elements.Element }), paused = Function({}, {}), closed = Function({}, {}), log = Function({ String }, {}) }
+-- paused(): the person goes to another window: a good time to save. used(): something was done in it. closed(): the window is gone. log: told what goes wrong.
+--: Options = { title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}) }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({}, {}), log = Function({ String }, {}) }
 
 -- How far a wheel step scrolls, logical pixels.
 local STEP = 108
@@ -178,6 +178,7 @@ local function open_one(system, o)
 	local shown = { ui = ui, win = win, show = show, closed = o.closed,
 		handle = function(events)
 			for _, e in ipairs(events) do handle(e) end
+			if #events > 0 and o.used then o.used() end
 			return open
 		end,
 		-- What hovering changed is drawn with the next frame, which an event announces.

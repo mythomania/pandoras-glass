@@ -38,6 +38,8 @@
 --     wait(timeout_ms) -> whether something happened: for a program without a window. Until then, or up to
 --       timeout_ms (-1: without an end), nothing runs; then what sound, connections and so on have to do.
 --       With a window, its poll does this. An error in a handler, such as that of a connection
+--     wake(f, time): f is called once when now_ms has reached time, while the program waits for something; nil: it isn't.
+--       A function has one time: a new one replaces it
 --     web: web.server, which hands things to pages on other devices; it listens only once something is handed out
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
@@ -294,6 +296,7 @@ return function(opts)
 		play_film = players({ memory = memory, sound = output, wake = socket.wake, now_ms = process.now_ms }),
 		listen = listen,
 		wait = socket.wait,
+		wake = socket.wake,
 		web = servers.new({ listen = listen, wake = socket.wake, memory = memory, now_ms = process.now_ms, unix_time = process.unix_time, random = random, log = log }),
 		accessibility_bus = accessibility_bus,
 	}

@@ -13,7 +13,7 @@ const HISTORY = 4e6;
 
 const count = Number(new URLSearchParams(location.search).get("count") ?? 100_000);
 const songs = new songs_of.Songs(songs_of.invented(count));
-const handing = new Handing({ songs, most: HISTORY });
+const handing = new Handing({ songs: songs.source(HISTORY) });
 const kept = keeping.new();
 const view = new song_view.View({
 	songs: handing.of("page").songs, kept, form: "list", now_ms: () => performance.now(), again: () => open(location.href),

@@ -39,7 +39,7 @@ local function active_now(self)
 end
 --: is_function(active_now, { ListBox }, { Optional(String) })
 
--- The keys that are chosen, in no order, also those that aren't in the list.
+-- The keys that are chosen, in no order, also those that aren't in the list. Not what is chosen as a set.
 local function all_chosen(self)
 	--: is(self, ListBox)
 	local keys = {}
@@ -82,6 +82,16 @@ function ListBox:ask()
 end
 
 function ListBox:chosen()
+	local source, choice = self.o.source, self.o.choice
+	if choice.many then
+		local keys = {}
+		--: is(keys, List(String))
+		for i = 1, source.count() do
+			local key = source.key_at(i)
+			if key and choice:has(key) then keys[#keys + 1] = key end
+		end
+		return keys
+	end
 	return asking.answers(self.o.source).among(all_chosen(self))
 end
 --: is_function(ListBox.chosen, { ListBox }, { List(String) })
@@ -99,7 +109,7 @@ local function key_down(self, e)
 	elseif e.key == "home" then turn(function() go(self, e, true, 1) end)
 	elseif e.key == "end" then turn(function() go(self, e, true, huge) end)
 	elseif e.ctrl and e.key == "a" then
-		o.asked.all(function(keys) choice:choose(keys) end)
+		o.asked.all(function(some) choice:take(some) end)
 	elseif e.key == "enter" and not e.again then
 		turn(function()
 			o.asked.among(all_chosen(self), function(keys)

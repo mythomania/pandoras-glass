@@ -46,6 +46,7 @@ local function read_first(songs, window, text, saved)
 	add("songs", "count", { searched })
 	add("songs", "part", { searched, "1" })
 	add("songs", "says", {})
+	add("songs", "storing", {})
 	local function near(id)
 		--: is(id, Optional(String))
 		if not id then return end

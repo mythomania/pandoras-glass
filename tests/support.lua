@@ -96,4 +96,7 @@ function M.eq(got, want, what)
 	end
 end
 
+-- For tests/stored.lua.
+M.ui_texts = require("ui_texts")
+
 return M

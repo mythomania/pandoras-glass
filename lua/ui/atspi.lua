@@ -45,7 +45,7 @@ local ROLES = {
 	menuitemradio = { number = 45, name = "radio menu item" }, option = { number = 32, name = "list item" },
 	password = { number = 40, name = "password text" }, radio = { number = 44, name = "radio button" }, radiogroup = { number = 39, name = "panel" },
 	link = { number = 88, name = "link" },
-	scrollbar = { number = 48, name = "scroll bar" }, separator = { number = 50, name = "separator" },
+	progressbar = { number = 42, name = "progress bar" }, scrollbar = { number = 48, name = "scroll bar" }, separator = { number = 50, name = "separator" },
 	slider = { number = 51, name = "slider" }, text = { number = 29, name = "label" }, textbox = { number = 79, name = "entry" },
 	["title bar"] = { number = 104, name = "title bar" }, window = { number = 23, name = "frame" },
 }
@@ -65,7 +65,7 @@ local TOLD = { [CHECKED] = "checked", [ENABLED] = "enabled", [EXPANDED] = "expan
 
 --: States = Map(Number, Boolean)
 -- What somebody was told: name, the states and children; nil if they haven't asked.
---: Known = { name = String, states = States, children = Optional(List(String)), count = Number }
+--: Known = { name = String, value = Optional(String), states = States, children = Optional(List(String)), count = Number }
 -- text: of the field that has the focus, as code points, and the caret and other end of the selection in them.
 --: Typed = { id = String, text = List(Number), caret = Number, anchor = Number }
 -- What was chosen in the view id when last asked: clients ask for one after the other, and there can be 100,000.
@@ -340,7 +340,7 @@ local function interfaces_of(object)
 		list[#list + 1] = SPI .. "Text"
 		list[#list + 1] = SPI .. "EditableText"
 	end
-	if is.bar then list[#list + 1] = SPI .. "Value" end
+	if is.bar or is.role == "progressbar" then list[#list + 1] = SPI .. "Value" end
 	if is.choice then list[#list + 1] = SPI .. "Selection" end
 	if is_table(is) then list[#list + 1] = SPI .. "Table" end
 	if is_cell(is) then list[#list + 1] = SPI .. "TableCell" end
@@ -353,7 +353,7 @@ local function know(object)
 	local window, id = object.window, object.id
 	local known = window.known[id]
 	if known or id ~= "" and not window.ui.hub.by_path[id] then return known end
-	known = { name = name_of(object), states = states_of(object), children = nil, count = 0 }
+	known = { name = name_of(object), value = object.about.is.role == "progressbar" and object.about.is.value or nil, states = states_of(object), children = nil, count = 0 }
 	--: is(known, Known)
 	window.known[id] = known
 	return known
@@ -779,8 +779,11 @@ local CELL = {
 }
 --: is(CELL, Map(String, Function({ Reader, Object, Values }, { Optional(Answered) })))
 
-local function bar_value(bar)
-	--: is(bar, bars.Bar)
+-- Of what has a bar, or how far something is.
+local function bar_value(is)
+	--: is(is, controls.Is)
+	local bar = is.bar
+	if not bar then return tonumber(is.value or "") or 0 end
 	local free = 1 - (bar.to - bar.from)
 	return free > 0 and bar.from / free or 0
 end
@@ -827,10 +830,10 @@ local function property(self, o, interface, name)
 		if name == "Position" then return { "(ii)", v.items({ v.number(row), v.number(column) }) }
 		elseif name == "RowSpan" or name == "ColumnSpan" then return { "i", v.number(1) }
 		elseif name == "Table" then return { "(so)", reference(self, above and path_of(o.window, above)) } end
-	elseif interface == "Value" and is.bar then
+	elseif interface == "Value" and (is.bar or is.role == "progressbar") then
 		if name == "MinimumValue" or name == "MinimumIncrement" then return { "d", v.number(0) }
 		elseif name == "MaximumValue" then return { "d", v.number(1) }
-		elseif name == "CurrentValue" then return { "d", v.number(bar_value(is.bar)) }
+		elseif name == "CurrentValue" then return { "d", v.number(bar_value(is)) }
 		elseif name == "Text" then return { "s", v.text("") } end
 	end
 	if name == "version" then return { "u", v.number(1) } end
@@ -1027,6 +1030,11 @@ local function tell(self, window, id, known)
 	if name ~= known.name then
 		known.name = name
 		object_event(self, window, id, "PropertyChange", "accessible-name", 0, v.variant("s", v.text(name)))
+	end
+	local value = about.is.role == "progressbar" and about.is.value or nil
+	if value ~= known.value then
+		known.value = value
+		object_event(self, window, id, "PropertyChange", "accessible-value", 0, v.variant("d", v.number(tonumber(value or "") or 0)))
 	end
 	for bit, called in pairs(TOLD) do
 		if (states[bit] == true) ~= (known.states[bit] == true) then

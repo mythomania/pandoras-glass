@@ -701,19 +701,15 @@ local function lua_source(things_type, module_name, modules)
 				lines[#lines + 1] = "\t\t\t" .. call .. "(" .. letters(one, "function(got) answer(function() return " .. write(one.gives, "got") .. " end) end") .. ")"
 				lines[#lines + 1] = "\t\tend"
 			else
-				lines[#lines + 1] = "\t\treturn function()"
+				lines[#lines + 1] = "\t\treturn function(ended)"
 				if one.ends then
-					lines[#lines + 1] = "\t\t\tlocal ended = {}"
-					lines[#lines + 1] = "\t\t\t--: is(ended, List(" .. one.ends .. "))"
-					lines[#lines + 1] = "\t\t\t" .. call .. "(" .. letters(one, "function(how) ended[#ended + 1] = how end") .. ")"
-					lines[#lines + 1] = "\t\t\tlocal how = ended[1]"
-					lines[#lines + 1] = ("\t\t\tif not how then error(%q, 0) end"):format(thing.path .. "." .. one.name
-						.. " hasn't said how it ended before it returned. What takes longer has ended once it's begun; how far it is, is something to read")
-					lines[#lines + 1] = ("\t\t\tif how.is == \"unknown\" then error(%q, 0) end"):format(thing.path .. "." .. one.name .. " doesn't know how it ended")
-					lines[#lines + 1] = "\t\t\treturn how.is == \"refused\" and how.why or nil"
+					lines[#lines + 1] = "\t\t\t" .. call .. "(" .. letters(one, "function(how)")
+					lines[#lines + 1] = "\t\t\t\t--: is(how, " .. one.ends .. ")"
+					lines[#lines + 1] = "\t\t\t\tif how.is == \"refused\" then ended(how.why) elseif how.is == \"unknown\" then ended(\"\") else ended(nil) end"
+					lines[#lines + 1] = "\t\t\tend)"
 				else
 					lines[#lines + 1] = "\t\t\t" .. call .. "(" .. letters(one) .. ")"
-					lines[#lines + 1] = "\t\t\treturn nil"
+					lines[#lines + 1] = "\t\t\tended(nil)"
 				end
 				lines[#lines + 1] = "\t\tend"
 			end

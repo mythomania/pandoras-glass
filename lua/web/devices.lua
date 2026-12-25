@@ -2,14 +2,14 @@
 -- own, and a path that the key belongs to: a browser sends the key to each port of our name, but only if it's asked for that path.
 -- So both are secrets. Only hashes are kept, so whoever reads what is saved can't get in with it.
 --
---   devices.new({ random(count) -> bytes, now_ms(), unix_time() -> seconds since 1970, saved }) -> devices
+--   devices.new({ random(count) -> bytes, now_ms(), unix_time() -> seconds since 1970, saved, keep(list) }) -> devices. saved: what keep was
+--     given last. keep: called at once when one comes or goes, with all that are let in; words aren't in it
 --   devices:invite() -> a word
 --   devices:enter(word, says) -> a path and a key, or nil: 32 and 64 hex digits. says: what the device tells of itself
 --   devices:of(path, key) -> the device's id, or nil
 --   devices:list() -> { id, since (seconds since 1970), says }, the first first
 --   devices:finish(id): its key counts no more
 --   devices:close(): no word that was given out works any more
---   devices:out() -> what has to be kept, as plain data; words aren't
 --   devices.changes: "list" is written when one comes or goes
 local changes = require("things.changes")
 local hash = require("web.hash")
@@ -23,7 +23,7 @@ local SAYS = 400
 
 --: Device = { id = String, since = Number, says = String, hash = String }
 --: Saved = List(Device)
---: Options = { random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), saved = Optional(Saved) }
+--: Options = { random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), saved = Optional(Saved), keep = Optional(Function({ Saved }, {})) }
 
 local Devices = {}
 Devices.__index = Devices
@@ -38,7 +38,16 @@ function M.new(o)
 	--: is(words, Map(String, Number))
 	for i, one in ipairs(o.saved or {}) do all[i] = { id = one.id, since = one.since, says = one.says, hash = one.hash } end
 	-- words: until when each works, by its hash.
-	return setmetatable({ all = all, words = words, random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, changes = changes.new() }, Devices)
+	return setmetatable({ all = all, words = words, keep = o.keep, random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, changes = changes.new() }, Devices)
+end
+
+local function kept(self)
+	--: is(self, Devices)
+	local all = {}
+	--: is(all, Saved)
+	for i, one in ipairs(self.all) do all[i] = { id = one.id, since = one.since, says = one.says, hash = one.hash } end
+	if self.keep then self.keep(all) end
+	self.changes:wrote("list")
 end
 
 function Devices:invite()
@@ -73,7 +82,7 @@ function Devices:enter(word, says)
 	local device = { id = hash.hex(self.random(8)), since = self.unix_time(), says = says, hash = hashed(path .. "/" .. key) }
 	--: is(device, Device)
 	self.all[#self.all + 1] = device
-	self.changes:wrote("list")
+	kept(self)
 	return path, key
 end
 --: is_function(Devices.enter, { Devices, String, String }, { Optional(String), Optional(String) })
@@ -90,14 +99,6 @@ function Devices:of(path, key)
 end
 --: is_function(Devices.of, { Devices, String, String }, { Optional(String) })
 
-function Devices:out()
-	local all = {}
-	--: is(all, Saved)
-	for i, one in ipairs(self.all) do all[i] = { id = one.id, since = one.since, says = one.says, hash = one.hash } end
-	return all
-end
---: is_function(Devices.out, { Devices }, { Saved })
-
 --: Listed = { id = String, since = Number, says = String }
 function Devices:list()
 	self.changes:read("list")
@@ -112,8 +113,7 @@ function Devices:finish(id)
 	for i, one in ipairs(self.all) do
 		if one.id == id then
 			table.remove(self.all, i)
-			self.changes:wrote("list")
-			return
+			return kept(self)
 		end
 	end
 end

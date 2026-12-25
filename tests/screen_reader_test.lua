@@ -64,7 +64,7 @@ end
 
 local NAMES = { "Ada", "Bert", "Cleo", "Dora", "Emil", "Fay", "Gus", "Hal", "Ida", "Jon", "Kim", "Lea" }
 
---: Texts = { status = String, alert = String }
+--: Texts = { status = String, alert = String, done = String }
 -- A field, a button, a disabled button and a list of people of which three fit in, or a table of them. says: with a status and an alert
 -- before it.
 --: Shown = { trial = trials.Trial, loop = Loop, reader = atspi.Reader, choice = choices.Choice, heard = List(String), pressed = List(String), field = fields.Field, said = things_changes.Changes, texts = Texts }
@@ -90,7 +90,7 @@ local function start(listening, password, as_table, says)
 	--: is(clock, trials.Clock)
 	local list = lists.new({ name = "People", source = source, asked = kept:asking():of(source), choice = choice,
 		open = function() end })
-	local said, texts = things_changes.new(), { status = "", alert = "" }
+	local said, texts = things_changes.new(), { status = "", alert = "", done = "" }
 	--: is(texts, Texts)
 	local field = kept:field("find", { password = password, now_ms = function() return clock.now end })
 	local function button(name, disabled)
@@ -123,6 +123,10 @@ local function start(listening, password, as_table, says)
 			for i, role in ipairs({ "status", "alert" }) do
 				local text = role == "status" and texts.status or texts.alert
 				table.insert(children, i, { kind = "text", key = role, text = text, style = style, color = 0xff000000, is = { role = role, name = text } })
+			end
+			if texts.done ~= "" then
+				children[#children + 1] = { kind = "text", key = "done", text = texts.done, style = style, color = 0xff000000,
+					is = { role = "progressbar", name = "Being stored", value = texts.done } }
 			end
 		end
 		return { kind = "group", arrange = COLUMN, children = children }
@@ -380,6 +384,22 @@ function T.how_something_went_is_read_out_wherever_the_focus_is()
 	shown.texts.alert = ""
 	shown.said:wrote("texts")
 	eq(told(shown):match("Announcement[^,]*"), nil, "nothing is said when it goes")
+end
+
+function T.how_far_something_is()
+	local shown = start(true, false, false, true)
+	local DONE = "1/_2fdone"
+	shown.texts.done = "0.25"
+	shown.said:wrote("texts")
+	told(shown)
+	eq(call(shown, DONE, "Accessible.GetRoleName", {}), "progress bar") eq(get(shown, DONE, "Accessible", "Name"), "Being stored")
+	eq(get(shown, DONE, "Value", "CurrentValue"), "0.25") eq(get(shown, DONE, "Value", "MaximumValue"), "1")
+	shown.texts.done = "0.5"
+	shown.said:wrote("texts")
+	eq(told(shown):match("PropertyChange accessible%-value[^,]*"), "PropertyChange accessible-value 0 ")
+	eq(get(shown, DONE, "Value", "CurrentValue"), "0.5")
+	shown.said:wrote("texts")
+	eq(told(shown):match("accessible%-value"), nil, "only when it's something else")
 end
 
 function T.nothing_is_told_while_nobody_listens()

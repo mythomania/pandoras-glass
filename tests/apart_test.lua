@@ -67,10 +67,12 @@ end
 function T.the_songs_keep_nothing_with_the_person()
 	local ok, said, written = as_person([["$root/tests/apart" sh -c "$1"]], SONGS)
 	eq(ok, true, said) eq(written, "")
-	eq(said, "a link\n./state/everything/song-list")
+	-- The store, and what SQLite has beside it.
+	local first, rest = said:match("^([^\n]*)\n(.*)$")
+	eq(first, "a link") eq(((rest or ""):gsub("%./state/everything/stores/songs[%w-]*\n?", "")), "")
 	-- And this would notice it: without tests/apart, that is with the person.
 	local _, _, theirs = as_person(SONGS)
-	eq(theirs:find("./state/everything/song-list", 1, true) ~= nil, true, "nothing was found: " .. theirs)
+	eq(theirs:find("./state/everything/stores/songs", 1, true) ~= nil, true, "nothing was found: " .. theirs)
 end
 
 for _, kind in ipairs({ "chromium", "firefox" }) do

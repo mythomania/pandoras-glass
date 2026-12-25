@@ -72,6 +72,7 @@ return function(view)
 		--: is(look, Look)
 		local back, forth, is_open = view:says()
 		local text, other, why = view:text(), view:form() == "list" and "tiles" or "list", view:problem()
+		local done = view:progress()
 		local top = {
 			{ kind = "heading", key = "count", text = ("%d songs"):format((view.source.count())) },
 			{ kind = "field", key = "search", label = "Search", field = view:search(), search = true },
@@ -87,6 +88,9 @@ return function(view)
 			} },
 		}
 		--: is(top, List(things.Thing))
+		if done then
+			top[#top + 1] = { kind = "text", key = "progress", look = look.status, label = "Being stored", done = done, text = ("%d %%"):format(math.floor(done * 100 + 0.5)) }
+		end
 		if why then top[#top + 1] = alert(look, why) end
 		return { title = "Songs", look = sheet_of(look), top = top, main = { kind = "table", key = "list", name = "Songs", look = look.songs, row_look = look.song,
 			columns = { { name = "Title" }, { name = "Artist" }, { name = "Length" } }, source = view.source, row = row_of(look),

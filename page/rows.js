@@ -34,6 +34,8 @@ export class Rows {
 	#lines = new Map();
 	#size = SIZE;
 	#across = 1;
+	// Pixels for each line, as measured last. Until then a guess, as groups without any height would all be in sight, and all be asked for.
+	#each = 30;
 	#width = 0;
 	// The group whose names come next; undefined if all have theirs.
 	/** @type {number | undefined} */
@@ -323,9 +325,10 @@ export class Rows {
 			height += node.offsetHeight;
 			measured += lines.length;
 		}
+		if (height > 0) this.#each = height / measured;
 		this.#groups.forEach((group, at) => {
-			const count = Math.min(this.#size, this.#el.source.count() - at * this.#size);
-			if (!group.is_near || !group.lines) this.#empty(group, measured && (count * height) / measured);
+			const count = Math.max(0, Math.min(this.#size, this.#el.source.count() - at * this.#size));
+			if (!group.is_near || !group.lines) this.#empty(group, count * this.#each);
 		});
 	}
 

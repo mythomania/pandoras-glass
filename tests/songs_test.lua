@@ -1,6 +1,7 @@
 -- The song program (examples/songs.lua), without a window. Each step also asks whether the UI shows what it should
--- (ui.trial). Every test runs twice: with answers and ends of changes that come before the call returns, as in this program, and
+-- (ui.trial). The songs are in a store of their own, as in examples/run.lua. Every test runs twice: with answers and ends of changes that come before the call returns, as in this program, and
 -- with ones that come later, as in a page ("..._later").
+local c_rows = require("c.rows")
 local choices = require("ui.choice")
 local controls = require("ui.control")
 local elements = require("ui.elements")
@@ -8,27 +9,31 @@ local fields = require("ui.field")
 local handed_out = require("example.song_handed")
 local handings = require("example.song_handing")
 local late = require("late")
+local stored = require("stored")
 local images = require("text.glyphs")
 local keeping = require("ui.kept")
+local owns = require("example.own")
 local layouts = require("text.layout")
 local memory = require("bind.memory")
 local persons = require("ui.person")
 local bars = require("ui.bar")
+local song_opened = require("example.song_opened")
 local song_view = require("example.song_view")
-local songs_of = require("example.songs")
 local tree = require("ui.tree")
 local trials = require("ui.trial")
+local things = require("things.store")
 
---: Shape = { name = String, form = String }
---: Saved = { songs = songs_of.Saved, places = Optional(handings.Saved), ui = keeping.Saved, windows = List(Shape) }
 --: Root = Function({ String }, { elements.Element })
 --: Window = { name = String, root = Root, kept = keeping.Kept, view = song_view.View, closed = Function({}, {}) }
---: Program = { songs = songs_of.Songs, windows = List(Window), out = Function({}, { Saved }) }
---: Options = { person = elements.Person, count = Number, saved = Optional(Saved), now_ms = Function({}, { Number }), open = Function({ Window }, {}), handed = Optional(Function({ handed_out.Songs }, { handed_out.Songs })) }
--- What a test uses: the program, what is in its first window, and all that were opened.
---: Used = { songs = songs_of.Songs, out = Function({}, { Saved }), kept = keeping.Kept, bar = bars.Bar, source = controls.Source, search = fields.Field, choice = choices.Choice, trials = List(trials.Trial), windows = List(Window) }
+--: Program = { windows = List(Window), out = Function({}, { song_opened.Windows }) }
+--: Options = { person = elements.Person, songs = handings.Source, opened = handings.Opened, storing = handings.Storing, saved = Optional(song_opened.Windows), now_ms = Function({}, { Number }), open = Function({ Window }, {}), handed = Optional(Function({ handed_out.Songs }, { handed_out.Songs })) }
+-- What a test uses of the songs, in the name of the windows.
+--: Songs = { get = Function({ String }, { Optional(handed_out.Song) }), ids = Function({}, { List(String) }), id = Function({ Number }, { String }), rename = Function({ String, String }, {}), delete = Function({ List(String) }, {}) }
+-- And the program, what is in its first window, and all that were opened. store: for start, which ends the program and starts it again
+--: Used = { songs = Songs, store = stored.Stored, out = Function({}, { song_opened.Windows }), kept = keeping.Kept, bar = bars.Bar, source = controls.Source, search = fields.Field, choice = choices.Choice, trials = List(trials.Trial), windows = List(Window) }
+--: extends(Support, stored.Support)
 --: Loaded = { load = Function({ String }, { Function({}, { String }) }) }
---: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, read = Function({ String }, { String }), root = String, setting = Function({ String, Number }, { Number }), sandbox = Function({ Map(String, String) }, { Loaded }), library_files = List(String), example = Function({ String }, { Function({ Options }, { Program }) }), through_text = Function({ Saved }, { Saved }) }
+--: Support = { rows = c_rows.Library, now_ms = Function({}, { Number }), directory = Function({}, { stored.Directory }), ui_texts = owns.Texts, run = Function({ Number, String, String, String, String, String }, { Boolean, String }), style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, read = Function({ String }, { String }), root = String, setting = Function({ String, Number }, { Number }), sandbox = Function({ Map(String, String) }, { Loaded }), library_files = List(String), example = Function({ String }, { Function({ Options }, { Program }) }) }
 local support = ... or error("tests/run.lua runs this", 0)
 --: is(support, Support)
 
@@ -41,13 +46,17 @@ local function eq(got, want, what)
 end
 
 -- late: whether answers and ends come late. between(): how many are to come after each step, or nil for all.
-local is_late, between = false, nil
+-- is_slow: a large change stands still in the middle, until store.now().work() is called.
+local is_late, is_slow, between = false, false, nil
 --: is(between, Optional(Function({}, { Number })))
 
--- Windows are of 640 x 480.
-local function start(count, saved, scale, rtl)
+local stores = {}
+--: is(stores, List(stored.Stored))
+
+-- Windows are of 640 x 480. before: a program that ends and is started again.
+local function start(count, before, scale, rtl)
 	--: is(count, Number)
-	--: is(saved, Optional(Saved))
+	--: is(before, Optional(Used))
 	--: is(scale, Optional(Number))
 	--: is(rtl, Optional(Boolean))
 	local clock, person = { now = 0 }, persons.new(fonts, scale or 1, rtl or false)
@@ -64,13 +73,23 @@ local function start(count, saved, scale, rtl)
 		far = one
 		return one.songs
 	end
+	local store = before and before.store or stored.new(support, count, nil)
+	if before then
+		store.now().keep(before.out())
+		eq(store.now().close(), 0, "lost")
+	else
+		stores[#stores + 1] = store
+	end
+	local now = store.start()
 	local function came()
+		-- What another process helps with, or is done while the program waits.
+		if is_slow then now.keeper.work(1) else now.work() end
 		if between and not left then left = between() end
 		local is_more = far ~= nil and (not left or left > 0) and far.turn()
 		if left then left = is_more and left - 1 or nil end
 		return is_more
 	end
-	local p = new_program({ person = person, count = count, saved = saved, now_ms = function() return clock.now end, handed = is_late and handed or nil,
+	local p = new_program({ person = person, songs = now.source, opened = now.opened, storing = function() return now.own:says() end, saved = now.saved, now_ms = function() return clock.now end, handed = is_late and handed or nil,
 		open = function(one)
 			windows[#windows + 1] = one
 			opened[#opened + 1] = trials.new({ person = person, glyphs = glyphs, memory = support.memory, kept = one.kept,
@@ -78,12 +97,25 @@ local function start(count, saved, scale, rtl)
 		end })
 	local t, one = opened[1] or error("no window was opened", 0), windows[1] or error("no window", 0)
 	local view, bar = one.view, t:need("scrollbar", "Songs").el.is
-	local used = { songs = p.songs, out = p.out, kept = one.kept, bar = bar and bar.bar or error("no bar", 0), source = view.source,
+	local source, done = now.source, function(why) if why then error(why, 0) end end
+	--: is(done, handings.Ended)
+	local songs = { get = source.get, ids = function()
+		local ids, all = {}, source.list("")
+		--: is(ids, List(String))
+		for i = 1, all.count() do ids[i] = all.key_at(i) or "" end
+		return ids
+	end, id = store.id, rename = function(id, title)
+		if source.get(id) then source.rename("window", id, title, done) end
+	end, delete = function(ids)
+		if source.get(ids[1] or "") then source.delete("window", "", { keys = ids, many = nil, but = nil }, done) end
+	end }
+	--: is(songs, Songs)
+	local used = { songs = songs, store = store, out = p.out, kept = one.kept, bar = bar and bar.bar or error("no bar", 0), source = view.source,
 		search = view:search(person.style(16)), choice = view.choice, trials = opened, windows = windows }
 	--: is(used, Used)
 	return t, used
 end
---: is_function(start, { Number, Optional(Saved), Optional(Number), Optional(Boolean) }, { trials.Trial, Used })
+--: is_function(start, { Number, Optional(Used), Optional(Number), Optional(Boolean) }, { trials.Trial, Used })
 
 local function list(t)
 	--: is(t, trials.Trial)
@@ -107,7 +139,7 @@ end
 local function title(p, id)
 	--: is(p, Used)
 	--: is(id, String)
-	local song = p.songs:get(id)
+	local song = p.songs.get(id)
 	return song and song.title or "none"
 end
 
@@ -148,7 +180,7 @@ function T.a_page_needs_nothing_of_a_window()
 	local files = without_a_window()
 	files["main.lua"] = [[
 		local songs = require("example.songs")
-		local handing = require("example.song_handing").new({ songs = songs.new(songs.invented(3)), most = 1000 })
+		local handing = require("example.song_handing").new({ songs = songs.new(songs.invented(3)):source(1000) })
 		local page = require("example.song_page")(require("example.song_view").new({ songs = handing:of("a").songs,
 			kept = require("ui.kept").new(nil), now_ms = function() return 0 end, form = "list", again = function() end }))
 		return require("ui.page").html(page(require("example.song_looks").list), { language = "en", rows = 200, styles = {} })]]
@@ -202,7 +234,7 @@ function T.escape_and_going_elsewhere()
 	local t, p = start(300)
 	local id = shown(t, 1).key
 	local before = title(p, id)
-	t:double("row", before .. ", " .. (p.songs:get(id) or { artist = "" }).artist)
+	t:double("row", before .. ", " .. (p.songs.get(id) or { artist = "" }).artist)
 	t:type("Not this") t:key("escape") eq(title(p, id), before)
 	eq(p.choice.count, 1) t:key("enter") t:type("But this") t:press("textbox", "Search")
 	eq(title(p, id), "But this") eq(t.ui.hub.focus, "/search/field")
@@ -234,7 +266,7 @@ function T.everything_is_as_it_was_after_a_restart()
 	local picture = t.surface.px:bytes():text(0, w * h * 4)
 	local place = item(t, id)
 
-	local t2, p2 = start(1000, support.through_text(p.out()))
+	local t2, p2 = start(1000, p)
 	eq(t2.ui.hub.focus, t.ui.hub.focus, "focus") eq(p2.choice.count, 1, "chosen")
 	local same = item(t2, id)
 	eq(same and same.y, place and place.y, "place")
@@ -253,7 +285,7 @@ function T.the_focus_came_by_keyboard_also_after_a_restart()
 	hit(t, shown(t, 1)) t:key("delete") t:press("textbox", "Search") t:key("tab")
 	eq(t.ui.hub.focus, "/actions/undo") eq(t.ui.hub.by_key, true)
 	local w, h = t.surface.w, t.surface.h
-	local t2 = start(300, support.through_text(p.out()))
+	local t2 = start(300, p)
 	assert(t2.surface.px:bytes():text(0, w * h * 4) == t.surface.px:bytes():text(0, w * h * 4), "with its frame")
 end
 
@@ -262,32 +294,15 @@ function T.where_the_keys_act_after_a_restart()
 	hit(t, shown(t, 5))
 	local sixth = shown(t, 6).key
 	t:key("delete")
-	local t2, p2 = start(300, support.through_text(p.out()))
+	local t2, p2 = start(300, p)
 	local is = list(t2).el.is
 	eq(is and is.active, sixth) eq(p2.source.count(), 299)
-end
-
--- Until looks were data, the buttons and the field in the list were elsewhere.
-function T.what_an_older_version_kept()
-	local t, p = start(300)
-	hit(t, shown(t, 1)) t:key("delete") t:press("textbox", "Search") t:key("tab")
-	local saved = support.through_text(p.out())
-	for _, focus in pairs(saved.ui.focus) do focus.path = "/undo/button" end
-	eq(start(300, saved).ui.hub.focus, "/actions/undo")
-
-	hit(t, shown(t, 6)) t:key("f2") t:type("Half a tit")
-	saved = support.through_text(p.out())
-	for _, focus in pairs(saved.ui.focus) do focus.path = focus.path:gsub("/field$", "") end
-	local t2, p2 = start(300, saved)
-	eq(t2.ui.hub.focus, t.ui.hub.focus)
-	t2:type("le") t2:key("enter")
-	eq(title(p2, p.choice.active or ""), "Half a title")
 end
 
 -- The start of a program without a past.
 function T.a_restart_after_nothing_was_done()
 	local _, p = start(50)
-	local t = start(50, support.through_text(p.out()))
+	local t = start(50, p)
 	eq(t.ui.hub.focus, "/search/field")
 end
 
@@ -295,12 +310,12 @@ function T.after_deleting_the_next_one_is_where_the_keys_act()
 	local t, p = start(300)
 	local first, second, third, fourth = shown(t, 1).key, shown(t, 2).key, shown(t, 3).key, shown(t, 4).key
 	hit(t, shown(t, 2)) t:key("delete")
-	eq(p.songs:get(second), nil)
+	eq(p.songs.get(second), nil)
 	local is = list(t).el.is
 	eq(is and is.active, third, "the next one")
 	t:key("delete")
-	assert(p.songs:get(third), "it is not chosen, so nothing is deleted")
-	t:key("down") eq(p.choice.active, fourth) t:key("up") t:key("delete") eq(p.songs:get(third), nil)
+	assert(p.songs.get(third), "it is not chosen, so nothing is deleted")
+	t:key("down") eq(p.choice.active, fourth) t:key("up") t:key("delete") eq(p.songs.get(third), nil)
 	t:key("z", "ctrl") t:key("z", "ctrl")
 	is = list(t).el.is
 	eq(is and is.active, second, "it is back, and the keys act on it") eq(p.choice:has(second), true)
@@ -328,16 +343,149 @@ function T.deleting_the_last_ones_and_all()
 	t:key("down") t:key("delete") t:key("z", "ctrl") eq(p.source.count(), 298)
 end
 
+-- With 300 songs, as if they were many. What is pressed meanwhile does nothing that somebody would wonder about.
+local function while_it_is_slow(f)
+	--: is(f, Function({}, {}))
+	local most, ms = handed_out.AMOUNTS.many, things.AMOUNTS.change_ms
+	handed_out.AMOUNTS.many = 100
+	local ok, why = attempt(function()
+		f()
+		return true
+	end)
+	handed_out.AMOUNTS.many, things.AMOUNTS.change_ms, is_slow = most, ms, false
+	if not ok then error(why or "", 0) end
+end
+--: is_function(while_it_is_slow, { Function({}, {}) }, {})
+
+function T.a_large_change_is_seen_and_pressing_again_does_nothing()
+	while_it_is_slow(function()
+		local t, p = start(300)
+		local function begin()
+			things.AMOUNTS.change_ms, is_slow = 1, true
+		end
+		local function until_it_says()
+			t:settle() eq(t:find("progressbar", "Being stored"), nil, "not at once")
+			p.store.now().tick(300) t:settle()
+			local is = t:need("progressbar", "Being stored").el.is
+			local done = tonumber(is and is.value or "")
+			assert(done and done < 1, "it is under way")
+		end
+		--: is_function(until_it_says, {}, {})
+		local function status()
+			for _, one in ipairs({ "Deleting what is chosen. Until that's done, everything stays as it was.", "What was chosen is deleted", "Taken back: delete 299 songs", "Done again: delete 299 songs",
+				"Taking back: delete 299 songs. Until that's done, everything stays as it was.", "Doing again: delete 299 songs. Until that's done, everything stays as it was." }) do
+				if t:find("status", one) then return one end
+			end
+			return ""
+		end
+		--: is_function(status, {}, { String })
+		local function finish()
+			is_slow = false
+			p.store.now().work() t:settle()
+			eq(t:find("progressbar", "Being stored"), nil, "it is done")
+		end
+		hit(t, shown(t, 1)) t:key("a", "ctrl")
+		eq(p.choice.count, 300) assert(p.choice.many, "as a set") eq(p.choice:has(p.source.key_at(300) or ""), true)
+		local spared = shown(t, 2).key
+		hit(t, shown(t, 2), { ctrl = true }) eq(p.choice.count, 299) eq(p.choice:has(spared), false)
+		begin()
+		t:key("delete") until_it_says()
+		eq(status(), "Deleting what is chosen. Until that's done, everything stays as it was.") eq(p.source.count(), 300)
+		t:key("delete") t:key("z", "ctrl") t:key("delete")
+		-- One can go on in the list as it is.
+		t:key("home") t:key("down") t:key("down") eq(p.choice.active, p.source.key_at(3)) eq(p.choice.count, 1)
+		finish()
+		eq(p.source.count(), 1) eq(p.source.key_at(1), spared) eq(status(), "What was chosen is deleted") eq(button(t, "Undo"), "Undo delete 299 songs")
+		eq(p.windows[1] and p.windows[1].view:problem(nil), nil)
+		begin()
+		t:key("z", "ctrl") until_it_says()
+		eq(status(), "Taking back: delete 299 songs. Until that's done, everything stays as it was.")
+		t:key("z", "ctrl") t:key("z", "ctrl") t:key("z", "ctrl shift") t:key("home")
+		finish()
+		eq(p.source.count(), 300) eq(status(), "Taken back: delete 299 songs") eq(p.choice.count, 1, "somebody has gone on meanwhile") eq(p.choice.active, spared)
+		eq(button(t, "Undo"), "Undo")
+		begin()
+		t:key("z", "ctrl shift") until_it_says() finish()
+		eq(p.source.count(), 1) eq(status(), "Done again: delete 299 songs")
+		begin()
+		t:key("z", "ctrl") until_it_says() finish()
+		eq(p.source.count(), 300) eq(p.choice.count, 299, "what is back is chosen") eq(p.choice:has(spared), false) eq(p.choice:has(p.source.key_at(300) or ""), true)
+		-- What is open is the same after a start.
+		local _, p2 = start(300, p)
+		eq(p2.choice.count, 299) eq(p2.choice:has(spared), false) eq(p2.choice:has(p2.source.key_at(299) or ""), true)
+	end)
+end
+
+-- Pressed again before it says that it takes a while: neither deletes nor takes back more.
+function T.pressed_again_before_it_is_known_to_be_large()
+	while_it_is_slow(function()
+		local t, p = start(300)
+		local id = shown(t, 3).key
+		p.songs.rename(id, "Mine") t:settle()
+		hit(t, shown(t, 1)) t:key("a", "ctrl")
+		things.AMOUNTS.change_ms, is_slow = 1, true
+		t:key("delete") t:key("delete") p.store.now().tick(300) t:settle()
+		is_slow = false
+		p.store.now().work() t:settle()
+		eq(p.source.count(), 0) eq(p.windows[1] and p.windows[1].view:problem(nil), nil)
+		is_slow = true
+		t:key("z", "ctrl") t:key("z", "ctrl") t:settle() p.store.now().tick(300) t:settle()
+		is_slow = false
+		p.store.now().work() t:settle()
+		eq(p.source.count(), 300) eq(title(p, id), "Mine", "that step was not taken back")
+	end)
+end
+
+-- The songs are gone, and it's only not told yet that this is done: what is pressed now isn't impatience.
+function T.pressed_once_a_large_change_is_seen_to_be_done()
+	while_it_is_slow(function()
+		local t, p = start(300)
+		local view = p.windows[1] and p.windows[1].view or error("no window", 0)
+		hit(t, shown(t, 1)) t:key("a", "ctrl")
+		local told, delete = nil, view.songs.delete
+		--: is(told, Optional(Function({}, {})))
+		view.songs.delete = function(text, some, ended)
+			delete(text, some, function(how) told = function() ended(how) end end)
+		end
+		things.AMOUNTS.change_ms, is_slow = 1, true
+		t:key("delete") p.store.now().tick(300) t:settle()
+		assert(t:find("progressbar", "Being stored"), "it is under way")
+		is_slow = false
+		p.store.now().work() t:settle()
+		eq(p.source.count(), 0) assert(told, "it has ended")
+		t:key("z", "ctrl") t:settle()
+		if told then told() end
+		t:settle() p.store.now().work() t:settle()
+		eq(p.source.count(), 300)
+	end)
+end
+
+-- When the line breaks, what waits for its turn is dropped (examples/songs_page.js). What is pressed after that counts again.
+function T.what_was_dropped_is_in_the_way_of_nothing()
+	while_it_is_slow(function()
+		local t, p = start(300)
+		hit(t, shown(t, 1)) t:key("a", "ctrl")
+		things.AMOUNTS.change_ms, is_slow = 1, true
+		t:key("delete") t:key("delete") p.store.now().tick(300) t:settle()
+		p.kept:asking():let_go()
+		is_slow = false
+		p.store.now().work() t:settle()
+		eq(p.source.count(), 0)
+		t:key("z", "ctrl") p.store.now().work() t:settle()
+		eq(p.source.count(), 300)
+	end)
+end
+
 function T.a_deleted_song_above_moves_nothing()
 	local t, p = start(300)
 	t:wheel(300, 300, 1010)
 	local id, above = shown(t, 2).key, p.source.key_at(3) or ""
 	local y = shown(t, 2).sy
-	p.songs:delete({ above }) t:settle()
+	p.songs.delete({ above }) t:settle()
 	eq((item(t, id) or { sy = -1 }).sy, y)
 	-- The one that stands first is deleted: the next takes its place.
 	local next_one = shown(t, 3).key
-	p.songs:delete({ id }) t:settle()
+	p.songs.delete({ id }) t:settle()
 	eq((item(t, next_one) or { sy = -1 }).sy, y)
 end
 
@@ -346,7 +494,7 @@ function T.a_press_belongs_to_a_song_and_not_to_a_place()
 	local row = shown(t, 3)
 	local x, y, id = row.sx + 20, row.sy + 8, row.key
 	t.input:down(x, y, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
-	p.songs:rename(id, title(p, shown(t, 6).key) .. " a") t:settle()
+	p.songs.rename(id, title(p, shown(t, 6).key) .. " a") t:settle()
 	assert(item(t, id), "it is still seen")
 	t.input:up(x, y) t:settle()
 	eq(p.choice.count, 0, "nothing was chosen")
@@ -371,7 +519,7 @@ function T.delete_is_about_what_is_chosen()
 	hit(t, shown(t, 1)) hit(t, shown(t, 3), { shift = true }) hit(t, shown(t, 2), { ctrl = true })
 	eq(p.choice.count, 2) eq(p.choice.active, second)
 	t:key("delete")
-	eq(p.songs:get(first), nil) eq(p.songs:get(third), nil) assert(p.songs:get(second), "it was taken out")
+	eq(p.songs.get(first), nil) eq(p.songs.get(third), nil) assert(p.songs.get(second), "it was taken out")
 end
 
 function T.the_menu_of_a_song()
@@ -390,7 +538,7 @@ function T.the_menu_of_a_song()
 	ask(shown(t, 5))
 	eq(p.choice.count, 1) eq(p.choice:has(fifth), true)
 	t:press("menuitem", "Delete")
-	eq(p.songs:get(fifth), nil) assert(p.songs:get(first) and p.songs:get(second), "they weren't chosen any more")
+	eq(p.songs.get(fifth), nil) assert(p.songs.get(first) and p.songs.get(second), "they weren't chosen any more")
 	-- By keyboard, for the active song. The keys of the list don't work while it is open.
 	hit(t, shown(t, 2))
 	t:key("f10", "shift")
@@ -602,7 +750,7 @@ function T.a_second_window()
 	t:settle() assert(item(t, id), "the first one shows it too") eq(p.choice.count, 1, "and keeps what is chosen")
 	second:key("z", "ctrl") t:settle() eq(item(t, id), nil)
 
-	local t2, p2 = start(300, support.through_text(p.out()))
+	local t2, p2 = start(300, p)
 	eq(#p2.trials, 2) eq(p2.search.on.text, "winter") assert(t2:find("button", "List"), "the first is tiles")
 	local other = p2.trials[2]
 	assert(other and other:find("button", "Tiles"))
@@ -624,7 +772,7 @@ local function use_at_random(scale, rtl, seed)
 		seed = (seed * 16807) % 2147483647
 		return seed % count + 1
 	end
-	local function id() return "s" .. random(400) end
+	local function id() return p.songs.id(random(400)) end
 	local function picture() return t.surface.px:bytes():text(0, t.surface.w * t.surface.h * 4) end
 	for step = 1, 300 do
 		local what = random(11)
@@ -634,15 +782,11 @@ local function use_at_random(scale, rtl, seed)
 		elseif what <= 5 then t:key(KEYS[random(#KEYS)] or "", random(5) == 1 and "shift" or nil)
 		elseif what == 6 then t:type(("abcdefgh "):sub(random(9)):sub(1, 1))
 		elseif what == 7 then t:key("z", random(3) == 1 and "ctrl shift" or "ctrl")
-		elseif what == 8 then p.songs:rename(id(), id() .. " other")
-		elseif what == 9 then p.songs:delete({ "s" .. random(400) })
+		elseif what == 8 then p.songs.rename(id(), id() .. " other")
+		elseif what == 9 then p.songs.delete({ id() })
 		elseif what == 10 then
-			for _ = 1, 40 do p.songs:rename(id(), id() .. "x") end
+			for _ = 1, 40 do p.songs.rename(id(), id() .. "x") end
 		else
-			local saved = support.through_text(p.out())
-			local before, after = p.out().places, saved.places
-			local one, other = before and before.window, after and after.window
-			eq(other and #other.history.done, one and #one.history.done)
 			p.search.on:set_text("") p.search:touched()
 		end
 		t:settle()
@@ -660,6 +804,21 @@ function T.used_at_random_from_right_to_left() use_at_random(1, true, 9) end
 -- Not among them: a page further, as how far that is depends on what is in sight when the key is pressed; and Enter, as what is typed
 -- goes to the list until there is a field.
 local ACTS = { "down", "up", "home", "end", "delete", "space", "down", "down", "up" }
+
+function T.delete_counts_after_an_undo_that_had_nothing_to_take_back()
+	-- No answer comes before the last key is pressed.
+	local was_late = is_late
+	is_late, between = true, function() return 0 end
+	local t, p = start(300)
+	hit(t, shown(t, 5))
+	for _, key in ipairs({ "b", "down" }) do t:key(key) end
+	t:key("z", "ctrl")
+	t:key("delete")
+	between = nil
+	t:settle()
+	is_late = was_late
+	eq(#p.songs.ids(), 299)
+end
 
 -- However long the answers take, the same keys do the same in the end.
 function T.quick_keys_do_the_same_with_late_answers()
@@ -688,7 +847,7 @@ function T.quick_keys_do_the_same_with_late_answers()
 			t:settle()
 			is_late = false
 			local out = p.choice:out()
-			return ("%d songs, active %s, from %s, chosen %s"):format(#p.songs:ids(), out.active or "none", out.from or "none", table.concat(out.keys, " "))
+			return ("%d songs, active %s, from %s, chosen %s"):format(#p.songs.ids(), out.active or "none", out.from or "none", table.concat(out.keys, " "))
 		end
 		--: is_function(run, { List(List(String)), Optional(Function({}, { Number })) }, { String })
 		-- What is different, or nil.
@@ -725,13 +884,30 @@ function T.quick_keys_do_the_same_with_late_answers()
 	end
 end
 
+-- What takes away the stores that a test made
+local function tidy(test)
+	--: is(test, Function({}, {}))
+	return function()
+		local ok, why = attempt(function()
+			test()
+			return true
+		end)
+		for _, store in ipairs(stores) do store.remove() end
+		local none = {}
+		--: is(none, List(stored.Stored))
+		stores = none
+		if not ok then error(why or "", 0) end
+	end
+end
+--: is_function(tidy, { Function({}, {}) }, { Function({}, {}) })
+
 -- Each of them, and again with answers that come late.
 local all = {}
 --: is(all, Map(String, Function({}, {})))
 for name, test in pairs(T) do
-	all[name] = test
-	if test and name ~= "a_page_needs_nothing_of_a_window" and name ~= "quick_keys_do_the_same_with_late_answers" then
-		all[name .. "_later"] = function()
+	all[name] = tidy(test)
+	if name ~= "a_page_needs_nothing_of_a_window" and name ~= "quick_keys_do_the_same_with_late_answers" then
+		all[name .. "_later"] = tidy(function()
 			is_late = true
 			local ok, why = attempt(function()
 				test()
@@ -739,7 +915,7 @@ for name, test in pairs(T) do
 			end)
 			is_late = false
 			if not ok then error(why or "", 0) end
-		end
+		end)
 	end
 end
 

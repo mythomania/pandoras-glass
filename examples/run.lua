@@ -8,8 +8,9 @@
 --   bin/luajit examples/run.lua falling     plays sounds
 --   bin/luajit examples/run.lua film FILE   plays a film or a sound; examples/film.lua has the keys
 --   bin/luajit examples/run.lua pictures FILE...   shows a picture, or those of a folder with FOLDER/*; examples/pictures.lua has the keys
---     scale: how much larger the text is; rtl: from right to left; FILE: where it keeps what was done and where one was,
---     else song-list or controls in $XDG_STATE_HOME/everything. Whoever deletes it starts anew. DIR: where it writes what its
+--     scale: how much larger the text is; rtl: from right to left; FILE: the store (docs/store.md) with what was done and where one was,
+--     else songs or controls in $XDG_STATE_HOME/everything/stores. Whoever deletes it, with those beside it that are called the same and
+--     end in -wal and -shm, starts anew. DIR: where it writes what its
 --     first window shows as a page instead of opening it: controls.html, or list.html and tiles.html, and their style sheets.
 --     browser: hands the page out to browsers on this machine, until it's stopped with Ctrl+C, and prints a link to it. All of them show
 --     the same songs, those that a window of the songs has, and what was done and what is open in them is kept there, too: so
@@ -29,35 +30,70 @@ local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
 
-local function log(message) io.stderr:write(message, "\n") end
+-- LuaJIT's own error at Ctrl+C.
+local INTERRUPTED = "interrupted!"
+-- Whoever catches the errors of what it calls, as storing does, catches this one, too, and says it here. So it's raised again, until nobody
+-- catches it.
+local function log(message)
+	if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
+	io.stderr:write(message, "\n")
+end
 local cache_home = os.getenv("XDG_CACHE_HOME") or os.getenv("HOME") .. "/.cache"
 local sys = dofile(root .. "/lua/linux.lua")({
 	root = root, app_id = "org.example.Window", shm_name = "example-window",
-	font_cache = cache_home .. "/example-window/fonts", log = log, libraries = arg[1] == "falling" and { "box2d" } or {},
+	font_cache = cache_home .. "/example-window/fonts", log = log, libraries = arg[1] == "falling" and { "box2d" } or (arg[1] == "songs" or arg[1] == "controls") and { "rows" } or {},
 })
 local font = root .. "/data/fonts/MPLUS1p-Regular.ttf"
 
--- What was kept under name, and a function that keeps something else; state=FILE says where.
-local function state(options, name)
-	local path = options.state or (os.getenv("XDG_STATE_HOME") or os.getenv("HOME") .. "/.local/state") .. "/everything/" .. name
+-- So long after something was done in a window, what is open in it is kept (ms).
+local KEPT_AFTER = 1000
+
+-- What ui.kept gives as text, for example.own.
+local function ui_texts()
 	local plain = require("things.plain")
-	local saved, written, why
-	local file = io.open(path, "rb")
-	if file then
-		written = file:read("*a")
-		file:close()
-		saved, why = plain.read(written)
-		if not saved then
-			-- It isn't written over, as somebody may still want to know what was in it.
-			log(path .. " can't be read, so nothing will be kept: " .. why)
-			path = nil
+	return { write = function(saved, part) return plain.write(saved[part] or {}) end, read = function(parts)
+		local saved = {}
+		for _, part in ipairs({ "choices", "places", "fields", "focus", "planes" }) do
+			local value = plain.read(parts[part] or "{}")
+			if type(value) ~= "table" then return nil end
+			saved[part] = value
 		end
+		return saved
+	end }
+end
+
+-- A program's own store (example.own), which nothing else is told of; state=FILE says where. -> own, and a function that closes it; or
+-- nil, nil and why it couldn't be opened
+local function own_store(options, name)
+	local path = options.state
+	if not path then
+		local directory = (os.getenv("XDG_STATE_HOME") or os.getenv("HOME") .. "/.local/state") .. "/everything/stores"
+		os.execute("mkdir -p '" .. directory:gsub("'", "'\\''") .. "'")
+		path = directory .. "/" .. name
 	end
-	return saved, function(value)
-		local text = plain.write(value)
-		if not path or text == written then return end
-		local ok, error = sys.replace_file(path, text)
-		if ok then written = text else log("what was done can't be kept: " .. error) end
+	local keeper, why = sys.open_store(path)
+	if not keeper then
+		log("nothing that is done here will be kept: " .. why)
+		return nil, nil, why
+	end
+	local own = require("example.own").new({ keeper = keeper, name = name, now_ms = sys.now_ms, wake = sys.wake, log = log, ui = ui_texts() })
+	return own, function()
+		own:close()
+		local lost = keeper.close()
+		if lost > 0 then log(("%d changes couldn't be stored, as something else was storing all the time"):format(lost)) end
+	end
+end
+
+-- save, called a while after the first time that something was done since the last one -> a function to call when something is done
+local function now_and_then(save)
+	local is_due = false
+	local function due()
+		is_due = false
+		save()
+	end
+	return function()
+		if not is_due then sys.wake(due, sys.now_ms() + KEPT_AFTER) end
+		is_due = true
 	end
 end
 
@@ -91,8 +127,6 @@ end
 
 local function quoted(text) return "'" .. text:gsub("'", "'\\''") .. "'" end
 
--- LuaJIT's own error at Ctrl+C.
-local INTERRUPTED = "interrupted!"
 -- Does act, then finish, also if it was interrupted, which is a way to end it and no error, or failed.
 local function until_ended(act, finish)
 	local ok, why = xpcall(act, function(why)
@@ -102,9 +136,6 @@ local function until_ended(act, finish)
 	finish()
 	if not ok and why ~= INTERRUPTED then error(why, 0) end
 end
-
--- Until the last one is closed, or Ctrl+C.
-local function run(windows) until_ended(function() windows:run() end, function() end) end
 
 local TYPES = { html = "text/html; charset=utf-8", css = "text/css; charset=utf-8", js = "text/javascript; charset=utf-8" }
 
@@ -122,12 +153,12 @@ local function files_in(directory)
 end
 
 -- Hands something out -> the handing, and a function that shows the link until the last window is closed. what: { name, content, things,
--- stamp, saved } as for web.server; gives: what whoever is connected can do, as a sentence. Optional: person, windows: those that
--- it has already; turn(): called whenever something has happened, if there is no window -> in how many ms it has to be called again, or nil
+-- stamp, records, is_going, devices, keep } as for web.server; gives: what whoever is connected can do, as a sentence. Optional: person, windows: those
+-- that it has already
 local function hand_out(options, what)
 	local port = tonumber(options.browser) or 0
 	local function origins(at) return { options.address or ("http://localhost:%d"):format(at), ("http://localhost:%d"):format(at) } end
-	local handing = assert(sys.web:hand_out({ name = what.name, port = port, things = what.things, stamp = what.stamp, saved = what.saved, content = what.content,
+	local handing = assert(sys.web:hand_out({ name = what.name, port = port, things = what.things, stamp = what.stamp, records = what.records, is_going = what.is_going, devices = what.devices, keep = what.keep, content = what.content,
 		origins = origins }))
 	return handing, function()
 		if options.window then
@@ -151,7 +182,7 @@ local function hand_out(options, what)
 				print((count == 0 and ("Open this in a browser%s within five minutes. It works once:\n  "):format(options.address and "" or " on this machine") or "For another browser:\n  ") .. handing:invite())
 				io.stdout:flush()
 			end
-			sys.wait(what.turn and what.turn() or -1)
+			sys.wait(-1)
 		end
 	end
 end
@@ -192,17 +223,35 @@ local function as_page(options, more, make, use)
 	end
 end
 
--- windows: ui.window's, or nil for none. save(): called when it's a good time for that.
-local function songs_program(person, saved, windows, save)
-	return library.load(root .. "/examples/songs.lua")()({ person = person, now_ms = sys.now_ms, count = 100000, saved = saved,
+local COUNT = 100000
+
+-- windows: ui.window's, or nil for none. own: nil if there is no store; why: why there is none -> the program,
+-- and save()
+local function songs_program(person, windows, own, why)
+	local opened, program, songs = require("example.song_opened"), nil, nil
+	local function save() if own then opened.keep_windows(own, program.out()) end end
+	if own then
+		songs = require("example.stored_songs").new(own, COUNT)
+		local function bring()
+			local from = sys.now_ms()
+			-- It rests as long as it worked, so that the window has its turn.
+			if songs:work(2) then sys.wake(bring, 2 * sys.now_ms() - from + 1) end
+		end
+		sys.wake(bring, sys.now_ms())
+	end
+	local used = now_and_then(save)
+	program = library.load(root .. "/examples/songs.lua")()({ person = person, now_ms = sys.now_ms, songs = songs and songs:source(), count = COUNT,
+		opened = own and opened.new(own), saved = own and opened.windows(own),
+		storing = function() if own then return own:says() end return "Nothing that is done here will be kept: " .. why end,
 		open = windows and function(one)
-			local ok, why = windows:open({ title = one.title, person = person, kept = one.kept, frame = one.frame, root = one.root,
-				paused = save, closed = function()
+			local ok, problem = windows:open({ title = one.title, person = person, kept = one.kept, frame = one.frame, root = one.root,
+				paused = save, used = used, closed = function()
 					one.closed()
 					save()
 				end, log = log })
-			if not ok then log(why) end
+			if not ok then log(problem) end
 		end })
+	return program, save
 end
 
 -- With the songs in it, as the other half of the program: what the pages do is done there, and what is open in them is kept with it.
@@ -224,7 +273,6 @@ local function songs_for_browsers(options)
 		file:close()
 	end
 	as_page(options, "handed=lua/example/song_handed.lua:Handed one=songs_page.js", make, function(directory)
-		local saved, keep = state(options, "song-list")
 		local made = library.load(directory .. "/handed.lua")()
 		local file = assert(io.open(directory .. "/stamp", "rb"))
 		local stamp = file:read("*l")
@@ -234,27 +282,32 @@ local function songs_for_browsers(options)
 			files[name] = text:read("*a")
 			text:close()
 		end
-		local person, windows, program, handing, act, saving
+		local own, close, why = own_store(options, "songs")
+		local records = own and require("example.line_records")
+		-- Before anything else is changed.
+		local pages_of_the_line = own and records.new(own)
+		local person, windows
 		if options.window then person, windows = person_and_windows(options, "Songs") else person = person_alone(options) end
-		local function save() if saving then saving:save() end end
-		-- Without a window, turn is called whenever something has happened.
-		local function later(ms)
-			local one = windows and windows.all[1]
-			if one then one.ui.hub.kept:timers():after(ms, function()
-				local left = saving:turn()
-				if left then later(left) end
-			end) end
+		local program, save = songs_program(person, windows, own, why)
+		-- Only who is let in has something that is kept.
+		local function only_of(list)
+			local still = { [program.place] = true }
+			for _, device in ipairs(list) do still[device.id] = true end
+			for _, place in ipairs(program.handing:places()) do if not still[place] then program.handing:let_out(place) end end
 		end
-		program = songs_program(person, saved, windows, save)
-		handing, act = hand_out(options, { name = "songs", person = person, windows = windows, things = function(device) return made(program.handing:of(device)) end, stamp = stamp,
-			saved = saved and saved.handing, gives = "Whoever is connected sees the same songs as here, and can change them.",
-			content = pages.new(program, require("web.files").new(files), options.rtl ~= nil), turn = function()
-				local left = saving:turn()
-				return left and math.ceil(left)
-			end })
-		saving = require("example.song_saving").new({ program = program, handing = handing, keep = keep, now_ms = sys.now_ms, later = later })
-		save()
-		return handing, act, save
+		local devices = own and records.devices(own) or {}
+		-- The last time, the program may have ended in between.
+		only_of(devices)
+		local handing, act = hand_out(options, { name = "songs", person = person, windows = windows, things = function(device) return made(program.handing:of(device)) end, stamp = stamp,
+			records = pages_of_the_line, is_going = function() return own ~= nil and own:is_waiting() end, devices = devices, keep = function(list)
+				if own then records.keep(own, list) end
+				only_of(list)
+			end, gives = "Whoever is connected sees the same songs as here, and can change them.",
+			content = pages.new(program, require("web.files").new(files), options.rtl ~= nil) })
+		return handing, act, function()
+			save()
+			if close then close() end
+		end
 	end)
 end
 
@@ -262,27 +315,24 @@ local function songs(options)
 	if options.browser then return songs_for_browsers(options) end
 	if options.page then
 		return as_page(options, "", function()
-			local all, looks = songs_program(person_alone(options)), require("example.song_looks")
+			local all = library.load(root .. "/examples/songs.lua")()({ person = person_alone(options), now_ms = sys.now_ms, count = COUNT })
+			local looks = require("example.song_looks")
 			local _, page = all.page(all.place, "1")
 			write_pages(options, { list = page(looks.list), tiles = page(looks.tiles) }, { rows = 100, scripts = { "example/song_program.js" } })
 		end)
 	end
-	local saved, keep = state(options, "song-list")
+	local own, close, why = own_store(options, "songs")
+	-- For the next time that devices can come, as it can be found out only now what of theirs was done.
+	if own then require("example.line_records").new(own) end
 	local person, windows = person_and_windows(options, "Songs")
-	local program
-	local function save()
-		local out = program.out()
-		-- What devices have, for the next time that they can come.
-		out.handing = saved and saved.handing
-		keep(out)
-	end
-	program = songs_program(person, saved, windows, save)
-	run(windows)
-	save()
+	local _, save = songs_program(person, windows, own, why)
+	until_ended(function() windows:run() end, function()
+		save()
+		if close then close() end
+	end)
 end
 
 local function controls(options)
-	local saved, keep = state(options, "controls")
 	if options.page or options.browser then
 		return as_page(options, options.browser and "one=example/controls_program.js" or "", function()
 			write_pages(options, { controls = library.load(root .. "/examples/controls.lua")()({ person = person_alone(options), now_ms = sys.now_ms }).page() },
@@ -295,13 +345,25 @@ local function controls(options)
 		end)
 	end
 	local person, windows = person_and_windows(options, "Controls")
+	local own, close = own_store(options, "controls")
+	local thing, saved = own and own.program.named("controls"), nil
+	local ui = own and own:ui(thing)
+	if ui then
+		saved = { ui = ui, values = { wrap = thing.flag("wrap") == true, size = thing.text("size") or "Medium", number = thing.text("number") or "50", naming = thing.flag("naming") == true } }
+	end
 	local program = library.load(root .. "/examples/controls.lua")()({ person = person, now_ms = sys.now_ms, saved = saved })
-	local function save() keep(program.out()) end
-	local ok, why = windows:open({ title = "Controls", person = person, kept = program.kept, root = program.root, paused = save, closed = save,
+	local function save()
+		if not own then return end
+		local out = program.out()
+		own:put_ui(thing, out.ui, { kind = "controls", wrap = out.values.wrap, size = out.values.size, number = out.values.number, naming = out.values.naming })
+	end
+	local ok, why = windows:open({ title = "Controls", person = person, kept = program.kept, root = program.root, paused = save, used = now_and_then(save), closed = save,
 		frame = require("example.frame")(person, "Controls"), log = log })
 	if not ok then log(why) end
-	run(windows)
-	save()
+	until_ended(function() windows:run() end, function()
+		save()
+		if close then close() end
+	end)
 end
 
 local options = {}
@@ -330,7 +392,7 @@ elseif arg[1] == "pictures" and arg[2] then
 	local ok, why = windows:open({ title = "Pictures", person = person, kept = program.kept, root = program.root, paused = function() end, closed = program.close,
 		frame = require("example.frame")(person, "Pictures"), log = log })
 	if not ok then log(why) end
-	run(windows)
+	until_ended(function() windows:run() end, function() end)
 elseif not arg[1] or arg[1] == "window" then
 	library.load(root .. "/examples/window.lua")()(sys, sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true }), log)
 else

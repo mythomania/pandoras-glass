@@ -13,8 +13,8 @@ local T = {}
 
 local DEVICE = ("d"):rep(32)
 
-local function program_of(saved)
-	return support.example("songs")({ person = persons.new(support.style(16).fonts, 1, false), now_ms = function() return 0 end, count = 1000, saved = saved })
+local function program_of()
+	return support.example("songs")({ person = persons.new(support.style(16).fonts, 1, false), now_ms = function() return 0 end, count = 1000 })
 end
 
 -- The page of that window, and what was asked for it, each as it's asked.
@@ -35,7 +35,8 @@ function T.a_page_brings_along_what_it_reads_first()
 	local program = program_of()
 	local html, asked, files = page_of(program, "")
 	for _, one in ipairs({ '["kept","saved",[""]]', '["songs","count",[""]]', '["songs","part",["",1]]', '["songs","says",[]]' }) do assert(asked[one], one) end
-	eq(#asked, 4)
+	assert(asked['["songs","storing",[]]'])
+	eq(#asked, 5)
 	assert(html:find('<script type="application/json">[["songs","part",["\\u003c/script>\\u003c!--",1],"\\u003c"]]</script>', 1, true), "it can't end the script")
 	eq(html:find(DEVICE, 1, true), nil, "it doesn't say whose it is")
 	assert(html:find(('<link rel="stylesheet" href="%s">'):format(files:address("list.css")), 1, true))
@@ -59,9 +60,9 @@ function T.also_where_one_was()
 		local part = ('["songs","part",["",%d]]'):format(math.ceil(index / handed_out.PART))
 		assert(asked[part], part)
 	end
-	assert(#asked <= 10, "nothing else")
+	assert(#asked <= 11, "nothing else")
 	local _, others = page_of(program, "6")
-	eq(#others, 4, "another window is a new one")
+	eq(#others, 5, "another window is a new one")
 end
 
 function T.a_place_has_only_its_own()
@@ -78,10 +79,7 @@ function T.a_place_has_only_its_own()
 	eq(one.kept.saved("1").form, "list") eq(two.kept.saved("1").form, "tiles")
 	eq(table.concat(program.handing:places(), " "), "a b window")
 	program.handing:let_out("a") eq(table.concat(program.handing:places(), " "), "b window")
-	eq(program.handing:of("a").songs.says().forth, nil, "whoever comes there later starts anew")
-	-- Kept with the rest, by place.
-	local again = program_of(support.through_text(program.out()))
-	eq(again.handing:of("b").kept.saved("1").form, "tiles")
+	program.handing:let_out("b") eq(program.handing:of("b").kept.saved("1").open, nil)
 end
 
 -- Two windows of a device have one history, and what the second does can come between an undo and the question what it took back.

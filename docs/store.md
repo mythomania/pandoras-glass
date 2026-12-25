@@ -1,6 +1,6 @@
 # Where things live
 
-What keeps things on a disk: `lua/things/store.lua`, on SQLite. A program opens one with `sys.open_store`. Nothing uses it yet; the songs are still in `ui.kept`.
+What keeps things on a disk: `lua/things/store.lua`, on SQLite. A program opens one with `sys.open_store`.
 This says what it promises, what that rests on, what isn't built, and what can't be changed once somebody has things in a store.
 
 How each statement is known: **[T]** tried, **[R]** read in the source named, **[C]** concluded, **[M]** from memory and not looked up. Tried on a Ryzen 9 9900X with btrfs, while other work kept the machine
@@ -46,7 +46,7 @@ the time it takes says anything about the rest. [T]
 
 - *A list* of very many things grows at its end until `is_done`. When very much has changed, the old one stays until the new one is there. By a field that its kind was never sorted by, it's sorted by title until then. Whoever waits for that asks again every 20 ms until it is, so it needs no message from whoever sorts, and nothing is lost if another process was writing just then.
 - *A change* while another process writes is tried for 50 ms, then it waits its turn: `change` returns false, all later ones go behind it, and `ended` is called when it's done or has failed. `keeper.waiting()` says how many wait. Whoever shows what was typed keeps showing it until then, and says after a second or so that
-  something else is storing. *No view does that yet.* If the program ends before, `close` stores them; what another process that writes for 5 seconds without a pause keeps it from is lost, and it says how many that is; if it's killed, they're lost.
+  something else is storing. The songs do (section 8). If the program ends before, `close` stores them; what another process that writes for 5 seconds without a pause keeps it from is lost, and it says how many that is; if it's killed, they're lost.
 - *A change to very many things* runs for at most 30 ms at once. Then it stands still in the middle, `change` returns false, and it goes on in `work`, some ms at a time, before all later ones. It stays one change: until all of it is stored, everybody sees
   everything as it was before, also this window; afterwards all of it, at once. If it fails, the program ends or the power is cut, nothing of it was. `keeper.waiting()` also says how many values it has written, and of how many, if that's known, as it is for undo. What is changed meanwhile, here or in
   another process, waits until it's done.
@@ -244,25 +244,101 @@ Memory: 43 MB, 2 MB more while the file came in, and 15 MB in the other process.
 
 ## 7. What isn't settled or built
 
-**How long an id is,** which can't be changed once there are real things. Now it's 16 random bytes as 32 hexadecimal digits. How likely it is that any two of all things that ever meet in one store have the same one, wherever they were made, follows from how many there are and how many random bits each has [C]; the sizes are measured with 100,000 ids as a list in JSON [T]:
+**How long an id is,** is settled: 16 random bytes, 128 bits, as 32 hexadecimal digits. It can't be changed once there are real things. How likely it is that any two of all things that ever meet in one store have the same one, wherever they were made, follows from how many there are and how many random bits each has [C]; the sizes are measured with 100,000 ids as a list in JSON [T]:
 
 | | bits | in JSON | compressed | two the same among 10⁹ |
 |---|---|---|---|---|
-| 32 hexadecimal digits, as now | 128 | 3.5 MB | 2.0 MB | 10⁻²¹ |
+| **32 hexadecimal digits, as it is** | 128 | 3.5 MB | 2.0 MB | 10⁻²¹ |
 | 22 letters, large and small | 128 | 2.5 MB | 1.8 MB | 10⁻²¹ |
-| **20 letters, small, and digits (base 32)** | 100 | 2.3 MB | 1.5 MB | 4·10⁻¹³ |
+| 20 letters, small, and digits (base 32) | 100 | 2.3 MB | 1.5 MB | 4·10⁻¹³ |
 | 16 letters, large and small | 96 | 1.9 MB | 1.4 MB | 6·10⁻¹² |
 | 16 letters, small, and digits | 80 | 1.9 MB | 1.2 MB | 4·10⁻⁷ |
 | numbers, as this store counts its things | | 0.6 MB | | not the same elsewhere |
 
-Proposed: 20 small letters and digits, a to z and 2 to 7. They can be names of files, also where large and small letters are the same, and a store gets 2.5 MB smaller for 100,000 things. `named` would take the first 100 bits of its SHA-256; to hit the id of a given thing, a program would have to try 2¹⁰⁰ names.
-Another form only for the line isn't worth a table on both sides: whoever chooses everything needn't send all ids, but can say "all of this list, except these".
+So shorter ones would save about half on the line. That isn't needed: whoever chooses everything sends no ids, but "all of this list, except these" (section 8).
 
 **Notes without history,** such as half-typed text: not decided. They would be a table of their own next to these, with an address and a value and no change, so nothing here is in their way.
 
 **Not built,** in this order; each step is of use without the next.
 
-1. The songs and `ui.kept` on it; a program's own store; what a view says when a change couldn't be stored.
+1. The songs and `ui.kept` on it; a program's own store; what a view says when a change couldn't be stored: built, see section 8.
 2. Views for pages, marks and contents, and a real program that reads.
 3. Rules for history, erasing; then also contents that nobody needs any more.
 4. Export and import, then sync: a folder first, encryption before any place that isn't one's own.
+
+## 8. A program's own store, and the songs in it
+
+**Each program gets a file of its own,** `$XDG_STATE_HOME/everything/stores/NAME`. Whoever starts the program opens it and hands it what is in it (`lua/example/own.lua`): no path, no way to open another, nothing of the keeper. So it's private from other programs because they never get hold of it, and not because they are asked to keep out. The person can open the file, with this library or any other SQLite.
+
+*Why not one store for all, with a part for each program:* a part can't use the index of words or the sorted table, as the time that takes would say something about the rest. 100,000 songs would be looked through one by one. What several programs are to share belongs in a store that isn't a program's own; that isn't decided here.
+
+**What the program says and what the person says stay apart.** The songs that the example invents are the program's words. A rename or a delete is the person's, also from another device, and stands beside them.
+
+| what | as |
+|---|---|
+| a song | a thing of kind `song`: `title`, `seconds`, and `artist`, a link to a thing of kind `artist`. So a search finds titles only, as before |
+| what is open in a window or a page | a thing for each, the program's words: its form, and what `ui.kept` gives, in four fields, so that only what is different is written |
+| which windows there are, which devices are let in | the program's words, one text each |
+| up to where the line has done what a page sent | a thing for each page, see below |
+
+`ui.kept` itself stays as it is: it knows of no store, and runs in a page too.
+
+**The songs have two sources behind one interface** (`Source` in `song_handing.lua`): `stored_songs.lua` is the store, `songs.lua` has them only in memory, with `things/history.lua`. The second is for the page that is a whole program by itself (`page=DIR`), which has no store, and for when the store can't be opened; then the status says that nothing will be kept.
+
+**Undo is the store's own,** one name for each device and one for all windows (`doing`). There is no second history. Taken back is only what that step said and what is still so; it's there after a new start; it has words. The place of the songs in the list, the search and the choice are the UI's, and not part of it, as before.
+
+- *If something had to be left,* the status says so after what was taken back: "Taken back: delete 3 songs. But one has been deleted since". Or changed since, or somebody else has done the same.
+- *If nothing could be taken back,* it's refused with "This has been changed since: …" or "This has been deleted since: …", and the next undo is about the step before.
+
+**What half-typed text leaves behind** isn't settled: whether every state that was stored stays in the past, or only the latest. Now all of them stay. It's decided in one place, `Own:put_ui` in `lua/example/own.lua`.
+
+**What touches very many songs takes a while,** some seconds for 100,000, in which the window and the pages go on. Until all of it is stored, everybody sees all songs as they were.
+
+| | |
+|---|---|
+| who did it sees | after 0.3 s, "Deleting what is chosen. Until that's done, everything stays as it was.", or what is taken back or done again; and how far it is, as a progress bar that is called "Being stored" |
+| everybody else, in the other windows and on the other devices | "Something large is being stored. What is done now comes after it.", and the same progress |
+| at the end | "What was chosen is deleted", or what was taken back |
+| Delete, undo or redo pressed again, where it was done | nothing. Also if it was pressed before anybody could know that it takes long: out of impatience it would have deleted what isn't there any more, or taken back a step further |
+| the other keys | go on in the list as it still is. What is chosen meanwhile stays chosen; without that, what undo has brought back is |
+| a title that is typed meanwhile | is stored after it. If the song is deleted by then, that's said beside the title |
+| the window is closed | it's finished first, while it goes forward |
+| the program is stopped with Ctrl+C, is killed, or the power goes | nothing of it was. A page that had asked for it says it again, and it's done once |
+
+A small change is as it was: Delete twice in a row, or undo three times, counts each time. The view knows from `songs.storing()` that something is large; a status is told to screen readers when it changes, the progress only as often as they like, as ARIA has it for `progressbar`.
+
+**Everything is chosen without all ids.** Up to 1,000 songs are named one by one. More are a set with a name, how many they are, and the few that aren't chosen of them: what was in a list after one change ("list 12 … winter"), or what an undo changed ("change 13 …"). It's *what was in the list then*, as it was when the ids were sent: a song that somebody brings in or renames afterwards isn't deleted with them. The
+name says all that is needed to look that up in the past, so nothing is remembered for it, and it holds after a new start. The time of the change is in it, too, as after a power cut another change can get its number. A page asks for each part of a list that it shows which of it isn't in the set, so new songs are seen as not chosen.
+
+A range over more than that, with Shift, still sends its ids, 3.5 MB for 100,000.
+
+**When it's stored.** What is done, at once. What is open, a second after the person first did something since the last time, and when a window loses the focus or closes. A second after something was stored, the disk is waited for (`settle`), by the other process. So a power cut costs about the last second, as before.
+
+**So that no change of a page is done twice, or said to be done and missing:** the line's record can't be part of the change itself, as undoing that would take back the record as well. So there are three, one after the other:
+
+1. The line writes that it begins with change *n* of that page.
+2. The thing does it, or refuses, which writes nothing.
+3. The line writes how it ended, and then the page is told. Never before that, as it can take a while if something else is storing: a page that knew more than the next program would be taken for one whose program lost something. [T]
+
+All three are called without a pause, so nothing gets between them, also where they wait. If the program ends after 1, it was not done, and is done when the page sends it again. After 2, there is a change behind 1, so it counts as done. That's decided once, at the start, before anything else is changed. After 3, the record says it. A power cut only takes changes from the end, so it leaves one of these three, or nothing of it.
+
+*One gap is left:* an undo that finds nothing to take back is no change, but the store notes that the step was tried. If the program is killed right between that and 3, the page's undo is done again, and takes back the step before that one. It's some microseconds, and only for an undo that is refused.
+
+*A page that connects while something large is being stored* is noted after it. If the program is killed before that, the page hears of what it had sent meanwhile that it isn't known whether it was done, though it wasn't. The other ways are worse: such a page would have to wait before it can send anything, or the line would have to guess, and could do something twice.
+
+*What would be simpler:* a few bytes that are stored together with the next change, but without history and untouched by undo; the same as notes without history (section 7).
+
+**A change can end late,** as another process may be writing: the one that puts words into the index does, for up to 2 seconds after very much was brought in. [T] So whoever is handed a change is told its end when it's there, and the line waits with whatever the same page has sent after it. If nobody says it for a minute, the page hears that it isn't known, unless the store still has something to do: then its end will come. What the page reads and asks is answered meanwhile. Only the question what an undo took back waits for that undo.
+
+**What the person is told:**
+
+| | |
+|---|---|
+| it has been waiting for a second | the status says "Something else is storing. This will be done after it." The keys wait, as for any change that is on its way |
+| it couldn't be stored: the disk is full, or broken | it's refused with "This couldn't be stored: …" and why, where a refused change is said already: beside the field, whose text stays, or above the list. Nothing is changed |
+| what is open couldn't be stored | the status says "Where you are and what is half typed can't be stored right now.", until it can be |
+| the program ends, and something still waits | it's stored while closing (section 1). What is lost all the same goes to the log |
+
+**The first start** brings in 100,000 invented songs, 50 at a time, in the pauses, which takes one to two minutes. [T] The list grows meanwhile and everything works; what a search finds grows, too. If the program ends before that's done, it goes on there the next time.
+
+**How long it takes** with 100,000 songs is in section 6. Opening, scrolling, searching, renaming and undoing one are as fast as they were in memory; deleting them all took 0.2 s there.
