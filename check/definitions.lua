@@ -8,7 +8,7 @@
 --   definition = { block, level, walk, finish, complete }
 --     block: a table for the block it is in, with `open` = {}: those that are checked, but whose group isn't yet
 --     level: of the block. walk(inner) -> the type of the body, checked at the level above; inner: what it is inside
---     finish(scheme) -> what `use` gives from then on
+--     finish(scheme): called once `use` gives it
 --     complete(): it is done, with all that were checked since `walk` began
 local deep = require("deep")
 
@@ -40,7 +40,7 @@ return function(state, types)
 			group[position].scheme = scheme
 		end
 		for _, one in ipairs(group) do
-			one.scheme = one.finish(one.scheme) or one.scheme
+			one.finish(one.scheme)
 		end
 		if definition.low == index then
 			definition.complete()

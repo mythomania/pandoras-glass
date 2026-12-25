@@ -1486,6 +1486,7 @@ function M.new(n) -- eight
 		-- twelve
 	}, C) -- thirteen
 end -- fourteen
+--: is_function(M.new, { Number }, { C })
 
 -- fifteen
 function C:get() -- sixteen
@@ -1496,7 +1497,6 @@ end -- nineteen
 -- twenty
 M.C = C -- twenty-one
 -- twenty-two
---: is_function(M.new, { Number }, { C })
 return M -- twenty-four
 -- twenty-five
 == JavaScript

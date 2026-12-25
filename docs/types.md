@@ -120,7 +120,10 @@ return find({ single }, "One")
 
 - `Song = ...` declares a type for the whole file. It may contain itself: `Tree = { left = Optional(Tree) }`.
 - `extends(A, B)`: from there on, an `A` can be used as a `B`. It is an error if `A` lacks something that `B` has.
-- `is(x, T)` and `is_function(f, parameters, results)` say what something is. They are checked, never just believed.
+- `is(x, T)` and `is_function(f, parameters, results)` say what something is. They are checked, never just believed. That
+  of a function is written directly below its `end`, or first in its body. It holds for every call, also for those above
+  it and inside the function. That of a field, or of a local that a function captures, holds for all that is ever
+  assigned to it.
 - A function returns as many values as its type says, not more and not fewer: `{ f() }` and `g(f())` pass everything on.
   What it never returns is written as `nil`, as in `return x, nil`. If it returns all of them in one place, those that can
   be `nil` may be left out in another, as in `return x` next to `return nil, "why"`. But the first is always there: for

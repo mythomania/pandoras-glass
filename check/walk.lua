@@ -678,8 +678,8 @@ return function(state, types, annotations, library)
 		end
 
 		-- M.f = function, or function M.f: a definition, if M is made in this function. Its type can be a scheme. value: a
-		-- definition or a type
-		local function define(object, key, value, node)
+		-- definition or a type. stated?: the type that is written for it; `own` is what it has by itself
+		local function define(object, key, value, node, stated)
 			local instances = object.instances
 			local of_instances = instances and instances.fields[key]
 			if object.completed and not object.fields[key] then
@@ -693,19 +693,20 @@ return function(state, types, annotations, library)
 				return
 			end
 			local definition = value.uses and value
-			local entry = { value = definition and NIL or value, definition = definition or nil, set_at = site("set", node) }
+			local entry = { value = definition and NIL or stated or value, definition = definition or nil, stated = stated,
+				own = value, set_at = site("set", node) }
 			object.fields[key] = entry
 			assigned.add(entry)
 			if definition then
 				when_done(definition, function(type)
-					entry.value, entry.definition = type, nil
+					entry.value, entry.own, entry.definition = stated or type, type, nil
 					types.adjust(type, object.level)
 				end)
 			end
 			if object.index then
 				local function add(type)
 					types.constrain(types.literal(key), object.index.key.set, site("value", node))
-					types.constrain(type, object.index.value.set, site("value", node))
+					types.constrain(stated or type, object.index.value.set, site("value", node))
 				end
 				if definition then
 					when_done(definition, add)
@@ -945,7 +946,7 @@ return function(state, types, annotations, library)
 				-- Its type is only needed for the literals among the arguments.
 				local known = types.expected(object)
 				local entry = known and known.kind == "table" and (known.fields[name] or known.class and known.class.fields[name])
-				local method = entry and types.instantiate(entry.definition and state.use(entry.definition) or entry.value or entry.get)
+				local method = entry and types.instantiate(types.of_entry(entry))
 				local args = arguments(method, node.args, name, object, node.object)
 				local called = unknown_call(args, site("call", node.method, { callee = name, is_method = true }))
 				local captures = site("capture", node, { pattern = node.args[1] })
@@ -1127,7 +1128,8 @@ return function(state, types, annotations, library)
 				local info, type = locals[declaration], env[declaration]
 				if type and type.kind == "definition" then
 					if type.definition then
-						return state.use(type.definition)
+						local own = state.use(type.definition)
+						return stated[declaration] or own
 					end
 					local message, help = messages.undefined_yet(node.name, true)
 					report(node, message, help)
@@ -1333,12 +1335,12 @@ return function(state, types, annotations, library)
 				for _, use in ipairs(definition.uses) do
 					use(scheme)
 				end
-				return id and stated[id]
 			end
 			block.definitions[#block.definitions + 1] = definition
 			return definition
 		end
-		local function define_local(id, node, wanted)
+		local function define_local(id, node, wanted, given)
+			stated[id] = given
 			if not locals[id].is_late then
 				set_type(id, { kind = "definition" })
 			end
@@ -1387,14 +1389,20 @@ return function(state, types, annotations, library)
 			end
 		end
 
-		-- The type that an annotation right behind this statement gives to a local or a field, or nil.
-		local function type_behind(node)
+		-- The type that an annotation right behind this statement gives to a local or a field, or nil. func?: the Function
+		-- that it gets, which can also begin with that annotation
+		local function type_behind(node, func)
 			local wanted = declarations[node] or locals[node] and node or text(node):gsub(":", ".")
-			for _, statement in ipairs(following and following.statements or {}) do
-				local of, type = stated_type(statement)
-				-- A method is written with a dot there.
-				if of and (declarations[of] or text(of)) == wanted then
-					return type
+			for _, annotation in ipairs({ func and func.body[1] or following, following }) do
+				for _, statement in ipairs(annotation.type == "Annotation" and annotation.statements or {}) do
+					local target = statement.type == "CallStatement" and statement.call.args and statement.call.args[1]
+					-- A method is written with a dot there.
+					if target and (declarations[target] or text(target)) == wanted then
+						local of, type = stated_type(statement)
+						if of then
+							return type
+						end
+					end
 				end
 			end
 		end
@@ -1466,7 +1474,8 @@ return function(state, types, annotations, library)
 			if #node.names == 1 and #values == 1 then
 				local id, value = node.names[1], values[1]
 				if value.type == "Function" and locals[id].count == 0 then
-					define_local(id, value, type_behind(id))
+					local given = type_behind(id, value)
+					define_local(id, value, given, given)
 					return
 				elseif value.type == "Call" and required[value] then
 					local type, other = require_file(required[value], value)
@@ -1486,22 +1495,23 @@ return function(state, types, annotations, library)
 
 		function statement_of.LocalFunction(node)
 			local id = node.name
-			local wanted = type_behind(id)
+			local wanted = type_behind(id, node.func)
 			if locals[id].is_ref then
 				env[id] = var()
 				keep_held(id, env[id])
 				types.constrain(walk_function(node.func, nil, nil, wanted), env[id], site("value", id))
 				return
 			end
-			define_local(id, node.func, wanted)
+			define_local(id, node.func, wanted, wanted)
 		end
 
 		function statement_of.FunctionDecl(node)
 			local target = node.target
-			local wanted = type_behind(target) or not node.method and expected_at(target) or nil
+			local given = type_behind(target, node.func)
+			local wanted = given or not node.method and expected_at(target) or nil
 			if target.type == "Name" then
 				if (locals[declarations[target]] or {}).is_late then
-					define_local(declarations[target], node.func, wanted)
+					define_local(declarations[target], node.func, wanted, given)
 				else
 					assign(target, walk_function(node.func, nil, nil, wanted), node)
 				end
@@ -1516,7 +1526,7 @@ return function(state, types, annotations, library)
 			self_type = self_type and self_type.instances or self_type
 			local entry = object and object.fields[key]
 			if object and not (entry and entry.set) then
-				define(object, key, define_function(node.func, wanted, nil, node.method and node, self_type), target)
+				define(object, key, define_function(node.func, wanted, nil, node.method and node, self_type), target, given)
 			else
 				assign(target, walk_function(node.func, node.method and node, self_type, wanted), target)
 			end
@@ -1526,7 +1536,9 @@ return function(state, types, annotations, library)
 			local targets, values = node.targets, node.values
 			if #targets == 1 and #values == 1 then
 				local target, value = targets[1], values[1]
-				local wanted = value.type == "Function" and (type_behind(target) or expected_at(target)) or nil
+				local is_function = value.type == "Function"
+				local given = type_behind(target, is_function and value)
+				local wanted = is_function and (given or expected_at(target)) or nil
 				local object = made_here(target)
 				local key = target.type == "Index" and constant_key(target)
 				if METAMETHODS[key] then
@@ -1538,18 +1550,18 @@ return function(state, types, annotations, library)
 					end
 					return
 				elseif value.type == "Function" and target.type == "Name" and (locals[declarations[target]] or {}).is_late then
-					define_local(declarations[target], value, wanted)
+					define_local(declarations[target], value, wanted, given)
 					return
 				elseif object and value.type == "Function" and not object.fields[key] then
-					define(object, key, define_function(value, wanted), target)
+					define(object, key, define_function(value, wanted), target, given)
 					return
 				elseif object and not object.fields[key] and definition_of(value) then
-					define(object, key, definition_of(value), target)
+					define(object, key, definition_of(value), target, given)
 					return
 				elseif object and not object.fields[key] and is_path(value) then
 					local type = scheme(value)
 					if type.kind == "poly" or type.kind == "function" then
-						define(object, key, type, target)
+						define(object, key, type, target, given)
 						return
 					end
 				end
@@ -1866,14 +1878,27 @@ return function(state, types, annotations, library)
 			if not locals[declaration] and node.type ~= "Index" or found.declared_types[declarations[root]] then
 				report(node, messages.is_target())
 			elseif definition then
-				stated[declaration or NONE] = wanted
+				local entry = node.type == "Index" and object_type(node.object).fields[constant_key(node)]
+				if not (entry and entry.stated or stated[declaration]) then
+					report(node, messages.type_too_far(text(node)))
+				end
 				when_done(definition, function(type)
 					types.constrain(type, wanted, where)
 				end)
+			elseif node.type == "Name" and env[declaration].kind == "definition" then
+				-- Its function comes further down.
+				report(node, messages.type_too_far(text(node)))
 			elseif node.type == "Index" or locals[declaration].is_ref then
-				types.constrain(expression(node), wanted, where)
+				local type = expression(node)
 				local object = node.type == "Index" and object_type(node.object)
 				local entry = object and object.kind == "table" and object.fields[constant_key(node) or NONE]
+				if not object then
+					type = env[declaration]
+				elseif entry and object.open then
+					type = entry.own or entry.value or entry.get
+				end
+				-- It holds for all that is ever assigned, and not only for what is there now.
+				types.constrain(type, wanted, where)
 				-- A definition can't be assigned.
 				if not entry or entry.set then
 					assign(node, wanted, node)

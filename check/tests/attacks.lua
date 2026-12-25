@@ -10002,4 +10002,284 @@ function C:read()
 	return v.type
 end
 return 1]] },
+{ "75 a call inside a function that its type doesn't allow", "refused", [[
+local function f(s, n)
+	if s then n = n - 1 end
+	if n > 0 then f(false, n - 1) end
+end
+--: is_function(f, { String, Number }, {})
+return f]] },
+{ "75 a call inside a function that its type allows", "passes", [[
+local function f(s, n)
+	if s then n = n - 1 end
+	if n > 0 then f("a", n - 1) end
+end
+--: is_function(f, { String, Number }, {})
+return f]] },
+{ "75 a function further down that its type doesn't allow", "refused", [[
+local function g()
+	f(false)
+end
+local function f(s)
+	if s then return 1 end
+	return 2
+end
+--: is_function(f, { String }, { Number })
+return g]] },
+{ "75 two that call each other, and one has a type", "refused", [[
+local f
+local function g(n)
+	if n > 0 then f(false, n - 1) end
+end
+f = function(s, n)
+	if s then g(n) end
+end
+--: is(f, Function({ String, Number }, {}))
+return g]] },
+{ "75 a function of a module that calls itself", "refused", [[
+local M = {}
+function M.f(s, n)
+	if s then n = n - 1 end
+	if n > 0 then M.f(false, n - 1) end
+end
+--: is_function(M.f, { String, Number }, {})
+return M]] },
+{ "75 a function of a module above another", "refused", [[
+local M = {}
+function M.g() M.f(false) end
+function M.f(s) if s then return end end
+--: is_function(M.f, { String }, {})
+return M]] },
+{ "75 a method above another", "refused", [[
+local C = {}
+C.__index = C
+function C:g() self:f(false) end
+function C:f(s) if s then return end end
+--: is(C.f, Function({ C, String }, {}))
+return C]] },
+{ "75 a method that calls itself", "refused", [[
+local C = {}
+C.__index = C
+function C:f(s, n)
+	if s then n = n - 1 end
+	if n > 0 then self:f(false, n - 1) end
+end
+--: is(C.f, Function({ C, String, Number }, {}))
+return C]] },
+{ "75 a method of an instance above it", "refused", [[
+local C = {}
+C.__index = C
+local function g() setmetatable({}, C):f(false) end
+function C:f(s) if s then return end end
+--: is(C.f, Function({ C, String }, {}))
+return g]] },
+{ "75 a type two lines further down", "refused", [[
+local function f(s) if s then return end end
+local function g() f(false) end
+--: is_function(f, { String }, {})
+return g]] },
+{ "75 a type after a call", "refused", [[
+local function f(s) if s then return end end
+f(false)
+--: is_function(f, { String }, {})
+return f]] },
+{ "75 a type of a field after a function that is in it", "refused", [[
+local M = {}
+M.f = function(s) if s then return end end
+function M.g() M.f(false) end
+--: is_function(M.f, { String }, {})
+return M]] },
+{ "75 a local that gets its type later", "refused", [[
+local x = nil
+local function get() x = false return x end
+x = "a"
+--: is(x, Optional(String))
+return get]] },
+{ "75 a captured local with a type", "refused", [[
+local x = "a" --: is(x, String)
+local function set() x = false end
+return set]] },
+{ "75 a captured local with a type below its use", "refused", [[
+local x = nil
+local function set() x = false end
+local function get() if x then return 1 end return 2 end
+--: is(x, Optional(String))
+return { set = set, get = get }]] },
+{ "75 a field with a type below its use", "refused", [[
+local M = {}
+M.x = nil
+function M.set() M.x = false end
+--: is(M.x, Optional(String))
+return M]] },
+{ "75 a field with a type, set above it", "refused", [[
+local M = {}
+M.x = false
+M.x = "a"
+--: is(M.x, String)
+return M]] },
+{ "75 a parameter with a type after an assignment", "refused", [[
+local function f(p)
+	p = p or false
+	--: is(p, String)
+	return p
+end
+return f]] },
+{ "75 a type that others get for a function that calls itself", "refused", [[
+local function f(s, n)
+	if n > 0 then f(nil, n - 1) end
+end
+--: is_function(f, { String, Number }, {})
+f("a", 1)
+return 1]] },
+{ "75 results inside that the type doesn't tell", "passes", [[
+local function f(n)
+	if n > 0 then local x = f(n - 1) return x end
+	return "a"
+end
+--: is_function(f, { Number }, { Optional(String) })
+return f]] },
+{ "75 results inside that are used as more than the type tells", "refused", [[
+local function f(n)
+	if n > 0 then return f(n - 1):upper() end
+	return "a"
+end
+--: is_function(f, { Number }, { Optional(String) })
+return f]] },
+{ "76 a field that is another function, with a type", "refused", [[
+local M = {}
+function M.go() M.f(false) end
+local function g(s) if s then return end end
+M.f = g --: is(M.f, Function({ String }, {}))
+return M]] },
+{ "76 a field that is another function, checked before, with a wrong type", "refused", [[
+local M = {}
+local function g(s) return #s end
+g("a")
+M.f = g --: is(M.f, Function({ String }, { String }))
+return M]] },
+{ "76 a field that is another function, with a wrong type", "refused", [[
+local M = {}
+local function g() return 1 end
+M.f = g --: is(M.f, Function({}, { String }))
+return M]] },
+{ "76 a function that is assigned twice, with a type", "refused", [[
+local f = function(s, n)
+	if s then return end
+end
+--: is(f, Function({ String, Number }, {}))
+local function go() f(false, 1) end
+f = function(s, n) if n > 1 then go() end end
+return go]] },
+{ "76 a type at the head of the function", "refused", [[
+local function f(s, n) --: is_function(f, { String, Number }, {})
+	if s then n = n - 1 end
+	if n > 0 then f(false, n - 1) end
+end
+return f]] },
+{ "76 a type at the head of a method", "refused", [[
+local C = {}
+C.__index = C
+function C:f(s) --: is(C.f, Function({ C, String }, {}))
+	if s then return end
+	self:f(false)
+end
+return C]] },
+{ "76 a type at the head that isn't true", "refused", [[
+local function f(s) --: is_function(f, { String }, { Number })
+	return s
+end
+return f]] },
+{ "76 a function in a table literal, with a type", "refused", [[
+local M = { f = function(s) if s then return end end } --: is(M.f, Function({ String }, {}))
+function M.go() M.f(false) end
+return M]] },
+{ "76 a field of an instance, with a type below", "refused", [[
+local C = {}
+C.__index = C
+local function new() return setmetatable({ x = false }, C) end
+function C:set()
+	self.x = "a" --: is(self.x, String)
+end
+return { new = new, C = C }]] },
+{ "76 a function without a name that gets one, with a type", "refused", [[
+local f
+f = function(s) if s then f(false) end end
+--: is(f, Function({ String }, {}))
+return f]] },
+{ "76 a type of a local before its function", "refused", [[
+local f --: is(f, Function({ String }, {}))
+f = function(s) if s then f(false) end end
+return f]] },
+{ "76 another name for a function, with a type", "refused", [[
+local function g(s) if s then return end end
+local f = g --: is(f, Function({ String }, {}))
+f(false)
+return f]] },
+{ "76 functions in a circle, one with a type", "refused", [[
+local M = {}
+function M.a(n) if n > 0 then M.b(false) end end
+function M.b(s) if s then M.a(1) end end
+--: is(M.b, Function({ String }, {}))
+return M]] },
+{ "76 a function with a type that another file calls wrongly", "refused", { main = [[
+local m = require("m")
+m.f(false)
+return 1]], m = [[
+local M = {}
+function M.f(s) if s then return end end
+--: is(M.f, Function({ String }, {}))
+return M]] } },
+{ "76 a function with a type that a map holds", "refused", [[
+local M, name = {}, "f"
+function M.f(s) if s then return end end
+--: is(M.f, Function({ String }, {}))
+local f = M[name]
+if f then f(false) end
+return M]] },
+{ "76 an item with a type after another", "refused", [[
+local t = {}
+t[1] = false
+t[1] = "a" --: is(t[1], String)
+return #t[1] ]] },
+{ "76 a type for a function in a table that is passed", "refused", [[
+local M = {}
+function M.f(s) if s then return end end
+--: is(M.f, Function({ String }, {}))
+local function use(m) --: is(m, { f = Function({ Boolean }, {}) })
+	m.f(false)
+end
+use(M)
+return M]] },
+{ "77 a local with a type before its function", "refused", [[
+local f --: is(f, Function({ Number }, { Number }))
+local function g(n) return f(n) end
+f = function(n) if n > 0 then return g(n - 1) end return n end
+return g(1)]] },
+{ "77 a local with a type before its function, which it isn't", "refused", [[
+local f --: is(f, Function({ Number }, { Number }))
+f = function(n) return tostring(n) end
+return f(1)]] },
+{ "77 a local with a type before its function, called before", "refused", [[
+local f --: is(f, Function({ Number }, { Number }))
+f(1)
+f = function(n) return n end
+return f(1)]] },
+{ "77 a local with a type that isn't one of a function, before its function", "refused", [[
+local f --: is(f, Number)
+f = function(n) return n end
+return f + 1]] },
+{ "77 a local with a type before its function and another behind it", "refused", [[
+local f --: is(f, Function({ Number }, { Number }))
+f = function(n) return n end --: is(f, Function({ String }, { String }))
+return f("a")]] },
+{ "77 a local with a type before a named function", "refused", [[
+local f --: is(f, Function({ Number }, { Number }))
+local function g(n) return f(n) end
+function f(n) if n > 0 then return g(n - 1) end return n end
+return g(1)]] },
+{ "77 a function that is used where its type is too far", "refused", [[
+local function f(s) return #s end
+local n = f("a")
+--: is(f, Function({ String }, { Number }))
+return n]] },
 }

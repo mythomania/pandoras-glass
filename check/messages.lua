@@ -349,6 +349,10 @@ function messages.undefined_yet(name, is_local)
 	return quoted(name) .. " is used before its definition",
 		is_local and "if it can be nil, write local " .. name .. " = nil" or nil
 end
+function messages.type_too_far(name)
+	return "the type of " .. quoted(name) .. " is too far from the function",
+		"write it directly below the end of the function"
+end
 -- is_sometimes: it is only assigned in some branches
 function messages.incomplete(name, key, is_captured, is_sometimes)
 	return (is_captured and "a function uses " .. this(name, "this table") or this(name, "this table") .. " is used")

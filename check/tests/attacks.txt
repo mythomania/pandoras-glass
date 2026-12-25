@@ -519,7 +519,6 @@
 == 5 three in overlapping circles
 5: '+' needs Number, but 'M.a(9, 1)' is String
 == 5 a stated function further down
-2: '+' needs Number, but 'M.b()' is String
 3: 'M.b' returns String, but it has to return Number
 == 5 a tested local that the function captures
 1: '({ 1 })[2]' is possibly nil
@@ -2175,10 +2174,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 3: 'setmetatable' needs a table literal and a class
    help: write setmetatable({ ... }, C), with C.__index = C before it
 == 24 a list in what a function returns or nil
-4: this table is used as P, but has no declared type
-   help: put it in a local, and write --: is(<local>, P) directly below that
-4: this table is used as P, but has no declared type
-   help: put it in a local, and write --: is(<local>, P) directly below that
+4: cannot use '"a"' (String) as Number in field 'x' of P
 7: no field 'y' on type P
 == 25 widths and precisions of formats
 2: invalid option '%123' to 'format'
@@ -2568,7 +2564,8 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 1: cannot call '{ ... }': it is List(nil), not a function
 == 31 found by a search, 38
 3: expected 0 arguments to 's', but got 1
-4: cannot use 's' (Function) as Rec
+4: the type of 's' is too far from the function
+   help: write it directly below the end of the function
 == 31 found by a search, 39
 2: 'Ma' is not declared
 2: cannot call 'M': it is a table, not a function
@@ -3526,3 +3523,105 @@ b.lua:2: cannot use '"a"' (String) as Number in assignment to 'm.v'
 == 74 a case of a union with a computed text
 7: cannot use '{ type = tostring(1), f = 1 }' as E: its field 'type' doesn't say which
    help: write it in the table, as in type = "a"
+== 75 a call inside a function that its type doesn't allow
+3: bad argument #1 to 'f' (String expected, got Boolean)
+== 75 a function further down that its type doesn't allow
+2: 'f' is not declared
+== 75 two that call each other, and one has a type
+3: bad argument #1 to 'f' (String expected, got Boolean)
+== 75 a function of a module that calls itself
+4: bad argument #1 to 'M.f' (String expected, got Boolean)
+== 75 a function of a module above another
+2: bad argument #1 to 'M.f' (String expected, got Boolean)
+== 75 a method above another
+3: bad argument #1 to 'f' (String expected, got Boolean)
+== 75 a method that calls itself
+5: bad argument #1 to 'f' (String expected, got Boolean)
+== 75 a method of an instance above it
+3: bad argument #1 to 'f' (String expected, got Boolean)
+== 75 a type two lines further down
+3: the type of 'f' is too far from the function
+   help: write it directly below the end of the function
+== 75 a type after a call
+3: the type of 'f' is too far from the function
+   help: write it directly below the end of the function
+== 75 a type of a field after a function that is in it
+4: the type of 'M.f' is too far from the function
+   help: write it directly below the end of the function
+== 75 a local that gets its type later
+2: cannot use 'false' (Boolean) as Optional(String)
+== 75 a captured local with a type
+2: cannot use 'false' (Boolean) as String
+== 75 a captured local with a type below its use
+2: cannot use 'false' (Boolean) as Optional(String)
+== 75 a field with a type below its use
+3: cannot use 'false' (Boolean) as Optional(String) in assignment to 'M.x'
+== 75 a field with a type, set above it
+2: cannot use 'false' (Boolean) as String in assignment to 'M.x'
+== 75 a parameter with a type after an assignment
+3: cannot use 'p' (Boolean) as String
+== 75 a type that others get for a function that calls itself
+2: bad argument #1 to 'f' (String expected, got nil)
+== 75 results inside that are used as more than the type tells
+2: 'f(n - 1)' is possibly nil
+   help: put it in a local and test that, as in: local value = f(n - 1)
+== 76 a field that is another function, with a type
+2: bad argument #1 to 'M.f' (String expected, got Boolean)
+== 76 a field that is another function, checked before, with a wrong type
+4: 'M.f' returns Number, but it has to return String
+== 76 a field that is another function, with a wrong type
+3: 'M.f' returns Number, but it has to return String
+== 76 a function that is assigned twice, with a type
+5: bad argument #1 to 'f' (String expected, got Boolean)
+== 76 a type at the head of the function
+3: bad argument #1 to 'f' (String expected, got Boolean)
+== 76 a type at the head of a method
+5: bad argument #1 to 'f' (String expected, got Boolean)
+== 76 a type at the head that isn't true
+1: 'f' returns String, but it has to return Number
+== 76 a function in a table literal, with a type
+2: bad argument #1 to 'M.f' (String expected, got Boolean)
+== 76 a field of an instance, with a type below
+3: cannot use '{ x = false }' (Boolean) as String
+== 76 a function without a name that gets one, with a type
+2: bad argument #1 to 'f' (String expected, got Boolean)
+== 76 a type of a local before its function
+1: the type of 'f' is too far from the function
+   help: write it directly below the end of the function
+== 76 another name for a function, with a type
+3: bad argument #1 to 'f' (String expected, got Boolean)
+== 76 functions in a circle, one with a type
+2: bad argument #1 to 'M.b' (String expected, got Boolean)
+== 76 a function with a type that another file calls wrongly
+2: bad argument #1 to 'm.f' (String expected, got Boolean)
+== 76 a function with a type that a map holds
+5: bad argument #1 to 'f' (String expected, got Boolean)
+== 76 an item with a type after another
+2: cannot use 'false' (Boolean) as String in assignment to 't[1]'
+== 76 a type for a function in a table that is passed
+1: 'M' is used as record, but has no declared type
+   help: write --: is(M, record) directly below this
+== 77 a local with a type before its function
+1: the type of 'f' is too far from the function
+   help: write it directly below the end of the function
+== 77 a local with a type before its function, which it isn't
+1: the type of 'f' is too far from the function
+   help: write it directly below the end of the function
+== 77 a local with a type before its function, called before
+1: the type of 'f' is too far from the function
+   help: write it directly below the end of the function
+2: 'f' is used before its definition
+   help: if it can be nil, write local f = nil
+== 77 a local with a type that isn't one of a function, before its function
+1: the type of 'f' is too far from the function
+   help: write it directly below the end of the function
+3: '+' needs Number, but 'f' is a Function
+== 77 a local with a type before its function and another behind it
+1: the type of 'f' is too far from the function
+   help: write it directly below the end of the function
+== 77 a local with a type before a named function
+1: the type of 'f' is too far from the function
+   help: write it directly below the end of the function
+== 77 a function that is used where its type is too far
+3: the type of 'f' is too far from the function
+   help: write it directly below the end of the function

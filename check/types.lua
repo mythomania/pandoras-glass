@@ -1034,10 +1034,18 @@ return function(state)
 		state.site = before
 	end
 
-	-- The type of what is read from an entry, which can be a scheme.
+	-- The type of an entry, which can be a scheme. One that is written for a function holds for each use of it, also inside
+	-- and above of it.
+	local function of_entry(entry)
+		local own = entry.definition and state.use(entry.definition)
+		return own and entry.stated or own or entry.value or entry.get
+	end
+	types.of_entry = of_entry
+
+	-- The type of what is read from an entry.
 	local function read_entry(table, entry, key)
 		if entry.definition then
-			return state.use(entry.definition)
+			return of_entry(entry)
 		elseif is_unset(table, entry) then
 			state.fail("unset", table, nil, state.site, entry.set_at or state.site, key)
 			return var()
@@ -1157,7 +1165,7 @@ return function(state)
 			table.index = not is_kept and index or nil
 			for name, entry in in_order(table.fields) do
 				constrain(literal(name), key, site, site)
-				constrain(entry.definition and state.use(entry.definition) or entry.value or entry.get, value, site, site)
+				constrain(of_entry(entry), value, site, site)
 			end
 		end
 		if is_written and not table.is_map then
