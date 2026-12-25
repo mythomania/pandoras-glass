@@ -513,11 +513,23 @@ local function settle_view(node, el, old)
 	refill(node)
 end
 
+local function same_under(a, b)
+	--: is(a, Optional(elements.Under))
+	--: is(b, Optional(elements.Under))
+	if not a or not b then return a == b end
+	if a.draw ~= b.draw or #a.args ~= #b.args then return false end
+	for i, arg in ipairs(a.args) do
+		if arg ~= b.args[i] then return false end
+	end
+	return true
+end
+--: is_function(same_under, { Optional(elements.Under), Optional(elements.Under) }, { Boolean })
+
 local function same_as(a, b)
 	--: is(a, Optional(elements.As))
 	--: is(b, Optional(elements.As))
 	if not a or not b then return a == b end
-	return a.solid == b.solid and a.turned == b.turned and a.scaled == b.scaled and a.blend == b.blend and a.cut == b.cut
+	return same_under(a.under, b.under) and a.solid == b.solid and a.turned == b.turned and a.scaled == b.scaled and a.blend == b.blend and a.cut == b.cut
 end
 
 
@@ -1441,7 +1453,7 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 	if node.y == -huge then return hide(hub, node) end
 	local el, scale = node.el, hub.scale
 	if not now and el.kind == "group" and (el.as or el.last) then
-		local later = el.as and on.later or on.last
+		local later = el.last and on.last or on.later
 		later[#later + 1] = { node = node, owner = owner, corners = on.corners, x = x, y = y, x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
 		return
 	end
@@ -1558,9 +1570,17 @@ local function walk_whole(hub, on, l, as)
 	finish(hub, inner)
 	node.sx, node.sy = x, y
 	local before, list = node.whole, node.list
-	local fresh = not before or not list or not same_leaves(before.leaves, leaves) or before.w ~= w or before.h ~= h
+	local under, root = as.under, node
+	while under and root.parent do root = root.parent end
+	local fresh = not before or not list or not same_leaves(before.leaves, leaves) or before.w ~= w or before.h ~= h or before.high ~= root.h
 	if fresh or not list then
 		local inside = display.new()
+		if under then
+			local all, moved = display.new(), display.new()
+			under.draw(all, root.w, root.h, under.args, status_of(hub, nil))
+			shifted(moved, all, -x, -y)
+			inside:group(moved, { cut = { x = 0, y = 0, w = w, h = h } })
+		end
 		for _, leaf in ipairs(leaves) do
 			local into, some = inside, leaf.x0 > -FAR or leaf.y0 > -FAR or leaf.x1 < FAR or leaf.y1 < FAR
 			if some then into = display.new() end
@@ -1571,7 +1591,7 @@ local function walk_whole(hub, on, l, as)
 		end
 		list = display.new()
 		list:group(inside, { map = map_of(as, w, h), solid = as.solid, blend = as.blend, cut = as.cut and cut_of(as.cut, w, h) })
-		node.list, node.whole = list, { leaves = leaves, w = w, h = h }
+		node.list, node.whole = list, { leaves = leaves, w = w, h = h, high = root.h }
 	end
 	if not on.whole then drawn_at(hub, node, x, y, fresh, list) end
 	local out = on.leaves
@@ -1587,9 +1607,9 @@ function finish(hub, on)
 		if as then walk_whole(hub, on, l, as) end
 	end
 	for _, l in ipairs(on.last) do
-		local alone = canvas(on.leaves, on.whole)
+		local alone, as = canvas(on.leaves, on.whole), as_of(l.node.el)
 		alone.corners = l.corners
-		walk(hub, alone, l.node, l.owner, l.x, l.y, l.x0, l.y0, l.x1, l.y1, true)
+		if as then walk_whole(hub, alone, l, as) else walk(hub, alone, l.node, l.owner, l.x, l.y, l.x0, l.y0, l.x1, l.y1, true) end
 		finish(hub, alone)
 	end
 end

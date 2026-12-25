@@ -36,7 +36,7 @@ function measure() {
 		const line = parseFloat(s.borderTopWidth) > 0 ? color(s.borderTopColor) : NONE, ring = s.outlineStyle === "solid" ? color(s.outlineColor) : NONE;
 		// The header only hides what is scrolled below it.
 		if (el.tagName === "HEADER" && fill === canvas) fill = NONE;
-		if (fill !== NONE || line !== NONE || ring !== NONE) {
+		if (r.width > 0 && r.height > 0 && (fill !== NONE || line !== NONE || ring !== NONE)) {
 			out.push(["box", el.tagName.toLowerCase() + "." + el.className, f(r.x), f(r.y), f(r.width), f(r.height), fill, line, ring, f(parseFloat(s.borderTopLeftRadius))]);
 		}
 		if (el.tagName === "IMG") {
@@ -76,10 +76,10 @@ const MEASURE = `(${measure})()`;
 // What is hovered can take a frame to be so.
 const PAINTED = "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))";
 const READY = `document.fonts.load("16px same").then(() => document.fonts.ready).then(() => document.fonts.check("16px same"))`;
-// The id of a check is that of its label, and so on.
+// The id of a check is that of its label, and so on. A page would be scrolled sideways to what sticks out because it's turned.
 const focus = (id) => `{
 	const at = document.getElementById(${JSON.stringify(id)});
-	(at.matches("label, fieldset, details") ? at.querySelector(":scope > summary") ?? at.querySelector("input:checked") ?? at.querySelector("input") : at).focus({ focusVisible: true });
+	(at.matches("label, fieldset, details") ? at.querySelector(":scope > summary") ?? at.querySelector("input:checked") ?? at.querySelector("input") : at).focus({ focusVisible: true, preventScroll: true });
 }`;
 
 const env = { ...process.env };

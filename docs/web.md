@@ -1192,7 +1192,7 @@ browser's own), and the third state of a check, which looks and is announced as 
 
 - An open list of a `one_of` looks like the browser's.
 - What sticks out because it's turned or scaled can be scrolled to in a page; a window doesn't count it.
-- What `blend`s and sticks out at the top of a page has nothing behind it there. In a window it has what is behind.
+- Beside a `top` that is narrower than the window, a page shows what is scrolled or sticks out upward there. In a window, what the page is about ends below `top`.
 - While a menu is open, a browser still shows what is hovered outside of it.
 - A check gets the focus when it is pressed, in a browser when its text is let go.
 - The edges of tiles, cut shapes and flat arcs are smoothed a little differently by each program.
@@ -1212,7 +1212,6 @@ rounds their height. A pixel is the same if its color lies between those beside 
 **What a screen reader is told** is the same in role, name, value and state, in the same order. [T] Firefox answers only how many there are of a role and a name, so
 states and order are compared in Chromium alone. These aren't compared:
 
-- *The names of columns.* The page says them, **the window doesn't yet.** Orca can't say them there.
 - The parts of a page (`banner`, `main`, `search`), for which a window has no word, and a search field, which is a field there.
 - How a line is called as a whole: each puts it together from its cells in its own way.
 - What a browser says of a list that isn't open.

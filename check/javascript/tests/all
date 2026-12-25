@@ -10,7 +10,7 @@ cd "$root"
 
 # What runs in the page.
 files="lua/ui/arrange.lua lua/ui/bar.lua lua/ui/behaviors.lua lua/ui/choice.lua lua/ui/elements.lua lua/ui/list.lua
-	lua/ui/markup.lua lua/ui/menu.lua lua/ui/person.lua lua/ui/place.lua lua/ui/select.lua lua/ui/type_ahead.lua
+	lua/ui/markup.lua lua/ui/menu.lua lua/ui/person.lua lua/ui/place.lua lua/ui/select.lua lua/ui/timer.lua lua/ui/type_ahead.lua
 	tests/page/arranged.lua tests/page/basics.lua tests/page/marked.lua tests/page/steps.lua"
 # Module of tests/page, first and last seed, steps for each.
 programs="basics 1 100 300

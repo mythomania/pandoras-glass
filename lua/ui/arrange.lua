@@ -265,35 +265,6 @@ function M.grid(least, gap, lead, tail)
 end
 --: is_function(M.grid, { Optional(Number), Number, Optional(Number), Optional(Number) }, { elements.Fill })
 
--- For a view: items side by side, in as many columns of at least `width` as there is room for, all `height` high.
-function M.tiles(width, height)
-	--: is(width, Number)
-	--: is(height, Number)
-	local function columns(room)
-		--: is(room, elements.Room)
-		return max(1, floor(room.w / width))
-	end
-	return {
-		fill = function(items, room, index, offset)
-			local n, count, seen = columns(room), items.count, room.h or 0
-			if count == 0 then return 1, 0 end
-			local w, rows = room.w / n, ceil(count / n)
-			local row = floor((index - 1) / n)
-			-- Every place can be computed, so how far it is doesn't matter.
-			local top = max(0, min(row * height - offset, rows * height - seen))
-			row = floor(top / height)
-			for i = row * n + 1, min(count, ceil((top + seen) / height) * n) do
-				local child, column = items.at(i), (i - 1) % n
-				child:measure(w, height)
-				child:put((room.rtl and n - 1 - column or column) * w, floor((i - 1) / n) * height - top)
-			end
-			return row * n + 1, row * height - top
-		end,
-		by = by_columns(columns),
-	}
-end
---: is_function(M.tiles, { Number, Number }, { elements.Fill })
-
 -- For a view of one thing that can be larger than the view, such as a text: at least as high as the view.
 M.whole = { fill = function(items, room, _, offset)
 	if items.count == 0 then return 1, 0 end

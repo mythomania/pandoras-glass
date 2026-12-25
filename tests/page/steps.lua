@@ -6,6 +6,7 @@ local elements = require("ui.elements")
 local lists = require("ui.list")
 local menus = require("ui.menu")
 local selects = require("ui.select")
+local timers = require("ui.timer")
 
 local M = {}
 
@@ -80,13 +81,14 @@ function M.run(seed, count, line)
 	end
 	local function none() return items end
 	items[#items + 1] = { key = "sub", name = "More", items = none, run = nil, checked = nil, disabled = nil, line = nil }
-	local menu = menus.new({ name = "menu", items = function() return items end, asking = asks, rtl = false })
+	local later = timers.new()
+	local menu = menus.new({ name = "menu", items = function() return items end, asking = asks, timers = later, rtl = false })
 
 	for step = 1, count do
 		now = now + roll(700)
 		local before = { choice.changes.version, select.changes.version, menu.changes.version }
 		--: is(before, List(Number))
-		local what, taken = roll(12), "-"
+		local what, taken = roll(16), "-"
 		local key = nil
 		--: is(key, Optional(String))
 		local text, by = nil, nil
@@ -121,16 +123,34 @@ function M.run(seed, count, line)
 			if press and select:opened() then
 				press({ x = 1, y = 1, w = 9, h = 9, count = 1, shift = false, ctrl = false, device = "mouse" })
 			end
+		elseif what >= 13 and menu:opened() then
+			-- The innermost that is open, or the one around it.
+			local at, sub = menu, items[#items]
+			while sub and roll(3) > 1 and at:sub(sub):opened() do at = at:sub(sub) end
+			local item = items[roll(#items)]
+			local is = item and at:item(item)
+			local entered, left, press = is and is.entered, is and is.left, is and is.press
+			if what <= 14 and entered then
+				entered({ x = roll(100), y = roll(100), above = { { x = 100, y = roll(100), w = 50, h = roll(90) }, { x = -50, y = 0, w = 50 - roll(9), h = 60 } } })
+			elseif what == 15 and left then left()
+			elseif press then
+				press({ x = 1, y = 1, w = 9, h = 9, count = 1, shift = false, ctrl = false, device = ({ "mouse", "touch", "reader" })[roll(3)] or "pen" })
+			end
 		else
 			local is = menu:is()
 			if menu:opened() then taken = is.key and is.key(e) and "taken" or "left"
 			else menu:show(roll(2) == 1) end
 		end
 		asks:answer()
+		local next_ms, inner, open = later:run(now), menu, ""
+		for _ = 1, 9 do
+			local sub = items[#items]
+			if inner:opened() and sub then inner, open = inner:sub(sub), open .. "/" .. (inner.active or "-") end
+		end
 		local saved = choice:out()
 		local parts = { tostring(step), taken, said, table.concat(saved.keys, ","), saved.active or "-", saved.from or "-",
 			("%d"):format(choice.count), sorted(list:chosen()), text_of(list:is()), text_of(list:option(ids[1] or "nothing")), value or "-",
-			text_of(select:is()), text_of(select:list()), menu:opened() and "menu" or "-", menu.active or "-",
+			text_of(select:is()), text_of(select:list()), menu:opened() and "menu" or "-", open, ("%d"):format(next_ms or -1),
 			sorted(choice.changes:since(before[1] or 0)), sorted(select.changes:since(before[2] or 0)),
 			sorted(menu.changes:since(before[3] or 0)) }
 		--: is(parts, List(String))

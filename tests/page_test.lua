@@ -407,6 +407,8 @@ end
 
 -- By how much a letter can stand closer to the next, of the size of the text.
 local CLOSER = 0.05
+-- RIGHT-TO-LEFT MARK
+local MARK = "\226\128\143"
 
 -- What there is without where it is and where lines end.
 local function contents(seen, from)
@@ -424,7 +426,7 @@ end
 
 -- Whether all that differs is that Firefox keeps a piece of a broken word on a line that is too narrow for it: it measures the
 -- piece within the word, where the letter after it can stand closer. The window measures it as it's drawn. What comes after it
--- is somewhere else then, but has to be the same.
+-- is somewhere else then, but has to be the same. A mark for the direction, which nobody sees, it keeps with the next letter.
 local function keeps_too_wide(want, got, near)
 	--: is(want, List(Seen))
 	--: is(got, List(Seen))
@@ -433,9 +435,9 @@ local function keeps_too_wide(want, got, near)
 		local other = got[i]
 		if other and one.kind == "text" and other.kind == "text" and other.name ~= one.name then
 			local room, longer = one.room, #other.name > #one.name and other.name:sub(1, #one.name) == one.name
-			if not room or not longer or not other.name:gsub("’", ""):find("^[%w,()]+$") then return false end
+			if not room or not longer or not other.name:gsub("’", ""):gsub(MARK, ""):find("^[%w,()]+$") then return false end
 			local alone = layouts.new(other.name, { fonts = fonts, size = other.numbers[4] or 0 }).width
-			if alone <= room or alone > room + CLOSER * (other.numbers[4] or 0) then return false end
+			if alone <= room or one.name ~= MARK and alone > room + CLOSER * (other.numbers[4] or 0) then return false end
 			-- Up to there, boxes around it are higher or lower by now, but nothing else is.
 			for n = 1, i - 1 do
 				local a, b = want[n], got[n]
@@ -454,9 +456,9 @@ local LONGEST = 170
 -- What each says to a screen reader -------------------------------------------------------------------
 
 -- Not compared: text and bars; what only one of them has a word for (parts of a page, what a browser makes of its own
--- controls); the names of columns, which the window doesn't say.
+-- controls).
 local UNSAID = { window = true, text = true, scrollbar = true, RootWebArea = true, banner = true, main = true, search = true, paragraph = true, generic = true, none = true,
-	StaticText = true, InlineTextBox = true, LabelText = true, LineBreak = true, MenuListPopup = true, rowgroup = true, columnheader = true }
+	StaticText = true, InlineTextBox = true, LabelText = true, LineBreak = true, MenuListPopup = true, rowgroup = true }
 --: is(UNSAID, Map(String, Boolean))
 -- The same by another name.
 local SAME_ROLE = { image = "img", searchbox = "textbox", DisclosureTriangle = "button" }
@@ -477,6 +479,10 @@ local function said_in(ui)
 		if not UNSAID[is.role] then
 			out[#out + 1] = table.concat({ is.role, is.name or "", is.value or "", is.checked or "", is.expanded == nil and "" or tostring(is.expanded), is.selected and "selected" or "",
 				is.disabled and "disabled" or "", about.focused and "focused" or "" }, "\t"):gsub("%s*\n%s*", " ")
+			for i in ipairs(is.columns or {}) do
+				local column = meaning:about(id .. "#" .. i)
+				out[#out + 1] = column and column.is.role .. "\t" .. (column.is.name or "") or "nothing"
+			end
 		end
 		for i = 1, about.count do
 			local child = meaning:child(id, i)
@@ -633,7 +639,8 @@ local function check(kind, cases, scale)
 			for i, one in ipairs(want) do
 				local other = got[i]
 				if other and one.kind == "text" and other.name ~= one.name then
-					tight = tight or one.room ~= nil and other.name:sub(1, #one.name) == one.name and math.abs((other.numbers[3] or 0) - one.room) < NEAR
+					local room = one.room
+					tight = tight or room ~= nil and other.name:sub(1, #one.name) == one.name and math.abs((other.numbers[3] or 0) - room) < NEAR
 					break
 				end
 			end
@@ -1606,12 +1613,12 @@ local function drawn_case(kind, seed)
 			rule.line = nil
 			for _, w in ipairs(rule.when or {}) do w.line = nil end
 		end
-		-- What sticks out of the top is blended with what is behind it in a window. A page has nothing to blend it with there.
+		-- Beside a narrow top, a page shows what of main sticks out upward because it's turned; in a window main ends there.
 		if sheet.top then sheet.top.most_w = nil end
 		for _, name in ipairs(names) do
 			local rule, one = sheet[name], PAINTS[random(#PAINTS)]
 			if one and BY_A_HAIR[one.name] then one = nil end
-			if rule and one and name ~= "page" and maybe(0.4) then
+			if rule and one and maybe(0.4) then
 				local before, whens = looks.over(rule, nil), rule.when
 				if maybe(0.3) then
 					local when, w = {}, looks.words(one.says)

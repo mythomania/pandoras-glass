@@ -89,7 +89,7 @@ function M.run(seed, count, line)
 		elseif which == 4 then
 			w, h = arrange.lines.fill(items, room, roll(8), roll(700) - 350)
 		else
-			local tiles = arrange.tiles(20 + roll(50), 10 + roll(30))
+			local tiles = arrange.grid(roll(4) > 1 and 20 + roll(50) or nil, roll(9) - 1, roll(9), roll(9))
 			local many = { count = 57, at = function(i) return child(20, 20, 20, ("%d"):format(i)) end }
 			--: is(many, elements.Items)
 			w, h = tiles.fill(many, room, roll(57), roll(100) - 50)

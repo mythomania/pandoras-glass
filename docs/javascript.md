@@ -234,6 +234,151 @@ refusals that only the computer knows: after 3,000 random runs, both pages alway
 
 **Two devices** are two UIs of the same things. `kept` lives in the page and is saved on the computer under the device's name.
 
+### The messages
+
+*Not built.* What crosses the line, for whoever builds one of its two sides. All of it is [C] unless marked.
+
+**A message is a text frame of a WebSocket with a list of entries in JSON,** and each entry a list that begins with its kind. All entries of a message belong together: whoever gets it deals with all of them, in order, and only then
+shows something. `[]` says only that somebody is there.
+
+| from the page | | |
+|---|---|---|
+| `["hello", stamp, page, known, sent]` | first, and only once in a connection | `stamp`: which program and types the page was made with. `page`: 32 hex digits, made anew by each page that is loaded. `known`: up to which change it has every answer; `sent`: the last one it has sent. Both 0 at first |
+| `["read", r, thing, name, arguments]` | it shows what this gives, and wants to be told when that is something else | `r`: 1, 2, 3, … in this connection |
+| `["drop", [r, …]]` | it doesn't show these any more | |
+| `["ask", q, thing, name, arguments]` | one answer is wanted | `q`: 1, 2, 3, … in this connection. The function that goes on isn't among the arguments |
+| `["change", n, thing, name, arguments]` | | `n`: 1, 2, 3, … for this `page`, over all of its connections |
+| `["known", n]` | it has every answer up to change `n` | |
+
+| from the computer | | |
+|---|---|---|
+| `["hello", last]` | the first answer | `last`: the last change of this page that was dealt with. `null`: the computer doesn't know this page, though it has `sent` some. Without `sent`, a page whose first change was cut off just before the program was started again would do it twice |
+| `["value", r, value]` | the first time, and whenever it is something else | |
+| `["answer", q, value]` | | |
+| `["done", n]`, `["refused", n, reason]` | exactly one of them for each change | `reason`: what the thing says about it, for people to read |
+| `["failed", "read" or "ask", number]` | the function raised an error | what it said is only in the program's log, as it can hold a path |
+
+```
+page      ["hello","5f0c…","a81b…",0,0]  ["read",1,"songs","get",["s12"]]
+computer  ["hello",0]  ["value",1,{"is":"here","song":{"id":"s12","title":"Blue","artist":"Oaks","seconds":201}}]
+page      ["change",1,"songs","rename",["s12","Green"]]
+computer  ["value",1,{"is":"here","song":{"id":"s12","title":"Green",…}}]  ["done",1]
+page      ["known",1]
+```
+
+**Which kind a function is follows from its type,** so nothing has to be written beside it:
+
+| | the function | its result |
+|---|---|---|
+| asking | takes a function last, which takes one value | none |
+| reading | takes none | one value that has the case `{ is = "waiting" }` |
+| changing | takes none | none, or `Optional(String)`: why it's refused |
+
+Every other function on a thing that is handed out is refused when the page is built, with the reason. So is one that takes or gives something that can't cross (below). *A change says no by what it returns.* An error is a mistake
+in the program: the page is told `["refused", n, ""]` and says "it failed" in its own words.
+
+**Values** are written and read by their type:
+
+| type | in JSON |
+|---|---|
+| `String` | text. Valid UTF-8 or nothing: a lone half of a pair (`\ud800`) ends the connection, and what isn't valid in the program is an error there. So file names that aren't valid need an id of their own |
+| `Number` | number, always finite. -0 is 0 |
+| `Boolean`, nil | `true`, `false`, `null`. A field that is nil is left out |
+| a record | object with exactly the fields of the type. One too many ends the connection; on the way out they are left out, so nothing gets out by accident |
+| `List(T)`, `Set(T)` | list |
+| `Map(K, V)` | list of `[key, value]`. As an object, a number as key would become a text, and `__proto__` is special in JavaScript |
+| `OneOf(…)` | itself, if each case can be told by its kind or by a field that is another text in each, as `is`. Otherwise it's refused when the page is built |
+| functions, objects of a class, anything else | can't cross |
+
+**Things.** What the view takes as parameters, by name; `thing` is one of these names, or a path such as `songs.titles` for a thing that is a field of another. **No function gives out a thing yet:** the build refuses it. It will be needed, as a folder gives files and a file gives its text.
+This is how it fits, *not built:*
+
+- **A thing is named by the way to it,** not by a handle: `thing` is then a list, first the name of what was handed out, then each reading with its arguments. `["music", ["folder", ["Oaks"]], ["file", ["f7"]]]` is the
+  file `f7` in the folder `Oaks`. So after a break nothing has to be brought back, and a page can ask for something in a file before it has heard whether there is one, without another trip.
+- **The computer goes that way each time,** and checks each step like any other reading. In a reading, the steps run inside `changes.reading` too, so it runs again if one of them gives another thing. If a step gives nothing, a reading has the
+  case `gone`, a question fails, and a change is refused.
+- **What leads there has to stay the same thing:** arguments are ids, not places in a list. Otherwise a change that is sent again could reach another file.
+- **The type** of such a result is one more `Shape`, `{ is = "thing", name = String }`, and the table of functions is then by type, not only by what was handed out. In a message the value itself is only whether it's there.
+- *What has to hold today so that this isn't blocked:* what looks up the thing of an entry is one function on each side, and nothing else takes `thing` for a text.
+
+**What a function gives depends on its arguments and on the things alone,** never on what this page asked before. So a search text is an argument, not something one sets first. Then a page that comes back has only to read again.
+
+**Reading.** The computer runs the function inside `changes.reading`. When something it read there is written, it runs again, and if the result is another one, it is sent. So no thing has to know of the line, and what the page doesn't show costs nothing.
+`waiting` never crosses: it's what the page's stand-in gives until the first `value` is there. The page asks for all that a part reads in one message, when the part has run; it drops what no part has read for a few seconds, so scrolling back is quick.
+
+**One message is one state.** The computer sends once after it has dealt with all that came and with its own window. Then a message has *all* values that are different by now, and every `done`, `refused` and `answer` that is due. A `done` never comes before
+what it changed. The page then, in this order: takes the values, throws away its guesses, takes out what was answered, does the rest of its changes again on top, and shows that.
+
+**On a slow line** nothing piles up: as long as more than 64 KB wait to be sent, the computer only notes which values are different, and sends the newest of each when there is room again. A page has at most 64 changes and 32 questions without an answer,
+and waits before it sends more.
+
+**When the line breaks:**
+
+1. The computer closes the connection when it has heard nothing for 45 s, and the page after 35 s. Whoever has sent nothing for 15 s sends `[]`. The page also sends it in answer to one, as browsers slow down the timers of pages in the background.
+2. All readings and questions of the connection are forgotten on both sides. What waits for an answer in the page is dropped, and it says so.
+3. The page keeps its changes without an answer. New ones are refused at once, by the page, as long as there is no line.
+4. It tries again at once, then after 1, 2, 4, … up to 30 s, each a bit more or less by chance, and at once when the browser says that there is a network again or the page is looked at.
+5. It says `hello` with the same `page`, `known` and `sent`, then all it reads now. The computer answers with `last` and again with each `done` and `refused` after `known`.
+6. The page sends those of its changes again that are after `last`, with their old numbers. Those up to `last` get their answer without that.
+
+| who remembers what | until |
+|---|---|
+| the computer: for each page the last number, and the answers after `known` | the device is ended. At most 16 pages for each device; the one not seen for the longest time goes first |
+| the program: the same, saved together with what was changed, in one file | as above. If it doesn't, `last` is `null` after a new start |
+| the page: its changes without an answer | it is closed |
+
+**If `last` is `null`,** nobody knows whether the unanswered changes were done. The page doesn't send them again. It shows what there is now, says that these may not have been done, takes a new `page` and begins at 1. Guessing would do things twice.
+
+**Asking changes nothing,** so dropping a question is harmless. Undo is a change that the page doesn't guess. **Changes that make something new** get its id from the page, as they have no result.
+
+**What the computer checks.** In this order, and the first thing wrong ends the connection. It doesn't answer what it couldn't read, and says in its own log what was wrong, never the content.
+
+| | |
+|---|---|
+| before there is a connection | the request (`web.md`, section 7): at most 16 KB, own name in `Host`, own page in `Origin`; else it's refused. A device that isn't let in gets 4001, below |
+| frames | only text, masked, whole messages up to 4 MB (100,000 ids after Ctrl+A are 1.3), valid UTF-8 |
+| JSON | one value; at most 32 deep; no field twice |
+| entries | `hello` first and once; known kinds; the right number of parts, of the right kind |
+| numbers | whole, from 1. `r` and `q` are always the next one. `n` is the next one, or one that was dealt with: then it isn't done again, only answered again. `known` never goes back and never beyond the last answer. In `hello`, `sent` is at least `known` and at least the last one that was dealt with |
+| names | the thing and the function are among those that are handed out, and the function is of that kind. Looked up in a list made from the types, never in the thing itself |
+| arguments | as many as the type says, each of its type |
+| how much | 4,096 readings at a time, 64 changes and 32 questions without an answer |
+
+*What it means* is up to the thing: whether there is such a song, whether a title may be empty. In one turn the computer deals with one message of each page, so that a page that sends without end slows down neither the window nor other pages.
+
+**Ending a device** counts at once, for all of its pages, also while one of their messages is being dealt with, and also if that message is what ends it. So whether the device is still let in is looked up before *each entry*, not once
+for each message. From then on nothing more is done, not even the rest of that message, and nothing is sent, neither answers that were due nor values, only the reason 4001. Its key, its pages, their numbers and readings are forgotten. What was
+done before the end stays done. The same goes for one page whose connection ends.
+
+**The page checks** the same way what it gets, except that numbers it has dropped are no mistake. A mistake there means that the program is wrong: it closes the line and says so.
+
+**Why a connection ended** is said by its number, as a page can't see why a request was refused. So a device that isn't let in gets a connection that ends at once:
+
+| | | the page |
+|---|---|---|
+| 4000 | something was wrong in what came | says so, doesn't come back by itself |
+| 4001 | this device isn't let in, or not any more | says so, doesn't come back |
+| 4002 | the same `page` has connected again | nothing: the newer connection counts |
+| 4003 | another `stamp` | loads itself again, once. If it's still another one, says so |
+| 1001 | the program ends | tries again as after a break |
+
+**`kept`** needs no message of its own. It's a thing that is handed out, `kept.save(saved)`, a change; what was saved comes with the page. While there is no line it isn't refused but sent later, only the last one.
+
+**With the first page** come the answers to what it reads, in the form of these messages, so that it can be shown and taken over without a trip. They are read again when the line is there, about 10 KB for a screen of songs. That is simpler than saying what one has.
+
+**What the build gives the computer:** for each thing its functions, with their kind and the types of arguments and result, as a Lua table, and the `stamp` over that and the page's code. Both sides are made from this one table:
+
+```lua
+--: Shape = OneOf({ is = "text" }, { is = "number" }, { is = "boolean" }, { is = "optional", of = Shape }, { is = "list", of = Shape }, { is = "set", of = Shape }, { is = "map", key = Shape, of = Shape }, { is = "record", name = String, fields = List(Field) }, { is = "literal", value = String }, { is = "one of", cases = List(Shape) }, { is = "again", name = String })
+--: Field = { name = String, of = Shape }
+--: Crossing = { kind = String, takes = List(Shape), gives = Optional(Shape) }
+--: Handed = { stamp = String, things = Map(String, Map(String, Crossing)) }
+```
+
+`again` is a record inside itself, by its name. `kind` is `"read"`, `"ask"` or `"change"`; for `ask`, `gives` is what the function that goes on takes.
+
+**Not part of this:** pictures and sounds, which have an address of their own; and numbers that move by themselves (`web.md`, section 5), which come when something needs them.
+
 ## 5. Who is trusted
 
 The page's code is in the hands of whoever holds the device. It can call whatever was handed to it, at any time, with anything.
@@ -241,7 +386,7 @@ The page's code is in the hands of whoever holds the device. It can call whateve
 - **What the program's view takes as parameters is what is handed out.** Nothing else has a name on the line. To hand out less, one hands a smaller thing: a record with `ids` and `get`, but no `delete`. The checker then refuses a view that wants more.
 - **This is a change.** In `web.md` a device could do only what was *shown* to it. Now it can read each song of the thing it was handed, and call each function, also if no button does.
 - **The line knows from the types** what may come: the function's name, how many arguments, their kinds, whole and finite numbers, valid UTF-8, a limit for size. What's wrong ends the connection. The thing checks what it means.
-- **Results are written by type too:** only fields that the type names are sent. A function that returns a thing gives a handle that counts for this connection only.
+- **Results are written by type too:** only fields that the type names are sent. A thing that a function gives is named by the way to it, so there are no handles (section 4, "Things").
 - **The reason why** something failed can hold a path. So things say what to show, and the line sends "it failed" for every other error.
 
 This is how Cap'n Web and CapTP hand out objects. [M] *Not built.*

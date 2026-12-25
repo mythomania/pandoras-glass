@@ -34,7 +34,7 @@ local SPI, PROPERTIES = "org.a11y.atspi.", "org.freedesktop.DBus.Properties"
 local ROLES = {
 	alertdialog = { number = 16, name = "dialog" }, application = { number = 78, name = "embedded" },
 	button = { number = 43, name = "button" }, checkbox = { number = 7, name = "check box" },
-	combobox = { number = 11, name = "combo box" }, dialog = { number = 16, name = "dialog" },
+	columnheader = { number = 57, name = "table column header" }, combobox = { number = 11, name = "combo box" }, dialog = { number = 16, name = "dialog" },
 	cell = { number = 56, name = "table cell" }, grid = { number = 55, name = "table" },
 	gridcell = { number = 56, name = "table cell" }, row = { number = 90, name = "table row" },
 	table = { number = 55, name = "table" }, group = { number = 39, name = "panel" }, heading = { number = 83, name = "heading" }, img = { number = 27, name = "image" },
@@ -665,6 +665,8 @@ end
 
 local function columns_of(o)
 	--: is(o, Object)
+	local columns = o.about.is.columns
+	if columns and #columns > 0 then return #columns end
 	local node = o.window.ui.hub.by_path[o.id]
 	local row = node and node.nodes[1]
 	return row and #cells_in(o, row.path) or 0
@@ -707,6 +709,17 @@ local function rows_chosen(o)
 end
 --: is_function(rows_chosen, { Object }, { List(Number) })
 
+-- What says how a column of the table with that id is called. column: from 0.
+local function header_of(o, id, column)
+	--: is(o, Object)
+	--: is(id, Optional(String))
+	--: is(column, Number)
+	local about = id and o.window.meaning:about(id)
+	local columns = about and about.is.columns
+	return id and columns and columns[column + 1] and path_of(o.window, id .. "#" .. ("%d"):format(column + 1)) or nil
+end
+--: is_function(header_of, { Object, Optional(String), Number }, { Optional(String) })
+
 local function none() return text("") end
 --: is_function(none, { Reader, Object, Values }, { Optional(Answered) })
 local function one() return numbers("i", { 1 }) end
@@ -728,9 +741,13 @@ local TABLE = {
 		local n = columns_of(o)
 		return numbers("i", { n > 0 and number_at(args, 1) % n or -1 })
 	end,
-	GetRowDescription = none, GetColumnDescription = none, GetRowExtentAt = one, GetColumnExtentAt = one,
+	GetColumnDescription = function(_, o, args)
+		local columns = o.about.is.columns
+		return text(columns and columns[number_at(args, 1) + 1] or "")
+	end,
+	GetRowDescription = none, GetRowExtentAt = one, GetColumnExtentAt = one,
 	GetRowHeader = function(self) return answered("(so)", { reference(self, nil) }) end,
-	GetColumnHeader = function(self) return answered("(so)", { reference(self, nil) }) end,
+	GetColumnHeader = function(self, o, args) return answered("(so)", { reference(self, header_of(o, o.id, number_at(args, 1))) }) end,
 	GetSelectedRows = function(_, o)
 		local values = {}
 		--: is(values, Values)
@@ -749,7 +766,13 @@ local CELL = {
 		return answered("biiii", { v.flag(row >= 0), v.number(row), v.number(column), v.number(1), v.number(1) })
 	end,
 	GetRowHeaderCells = function() return answered("a(so)", { v.items({}) }) end,
-	GetColumnHeaderCells = function() return answered("a(so)", { v.items({}) }) end,
+	GetColumnHeaderCells = function(self, o)
+		local above, _, column = place_in_table(o)
+		local header = header_of(o, above, column)
+		local cells = { header and reference(self, header) or nil }
+		--: is(cells, Values)
+		return answered("a(so)", { v.items(cells) })
+	end,
 }
 --: is(CELL, Map(String, Function({ Reader, Object, Values }, { Optional(Answered) })))
 

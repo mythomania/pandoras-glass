@@ -15,7 +15,7 @@ local tree = require("ui.tree")
 local windows = require("window.window")
 
 
-local ceil, max, min = math.ceil, math.max, math.min
+local ceil, huge, max, min = math.ceil, math.huge, math.max, math.min
 
 local M = {}
 
@@ -205,15 +205,18 @@ end
 
 function Windows:run()
 	while #self.all > 0 do
+		local nexts, time = {}, self.system.now_ms()
+		--: is(nexts, Map(Number, Number))
+		for i, shown in ipairs(self.all) do nexts[i] = shown.ui.hub.kept:timers():run(time) end
 		-- What one of them changed, another may show.
 		for _, shown in ipairs(self.all) do shown.show() end
 		if self.reader then self.reader:sync() end
 		-- Waiting for one wakes up for the others too, but not for the times when they have something to do.
 		local wait, now = -1, self.system.now_ms()
-		for _, shown in ipairs(self.all) do
-			local at = shown.win:deadline()
-			if not shown.waits() then wait = 0 elseif at then
-				local left = max(0, ceil(at - now))
+		for i, shown in ipairs(self.all) do
+			local at, next_ms = shown.win:deadline(), nexts[i]
+			if not shown.waits() then wait = 0 elseif at or next_ms then
+				local left = max(0, ceil(min(at and at - now or huge, next_ms or huge)))
 				wait = wait < 0 and left or min(wait, left)
 			end
 		end

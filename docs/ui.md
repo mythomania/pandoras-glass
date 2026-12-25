@@ -509,6 +509,20 @@ Built are `button`, `checkbox` (also with a third state), `edit` (of one line or
 Their keys are those of the ARIA practices, with two differences. An open select has the focus itself, as in GTK, while
 in the practices it stays on the button. And a press elsewhere closes a select without taking the value, as in every desktop and browser; the example in the practices takes it.
 
+**Submenus** open and close by the pointer as follows, in windows and in pages by the same code (`ui/menu.lua`):
+
+| | what happens | others |
+|---|---|---|
+| resting on an item with a submenu | it opens after 250 ms (`REST_MS`). Nothing in it is active until one points at it or presses → | GTK at once, web libraries 100 to 200 ms, Qt 256, Chromium and WinUI 400 [R] |
+| a click with the mouse | opens it at once, and never closes it: a click just after resting was meant to open it | all of these [R] |
+| a tap by finger, a press by a screen reader | opens it, or closes it if it's open | [Base UI](https://github.com/mui/base-ui/pull/5824) since September 2026, as with TalkBack there was no way to close it [R] |
+| resting on another item | that one is active and the submenu closed, after the same time | |
+| going into the submenu across other items | it stays, as long as each move leads into the triangle between where the pointer was and the near edge of the submenu. Each such move begins the 250 ms anew, so whoever stops on the way is resting there | [Radix](https://github.com/radix-ui/primitives/blob/main/packages/react/menu/src/menu.tsx) and Ariakit have the triangle too, with a limit of 300 ms in Radix; React Aria takes the direction, with 1,000 [R] |
+| Escape | closes only the submenu, wherever the pointer is. It doesn't open again until the pointer has left the item | [WCAG 1.4.13](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html), which names submenus: they can be closed without moving the pointer, it can go into them, and they stay until one goes away [R] |
+
+The menu needs three things for that from whoever shows it: `entered(at)` with the place of the pointer and the boxes of what is open, `left()`, and `ui/timer.lua` run with the time.
+It was tried with a real pointer on a hidden screen, and with 100,000 random steps in LuaJIT, Node, Chromium and Firefox, which came to the same. [T]
+
 A behavior is a function that returns the record for `is`. It draws nothing and knows no element.
 
 ```lua
@@ -611,7 +625,7 @@ keys, now in two directions. Renaming in one window shows in the other. [T]
 needs to know whether its control is focused, by Tab or not, hovered or pressed, its drawing is told when it is drawn.
 Then only that drawing is made again, and not the part.
 
-**Against it:** `Is` has 24 fields, and a control needs a handful of them. This is the place where a list could grow at
+**Against it:** `Is` has 28 fields, and a control needs a handful of them. This is the place where a list could grow at
 random after all. So it has a rule too: a field is added only if AT-SPI has a word for it, or if input can't be decided
 without it.
 
@@ -651,7 +665,7 @@ AccessKit goes the other way: the program pushes its whole tree, then all change
 that stay the same. GNOME's Newton does so per frame, and expects trouble with the speed of large documents. [R] Being
 asked is a better fit for long lists; pushing would save round trips. `ui/meaning.lua` can serve both.
 
-**The page says the same,** in role, name, value and state; `tests/page_test.lua` compares both (`web.md`, section 14). So are the names of a table's columns:
+**The page says the same,** in role, name, value and state; `tests/page_test.lua` compares both (`web.md`, section 14). That includes the names of a table's columns:
 `is.columns` has them, and each cell says to which it belongs.
 
 **Against it:** a drawing says nothing by itself. Who paints a chart has to say what's in it, or have elements lie on
@@ -879,13 +893,13 @@ recommendation.
 | What happens to a search that hides what undo brought back | it is cleared | `song_view.lua` |
 | A press beside the thumb of the scroll bar: one page further, or there. GTK has a setting | there | the looks, `track` |
 | A press beside an open menu or select: only closes it, or also presses what is there | only closes it | the parts, `away` |
-| A submenu opens by resting on it. Every desktop does, after times that differ | it takes a press | **the layer** |
+
 | Whether the item under a right click gets chosen, and the others not | if it isn't chosen already | `shown.lua` |
 | A tap by finger while several are chosen | chooses only that one | **the layer** |
 | Which windows come back if several were closed one by one | the last | `songs.lua` |
 | Two windows of one program that show the same: which gets a new place, which form it begins with | fresh, as a list | `songs.lua` |
 | Selecting text beyond the edge of a field scrolls by itself, and how fast | it only follows the pointer | **the layer** |
-| Double click (400 ms), when a drag begins (4 pixels, finger 10), how far one step of the wheel goes. Desktops keep these as settings | fixed | **the layer** |
+| How long one rests on an item until its submenu opens (250 ms). Double click (400 ms), when a drag begins (4 pixels, finger 10), how far one step of the wheel goes. Desktops keep these as settings | fixed | **the layer** |
 | Whether a dialog darkens what is behind it. The ARIA practices want it to be told apart | no | the parts |
 
 ## 16. From another device
@@ -918,7 +932,7 @@ What there is that supposes that the person sits at the machine where the progra
 | `lua/ui/arrange.lua` | column, row, one behind the other, lines and tiles of a view, places above the others |
 | `lua/ui/tree.lua` | from one description to the next, sizes, drawing, scrolling |
 | `lua/ui/input.lua` | who gets a press, a key, the wheel |
-| `lua/ui/behaviors.lua`, `list.lua`, `menu.lua`, `select.lua`, `radios.lua`, `type_ahead.lua`, `asking.lua` | what controls do, and what they ask about items that may not be here |
+| `lua/ui/behaviors.lua`, `list.lua`, `menu.lua`, `select.lua`, `radios.lua`, `type_ahead.lua`, `asking.lua`, `timer.lua` | what controls do, what they ask about items that may not be here, and what happens after some time |
 | `lua/ui/bar.lua` | between a view and its scroll bar |
 | `lua/ui/kept.lua`, `choice.lua`, `field.lua`, `place.lua` | what belongs only to the UI |
 | `lua/ui/meaning.lua`, `atspi.lua` | what a UI says apart from its looks, and the same for screen readers |
@@ -933,7 +947,7 @@ What there is that supposes that the person sits at the machine where the progra
 
 Sources: the [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) for list box, menu, menu button, select-only
 combobox and modal dialog; the [Core Accessibility API Mappings](https://www.w3.org/TR/core-aam-1.2/) and at-spi2-core's
-interfaces; the code of GTK 4, Nautilus, Dolphin, Thunar and Orca 51. The other pages named are [Xilem's design](https://raphlinus.github.io/rust/gui/2022/05/07/ui-architecture.html),
+interfaces; for submenus also the code of GTK, Qt, WinUI, Chromium, Radix, React Aria, Base UI and Ariakit; the code of GTK 4, Nautilus, Dolphin, Thunar and Orca 51. The other pages named are [Xilem's design](https://raphlinus.github.io/rust/gui/2022/05/07/ui-architecture.html),
 [the next dozen GUIs](https://raphlinus.github.io/rust/gui/2022/07/15/next-dozen-guis.html), [Druid's reactive
 UI](https://raphlinus.github.io/ui/druid/2019/11/22/reactive-ui.html),
 [Masonry](https://poignardazur.github.io/2023/02/02/masonry-01-and-my-vision-for-rust-ui/), [Inside

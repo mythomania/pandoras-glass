@@ -21,8 +21,11 @@ local M = {}
 -- knows. again: the key is held down. time: when it was pressed, in ms of a clock of which only differences count; it may have
 -- waited before anybody hears of it. The clock can begin again at 0.
 --: Key = { by = Optional(Number), key = Optional(String), text = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, again = Boolean, time = Number }
--- Where, in the element's own coordinates; device: "mouse", "touch" or "pen".
+-- Where, in the element's own coordinates; device: "mouse", "touch", "pen", "keyboard", or "reader" for a screen reader.
 --: Press = { x = Number, y = Number, w = Number, h = Number, count = Number, shift = Boolean, ctrl = Boolean, device = String }
+
+-- Where the pointer is, and the boxes of all that is open above everything else, in coordinates that both have in common.
+--: Pointer = { x = Number, y = Number, above = List(Box) }
 
 -- A pointer that was put down on an element and is held. start: it was put down just now. x, y: also outside of it.
 --: Drag = { x = Number, y = Number, w = Number, h = Number, start = Boolean, device = String }
@@ -32,16 +35,16 @@ local M = {}
 
 -- What an element is for the person, and what it takes. It says nothing of looks.
 --   role: ARIA's names. checked: "true", "false" or "mixed". choice: of the items
---   inside. expanded: whether what it opens is open; popup: the role of that. modal: nothing else can be
+--   inside. columns: what those of a table are called. expanded: whether what it opens is open; popup: the role of that. modal: nothing else can be
 --   used while it is there. active: the key of the item that stands for the focus inside;
 --   it is brought into view when active or asked is another.
 --   focusable: Tab stops here. asks: it wants the focus, now. stays: a press leaves the focus where it is, for controls
 --   that act on what has it. key(e): whether it took the key. copy(cut): the text to copy, or nil. context: a menu was asked for, by the right button, the
---   menu key or Shift+F10. entered(): the pointer moved over it. drag: instead of
+--   menu key or Shift+F10. entered(at): the pointer moved over it; left(): it isn't over it any more. drag: instead of
 --   press. bar: a wheel over it scrolls the view of that bar. scrolls: keys that scroll do so in the view of that bar, which is
 --   in it. focused(got, by_key): the focus came or went, and whether by
 --   Tab.
---: Is = { role = String, name = Optional(String), value = Optional(String), selected = Optional(Boolean), checked = Optional(String), disabled = Optional(Boolean), choice = Optional(Chosen), expanded = Optional(Boolean), popup = Optional(String), modal = Optional(Boolean), active = Optional(String), asked = Optional(Number), focusable = Optional(Boolean), asks = Optional(Boolean), stays = Optional(Boolean), press = Optional(Function({ Press }, {})), context = Optional(Function({ Press }, {})), entered = Optional(Function({}, {})), drag = Optional(Function({ Drag }, {})), bar = Optional(bars.Bar), scrolls = Optional(bars.Bar), key = Optional(Function({ Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), edit = Optional(field.Field), focused = Optional(Function({ Boolean, Boolean }, {})) }
+--: Is = { role = String, name = Optional(String), value = Optional(String), selected = Optional(Boolean), checked = Optional(String), disabled = Optional(Boolean), choice = Optional(Chosen), columns = Optional(List(String)), expanded = Optional(Boolean), popup = Optional(String), modal = Optional(Boolean), active = Optional(String), asked = Optional(Number), focusable = Optional(Boolean), asks = Optional(Boolean), stays = Optional(Boolean), press = Optional(Function({ Press }, {})), context = Optional(Function({ Press }, {})), entered = Optional(Function({ Pointer }, {})), left = Optional(Function({}, {})), drag = Optional(Function({ Drag }, {})), bar = Optional(bars.Bar), scrolls = Optional(bars.Bar), key = Optional(Function({ Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), edit = Optional(field.Field), focused = Optional(Function({ Boolean, Boolean }, {})) }
 
 -- An arrangement asks its children how wide they'd be, gives each a room, and puts them somewhere.
 --: Room = { w = Number, h = Optional(Number), rtl = Boolean }
@@ -95,8 +98,10 @@ local M = {}
 -- that are so round there.
 -- as: drawn as one picture, which is let through, turned (radians), scaled, blended or cut as ui.looks has it, with round in logical
 -- pixels. It takes the room that it would have otherwise, and lies over what stands beside it, as in a page.
+-- under: drawn behind it as large as the window and from its corner, but seen only where the picture is.
+--: Under = { draw = Draw, args = List(Number) }
 -- last: it lies over all of the others. bare: how wide it is with nothing in it, logical pixels.
---: As = { solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(looks.Cut) }
+--: As = { under = Optional(Under), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(looks.Cut) }
 --: Clip = { border = Number, round = Number }
 --: Group = { kind = "group", key = Optional(String), is = Optional(Is), children = List(Element), arrange = Arrange, above = Optional(Above), one = Optional(Boolean), felt = Optional(Boolean), least = Optional(Number), bare = Optional(Number), clip = Optional(Clip), as = Optional(As), last = Optional(Boolean) }
 -- place: where it stands, from ui.kept, for views that share that; without it, it has one of its own. bar: told what is

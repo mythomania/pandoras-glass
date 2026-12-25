@@ -8,19 +8,25 @@
 --   menu:show(), menu:show_at(x, y), menu:hide()
 --   menu:is(): for the menu; menu:items(); menu:item(item): for the element of an item, which has its key
 --   menu:sub(item) -> the menu of an item that has one, to be described inside the item in the same way
---   The active item is the one that has the focus. Pointing at an item makes it active, unless a submenu is open.
+--   The active item is the one that has the focus. Pointing at an item makes it active; resting on it opens its submenu, or
+--   closes that of another one. A submenu that the pointer opened has no active item until one is pointed at.
 local asking = require("ui.asking")
 local changes = require("things.changes")
 local elements = require("ui.elements")
+local timers = require("ui.timer")
 local type_ahead = require("ui.type_ahead")
 
 local M = {}
 
+-- How long the pointer rests before a submenu opens or closes. GTK opens at once, web libraries after 100 to 200, Qt after
+-- 256, Chromium and WinUI after 400.
+local REST_MS = 250
+
 -- run(): it was chosen. items: it opens a submenu of these. checked: "true" or "false", for one that is on or off. line: a
 -- line above it, which belongs to nobody.
 --: Item = { key = String, name = String, run = Optional(Function({}, {})), items = Optional(Function({}, { List(Item) })), checked = Optional(String), disabled = Optional(Boolean), line = Optional(Boolean) }
--- asking: the one of the UI.
---: Options = { name = String, items = Function({}, { List(Item) }), asking = asking.Asking, rtl = Boolean }
+-- asking, timers: those of the UI.
+--: Options = { name = String, items = Function({}, { List(Item) }), asking = asking.Asking, timers = timers.Timers, rtl = Boolean }
 
 local Menu = {}
 Menu.__index = Menu
@@ -30,7 +36,7 @@ local function new(o)
 	local subs = {}
 	--: is(subs, Map(String, Menu))
 	return setmetatable({ o = o, items = o.items, changes = changes.new(), open = false, x = nil, y = nil, active = nil, asks = false,
-		above = nil, subs = subs, ahead = type_ahead.new() }, Menu)
+		above = nil, subs = subs, ahead = type_ahead.new(), timer = nil, rested = nil, from = nil }, Menu)
 end
 M.new = new
 
@@ -39,9 +45,20 @@ function Menu:opened()
 	return self.open, self.x, self.y
 end
 
+local function stop(self)
+	--: is(self, Menu)
+	if self.timer then self.o.timers:stop(self.timer) end
+	self.timer = nil
+end
+
+-- What is active is the only one whose submenu can be open.
 local function go(self, key)
 	--: is(self, Menu)
 	--: is(key, Optional(String))
+	stop(self)
+	for of, sub in pairs(self.subs) do
+		if of ~= key then sub:hide() end
+	end
 	local before = self.active
 	self.active, self.asks = key, true
 	if before then self.changes:wrote(before) end
@@ -50,8 +67,9 @@ end
 
 function Menu:hide()
 	if not self.open then return end
+	stop(self)
 	for _, sub in pairs(self.subs) do sub:hide() end
-	self.open, self.active = false, nil
+	self.open, self.active, self.rested, self.from = false, nil, nil, nil
 	self.changes:wrote("open")
 end
 
@@ -76,7 +94,7 @@ function Menu:sub(item)
 	--: is(item, Item)
 	local sub, o = self.subs[item.key], self.o
 	if not sub then
-		sub = new({ name = item.name, items = function() return item.items and item.items() or {} end, asking = o.asking, rtl = o.rtl })
+		sub = new({ name = item.name, items = function() return item.items and item.items() or {} end, asking = o.asking, timers = o.timers, rtl = o.rtl })
 		sub.above = self
 		self.subs[item.key] = sub
 	end
@@ -91,15 +109,109 @@ local function hide_all(self)
 	top:hide()
 end
 
+-- With no item active: where the pointer is says what is.
+local function show_quietly(self)
+	--: is(self, Menu)
+	if self.open then return end
+	self.x, self.y, self.open, self.active, self.asks = nil, nil, true, nil, false
+	self.changes:wrote("open")
+end
+
+local function sub_pressed(self, item, device)
+	--: is(self, Menu)
+	--: is(item, Item)
+	--: is(device, String)
+	local sub, by_pointer = self:sub(item), device == "mouse" or device == "pen"
+	stop(self)
+	-- Resting has often opened it just before the click, which was meant to open it too. Who can't point elsewhere has no other
+	-- way to close it.
+	if sub.open and not by_pointer and device ~= "keyboard" then
+		sub:hide()
+		go(self, item.key)
+	elseif by_pointer or device == "touch" then show_quietly(sub)
+	else sub:show() end
+end
+
 -- stays: a choice of on or off can be made without closing the menu.
-local function choose(self, item, stays)
+local function choose(self, item, stays, device)
 	--: is(self, Menu)
 	--: is(item, Item)
 	--: is(stays, Boolean)
+	--: is(device, String)
 	if item.disabled then return end
-	if item.items then return self:sub(item):show() end
+	if item.items then return sub_pressed(self, item, device) end
 	if not stays then hide_all(self) end
 	if item.run then item.run() end
+end
+
+-- Whether whoever goes from one place to the other is on the way to a box beside it: in the triangle between the first place
+-- and the near edge.
+local function goes_to(from, to, box)
+	--: is(from, elements.Pointer)
+	--: is(to, elements.Pointer)
+	--: is(box, elements.Box)
+	local edge = nil
+	--: is(edge, Optional(Number))
+	if box.x >= from.x then edge = box.x elseif box.x + box.w <= from.x then edge = box.x + box.w end
+	if not edge or edge == from.x then return false end
+	local part = (to.x - from.x) / (edge - from.x)
+	if part <= 0 or part > 1 then return false end
+	return to.y >= from.y + (box.y - from.y) * part and to.y <= from.y + (box.y + box.h - from.y) * part
+end
+--: is_function(goes_to, { elements.Pointer, elements.Pointer, elements.Box }, { Boolean })
+
+-- After it has rested on an item: that one is active, and its submenu open.
+local function rest(self, item)
+	--: is(self, Menu)
+	--: is(item, Item)
+	stop(self)
+	self.rested = item.key
+	self.timer = self.o.timers:after(REST_MS, function()
+		self.timer = nil
+		if self.active ~= item.key then go(self, item.key) end
+		if item.items and not item.disabled then show_quietly(self:sub(item)) end
+	end)
+end
+
+-- Whoever does something in a submenu has arrived there.
+local function stop_above(self)
+	--: is(self, Menu)
+	local above = self.above
+	while above do
+		stop(above)
+		above.rested, above.from = nil, nil
+		above = above.above
+	end
+end
+
+local function pointed(self, item, at)
+	--: is(self, Menu)
+	--: is(item, Item)
+	--: is(at, elements.Pointer)
+	local key, from, opened, on_way = item.key, self.from, nil, false
+	--: is(opened, Optional(String))
+	stop_above(self)
+	self.from = at
+	for of, sub in pairs(self.subs) do
+		if sub.open then opened = of end
+	end
+	if opened == key then
+		-- The item that has it is active again, and nothing in it.
+		stop(self)
+		local sub = self:sub(item)
+		if sub.active then
+			go(sub, nil)
+			go(self, key)
+		end
+		return
+	elseif opened then
+		for _, box in ipairs(at.above) do on_way = on_way or from ~= nil and goes_to(from, at, box) end
+		if on_way or self.rested ~= key then rest(self, item) end
+		return
+	end
+	if self.active ~= key then go(self, key) end
+	-- Closed by a key while the pointer is still there, it stays closed.
+	if item.items and self.rested ~= key then rest(self, item) end
 end
 
 local function index_of(items, key)
@@ -119,9 +231,13 @@ local function key_down(self, e)
 	local at, count, key, typed = index_of(items, self.active), #items, e.key, type_ahead.typed(e)
 	local item = items[at]
 	local into, out = self.o.rtl and "left" or "right", self.o.rtl and "right" or "left"
+	local opened = item and item.items and self:sub(item).open
+	stop(self)
+	stop_above(self)
 	if key == "tab" then
 		hide_all(self)
 		return false
+	elseif item and opened and (key == "escape" or key == out) then self:sub(item):hide()
 	elseif key == "escape" or key == out and self.above then self:hide()
 	elseif count == 0 then return true
 	elseif key == "down" or key == "up" then
@@ -131,8 +247,8 @@ local function key_down(self, e)
 		local to = items[key == "home" and 1 or count]
 		go(self, to and to.key)
 	elseif item and (key == "enter" or e.text == " " and not self.ahead:going(e.time)) then
-		if not e.again then choose(self, item, e.text == " " and item.checked ~= nil) end
-	elseif item and key == into and item.items then choose(self, item, false)
+		if not e.again then choose(self, item, e.text == " " and item.checked ~= nil, "keyboard") end
+	elseif item and key == into and item.items then choose(self, item, false, "keyboard")
 	elseif typed then
 		local source = { count = function() return count end,
 			key_at = function(i)
@@ -189,13 +305,12 @@ function Menu:item(item)
 			self.asks = false
 			if self.active ~= key then go(self, key) end
 		end,
-		entered = function()
-			for _, other in pairs(self.subs) do
-				if other.open then return end
-			end
-			if self.active ~= key then go(self, key) end
+		entered = function(at) pointed(self, item, at) end,
+		left = function()
+			stop(self)
+			self.rested = nil
 		end,
-		press = function() choose(self, item, false) end,
+		press = function(p) choose(self, item, false, p.device) end,
 	}
 end
 --: is_function(Menu.item, { Menu, Item }, { elements.Is })

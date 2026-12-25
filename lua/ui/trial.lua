@@ -7,6 +7,7 @@
 --   trial:press_at(x, y, how), trial:key(key, mods), trial:type(text), trial:wheel(x, y, dy)
 --   trial:drag(x, y, to_x, to_y): with the mouse, in one move
 --   trial:find(role, name) -> node, or nil; trial:need(role, name) -> node, or an error that says what there is
+--   trial:point(x, y): moves the mouse there; trial:wait(ms)
 --   trial:settle(): after anything that was done past the trial
 --   trial.now: the clock (ms), which only the test moves. trial.clipboard, trial.primary: what was copied
 local elements = require("ui.elements")
@@ -46,12 +47,26 @@ function M.new(o)
 end
 
 function Trial:settle()
+	self.ui.hub.kept:timers():run(self.clock.now)
 	self.ui:draw(self.surface)
 	self.input:hover()
 	self.ui:draw(self.surface)
 	local wrong = self.ui:take_errors()
 	for _, missed in ipairs(self.ui:missed()) do wrong[#wrong + 1] = "not shown: " .. missed end
 	if #wrong > 0 then error(table.concat(wrong, "\n"), 0) end
+end
+
+function Trial:point(x, y)
+	--: is(x, Number)
+	--: is(y, Number)
+	self.input:move(x, y)
+	self:settle()
+end
+
+function Trial:wait(ms)
+	--: is(ms, Number)
+	self.clock.now = self.clock.now + ms
+	self:settle()
 end
 
 local function search(node, role, name, seen)

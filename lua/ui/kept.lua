@@ -7,6 +7,7 @@
 --   kept:choice(name), kept:place(name), kept:field(name, options): always the same one for a name; made when first asked for
 --   kept:state() -> what is so at the moment (ui.state), which isn't kept for the next start
 --   kept:asking() -> what lists, selects and menus ask with (ui.asking); one for all names
+--   kept:timers() -> what happens after some time (ui.timer); one for all names
 --   kept:under(name) -> kept: the same store, where every name means another one
 --   kept:forget(name): what was kept under this name, or under names inside it, begins anew
 --
@@ -19,6 +20,7 @@ local fields = require("ui.field")
 local spots = require("ui.place")
 local states = require("ui.state")
 local texts = require("unicode.texts")
+local timers = require("ui.timer")
 
 local M = {}
 
@@ -27,7 +29,7 @@ local M = {}
 --: Saved = { choices = Map(String, choices.Saved), places = Map(String, spots.At), fields = Map(String, fields.Saved), focus = Map(String, Focus) }
 
 -- saved: what nobody has asked for yet since the start.
---: Store = { asking = asking.Asking, saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus), states = Map(String, states.State) }
+--: Store = { asking = asking.Asking, timers = timers.Timers, saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus), states = Map(String, states.State) }
 
 local Kept = {}
 Kept.__index = Kept
@@ -57,7 +59,7 @@ function M.new(saved)
 		for name, value in pairs(saved.fields) do waiting.fields[name] = value end
 		for name, value in pairs(saved.focus) do by_focus[name] = value end
 	end
-	local store = { asking = asking.new(), saved = waiting, choices = by_choice, places = by_place, fields = by_field, focus = by_focus, states = by_window }
+	local store = { asking = asking.new(), timers = timers.new(), saved = waiting, choices = by_choice, places = by_place, fields = by_field, focus = by_focus, states = by_window }
 	--: is(store, Store)
 	return setmetatable({ store = store, inside = "" }, Kept)
 end
@@ -124,6 +126,8 @@ function Kept:state()
 end
 
 function Kept:asking() return self.store.asking end
+
+function Kept:timers() return self.store.timers end
 
 -- Who has the focus, or nil.
 function Kept:focus() return self.store.focus[self.inside] end

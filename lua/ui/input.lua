@@ -198,7 +198,9 @@ function Input:hover()
 	end
 	if hovered == hub.hovered and pressed == hub.pressed and over == self.over then return false end
 	self.over = over
+	local was = hub.hovered ~= hovered and is_of(node_of(self, hub.hovered)) or nil
 	self.ui:point(hovered, pressed, over)
+	if was and was.left then was.left() end
 	return true
 end
 
@@ -360,7 +362,16 @@ function Input:move(x, y)
 		self.inside = true
 		self:hover()
 		local is = is_of(node_of(self, self.ui.hub.hovered))
-		if is and is.entered then is.entered() end
+		local entered = is and is.entered
+		if entered then
+			local above = {}
+			--: is(above, List(elements.Box))
+			for i, node in ipairs(self.ui.hub.tops) do
+				local left, top, w, h = tree.box_of(node)
+				above[i] = { x = left, y = top, w = w, h = h }
+			end
+			entered({ x = x, y = y, above = above })
+		end
 		return
 	end
 	if gesture.over then return end

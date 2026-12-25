@@ -50,18 +50,20 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 -- a box; felt: whether it asks for the pointer. rings: whether it can have a ring; full: which always lies over what is inside.
 -- shows: whether it says itself that the keys go there.
 --: Worn = { rules = Rules, name = Optional(String), plate = Boolean, front = Boolean, rings = Boolean, full = Boolean, boxed = Boolean, felt = Boolean, shows = Boolean, draw = elements.Draw, ring = elements.Draw, over = elements.Draw }
--- A look, prepared. watched: the names of rules around that something inside asks about, and whether for the pointer.
---: Dress = { sheet = looks.Sheet, worn = Map(String, Map(looks.Rule, Worn)), watched = Map(String, Boolean) }
+-- A look, prepared. watched: the names of rules around that something inside asks about, and whether for the pointer. blends:
+-- something can blend with what is behind it.
+--: Dress = { sheet = looks.Sheet, worn = Map(String, Map(looks.Rule, Worn)), watched = Map(String, Boolean), blends = Boolean }
 
 -- One element around children. own: widths of its own, whatever is in it; mark: what a mark takes up in it in any case. middle: what stands alone in it is in the middle of
 -- its height. start: what is in it stays as high as it is where there is more room. least: how narrow it can be made, if that isn't as its rule says. ring: it can have the focus itself, though
 -- its kind usually doesn't. full: something in it would hide a ring that it has. names: of the rules of the children, for arrangements that go by them; none: only the first
 -- child counts.
---: Dressed = { key = Optional(String), is = Optional(elements.Is), names = List(String), children = List(elements.Element), middle = Optional(Boolean), start = Optional(Boolean), one = Optional(Boolean), own = Optional(List(Number)), mark = Optional(Number), least = Optional(Number), above = Optional(elements.Above), ring = Optional(Boolean), full = Optional(Boolean), last = Optional(Boolean) }
+--: Dressed = { key = Optional(String), is = Optional(elements.Is), names = List(String), children = List(elements.Element), middle = Optional(Boolean), start = Optional(Boolean), one = Optional(Boolean), own = Optional(List(Number)), mark = Optional(Number), least = Optional(Number), above = Optional(elements.Above), ring = Optional(Boolean), full = Optional(Boolean), last = Optional(Boolean), alone = Optional(Boolean), behind = Optional(elements.Under) }
+-- alone: what blends in it sees nothing of what is behind it, as in a page, but for `behind` if its rule has no fill.
 -- view: what scrolls; its rule's room around is seen to: at the sides by this, above and below by what is in it.
 -- most: how high it gets if the rule doesn't say it, logical pixels. sides: whether there is room at the sides.
 -- high: how high it is if nobody says it. within: whether it is never wider than the room, whatever its rule says. over: what is open there, above everything else.
---: Scrolled = { key = Optional(String), is = Optional(elements.Is), view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)), most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean), above = Optional(elements.Above), ring = Optional(Boolean) }
+--: Scrolled = { key = Optional(String), is = Optional(elements.Is), view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)), most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean), above = Optional(elements.Above), ring = Optional(Boolean), alone = Optional(Boolean) }
 
 -- How wide the scroll bar of a window is.
 M.BAR = 14
@@ -157,6 +159,18 @@ local function now_of(rules, mask, em)
 	return now
 end
 --: is_function(now_of, { Rules, Number, Number }, { Now })
+
+local ALONE = { solid = 1 }
+--: is(ALONE, elements.As)
+local function whole_of(now, alone, behind)
+	--: is(now, Now)
+	--: is(alone, Optional(Boolean))
+	--: is(behind, Optional(elements.Under))
+	if now.as then return now.as end
+	if alone and behind and not now.rule.fill then return { solid = 1, under = behind } end
+	return alone and ALONE or nil
+end
+--: is_function(whole_of, { Now, Optional(Boolean), Optional(elements.Under) }, { Optional(elements.As) })
 
 -- Sizes -------------------------------------------------------------------------------------------
 
@@ -665,12 +679,15 @@ function M.new(o)
 		local watched, worn = {}, {}
 		--: is(watched, Map(String, Boolean))
 		--: is(worn, Map(String, Map(looks.Rule, Worn)))
+		local blends = false
 		for _, rule in pairs(looks.sheet(sheet)) do
+			blends = blends or rule.blend ~= nil
 			for _, w in ipairs(rule.when or {}) do
+				blends = blends or w.blend ~= nil
 				if w.within then watched[w.within] = watched[w.within] or w.hovered or w.pressed or false end
 			end
 		end
-		local dress = { sheet = sheet, watched = watched, worn = worn }
+		local dress = { sheet = sheet, watched = watched, worn = worn, blends = blends }
 		--: is(dress, Dress)
 		dresses[sheet] = dress
 		return dress
@@ -874,7 +891,7 @@ function M.new(o)
 		end)
 		drawings(worn, mask, may, ink, ring, d.children, full)
 		return { kind = "group", key = d.key, is = d.is, arrange = arranged, children = d.children, one = d.one, felt = worn.felt, above = d.above,
-			least = now.least or d.least or own and max(own[1] or 0, now.bare), bare = now.bare, clip = rule.most_h and now.clip, as = now.as, last = d.last }
+			least = now.least or d.least or own and max(own[1] or 0, now.bare), bare = now.bare, clip = rule.most_h and now.clip, as = whole_of(now, d.alone, d.behind), last = d.last }
 	end
 	--: is_function(box, { Worn, Number, Number, Ink, Dressed }, { elements.Element })
 
@@ -896,7 +913,7 @@ function M.new(o)
 		children[#children + 1] = d.over
 		return { kind = "group", key = d.key, is = d.is, arrange = arranged, children = children, one = d.one, felt = worn.felt, above = d.above,
 			-- What scrolls can be as narrow as there is room, as in a page.
-			least = now.least or max(own and own[1] or 0, now.bare), bare = now.bare, clip = now.clip, as = now.as }
+			least = now.least or max(own and own[1] or 0, now.bare), bare = now.bare, clip = now.clip, as = whole_of(now, d.alone, nil) }
 	end
 	--: is_function(scrolls, { Worn, Number, Number, Ink, Scrolled }, { elements.Element })
 

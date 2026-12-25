@@ -91,7 +91,7 @@ function T.a_title_bar_where_the_compositor_draws_none()
 		return true
 	end
 	local system = { now_ms = function() return comp.now end, glyphs = support.glyphs(),
-		open_window = function() return comp:open({ width = 300, height = 200 }) end }
+		open_window = function() return comp:open({ width = 300, height = 200 }), nil end }
 	--: is(system, shows.System)
 	local shown, closed = shows.new(system), 0
 	local ok = shown:open({ title = "Test", person = persons.new(support.style(16).fonts, 1, false), kept = keeping.new(nil),

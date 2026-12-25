@@ -3,6 +3,7 @@ local elements = require("ui.elements")
 local images = require("text.glyphs")
 local keeping = require("ui.kept")
 local layouts = require("text.layout")
+local meanings = require("ui.meaning")
 local memory = require("bind.memory")
 local trials = require("ui.trial")
 
@@ -120,6 +121,96 @@ function T.a_menu_by_pointer()
 	eq(t:find("menu", "File"), nil) eq(last(t), "By mail")
 	t:press_at(box.sx + 5, box.sy + 5)
 	eq(last(t), "Wrap is off")
+end
+
+-- The middle of an item.
+local function middle(t, name)
+	--: is(t, trials.Trial)
+	--: is(name, String)
+	local node = t:need("menuitem", name)
+	return node.sx + node.w / 2, node.sy + node.h / 2
+end
+
+function T.a_submenu_opens_by_resting()
+	local t = start().trial
+	t:press("button", "File")
+	t:point(middle(t, "Share")) t:wait(249) eq(t:find("menu", "Share"), nil)
+	local x, y = middle(t, "Share")
+	t:point(x + 1, y) t:wait(1) eq(t:find("menu", "Share") ~= nil, true, "moving in the item doesn't begin anew")
+	eq(focus(t), "menuitem Share", "nothing in it is active")
+	-- A click then was meant to open it, however often.
+	t:press("menuitem", "Share") t:press("menuitem", "Share") eq(t:find("menu", "Share") ~= nil, true)
+	-- Escape closes it, and only it, while the pointer stays. It isn't opened again by a pointer that trembles.
+	t:key("escape") eq(t:find("menu", "Share"), nil) eq(focus(t), "menuitem Share")
+	t:point(x, y) t:wait(1000) eq(t:find("menu", "Share"), nil)
+	t:key("right") eq(focus(t), "menuitem As text") t:key("escape")
+	-- Gone before the time is over.
+	t:point(middle(t, "New")) t:point(x, y) t:wait(200) t:point(middle(t, "New")) t:wait(1000)
+	eq(t:find("menu", "Share"), nil) eq(focus(t), "menuitem New")
+	t:point(x, y) t:wait(200) t.input:leave() t:wait(1000) eq(t:find("menu", "Share"), nil)
+	-- By a click it opens at once.
+	t:press("menuitem", "Share") eq(t:find("menu", "Share") ~= nil, true)
+	t:key("down") eq(t:find("menu", "Share"), nil, "another item is active")
+end
+
+function T.resting_on_another_item_closes_a_submenu()
+	local t = start().trial
+	t:press("button", "File") t:press("menuitem", "Share")
+	t:point(middle(t, "By mail")) eq(focus(t), "menuitem By mail")
+	t:point(middle(t, "Share")) eq(focus(t), "menuitem Share", "nothing in it is active any more")
+	t:point(middle(t, "New")) t:wait(249) eq(t:find("menu", "Share") ~= nil, true) eq(focus(t), "menuitem Share")
+	t:wait(1) eq(t:find("menu", "Share"), nil) eq(focus(t), "menuitem New")
+	-- Outside of both, it stays.
+	t:press("menuitem", "Share")
+	t:point(middle(t, "New")) t:point(1, 1) t:wait(1000) eq(t:find("menu", "Share") ~= nil, true)
+	-- Pressing another closes it at once.
+	t:press("menuitem", "Share") t:press("menuitem", "New") eq(t:find("menu", "File"), nil) eq(last(t), "New")
+end
+
+-- From Share to the last item of its submenu, over the item below it, slowly.
+local function across(t, steps)
+	--: is(t, trials.Trial)
+	--: is(steps, Number)
+	t:press("button", "File") t:press("menuitem", "Share")
+	local sub = t:need("menu", "Share")
+	local x, y = middle(t, "Share")
+	local to_x, to_y = sub.sx + (sub.sx > x and 4 or sub.w - 4), sub.sy + sub.h - 4
+	local crossed = false
+	for i = 1, steps do
+		t:point(x + (to_x - x) * i / steps, y + (to_y - y) * i / steps)
+		t:wait(200)
+		local over = t.ui.hub.hovered
+		local node = over and t.ui.hub.by_path[over]
+		local is = node and node.el.is
+		crossed = crossed or is ~= nil and is.name ~= "Share" and sub.path ~= (over or ""):sub(1, #sub.path)
+		eq(t:find("menu", "Share") ~= nil, true, "at step " .. i)
+	end
+	eq(crossed, true, "it went over another item")
+end
+
+function T.the_way_into_a_submenu_can_cross_other_items()
+	across(start().trial, 12)
+	local t = start(nil, true).trial
+	across(t, 12)
+	eq(t:need("menu", "Share").sx < t:need("menuitem", "Share").sx, true)
+	-- Who stops on the way is resting there.
+	t = start().trial
+	t:press("button", "File") t:press("menuitem", "Share")
+	local x, y = middle(t, "Share")
+	local _, below = middle(t, "Print")
+	t:point(x, y) t:point(x + 20, below) t:wait(250) eq(t:find("menu", "Share"), nil)
+end
+
+function T.a_finger_or_a_screen_reader_closes_a_submenu()
+	local t = start().trial
+	t:press("button", "File", { touch = true })
+	t:press("menuitem", "Share", { touch = true }) eq(t:find("menu", "Share") ~= nil, true)
+	t:press("menuitem", "Share", { touch = true }) eq(t:find("menu", "Share"), nil) eq(focus(t), "menuitem Share")
+	eq(t:find("menu", "File") ~= nil, true)
+	local meaning = meanings.new(t.ui)
+	local path = t:need("menuitem", "Share").path
+	eq(meaning:press(path), true) t:settle() eq(focus(t), "menuitem As text", "who can't point is brought to the first item")
+	eq(meaning:press(path), true) t:settle() eq(t:find("menu", "Share"), nil) eq(focus(t), "menuitem Share")
 end
 
 function T.a_context_menu()

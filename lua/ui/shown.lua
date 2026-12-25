@@ -34,10 +34,10 @@ local max, min, huge = math.max, math.min, math.huge
 --: local Near = dresses.Near
 --: local Dress = dresses.Dress
 --: local Worn = dresses.Worn
---: Around = { ink = Ink, path = String, near = Optional(Near) }
+--: Around = { behind = Optional(elements.Under), ink = Ink, path = String, near = Optional(Near) }
 
 -- What is kept of a table from one description to the next. sign: what else its rows were made with.
---: Table = { el = things.Table, rule = looks.Rule, dress = Dress, ink = Ink, near = Optional(Near), sign = String, bar = bars.Bar, view = Function({ String }, { elements.Element }), thumb = Function({ String }, { elements.Element }), menu = menus.Menu, sheet = elements.Element, asked = Optional(String) }
+--: Table = { el = things.Table, columns = String, rule = looks.Rule, dress = Dress, ink = Ink, near = Optional(Near), sign = String, bar = bars.Bar, view = Function({ String }, { elements.Element }), thumb = Function({ String }, { elements.Element }), menu = menus.Menu, sheet = elements.Element, asked = Optional(String) }
 -- And of a menu, by the place of what it belongs to; items: as they are now.
 --: Menu = { menu = menus.Menu, items = Function({}, { List(things.Item) }) }
 -- option: makes the element of one that can be chosen; it is another function if anything that it says may be different.
@@ -417,7 +417,7 @@ function M.new(o)
 				return items_of(one and one.items() or {})
 			end
 			--: is_function(now, {}, { List(menus.Item) })
-			known = { menu = menus.new({ name = name, asking = asking, rtl = rtl, items = now }), items = items }
+			known = { menu = menus.new({ name = name, asking = asking, timers = o.kept:timers(), rtl = rtl, items = now }), items = items }
 			--: is(known, Menu)
 			opened[path] = known
 		end
@@ -486,7 +486,7 @@ function M.new(o)
 			return false
 		end
 		local bar = bar_of(path)
-		return dresser.scrolls(worn, mask, may, inside.ink, { key = "menu", is = menu:is(), sides = false, within = true, bar = bar,
+		return dresser.scrolls(worn, mask, may, inside.ink, { key = "menu", is = menu:is(), alone = dress.blends, sides = false, within = true, bar = bar,
 			thumb = thumb_of(menu.o.name, bar, inside.ink, path),
 			view = elements.only(box(inner_of(dress, rule), 0, 0, inside.ink, { names = names, children = children }), arrange.lines, bar, true),
 			-- A press beside it only closes it.
@@ -778,7 +778,11 @@ function M.new(o)
 			local from, to = bar:shows()
 			scrolled = to - from < 1
 		end
-		if not kept or kept.el.row ~= el.row or kept.el.row_look ~= el.row_look or kept.el.list ~= el.list or kept.dress ~= dress or kept.ink ~= ink
+		local names = {}
+		--: is(names, List(String))
+		for i, column in ipairs(el.columns) do names[i] = column.name end
+		local columns = table.concat(names, "\0")
+		if not kept or kept.columns ~= columns or kept.el.row ~= el.row or kept.el.row_look ~= el.row_look or kept.el.list ~= el.list or kept.dress ~= dress or kept.ink ~= ink
 			or kept.sign ~= sign or kept.el.shows ~= el.shows or kept.el.source ~= el.source or kept.rule ~= rule then
 			if is_main then looks.check("main", worn.rules.rule) end
 			local menu = menu_at(path, el.name, function()
@@ -795,11 +799,14 @@ function M.new(o)
 			-- A part, as another song that is active changes nothing else on the page.
 			local list, fill = el.list, fill_of(rule)
 			local function view()
+				local is = list and list:grid() or { role = "table", name = el.name }
+				--: is(is, elements.Is)
+				is.columns = names
 				return { kind = "view", key = el.shows or "rows", source = el.source, item = item, fill = fill, bar = bar, grows = not is_main, ends = is_main,
-					is = list and list:grid() or { role = "table", name = el.name } }
+					is = is }
 			end
 			--: is_function(view, { String }, { elements.Element })
-			local new = { el = el, rule = rule, dress = dress, ink = ink, near = near, sign = sign, bar = bar, menu = menu, view = view,
+			local new = { el = el, columns = columns, rule = rule, dress = dress, ink = ink, near = near, sign = sign, bar = bar, menu = menu, view = view,
 				thumb = function() return nothing() end, asked = kept and kept.asked,
 				sheet = elements.part("menu", function() return menu_of(dress, around, menu, inside) end) }
 			--: is(new, Table)
@@ -862,7 +869,8 @@ function M.new(o)
 		if not rule.most_h then
 			local children, names = children_of(dress, { ink = ink, path = path, near = near }, el.children)
 			children[#children + 1] = above
-			return box(worn, mask, may, ink, { key = key, is = is, names = names, children = children, ring = items and not worn.shows, last = kind == "top" })
+			return box(worn, mask, may, ink, { key = key, is = is, names = names, children = children, ring = items and not worn.shows, last = kind == "top", alone = kind == "top" and dress.blends,
+				behind = kind == "top" and around.behind or nil })
 		end
 		local bar, stops = bar_of(path), false
 		for _, child in ipairs(el.children) do stops = stops or takes_keys(child) end
@@ -914,7 +922,8 @@ function M.new(o)
 		local near = { kind = "page", name = nil, path = "", chosen = false, off = false, states = nil, above = nil }
 		--: is(near, Near)
 		local mask, may = met(worn, near)
-		return { ink = inked(dresser.ink(1, BLACK, 400, "start"), rule_of(worn, mask)), path = "", near = near }, worn, mask, may
+		local ink = inked(dresser.ink(1, BLACK, 400, "start"), rule_of(worn, mask))
+		return { behind = worn.plate and { draw = worn.draw, args = { mask, may, ink.color.value, 0 } } or nil, ink = ink, path = "", near = near }, worn, mask, may
 	end
 	--: is_function(page_ink, { Dress }, { Around, Worn, Number, Number })
 
@@ -936,7 +945,7 @@ function M.new(o)
 		local children, names = children_of(dress, within, el.children)
 		return dresser.scrolls(worn, mask, may, ink, { key = el.key, sides = false, within = true, bar = bar, is = behaviors.dialog({ name = el.name, close = el.close }),
 			view = elements.only(box(inner_of(dress, rule), 0, 0, ink, { names = names, children = children }), arrange.lines, bar, true),
-			thumb = thumb_of(el.name, bar, ink, path), above = { put = arrange.middle, away = nil } })
+			thumb = thumb_of(el.name, bar, ink, path), alone = dress.blends, above = { put = arrange.middle, away = nil } })
 	end
 	--: is_function(dialog_of, { Dress, String, things.Dialog }, { elements.Element })
 

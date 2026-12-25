@@ -512,7 +512,8 @@ local function layers_of(on, layers, kind, out)
 	--: is(layers, List(looks.Layer))
 	--: is(kind, String)
 	--: is(out, List(String))
-	local images, places, sizes, repeats, framed = {}, {}, {}, {}, false
+	local images, places, sizes, repeats, fixed, framed = {}, {}, {}, {}, {}, false
+	--: is(fixed, List(String))
 	--: is(images, List(String))
 	--: is(places, List(String))
 	--: is(sizes, List(String))
@@ -530,6 +531,21 @@ local function layers_of(on, layers, kind, out)
 		end
 	end
 	if on.framed and not framed and kind ~= "front" then out[#out + 1] = "border-image: none" end
+	-- The picture of the page is seen behind it too. It would be gone, as this takes its place.
+	local page, top = on.look.page, on.look.top
+	local under = kind == "top" and page and page.behind
+	if under and not (top and top.fill) then
+		for i = #under, 1, -1 do
+			local layer = under[i]
+			if layer then
+				local n = #images + 1
+				images[n], places[n], sizes[n], repeats[n] = layer_of(on, layer)
+				fixed[n] = "fixed"
+			end
+		end
+		for i in ipairs(images) do fixed[i] = fixed[i] or "scroll" end
+		out[#out + 1] = "background-attachment: " .. table.concat(fixed, ", ")
+	elseif under then out[#out + 1] = "background-attachment: scroll" end
 	if #images == 0 then images[1], places[1], sizes[1], repeats[1] = "none", "0 0", "auto", "repeat" end
 	out[#out + 1] = "background-image: " .. table.concat(images, ", ")
 	out[#out + 1] = "background-position: " .. table.concat(places, ", ")
@@ -686,7 +702,9 @@ local function said(on, w, name, kind, first)
 		if w.align ~= "center" then blocks[#blocks + 1] = "&:where(:dir(rtl)) {\n\ttext-align: " .. (w.align == "end" and "left" or "right") .. ";\n}" end
 	end
 	if w.fill then out[#out + 1] = ((on.layered or kind == "one_of") and "background-color: " or "background: ") .. color(on, w.fill) end
-	if w.behind then layers_of(on, w.behind, kind, out) end
+	if w.behind then layers_of(on, w.behind, kind, out)
+	-- What it inherits from the page would lie over its own color.
+	elseif kind == "top" and w.fill and on.layered and not (on.look.top and on.look.top.behind) then out[#out + 1] = "background-image: none" end
 	if w.line then out[#out + 1] = "border: 1px solid " .. color(on, w.line) end
 	if w.round then out[#out + 1] = "border-radius: " .. rem(w.round) end
 	if w.ring == looks.NONE then out[#out + 1] = "outline: none"

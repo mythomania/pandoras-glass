@@ -38,7 +38,7 @@ local function loop()
 	local near, far = support.socket_pair()
 	far:send(WELCOME)
 	local named = false
-	local bus = dbus({ uid = 1000, memory = support.memory, watch = function() end, connect = function() return near end,
+	local bus = dbus({ uid = 1000, memory = support.memory, watch = function() end, connect = function() return near, nil end,
 		now_ms = function()
 			-- It first asks for the time when it waits for its name.
 			if not named then far:send(NAMED) end
@@ -101,12 +101,14 @@ local function start(listening, password, as_table)
 	end
 	--: is_function(item, { String }, { elements.Element })
 	local function root()
+		local is = as_table and list:grid() or list:is()
+		if as_table then is.columns = { "First name" } end
 		local children = {
 			{ kind = "text", key = "field", text = field.editor.text, style = style, color = 0xff000000, editor = field.editor,
 				stamp = field:shown(), selection = 0xff8888ff, caret = 0xffff0000,
 				is = behaviors.edit({ name = "Find", field = field, done = nil }) },
 			button("Go", false), button("Stop", true),
-			{ kind = "view", key = "people", fill = arrange.lines, source = source, item = item, is = as_table and list:grid() or list:is() },
+			{ kind = "view", key = "people", fill = arrange.lines, source = source, item = item, is = is },
 		}
 		--: is(children, List(elements.Element))
 		return { kind = "group", arrange = COLUMN, children = children }
@@ -265,6 +267,13 @@ function T.a_table_has_rows_of_cells()
 	eq(get(shown, LIST, "Table", "NRows"), "12") eq(get(shown, LIST, "Table", "NColumns"), "1")
 	eq(call(shown, LIST, "Table.GetAccessibleAt", { 0, 0 }), "[:1.7 " .. BASE .. cell .. "]")
 	eq(get(shown, cell, "TableCell", "Position"), "[0 0]") eq(get(shown, cell, "TableCell", "Table"), "[:1.7 " .. BASE .. LIST .. "]")
+	local column = LIST .. "_231"
+	eq(call(shown, LIST, "Table.GetColumnDescription", { 0 }), "First name") eq(call(shown, LIST, "Table.GetColumnDescription", { 1 }), "")
+	eq(call(shown, LIST, "Table.GetColumnHeader", { 0 }), "[:1.7 " .. BASE .. column .. "]")
+	eq(call(shown, LIST, "Table.GetColumnHeader", { 7 }), "[ /org/a11y/atspi/null]")
+	eq(call(shown, cell, "TableCell.GetColumnHeaderCells", {}), "[[:1.7 " .. BASE .. column .. "]]")
+	eq(call(shown, column, "Accessible.GetRoleName", {}), "table column header") eq(get(shown, column, "Accessible", "Name"), "First name")
+	eq(get(shown, column, "Accessible", "Parent"), "[:1.7 " .. BASE .. LIST .. "]")
 	eq(call(shown, LIST, "Table.AddRowSelection", { 10 }), "true") eq(call(shown, LIST, "Table.GetSelectedRows", {}), "[10]")
 	eq(call(shown, LIST, "Table.IsRowSelected", { 10 }), "true") eq(call(shown, LIST, "Table.IsRowSelected", { 9 }), "false")
 	-- One that isn't made is a row as well.

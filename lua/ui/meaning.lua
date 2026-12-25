@@ -2,7 +2,8 @@
 -- computed as long as nobody does. It knows of no protocol; ui.atspi speaks one.
 --
 --   meaning.new(ui) -> meaning. An id is a text: "" for the whole UI, else the path of an element. What can be chosen in a
---   view with an `is` has the path of its item, whether it is made or not.
+--   view with an `is` has the path of its item, whether it is made or not. The name of a column has that of its table, # and
+--   its number; the table is its parent, but doesn't count it.
 --   meaning:about(id) -> About, or nil if there is no such element any more
 --   meaning:child(id, i) -> id, or nil if it isn't here yet; meaning:parent(id) -> id, index
 --   meaning:focus() -> the id of what has the focus; in a view that of the active item
@@ -122,8 +123,25 @@ local function box_of(node)
 end
 --: is_function(box_of, { tree.Node }, { Optional(Box) })
 
+-- The name of a column: its table and its number.
+local function column_in(self, id)
+	--: is(self, Meaning)
+	--: is(id, String)
+	local above, number = id:match("^(.*[^/])#(%d+)$")
+	local node = above and self.ui.hub.by_path[above]
+	local columns = node and node.el.is and node.el.is.columns
+	return columns and columns[tonumber(number) or 0], above
+end
+--: is_function(column_in, { Meaning, String }, { Optional(String), Optional(String) })
+
 function Meaning:about(id)
 	--: is(id, String)
+	local column = column_in(self, id)
+	if column then
+		local about = { is = { role = "columnheader", name = column }, focused = false, box = nil, count = 0, many = false }
+		--: is(about, About)
+		return about
+	end
 	local node = node_of(self, id)
 	local focused = self:focus() == id
 	if not node then
@@ -171,6 +189,8 @@ end
 function Meaning:parent(id)
 	--: is(id, String)
 	if id == "" then return nil, 0 end
+	local column, table_path = column_in(self, id)
+	if column then return table_path, 0 end
 	local node = node_of(self, id)
 	if not node then
 		local above, view, key = unmade(self, id)
