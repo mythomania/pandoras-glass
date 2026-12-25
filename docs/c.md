@@ -58,7 +58,7 @@ Each question comes from the C type of a parameter or result. "Needed" says whet
 | | `has_length(p, 2)`: always so many | | memory that is shorter is refused | the same |
 | | `is_one(p)`: one value | | the wrapper makes the place | the same |
 | | `is_length_at(n, p)`: `*n` is the room before the call and the count after | | the wrapper sets `*n`, and refuses a count above the room | the same |
-| | `is_list_of_strings(p)`°: addresses of texts, and NULL after the last | | | the same |
+| | `is_list_of_strings(p)`: addresses of texts, and NULL after the last | | a `List(String)`. The wrapper makes the list, and refuses a text with a zero byte. As a result: not built | the same |
 | | `is_data_for(p, callback)` | | always NULL: a Lua function has its own data | C reads address 0 |
 | Is any content safe? | `takes_any(p)` for a text or an array, `takes_any(T)` or `takes_any(T.field)` for structs, or what is said about a number, for a field | yes, unless C only writes there | fields are checked just before each call, also those that C wrote | an array of indexes is as dangerous as an index |
 | Does it hold addresses? | `is_plain(p)`. For a struct that others start with, such as `sockaddr`, it means bytes of any length | yes, for `void *` | addresses inside a struct have no reader or writer in Lua | checked code can write an address, and C follows it |
@@ -78,6 +78,10 @@ Each question comes from the C type of a parameter or result. "Needed" says whet
 that enum. **Needed**, since a number can be as dangerous as a pointer: `MAP_FIXED` in `mmap` replaces memory that is in
 use, and an offset past the end of a text is a pointer. The same goes for number fields of structs that Lua fills in.
 Whatever is claimed, a number outside of its C type raises an error: today `abs(2^32 + 5)` gives 5.
+`is_never(n, 0)` takes single numbers out of those that something else allows.
+
+A number that stands for something that needn't be there, such as the one `dup` takes, is a number and no handle: `overrules` says
+so where a source calls it one.
 
 **If the bits of a number mean something, `takes_any` isn't allowed**, only `is_flags`. The wrapper collects the flags
 of the list whose whole mask is in the number, and refuses it if any bit is left. So `O_TMPFILE` is refused although it
@@ -98,6 +102,7 @@ isn't in the list.
 |---|---|---|---|---|
 | Which value means failure? | `is_failure(-1)`, `is_failure(MAP_FAILED)`, `is_failure(hb_blob_get_empty())` for an object that stands for failure, `never_fails()` | yes: a `-1` that looks like a count hides something | becomes `nil` | -1 is used as a count, or an address of -1 is read |
 | | `is_failure_below(0)`°: a smaller result is a failure, and its reason. `is_failure_if(ZSTD_isError)`°: the library's own function decides, and `has_reason(ZSTD_getErrorCode)`° names the one that gives the reason | | | the same |
+| | `gives_error_number()`: 0 means that it worked, and all else is the reason, as with `posix_spawn` | | becomes `nil` or `false`, and the reason the second result | an error is taken for a result |
 | What do the places hold after a failure? | `is_written_on_failure(p)`°, as for the position of an error in a pattern | no. Without it, they are `nil` | | a number that means nothing |
 | Is the reason in `errno`? | `sets_errno()` | no. Without it, there's no second result | `errno` is set to 0 before the call and read right after it | a wrong reason, nothing worse |
 | What does it point to? | as for parameters, and `is_same(result, p)`; `has_size_at(result, d_reclen)`: a struct whose size is in its own field; `has_length_from(result, f, x, 2)`: twice as many elements as `f(x)` says | yes | text is copied at once. Each field and text is checked against the size that is really there, which can be smaller or larger than the struct | C's memory is read past the end |
@@ -131,6 +136,7 @@ flags, mode)`. Claims about `c.open.O_CREAT` win over those about `c.open`, ques
 of flags, so the first refuses `O_CREAT`: without a mode, C takes whatever is left in a register. The independent check
 got a file with the setuid bit that way. A function without cases can't be called. Cases also serve functions that
 aren't variadic but mean something else for some constant, such as `hb_blob_create` with its `mode`, or `ioctl`.
+`c.syscall(SYS_x, ...)` in man-pages is read as a case, whose types are those of the page: `c.syscall_SYS_landlock_restrict_self`.
 
 ### Threads
 
@@ -320,6 +326,8 @@ another type, that is an error. Numbers that stand for objects are told apart wi
 - `points_into(p, x)`: valid as long as x is there, whatever is done with it. If something ends it earlier, that's
   `is_valid_until`, and only a copy is safe.
 - `is_new(p)`: this call made it, nobody else has it, and it needs nothing that no claim names.
+- An object can also be made in memory that the caller gives, as by `posix_spawn_file_actions_init`: `only_writes(p)`, `is_handle(p, T)` and
+  `is_released_by(p, f)`. Then the wrapper gives the memory, which stays as long as the handle, and Lua only sees the handle.
 - A claim about a type or a field holds for every function that takes it.
 
 A claim that is true and incomplete can't be noticed, if no question asks for the rest. "Random libraries" in section 5
@@ -566,7 +574,7 @@ the core compares both.
 
 | | Functions | Structs, and offsets | Constants |
 |---|---|---|---|
-| musl 1.2.6, all headers but 3 that need the kernel's, x86_64 | 1,413 | 299 and 1,586 | 7,816 |
+| musl 1.2.6, all headers but 3 that need more of the kernel's than we have, x86_64 | 1,413 | 299 and 1,586 | 7,816 |
 | the same, aarch64 | 1,401 | 303 and 1,499 | 7,698 |
 | HarfBuzz 15.2.0, both | 550 | 40 and 211 | 636 and 637 |
 | Box2D 3.2.0, and the headers of the C library that it includes, both | 748 | 170 and 939 | 304 and 305 |
@@ -980,7 +988,10 @@ uses.** Five rules give that, and none looks at a path:
 
 - **The next start.** `rename` can put a new file in the place of a library, of `bin/luajit`, or of a Lua file. The
   running process isn't affected, but the next one runs it.
-- **What other programs do for us.** A program can be asked to write to our files. If it runs as the same user and is
+- **What other programs do for us.** A program can be asked to write to our files, and since `posix_spawn` can be called, whoever has the
+  whole C library can start one that does. No checked program gets it: `lua/linux/` has it. `locked.process` starts only
+  our LuaJIT, but the module it names there has the C library until the process locks itself (`media.md`, section 2). So programs get
+  what is made with it, such as `sys.open_film` later, and not that. If another program runs as the same user and is
   allowed to debug us, it can write to our memory. `prctl(PR_SET_DUMPABLE, 0)` stops the second, but debuggers and
   core dumps too, so I'd leave it out.
 - **File systems that lie**: one that a program provides itself, or old NFS, where `O_EXCL` isn't kept.
@@ -1102,7 +1113,7 @@ section 1: a failure that only the library's own function recognizes, or that is
 gives its reason; what places hold after a failure; and an object that isn't ready yet.
 
 Two things couldn't be said there and now can, and both ran: a list of strings that ends with NULL, which is how Expat
-gives attributes (`is_list_of_strings`), and an array whose length another function gives, such as the positions of a
+gives attributes (`is_list_of_strings`, which is only built for lists that go in), and an array whose length another function gives, such as the positions of a
 match (`has_length_from`).
 
 **All of this was taken out again.** No shipped library needs it, and several of the holes
@@ -1323,6 +1334,7 @@ Those marked "ran" were tried in a wrapper that does what `derive` would.
 | `mmap` | a flag that replaces memory in use | `is_flags` without `MAP_FIXED` |
 | `inflate` | a struct that lives across calls and holds pointers to memory of the last call | `is_kept_by(next_in, strm)`: the stream keeps the memory. Works, but needs more claims than any other |
 | `vfork` | returns twice | **not found from the claims**; it's on a list, see section 1 |
+| `prctl` with a filter for system calls | a filter can answer for the kernel that a call worked that never ran, and give it any result | the filter can only let a call through, end the process, or give an error that isn't 0: `is_never` on the field `k` |
 | `readdir` | NULL means the end or an error | `errno` is 0 before the call. Both are `nil`; at the end there's no second result |
 | the same | the entry is shorter than its struct | **broke an earlier version**, which copied the struct. It can also be longer, up to 720 bytes in a test. `has_size_at` |
 | `mmap` | a file that gets shorter | **can't be offered**: `has_length` is true when the call returns, and false later |
@@ -1362,7 +1374,7 @@ vulkan.lua:3:15: libvulkan.so.1 needs libc.so.6, and this LuaJIT is built for mu
 
 ### What isn't built
 
-- **Words that are understood, but make a function uncallable**: `is_list_of_strings`, `changes_limits`: what is safe for
+- **Words that are understood, but make a function uncallable**: `is_list_of_strings` for a result, `changes_limits`: what is safe for
   others depends on this call;
   `is_kept_forever`, `releases_on_success`, `is_failure_below`, `is_failure_if`, `has_reason`, `is_written_on_failure`,
   `may_change`, `may_be_used_during`, `is_ready_after`,

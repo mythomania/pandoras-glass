@@ -1,6 +1,6 @@
 # Sound and film
 
-A design. Its first step is built: sound by itself, `lua/sound/`. The rest isn't. It uses the words of `types.md` and `c.md`.
+A design. Its first two steps are built: sound by itself, `lua/sound/`, and starting and locking a process, `lua/locked/`. The rest isn't. It uses the words of `types.md` and `c.md`.
 
 How each statement is known: **[T]** tried, **[R]** read in the source named, **[C]** concluded, **[M]** from memory and
 not looked up. Tried on a Ryzen 9 9900X with FFmpeg 9.1, built for musl, while other work kept the machine at a load of 28
@@ -10,7 +10,7 @@ the sound servers in the trials ran in a sandbox without devices or network. Sec
 ## The short version
 
 - **FFmpeg runs in a second process of ours, with direct bindings, and may do nothing but calculate.** The file is
-  opened before and handed over. Asking the process costs 0.005 ms. A picture of 1920×1080 costs 0.3 ms more for being
+  opened before and handed over. Asking the process costs 0.02 ms. A picture of 1920×1080 costs 0.3 ms more for being
   copied, and opening a file takes 70 to 100 ms, of which FFmpeg itself needs 60. [T]
 - **For whoever uses it, almost nothing changes**, and two things get better: a file that crashes FFmpeg is an error value
   and not the end of the program, and so is one that never ends. What does change is in section 2.
@@ -119,60 +119,68 @@ that *we* call FFmpeg correctly. They can't make it correct inside.
 ```
 
 - **It's our LuaJIT, started anew, with our bindings**, not a copy of the running program: a copy would have everything in its memory that
-  the program has. It gets three descriptors: the film, opened for reading; the shared memory; and a
-  socket to us. All others are closed.
+  the program has. It gets two descriptors: a socket to us, and through it the film, opened for reading. All others are closed when it
+  starts, also those that something here forgot to mark. It makes the shared memory itself and sends it to us.
 - **It locks itself before it reads the first byte.** After that no way leads back, also not for code that a file has smuggled in.
 - **One process per open file.** So a file can't reach what another one shows either, and closing or killing
   is simple.
 - **FFmpeg reads through callbacks of ours**, not by name. A film that names other files or addresses finds nothing.
 
+`lua/locked/` is this without the film: `locked.process` starts a process for any module that answers questions, such as `tests/locked/work.lua`.
+The module has the whole C library until the process locks itself. So `sys` doesn't offer that to programs: with step 4, FFmpeg becomes
+such a module, and `sys` offers films.
+
 ### What it may still do
 
-Tried on Linux 7.3 with `seccomp` and Landlock, both without any rights from the system. The process decoded, with four threads, and opening
-a file, a socket, or signaling us failed. [T]
+`lua/locked/lock.lua` does it with `seccomp` and Landlock, both without any rights from the system. `tests/locked/calls.lua` tries every number
+of a system call up to 1023 that isn't listed, the other kinds of `clone`, and executable memory: all fail, and a thread still starts.
+[T, Linux 7.3 on x86_64] In the trial before, FFmpeg decoded behind such a wall with four threads.
 
 | | |
 |---|---|
 | allowed | read the film; write the places in the shared memory; talk to us; memory of its own; threads; the clock; chance |
 | not allowed | open anything; network; start programs; other processes; everything that isn't listed |
 
-- **`seccomp`** has a list of about 35 system calls, and all others fail. It's the wall that everything rests on, and is in all kernels since
-  3.17 [M]. It looks at numbers, not at paths, which is enough here, as nothing has to be opened.
+- **`seccomp`** has a list of 27 system calls, four more with conditions (`mmap`, `mprotect`, `clone`, `fcntl`), and all others fail. It's the wall
+  that everything rests on, and is in all kernels since 3.17 [M]. It looks at numbers, not at paths, which is enough here, as nothing has to
+  be opened. On x86_64 the kernel lets two more through whatever the list says, `uretprobe` and `uprobe`
+  (`seccomp_uprobe_exception` in `kernel/seccomp.c`), which end a process that no debugger prepared for them. [T]
 - **Landlock** says the same a second time for files, network and signals, by what is meant and not by call. Kernels
   have it since 5.13, more of it in later ones, and one asks which ([documentation](https://docs.kernel.org/userspace-api/landlock.html)) [R].
   Alone, it refused opening a file and signaling us, but not making a socket. [T] Where it's missing, `seccomp` stays.
-- **`clone` is only allowed for threads**, so it can't start processes. My trial allowed all of it.
+- **`clone` is only allowed with exactly the flags with which musl starts a thread**, so it can't start processes.
+- **Nothing that sends or receives descriptors is allowed.** The film and the shared memory go through the socket before the process locks itself.
 - **If `seccomp` isn't there** (switched off, or forbidden by a container), `media.open` is an error that says so. Going on without it would be
   a guess about what matters to the user.
 - **The compiler of LuaJIT is switched off there.** Then no memory has to become executable after locking, which takes away the usual next
   step of an attack. It costs nothing that could be measured: Lua only hands things on. [T] The callbacks need their few
-  bytes of machine code, which are made before. My trial still allowed `mprotect` as such; it has to be refused for executable memory.
+  bytes of machine code, which are made before. `mmap` and `mprotect` are refused for executable memory.
+- **It ends with us**, also if we are killed. [T]
 
 ### What the program trusts it with
 
 - **Messages** have a fixed size, and each number is checked: is the place one of ours, do the size and format fit in it.
-- **The shared memory is made by us and sealed at its size** (`F_SEAL_SHRINK`). Otherwise the other side could cut it off, and we would die
-  while reading. It's filled with pixels and samples, where any bits are fine. Floats need a look, though: some NaNs are dangerous in
-  LuaJIT (`c.md`, section 6), and `lua/bind` has the check.
-- **We read with `pread`**, which can be called already. That copies once more, 0.3 ms at 1920×1080. [C] Later the
-  compositor may get the shared memory itself, for a film that is shown as it is.
-- **Whoever takes too long is killed.** Each question has a time by which there must be an answer or a sign of life. After killing, we
-  noticed it within 7 to 10 ms. [T] The film can then be opened again at the same place. If it happens there again, that place is skipped.
-- **Memory:** `max_pixels` and `av_max_alloc` of FFmpeg, and `RLIMIT_AS` around everything.
+  Anything else ends the process.
+- **We read the shared memory with `pread`** and never map it. So it doesn't matter who made it, or that the other side can cut it off: then
+  there is less to read, and that is an error. That copies once more, 0.3 ms at 1920×1080. [C] It's filled with pixels and samples, where any bits are fine. Floats need a
+  look, though: some NaNs are dangerous in LuaJIT (`c.md`, section 6), and `lua/bind` has the check. If the
+  compositor gets the shared memory itself later, for a film that is shown as it is, its size has to be sealed first (`F_SEAL_SHRINK`).
+- **Whoever takes too long is killed.** Each question has a time by which there must be an answer, and one is asked after the other.
+  The film can then be opened again at the same place. If it happens there again, that place is skipped.
+- **Memory:** `max_pixels` and `av_max_alloc` of FFmpeg, and `RLIMIT_AS` around everything. `RLIMIT_FSIZE` limits the shared memory.
 
 ### What it costs
 
 | [T], median | |
 |---|---|
-| a question and its answer | 0.004 to 0.005 ms |
+| starting a process anew and locking it, until its first answer, on a busy machine | 27 ms, of which we wait for 0.5 |
+| a question and its answer, on a busy machine; in the trial, where they were built more simply | 0.024 ms; 0.004 to 0.005 |
 | a picture beyond decoding and copying | 0.02 to 0.06 ms |
 | copying 1920×1080 into the shared memory | 0.3 ms |
 | the same as red, green and blue | 0.6 to 0.7 ms, and then nobody else has to convert it |
 | copying 3840×2160, 8 and 10 bits | 1 to 2, 2.4 to 5 ms |
-| from starting to the first question, with opening the film | 71 to 102 ms, 60 of them in FFmpeg |
-| memory of its own, one and four threads | 29 and 50 MB, and the places for pictures |
-
-The process of the trial was a copy and not started anew, which takes somewhat longer.
+| from starting to the first question, with opening the film, as a copy of the program and not started anew | 71 to 102 ms, 60 of them in FFmpeg |
+| memory of its own, without FFmpeg; with it, one and four threads | 2; 29 and 50 MB, and the places for pictures |
 
 **Without that copy it doesn't work from Lua**: FFmpeg would decode directly into the shared memory if we gave it a function for that
 (`get_buffer2`), but it calls it from its threads ([`avcodec.h`](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/avcodec.h)) [R], and Lua runs in one.
@@ -187,7 +195,7 @@ The process of the trial was a copy and not started anew, which takes somewhat l
 
 ### What stays
 
-- **The kernel**: whoever has taken over the process can look for holes in the 35 calls that are left. Browsers have the same limit.
+- **The kernel**: whoever has taken over the process can look for holes in the 31 calls that are left. Browsers have the same limit.
 - **The film itself**: such code can show something else than what's in the film, and knows what's in it. It can't tell anybody.
 - **Work**: it can keep a few threads busy as long as the film is open.
 - **Writing**: `media.write` has the same process, which can write to the one new file. What reads a broken film and what writes the
@@ -385,7 +393,7 @@ Nothing before step 6 depends on it.
 | | | Lines, estimated |
 |---|---|---|
 | 1 | sound by itself: the protocol, a memory of samples to the speaker | built: 690 |
-| 2 | starting and locking the process, messages, shared memory | 500 |
+| 2 | starting and locking the process, messages, shared memory | built: 615 |
 | 3 | what `lua/bind` lacks, and the claims for 55 functions | 700, and as many claims |
 | 4 | opening, what is in a file, exact pictures and sounds, the index | 600 |
 | 5 | the player | 400 |
@@ -400,7 +408,8 @@ end; and the picture for a number is the same whether one came to it from the fr
 - **Whether films stay in step for hours**, and how steady the server's clock is on real devices.
 - **Real films.** Mine were made by FFmpeg itself, and are easier or harder than what a camera makes.
 - **Damaged files.** None was tried. That the process was killed and we noticed is all I know about crashes.
-- **aarch64**: the list of system calls has other numbers there. Nothing was built for it.
+- **aarch64**: the list of system calls is made from the headers of each architecture, and all of them exist there. But the lock never ran:
+  what I have for aarch64 is an emulator that has no `seccomp`. It says so and the process doesn't start, as it should.
 - **The compositor taking brightness and color as they are**, which would save converting. Wayland has it as an option for shared memory [M].
 - **Termux**, which has no Wayland by itself and gets its sound from PulseAudio [M]. The protocol would be the same.
 - **HDR, films with transparency, and films whose pictures come at uneven times.** The design has a place for the last two, and nothing was tried.

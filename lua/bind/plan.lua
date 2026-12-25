@@ -25,18 +25,19 @@
 --:     required = Number, values = List(Number), sizes = List(Size), memory = String, least = Number, writes = Boolean,
 --:     nullable = Boolean, kind = String, keep = String, keeper = Number, refers = Boolean, leads = Boolean,
 --:     is_read = Boolean, callback = Optional(Callback), reads = List(String), wide = Boolean, is_new = Boolean,
---:     pieces = List(Piece), threads = Number, origin = String, is_sealed = Boolean, is_on_stack = Boolean }
+--:     never = List(Number), pieces = List(Piece), threads = Number, origin = String, is_sealed = Boolean, is_on_stack = Boolean }
 --   how: what the wrapper passes to C:
 --     "number": a whole one from lo to hi. "float": from lo to hi, or any. "flags": bits, only whole ones of `masks`, with
 --       all of `required`; if there are `values`, the rest without `masks` has to be one of these. "choice": one of
 --       `values`. "boolean". "constant": lo. "null"
 --     "length": for each of `sizes`, what the parameter `of` holds, times `scale`; all have to give the same number, from
 --       lo to hi. "count": a place with that number, which C lowers to what it wrote
---     "string". "memory": the address of a memory of the layout `memory`, with at least `least` elements
---     "place": for `least` numbers or handles that C fills. "exchange": a place that has a number at first
+--     "string". "strings": a list of them, and NULL after the last. "memory": the address of a memory of the layout `memory`, with at least `least` elements
+--     "place": for `least` numbers, handles or structs that C fills. "exchange": a place that has a number at first
 --     "handle": of the kind `kind`. "callback"
 --     "value": the first element of a memory of the layout `memory`. "id": of the kind `kind`. "bits": 64 of them, from two
 --       Numbers. "handed": a whole Number in place of an address that C only hands back
+--   never: numbers that "number" doesn't take, although they are between lo and hi
 --   label: what messages call it. index: which argument in Lua, or 0 for none. type: the C type
 --   writes: whether C may change what it leads to. is_read: whether C may read a struct, or a floating-point number, that it leads to
 --   keep: "nothing"; "result" or "param": as long as the result, or the parameter `keeper`, lives; "release": the call
@@ -59,9 +60,11 @@
 --     in it. release: the C function that ends our reference to the object, or "" if there is none. owners: indexes of the
 --     parameters that it lies in. needs: of those that it keeps. count: of values in a place. is_new: the call made it,
 --     unless the parameter `except` has it, or 0.
---     wide: may exceed what a Number can hold. is_own: the object is the returned struct itself, which we keep in our memory
+--     wide: may exceed what a Number can hold. is_own: the object is a struct that we keep in our memory: the one that C
+--     returned, or the one in the place
 --: Failure = { how = String, value = Number, name = String }
---   how: "never", "value", "null", or "object": the one that the function `name` returns
+--   how: "never", "value", "null", or "object": the one that the function `name` returns. "error": anything but 0, which is
+--     then the reason
 --: Callback = { type = String, params = List(Param), answer = Number, result = Optional(Param), keeper = Number,
 --:     is_through = Boolean, is_during = Boolean, has_threads = Boolean, unused = Number }
 --   params: how C's arguments become Lua's. answer: C's result after an error. keeper: the parameter that keeps it.
@@ -74,7 +77,7 @@
 --   remembers: the parameter whose id remembers that the function was called for it, or 0.
 --   unfinished: the object that isn't finished before `until_` is called for the id `finisher`, or 0
 --: Field = { name = String, path = String, how = String, offset = Number, lo = Number, hi = Number, wide = Boolean,
---:     can_set = Boolean, is_limited = Boolean, masks = List(Number), values = List(Number), count = Number,
+--:     can_set = Boolean, is_limited = Boolean, masks = List(Number), values = List(Number), never = List(Number), count = Number,
 --:     memory = String, length_path = String, scale = Number, nullable = Boolean, kind = String, reads = Boolean,
 --:     outer = String, outer_count = Number, outer_size = Number, float = Number, threads = Number, callback = Optional(Callback), is_copied = Boolean,
 --:     is_fixed = Boolean, per = Number,
@@ -112,7 +115,7 @@ local plan = {}
 
 function plan.param(how, label)
 	--: is(how, String); is(label, String)
-	return { how = how, label = label, index = 0, type = "", lo = 0, hi = 0, masks = {}, required = 0, values = {}, sizes = {},
+	return { how = how, label = label, index = 0, type = "", lo = 0, hi = 0, masks = {}, required = 0, values = {}, never = {}, sizes = {},
 		memory = "", least = 0, writes = false, nullable = false, kind = "", keep = "nothing", keeper = 0, refers = false,
 		leads = false, is_read = false, reads = {}, wide = false, is_new = false, pieces = {}, threads = -1, origin = "", is_sealed = false,
 		is_on_stack = false }
@@ -130,7 +133,7 @@ end
 function plan.field(name, how)
 	--: is(name, String); is(how, String)
 	return { name = name, path = name, how = how, offset = 0, lo = 0, hi = 0, wide = false, can_set = false, is_limited = false,
-		masks = {}, values = {}, count = 1, memory = "", length_path = "", scale = 1, nullable = false, kind = "",
+		masks = {}, values = {}, never = {}, count = 1, memory = "", length_path = "", scale = 1, nullable = false, kind = "",
 		reads = false, outer = "", outer_count = 0, outer_size = 0, float = 0, threads = -1, is_copied = false, is_fixed = false, per = 1, factors = {}, less = 0, nothing = "nil" }
 end
 --: is_function(plan.field, { String, String }, { Field })

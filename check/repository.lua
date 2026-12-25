@@ -28,6 +28,8 @@ return {
 		["tests/run.lua"] = true,
 		["tools/claims/keep.lua"] = true,
 		["tools/claims/write.lua"] = true,
+		["lua/locked/start.lua"] = true,
+		["tests/locked/calls.lua"] = true,
 	},
 
 	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
@@ -37,5 +39,6 @@ return {
 		["lua/bind/raw.lua"] = "calls C, whose values have no types",
 		["lua/linux.lua"] = "takes the FFI, files and the environment from LuaJIT",
 		["lua/sandbox.lua"] = "loads the files of the program, with load",
+		["lua/locked/start.lua"] = "starts a program, with jit and dofile",
 	},
 }

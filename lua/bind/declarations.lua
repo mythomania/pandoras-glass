@@ -826,6 +826,35 @@ function Header:type(name)
 	return nil, unread and unread.message or "the header doesn't have it"
 end
 
+-- The type that a claim names for a parameter which the header doesn't: a name of `type`, a whole number of C, or an
+-- address of either, with `const` for what's there. Returns nil and why if it isn't one of these.
+local WHOLE = { int = 4, ["unsigned int"] = 4, long = 8, ["unsigned long"] = 8 }
+--: is(WHOLE, Map(String, Number))
+
+function Header:named_type(text)
+	--: is(text, String)
+	local stars = text:match("%**$") or ""
+	local inner = text:sub(1, -#stars - 1):gsub("%s+$", "")
+	local base = inner:gsub("^const ", "")
+	local size = WHOLE[base]
+	local type, why
+	if size then
+		type = new_type("integer", size, base:find("^unsigned") ~= nil)
+	else
+		type, why = self:type(base)
+	end
+	if not type then
+		return nil, why
+	end
+	type.const = base ~= inner
+	for _ = 1, #stars do
+		local pointer = new_type("pointer", 8, false)
+		pointer.to = type
+		type = pointer
+	end
+	return type, nil
+end
+
 -- The file, and the first and last byte, of the tokens from one index to another. All of one file.
 function Header:place(from, to)
 	--: is(from, Number); is(to, Number)

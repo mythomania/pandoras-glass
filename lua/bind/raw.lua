@@ -208,6 +208,18 @@ return function(outside)
 		own[0] = value
 		return own
 	end
+	-- The addresses of texts, and NULL after the last. Only good while the list has the texts.
+	function tools.text_list(texts)
+		local count = 0
+		for index in ipairs(texts) do
+			count = index
+		end
+		local list = ffi.new("const char *[?]", count + 1)
+		for index = 1, count do
+			list[index - 1] = texts[index]
+		end
+		return list
+	end
 	-- The address of a text for a field, and that of a field.
 	function raw.text_address(text)
 		return cast("void *", cast("const char *", text))

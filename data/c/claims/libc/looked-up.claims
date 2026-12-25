@@ -882,3 +882,431 @@
 --:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
 --      and allows using new-line characters.
 --: end
+
+-- Starting a program, and locking oneself. src/process/ is musl's, which ships with this.
+
+--: takes_any_order(posix_spawn_file_actions_t)
+--:   documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:107-113")
+--    This object is initialized and populated before the posix_spawn() call
+--: takes_any_order(posix_spawnattr_t)
+--:   documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:119-125")
+--    This object is initialized and populated before the posix_spawn() call
+
+--: function c.posix_spawn_file_actions_init(fa)
+--:   is_handle(fa, posix_spawn_file_actions_t)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:98-113")
+--      points to a spawn file actions object
+--:   only_writes(fa)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_init.c:5")
+--      fa->__actions = 0;
+--:   keeps_nothing(fa)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_init.c:3-7")
+--      the whole function
+--:   is_new(fa)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:107-113")
+--      This object is initialized and populated before the posix_spawn() call
+--:   is_released_by(fa, posix_spawn_file_actions_destroy)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_destroy.c:7-12")
+--      struct fdop *op = fa->__actions, *next;
+--:   never_fails()
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_init.c:6")
+--      return 0;
+--: end
+
+--: function c.posix_spawn_file_actions_destroy(fa)
+--:   is_handle(fa, posix_spawn_file_actions_t)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:98-113")
+--      points to a spawn file actions object
+--:   releases(fa)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_destroy.c:10")
+--      free(op);
+--:   never_fails()
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_destroy.c:13")
+--      return 0;
+--: end
+
+--: function c.posix_spawn_file_actions_adddup2(fa, srcfd, fd)
+--:   is_handle(fa, posix_spawn_file_actions_t)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:98-113")
+--      points to a spawn file actions object
+--:   keeps_nothing(fa)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_adddup2.c:14-16")
+--      fa->__actions = op;
+--:   is_handle(srcfd, Descriptor)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn.c:111")
+--      if ((ret=__sys_dup2(fd, op->fd))<0)
+--:   is_kept_by(srcfd, fa)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_adddup2.c:12")
+--      op->srcfd = srcfd;
+-- the new program can write to it
+--:   writes_to(srcfd)
+--:     documented("man-pages 6d4c5b67b948", "man2/dup.2:48-49")
+--      the old and new file descriptors may be used interchangeably
+--:   is_between(fd, 0, INT_MAX)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_adddup2.c:8")
+--      if (srcfd < 0 || fd < 0) return EBADF;
+--:   gives_error_number()
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_adddup2.c:8-17")
+--      if (!op) return ENOMEM;
+--: end
+
+--: function c.posix_spawn_file_actions_addclose(fa, fd)
+--:   is_handle(fa, posix_spawn_file_actions_t)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:98-113")
+--      points to a spawn file actions object
+--:   keeps_nothing(fa)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_addclose.c:13-15")
+--      fa->__actions = op;
+-- any number: it's closed in the new process, and one that isn't open is left alone (src/process/posix_spawn.c:102)
+--:   is_between(fd, 0, INT_MAX)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_addclose.c:8")
+--      if (fd < 0) return EBADF;
+--:   gives_error_number()
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_addclose.c:8-16")
+--      if (!op) return ENOMEM;
+--: end
+
+--: function c.posix_spawn_file_actions_addopen(fa, fd, path, flags, mode)
+--:   is_handle(fa, posix_spawn_file_actions_t)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:98-113")
+--      points to a spawn file actions object
+--:   keeps_nothing(fa)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_addopen.c:17-19")
+--      fa->__actions = op;
+--:   is_between(fd, 0, INT_MAX)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_addopen.c:9")
+--      if (fd < 0) return EBADF;
+--:   is_string(path)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_addopen.c:16")
+--      strcpy(op->path, path);
+--:   keeps_nothing(path)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_addopen.c:16")
+--      strcpy(op->path, path);
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+-- docs/c.md, "Files that lead into memory": only for reading, as the new program could write to our memory through it
+--:   is_one_of(flags, O_RDONLY)
+--:     documented("man-pages 6d4c5b67b948", "man2/open.2:117-118")
+--      must include one of the following access modes
+-- only for a file that it creates
+--:   is_one_of(mode, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/open.2:273-278")
+--      is specified, the mode argument is ignored (and can thus be specified as 0
+--:   gives_error_number()
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn_file_actions_addopen.c:9-20")
+--      if (!op) return ENOMEM;
+--: end
+
+-- The child has our memory until it runs the new program, and we wait: CLONE_VM|CLONE_VFORK, src/process/posix_spawn.c:199
+--: function c.posix_spawn(pid, path, file_actions, attrp, argv, envp)
+--:   is_one(pid)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:94-96")
+--      points to a buffer that is used to return the process ID of the new child process.
+--:   only_writes(pid)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn.c:212")
+--      if (!ec && res) *res = pid;
+--:   keeps_nothing(pid)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn.c:212")
+--      if (!ec && res) *res = pid;
+--:   is_string(path)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:75-78")
+--      the executable file is specified as a pathname
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:   keeps_nothing(path)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn.c:181-199")
+--      args.path = path; in a struct that ends with the function
+--:   is_handle(file_actions, posix_spawn_file_actions_t)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:98-113")
+--      points to a spawn file actions object
+--:   may_be_null(file_actions)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:695")
+--      file_actionsp = NULL;
+--:   keeps_nothing(file_actions)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn.c:182-199")
+--      args.fa = fa; in a struct that ends with the function
+--:   is_handle(attrp, posix_spawnattr_t)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:115-118")
+--      points to an attributes objects
+--:   may_be_null(attrp)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn.c:183")
+--      args.attr = attr ? attr : &(const posix_spawnattr_t){0};
+--:   keeps_nothing(attrp)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn.c:183-199")
+--      in a struct that ends with the function
+--:   is_list_of_strings(argv)
+--:     documented("man-pages 6d4c5b67b948", "man2/execve.2:45-56")
+--      is an array of pointers to strings passed to the new program as its command-line arguments.
+--:   only_reads(argv)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:127-132")
+--      specify the argument list and environment for the program that is executed
+--:   takes_any(argv)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:127-132")
+--      specify the argument list and environment for the program that is executed
+--:   keeps_nothing(argv)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn.c:184-199")
+--      args.argv = argv; in a struct that ends with the function
+--:   is_list_of_strings(envp)
+--:     documented("man-pages 6d4c5b67b948", "man2/execve.2:58-64")
+--      is an array of pointers to strings, conventionally of the form key=value, which are passed as the environment
+--:   only_reads(envp)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:127-132")
+--      specify the argument list and environment for the program that is executed
+--:   takes_any(envp)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:127-132")
+--      specify the argument list and environment for the program that is executed
+--:   keeps_nothing(envp)
+--:     seen_in_code("musl 1.2.6", "src/process/posix_spawn.c:185-199")
+--      args.envp = envp; in a struct that ends with the function
+--:   gives_error_number()
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_spawn.3:474-488")
+--      and these functions return an error number as described below.
+--: end
+
+--: function c.waitpid(pid, wstatus, options)
+-- one of ours, and none that somebody else started
+--:   is_between(pid, 1, INT_MAX)
+--:     documented("man-pages 6d4c5b67b948", "man2/wait.2:127-130")
+--      meaning wait for the child whose process ID is equal to the value of pid.
+--:   is_one(wstatus)
+--:     documented("man-pages 6d4c5b67b948", "man2/wait.2:154-162")
+--      store status information in the int to which it points.
+--:   only_writes(wstatus)
+--:     documented("man-pages 6d4c5b67b948", "man2/wait.2:154-162")
+--      store status information in the int to which it points.
+--:   keeps_nothing(wstatus)
+--:     seen_in_code("linux 7.3.5", "kernel/exit.c:1895")
+--      if (ret > 0 && stat_addr && put_user(wo.wo_stat, stat_addr))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_one_of(options, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/wait.2:132-134")
+--      is an OR of zero or more of the following constants
+--:   is_flags(options, WNOHANG)
+--:     documented("man-pages 6d4c5b67b948", "man2/wait.2:136-137")
+--      return immediately if no child has exited.
+--:   is_failure(-1)
+--:     documented("man-pages 6d4c5b67b948", "man2/wait.2:389")
+--      On failure, -1 is returned.
+--:   sets_errno()
+--:     documented("man-pages 6d4c5b67b948", "man2/wait.2:404-406")
+--      On failure, each of these calls sets errno to indicate the error.
+--: end
+
+--: takes_any(rlimit.rlim_cur)
+--:   documented("man-pages 6d4c5b67b948", "man2/getrlimit.2:66-72")
+--    The soft limit is the value that the kernel enforces for the corresponding resource.
+--: takes_any(rlimit.rlim_max)
+--:   documented("man-pages 6d4c5b67b948", "man2/getrlimit.2:66-72")
+--    The hard limit acts as a ceiling for the soft limit
+
+--: function c.setrlimit(res, rlim)
+-- those whose end is a call that fails or the end of the process
+--:   is_one_of(res, RLIMIT_AS, RLIMIT_CORE, RLIMIT_FSIZE)
+--:     documented("man-pages 6d4c5b67b948", "man2/getrlimit.2:85-175")
+--      argument must be one of
+--:   keeps_nothing(rlim)
+--:     seen_in_code("linux 7.3.5", "kernel/sys.c:1503-1504")
+--      static int do_prlimit(struct task_struct *tsk, unsigned int resource, struct rlimit *new_rlim
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_zero_on_success(result)
+--:     documented("man-pages 6d4c5b67b948", "man2/getrlimit.2:478")
+--      On success, these system calls return 0.
+--: end
+
+--: function c.dup(oldfd)
+-- Any number: what it leads to is what this process was started with, or has already.
+--:   is_between(oldfd, 0, INT_MAX)
+--:     documented("man-pages 6d4c5b67b948", "man2/dup.2:38-42")
+--      allocates a new file descriptor that refers to the same open file description as the descriptor oldfd.
+--:     overrules("syzkaller a52fedbfba45", "man2/dup.2, which says so")
+--:   is_released_by(result, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
+--      closes a file descriptor, so that it no longer refers to any file and
+--: end
+
+--: function c.prctl.PR_SET_NO_NEW_PRIVS(op, on, arg3, arg4, arg5)
+--:   is_case(op, PR_SET_NO_NEW_PRIVS)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_NO_NEW_PRIVS.2const:20-25")
+--      int prctl(PR_SET_NO_NEW_PRIVS, 1L, 0L, 0L, 0L);
+--:   has_type(on, "unsigned long")
+--:     seen_in_code("musl 1.2.6", "src/linux/prctl.c:10")
+--      for (i=0; i<4; i++) x[i] = va_arg(ap, unsigned long);
+--:   has_type(arg3, "unsigned long")
+--:     seen_in_code("musl 1.2.6", "src/linux/prctl.c:10")
+--      for (i=0; i<4; i++) x[i] = va_arg(ap, unsigned long);
+--:   has_type(arg4, "unsigned long")
+--:     seen_in_code("musl 1.2.6", "src/linux/prctl.c:10")
+--      for (i=0; i<4; i++) x[i] = va_arg(ap, unsigned long);
+--:   has_type(arg5, "unsigned long")
+--:     seen_in_code("musl 1.2.6", "src/linux/prctl.c:10")
+--      for (i=0; i<4; i++) x[i] = va_arg(ap, unsigned long);
+--:   is_one_of(on, 1)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_NO_NEW_PRIVS.2const:20-25")
+--      int prctl(PR_SET_NO_NEW_PRIVS, 1L, 0L, 0L, 0L);
+--:   is_one_of(arg3, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_NO_NEW_PRIVS.2const:20-25")
+--      int prctl(PR_SET_NO_NEW_PRIVS, 1L, 0L, 0L, 0L);
+--:   is_one_of(arg4, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_NO_NEW_PRIVS.2const:20-25")
+--      int prctl(PR_SET_NO_NEW_PRIVS, 1L, 0L, 0L, 0L);
+--:   is_one_of(arg5, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_NO_NEW_PRIVS.2const:20-25")
+--      int prctl(PR_SET_NO_NEW_PRIVS, 1L, 0L, 0L, 0L);
+--:   is_zero_on_success(result)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_NO_NEW_PRIVS.2const:52-53")
+--      On success, 0 is returned.
+--: end
+
+--: function c.prctl.PR_SET_PDEATHSIG(op, sig)
+--:   is_case(op, PR_SET_PDEATHSIG)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_PDEATHSIG.2const:21-23")
+--      int prctl(PR_SET_PDEATHSIG, long sig);
+--:   has_type(sig, "long")
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_PDEATHSIG.2const:21-23")
+--      int prctl(PR_SET_PDEATHSIG, long sig);
+--:   is_between(sig, 0, 64)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_PDEATHSIG.2const:29-35")
+--      either a signal value in the range [1, NSIG - 1], or 0 to clear
+--:   is_zero_on_success(result)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_PDEATHSIG.2const:78-79")
+--      On success, 0 is returned.
+--: end
+
+-- A filter decides which system calls of this process fail, and with what. A call that fails is what everything has to
+-- expect. SECCOMP_RET_ERRNO without a number is a call that says it worked, and gives 0: memory at address 0, say. So that
+-- number is in no filter, and a filter can't calculate one, as only these instructions are allowed:
+--   0x20 BPF_LD|BPF_W|BPF_ABS, 0x15 BPF_JMP|BPF_JEQ|BPF_K, 0x45 BPF_JMP|BPF_JSET|BPF_K, 0x06 BPF_RET|BPF_K
+--: is_one_of(sock_filter.code, 0x20, 0x15, 0x45, 0x06)
+--:   seen_in_code("linux 7.3.5", "kernel/seccomp.c:286-343")
+--    default: return -EINVAL;
+--:   concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: takes_any(sock_filter.jt)
+--:   seen_in_code("linux 7.3.5", "net/core/filter.c:1131-1133")
+--    if (pc + ftest->jt + 1 >= flen ||
+--:   concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: takes_any(sock_filter.jf)
+--:   seen_in_code("linux 7.3.5", "net/core/filter.c:1131-1133")
+--    pc + ftest->jf + 1 >= flen)
+--:   concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: takes_any(sock_filter.k)
+--:   seen_in_code("linux 7.3.5", "kernel/seccomp.c:287-291")
+--    if (k >= sizeof(struct seccomp_data) || k & 3)
+--:   concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: is_never(sock_filter.k, SECCOMP_RET_ERRNO)
+--:   documented("man-pages 6d4c5b67b948", "man2/seccomp.2:627-632")
+--    portion of the filter's return value being passed to user space as the errno value without executing the system call.
+--: is_length_of(sock_fprog.len, sock_fprog.filter)
+--:   documented("man-pages 6d4c5b67b948", "man2/seccomp.2:322-326")
+--    Number of BPF instructions
+
+--: function c.prctl.PR_SET_SECCOMP(op, mode, filter)
+--:   is_case(op, PR_SET_SECCOMP)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_SECCOMP.2const:36-39")
+--      int prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, struct sock_fprog *filter);
+--:   has_type(mode, "unsigned long")
+--:     seen_in_code("musl 1.2.6", "src/linux/prctl.c:10")
+--      for (i=0; i<4; i++) x[i] = va_arg(ap, unsigned long);
+--:   has_type(filter, "struct sock_fprog *")
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_SECCOMP.2const:36-39")
+--      int prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, struct sock_fprog *filter);
+--:   is_one_of(mode, SECCOMP_MODE_FILTER)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_SECCOMP.2const:36-39")
+--      int prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, struct sock_fprog *filter);
+--:   is_one(filter)
+--:     documented("man-pages 6d4c5b67b948", "man2/seccomp.2:318-326")
+--      points to a filter program
+--:   only_reads(filter)
+--:     seen_in_code("linux 7.3.5", "kernel/seccomp.c:736")
+--      if (copy_from_user(&fprog, user_filter, sizeof(fprog)))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(filter)
+--:     seen_in_code("linux 7.3.5", "kernel/seccomp.c:736")
+--      if (copy_from_user(&fprog, user_filter, sizeof(fprog)))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(filter.filter)
+--:     seen_in_code("linux 7.3.5", "net/core/filter.c:1445")
+--      if (copy_from_user(fp->insns, fprog->filter, fsize)) {
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   only_reads(filter.filter)
+--:     seen_in_code("linux 7.3.5", "net/core/filter.c:1445")
+--      if (copy_from_user(fp->insns, fprog->filter, fsize)) {
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_zero_on_success(result)
+--:     documented("man-pages 6d4c5b67b948", "man2const/PR_SET_SECCOMP.2const:83-84")
+--      On success, 0 is returned.
+--: end
+
+-- Rights are bits, and only those that some version has: kernels refuse others.
+--: is_one_of(landlock_ruleset_attr.handled_access_fs, 0)
+--:   documented("man-pages 6d4c5b67b948", "man2/landlock_create_ruleset.2:58-63")
+--    is a bitmask of handled filesystem actions
+--: is_flags(landlock_ruleset_attr.handled_access_fs, LANDLOCK_ACCESS_FS_EXECUTE, LANDLOCK_ACCESS_FS_WRITE_FILE,
+--:   LANDLOCK_ACCESS_FS_READ_FILE, LANDLOCK_ACCESS_FS_READ_DIR, LANDLOCK_ACCESS_FS_REMOVE_DIR,
+--:   LANDLOCK_ACCESS_FS_REMOVE_FILE, LANDLOCK_ACCESS_FS_MAKE_CHAR, LANDLOCK_ACCESS_FS_MAKE_DIR, LANDLOCK_ACCESS_FS_MAKE_REG,
+--:   LANDLOCK_ACCESS_FS_MAKE_SOCK, LANDLOCK_ACCESS_FS_MAKE_FIFO, LANDLOCK_ACCESS_FS_MAKE_BLOCK, LANDLOCK_ACCESS_FS_MAKE_SYM,
+--:   LANDLOCK_ACCESS_FS_REFER, LANDLOCK_ACCESS_FS_TRUNCATE, LANDLOCK_ACCESS_FS_IOCTL_DEV, LANDLOCK_ACCESS_FS_RESOLVE_UNIX)
+--:   documented("man-pages 6d4c5b67b948", "man2/landlock_create_ruleset.2:58-63")
+--    is a bitmask of handled filesystem actions
+--: is_one_of(landlock_ruleset_attr.handled_access_net, 0)
+--:   documented("man-pages 6d4c5b67b948", "man2/landlock_create_ruleset.2:65-70")
+--    is a bitmask of handled network actions
+--: is_flags(landlock_ruleset_attr.handled_access_net, LANDLOCK_ACCESS_NET_BIND_TCP, LANDLOCK_ACCESS_NET_CONNECT_TCP,
+--:   LANDLOCK_ACCESS_NET_BIND_UDP, LANDLOCK_ACCESS_NET_CONNECT_SEND_UDP)
+--:   documented("man-pages 6d4c5b67b948", "man2/landlock_create_ruleset.2:65-70")
+--    is a bitmask of handled network actions
+--: is_one_of(landlock_ruleset_attr.scoped, 0)
+--:   documented("man-pages 6d4c5b67b948", "man2/landlock_create_ruleset.2:72-77")
+--    is a bitmask of scope flags
+--: is_flags(landlock_ruleset_attr.scoped, LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET, LANDLOCK_SCOPE_SIGNAL)
+--:   documented("man-pages 6d4c5b67b948", "man2/landlock_create_ruleset.2:72-77")
+--    is a bitmask of scope flags
+-- What isn't logged stays 0: nothing here needs it.
+--: is_one_of(landlock_ruleset_attr.quiet_access_fs, 0)
+--:   documented("man-pages 6d4c5b67b948", "man2/landlock_create_ruleset.2:147-153")
+--    must be a subset of handled_access_fs
+--: is_one_of(landlock_ruleset_attr.quiet_access_net, 0)
+--:   documented("man-pages 6d4c5b67b948", "man2/landlock_create_ruleset.2:147-153")
+--    must be a subset of handled_access_net
+--: is_one_of(landlock_ruleset_attr.quiet_scoped, 0)
+--:   documented("man-pages 6d4c5b67b948", "man2/landlock_create_ruleset.2:147-153")
+--    must be a subset of scoped
+
+--: function c.syscall.SYS_landlock_create_ruleset(number, attr, size, flags)
+--:   is_size_of(size, attr)
+--:     documented("man-pages 6d4c5b67b948", "man2/landlock_create_ruleset.2:157-160")
+--      must be specified as sizeof(struct landlock_ruleset_attr)
+--:   keeps_nothing(attr)
+--:     seen_in_code("linux 7.3.5", "security/landlock/syscalls.c:240-243")
+--      err = copy_min_struct_from_user(&ruleset_attr, sizeof(ruleset_attr),
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_one_of(flags, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/landlock_create_ruleset.2:162-165")
+--      must be 0 if attr is used.
+--:   is_handle(result, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2/landlock_create_ruleset.2:29-33")
+--      creates a new file descriptor which identifies a ruleset.
+--:   is_released_by(result, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
+--      closes a file descriptor, so that it no longer refers to any file and
+--: end
+
+--: function c.syscall.SYS_landlock_restrict_self(number, ruleset_fd, flags)
+--:   is_handle(ruleset_fd, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2/landlock_restrict_self.2:69-71")
+--      is a Landlock ruleset file descriptor obtained with landlock_create_ruleset(2)
+--:   keeps_nothing(ruleset_fd)
+--:     seen_in_code("linux 7.3.5", "security/landlock/syscalls.c:543-546")
+--      struct landlock_ruleset *ruleset __free(landlock_put_ruleset) = NULL;
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   never_writes_to(ruleset_fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/landlock_restrict_self.2:26-28")
+--      system call enforces this ruleset on the calling thread.
+--:   is_one_of(flags, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/landlock_restrict_self.2:87-88")
+--      For specific use cases, the following flags allow programs to modify this default logging behavior.
+--:   is_zero_on_success(result)
+--:     documented("man-pages 6d4c5b67b948", "man2/landlock_restrict_self.2:158-160")
+--      returns 0.
+--: end

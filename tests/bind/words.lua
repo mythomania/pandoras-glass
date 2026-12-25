@@ -194,6 +194,7 @@ local EXPECTED = [[
 + is_between(n, 0, 0)
 - takes_any(k) + is_between(k, 0, 0)
 + is_between(c.number, 0, 0)
++ is_never(k, 0)
 - only_writes(w) + is_between(w, 0, 0)
 + takes_any(a)
 + takes_any(n)

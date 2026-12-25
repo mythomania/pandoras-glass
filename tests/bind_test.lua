@@ -755,6 +755,67 @@ T["an order that nobody has looked at is a missing fact"] = function()
 	eq(derived.missing[2].question, "nothing says whether `dir` can be used in any state")
 end
 
+T["starting a program: lists of texts, objects in our own memory, and numbers that are errors"] = function()
+	local p, _, P = load(libraries.libc, [[posix_spawn posix_spawn_file_actions_init posix_spawn_file_actions_destroy
+		posix_spawn_file_actions_adddup2 posix_spawn_file_actions_addopen posix_spawn_file_actions_addclose waitpid pipe2 read close dup open
+		O_RDONLY O_CLOEXEC ENOENT EBADF]])
+	local from, to = p.pipe2(P.O_CLOEXEC)
+	local _, actions = p.posix_spawn_file_actions_init()
+	eq(actions:is_open(), true)
+	eq(p.posix_spawn_file_actions_adddup2(actions, to, 1), true)
+	eq(p.posix_spawn_file_actions_addclose(actions, 2), true)
+	local texts = {}
+	for index = 1, 300 do
+		texts[index] = "text " .. index
+	end
+	local pid = p.posix_spawn("/bin/sh", actions, nil, { "sh", "-c", 'echo $# "$3" "$NAME"', "sh", unpack(texts) }, { "NAME=a value" })
+	eq(select(2, p.waitpid(pid, 0)), 0)
+	refused("something that is still there needs it", p.close, to)
+	local bytes = new.Bytes(100)
+	eq(bytes:text(0, p.read(from, bytes)), "300 text 3 a value\n")
+	p.close(from)
+	-- An error number is the second result, and not a pid.
+	local none, reason = p.posix_spawn("/nowhere/at/all", nil, nil, { "x" }, {})
+	eq(none, nil)
+	eq(reason, P.ENOENT)
+	refused("a List(String) expected", p.posix_spawn, "/bin/true", nil, nil, "x", {})
+	refused("a String expected, not 1", p.posix_spawn, "/bin/true", nil, nil, { "x", 1 }, {})
+	refused("without zero bytes", p.posix_spawn, "/bin/true", nil, nil, { "x\0y" }, {})
+	refused("one of the values", p.posix_spawn_file_actions_addopen, actions, 1, "/dev/null", 1, 0)
+	p.posix_spawn_file_actions_destroy(actions)
+	eq(actions:is_open(), false)
+	p.close(to)
+	refused("closed", p.posix_spawn, "/bin/true", actions, nil, { "x" }, {})
+	-- A descriptor of a file that may be somebody's isn't handed on, as that can be written then.
+	local file = p.open(support.root .. "/lua/path.lua", P.O_RDONLY)
+	local same
+	for number = 3, 1000 do
+		local room = new.Bytes(4096)
+		local length = c.readlink("/proc/self/fd/" .. number, room)
+		if not same and length and room:text(0, length):find("/lua/path.lua", 1, true) then
+			same = p.dup(number)
+		end
+	end
+	_, actions = p.posix_spawn_file_actions_init()
+	refused("pipe or a socket", p.posix_spawn_file_actions_adddup2, actions, same, 1)
+	-- dup takes any number.
+	none, reason = p.dup(100000)
+	eq(none, nil)
+	eq(reason, P.EBADF)
+	p.close(file)
+	p.close(same)
+	p.posix_spawn_file_actions_destroy(actions)
+end
+
+T["a filter of system calls has no answer that says that all went well"] = function()
+	local _, made, P = load(libraries.libc, "prctl.PR_SET_SECCOMP SECCOMP_RET_ERRNO")
+	local filter = made.sock_filter(1)
+	filter:set_code(0, 6)
+	filter:set_k(0, P.SECCOMP_RET_ERRNO + 1)
+	refused("a number that it allows expected", filter.set_k, filter, 0, P.SECCOMP_RET_ERRNO)
+	refused("one of the values", filter.set_code, filter, 0, 0x16)
+end
+
 T["claims: each says one thing, and is heard"] = function()
 	-- What is missing for `f` if a claim is taken away, or added, or nil.
 	local GOOD = { "needs_no_start()", "takes_any(row_t.a)", "is_length_of(row_t.size, row_t.p)", "may_be_null(row_t.p)", "f: keeps_nothing(a)", "f: is_length_of(n, a)", "f: takes_any(a)",
@@ -834,9 +895,9 @@ T["headers that no compiler would like"] = function()
 end
 
 T["claims: all of the shipped ones are about something that is there"] = function()
-	for name, count in pairs({ libc = 4, harfbuzz = 0 }) do
+	for name, count in pairs({ libc = 1, harfbuzz = 0 }) do
 		local strange = bind.library(libraries[name]):derive({}).strange
-		-- Syzkaller knows two structs of the kernel that no header of this library has.
+		-- Syzkaller knows a struct of the kernel that no header of this library has.
 		eq(#strange, count)
 		for _, claim in ipairs(strange) do
 			eq(claim.file:match("[^/]*$"), "syzkaller.claims")

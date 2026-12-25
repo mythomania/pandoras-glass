@@ -8,9 +8,10 @@ return function(root)
 	local c = root .. "data/c/"
 	local list = {
 		libc = { name = "libc", version = "musl 1.2.6",
-			headers = { "dirent.h", "errno.h", "fcntl.h", "limits.h", "poll.h", "signal.h", "stdio.h", "stdlib.h", "string.h", "sys/mman.h",
-				"sys/socket.h", "sys/stat.h", "time.h", "unistd.h" },
-			directories = { c .. "libc/ARCH/", c .. "libc/" }, defines = { _GNU_SOURCE = "1" },
+			headers = { "dirent.h", "errno.h", "fcntl.h", "limits.h", "poll.h", "signal.h", "spawn.h", "stdio.h", "stdlib.h", "string.h", "sys/mman.h", "sys/prctl.h", "sys/resource.h",
+				"sys/socket.h", "sys/stat.h", "sys/syscall.h", "sys/wait.h", "time.h", "unistd.h",
+				"linux/filter.h", "linux/landlock.h", "linux/seccomp.h" },
+			directories = { c .. "libc/ARCH/", c .. "libc/", c .. "linux/ARCH/", c .. "linux/" }, defines = { _GNU_SOURCE = "1" },
 			claims = { c .. "claims/libc/man-pages.claims", c .. "claims/libc/syzkaller.claims", c .. "claims/libc/llvm.claims",
 				c .. "claims/libc/vala.claims", c .. "claims/libc/looked-up.claims" },
 			root = root, kept = c .. "kept/libc.ARCH",

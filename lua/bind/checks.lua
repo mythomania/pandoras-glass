@@ -14,10 +14,13 @@ function checks.refuse(label, expected, value)
 end
 local refuse = checks.refuse
 
-function checks.whole(label, value, lo, hi)
-	--: is(label, String); is(lo, Number); is(hi, Number)
+-- never?: whole numbers between lo and hi that aren't allowed, as { [number] = true }
+function checks.whole(label, value, lo, hi, never)
+	--: is(label, String); is(lo, Number); is(hi, Number); is(never, Optional(Map(Number, Boolean)))
 	if type(value) ~= "number" or not (value >= lo and value <= hi and value % 1 == 0) then
 		refuse(label, ("a whole number from %.17g to %.17g"):format(lo, hi), value)
+	elseif never and never[value] then
+		refuse(label, "a number that it allows", value)
 	end
 end
 
@@ -74,6 +77,17 @@ function checks.text(label, value)
 		refuse(label, "a String", value)
 	elseif value:find("\0", 1, true) then
 		error(label .. ": a String without zero bytes expected, as C would take the first for its end", 3)
+	end
+end
+
+-- A List of such Strings.
+function checks.texts(label, value)
+	--: is(label, String); is(value, List(String))
+	if type(value) ~= "table" then
+		refuse(label, "a List(String)", value)
+	end
+	for _, text in ipairs(value) do
+		checks.text(label, text)
 	end
 end
 

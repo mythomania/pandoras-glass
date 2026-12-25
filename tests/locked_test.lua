@@ -1,0 +1,210 @@
+-- Locked processes (locked.process): what they can still do, that all else
+-- fails, and what becomes of those that go wrong. They only read what is made
+-- here, and tests/locked/work.lua says what they do.
+local message = require("locked.message")
+local processes = require("locked.process")
+local support = ...
+local eq, memory, c = support.eq, support.memory, support.libc
+
+local log = {}
+local sockets, _, pair = support.connections(function(text) log[#log + 1] = text end)
+-- To wait with. Without its other end it would be closed.
+local idle, other_end = pair()
+
+local start = processes({ c = c, memory = memory, architecture = support.architecture, root = support.root, socket = sockets,
+	now_ms = support.now_ms, log = function(text) log[#log + 1] = text end })
+
+local function work(changes)
+	local one = { directory = support.root .. "/tests/", module = "locked/work", libraries = {}, given = {},
+		limits = { memory = 2 ^ 30, file = 2 ^ 20 }, start_ms = 20000 }
+	for key, value in pairs(changes or {}) do one[key] = value end
+	return one
+end
+
+local function wait_for(is_done)
+	local give_up = support.now_ms() + 30000
+	while not is_done() do
+		assert(other_end.fd and support.now_ms() < give_up, "nothing happens")
+		idle:recv(16, 50)
+	end
+end
+
+-- The answer to one question, or nil and why there is none.
+local function ask(process, numbers, text, most_ms)
+	local answer, why, is_done
+	process:ask(numbers, text, most_ms or 20000, function(...)
+		answer, why = ...
+		is_done = true
+	end)
+	wait_for(function() return is_done end)
+	return answer, why
+end
+
+local function wait_until_gone(process)
+	wait_for(function() return not c.kill(process.pid, 0) end)
+end
+
+local T = {}
+
+T.messages = function()
+	local numbers = { 0, 1, -1, message.MOST, -message.MOST, 255, 256, 1e12 }
+	local bytes = message.write("a", numbers, "some text")
+	eq(#bytes, message.SIZE)
+	local got = message.read(bytes)
+	eq(got.kind, "a")
+	eq(got.text, "some text")
+	for i, value in ipairs(numbers) do eq(got.numbers[i], value) end
+	eq(message.read(message.write("e", { 7 }, "a\nb\0c\200")).text, "a?b?c?")
+	eq(#message.read(message.write("e", {}, ("x"):rep(1000))).text, message.SIZE - 57)
+	eq(#message.write("e", {}, ("x"):rep(1000)), message.SIZE)
+	-- Whatever the other side sends is a message or none.
+	eq(message.read(bytes:sub(2)), nil)
+	eq(message.read(bytes:sub(1, -2) .. "x"), nil)
+	eq(message.read(("\255"):rep(message.SIZE)), nil)
+	local state = 1
+	for _ = 1, 300 do
+		local all = {}
+		for i = 1, message.SIZE do
+			state = state * 48271 % 2147483647
+			all[i] = string.char(i > 57 and i % 3 == 0 and 0 or state % 128)
+		end
+		local random = message.read(table.concat(all))
+		for _, value in ipairs(random and random.numbers or {}) do
+			assert(value % 1 == 0 and math.abs(value) <= message.MOST)
+		end
+	end
+	for _, wrong in ipairs({ 0.5, 0 / 0, math.huge, 2 ^ 53 }) do
+		assert(not attempt(function() return message.write("a", { wrong }, "") end))
+	end
+end
+
+T.all_else_fails = function()
+	local ok, printed = support.run(60, support.root .. "/bin/luajit", support.root .. "/tests/locked/calls.lua", "calls")
+	eq(printed, "all of them")
+	eq(ok, true)
+end
+
+T.what_our_functions_say_when_it_is_locked = function()
+	local process = assert(start(work()))
+	for _, what in ipairs({ "open", "create", "socket", "signal", "program", "memory_file" }) do
+		local answer = assert(ask(process, {}, what))
+		eq(answer.numbers[1], 0, what)
+		eq(answer.numbers[2], c.EPERM, what)
+	end
+	process:close()
+	wait_until_gone(process)
+end
+
+T.nothing_of_ours_is_open_in_it = function()
+	-- `idle` is open here without O_CLOEXEC, as something that this was started with would be.
+	eq(support.is_close_on_exec(idle.fd), false)
+	local process = assert(start(work()))
+	local answer = assert(ask(process, { 1 }, "open"))
+	local open = {}
+	for number, leads_to in answer.text:gmatch("(%d+) (%S+)") do open[#open + 1] = number .. " " .. leads_to:gsub("%d+", "N") end
+	table.sort(open)
+	-- Its socket twice, nothing twice, what it shares with us, and the list itself.
+	eq(table.concat(open, ", "), "0 socket:[N], 1 /dev/null, 2 /dev/null, 3 socket:[N], 4 /memfd:locked, 5 /proc/N/fd")
+	process:close()
+end
+
+T.it_reads_what_it_was_given_and_we_read_what_it_writes = function()
+	local directory = support.directory()
+	directory.write("film", ("0123456789"):rep(1000))
+	local film = assert(c.open(directory.path .. "/film", c.O_RDONLY + c.O_CLOEXEC))
+	local process = assert(start(work({ given = { film } })))
+	local answer = assert(ask(process, { 20, 5, 4000 }, "copy"))
+	eq(answer.numbers[1], 20)
+	eq(answer.numbers[2], 20)
+	local room = memory.Bytes(20)
+	eq(process:read(4000, room), true)
+	eq(room:text(0, 20), "56789012345678901234")
+	-- What it hasn't written.
+	eq(process:read(4001, room), false)
+	eq(process:read(0, memory.Bytes(4000)), true)
+	process:close()
+	eq(process:read(4000, room), false)
+	c.close(film)
+	directory.remove()
+end
+
+T.answers_come_in_order = function()
+	local process = assert(start(work()))
+	local got = {}
+	for i = 1, 200 do
+		process:ask({ i, -i }, "echo", 20000, function(answer) got[#got + 1] = answer and answer.numbers[1] + answer.numbers[2] == 0 and answer.numbers[1] end)
+	end
+	wait_for(function() return #got == 200 end)
+	for i = 1, 200 do eq(got[i], i) end
+	local answer, why = ask(process, {}, "fail")
+	eq(answer, nil)
+	eq(why, "this film?has no pictures")
+	eq(process:problem(), nil)
+	eq(assert(ask(process, { 5 }, "echo")).numbers[1], 5)
+	process:close()
+	eq(select(2, ask(process, {}, "echo")), "it was closed")
+	wait_until_gone(process)
+	eq(#log, 0)
+end
+
+T.whoever_takes_too_long_is_ended = function()
+	local process = assert(start(work()))
+	assert(ask(process, {}, "echo"))
+	local later
+	local before = support.now_ms()
+	process:ask({}, "forever", 50, function(_, why) eq(why, "it took too long") end)
+	process:ask({}, "echo", 20000, function(answer, why) later = answer or why end)
+	wait_for(function() return later end)
+	eq(later, "it took too long")
+	eq(process:problem(), "it took too long")
+	assert(support.now_ms() - before >= 50)
+	wait_until_gone(process)
+	eq(#log, 0)
+end
+
+T.nonsense_ends_it = function()
+	for _, what in ipairs({ "nonsense", "unasked" }) do
+		local process = assert(start(work()))
+		ask(process, {}, what)
+		wait_for(function() return process:problem() end)
+		eq(process:problem(), "it sent nonsense")
+		wait_until_gone(process)
+	end
+end
+
+T.how_it_ends_by_itself = function()
+	-- More than a file may have: SIGXFSZ.
+	local directory = support.directory()
+	directory.write("film", ("x"):rep(100))
+	local film = assert(c.open(directory.path .. "/film", c.O_RDONLY + c.O_CLOEXEC))
+	local process = assert(start(work({ given = { film } })))
+	local answer, why = ask(process, { 100, 0, 2 ^ 20 }, "copy")
+	eq(answer, nil)
+	eq(why, "signal 25 ended it")
+	eq(process:problem(), why)
+	c.close(film)
+	directory.remove()
+	-- More memory than it may have is an error in it, or its end.
+	process = assert(start(work({ limits = { memory = 2 ^ 28, file = 0 } })))
+	answer, why = ask(process, {}, "fill")
+	eq(answer, nil)
+	assert(why)
+	process:close()
+end
+
+T.what_cannot_start = function()
+	local process = assert(start(work({ module = "locked/nothing" })))
+	eq(select(2, ask(process, {}, "echo")), "it ended with 1")
+	process = assert(start(work({ start_ms = 0 })))
+	eq(select(2, ask(process, {}, "echo")), "it took too long")
+	eq(#log, 0)
+end
+
+T.it_ends_with_the_program = function()
+	local _, printed = support.run(60, support.root .. "/bin/luajit", support.root .. "/tests/locked/calls.lua", "orphan")
+	local pid = tonumber(printed:match("^%d+"))
+	assert(pid, printed)
+	wait_for(function() return not support.files.read_file("/proc/" .. pid .. "/cmdline") end)
+end
+
+return T

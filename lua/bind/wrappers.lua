@@ -32,7 +32,7 @@ for name in ([[core library C library_C call result reason cell shown answer fun
 end
 
 -- What a wrapper adds to the name of a parameter.
-local ENDINGS = { "_size", "_place", "_cell", "_masks", "_values", "_reads", "_low", "_high", "_lent", "_pieces" }
+local ENDINGS = { "_size", "_place", "_cell", "_masks", "_values", "_never", "_reads", "_low", "_high", "_lent", "_pieces" }
 
 -- Whether a parameter's name can be used in the text.
 local function is_usable(name)
@@ -153,9 +153,9 @@ end
 
 -- The line that raises an error unless a number is allowed, or "" if all are. Constant lists go into `head`, under a name
 -- that begins with `name`.
-local function number_check(head, how, label, value, name, lo, hi, masks, required, values)
+local function number_check(head, how, label, value, name, lo, hi, masks, required, values, never)
 	--: is(head, Writer); is(how, String); is(label, String); is(value, String); is(name, String); is(lo, Number)
-	--: is(hi, Number); is(masks, List(Number)); is(required, Number); is(values, List(Number))
+	--: is(hi, Number); is(masks, List(Number)); is(required, Number); is(values, List(Number)); is(never, List(Number))
 	local start = "(" .. quoted(label) .. ", " .. value
 	if how == "float" then
 		return "core.float" .. start .. ", " .. number(lo) .. ", " .. number(hi) .. ")"
@@ -169,7 +169,10 @@ local function number_check(head, how, label, value, name, lo, hi, masks, requir
 	elseif how == "boolean" then
 		return "core.boolean" .. start .. ")"
 	end
-	return "core.whole" .. start .. ", " .. number(lo) .. ", " .. number(hi) .. ")"
+	if #never > 0 then
+		head:add("local " .. name .. "_never = " .. set_of(never))
+	end
+	return "core.whole" .. start .. ", " .. number(lo) .. ", " .. number(hi) .. (#never > 0 and ", " .. name .. "_never" or "") .. ")"
 end
 
 local function kind_of(name)
@@ -294,7 +297,7 @@ local function write_field(head, body, layout, field)
 		body:add("core.put_bytes(" .. quoted(setter) .. ", self, i, " .. field.offset .. ", " .. field.count .. ", value, "
 			.. tostring(how == "text") .. ")")
 	else
-		body:add(number_check(head, how, setter, "value", field.name, field.lo, field.hi, field.masks, 0, field.values))
+		body:add(number_check(head, how, setter, "value", field.name, field.lo, field.hi, field.masks, 0, field.values, field.never))
 		body:add(at .. " = value")
 	end
 	body:close("end")
@@ -439,7 +442,8 @@ local function write_layout(layout)
 					.. quoted("its bits aren't those of a number") .. ")")
 				continue
 			end
-			local line = number_check(head, how, "", value, "read_" .. field.name, field.lo, field.hi, field.masks, 0, field.values)
+			local line = number_check(head, how, "", value, "read_" .. field.name, field.lo, field.hi, field.masks, 0, field.values,
+				field.never)
 			-- The label isn't known before the call.
 			add_checked(field, (line:gsub('^([%w_.]+)%(""', function(name)
 				return name .. "(label .. " .. quoted(shown_path(field))
@@ -589,7 +593,7 @@ function write_callback(head, callback, label, name)
 	if result then
 		-- Its lists aren't constants of the file, but callbacks aren't compiled anyway.
 		head:add(number_check(head, result.how, label .. ", the answer", "answer", "answer", result.lo, result.hi, result.masks, 0,
-			result.values))
+			result.values, result.never))
 		head:add(result.how == "boolean" and "return answer and 1 or 0" or "return answer")
 	end
 	head:close("end")
@@ -604,6 +608,8 @@ local function test_of(failure)
 		-- LuaJIT makes a Boolean of a _Bool.
 		return "result == " .. number(failure.value) .. (failure.value == 0 and " or result == false" or failure.value == 1
 			and " or result == true" or "")
+	elseif failure.how == "error" then
+		return "result ~= 0"
 	elseif failure.how == "null" then
 		return "result == nil"
 	elseif failure.how == "object" then
@@ -633,7 +639,7 @@ local function value_of(result, source, count, cells, cell_of)
 	elseif how == "handed" then
 		return "core.handed_back(" .. source .. ")"
 	elseif how == "handle" then
-		if result.is_own then
+		if result.is_own and result.from == 0 then
 			source = "core.own(library.type(" .. quoted(result.type) .. "), " .. source .. ")"
 		end
 		return "core.object(" .. kind_of(result.kind) .. ", " .. source .. ", "
@@ -738,7 +744,7 @@ local function write_call(call, library)
 		end
 		values[index] = own
 		if how == "number" or how == "float" or how == "flags" or how == "choice" or how == "boolean" then
-			body:add(number_check(head, how, label, own, own, param.lo, param.hi, param.masks, param.required, param.values))
+			body:add(number_check(head, how, label, own, own, param.lo, param.hi, param.masks, param.required, param.values, param.never))
 			if how == "boolean" and param.type ~= "bool" then
 				values[index] = own .. " and 1 or 0"
 			end
@@ -770,6 +776,9 @@ local function write_call(call, library)
 		elseif how == "string" then
 			body:add("core.text(" .. quoted(label) .. ", " .. own .. ")")
 			given[#given + 1] = own
+		elseif how == "strings" then
+			body:add("core.texts(" .. quoted(label) .. ", " .. own .. ")")
+			values[index] = param.nullable and "(" .. own .. " and core.text_list(" .. own .. "))" or "core.text_list(" .. own .. ")"
 		elseif how == "memory" then
 			body:add("core.memory(" .. quoted(label) .. ", " .. layout_of(param.memory) .. ", " .. own .. ", " .. param.least .. ")")
 			if param.writes or has_links(param) then
@@ -782,7 +791,7 @@ local function write_call(call, library)
 			given[#given + 1] = own
 		elseif how == "exchange" then
 			local is_float = param.type == "float" or param.type == "double"
-			body:add(number_check(head, is_float and "float" or "number", label, own, own, param.lo, param.hi, {}, 0, {}))
+			body:add(number_check(head, is_float and "float" or "number", label, own, own, param.lo, param.hi, {}, 0, {}, param.never))
 		elseif how == "handle" then
 			body:add("core.handle(" .. quoted(label) .. ", " .. kind_of(param.kind) .. ", " .. own .. ")")
 			if param.leads then
@@ -1073,6 +1082,8 @@ local function write_call(call, library)
 		end
 		if call.sets_errno then
 			missing[#missing + 1] = "reason ~= 0 and reason or nil"
+		elseif call.failure.how == "error" then
+			missing[#missing + 1] = "tonumber(result)"
 		end
 		body:open("if " .. test .. " then")
 		body:add("core.raise()")
@@ -1106,7 +1117,7 @@ local function write_call(call, library)
 			end
 			local place = (names[result.from] or "") .. "_place"
 			local size = result.type == "float" and 4 or result.type == "double" and 8 or 0
-			local source = result.from == 0 and "result" or size == 0 and place .. "[" .. at .. "]"
+			local source = result.from == 0 and "result" or result.is_own and place or size == 0 and place .. "[" .. at .. "]"
 				or "core.read_float" .. size * 8 .. "(" .. place .. ", " .. at * size .. ")"
 			local count = result.length_call ~= "" and "tonumber(" .. add_asked(head, asked, result.length_call) .. "("
 				.. (values[result.length] or "") .. "))" or result.length > 0 and "tonumber(" .. (names[result.length] or "") .. "_place[0])" or number(result.times)

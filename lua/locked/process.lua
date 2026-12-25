@@ -1,0 +1,256 @@
+-- Programs that read what strangers made, each in a process of its own that can
+-- reach nothing else (docs/media.md, "The process that decodes").
+--
+--   processes(opts) -> start; opts: { c, memory, architecture, root, socket,
+--     now_ms, log }: as linux.system has them; socket: linux.sockets
+--   start({ directory, module, libraries, given, limits, start_ms }) -> a
+--     Process, or nil and why. directory, module, libraries: as in start.lua;
+--     given: descriptors for it, which stay the caller's; limits: of locked.lock;
+--     start_ms: how long it may take until it's locked
+--   Process:
+--     ask(numbers, text, most_ms, done): done(answer, why) runs while a recv
+--       waits: with { numbers, text }, or with nil and why it has none. It has
+--       most_ms for the answer, from when it gets the question: one after the
+--       other. If that isn't enough, the process is ended, and with it all that
+--       was asked
+--     read(at, into) -> whether the file in its memory has bytes for all of
+--       `into` (bind.memory's Bytes) from byte `at`, which are there then. They
+--       can be anything, and change while it answers a question
+--     problem() -> why it is no longer there, or nil
+--     is_doubly_locked() -> whether Landlock helps, once it has answered
+--     close(): ends it
+local libc = require("c.libc")
+local memories = require("bind.memory")
+local lock = require("locked.lock")
+local message = require("locked.message")
+local sockets = require("linux.sockets")
+
+-- Until a process that was told to end is gone, it's asked about this often (ms).
+local REAP_MS = 10
+-- How long one that closed its socket has until it's told to end.
+local LEAVE_MS = 200
+
+--: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Work = { directory = String, module = String, libraries = List(String), given = List(libc.Descriptor), limits = lock.Limits, start_ms = Number }
+--: Done = Function({ Optional(message.Message), Optional(String) }, {})
+--: Question = { bytes = String, most_ms = Number, done = Done }
+
+local Process = {}
+Process.__index = Process
+
+local ended, next_question
+
+-- Told what it asked, in the middle of other work, which goes on if that fails.
+local function tell(self, done, answer, why)
+	--: is(self, Process)
+	--: is(done, Done)
+	--: is(answer, Optional(message.Message))
+	--: is(why, Optional(String))
+	local ok, trouble = attempt(function()
+		done(answer, why)
+		return true
+	end)
+	if not ok then self.opts.log(trouble or "") end
+end
+
+-- Asks for its end until it's there. kill_at: when it's told to, or nil if it
+-- has been. told: gets how it ended, for people.
+local function reap(self, kill_at, told)
+	--: is(self, Process)
+	--: is(kill_at, Optional(Number))
+	--: is(told, Function({ String }, {}))
+	local c, opts = self.opts.c, self.opts
+	local function step()
+		local pid, status = c.waitpid(self.pid, c.WNOHANG)
+		if pid == 0 then
+			local now = opts.now_ms()
+			if kill_at and now >= kill_at then
+				kill_at = nil
+				c.kill(self.pid, c.SIGKILL)
+			end
+			return opts.socket.wake(step, now + REAP_MS)
+		end
+		-- WIFSIGNALED, WTERMSIG and WEXITSTATUS of sys/wait.h.
+		local signal = (status or 0) % 128
+		told(not pid and "it ended" or signal > 0 and "signal " .. signal .. " ended it"
+			or "it ended with " .. math.floor((status or 0) / 256) % 256)
+	end
+	step()
+end
+
+-- Nothing is asked or read any more. why: for all that still wait.
+function ended(self, why)
+	--: is(self, Process)
+	--: is(why, String)
+	if self.why then return end
+	self.why = why
+	self.opts.socket.wake(self.on_time, nil)
+	self.conn:close()
+	local place, questions = self.place, self.questions
+	if place then self.opts.c.close(place) end
+	self.place, self.questions = nil, {}
+	for _, question in ipairs(questions) do tell(self, question.done, nil, why) end
+end
+
+local function stop(self, why)
+	--: is(self, Process)
+	--: is(why, String)
+	if self.why or self.is_leaving then return ended(self, why) end
+	self.opts.c.kill(self.pid, self.opts.c.SIGKILL)
+	reap(self, nil, function() end)
+	ended(self, why)
+end
+
+function next_question(self)
+	--: is(self, Process)
+	local question = self.questions[1]
+	if not question or not self.is_ready then return end
+	self.opts.socket.wake(self.on_time, self.opts.now_ms() + question.most_ms)
+	-- There is room for it, as it's the only one. If the other side is gone, a
+	-- recv says so.
+	self.conn:send(question.bytes)
+end
+
+-- One message. Returns false if it isn't one that can come now.
+local function hear(self, said, fds)
+	--: is(self, Process)
+	--: is(said, message.Message)
+	--: is(fds, List(libc.Descriptor))
+	if said.kind == "p" and not self.place and not self.is_ready and #fds == 1 then
+		self.place = table.remove(fds)
+		return true
+	elseif #fds > 0 then
+		return false
+	elseif said.kind == "r" and self.place and not self.is_ready then
+		self.is_ready, self.by_landlock = true, said.numbers[1] == 1
+		self.opts.socket.wake(self.on_time, nil)
+		next_question(self)
+		return true
+	elseif said.kind == "e" and not self.is_ready then
+		stop(self, "it can't start: " .. said.text)
+		return true
+	elseif not self.is_ready or said.kind ~= "a" and said.kind ~= "e" or not self.questions[1] then
+		return false
+	end
+	local question = table.remove(self.questions, 1)
+	self.opts.socket.wake(self.on_time, nil)
+	next_question(self)
+	if question then
+		tell(self, question.done, said.kind == "a" and said or nil, said.kind == "e" and said.text or nil)
+	end
+	return true
+end
+
+local function receive(self)
+	--: is(self, Process)
+	local got = self.conn:recv(message.SIZE - #self.heard, 0)
+	if not got then
+		-- It closed the socket, and most likely ends now, or has, which says more.
+		self.is_leaving = true
+		self.opts.socket.watch(self.fd, nil)
+		return reap(self, self.opts.now_ms() + LEAVE_MS, function(how) ended(self, how) end)
+	end
+	self.heard = self.heard .. got.data
+	for _, fd in ipairs(got.fds) do self.fds[#self.fds + 1] = fd end
+	if #self.heard < message.SIZE and #self.fds <= 1 then return end
+	local said, fds = message.read(self.heard), self.fds
+	self.heard, self.fds = "", {}
+	if not said or not hear(self, said, fds) then
+		for _, fd in ipairs(fds) do self.opts.c.close(fd) end
+		stop(self, "it sent nonsense")
+	end
+end
+
+function Process:ask(numbers, text, most_ms, done)
+	--: is(done, Done)
+	local why = self.why
+	if why then
+		self.opts.socket.wake(function() done(nil, why) end, self.opts.now_ms())
+		return
+	end
+	local question = { bytes = message.write("q", numbers, text), most_ms = most_ms, done = done }
+	--: is(question, Question)
+	self.questions[#self.questions + 1] = question
+	if #self.questions == 1 then next_question(self) end
+end
+
+function Process:read(at, into)
+	--: is(into, memories.Bytes)
+	local c, place, got = self.opts.c, self.place, 0
+	while place and got < into:size() do
+		local n, reason = c.pread(place, into:part(got, into:size() - got), at + got)
+		if n == 0 or not n and reason ~= c.EINTR then return false end
+		got = got + (n or 0)
+	end
+	return place ~= nil
+end
+
+function Process:problem() return self.why end
+
+function Process:is_doubly_locked() return self.by_landlock end
+
+function Process:close() stop(self, "it was closed") end
+
+return function(opts)
+	--: is(opts, Options)
+	local c = opts.c
+	local files = require("linux.files")(c, opts.memory)
+	local bin = opts.root .. "/bin/"
+	local loader = bin .. "ld-musl-" .. opts.architecture .. ".so.1"
+	local luajit = bin .. (opts.architecture == "aarch64" and "luajit-aarch64-bin" or "luajit-bin")
+
+	-- The process, with `theirs` as its descriptor 0 and nothing else that is
+	-- open here. Returns its id, or nil and why.
+	local function spawn(work, theirs)
+		--: is(work, Work)
+		--: is(theirs, libc.Descriptor)
+		local arguments = { "luajit", luajit, opts.root .. "/lua/locked/start.lua", opts.root, work.directory, work.module,
+			("%d"):format(c.getpid()), ("%d"):format(work.limits.memory), ("%d"):format(work.limits.file) }
+		for _, library in ipairs(work.libraries) do arguments[#arguments + 1] = library end
+		local open, trouble = files.list("/proc/self/fd")
+		if not open then return nil, trouble end
+		local _, actions = c.posix_spawn_file_actions_init()
+		local ok, reason = c.posix_spawn_file_actions_adddup2(actions, theirs, 0)
+		-- What is written there goes nowhere, as it's opened for reading only.
+		for fd = 1, 2 do
+			if ok then ok, reason = c.posix_spawn_file_actions_addopen(actions, fd, "/dev/null", c.O_RDONLY, 0) end
+		end
+		-- Those without O_CLOEXEC too, such as what this program was started with.
+		for _, entry in ipairs(open) do
+			local fd = tonumber(entry.name) or 0
+			if ok and fd > 2 then ok, reason = c.posix_spawn_file_actions_addclose(actions, fd) end
+		end
+		local pid
+		if ok then pid, reason = c.posix_spawn(loader, actions, nil, arguments, {}) end
+		c.posix_spawn_file_actions_destroy(actions)
+		return pid, not pid and "cannot start a process: " .. (reason and c.strerror(reason) or "") or nil
+	end
+
+	local function start(work)
+		--: is(work, Work)
+		local ours, theirs, reason = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
+		if not ours or not theirs then return nil, "cannot make sockets: " .. (reason and c.strerror(reason) or "") end
+		local pid, why = spawn(work, theirs)
+		c.close(theirs)
+		if not pid then
+			c.close(ours)
+			return nil, why
+		end
+		-- heard, fds: of a message that isn't whole yet. is_leaving: the socket is
+		-- closed, and its end is waited for. why: it's no longer there.
+		local self = setmetatable({ opts = opts, pid = pid, conn = opts.socket.socket(ours), fd = ours, heard = "", fds = {},
+			questions = {}, place = nil, is_ready = false, by_landlock = false, is_leaving = false, why = nil,
+			on_time = function() end }, Process)
+		--: is(self.fds, List(libc.Descriptor))
+		--: is(self.questions, List(Question))
+		--: is(self.place, Optional(libc.Descriptor))
+		--: is(self.why, Optional(String))
+		function self.on_time() stop(self, "it took too long") end
+		opts.socket.watch(ours, function() receive(self) end)
+		opts.socket.wake(self.on_time, opts.now_ms() + work.start_ms)
+		self.conn:send(message.write("s", {}, ""), work.given)
+		return self
+	end
+	--: is_function(start, { Work }, { Optional(Process), Optional(String) })
+	return start
+end

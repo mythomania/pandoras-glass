@@ -217,7 +217,12 @@ readers["man-pages"] = function(read, list, header, add)
 							pointers[index] = param:find("[%*%[]") ~= nil
 							is_case = is_case or param:find("^%s*[%u_]+%s*$") ~= nil
 						end
-						if fits(fn, pointers) and not is_case then
+						local number = name == "syscall" and params[1] and params[1]:match("^%s*(SYS_[%w_]+)%s*$")
+						if number then
+							-- A call that has no function of its own: a case of syscall.
+							names[1] = "number"
+							found["syscall." .. number] = { params = params, names = names, number = number }
+						elseif fits(fn, pointers) and not is_case then
 							found[name] = { params = params, names = names }
 						end
 					end
@@ -229,7 +234,14 @@ readers["man-pages"] = function(read, list, header, add)
 					for _, one in ipairs(own.names) do
 						known[one] = true
 					end
+					if own.number then
+						claims[1] = "is_case(number, " .. own.number .. ")"
+					end
 					for index, param in ipairs(own.params) do
+						local type = own.number and index > 1 and param:match("^%s*(.-)[%w_]+%s*$")
+						if type and type ~= "" then
+							claims[#claims + 1] = "has_type(" .. own.names[index] .. ", \"" .. type:gsub("_Nullable", ""):gsub("%s+$", "") .. "\")"
+						end
 						local length = param:match("%[([^%]]*)%]")
 						length = length and length:gsub("restrict", ""):gsub("%s", "")
 						if length and known[length] then
@@ -241,7 +253,7 @@ readers["man-pages"] = function(read, list, header, add)
 							claims[#claims + 1] = "may_be_null(" .. own.names[index] .. ")"
 						end
 					end
-					for _, claim in ipairs(results[name] or {}) do
+					for _, claim in ipairs(results[own.number and "syscall" or name] or {}) do
 						claims[#claims + 1] = claim
 					end
 					if always then
