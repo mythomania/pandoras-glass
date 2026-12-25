@@ -57,7 +57,7 @@ return function(o)
 		local view = song_view.new({ songs = songs, kept = its_own, now_ms = o.now_ms, form = form, style = person.style(16),
 			again = again })
 		local page = song_page(view)
-		local root = shown.new({ person = person, kept = its_own, now_ms = o.now_ms, page = function()
+		local root = shown.new({ person = person, kept = its_own, page = function()
 			return page(view:form() == "tiles" and song_looks.tiles or song_looks.list)
 		end })
 		local one = { title = "Songs", name = name, root = root, frame = frame, kept = its_own, view = view, closed = function()

@@ -50,7 +50,7 @@ function M.new(o)
 	local open, key = nil, nil
 	--: is(open, Optional(Function({ List(String) }, {})))
 	--: is(key, Optional(Function({ elements.Key }, { Boolean })))
-	local list = lists.new({ name = "Songs", source = source, choice = choice, now_ms = o.now_ms,
+	local list = lists.new({ name = "Songs", source = source, asked = o.kept:asking():of(source), choice = choice,
 		open = function(ids) if open then open(ids) end end, key = function(e) return key ~= nil and key(e) end })
 	local view = setmetatable({ songs = songs, kept = o.kept, shown = shown, source = source, choice = choice,
 		renames = o.kept:choice("renames"), list = list, bar = bars.new(), style = o.style, again = o.again, now_ms = o.now_ms, as = o.form,

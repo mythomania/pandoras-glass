@@ -3,14 +3,16 @@
 //   bun tests/browser.js chromium|firefox BINARY DIR FONT
 //
 // DIR/jobs: a line for each job, with tabs between: the name of its result, the page (a file in DIR), width and height of the
-// window, what the person does (none, hover, press or focus), where the pointer is for that (x, y), the id of what gets the
-// focus, and what else is so (dark, still, no_hover). DIR/NAME.out: a line for each painted box and each line of text, as page_test reads
+// window, what the person does (none, hover, press, click or focus), where the pointer is for that (x, y), the id of what gets the
+// focus, what else is so (dark, still, no_hover), its name and "painted" if there has to be a picture of it, too, DIR/NAME.png. DIR/NAME.out: a line for each painted box and each line of text, as page_test reads
 // them. The browser gets a profile of its own in DIR and listens on this machine only. It can't reach any other: the
 // machine's settings can have it load extensions, which change pages, and nothing here needs the network.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 
 const [kind, binary, dir, font] = process.argv.slice(2);
+// How large the person wants text, 16 if they didn't say.
+const TEXT = +fs.readFileSync(dir + "/text", "utf8");
 
 const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
 	const name = new URL(request.url).pathname.slice(1);
@@ -27,7 +29,8 @@ function measure() {
 	};
 	const NONE = "00000000", canvas = color(getComputedStyle(document.body).backgroundColor);
 	for (const el of [document.body, ...document.body.querySelectorAll("*")]) {
-		if (el.closest("thead, menu")) continue;
+		// What isn't open has no boxes.
+		if (el.closest("thead") || !el.getClientRects().length) continue;
 		const s = getComputedStyle(el), r = el.getBoundingClientRect();
 		let fill = color(s.backgroundColor);
 		const line = parseFloat(s.borderTopWidth) > 0 ? color(s.borderTopColor) : NONE, ring = s.outlineStyle === "solid" ? color(s.outlineColor) : NONE;
@@ -36,6 +39,15 @@ function measure() {
 		if (fill !== NONE || line !== NONE || ring !== NONE) {
 			out.push(["box", el.tagName.toLowerCase() + "." + el.className, f(r.x), f(r.y), f(r.width), f(r.height), fill, line, ring, f(parseFloat(s.borderTopLeftRadius))]);
 		}
+		if (el.tagName === "IMG") {
+			// As large as it fits between its borders and the room inside them.
+			const [t, , b, l] = ["Top", "Right", "Bottom", "Left"].map((side) => parseFloat(s[`padding${side}`]) + parseFloat(s[`border${side}Width`]));
+			const w = r.width - l - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth), h = r.height - t - b;
+			const by = Math.min(w / el.naturalWidth, h / el.naturalHeight), wide = el.naturalWidth * by, high = el.naturalHeight * by;
+			if (by > 0) out.push(["picture", "", f(r.x + l + (w - wide) / 2), f(r.y + t + (h - high) / 2), f(wide), f(high)]);
+		}
+		// Where a browser writes what is chosen, it doesn't say.
+		if (el.closest("select")) continue;
 		for (const n of el.childNodes) {
 			if (n.nodeType !== 3 || !n.data.trim()) continue;
 			// Lines, from where each letter is.
@@ -61,8 +73,14 @@ function measure() {
 	return out.map((one) => one.join("\t")).join("\n");
 }
 const MEASURE = `(${measure})()`;
+// What is hovered can take a frame to be so.
+const PAINTED = "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))";
 const READY = `document.fonts.load("16px same").then(() => document.fonts.ready).then(() => document.fonts.check("16px same"))`;
-const focus = (id) => `document.getElementById(${JSON.stringify(id)}).focus({ focusVisible: true })`;
+// The id of a check is that of its label, and so on.
+const focus = (id) => `{
+	const at = document.getElementById(${JSON.stringify(id)});
+	(at.matches("label, fieldset, details") ? at.querySelector(":scope > summary") ?? at.querySelector("input:checked") ?? at.querySelector("input") : at).focus({ focusVisible: true });
+}`;
 
 const env = { ...process.env };
 // Set for other programs; a browser with libraries of its own can only load them wrongly.
@@ -105,7 +123,7 @@ async function connect(url) {
 // Each: open(url), size(w, h), run(expression), pointer(x, y, pressed), so(words), close().
 async function chromium() {
 	const url = await start(["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}/profile-chromium`, "--no-first-run",
-		"--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1", "--font-render-hinting=none",
+		`--blink-settings=defaultFontSize=${TEXT}`, "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1", "--font-render-hinting=none",
 		// Port 9 discards what it gets, if there is anything. A browser doesn't use it for the addresses of this machine.
 		"--proxy-server=127.0.0.1:9",
 		"about:blank"], /DevTools listening on (ws:\/\/\S+)/);
@@ -141,9 +159,25 @@ async function chromium() {
 			await page("Emulation.setTouchEmulationEnabled", { enabled: touch });
 			await size();
 		},
+		picture: async () => (await page("Page.captureScreenshot", { format: "png" })).data,
+		// All that there is for a screen reader, in order, as page_test writes what a window says.
+		async said() {
+			const { nodes } = await page("Accessibility.getFullAXTree"), by = new Map(nodes.map((n) => [n.nodeId, n])), out = [];
+			const go = (n) => {
+				const so = Object.fromEntries((n.properties ?? []).map((p) => [p.name, p.value.value]));
+				if (!n.ignored) out.push([n.role.value, n.name?.value ?? "", n.value?.value ?? "", so.checked ?? "", so.expanded ?? "", so.selected ? "selected" : "",
+					so.disabled ? "disabled" : "", so.focused ? "focused" : ""].map((s) => String(s).replace(/\s+/g, " ")).join("\t"));
+				for (const id of n.childIds) go(by.get(id));
+			};
+			go(nodes[0]);
+			return out;
+		},
 		close: () => send("Browser.close"),
 	};
 }
+
+// What page_test calls the same.
+const ALSO = { textbox: ["textbox", "searchbox"], img: ["image"] };
 
 async function firefox() {
 	const profile = `${dir}/profile-firefox`;
@@ -152,13 +186,16 @@ async function firefox() {
 		"datareporting.policy.dataSubmissionEnabled": false, "toolkit.telemetry.reportingpolicy.firstRun": false, "app.update.enabled": false,
 		"network.proxy.type": 1, "network.proxy.http": "127.0.0.1", "network.proxy.http_port": 9, "network.proxy.ssl": "127.0.0.1",
 		"network.proxy.ssl_port": 9,
-		"layout.css.devPixelsPerPx": "1.0", "layout.css.prefers-color-scheme.content-override": 1,
+		// Bars that take up no room, as in Chromium, where there is none.
+		"widget.gtk.overlay-scrollbars.enabled": true, "ui.useOverlayScrollbars": 1,
+		"font.size.variable.x-western": TEXT, "layout.css.devPixelsPerPx": "1.0", "layout.css.prefers-color-scheme.content-override": 1,
 		"ui.systemUsesDarkTheme": 0, "browser.theme.content-theme": 1, "browser.theme.toolbar-theme": 1 };
 	fs.writeFileSync(profile + "/user.js", Object.entries(prefs).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join("\n"));
 	const url = await start(["--headless", "--no-remote", "--profile", profile, "--remote-debugging-port=0"], /WebDriver BiDi listening on (ws:\/\/\S+)/);
 	const { send } = await connect(url + "/session");
 	await send("session.new", { capabilities: {} });
 	const { context } = await send("browsingContext.create", { type: "window" });
+	await send("browsingContext.activate", { context });
 	return {
 		open: (address) => send("browsingContext.navigate", { context, url: address, wait: "complete" }),
 		size: (width, height) => send("browsingContext.setViewport", { context, viewport: { width, height } }),
@@ -171,6 +208,20 @@ async function firefox() {
 			actions: [{ type: "pointerMove", x: Math.round(x), y: Math.round(y) }, ...pressed ? [{ type: "pointerDown", button: 0 }] : []] }] }),
 		release: () => send("input.releaseActions", { context }),
 		async so(words) { if (words.length) throw new Error("Firefox can't be told what the person wants"); },
+		picture: async () => (await send("browsingContext.captureScreenshot", { context })).data,
+		// It only answers how many there are with a role and a name, or with a role.
+		async said(asked) {
+			const out = [], count = async (value) => (await send("browsingContext.locateNodes", { context, locator: { type: "accessibility", value } })).nodes.length;
+			for (const one of new Set(asked.flatMap((line) => { const [role, name = ""] = line.split("\t"); return [role + "\t" + name, role + "\t"]; }))) {
+				const [role, name] = one.split("\t");
+				let n = 0;
+				for (const r of ALSO[role] ?? [role]) n += await count(name ? { role: r, name } : { role: r });
+				// It has no role to ask for what unfolds something.
+				if (role === "button") n += await this.run(`[...(document.querySelector(":modal") ?? document).querySelectorAll("summary")].filter((el) => ${JSON.stringify(name)} === "" || el.textContent.trim() === ${JSON.stringify(name)}).length`);
+				out.push(one + "\t" + n);
+			}
+			return out;
+		},
 		close: () => send("browser.close"),
 	};
 }
@@ -180,7 +231,7 @@ try {
 	const browser = await (kind === "firefox" ? firefox : chromium)();
 	let open, touched = false, before = "";
 	for (const job of fs.readFileSync(dir + "/jobs", "utf8").trim().split("\n")) {
-		const [name, file, w, h, action, x, y, id, words] = job.split("\t");
+		const [name, file, w, h, action, x, y, id, words, , more] = job.split("\t");
 		if (words !== before) await browser.so(words.split(" ").filter(Boolean));
 		await browser.size(+w, +h);
 		if (file !== open || touched || words !== before) {
@@ -191,8 +242,22 @@ try {
 		}
 		[open, before, touched] = [file, words, action !== "none"];
 		if (action === "focus") await browser.run(focus(id));
-		else if (action !== "none") await browser.pointer(+x, +y, action === "press");
+		else if (action !== "none") await browser.pointer(+x, +y, action === "press" || action === "click");
+		if (action === "click") {
+			await browser.release(+x, +y);
+			// A window knows of nothing hovered that is behind what is open. Firefox believes that the pointer is at 0, 0 already.
+			await browser.pointer(1, 0, false);
+			await browser.pointer(0, 0, false);
+		}
+		// Firefox then shows late, or not at all, what an action changes.
+		if (await browser.run("document.visibilityState") !== "visible") throw new Error("something is in front of the page, so it's hidden");
+		if (action !== "none") await browser.run(PAINTED);
 		fs.writeFileSync(`${dir}/${name}.out`, await browser.run(MEASURE) + "\n");
+		if (more === "painted") fs.writeFileSync(`${dir}/${name}.png`, Buffer.from(await browser.picture(), "base64"));
+		if (more === "said") {
+			const asked = fs.readFileSync(`${dir}/${name}.ask`, "utf8").split("\n");
+			fs.writeFileSync(`${dir}/${name}.said`, (await browser.said(asked)).join("\n"));
+		}
 		if (action === "press") await browser.release(+x, +y);
 	}
 	child.removeAllListeners("exit");

@@ -86,7 +86,7 @@ return function(person, view)
 	-- For what is chosen; asked: the song where it was asked for.
 	local asked = nil
 	--: is(asked, Optional(String))
-	local menu = menus.new({ name = "Songs", now_ms = view.now_ms, rtl = person.rtl, items = function()
+	local menu = menus.new({ name = "Songs", asking = view.kept:asking(), rtl = person.rtl, items = function()
 		return {
 			{ key = "rename", name = "Rename", disabled = choice.count ~= 1, run = function() view:open(view.list:chosen()) end },
 			{ key = "delete", name = "Delete", run = function() songs:delete(view.list:chosen()) end },

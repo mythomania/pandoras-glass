@@ -414,7 +414,13 @@ function Para:line_end(s, limit)
 	while limit < huge and self:line_width(s, e) > limit + EPS do
 		local q = e - 1
 		while q >= s and brk[q] ~= ALLOWED do q = q - 1 end
-		if q < s then break end
+		if q < s then
+			-- Without what follows, a letter can be wider: "V" before "A" stands closer.
+			local last = e
+			while space(cls[last]) do last = last - 1 end
+			q = self:break_word(s, last)
+			if q >= last then break end
+		end
 		e = q
 	end
 	return e

@@ -1,40 +1,83 @@
--- How things look and are arranged, as data. The window computes with it (ui.shown), the page gets a style sheet from it
+-- How things look and are arranged, as data. The window computes with it (ui.dress), the page gets a style sheet from it
 -- (ui.page).
 --
 --   looks.color("ink", 0xff20242b) -> color; a page knows it by its name
+--   looks.INK: the color of the text in the same place; looks.NONE: no color
 --   looks.sheet({ song = rule }) -> the same, whose rules now know what they are called
 --   looks.over(rule, other) -> the rule that holds if other lies over rule; either can be nil
 --   looks.words(rule) -> the same without its name and conditions, as if it stood in a condition
 --   looks.now(rule, met) -> the rule without conditions; met: whether the condition of that number is met
+--   looks.check(kind, rule): an error if things of that kind can't look so, in a window or in a page
+--   looks.focus(kind, under, over) -> what shows that the keys go to something, if the look says nothing of it
 --
 -- A rule that is named like a kind holds for all things of that kind. The one that a thing names lies over it.
--- Lengths are in heights of the person's text: 1 is 16 pixels at the usual size. What concerns text (size, color, align)
--- holds for all that is inside, too, until something there says its own; nothing else is passed on.
+-- Lengths are in heights of the person's text: 1 is 16 pixels at the usual size. What concerns text (size, color, weight,
+-- align) holds for all that is inside, too, until something there says its own; nothing else is passed on.
 local lays = require("ui.lays")
 
 local M = {}
 
 --: Color = { name = String, value = Number }
 
+-- What can lie behind or in front, in the box with its border. at: from 0 to 1, never falling. angle, in degrees: where it
+-- goes to, 0 upward, clockwise. x, y: its middle, rx, ry: its radii, all in parts of the box. repeats: from the last to
+-- the first, again and again. None of it is turned around where the person reads from right to left.
+--: Stop = { at = Number, color = Color }
+--: Linear = { kind = "linear", angle = Number, stops = List(Stop), repeats = Optional(Boolean) }
+--: Radial = { kind = "radial", x = Number, y = Number, rx = Number, ry = Number, stops = List(Stop), repeats = Optional(Boolean) }
+--: Conic = { kind = "conic", x = Number, y = Number, angle = Number, stops = List(Stop) }
+-- picture: a name; the program hands over what it stands for. whole: as large as it fits, in the middle. filling: as small as
+-- it covers the box. tiled: from the top left on; size: how wide one is, else as it is. frame: cut in nine, of which the
+-- corners keep their form. cut: how many of the picture's pixels belong to its edges at the top, right, bottom and
+-- left; sides: how wide those are here; tiled: the edges are repeated, not stretched. A frame takes the place of `line`, has no round corners,
+-- and is the last of what is behind.
+--: Whole = { kind = "whole", picture = String }
+--: Filling = { kind = "filling", picture = String }
+--: Tiled = { kind = "tiled", picture = String, size = Optional(Number) }
+--: Frame = { kind = "frame", picture = String, cut = List(Number), sides = List(Number), tiled = Optional(Boolean) }
+--: Layer = OneOf(Linear, Radial, Conic, Whole, Filling, Tiled, Frame)
+-- blur: over how much of the way its edge fades. spread: how much larger than the box it is. inside: it falls into the box.
+--: Shadow = { x = Number, y = Number, blur = Number, spread = Optional(Number), color = Color, inside = Optional(Boolean) }
+-- points: in parts of the box, y down.
+--: Round = { kind = "round", round = Number }
+--: Ellipse = { kind = "ellipse" }
+--: Points = { kind = "points", points = List({ Number, Number }) }
+--: Cut = OneOf(Round, Ellipse, Points)
+
 -- lay: how what is inside is arranged. across, down: room between the edge and what is inside, on both sides; before,
 -- after, top, bottom: on that side alone, where before is the side at which the person begins to read.
 -- line: a border of one pixel, which takes up room. ring: a frame of two pixels that lies over the edge and takes up none.
--- least_w, most_w, least_h: how small and large it can be, all of it, with room and border.
--- align: "start", "center" or "end", where a line of text is; as the person reads, whatever language the text is in.
---: Rule = { name = Optional(String), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), size = Optional(Number), color = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color), when = Optional(List(When)) }
+-- least_w, most_w, least_h, most_h: how small and large it can be, all of it, with room and border. What is higher than most_h
+-- scrolls in a group, a table, a dialog, a menu and a field of several lines, and is cut off in others.
+-- spread: only for one_of: all that can be chosen is seen at once, each with a button. It can't depend on a condition, as it is
+-- something else in a page.
+-- weight: from 100 to 900, 400 is usual. align: "start", "center" or "end", where a line of text is; as the person reads,
+-- whatever language the text is in.
+-- behind: over `fill`, a later one over the earlier. front: over what is inside, but within the border.
+-- All of it: solid: from 0, not to be seen, to 1. turned: degrees, clockwise, around its middle. scaled: how many times as large.
+-- These two take up the room that it would have otherwise. blend: how it's mixed with what is behind it, as
+-- draw.list has it. cut: only what lies in this shape is seen, with shadows and border.
+-- Any of these, and front, make it a group of its own: what blends in there sees only what is in there, and it lies over
+-- what stands beside it.
+--: Rule = { name = Optional(String), spread = Optional(Boolean), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), most_h = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color), behind = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(Cut), when = Optional(List(When)) }
 
 -- What a rule says while something is so; all that is named has to be. Of several that are met, a later one wins.
---   hovered, pressed, chosen: also if that is something inside of it. active: the keys go there; for a button that is only
---   shown if they came there by Tab, as in browsers, and for a group, table or cell if they go to anything in it.
---   off: it does nothing at the moment. state: one of the program's own words, which the thing has in `states`.
+--   hovered, pressed, chosen: also if that is something inside of it. chosen: also that a check is on. active: the keys go
+--   there; for what is pressed that is only shown if they came there by Tab, as in browsers, and for a group, table,
+--   cell or check if they go to anything in it.
+--   off: it does nothing at the moment. state: one of the program's own words, which the thing has in `states`; a check that
+--   is partly on has "mixed".
 --   within: something around it that has the rule of that name, or is of that kind, is so, instead of itself.
 --   below, above: the window is narrower than that, or at least that wide. dark, still, no_hover: the person wants dark
 --   colors, or less movement; there is no pointer that can be over something without pressing.
 --   What the pointer and the keys do can't be asked of page and top, which are always there.
---: When = { hovered = Optional(Boolean), pressed = Optional(Boolean), chosen = Optional(Boolean), active = Optional(Boolean), off = Optional(Boolean), state = Optional(String), within = Optional(String), below = Optional(Number), above = Optional(Number), dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), size = Optional(Number), color = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color) }
+-- usual: not said by the look, but by M.focus.
+--: When = { hovered = Optional(Boolean), pressed = Optional(Boolean), chosen = Optional(Boolean), active = Optional(Boolean), off = Optional(Boolean), state = Optional(String), within = Optional(String), below = Optional(Number), above = Optional(Number), dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean), usual = Optional(Boolean), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), most_h = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color), behind = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(Cut) }
 
--- All rules of a look by name. Those named like a kind of ui.things (page, top, heading, text, button, field, group, table, row,
--- cell), or menu and item, hold for everything of that kind.
+-- All rules of a look by name. Those named like a kind of ui.things (page, top, heading, text, link, button, field, check,
+-- one_of, picture, unfold, group, table, row, cell, dialog) hold for everything of that kind, and so do those for the
+-- parts that some have: box, what is ticked of a check; summary, the line of an unfold that is always there;
+-- menu, item and separator. choices holds instead of one_of where that is `spread`.
 --: Sheet = Map(String, Rule)
 
 function M.color(name, value)
@@ -43,6 +86,8 @@ function M.color(name, value)
 	return { name = name, value = value }
 end
 --: is_function(M.color, { String, Number }, { Color })
+
+M.INK, M.NONE = M.color("currentcolor", 0xff000000), M.color("transparent", 0)
 
 -- Puts what w says over what rule says.
 local function put(rule, w)
@@ -54,16 +99,22 @@ local function put(rule, w)
 	if w.down then rule.top, rule.bottom = nil, nil end
 	rule.before, rule.after = w.before or rule.before, w.after or rule.after
 	rule.top, rule.bottom = w.top or rule.top, w.bottom or rule.bottom
-	rule.least_w, rule.most_w, rule.least_h = w.least_w or rule.least_w, w.most_w or rule.most_w, w.least_h or rule.least_h
-	rule.size, rule.color, rule.align = w.size or rule.size, w.color or rule.color, w.align or rule.align
+	rule.least_w, rule.most_w = w.least_w or rule.least_w, w.most_w or rule.most_w
+	rule.least_h, rule.most_h = w.least_h or rule.least_h, w.most_h or rule.most_h
+	rule.size, rule.weight, rule.color, rule.align = w.size or rule.size, w.weight or rule.weight, w.color or rule.color, w.align or rule.align
 	rule.fill, rule.line, rule.round, rule.ring = w.fill or rule.fill, w.line or rule.line, w.round or rule.round, w.ring or rule.ring
+	rule.behind, rule.front, rule.shadows = w.behind or rule.behind, w.front or rule.front, w.shadows or rule.shadows
+	rule.solid, rule.turned, rule.scaled = w.solid or rule.solid, w.turned or rule.turned, w.scaled or rule.scaled
+	rule.blend, rule.cut = w.blend or rule.blend, w.cut or rule.cut
 end
 
 local function words(rule)
 	--: is(rule, Rule)
 	return { lay = rule.lay, across = rule.across, down = rule.down, before = rule.before, after = rule.after, top = rule.top,
-		bottom = rule.bottom, least_w = rule.least_w, most_w = rule.most_w, least_h = rule.least_h, size = rule.size, color = rule.color,
-		align = rule.align, fill = rule.fill, line = rule.line, round = rule.round, ring = rule.ring }
+		bottom = rule.bottom, least_w = rule.least_w, most_w = rule.most_w, least_h = rule.least_h, most_h = rule.most_h, size = rule.size,
+		weight = rule.weight, color = rule.color, align = rule.align, fill = rule.fill, line = rule.line, round = rule.round, ring = rule.ring,
+		behind = rule.behind, front = rule.front, shadows = rule.shadows, solid = rule.solid, turned = rule.turned, scaled = rule.scaled,
+		blend = rule.blend, cut = rule.cut }
 end
 --: is_function(words, { Rule }, { When })
 M.words = words
@@ -77,6 +128,7 @@ function M.over(rule, other)
 	for _, one in ipairs({ rule or out, other or out }) do
 		if one ~= out then
 			put(out, words(one))
+			out.spread = one.spread or out.spread
 			for _, w in ipairs(one.when or {}) do all[#all + 1] = w end
 		end
 	end
@@ -98,8 +150,103 @@ function M.now(rule, met)
 end
 --: is_function(M.now, { Rule, Function({ Number }, { Boolean }) }, { Rule })
 
+-- Who has the keys ------------------------------------------------------------------------------------
+
+-- Those that the keys can go to.
+local TAKES = { link = true, button = true, field = true, box = true, one_of = true, summary = true, item = true, row = true }
+--: is(TAKES, Map(String, Boolean))
+
+-- Whether it says anything that can be seen.
+local function says(w)
+	--: is(w, When)
+	return (w.size or w.weight or w.color or w.fill or w.line or w.ring or w.behind or w.front or w.shadows or w.solid or w.turned or w.scaled
+		or w.blend or w.cut or w.across or w.down or w.before or w.after or w.top or w.bottom or w.least_w or w.least_h) ~= nil
+end
+
+-- Whether it says what is different when it is active, and nothing else has to be so.
+local function shows(rule)
+	--: is(rule, Optional(Rule))
+	for _, w in ipairs(rule and rule.when or {}) do
+		if w.active and not (w.within or w.hovered or w.pressed or w.chosen or w.off or w.state or w.below or w.above or w.dark or w.still or w.no_hover) then
+			if says(w) then return true end
+		end
+	end
+	return false
+end
+
+-- Who has the keys has to be seen (WCAG 2.2, 2.4.7), also when a look has forgotten it. Then it is a ring in the color of the
+-- text, which can be seen on whatever the text can be read on. under, over: the rule of the kind and the one that lies over it.
+-- at: before which condition of over this one belongs: those that say something for some cases only win over it.
+--: Shown = { when = When, at = Number }
+function M.focus(kind, under, over)
+	--: is(kind, String)
+	--: is(under, Optional(Rule))
+	--: is(over, Optional(Rule))
+	if not TAKES[kind] or shows(under) or shows(over) then return nil end
+	local when, at = over and over.when or {}, nil
+	--: is(at, Optional(Number))
+	for i, w in ipairs(when) do
+		if w.active and not w.within then at = at or i end
+	end
+	return { when = { active = true, usual = true, ring = M.INK }, at = at or #when + 1 }
+end
+--: is_function(M.focus, { String, Optional(Rule), Optional(Rule) }, { Optional(Shown) })
+
+M.TAKES = TAKES
+
+-- What can't be said ------------------------------------------------------------------------------------
+
 local WHOLE = { page = true, top = true }
 --: is(WHOLE, Map(String, Boolean))
+-- In a page nothing can lie over what is in these.
+local BARE = { page = true, top = true, field = true, box = true, one_of = true, picture = true, summary = true, table = true, separator = true }
+--: is(BARE, Map(String, Boolean))
+
+local function is_frame(layer)
+	--: is(layer, Layer)
+	return layer.kind == "frame"
+end
+
+-- kind: as in a look, or "main" for the table that a page is about.
+function M.check(kind, rule)
+	--: is(kind, String)
+	--: is(rule, Rule)
+	local all, name = { words(rule) }, rule.name or kind
+	--: is(all, List(When))
+	for _, w in ipairs(rule.when or {}) do all[#all + 1] = w end
+	local line, frame, front, most_h = false, false, false, false
+	for _, w in ipairs(all) do
+		if WHOLE[kind] and (w.solid or w.turned or w.scaled or w.blend or w.cut) then
+			error(name .. ": what is always there is always all there; what is in it can be turned, scaled, blended, cut or let through", 0)
+		end
+		if kind == "main" and (w.behind or w.solid or w.turned or w.scaled or w.blend or w.cut) then
+			error(name .. ": a table that the page is about is as long as all its rows, of which only those that are seen are known; what lies behind can be said of the page", 0)
+		end
+		if (kind == "menu" or kind == "choices") and w.lay and w.lay.kind == "places" then
+			error(name .. ": all that is in it has the same name, so it can't have places", 0)
+		end
+		if (kind == "menu" or kind == "dialog") and w.lay and w.lay.kind == "tiles" then
+			error(name .. ": it is as wide as what is in it, so how many columns there are would be a guess", 0)
+		end
+		if kind == "page" and (w.shadows or w.line or w.ring or w.round) then
+			error(name .. ": the page has no edge that could have a shadow, a line, a ring or round corners", 0)
+		end
+		for i, layer in ipairs(w.behind or {}) do
+			if is_frame(layer) then
+				frame = true
+				if i < #(w.behind or {}) then error(name .. ": a frame is the last of what is behind", 0) end
+				if kind == "page" then error(name .. ": the page has no edge that could have a frame", 0) end
+			end
+		end
+		for _, layer in ipairs(w.front or {}) do
+			if is_frame(layer) then error(name .. ": a frame lies behind", 0) end
+		end
+		line, front, most_h = line or w.line ~= nil, front or w.front ~= nil, most_h or w.most_h ~= nil
+	end
+	if frame and line then error(name .. ": a frame takes the place of the line", 0) end
+	if front and BARE[kind] then error(name .. ": nothing can lie in front of a " .. kind, 0) end
+	if front and most_h then error(name .. ": what scrolls or is cut off can't have anything in front of it", 0) end
+end
 
 function M.sheet(rules)
 	--: is(rules, Sheet)

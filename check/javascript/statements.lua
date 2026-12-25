@@ -53,16 +53,6 @@ return function(c)
 			local key = strip(target.key)
 			local kinds = node and c.kinds_of(node) or {}
 			if key.type == "String" and shape ~= "map" and shape ~= "set" then
-				for _, type in ipairs((shapes.members(c.type_of(target.object)))) do
-					local known = type.class and type.file and type.file ~= facts.path and c.fields_of(type.file)
-					local can_hold = known and known[type.name] and known[type.name][key.value]
-					for kind in pairs(can_hold and kinds or {}) do
-						if not can_hold[kind] and not can_hold.any then
-							c.refuse(target, "foreign_field", key.value, type.file)
-							break
-						end
-					end
-				end
 				made = field(c.value(target.object), key.value, target.from)
 			elseif shape == "list" then
 				local object = c.value(target.object)
@@ -192,13 +182,14 @@ return function(c)
 		return facts.modules[id] or plan.classes[id] or id == plan.module or name and name ~= "math.huge" and name ~= "math.pi"
 	end
 
-	function c.function_statement(list, id, func, node, lead)
+	-- is_late: `local f` stands further up. Functions can be used before their place in JavaScript, so nothing is written there.
+	function c.function_statement(list, id, func, node, lead, is_late)
 		c.in_function(func, 0, function(params)
-			local docs, done = c.docs_for(func, 0, lead, facts.stated(id), c.needs_results(func, id))
+			local docs, done = c.docs_for(func, 0, lead, facts.stated(id) or is_late and c.late[id].stated, c.needs_results(func, id))
 			local body = c.function_body(func, 0, id)
 			done()
 			local binding = c.binding_of[id]
-			if c.scope.outer == c.module_scope and node.type == "LocalFunction" then
+			if is_late or c.scope.outer == c.module_scope and node.type == "LocalFunction" then
 				list[#list + 1] = { k = "function", binding = binding, params = params, body = body, docs = docs, at = node.from, gap = true }
 			else
 				list[#list + 1] = { k = "declare", keyword = "const", target = binding, value = c.shortened({ k = "arrow", params = params, body = body }, func),
@@ -210,7 +201,7 @@ return function(c)
 		end)
 	end
 
-	function statement_of.Local(list, node, until_, lead)
+	function statement_of.Local(list, node, lead)
 		for index, id in ipairs(node.names) do
 			if facts.modules[id] and c.scope ~= c.module_scope then
 				c.refuse(node.values[index], "require_here")
@@ -227,7 +218,7 @@ return function(c)
 		local last = values[#values]
 		local is_apart = last and #values <= #ids and last.type ~= "Paren" and c.result_count(last) > 1 and (#ids > #values or #ids > 1 and #values == 1)
 		local made, others, count = {}, nil, 0
-		local _, early = c.whole(node, until_, function()
+		local _, early = c.whole(node, function()
 			for index, one in ipairs(values) do
 				if index == #values and is_apart then
 					others, count = c.call(strip(one), "all")
@@ -260,6 +251,10 @@ return function(c)
 				break
 			elseif not id then
 				list[#list + 1] = made[index] and { k = "run", value = made[index], at = one.from } or nil
+			elseif c.is_hoisted(id) then
+				if c.scope ~= c.module_scope then
+					c.bind(id)
+				end
 			elseif not c.is_nothing(id, one) then
 				local is_used = plan.uses[id] ~= nil or locals[id].count > 0
 				if not is_used and not (one and c.has_call(one)) then
@@ -280,14 +275,14 @@ return function(c)
 			end
 		end
 	end
-	function statement_of.LocalFunction(list, node, _, lead)
+	function statement_of.LocalFunction(list, node, lead)
 		if c.scope ~= c.module_scope then
 			c.bind(node.name)
 		end
 		c.function_statement(list, node.name, node.func, node, lead)
 		return nil, true
 	end
-	function statement_of.FunctionDecl(list, node, _, lead)
+	function statement_of.FunctionDecl(list, node, lead)
 		local target = node.target
 		if c.scope == c.module_scope and target.type == "Index" and c.id_of(target.object) == plan.module and not node.method then
 			local name = target.key.value
@@ -300,6 +295,10 @@ return function(c)
 			end)
 			return nil, true
 		elseif target.type == "Name" and not node.method then
+			if c.is_hoisted(c.id_of(target)) then
+				c.function_statement(list, c.id_of(target), node.func, node, lead, true)
+				return nil, true
+			end
 			c.assign(list, target, nil, c.value(node.func))
 			return
 		end
@@ -350,24 +349,30 @@ return function(c)
 		return count <= 5 and find() and order or nil
 	end
 
-	function statement_of.Assign(list, node, until_)
+	function statement_of.Assign(list, node, lead)
+		local late = #node.targets == 1 and c.late[declarations[node.targets[1]]]
+		if late and c.is_hoisted(declarations[node.targets[1]]) then
+			c.function_statement(list, declarations[node.targets[1]], late.func, node, lead, true)
+			return nil, true
+		end
 		local targets, values = node.targets, node.values
 		if c.scope == c.module_scope and #targets == 1 and strip(targets[1]).type == "Index" and c.id_of(targets[1].object) == plan.module then
 			local name = targets[1].key.value
-			local js, early = c.whole(node.values, until_, function() return c.value(values[1]) end)
+			local js, early = c.whole(node.values, function() return c.value(values[1]) end)
 			add(list, early)
 			local docs
 			if node.stated then
 				docs = {}
 				c.long_line(docs, "@type {", writer.text(node.stated), "}")
 			elseif c.is_literal(values[1]) and #(strip(values[1]).items or {}) == 0 then
-				docs = { "@type {" .. writer.value(facts.type(strip(values[1])) or { kind = "top" }) .. "}" }
+				docs = {}
+				c.long_line(docs, "@type {", writer.value(facts.type(strip(values[1])) or { kind = "top" }), "}")
 			end
 			list[#list + 1] = { k = "declare", keyword = "const", target = c.exports[name], value = js, export = name, at = node.from, docs = docs }
 			return
 		end
 		local made = {}
-		local _, early = c.whole({ from = node.from, unpack(values) }, until_, function()
+		local _, early = c.whole({ from = node.from, unpack(values) }, function()
 			if #targets == 1 and #values == 1 then
 				c.assign(made, targets[1], values[1])
 			elseif #values < #targets or #values > #targets then
@@ -447,13 +452,13 @@ return function(c)
 		add(list, early)
 		add(list, made)
 	end
-	function statement_of.CompoundAssign(list, node, until_)
+	function statement_of.CompoundAssign(list, node)
 		local op = node.op:gsub("=$", "")
 		local both_sides = { type = "Binary", op = op, left = node.target, right = node.value, from = node.from, to = node.to }
-		statement_of.Assign(list, { type = "Assign", targets = { node.target }, values = { both_sides }, from = node.from, to = node.to }, until_)
+		statement_of.Assign(list, { type = "Assign", targets = { node.target }, values = { both_sides }, from = node.from, to = node.to })
 	end
-	function statement_of.CallStatement(list, node, until_)
-		local js, early = c.whole(node.call, until_, function() return (c.call(node.call, "none")) end)
+	function statement_of.CallStatement(list, node)
+		local js, early = c.whole(node.call, function() return (c.call(node.call, "none")) end)
 		add(list, early)
 		if js.k == "throw" then
 			js.at = node.from
@@ -468,7 +473,7 @@ return function(c)
 		list[#list + 1] = { k = "block", body = c.block(node.body, node.from, node.to), at = node.from }
 	end
 
-	local function make_if(list, clauses, index, orelse, node, until_)
+	local function make_if(list, clauses, index, orelse, node)
 		local clause = clauses[index]
 		if index > 1 and index == #clauses and not orelse and c.is_last_case(clause) then
 			for _, one in ipairs(c.block(clause.body, clause.from, clause.to)) do
@@ -476,60 +481,21 @@ return function(c)
 			end
 			return
 		end
-		-- `a and list[i] and b` where a matters for list[i]
-		local outer_before, outer_root = c.before, c.root
-		c.before, c.root = {}, clause.test
-		local parts = {}
-		local function flatten(one)
-			if strip(one).type == "Binary" and strip(one).op == "and" then
-				flatten(strip(one).left)
-				flatten(strip(one).right)
-			else
-				parts[#parts + 1] = strip(one)
-			end
-		end
-		flatten(clause.test)
-		local cut
-		each(clause.test, function(one)
-			if c.last_use[one] and c.last_use[one] <= node.to and not c.can_be_early(one) then
-				for at, part in ipairs(parts) do
-					cut = cut or part.from <= one.from and one.to <= part.to and at or nil
-				end
-			end
-			return one.type ~= "Function"
-		end)
-		c.before, c.root = outer_before, outer_root
-		if cut and cut > 1 and #clauses == index and not orelse then
-			local function joined(from, to)
-				local js = parts[from]
-				for at = from + 1, to do
-					js = { type = "Binary", op = "and", left = js, right = parts[at], from = parts[from].from, to = parts[at].to }
-				end
-				return js
-			end
-			local inner = { type = "Clause", test = joined(cut, #parts), body = clause.body, from = clause.from, to = clause.to }
-			local js, early = c.whole(joined(1, cut - 1), node.to, function() return c.test(joined(1, cut - 1)) end)
-			add(list, early)
-			local body = {}
-			c.inside(function() make_if(body, { inner }, 1, nil, node, clause.to) end)
-			list[#list + 1] = { k = "if", test = js, body = body, at = clause.from }
-			return
-		end
-		local js, early = c.whole(clause.test, index == 1 and until_ or node.to, function() return c.test(clause.test) end)
+		local js, early = c.whole(clause.test, function() return c.test(clause.test) end)
 		add(list, early)
 		local after = clauses[index + 1]
 		local made = { k = "if", test = js, body = c.block(clause.body, clause.from, clause.to), at = index == 1 and node.from or clause.from }
 		list[#list + 1] = made
 		if after then
 			made.orelse = {}
-			c.inside(function() make_if(made.orelse, clauses, index + 1, orelse, node, until_) end)
+			c.inside(function() make_if(made.orelse, clauses, index + 1, orelse, node) end)
 		elseif orelse then
 			made.orelse = c.block(orelse, clause.to, node.to)
 			made.orelse = #made.orelse > 0 and made.orelse or nil
 		end
 	end
-	function statement_of.If(list, node, until_)
-		make_if(list, node.clauses, 1, node.orelse, node, until_)
+	function statement_of.If(list, node)
+		make_if(list, node.clauses, 1, node.orelse, node)
 	end
 
 	function statement_of.While(list, node)
@@ -540,7 +506,7 @@ return function(c)
 		local body, test
 		local early = c.inside(function()
 			local before
-			test, before = c.whole(node.test, node.to, function() return c.test(node.test) end)
+			test, before = c.whole(node.test, function() return c.test(node.test) end)
 			body = c.block(node.body, node.test.to, node.to, true)
 			return before
 		end)
@@ -569,7 +535,7 @@ return function(c)
 		local body
 		local js, early = c.inside(function()
 			body = c.block(node.body, node.from, node.to, true)
-			return c.whole(node.test, node.to, function() return c.test(node.test) end)
+			return c.whole(node.test, function() return c.test(node.test) end)
 		end)
 		if not uses_own and #early == 0 then
 			list[#list + 1] = { k = "until", body = body, test = negate(js), at = node.from }
@@ -591,9 +557,10 @@ return function(c)
 			return
 		end
 		local outer = c.scope
-		local parts, early = c.whole({ from = node.from, node.start, node.limit }, node.to, function()
+		local parts, early = c.whole({ from = node.from, node.start, node.limit }, function()
 			local result = { limit_first = node.limit }
-			local from_zero = c.is_whole(node.start, true) and by % 1 == 0 and c.only_positions(id, node.body)
+			local start = strip(node.start)
+			local from_zero = c.is_whole(start, true) and not (start.type == "Number" and start.value < 1) and by % 1 == 0 and c.only_positions(id, node.body)
 			result.start = from_zero and c.position(node.start) or c.value(node.start)
 			local limit = strip(node.limit)
 			if from_zero and by > 0 and c.is_whole(limit, true) then
@@ -646,7 +613,7 @@ return function(c)
 			return id and (plan.uses[id] ~= nil or locals[id].count > 0)
 		end
 		local of, captures
-		local js, early = c.whole(source_node, node.to, function()
+		local js, early = c.whole(source_node, function()
 			if name == "string.gmatch" then
 				local all
 				all, captures = c.library("string.gmatch", source_node, "one")
@@ -734,7 +701,7 @@ return function(c)
 		list[#list + 1] = made
 	end
 
-	function statement_of.Return(list, node, until_)
+	function statement_of.Return(list, node)
 		local values, count = node.values, c.current.count
 		local only = #values == 1 and strip(values[1])
 		local function put(js)
@@ -752,7 +719,7 @@ return function(c)
 					targets[#targets + 1], new[#new + 1] = id, one
 				end
 			end
-			local js, early = c.whole(only, until_, function()
+			local js, early = c.whole(only, function()
 				local all = {}
 				for index, one in ipairs(new) do
 					all[index] = c.value(one)
@@ -776,7 +743,7 @@ return function(c)
 			list[#list + 1] = { k = "continue", at = node.from }
 			return
 		end
-		local js, early = c.whole(node, until_, function()
+		local js, early = c.whole(node, function()
 			if #values == 0 then
 				return count > 1 and c.nothing(count) or count == 1 and UNDEFINED or nil
 			elseif only and values[1].type ~= "Paren" and c.result_count(only) > 1 and count > 1 and c.called_name(only) ~= "string.match" then
@@ -882,14 +849,14 @@ return function(c)
 					c.make_class(list, class, lead, node.from)
 					has_lead = true
 				elseif returned then
-					local js = c.value_in(list, node.values[1], to)
+					local js = c.value_in(list, node.values[1])
 					list[#list + 1] = { k = "return", value = js, at = node.from }
 					while statements[index] ~= returned do
 						index = index + 1
 					end
 					node = returned
 				else
-					has_lead = select(2, (c.special[node] or statement_of[node.type])(list, node, to, lead))
+					has_lead = select(2, (c.special[node] or statement_of[node.type])(list, node, lead))
 				end
 				-- Comments in the middle of it.
 				for _, line in ipairs(c.comments.take(node.from, node.to)) do

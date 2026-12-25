@@ -1,0 +1,373 @@
+-- What a description (ui.things) is in HTML: its elements, with their attributes, children and texts, as data. ui.page writes them
+-- as a file. In a page, the same code says what has to be there, so that only what brings the elements there up to date and
+-- passes on events is written by hand; so it is compiled, too, and has to stay within what page/build takes.
+--
+--   markup.page(page, options) -> all that is in the body
+--   markup.thing(page, thing, options), markup.row(page, table, id, index, options): the same for one of them; index: the number of the row
+--   An element says what it was made `from`, for who passes on events.
+--   Links, menus of buttons, dialogs, what unfolds, and fields and checks work by themselves. Menus that belong to a place
+--   are there, but nothing opens them without a script; nor is a check seen to be partly on by those who can't see.
+local elements = require("ui.elements")
+local looks = require("ui.looks")
+local things = require("ui.things")
+
+local M = {}
+
+-- address: where a browser gets it; w, h: how large it is by itself, CSS pixels.
+--: Picture = { address = String, w = Number, h = Number }
+
+-- An attribute that only has to be there has "".
+--: Attribute = { String, String }
+--: From = OneOf({ is = "thing", thing = things.Thing }, { is = "item", item = things.Item }, { is = "row", table = things.Table, id = String }, { is = "one", of = things.Choose, key = String }, { is = "dialog", dialog = things.Dialog })
+--: Element = { kind = "element", tag = String, attributes = List(Attribute), children = List(Piece), from = Optional(From) }
+--: Words = { kind = "words", text = String }
+--: Piece = OneOf(Element, Words)
+
+-- pictures(name): what the program has under that name. rows(table) -> the first and the last line of it to be there; it says
+-- itself how many there are.
+--: Options = { pictures = Optional(Function({ String }, { Optional(Picture) })), rows = Function({ things.Table }, { Number, Number }) }
+
+-- A key as an id, which can't have spaces.
+local function id_of(key) return (key:gsub("[%s%c]", "-")) end
+--: is_function(id_of, { String }, { String })
+
+local KEYS = { ctrl = "Control", alt = "Alt", shift = "Shift", super = "Meta", delete = "Delete", enter = "Enter", escape = "Escape",
+	space = "Space", up = "ArrowUp", down = "ArrowDown", left = "ArrowLeft", right = "ArrowRight", page_up = "PageUp",
+	page_down = "PageDown", home = "Home", ["end"] = "End", backspace = "Backspace", tab = "Tab" }
+--: is(KEYS, Map(String, String))
+
+-- As aria-keyshortcuts wants them.
+local function shortcuts(keys)
+	--: is(keys, Optional(List(String)))
+	local out = {}
+	--: is(out, List(String))
+	for i, key in ipairs(keys or {}) do
+		local parts = {}
+		--: is(parts, List(String))
+		for part in key:gmatch("[^+]+") do parts[#parts + 1] = KEYS[part] or part end
+		out[i] = table.concat(parts, "+")
+	end
+	return table.concat(out, " ")
+end
+
+local function words(text)
+	--: is(text, String)
+	return { kind = "words", text = text }
+end
+--: is_function(words, { String }, { Piece })
+
+
+local function element(tag, attributes, children, from)
+	--: is(tag, String)
+	--: is(attributes, List(Attribute))
+	--: is(children, List(Piece))
+	--: is(from, Optional(From))
+	return { kind = "element", tag = tag, attributes = attributes, children = children, from = from }
+end
+--: is_function(element, { String, List(Attribute), List(Piece), Optional(From) }, { Piece })
+
+local Attributes = {}
+Attributes.__index = Attributes
+local function attributes()
+	local list = {}
+	--: is(list, List(Attribute))
+	return setmetatable({ list = list }, Attributes)
+end
+-- One whose value is nil is left out.
+function Attributes:add(name, value)
+	--: is(name, String)
+	--: is(value, Optional(String))
+	if value then
+		local one = { name, value }
+		--: is(one, Attribute)
+		self.list[#self.list + 1] = one
+	end
+	return self
+end
+--: is_function(Attributes.add, { Attributes, String, Optional(String) }, { Attributes })
+
+function Attributes:on(name, so)
+	--: is(name, String)
+	--: is(so, Optional(Boolean))
+	return self:add(name, so and "" or nil)
+end
+--: is_function(Attributes.on, { Attributes, String, Optional(Boolean) }, { Attributes })
+
+-- The names of its rule and of its states.
+local function class(look, states)
+	--: is(look, Optional(looks.Rule))
+	--: is(states, Optional(List(String)))
+	local names = {}
+	--: is(names, List(String))
+	local name = look and look.name
+	if name then names[1] = name end
+	for _, state in ipairs(states or {}) do names[#names + 1] = state end
+	return #names > 0 and table.concat(names, " ") or nil
+end
+
+-- look: all rules. asks: the attributes of the last field that wants the focus. before: what comes before the ids of what is
+-- in a row, since there is the same in each. thing: makes the elements of a thing, which may be in any other.
+--: Writing = { look = looks.Sheet, options = Options, asks = Optional(Attributes), before = String, thing = Function({ Writing, things.Thing }, { List(Piece) }) }
+
+local function field_of(on, el, id)
+	--: is(on, Writing)
+	--: is(el, things.Field)
+	--: is(id, String)
+	local all, text = attributes():add("id", id):add("class", class(el.look, el.states)), el.field:text()
+	if el.field.asks then on.asks = all end
+	if el.field:has_lines() then return element("textarea", all:add("aria-label", el.label).list, { words(text) }, { is = "thing", thing = el }) end
+	local input = element("input", all:add("type", el.search and "search" or "text"):add("aria-label", el.label):add("value", text):add("autocomplete", "off").list, {}, { is = "thing", thing = el })
+	return el.search and element("search", {}, { input }) or input
+end
+--: is_function(field_of, { Writing, things.Field, String }, { Piece })
+
+-- from: nil if it belongs to something else.
+local function picture_of(on, name, all, label, from)
+	--: is(on, Writing)
+	--: is(name, String)
+	--: is(all, Attributes)
+	--: is(label, String)
+	--: is(from, Optional(From))
+	local pictures = on.options.pictures
+	local picture = pictures and pictures(name) or error("nobody handed over the picture " .. name, 0)
+	return element("img", all:add("src", picture.address):add("alt", label):add("width", ("%d"):format(picture.w)):add("height", ("%d"):format(picture.h)).list, {}, from)
+end
+--: is_function(picture_of, { Writing, String, Attributes, String, Optional(From) }, { Piece })
+
+-- What is written on something that can be pressed. Its text gets an element of its own if there is anything beside it.
+local function written_on(on, text, picture, mark)
+	--: is(on, Writing)
+	--: is(text, String)
+	--: is(picture, Optional(String))
+	--: is(mark, Boolean)
+	if not picture and not mark then return { words(text) } end
+	local span = element("span", {}, { words(text) })
+	return picture and { picture_of(on, picture, attributes(), "", nil), span } or { span }
+end
+--: is_function(written_on, { Writing, String, Optional(String), Boolean }, { List(Piece) })
+
+-- id: of the menu; top: of the one that all others belong to. Without a script, what can be chosen closes them all, unless
+-- it is off.
+local function menu_of(on, items, name, id, top)
+	--: is(on, Writing)
+	--: is(items, List(things.Item))
+	--: is(name, String)
+	--: is(id, String)
+	--: is(top, String)
+	local out, first = {}, true
+	--: is(out, List(Piece))
+	for _, one in ipairs(items) do
+		if one.line then out[#out + 1] = element("li", { { "role", "separator" } }, {}) end
+		local all, more, opens, inner = attributes():add("role", one.checked and "menuitemcheckbox" or "menuitem"):add("type", "button"), one.items, one.opens, id .. "-" .. id_of(one.key)
+		if one.checked then all:add("aria-checked", one.checked) end
+		if one.off then all:add("aria-disabled", "true")
+		elseif more then all:add("aria-haspopup", "menu"):add("popovertarget", inner)
+		elseif opens then all:add("command", "show-modal"):add("commandfor", id_of(opens))
+		else all:add("popovertarget", top):add("popovertargetaction", "hide") end
+		-- As in a window, the first one has the keys when it opens.
+		all:on("autofocus", first)
+		first = false
+		local children = { element("button", all.list, written_on(on, one.text, nil, (more or one.checked) ~= nil), { is = "item", item = one }) }
+		--: is(children, List(Piece))
+		if more and not one.off then children[2] = menu_of(on, more(), one.text, inner, top) end
+		out[#out + 1] = element("li", { { "role", "none" } }, children)
+	end
+	return element("menu", { { "id", id }, { "role", "menu" }, { "aria-label", name }, { "popover", "" } }, out)
+end
+--: is_function(menu_of, { Writing, List(things.Item), String, String, String }, { Piece })
+
+-- What stands beside what it belongs to.
+local function with_menu(on, piece, items, name, id)
+	--: is(on, Writing)
+	--: is(piece, Piece)
+	--: is(items, Optional(Function({}, { List(things.Item) })))
+	--: is(name, String)
+	--: is(id, String)
+	if not items then return { piece } end
+	return { piece, menu_of(on, items(), name, id .. "-menu", id .. "-menu") }
+end
+--: is_function(with_menu, { Writing, Piece, Optional(Function({}, { List(things.Item) })), String, String }, { List(Piece) })
+
+
+local function row_of(on, el, id, index)
+	--: is(on, Writing)
+	--: is(el, things.Table)
+	--: is(id, String)
+	--: is(index, Number)
+	local cells, list, states = {}, el.list, el.row_states
+	--: is(cells, List(Piece))
+	on.before = id_of(id) .. "-"
+	for i, cell in ipairs(el.row(id)) do
+		local inside = cell.thing
+		cells[i] = element("td", attributes():add("class", class(cell.look, cell.states)).list, inside and on.thing(on, inside) or { words(cell.text or "") })
+	end
+	on.before = ""
+	local all = attributes():add("id", id_of(id)):add("class", class(el.row_look, states and states(id))):add("aria-rowindex", ("%d"):format(index + 1))
+	if list then
+		all:add("aria-selected", list.o.choice:has(id) and "true" or "false"):add("tabindex", list.o.choice.active == id and "0" or "-1")
+	end
+	return element("tr", all.list, cells, { is = "row", table = el, id = id })
+end
+--: is_function(row_of, { Writing, things.Table, String, Number }, { Piece })
+
+local function table_of(on, el)
+	--: is(on, Writing)
+	--: is(el, things.Table)
+	local heads, rows, count, list = {}, {}, el.source.count(), el.list
+	--: is(heads, List(Piece))
+	--: is(rows, List(Piece))
+	for i, column in ipairs(el.columns) do heads[i] = element("th", { { "scope", "col" } }, { words(column.name) }) end
+	local reached, from, to = false, on.options.rows(el)
+	for i = from, math.min(count, to) do
+		local id = el.source.key_at(i)
+		if id then
+			rows[#rows + 1] = row_of(on, el, id, i)
+			reached = reached or list ~= nil and list.o.choice.active == id
+		end
+	end
+	local all = attributes():add("id", id_of(el.key)):add("class", class(el.look, el.states)):add("role", list and "grid" or nil):add("aria-label", el.name)
+		:add("aria-multiselectable", list and "true" or nil):add("aria-rowcount", ("%d"):format(count + 1))
+	local keys = shortcuts(el.keys)
+	-- Tab gets to the active row, or to all of it if that isn't there.
+	all:add("aria-keyshortcuts", keys ~= "" and keys or nil):add("tabindex", list and (reached and "-1" or "0") or nil)
+	return with_menu(on, element("table", all.list, { element("thead", {}, { element("tr", {}, heads) }), element("tbody", {}, rows) }, { is = "thing", thing = el }),
+		el.menu, el.name, id_of(el.key))
+end
+--: is_function(table_of, { Writing, things.Table }, { List(Piece) })
+
+local function all_of(on, children)
+	--: is(on, Writing)
+	--: is(children, List(things.Thing))
+	local out = {}
+	--: is(out, List(Piece))
+	for _, child in ipairs(children) do
+		for _, piece in ipairs(on.thing(on, child)) do out[#out + 1] = piece end
+	end
+	return out
+end
+--: is_function(all_of, { Writing, List(things.Thing) }, { List(Piece) })
+
+-- A box that can be ticked, and its text beside it. name: of a radio button's group; value: what it stands for there.
+local function check_of(all, states, text, checked, off, name, value, from)
+	--: is(all, Attributes)
+	--: is(states, Optional(List(String)))
+	--: is(text, String)
+	--: is(checked, Boolean)
+	--: is(off, Optional(Boolean))
+	--: is(name, Optional(String))
+	--: is(value, Optional(String))
+	--: is(from, From)
+	return element("label", all.list, { element("input", attributes():add("class", class(nil, states)):add("type", name and "radio" or "checkbox"):add("name", name)
+		:add("value", value):on("checked", checked):on("disabled", off).list, {}, from), element("span", {}, { words(text) }) })
+end
+--: is_function(check_of, { Attributes, Optional(List(String)), String, Boolean, Optional(Boolean), Optional(String), Optional(String), From }, { Piece })
+
+local function choose_of(on, el, id)
+	--: is(on, Writing)
+	--: is(el, things.Choose)
+	--: is(id, String)
+	local source, children, all = el.source, {}, attributes():add("id", id):add("class", class(el.look, el.states))
+	--: is(children, List(Piece))
+	if things.is_spread(el, on.look) then
+		for i = 1, source.count() do
+			local key = source.key_at(i)
+			if key then children[#children + 1] = check_of(attributes(), nil, source.name(key), key == el.value, el.off, id, key, { is = "one", of = el, key = key }) end
+		end
+		return element("fieldset", all:add("role", "radiogroup"):add("aria-label", el.label):on("disabled", el.off).list, children, { is = "thing", thing = el })
+	end
+	-- A browser would choose the first one by itself.
+	if not el.value then children[1] = element("option", { { "value", "" }, { "hidden", "" }, { "selected", "" } }, {}) end
+	for i = 1, source.count() do
+		local key = source.key_at(i)
+		if key then
+			local value = { "value", key }
+			--: is(value, Attribute)
+			children[#children + 1] = element("option", key == el.value and { value, { "selected", "" } } or { value }, { words(source.name(key)) })
+		end
+	end
+	return element("select", all:add("aria-label", el.label):on("disabled", el.off).list, children, { is = "thing", thing = el })
+end
+--: is_function(choose_of, { Writing, things.Choose, String }, { Piece })
+
+local function thing(on, el)
+	--: is(on, Writing)
+	--: is(el, things.Thing)
+	local id = on.before .. id_of(el.key)
+	local all, from = attributes():add("id", id):add("class", class(el.look, el.states)), { is = "thing", thing = el }
+	--: is(from, From)
+	if el.kind == "heading" then return { element("h1", all.list, { words(el.text) }, from) }
+	elseif el.kind == "text" then return { element("p", all.list, { words(el.text) }, from) }
+	elseif el.kind == "picture" then return { picture_of(on, el.picture, all, el.label, from) }
+	elseif el.kind == "link" then
+		if not things.is_address(el.to) then error("a link can't lead to " .. el.to, 0) end
+		return { element("a", all:add("href", el.to):add("aria-label", el.label ~= el.text and el.label or nil).list, written_on(on, el.text, el.picture, false), from) }
+	elseif el.kind == "button" then
+		local keys, items, opens, closes = shortcuts(el.keys), el.menu, el.opens, el.closes
+		all:add("type", "button"):on("disabled", el.off):add("aria-label", el.label ~= el.text and el.label or nil):add("aria-keyshortcuts", keys ~= "" and keys or nil)
+		if items then all:add("aria-haspopup", "menu"):add("popovertarget", id .. "-menu")
+		elseif opens then all:add("command", "show-modal"):add("commandfor", id_of(opens))
+		elseif closes then all:add("command", "close"):add("commandfor", id_of(closes)) end
+		return with_menu(on, element("button", all.list, written_on(on, el.text, el.picture, items ~= nil), from), items, el.label or el.text, id)
+	elseif el.kind == "field" then return { field_of(on, el, id) }
+	elseif el.kind == "check" then
+		local states = {}
+		--: is(states, List(String))
+		if el.checked == "mixed" then states[1] = "mixed" end
+		for _, state in ipairs(el.states or {}) do states[#states + 1] = state end
+		return { check_of(attributes():add("id", id):add("class", class(el.look, states)), states, el.text, el.checked == "true", el.off, nil, nil, from) }
+	elseif el.kind == "one_of" then return { choose_of(on, el, id) }
+	elseif el.kind == "unfold" then
+		local children = { element("summary", {}, { element("span", {}, { words(el.text) }) }) }
+		--: is(children, List(Piece))
+		for _, piece in ipairs(on.thing(on, el.inside)) do children[#children + 1] = piece end
+		return { element("details", all:on("open", el.open).list, children, from) }
+	elseif el.kind == "group" then
+		local menu = el.menu
+		return with_menu(on, element("div", all:add("role", (el.label or menu) and "group" or nil):add("aria-label", el.label):add("tabindex", menu and "0" or nil).list,
+			all_of(on, el.children), from), menu, el.label or "", id)
+	else return table_of(on, el) end
+end
+--: is_function(thing, { Writing, things.Thing }, { List(Piece) })
+
+local function writing(page, o)
+	--: is(page, things.Page)
+	--: is(o, Options)
+	return { look = page.look, options = o, asks = nil, before = "", thing = thing }
+end
+--: is_function(writing, { things.Page, Options }, { Writing })
+
+function M.thing(page, el, o)
+	--: is(page, things.Page)
+	--: is(el, things.Thing)
+	--: is(o, Options)
+	return thing(writing(page, o), el)
+end
+--: is_function(M.thing, { things.Page, things.Thing, Options }, { List(Piece) })
+
+function M.row(page, el, id, index, o)
+	--: is(page, things.Page)
+	--: is(el, things.Table)
+	--: is(id, String)
+	--: is(index, Number)
+	--: is(o, Options)
+	return row_of(writing(page, o), el, id, index)
+end
+--: is_function(M.row, { things.Page, things.Table, String, Number, Options }, { Piece })
+
+function M.page(page, o)
+	--: is(page, things.Page)
+	--: is(o, Options)
+	local on = writing(page, o)
+	local out = { element("header", {}, all_of(on, page.top)), element("main", {}, thing(on, page.main)) }
+	--: is(out, List(Piece))
+	for _, one in ipairs(page.dialogs or {}) do
+		out[#out + 1] = element("dialog", attributes():add("id", id_of(one.key)):add("class", class(one.look, one.states)):add("aria-label", one.name):on("open", one.open).list,
+			all_of(on, one.children), { is = "dialog", dialog = one })
+	end
+	local asks = on.asks
+	if asks then asks:add("autofocus", "") end
+	return out
+end
+--: is_function(M.page, { things.Page, Options }, { List(Piece) })
+
+return M

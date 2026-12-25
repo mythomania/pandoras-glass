@@ -96,13 +96,13 @@ return function(c)
 					end
 				end
 				-- The literal becomes the fields. Those that a local was made for are set where the local was.
-				c.special[maker.at] = function(list, _, until_)
+				c.special[maker.at] = function(list)
 					local last = literal.from
 					for _, item in ipairs(literal.items) do
 						local lead = c.comments.take(last, item.from)
 						last = item.to
 						if not folded[c.id_of(item.value)] then
-							set_field(list, strip(item.key).value, c.value_in(list, item.value, until_), item.value, lead)
+							set_field(list, strip(item.key).value, c.value_in(list, item.value), item.value, lead)
 							list[#list].trail = c.comments.take_trailing(item)
 						end
 					end
@@ -116,15 +116,15 @@ return function(c)
 				for _, statement in ipairs(maker.func.body) do
 					for _, id in ipairs(statement.type == "Local" and statement ~= maker.at and statement.names or {}) do
 						if folded[id] then
-							c.special[statement] = function(list, node, until_)
+							c.special[statement] = function(list, node)
 								for index, one in ipairs(node.names) do
 									if folded[one] then
-										local js = c.value_in(list, node.values[index], until_)
+										local js = c.value_in(list, node.values[index])
 										c.binding_of[one] = { field = folded[one] }
 										set_field(list, folded[one], js, node.values[index])
 									else
 										c.statement_of.Local(list, { type = "Local", names = { one }, values = { node.values[index] }, from = node.from,
-											to = node.to }, until_)
+											to = node.to })
 									end
 								end
 							end
@@ -177,7 +177,7 @@ return function(c)
 				return c.in_function(func, skip, function(params)
 					local own = is_private and node.name or { key = name, self = node.method and node or nil }
 					local docs, done = c.docs_for(func, skip, node.lead, node.stated or is_private and facts.stated(node.name),
-						c.needs_results(func, is_private and node.name or name))
+						c.needs_results(func, is_private and node.name or name), node.method)
 					local made = c.function_body(func, skip, own)
 					done()
 					body[#body + 1] = { k = "method", name = names.field(name), params = params, body = made, docs = docs, private = is_private,

@@ -6,11 +6,8 @@
 --   choice.count; choice.active, choice.from: nil if there is none. from: where a range begins.
 --   A chosen key stays chosen while there is no such item, so one that comes back is as it was.
 local changes = require("things.changes")
-local elements = require("ui.elements")
 
 local M = {}
-
-local min, max = math.min, math.max
 
 --: Saved = { keys = List(String), active = Optional(String), from = Optional(String) }
 local Choice = {}
@@ -19,7 +16,7 @@ Choice.__index = Choice
 function M.new(saved)
 	--: is(saved, Optional(Saved))
 	local keys, count = {}, 0
-	--: is(keys, Map(String, Boolean))
+	--: is(keys, Set(String))
 	if saved then
 		for _, key in ipairs(saved.keys) do keys[key], count = true, count + 1 end
 	end
@@ -79,11 +76,11 @@ end
 -- Chooses the keys in wanted and no others.
 local function set_all(self, wanted)
 	--: is(self, Choice)
-	--: is(wanted, Map(String, Boolean))
+	--: is(wanted, Set(String))
 	local before = self.keys
 	-- A new table, as one that held 100,000 keys stays that large.
 	local keys, count = {}, 0
-	--: is(keys, Map(String, Boolean))
+	--: is(keys, Set(String))
 	for key in pairs(wanted) do keys[key], count = true, count + 1 end
 	self.keys, self.count = keys, count
 	for key in pairs(before) do
@@ -104,7 +101,7 @@ end
 function Choice:choose(chosen)
 	--: is(chosen, List(String))
 	local wanted = {}
-	--: is(wanted, Map(String, Boolean))
+	--: is(wanted, Set(String))
 	for _, key in ipairs(chosen) do wanted[key] = true end
 	set_all(self, wanted)
 end
@@ -124,20 +121,6 @@ function Choice:toggle(key)
 	self:activate(key)
 end
 
--- From where the last choice was made to key, and nothing else.
-function Choice:up_to(source, key)
-	--: is(source, elements.Source)
-	--: is(key, String)
-	local a, b = source.index_of(self.from or key), source.index_of(key)
-	local wanted = {}
-	--: is(wanted, Map(String, Boolean))
-	for i = min(a, b), max(a, b) do
-		local k = source.key_at(i)
-		if k then wanted[k] = true end
-	end
-	set_all(self, wanted)
-	self:activate(key)
-end
 
 M.Choice = Choice
 

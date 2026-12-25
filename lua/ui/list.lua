@@ -7,24 +7,25 @@
 --   Keys move the active item, which has the focus as far as drawings are told, chosen or not. If it is gone, the one that
 --   took its place is active, until it comes back or the person goes elsewhere.
 --   What is done is done to the chosen items, never to one that is only active. list:chosen() -> the keys of the chosen items that are in the list as it is now, in its order
+local asking = require("ui.asking")
 local choices = require("ui.choice")
 local elements = require("ui.elements")
 local type_ahead = require("ui.type_ahead")
 
 local M = {}
 
-local min, max = math.min, math.max
+local huge = math.huge
 
--- open(keys): Enter, with the chosen items, if there are any; or a double press, with the one under it. key(e): a key that a
+-- asked: ui.asking about source. open(keys): Enter, with the chosen items, if there are any; or a double press, with the one under it. key(e): a key that a
 -- list has no use for; whether it was taken.
---: Options = { name = String, source = elements.Source, choice = choices.Choice, now_ms = Function({}, { Number }), open = Function({ List(String) }, {}), key = Optional(Function({ elements.Key }, { Boolean })) }
+--: Options = { name = String, source = elements.Source, asked = asking.Asked, choice = choices.Choice, open = Function({ List(String) }, {}), key = Optional(Function({ elements.Key }, { Boolean })) }
 
 local ListBox = {}
 ListBox.__index = ListBox
 
 function M.new(o)
 	--: is(o, Options)
-	return setmetatable({ o = o, ahead = type_ahead.new(o.now_ms) }, ListBox)
+	return setmetatable({ o = o, ahead = type_ahead.new() }, ListBox)
 end
 
 local function active_now(self)
@@ -32,18 +33,31 @@ local function active_now(self)
 	local source, active = self.o.source, self.o.choice.active
 	if not active then return nil end
 	local index, there = source.index_of(active)
-	return there and active or source.key_at(min(index, source.count()))
+	return there and active or source.key_at(math.min(index, source.count()))
 end
 --: is_function(active_now, { ListBox }, { Optional(String) })
 
-local function go(self, e, index)
+-- From where the last choice was made to key, and nothing else.
+local function up_to(self, key)
+	--: is(self, ListBox)
+	--: is(key, String)
+	local choice = self.o.choice
+	self.o.asked.between(choice.from or key, key, function(keys)
+		choice:choose(keys)
+		choice:activate(key)
+	end)
+end
+
+local function go(self, e, from, by)
 	--: is(self, ListBox)
 	--: is(e, elements.Key)
-	--: is(index, Number)
-	local source, choice = self.o.source, self.o.choice
-	local key = source.key_at(max(1, min(index, source.count())))
-	if not key then return end
-	if e.shift then choice:up_to(source, key) elseif e.ctrl then choice:activate(key) else choice:only({ key }) end
+	--: is(from, Optional(String))
+	--: is(by, Number)
+	local choice = self.o.choice
+	self.o.asked.step(from, by, function(key)
+		if not key then return end
+		if e.shift then up_to(self, key) elseif e.ctrl then choice:activate(key) else choice:only({ key }) end
+	end)
 end
 
 function ListBox:chosen()
@@ -67,28 +81,26 @@ local function key_down(self, e)
 	--: is(self, ListBox)
 	--: is(e, elements.Key)
 	local o = self.o
-	local source, choice, active, by, other, typed = o.source, o.choice, active_now(self), e.by, o.key, type_ahead.typed(e)
+	local choice, active, by, other, typed = o.choice, active_now(self), e.by, o.key, type_ahead.typed(e)
 	if by == 0 then return true
-	elseif by then
-		go(self, e, (active and source.index_of(active) or 0) + by)
-	elseif e.key == "home" then go(self, e, 1)
-	elseif e.key == "end" then go(self, e, source.count())
+	elseif by then go(self, e, active, by)
+	elseif e.key == "home" then go(self, e, nil, 1)
+	elseif e.key == "end" then go(self, e, nil, huge)
 	elseif e.ctrl and e.key == "a" then
-		local all = {}
-		--: is(all, List(String))
-		for i = 1, source.count() do all[#all + 1] = source.key_at(i) end
-		choice:choose(all)
+		o.asked.all(function(keys) choice:choose(keys) end)
 	elseif e.key == "enter" and not e.again then
 		local keys = self:chosen()
 		if #keys > 0 then o.open(keys) end
-	elseif e.text == " " and (e.ctrl or e.shift or not self.ahead:going()) then
+	elseif e.text == " " and (e.ctrl or e.shift or not self.ahead:going(e.time)) then
 		if active then
-			if e.shift then choice:up_to(source, active) elseif e.ctrl then choice:toggle(active) else choice:only({ active }) end
+			if e.shift then up_to(self, active) elseif e.ctrl then choice:toggle(active) else choice:only({ active }) end
 		end
 	elseif other and other(e) then return true
 	elseif typed then
-		local found = self.ahead:find(source, typed, active)
-		if found then choice:only({ found }) end
+		local text, later = self.ahead:add(typed, e.time)
+		o.asked.next(text, active, later, function(found)
+			if found then choice:only({ found }) end
+		end)
 	else return false end
 	return true
 end
@@ -118,7 +130,7 @@ function ListBox:option(key)
 		role = "option", name = source.name(key), selected = choice:has(key),
 		press = function(p)
 			if p.count == 2 and not p.shift and not p.ctrl then o.open({ key })
-			elseif p.shift then choice:up_to(source, key)
+			elseif p.shift then up_to(self, key)
 			elseif p.ctrl then choice:toggle(key)
 			else choice:only({ key }) end
 		end,

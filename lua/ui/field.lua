@@ -4,13 +4,16 @@
 --   field:adopt(options): takes over style and changed
 --   field:wear(style): the look says which style it has; from then on, those in options don't count
 --   field:shown() -> a number that is another after each change; a part that asks for it is made again then
---   field:ask(): it wants the focus
+--   field:ask(): it wants the focus; field.asks: until it has it
+--   field:text(), field:has_lines(): for who has no editor (ui.markup); a page has a field of its own
 local changes = require("things.changes")
 local editor = require("text.editor")
 local layouts = require("text.layout")
 
 local M = {}
 
+-- What is kept of it for the next start. As the editor has it, said here so that whoever keeps it needs no editor.
+--: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(editor.Edit), undone = List(editor.Edit) }
 -- changed(text): told of another text, but not of the one that the field begins with.
 --: Options = { style = layouts.Wanted, text = Optional(String), password = Optional(Boolean), multiline = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ String }, {})) }
 
@@ -19,14 +22,27 @@ Field.__index = Field
 
 function M.new(o, saved)
 	--: is(o, Options)
-	--: is(saved, Optional(editor.Saved))
-	local on = editor.new({ text = o.text, style = o.style, password = o.password, multiline = o.multiline, now_ms = o.now_ms, saved = saved })
+	--: is(saved, Optional(Saved))
+	local before = nil
+	--: is(before, Optional(editor.Saved))
+	if saved then
+		before = { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
+	end
+	local on = editor.new({ text = o.text, style = o.style, password = o.password, multiline = o.multiline, now_ms = o.now_ms, saved = before })
 	return setmetatable({ editor = on, style = o.style, worn = false, stamp = 0, changes = changes.new(), changed = o.changed, before = on.text,
 		asks = false }, Field)
 end
 
 -- nil for a password: that is never given out.
-function Field:out() return self.editor:out() end
+function Field:out()
+	local saved = self.editor:out()
+	return saved and { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone } or nil
+end
+--: is_function(Field.out, { Field }, { Optional(Saved) })
+
+function Field:text() return self.editor.text end
+-- Whether it can have several lines.
+function Field:has_lines() return self.editor.multiline end
 
 function Field:adopt(o)
 	--: is(o, Options)

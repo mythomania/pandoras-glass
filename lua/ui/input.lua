@@ -25,7 +25,8 @@ local AGAIN_MS, HOLD_SCROLL_MS = 400, 150
 
 -- which: "clipboard" or "primary", the selection that a middle click pastes.
 --: Clipboard = { set = Function({ String, String }, {}), get = Function({ String, Function({ Optional(String) }, {}) }, {}) }
---: How = { device = String, shift = Boolean, ctrl = Boolean }
+-- time: as for keys.
+--: How = { device = String, shift = Boolean, ctrl = Boolean, time = Number }
 
 local Input = {}
 Input.__index = Input
@@ -41,6 +42,7 @@ function M.new(ui, now_ms, clipboard)
 		last_y = 0, last_count = 0, scroll_path = nil, scroll_at = -huge, inside = false, x = 0, y = 0, over = nil }, Input)
 end
 
+-- x, y: from tree.place_in.
 local function lies_in(node, x, y)
 	--: is(node, tree.Node)
 	--: is(x, Number)
@@ -49,7 +51,19 @@ local function lies_in(node, x, y)
 	return x >= node.sx and y >= node.sy and x < node.sx + node.w and y < node.sy + node.h
 end
 
-local function hits(node, x, y, found)
+-- node itself, after what was found in it.
+local function add(node, found)
+	--: is(node, tree.Node)
+	--: is(found, List(tree.Node))
+	local last = found[#found]
+	if tree.is_one(node.el) and not (last and last.el.is) then found[#found + 1] = tree.speaker(node) end
+	if node.el.is or node.el.kind == "view" or tree.is_felt(node.el) then found[#found + 1] = node end
+end
+
+local hits_whole
+
+-- What is drawn as one picture is left out.
+local function hits_beside(node, x, y, found)
 	--: is(node, tree.Node)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -59,16 +73,72 @@ local function hits(node, x, y, found)
 	if is_view and not inside then return end
 	for i = #node.nodes, 1, -1 do
 		local before, child = #found, node.nodes[i]
-		if child and not tree.above_of(child.el) then hits(child, x, y, found) end
+		if child and not tree.above_of(child.el) and not tree.as_of(child.el) then hits_beside(child, x, y, found) end
 		-- What lies behind a sibling that takes something is covered by it.
 		if #found > before then break end
 	end
-	if not inside then return end
-	local last = found[#found]
-	if tree.is_one(node.el) and not (last and last.el.is) then found[#found + 1] = tree.speaker(node) end
-	if node.el.is or is_view or tree.is_felt(node.el) then found[#found + 1] = node end
+	if inside then add(node, found) end
+end
+--: is_function(hits_beside, { tree.Node, Number, Number, List(tree.Node) }, {})
+
+-- Those that are drawn over what is beside them come first.
+local function hits(node, x, y, found)
+	--: is(node, tree.Node)
+	--: is(x, Number)
+	--: is(y, Number)
+	--: is(found, List(tree.Node))
+	if tree.as_of(node.el) then return hits_whole(node, x, y, found) end
+	if node.hub.wholes > 0 then
+		local wholes = {}
+		--: is(wholes, List(tree.Node))
+		tree.wholes_in(node, wholes)
+		for i = #wholes, 1, -1 do
+			local whole = wholes[i]
+			local around, seen = whole and whole.parent, true
+			while around and around ~= node.parent do
+				if around.el.kind == "view" and not lies_in(around, x, y) then seen = false end
+				around = around.parent
+			end
+			if whole and seen then
+				hits_whole(whole, x, y, found)
+				around = whole.parent
+				while #found > 0 and around and around ~= node.parent do
+					add(around, found)
+					around = around.parent
+				end
+				if #found > 0 then return end
+			end
+		end
+	end
+	hits_beside(node, x, y, found)
 end
 --: is_function(hits, { tree.Node, Number, Number, List(tree.Node) }, {})
+
+function hits_whole(node, x, y, found)
+	--: is(node, tree.Node)
+	--: is(x, Number)
+	--: is(y, Number)
+	--: is(found, List(tree.Node))
+	x, y = tree.inward(node, x, y)
+	if not tree.in_cut(node, x, y) then return end
+	for i = #node.nodes, 1, -1 do
+		local child = node.nodes[i]
+		if child and #found == 0 and not tree.above_of(child.el) then
+			if tree.as_of(child.el) then hits_whole(child, x, y, found) else hits(child, x, y, found) end
+		end
+	end
+	if x >= 0 and y >= 0 and x < node.w and y < node.h then add(node, found) end
+end
+--: is_function(hits_whole, { tree.Node, Number, Number, List(tree.Node) }, {})
+
+-- x, y: in the UI.
+local function is_at(node, x, y)
+	--: is(node, tree.Node)
+	--: is(x, Number)
+	--: is(y, Number)
+	x, y = tree.place_in(node, x, y)
+	return lies_in(node, x, y)
+end
 
 -- What lies at x, y and takes input or says something, from the inside out.
 function Input:at(x, y)
@@ -119,7 +189,7 @@ function Input:hover()
 	if gesture and not gesture.over and not gesture.scrolling and not gesture.selecting then
 		local path = pressable(self, gesture.paths)
 		local node = node_of(self, path)
-		if node and (gesture.dragging or lies_in(node, self.x, self.y)) then hovered, pressed, over = path, path, path end
+		if node and (gesture.dragging or is_at(node, self.x, self.y)) then hovered, pressed, over = path, path, path end
 	elseif not gesture and self.inside then
 		local paths = {}
 		--: is(paths, List(String))
@@ -141,6 +211,7 @@ local function drag(node, x, y, start, device)
 	local is = is_of(node)
 	local to = is and is.drag
 	if not node or not to then return end
+	x, y = tree.place_in(node, x, y)
 	to({ x = x - node.sx, y = y - node.sy, w = node.w, h = node.h, start = start, device = device })
 end
 
@@ -157,6 +228,7 @@ local function press_field(node, field, x, y, count, extend)
 	--: is(y, Number)
 	--: is(count, Number)
 	--: is(extend, Boolean)
+	x, y = tree.place_in(node, x, y)
 	field.editor:press(x - node.sx + tree.slide_of(node), y - node.sy, count == 2 and "word" or count > 2 and "paragraph" or "char", extend)
 	field:touched()
 end
@@ -199,7 +271,8 @@ local function ask_menu(node, x, y, device)
 		local is = node.el.is
 		local context = is and is.context
 		if context and is and not is.disabled then
-			context({ x = x - node.sx, y = y - node.sy, w = node.w, h = node.h, count = 1, shift = false, ctrl = false, device = device })
+			local at_x, at_y = tree.place_in(node, x, y)
+			context({ x = at_x - node.sx, y = at_y - node.sy, w = node.w, h = node.h, count = 1, shift = false, ctrl = false, device = device })
 			return true
 		end
 		if tree.above_of(node.el) then return false end
@@ -215,7 +288,7 @@ function Input:down(x, y, button, how)
 	--: is(button, String)
 	--: is(how, How)
 	catch_up(self)
-	local now, paths = self.now_ms(), {}
+	local now, paths = how.time, {}
 	--: is(paths, List(String))
 	self.x, self.y, self.inside = x, y, how.device ~= "touch"
 	if not leave_tops(self, x, y) then return end
@@ -235,7 +308,7 @@ function Input:down(x, y, button, how)
 	end
 	if button == "right" then ask_menu(self:at(x, y)[1], x, y, how.device) end
 	if button ~= "left" then return end
-	local again = now - self.last_at < AGAIN_MS and abs(x - self.last_x) < 4 and abs(y - self.last_y) < 4
+	local again = now >= self.last_at and now - self.last_at < AGAIN_MS and abs(x - self.last_x) < 4 and abs(y - self.last_y) < 4
 	self.last_count = again and self.last_count + 1 or 1
 	self.last_at, self.last_x, self.last_y = now, x, y
 	for _, path in ipairs(paths) do
@@ -307,7 +380,8 @@ function Input:move(x, y)
 	if scrolling then
 		self.ui:scroll(scrolling, gesture.last_y - y)
 	elseif node and field then
-		field.editor:drag(x - node.sx + tree.slide_of(node), y - node.sy)
+		local at_x, at_y = tree.place_in(node, x, y)
+		field.editor:drag(at_x - node.sx + tree.slide_of(node), at_y - node.sy)
 		field:touched()
 	elseif gesture.selecting then
 		gesture.over = true
@@ -331,10 +405,12 @@ function Input:up(x, y)
 	if is and is.edit then
 		local text = copy and copy(false)
 		if text then self.clipboard.set("primary", text) end
-	elseif node and is and press and not is.disabled and lies_in(node, x, y) then
+	elseif node and is and press and not is.disabled and is_at(node, x, y) then
 		-- Let go elsewhere, nobody was pressed.
-		press({ x = x - node.sx, y = y - node.sy, w = node.w, h = node.h, count = gesture.count, shift = gesture.how.shift,
+		local at_x, at_y = tree.place_in(node, x, y)
+		press({ x = at_x - node.sx, y = at_y - node.sy, w = node.w, h = node.h, count = gesture.count, shift = gesture.how.shift,
 			ctrl = gesture.how.ctrl, device = gesture.how.device })
+		self.ui:answer()
 	end
 	self:hover()
 end
@@ -461,7 +537,8 @@ local SCROLLS = { up = -40, down = 40, page_up = -1, page_down = 1 }
 
 -- From who has the focus outwards, until somebody takes it; without a focus, only the outermost is asked, as the body of a
 -- page is.
-function Input:key(e)
+local function hand_on(self, e)
+	--: is(self, Input)
 	--: is(e, elements.Key)
 	catch_up(self)
 	if common_key(self, e) then return true end
@@ -472,17 +549,19 @@ function Input:key(e)
 		local is, items = node.el.is, node.seen and node.seen.items
 		local item = is and is.active and items and items[is.active] or node
 		while not item.el.is and #item.nodes == 1 do item = item.nodes[1] or item end
-		if ask_menu(item, item.sx, item.sy + item.h, "keyboard") then return true end
+		local x, y, _, h = tree.box_of(item)
+		if ask_menu(item, x, y + h, "keyboard") then return true end
 	end
 	while node do
 		local is = node.el.is
 		local key = is and is.key
 		e.by = steps(node, e.key, self.ui.hub.person.rtl)
 		if key and is and not is.disabled and key(e) then return true end
-		if not e.ctrl and not e.alt and not e.super and node.el.kind == "view" then
+		local view = node.el.kind == "view" and node or node_of(self, is and is.scrolls and is.scrolls.view)
+		if view and not e.ctrl and not e.alt and not e.super then
 			-- As in browsers: what nobody inside has a use for scrolls.
 			local by = SCROLLS[e.key or ""]
-			if by and self.ui:scroll(node.path, by * (abs(by) == 1 and node.h * 0.9 or 1)) then return true end
+			if by and self.ui:scroll(view.path, by * (abs(by) == 1 and view.h * 0.9 or 1)) then return true end
 		end
 		node = node.parent
 	end
@@ -492,11 +571,22 @@ function Input:key(e)
 	end
 	return false
 end
+--: is_function(hand_on, { Input, elements.Key }, { Boolean })
+
+function Input:key(e)
+	--: is(e, elements.Key)
+	local taken = hand_on(self, e)
+	self.ui:answer()
+	return taken
+end
 
 function Input:field()
 	local node = node_of(self, self.ui.hub.focus)
 	local is = is_of(node)
-	if node and is and is.edit then return is.edit, node.sx - tree.slide_of(node), node.sy end
+	if node and is and is.edit then
+		local x, y = tree.box_of(node)
+		return is.edit, x - tree.slide_of(node), y
+	end
 	return nil, 0, 0
 end
 

@@ -117,7 +117,8 @@ end
 local function box_of(node)
 	--: is(node, tree.Node)
 	if node.y == -huge or node.sx == -huge or not node.drawn and #node.nodes == 0 then return nil end
-	return { x = node.sx, y = node.sy, w = node.w, h = node.h }
+	local x, y, w, h = tree.box_of(node)
+	return { x = x, y = y, w = w, h = h }
 end
 --: is_function(box_of, { tree.Node }, { Optional(Box) })
 
@@ -204,6 +205,14 @@ function Meaning:focus()
 	return path
 end
 
+local function is_at(node, x, y)
+	--: is(node, tree.Node)
+	--: is(x, Number)
+	--: is(y, Number)
+	local left, top, w, h = tree.box_of(node)
+	return x >= left and y >= top and x < left + w and y < top + h
+end
+
 function Meaning:at(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -213,7 +222,7 @@ function Meaning:at(x, y)
 		if node.sx == -huge or node.y == -huge then return end
 		for i = #node.nodes, 1, -1 do
 			local child = node.nodes[i]
-			if child and not tree.above_of(child.el) and x >= child.sx and y >= child.sy and x < child.sx + child.w and y < child.sy + child.h then
+			if child and not tree.above_of(child.el) and is_at(child, x, y) then
 				local is = child.el.is
 				if is_item(child) then id = child.path elseif is or is_text(child) then id = child.path end
 				if not is or not WHOLE[is.role] then into(child) end
@@ -225,7 +234,7 @@ function Meaning:at(x, y)
 	local tops = self.ui.hub.tops
 	for i = #tops, 1, -1 do
 		local top = tops[i]
-		if id == "" and top and top.y ~= -huge and x >= top.sx and y >= top.sy and x < top.sx + top.w and y < top.sy + top.h then
+		if id == "" and top and top.y ~= -huge and is_at(top, x, y) then
 			id = top.path
 			into(top)
 		end
@@ -255,6 +264,7 @@ function Meaning:press(id)
 	local box = about.box
 	press({ x = box and box.w / 2 or 0, y = box and box.h / 2 or 0, w = box and box.w or 0, h = box and box.h or 0, count = 1,
 		shift = false, ctrl = false, device = "reader" })
+	self.ui:answer()
 	return true
 end
 

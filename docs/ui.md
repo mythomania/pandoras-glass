@@ -99,15 +99,29 @@ The test for a sixth kind: can't it be written as a function that returns the fi
 -- counts for the moment, and nothing is kept.
 -- editor: shows its text, selection and caret, on one line, or broken into lines if it is of several, for which a view
 -- goes around it (arrange.whole); stamp: another number if anything in it is different.
---: Text = { kind = "text", key = Optional(String), is = Optional(Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), selection = Optional(Number), caret = Optional(Number) }
+-- wide: it takes all the room it is given, as a paragraph does, and not only as much as its longest line. whole: it stays on
+-- one line, and what doesn't fit isn't seen.
+--: Text = { kind = "text", key = Optional(String), is = Optional(Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), selection = Optional(Number), caret = Optional(Number), wide = Optional(Boolean), whole = Optional(Boolean) }
 -- draw(list, w, h, args, status): called again only if draw, args, the size or status differ. So it must not be a function
 -- that is made in the part. w, h: 0 for as large as there is room.
 --: Draw = Function({ display.DisplayList, Number, Number, List(Number), Status }, {})
 --: Drawing = { kind = "drawing", key = Optional(String), is = Optional(Is), draw = Draw, args = List(Number), w = Number, h = Number }
---: Group = { kind = "group", key = Optional(String), is = Optional(Is), children = List(Element), arrange = Arrange, above = Optional(Above) }
+-- one: it counts as the same as the one inside that has an `is`: a press beside that but in here is a press on it, and
+-- drawings in here are told how it is. felt: ui.state says whether the pointer is over it, though it has no `is`.
+-- clip: nothing in it, except drawings right in it, is seen outside of it less a border on all sides, nor beyond corners
+-- that are so round there.
+-- as: drawn as one picture, which is let through, turned (radians), scaled, blended or cut as ui.looks has it, with round in logical
+-- pixels. It takes the room that it would have otherwise, and lies over what stands beside it, as in a page.
+-- last: it lies over all of the others. bare: how wide it is with nothing in it, logical pixels.
+--: As = { solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(looks.Cut) }
+--: Clip = { border = Number, round = Number }
+--: Group = { kind = "group", key = Optional(String), is = Optional(Is), children = List(Element), arrange = Arrange, above = Optional(Above), one = Optional(Boolean), felt = Optional(Boolean), least = Optional(Number), bare = Optional(Number), clip = Optional(Clip), as = Optional(As), last = Optional(Boolean) }
 -- place: where it stands, from ui.kept, for views that share that; without it, it has one of its own. bar: told what is
 -- seen of the whole. waiting(index): what stands for an item that isn't here yet, for sources that have such.
---: View = { kind = "view", key = Optional(String), is = Optional(Is), place = Optional(place.Place), bar = Optional(bars.Bar), waiting = Optional(Function({ String }, { Element })), source = Source, item = Function({ String }, { Element }), fill = Fill }
+-- grows: it is as high as what is in it, up to the room that it's given, and would like to be as wide as its first item.
+-- ends: it is as high as it's told, and its content() is asked for, so what is around it is placed anew when that changes.
+-- only: all that is in it, for a view of a single thing (M.only), which is then described right here.
+--: View = { kind = "view", only = Optional(Element), grows = Optional(Boolean), ends = Optional(Boolean), key = Optional(String), is = Optional(Is), place = Optional(place.Place), bar = Optional(bars.Bar), waiting = Optional(Function({ String }, { Element })), source = Source, item = Function({ String }, { Element }), fill = Fill }
 -- make(given): called again only if it is another function, given differs, or something that it read has changed.
 --: Part = { kind = "part", key = Optional(String), is = Optional(Is), make = Function({ String }, { Element }), given = String }
 --: Element = OneOf(Text, Drawing, Group, View, Part)
@@ -489,7 +503,7 @@ active one has a frame.
 ## 6. What a control does, apart from its look
 
 Built are `button`, `checkbox` (also with a third state), `edit` (of one line or several), `scroll_bar` and `dialog` in
-`ui/behaviors.lua`, and `ui/list.lua`, `ui/menu.lua` (with submenus, items that are on or off, and as a context menu) and
+`ui/behaviors.lua`, what unfolds and links too, `ui/radios.lua`, `ui/list.lua`, `ui/menu.lua` (with submenus, items that are on or off, and as a context menu) and
 `ui/select.lua`. The slider here is from the *prototype*.
 
 Their keys are those of the ARIA practices, with two differences. An open select has the focus itself, as in GTK, while
@@ -636,6 +650,9 @@ opens has no action of its own in AT-SPI; one gets there by its key.
 AccessKit goes the other way: the program pushes its whole tree, then all changes, and says itself that this needs ids
 that stay the same. GNOME's Newton does so per frame, and expects trouble with the speed of large documents. [R] Being
 asked is a better fit for long lists; pushing would save round trips. `ui/meaning.lua` can serve both.
+
+**The page says the same,** in role, name, value and state; `tests/page_test.lua` compares both (`web.md`, section 14). One thing it says and the window doesn't:
+what the columns of a table are called. `ui.things` has their names, but nothing hands them to `ui/meaning.lua` yet.
 
 **Against it:** a drawing says nothing by itself. Who paints a chart has to say what's in it, or have elements lie on
 it. The layer can find drawings that take input and have no name, and should refuse them.
@@ -794,7 +811,7 @@ earlier runs in a browser. Their tests: 357 pass, 2 fail because Firefox and Web
 |---|---|
 | **As they are** (keys and states match) | button, toggle button, checkbox with three states, switch, disclosure, slider, slider with several thumbs, spin button, select, combobox, menu button, menu, menu bar, tabs, dialog, feed, full list box |
 | **With gaps** | *List box:* no active option on focus, no typing to find. *Toolbar:* begins at a disabled button. *Grid:* no choosing of rows and columns by key, no way into a cell. *Tree and grid:* not mirrored for right to left. |
-| **Missing** | radio group, splitter, tooltip, link, progress, alert |
+| **Missing** | splitter, tooltip, progress, alert |
 | **Modules to take** | moving among items, typing to find, steps of values, dragging and reordering, where a popup goes and when it closes, trees that fold |
 | **Not to take** | their windowing and scroll anchor (the view does that with much less), text editing (we have an editor), everything about the DOM |
 
@@ -901,7 +918,7 @@ What there is that supposes that the person sits at the machine where the progra
 | `lua/ui/arrange.lua` | column, row, one behind the other, lines and tiles of a view, places above the others |
 | `lua/ui/tree.lua` | from one description to the next, sizes, drawing, scrolling |
 | `lua/ui/input.lua` | who gets a press, a key, the wheel |
-| `lua/ui/behaviors.lua`, `list.lua`, `menu.lua`, `select.lua`, `type_ahead.lua` | what controls do |
+| `lua/ui/behaviors.lua`, `list.lua`, `menu.lua`, `select.lua`, `radios.lua`, `type_ahead.lua`, `asking.lua` | what controls do, and what they ask about items that may not be here |
 | `lua/ui/bar.lua` | between a view and its scroll bar |
 | `lua/ui/kept.lua`, `choice.lua`, `field.lua`, `place.lua` | what belongs only to the UI |
 | `lua/ui/meaning.lua`, `atspi.lua` | what a UI says apart from its looks, and the same for screen readers |
@@ -909,9 +926,9 @@ What there is that supposes that the person sits at the machine where the progra
 | `lua/ui/trial.lua` | a UI without a window, for tests |
 | `lua/things/` | for things, without any UI: what changed, keys in order, a history, plain data as text |
 | `lua/example/` | what the examples share: the songs, what a window does with them, how menus and buttons look |
-| `lua/ui/things.lua`, `looks.lua`, `lays.lua`, `lays/`, `shown.lua`, `state.lua`, `page.lua` | described once for a window and a page (`web.md`, section 14) |
+| `lua/ui/things.lua`, `looks.lua`, `lays.lua`, `lays/`, `shown.lua`, `state.lua`, `dress.lua`, `marks.lua`, `shifted.lua`, `markup.lua`, `styles.lua`, `page.lua` | described once for a window and a page (`web.md`, section 14) |
 | `examples/songs.lua`, `lua/example/song_page.lua`, `song_looks.lua` | the song program, what it shows, and its two looks; `bin/luajit examples/run.lua songs` |
-| `examples/controls.lua` | one of each control; `bin/luajit examples/run.lua controls` |
+| `examples/controls.lua`, `lua/example/controls_page.lua`, `controls_look.lua` | one of each control; `bin/luajit examples/run.lua controls` |
 | `tests/ui_test.lua`, `ui_window_test.lua`, `songs_test.lua`, `controls_test.lua`, `screen_reader_test.lua`, `history_test.lua`, `things_test.lua`, `page_test.lua` | `tests/all` runs all tests, in parts at the same time |
 
 Sources: the [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) for list box, menu, menu button, select-only

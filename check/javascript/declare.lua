@@ -1,15 +1,14 @@
--- What a file that isn't in the page, or has JavaScript by hand, is for the checks of the others: a .d.ts.
+-- What a file that isn't in the page is for the checks of the others: a .d.ts.
 --
--- declare(facts_of, path, wanted, with_exports) -> text or nil if nothing is wanted, needs
---   wanted: { [name] = true }: its types that others name. with_exports: also all that the file exports
+-- declare(facts_of, path, wanted) -> text or nil if nothing is wanted, needs
+--   wanted: { [name] = true }: its types that others name.
 --   needs: { [path] = { [name] = true } }: types of other files that it names
 local paths = require("javascript.paths")
 local names = require("javascript.names")
-local new_plan = require("javascript.plan")
 local shapes = require("javascript.shapes")
 local new_types = require("javascript.types")
 
-return function(facts_of, path, wanted, with_exports)
+return function(facts_of, path, wanted)
 	local facts = facts_of(path)
 	local needs, aliases, waiting, seen = {}, {}, {}, {}
 	local function want(name)
@@ -25,26 +24,6 @@ return function(facts_of, path, wanted, with_exports)
 		return aliases[other]
 	end, want)
 	local lines = {}
-
-	if with_exports then
-		local plan = new_plan(facts, function() end)
-		local exported = {}
-		for name in pairs(plan.exports) do
-			exported[#exported + 1] = name
-		end
-		table.sort(exported)
-		for _, name in ipairs(exported) do
-			local export = plan.exports[name]
-			local func = export.kind == "function" and facts.function_type(export.node.func)
-			if func then
-				local text, letters, done = writer.generic({}, function() return writer.call(func) end)
-				done()
-				lines[#lines + 1] = "export const " .. name .. ": " .. (#letters > 0 and "<" .. table.concat(letters, ", ") .. ">" or "") .. text .. ";"
-			elseif export.kind == "value" then
-				lines[#lines + 1] = "export const " .. name .. ": " .. writer.value(facts.type(export.node.values[1])) .. ";"
-			end
-		end
-	end
 
 	local sorted = {}
 	for name in pairs(wanted) do

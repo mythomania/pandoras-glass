@@ -7,16 +7,17 @@
 --   select:hide(): without another value
 --   select:list(): for the view of select.source; select:option(key): for the element of an item
 --   select:is_active(key): whether the keys act on it
+local asking = require("ui.asking")
 local changes = require("things.changes")
 local elements = require("ui.elements")
 local type_ahead = require("ui.type_ahead")
 
 local M = {}
 
-local max, min = math.max, math.min
+local huge = math.huge
 
--- value() -> the key of what is chosen; set(key): something else is.
---: Options = { name = String, source = elements.Source, value = Function({}, { Optional(String) }), set = Function({ String }, {}), now_ms = Function({}, { Number }) }
+-- asked: ui.asking about source. value() -> the key of what is chosen; set(key): something else is. disabled(): it does nothing at the moment.
+--: Options = { disabled = Optional(Function({}, { Boolean })), name = String, source = elements.Source, asked = asking.Asked, value = Function({}, { Optional(String) }), set = Function({ String }, {}) }
 
 local Select = {}
 Select.__index = Select
@@ -24,7 +25,7 @@ Select.__index = Select
 function M.new(o)
 	--: is(o, Options)
 	return setmetatable({ o = o, source = o.source, changes = changes.new(), open = false, active = nil, asked = 0, asks = false,
-		ahead = type_ahead.new(o.now_ms) }, Select)
+		ahead = type_ahead.new() }, Select)
 end
 
 function Select:opened()
@@ -70,21 +71,26 @@ end
 local function jump(self, e)
 	--: is(self, Select)
 	--: is(e, elements.Key)
-	local source, key, typed = self.source, e.key, type_ahead.typed(e)
-	if typed == " " and not self.ahead:going() then typed = nil end
+	local asked, key, typed = self.o.asked, e.key, type_ahead.typed(e)
+	if typed == " " and not self.ahead:going(e.time) then typed = nil end
 	if key ~= "home" and key ~= "end" and not typed then return false end
 	if not self.open then show(self) end
-	if key == "home" then go(self, source.key_at(1))
-	elseif key == "end" then go(self, source.key_at(source.count()))
-	elseif typed then go(self, self.ahead:find(source, typed, self.active)) end
+	local function to(found) go(self, found) end
+	--: is_function(to, { Optional(String) }, {})
+	if key == "home" then asked.step(nil, 1, to)
+	elseif key == "end" then asked.step(nil, huge, to)
+	elseif typed then
+		local text, later = self.ahead:add(typed, e.time)
+		asked.next(text, self.active, later, to)
+	end
 	return true
 end
 --: is_function(jump, { Select, elements.Key }, { Boolean })
 
 function Select:is()
-	local open, value = self:opened(), self.o.value()
+	local open, value, disabled = self:opened(), self.o.value(), self.o.disabled
 	return {
-		role = "combobox", name = self.o.name, value = value and self.source.name(value) or "", focusable = true, popup = "listbox",
+		disabled = disabled and disabled() or nil, role = "combobox", name = self.o.name, value = value and self.source.name(value) or "", focusable = true, popup = "listbox",
 		expanded = open,
 		press = function() show(self) end,
 		key = function(e)
@@ -92,7 +98,7 @@ function Select:is()
 			if e.key ~= "enter" and e.text ~= " " and e.key ~= "down" and e.key ~= "up" then return false end
 			if e.again then return true end
 			show(self)
-			if e.key == "up" then go(self, self.source.key_at(1)) end
+			if e.key == "up" then self.o.asked.step(nil, 1, function(found) go(self, found) end) end
 			return true
 		end,
 	}
@@ -101,7 +107,7 @@ end
 
 function Select:list()
 	self.changes:read("active")
-	local o, source = self.o, self.source
+	local o = self.o
 	return {
 		role = "listbox", name = o.name, focusable = true, active = self.active, asked = self.asked, asks = self.asks,
 		choice = { many = false, keys = function()
@@ -121,7 +127,7 @@ function Select:list()
 			elseif e.key == "enter" or e.text == " " or e.key == "up" and e.alt then
 				if not e.again then take(self, active) end
 			elseif by then
-				go(self, source.key_at(max(1, min((active and source.index_of(active) or 0) + by, source.count()))))
+				o.asked.step(active, by, function(found) go(self, found) end)
 			else return false end
 			return true
 		end,

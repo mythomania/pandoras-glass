@@ -13,8 +13,8 @@ local M = {}
 --: Room = { w = Number, h = Optional(Number) }
 -- What is arranged, by number. names: of their rules. widths(i) -> how narrow it can be, and how wide it would like to be.
 -- least(i): the width that its rule says it can have, if it does; as in a page, it can then be made that narrow even if what
--- is in it needs more. height(i, w). put(i, x, y, w, h): h: nil for as high as it is at that width.
---: Kids = { count = Number, names = List(String), widths = Function({ Number }, { Number, Number }), least = Function({ Number }, { Optional(Number) }), height = Function({ Number, Number }, { Number }), put = Function({ Number, Number, Number, Number, Optional(Number) }, {}) }
+-- is in it needs more; and how wide it is with nothing in it. height(i, w). put(i, x, y, w, h): h: nil for as high as it is at that width.
+--: Kids = { count = Number, names = List(String), widths = Function({ Number }, { Number, Number }), least = Function({ Number }, { Optional(Number), Number }), height = Function({ Number, Number }, { Number }), put = Function({ Number, Number, Number, Number, Optional(Number) }, {}) }
 -- How wide what is around them can be.
 --: Limits = { least = Optional(Number), most = Optional(Number) }
 -- place -> how high all of it is. css: declarations that mean the same in a page; tests/page_test.lua compares both.

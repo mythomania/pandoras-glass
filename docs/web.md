@@ -1,7 +1,7 @@
 # The same UI in a window and as a page
 
-A design, of which **steps 1 and 2 are built:** rules with conditions, the song program described once for both, and the page as a
-file. Section 14 says what there is and where it differs from what follows. It says how one description gives both a window, as `ui.md` has it, and a page as
+A design, of which **steps 1, 2 and 5 and the words of step 8 are built:** rules with conditions, all kinds and controls, the examples described once for
+both, and the page as a file. Section 14 says what there is and where it differs from what follows. It says how one description gives both a window, as `ui.md` has it, and a page as
 somebody would write it who writes HTML and CSS well by hand. What it changes in `ui.md` is in section 11.
 
 How each statement is known: **[T]** tried with a throwaway prototype, in Chromium 158 and where it says so in Firefox 160,
@@ -127,7 +127,7 @@ Pictures are named and handed over by the program. A look never holds an address
 **The conditions:** `hovered`, `pressed`, `chosen`, `active`, `off`; any *state of the program's own*, such as `playing`; the same of a named thing around
 it (`within = "card", hovered = true`); room below or above a width, any number of them; dark; less movement wished; no pointer that hovers. They stand in a list,
 and *a later one wins*. In CSS, a selector with `:hover` would win over a later one for the width. Where two conditions
-say different things about the same word, the translator therefore writes `:where(:hover)`, which has no weight. [C] *Not built;* the example below doesn't need it.
+say different things about the same word, the translator therefore writes `:where(:hover)`, which has no weight. [T]
 
 **Ready arrangements** are the four from before. They're now ordinary modules, of the same form as anybody's own:
 
@@ -974,7 +974,7 @@ What's on one side can't be missing on the other if there's no place to write it
 
    **Each function of numbers** gets the same test without anybody writing it: random children and rooms, once as Lua, once in the browser, and once as its CSS if it has some.
 3. **The same meaning.** What `ui/meaning.lua` says about the UI is compared with the tree that the browser makes for screen readers. The
-   browser's tree has the grid, the lines, the column headings, what is chosen and which keys there are. [T] The comparison itself isn't written.
+   browser's tree has the grid, the lines, the column headings, what is chosen and which keys there are. [T] *Built* (section 14).
 4. **The same steps.** A test of a program is written once, in the words of `ui/trial.lua`: press the button Undo, type, press a key. It runs in the trial and in
    Chromium and Firefox. The prototype did twelve such steps in both browsers, among them the user's own with Ctrl+click and Delete. [T]
 5. **The page as somebody writes it.** No style in an element but its own numbers, nothing placed by the program, no `div` without a name, each
@@ -1078,10 +1078,10 @@ Lines today, estimated from the prototype. [C]
 | 2, built | The page as a file, and the comparison of positions | 500 |
 | 3 | Functions of numbers: arrangements and shapes on both sides, the notes from section 3 | 600 |
 | 4 | The live page on this machine: WebSocket, what changed, typing, editing in place | 1,100 |
-| 5 | All kinds and controls | 600 |
+| 5, built | All kinds and controls | 600 |
 | 6 | Numbers, dragging, streams, by area: a piano roll and nodes to try it | 500 |
 | 7 | Handing out, other devices, running in Termux | 400 |
-| 8 | Layers, pictures, turning, movement in the window | 1,000 |
+| 8 | Layers, pictures, turning in the window, *built;* movement | 1,000 |
 
 3 comes this early as it's what the rest of the words depend on. Whatever a function can say needn't become a word.
 
@@ -1138,59 +1138,100 @@ Not decided here, as they get designs of their own: bringing the same things tog
 
 ## 14. What is built
 
-Steps 1 and 2. Nothing in them depends on how the live page is made: no function of a look is translated, and the page is only a file.
+Steps 1, 2 and 5, and the words of step 8. Nothing in them depends on how the live page is made: no function of a look is translated, and the page is only a
+file. What a control does in it is what a browser does without a script.
 
 | | |
 |---|---|
-| `lua/ui/things.lua` | what a page is described with: `page`, `heading`, `text`, `button`, `field`, `group`, `table`, and its menu |
-| `lua/ui/looks.lua` | rules and conditions, as data |
+| `lua/ui/things.lua` | what a page is described with: `page`, `heading`, `text`, `picture`, `link`, `button`, `field`, `check`, `one_of`, `unfold`, `group`, `table`, `dialog`, and menus |
+| `lua/ui/looks.lua` | rules and conditions, as data; what can't be said of a kind |
 | `lua/ui/lays.lua`, `lays/` | the four ready arrangements, a file each. Each says how it places things in a window and what it is in CSS |
 | `lua/ui/shown.lua`, `state.lua` | the description as elements for a window, and which conditions hold |
-| `lua/ui/page.lua` | the description as HTML and CSS |
+| `lua/ui/dress.lua`, `marks.lua`, `shifted.lua` | rules as boxes, layers and shadows of a window; ticks and triangles; what is turned or scaled |
+| `lua/ui/radios.lua`, `asking.lua` | what buttons of which one is on do; what lists, selects and menus ask about items that may not be here |
+| `lua/ui/markup.lua` | the description as elements of a page, as data. It also compiles to JavaScript (`javascript.md`) |
+| `lua/ui/page.lua`, `styles.lua` | those elements as HTML, and a look as CSS |
 | `lua/example/song_page.lua`, `song_looks.lua` | the songs, and their two looks |
+| `lua/example/controls_page.lua`, `controls_look.lua` | one of each control |
 | `tests/page_test.lua`, `browser.js` | the comparison, and what drives the browsers |
 
-`bin/luajit examples/run.lua songs page=DIR` writes the page.
+`bin/luajit examples/run.lua songs page=DIR` writes the page, and so for `controls`. Only `examples/songs_list.lua` and `songs_tiles.lua` still use the way from before.
 
-**The words of a rule** so far: `lay`, `across`, `down`, `before`, `after`, `top`, `bottom`, `least_w`, `most_w`, `least_h`, `size`, `color`,
-`align`, `fill`, `line`, `round`, `ring`. The rest of the table in section 3 isn't there and can't be said, neither for the window nor for
-the page alone. **All conditions** of section 3 are there.
+**The words of a rule:** `lay`, `across`, `down`, `before`, `after`, `top`, `bottom`, `least_w`, `most_w`, `least_h`, `most_h`, `size`, `weight`, `color`,
+`align`, `fill`, `line`, `round`, `ring`, `behind`, `front`, `shadows`, `solid`, `turned`, `scaled`, `blend`, `cut`, `spread`. The top of `looks.lua` says what each means. **All
+conditions** of section 3 are there. The rest of the table in section 3 isn't there and can't be said, neither for the window nor for the page alone.
+
+**Where the focus is** can always be seen: each side draws a ring of 2 pixels in the color of the text where a look says nothing of `active`. A look can replace it
+by saying something for `active`.
+
+**What a look can't say,** as the two would differ. `looks.check` refuses it with a reason:
+
+- `solid`, `turned`, `scaled`, `blend` and `cut` for `page` and `top`, which are always all there.
+- Shadows, a line, a ring and round corners for the `page`: its body ends where its content does, a window doesn't.
+- `behind`, `solid`, `turned`, `scaled`, `blend` and `cut` for the table that a page is about: they're about all of its lines, and a window only knows those that are
+  seen. What lies behind can be said of the page.
+- `tiles` for a menu or a dialog, `places` for a menu or for `choices`.
+- A weight other than 400, if there is no font for it. The bundled font has only that one, so this is tried with a font made for the tests.
 
 **What differs from the design:**
 
 - **`within` means anything around,** not only the nearest with that name, as a CSS selector does. It can also name a kind.
 - **What `active` means** goes by the kind, as in browsers: a button shows it only after Tab, a field and a line always, and a group, a table or a cell if
   something in it has the keys.
-- **A table has to be the `main` of its page,** as nothing else can scroll yet. What changes what it shows says so by `shows`, and has a place of its own.
 - **A field would like to be 12 heights of its text wide,** and never gets narrower than 3, however long the text in it is.
 - **`fit` columns are** `minmax(auto, max-content)`, and things below each other stand in one column of `100%`, so that something wide breaks and
   doesn't widen the rest.
 - **A condition of a kind is said again in a named rule** where that rule would otherwise win over it. In a look the later one wins, in CSS the one with more
   selectors.
-- **`controls` isn't moved.** It needs `check`, `one_of`, `dialog`, a field of several lines and a button with a menu, which are step 5. It works as before,
-  on the layer below.
+- **A table with any number of lines is the `main` of its page.** Elsewhere it is as high as its lines, up to `most_h`.
 
-**The comparison** goes through each word, each condition, the songs in both looks, and 120 random descriptions per browser, at three widths and from
-both sides: about 1,400 pages. All agree in Chromium 158 and Firefox 160, within 0.35 pixels for boxes and across. [T] Texts are allowed 1.5 pixels down, as browsers round where a line stands.
-In Firefox each field adds up to 0.5 pixels, as it rounds their height.
-Of another 240 random descriptions, one differs in Chromium and none in Firefox: things exactly as wide as the room, where 64ths of a pixel decide what goes to the next line. [T]
+**What the page doesn't do without a script:** choosing in a table and its keys, the arrow keys of a menu, the menu of a group or a table (the right button gives the
+browser's own), and the third state of a check, which looks and is announced as off. Whatever changes a thing of the program does nothing either.
+
+**What looks different, and stays so:**
+
+- An open list of a `one_of` looks like the browser's.
+- What sticks out because it's turned or scaled can be scrolled to in a page; a window doesn't count it.
+- What `blend`s and sticks out at the top of a page has nothing behind it there. In a window it has what is behind.
+- While a menu is open, a browser still shows what is hovered outside of it.
+- A check gets the focus when it is pressed, in a browser when its text is let go.
+- The edges of tiles, cut shapes and flat arcs are smoothed a little differently by each program.
+
+**The comparison** goes through these, each in Chromium 158 and Firefox 160, from both sides, at up to five widths:
+
+| | |
+|---|---|
+| places, sizes and colors of all boxes, and of each line of text | each word and each condition on each kind; the songs in both looks; `controls`, also with a menu open; 120 random descriptions |
+| the same with the person's text one and a half times as large | songs, controls, other kinds |
+| pixel by pixel | what is drawn: each paint on each kind, the weights, random looks |
+| what a screen reader is told | songs, controls, other kinds, with a menu or a dialog open |
+
+Boxes agree within 0.35 pixels. [T] Texts are allowed 1.5 pixels down, as browsers round where a line stands. In Firefox each field adds up to 0.5 pixels, as it
+rounds their height. A pixel is the same if its color lies between those beside it in the other picture, give or take 24 of 255; at most 40 may not be.
+
+**What a screen reader is told** is the same in role, name, value and state, in the same order. [T] Firefox answers only how many there are of a role and a name, so
+states and order are compared in Chromium alone. These aren't compared:
+
+- *The names of columns.* The page says them, **the window doesn't yet.** Orca can't say them there.
+- The parts of a page (`banner`, `main`, `search`), for which a window has no word, and a search field, which is a field there.
+- How a line is called as a whole: each puts it together from its cells in its own way.
+- What a browser says of a list that isn't open.
 
 It's left out of the random ones where browsers don't agree with each other, or nobody can say who is right:
 
 - In Firefox: fields and tiles in a group that is as wide as what is in it. It gives a field the width of 20 letters there.
-- Tiles with a widest width, in such a group.
-- Lines that fill their room to within 0.35 pixels.
+- In Firefox: something that covers a share and another column. If it says how wide it has to be, the share gets no wider there.
+- Tiles with a widest width, in a group that is as wide as what is in it.
+- Lines that fill their room to within 0.35 pixels, if that makes a difference. That may be one page in ten at most; it was about one in fifty.
+- In Firefox: a piece of a broken word that is a little wider than its line, as Firefox measures it within the word. The window measures it as it's drawn.
 - What is higher than 3,000 pixels.
 - Dark, less movement and no hovering were compared in Chromium only, as Firefox on this machine is locked to dark by a policy.
 
-It found about a dozen mistakes, nearly all in the window: lines narrower than the list at the wrong edge from right to left, a field that wasn't measured again when a condition changed its size,
-columns for something that spans several, tables that ignored their widest width, and others. The three texts from right to left that were 257 pixels off now agree.
-
 **Where what a control does, how it's drawn, and the things themselves still touch,** which matters for running a part of this in the page:
 
+- `ui.elements` still needs fonts and drawing, for its types.
 - `text.editor` holds the layout of its text and moves the caret by it.
 - How far a key goes in a list comes from the arrangement (`by`).
-- `ui/list` and `song_view` read the songs and what is chosen directly, and ask the index for each key.
 - `song_view:undo` changes the songs, the search and what is chosen in one go.
 - In the description, `press`, `done` and `row` are functions that reach into all three.
 

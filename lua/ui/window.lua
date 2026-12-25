@@ -117,7 +117,7 @@ local function open_one(system, o)
 			local is = under and under.el.is
 			if is and is.role == "title bar" then return win:begin_move() end
 		end
-		if e.down then input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl })
+		if e.down then input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl, time = e.time })
 		elseif name == "left" then input:up(x, y) end
 	end
 	local function handle(e)
@@ -143,7 +143,7 @@ local function open_one(system, o)
 			input:wheel(e.x / win.scale, e.y / win.scale, steps and steps * STEP or e.dy / win.scale)
 		elseif e.type == "key" then
 			input:key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super,
-				again = e["repeat"] or false })
+				again = e["repeat"] or false, time = e.time })
 		elseif e.type == "ime" then
 			local field = input:field()
 			if field then

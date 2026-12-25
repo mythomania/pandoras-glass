@@ -1,5 +1,6 @@
 -- Random steps on a list, a select and a menu, and what they come to, as text. check/javascript/tests runs it in LuaJIT and in a
 -- page, where it has to say the same.
+local asking = require("ui.asking")
 local choices = require("ui.choice")
 local elements = require("ui.elements")
 local lists = require("ui.list")
@@ -63,14 +64,13 @@ function M.run(seed, count, line)
 	}
 	--: is(source, elements.Source)
 	local now = 0
-	local function now_ms() return now end
-	local said = "-"
-	local choice = choices.new(nil)
-	local list = lists.new({ name = "list", source = source, choice = choice, now_ms = now_ms,
+	local said, asks = "-", asking.new()
+	local choice, asked = choices.new(nil), asks:of(source)
+	local list = lists.new({ name = "list", source = source, asked = asked, choice = choice,
 		open = function(keys) said = "open " .. sorted(keys) end, key = nil })
 	local value = nil
 	--: is(value, Optional(String))
-	local select = selects.new({ name = "select", source = source, now_ms = now_ms, value = function() return value end,
+	local select = selects.new({ name = "select", source = source, asked = asked, value = function() return value end,
 		set = function(key) value = key end })
 	local items = {}
 	--: is(items, List(menus.Item))
@@ -80,7 +80,7 @@ function M.run(seed, count, line)
 	end
 	local function none() return items end
 	items[#items + 1] = { key = "sub", name = "More", items = none, run = nil, checked = nil, disabled = nil, line = nil }
-	local menu = menus.new({ name = "menu", items = function() return items end, now_ms = now_ms, rtl = false })
+	local menu = menus.new({ name = "menu", items = function() return items end, asking = asks, rtl = false })
 
 	for step = 1, count do
 		now = now + roll(700)
@@ -95,7 +95,7 @@ function M.run(seed, count, line)
 		if roll(2) == 1 then text = TEXTS[roll(#TEXTS)] else key = KEYS[roll(#KEYS)] end
 		if key == "down" then by = 1 elseif key == "up" then by = -1 elseif roll(12) == 1 then by = roll(9) - 5 end
 		local e = { by = by, key = key, text = text, shift = roll(4) == 1, ctrl = roll(5) == 1, alt = roll(12) == 1, super = false,
-			again = roll(8) == 1 }
+			again = roll(8) == 1, time = now }
 		--: is(e, elements.Key)
 		local one = ids[roll(20)] or "nothing"
 		if what <= 4 then
@@ -126,6 +126,7 @@ function M.run(seed, count, line)
 			if menu:opened() then taken = is.key and is.key(e) and "taken" or "left"
 			else menu:show(roll(2) == 1) end
 		end
+		asks:answer()
 		local saved = choice:out()
 		local parts = { tostring(step), taken, said, table.concat(saved.keys, ","), saved.active or "-", saved.from or "-",
 			("%d"):format(choice.count), sorted(list:chosen()), text_of(list:is()), text_of(list:option(ids[1] or "nothing")), value or "-",

@@ -1,9 +1,10 @@
 -- Going to an item by typing how its name begins, in lists, menus and selects.
 --
---   type_ahead.new(now_ms) -> ahead
---   ahead:find(source, text, active) -> the key of the next item whose name starts with what was typed without a pause; nil
---     if there is none. One letter again and again goes from one to the next.
---   ahead:going() -> whether somebody is typing a name, so that a space belongs to it
+--   type_ahead.new() -> ahead
+--   ahead:add(text, time) -> what the name has to begin with, all that was typed without a pause; and whether the active item
+--     comes last, as one letter again and again goes from one to the next. Both are for `next` of ui.asking.
+--   ahead:going(time) -> whether somebody is typing a name, so that a space belongs to it
+--   time: when the key was pressed, as events say it
 local elements = require("ui.elements")
 local texts = require("unicode.texts")
 
@@ -15,33 +16,25 @@ local PAUSE_MS = 1000
 local Ahead = {}
 Ahead.__index = Ahead
 
-function M.new(now_ms)
-	--: is(now_ms, Function({}, { Number }))
-	return setmetatable({ now_ms = now_ms, typed = "", at = -math.huge }, Ahead)
+function M.new() return setmetatable({ typed = "", at = -math.huge }, Ahead) end
+
+function Ahead:going(time)
+	--: is(time, Number)
+	return self.typed ~= "" and time >= self.at and time - self.at < PAUSE_MS
 end
 
-function Ahead:going() return self.typed ~= "" and self.now_ms() - self.at < PAUSE_MS end
-
-function Ahead:find(source, text, active)
-	--: is(source, elements.Source)
+function Ahead:add(text, time)
 	--: is(text, String)
-	--: is(active, Optional(String))
-	local before = self:going() and self.typed or ""
-	local letters = texts.fold(text)
-	local typed, count = before .. letters, source.count()
-	self.typed, self.at = typed, self.now_ms()
-	local again = before ~= "" and texts.repeats(typed, letters)
-	if again then typed = letters end
-	local at = active and source.index_of(active) or 0
+	--: is(time, Number)
+	local before, letters = self:going(time) and self.typed or "", texts.fold(text)
+	local typed = before .. letters
+	self.typed, self.at = typed, time
+	if before == "" then return typed, true end
+	if texts.repeats(typed, letters) then return letters, true end
 	-- With more letters the active item may still be the one.
-	if before ~= "" and not again then at = at - 1 end
-	for i = 1, count do
-		local key = source.key_at((at + i - 1) % count + 1)
-		if key and texts.starts(texts.fold(source.name(key)), typed) then return key end
-	end
-	return nil
+	return typed, false
 end
---: is_function(Ahead.find, { Ahead, elements.Source, String, Optional(String) }, { Optional(String) })
+--: is_function(Ahead.add, { Ahead, String, Number }, { String, Boolean })
 
 -- What a key types, if anything.
 function M.typed(e)

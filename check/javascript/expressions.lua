@@ -288,9 +288,9 @@ return function(c)
 		else
 			given = c.value(left)
 		end
-		c.constant_of[inner] = { chained = given }
+		c.chained[inner] = given
 		local js = c.value(right)
-		c.constant_of[inner] = nil
+		c.chained[inner] = nil
 		-- The first step after x.
 		local step = js
 		while true do
@@ -321,6 +321,9 @@ return function(c)
 			return c.value(node)
 		end
 		local kinds = c.kinds_of(node)
+		if c.takes_nil[node] and c.is_item(node) then
+			kinds["nil"] = true
+		end
 		local is_before_false = index == #parts - 1 and strip(parts[#parts]).type == "False"
 		if is_before_false and node.type == "Binary" and node.op == "and" and strip(node.right).type == "True" then
 			-- "and true or false" makes a boolean of it.
@@ -330,7 +333,8 @@ return function(c)
 			local condition = c.test(node.left)
 			return gives_boolean(condition) and condition
 				or choose(condition, { k = "boolean", value = true }, { k = "boolean", value = false }, node.from)
-		elseif is_before_false and is_boolean(kinds) then
+		elseif is_before_false and is_boolean(kinds)
+			and not (node.type == "Binary" and node.op == "and" and not is_boolean(c.kinds_of(node.left))) then
 			return c.value(node)
 		end
 		local is_nil = index == #parts - 1 and strip(parts[#parts]).type == "Nil"
@@ -406,7 +410,7 @@ return function(c)
 
 	local function table_literal(node)
 		local wanted = facts.wanted(node) or facts.type(node) or { kind = "top" }
-		local shape, of
+		local shape, of = c.is_list[node] and "list" or nil, nil
 		for _, one in ipairs(shapes.members(wanted)) do
 			local found = shapes.shape(one)
 			if found and shape and (found == "list" or shape == "list") and found ~= shape and #node.items > 0 then
@@ -421,6 +425,16 @@ return function(c)
 			local own = facts.type(node)
 			shape = own and own.kind == "table" and shapes.shape(own) or "record"
 		end
+		if #node.items == 0 and of and of.kind == "table" and not of.index and not of.class then
+			local fields = (of.bound or of).fields
+			local name = next(fields)
+			for other in pairs(fields) do
+				if (type(other) == "number") ~= (type(name) == "number") then
+					c.refuse(node, "two_tables")
+					return UNDEFINED
+				end
+			end
+		end
 		local named, first
 		for _, item in ipairs(node.items) do
 			named, first = named or item.key and item, first or not item.key and item
@@ -432,7 +446,7 @@ return function(c)
 			local entries = {}
 			for index, item in ipairs(node.items) do
 				if not item.key then
-					c.refuse(item, "unknown_table")
+					c.refuse(item, "without_key")
 				elseif shape == "set" then
 					entries[index] = c.value(item.key)
 				elseif c.kinds_of(item.value)["nil"] then
@@ -550,8 +564,8 @@ return function(c)
 		local id = declarations[node]
 		if type(id) == "string" then
 			return c.refuse(node, "library_value", id)
-		elseif c.constant_of[node] then
-			local js = c.constant_of[node].chained
+		elseif c.chained[node] then
+			local js = c.chained[node]
 			js.is_chained = true
 			return js
 		elseif plan.private[id] then
@@ -579,9 +593,9 @@ return function(c)
 	function expression_of.Index(node)
 		if node.safe then
 			return c.refuse(node, "syntax", "'?.'")
-		elseif c.constant_of[node] then
-			local js = c.constant_of[node].chained or c.name_of(c.constant_of[node].binding, node.from)
-			js.is_chained = c.constant_of[node].chained ~= nil
+		elseif c.chained[node] then
+			local js = c.chained[node]
+			js.is_chained = true
 			return js
 		end
 		local name = c.library_name(node)
@@ -625,24 +639,10 @@ return function(c)
 		elseif shape ~= "list" and shape ~= "map" then
 			return c.refuse(node, why)
 		end
-		if c.is_item(node) and c.is_sure(node) then
-			-- The checker knows that it is there, from an earlier test.
-			local text, found = tree.text(source, node), nil
-			for _, item in ipairs(c.items) do
-				if item.text == text and item.from < node.from then
-					found = item
-				end
-			end
-			for _, target in ipairs(c.set[text] or {}) do
-				if target.from < node.from and target.from > (found and found.from or 0) and c.functions_around[target] == c.functions_around[node] then
-					return c.refuse(node, "item_after_set")
-				end
-			end
-			if not found then
-				return c.refuse(node, "item_twice")
-			end
-			return c.name_of(found.binding, node.from)
-		elseif shape == "list" then
+		if c.is_item(node) and c.is_sure(node) and not c.takes_nil[node] then
+			return c.refuse(node, "item_twice")
+		end
+		if shape == "list" then
 			return { k = "index", object = c.value(node.object), key = c.position(key), at = node.from }
 		end
 		return { k = "call", f = field(c.value(node.object), "get"), args = { c.value(key) }, at = node.from }
@@ -655,9 +655,13 @@ return function(c)
 			if kinds.string then
 				return c.refuse(node, "text_length")
 			elseif c.shape_of(node.operand) ~= "list" then
-				local shape, why = c.shape_of(node.operand)
-				return c.refuse(node, shape and "count_of_map" or why)
+				return c.refuse(node, "unknown_table")
 			end
+			local last = strip(node.operand)
+			while last.type == "Binary" and last.op == "or" do
+				last = strip(last.right)
+			end
+			c.is_list[last] = true
 			return field(c.value(node.operand), "length", node.from)
 		elseif node.op ~= "-" then
 			return c.refuse(node, "syntax", "'" .. node.op .. "'")

@@ -77,6 +77,11 @@ function M.style(size)
 	return { fonts = fonts.list({ assert(fonts.face(M.BUNDLED)) }), size = size or 16 }
 end
 
+-- The fonts for text of a weight, from a face that has all of them and nothing but the letter I. M.WEIGHTS: its file.
+M.WEIGHTS = M.test_font("var.ttf")
+local weighing = M.fonts()
+function M.weighing(weight) return weighing.list({ assert(weighing.face(M.WEIGHTS, 0, { wght = weight })) }) end
+
 -- What becomes of plain data that is written down and read again.
 function M.through_text(value)
 	local plain = require("things.plain")

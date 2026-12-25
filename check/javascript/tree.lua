@@ -1,8 +1,8 @@
 -- What the compiler has to know of a syntax tree, whatever it makes of it.
 --
 --   strip(node) -> the expression without parentheses around it
---   each(node or list, visit): visit(node) for each node in it, but not for annotations; if it gives false, not for what is
---     inside of that one
+--   each(node or list, visit): visit(node) for each node in it, but not for what is inside of an annotation; if it gives
+--     false, not for what is inside of that one
 --   text(source, node) -> how it is written, without spaces and comments: two that are the same read the same place
 local children = require("syntax").children
 
@@ -25,7 +25,7 @@ function tree.each(node, visit)
 			tree.each(one, visit)
 		end
 		return
-	elseif node.type == "Annotation" or visit(node) == false then
+	elseif visit(node) == false or node.type == "Annotation" then
 		return
 	end
 	for _, name in ipairs(children[node.type]) do

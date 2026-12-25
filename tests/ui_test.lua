@@ -139,9 +139,9 @@ function T.a_button_by_mouse_and_keyboard()
 	end)
 	t:press("button", "Go") eq(pressed, 1, "mouse")
 	eq(t.ui.hub.focus, "/b") t:key("space") t:key("enter") eq(pressed, 3, "keys")
-	t.input:key({ key = "enter", shift = false, ctrl = false, alt = false, super = false, again = true })
+	t.input:key({ key = "enter", shift = false, ctrl = false, alt = false, super = false, again = true, time = 0 })
 	eq(pressed, 3, "a held key")
-	t.input:down(10, 10, "left", { device = "mouse", shift = false, ctrl = false })
+	t.input:down(10, 10, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
 	eq(t.ui.hub.pressed, "/b")
 	t.input:move(200, 200) eq(t.ui.hub.pressed, nil, "away from it")
 	t.input:up(200, 200) t:settle() eq(pressed, 3, "let go elsewhere")
@@ -212,7 +212,7 @@ function T.selecting_with_the_mouse_is_shown()
 	local kept = keeping.new(nil)
 	local field = kept:field("f", { style = body, text = "some words", now_ms = zero })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
-	local mouse = { device = "mouse", shift = false, ctrl = false }
+	local mouse = { device = "mouse", shift = false, ctrl = false, time = 0 }
 	--: is(mouse, inputs.How)
 	t.input:down(1, 10, "left", mouse) t:settle()
 	local stamp = field.stamp
@@ -400,7 +400,7 @@ function T.what_is_chosen_shared_or_not()
 		--: is(in_kept, keeping.Kept)
 		--: is(name, String)
 		local choice = in_kept:choice("songs")
-		local list = lists.new({ name = "List", source = source, choice = choice, now_ms = function() return 0 end,
+		local list = lists.new({ name = "List", source = source, asked = in_kept:asking():of(source), choice = choice,
 			open = function() end })
 		local function row(key)
 			return { kind = "drawing", key = "row", draw = box, args = { choice:has(key) and 1 or 0 },
@@ -421,6 +421,33 @@ function T.what_is_chosen_shared_or_not()
 	eq(saved:choice("songs").active, "k4")
 	local focus, by_key = saved:under("one"):focus(), saved:under("other"):focus()
 	eq(focus and focus.path, "/v") eq(focus and focus.by_key, false) eq(by_key and by_key.by_key, true)
+end
+
+-- What a view makes while it is measured must not make those around it forget that they are.
+function T.beside_a_view_as_high_as_its_items()
+	local source = { count = function() return 2 end, key_at = function(i) return ({ "a", "b" })[i] end, index_of = function(key) return key == "b" and 2 or 1, true end,
+		name = function(key) return key end }
+	--: is(source, elements.Source)
+	local high, told = 20, changes.new()
+	local function item() return words("item") end
+	--: is_function(item, { String }, { elements.Element })
+	local bar, inner_bar = bars.new(), bars.new()
+	local function grower()
+		told:read("high")
+		return { kind = "drawing", draw = box, args = {}, w = 0, h = high }
+	end
+	--: is_function(grower, { String }, { elements.Element })
+	local column = arrange.column(0)
+	local t = start(function()
+		return elements.only({ kind = "group", arrange = column, children = { elements.part("grower", grower, ""),
+			{ kind = "view", key = "v", source = source, item = item, fill = arrange.lines, bar = inner_bar, grows = true } } }, arrange.lines, bar, false)
+	end)
+	local below = t.ui.hub.by_path["/all/all/v"] or error("no view", 0)
+	eq(below.y, 20)
+	high = 50
+	told:wrote("high")
+	t:settle()
+	eq(below.y, 50)
 end
 
 return T

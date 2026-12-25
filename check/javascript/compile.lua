@@ -2,16 +2,13 @@
 --
 -- compile(options) -> outputs, problems, needed_by
 --   options: paths: what the page starts with; all that those require is compiled as well
---     known: a list of all Lua files. replaced: { [path] = true }: files for which there is JavaScript by hand. They only
---       get a .d.ts, for the checks. repository: that of repository.lua
---     read(path): the source. new_check(on_checked): a new checker of checker.lua
+--     known: a list of all Lua files. replaced: { [path] = true }: files for which there is JavaScript by hand, which has
+--       its own types; TypeScript checks them where the compiled files use it. repository: that of repository.lua
+--     read(path): the source. new_check(): a new checker of checker.lua, with facts
 --   outputs: { name, text }[], sorted: "ui/list.js", "ui/list.js.map", and "ui/list.d.ts" for a file that isn't compiled but
 --     of which others name types
 --   problems: those of the checker; or else what can't be compiled, in the same form
 --   needed_by: { [path] = path }: why a file is compiled
---
--- A file is compiled as soon as it is checked, before those that require it: the checker learns more of a class from
--- whoever uses it, and what comes out of a file mustn't depend on who is compiled along with it.
 local declare = require("javascript.declare")
 local lower = require("javascript.lower")
 local paths = require("javascript.paths")
@@ -75,25 +72,23 @@ return function(options)
 		end
 		return result
 	end
-	local check
-	check = options.new_check(function(path)
-		if is_needed[path] and not options.replaced[path] and #check.errors() == 0 then
+	local check = options.new_check()
+	for _, path in ipairs(options.paths) do
+		check(path)
+	end
+	if #check.errors() > 0 then
+		return outputs, check.errors(), needed_by
+	end
+	for _, path in ipairs(check.checked()) do
+		if is_needed[path] and not options.replaced[path] then
 			results[path] = safely(path, function()
-				local result = lower(check.facts, path, function(other)
-					return results[other] and results[other].fields
-				end)
+				local result = lower(check.facts, path)
 				if #result.problems == 0 then
 					result.text, result.marks = print_js(result.statements)
 				end
 				return result
 			end)
 		end
-	end)
-	for _, path in ipairs(options.paths) do
-		check(path)
-	end
-	if #check.errors() > 0 then
-		return outputs, check.errors(), needed_by
 	end
 
 	-- types: { [path] = { [name] = true } }: what is named of each file
@@ -144,9 +139,9 @@ return function(options)
 		is_complete = true
 		for _, path in ipairs(keys(types)) do
 			local count = #keys(types[path])
-			if not is_done[path] and not (written[path] and written[path].count == count) then
+			if not is_done[path] and not options.replaced[path] and not (written[path] and written[path].count == count) then
 				written[path] = safely(path, function()
-					local text, needs = declare(check.facts, path, types[path], options.replaced[path])
+					local text, needs = declare(check.facts, path, types[path])
 					return { text = text, needs = needs }
 				end)
 				written[path].count = count

@@ -1,5 +1,6 @@
 // mistakes.mjs <seed> <count>: plants random mistakes in a copy of the compiler, one at a time, and prints those that the
-// tests don't notice. Some of them change nothing that comes out; that has to be judged by reading.
+// tests don't notice, and those with which they take five times as long as without. Some of them change nothing that comes
+// out; that has to be judged by reading.
 import { spawn } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,28 +36,37 @@ const chosen = [];
 for (let left = Number(process.argv[3]); left > 0 && places.length > 0; left--) chosen.push(places.splice(pick(places.length), 1)[0]);
 
 const base = mkdtempSync(join(tmpdir(), "mistakes-"));
-let missed = 0, done = 0;
+let missed = 0, done = 0, late = 0;
+// Gives "good", "bad" or, if it took more than that many seconds, "late". 0: any number.
+function test(copy, seconds) {
+	const start = performance.now();
+	return new Promise((settle) => {
+		const child = spawn("timeout", [String(seconds), join(copy, directory, "tests/all")], { stdio: "ignore",
+			env: { ...process.env, CHROMIUM: "", FIREFOX: "", PROCESSES: "1", FAILED: "255", COUNT: "16" } });
+		child.on("close", (code) => settle(code === 0 ? "good" : seconds > 0 && performance.now() - start > seconds * 1000 ? "late" : "bad"));
+	});
+}
 async function work(id) {
 	const copy = join(base, String(id));
 	for (const part of PARTS) cpSync(join(root, part), join(copy, part), { recursive: true });
 	symlinkSync(join(root, "bin"), join(copy, "bin"));
+	const start = performance.now();
+	if (await test(copy, 0) !== "good") throw new Error("the tests fail without a mistake");
+	const limit = Math.ceil((performance.now() - start) / 200);
 	for (let one = chosen.pop(); one; one = chosen.pop()) {
 		const file = join(copy, directory, one.name);
 		writeFileSync(file, one.source.slice(0, one.from) + one.text + one.source.slice(one.to));
-		const code = await new Promise((settle) => {
-			const child = spawn("timeout", ["40", join(copy, directory, "tests/all")], { stdio: "ignore",
-				env: { ...process.env, CHROMIUM: "", FIREFOX: "", PROCESSES: "1", FAILED: "255", COUNT: "16" } });
-			child.on("close", settle);
-		});
+		const result = await test(copy, limit);
 		writeFileSync(file, one.source);
 		done++;
-		if (code === 0) {
-			missed++;
+		if (result !== "bad") {
+			if (result === "good") missed++;
+			else late++;
 			const was = one.source.slice(one.from, one.to).trim();
-			console.log(`${one.name}:${one.line}: '${was}' -> '${one.text.trim()}'\n\t${one.source.split("\n")[one.line - 1].trim()}`);
+			console.log(`${result === "good" ? "" : "too long: "}${one.name}:${one.line}: '${was}' -> '${one.text.trim()}'\n\t${one.source.split("\n")[one.line - 1].trim()}`);
 		}
 	}
 }
 await Promise.all([1, 2, 3, 4].map(work));
 rmSync(base, { recursive: true });
-console.log(`${done} mistakes, ${missed} not noticed`);
+console.log(`${done} mistakes, ${missed} not noticed, ${late} took too long`);

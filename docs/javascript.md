@@ -149,22 +149,21 @@ through it; an index beyond the end of a list plus one, where Lua makes a gap th
 It already computes everything needed and throws it away: the type of each expression at its place, all results of each call, the type of each function and what each local held, and what an
 empty table is meant to be. [T] Compiling eleven modules takes 0.9 s, checking and TypeScript included. [T]
 
-**What had to change.** Done: the shapes of 1, and 3, 5, 6 and 7. The checker agent works on 2 and 4.
+**What had to change,** and is done:
 
-1. **A list and a map with numbers as keys are the same type today.** One is an array, the other a `Map`. `things/changes` has both (its log starts anywhere). The checker tells them apart by `shape`, but lets one go where the other is
-   meant. The compiler refuses that itself (`flows.lua`), wherever a type is stated or known. [T]
-2. **Each table has one form.** Each `{…}` has to be known as a record, list, map or object of a class, and everything it flows into has to agree. Where a function takes "a list or a record", it is refused. Not one such place was in the page's modules. [T]
-3. **`Set(K)`** as a type of its own, for output that reads well.
-4. **How many results** a function has must agree with the type it's passed as. A function with one result where two are expected gives a value, not an array.
+1. **A list and a map with numbers as keys are different types.** One is an array, the other a `Map`. `things/changes` has both (its log starts anywhere). [T]
+2. **Each table has one form.** Each `{…}` is known as a record, list, map, set or object of a class, and everything it flows into agrees. Where a function takes "a list or a record", it is refused. Not one such place was in the page's modules. [T]
+3. **`Set(K)`** is a type of its own, for output that reads well.
+4. **How many results** a function has agrees with the type it's passed as. A function with one result where two are expected would give a value, not an array.
 5. **A public way in:** `check.facts(path)` instead of tables inside of `walk`.
-6. **Being told when a file is checked,** before the one that requires it goes on (`on_checked`), so that what comes out of a file doesn't depend on who uses it. It can go once a file's types are fixed at its end.
-7. **The type that an annotation gives a local,** also for one that several functions share.
+6. **A file's types are fixed at its end,** so what comes out of a file doesn't depend on who uses it. Everything is checked first and then compiled.
+7. **The type that an annotation gives a local** is known, also for one that several functions share.
 
 **Where inference hurts, and doesn't:**
 
 - *A place has several types* when a helper without annotations is used in several ways. All we need is how the values are represented, and that was one thing nearly everywhere. The rest is refused with "write down its type". For a generic function the simplified type of the paper is
   printed as `@template`.
-- *TypeScript narrows less than we do.* `if l[i] then f(l[i])` is right for us and an error there. The compiler takes a local first, as somebody would. [T]
+- *TypeScript narrows less than we do.* `if l[i] then f(l[i])` is right for us and an error there. The compiler refuses it and asks for a local, except where the item is only tested or compared. [T]
 - *Code that is never reached* has no types. It's refused as well, which is right: it should go.
 - *Types without names* become long. The checker's names for declared types are kept, so ours read well.
 
@@ -179,7 +178,7 @@ empty table is meant to be. [T] Compiling eleven modules takes 0.9 s, checking a
 | | `text.*`, `window`, `atspi` | the first page, as HTML from the same description |
 
 **That something exists on one side only is impossible,** as there is one description, and what isn't compiled is refused before the program is built. A replaced module has
-its types printed from the Lua, and its JavaScript is checked against them. The types were printed, and TypeScript checked the modules against them. [T] Such JavaScript itself is *not built*.
+types of its own in JavaScript. TypeScript checks every place where the compiled files use them, so what is missing or different is found there. [T]
 
 The types of elements mention the editor, fonts and HarfBuzz today, 9 further files only for types. [T] `ui.elements` has to come apart from drawing, which `web.md` wants anyway.
 
@@ -252,13 +251,13 @@ This is how Cap'n Web and CapTP hand out objects. [M] *Not built.*
 `check/javascript/tests/all` runs 1 and 3 to 10 in 10 to 15 s and skips what isn't installed.
 
 1. **Tests are Lua too, and are compiled as well.** `tests/page/steps.lua` plays list, select and menu, with emoji, Japanese, "" as a key and things that vanish; `arranged.lua` arranges; `basics.lua` tries what is written by hand in `page/`. Their text is compared. [T]
-2. **It notices.** `mistakes.mjs` plants random mistakes in the compiler, such as `and` for `or`. Of the last 240, 194 were noticed. Many of the other 46 change nothing or only how it looks; for some there is no test. [T]
+2. **It notices.** `mistakes.mjs` plants random mistakes in the compiler, such as `and` for `or`. Of the last 240, 190 were noticed, 2 made it run without end and 48 were not. Many of those change nothing or only how it looks; for some there is no test. [T]
 3. **Random functions** made of 0, "", nil, `%`, lists, maps, texts and loops, 40 in each file. No difference. [T] They test the compiler where our code is tame.
 4. **`pairs` goes in random order** in LuaJIT in all of these, to find code that depends on it. [T]
-5. **TypeScript under strictest** over each output, and over what is written by hand in place of Lua against the types from the Lua. [T]
+5. **TypeScript under strictest** over each output, together with what is written by hand and what the compiled files use of it. [T]
 6. **With delays:** the same steps, with answers late, refused, and lost. In part [T].
 7. **In browsers,** Chromium and Firefox. [T] Safari isn't here; it has a JavaScript engine that can be run alone. *Not tried.*
-8. **What is refused:** each message has an example that has to give it, at the right place. And there are pieces of Lua with the JavaScript that somebody has looked at. [T]
+8. **What is refused:** each message has an example that has to give it, at the right place, and one that does what its help says and has to compile. And there are pieces of Lua with the JavaScript that somebody has looked at. [T]
 9. **Source maps:** each name in the JavaScript has to lead to the same name in the Lua. [T]
 10. **Alone or together:** each file gives the same. [T]
 
@@ -292,7 +291,7 @@ So: our own, on our own checker. TypeScript, esbuild and Node are tools for buil
 | | | |
 |---|---|---|
 | 1 | The checker keeps and gives out what it knows; list and map apart; `Set` | 200 |
-| 2 | The compiler with messages for all it refuses, `texts`, source maps, the comparison in Node and both browsers | built, 5,800 |
+| 2 | The compiler with messages for all it refuses, `texts`, source maps, the comparison in Node and both browsers | built, 5,700 |
 | 3 | `list`, `select`, `menu` that ask. Useful on the desktop alone: a source can be slow there too | 100 |
 | 4 | The page's writer of elements, fields and focus, against `web.md`'s HTML. Whole program in the page, with invented songs and no network | 900 |
 | 5 | The line: types to reader and writer, reading, asking, changing, breaks | 900 |
@@ -303,7 +302,7 @@ After 2, one knows whether the output pleases; after 4, whether the page does.
 
 ## 9. What speaks against it
 
-- **A compiler of 5,800 lines to look after,** more than twice what was expected, and each new part of the checker's language has to be taught to it.
+- **A compiler of 5,500 lines to look after,** more than twice what was expected, and each new part of the checker's language has to be taught to it.
 - **Not all Lua goes into the page.** Who writes for it learns from messages what doesn't. Of the UI's modules, the ones for the page passed; that is our style, not everybody's.
 - **More is handed out than is shown** (section 5).
 - **Two copies of some data,** and taking back a guess can surprise. It's rare on a good line.

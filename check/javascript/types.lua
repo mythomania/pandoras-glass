@@ -152,7 +152,8 @@ return function(path, module_name, own)
 		else
 			local keys, parts = {}, {}
 			for key in pairs(type.fields) do
-				keys[#keys + 1] = tostring(key)
+				-- One with a number as its key is refused in expressions.lua.
+				keys[#keys + 1] = not tonumber(key) and key or nil
 			end
 			table.sort(keys)
 			for index, key in ipairs(keys) do
@@ -172,7 +173,7 @@ return function(path, module_name, own)
 			local base = type.base or type
 			return name_of(base) .. (type.base and " | undefined" or "")
 		end
-		local list, any = shapes.members(type)
+		local list, any, empty = shapes.members(type)
 		local has, parts, is_optional = {}, {}, false
 		for _, one in ipairs(list) do
 			if one.kind == "prim" then
@@ -209,6 +210,16 @@ return function(path, module_name, own)
 				return name
 			end
 			add(name)
+		end
+		if empty and #list == 1 and not any and parameter(empty) ~= "unknown" then
+			-- What a function that is handed over gives, where that may be missing.
+			add(parameter(empty))
+		end
+		-- What is read of a parameter's table and what is put into it are two demands on the same one.
+		local key, value = (parts[1] or ""):match("^Map<(%a+), (%a+)>$")
+		local other_key, other_value = (parts[2] or ""):match("^Map<(%a+), (%a+)>$")
+		if #parts == 2 and key and other_key and (key == "unknown" or other_key == "unknown") then
+			parts = { "Map<" .. (key == "unknown" and other_key or key) .. ", " .. (value == other_value and value or "unknown") .. ">" }
 		end
 		if #parts > 1 or is_optional then
 			for index, text in ipairs(parts) do

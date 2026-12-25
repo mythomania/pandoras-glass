@@ -1,7 +1,7 @@
 -- What the values of a type of the checker are, as far as JavaScript has to know it.
 --
 --   members(type) -> a list of the types that can be there, none of them a variable or a union; and the variable that stands
---     for any other type, if there is one, as in a generic function
+--     for any other type, if there is one, as in a generic function; and one of which nothing but nil is known to arrive
 --   kinds(type) -> { ["nil"], ["true"], ["false"], number, string, table, ["function"], any }: each true or nil
 --   shape(type) -> of a table type: "list", "map", "set", "class" (an object of one) or "record"; nil for an empty table of
 --     which nothing else is known, and for all other types
@@ -10,7 +10,7 @@ local shapes = {}
 local KNOWN = { prim = true, table = true, ordered = true, ["function"] = true, literal = true, poly = true }
 
 function shapes.members(type)
-	local list, seen, any = {}, {}, nil
+	local list, seen, any, empty = {}, {}, nil, nil
 	local function add(one)
 		if not one or seen[one] then
 			return
@@ -19,6 +19,9 @@ function shapes.members(type)
 		if one.kind == "var" then
 			for _, bound in ipairs(one.lower) do
 				add(bound)
+			end
+			if #one.lower == 1 and one.lower[1].kind == "nil" and #one.upper == 0 then
+				empty = one
 			end
 			if #one.lower == 0 then
 				-- Nothing arrives, as in a parameter without a type. What is demanded of it says what it is.
@@ -51,7 +54,7 @@ function shapes.members(type)
 		end
 	end
 	add(type)
-	return list, any
+	return list, any, empty
 end
 
 function shapes.kinds(type)

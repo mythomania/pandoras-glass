@@ -22,7 +22,7 @@ end
 local repository = require("repository")
 local outputs, problems, needed_by = compile({
 	paths = outside.arguments, known = known, replaced = replaced, repository = repository, read = read,
-	new_check = function(on_checked) return checker(repository, outside.names, known, read, on_checked) end,
+	new_check = function() return checker(repository, outside.names, known, read, true) end,
 })
 if #problems > 0 then
 	outside.print_error(show_all(problems, read))

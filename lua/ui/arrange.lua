@@ -127,11 +127,14 @@ end
 -- full, so it never needs the height of an item that isn't seen, and nothing seen moves when such a height turns out
 -- different. Only what is scrolled past counts, and of that no more than one view: whoever goes further than that sees
 -- nothing that was there before, so the rest is taken to be as high as those were on average.
-local function lines(items, room, index, offset)
+-- lead, tail: room before the first and after the last one, which is scrolled away with them.
+local function lines(items, room, index, offset, lead, tail)
 	--: is(items, elements.Items)
 	--: is(room, elements.Room)
 	--: is(index, Number)
 	--: is(offset, Number)
+	--: is(lead, Number)
+	--: is(tail, Number)
 	local height, count = room.h or 0, items.count
 	if count == 0 then return 1, 0 end
 	index = max(1, min(index, count))
@@ -151,7 +154,7 @@ local function lines(items, room, index, offset)
 				index, offset, past = index - skip, offset - skip * past / passed, -huge
 			end
 		end
-		offset = min(offset, 0)
+		offset = min(offset, index == 1 and lead or 0)
 		local first, first_offset, y = index, offset, offset
 		passed, past = 0, 0
 		while index <= count and y < height do
@@ -166,12 +169,13 @@ local function lines(items, room, index, offset)
 			end
 			if y <= 0 and index <= count then first, first_offset = index, y end
 		end
-		if y >= height or first == 1 and first_offset == 0 then return first, first_offset end
+		if index > count then y = y + tail end
+		if y >= height or first == 1 and first_offset >= lead then return first, first_offset end
 		-- The end is above the bottom of the view, and there is more above.
 		index, offset = first, first_offset + height - y
 	end
 end
---: is_function(lines, { elements.Items, elements.Room, Number, Number }, { Number, Number })
+--: is_function(lines, { elements.Items, elements.Room, Number, Number, Number, Number }, { Number, Number })
 
 -- Up and down stay in their column, as in GTK's grids. columns(room) -> how many.
 local function by_columns(columns)
@@ -193,8 +197,8 @@ local Line = {}
 Line.__index = Line
 
 function Line:widths() return 0, self.w end
-function Line:least() return nil end
---: is_function(Line.least, { Line }, { Optional(Number) })
+function Line:least() return nil, 0 end
+--: is_function(Line.least, { Line }, { Optional(Number), Number })
 
 function Line:measure(w, _)
 	--: is(w, Number)
@@ -222,22 +226,28 @@ function Line:put(_, y)
 		child:put((self.rtl and self.n - 1 - column or column) * (self.w + self.gap) + (self.rtl and self.w - w or 0), y)
 	end
 end
+function Line:content() return nil end
+--: is_function(Line.content, { Line }, { Optional(Number) })
 --: extends(Line, elements.Child)
 local function as_child(line) return line end
 --: is_function(as_child, { Line }, { elements.Child })
 
 -- For a view: items side by side in as many equal columns of at least `least` as there is room for, each line of them as high as
 -- its highest; without `least`, one below the other. What ui.lays.tiles and ui.lays.down are for a few.
-function M.grid(least, gap)
+-- lead, tail: room above and below all of them.
+function M.grid(least, gap, lead, tail)
 	--: is(least, Optional(Number))
 	--: is(gap, Number)
+	--: is(lead, Optional(Number))
+	--: is(tail, Optional(Number))
+	local before, after = lead or 0, tail or 0
 	local function columns(room)
 		--: is(room, elements.Room)
 		return least and max(1, floor((room.w + gap) / (least + gap) + 1e-6)) or 1
 	end
-	return { by = by_columns(columns), fill = function(items, room, index, offset)
+	return { by = by_columns(columns), tail = after, fill = function(items, room, index, offset)
 		local n, count = columns(room), items.count
-		if n == 1 and gap == 0 then return lines(items, room, index, offset) end
+		if n == 1 and gap == 0 then return lines(items, room, index, offset, before, after) end
 		local w, rows, made = (room.w - (n - 1) * gap) / n, ceil(count / n), {}
 		--: is(made, Map(Number, elements.Child))
 		local function line(row)
@@ -249,11 +259,11 @@ function M.grid(least, gap)
 			return child
 		end
 		--: is_function(line, { Number }, { elements.Child })
-		local row, at = lines({ count = rows, at = line }, room, floor((index - 1) / n) + 1, offset)
+		local row, at = lines({ count = rows, at = line }, room, floor((index - 1) / n) + 1, offset, before, after)
 		return (row - 1) * n + 1, at
 	end }
 end
---: is_function(M.grid, { Optional(Number), Number }, { elements.Fill })
+--: is_function(M.grid, { Optional(Number), Number, Optional(Number), Optional(Number) }, { elements.Fill })
 
 -- For a view: items side by side, in as many columns of at least `width` as there is room for, all `height` high.
 function M.tiles(width, height)
@@ -298,7 +308,7 @@ end, by = function() return nil end }
 local LINES = { up = -1, down = 1 }
 --: is(LINES, Map(String, Number))
 
-M.lines = { fill = lines, by = function(key, _, seen)
+M.lines = { fill = function(items, room, index, offset) return lines(items, room, index, offset, 0, 0) end, by = function(key, _, seen)
 	return LINES[key] or key == "page_down" and max(1, seen - 1) or key == "page_up" and -max(1, seen - 1) or nil
 end }
 --: is(M.lines, elements.Fill)

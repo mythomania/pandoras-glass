@@ -34,7 +34,9 @@ for (const path of readdirSync(directory, { recursive: true })) {
 				const original = word.exec(there)[0], plain = name.replace(/(_\d*|\d+)$/, "");
 				if (original === name || original === plain) {
 					found++;
-				} else if (!helpers.has(name) && original !== "new" && !there.split(/\W+/).includes(plain)) {
+				} else if (text.slice(0, column).endsWith("new ") && /^[\w.]+\(/.test(there)) {
+					// A call of the function that makes one.
+				} else if (!helpers.has(name) && !there.split(/\W+/).includes(plain)) {
 					wrong.push(`${path}:${line + 1}:${column + 1} '${name}' leads to '${there.slice(0, 40)}'`);
 				}
 			}

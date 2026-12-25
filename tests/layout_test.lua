@@ -77,6 +77,19 @@ function T.lines_at_an_edge()
 	assert(not pcall(layouts.new, two, { fonts = style.fonts, size = 16, align = "top" }))
 end
 
+-- A letter can stand closer to the next one than it is wide, as "V" to "A". At the end of a line there is no next one.
+function T.no_piece_of_a_broken_word_is_too_wide()
+	for _, text in ipairs({ "AVAVAVAVAV", "TaToTeTyVaVoWaWoYa", "WAVE WAVEWAVE  AVATAR", "fjordLTLYLV" }) do
+		for width = 12, 120, 0.75 do
+			for _, line in ipairs(layouts.new(text, style):set_width(width).lines) do
+				local _, letters = text:sub(line.start + 1, line.finish):gsub("%S", "")
+				assert(letters == 1 or line.width <= width + 0.02, ("%s at %g: %g"):format(text, width, line.width))
+				assert(letters > 0, "a line of nothing but spaces")
+			end
+		end
+	end
+end
+
 -- Lists are used again from one text to the next.
 function T.a_text_before_leaves_nothing_behind()
 	local long = ("12:30 שלום (e\204\129) 🇯🇵🇯🇵 office-fjord "):rep(200)

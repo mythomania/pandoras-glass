@@ -160,6 +160,27 @@ return function(c)
 			or step.type == "Unary" and step.op == "-" and strip(step.operand).type == "Number" and -strip(step.operand).value or nil
 	end
 	-- Whether a number is surely whole, and of a size that both languages write in the same way. may_be_large: that doesn't matter.
+	local asked = {}
+	-- Whether all that a local ever gets is whole. A sum that grows by a small number each time doesn't become too large.
+	local function gets_whole(id, may_be_large)
+		local list = values_of[id]
+		if asked[id] then
+			return may_be_large or asked[id] == "in a step"
+		elseif not list or list.is_partial or list.is_nil and #list == 0 or #list ~= locals[id].count + (list.is_nil and 0 or 1) then
+			return false
+		end
+		asked[id] = "at first"
+		local is_good = true
+		for _, one in ipairs(list) do
+			one = strip(one)
+			local by = (one.op == "+" or one.op == "-") and one.right and strip(one.right)
+			local is_step = by and by.type == "Number" and math.abs(by.value) < 1e5 and declarations[strip(one.left)] == id
+			asked[id] = is_step and "in a step" or "at first"
+			is_good = is_good and c.is_whole(one, may_be_large)
+		end
+		asked[id] = nil
+		return is_good
+	end
 	function c.is_whole(node, may_be_large)
 		node = strip(node)
 		local kind = node.type
@@ -167,7 +188,12 @@ return function(c)
 			return node.value % 1 == 0 and math.abs(node.value) < 1e14
 		elseif kind == "Unary" then
 			return node.op == "#" or node.op == "-" and c.is_whole(node.operand, may_be_large)
-		elseif kind == "Binary" and (node.op == "+" or node.op == "-" or node.op == "%" or node.op == "*" and may_be_large) then
+		elseif kind == "Binary" and node.op == "and" then
+			-- What is on the left comes out only if it is nil or false.
+			return c.is_whole(node.right, may_be_large)
+		elseif kind == "Binary" and node.op == "%" and not may_be_large and strip(node.right).type ~= "Number" then
+			return false
+		elseif kind == "Binary" and (node.op == "+" or node.op == "-" or node.op == "%" or node.op == "or" or node.op == "*" and may_be_large) then
 			return c.is_whole(node.left, may_be_large) and c.is_whole(node.right, may_be_large)
 		elseif kind == "Name" then
 			local id = declarations[node]
@@ -176,8 +202,17 @@ return function(c)
 				return c.is_whole(loop.start, may_be_large) and (c.step_of(loop) or 0.5) % 1 == 0
 			end
 			return c.counts[id] or c.value_of[id] ~= nil and c.is_whole(c.value_of[id], may_be_large)
+				or type(id) == "table" and gets_whole(id, may_be_large)
 		elseif kind == "Call" then
 			local name = c.library_name(node.callee)
+			if name == "math.max" or name == "math.min" or name == "math.abs" then
+				for _, one in ipairs(node.args) do
+					if not c.is_whole(one, may_be_large) then
+						return false
+					end
+				end
+				return true
+			end
 			return may_be_large and (name == "math.floor" or name == "math.ceil")
 		end
 		return false

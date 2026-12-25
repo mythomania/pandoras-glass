@@ -286,7 +286,7 @@ function T.a_press_belongs_to_a_song_and_not_to_a_place()
 	local t, p = start(300)
 	local row = shown(t, 3)
 	local x, y, id = row.sx + 20, row.sy + 8, row.key
-	t.input:down(x, y, "left", { device = "mouse", shift = false, ctrl = false })
+	t.input:down(x, y, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
 	p.songs:rename(id, title(p, shown(t, 6).key) .. " a") t:settle()
 	assert(item(t, id), "it is still seen")
 	t.input:up(x, y) t:settle()
@@ -296,7 +296,7 @@ end
 function T.a_finger_scrolls_and_presses_nothing_and_a_tap_presses()
 	local t, p = start(300)
 	local first, y = shown(t, 1).key, shown(t, 4).sy + 5
-	t.input:down(200, y, "left", { device = "touch", shift = false, ctrl = false })
+	t.input:down(200, y, "left", { device = "touch", shift = false, ctrl = false, time = t.clock.now })
 	for i = 1, 12 do
 		t.input:move(200, y - i * 10) t:settle()
 	end
@@ -320,7 +320,7 @@ function T.the_menu_of_a_song()
 	local first, second, fifth = shown(t, 1).key, shown(t, 2).key, shown(t, 5).key
 	local function ask(node)
 		--: is(node, tree.Node)
-		t.input:down(node.sx + 30, node.sy + 5, "right", { device = "mouse", shift = false, ctrl = false })
+		t.input:down(node.sx + 30, node.sy + 5, "right", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
 		t:settle()
 	end
 	hit(t, shown(t, 1)) hit(t, shown(t, 2), { shift = true })

@@ -6,25 +6,28 @@
 --     to whoever asks. Texts of passwords aren't in it.
 --   kept:choice(name), kept:place(name), kept:field(name, options): always the same one for a name; made when first asked for
 --   kept:state() -> what is so at the moment (ui.state), which isn't kept for the next start
+--   kept:asking() -> what lists, selects and menus ask with (ui.asking); one for all names
 --   kept:under(name) -> kept: the same store, where every name means another one
 --   kept:forget(name): what was kept under this name, or under names inside it, begins anew
 --
 -- Showing the same in another form: give the other UI the same names. It has what is chosen and where one was.
 -- A second view of the same: kept:under("second"), which starts fresh. Which one is meant, only the program knows.
+local asking = require("ui.asking")
 local choices = require("ui.choice")
-local editor = require("text.editor")
+
 local fields = require("ui.field")
 local spots = require("ui.place")
 local states = require("ui.state")
+local texts = require("unicode.texts")
 
 local M = {}
 
 -- The element that has the focus, by its path; by_key: it came there by Tab, so that is shown.
 --: Focus = { path = String, by_key = Boolean }
---: Saved = { choices = Map(String, choices.Saved), places = Map(String, spots.At), fields = Map(String, editor.Saved), focus = Map(String, Focus) }
+--: Saved = { choices = Map(String, choices.Saved), places = Map(String, spots.At), fields = Map(String, fields.Saved), focus = Map(String, Focus) }
 
 -- saved: what nobody has asked for yet since the start.
---: Store = { saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus), states = Map(String, states.State) }
+--: Store = { asking = asking.Asking, saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus), states = Map(String, states.State) }
 
 local Kept = {}
 Kept.__index = Kept
@@ -33,7 +36,7 @@ local function empty()
 	local by_choice, by_place, by_field, by_focus = {}, {}, {}, {}
 	--: is(by_choice, Map(String, choices.Saved))
 	--: is(by_place, Map(String, spots.At))
-	--: is(by_field, Map(String, editor.Saved))
+	--: is(by_field, Map(String, fields.Saved))
 	--: is(by_focus, Map(String, Focus))
 	local saved = { choices = by_choice, places = by_place, fields = by_field, focus = by_focus }
 	--: is(saved, Saved)
@@ -54,7 +57,7 @@ function M.new(saved)
 		for name, value in pairs(saved.fields) do waiting.fields[name] = value end
 		for name, value in pairs(saved.focus) do by_focus[name] = value end
 	end
-	local store = { saved = waiting, choices = by_choice, places = by_place, fields = by_field, focus = by_focus, states = by_window }
+	local store = { asking = asking.new(), saved = waiting, choices = by_choice, places = by_place, fields = by_field, focus = by_focus, states = by_window }
 	--: is(store, Store)
 	return setmetatable({ store = store, inside = "" }, Kept)
 end
@@ -120,6 +123,8 @@ function Kept:state()
 	return state
 end
 
+function Kept:asking() return self.store.asking end
+
 -- Who has the focus, or nil.
 function Kept:focus() return self.store.focus[self.inside] end
 
@@ -136,7 +141,7 @@ local function forget_in(map, name)
 	local gone = {}
 	--: is(gone, List(String))
 	for other in pairs(map) do
-		if other == name or other:sub(1, #name + 1) == name .. "/" then gone[#gone + 1] = other end
+		if other == name or texts.starts(other, name .. "/") then gone[#gone + 1] = other end
 	end
 	for _, other in ipairs(gone) do map[other] = nil end
 end

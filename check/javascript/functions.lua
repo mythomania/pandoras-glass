@@ -26,9 +26,39 @@ return function(c)
 
 	-- what the function being made is: { func, count, loops? }
 
+	-- `local f`, and further down in the same block `function f`: { [Id] = { func, stated = what is_function says behind it } }
+	c.late = {}
+	each(facts.chunk.body, function(node)
+		local target = node.type == "FunctionDecl" and node.target or node.type == "Assign" and #node.targets == 1 and node.targets[1]
+		local id = target and declarations[target]
+		if id and locals[id] and locals[id].is_late and locals[id].count == 1 then
+			c.late[id] = { func = node.func or strip(node.values[1]) }
+		end
+		for _, statement in ipairs(node.type == "Annotation" and node.statements or {}) do
+			local about, type = facts.says(statement)
+			local late = about and about.type == "Name" and c.late[declarations[about]]
+			if late then
+				late.stated = type
+			end
+		end
+	end)
+	-- Whether it can be a `function`, which has a `this` of its own. The checker sees to it that nothing uses it before.
+	function c.is_hoisted(id)
+		local late = c.late[id]
+		if not late then
+			return false
+		end
+		local uses_this = false
+		each(late.func, function(one)
+			uses_this = uses_this or one.type == "Name" and (c.binding_of[declarations[one]] or {}).is_this
+		end)
+		return not uses_this
+	end
+
 	-- of_parameter: what the function's type says of it
 	function c.type_text(id, of_parameter)
-		local stated = facts.stated(id)
+		local late = c.late[id]
+		local stated = facts.stated(id) or late and (late.stated or facts.function_type(late.func))
 		if stated then
 			return writer.text(stated)
 		end
@@ -47,6 +77,9 @@ return function(c)
 		return (text == "true" or text == "false") and "boolean" or text
 	end
 	function c.long_line(lines, before_type, text, after)
+		for name in text:gmatch("([%w_]+)%.%a") do
+			c.named[name] = true
+		end
 		local parts = writer.long(text, #before_type)
 		for index, part in ipairs(parts) do
 			local last = index == #parts and after or nil
@@ -59,8 +92,9 @@ return function(c)
 		end
 	end
 
-	-- skip: how many parameters aren't written. The lines of its JSDoc.
-	function c.docs_for(func, skip, lead, stated, needs_results)
+	-- skip: how many parameters aren't written. stated: the type that it's said to have. has_self: its type begins with
+	-- a `self` that isn't among the parameters. The lines of its JSDoc.
+	function c.docs_for(func, skip, lead, stated, needs_results, has_self)
 		local type = stated or facts.function_type(func)
 		for _, one in ipairs(type and shapes.members(type) or {}) do
 			if one.kind == "function" then
@@ -68,10 +102,11 @@ return function(c)
 				break
 			end
 		end
+		local more = has_self and 1 or 0
 		local lines, letters, done = writer.generic(own_types, function()
 			local lines, texts = {}, {}
 			for index = skip + 1, #func.params do
-				texts[index] = c.type_text(func.params[index], type and type.kind == "function" and type.params[index] or nil)
+				texts[index] = c.type_text(func.params[index], type and type.kind == "function" and type.params[index + more] or nil)
 			end
 			local last = #func.params
 			while last > skip and writer.is_optional(texts[last]) do
@@ -141,8 +176,8 @@ return function(c)
 	-- Whether each way through ends with `return`.
 	-- skip: how many parameters aren't written. name: see c.is_itself. is_constructor: it gives nothing
 	function c.function_body(func, skip, name, is_constructor)
-		local outer_before, outer_root, outer_items, outer_maybe = c.before, c.root, c.items, c.is_maybe
-		c.before, c.root, c.items, c.is_maybe = nil, nil, {}, false
+		local outer_before, outer_root, outer_maybe = c.before, c.root, c.is_maybe
+		c.before, c.root, c.is_maybe = nil, nil, false
 		local type = facts.function_type(func)
 		local outer = c.current
 		c.current = { func = func, count = type and not is_constructor and #type.results or 0, name = name, skip = skip }
@@ -175,7 +210,7 @@ return function(c)
 			body = { { k = "forever", body = body } }
 		end
 		c.current = outer
-		c.before, c.root, c.items, c.is_maybe = outer_before, outer_root, outer_items, outer_maybe
+		c.before, c.root, c.is_maybe = outer_before, outer_root, outer_maybe
 		return body
 	end
 	function c.nothing(count)

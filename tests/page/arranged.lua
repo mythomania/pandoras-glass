@@ -23,16 +23,18 @@ Child.__index = Child
 
 function Child:widths() return self.narrow, self.narrow + self.wide end
 function Child:least()
-	if self.high % 2 == 0 then return self.narrow end
-	return nil
+	if self.high % 2 == 0 then return self.narrow, 0 end
+	return nil, 0
 end
---: is_function(Child.least, { Child }, { Optional(Number) })
+--: is_function(Child.least, { Child }, { Optional(Number), Number })
 function Child:measure(w, h)
 	--: is(w, Number)
 	--: is(h, Optional(Number))
 	local own = math.min(w, self.narrow + self.wide)
 	return own, h or self.high + math.floor(200 / math.max(1, own)) * 7
 end
+function Child:content() return nil end
+--: is_function(Child.content, { Child }, { Optional(Number) })
 function Child:put(x, y)
 	--: is(x, Number)
 	--: is(y, Number)

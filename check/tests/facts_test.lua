@@ -46,14 +46,14 @@ local order = {}
 local function read(path) return SOURCES[path] end
 local config = { provided = outside.names, annotation_names = require("repository").annotation_names,
 	module_roots = { { "", "" } }, outside = {} }
-local check
-check = checker(config, outside.names, { "main.lua", "things.lua" }, read, function(path)
-	order[#order + 1] = path .. (check.facts(path) and "" or " without facts")
-end)
+local check = checker(config, outside.names, { "main.lua", "things.lua" }, read, true)
 check("main.lua")
+for index, path in ipairs(check.checked()) do
+	order[index] = path .. (check.facts(path) and "" or " without facts")
+end
 expect("order", table.concat(order, " "), "things.lua main.lua")
 expect("errors", #check.errors(), 0)
-expect("without on_checked", checker(config, outside.names, { "main.lua" }, read).facts("main.lua"), nil)
+expect("without has_facts", checker(config, outside.names, { "main.lua" }, read).facts("main.lua"), nil)
 
 local facts = check.facts("main.lua")
 local body, ids = facts.chunk.body, {}

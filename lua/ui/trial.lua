@@ -93,7 +93,7 @@ function Trial:press_at(x, y, how)
 	--: is(y, Number)
 	--: is(how, Optional(How))
 	local with = { device = how and how.touch and "touch" or "mouse", shift = how and how.shift or false,
-		ctrl = how and how.ctrl or false }
+		ctrl = how and how.ctrl or false, time = self.clock.now }
 	--: is(with, inputs.How)
 	self.input:down(x, y, "left", with)
 	self:settle()
@@ -107,7 +107,7 @@ function Trial:drag(x, y, to_x, to_y)
 	--: is(to_x, Number)
 	--: is(to_y, Number)
 	self.clock.now = self.clock.now + 1000
-	local how = { device = "mouse", shift = false, ctrl = false }
+	local how = { device = "mouse", shift = false, ctrl = false, time = self.clock.now }
 	--: is(how, inputs.How)
 	self.input:down(x, y, "left", how)
 	self:settle()
@@ -143,7 +143,7 @@ local function send(self, key, text, shift, ctrl)
 	--: is(text, Optional(String))
 	--: is(shift, Boolean)
 	--: is(ctrl, Boolean)
-	local e = { key = key, text = text, shift = shift, ctrl = ctrl, alt = false, super = false, again = false }
+	local e = { key = key, text = text, shift = shift, ctrl = ctrl, alt = false, super = false, again = false, time = self.clock.now }
 	--: is(e, elements.Key)
 	local took = self.input:key(e)
 	self:settle()

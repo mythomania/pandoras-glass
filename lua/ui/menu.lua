@@ -9,6 +9,7 @@
 --   menu:is(): for the menu; menu:items(); menu:item(item): for the element of an item, which has its key
 --   menu:sub(item) -> the menu of an item that has one, to be described inside the item in the same way
 --   The active item is the one that has the focus. Pointing at an item makes it active, unless a submenu is open.
+local asking = require("ui.asking")
 local changes = require("things.changes")
 local elements = require("ui.elements")
 local type_ahead = require("ui.type_ahead")
@@ -18,7 +19,8 @@ local M = {}
 -- run(): it was chosen. items: it opens a submenu of these. checked: "true" or "false", for one that is on or off. line: a
 -- line above it, which belongs to nobody.
 --: Item = { key = String, name = String, run = Optional(Function({}, {})), items = Optional(Function({}, { List(Item) })), checked = Optional(String), disabled = Optional(Boolean), line = Optional(Boolean) }
---: Options = { name = String, items = Function({}, { List(Item) }), now_ms = Function({}, { Number }), rtl = Boolean }
+-- asking: the one of the UI.
+--: Options = { name = String, items = Function({}, { List(Item) }), asking = asking.Asking, rtl = Boolean }
 
 local Menu = {}
 Menu.__index = Menu
@@ -28,7 +30,7 @@ local function new(o)
 	local subs = {}
 	--: is(subs, Map(String, Menu))
 	return setmetatable({ o = o, items = o.items, changes = changes.new(), open = false, x = nil, y = nil, active = nil, asks = false,
-		above = nil, subs = subs, ahead = type_ahead.new(o.now_ms) }, Menu)
+		above = nil, subs = subs, ahead = type_ahead.new() }, Menu)
 end
 M.new = new
 
@@ -74,7 +76,7 @@ function Menu:sub(item)
 	--: is(item, Item)
 	local sub, o = self.subs[item.key], self.o
 	if not sub then
-		sub = new({ name = item.name, items = function() return item.items and item.items() or {} end, now_ms = o.now_ms, rtl = o.rtl })
+		sub = new({ name = item.name, items = function() return item.items and item.items() or {} end, asking = o.asking, rtl = o.rtl })
 		sub.above = self
 		self.subs[item.key] = sub
 	end
@@ -128,7 +130,7 @@ local function key_down(self, e)
 	elseif key == "home" or key == "end" then
 		local to = items[key == "home" and 1 or count]
 		go(self, to and to.key)
-	elseif item and (key == "enter" or e.text == " " and not self.ahead:going()) then
+	elseif item and (key == "enter" or e.text == " " and not self.ahead:going(e.time)) then
 		if not e.again then choose(self, item, e.text == " " and item.checked ~= nil) end
 	elseif item and key == into and item.items then choose(self, item, false)
 	elseif typed then
@@ -143,8 +145,10 @@ local function key_down(self, e)
 				return found and found.name or ""
 			end }
 		--: is(source, elements.Source)
-		local found = self.ahead:find(source, typed, self.active)
-		if found then go(self, found) end
+		local text, later = self.ahead:add(typed, e.time)
+		self.o.asking:of(source).next(text, self.active, later, function(found)
+			if found and self.open then go(self, found) end
+		end)
 	end
 	return true
 end
@@ -173,10 +177,12 @@ function Menu:item(item)
 	--: is(item, Item)
 	local key = item.key
 	self.changes:read(key)
-	local sub = item.items and self:sub(item)
+	local sub, open = item.items and self:sub(item), nil
+	--: is(open, Optional(Boolean))
+	if sub then open = sub:opened() end
 	return {
 		role = item.checked and "menuitemcheckbox" or "menuitem", name = item.name, disabled = item.disabled, checked = item.checked, focusable = true,
-		popup = sub and "menu" or nil, expanded = sub and sub:opened() or nil,
+		popup = sub and "menu" or nil, expanded = open,
 		asks = self.asks and self.active == key,
 		focused = function(got)
 			if not got then return end

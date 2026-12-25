@@ -63,24 +63,19 @@ end
 function refusals.keyed_list()
 	return "a table with keys where a list is meant", "for a table with keys write its type: --: is(name, Map(Number, String))"
 end
-function refusals.other_table(is, should)
-	return is .. " where " .. should .. " is meant", "write the same type on both sides, or put what is in it into a new table"
+function refusals.without_key()
+	return "an item without a key where a table with keys is meant", "write its key: { [1] = value }"
 end
 function refusals.two_tables()
 	return "a table that is a list and has names, too", "make it two tables"
-end
-function refusals.count_of_map()
-	return "'#' of a table that isn't a list", "count what is put in, or collect its keys in a list"
 end
 function refusals.twice(op)
 	return "this value is needed twice in JavaScript, to test it and to give it", "put it in a local before this line, and write '" .. op
 		.. "' with that"
 end
 function refusals.item_twice()
-	return "this item is tested here and used further down", "put it in a local first: local item = list[i]"
-end
-function refusals.item_after_set()
-	return "this item is used after it was set", "put the value in a local, and use that"
+	return "this item was tested or set further up, and is read again",
+		"put the value in a local before that, and test and use the local: local item = list[i]"
 end
 
 function refusals.gap()
@@ -106,11 +101,8 @@ function refusals.only_nil(name)
 	return "it isn't known what the field '" .. name .. "' can hold besides nil", "write its type: local " .. name
 		.. " = nil --: is(" .. name .. ", Optional(Number)), and { " .. name .. " = " .. name .. " }"
 end
-function refusals.foreign_field(name, file)
-	return "the field '" .. name .. "' never holds such a value in " .. file, "write its type there, with this in it"
-end
 function refusals.method_value(name)
-	return "a method without its object", "write a function around it: function(...) return object:" .. name .. "(...) end"
+	return "a method without its object", "write a function around it, with the parameters it has: function() return object:" .. name .. "() end"
 end
 function refusals.self_set()
 	return "'self' is assigned", "use a local with another name"

@@ -3,7 +3,7 @@
 // each; the file has what run(seed, count, line) has to say for those seeds.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 
@@ -69,9 +69,14 @@ const timer = setTimeout(() => finish([{ error: "the browser said nothing for 60
 server.listen(0, "127.0.0.1", () => {
 	const address = `http://127.0.0.1:${server.address().port}/`;
 	mkdirSync(profile);
+	// Nothing but this machine: extensions that Firefox installs from the network open pages in front of this one. Port 9
+	// discards what it gets, if there is anything.
+	const settings = { "network.proxy.type": 1, "network.proxy.http": "127.0.0.1", "network.proxy.http_port": 9,
+		"network.proxy.ssl": "127.0.0.1", "network.proxy.ssl_port": 9, "datareporting.policy.dataSubmissionEnabled": false };
+	writeFileSync(join(profile, "user.js"), Object.entries(settings).map(([name, value]) => `user_pref("${name}", ${JSON.stringify(value)});\n`).join(""));
 	const options = /firefox/i.test(browser) ? ["--headless", "--no-remote", "--profile", profile, address]
 		: ["--headless", "--disable-gpu", "--no-first-run", "--disable-background-networking", "--disable-component-update",
-			`--user-data-dir=${profile}`, address];
+			"--proxy-server=127.0.0.1:9", `--user-data-dir=${profile}`, address];
 	child = spawn(browser, options, { stdio: "ignore", detached: true });
 	child.on("error", (error) => finish([{ error: String(error) }]));
 });

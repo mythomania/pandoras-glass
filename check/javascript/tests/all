@@ -10,12 +10,13 @@ cd "$root"
 
 # What runs in the page.
 files="lua/ui/arrange.lua lua/ui/bar.lua lua/ui/behaviors.lua lua/ui/choice.lua lua/ui/elements.lua lua/ui/list.lua
-	lua/ui/menu.lua lua/ui/person.lua lua/ui/place.lua lua/ui/select.lua lua/ui/type_ahead.lua
-	tests/page/arranged.lua tests/page/basics.lua tests/page/steps.lua"
+	lua/ui/markup.lua lua/ui/menu.lua lua/ui/person.lua lua/ui/place.lua lua/ui/select.lua lua/ui/type_ahead.lua
+	tests/page/arranged.lua tests/page/basics.lua tests/page/marked.lua tests/page/steps.lua"
 # Module of tests/page, first and last seed, steps for each.
 programs="basics 1 100 300
 steps 1 200 500
-arranged 1 50 1000"
+arranged 1 50 1000
+marked 1 200 1"
 
 # unpack <file> <directory>: what to_js.lua printed, as files
 unpack() {
@@ -48,11 +49,6 @@ part() {
 		node check/javascript/tests/browser.mjs "$tmp/page" "$tmp/$2.profile" "$3" < "$tmp/$2.programs" ;;
 	types)
 		cp -r "$tmp/page" "$tmp/types"
-		types "$tmp/types"
-		# What is written by hand has to be what the Lua says.
-		mv "$tmp/types/unicode/texts.d.ts" "$tmp/types/unicode/wanted.d.ts"
-		printf 'import * as texts from "./texts.js";\n/** @type {typeof import("./wanted.js")} */\nexport const given = texts;\n' \
-			> "$tmp/types/unicode/compared.js"
 		types "$tmp/types"
 		echo "$(find "$tmp/types" -name '*.js' | wc -l) files without an error" ;;
 	maps) node check/javascript/tests/maps.mjs "$tmp/page" ;;

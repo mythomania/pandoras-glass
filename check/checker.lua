@@ -1,10 +1,10 @@
 -- Checks files, each once: parses them, finds their names, and walks them. What a file requires is checked where it is
 -- required, so its types are known there.
 --
--- checker(repository, inside, files, read, on_checked) -> check. The first three as names.lua wants them; read(path) -> its
--- source; on_checked(path)?: called as soon as a file is checked, before the one that requires it goes on
+-- checker(repository, inside, files, read, has_facts) -> check. The first three as names.lua wants them; read(path) -> its
+-- source; has_facts?: whether check.facts is there
 -- check(path); check.errors() -> all errors so far, in the form of check/source_file.lua, sorted
--- check.facts(path): see facts.lua. Only if there is an on_checked: otherwise nothing is kept for it
+-- check.facts(path): see facts.lua. check.checked() -> the paths of all files that were checked, each after those it requires
 local new_assigned = require("assigned")
 local new_names = require("names")
 local new_types = require("types")
@@ -91,7 +91,7 @@ local function read_library(state, types, annotations)
 	return globals
 end
 
-return function(repository, inside, files, read, on_checked)
+return function(repository, inside, files, read, has_facts)
 	local state = { level = 0, assigned = new_assigned() }
 	local types = new_types(state)
 	state.use = new_definitions(state, types).use
@@ -135,7 +135,7 @@ return function(repository, inside, files, read, on_checked)
 	local walk = new_walker(state, types, annotations, library)
 	-- checking: the files being checked now, each because the one before it requires it.
 	-- state.known_files: the one being checked last and all that it requires so far, also through others, as a set
-	local results, checking = {}, {}
+	local results, checking, checked = {}, {}, {}
 	state.known_files = {}
 	local function know(files)
 		for path in pairs(files or {}) do
@@ -186,7 +186,7 @@ return function(repository, inside, files, read, on_checked)
 			return result.type or types.var(0), result.file
 		end
 		result = { file = { path = path, source = read(path), type_named = function() end } }
-		result.file.kept = on_checked and read_facts.new() or nil
+		result.file.kept = has_facts and read_facts.new() or nil
 		results[path] = result
 		local chunk, problem = syntax.parse(result.file.source)
 		if not chunk then
@@ -204,7 +204,7 @@ return function(repository, inside, files, read, on_checked)
 		state.level = 0
 		checking[#checking + 1] = path
 		local found = scan(chunk, names.declarations)
-		if on_checked then
+		if has_facts then
 			result.facts = read_facts.read(result.file, chunk, names, found)
 		end
 		local type, named_types = walk(result.file, chunk, names, found, check)
@@ -215,14 +215,14 @@ return function(repository, inside, files, read, on_checked)
 		state.level, state.site, state.known_files, state.open_counts, state.path = level, site, before, open_counts, outer
 		know(result.known_files)
 		report_names(result.file, errors, found.annotations)
-		if on_checked then
-			on_checked(path)
-		end
+		checked[#checked + 1] = path
 		return result.type, result.file
 	end
 
 	return setmetatable({ facts = function(path)
 		return results[path] and results[path].facts
+	end, checked = function()
+		return checked
 	end, errors = function()
 		table.sort(problems, function(a, b)
 			if a.file ~= b.file then

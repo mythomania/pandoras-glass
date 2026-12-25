@@ -279,6 +279,11 @@ return function(roll, count)
 		-- What is tested is there afterwards.
 		function()
 			local item = pick(of("r") .. ".n", of("l") .. "[" .. pick("1", "2") .. "]", of("m") .. '["a"]', of("r") .. ".next")
+			if item:find('"a"', 1, true) then
+				local one = name()
+				emit("local " .. one .. " = " .. item)
+				item = one
+			end
 			emit("if " .. item .. pick("", " ~= nil", " and " .. truth(0)) .. " then")
 			depth = depth + 1
 			if item:find("next$") then
@@ -288,6 +293,41 @@ return function(roll, count)
 			end
 			depth = depth - 1
 			emit("end")
+		end,
+		-- What is set is there afterwards, and may be set again in a branch or in the next round.
+		function()
+			local map = of("m")
+			local item, other = map .. pick('["a"]', '["b"]'), map .. '["c"]'
+			-- Most ways to read it are allowed, and one is refused after a test or an assignment. Then the function is left out.
+			local function use()
+				local one = name()
+				emit(pick("x = " .. item .. " == nil and x + 1 or x", "if not " .. item .. " then x = x + 1 end", "if " .. item .. " == 5 then x = x + 2 end",
+					"local " .. one .. " = " .. item .. " if " .. one .. " == nil then x = x + 3 end",
+					"local " .. one .. " = " .. item .. " if " .. one .. " then x = (x + " .. one .. ") % 1009 end",
+					roll(6) == 1 and "x = (x + " .. item .. ") % 1009" or "x = x + 1"))
+			end
+			local function set() emit(item .. " = " .. pick(num(1), "x + 1", "nil", item .. " and x or 3")) end
+			local function change() emit("do local old = " .. item .. " or 1 " .. item .. " = old " .. pick("+ 1", "* 2 % 7") .. " end") end
+			;({
+				function() set() use() end,
+				function() set() emit(other .. " = " .. num(0)) use() change() use() end,
+				function()
+					emit("if " .. item .. " then")
+					emit("if " .. truth(0) .. " then") set() use() emit("else") use() change() emit("end")
+					emit("end")
+				end,
+				function()
+					emit("if " .. item .. " then")
+					emit("for " .. name() .. " = 1, 3 do") pick(set, function() emit(item .. " = 5") end)() use() change() emit("end")
+					emit("end")
+				end,
+				function()
+					emit("for " .. name() .. " = 1, 3 do")
+					emit("if (" .. item .. " or 0) > 2 then") change() emit("elseif " .. item .. " then") use() emit("else") set() emit("end")
+					emit("end")
+				end,
+				function() emit("while (" .. item .. " or 0) > 1 do") emit(item .. " = (" .. item .. " or 0) - 7") emit("end") end,
+			})[roll(6)]()
 		end,
 		function()
 			local limit = pick("3", "4", "#" .. of("l"), num(0) .. " % 5")

@@ -7,8 +7,9 @@
 --   bin/luajit examples/run.lua falling     plays sounds
 --     scale: how much larger the text is; rtl: from right to left; FILE: where it keeps what was done and where one was,
 --     else song-list or controls in $XDG_STATE_HOME/everything. Whoever deletes it starts anew. DIR: where it writes what its
---     first window shows as a page instead of opening it, in both looks: list.html and tiles.html, and their style sheets.
---     They show the first 200 songs and can only be looked at, as nothing in them does anything yet.
+--     first window shows as a page instead of opening it: controls.html, or list.html and tiles.html, and their style sheets.
+--     The songs are the first 200. In these pages only what a browser does by itself does anything: menus, dialogs and
+--     fields open and take what is typed, but the program doesn't hear of it.
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
@@ -59,12 +60,13 @@ local function person_and_windows(options, name)
 		require("ui.window").new(sys, bus and require("ui.atspi").new(bus, name))
 end
 
-local function write_pages(options, saved)
-	local pages, looks = require("ui.page"), require("example.song_looks")
-	local list = sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true })
-	local program = library.load(root .. "/examples/songs.lua")()({ person = require("ui.person").new(list, 1, options.rtl ~= nil),
-		now_ms = sys.now_ms, count = 100000, saved = saved, open = function() end })
-	local describe = require("example.song_page")(program.windows[1].view)
+local function person_alone(options)
+	return require("ui.person").new(sys.fonts.list({ assert(sys.fonts.face(font)) }, { system = true }), 1, options.rtl ~= nil)
+end
+
+-- described: descriptions by the name that their files get.
+local function write_pages(options, described)
+	local pages = require("ui.page")
 	local function write(name, text)
 		local file = assert(io.open(options.page .. "/" .. name, "wb"))
 		file:write(text)
@@ -72,8 +74,7 @@ local function write_pages(options, saved)
 	end
 	assert(os.execute("mkdir -p '" .. options.page:gsub("'", "'\\''") .. "'") == 0, "there is no " .. options.page)
 	write("base.css", pages.BASE)
-	for _, name in ipairs({ "list", "tiles" }) do
-		local page = describe(looks[name])
+	for name, page in pairs(described) do
 		write(name .. ".css", pages.css(page))
 		write(name .. ".html", pages.html(page, { language = "en", rtl = options.rtl ~= nil, rows = 200, styles = { "base.css", name .. ".css" } }))
 	end
@@ -81,7 +82,12 @@ end
 
 local function songs(options)
 	local saved, keep = state(options, "song-list")
-	if options.page then return write_pages(options, saved) end
+	if options.page then
+		local all, looks = library.load(root .. "/examples/songs.lua")()({ person = person_alone(options), now_ms = sys.now_ms, count = 100000, saved = saved,
+			open = function() end }), require("example.song_looks")
+		local describe = require("example.song_page")(all.windows[1].view)
+		return write_pages(options, { list = describe(looks.list), tiles = describe(looks.tiles) })
+	end
 	local person, windows = person_and_windows(options, "Songs")
 	local program
 	local function save() keep(program.out()) end
@@ -100,6 +106,9 @@ end
 
 local function controls(options)
 	local saved, keep = state(options, "controls")
+	if options.page then
+		return write_pages(options, { controls = library.load(root .. "/examples/controls.lua")()({ person = person_alone(options), now_ms = sys.now_ms, saved = saved }).page() })
+	end
 	local person, windows = person_and_windows(options, "Controls")
 	local program = library.load(root .. "/examples/controls.lua")()({ person = person, now_ms = sys.now_ms, saved = saved })
 	local function save() keep(program.out()) end

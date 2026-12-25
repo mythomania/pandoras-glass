@@ -4,6 +4,7 @@
 -- CHROMIUM and FIREFOX say where the browsers are, if not in PATH, and are skipped if they are nowhere. PAGES: how many
 -- random descriptions each part gets (30); SEED: the first of them (1); KEEP=1 keeps the pages of a test that
 -- failed, and what was seen in the window as N.want beside N.out. A failure says the seed.
+local changes = require("things.changes")
 local choices = require("ui.choice")
 local elements = require("ui.elements")
 local images = require("text.glyphs")
@@ -11,10 +12,15 @@ local keeping = require("ui.kept")
 local lays = require("ui.lays")
 local layouts = require("text.layout")
 local lists = require("ui.list")
+local meanings = require("ui.meaning")
 local looks = require("ui.looks")
+local markup = require("ui.markup")
 local memory = require("bind.memory")
 local pages = require("ui.page")
+local paints = require("draw.paint")
 local persons = require("ui.person")
+local png = require("draw.png")
+local raster = require("draw.raster")
 local shown = require("ui.shown")
 local song_looks = require("example.song_looks")
 local song_page = require("example.song_page")
@@ -25,8 +31,10 @@ local trials = require("ui.trial")
 local types = require("ui.lays.types")
 
 --: Directory = { path = String, write = Function({ String, String }, {}), read = Function({ String }, { String }), remove = Function({}, {}) }
---: Support = { root = String, BUNDLED = String, style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, directory = Function({}, { Directory }), run = Function({ Number, String, String, String, String, String, String }, { Boolean, String }), program = Function({ String, String, String, String }, { Optional(String) }), skip = Function({ String }, {}), setting = Function({ String, Number }, { Number }), example = Function({ String }, { Function({ SongOptions }, {}) }) }
---: SongOptions = { person = elements.Person, count = Number, now_ms = Function({}, { Number }), open = Function({ SongWindow }, {}) }
+--: Png = { decode = Function({ String }, { Optional(paints.Image), Optional(String) }) }
+--: Support = { root = String, BUNDLED = String, WEIGHTS = String, read = Function({ String }, { String }), weighing = Function({ Number }, { layouts.Fonts }), style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, png = Png, directory = Function({}, { Directory }), run = Function({ Number, String, String, String, String, String, String }, { Boolean, String }), program = Function({ String, String, String, String }, { Optional(String) }), skip = Function({ String }, {}), setting = Function({ String, Number }, { Number }), example = Function({ String }, { Function({ SongOptions }, { Program }) }) }
+--: Program = { page = Function({}, { things.Page }) }
+--: SongOptions = { person = elements.Person, count = Optional(Number), now_ms = Function({}, { Number }), open = Optional(Function({ SongWindow }, {})) }
 --: SongWindow = { view = song_view.View }
 local support = ... or error("tests/run.lua runs this", 0)
 --: is(support, Support)
@@ -49,21 +57,21 @@ local function random(a, b)
 end
 --: is_function(random, { Number, Optional(Number) }, { Number })
 
--- What a person does, and to which thing: hover, press or focus. path: its name in the window; id: in the page. so: what
+-- painted: what is drawn is compared, too, pixel by pixel; some: how many of them can be another, SOME if it doesn't say.
+-- weighted: with a font of all weights that has nothing but the letter I.
+-- What a person does, and to which thing: hover, press (and hold), click or focus. path: its name in the window; id: in the page. so: what
 -- else they want.
 --: Act = { does = String, path = String, id = String }
---: Case = { name = String, page = Function({ keeping.Kept }, { things.Page }), act = Optional(Act), so = Optional(String), sizes = List(Number), high = Optional(Number), also = Optional(Function({ List(Seen), Boolean }, {})) }
--- A box or a line of text. rgb: of its fill, border and ring, or of the text.
--- tight: a line that hardly fits.
---: Seen = { kind = String, name = String, numbers = List(Number), colors = List(String), tight = Optional(Boolean) }
+--: Case = { name = String, page = Function({ keeping.Kept }, { things.Page }), act = Optional(Act), so = Optional(String), sizes = List(Number), high = Optional(Number), painted = Optional(Boolean), some = Optional(Number), weighted = Optional(Boolean), said = Optional(Boolean), also = Optional(Function({ List(Seen), Boolean }, {})) }
+-- A box, a picture or a line of text. rgb: of its fill, border and ring, or of the text.
+-- tight: a line that hardly fits. room: how wide a line can be there.
+--: Seen = { kind = String, name = String, numbers = List(Number), colors = List(String), tight = Optional(Boolean), room = Optional(Number) }
 
 -- What is lower isn't seen in a window, so a page that is higher isn't compared.
 local HIGH = 3000
 -- Logical pixels. Browsers lay out in 64ths, and that adds up. What they say of a line of text is where its letters are, which
 -- they put on whole pixels; where the line is, the boxes around it say.
--- A line that fits by less may not fit there. In the window, pieces of a word that is too wide are measured in the word, and
--- can be a little wider without the letter that comes after them: KERNED, of the size of the text.
-local KERNED = 0.05
+-- A line that fits by less may not fit there.
 local NEAR, NEAR_LINE = 0.35, 1.5
 local glyphs, fonts = support.glyphs(), support.style(16).fonts
 
@@ -72,21 +80,84 @@ local function hex(color)
 	return ("%08x"):format(color or 0)
 end
 
+-- Written when the dialog of a page opens.
+local opened = changes.new()
+
+-- What stands for any picture that a page names: only its size matters here.
+local CAT = { px = support.memory.UInt32s(40 * 24), w = 40, h = 24 }
+--: is(CAT, paints.Image)
+for y = 0, CAT.h - 1 do
+	for x = 0, CAT.w - 1 do
+		local side = (x < 8 or x >= 32 or y < 6 or y >= 18) and 0x203080 or x + y < 32 and 0xe0b040 or 0x40a070
+		CAT.px:set(y * CAT.w + x, 0xff000000 + side)
+	end
+end
+-- A BMP file, 24 bits for a pixel, the lowest line first.
+local function bmp_of(px, w, h, stride)
+	--: is(px, memory.UInt32s)
+	--: is(w, Number)
+	--: is(h, Number)
+	--: is(stride, Number)
+	local function number(n, bytes)
+		--: is(n, Number)
+		--: is(bytes, Number)
+		local out = {}
+		--: is(out, List(String))
+		for i = 1, bytes do out[i] = string.char(floor(n / 256 ^ (i - 1)) % 256) end
+		return table.concat(out)
+	end
+	local size = (w * 3 + w % 4) * h
+	local out = { "BM", number(54 + size, 4), number(0, 4), number(54, 4), number(40, 4), number(w, 4), number(h, 4), number(1, 2), number(24, 2),
+		number(0, 4), number(size, 4), number(2835, 4), number(2835, 4), number(0, 8) }
+	--: is(out, List(String))
+	for y = h - 1, 0, -1 do
+		for x = 0, w - 1 do out[#out + 1] = number(px:get(y * stride + x), 3) end
+		out[#out + 1] = number(0, w % 4)
+	end
+	return table.concat(out)
+end
+local function cat() return { address = "cat.bmp", w = CAT.w, h = CAT.h } end
+--: is_function(cat, { String }, { Optional(markup.Picture) })
+
 -- In the window ----------------------------------------------------------------------------------
 
-local function box_in(node, seen)
+-- at: where it goes among what is seen. What holds others draws its ring over them, as a drawing of its own; a browser says
+-- it of the box.
+local function box_in(node, seen, at)
 	--: is(node, tree.Node)
 	--: is(seen, List(Seen))
+	--: is(at, Number)
 	local box = { kind = "box", name = node.path, numbers = { node.sx, node.sy, node.w, node.h, 0 }, colors = { hex(nil), hex(nil), hex(nil) } }
 	--: is(box, Seen)
-	for _, op in ipairs(node.list and node.list.ops or {}) do
-		if op.kind ~= "round_rect" then error("only rectangles are behind things", 0) end
-		if op.bw == 2 then box.colors[3], box.numbers[5] = hex(op.border), op.r else
-			box.colors[1], box.numbers[5] = hex(op.fill), op.r
-			if op.bw == 1 then box.colors[2] = hex(op.border) end
+	local ops = node.list and node.list.ops or {}
+	local first = ops[1]
+	-- One with round corners is cut to them.
+	if first and first.kind == "group" and first.cut and #ops == 1 then ops = first.list else end
+	for _, op in ipairs(ops) do
+		if op.kind == "round_rect" then
+			if op.bw == 2 then box.colors[3], box.numbers[5] = hex(op.border), op.r else
+				box.colors[1], box.numbers[5] = hex(op.fill), op.r
+				if op.bw == 1 then box.colors[2] = hex(op.border) end
+			end
+		elseif op.kind == "shape" then
+			local shape, paint = op.shape, op.paint
+			if type(paint) == "table" and paint.kind == "picture" and (shape.w or 0) <= 0 then
+				-- Nothing is seen of it.
+			elseif type(paint) == "table" and paint.kind == "picture" then
+				local numbers = { node.sx + (shape.x or 0), node.sy + (shape.y or 0), shape.w or 0, shape.h or 0 }
+				--: is(numbers, List(Number))
+				seen[#seen + 1] = { kind = "picture", name = "", numbers = numbers, colors = {} }
+			else
+				-- A mark, or something behind a thing.
+			end
+		else
+			-- Marks don't say where anything is.
 		end
 	end
-	if table.concat(box.colors) ~= ("0"):rep(24) then seen[#seen + 1] = box end
+	if table.concat(box.colors) == ("0"):rep(24) then return end
+	local under = seen[at]
+	if at <= #seen and under and under.name == (node.path:match("^(.*)/") or "") .. "/#1" and under.kind == "box" then under.colors[3] = box.colors[3]
+	else table.insert(seen, at, box) end
 end
 
 local function lines_in(node, words, color, seen)
@@ -100,7 +171,7 @@ local function lines_in(node, words, color, seen)
 		if text ~= "" and layout then
 			local over = line.width - layout.max_width
 			-- A mark of direction can stand alone here where there is no room for a single letter, but not in browsers.
-			local one = { kind = "text", name = text, tight = over > -NEAR and over < KERNED * layout.size or text == "\226\128\143", colors = { hex(color) },
+			local one = { kind = "text", name = text, tight = over > -NEAR and over < NEAR or text == "\226\128\143", room = layout.max_width, colors = { hex(color) },
 				numbers = { node.sx + line.x, node.sy + line.top + line.height / 2, line.width, layout and layout.size or 0 } }
 			--: is(one, Seen)
 			seen[#seen + 1] = one
@@ -108,48 +179,89 @@ local function lines_in(node, words, color, seen)
 	end
 end
 
-local function walk(node, seen)
+-- last: gets what stands at the end of a page, though it is shown from where it is opened.
+local function walk(node, seen, last)
 	--: is(node, tree.Node)
 	--: is(seen, List(Seen))
+	--: is(last, List(Seen))
 	local el = node.el
 	if node.y == -math.huge or el.is and el.is.role == "scrollbar" then return end
-	if el.kind == "drawing" then box_in(node, seen) elseif el.kind == "text" then
+	if el.is and el.is.role == "dialog" and seen ~= last then return walk(node, last, last) end
+
+	if el.kind == "drawing" then box_in(node, seen, #seen + 1) elseif el.kind == "text" then
 		if not el.editor then lines_in(node, el.text, el.color, seen) end
 	else
-		for _, child in ipairs(node.nodes) do walk(child, seen) end
+		local before = #seen + 1
+		for _, child in ipairs(node.nodes) do
+			if child.el.kind == "drawing" and not child.el.is then box_in(child, seen, before)
+			-- Browsers don't say where they write what is chosen.
+			elseif not (el.is and el.is.role == "combobox") then walk(child, seen, last) end
+		end
 	end
 end
---: is_function(walk, { tree.Node, List(Seen) }, {})
+--: is_function(walk, { tree.Node, List(Seen), List(Seen) }, {})
 
 -- What is seen of it in a window, where the pointer has to be for what is done, and whether that can be reached: rows that
 -- begin below the window aren't made, and something wider than the window can begin beside it.
-local function window(case, page, kept, w, rtl)
+local function weighing(weight) return support.weighing(weight) end
+--: is_function(weighing, { Number }, { layouts.Fonts })
+
+-- Whether something in it begins or ends less than a pixel from there.
+local function on_an_edge(node, y)
+	--: is(node, tree.Node)
+	--: is(y, Number)
+	if math.abs(node.sy - y) < 1 or math.abs(node.sy + node.h - y) < 1 then return true end
+	for _, child in ipairs(node.nodes) do
+		if on_an_edge(child, y) then return true end
+	end
+	return false
+end
+--: is_function(on_an_edge, { tree.Node, Number }, { Boolean })
+
+local function window(case, page, kept, w, rtl, scale)
+	--: is(scale, Number)
 	--: is(case, Case)
 	--: is(page, things.Page)
 	--: is(kept, keeping.Kept)
 	--: is(w, Number)
 	--: is(rtl, Boolean)
-	local person, clock, so = persons.new(fonts, 1, rtl), { now = 0 }, case.so or ""
+	local person, clock, so = persons.new(case.weighted and weighing(400) or fonts, scale, rtl, case.weighted and weighing or nil), { now = 0 }, case.so or ""
 	person.dark, person.still, person.no_hover = so == "dark", so == "still", so == "no_hover"
 	--: is(clock, trials.Clock)
-	local t = trials.new({ person = person, glyphs = glyphs, memory = support.memory, kept = kept, w = w, h = case.high or HIGH, clock = clock,
-		root = shown.new({ person = person, kept = kept, now_ms = function() return clock.now end, page = function() return page end }) })
+	local t = trials.new({ person = person, glyphs = case.weighted and support.glyphs() or glyphs, memory = support.memory, kept = kept, w = w, h = case.high or HIGH, clock = clock,
+		root = shown.new({ person = person, kept = kept, page = function()
+				opened:read("dialog")
+				return page
+			end, pictures = function() return CAT end }) })
 	local act, x, y = case.act, 0, 0
 	local node = act and t.ui.hub.by_path[act.path]
 	if act and node then
-		x, y = floor(node.sx + math.min(node.w / 2, 30)), floor(node.sy + node.h / 2)
+		local at_x, at_y = tree.box_around(node, node.sx + math.min(node.w / 2, 30), node.sy + node.h / 2, 0, 0)
+		-- Between two boxes, browsers round to one or the other.
+		x, y = floor(at_x), floor(at_y)
+		for _ = 1, 5 do
+			if on_an_edge(node, y) then y = y + 2 end
+		end
 		if act.does == "focus" then t.ui:set_focus(act.path, true) else
 			t.input:move(x, y)
-			if act.does == "press" then t.input:down(x, y, "left", { device = "mouse", shift = false, ctrl = false }) end
+			if act.does == "press" or act.does == "click" then t.input:down(x, y, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now }) end
+			if act.does == "click" then
+				t:settle()
+				t.input:up(x, y)
+				t:settle()
+				t.input:move(0, 0)
+			end
 		end
 		t:settle()
 	end
-	local seen = {}
+	local seen, last = {}, {}
 	--: is(seen, List(Seen))
-	walk(t.ui.root, seen)
-	return seen, x, y, not act or node ~= nil and x >= 0 and x < w and y >= 0 and y < (case.high or HIGH)
+	--: is(last, List(Seen))
+	walk(t.ui.root, seen, last)
+	for _, one in ipairs(last) do seen[#seen + 1] = one end
+	return seen, t.surface, x, y, not act or node ~= nil and x >= 0 and x < w and y >= 0 and y < (case.high or HIGH), t.ui
 end
---: is_function(window, { Case, things.Page, keeping.Kept, Number, Boolean }, { List(Seen), Number, Number, Boolean })
+--: is_function(window, { Case, things.Page, keeping.Kept, Number, Boolean, Number }, { List(Seen), raster.Surface, Number, Number, Boolean, tree.UI })
 
 -- In browsers ------------------------------------------------------------------------------------
 
@@ -157,7 +269,12 @@ end
 local SAME = [[
 @font-face { font-family: same; src: url(/font); }
 html { font-family: same; line-height: 1.485; }
-main { padding-inline-end: 14px; }
+main:not(:has(> textarea)) { padding-inline-end: 14px; }
+]]
+
+local WEIGHTS = [[
+@font-face { font-family: weights; src: url(weights.ttf); font-weight: 100 900; }
+html { font-family: weights; line-height: 1; }
 ]]
 
 local function parsed(text)
@@ -224,6 +341,211 @@ local function compare(want, got, near, cut)
 end
 --: is_function(compare, { List(Seen), List(Seen), Number, Number }, { Optional(String) })
 
+-- By how much a color can be another, and how many pixels can be: what blurs, enlarges and smooths edges isn't the same in
+-- any two programs. An edge can also be a pixel beside where it was.
+local SHADE, SOME = 24, 40
+
+-- Whether a color lies between those that are at x, y and around it in px, each of its parts for itself.
+local function between(color, px, stride, w, h, x, y)
+	--: is(color, Number)
+	--: is(px, memory.UInt32s)
+	--: is(stride, Number)
+	--: is(w, Number)
+	--: is(h, Number)
+	--: is(x, Number)
+	--: is(y, Number)
+	for shift = 0, 16, 8 do
+		local least, most, value = 255, 0, floor(color / 2 ^ shift) % 256
+		for v = math.max(0, y - 1), math.min(h - 1, y + 1) do
+			for u = math.max(0, x - 1), math.min(w - 1, x + 1) do
+				local other = floor(px:get(v * stride + u) / 2 ^ shift) % 256
+				least, most = math.min(least, other), math.max(most, other)
+			end
+		end
+		if value < least - SHADE or value > most + SHADE then return false end
+	end
+	return true
+end
+--: is_function(between, { Number, memory.UInt32s, Number, Number, Number, Number, Number }, { Boolean })
+
+-- What is drawn differently; nil if nothing is.
+local function compare_pixels(surface, file, some)
+	--: is(surface, raster.Surface)
+	--: is(file, String)
+	--: is(some, Number)
+	local image, why = support.png.decode(file)
+	if not image then return "the picture can't be read: " .. (why or "") end
+	if image.w ~= surface.w or image.h ~= surface.h then return ("the picture is %d by %d"):format(image.w, image.h) end
+	local w, h, a, b, stride = image.w, image.h, surface.px, image.px, surface.stride
+	local function near(p, q)
+		--: is(p, Number)
+		--: is(q, Number)
+		for shift = 0, 16, 8 do
+			local d = floor(p / 2 ^ shift) % 256 - floor(q / 2 ^ shift) % 256
+			if d > SHADE or d < -SHADE then return false end
+		end
+		return true
+	end
+	--: is_function(near, { Number, Number }, { Boolean })
+	local wrong, first = 0, ""
+	for y = 0, h - 1 do
+		for x = 0, w - 1 do
+			local mine, its = a:get(y * stride + x), b:get(y * w + x)
+			if mine ~= its and not near(mine, its) then
+				-- An edge that covers a part of a pixel gives it a color between those beside it.
+				if not between(mine, b, w, w, h, x, y) or not between(its, a, stride, w, h, x, y) then
+					wrong = wrong + 1
+					if wrong == 1 then first = ("first at %d, %d: %08x in the window, %08x in the page"):format(x, y, mine, its) end
+				end
+			end
+		end
+	end
+	if wrong > some then return ("%d pixels are drawn in another color, %s"):format(wrong, first) end
+	return nil
+end
+--: is_function(compare_pixels, { raster.Surface, String, Number }, { Optional(String) })
+
+-- By how much a letter can stand closer to the next, of the size of the text.
+local CLOSER = 0.05
+
+-- What there is without where it is and where lines end.
+local function contents(seen, from)
+	--: is(seen, List(Seen))
+	--: is(from, Number)
+	local out = {}
+	--: is(out, List(String))
+	for i = from, #seen do
+		local one = seen[i]
+		if one then out[#out + 1] = one.kind == "text" and one.name:gsub("%s", "") or one.kind .. table.concat(one.colors) end
+	end
+	return table.concat(out)
+end
+--: is_function(contents, { List(Seen), Number }, { String })
+
+-- Whether all that differs is that Firefox keeps a piece of a broken word on a line that is too narrow for it: it measures the
+-- piece within the word, where the letter after it can stand closer. The window measures it as it's drawn. What comes after it
+-- is somewhere else then, but has to be the same.
+local function keeps_too_wide(want, got, near)
+	--: is(want, List(Seen))
+	--: is(got, List(Seen))
+	--: is(near, Number)
+	for i, one in ipairs(want) do
+		local other = got[i]
+		if other and one.kind == "text" and other.kind == "text" and other.name ~= one.name then
+			local room, longer = one.room, #other.name > #one.name and other.name:sub(1, #one.name) == one.name
+			if not room or not longer or not other.name:gsub("’", ""):find("^[%w,()]+$") then return false end
+			local alone = layouts.new(other.name, { fonts = fonts, size = other.numbers[4] or 0 }).width
+			if alone <= room or alone > room + CLOSER * (other.numbers[4] or 0) then return false end
+			-- Up to there, boxes around it are higher or lower by now, but nothing else is.
+			for n = 1, i - 1 do
+				local a, b = want[n], got[n]
+				if a and b and a.kind == "text" and compare({ a }, { b }, near, CUT) then return false end
+			end
+			return contents(want, 1) == contents(got, 1)
+		end
+	end
+	return false
+end
+--: is_function(keeps_too_wide, { List(Seen), List(Seen), Number }, { Boolean })
+
+-- Seconds for all pages of a test.
+local LONGEST = 170
+
+-- What each says to a screen reader -------------------------------------------------------------------
+
+-- Not compared: text and bars; what only one of them has a word for (parts of a page, what a browser makes of its own
+-- controls); the names of columns, which the window doesn't say.
+local UNSAID = { window = true, text = true, scrollbar = true, RootWebArea = true, banner = true, main = true, search = true, paragraph = true, generic = true, none = true,
+	StaticText = true, InlineTextBox = true, LabelText = true, LineBreak = true, MenuListPopup = true, rowgroup = true, columnheader = true }
+--: is(UNSAID, Map(String, Boolean))
+-- The same by another name.
+local SAME_ROLE = { image = "img", searchbox = "textbox", DisclosureTriangle = "button" }
+--: is(SAME_ROLE, Map(String, String))
+
+-- role, name and what is so, of all that there is in the order of the description.
+local function said_in(ui)
+	--: is(ui, tree.UI)
+	local meaning, out = meanings.new(ui), {}
+	--: is(out, List(String))
+	local function go(id)
+		--: is(id, String)
+		local about = meaning:about(id)
+		if not about then return true end
+		local is = about.is
+		-- Nothing else can be used then, and browsers say nothing of it.
+		if is.modal then for i = #out, 1, -1 do out[i] = nil end end
+		if not UNSAID[is.role] then
+			out[#out + 1] = table.concat({ is.role, is.name or "", is.value or "", is.checked or "", is.expanded == nil and "" or tostring(is.expanded), is.selected and "selected" or "",
+				is.disabled and "disabled" or "", about.focused and "focused" or "" }, "\t"):gsub("%s*\n%s*", " ")
+		end
+		for i = 1, about.count do
+			local child = meaning:child(id, i)
+			if child and not go(child) then return false end
+		end
+		return not is.modal
+	end
+	--: is_function(go, { String }, { Boolean })
+	go("")
+	-- The first is what holds all, with the title.
+	if out[1] and out[1]:find("^group\t") then table.remove(out, 1) end
+	return out
+end
+--: is_function(said_in, { tree.UI }, { List(String) })
+
+-- What is left to compare of what one of them says. A cell and a
+-- row are called by what is in them, which each puts together in its own way. Without a script a page can't say
+-- that a check is neither on nor off.
+local function comparable(lines)
+	--: is(lines, List(String))
+	local out, in_list = {}, false
+	--: is(out, List(String))
+	for i, line in ipairs(lines) do
+		local role, name, rest = line:match("^([^\t]*)\t([^\t]*)(.*)$")
+		role, name, rest = role or "", name or "", rest or ""
+		if role == "MenuListPopup" then in_list = true elseif role ~= "option" then in_list = false end
+		local of_columns = role == "row" and (lines[i + 1] or ""):find("^columnheader\t") ~= nil
+		if not (UNSAID[role] or role == "option" and in_list or role == "group" and name == "" or of_columns) then
+			if role == "row" or role == "cell" or role == "gridcell" then name = "" end
+			out[#out + 1] = ((SAME_ROLE[role] or role) .. "\t" .. name .. rest:gsub("\tmixed\t", "\tfalse\t")):gsub("%s+$", "")
+		end
+	end
+	return out
+end
+--: is_function(comparable, { List(String) }, { List(String) })
+
+-- What one says and the other doesn't, or nil.
+local function compare_said(kind, asked, said)
+	--: is(kind, String)
+	--: is(asked, String)
+	--: is(said, String)
+	local want, got = {}, {}
+	--: is(want, List(String))
+	--: is(got, List(String))
+	for line in asked:gmatch("[^\n]+") do want[#want + 1] = line end
+	for line in said:gmatch("[^\n]+") do got[#got + 1] = line end
+	if kind == "chromium" then
+		got = comparable(got)
+		for i = 1, math.max(#want, #got) do
+			if want[i] ~= got[i] then return ("window: %s\n  page: %s"):format(want[i] or "nothing", got[i] or "nothing") end
+		end
+		return nil
+	end
+	local many = {}
+	--: is(many, Map(String, Number))
+	for _, line in ipairs(want) do
+		local one, role = line:match("^[^\t]*\t[^\t]*") or line .. "\t", (line:match("^[^\t]*") or "") .. "\t"
+		many[one] = (many[one] or 0) + 1
+		if one ~= role then many[role] = (many[role] or 0) + 1 end
+	end
+	for _, line in ipairs(got) do
+		local one, there = line:match("^([^\t]*\t[^\t]*)\t(%d+)$")
+		-- Firefox counts the row with the names of the columns, too.
+		if one and one ~= "row\t" and many[one] ~= tonumber(there) then return ("%s: %d in the window, %s in the page"):format(one, many[one] or 0, there or "") end
+	end
+	return nil
+end
+--: is_function(compare_said, { String, String, String }, { Optional(String) })
+
 local function browser(kind)
 	--: is(kind, String)
 	local bun = support.program("BUN", "bun", "", "")
@@ -235,16 +557,27 @@ local function browser(kind)
 end
 
 -- All cases, in both directions and at each of their sizes.
-local function check(kind, cases)
+-- scale: how much larger than usual the person wants text; 1 if it's nil.
+local function check(kind, cases, scale)
 	--: is(kind, String)
 	--: is(cases, List(Case))
+	--: is(scale, Optional(Number))
 	local bun, path = browser(kind)
+	local keep_all = support.setting("KEEP", 0) ~= 0
 	local directory, jobs, wants, n = support.directory(), {}, {}, 0
 	--: is(jobs, List(String))
 	--: is(wants, Map(String, List(Seen)))
+	local drawn_by = {}
+	--: is(drawn_by, Map(String, raster.Surface))
+	local allowed = {}
+	--: is(allowed, Map(String, Number))
 	local done, why = attempt(function()
 		directory.write("base.css", pages.BASE)
 		directory.write("same.css", SAME)
+		directory.write("text", tostring(16 * (scale or 1)))
+		directory.write("weights.css", WEIGHTS)
+		directory.write("weights.ttf", support.read(support.WEIGHTS))
+		directory.write("cat.bmp", bmp_of(CAT.px, CAT.w, CAT.h, CAT.w))
 		for _, case in ipairs(cases) do
 			for _, rtl in ipairs({ false, true }) do
 				n = n + 1
@@ -254,11 +587,11 @@ local function check(kind, cases)
 					local page = case.page(kept)
 					-- Before the window, which takes the focus to what asks for it.
 					if w == case.sizes[1] then
-						directory.write(file .. ".css", pages.css(page))
-						directory.write(file .. ".html", pages.html(page, { language = "en", rtl = rtl, rows = 100,
-							styles = { "base.css", file .. ".css", "same.css" } }))
+						directory.write(file .. ".css", pages.css(page, cat))
+						directory.write(file .. ".html", pages.html(page, { language = "en", rtl = rtl, rows = 100, pictures = cat,
+							styles = { "base.css", file .. ".css", "same.css", case.weighted and "weights.css" or nil } }))
 					end
-					local seen, x, y, whole = window(case, page, kept, w, rtl)
+					local seen, surface, x, y, whole, ui = window(case, page, kept, w, rtl, scale or 1)
 					local also = case.also
 					if also then also(seen, rtl) end
 					for _, one in ipairs(seen) do
@@ -267,47 +600,69 @@ local function check(kind, cases)
 					end
 					local name = ("%s, %d wide, from the %s"):format(case.name, w, rtl and "right" or "left")
 					wants[name] = seen
+					if case.painted then drawn_by[name], allowed[name] = surface, case.some end
 					local act = case.act
-					if whole then jobs[#jobs + 1] = table.concat({ #jobs + 1, file .. ".html", w, case.high or HIGH, act and act.does or "none", x, y,
-						act and act.id or "", case.so or "", name }, "\t") end
+					if whole then
+						jobs[#jobs + 1] = table.concat({ #jobs + 1, file .. ".html", w, case.high or HIGH, act and act.does or "none", x, y,
+							act and act.id or "", case.so or "", name, case.painted and "painted" or case.said and "said" or nil }, "\t")
+						if case.said then directory.write(#jobs .. ".ask", table.concat(comparable(said_in(ui)), "\n")) end
+					end
 				end
 			end
 		end
 		directory.write("jobs", table.concat(jobs, "\n"))
-		local ok, printed = support.run(170, bun, support.root .. "/tests/browser.js", kind, path, directory.path, support.BUNDLED)
-		if not ok then error(kind .. " didn't work: " .. printed, 0) end
+		local ok, printed = support.run(LONGEST, bun, support.root .. "/tests/browser.js", kind, path, directory.path, support.BUNDLED)
+		if not ok then
+			error(printed == "" and ("%s didn't get through its %d pages in %d s"):format(kind, #jobs, LONGEST) or kind .. " didn't work: " .. printed, 0)
+		end
 		local wrong, doubtful = {}, 0
 		--: is(wrong, List(String))
 		for i, job in ipairs(jobs) do
-			local name = job:match("[^\t]*$") or ""
+			local name = job:gsub("\tpainted$", ""):gsub("\tsaid$", ""):match("[^\t]*$") or ""
 			local want, near = wants[name] or {}, NEAR
 			for _, one in ipairs(kind == "firefox" and want or {}) do
 				if one.kind == "box" and one.name:find("field") or one.name:find("/search/") then near = near + FIELD_OFF end
 			end
 			local tight = false
 			for _, one in ipairs(want) do tight = tight or one.tight == true end
-			if tight then doubtful = doubtful + 1 end
 			local got = parsed(directory.read(i .. ".out"))
 			local different = compare(want, got, near, kind == "firefox" and CUT or 0)
+			local surface = drawn_by[name]
+			if surface then tight = false end
+			-- A word that just doesn't fit in the window can just fit there.
+			for i, one in ipairs(want) do
+				local other = got[i]
+				if other and one.kind == "text" and other.name ~= one.name then
+					tight = tight or one.room ~= nil and other.name:sub(1, #one.name) == one.name and math.abs((other.numbers[3] or 0) - one.room) < NEAR
+					break
+				end
+			end
+			if different and kind == "firefox" and keeps_too_wide(want, got, near) then tight = true end
+			if job:find("\tsaid$") then different, tight = compare_said(kind, directory.read(i .. ".ask"), directory.read(i .. ".said")), false end
+			-- Nothing says where the boxes of what is painted are, but it can be seen.
+			if surface then different = compare_pixels(surface, directory.read(i .. ".png"), allowed[name] or SOME) end
 			local body = got[1]
 			-- Sometimes only the page says that it is higher.
 			local high = body and (body.numbers[4] or 0) > (tonumber(job:match("^[^\t]*\t[^\t]*\t[^\t]*\t(%d+)") or "") or 0)
+			if different and not high and tight then doubtful = doubtful + 1 end
 			if different and not high and not tight then
 				wrong[#wrong + 1] = name .. "\n" .. different
-				if support.setting("KEEP", 0) ~= 0 then
+				if keep_all then
 					local all = {}
 					--: is(all, List(String))
 					for n, one in ipairs(want) do all[n] = told(one) end
 					directory.write(i .. ".want", table.concat(all, "\n"))
+					if surface then directory.write(i .. ".bmp", bmp_of(surface.px, surface.w, surface.h, surface.stride)) end
 				end
 			end
 		end
 		-- They are only left out where they differ, but there mustn't be many.
-		if doubtful > #jobs / 3 then error(("%d of %d have lines that hardly fit"):format(doubtful, #jobs), 0) end
+		if keep_all then directory.write("doubtful", ("%d of %d"):format(doubtful, #jobs)) end
+		if doubtful > math.max(6, #jobs / 10) then error(("%d of %d aren't the same, but have lines that hardly fit"):format(doubtful, #jobs), 0) end
 		if #wrong > 0 then
 			local first = {}
 			--: is(first, List(String))
-			for i = 1, math.min(#wrong, 12) do first[i] = wrong[i] end
+			for i = 1, math.min(#wrong, keep_all and #wrong or 12) do first[i] = wrong[i] end
 			error(("%d of %d aren't the same in %s:\n%s"):format(#wrong, #jobs, kind, table.concat(first, "\n")), 0)
 		end
 		return true
@@ -347,14 +702,14 @@ local function sample(sheet, kept)
 	--: is(kept, keeping.Kept)
 	local source, choice = count_source({ "one", "two", "three" }), kept:choice("rows")
 	choice:only({ "two" })
-	local list = lists.new({ name = "Rows", source = source, choice = choice, now_ms = function() return 0 end, open = nothing })
+	local list = lists.new({ name = "Rows", source = source, asked = kept:asking():of(source), choice = choice, open = nothing })
 	local first, second = looks.over(sheet.first, nil), looks.over(sheet.second, nil)
 	first.name, second.name = "first", "second"
 	local field = kept:field("name", { style = support.style(16), text = "Some words", now_ms = function() return 0 end })
 	return { title = "Sample", look = sheet, top = {
 		{ kind = "heading", key = "heading", text = "What there is" },
 		{ kind = "text", key = "text", look = sheet.words, text = "A text of several words, which needs more than one line on a small screen, and a mountain" },
-		{ kind = "group", key = "group", look = sheet.box, states = { "warm" }, children = {
+		{ kind = "group", key = "group", look = sheet.frame, states = { "warm" }, children = {
 			{ kind = "button", key = "button", look = sheet.push, text = "Do it", press = nothing },
 			{ kind = "button", key = "off", text = "Not now", off = true, press = nothing },
 			{ kind = "field", key = "field", label = "Name", field = field },
@@ -372,10 +727,67 @@ local function plain()
 		page = { fill = color(0xf0f0f0), color = color(0x101010) }, top = { fill = color(0xe0e0e0) }, heading = { fill = color(0xd0d0d0) },
 		text = { fill = color(0xc0c0c0) }, button = { fill = color(0xb0b0b0) }, field = { fill = color(0xa0a0a0) }, group = { fill = color(0xd0e0f0) },
 		table = { fill = color(0xe0d0c0) }, row = { fill = color(0xf0e0d0) }, cell = { fill = color(0xd0f0e0) },
-		words = {}, box = {}, push = {}, inner = {}, rows = {}, line = {}, first = {}, second = {},
+		words = {}, frame = {}, push = {}, inner = {}, rows = {}, line = {}, first = {}, second = {},
 	})
 end
 --: is_function(plain, {}, { looks.Sheet })
+
+-- The other kinds, once or twice. With them, the page of a window is asked for again after a dialog was opened.
+local function others(sheet, kept)
+	--: is(sheet, looks.Sheet)
+	--: is(kept, keeping.Kept)
+	local few = count_source({ "Alpha", "Beta", "Gamma" })
+	local cell, last = looks.over(sheet.first, nil), looks.over(sheet.second, nil)
+	cell.name, last.name = "first", "second"
+	local spread = looks.over(sheet.beside, nil)
+	spread.name, spread.spread = "beside", true
+	local long = kept:field("long", { style = support.style(16), text = "Some words\nand more", now_ms = function() return 0 end, multiline = true })
+	local function items()
+		return { { key = "new", text = "New", press = nothing }, { key = "off", text = "Not now", off = true, press = nothing },
+			{ key = "on", text = "Wrap lines", checked = "true", press = nothing, line = true }, { key = "of", text = "Numbers", checked = "false", press = nothing },
+			{ key = "more", text = "More of it", items = function() return { { key = "deep", text = "Deeper", press = nothing } } end } }
+	end
+	--: is_function(items, {}, { List(things.Item) })
+	local dialog = { kind = "dialog", key = "ask", look = sheet.ask, name = "Really?", open = false, close = nothing, children = {
+		{ kind = "text", key = "asked", text = "Something is asked here" }, { kind = "button", key = "yes", text = "Yes", press = nothing, closes = "ask" } } }
+	--: is(dialog, things.Dialog)
+	return { title = "Others", look = sheet, top = {
+		{ kind = "group", key = "bar", look = sheet.bar, children = {
+			{ kind = "button", key = "menu", look = sheet.push, text = "Menu", menu = items },
+			{ kind = "button", key = "ask-it", look = sheet.push, text = "Ask", picture = "cat", opens = "ask", press = function()
+				dialog.open = true
+				opened:wrote("dialog")
+			end },
+			{ kind = "link", key = "link", look = sheet.link_to, text = "A place", to = "/there" },
+			{ kind = "link", key = "way", look = sheet.link_to, text = "Another place", picture = "cat", to = "#here" },
+		} },
+	}, main = { kind = "group", key = "all", look = sheet.frame, children = {
+		{ kind = "picture", key = "cat", look = sheet.seen, picture = "cat", label = "A cat" },
+		{ kind = "check", key = "yes-or-no", look = sheet.tick, text = "Yes or no", checked = "true", set = nothing },
+		{ kind = "check", key = "partly", look = sheet.tick, text = "Only partly, with words enough for more than one line where there is little room", checked = "mixed", set = nothing },
+		{ kind = "check", key = "never", text = "Never", checked = "false", off = true, set = nothing },
+		{ kind = "one_of", key = "pick", look = sheet.pick, label = "Pick", source = few, value = "Beta", set = nothing },
+		{ kind = "one_of", key = "all-of", look = spread, label = "All", source = few, value = "Gamma", set = nothing },
+		{ kind = "unfold", key = "unfold", look = sheet.more, text = "Unfold it", open = true, set = nothing, inside = { kind = "text", key = "hidden", look = sheet.inner, text = "What is inside" } },
+		{ kind = "unfold", key = "folded", text = "Folded", open = false, set = nothing, inside = { kind = "text", key = "unseen", text = "Not seen" } },
+		{ kind = "field", key = "long", look = sheet.area, label = "Words", field = long },
+		{ kind = "table", key = "small", name = "Small", look = sheet.rows, row_look = sheet.line, columns = { { name = "What" }, { name = "Which" } }, source = few,
+			row = function(id) return { { look = cell, text = id }, { look = last, thing = { kind = "check", key = "each", text = "It is", checked = id == "Beta" and "true" or "false", set = nothing } } } end },
+	} }, dialogs = { dialog } }
+end
+--: is_function(others, { looks.Sheet, keeping.Kept }, { things.Page })
+
+-- As `plain`, for the other kinds.
+local function plain_others()
+	local sheet = plain()
+	local all = { picture = 0xb0c0d0, link = 0xc0d0b0, check = 0xd0b0c0, box = 0xffffff, one_of = 0xc0b0d0, choices = 0xb0d0c0, unfold = 0xd0c0b0, summary = 0xe0c0e0,
+		menu = 0xf8f8f0, item = 0xe8e8d0, dialog = 0xf0f8f8 }
+	--: is(all, Map(String, Number))
+	for kind, fill in pairs(all) do sheet[kind] = { fill = color(fill) } end
+	for _, name in ipairs({ "seen", "link_to", "tick", "pick", "beside", "more", "area", "ask", "bar" }) do sheet[name] = {} end
+	return looks.sheet(sheet)
+end
+--: is_function(plain_others, {}, { looks.Sheet })
 
 local ARRANGED = {
 	down = { kind = "down", gap = 0.5 }, across = { kind = "across", gap = 0.75 }, tiles = { kind = "tiles", gap = 0.25, least = 9 },
@@ -387,28 +799,62 @@ local ARRANGED = {
 
 -- words: what is said, by the name of the word; on: the rules that say it.
 --: Said = { word = String, says = looks.Rule, on = List(String) }
-local ALL = { "page", "top", "heading", "words", "box", "push", "inner", "field", "rows", "line", "first" }
+local ALL = { "page", "top", "heading", "words", "frame", "push", "inner", "field", "rows", "line", "first" }
 --: is(ALL, List(String))
+-- Those with an edge.
+local EDGED = { "top", "heading", "words", "frame", "push", "inner", "field", "rows", "line", "first" }
+--: is(EDGED, List(String))
 local WORDS = {
-	{ word = "lay: down", says = { lay = ARRANGED.down }, on = { "top", "box", "rows", "line" } },
-	{ word = "lay: across", says = { lay = ARRANGED.across }, on = { "top", "box", "line" } },
-	{ word = "lay: tiles", says = { lay = ARRANGED.tiles }, on = { "top", "box", "rows", "line" } },
-	{ word = "lay: places", says = { lay = ARRANGED.places }, on = { "box" } },
+	{ word = "lay: down", says = { lay = ARRANGED.down }, on = { "top", "frame", "rows", "line" } },
+	{ word = "lay: across", says = { lay = ARRANGED.across }, on = { "top", "frame", "line" } },
+	{ word = "lay: tiles", says = { lay = ARRANGED.tiles }, on = { "top", "frame", "rows", "line" } },
+	{ word = "lay: places", says = { lay = ARRANGED.places }, on = { "frame" } },
 	{ word = "lay: places in rows", says = { lay = ARRANGED.line }, on = { "line" } },
 	{ word = "across", says = { across = 1.25 }, on = ALL }, { word = "down", says = { down = 0.75 }, on = ALL },
 	{ word = "before", says = { before = 1.5 }, on = ALL }, { word = "after", says = { after = 1.5 }, on = ALL },
 	{ word = "top", says = { top = 0.5 }, on = ALL }, { word = "bottom", says = { bottom = 0.5 }, on = ALL },
-	{ word = "least_w", says = { least_w = 50 }, on = { "top", "heading", "words", "box", "push", "inner", "field", "line", "first" } },
-	{ word = "most_w", says = { most_w = 5 }, on = { "heading", "words", "box", "push", "inner", "field", "line", "first" } },
-	{ word = "least_h", says = { least_h = 5 }, on = { "top", "heading", "words", "box", "push", "inner", "field", "line", "first" } },
+	{ word = "least_w", says = { least_w = 50 }, on = { "top", "heading", "words", "frame", "push", "inner", "field", "line", "first" } },
+	{ word = "most_w", says = { most_w = 5 }, on = { "heading", "words", "frame", "push", "inner", "field", "line", "first" } },
+	{ word = "least_h", says = { least_h = 5 }, on = { "top", "heading", "words", "frame", "push", "inner", "field", "line", "first" } },
 	{ word = "size", says = { size = 1.5 }, on = ALL }, { word = "color", says = { color = color(0x902010) }, on = ALL },
 	{ word = "align: center", says = { align = "center" }, on = ALL }, { word = "align: end", says = { align = "end" }, on = ALL },
-	{ word = "fill", says = { fill = color(0x80c0a0) }, on = ALL }, { word = "line", says = { line = color(0x2060a0) }, on = ALL },
-	{ word = "round", says = { round = 0.5 }, on = ALL }, { word = "ring", says = { ring = color(0xa06020) }, on = ALL },
+	{ word = "fill", says = { fill = color(0x80c0a0) }, on = ALL }, { word = "line", says = { line = color(0x2060a0) }, on = EDGED },
+	{ word = "round", says = { round = 0.5 }, on = EDGED }, { word = "ring", says = { ring = color(0xa06020) }, on = EDGED },
 }
 --: is(WORDS, List(Said))
 
+local PRESSED_MENU, PRESSED_ASK = { does = "click", path = "/bar/menu", id = "menu" }, { does = "click", path = "/bar/ask-it", id = "ask-it" }
+--: is(PRESSED_MENU, Act)
+--: is(PRESSED_ASK, Act)
+-- on: rules of `others`. Those of a menu and of a dialog are only seen while it is open.
+local OTHERS = { "seen", "link_to", "tick", "box", "pick", "beside", "more", "summary", "area", "ask", "menu", "item", "push" }
+--: is(OTHERS, List(String))
+local PARTLY = {
+	["lay: down"] = { "ask", "more", "tick", "beside" }, ["lay: across"] = { "beside", "tick" }, ["lay: tiles"] = {}, ["lay: places"] = {}, ["lay: places in rows"] = {},
+	least_w = { "link_to", "tick", "pick", "beside", "more", "area", "ask", "menu", "push" },
+	most_w = { "link_to", "tick", "pick", "beside", "more", "area", "push" },
+	least_h = { "link_to", "tick", "pick", "beside", "more", "area", "ask", "menu", "item", "push" },
+	size = { "link_to", "tick", "pick", "beside", "more", "summary", "area", "ask", "menu", "item", "push" },
+}
+--: is(PARTLY, Map(String, List(String)))
+
 -- moved: gets the words that make a difference.
+local function other_cases()
+	local cases = {}
+	--: is(cases, List(Case))
+	for _, said in ipairs(WORDS) do
+		for _, name in ipairs(PARTLY[said.word] or OTHERS) do
+			local sheet = plain_others()
+			sheet[name] = looks.over(sheet[name], said.says)
+			looks.sheet(sheet)
+			cases[#cases + 1] = { name = said.word .. " of " .. name, sizes = { 700 }, high = 1200, page = function(kept) return others(sheet, kept) end,
+				act = (name == "menu" or name == "item") and PRESSED_MENU or name == "ask" and PRESSED_ASK or nil }
+		end
+	end
+	return cases
+end
+--: is_function(other_cases, {}, { List(Case) })
+
 local function word_cases(kind, moved)
 	--: is(kind, String)
 	--: is(moved, Map(String, Boolean))
@@ -417,7 +863,7 @@ local function word_cases(kind, moved)
 	for _, said in ipairs(WORDS) do
 		for _, name in ipairs(said.on) do
 			-- See ui.page's BASE: a group is as wide as the field in it here.
-			if kind == "firefox" and said.word == "lay: across" and name == "top" then name = "box" end
+			if kind == "firefox" and said.word == "lay: across" and name == "top" then name = "frame" end
 			local sheet = plain()
 			sheet[name] = looks.over(sheet[name], said.says)
 			looks.sheet(sheet)
@@ -425,7 +871,7 @@ local function word_cases(kind, moved)
 				also = function(seen, rtl)
 					local before, kept = { name = "", sizes = { 700 }, high = 900, page = function(kept) return sample(plain(), kept) end }, keeping.new()
 					--: is(before, Case)
-					local other = window(before, before.page(kept), kept, 700, rtl)
+					local other = window(before, before.page(kept), kept, 700, rtl, 1)
 					if compare(other, seen, NEAR, 0) then moved[said.word] = true end
 				end }
 		end
@@ -453,13 +899,13 @@ local CONDITIONS = {
 	{ name = "hovered button", on = "push", when = { hovered = true }, act = does("hover", BUTTON), met = 1 },
 	{ name = "button that isn't hovered", on = "push", when = { hovered = true }, met = 0 },
 	{ name = "hovered field", on = "field", when = { hovered = true }, act = does("hover", FIELD), met = 1 },
-	{ name = "group with something hovered in it", on = "box", when = { hovered = true }, act = does("hover", BUTTON), met = 1 },
+	{ name = "group with something hovered in it", on = "frame", when = { hovered = true }, act = does("hover", BUTTON), met = 1 },
 	{ name = "hovered row", on = "line", when = { hovered = true }, act = { does = "hover", path = "/table/rows/one/first", id = "" }, met = 1 },
 	{ name = "hovered cell", on = "first", when = { hovered = true }, act = { does = "hover", path = "/table/rows/one/first", id = "" }, met = 1 },
 	{ name = "hovered text", on = "words", when = { hovered = true }, act = { does = "hover", path = "/text", id = "" }, met = 1 },
 	{ name = "pressed button", on = "push", when = { pressed = true }, act = does("press", BUTTON), met = 1 },
 	{ name = "button that is only hovered", on = "push", when = { pressed = true }, act = does("hover", BUTTON), met = 0 },
-	{ name = "group with something pressed in it", on = "box", when = { pressed = true }, act = does("press", BUTTON), met = 1 },
+	{ name = "group with something pressed in it", on = "frame", when = { pressed = true }, act = does("press", BUTTON), met = 1 },
 	{ name = "chosen row", on = "line", when = { chosen = true }, met = 1 },
 	{ name = "active button", on = "push", when = { active = true }, act = does("focus", BUTTON), met = 1 },
 	{ name = "active button, after a press", on = "push", when = { active = true }, act = does("press", BUTTON), met = 0 },
@@ -467,21 +913,21 @@ local CONDITIONS = {
 	{ name = "active field, after a press", on = "field", when = { active = true }, act = does("press", FIELD), met = 1 },
 	{ name = "active row", on = "line", when = { active = true }, act = { does = "focus", path = "/table/rows", id = "two" }, met = 1 },
 	{ name = "active table", on = "rows", when = { active = true }, act = { does = "focus", path = "/table/rows", id = "two" }, met = 1 },
-	{ name = "active group", on = "box", when = { active = true }, act = does("focus", BUTTON), met = 1 },
+	{ name = "active group", on = "frame", when = { active = true }, act = does("focus", BUTTON), met = 1 },
 	{ name = "within an active table", on = "first", when = { within = "rows", active = true }, act = { does = "focus", path = "/table/rows", id = "two" }, met = 3 },
 	{ name = "off", on = "button", when = { off = true }, met = 1 },
-	{ name = "state of a group", on = "box", when = { state = "warm" }, met = 1 },
-	{ name = "state that it isn't in", on = "box", when = { state = "cold" }, met = 0 },
+	{ name = "state of a group", on = "frame", when = { state = "warm" }, met = 1 },
+	{ name = "state that it isn't in", on = "frame", when = { state = "cold" }, met = 0 },
 	{ name = "state of a row", on = "line", when = { state = "warm" }, met = 1 },
-	{ name = "within a hovered group", on = "inner", when = { within = "box", hovered = true }, act = does("hover", BUTTON), met = 1 },
-	{ name = "within a group that isn't hovered", on = "inner", when = { within = "box", hovered = true }, met = 0 },
+	{ name = "within a hovered group", on = "inner", when = { within = "frame", hovered = true }, act = does("hover", BUTTON), met = 1 },
+	{ name = "within a group that isn't hovered", on = "inner", when = { within = "frame", hovered = true }, met = 0 },
 	{ name = "within a kind", on = "push", when = { within = "top" }, met = 1 },
 	{ name = "within a chosen row", on = "first", when = { within = "line", chosen = true }, met = 1 },
 	{ name = "within an active row", on = "first", when = { within = "line", active = true }, act = { does = "focus", path = "/table/rows", id = "two" }, met = 1 },
 	{ name = "within a row in a state", on = "second", when = { within = "row", state = "warm" }, met = 1 },
-	{ name = "below", on = "box", when = { below = 32 }, w = 511, met = 1 }, { name = "not below", on = "box", when = { below = 32 }, w = 512, met = 0 },
-	{ name = "above", on = "box", when = { above = 32 }, w = 512, met = 1 }, { name = "not above", on = "box", when = { above = 32 }, w = 511, met = 0 },
-	{ name = "between two widths", on = "box", when = { above = 20, below = 40 }, w = 480, met = 1 },
+	{ name = "below", on = "frame", when = { below = 32 }, w = 511, met = 1 }, { name = "not below", on = "frame", when = { below = 32 }, w = 512, met = 0 },
+	{ name = "above", on = "frame", when = { above = 32 }, w = 512, met = 1 }, { name = "not above", on = "frame", when = { above = 32 }, w = 511, met = 0 },
+	{ name = "between two widths", on = "frame", when = { above = 20, below = 40 }, w = 480, met = 1 },
 	{ name = "two at once", on = "push", when = { hovered = true, below = 40 }, act = does("hover", BUTTON), w = 600, met = 1 },
 	{ name = "dark", on = "words", when = { dark = true }, so = "dark", met = 1, only = "chromium" }, { name = "not dark", on = "words", when = { dark = true }, met = 0, only = "chromium" },
 	{ name = "still", on = "words", when = { still = true }, so = "still", met = 1, only = "chromium" }, { name = "not still", on = "words", when = { still = true }, met = 0, only = "chromium" },
@@ -489,11 +935,92 @@ local CONDITIONS = {
 }
 --: is(CONDITIONS, List(Asked))
 
-local function condition_cases(kind)
-	--: is(kind, String)
+local TICK, PICK, AREA, LINK = { does = "", path = "/main/all/all/all/yes-or-no", id = "yes-or-no" }, { does = "", path = "/main/all/all/all/pick", id = "pick" },
+	{ does = "", path = "/main/all/all/all/long/all/all/field", id = "long" }, { does = "", path = "/bar/link", id = "link" }
+--: is(TICK, Act)
+--: is(PICK, Act)
+--: is(AREA, Act)
+--: is(LINK, Act)
+local RADIO, UNFOLD, EACH = { does = "", path = "/main/all/all/all/all-of/Gamma", id = "all-of" }, { does = "", path = "/main/all/all/all/unfold/summary", id = "unfold" },
+	{ does = "", path = "/main/all/all/all/small/rows/Beta/second/each", id = "Beta-each" }
+--: is(RADIO, Act)
+--: is(UNFOLD, Act)
+--: is(EACH, Act)
+local OTHER_CONDITIONS = {
+	{ name = "chosen check", on = "tick", when = { chosen = true }, met = 1 }, { name = "chosen checks", on = "check", when = { chosen = true }, met = 3 },
+	{ name = "chosen box", on = "box", when = { chosen = true }, met = 3 }, { name = "mixed box", on = "box", when = { state = "mixed" }, met = 1 },
+	{ name = "mixed check", on = "tick", when = { state = "mixed" }, met = 1 }, { name = "box of one", on = "box", when = { state = "one" }, met = 3 },
+	{ name = "check of one", on = "check", when = { state = "one" }, met = 3 }, { name = "chosen box of one", on = "box", when = { state = "one", chosen = true }, met = 1 },
+	{ name = "check that is off", on = "check", when = { off = true }, met = 1 }, { name = "box that is off", on = "box", when = { off = true }, met = 1 },
+	{ name = "hovered check", on = "check", when = { hovered = true }, act = does("hover", TICK), met = 1 },
+	{ name = "box within a hovered check", on = "box", when = { within = "check", hovered = true }, act = does("hover", TICK), met = 1 },
+	{ name = "pressed check", on = "check", when = { pressed = true }, act = does("press", TICK), met = 1 },
+	{ name = "active check", on = "check", when = { active = true }, act = does("focus", TICK), met = 1 },
+	{ name = "active box", on = "box", when = { active = true }, act = does("focus", TICK), met = 1 },
+	{ name = "active box of one", on = "box", when = { active = true }, act = does("focus", RADIO), met = 1 },
+	{ name = "active choices", on = "beside", when = { active = true }, act = does("focus", RADIO), met = 1 },
+	{ name = "hovered list that opens", on = "pick", when = { hovered = true }, act = does("hover", PICK), met = 1 },
+	{ name = "active list that opens", on = "pick", when = { active = true }, act = does("focus", PICK), met = 1 },
+	{ name = "hovered link", on = "link_to", when = { hovered = true }, act = does("hover", LINK), met = 1 },
+	{ name = "active link", on = "link_to", when = { active = true }, act = does("focus", LINK), met = 1 },
+	{ name = "active field of several lines", on = "area", when = { active = true }, act = does("focus", AREA), met = 1 },
+	{ name = "hovered field of several lines", on = "area", when = { hovered = true }, act = does("hover", AREA), met = 1 },
+	{ name = "hovered summary", on = "summary", when = { hovered = true }, act = does("hover", UNFOLD), met = 1 },
+	{ name = "active summary", on = "summary", when = { active = true }, act = does("focus", UNFOLD), met = 1 },
+	{ name = "active unfold", on = "more", when = { active = true }, act = does("focus", UNFOLD), met = 1 },
+	{ name = "row with something active in it", on = "first", when = { within = "rows", active = true }, act = does("focus", EACH), met = 3 },
+	{ name = "cell with something active in it", on = "second", when = { active = true }, act = does("focus", EACH), met = 1 },
+	{ name = "hovered picture", on = "seen", when = { hovered = true }, act = { does = "hover", path = "/main/all/all/all/cat", id = "" }, met = 1 },
+	{ name = "active item", on = "item", when = { active = true }, act = PRESSED_MENU, met = 1 },
+	{ name = "chosen item", on = "item", when = { chosen = true }, act = PRESSED_MENU, met = 1 },
+	{ name = "item that is off", on = "item", when = { off = true }, act = PRESSED_MENU, met = 1 },
+	{ name = "active dialog", on = "ask", when = { active = true }, act = PRESSED_ASK, met = 1 },
+}
+--: is(OTHER_CONDITIONS, List(Asked))
+
+-- What has the focus where the look says nothing about that; also where it has rings of its own for something else.
+local function focus_cases()
 	local cases = {}
 	--: is(cases, List(Case))
-	for _, asked in ipairs(CONDITIONS) do
+	local function add(name, act, page)
+		--: is(name, String)
+		--: is(act, Act)
+		--: is(page, Function({ looks.Sheet, keeping.Kept }, { things.Page }))
+		for _, how in ipairs({ "nothing about it", "another ring", "its own" }) do
+			local sheet = page == others and plain_others() or plain()
+			for _, one in ipairs({ "button", "link", "field", "one_of", "box", "summary", "row", "item" }) do
+				if how == "another ring" then sheet[one] = looks.over(sheet[one], { when = { { state = "cold", ring = color(0x2040c0) } } })
+				elseif how == "its own" then sheet[one] = looks.over(sheet[one], { when = { { active = true, ring = color(0x20c040) } } }) end
+			end
+			looks.sheet(sheet)
+			cases[#cases + 1] = { name = name .. ", where the look says " .. how, sizes = { 700 }, high = 1200, act = act, page = function(kept) return page(sheet, kept) end,
+				also = function(seen)
+					local rings = 0
+					for _, one in ipairs(seen) do
+						if one.kind == "box" and one.colors[3] ~= hex(nil) then rings = rings + 1 end
+					end
+					if rings ~= 1 then error(("%s: there are %d rings"):format(name, rings), 0) end
+				end }
+		end
+	end
+	--: is_function(add, { String, Act, Function({ looks.Sheet, keeping.Kept }, { things.Page }) }, {})
+	add("button", does("focus", BUTTON), sample)
+	add("field", does("focus", FIELD), sample)
+	add("row", { does = "focus", path = "/table/rows", id = "two" }, sample)
+	for name, act in pairs({ check = TICK, ["list that opens"] = PICK, ["field of several lines"] = AREA, link = LINK, ["one of several"] = RADIO, summary = UNFOLD,
+		["check in a row"] = EACH, ["button with a menu"] = PRESSED_MENU }) do
+		add(name, act.does == "" and does("focus", act) or act, others)
+	end
+	return cases
+end
+--: is_function(focus_cases, {}, { List(Case) })
+
+local function condition_cases(kind, all)
+	--: is(kind, String)
+	--: is(all, List(Asked))
+	local cases = {}
+	--: is(cases, List(Case))
+	for _, asked in ipairs(all) do
 		-- A paint that needs nothing arranged anew, and one that does.
 		for _, large in ipairs({ false, true }) do
 			if not asked.only or asked.only == kind then
@@ -501,12 +1028,12 @@ local function condition_cases(kind)
 				local w = asked.when
 				when.hovered, when.pressed, when.chosen, when.active, when.off, when.state = w.hovered, w.pressed, w.chosen, w.active, w.off, w.state
 				when.within, when.below, when.above, when.dark, when.still, when.no_hover = w.within, w.below, w.above, w.dark, w.still, w.no_hover
-				local sheet = plain()
+				local sheet = all == CONDITIONS and plain() or plain_others()
 				sheet[asked.on] = looks.over(sheet[asked.on], { when = { when } })
 				looks.sheet(sheet)
 				local name = asked.name .. (large and ", larger" or "")
-				cases[#cases + 1] = { name = name, sizes = { asked.w or 700 }, high = 900, act = asked.act, so = asked.so,
-					page = function(kept) return sample(sheet, kept) end, also = function(seen)
+				cases[#cases + 1] = { name = name, sizes = { asked.w or 700 }, high = all == CONDITIONS and 900 or 1200, act = asked.act, so = asked.so,
+					page = function(kept) return (all == CONDITIONS and sample or others)(sheet, kept) end, also = function(seen)
 						local met = 0
 						for _, one in ipairs(seen) do
 							if one.colors[1] == hex(0xff000000 + MET) then met = met + 1 end
@@ -518,7 +1045,7 @@ local function condition_cases(kind)
 	end
 	return cases
 end
---: is_function(condition_cases, { String }, { List(Case) })
+--: is_function(condition_cases, { String, List(Asked) }, { List(Case) })
 
 -- Random ones ----------------------------------------------------------------------------------------
 
@@ -541,6 +1068,22 @@ local function quarter(most) return random(0, most * 4) / 4 end
 --: is_function(quarter, { Number }, { Number })
 local function any_color() return color(random(0, 0xffffff)) end
 --: is_function(any_color, {}, { looks.Color })
+
+-- Something that covers a share and another column, and has a width of its own or says how narrow it can be, makes the share
+-- wider, but not in Firefox. So its random pages have nothing that covers both.
+local for_firefox = false
+local function covers_a_share(columns, lines)
+	--: is(columns, List(types.Size))
+	--: is(lines, List(List(String)))
+	for _, line in ipairs(lines) do
+		for c = 2, #columns do
+			local a, b = columns[c - 1], columns[c]
+			if a and b and line[c] == line[c - 1] and line[c] ~= "." and (a.kind == "share") ~= (b.kind == "share") then return true end
+		end
+	end
+	return false
+end
+--: is_function(covers_a_share, { List(types.Size), List(List(String)) }, { Boolean })
 
 -- names: what is in it, each with a rule of its own, for places.
 local function any_lay(names)
@@ -568,6 +1111,11 @@ local function any_lay(names)
 		end
 		lines[#lines + 1] = line
 		if maybe(0.25) then lines[#lines + 1] = line end
+	end
+	if for_firefox and covers_a_share(columns, lines) then
+		for c, column in ipairs(columns) do
+			columns[c] = column.kind == "share" and { kind = "fit" } or column
+		end
 	end
 	return { kind = "places", gap = gap, columns = columns, lines = lines }
 end
@@ -676,13 +1224,16 @@ local function only_tiles_that_agree(rule, tiles)
 end
 --: is_function(only_tiles_that_agree, { looks.Rule, Boolean }, {})
 
+local any_other
+
 local function any_thing(made, path, around, deep)
 	--: is(made, Made)
 	--: is(path, String)
 	--: is(around, List(String))
 	--: is(deep, Number)
-	local which = random(deep > 0 and 6 or 4)
+	local which = random(deep > 0 and 12 or 9)
 	if which == 4 and deep < 3 and not made.fields then which = 3 end
+	if which > 4 and which < 10 then return any_other(made, path, around, deep) end
 	local kind = which == 1 and "heading" or which == 2 and "text" or which == 3 and "button" or which == 4 and "field" or "group"
 	local key = name_for(made, kind)
 	local states = maybe(0.3) and { "warm" } or nil
@@ -726,6 +1277,70 @@ local function any_thing(made, path, around, deep)
 end
 --: is_function(any_thing, { Made, String, List(String), Number }, { things.Thing })
 
+-- What is as wide as a field.
+local function like_a_field(rule)
+	--: is(rule, looks.Rule)
+	rule.across, rule.before, rule.after, rule.line = 0, nil, nil, nil
+	for _, w in ipairs(rule.when or {}) do w.across, w.before, w.after, w.line = nil, nil, nil, nil end
+end
+
+-- One of the kinds that came later. The same as in any_thing holds for what is as wide as a field.
+function any_other(made, path, around, deep)
+	--: is(made, Made)
+	--: is(path, String)
+	--: is(around, List(String))
+	--: is(deep, Number)
+	local which = random(8)
+	if deep < 3 and not made.fields and (which == 2 or which == 5) then which = 1 end
+	if deep < 1 and which == 6 then which = 7 end
+	local kind = ({ "check", "one_of", "choices", "link", "field", "unfold", "picture", "button" })[which] or ""
+	local key, states, picture, menu = name_for(made, kind), maybe(0.3) and { "warm" } or nil, maybe(0.5), maybe(0.5)
+	path = path .. "/" .. key
+	-- Only what has a picture is arranged by its rule.
+	local names = kind == "check" and { "box", "text" } or picture and (kind == "button" and menu and { "picture", "text", "mark" } or (kind == "link" or kind == "button") and { "picture", "text" }) or nil
+	local rule = any_rule(kind, around, names)
+	only_tiles_that_agree(rule, false)
+	made.sheet[key] = rule
+	local function targets(at)
+		--: is(at, String)
+		for _, what in ipairs({ "hover", "press", "focus" }) do
+			-- Browsers give a check the focus only when its label is let go.
+			if what ~= "press" or kind ~= "check" then made.targets[#made.targets + 1] = { does = what, path = at, id = key } end
+		end
+	end
+	--: is_function(targets, { String }, {})
+	if kind == "check" then
+		targets(path)
+		return { kind = "check", key = key, look = rule, states = states, text = some(8), checked = ({ "true", "false", "mixed" })[random(3)] or "", set = nothing }
+	elseif kind == "one_of" or kind == "choices" then
+		local source, spread = count_source({ "one", "two of them", "three" }), kind == "choices"
+		if spread then rule.spread = true else
+			if deep < 3 then like_a_field(rule) end
+			-- A press opens the list, and a browser has it in a window of its own.
+			made.targets[#made.targets + 1] = { does = maybe(0.5) and "hover" or "focus", path = path, id = key }
+		end
+		return { kind = "one_of", key = key, look = rule, states = states, label = key, source = source, value = maybe(0.8) and "two of them" or nil, set = nothing }
+	elseif kind == "link" then
+		targets(path)
+		return { kind = "link", key = key, look = rule, states = states, text = some(4), picture = picture and "cat" or nil, to = "#" .. key }
+	elseif kind == "field" then
+		if deep < 3 then like_a_field(rule) end
+		targets(path .. "/all/all/field")
+		return { kind = "field", key = key, look = rule, states = states, label = key,
+			field = made.kept:field(key, { style = support.style(16), text = "abc\ndef", now_ms = function() return 0 end, multiline = true }) }
+	elseif kind == "unfold" then
+		local inner = { key, "unfold" }
+		--: is(inner, List(String))
+		for _, one in ipairs(around) do inner[#inner + 1] = one end
+		targets(path .. "/summary")
+		return { kind = "unfold", key = key, look = rule, states = states, text = some(3), open = maybe(0.7), set = nothing, inside = any_thing(made, path, inner, deep - 1) }
+	elseif kind == "picture" then return { kind = "picture", key = key, look = rule, states = states, picture = "cat", label = key } end
+	targets(path)
+	return { kind = "button", key = key, look = rule, states = states, text = some(3), picture = picture and "cat" or nil,
+		menu = menu and function() return { { key = "one", text = "One", press = nothing } } end or nil, press = nothing }
+end
+--: is_function(any_other, { Made, String, List(String), Number }, { things.Thing })
+
 local function any_table(made)
 	--: is(made, Made)
 	local names, cells, keys, texts = {}, {}, {}, {}
@@ -746,13 +1361,14 @@ local function any_table(made)
 	if maybe(0.4) then
 		if maybe(0.5) then whole.lay = { kind = "tiles", gap = maybe(0.5) and quarter(1) or nil, least = random(8, 20) } else whole.lay = { kind = "down", gap = quarter(1) } end
 	end
+
 	made.sheet["line"], made.sheet["rows"] = row, whole
 	local source, list = count_source(keys), nil
 	--: is(list, Optional(lists.ListBox))
 	if maybe(0.7) then
 		local choice = made.kept:choice("rows")
 		choice:only({ keys[random(#keys)] })
-		list = lists.new({ name = "Rows", source = source, choice = choice, now_ms = function() return 0 end, open = nothing })
+		list = lists.new({ name = "Rows", source = source, asked = made.kept:asking():of(source), choice = choice, open = nothing })
 		made.targets[#made.targets + 1] = { does = "focus", path = "/main-table/rows", id = choice.active or "" }
 	end
 	made.targets[#made.targets + 1] = { does = "hover", path = "/main-table/rows/" .. (keys[1] or ""), id = "" }
@@ -777,13 +1393,14 @@ local function random_case(kind, seed)
 	local function make(kept)
 		--: is(kept, keeping.Kept)
 		seeded(seed)
+		for_firefox = kind == "firefox"
 		local made = { fields = kind == "chromium", sheet = {}, targets = {}, count = 0, kept = kept }
 		--: is(made, Made)
 		local top, sheet = {}, made.sheet
 		--: is(top, List(things.Thing))
 		for i = 1, random(1, 4) do top[i] = any_thing(made, "", {}, 3) end
 		local main = maybe(0.7) and any_table(made) or any_thing(made, "/main/all/all", {}, 3)
-		for _, one in ipairs({ "heading", "text", "button", "field", "group", "row", "cell" }) do
+		for _, one in ipairs({ "heading", "text", "button", "field", "group", "row", "cell", "check", "box", "one_of", "choices", "link", "unfold", "summary", "picture" }) do
 			if maybe(0.4) then
 				local rule = any_rule(one, {}, nil)
 				-- What holds for each of a kind has no lengths of its own that would stand in the way of all others.
@@ -791,7 +1408,7 @@ local function random_case(kind, seed)
 				if one == "group" then
 					for _, w in ipairs(rule.when or {}) do w.most_w = nil end
 				end
-				if one == "field" then
+				if one == "field" or one == "one_of" then
 					rule.across, rule.before, rule.after, rule.line = nil, nil, nil, nil
 					for _, w in ipairs(rule.when or {}) do w.across, w.before, w.after, w.line = nil, nil, nil, nil end
 				end
@@ -838,9 +1455,237 @@ local function song_cases()
 end
 --: is_function(song_cases, {}, { List(Case) })
 
+local function control_cases()
+	local cases = {}
+	--: is(cases, List(Case))
+	local menu, focus = { does = "click", path = "/actions/file", id = "file" }, { does = "focus", path = "/actions/wrap", id = "wrap" }
+	--: is(menu, Act)
+	--: is(focus, Act)
+	for i, name in ipairs({ "as they begin", "with a menu", "with the focus on a check" }) do
+		cases[#cases + 1] = { name = "controls " .. name, sizes = { 390, 640, 900 }, high = 600, act = i == 2 and menu or i == 3 and focus or nil, page = function()
+			local program = support.example("controls")
+			return program({ person = persons.new(fonts, 1, false), now_ms = function() return 0 end }).page()
+		end }
+	end
+	return cases
+end
+--: is_function(control_cases, {}, { List(Case) })
+
+-- What is drawn ---------------------------------------------------------------------------------------
+
+local RED, BLUE, HALF, SHADE_OF = looks.color("red", 0xffd03020), looks.color("blue", 0xff3060c0), looks.color("half", 0x8020a050), looks.color("shade", 0x99000000)
+local STOPS = { { at = 0, color = RED }, { at = 0.3, color = HALF }, { at = 1, color = BLUE } }
+--: is(STOPS, List(looks.Stop))
+local TWO = { { at = 0, color = RED }, { at = 0.1, color = BLUE } }
+--: is(TWO, List(looks.Stop))
+local DIAGONAL = { kind = "linear", angle = 45, stops = STOPS }
+--: is(DIAGONAL, looks.Layer)
+local FAINT = { kind = "linear", angle = 90, stops = { { at = 0, color = HALF }, { at = 1, color = looks.NONE } } }
+--: is(FAINT, looks.Layer)
+
+--: Drawn = { name = String, says = looks.Rule }
+local PAINTS = {
+	{ name = "a gradient", says = { behind = { DIAGONAL } } },
+	{ name = "a gradient in round corners with a line", says = { behind = { DIAGONAL }, round = 0.75, line = BLUE } },
+	{ name = "stripes", says = { behind = { { kind = "linear", angle = 120, stops = TWO, repeats = true } } } },
+	{ name = "a gradient from the middle", says = { behind = { { kind = "radial", x = 0.3, y = 0.6, rx = 0.5, ry = 0.7, stops = STOPS } } } },
+	{ name = "rings", says = { behind = { { kind = "radial", x = 0.5, y = 0.5, rx = 0.6, ry = 1.2, stops = { { at = 0, color = RED }, { at = 0.4, color = BLUE } }, repeats = true } } } },
+	{ name = "a gradient around", says = { behind = { { kind = "conic", x = 0.4, y = 0.5, angle = 30, stops = STOPS } } } },
+	{ name = "a whole picture", says = { behind = { { kind = "whole", picture = "cat" } } } },
+	{ name = "a picture that fills", says = { most_w = 6, behind = { { kind = "filling", picture = "cat" } } } },
+	{ name = "a picture as tiles", says = { behind = { { kind = "tiled", picture = "cat" } } } },
+	{ name = "a picture as large tiles", says = { behind = { { kind = "tiled", picture = "cat", size = 4 } }, round = 1 } },
+	{ name = "two over a color", says = { fill = BLUE, behind = { { kind = "tiled", picture = "cat" }, FAINT } } },
+	{ name = "a frame", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } } } },
+	{ name = "a frame with repeated sides", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 }, tiled = true } } } },
+	{ name = "something in front", says = { front = { FAINT } } },
+	{ name = "something in front within a line", says = { front = { DIAGONAL }, line = RED, round = 0.5 } },
+	{ name = "a shadow", says = { shadows = { { x = 0.25, y = 0.25, blur = 0.75, color = SHADE_OF } } } },
+	{ name = "a hard shadow", says = { shadows = { { x = 0.25, y = 0.25, blur = 0, spread = 0.125, color = SHADE_OF } }, round = 0.5 } },
+	{ name = "a shadow inside", says = { shadows = { { x = 0, y = 0.125, blur = 0.75, color = SHADE_OF, inside = true } }, round = 0.5, line = RED } },
+	{ name = "two shadows", says = { shadows = { { x = 0, y = 0, blur = 1, color = RED }, { x = 0.25, y = 0.25, blur = 0, color = BLUE } } } },
+	{ name = "solid", says = { solid = 0.4 } }, { name = "turned", says = { turned = 12 } }, { name = "scaled down", says = { scaled = 0.75 } },
+	{ name = "scaled up and turned", says = { scaled = 1.25, turned = -20 } }, { name = "multiplied", says = { blend = "multiply" } },
+	{ name = "blended by difference", says = { blend = "difference" } }, { name = "blended as a color", says = { blend = "color" } },
+	{ name = "cut round", says = { cut = { kind = "round", round = 1 } } }, { name = "cut to an ellipse", says = { cut = { kind = "ellipse" } } },
+	{ name = "cut to points", says = { cut = { kind = "points", points = { { 0, 0 }, { 1, 0.25 }, { 0.75, 1 }, { 0.1, 0.8 } } }, shadows = { { x = 0, y = 0, blur = 0.5, color = SHADE_OF } } } },
+}
+--: is(PAINTS, List(Drawn))
+-- For all kinds; what one of them can't have is left out.
+local SEVERAL = {
+	{ name = "a shadow", says = { round = 0.5, shadows = { { x = 0.125, y = 0.125, blur = 0.5, color = SHADE_OF } } } },
+	{ name = "things behind", says = { behind = { { kind = "tiled", picture = "cat" }, FAINT }, round = 0.5, shadows = { { x = 0.125, y = 0.125, blur = 0.5, color = SHADE_OF } } } },
+	{ name = "a frame", says = { behind = { { kind = "frame", picture = "cat", cut = { 6, 8, 6, 8 }, sides = { 0.25, 0.25, 0.25, 0.25 } } } } },
+	{ name = "something in front", says = { front = { FAINT }, line = RED } },
+	{ name = "a ring", says = { ring = RED, round = 0.5 } },
+	{ name = "a ring below something in front", says = { ring = RED, front = { DIAGONAL } } },
+	{ name = "turned and translucent", says = { turned = 5, solid = 0.6, scaled = 0.9 } },
+	{ name = "cut and blended", says = { cut = { kind = "ellipse" }, blend = "multiply", most_w = 8 } },
+}
+--: is(SEVERAL, List(Drawn))
+
+-- What a letter looks like is another matter in each program, so there are none to be seen.
+local function unwritten(sheet)
+	--: is(sheet, looks.Sheet)
+	for _, rule in pairs(sheet) do
+		rule.color = nil
+		for _, w in ipairs(rule.when or {}) do w.color = nil end
+	end
+	local page = sheet.page
+	if page then page.color = looks.NONE end
+	return sheet
+end
+--: is_function(unwritten, { looks.Sheet }, { looks.Sheet })
+
+local function paint_cases()
+	local cases = {}
+	--: is(cases, List(Case))
+	local function add(drawn, name, kind, other)
+		--: is(drawn, Drawn)
+		--: is(name, String)
+		--: is(kind, String)
+		--: is(other, Boolean)
+		local sheet = unwritten(other and plain_others() or plain())
+		sheet[name] = looks.over(sheet[name], drawn.says)
+		looks.sheet(sheet)
+		if not attempt(function()
+			looks.check(kind, sheet[name] or {})
+			if kind == "table" and not other then looks.check("main", sheet[name] or {}) end
+			return true
+		end) then return end
+
+		cases[#cases + 1] = { name = drawn.name .. " of " .. name .. (other and " among others" or ""), sizes = { 480 }, high = 700, painted = true,
+			act = (name == "menu" or name == "item") and PRESSED_MENU or name == "ask" and PRESSED_ASK or nil,
+			page = function(kept) return (other and others or sample)(sheet, kept) end }
+	end
+	--: is_function(add, { Drawn, String, String, Boolean }, {})
+	for _, drawn in ipairs(PAINTS) do
+		add(drawn, "frame", "group", false)
+		add(drawn, "push", "button", false)
+	end
+	for _, drawn in ipairs(SEVERAL) do
+		for name, kind in pairs({ page = "page", top = "top", words = "text", field = "field", rows = "table", line = "row", first = "cell" }) do add(drawn, name, kind, false) end
+		for name, kind in pairs({ seen = "picture", link_to = "link", tick = "check", box = "box", pick = "one_of", beside = "choices", more = "unfold", summary = "summary",
+			area = "field", ask = "dialog", menu = "menu", item = "item", rows = "table", line = "row", first = "cell" }) do add(drawn, name, kind, true) end
+	end
+	return cases
+end
+--: is_function(paint_cases, {}, { List(Case) })
+
+-- Those that are compared by themselves only. Whether half a tile more is one more hangs by a hair, and so does where each of
+-- many thin rings goes. Browsers smooth what they enlarge without what of the picture is cut off. Firefox doesn't smooth where one tile meets the next, and lets a turned shadow shine through where two
+-- parts of a box over it meet.
+local BY_A_HAIR = { ["a frame with repeated sides"] = true, rings = true, ["a picture as large tiles"] = true, ["two shadows"] = true,
+	["a picture that fills"] = true }
+--: is(BY_A_HAIR, Map(String, Boolean))
+
+local function put_paint(rule, from)
+	--: is(rule, looks.Rule)
+	--: is(from, looks.Rule)
+	rule.behind, rule.front, rule.shadows, rule.fill, rule.line, rule.round = from.behind, from.front, from.shadows, from.fill, from.line, from.round
+	rule.solid, rule.turned, rule.scaled, rule.blend, rule.cut, rule.most_w = from.solid, from.turned, from.scaled, from.blend, from.cut, from.most_w
+end
+--: is_function(put_paint, { looks.Rule, looks.Rule }, {})
+
+-- A random description whose rules say some of PAINTS as well, always or on a condition.
+local function drawn_case(kind, seed)
+	--: is(kind, String)
+	--: is(seed, Number)
+	local case = random_case(kind, seed)
+	local function make(kept)
+		--: is(kept, keeping.Kept)
+		local page = case.page(kept)
+		local sheet, names = page.look, {}
+		--: is(names, List(String))
+		for name in pairs(sheet) do names[#names + 1] = name end
+		table.sort(names)
+		seeded(seed)
+		-- Pixels of thin lines are covered in part where they are scaled or stand on a slope, and each program does that in
+		-- its own way.
+		for _, rule in pairs(sheet) do
+			rule.line = nil
+			for _, w in ipairs(rule.when or {}) do w.line = nil end
+		end
+		-- What sticks out of the top is blended with what is behind it in a window. A page has nothing to blend it with there.
+		if sheet.top then sheet.top.most_w = nil end
+		for _, name in ipairs(names) do
+			local rule, one = sheet[name], PAINTS[random(#PAINTS)]
+			if one and BY_A_HAIR[one.name] then one = nil end
+			if rule and one and name ~= "page" and maybe(0.4) then
+				local before, whens = looks.over(rule, nil), rule.when
+				if maybe(0.3) then
+					local when, w = {}, looks.words(one.says)
+					--: is(when, List(looks.When))
+					for i, old in ipairs(whens or {}) do when[i] = old end
+					if maybe(0.5) then w.state = "warm" else w.above = 30 end
+					when[#when + 1], rule.when = w, when
+				else put_paint(rule, looks.over(rule, one.says)) end
+				rule.line = nil
+				-- What this kind can't look like stays out.
+				if not attempt(function() return pages.css(page, cat) end) then
+					put_paint(rule, before)
+					rule.when = whens
+				end
+			end
+		end
+		unwritten(sheet)
+		return page
+	end
+	--: is_function(make, { keeping.Kept }, { things.Page })
+	return { name = "drawn with seed " .. seed, act = case.act, sizes = { 640 }, painted = true, some = 6000, page = make }
+end
+--: is_function(drawn_case, { String, Number }, { Case })
+
+-- Each heavier than the one before, and one that is only so on a condition.
+local function weight_cases()
+	local cases = {}
+	--: is(cases, List(Case))
+	local sheet = { page = { size = 3, fill = looks.color("white", 0xffffffff) }, thin = { weight = 100 }, usual = {}, bold = { weight = 700 }, black = { weight = 900 },
+		sometimes = { weight = 200, when = { { below = 30, weight = 800 } } } }
+	--: is(sheet, looks.Sheet)
+	looks.sheet(sheet)
+	cases[1] = { name = "weights", sizes = { 390, 640 }, high = 400, painted = true, weighted = true, page = function()
+		local children = {}
+		--: is(children, List(things.Thing))
+		for i, name in ipairs({ "thin", "usual", "bold", "black", "sometimes" }) do
+			local one = { kind = "text", key = name, look = sheet[name], text = "IIII" }
+			--: is(one, things.Text)
+			children[i] = one
+		end
+		return { title = "Weights", look = sheet, top = {}, main = { kind = "group", key = "all", children = children } }
+	end }
+	return cases
+end
+--: is_function(weight_cases, {}, { List(Case) })
+
 local PARTS = 4
 local count, first = support.setting("PAGES", 30), support.setting("SEED", 1)
 for _, kind in ipairs({ "chromium", "firefox" }) do
+	M["what_is_drawn_in_" .. kind] = function()
+		local all = paint_cases()
+		-- Not all at once, as each keeps a picture until the browser has its own.
+		for at = 1, #all, 70 do
+			local some = {}
+			--: is(some, List(Case))
+			for i = at, math.min(#all, at + 69) do some[#some + 1] = all[i] end
+			check(kind, some)
+		end
+	end
+	M["what_is_said_in_" .. kind] = function()
+		local cases, there = song_cases(), {}
+		--: is(there, Map(String, Boolean))
+		for _, case in ipairs(control_cases()) do cases[#cases + 1] = case end
+		for _, case in ipairs(other_cases()) do
+			-- They only look different, but for what is open.
+			local open = case.act and case.act.path or ""
+			if not there[open] then cases[#cases + 1] = case end
+			there[open] = true
+		end
+		for _, case in ipairs(cases) do case.said, case.sizes = true, { 640 } end
+		check(kind, cases)
+	end
+	M["weights_in_" .. kind] = function() check(kind, weight_cases()) end
+	M["the_controls_in_" .. kind] = function() check(kind, control_cases()) end
 	M["the_songs_in_" .. kind] = function() check(kind, song_cases()) end
 	M["each_word_in_" .. kind] = function()
 		local moved = {}
@@ -851,7 +1696,23 @@ for _, kind in ipairs({ "chromium", "firefox" }) do
 			if not moved[said.word] then error(said.word .. " does nothing", 0) end
 		end
 	end
-	M["each_condition_in_" .. kind] = function() check(kind, condition_cases(kind)) end
+	M["each_word_of_others_in_" .. kind] = function() check(kind, other_cases()) end
+	M["each_condition_in_" .. kind] = function() check(kind, condition_cases(kind, CONDITIONS)) end
+	M["each_condition_of_others_in_" .. kind] = function() check(kind, condition_cases(kind, OTHER_CONDITIONS)) end
+	M["the_focus_in_" .. kind] = function() check(kind, focus_cases()) end
+	M["random_drawn_in_" .. kind] = function()
+		local cases = {}
+		--: is(cases, List(Case))
+		for i = 1, count do cases[i] = drawn_case(kind, first + i - 1) end
+		check(kind, cases)
+	end
+	M["large_text_in_" .. kind] = function()
+		local cases = song_cases()
+		for _, more in ipairs({ control_cases(), other_cases() }) do
+			for _, case in ipairs(more) do cases[#cases + 1] = case end
+		end
+		check(kind, cases, 1.5)
+	end
 	for part = 1, PARTS do
 		M[("random_%d_in_%s"):format(part, kind)] = function()
 			local cases = {}

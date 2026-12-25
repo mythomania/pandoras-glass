@@ -17,19 +17,23 @@ local changes = require("things.changes")
 local display = require("draw.list")
 local editor = require("text.editor")
 local elements = require("ui.elements")
+local harfbuzz = require("text.harfbuzz")
 local keeping = require("ui.kept")
+local looks = require("ui.looks")
 local images = require("text.glyphs")
 local layouts = require("text.layout")
 local place = require("ui.place")
 local states = require("ui.state")
 local raster = require("draw.raster")
 local region = require("draw.region")
+local shapes = require("draw.shape")
+local shifted = require("ui.shifted")
 
 --: extends(layouts.Layout, display.Layout)
 
 local M = {}
 
-local floor, ceil, max, min, huge = math.floor, math.ceil, math.max, math.min, math.huge
+local floor, ceil, max, min, abs, huge = math.floor, math.ceil, math.max, math.min, math.abs, math.huge
 
 local Node = {}
 Node.__index = Node
@@ -45,13 +49,14 @@ Node.__index = Node
 --   different. came_from: who had the focus before the one that has it. twins: who may share a path.
 --   wants: who asked for the focus; show: who got it by keyboard and has to be brought into view. child(node): the node as arrangements see it.
 --   tops: the groups above the others, by age. opened: a modal one that is new.
---: Hub = { tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, child = Function({ Node }, { elements.Child }), state = states.State }
+--   wholes: how many there are that are drawn as one picture.
+--: Hub = { wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, child = Function({ Node }, { elements.Child }), state = states.State }
 
 -- What only views have.
 --   items: those that are made, by key. at: where it stands; place: the same for others to see. version: of the place's
 --   changes, up to which it went along. first, last: indices of the items seen; was_first: before the last filling.
---   pass: how often it was filled. due: it has to be filled again. reveal: the key of an item to bring into view.
---: Seen = { items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Number, count = Number, pass = Number, due = Boolean, reveal = Optional(String) }
+--   pass: how often it was filled. due: it has to be filled again; filling: it is just making what is in it. reveal: the key of an item to bring into view.
+--: Seen = { items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Number, count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
 
 -- Paths and names --------------------------------------------------------------
 
@@ -196,13 +201,38 @@ local function new_node(hub, parent, key, el)
 	-- There are thousands of these while one scrolls, and a table of more than 32 fields takes twice as much.
 	local node = setmetatable({ hub = hub, parent = parent, key = key, path = path, name = name, el = el, nodes = no_nodes(),
 		x = 0, y = 0, w = 0, h = 0, given_w = -1, given_h = -1, fits = false, narrow = -1, wide = -1, layout = nil, list = nil,
-		reader = nil, seen = nil, typing = nil, drawn = nil, pass = 0, back = nil, sx = -huge, sy = 0 }, Node)
+		reader = nil, seen = nil, typing = nil, drawn = nil, whole = nil, cuts = nil, pass = 0, back = nil, sx = -huge, sy = 0 }, Node)
 	local before = hub.by_path[path]
 	-- Usually the old one goes right after this; update() looks.
 	if before then hub.twins[#hub.twins + 1] = { one = before, other = node } end
 	hub.by_path[path] = node
 	hub.made = hub.made + 1
 	return node
+end
+
+local function as_of(el)
+	--: is(el, elements.Element)
+	if el.kind == "group" then return el.as end
+	return nil
+end
+--: is_function(as_of, { elements.Element }, { Optional(elements.As) })
+
+local function clip_of(el)
+	--: is(el, elements.Element)
+	if el.kind == "group" then return el.clip end
+	return nil
+end
+--: is_function(clip_of, { elements.Element }, { Optional(elements.Clip) })
+
+local function grows(el)
+	--: is(el, elements.Element)
+	return el.kind == "view" and el.grows == true
+end
+
+-- Whether how high its items are is of any concern to what is around it.
+local function tells(el)
+	--: is(el, elements.Element)
+	return el.kind == "view" and (el.grows or el.ends) == true
 end
 
 -- The view has to be filled again, once, however many say so.
@@ -214,15 +244,21 @@ local function refill(node)
 	node.hub.unfilled[#node.hub.unfilled + 1] = node
 end
 
--- Its size may be another now, and so that of all around it, up to the next view: what a view shows never changes the
--- view's own size.
+-- Its size may be another now, and so that of all around it, up to the next view whose size has nothing to do with what it
+-- shows.
 local function unfit(node)
 	--: is(node, Node)
 	node.narrow, node.fits = -1, false
 	if above_of(node.el) then return end
 	local above = node.parent
 	while above and (above.fits or above.narrow >= 0) do
-		if above.seen then return refill(above) end
+		local seen = above.seen
+		-- What it makes while it is measured is new to those around it anyway, and they have to stay as they are measured.
+		if seen and seen.filling then return end
+		if seen then
+			refill(above)
+			if not tells(above.el) then return end
+		end
 		above.fits, above.narrow = false, -1
 		if above_of(above.el) then return end
 		above = above.parent
@@ -254,6 +290,7 @@ local function drop(node)
 	--: is(node, Node)
 	local hub, seen = node.hub, node.seen
 	if above_of(node.el) then raise(node, false) end
+	if as_of(node.el) then hub.wholes = hub.wholes - 1 end
 	if node.reader then changes.forget(node.reader) end
 	if node.drawn then spoil(hub, node.drawn) end
 	if hub.by_path[node.path] == node then
@@ -364,10 +401,13 @@ local function new_seen(node, at, before)
 	local items = before and before.items or {}
 	--: is(items, Map(String, Node))
 	local seen = { items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = 1,
-		count = 0, pass = before and before.pass or 0, due = before ~= nil and before.due, reveal = nil }
+		count = 0, pass = before and before.pass or 0, due = before ~= nil and before.due, filling = false, reveal = nil }
 	--: is(seen, Seen)
 	node.seen = seen
-	node.reader = node.reader or changes.reader(function() refill(node) end)
+	node.reader = node.reader or changes.reader(function()
+		refill(node)
+		if tells(node.el) then unfit(node) end
+	end)
 end
 
 -- Whether what is drawn for it depends on the state of what it belongs to: drawings are told, and fields show a caret.
@@ -436,11 +476,30 @@ local function settle_drawing(node, el, old)
 	if el.draw ~= old.draw or not same_args(el.args, old.args) then node.list = nil end
 end
 
-local function settle_view(node, el, was)
+-- Whether a group places its children as before, a part is made as before, and a view shows the same.
+local function same_way(el, old)
+	--: is(el, elements.Element)
+	--: is(old, Optional(elements.Element))
+	if not old then return false end
+	if el.kind == "group" and old.kind == "group" then return el.arrange == old.arrange and el.least == old.least and el.bare == old.bare end
+	if el.kind == "part" and old.kind == "part" then return el.make == old.make and el.given == old.given end
+	if el.kind == "view" and old.kind == "view" then
+		return el.item == old.item and el.source == old.source and el.fill == old.fill and el.grows == old.grows and el.ends == old.ends
+	end
+	return false
+end
+
+local function settle_view(node, el, old)
 	--: is(node, Node)
 	--: is(el, elements.View)
-	--: is(was, Optional(elements.Is))
-	local spot, is, seen = el.place or node.hub.kept:place(node.path), el.is, node.seen
+	--: is(old, Optional(elements.Element))
+	local spot, is, seen, was = el.place or node.hub.kept:place(node.path), el.is, node.seen, old and old.is
+	if old and (tells(el) or tells(old)) and not same_way(el, old) then unfit(node) end
+	local item = seen and seen.items.all
+	if el.only and seen and item then
+		local child = node_for(node.hub, node, item, "all", el.only)
+		if child ~= item then seen.items.all, child.y, child.pass = child, huge, seen.pass end
+	end
 	if not seen or seen.place ~= spot then new_seen(node, spot, seen) end
 	seen = node.seen
 	if seen and is and was and was.active ~= is.active then
@@ -454,15 +513,14 @@ local function settle_view(node, el, was)
 	refill(node)
 end
 
--- Whether a group places its children as before, and a part is made as before.
-local function same_way(el, old)
-	--: is(el, elements.Element)
-	--: is(old, Optional(elements.Element))
-	if not old then return false end
-	if el.kind == "group" and old.kind == "group" then return el.arrange == old.arrange and el.least == old.least end
-	if el.kind == "part" and old.kind == "part" then return el.make == old.make and el.given == old.given end
-	return false
+local function same_as(a, b)
+	--: is(a, Optional(elements.As))
+	--: is(b, Optional(elements.As))
+	if not a or not b then return a == b end
+	return a.solid == b.solid and a.turned == b.turned and a.scaled == b.scaled and a.blend == b.blend and a.cut == b.cut
 end
+
+
 
 -- What follows from node.el, which took the place of old, of the same kind; nil: node is new.
 function settle(node, old)
@@ -476,10 +534,18 @@ function settle(node, old)
 		settle_drawing(node, el, old)
 	elseif el.kind == "group" then
 		if old and not same_way(el, old) then unfit(node) end
+		if old and clip_of(old) ~= el.clip then hub.stale = true end
 		if (el.above ~= nil) ~= (old ~= nil and above_of(old) ~= nil) then raise(node, el.above ~= nil) end
+		local before = old and as_of(old)
+		if not same_as(el.as, before) then
+			hub.wholes, hub.stale = hub.wholes + (el.as and 1 or 0) - (before and 1 or 0), true
+			if node.drawn then spoil(hub, node.drawn) end
+			-- It isn't drawn itself any more, or in another way.
+			node.drawn, node.list = nil, nil
+		end
 		set_children(node, el.children)
 	elseif el.kind == "view" then
-		settle_view(node, el, old and old.is)
+		settle_view(node, el, old)
 	else
 		if not same_way(el, old) then make(node) end
 	end
@@ -538,6 +604,25 @@ local function items_of(node)
 	return items
 end
 
+-- The first item of a view, made if it isn't there.
+local function first_item(node)
+	--: is(node, Node)
+	local el, seen = node.el, node.seen
+	if el.kind ~= "view" or not seen then return nil end
+	local key = el.source.key_at(1)
+	if not key then return nil end
+	local filling = seen.filling
+	seen.filling = true
+	local child = node_for(node.hub, node, seen.items[key], key, el.only or elements.part(key, el.item, key))
+	seen.filling = filling
+	if not seen.items[key] then
+		-- Until it is placed.
+		seen.items[key], child.y, child.pass = child, huge, seen.pass
+	end
+	return child
+end
+--: is_function(first_item, { Node }, { Optional(Node) })
+
 -- How narrow it can be, and how wide it would be with all the room there is.
 function Node:widths()
 	if self.narrow >= 0 then return self.narrow, self.wide end
@@ -558,7 +643,8 @@ function Node:widths()
 		local child = self.nodes[1]
 		if child and not above_of(child.el) then narrow, wide = child:widths() end
 	else
-		narrow, wide = 0, 0
+		local first = grows(el) and first_item(self) or nil
+		if first then narrow, wide = first:widths() end
 	end
 	self.narrow, self.wide = narrow, wide
 	return narrow, wide
@@ -569,11 +655,12 @@ function Node:least()
 	local el = self.el
 	if el.kind == "part" then
 		local child = self.nodes[1]
-		return child and child:least()
-	end
-	return el.kind == "group" and el.least or nil
+		if child then return child:least() end
+	elseif el.kind == "group" then return el.least, el.bare or 0
+	else return nil, 0 end
+	return nil, 0
 end
---: is_function(Node.least, { Node }, { Optional(Number) })
+--: is_function(Node.least, { Node }, { Optional(Number), Number })
 
 -- The key of the item that has the focus, or has it inside.
 local function focused_item(node)
@@ -618,7 +705,7 @@ local function fill_items(node, seen, el)
 	--: is(nodes, Map(Number, Node))
 	local function node_of(key)
 		--: is(key, String)
-		local child = node_for(hub, node, seen.items[key], key, elements.part(key, item, key))
+		local child = node_for(hub, node, seen.items[key], key, el.only or elements.part(key, item, key))
 		-- Seen only if it is placed from here on.
 		seen.items[key], child.y = child, huge
 		return child
@@ -706,13 +793,13 @@ local function fill(node)
 	local el, seen, reader, hub = node.el, node.seen, node.reader, node.hub
 	if el.kind ~= "view" or not seen or not reader then return end
 	-- What is made below is new to it anyway.
-	seen.due, hub.stale = true, true
+	seen.due, seen.filling, hub.stale = true, true, true
 	local filled, why = changes.reading(reader, function()
 		fill_items(node, seen, el)
 		return true
 	end)
 	if not filled then hub.errors[#hub.errors + 1] = node.path .. ": " .. (why or "") end
-	seen.due = false
+	seen.due, seen.filling = false, false
 end
 
 -- Has the item key start at offset, and tells the others that show the same place.
@@ -744,7 +831,8 @@ local function reveal(node, key)
 	local child = seen.items[key]
 	if child and child.y >= 0 and child.y + child.h <= node.h then return end
 	if index <= seen.was_first or child and child.y > -huge and child.y < 0 then
-		return go_to(node, seen, key, index, 0)
+		-- With the room above it, if it is the first.
+		return go_to(node, seen, key, index, index == 1 and huge or 0)
 	end
 	-- Its height is only known once it is made: that of another is right most of the time, and put right if it isn't.
 	local other = node.nodes[#node.nodes]
@@ -763,7 +851,8 @@ local function begin_at(node, from)
 	local el, seen = node.el, node.seen
 	if el.kind ~= "view" or not seen or seen.count == 0 then return end
 	local index = min(seen.count, floor(from * seen.count) + 1)
-	go_to(node, seen, el.source.key_at(index), index, 0)
+	go_to(node, seen, el.source.key_at(index), index, from == 0 and huge or 0)
+	if from == 0 then return end
 	local top = node.nodes[1]
 	-- If it couldn't get there, this is the end.
 	if not top or top.y ~= 0 then return end
@@ -793,7 +882,7 @@ function Node:measure(w, h)
 			self.w, self.h = w, long and max(layout.height, h or 0) or layout.height
 		elseif el.wide then
 			local _, wide = self:widths()
-			layout:set_width(w < wide - NEARLY and w or nil, w)
+			layout:set_width(not el.whole and w < wide - NEARLY and w or nil, w)
 			self.w, self.h = w, layout.height
 		else
 			local _, wide = self:widths()
@@ -807,8 +896,9 @@ function Node:measure(w, h)
 		--: is(room, elements.Room)
 		self.w, self.h = el.arrange.place(items_of(self), room)
 	elseif el.kind == "view" then
-		self.w, self.h = w, h or 0
+		self.w, self.h = w, h or grows(el) and huge or 0
 		fill(self)
+		if grows(el) then self.h = self:content() or self.h end
 	else
 		local child = self.nodes[1]
 		if child and above_of(child.el) then self.w, self.h = 0, 0 elseif child then
@@ -820,6 +910,16 @@ function Node:measure(w, h)
 	return self.w, self.h
 end
 --: is_function(Node.measure, { Node, Number, Optional(Number) }, { Number, Number })
+
+function Node:content()
+	local el, seen, last = self.el, self.seen, self.nodes[#self.nodes]
+	if el.kind == "part" then return last and last:content() end
+	if el.kind ~= "view" or not seen or seen.first > 1 or seen.last < seen.count then return nil end
+	local tail = el.fill.tail or 0
+	local high = last and last.y + last.h + tail or tail
+	return high < self.h and high or nil
+end
+--: is_function(Node.content, { Node }, { Optional(Number) })
 
 function Node:put(x, y)
 	--: is(x, Number)
@@ -833,6 +933,10 @@ local function as_child(node) return node end
 -- One UI --------------------------------------------------------------------------
 
 -- What is drawn, and its part of the window in device pixels.
+-- What lies beyond round corners around something isn't seen of what is in it. around: the next of that kind around it.
+--: Corners = { x = Number, y = Number, w = Number, h = Number, round = Number, around = Optional(Corners) }
+-- list: what is left of `of`. x, y: from where that is drawn.
+--: CutOut = { of = display.DisplayList, x = Number, y = Number, w = Number, h = Number, round = Number, list = display.DisplayList }
 --: Leaf = { x = Number, y = Number, list = display.DisplayList, x0 = Number, y0 = Number, x1 = Number, y1 = Number }
 
 local UI = {}
@@ -842,7 +946,7 @@ function M.new(o)
 	--: is(o, Options)
 	local kept = o.kept
 	local focus = kept:focus()
-	local hub = { tops = {}, opened = nil, person = o.person, kept = kept, waiting = {}, unfilled = {}, by_path = {}, damage = {}, spoiled = 0, stale = true,
+	local hub = { wholes = 0, tops = {}, opened = nil, person = o.person, kept = kept, waiting = {}, unfilled = {}, by_path = {}, damage = {}, spoiled = 0, stale = true,
 		scale = o.scale, focus = focus and focus.path, by_key = focus ~= nil and focus.by_key, active = true, hovered = nil, pressed = nil, came_from = {},
 		errors = {}, twins = {}, wants = nil, show = nil, made = 0, child = as_child, state = kept:state() }
 	--: is(hub, Hub)
@@ -869,8 +973,8 @@ end
 -- Whether nothing of what is in it is drawn outside of it.
 local function clips(el)
 	--: is(el, elements.Element)
-	if el.kind == "text" then return el.editor ~= nil end
-	return el.kind == "view"
+	if el.kind == "text" then return el.editor ~= nil or el.whole == true end
+	return el.kind == "view" or el.kind == "group" and el.clip ~= nil
 end
 
 function UI:set_active(active)
@@ -1091,6 +1195,9 @@ end
 -- Whatever a part does while it is made can make others wait, but not for ever.
 local ROUNDS = 10
 
+-- Goes on with what was asked while an event was dealt with (ui.asking). For ui.input, and whoever else hands on presses.
+function UI:answer() self.hub.kept:asking():answer() end
+
 function UI:update()
 	local hub, root = self.hub, self.root
 	for _ = 1, ROUNDS do
@@ -1227,19 +1334,25 @@ local function draw_text(list, node, el)
 	end
 end
 
-local function drawn_at(hub, node, x, y, fresh)
+-- list: what it draws, which can go beyond its box, as shadows do.
+local function drawn_at(hub, node, x, y, fresh, list)
 	--: is(hub, Hub)
 	--: is(node, Node)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(fresh, Boolean)
-	local at = node.drawn
+	--: is(list, Optional(display.DisplayList))
+	local at, w, h = node.drawn, node.w, node.h
+	if list and list.x0 < list.x1 then
+		local x0, y0 = min(0, list.x0), min(0, list.y0)
+		x, y, w, h = x + x0, y + y0, max(w, list.x1) - x0, max(h, list.y1) - y0
+	end
 	if at then
-		if not fresh and at.x == x and at.y == y and at.w == node.w and at.h == node.h then return end
+		if not fresh and at.x == x and at.y == y and at.w == w and at.h == h then return end
 		spoil(hub, at)
-		at.x, at.y, at.w, at.h = x, y, node.w, node.h
+		at.x, at.y, at.w, at.h = x, y, w, h
 	else
-		at = { x = x, y = y, w = node.w, h = node.h }
+		at = { x = x, y = y, w = w, h = h }
 		--: is(at, Drawn)
 		node.drawn = at
 	end
@@ -1258,11 +1371,64 @@ local function hide(hub, node)
 end
 --: is_function(hide, { Hub, Node }, {})
 
--- leaves: what is drawn, in order. x, y: the origin of the parent on the screen; x0 to y1: what is seen of it, in device
--- pixels. owner: the nearest around node, itself included, that has an `is`.
-local function walk(hub, leaves, node, owner, x, y, x0, y0, x1, y1)
-	--: is(hub, Hub)
+-- What is drawn over the others beside it, once those are.
+--: Later = { node = Node, owner = Optional(Node), corners = Optional(Corners), x = Number, y = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number }
+-- Where leaves come to. later: those with `as`, and those that are last. whole: it is all one picture, so that its parts
+-- don't say themselves what has to be drawn again.
+-- corners: beyond which nothing that comes now is seen.
+--: Canvas = { leaves = List(Leaf), later = List(Later), last = List(Later), whole = Boolean, corners = Optional(Corners) }
+
+local function canvas(leaves, whole)
 	--: is(leaves, List(Leaf))
+	--: is(whole, Boolean)
+	local later, last = {}, {}
+	--: is(later, List(Later))
+	--: is(last, List(Later))
+	return { leaves = leaves, later = later, last = last, whole = whole, corners = nil }
+end
+--: is_function(canvas, { List(Leaf), Boolean }, { Canvas })
+
+-- What node draws at x, y, without what lies beyond round corners around it. Most of what is drawn is nowhere near one.
+local function without_corners(node, list, corners, x, y)
+	--: is(node, Node)
+	--: is(list, display.DisplayList)
+	--: is(corners, Optional(Corners))
+	--: is(x, Number)
+	--: is(y, Number)
+	local out, cuts, n = list, node.cuts, 0
+	while corners do
+		local left, top, w, h, round = corners.x - x, corners.y - y, corners.w, corners.h, min(corners.round, corners.w / 2, corners.h / 2)
+		if (out.x0 < left + round or out.x1 > left + w - round) and (out.y0 < top + round or out.y1 > top + h - round) then
+			n, cuts = n + 1, cuts or {}
+			--: is(cuts, List(CutOut))
+			local cut = cuts[n]
+			if not cut or cut.of ~= out or cut.x ~= left or cut.y ~= top or cut.w ~= w or cut.h ~= h or cut.round ~= round then
+				local made = display.new()
+				made:group(out, { cut = { x = left, y = top, w = w, h = h, round = round } })
+				cut = { of = out, x = left, y = top, w = w, h = h, round = round, list = made }
+				--: is(cut, CutOut)
+				cuts[n] = cut
+				if node.drawn then spoil(node.hub, node.drawn) end
+			end
+			out = cut.list
+		end
+		corners = corners.around
+	end
+	if cuts then
+		if #cuts > n and node.drawn then spoil(node.hub, node.drawn) end
+		for i = #cuts, n + 1, -1 do cuts[i] = nil end
+	end
+	node.cuts = n > 0 and cuts or nil
+	return out
+end
+--: is_function(without_corners, { Node, display.DisplayList, Optional(Corners), Number, Number }, { display.DisplayList })
+
+-- on.leaves: what is drawn, in order. x, y: the origin of the parent on the screen, or in the picture that it is part of; x0 to
+-- y1: what is seen of it, in device pixels. owner: the nearest around node, itself included, that has an `is`. now: it was
+-- kept for later, and is drawn now.
+local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
+	--: is(hub, Hub)
+	--: is(on, Canvas)
 	--: is(node, Node)
 	--: is(owner, Optional(Node))
 	--: is(x, Number)
@@ -1271,14 +1437,29 @@ local function walk(hub, leaves, node, owner, x, y, x0, y0, x1, y1)
 	--: is(y0, Number)
 	--: is(x1, Number)
 	--: is(y1, Number)
+	--: is(now, Boolean)
 	if node.y == -huge then return hide(hub, node) end
 	local el, scale = node.el, hub.scale
+	if not now and el.kind == "group" and (el.as or el.last) then
+		local later = el.as and on.later or on.last
+		later[#later + 1] = { node = node, owner = owner, corners = on.corners, x = x, y = y, x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
+		return
+	end
 	if el.is then owner = node elseif is_one(el) then owner = speaker(node) or owner end
 	x, y = x + node.x, y + node.y
 	node.sx, node.sy = x, y
+	local a, b, c, d = x0, y0, x1, y1
 	if clips(el) then
-		x0, y0 = max(x0, floor(x * scale + 0.5)), max(y0, floor(y * scale + 0.5))
-		x1, y1 = min(x1, floor((x + node.w) * scale + 0.5)), min(y1, floor((y + node.h) * scale + 0.5))
+		local border = el.kind == "group" and el.clip and el.clip.border or 0
+		local left, w, around = x + border, node.w - 2 * border, node.seen and node.parent
+		-- What lies beside a view, such as the shadows of its items, is seen as far as what is around it goes.
+		if around then
+			local off = node.x
+			while around.el.kind == "part" and around.parent do around, off = around.parent, off + around.x end
+			left, w = x - off, around.w
+		end
+		x0, y0 = max(x0, floor(left * scale + 0.5)), max(y0, floor((y + border) * scale + 0.5))
+		x1, y1 = min(x1, floor((left + w) * scale + 0.5)), min(y1, floor((y + node.h - border) * scale + 0.5))
 	end
 	if el.kind == "text" or el.kind == "drawing" then
 		if long_editor(el) then
@@ -1295,17 +1476,124 @@ local function walk(hub, leaves, node, owner, x, y, x0, y0, x1, y1)
 			if el.kind == "text" then draw_text(list, node, el) else el.draw(list, node.w, node.h, el.args, status_of(hub, owner)) end
 			node.list = list
 		end
-		drawn_at(hub, node, x, y, fresh)
-		leaves[#leaves + 1] = { x = x, y = y, list = list, x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
+		if not on.whole then drawn_at(hub, node, x, y, fresh, list) end
+		local leaves = on.leaves
+		leaves[#leaves + 1] = { x = x, y = y, list = without_corners(node, list, on.corners, x, y), x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
 	else
 		-- Where a view begins to show something that was there all along, nothing else says so.
-		if node.seen then drawn_at(hub, node, x, y, false) end
-		for _, child in ipairs(node.nodes) do
-			if not above_of(child.el) then walk(hub, leaves, child, owner, x, y, x0, y0, x1, y1) end
+		if node.seen and not on.whole then drawn_at(hub, node, x, y, false) end
+		local clip, corners = el.kind == "group" and el.clip, on.corners
+		local inside = corners
+		if clip and clip.round > 0 then
+			local made = { x = x + clip.border, y = y + clip.border, w = node.w - 2 * clip.border, h = node.h - 2 * clip.border, round = clip.round, around = corners }
+			--: is(made, Corners)
+			inside = made
 		end
+		for _, child in ipairs(node.nodes) do
+			if child.el.kind == "drawing" then on.corners = corners else on.corners = inside end
+			if above_of(child.el) then
+				-- It is drawn at the end.
+			elseif clip and child.el.kind == "drawing" then walk(hub, on, child, owner, x, y, a, b, c, d, false)
+			else walk(hub, on, child, owner, x, y, x0, y0, x1, y1, false) end
+		end
+		on.corners = corners
 	end
 end
---: is_function(walk, { Hub, List(Leaf), Node, Optional(Node), Number, Number, Number, Number, Number, Number }, {})
+--: is_function(walk, { Hub, Canvas, Node, Optional(Node), Number, Number, Number, Number, Number, Number, Boolean }, {})
+
+-- The map that turns and scales what as says around the middle of a box of that size, if it does.
+local function map_of(as, w, h)
+	--: is(as, elements.As)
+	--: is(w, Number)
+	--: is(h, Number)
+	if not as.turned and not as.scaled then return nil end
+	return display.turned(w / 2, h / 2, as.turned or 0, as.scaled or 1, as.scaled or 1)
+end
+
+local function cut_of(cut, w, h)
+	--: is(cut, looks.Cut)
+	--: is(w, Number)
+	--: is(h, Number)
+	if cut.kind == "round" then return { x = 0, y = 0, w = w, h = h, round = cut.round }
+	elseif cut.kind == "ellipse" then return { x = 0, y = 0, w = w, h = h, corners = { w / 2, h / 2, w / 2, h / 2, w / 2, h / 2, w / 2, h / 2 } } end
+	local contour = {}
+	--: is(contour, harfbuzz.Contour)
+	for i, p in ipairs(cut.points) do
+		local point = { p[1] * w, p[2] * h, 1 }
+		--: is(point, harfbuzz.Point)
+		contour[i] = point
+	end
+	return { path = { contour } }
+end
+--: is_function(cut_of, { looks.Cut, Number, Number }, { shapes.Shape })
+
+local function same_leaves(a, b)
+	--: is(a, List(Leaf))
+	--: is(b, List(Leaf))
+	if #a ~= #b then return false end
+	for i, one in ipairs(a) do
+		local two = b[i]
+		if not two or one.list ~= two.list or one.x ~= two.x or one.y ~= two.y or one.x0 ~= two.x0 or one.y0 ~= two.y0 or one.x1 ~= two.x1
+			or one.y1 ~= two.y1 then return false end
+	end
+	return true
+end
+
+-- How far a picture can go in each direction, device pixels.
+local FAR = 1e6
+
+local finish
+
+-- node as one picture, with all that is in it at places of its own: what is around it can move without drawing it anew.
+local function walk_whole(hub, on, l, as)
+	--: is(hub, Hub)
+	--: is(on, Canvas)
+	--: is(l, Later)
+	--: is(as, elements.As)
+	local node, scale, leaves = l.node, hub.scale, {}
+	--: is(leaves, List(Leaf))
+	local x, y, w, h = l.x + node.x, l.y + node.y, node.w, node.h
+	local inner = canvas(leaves, true)
+	walk(hub, inner, node, l.owner, -node.x, -node.y, -FAR, -FAR, FAR, FAR, true)
+	finish(hub, inner)
+	node.sx, node.sy = x, y
+	local before, list = node.whole, node.list
+	local fresh = not before or not list or not same_leaves(before.leaves, leaves) or before.w ~= w or before.h ~= h
+	if fresh or not list then
+		local inside = display.new()
+		for _, leaf in ipairs(leaves) do
+			local into, some = inside, leaf.x0 > -FAR or leaf.y0 > -FAR or leaf.x1 < FAR or leaf.y1 < FAR
+			if some then into = display.new() end
+			shifted(into, leaf.list, leaf.x, leaf.y)
+			if some then
+				inside:group(into, { cut = { x = leaf.x0 / scale, y = leaf.y0 / scale, w = (leaf.x1 - leaf.x0) / scale, h = (leaf.y1 - leaf.y0) / scale } })
+			end
+		end
+		list = display.new()
+		list:group(inside, { map = map_of(as, w, h), solid = as.solid, blend = as.blend, cut = as.cut and cut_of(as.cut, w, h) })
+		node.list, node.whole = list, { leaves = leaves, w = w, h = h }
+	end
+	if not on.whole then drawn_at(hub, node, x, y, fresh, list) end
+	local out = on.leaves
+	out[#out + 1] = { x = x, y = y, list = without_corners(node, list, l.corners, x, y), x0 = l.x0, y0 = l.y0, x1 = l.x1, y1 = l.y1 }
+end
+
+-- Draws what was kept for later.
+function finish(hub, on)
+	--: is(hub, Hub)
+	--: is(on, Canvas)
+	for _, l in ipairs(on.later) do
+		local as = as_of(l.node.el)
+		if as then walk_whole(hub, on, l, as) end
+	end
+	for _, l in ipairs(on.last) do
+		local alone = canvas(on.leaves, on.whole)
+		alone.corners = l.corners
+		walk(hub, alone, l.node, l.owner, l.x, l.y, l.x0, l.y0, l.x1, l.y1, true)
+		finish(hub, alone)
+	end
+end
+--: is_function(finish, { Hub, Canvas }, {})
 
 function UI:draw(s)
 	--: is(s, raster.Surface)
@@ -1316,11 +1604,14 @@ function UI:draw(s)
 	--: is(leaves, List(Leaf))
 	if not hub.stale then return rects end
 	local w, h, scale = ceil(self.w * hub.scale), ceil(self.h * hub.scale), hub.scale
-	walk(hub, leaves, self.root, nil, 0, 0, 0, 0, w, h)
+	local on = canvas(leaves, false)
+	walk(hub, on, self.root, nil, 0, 0, 0, 0, w, h, false)
+	finish(hub, on)
 	for _, top in ipairs(hub.tops) do
-		local owner = top.parent
+		local owner, over = top.parent, canvas(leaves, false)
 		while owner and not owner.el.is do owner = owner.parent end
-		walk(hub, leaves, top, owner, 0, 0, 0, 0, w, h)
+		walk(hub, over, top, owner, 0, 0, 0, 0, w, h, false)
+		finish(hub, over)
 	end
 	for _, r in ipairs(hub.damage) do
 		local x0, y0, x1, y1 = max(0, r[1]), max(0, r[2]), min(w, r[3]), min(h, r[4])
@@ -1403,9 +1694,11 @@ local function differs(node, el)
 		end
 	elseif old.kind == "view" and el.kind == "view" then
 		if old.source ~= el.source or old.item ~= el.item or old.fill ~= el.fill or old.place ~= el.place or old.waiting ~= el.waiting
-			or old.bar ~= el.bar then
+			or old.bar ~= el.bar or old.grows ~= el.grows or old.ends ~= el.ends then
 			return path .. ": what the view shows, or it is made in the part"
 		end
+		local only, at = el.only, node.nodes[1]
+		if only and at then return differs(at, only) end
 	elseif old.kind == "part" and el.kind == "part" then
 		if old.given ~= el.given or old.make ~= el.make then return path .. ": the part" end
 	else
@@ -1444,6 +1737,133 @@ function UI:missed()
 	return found
 end
 
+-- Places in pictures ------------------------------------------------------------------------
+
+-- The nearest that is drawn as one picture and has node in it; sx and sy of node are places in that.
+local function picture_of(node)
+	--: is(node, Node)
+	if node.hub.wholes == 0 or above_of(node.el) then return nil end
+	local around = node.parent
+	while around do
+		if as_of(around.el) then return around end
+		if above_of(around.el) then return nil end
+		around = around.parent
+	end
+	return nil
+end
+--: is_function(picture_of, { Node }, { Optional(Node) })
+
+-- A place in what whole is in as a place in whole, as if it weren't turned.
+local function inward(whole, x, y)
+	--: is(whole, Node)
+	--: is(x, Number)
+	--: is(y, Number)
+	local as = as_of(whole.el)
+	x, y = x - whole.sx, y - whole.sy
+	local map = as and map_of(as, whole.w, whole.h)
+	if not map then return x, y end
+	local a, b, c, d, e, f = map[1] or 1, map[2] or 0, map[3] or 0, map[4] or 1, map[5] or 0, map[6] or 0
+	local det = a * d - b * c
+	if det == 0 then return huge, huge end
+	x, y = x - e, y - f
+	return (d * x - c * y) / det, (a * y - b * x) / det
+end
+--: is_function(inward, { Node, Number, Number }, { Number, Number })
+
+-- A place in the UI where node.sx and node.sy are counted from.
+function M.place_in(node, x, y)
+	--: is(node, Node)
+	--: is(x, Number)
+	--: is(y, Number)
+	local whole = picture_of(node)
+	if not whole then return x, y end
+	x, y = M.place_in(whole, x, y)
+	return inward(whole, x, y)
+end
+--: is_function(M.place_in, { Node, Number, Number }, { Number, Number })
+
+-- The box in the UI around a box where node.sx and node.sy are counted from.
+function M.box_around(node, x, y, w, h)
+	--: is(node, Node)
+	--: is(x, Number)
+	--: is(y, Number)
+	--: is(w, Number)
+	--: is(h, Number)
+	local whole = picture_of(node)
+	while whole do
+		local as = as_of(whole.el)
+		local map = as and map_of(as, whole.w, whole.h)
+		if map then
+			local a, b, c, d, e, f = map[1] or 1, map[2] or 0, map[3] or 0, map[4] or 1, map[5] or 0, map[6] or 0
+			local x0, y0 = a * x + c * y + e, b * x + d * y + f
+			local x1, y1 = x0 + min(0, a * w) + min(0, c * h), y0 + min(0, b * w) + min(0, d * h)
+			x, y, w, h = x1, y1, abs(a * w) + abs(c * h), abs(b * w) + abs(d * h)
+		end
+		x, y = x + whole.sx, y + whole.sy
+		whole = picture_of(whole)
+	end
+	return x, y, w, h
+end
+--: is_function(M.box_around, { Node, Number, Number, Number, Number }, { Number, Number, Number, Number })
+
+-- Where it is seen: the box around it.
+function M.box_of(node)
+	--: is(node, Node)
+	local as = as_of(node.el)
+	local x, y, w, h = node.sx, node.sy, node.w, node.h
+	if as and (as.turned or as.scaled) then
+		-- As if there were one more in it.
+		local child = node.nodes[1]
+		if child then return M.box_around(child, 0, 0, w, h) end
+	end
+	return M.box_around(node, x, y, w, h)
+end
+--: is_function(M.box_of, { Node }, { Number, Number, Number, Number })
+
+-- Whether a place in whole, from inward, is in what is left of it.
+local function in_cut(whole, x, y)
+	--: is(whole, Node)
+	--: is(x, Number)
+	--: is(y, Number)
+	local as, w, h = as_of(whole.el), whole.w, whole.h
+	local cut = as and as.cut
+	if not cut then return true end
+	if x < 0 or y < 0 or x >= w or y >= h then return false end
+	if cut.kind == "round" then
+		local r = min(cut.round, w / 2, h / 2)
+		local dx, dy = max(0, r - x, x - w + r), max(0, r - y, y - h + r)
+		return dx * dx + dy * dy <= r * r
+	elseif cut.kind == "ellipse" then
+		return (2 * x / w - 1) ^ 2 + (2 * y / h - 1) ^ 2 <= 1
+	end
+	local inside, before = false, cut.points[#cut.points]
+	for _, p in ipairs(cut.points) do
+		if before then
+			local ax, ay, bx, by = before[1] * w, before[2] * h, p[1] * w, p[2] * h
+			if (ay > y) ~= (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax then inside = not inside end
+		end
+		before = p
+	end
+	return inside
+end
+--: is_function(in_cut, { Node, Number, Number }, { Boolean })
+
+-- Those in node that are drawn as one picture, but not in one that is itself in such.
+local function wholes_in(node, found)
+	--: is(node, Node)
+	--: is(found, List(Node))
+	for _, child in ipairs(node.nodes) do
+		if child.sx ~= -huge and child.y ~= -huge and not above_of(child.el) then
+			if as_of(child.el) then found[#found + 1] = child else wholes_in(child, found) end
+		end
+	end
+end
+--: is_function(wholes_in, { Node, List(Node) }, {})
+
+M.as_of = as_of
+M.inward = inward
+M.in_cut = in_cut
+M.wholes_in = wholes_in
 M.Node = Node
 M.above_of = above_of
 M.speaker = speaker

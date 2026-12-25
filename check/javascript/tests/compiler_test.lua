@@ -1,4 +1,4 @@
--- compiler_test.lua [--print | --made]: whether the compiler says what it should of what it refuses, by written.lua, and makes of the
+-- compiler_test.lua [--print | --made]: whether the compiler says what it should of what it refuses, by written.lua, whether it compiles after doing what the help says, and makes of the
 -- pieces of Lua in made.txt what stands there behind them. --print: prints each message. --made: prints made.txt with what
 -- comes now, to be looked at and put in its place.
 local outside = ...
@@ -35,8 +35,8 @@ local function run(source, other)
 	end
 	local known = { "lua/one.lua", "lua/two.lua", TEXTS }
 	local outputs, problems = compile({ paths = { "lua/one.lua" }, known = known, replaced = { [TEXTS] = true },
-		repository = repository, read = read, new_check = function(on_checked)
-			return checker(repository, outside.names, known, read, on_checked)
+		repository = repository, read = read, new_check = function()
+			return checker(repository, outside.names, known, read, true)
 		end })
 	return outputs, problems, read
 end
@@ -51,11 +51,16 @@ for _, one in ipairs(written.refused) do
 	local source = module(code)
 	local _, problems, read = run(source, one[4])
 	local problem = problems[1]
-	-- The checker may refuse that itself one day.
-	local is_enough = name:find(" or the checker$") and problem and not given[problem.message]
-	name = name:match("^%S+")
 	is_seen[name] = true
-	expect(is_enough or problem and given[problem.message] == name, name .. ": expected for\n" .. code .. "\n  got " .. show_all(problems, read))
+	-- What the checker has to refuse, as the JavaScript would be wrong.
+	local by_checker = name == "the checker" and problem and not given[problem.message]
+	expect(by_checker or problem and given[problem.message] == name, name .. ": expected for\n" .. code .. "\n  got " .. show_all(problems, read))
+	if not one.fixed then
+		expect(false, name .. ": has no 'fixed'")
+	else
+		local made, left, read_fixed = run(module(one.fixed), one.fixed_other or one[4])
+		expect(#left == 0 and #made > 0, name .. ": what its help says doesn't help:\n" .. one.fixed .. "\n" .. show_all(left, read_fixed))
+	end
 	if problem and given[problem.message] == name then
 		expect(not place or source:sub(problem.from, problem.to) == place, name .. ": points at '" .. source:sub(problem.from, problem.to)
 			.. "', not at '" .. tostring(place) .. "'")

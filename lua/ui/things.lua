@@ -11,26 +11,67 @@ local M = {}
 -- key: who it is; no two things of a page have the same one, except in different rows of a table. It says what is kept: the
 -- focus, and where one has scrolled to.
 -- look: a rule that lies over that of its kind. states: words of the program's own that hold for it, for conditions of looks.
+-- picture: the name of one, which the program hands over to ui.shown and ui.page.
 --: Heading = { kind = "heading", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String }
 --: Text = { kind = "text", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String }
+-- label: what is on it, for those who can't see it; "" if it says nothing that isn't said beside it.
+--: Picture = { kind = "picture", key = String, look = Optional(looks.Rule), states = Optional(List(String)), picture = String, label = String }
+-- to: an address, which starts with http:, https:, mailto:, /, # or ?. picture: before the text; with both, `lay` of the
+-- rule arranges them, by the names "picture" and "text".
+--: Link = { kind = "link", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), picture = Optional(String), to = String }
+-- What can be chosen in a menu. checked: "true" or "false", for one that is on or off. line: a line above it. items: a menu of
+-- its own. opens: as for buttons.
+--: Item = { key = String, text = String, press = Optional(Function({}, {})), off = Optional(Boolean), checked = Optional(String), line = Optional(Boolean), items = Optional(Function({}, { List(Item) })), opens = Optional(String) }
 -- label: what it is called, if that isn't what is written on it. off: it does nothing at the moment.
 -- keys: such as "ctrl+shift+z"; they press it wherever the focus is, unless a text that is being typed has a use for them.
---: Button = { kind = "button", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), press = Function({}, {}), off = Optional(Boolean), keys = Optional(List(String)) }
--- Of one line. done(how): "enter", "escape", or "left" when the focus goes elsewhere.
+-- menu: it opens that instead of doing anything itself. opens, closes: the key of the dialog that `press` opens or closes, so
+-- that a page can do it by itself; the dialog belongs to the first button that opens it, and gives the focus back to that.
+--: Button = { kind = "button", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), picture = Optional(String), press = Optional(Function({}, {})), off = Optional(Boolean), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })), opens = Optional(String), closes = Optional(String) }
+-- Its editor says whether it is of one line or several. done(how): "enter" (only of one line), "escape", or "left" when the
+-- focus goes elsewhere.
 --: Field = { kind = "field", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, field = fields.Field, search = Optional(Boolean), done = Optional(Function({ String }, {})) }
---: Group = { kind = "group", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = Optional(String), children = List(Thing) }
+-- checked: "true", "false", or "mixed" when it stands for several that differ; set is given what it is to be.
+--: Check = { kind = "check", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, checked = String, set = Function({ Boolean }, {}), off = Optional(Boolean) }
+-- One of those in source. A list that opens, or if its rule has `spread`, all of them beside a button each, which then look
+-- like checks whose box is in the state "one".
+--: Choose = { kind = "one_of", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, source = elements.Source, value = Optional(String), set = Function({ String }, {}), off = Optional(Boolean) }
+-- Its text is always there; what is inside only while it is open.
+--: Unfold = { kind = "unfold", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, open = Boolean, set = Function({ Boolean }, {}), inside = Thing }
+-- menu: what can be done there; it can have the focus then, so that keys can ask for the menu, too.
+--: Group = { kind = "group", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = Optional(String), children = List(Thing), menu = Optional(Function({}, { List(Item) })) }
 
--- What a table shows of one thing: a text or a field. look: its name is the name of the place in the arrangement of the row.
---: Cell = { look = looks.Rule, states = Optional(List(String)), text = Optional(String), field = Optional(Field) }
+-- What a table shows of one thing: a text, or anything else but another table. look: its name is the name of the place in the
+-- arrangement of the row.
+--: Cell = { look = looks.Rule, states = Optional(List(String)), text = Optional(String), thing = Optional(Thing) }
 --: Column = { name = String }
--- Lines of the same columns, by key; any number, so it has to be the `main` of the page. row(key): the cells.
+-- Lines of the same columns, by key; any number. As the `main` of the page it is as high as there is room in a window; elsewhere it is as
+-- high as its lines, up to most_h of its rule or else 20. row(key): the cells.
 -- shows: what it shows at the moment, if that isn't always the same; where one has scrolled to is kept for each.
 -- list: which are chosen, and what the keys do; without it, nothing can be chosen. keys: those that it has a use for beyond
 -- those of every list. menu(): what can be done with what is chosen.
---: Table = { kind = "table", key = String, look = Optional(looks.Rule), states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = elements.Source, shows = Optional(String), row = Function({ String }, { List(Cell) }), row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)), menu = Optional(Function({}, { List(Button) })) }
---: Thing = OneOf(Heading, Text, Button, Field, Group, Table)
+--: Table = { kind = "table", key = String, look = Optional(looks.Rule), states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = elements.Source, shows = Optional(String), row = Function({ String }, { List(Cell) }), row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })) }
+--: Thing = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Unfold, Group, Table)
 
--- look: all rules, by name. top: stays in sight. main: what the page is about; if it is longer than the page, that scrolls.
---: Page = { title = String, look = looks.Sheet, top = List(Thing), main = Thing }
+-- Something that has to be answered before anything else can be used. close(): Escape.
+--: Dialog = { kind = "dialog", key = String, look = Optional(looks.Rule), states = Optional(List(String)), name = String, open = Boolean, close = Function({}, {}), children = List(Thing) }
+
+-- look: all rules, by name. top: stays in sight. main: what the page is about; if it is longer than the page, that scrolls. A
+-- field of several lines as main fills the page.
+--: Page = { title = String, look = looks.Sheet, top = List(Thing), main = Thing, dialogs = Optional(List(Dialog)) }
+
+
+-- Whether an address is one of those that a link can have. Others can run as a program in the page (javascript:).
+function M.is_address(to)
+	--: is(to, String)
+	return to:find("^[Hh][Tt][Tt][Pp][Ss]?://") ~= nil or to:find("^[Mm][Aa][Ii][Ll][Tt][Oo]:") ~= nil or to:find("^[/?#]") ~= nil
+end
+
+-- Whether all that can be chosen is seen at once.
+function M.is_spread(el, sheet)
+	--: is(el, Choose)
+	--: is(sheet, looks.Sheet)
+	local own, all = el.look, sheet.one_of
+	return own ~= nil and own.spread == true or all ~= nil and all.spread == true
+end
 
 return M

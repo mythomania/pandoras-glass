@@ -187,12 +187,14 @@ return function(o)
 		for i = 1, kids.count do
 			local s = span_of(kids, i)
 			local a, b = kids.widths(i)
-			a = kids.least(i) or a
-			-- As in a page, what covers a share and another column doesn't make them wider by itself, only if it says so.
+			local says, bare = kids.least(i)
+			a = says or a
+			-- As in a page, what is in something that covers a share and another column doesn't make them wider, only what it says
+			-- itself, and the room around what is in it.
 			if s.to > s.from then
 				for c = s.from, s.to do
 					local column = columns[c]
-					if column and column.share > 0 then a = kids.least(i) or 0 end
+					if column and column.share > 0 then a = says or bare end
 				end
 			end
 			list[i] = { first = s.from, last = s.to, a = a, b = b }

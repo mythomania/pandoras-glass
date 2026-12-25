@@ -83,7 +83,7 @@ local function start(listening, password, as_table)
 	--: is(source, elements.Source)
 	local clock = { now = 0 }
 	--: is(clock, trials.Clock)
-	local list = lists.new({ name = "People", source = source, choice = choice, now_ms = function() return clock.now end,
+	local list = lists.new({ name = "People", source = source, asked = kept:asking():of(source), choice = choice,
 		open = function() end })
 	local field = kept:field("find", { style = style, password = password, now_ms = function() return clock.now end })
 	local function button(name, disabled)

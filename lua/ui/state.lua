@@ -8,18 +8,19 @@
 --   state:below(w): whether the window is narrower than that, logical pixels
 --   A name is that of ui.tree's nodes: the keys from the outermost element on, with "/" before each.
 local changes = require("things.changes")
+local texts = require("unicode.texts")
 
 local M = {}
 
 local State = {}
 State.__index = State
 
---: Names = Map(String, Boolean)
+--: Names = Set(String)
 
 local function lies_in(name, outer)
 	--: is(name, String)
 	--: is(outer, String)
-	return name:sub(1, #outer) == outer and (#name == #outer or name:sub(#outer + 1, #outer + 1) == "/")
+	return name == outer or texts.starts(name, outer .. "/")
 end
 --: is_function(lies_in, { String, String }, { Boolean })
 
@@ -27,7 +28,7 @@ function M.new()
 	local over, down, asked = {}, {}, {}
 	--: is(over, Names)
 	--: is(down, Names)
-	--: is(asked, Map(Number, Boolean))
+	--: is(asked, Set(Number))
 	return setmetatable({ over = over, down = down, asked = asked, w = 0, at = nil, by_key = false, changes = changes.new() }, State)
 end
 
@@ -58,7 +59,7 @@ end
 
 function State:below(w)
 	--: is(w, Number)
-	self.changes:read("w " .. w)
+	self.changes:read(("w %d"):format(w))
 	self.asked[w] = true
 	return self.w < w
 end
@@ -119,7 +120,7 @@ function State:resize(w)
 	local before = self.w
 	self.w = w
 	for edge in pairs(self.asked) do
-		if (before < edge) ~= (w < edge) then self.changes:wrote("w " .. edge) end
+		if (before < edge) ~= (w < edge) then self.changes:wrote(("w %d"):format(edge)) end
 	end
 end
 

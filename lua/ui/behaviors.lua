@@ -29,6 +29,34 @@ function M.button(o)
 end
 --: is_function(M.button, { ButtonOptions }, { elements.Is })
 
+-- go(): it was followed.
+--: LinkOptions = { name = String, go = Function({}, {}) }
+
+function M.link(o)
+	--: is(o, LinkOptions)
+	return {
+		role = "link", name = o.name, focusable = true,
+		press = function() o.go() end,
+		key = function(e)
+			if e.key ~= "enter" then return false end
+			if not e.again then o.go() end
+			return true
+		end,
+	}
+end
+--: is_function(M.link, { LinkOptions }, { elements.Is })
+
+-- A button that shows or hides what stands below it. set(open): what it is to be.
+--: UnfoldOptions = { name = String, open = Boolean, set = Function({ Boolean }, {}) }
+
+function M.unfold(o)
+	--: is(o, UnfoldOptions)
+	local is = M.button({ name = o.name, press = function() o.set(not o.open) end })
+	is.expanded = o.open
+	return is
+end
+--: is_function(M.unfold, { UnfoldOptions }, { elements.Is })
+
 -- checked: "true", "false", or "mixed" when it stands for several that differ; set is given what it is to be.
 --: CheckboxOptions = { name = String, checked = String, set = Function({ Boolean }, {}), disabled = Optional(Boolean) }
 

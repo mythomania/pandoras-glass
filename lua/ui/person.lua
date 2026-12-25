@@ -5,21 +5,34 @@ local layouts = require("text.layout")
 
 local M = {}
 
--- list: from text.fonts; scale: how much larger than usual the person wants text.
-function M.new(list, scale, rtl)
+-- list: from text.fonts; scale: how much larger than usual the person wants text. weighted(weight): the same fonts for text of
+-- another weight than 400 (100 to 900). Without it a look can't ask for one, as it would be seen in a page only.
+function M.new(list, scale, rtl, weighted)
 	--: is(list, layouts.Fonts)
 	--: is(scale, Number)
 	--: is(rtl, Boolean)
+	--: is(weighted, Optional(Function({ Number }, { layouts.Fonts })))
 	local styles = {}
-	--: is(styles, Map(Number, layouts.Wanted))
-	return { rtl = rtl, style = function(size)
+	--: is(styles, Map(Number, Map(Number, layouts.Wanted)))
+	return { rtl = rtl, style = function(size, weight)
+		local wanted = weight or 400
+		local by = styles[wanted] or {}
+		--: is(by, Map(Number, layouts.Wanted))
+		styles[wanted] = by
+		local known = by[size]
+		if known then return known end
+		local fonts = list
+		if wanted ~= 400 then
+			if not weighted then error(("there are no fonts for text of weight %d"):format(wanted), 0) end
+			fonts = weighted(wanted)
+		end
 		-- One for each size, as a text with another style object is laid out anew.
-		local style = styles[size] or { fonts = list, size = size * scale }
+		local style = { fonts = fonts, size = size * scale }
 		--: is(style, layouts.Wanted)
-		styles[size] = style
+		by[size] = style
 		return style
 	end }
 end
---: is_function(M.new, { layouts.Fonts, Number, Boolean }, { elements.Person })
+--: is_function(M.new, { layouts.Fonts, Number, Boolean, Optional(Function({ Number }, { layouts.Fonts })) }, { elements.Person })
 
 return M

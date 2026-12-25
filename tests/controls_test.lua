@@ -125,14 +125,13 @@ end
 function T.a_context_menu()
 	local t = start().trial
 	local place = t:need("group", "A place")
-	t.input:down(place.sx + 50, place.sy + 10, "right", { device = "mouse", shift = false, ctrl = false })
+	t.input:down(place.sx + 50, place.sy + 10, "right", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
 	t:settle()
-	local menu = t:need("menu", "For this place")
+	local menu = t:need("menu", "A place")
 	eq(menu.sx, place.sx + 50) eq(menu.sy, place.sy + 10)
 	t:press("menuitem", "Leave it")
 	eq(last(t), "Leave it")
-	for _ = 1, 6 do t:key("tab") end
-	eq(focus(t), "group A place")
+	eq(focus(t), "group A place", "the keys go to where it was opened")
 	t:key("f10", "shift") eq(focus(t), "menuitem Look at it")
 	t:key("escape") eq(focus(t), "group A place")
 	t:key("menu") eq(focus(t), "menuitem Look at it")
@@ -200,6 +199,15 @@ function T.an_open_dialog_is_kept()
 	t:press("button", "Rename")
 	eq(last(t), "It is called “Untitled two!”")
 	eq(focus(t), "button Rename…")
+end
+
+-- What this program kept before it was a description.
+function T.an_older_state()
+	local started = start()
+	started.trial:press("button", "Rename…")
+	local saved = support.through_text(started.program.out())
+	for _, focus in pairs(saved.ui.focus) do focus.path = "/naming/Rename…/dialog/Rename/Cancel" end
+	eq(focus(start(saved).trial), "button Cancel")
 end
 
 -- What is too large or too far to the side is moved to where there is room.

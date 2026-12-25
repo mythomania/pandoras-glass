@@ -125,8 +125,10 @@ return function(c)
 			else
 				at = at + 1
 				if kind == "d" and (flags == "" or flags:find("^0[1-9]$")) then
-					local number = value(argument)
-					if not c.is_whole(argument, true) then
+					local written = strip(argument)
+					local is_text = flags == "" and written.type == "Number" and c.is_whole(written)
+					local number = is_text and ("%d"):format(written.value) or value(argument)
+					if not is_text and not c.is_whole(argument, true) then
 						number = { k = "call", f = { k = "member", object = { k = "global", name = "Math" }, name = "trunc" }, args = { number } }
 					end
 					if flags ~= "" then

@@ -10,9 +10,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 		[ "$name" = page ] || echo "$name: "
 	done
 	for browser in chromium firefox; do
-		echo "page: each_word_in_$browser"
-		echo "page: each_condition_in_$browser"
-		echo "page: the_songs_in_$browser"
+		for part in each_word each_word_of_others each_condition each_condition_of_others the_focus the_songs the_controls \
+			large_text what_is_said what_is_drawn weights random_drawn; do echo "page: ${part}_in_$browser"; done
 		for part in 1 2 3 4; do echo "page: random_${part}_in_$browser"; done
 	done
 } | here=$here xargs -d "\n" -P "$((($(nproc) + 3) / 4))" -I{} sh -c '

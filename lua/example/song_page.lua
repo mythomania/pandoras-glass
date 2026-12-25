@@ -34,7 +34,7 @@ return function(view)
 		local title = { look = look.title, text = one and one.title or "" }
 		--: is(title, things.Cell)
 		if view.renames:has(id) then
-			title = { look = look.title, field = { kind = "field", key = "rename", label = "Title", field = view:title(id),
+			title = { look = look.title, thing = { kind = "field", key = "rename", label = "Title", field = view:title(id),
 				done = function(how) view:close(id, how) end } }
 		end
 		return { title, { look = look.artist, text = one and one.artist or "" }, { look = look.time, text = time(one and one.seconds or 0) } }
@@ -53,18 +53,18 @@ return function(view)
 
 	local function menu()
 		return {
-			{ kind = "button", key = "rename", text = "Rename", off = choice.count ~= 1, press = function() view:open(view.list:chosen()) end },
-			{ kind = "button", key = "delete", text = "Delete", off = choice.count == 0, press = function() songs:delete(view.list:chosen()) end },
+			{ key = "rename", text = "Rename", off = choice.count ~= 1, press = function() view:open(view.list:chosen()) end },
+			{ key = "delete", text = "Delete", off = choice.count == 0, press = function() songs:delete(view.list:chosen()) end },
 		}
 	end
-	--: is_function(menu, {}, { List(things.Button) })
+	--: is_function(menu, {}, { List(things.Item) })
 
 	local function page(look)
 		--: is(look, Look)
 		local back, forth = songs:says()
 		local text, other = view.shown:looks_for(), view:form() == "list" and "tiles" or "list"
 		return { title = "Songs", look = sheet_of(look), top = {
-			{ kind = "heading", key = "count", text = view.source.count() .. " songs" },
+			{ kind = "heading", key = "count", text = ("%d songs"):format((view.source.count())) },
 			{ kind = "field", key = "search", label = "Search", field = view:search(), search = true },
 			{ kind = "group", key = "actions", look = look.actions, label = "Actions", children = {
 				-- They say what they would do.

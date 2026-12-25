@@ -16,7 +16,7 @@
 --   declared(name) -> the type that this file declares or the class that it makes under a name, or nil
 --   declaration(name_node) -> the same for the Name in an annotation that declares it
 --   says(statement) -> for an `is` or `is_function` in an annotation: the expression it is about, and the type
--- Types are those of types.lua. A variable among them can still get bounds from files that are checked later.
+-- Types are those of types.lua. Files that are checked later don't change them, see closing.lua.
 return {
 	-- What walk.lua keeps, by the node or local that it is about
 	new = function()

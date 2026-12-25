@@ -1,14 +1,11 @@
--- Values that are needed twice, and so get a constant before the statement that they are in.
---
--- The checker knows that `if list[i] then use(list[i]) end` reads the same twice; TypeScript doesn't, and nobody would write it.
+-- list[i] and map[key], and values that are needed twice, which get a constant before the statement that they are in.
 --
 -- items(c) adds to c, the state of lower.lua:
---   set: { [text] = Index[] }: where items are assigned that are written so. functions_around: { [Index] = Function }
---   last_use: { [Index] = byte }: up to where what this read found is used again
---   is_item(node), is_sure(node): whether it's list[i] or map[key]; whether the checker knows that it's there
+--   is_item(node), is_sure(node): whether it's list[i] or map[key]; whether the checker knows that it's there, from a test or
+--     an assignment. TypeScript doesn't, so such a read is refused, except where it may be undefined: takes_nil[node]
 --   twice(node, op) -> two nodes for the same value
---   whole(node, until, make) -> what make gives, and the statements that have to run before it. node: all that it makes.
---     until: the end of the block. value_in(list, node, until): the same for one value, with the statements put into the list
+--   whole(node, make) -> what make gives, and the statements that have to run before it. node: all that it makes.
+--     value_in(list, node): the same for one value, with the statements put into the list
 --   inside(run): run in a new scope
 local nodes = require("javascript.nodes")
 local names = require("javascript.names")
@@ -18,11 +15,9 @@ local strip, each = tree.strip, tree.each
 
 return function(c)
 	local facts, source = c.facts, c.facts.source
+	local declarations, takes_nil = facts.declarations, {}
+	c.takes_nil = takes_nil
 
-	-- read[text]: all reads of list[i] and map[key] that are written so, in order. set[text]: where they are assigned.
-	-- last_use[Index]: up to where what this read found is used again
-	local read, functions_around = {}, {}
-	c.set, c.last_use, c.functions_around = {}, {}, functions_around
 	function c.is_item(node)
 		if node.type ~= "Index" or c.library_name(node) then
 			return false
@@ -30,43 +25,51 @@ return function(c)
 		local shape = c.shape_of(node.object)
 		return shape == "map" or shape == "list" and strip(node.key).type ~= "Number"
 	end
-	do
-		local func, targets = facts.chunk, {}
-		local function visit(node)
-			if node.type == "Function" then
-				local outer = func
-				func = node
-				each(node.body, visit)
-				func = outer
-				return false
-			elseif node.type == "Assign" or node.type == "CompoundAssign" then
-				for _, target in ipairs(node.targets or { node.target }) do
-					targets[strip(target)] = true
-				end
-			elseif node.type == "Index" and c.is_item(node) then
-				functions_around[node] = func
-				local text = tree.text(source, node)
-				local list = targets[node] and c.set or read
-				list[text] = list[text] or {}
-				table.insert(list[text], node)
-			end
-		end
-		each(facts.chunk.body, visit)
-	end
 	function c.is_sure(node)
-		local kinds = c.kinds_of(node)
-		return not (kinds["nil"] or kinds.any)
+		return not c.kinds_of(node)["nil"]
 	end
-	for _, list in pairs(read) do
-		table.sort(list, function(a, b) return a.from < b.from end)
-		local tested
-		for _, node in ipairs(list) do
-			if not c.is_sure(node) then
-				tested = node
-			elseif tested and functions_around[tested] == functions_around[node] then
-				c.last_use[tested] = node.to
-			end
+
+	-- Only tested or compared there.
+	local function tested(node)
+		node = strip(node)
+		if node.type == "Binary" and (node.op == "and" or node.op == "or") then
+			tested(node.left)
+			tested(node.right)
+		else
+			takes_nil[node] = true
 		end
+	end
+	local firsts, uses = {}, {}
+	each(facts.chunk.body, function(node)
+		if node.type == "Clause" or node.type == "While" or node.type == "Repeat" then
+			tested(node.test)
+		elseif node.type == "Unary" and node.op == "not" then
+			tested(node.operand)
+		elseif node.type == "Binary" and (node.op == "==" or node.op == "~=") then
+			takes_nil[strip(node.left)], takes_nil[strip(node.right)] = true, true
+		elseif node.type == "Binary" and node.op == "or" then
+			local left = strip(node.left)
+			takes_nil[left] = true
+			if left.type == "Binary" and left.op == "and" then
+				tested(left.left)
+			end
+		elseif node.type == "Local" then
+			for index, id in ipairs(node.names) do
+				local value = node.values[index] and strip(node.values[index])
+				if value and value.type == "Index" and facts.locals[id].count == 0 then
+					firsts[value] = id
+				end
+			end
+		elseif node.type == "Name" and declarations[node] then
+			local id = declarations[node]
+			uses[id] = uses[id] or {}
+			table.insert(uses[id], node)
+		end
+	end)
+	-- A local that is tested or compared before anything else may be undefined, too.
+	for value, id in pairs(firsts) do
+		local first = uses[id] and uses[id][1]
+		takes_nil[value] = takes_nil[value] or not first or takes_nil[first]
 	end
 
 	-- Whether nothing that comes earlier in the root matters for this expression: neither a call, nor a test of what is in it.
@@ -98,24 +101,6 @@ return function(c)
 		return is_good
 	end
 
-	function c.singular(node)
-		node = strip(node)
-		local name = node.type == "Name" and node.name or node.type == "Index" and node.key.value or ""
-		name = type(name) == "string" and name or ""
-		if name:find("^%l[%l_]+ies$") then
-			return name:sub(1, -4) .. "y"
-		elseif name:find("^%l[%l_]+[^s]s$") then
-			return name:sub(1, -2)
-		end
-		return "item"
-	end
-
-	function c.constant(name, js, at)
-		local binding = names.bind(c.scope, name)
-		c.before[#c.before + 1] = { k = "declare", keyword = "const", target = binding, value = js, at = at }
-		return binding
-	end
-
 	-- The value, as something that can be written twice; or nil after an error.
 	function c.twice(node, op)
 		if c.is_simple(node) then
@@ -124,53 +109,15 @@ return function(c)
 			c.refuse(node, "twice", op)
 			return nil
 		end
-		local binding = c.constant("value", c.value(node), node.from)
+		local binding = names.bind(c.scope, "value")
+		c.before[#c.before + 1] = { k = "declare", keyword = "const", target = binding, value = c.value(node), at = node.from }
 		return c.name_of(binding), c.name_of(binding)
 	end
 
-	-- Puts what is tested here and used later into constants. until: where the block ends. Gives one that has to
-	-- stay where it is, as something before it in the test matters for it; or nil.
-	function c.keep_items(node, until_)
-		local stay
-		each(node, function(one)
-			if one.type == "Function" then
-				return false
-			elseif c.last_use[one] and c.last_use[one] <= until_ and not c.constant_of[one] then
-				-- x[i] and x[i].y alone needs none.
-				local is_chain = false
-				each(node, function(other)
-					if other.type == "Binary" and other.op == "and" and strip(other.left) == one and c.last_use[one] <= other.to then
-						local count = #c.problems
-						is_chain = c.chain(other.left, other.right) ~= nil
-						while #c.problems > count do
-							table.remove(c.problems)
-						end
-					end
-				end)
-				if is_chain then
-					return
-				elseif not c.can_be_early(one) then
-					stay = stay or one
-					return
-				end
-				local object = c.shape_of(one.object)
-				local js = c.value(one)
-				local binding = c.constant(object == "map" and c.singular(one.object) == "item" and "value" or c.singular(one.object), js, one.from)
-				c.constant_of[one] = { binding = binding }
-				c.items[#c.items + 1] = { text = tree.text(source, one), binding = binding, from = one.from }
-			end
-		end)
-		return stay
-	end
-
 	-- Runs make with a place for statements before; node: all that it makes.
-	function c.whole(node, until_, make)
+	function c.whole(node, make)
 		local outer_before, outer_root, outer_maybe = c.before, c.root, c.is_maybe
 		c.before, c.root, c.is_maybe = {}, node, false
-		local stay = c.keep_items(node, until_)
-		if stay then
-			c.refuse(stay, "item_twice")
-		end
 		local js = make()
 		local list = c.before
 		c.before, c.root, c.is_maybe = outer_before, outer_root, outer_maybe
@@ -178,21 +125,17 @@ return function(c)
 	end
 
 	-- The same for one value. Puts what has to run before into the list, and gives the value.
-	function c.value_in(list, node, until_)
-		local one, early = c.whole(node, until_, function() return c.value(node) end)
+	function c.value_in(list, node)
+		local one, early = c.whole(node, function() return c.value(node) end)
 		add(list, early)
 		return one
 	end
 
-	-- run() in a new scope. What was tested in it isn't known behind it.
 	function c.inside(run)
-		local outer, count = c.scope, #c.items
+		local outer = c.scope
 		c.scope = names.scope(outer)
 		local result, more = run()
 		c.scope = outer
-		while #c.items > count do
-			c.items[#c.items] = nil
-		end
 		return result, more
 	end
 end

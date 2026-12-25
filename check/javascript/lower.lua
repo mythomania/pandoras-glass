@@ -1,11 +1,9 @@
 -- A checked file as a tree of JavaScript, in the form of print.lua.
 --
--- lower(facts_of, path, fields_of) -> result
---   facts_of(path): check.facts. fields_of(path): the `fields` of the result of a file that this one requires, or nil
---   result: { statements, needs, problems, fields }. needs: { [path] = { is_used, types = { [name] = true } } }: the files
+-- lower(facts_of, path) -> result
+--   facts_of(path): check.facts
+--   result: { statements, needs, problems }. needs: { [path] = { is_used, types = { [name] = true } } }: the files
 --     that it requires; whether the page needs them, and which of their types it names. problems: as in source_file.lua
---     fields: { [class] = { [name] = kinds } }: what the fields of its classes can hold, as far as this file knows. Others
---     may put nothing else into them, as the JavaScript of this one wouldn't be right for it.
 --
 -- known.lua, items.lua, expressions.lua, functions.lua, statements.lua and classes.lua each do a part of it. They share the
 -- state c, and each puts its functions there:
@@ -15,14 +13,14 @@
 --   binding_of: { [Id] = binding of names.lua; or { is_this }, { field = name of a field of `this` }, or { plus_one = binding } }
 --   exports: { [name] = binding }. bind(id): declares a local. name_of(binding), helper(name of a function of page/lua.js)
 --   shifted, counts: { [Id] = true }: numbers of loops that count from 0 in JavaScript; those that `ipairs` counts
---   items: { text, binding, from }[]: list[i] and map[key] that were tested, and are in a constant since. constant_of:
---     { [Index] = { binding } }: the same for those that the test itself reads
+--   chained: { [Name or Index] = node }: what stands before the `?.` that is being made, for the x in `x and x.y`
+--   named: { [name] = true }: modules of which a type is written somewhere
+--   is_list: { [Table] = true }: `{}` after `or` where the length is wanted
 --   before: statements that have to run before the one that is being made, or nil where there is no place for them
 --   root: all of what is being made for that statement. is_maybe: the part being made may not run
 -- The mode of a call is "one" value, "all" as an array, "none", or "test": whether it holds.
 local names = require("javascript.names")
 local new_comments = require("javascript.comments")
-local look_at_flows = require("javascript.flows")
 local new_plan = require("javascript.plan")
 local new_types = require("javascript.types")
 local nodes = require("javascript.nodes")
@@ -222,11 +220,11 @@ local function add_exports(c, made)
 	end
 end
 
-return function(facts_of, path, fields_of)
+return function(facts_of, path)
 	local facts = facts_of(path)
 	local problems, imports, helpers, plans = {}, {}, {}, {}
-	local c = { facts = facts, problems = problems, fields_of = fields_of, module_scope = names.scope(), binding_of = {}, exports = {},
-		shifted = {}, counts = {}, items = {}, constant_of = {}, is_maybe = false }
+	local c = { facts = facts, problems = problems, module_scope = names.scope(), binding_of = {}, exports = {},
+		shifted = {}, counts = {}, is_list = {}, chained = {}, named = {}, is_maybe = false }
 	c.scope = c.module_scope
 	function c.refuse(node, name, ...)
 		local message, help = refusals[name](...)
@@ -243,7 +241,6 @@ return function(facts_of, path, fields_of)
 	for _, add_part in ipairs(PARTS) do
 		add_part(c)
 	end
-	look_at_flows(c)
 	add_stated(c)
 	c.find_circles()
 
@@ -295,7 +292,7 @@ return function(facts_of, path, fields_of)
 			local other = c.plan_of(one.path)
 			local is_function = other.value and other.value.type == "Function"
 			top[#top + 1] = { k = "text", text = "import " .. (is_function and "" or "* as ") .. one.binding.js .. from .. ";" }
-		elseif next(one.types) then
+		elseif next(one.types) and c.named[one.binding.js] then
 			top[#top + 1] = { k = "comment", docs = { "@import * as " .. one.binding.js .. from } }
 		end
 		needs[one.path] = { is_used = one.binding.is_used, types = one.types }
@@ -315,13 +312,5 @@ return function(facts_of, path, fields_of)
 		top[#top + 1], before = one, one
 	end
 
-	local fields = {}
-	for id, class in pairs(plan.classes) do
-		local instance = facts.class(id)
-		fields[class.name] = {}
-		for name, entry in pairs(instance and instance.fields or {}) do
-			fields[class.name][name] = shapes.kinds(entry.get or entry.set)
-		end
-	end
-	return { statements = top, needs = needs, problems = problems, fields = fields }
+	return { statements = top, needs = needs, problems = problems }
 end
