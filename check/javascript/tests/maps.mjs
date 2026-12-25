@@ -6,9 +6,19 @@ import { join } from "node:path";
 const directory = process.argv[2];
 const word = /^[A-Za-z_$][\w$]*/;
 // What has another name in Lua, or none. A name that already means something in JavaScript has a _ or a number behind it.
-const other = new Set("const let function if else for while do return throw new true false undefined this of null class static export break continue String Math Map Set Error".split(" "));
+const other = new Set("const let function if else for while do return throw new true false undefined typeof this of null class static export break continue String Math Map Set Error".split(" "));
 const helpers = new Set(["constructor", "mod", "compare", "take_out", "by", "fail", "attempt"]);
 let names = 0, places = 0;
+
+// What another name for the same stands for, see stale.lua: the last one declared before that line.
+function resolve(name, js, line) {
+	if (!/^(now|read)\d*$/.test(name)) return name;
+	for (let at = line; at >= 0; at--) {
+		const [, value] = js[at].match(new RegExp(`const ${name} = (?:\\(\\) => )?([\\w$]+)`)) ?? [];
+		if (value) return value === "this" ? "self" : resolve(value, js, at - 1);
+	}
+	return name;
+}
 const wrong = [];
 for (const path of readdirSync(directory, { recursive: true })) {
 	if (!path.endsWith(".js.map")) continue;
@@ -31,7 +41,7 @@ for (const path of readdirSync(directory, { recursive: true })) {
 			} else if (name && !other.has(name) && word.test(there)) {
 				names++;
 				// The place of a call, a function or a remainder is where the whole of it begins.
-				const original = word.exec(there)[0], plain = name.replace(/(_\d*|\d+)$/, "");
+				const original = word.exec(there)[0], plain = resolve(name, js, line).replace(/(_\d*|\d+)$/, "");
 				if (original === name || original === plain) {
 					found++;
 				} else if (text.slice(0, column).endsWith("new ") && /^[\w.]+\(/.test(there)) {

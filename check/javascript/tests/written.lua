@@ -67,14 +67,13 @@ M.refused = {
 	{ "to_text", "return tostring(n)", "tostring(n)", fixed = [=[return ("%d"):format(n)]=] },
 	{ "unknown_order", "table.sort(list, function(a, b) return a < b end) local function less(a, b) return a < b end return less", "a < b", fixed = [=[local function less(a, b) --: is(a, String) is(b, String)
 return a < b end return less]=] },
-	{ "unknown_table", "local function size(l) return #l end return size(list)", "#l", fixed = [=[local function size(l) --: is(l, List(Number))
-return #l end return size(list)]=] },
+	{ "unknown_table", "local function at(t, k) return t[k] end return at", "t[k]", fixed = [=[local function at(t, k) --: is(t, Map(String, Number))
+return t[k] end return at]=] },
 	-- A parameter without a type may be anything, but not nil.
-	{ "item_twice", "local function g(x) if map.a then map.a = map.a and x or 3 return map.a end return 0 end return g", "map.a", fixed = [=[local function g(x) if map.a then local item = x map.a = item return item end return 0 end return g]=] },
 	{ "two_tables", "local t = {} t[1] = 3 t.x = 4 return t.x", "{}", fixed = [=[local t, x = {}, 4 t[1] = 3 return x + #t]=] },
 	{ "without_key", "local m = { 5 } --: is(m, Map(Number, Number))\nreturn m", "5", fixed = [=[local m = { [1] = 5 } --: is(m, Map(Number, Number))
 return m]=] },
-	{ "unknown_operand", "local function dotted(a) return a .. \".\" end return dotted", "a", fixed = [=[local function dotted(a) --: is(a, String)
+	{ "number_in_text", "local function dotted(a) return a .. \".\" end return dotted", "a", fixed = [=[local function dotted(a) --: is(a, String)
 return a .. "." end return dotted]=] },
 	{ "two_tables", "local t = { 1, 2, size = 3 } return t.size", "size = 3", fixed = [=[local t, size = { 1, 2 }, 3 return size + #t]=] },
 	{ "to_text", "return tostring(maybe)", "tostring(maybe)", fixed = [=[return maybe or "nil"]=] },
@@ -153,7 +152,17 @@ local given = g() return n > 1 and (given or 1) end return f]=] },
 	-- In the second round, this isn't the item that was tested any more.
 	{ "the checker", "if map[text] then for i = 1, 3 do n = n + map[text] map[text] = 5 end end return n", "map[text]",
 		fixed = [=[local value = map[text] if value then for i = 1, 3 do n = n + value value = 5 map[text] = value end end return n]=] },
-	{ "item_twice", "list[n] = 1 local item = list[n] return item + 1", "list[n]", fixed = [=[local item = 1 list[n] = item return item + 1]=] },
+	{ "item_twice", "for i in ipairs(list) do list[i] = 2 n = n + list[i] end", "list[i]", fixed = [=[for i in ipairs(list) do local item = 2 list[i] = item n = n + item end]=] },
+	{ "maybe_apart", "list[n] = 1", "list[n]", fixed = [=[list[#list + 1] = 1]=] },
+	{ "maybe_apart", "for i = 1, 3 do if i ~= n then list[i] = 1 end end", "list[i]", fixed = [=[for i = 1, 3 do if i ~= n then list[#list + 1] = 1 end end]=] },
+	{ "maybe_apart", "local new = {} local function put(i) new[i] = text end put(1)", "new[i]", fixed = [=[local new = {} --: is(new, Map(Number, String))
+local function put(i) new[i] = text end put(1)]=] },
+	{ "unknown_results", "local h = { f = function(f) local a = f() call(a) end } h.f(function() return \"a\", \"b\" end)", "f()", fixed = [=[local function h(f) --: is(f, Function({}, { String, String }))
+local a = f() call(a) end h(function() return "a", "b" end)]=] },
+	{ "read_late", "local function set() n = 2 return 1 end return n + set()", "n", fixed = [=[local function set() n = 2 return 1 end local one = set() return n + one]=] },
+	{ "changed_length", "local new = {} --: is(new, List(Number))\nlocal function add() new[#new + 1] = 1 return maybe_n end new[#new + 1] = add()", "add()", fixed = [=[local new = {} --: is(new, List(Number))
+local function add() new[#new + 1] = 1 return maybe_n end local item = add() new[#new + 1] = item]=] },
+	{ "added_in_loop", "for k in pairs(map) do map[k .. \"x\"] = 1 end", "map[k .. \"x\"]", fixed = [=[local more = {} for k in pairs(map) do more[#more + 1] = k .. "x" end for _, k in ipairs(more) do map[k] = 1 end]=] },
 	{ "gap", "list[1] = nil", "list[1]", fixed = [=[table.remove(list, 1)]=] },
 	{ "maybe_gap", "list[1] = maybe_n", "maybe_n", fixed = [=[if maybe_n then list[1] = maybe_n end]=] },
 	{ "maybe_gap", "local new = { n, maybe_n } return new", "maybe_n", fixed = [=[local new = { n } if maybe_n then new[2] = maybe_n end return new]=] },
@@ -176,6 +185,7 @@ return all[1] end]=] },
 	{ "define_here", "local t = { } function t.g() return 1 end return t.g()", "t.g", fixed = [=[local t = { g = function() return 1 end } return t.g()]=] },
 	{ "require_here", "local late = require(\"unicode.texts\") return late.fold(text)", "require(\"unicode.texts\")", fixed = [=[return texts.fold(text)]=] },
 	{ "captured_parameter", "local function go(k, f) --: is(k, Number)\n--: is(f, Function({}, { Number }))\nif k < 1 then return f() end return go(k - 1, function() return k end) end return go(n, get)", "k", fixed = [=[for k = n, 1, -1 do if k == 3 then return k end end return get()]=] },
+	{ "stale", "if rec.inner == nil and get() > 1 and rec.inner then return rec.inner.s end", "rec.inner", fixed = [=[if rec.inner == nil and get() > 1 then local inner = rec.inner if inner then return inner.s end end]=] },
 	{ "endless", [[
 local M = {}
 local even = nil

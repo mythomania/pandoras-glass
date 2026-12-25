@@ -21,7 +21,9 @@ return function(c)
 	end
 
 	-- { [Id] = all that is ever put into a local }, or nothing if that can't be told
-	local values_of, open = {}, {}
+	local values_of = {}
+	-- { [Id] = true }: what a loop over pairs or ipairs gives, which is never nil
+	local from_table = {}
 	each(facts.chunk.body, function(node)
 		if node.type == "Local" or node.type == "Assign" then
 			for index, target in ipairs(node.names or node.targets) do
@@ -41,45 +43,21 @@ return function(c)
 			end
 		end
 	end)
-	local NUMBERS = { ["+"] = true, ["-"] = true, ["*"] = true, ["/"] = true, ["%"] = true, ["^"] = true, ["#"] = true }
+	require("javascript.proof")(c)
+	-- What it can be, as { string, number, true, false, nil, table, function = true }. any: that isn't proven, so it can be anything.
 	function c.kinds_of(node)
-		node = strip(node)
-		-- Classes with operators are refused, so these have only one meaning.
-		if NUMBERS[node.op] then
-			return { number = true }
-		elseif node.op == ".." then
-			return { string = true }
-		end
-		local kinds = shapes.kinds(c.type_of(node))
-		if kinds.any and node.type == "Name" and type(declarations[node]) == "table" then
-			-- The checker leaves out what it doesn't know of a value, such as of a sum in a loop.
-			local id = declarations[node]
-			local stated, list = facts.stated(id), values_of[id]
-			if stated then
-				return shapes.kinds(stated)
-			elseif list and not list.is_partial and not open[id] then
-				open[id] = true
-				local all = { ["nil"] = list.is_nil }
-				for _, one in ipairs(list) do
-					for kind in pairs(c.kinds_of(one)) do
-						all[kind] = true
-					end
-				end
-				open[id] = nil
-				return all
-			elseif open[id] then
-				return {}
+		local kinds = {}
+		local list = c.proven(node)
+		for _, one in ipairs(list or {}) do
+			for kind in pairs(shapes.kinds(one)) do
+				kinds[kind] = true
 			end
 		end
-		if kinds.any and node.type == "Binary" and (node.op == "and" or node.op == "or") then
-			-- The checker looked at it only as a condition.
-			local left, result = c.kinds_of(node.left), c.kinds_of(node.right)
-			for kind in pairs(left) do
-				if (kind == "nil" or kind == "false") == (node.op == "and") or kind == "any" then
-					result[kind] = true
-				end
-			end
-			return result
+		if not list then
+			local _, is_there = c.proven_type(c.type_of(node))
+			local id = strip(node).type == "Name" and declarations[strip(node)]
+			kinds.any = true
+			kinds["nil"] = not (from_table[id] or is_there) or nil
 		end
 		return kinds
 	end
@@ -87,8 +65,10 @@ return function(c)
 	-- "list", "map", "set" or "record"; or nil, and the message why not.
 	function c.shape_of(node)
 		local found
-		for _, one in ipairs(shapes.members(c.type_of(node))) do
-			local shape = shapes.shape(one)
+		local list = c.proven(node)
+		if not list then return nil, "unknown_table" end
+		for _, one in ipairs(list) do
+			local shape = (not c.is_demanded[one] or one.shape) and shapes.shape(one) or nil
 			shape = shape == "class" and "record" or shape
 			if shape and found and shape ~= found then
 				return nil, "unknown_table"
@@ -127,6 +107,17 @@ return function(c)
 			c.loop_starts[node.var] = node
 		end
 	end)
+	-- Whether it's a module, this one or one that is required, also by another name.
+	function c.is_module(node)
+		local id = c.id_of(node)
+		while id do
+			if id == c.plan.module or facts.modules[id] then
+				return true
+			end
+			id = c.value_of[id] and c.id_of(c.value_of[id])
+		end
+		return false
+	end
 	function c.is_constant(id)
 		return locals[id] and locals[id].count == 0
 	end
@@ -153,12 +144,31 @@ return function(c)
 		end
 		return node.type == "Call" and c.library_name(node.callee) or nil
 	end
+	each(facts.chunk.body, function(node)
+		if node.type == "GenericFor" and #node.values == 1 and strip(node.values[1]).type == "Call" then
+			local name = c.called_name(strip(node.values[1]))
+			for _, id in ipairs((name == "pairs" or name == "ipairs") and node.vars or {}) do
+				from_table[id] = locals[id].count == 0 or nil
+			end
+		end
+	end)
 
 	function c.step_of(loop)
 		local step = loop.step and strip(loop.step)
 		return not step and 1 or step.type == "Number" and step.value
 			or step.type == "Unary" and step.op == "-" and strip(step.operand).type == "Number" and -strip(step.operand).value or nil
 	end
+	-- { [Id] = loop }: what counts 1, 2, 3 there and is nothing else
+	local in_steps = {}
+	each(facts.chunk.body, function(node)
+		if node.type == "NumericFor" and locals[node.var].count == 0 and strip(node.start).type == "Number" and strip(node.start).value == 1
+			and c.step_of(node) == 1 then
+			in_steps[node.var] = node
+		elseif node.type == "GenericFor" and #node.values == 1 and strip(node.values[1]).type == "Call"
+			and c.called_name(strip(node.values[1])) == "ipairs" and locals[node.vars[1]].count == 0 then
+			in_steps[node.vars[1]] = node
+		end
+	end)
 	-- Whether a number is surely whole, and of a size that both languages write in the same way. may_be_large: that doesn't matter.
 	local asked = {}
 	-- Whether all that a local ever gets is whole. A sum that grows by a small number each time doesn't become too large.
@@ -257,9 +267,196 @@ return function(c)
 			elseif one.type == "Call" or one.type == "MethodCall" then
 				local name = c.called_name(one)
 				found = found or not name or name == "attempt" or name:find("^table%.") ~= nil or name == "error"
+				for _, given in ipairs(one.args) do
+					found = found or c.kinds_of(given)["function"] or false
+				end
 			end
 		end)
 		return found
+	end
+
+	-- Who calls a function that is written where it's handed over is known from there.
+	each(facts.chunk.body, function(node)
+		for _, given in ipairs((node.type == "Call" or node.type == "MethodCall") and node.args or {}) do
+			local type = strip(given).type == "Function" and facts.function_type(strip(given))
+			for index in ipairs(type and strip(given).params or {}) do
+				type.params[index].is_handed_over = true
+			end
+		end
+	end)
+
+	-- What a function further in assigns, and where lists are handed on or used in such a function: { [Id] = Name[] }.
+	local functions, loops, handed_on, plain_use = {}, {}, {}, {}
+	-- Nothing comes after a return, so what it hands on doesn't matter.
+	local returned = {}
+	each(facts.chunk.body, function(node)
+		if node.type == "Function" then
+			functions[#functions + 1] = node
+		elseif node.type == "While" or node.type == "Repeat" or node.type == "NumericFor" or node.type == "GenericFor" then
+			loops[#loops + 1] = node
+		elseif node.type == "Index" or node.type == "Unary" and node.op == "#" or node.type == "Return" then
+			if node.type == "Return" then
+				each(node.values, function(one)
+					returned[one] = true
+					return one.type ~= "Function"
+				end)
+			else
+				plain_use[strip(node.object or node.operand)] = true
+			end
+		elseif node.type == "Call" and node.args[1] then
+			local name = c.called_name(node)
+			plain_use[strip(node.args[1])] = name == "ipairs" or name == "pairs" or name == "unpack" or name and name:find("^table%.") ~= nil or nil
+		end
+	end)
+	local function has(node, from) return node.from <= from and from <= node.to end
+	-- Whether a function has the one place in it and not the other.
+	local function is_between(from, other)
+		for _, func in ipairs(functions) do
+			if has(func, from) and not has(func, other) then
+				return true
+			end
+		end
+		return false
+	end
+	c.is_further_in = is_between
+	local changed_inside = {}
+	each(facts.chunk.body, function(node)
+		if node.type == "Assign" or node.type == "CompoundAssign" then
+			for _, target in ipairs(node.targets or { node.target }) do
+				target = strip(target)
+				local id = target.type == "Name" and declarations[target]
+				if type(id) == "table" and (locals[id] or {}).captured then
+					changed_inside[id] = changed_inside[id] or is_between(target.from, id.from)
+				end
+			end
+		elseif node.type == "Name" and type(declarations[node]) == "table"
+			and (not (plain_use[node] or returned[node]) or is_between(node.from, declarations[node].from)) then
+			local id = declarations[node]
+			handed_on[id] = handed_on[id] or {}
+			table.insert(handed_on[id], node)
+		end
+	end)
+	-- LuaJIT reads a local only when it needs it, so in n + f() it is what f makes of it. JavaScript reads from left to right.
+	function c.is_read_late(node, later)
+		node = strip(node)
+		local id = node.type == "Name" and declarations[node]
+		return changed_inside[id] and not is_between(node.from, id.from) and c.has_call(later) or false
+	end
+	-- Whether what is called in later can change what this key or object is.
+	function c.is_moved(node, later)
+		node = strip(node)
+		local left = node.type == "Binary" and node.op == "+" and strip(node.right).type == "Number" and strip(node.left)
+		if left and left.type == "Unary" and left.op == "#" then
+			return c.may_change_length(left.operand, later)
+		end
+		return not c.is_apart(node) and c.has_call(later)
+	end
+	-- Whether an assignment may take something out.
+	function c.gives_nil(node)
+		for _, one in ipairs(node.values) do
+			if c.kinds_of(one)["nil"] then
+				return true
+			end
+		end
+		return #node.values < #node.targets
+	end
+	-- { [Id] = true }: lists that something may be taken out of
+	local shortened = {}
+	each(facts.chunk.body, function(node)
+		if node.type == "Call" and c.called_name(node) == "table.remove" then
+			shortened[c.id_of(node.args[1]) or false] = true
+		end
+		for _, target in ipairs(node.type == "Assign" and c.gives_nil(node) and node.targets or {}) do
+			target = strip(target)
+			shortened[target.type == "Index" and c.id_of(target.object) or false] = true
+		end
+	end)
+	-- Whether list[key] = value can't leave a gap: that is there already, or it's the next one.
+	-- whole: the statement that it's in, if it's one that assigns
+	function c.is_in_order(target, whole)
+		local key, text = strip(target.key), tree.text(source, target.object)
+		-- list[1], list[2] = a, b
+		for _, other in ipairs(key.type == "Number" and whole and whole.targets or {}) do
+			other = strip(other)
+			if other.type == "Index" and strip(other.key).type == "Number" and strip(other.key).value == key.value - 1
+				and tree.text(source, other.object) == text and c.is_in_order(other, whole) then
+				return true
+			end
+		end
+		if key.type == "Number" then
+			local id = strip(target.object).type == "Name" and declarations[strip(target.object)]
+			local made = id and c.value_of[id] and strip(c.value_of[id])
+			local is_kept = made and made.type == "Table" and not c.may_change_length(target.object, target.key) and not shortened[id]
+			return key.value == 1 or is_kept and key.value > 0 and key.value <= #made.items + 1
+		end
+		-- a[i], a[j] = a[j], a[i], and a[i] = a[i] + 1: nothing there would be an error
+		local place, is_read = tree.text(source, target), false
+		local function look(node)
+			node = strip(node)
+			if node.type == "Index" then
+				is_read = is_read or tree.text(source, node) == place
+			elseif node.type == "Binary" and node.op ~= "and" and node.op ~= "or" and node.op ~= "==" and node.op ~= "~=" then
+				look(node.left)
+				look(node.right)
+			end
+		end
+		for _, one in ipairs(whole and whole.values or {}) do
+			look(one)
+		end
+		if is_read then
+			return true
+		end
+		local id = key.type == "Name" and declarations[key]
+		local loop = id and in_steps[id]
+		if not loop or not (loop.from <= target.from and target.to <= loop.to) then
+			return false
+		end
+		-- Nothing makes it shorter meanwhile, or makes it another one.
+		local is_same, is_reached, is_skipped = strip(target.object).type == "Name" or not c.has_call(loop), false, false
+		each(loop.body, function(node)
+			for _, other in ipairs(node.type == "Assign" and node.targets or {}) do
+				local place = tree.text(source, other)
+				is_same = is_same and place ~= text and text:sub(1, #place + 1) ~= place .. "."
+					and not (strip(other).type == "Index" and strip(strip(other).key).type ~= "String" and c.gives_nil(node))
+			end
+			is_same = is_same and not (node.type == "Call" and c.called_name(node) == "table.remove")
+		end)
+		if not is_same or c.has_call(loop) and c.may_change_length(target.object, loop) then
+			return false
+		end
+		local over = loop.type == "NumericFor" and strip(loop.limit) or strip(loop.values[1]).args[1]
+		over = loop.type == "GenericFor" and over or over.type == "Unary" and over.op == "#" and over.operand
+		if over and tree.text(source, strip(over)) == text then
+			return true
+		end
+		-- From 1 on, in every round
+		for _, node in ipairs(loop.body) do
+			for _, other in ipairs(node.type == "Assign" and node.targets or {}) do
+				is_reached = is_reached or not is_skipped and strip(other) == strip(target)
+			end
+			is_skipped = is_skipped or node.type == "Goto" or node.type == "Continue"
+			each({ node }, function(one)
+				is_skipped = is_skipped or one.type == "Goto" or one.type == "Continue"
+			end)
+		end
+		return is_reached
+	end
+	-- Whether what is called in value can change how long a list is.
+	function c.may_change_length(node, value)
+		node = strip(node)
+		local id = node.type == "Name" and declarations[node]
+		local values = values_of[id]
+		local is_safe = type(id) == "table" and values and not values.is_partial
+		for _, one in ipairs(is_safe and values or {}) do
+			is_safe = is_safe and strip(one).type == "Table"
+		end
+		for _, use in ipairs(is_safe and handed_on[id] or {}) do
+			is_safe = is_safe and use.from > node.from
+			for _, loop in ipairs(loops) do
+				is_safe = is_safe and not (has(loop, use.from) and has(loop, node.from) and not has(loop, id.from))
+			end
+		end
+		return not is_safe and c.has_call(value)
 	end
 
 	-- Whether it can be written twice: names and fields.
@@ -274,22 +471,44 @@ return function(c)
 
 	-- The function type that is called, or nil.
 	function c.function_at(node)
-		local type = facts.called(node)
-		if not type and node.type == "MethodCall" then
-			for _, one in ipairs(shapes.members(c.type_of(node.object))) do
-				if one.kind == "table" then
-					local entry = one.fields[node.method.value] or one.class and one.class.fields[node.method.value]
-					type = type or entry and (entry.value or entry.get)
-				end
-			end
-		elseif not type then
-			type = c.type_of(node.callee)
+		return c.called_type(node)
+	end
+
+	-- { [Id] = true }
+	local parameters = {}
+	each(facts.chunk.body, function(node)
+		for _, id in ipairs(node.type == "Function" and node.params or {}) do
+			parameters[id] = locals[id].count == 0 or nil
 		end
-		for _, one in ipairs(type and shapes.members(type) or {}) do
-			if one.kind == "function" then
-				return one
+	end)
+	-- Whether a function that is handed to the library surely gives no second value, which would make a list of it. For a
+	-- parameter, takes_any sees to that where it's handed over.
+	function c.gives_one(node)
+		local list = c.proven(node)
+		for _, one in ipairs(list or {}) do
+			if one.kind == "function" and not c.is_demanded[one] and #one.results > 1 then
+				return false
 			end
 		end
+		return parameters[c.id_of(node) or false] or list ~= nil and not (list[1] and c.is_demanded[list[1]])
+	end
+	-- Whether the index-th argument is a function with several results, and what is called may not know that.
+	function c.is_too_much(node, index)
+		local func = c.function_at(node)
+		local wanted = func and c.proven_type(func.params[index + (node.type == "MethodCall" and 1 or 0)] or { kind = "top" })
+		local most = 1
+		for _, one in ipairs(wanted or {}) do
+			most = one.kind == "function" and not c.is_demanded[one] and math.max(most, #one.results) or most
+		end
+		if node.type == "Call" and c.is_only_called(c.id_of(node.callee)) then
+			return false
+		end
+		for _, one in ipairs(c.proven(node.args[index]) or {}) do
+			if one.kind == "function" and not c.is_demanded[one] and #one.results > most then
+				return true
+			end
+		end
+		return false
 	end
 
 	function c.captures_of(node)

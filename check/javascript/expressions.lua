@@ -92,8 +92,11 @@ return function(c)
 		for index, id in ipairs(params) do
 			list[index] = c.bind(id)
 		end
+		-- There is no place in it for a `const`.
+		local outer_before = c.before
+		c.before = nil
 		local js = { k = "arrow", params = list, value = make() }
-		c.scope = outer
+		c.scope, c.before = outer, outer_before
 		return js
 	end
 	function c.by_number()
@@ -176,6 +179,14 @@ return function(c)
 		end
 		local js
 		local func = c.function_at(node)
+		for index, given in ipairs(node.args) do
+			if c.is_too_much(node, index) then
+				return c.refuse(given, "unknown_results")
+			end
+		end
+		if not func and mode ~= "none" and not c.maker_at(node.callee or node) then
+			return c.refuse(node, "unknown_results")
+		end
 		if node.type == "MethodCall" then
 			js = { k = "call", f = field(c.value(node.object), node.method.value, node.method.from),
 				args = c.argument_list(node.args, func and not func.params.rest and #func.params - 1), at = node.from }
@@ -505,9 +516,7 @@ return function(c)
 			local kinds = c.kinds_of(one)
 			if one.type == "String" then
 				has_literal = true
-			elseif kinds.any or not (kinds.string or kinds.number) then
-				c.refuse(one, "unknown_operand")
-			elseif kinds.number and (kinds.string or not c.is_whole(one)) then
+			elseif kinds.any or kinds.number and (kinds.string or not c.is_whole(one)) then
 				c.refuse(one, "number_in_text")
 			elseif kinds.number then
 				has_number = true
@@ -568,6 +577,8 @@ return function(c)
 			local js = c.chained[node]
 			js.is_chained = true
 			return js
+		elseif c.other_of[node] then
+			return c.name_of(c.other_of[node].binding, node.from)
 		elseif plan.private[id] then
 			return c.refuse(node, "method_value", id.name)
 		elseif plan.maker_of[id] then
@@ -607,6 +618,9 @@ return function(c)
 			return c.refuse(node, "library_value", name)
 		end
 		local id, key = c.id_of(node.object), strip(node.key)
+		if c.is_read_late(node.object, key) then
+			return c.refuse(node.object, "read_late", strip(node.object).name)
+		end
 		if id and id == plan.module and not plan.classes[id] and key.type == "String" then
 			local export = plan.exports[key.value]
 			if plan.makers[key.value] then
@@ -676,6 +690,8 @@ return function(c)
 			return and_or(node)
 		elseif op == ".." then
 			return concatenation(node)
+		elseif c.is_read_late(left, right) then
+			return c.refuse(left, "read_late", left.name)
 		elseif op == "%" then
 			if c.is_whole(left) and c.is_positive(left) and c.is_whole(right) and c.is_positive(right) then
 				return binary("%", c.value(left), c.value(right), node.from)

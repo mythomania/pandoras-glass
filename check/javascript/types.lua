@@ -146,7 +146,9 @@ return function(path, module_name, own)
 			item = writer.is_optional(item) and item:gsub(" | undefined$", "") or item
 			text = (item:find("[ |]") and "(" .. item .. ")" or item) .. "[]"
 		elseif shape == "map" then
-			text = "Map<" .. entry(type.index.key) .. ", " .. entry(type.index.value) .. ">"
+			-- Nothing is ever found under nil.
+			local key = entry(type.index.key):gsub(" | undefined$", ""):gsub("^undefined$", "unknown")
+			text = "Map<" .. key .. ", " .. entry(type.index.value) .. ">"
 		elseif shape == "set" then
 			text = "Set<" .. entry(type.index.key) .. ">"
 		else
@@ -220,6 +222,14 @@ return function(path, module_name, own)
 		local other_key, other_value = (parts[2] or ""):match("^Map<(%a+), (%a+)>$")
 		if #parts == 2 and key and other_key and (key == "unknown" or other_key == "unknown") then
 			parts = { "Map<" .. (key == "unknown" and other_key or key) .. ", " .. (value == other_value and value or "unknown") .. ">" }
+		end
+		-- Whichever of several maps it is, their keys are the same.
+		local shared = #parts > 2 and parts[1]:match("^Map<(%a+), ")
+		for _, one in ipairs(shared and parts or {}) do
+			shared = shared and one:sub(1, #shared + 6) == "Map<" .. shared .. ", " and shared
+		end
+		if shared then
+			parts = { "Map<" .. shared .. ", unknown>" }
 		end
 		if #parts > 1 or is_optional then
 			for index, text in ipairs(parts) do

@@ -106,10 +106,10 @@ How often: `lua/ui`, `lua/things`, `lua/example`, `examples`. [T] Conditions: 2,
 |---|---|---|
 | 0 is false in JavaScript | 124, 9, 11, 19 conditions | `!== undefined`, as the type says that it's a number or nil |
 | "" is false | 233, 34, 12, 28 | the same |
-| type of a condition not known | 3, 0, 27, 33 | refused: write down the type. Most here are code that is never reached |
+| type of a condition not proven | 3, 0, 27, 33 | compared with both `undefined` and `false`, which is right for all values. If it's more than a name, it gets a local first |
 | `a or b` where `a` can be false *and* a text or number | 13 in the files that got through | compared with both `undefined` and `false`; what is more than a name gets a local first |
 | index from 1 | 176, 43, 17, 25, not counting numbers written in place | shifted when it is compiled. A `source.key_at(i)` stays from 1: it's a function, and both sides mean the same |
-| `#list` | 102, 35, 9, 7 | `.length`. The checker already refuses gaps |
+| `#list` | 102, 35, 9, 7 | `.length`. `list[i] = x` that may be past the end is refused, as it would leave a gap |
 | adding what may be nil to a list | 1 found in `list` | Lua adds nothing, `push` would add `undefined`. So `if (item !== undefined)` |
 | `map[k] = nil` | 15, 10, 2, 0 with the lists | `delete`; if it only may be nil, `if … set else delete` |
 | reading beyond the end | | `undefined` on both sides |
@@ -123,7 +123,9 @@ How often: `lua/ui`, `lua/things`, `lua/example`, `examples`. [T] Conditions: 2,
 | `return f(x)` | 136, 7, 13, 21 | an ordinary call. A function that calls itself that way becomes a loop. Several that call each other in a circle would run out of stack, so they are refused; through fields and parameters that isn't seen |
 | patterns | 19, 7, 1, 1 calls, some for plain text | written as text in the call: a regular expression with the same classes, ASCII only. With `find` for whether it's there, `match`, `gmatch` and `gsub` with a text. `%b`, `%f`, back references, `()` and patterns that are computed: refused |
 | `string.format` | 2, 3, 0, 3 | a template. `%d`, `%s`, `%02d`; others refused |
-| changing a map while going through it | not counted | adding is undefined in Lua, and `Map` goes on to the new entry. The types can't see it. The shuffled test may |
+| changing a map while going through it | not counted | adding is undefined in Lua, and `Map` goes on to the new entry. Refused where it stands in the loop; through a function it isn't seen, but the shuffled test may |
+| `n + f()`, where `f` changes `n` | not counted | LuaJIT may read `n` after the call. Refused: one of them goes into a local first |
+| a function that gives two values | not counted | an array. Where it isn't proven how many come, it's refused |
 | `a, b = b, a` | 82, 8, 2, 2 several at once | separate statements if nothing depends on the order, else values first |
 
 ### Text
@@ -159,6 +161,8 @@ empty table is meant to be. [T] Compiling eleven modules takes 0.9 s, checking a
 6. **A file's types are fixed at its end,** so what comes out of a file doesn't depend on who uses it. Everything is checked first and then compiled.
 7. **The type that an annotation gives a local** is known, also for one that several functions share.
 
+**Nothing is concluded from not having seen something.** The checker's types also say what was seen to arrive somewhere, and that can be less than what does: it isn't needed for checking, so it gets lost in places. That gave wrong results without a message. So `proof.lua` finds out what a value can be from what is certain: a type that somebody wrote, one without variables, what is demanded (the checker lets nothing else arrive), and all assignments, calls and returns that lead there. What isn't proven is compiled in the form that is right for all values, or refused. In the page's files that costs three lines and one annotation. [T]
+
 **Where inference hurts, and doesn't:**
 
 - *A place has several types* when a helper without annotations is used in several ways. All we need is how the values are represented, and that was one thing nearly everywhere. The rest is refused with "write down its type". For a generic function the simplified type of the paper is
@@ -167,7 +171,7 @@ empty table is meant to be. [T] Compiling eleven modules takes 0.9 s, checking a
 - *Code that is never reached* has no types. It's refused as well, which is right: it should go.
 - *Types without names* become long. The checker's names for declared types are kept, so ours read well.
 
-**TypeScript is a second opinion, not the proof.** Its types aren't sound, ours are. An error there is a mistake in our compiler. It found that `Optional` was printed where a function *returns* an optional. [T]
+**TypeScript is a second opinion, not the proof.** Its types aren't sound, and ours are only where they are proven. An error there is a mistake in our compiler or a type that somebody has to write. It found that `Optional` was printed where a function *returns* an optional. [T]
 
 ## 4. What runs where
 

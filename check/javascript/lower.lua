@@ -5,7 +5,7 @@
 --   result: { statements, needs, problems }. needs: { [path] = { is_used, types = { [name] = true } } }: the files
 --     that it requires; whether the page needs them, and which of their types it names. problems: as in source_file.lua
 --
--- known.lua, items.lua, expressions.lua, functions.lua, statements.lua and classes.lua each do a part of it. They share the
+-- known.lua, stale.lua, items.lua, expressions.lua, functions.lua, statements.lua and classes.lua each do a part of it. They share the
 -- state c, and each puts its functions there:
 --   facts, plan, plan_of(path), writer: of facts.lua, plan.lua and types.lua. comments: of comments.lua
 --   refuse(node, name, ...): adds a problem, a message of refusals.lua; gives a node to go on with
@@ -30,7 +30,7 @@ local shapes = require("javascript.shapes")
 local tree = require("javascript.tree")
 local strip = tree.strip
 local PARTS = {
-	require("javascript.known"), require("javascript.items"), require("javascript.expressions"),
+	require("javascript.known"), require("javascript.stale"), require("javascript.items"), require("javascript.expressions"),
 	require("javascript.functions"), require("javascript.statements"), require("javascript.classes"),
 }
 
@@ -189,8 +189,9 @@ end
 
 -- `export` stands in front where the name is the same, the others are at the end.
 local function add_exports(c, made)
-	local is_exported = {}
+	local is_exported, has_default = {}, false
 	for _, node in ipairs(made) do
+		has_default = has_default or node.is_default
 		if node.export and (node.binding or node.target).js == node.export then
 			node.is_exported = true
 			is_exported[node.export] = true
@@ -217,9 +218,13 @@ local function add_exports(c, made)
 	table.sort(tail)
 	if #tail > 0 then
 		made[#made + 1] = { k = "text", text = "export { " .. table.concat(tail, ", ") .. " };", gap = true }
+	elseif not has_default and not next(is_exported) then
+		-- A file that only has types is a module to TypeScript only if it exports something.
+		made[#made + 1] = { k = "text", text = "export {};", gap = true }
 	end
 end
 
+local add_known = require("javascript.known")
 return function(facts_of, path)
 	local facts = facts_of(path)
 	local problems, imports, helpers, plans = {}, {}, {}, {}
@@ -235,6 +240,15 @@ return function(facts_of, path)
 	function c.plan_of(other)
 		plans[other] = plans[other] or new_plan(facts_of(other), function() end)
 		return plans[other]
+	end
+	-- What is known in another file, for what its functions give.
+	local others = { [path] = c }
+	function c.proof_of(other)
+		if not others[other] and facts_of(other) then
+			others[other] = { facts = facts_of(other), proof_of = c.proof_of }
+			add_known(others[other])
+		end
+		return others[other]
 	end
 	c.comments = new_comments(facts)
 	add_names(c, imports, helpers)
@@ -266,19 +280,10 @@ return function(facts_of, path)
 	end
 
 	c.current = { func = facts.chunk, count = 0 }
-	local final = body[#body]
 	local made = c.block(body, 1, #facts.source, true)
-	-- c.block doesn't make the `return`, and has left the comments before it.
-	if final and final.type == "Return" then
-		local lead, groups = c.comments.take_leading(1, final)
-		for _, group in ipairs(groups) do
-			made[#made + 1] = { k = "comment", lead = group, gap = true }
-		end
-		if plan.value then
-			add_value(c, made, lead)
-		elseif #lead > 0 then
-			made[#made + 1] = { k = "comment", lead = lead, gap = true }
-		end
+	-- c.block doesn't make the `return`.
+	if plan.value then
+		add_value(c, made, c.lead_of_value or {})
 	end
 	assert(not c.comments.left(), "a comment got lost")
 	names.settle(c.module_scope)

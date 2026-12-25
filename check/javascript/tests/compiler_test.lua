@@ -9,8 +9,8 @@ local show_all = require("errors").show_all
 local written = require("javascript.tests.written")
 
 local repository = require("repository")
-local TEXTS = "lua/unicode/texts.lua"
-local texts = outside.read(TEXTS)
+local TEXTS, UTF8 = "lua/unicode/texts.lua", "lua/unicode/utf8.lua"
+local kept = { [TEXTS] = outside.read(TEXTS), [UTF8] = outside.read(UTF8) }
 local failures, count = {}, 0
 local function expect(is_good, text)
 	count = count + 1
@@ -31,9 +31,9 @@ end
 
 local function run(source, other)
 	local function read(path)
-		return path == TEXTS and texts or path == "lua/one.lua" and source or path == "lua/two.lua" and other or nil
+		return kept[path] or path == "lua/one.lua" and source or path == "lua/two.lua" and other or nil
 	end
-	local known = { "lua/one.lua", "lua/two.lua", TEXTS }
+	local known = { "lua/one.lua", "lua/two.lua", TEXTS, UTF8 }
 	local outputs, problems = compile({ paths = { "lua/one.lua" }, known = known, replaced = { [TEXTS] = true },
 		repository = repository, read = read, new_check = function()
 			return checker(repository, outside.names, known, read, true)

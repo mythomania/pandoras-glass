@@ -54,8 +54,19 @@ end
 function refusals.unknown_order()
 	return "it isn't known whether these are numbers or texts", "write their type: --: is(name, String)"
 end
-function refusals.unknown_operand()
-	return "it isn't known whether this is a text", "write its type: --: is(name, String)"
+function refusals.read_late(name)
+	return "what is called after '" .. name .. "' changes it, and Lua doesn't say which value counts",
+		"put the call or '" .. name .. "' into a local first"
+end
+function refusals.changed_length(name)
+	return "what is called here may change how long '" .. name .. "' is, and give nil", "put it into a local first: local item = f()"
+end
+function refusals.added_in_loop(name)
+	return "what is added to '" .. name .. "' while 'pairs' goes through it may come up in the loop or not",
+		"collect it in another table, and add it after the loop"
+end
+function refusals.unknown_results()
+	return "it isn't known how many values this function gives", "write its type: --: is(name, Function({}, { String }))"
 end
 function refusals.unknown_table()
 	return "it isn't known what kind of table this is", "write its type: --: is(name, List(String))"
@@ -80,6 +91,10 @@ end
 
 function refusals.gap()
 	return "nil in the middle of a list", "table.remove(list, i) takes an item out"
+end
+function refusals.maybe_apart()
+	return "this may be past the end of the list, and leave a gap",
+		"add at the end: list[#list + 1] = value; or, if it has gaps: --: is(name, Map(Number, String))"
 end
 function refusals.maybe_gap()
 	return "this may put nil into a list", "test the value first"
@@ -133,6 +148,10 @@ function refusals.captured_parameter(name)
 	return "this function calls itself as the last thing it does, and a function in it uses '" .. name .. "'", "write a loop"
 end
 
+function refusals.stale(name)
+	return "TypeScript doesn't see that what is called before it can change '" .. name .. "'",
+		"make two statements of it, the second with 'local now = " .. name .. "'"
+end
 function refusals.error_level()
 	return "'error' without 0 puts the line of the Lua file into the message", "write error(message, 0)"
 end

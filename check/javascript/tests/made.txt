@@ -696,7 +696,7 @@ return a + c end return add(1, "x", 2)
 == JavaScript
 /**
  * @param {number} a
- * @param {unknown} _
+ * @param {string} _
  * @param {number} c
  */
 const add = (a, _, c) => a + c;
@@ -726,11 +726,12 @@ const one = ["a"];
 if (on) empty = one;
 return empty.length;
 == Lua
-words[#list + 1] = "x" list[#words] = 1
+for i = 1, #words do words[i] = "x" end for i in ipairs(list) do list[i] = list[i] + 1 end
 == JavaScript
-words[list.length] = "x";
-list[words.length - 1] = 1;
-== Lua
+lua/one.lua:21:76: error: 'list[i]' is possibly nil
+ 21 | for i = 1, #words do words[i] = "x" end for i in ipairs(list) do list[i] = list[i] + 1 end
+    |                                                                            ^^^^^^^
+  help: test it first, as in: if list[i] then== Lua
 for i = 1, 9 do if i == n then continue end call(tostring(i)) end
 == JavaScript
 for (let i = 1; i <= 9; i++) {
@@ -780,13 +781,12 @@ let count = 0;
 count++;
 return mod(count, 2);
 == Lua
-local parts = { "a" } parts[#parts] = "b" parts[#parts + 1] = maybe return parts
+local parts = { "a" } parts[1] = "b" parts[2] = "c" parts[#parts + 1] = maybe return parts
 == JavaScript
-const parts = ["a"];
-parts[parts.length - 1] = "b";
-if (maybe !== undefined) parts.push(maybe);
-return parts;
-== Lua
+lua/one.lua:21:38: error: this may be past the end of the list, and leave a gap
+ 21 | local parts = { "a" } parts[1] = "b" parts[2] = "c" parts[#parts + 1] = maybe return parts
+    |                                      ^^^^^^^^
+  help: add at the end: list[#list + 1] = value; or, if it has gaps: --: is(name, Map(Number, String))== Lua
 list[1], list[2], list[3] = 1, 2, 3
 == JavaScript
 list[0] = 1;
@@ -894,9 +894,9 @@ const last = words.pop();
 words.splice(0, 1);
 return last;
 == Lua
-list[n] = (list[n] or 0) + 1
+for i = 1, #list do list[i] = (list[i] or 0) + 1 end
 == JavaScript
-list[n - 1] = (list[n - 1] ?? 0) + 1;
+for (let i = 0, count = list.length; i < count; i++) list[i] = (list[i] ?? 0) + 1;
 == Lua
 rec.n = (rec.n or 0) + 1 rec.on = not rec.on
 == JavaScript
@@ -1012,11 +1012,11 @@ const old = map.get(text) ?? 1;
 map.set(text, old + 1);
 return map.get(text) ?? 7;
 == Lua
-list[n] = 2 list[n] = (list[n] or 0) + 1 local flags = {} --: is(flags, Map(String, Boolean))
+list[1] = 2 list[1] = (list[1] or 0) + 1 local flags = {} --: is(flags, Map(String, Boolean))
 flags.a = false return flags.a or on
 == JavaScript
-list[n - 1] = 2;
-list[n - 1] = (list[n - 1] ?? 0) + 1;
+list[0] = 2;
+list[0] = (list[0] ?? 0) + 1;
 /** @type {Map<string, boolean>} */
 const flags = new Map();
 flags.set("a", false);
@@ -1057,7 +1057,7 @@ call(outer(true, "a"))
  * @returns {string}
  */
 const outer = (on, el) => {
-	if (on !== undefined && on !== false) return thing(false, el);
+	if (on) return thing(false, el);
 	return el;
 };
 
@@ -1067,7 +1067,7 @@ const outer = (on, el) => {
  * @returns {string}
  */
 function thing(on, el) {
-	if (on !== undefined && on !== false) return outer(false, el);
+	if (on) return outer(false, el);
 	return el;
 }
 call(outer(true, "a"));
@@ -1081,7 +1081,7 @@ call(text) list[1] = thing(true, "a")
  * @returns {number}
  */
 function thing(on, _el) {
-	if (on !== undefined && on !== false) return n;
+	if (on) return n;
 	return n + 1;
 }
 call(text);
@@ -1091,7 +1091,7 @@ local thing function thing(on, el) if on then return el end return "b" end call(
 == JavaScript
 /**
  * @param {unknown} on
- * @param {string} el
+ * @param {unknown} el
  */
 function thing(on, el) {
 	if (on !== undefined && on !== false) return el;
@@ -1292,6 +1292,1140 @@ rec.n = 4 rec.on = rec.n and not words[n] or false
 == JavaScript
 rec.n = 4;
 rec.on = rec.n !== undefined && words[n - 1] === undefined;
+== Lua
+rec.inner = nil
+get()
+if rec.inner and rec.on then call(rec.inner.s or "") end
+== JavaScript
+rec.inner = undefined;
+get();
+// TypeScript takes rec.inner for what it was before the call.
+const now = rec;
+if (now.inner && now.on) call(now.inner.s ?? "");
+== Lua
+rec.on = false
+get()
+if not rec.on then return end
+local s = rec.on == true and "on" or "off"
+call(s)
+== JavaScript
+rec.on = false;
+get();
+// TypeScript takes rec.on for what it was before the call.
+const now = rec;
+if (!now.on) return;
+const s = now.on === true ? "on" : "off";
+call(s);
+== Lua
+local found = nil
+--: is(found, Optional(String))
+local function keep(s) --: is(s, String)
+found = s end
+for i = 1, n do if i > 3 then keep(text) end end
+get()
+if found then call(found) end
+== JavaScript
+/** @type {string | undefined} */
+let found;
+/** @param {string} s */
+const keep = (s) => {
+	found = s;
+};
+for (let i = 1; i <= n; i++) {
+	if (i > 3) keep(text);
+}
+get();
+if (found !== undefined) call(found);
+== Lua
+if rec.inner == nil then get() if rec.inner then rec.inner.on = true end end
+== JavaScript
+if (rec.inner === undefined) {
+	get();
+	// TypeScript takes rec.inner for what it was before the call.
+	const now = rec;
+	if (now.inner) now.inner.on = true;
+}
+== Lua
+local found = nil
+--: is(found, Optional(String))
+local function keep(s) --: is(s, String)
+found = s end
+for i = 1, n do if i > 3 then keep(text) end end
+if not found then return end
+call(found .. "!")
+== JavaScript
+/** @type {string | undefined} */
+let found;
+/** @param {string} s */
+const keep = (s) => {
+	found = s;
+};
+for (let i = 1; i <= n; i++) {
+	if (i > 3) keep(text);
+}
+// TypeScript takes found for what it was before the call.
+const read = () => found;
+const now = read();
+if (now === undefined) return;
+call(now + "!");
+== Lua
+local a, b = 1, nil local function set() a, b = nil, 2 end set() call(a and "a" or "no a") call(b and "b" or "no b")
+== JavaScript
+/** @type {number | undefined} */
+let a = 1;
+/** @type {number | undefined} */
+let b;
+const set = () => {
+	a = undefined;
+	b = 2;
+};
+set();
+call(a !== undefined ? "a" : "no a");
+call(b !== undefined ? "b" : "no b");
+== Lua
+local a, b, c = (function() return "x", nil, "z" end)() call(a) call(b or "none") call(c)
+== JavaScript
+const [a, b, c] = (() => ["x", undefined, "z"])();
+call(a);
+call(b ?? "none");
+call(c);
+== Lua
+local a = { on = false } local b = a.on or nil if b == nil then call("nil") else call("other") end
+== JavaScript
+const a = { on: false };
+const b = a.on || undefined;
+if (b === undefined) {
+	call("nil");
+} else {
+	call("other");
+}
+== Lua
+local c = "a" repeat local d = c c = nil if d then call(d) end until not c call(c or "none")
+== JavaScript
+/** @type {string | undefined} */
+let c = "a";
+do {
+	const d = c;
+	c = undefined;
+	if (d !== undefined) call(d);
+} while (!!c);
+call(c ?? "none");
+== Lua
+local c = nil for i = 1, 3 do if c then call("c") end c = i == 1 and "x" or nil end
+== JavaScript
+/** @type {string | undefined} */
+let c;
+for (let i = 1; i <= 3; i++) {
+	if (c !== undefined) call("c");
+	c = i === 1 ? "x" : undefined;
+}
+== Lua
+local f = nil local function set(g) f = g end set(function() return "a" end) if f then call(f()) end f = nil call(f and "f" or "none")
+== JavaScript
+/** @type {(() => string) | undefined} */
+let f;
+/** @param {() => string} g */
+const set = (g) => {
+	f = g;
+};
+set(() => "a");
+// TypeScript takes f for what it was before the call.
+const read = () => f;
+const now = read();
+if (now) call(now());
+f = undefined;
+call(f ? "f" : "none");
+== Lua
+local fs = { a = function() return "a", "b" end } fs.a = function() return "c", "d" end local a, b = fs.a() call(a) call(b)
+== JavaScript
+const fs = { a: () => ["a", "b"] };
+fs.a = () => ["c", "d"];
+const [a, b] = fs.a();
+call(a);
+call(b);
+== Lua
+local fs = { a = function() return "a", "b" end } local a, b = fs.a() call(a) call(b)
+== JavaScript
+const fs = { a: () => ["a", "b"] };
+const [a, b] = fs.a();
+call(a);
+call(b);
+== Lua
+local function choose(a, b) return a or b end call(choose(nil, "b")) call(choose(false, "c")) call(choose("", "d"))
+== JavaScript
+/**
+ * @template T
+ * @param {false | string | undefined} a
+ * @param {T} b
+ * @returns {T}
+ */
+const choose = (a, b) => a !== undefined && a !== false ? a : b;
+call(choose(undefined, "b"));
+call(choose(false, "c"));
+call(choose("", "d"));
+== Lua
+local function count(x) if x then return "some" end return "none" end call(count(0)) call(count("")) call(count(nil)) call(count(false))
+== JavaScript
+/** @param {number | string | false} [x] */
+const count = (x) => {
+	if (x !== undefined && x !== false) return "some";
+	return "none";
+};
+call(count(0));
+call(count(""));
+call(count(undefined));
+call(count(false));
+== Lua
+local function each(l, f) for _, v in ipairs(l) do f(v) end end local seen = false each({ "a" }, function(v) seen = v == "a" end) call(seen and "seen" or "not")
+== JavaScript
+/**
+ * @param {string[]} l
+ * @param {(text: string) => void} f
+ */
+const each = (l, f) => {
+	for (const v of l) f(v);
+};
+let seen = false;
+each(["a"], (v) => {
+	seen = v === "a";
+});
+call(seen ? "seen" : "not");
+== Lua
+local function f(x) return x or false end if f(nil) == false then call("false") end if f("a") then call("a") end
+== JavaScript
+/** @param {string} [x] */
+const f = (x) => x ?? false;
+if (f(undefined) === false) call("false");
+const value = f("a");
+if (value !== undefined && value !== false) call("a");
+== Lua
+local function g(a) return a end --: is_function(g, { Number, String }, { Number })
+if g(1, "b") == 1 then call("1") end
+== JavaScript
+/**
+ * @param {number} a
+ * @returns {number}
+ */
+const g = (a) => a;
+if (g(1, "b") === 1) call("1");
+== Lua
+local function get(o, k) return o[k] end local m = {} --: is(m, Map(Number, String))
+m[3] = "x" call(get(m, 3) or "none")
+== JavaScript
+/**
+ * @template T, U
+ * @param {Map<T, U>} o
+ * @param {T} k
+ * @returns {U | undefined}
+ */
+const get = (o, k) => o.get(k);
+/** @type {Map<number, string>} */
+const m = new Map();
+m.set(3, "x");
+call(get(m, 3) ?? "none");
+== Lua
+local function id(x) return x end if id(nil) then call("yes") else call("no") end if id(false) then call("yes") else call("no") end if id("") then call("yes") end
+== JavaScript
+/**
+ * @template T
+ * @param {T} x
+ * @returns {T}
+ */
+const id = (x) => x;
+const value = id(undefined);
+if (value !== undefined && value !== false) {
+	call("yes");
+} else {
+	call("no");
+}
+const value2 = id(false);
+if (value2 !== undefined && value2 !== false) {
+	call("yes");
+} else {
+	call("no");
+}
+const value3 = id("");
+if (value3 !== undefined && value3 !== false) call("yes");
+== Lua
+local function id(x) return x end local a = id(false) if a == nil then call("nil") elseif a then call("yes") else call("no") end call(id("t"))
+== JavaScript
+/**
+ * @template T
+ * @param {T} x
+ * @returns {T}
+ */
+const id = (x) => x;
+const a = id(false);
+if (a === undefined) {
+	call("nil");
+} else if (a !== undefined && a !== false) {
+	call("yes");
+} else {
+	call("no");
+}
+call(id("t"));
+== Lua
+local function mk(f) --: is(f, Optional(Function({ String }, { Optional(String) })))
+local p = f and f("a") or error("no", 0) call(p) end mk(function(s) return s end)
+== JavaScript
+/** @param {(text: string) => string | undefined} [f] */
+const mk = (f) => {
+	const p = (f ? f("a") : undefined) ?? fail("no");
+	call(p);
+};
+mk((s) => s);
+== Lua
+local function none(x) if x then return "a" end end local a = none(false) call(a or "none") call(none(true) or "none")
+== JavaScript
+/** @param {boolean} x */
+const none = (x) => {
+	if (x) return "a";
+	return undefined;
+};
+const a = none(false);
+call(a ?? "none");
+call(none(true) ?? "none");
+== Lua
+local function one(f) local a = f() call(a) end one(function() return "a", "b" end)
+== JavaScript
+/** @param {() => string} f */
+const one = (f) => {
+	const a = f()[0];
+	call(a);
+};
+one(() => ["a", "b"]);
+== Lua
+local function pack(f) local l = { f() } call(#l == 2 and "2" or "other") end pack(function() return "a", "b" end)
+== JavaScript
+/** @param {() => [string, string]} f */
+const pack = (f) => {
+	const l = [...f()];
+	call(l.length === 2 ? "2" : "other");
+};
+pack(() => ["a", "b"]);
+== Lua
+local function twice(f) f(1) f(nil) end twice(function(n) if n then call("some") else call("none") end end)
+== JavaScript
+/** @param {(n?: number | undefined) => void} f */
+const twice = (f) => {
+	f(1);
+	f(undefined);
+};
+twice((n) => {
+	if (n !== undefined && n !== false) {
+		call("some");
+	} else {
+		call("none");
+	}
+});
+== Lua
+local function twice(f) f("a") f(false) end twice(function(n) if n then call("some") else call("none") end end)
+== JavaScript
+/** @param {(text: string | false) => void} f */
+const twice = (f) => {
+	f("a");
+	f(false);
+};
+twice((n) => {
+	if (n !== undefined && n !== false) {
+		call("some");
+	} else {
+		call("none");
+	}
+});
+== Lua
+local function two(f) local a, b = f() call(a) call(b or "none") end two(function() return "a", "b" end)
+== JavaScript
+/** @param {() => string} f */
+const two = (f) => {
+	const [a, b] = f();
+	call(a);
+	call(b ?? "none");
+};
+two(() => ["a", "b"]);
+== Lua
+local function two() return "a", "b" end local function pass() return two() end local a, b = pass() call(a) call(b)
+== JavaScript
+/** @returns {["a", "b"]} */
+const two = () => ["a", "b"];
+/** @returns {["a", "b"]} */
+const pass = () => two();
+const [a, b] = pass();
+call(a);
+call(b);
+== Lua
+local function two() return "a", "b" end local function pass() return (two()) end local a = pass() call(a)
+== JavaScript
+/** @returns {["a", "b"]} */
+const two = () => ["a", "b"];
+const pass = () => two()[0];
+const a = pass();
+call(a);
+== Lua
+local function two(x) if x then return "a", "b" end return "c" end local a, b = two(false) call(a) call(b or "none")
+== JavaScript
+/**
+ * @param {false} x
+ * @returns {["a" | "c", "b" | undefined]}
+ */
+const two = (x) => {
+	if (x) return ["a", "b"];
+	return ["c", undefined];
+};
+const [a, b] = two(false);
+call(a);
+call(b ?? "none");
+== Lua
+local function words(k) if k == "a" then return "x" end return nil end local o = { words = words } local function f(k) local w = o.words(k) local after = w and w .. "!" call(after or "none") end f("a") f("b")
+== JavaScript
+/** @param {unknown} k */
+const words = (k) => {
+	if (k === "a") return "x";
+	return undefined;
+};
+const o = { words };
+/** @param {string} k */
+const f = (k) => {
+	const w = o.words(k);
+	const after = w !== undefined ? w + "!" : undefined;
+	call(after ?? "none");
+};
+f("a");
+f("b");
+== Lua
+local k = "a" local function g(h) k = h end g(nil) local l = { k or "none" } call(l[1])
+== JavaScript
+/** @type {string | undefined} */
+let k = "a";
+/** @param {undefined} h */
+const g = (h) => {
+	k = h;
+};
+g(undefined);
+const l = [k ?? "none"];
+call(l[0]);
+== Lua
+local l = { 1, 2 } local function clear() l = nil end local function has() return l ~= nil and l[1] ~= nil end call(has() and "has" or "not") clear() call(has() and "has" or "not")
+== JavaScript
+/** @type {[number, number] | undefined} */
+let l = [1, 2];
+const clear = () => {
+	l = undefined;
+};
+const has = () => l !== undefined && l[0] !== undefined;
+call(has() ? "has" : "not");
+clear();
+call(has() ? "has" : "not");
+== Lua
+local l = { "a", "b", "c" } for i = 1, #l do if l[i] == "b" then l[i] = "x" end end call(l[2] or "none")
+== JavaScript
+const l = ["a", "b", "c"];
+for (let i = 0, count = l.length; i < count; i++) {
+	if (l[i] === "b") l[i] = "x";
+}
+const value = l[1];
+call(value !== undefined && value !== false ? value : "none");
+== Lua
+local l = { "a" } for i = 1, 3 do l[i] = "x" end call(l[3] or "none")
+== JavaScript
+const l = ["a"];
+for (let i = 0; i < 3; i++) l[i] = "x";
+const value = l[2];
+call(value !== undefined && value !== false ? value : "none");
+== Lua
+local last for _, v in ipairs({ "a", "b" }) do last = v end call(last or "none")
+== JavaScript
+/** @type {string | undefined} */
+let last;
+for (const v of ["a", "b"]) last = v;
+call(last ?? "none");
+== Lua
+local l = {} for i = 1, 3 do l[i] = "x" end local n = 0 for _ in ipairs(l) do n = n + 1 end call(n == 3 and "3" or "other")
+== JavaScript
+/** @type {string[]} */
+const l = [];
+for (let i = 0; i < 3; i++) l[i] = "x";
+let n = 0;
+for (const _ of l) n++;
+call(n === 3 ? "3" : "other");
+== Lua
+local l = {} for i, v in ipairs({ "a", "b" }) do l[i] = v end call(l[2] or "none")
+== JavaScript
+/** @type {string[]} */
+const l = [];
+for (const [i, v] of ["a", "b"].entries()) l[i] = v;
+const value = l[1];
+call(value !== undefined && value !== false ? value : "none");
+== Lua
+local list = {} local function add(v) list[#list + 1] = v end add("a") add(false) local n = 0 for _, v in ipairs(list) do n = n + (v and 1 or 10) end call(n == 11 and "11" or "other")
+== JavaScript
+/** @type {(string | false)[]} */
+const list = [];
+/** @param {string | false} [v] */
+const add = (v) => list.push(v);
+add("a");
+add(false);
+let n = 0;
+for (const v of list) n += v !== undefined && v !== false ? 1 : 10;
+call(n === 11 ? "11" : "other");
+== Lua
+local l = {} l[1], l[2] = "a", "b" call(l[2] or "none")
+== JavaScript
+/** @type {[string, string]} */
+const l = [];
+l[0] = "a";
+l[1] = "b";
+call(l[1] ?? "none");
+== Lua
+local l = {} l[2], l[1] = "a", "b" call(l[2] or "none")
+== JavaScript
+/** @type {[string, string]} */
+const l = [];
+l[1] = "a";
+l[0] = "b";
+call(l[1] ?? "none");
+== Lua
+local map = {} --: is(map, Map(String, Number))
+map.a = 1 local function g(x) if map.a then map.a = map.a and x or 3 return map.a end return 0 end --: is_function(g, { Number }, { Number })
+if g(2) == 2 then call("2") end
+== JavaScript
+/** @type {Map<string, number>} */
+const map = new Map();
+map.set("a", 1);
+/**
+ * @param {number} x
+ * @returns {number}
+ */
+const g = (x) => {
+	if (map.get("a") !== undefined) {
+		map.set("a", map.get("a") !== undefined ? x : 3);
+		return map.get("a");
+	}
+	return 0;
+};
+if (g(2) === 2) call("2");
+== Lua
+local m = {} --: is(m, Map(String, Boolean))
+m["a"] = false local x = m["a"] or "no" call(x == "no" and "no" or "other") local y = m["a"] == nil call(y and "nil" or "there")
+== JavaScript
+/** @type {Map<string, boolean>} */
+const m = new Map();
+m.set("a", false);
+const x = m.get("a") || "no";
+call(x === "no" ? "no" : "other");
+const y = m.get("a") === undefined;
+call(y ? "nil" : "there");
+== Lua
+local m = {} --: is(m, Map(String, Boolean))
+m.a = false m["b"] = true for _, k in ipairs({ "a", "b", "c" }) do if m[k] then call("yes") elseif m[k] == false then call("false") else call("nil") end end
+== JavaScript
+/** @type {Map<string, boolean>} */
+const m = new Map();
+m.set("a", false);
+m.set("b", true);
+for (const k of ["a", "b", "c"]) {
+	if (m.get(k)) {
+		call("yes");
+	} else if (m.get(k) === false) {
+		call("false");
+	} else {
+		call("nil");
+	}
+}
+== Lua
+local q = { false, true, false } local n = 0 for _, v in ipairs(q) do if v then n = n + 1 end end call(n == 1 and "1" or "other")
+== JavaScript
+const q = [false, true, false];
+let n = 0;
+for (const v of q) {
+	if (v) n++;
+}
+call(n === 1 ? "1" : "other");
+== Lua
+local s = "" local z = 0 if s then call("s") end if z then call("z") end local t = s and z if t == 0 then call("0") end
+== JavaScript
+const s = "";
+const z = 0;
+if (s !== undefined) call("s");
+if (z !== undefined) call("z");
+const t = s !== undefined ? z : undefined;
+if (t === 0) call("0");
+== Lua
+local s = { v = nil } s.v = "a" s.v = nil local w = s.v or "none" call(w) local t = { s } call(t[1].v or "none")
+== JavaScript
+const s = { v: undefined };
+s.v = "a";
+s.v = undefined;
+const w = s.v ?? "none";
+call(w);
+const t = [s];
+call(t[0].v ?? "none");
+== Lua
+local v = "a" local function f() v = false end if v then f() if v then call("yes") else call("no") end end
+== JavaScript
+/** @type {string | false} */
+let v = "a";
+const f = () => {
+	v = false;
+};
+if (v !== undefined && v !== false) {
+	f();
+	if (v !== undefined && v !== false) {
+		call("yes");
+	} else {
+		call("no");
+	}
+}
+== Lua
+local v = "a" local function f() v = nil end local w = v and (f() or v) call(w or "none")
+== JavaScript
+/** @type {string | undefined} */
+let v = "a";
+const f = () => {
+	v = undefined;
+};
+const w = v !== undefined ? f() ?? v : undefined;
+call(w ?? "none");
+== Lua
+local v = nil local function f() v = false end f() local w = v == nil and "nil" or "not" call(w)
+== JavaScript
+/** @type {false | undefined} */
+let v;
+const f = () => {
+	v = false;
+};
+f();
+const w = v === undefined ? "nil" : "not";
+call(w);
+== Lua
+local x = false local y = x and "a" if y == false then call("false") else call("other") end
+== JavaScript
+const x = false;
+const y = x && "a";
+if (y === false) {
+	call("false");
+} else {
+	call("other");
+}
+== Lua
+local x = nil local y = x and "a" or false if y == false then call("false") else call("other") end
+== JavaScript
+/** @type {undefined} */
+const x = undefined;
+const y = x ? "a" : false;
+if (y === false) {
+	call("false");
+} else {
+	call("other");
+}
+== Lua
+local a, b = "a", "b" a, b = b, a call(a .. b) local t = { x = "1", y = "2" } t.x, t.y = t.y, t.x call(t.x .. t.y)
+== JavaScript
+let a = "a";
+let b = "b";
+[a, b] = [b, a];
+call(a + b);
+const t = { x: "1", y: "2" };
+[t.x, t.y] = [t.y, t.x];
+call(t.x + t.y);
+== Lua
+local a = nil local b = a or false if b == false then call("false") end local c = b or nil if c == nil then call("nil") end
+== JavaScript
+/** @type {undefined} */
+const a = undefined;
+const b = a ?? false;
+if (b === false) call("false");
+const c = b || undefined;
+if (c === undefined) call("nil");
+== Lua
+local a = "x" local function f() a = "y" return "z" end local s = a .. f() call(s) local t = { a, f() } call(t[1] or "")
+== JavaScript
+let a = "x";
+const f = () => {
+	a = "y";
+	return "z";
+};
+const s = a + f();
+call(s);
+const t = [a, f()];
+call(t[0] ?? "");
+== Lua
+local cache = {} --: is(cache, Map(String, Boolean))
+local function look(k) local v = cache[k] if v == nil then v = k == "a" cache[k] = v end return v end call(look("a") and "t" or "f") call(look("b") and "t" or "f") call(look("b") and "t" or "f")
+== JavaScript
+/** @type {Map<string, boolean>} */
+const cache = new Map();
+/** @param {string} k */
+const look = (k) => {
+	let v = cache.get(k);
+	if (v === undefined) {
+		v = k === "a";
+		cache.set(k, v);
+	}
+	return v;
+};
+call(look("a") ? "t" : "f");
+call(look("b") ? "t" : "f");
+call(look("b") ? "t" : "f");
+== Lua
+local f = function(a, b) return b, a end local x, y = f(f("1", "2")) call(x) call(y)
+== JavaScript
+/**
+ * @template T, U
+ * @param {T} a
+ * @param {U} b
+ * @returns {[U, T]}
+ */
+const f = (a, b) => [b, a];
+const [x, y] = f(...f("1", "2"));
+call(x);
+call(y);
+== Lua
+local function dice(s) return function(n) s = s + n return s end end local r = dice(1) if r(2) == 3 then call("3") end if r(1) == 4 then call("4") end
+== JavaScript
+/**
+ * @param {number} s
+ * @returns {(n: number) => number}
+ */
+const dice = (s) => (n) => {
+	s += n;
+	return s;
+};
+const r = dice(1);
+if (r(2) === 3) call("3");
+if (r(1) === 4) call("4");
+== Lua
+local function each(l, f) for _, v in ipairs(l) do local r = f(v) if r then call(r) end end end each({ "a" }, function(v) return v, 1 end)
+== JavaScript
+/**
+ * @param {string[]} l
+ * @param {(text: string) => [string, number]} f
+ */
+const each = (l, f) => {
+	for (const v of l) {
+		const r = f(v)[0];
+		if (r !== undefined && r !== false) call(r);
+	}
+};
+each(["a"], (v) => [v, 1]);
+== Lua
+local function f() error("x", 0) end local a, why = attempt(f) call(why or "none")
+== JavaScript
+const f = () => {
+	throw new Error("x");
+};
+const [, why] = attempt(f);
+call(why ?? "none");
+== Lua
+local function f() return end local a, why = attempt(f) if a == nil and why == nil then call("nothing") end
+== JavaScript
+const f = () => {
+	return;
+};
+const [a, why] = attempt(f);
+if (a === undefined && why === undefined) call("nothing");
+== Lua
+local function f(x) if x > 0 then return f(x - 1) end return "c", "d" end local a, b = f(2) call(a) call(b)
+== JavaScript
+/**
+ * @param {number} x
+ * @returns {["c", "d"]}
+ */
+const f = (x) => {
+	for (;;) {
+		if (x > 0) {
+			x--;
+			continue;
+		}
+		return ["c", "d"];
+	}
+};
+const [a, b] = f(2);
+call(a);
+call(b);
+== Lua
+local function f(x) if x then return "a", "b" end return "c", "d" end local function g(x) return f(x) end local a, b = g(true) call(a) call(b)
+== JavaScript
+/**
+ * @param {true} x
+ * @returns {["a" | "c", "b" | "d"]}
+ */
+const f = (x) => {
+	if (x) return ["a", "b"];
+	return ["c", "d"];
+};
+/**
+ * @param {true} x
+ * @returns {["a" | "c", "b" | "d"]}
+ */
+const g = (x) => f(x);
+const [a, b] = g(true);
+call(a);
+call(b);
+== Lua
+local function mk() return { v = nil } end local a, b = mk(), mk() a.v = "x" call(a.v or "none") call(b.v or "none")
+== JavaScript
+const mk = () => ({ v: undefined });
+const a = mk();
+const b = mk();
+a.v = "x";
+call(a.v ?? "none");
+call(b.v ?? "none");
+== Lua
+local function one() return "a" end local function go(f) return attempt(f) end local k = go call(k(one) or "none") local a, b = go(one) call(a or "none") call(b or "none")
+== JavaScript
+const one = () => "a";
+/**
+ * @template T
+ * @param {() => T} f
+ * @returns {[T | undefined, string | undefined]}
+ */
+const go = (f) => attempt(f);
+const k = go;
+const value = k(one)[0];
+call(value !== undefined && value !== false ? value : "none");
+const [a, b] = go(one);
+call(a !== undefined && a !== false ? a : "none");
+call(b ?? "none");
+== Lua
+local function opt(x) if x == nil then return "nil" elseif x == false then return "false" end return "some" end call(opt(nil)) call(opt(false)) call(opt("s"))
+== JavaScript
+/** @param {false | string} [x] */
+const opt = (x) => {
+	if (x === undefined) {
+		return "nil";
+	} else if (x === false) {
+		return "false";
+	}
+	return "some";
+};
+call(opt(undefined));
+call(opt(false));
+call(opt("s"));
+== Lua
+local function two() return "a", "b" end call((two())) local s = two() .. "x" call(s) if two() == "a" then call("same") end
+== JavaScript
+/** @returns {["a", "b"]} */
+const two = () => ["a", "b"];
+call(two()[0]);
+const s = two()[0] + "x";
+call(s);
+if (two()[0] === "a") call("same");
+== Lua
+local function two() return "a", "b" end local function go(f) --: is(f, Function({}, { String, String }))
+local a, b = f() call(a) call(b) end local k = go k(two) go(two)
+== JavaScript
+/** @returns {["a", "b"]} */
+const two = () => ["a", "b"];
+/** @param {() => [string, string]} f */
+const go = (f) => {
+	const [a, b] = f();
+	call(a);
+	call(b);
+};
+const k = go;
+k(two);
+go(two);
+== Lua
+local function two() return "a", "b" end local function show(a, b) call(a) call(b or "none") end show(two()) show(two(), "c")
+== JavaScript
+/** @returns {["a", "b"]} */
+const two = () => ["a", "b"];
+/**
+ * @param {string} a
+ * @param {string} b
+ */
+const show = (a, b) => {
+	call(a);
+	call(b ?? "none");
+};
+show(...two());
+show(two()[0], "c");
+== Lua
+local function two() return "a", "b" end local l = { two() } call(tostring(#l))
+== JavaScript
+/** @returns {["a", "b"]} */
+const two = () => ["a", "b"];
+const l = [...two()];
+call(String(l.length));
+== Lua
+local function two() return "a", "b" end local l = { two(), "c" } call(tostring(#l)) call(l[1] or "none")
+== JavaScript
+/** @returns {["a", "b"]} */
+const two = () => ["a", "b"];
+const l = [two()[0], "c"];
+call(String(l.length));
+call(l[0] ?? "none");
+== Lua
+local function two() return "a", "b" end local m = {} --: is(m, Map(String, String))
+m.x = two() call(m.x or "none") local o = { y = two() } call(o.y)
+== JavaScript
+/** @returns {["a", "b"]} */
+const two = () => ["a", "b"];
+/** @type {Map<string, string>} */
+const m = new Map();
+m.set("x", two()[0]);
+call(m.get("x") ?? "none");
+const o = { y: two()[0] };
+call(o.y);
+== Lua
+local function two() return nil, "b" end local a, b = two() if a then call("a") else call(b) end
+== JavaScript
+/** @returns {[undefined, "b"]} */
+const two = () => [undefined, "b"];
+const [a, b] = two();
+if (a) {
+	call("a");
+} else {
+	call(b);
+}
+== Lua
+local l = {} --: is(l, List(String))
+for i = 1, 3 do local function f() l[#l + 1] = "x" return "a" end l[#l + 1] = f() end for _, v in ipairs(l) do call(v) end
+== JavaScript
+/** @type {string[]} */
+const l = [];
+for (let i = 1; i <= 3; i++) {
+	const f = () => {
+		l.push("x");
+		return "a";
+	};
+	l[l.length] = f();
+}
+for (const v of l) call(v);
+== Lua
+local n = 0 repeat n = n + 1 for i = 1, 3 do if i == 2 then continue end call(tostring(i)) end if n == 1 then continue end call("after") until n > 1 call(tostring(n))
+== JavaScript
+let n = 0;
+do {
+	n++;
+	for (let i = 1; i <= 3; i++) {
+		if (i === 2) continue;
+		call(String(i));
+	}
+	if (n === 1) continue;
+	call("after");
+} while (!(n > 1));
+call(String(n));
+== Lua
+local n = 0 repeat n = n + 1 if n < 3 then continue end call("body") until n >= 4 call(tostring(n))
+== JavaScript
+let n = 0;
+do {
+	n++;
+	if (n < 3) continue;
+	call("body");
+} while (!(n >= 4));
+call(String(n));
+== Lua
+local n = 0 repeat n = n + 1 local i = 0 repeat i = i + 1 if i == 1 then continue end call("in") until i > 1 if n == 1 then continue end call("out") until n > 1 call(tostring(n))
+== JavaScript
+let n = 0;
+do {
+	n++;
+	let i = 0;
+	do {
+		i++;
+		if (i === 1) continue;
+		call("in");
+	} while (!(i > 1));
+	if (n === 1) continue;
+	call("out");
+} while (!(n > 1));
+call(String(n));
+== Lua
+local n = 0 while n < 3 do n = n + 1 local i = 0 repeat i = i + 1 if i < 3 then continue end break until i > 5 if n == 2 then continue end call(tostring(i)) end
+== JavaScript
+let n = 0;
+while (n < 3) {
+	n++;
+	let i = 0;
+	do {
+		i++;
+		if (i < 3) continue;
+		break;
+	} while (!(i > 5));
+	if (n === 2) continue;
+	call(String(i));
+}
+== Lua
+local n = 1 local function f() n = 5 return 1 end local function g(a, b) return a + b end if g(n, f()) == 2 then call("2") else call("6") end
+== JavaScript
+let n = 1;
+const f = () => {
+	n = 5;
+	return 1;
+};
+/**
+ * @param {number} a
+ * @param {number} b
+ */
+const g = (a, b) => a + b;
+if (g(n, f()) === 2) {
+	call("2");
+} else {
+	call("6");
+}
+== Lua
+local n, x = 0, 1 repeat n = n + 1 if n == 1 then x = 5 continue end x = 2 until x > 1 call(tostring(n)) call(tostring(x))
+== JavaScript
+let n = 0;
+let x = 1;
+do {
+	n++;
+	if (n === 1) {
+		x = 5;
+		continue;
+	}
+	x = 2;
+} while (!(x > 1));
+call(String(n));
+call(String(x));
+== Lua
+local n, x = 0, 1 repeat n = n + 1 if n == 1 then x = nil continue end x = 2 until x == nil call(tostring(n))
+== JavaScript
+let n = 0;
+/** @type {number | undefined} */
+let x = 1;
+do {
+	n++;
+	if (n === 1) {
+		x = undefined;
+		continue;
+	}
+	x = 2;
+} while (x !== undefined);
+call(String(n));
+== Lua
+local o = { a = 1 } local k = "a" local function set() o = { a = nil } end set() call(o.a and "a" or "none")
+== JavaScript
+/** @type {{ a: number } | { a: undefined }} */
+let o = { a: 1 };
+const set = () => {
+	o = { a: undefined };
+};
+set();
+call(o.a !== undefined ? "a" : "none");
+== Lua
+local o = { f = nil } --: is(o, { f = Optional(Function({}, { String })) })
+if o.f then call(o.f()) end o.f = function() return "f" end if o.f then call(o.f()) end
+== JavaScript
+/** @type {{ f?: (() => string) | undefined }} */
+const o = { f: undefined };
+if (o.f) call(o.f());
+o.f = () => "f";
+if (o.f) call(o.f());
+== Lua
+local o = { k = "a" } local m = {} --: is(m, Map(String, String))
+local function f() o.k = "b" return "v" end m[o.k] = f() call(m.a or "none") call(m.b or "none")
+== JavaScript
+const o = { k: "a" };
+/** @type {Map<string, string>} */
+const m = new Map();
+const f = () => {
+	o.k = "b";
+	return "v";
+};
+m.set(o.k, f());
+call(m.get("a") ?? "none");
+call(m.get("b") ?? "none");
+== Lua
+local o = { m = {} } --: is(o.m, Map(String, String))
+local old = o.m local function f() o.m = {} return "v" end o.m.x = f() call(old.x or "none") call(o.m.x or "none")
+== JavaScript
+const o = { m: new Map() };
+const old = o.m;
+const f = () => {
+	o.m = new Map();
+	return "v";
+};
+o.m.set("x", f());
+call(old.get("x") ?? "none");
+call(o.m.get("x") ?? "none");
+== Lua
+local o = { n = 1 } local function f() o.n = 5 return 1 end if o.n < f() then call("yes") else call("no") end
+== JavaScript
+const o = { n: 1 };
+const f = () => {
+	o.n = 5;
+	return 1;
+};
+if (o.n < f()) {
+	call("yes");
+} else {
+	call("no");
+}
+== Lua
+local o = { n = 1 } local function f() o.n = 5 return 1 end local n = o.n + f() if n == 2 then call("2") elseif n == 6 then call("6") end
+== JavaScript
+const o = { n: 1 };
+const f = () => {
+	o.n = 5;
+	return 1;
+};
+const n = o.n + f();
+if (n === 2) {
+	call("2");
+} else if (n === 6) {
+	call("6");
+}
+== Lua
+local q = {} local function push(x) q[#q + 1] = x end push("a") push(nil) push("b") call(tostring(#q)) call(q[2] or "none")
+== JavaScript
+/** @type {string[]} */
+const q = [];
+/** @param {string} [x] */
+const push = (x) => {
+	if (x !== undefined) q.push(x);
+};
+push("a");
+push(undefined);
+push("b");
+call(String(q.length));
+const value = q[1];
+call(value !== undefined && value !== false ? value : "none");
+== Lua
+local r = nil for _, v in ipairs({ "a", "b" }) do if r == nil then r = v end end call(r or "none")
+== JavaScript
+/** @type {string | undefined} */
+let r;
+for (const v of ["a", "b"]) {
+	if (r === undefined) r = v;
+}
+call(r ?? "none");
+== Lua
+local t = { { "a", 1 }, { "b", 2 } } for _, p in ipairs(t) do call(p[1] or "none") end
+== JavaScript
+const t = [["a", 1], ["b", 2]];
+for (const p of t) call(p[0] ?? "none");
+== Lua
+local w = { on = true, off = false } for _, k in ipairs({ "x" }) do local v = w.off if v == false then call("false") end end
+== JavaScript
+const w = { on: true, off: false };
+for (const _ of ["x"]) {
+	const v = w.off;
+	if (v === false) call("false");
+}
+== Lua
+local x = nil local function get() return x end local function put(v) x = v end put(true) if get() then call("yes") end put(false) if get() == false then call("false") elseif get() then call("yes") else call("no") end
+== JavaScript
+/** @type {boolean | undefined} */
+let x;
+const get = () => x;
+/** @param {boolean} v */
+const put = (v) => {
+	x = v;
+};
+put(true);
+if (get()) call("yes");
+put(false);
+if (get() === false) {
+	call("false");
+} else if (get()) {
+	call("yes");
+} else {
+	call("no");
+}
 == Module
 local LIMIT = 3
 local cached = {}
@@ -1368,6 +2502,23 @@ for (let i = list.length; i >= 1; i--) {
 call(`${m} ${Math.floor(n)} ${Math.max(list.length, 3)}`);
 call(`${list.length % 2} ${Math.floor(n / 2) + 1}`);
 return `${count} ${at} ${other}`;
+== Module
+-- Only types.
+local M = {}
+
+--: Box = { w = Number, h = Number }
+
+return M
+== JavaScript
+// Only types.
+
+/**
+ * @typedef {object} Box
+ * @property {number} w
+ * @property {number} h
+ */
+
+export {};
 == Module
 -- A counter.
 --   counter.new(first) -> counter
@@ -1855,7 +3006,7 @@ export class A {
 	 * @returns {A}
 	 */
 	on(name, so) {
-		if (so !== undefined && so !== false) this.names.push(name);
+		if (so) this.names.push(name);
 		return this;
 	}
 }
@@ -1881,7 +3032,7 @@ return M
  * @returns {string}
  */
 function outer(on, el) {
-	if (on !== undefined && on !== false) return thing(false, el);
+	if (on) return thing(false, el);
 	return el;
 }
 
@@ -1891,7 +3042,7 @@ function outer(on, el) {
  * @returns {string}
  */
 function thing(on, el) {
-	if (on !== undefined && on !== false) return outer(false, el);
+	if (on) return outer(false, el);
 	return el + "!";
 }
 
@@ -1917,25 +3068,10 @@ function A:up()
 end
 return M
 == JavaScript
-export class A {
-	constructor() {
-		this.n = 1;
-	}
-
-	up() {
-		/** @type {(n: number) => number} */
-		let again;
-		/** @param {number} left */
-		const start = (left) => again(left);
-		again = (left) => {
-			if (left <= 0) return this.n;
-			this.n += left;
-			return start(left - 1);
-		};
-		return start(3);
-	}
-}
-== Module
+lua/one.lua:15:10: error: it isn't known how many values this function gives
+ 15 |         return start(left - 1)
+    |                ^^^^^^^^^^^^^^^
+  help: write its type: --: is(name, Function({}, { String }))== Module
 local M = {}
 --: Saved = { gone = List(String) }
 local A = {}
@@ -1974,6 +3110,7 @@ function M.reading(f)
 	return result, why
 end
 function M.other(f)
+	--: is(f, Function({}, { Number }))
 	return f()
 end
 function M.third(f)
@@ -1987,7 +3124,7 @@ import { attempt } from "./lua.js";
 
 /**
  * @template T
- * @param {() => T | undefined} f
+ * @param {() => T} f
  * @returns {[T | undefined, string | undefined]}
  */
 export function reading(f) {
@@ -1995,11 +3132,7 @@ export function reading(f) {
 	return [result, why];
 }
 
-/**
- * @template T
- * @param {() => T} f
- * @returns {T}
- */
+/** @param {() => number} f */
 export function other(f) {
 	return f();
 }

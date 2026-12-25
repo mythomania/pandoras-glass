@@ -10,8 +10,26 @@ local shapes = {}
 local KNOWN = { prim = true, table = true, ordered = true, ["function"] = true, literal = true, poly = true }
 
 function shapes.members(type)
-	local list, seen, any, empty = {}, {}, nil, nil
-	local function add(one)
+	local list, seen, asked, any, empty = {}, {}, {}, nil, nil
+	local add
+	-- What is demanded of a variable. Where its value goes on to is only asked for its demands, as others arrive there, too.
+	local function demanded(one)
+		asked[one] = true
+		local known = false
+		for _, bound in ipairs(one.upper) do
+			if KNOWN[bound.kind] or bound.kind == "union" then
+				-- What it's a table of is known better from one that arrives.
+				if not (bound.kind == "table" and list[1] and list[#list].kind == "table") then
+					add(bound)
+				end
+				known = true
+			elseif bound.kind == "var" and not asked[bound] then
+				known = demanded(bound) or known
+			end
+		end
+		return known
+	end
+	function add(one)
 		if not one or seen[one] then
 			return
 		end
@@ -20,20 +38,14 @@ function shapes.members(type)
 			for _, bound in ipairs(one.lower) do
 				add(bound)
 			end
+			local is_parameter = one.of and one.of.node and one.closed == "given" and not one.is_handed_over
 			if #one.lower == 1 and one.lower[1].kind == "nil" and #one.upper == 0 then
 				empty = one
 			end
-			if #one.lower == 0 then
-				-- Nothing arrives, as in a parameter without a type. What is demanded of it says what it is.
-				local known = false
-				for _, bound in ipairs(one.upper) do
-					local before = #list
-					if KNOWN[bound.kind] or bound.kind == "union" and bound.name or bound.kind == "var" then
-						add(bound)
-					end
-					known = known or #list > before
-				end
-				any = any or not known and one or nil
+			if #one.lower == 0 or is_parameter then
+				-- Nothing arrives, or it's a parameter, whose callers are only known where they are. What is demanded says what
+				-- it is.
+				any = not demanded(one) and (not any or any.kind == "some") and one or any
 			end
 		elseif one.kind == "union" then
 			for _, member in ipairs(one.members) do
@@ -48,7 +60,7 @@ function shapes.members(type)
 				any = any or one
 			end
 		elseif one.kind == "top" or one.kind == "some" then
-			any = any or one
+			any = any and any.kind ~= "some" and any or one
 		elseif KNOWN[one.kind] or one.kind == "nil" then
 			list[#list + 1] = one
 		end
@@ -60,6 +72,8 @@ end
 function shapes.kinds(type)
 	local list, any = shapes.members(type)
 	local kinds = { any = any ~= nil or #list == 0 or nil }
+	-- Of what nothing is known, only what is said to be Some and what is compared by < can't be nil.
+	kinds["nil"] = kinds.any and not (any and (any.kind == "some" or any.kind == "ordered")) or nil
 	for _, one in ipairs(list) do
 		if one.kind == "prim" and one.name == "Boolean" then
 			kinds["true"], kinds["false"] = true, true

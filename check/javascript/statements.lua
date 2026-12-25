@@ -45,7 +45,7 @@ return function(c)
 		local made
 		if id then
 			made = c.binding_of[id].field and field({ k = "this" }, c.binding_of[id].field) or c.name_of(c.binding_of[id], target.from)
-		elseif c.id_of(target.object) and c.id_of(target.object) == plan.module then
+		elseif c.is_module(target.object) then
 			c.refuse(target, "module_field")
 			return
 		else
@@ -59,7 +59,15 @@ return function(c)
 				local left = key.type == "Binary" and key.op == "+" and strip(key.right).value == 1 and strip(key.left)
 				local is_end = left and left.type == "Unary" and left.op == "#"
 					and tree.text(source, left.operand) == tree.text(source, target.object)
-				if is_end and kinds["nil"] then
+				if is_end and not js and c.may_change_length(target.object, node) then
+					if kinds["nil"] then
+						c.refuse(node, "changed_length", tree.text(source, target.object))
+						return
+					end
+					-- As in Lua, the end is where it was before the call.
+					put({ k = "set", target = { k = "index", object = object, key = field(c.value(target.object), "length") }, value = c.value(node) })
+					return
+				elseif is_end and kinds["nil"] then
 					-- Lua adds nothing then.
 					js = js or c.value(node)
 					local name = js
@@ -85,14 +93,35 @@ return function(c)
 					c.refuse(node, "maybe_gap")
 					return
 				end
+				if not c.is_in_order(target, c.assigning) then
+					c.refuse(target, "maybe_apart")
+					return
+				end
 				made = { k = "index", object = object, key = c.position(key), at = target.from }
 			elseif shape == "map" or shape == "set" then
 				local object, at = c.value(target.object), c.value(key)
+				-- Lua finds the table and the key before the value.
+				local function find_first()
+					if c.is_moved(target.object, node) then
+						local binding = names.bind(c.scope, "map")
+						list[#list + 1] = { k = "declare", keyword = "const", target = binding, value = object, at = target.from }
+						object = c.name_of(binding)
+					end
+					if c.is_moved(key, node) then
+						local binding = names.bind(c.scope, "key")
+						list[#list + 1] = { k = "declare", keyword = "const", target = binding, value = at, at = target.from }
+						at = c.name_of(binding)
+					end
+				end
 				local function store(js_value)
 					return { k = "run", value = { k = "call", f = field(object, shape == "set" and "add" or "set"),
 						args = shape == "set" and { at } or { at, js_value } } }
 				end
 				local remove = { k = "run", value = { k = "call", f = field(object, "delete"), args = { at } } }
+				if not js and kinds["nil"] and strip(node).type ~= "Nil" then
+					find_first()
+					remove.value.f, remove.value.args = field(object, "delete"), { at }
+				end
 				if node and strip(node).type == "Nil" then
 					put(remove)
 				elseif not kinds["nil"] then
@@ -136,6 +165,10 @@ return function(c)
 			and strip(whole_value.left).type == target.type and tree.text(source, whole_value.left) == tree.text(source, target)
 			and (whole_value.op ~= ".." or c.kinds_of(whole_value.right).string) and c.is_simple(target) then
 			local by = strip(whole_value.right)
+			if whole_value.op ~= ".." and c.is_read_late(whole_value.left, by) then
+				c.refuse(whole_value.left, "read_late", tree.text(source, whole_value.left))
+				return
+			end
 			if (whole_value.op == "+" or whole_value.op == "-") and by.type == "Number" and by.value == 1 then
 				put({ k = "step", target = made, op = whole_value.op .. whole_value.op })
 				return
@@ -164,7 +197,10 @@ return function(c)
 		elseif stripped.type == "Function" then
 			needs_type = keyword == "let"
 		elseif keyword == "let" then
-			needs_type = c.type_text(id) ~= c.found_text(node) or (c.binding_of[stripped] or c.binding_of[c.id_of(stripped)] or {}).is_this
+			-- Of another local, TypeScript knows what is written there.
+			local other = c.id_of(stripped)
+			needs_type = c.type_text(id) ~= c.found_text(node) or other and c.gets_nil(id) and not writer.is_optional(c.type_text(other))
+				or (c.binding_of[stripped] or c.binding_of[c.id_of(stripped)] or {}).is_this
 		elseif facts.stated(id) then
 			needs_type = c.type_text(id) ~= writer.value(c.type_of(node))
 		end
@@ -371,6 +407,20 @@ return function(c)
 			list[#list + 1] = { k = "declare", keyword = "const", target = c.exports[name], value = js, export = name, at = node.from, docs = docs }
 			return
 		end
+		for _, target in ipairs(targets) do
+			target = strip(target)
+			for _, one in ipairs(target.type == "Index" and { strip(target.object), strip(target.key) } or {}) do
+				if c.is_read_late(one, values) then
+					c.refuse(one, "read_late", one.name)
+					return
+				end
+			end
+			if #targets > 1 and target.type == "Index" and c.shape_of(target.object) == "list" and strip(target.key).type == "Binary"
+				and c.may_change_length(target.object, values) then
+				c.refuse(target, "changed_length", tree.text(source, target.object))
+				return
+			end
+		end
 		local made = {}
 		local _, early = c.whole({ from = node.from, unpack(values) }, function()
 			if #targets == 1 and #values == 1 then
@@ -419,6 +469,22 @@ return function(c)
 				for _, one in ipairs(values) do
 					is_plain = is_plain and not c.kinds_of(one)["nil"]
 				end
+				for _, target in ipairs(targets) do
+					target = strip(target)
+					for _, one in ipairs(target.type == "Index" and not is_plain and { target.object, target.key } or {}) do
+						if c.is_moved(one, values) then
+							c.refuse(one, "read_late", tree.text(source, one))
+							return
+						end
+					end
+				end
+				for _, target in ipairs(is_plain and targets or {}) do
+					target = strip(target)
+					if target.type == "Index" and c.shape_of(target.object) == "list" and not c.is_in_order(target, node) then
+						c.refuse(target, "maybe_apart")
+						return
+					end
+				end
 				if is_plain then
 					local left, right = {}, {}
 					for index, target in ipairs(targets) do
@@ -447,10 +513,19 @@ return function(c)
 						c.assign(made, target, values[index])
 					end
 				end
+
 			end
 		end)
 		add(list, early)
 		add(list, made)
+	end
+	local assign = statement_of.Assign
+	function statement_of.Assign(list, node, lead)
+		local outer = c.assigning
+		c.assigning = node
+		local js, is_done = assign(list, node, lead)
+		c.assigning = outer
+		return js, is_done
 	end
 	function statement_of.CompoundAssign(list, node)
 		local op = node.op:gsub("=$", "")
@@ -628,6 +703,18 @@ return function(c)
 			return c.value(source_node.args[1])
 		end)
 		add(list, early)
+		if name == "pairs" then
+			local all = tree.text(source, source_node.args[1])
+			each(node.body, function(one)
+				for index, target in ipairs(one.type == "Assign" and one.targets or {}) do
+					target = strip(target)
+					if target.type == "Index" and tree.text(source, target.object) == all and strip(one.values[index] or target).type ~= "Nil"
+						and not (first and declarations[strip(target.key)] == first and locals[first].count == 0) then
+						c.refuse(target, "added_in_loop", all)
+					end
+				end
+			end)
+		end
 		local outer = c.scope
 		c.scope = names.scope(outer)
 		local made = { k = "each", keyword = "const", list = js, at = node.from }
@@ -743,6 +830,12 @@ return function(c)
 			list[#list + 1] = { k = "continue", at = node.from }
 			return
 		end
+		-- What the checker says of a function that gives on what another gives can be less than that.
+		if only and values[1].type ~= "Paren" and (only.type == "Call" or only.type == "MethodCall") and not c.called_name(only)
+			and c.result_count(only) > count then
+			c.refuse(only, "unknown_results")
+			return
+		end
 		local js, early = c.whole(node, function()
 			if #values == 0 then
 				return count > 1 and c.nothing(count) or count == 1 and UNDEFINED or nil
@@ -825,13 +918,17 @@ return function(c)
 				end
 				last = node.to
 			elseif plan.done[node] and c.scope == c.module_scope then
-				if node.type ~= "Return" then
-					local lead, groups = c.comments.take_leading(last, node)
-					lead[#lead + 1] = c.comments.take_trailing(node)
+				local lead, groups = c.comments.take_leading(last, node)
+				if node.type == "Return" and plan.value then
+					c.lead_of_value = lead
+				else
+					lead[#lead + 1] = node.type ~= "Return" and c.comments.take_trailing(node) or nil
 					groups[#groups + 1] = #lead > 0 and lead or nil
-					for _, group in ipairs(groups) do
-						list[#list + 1] = { k = "comment", lead = group, gap = #list > 0 }
-					end
+				end
+				local is_apart = node.type ~= "Return" or source:sub(last, node.from):find("^[^\n]*\n[ \t\r]*\n") ~= nil
+				for _, group in ipairs(groups) do
+					list[#list + 1] = { k = "comment", lead = group, gap = is_apart and #list > 0 }
+					is_apart = true
 				end
 				last = node.to
 			else
@@ -842,6 +939,22 @@ return function(c)
 					gap = true
 				end
 				first = #list + 1
+				for _, other in ipairs(c.renewed[node] or {}) do
+					-- What it is read from isn't the new name yet.
+					local read_from = c.other_of[other.node]
+					c.other_of[other.node] = other.from
+					local value = c.value(other.node)
+					c.other_of[other.node] = read_from
+					local why = { "TypeScript takes " .. other.text .. " for what it was before the call." }
+					if other.is_value then
+						local read = names.bind(c.scope, "read")
+						list[#list + 1] = { k = "declare", keyword = "const", target = read, at = node.from, lead = why,
+							value = { k = "arrow", params = {}, value = value } }
+						value, why = { k = "call", f = c.name_of(read), args = {} }, nil
+					end
+					other.binding = names.bind(c.scope, "now")
+					list[#list + 1] = { k = "declare", keyword = "const", target = other.binding, value = value, at = node.from, lead = why }
+				end
 				local returned = c.scope ~= c.module_scope and c.returned(statements, index)
 				local class = node.type == "Local" and plan.classes[node.names[1]] and node.names[1]
 				local has_lead

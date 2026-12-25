@@ -57,6 +57,9 @@ return function(c)
 
 	-- of_parameter: what the function's type says of it
 	function c.type_text(id, of_parameter)
+		if c.said[id] then
+			return writer.text(c.said[id])
+		end
 		local late = c.late[id]
 		local stated = facts.stated(id) or late and (late.stated or facts.function_type(late.func))
 		if stated then
@@ -69,7 +72,14 @@ return function(c)
 				all[#all + 1] = member
 			end
 		end
-		return writer.value(#all > 0 and { kind = "union", members = all } or { kind = "top" })
+		local text = writer.value(#all > 0 and { kind = "union", members = all } or { kind = "top" })
+		-- What all the calls hand over can say more than the function by itself.
+		local given = text:find("unknown", 1, true) and c.given_to(id)
+		text = given and writer.value({ kind = "union", members = given }) or text
+		if c.gets_nil(id) and not writer.is_optional(text) and text ~= "unknown" and text ~= "undefined" and not text:find("^[T-Z]$") then
+			text = (text:find("=>", 1, true) and "(" .. text .. ")" or text) .. " | undefined"
+		end
+		return text
 	end
 	-- What TypeScript finds for `let x = …`.
 	function c.found_text(node)

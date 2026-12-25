@@ -51,7 +51,8 @@ local function copy(list)
 	--: is(list, List(Number))
 	local new = {}
 	--: is(new, List(Number))
-	for i, one in ipairs(list) do new[i] = one end
+	-- Loops go over this while the list grows, so without an end it doubles each time.
+	for i = 1, math.min(#list, 8) do new[#new + 1] = list[i] or 0 end
 	return new
 end
 
@@ -420,6 +421,72 @@ return function(roll, count)
 			emit("\treturn x")
 			emit("end")
 			emit("line((\"%d\"):format(" .. f .. "(" .. num(0) .. ") + " .. f .. "(1)))")
+		end,
+		-- Functions that say nothing of what they take, so that only their callers know whether it can be nil.
+		function()
+			local f, v, l, r = name(), name(), of("l"), of("r")
+			emit("local function " .. f .. "(" .. v .. ")")
+			if roll(4) == 1 then emit("\tif " .. truth(0) .. " then " .. v .. " = " .. pick("nil", "4") .. " end") end
+			if roll(4) == 1 then emit("\tlocal function set() " .. v .. " = " .. pick("nil", "4", maybe_num(0)) .. " end if " .. truth(0) .. " then set() end") end
+			for _ = 1, roll(2) do
+				emit("\t" .. pick(l .. "[#" .. l .. " + 1] = " .. v, of("m") .. "[" .. text(0) .. "] = " .. v, r .. ".n = " .. v,
+					"if " .. v .. " then x = x + 1 end", "if " .. v .. " == nil then x = x + 2 end", "if not " .. v .. " then x = x + 3 end",
+					"x = (" .. v .. " or 5) % 1009", r .. ".next = { n = " .. v .. ", s = nil, b = false, next = nil }"))
+			end
+			emit("\treturn " .. v)
+			emit("end")
+			for _ = 1, roll(3) do
+				local given = f .. "(" .. pick(num(1), maybe_num(1), maybe_num(1), "nil") .. ")"
+				if roll(3) == 1 then
+					emit("local " .. declare("mn") .. " = " .. given)
+				else
+					local item = name()
+					emit("local " .. item .. " = " .. given)
+					emit(pick(l .. "[#" .. l .. " + 1] = ", l .. "[#" .. l .. " + 1] = ", of("m") .. '["b"] = ') .. item)
+					if roll(6) == 1 then emit(l .. "[#" .. l .. " + 1] = " .. given .. " or 1") end
+				end
+			end
+		end,
+		function()
+			local f, map, key, value = name(), name(), name(), name()
+			emit("local function " .. f .. "(" .. table.concat({ map, key, value }, ", ") .. ") " .. map .. "[" .. key .. "] = " .. value .. " end")
+			for _ = 1, 2 do
+				emit(f .. "(" .. of("m") .. ", " .. pick('"a"', text(0)) .. ", " .. pick(num(1), maybe_num(1), "nil") .. ")")
+			end
+		end,
+		-- Values that a call on their right changes, and lists that a call makes longer.
+		function()
+			local f, l, w = name(), of("l"), of("w")
+			emit("local function " .. f .. "(n)")
+			emit("\t--: is(n, Number)")
+			emit("\t" .. pick("x = (x + n) % 1009", l .. "[#" .. l .. " + 1] = n", "y = (y + n) % 1009 " .. l .. "[#" .. l .. " + 1] = y"))
+			emit("\treturn " .. pick("n", "x", "#" .. l))
+			emit("end")
+			local call = f .. "(" .. num(0) .. ")"
+			emit(pick(l .. "[#" .. l .. " + 1] = " .. call, l .. "[#" .. l .. " + 1] = " .. call .. " + #" .. l, "x = (" .. call .. " + x) % 1009",
+				"line((\"%d %d\"):format(x, " .. call .. "))", "x = (select_one(x, " .. call .. ") + y) % 1009", "line(x % 7 .. \" \" .. " .. call .. ")",
+				"local " .. name() .. " = { x, " .. call .. ", y } line((\"%d\"):format(#" .. l .. "))", "table.insert(" .. l .. ", " .. call .. ")",
+				"y, x = x, " .. call .. " % 1009", "x = (#" .. l .. " + " .. call .. ") % 1009", "x = ((x + 0) * 2 + " .. call .. ") % 1009",
+				roll(8) == 1 and "x = (x + " .. call .. ") % 1009" or "y = (" .. call .. " - " .. call .. " * 2) % 1009",
+				"if (" .. l .. "[1] or 0) < " .. call .. " then x = 1 end", w .. "[1] = (\"%d\"):format(" .. call .. ")", of("m") .. "[(\"%d\"):format(#" .. l .. ")] = " .. call))
+		end,
+		-- What another function changes, and may have made nil.
+		function()
+			local one, f = name(), name()
+			emit("local " .. one .. " = " .. pick(num(1), maybe_num(1), "x"))
+			emit("local function " .. f .. "() " .. one .. " = " .. pick("nil", maybe_num(0), num(1)) .. " end")
+			emit("if " .. truth(1) .. " then " .. f .. "() end")
+			vars[#vars + 1] = { kind = "mn", name = one }
+			local l, m = of("l"), of("m")
+			emit(pick(l .. "[#" .. l .. " + 1] = " .. one, m .. '["a"] = ' .. one, of("r") .. ".n = " .. one, "if " .. one .. " == nil then x = x + 1 end"))
+		end,
+		-- A field that is there before a loop and not always after it.
+		function()
+			local r, l, m = of("r"), of("l"), of("m")
+			emit(r .. ".n = " .. pick("x", num(1)))
+			local head = pick("for _ in ipairs(copy(" .. l .. ")) do", "for " .. name() .. " = 1, " .. num(0) .. " do", "for _ in ipairs({ unpack(w) }) do")
+			loop(head, {}, "\t" .. pick("if " .. truth(0) .. " then " .. r .. ".n = nil end", r .. ".n = nil", r .. ".n = " .. maybe_num(0)) .. "\n" .. ("\t"):rep(depth) .. "end")
+			emit(pick(l .. "[#" .. l .. " + 1] = " .. r .. ".n", m .. '["a"] = ' .. r .. ".n", "x = (" .. r .. ".n or x) % 1009"))
 		end,
 		function()
 			local result, why = name(), name()
