@@ -651,8 +651,8 @@ AccessKit goes the other way: the program pushes its whole tree, then all change
 that stay the same. GNOME's Newton does so per frame, and expects trouble with the speed of large documents. [R] Being
 asked is a better fit for long lists; pushing would save round trips. `ui/meaning.lua` can serve both.
 
-**The page says the same,** in role, name, value and state; `tests/page_test.lua` compares both (`web.md`, section 14). One thing it says and the window doesn't:
-what the columns of a table are called. `ui.things` has their names, but nothing hands them to `ui/meaning.lua` yet.
+**The page says the same,** in role, name, value and state; `tests/page_test.lua` compares both (`web.md`, section 14). So are the names of a table's columns:
+`is.columns` has them, and each cell says to which it belongs.
 
 **Against it:** a drawing says nothing by itself. Who paints a chart has to say what's in it, or have elements lie on
 it. The layer can find drawings that take input and have no name, and should refuse them.
@@ -880,7 +880,7 @@ recommendation.
 | A press beside the thumb of the scroll bar: one page further, or there. GTK has a setting | there | the looks, `track` |
 | A press beside an open menu or select: only closes it, or also presses what is there | only closes it | the parts, `away` |
 | A submenu opens by resting on it. Every desktop does, after times that differ | it takes a press | **the layer** |
-| Whether the item under a right click gets chosen, and the others not | if it isn't chosen already | `songs_list.lua` |
+| Whether the item under a right click gets chosen, and the others not | if it isn't chosen already | `shown.lua` |
 | A tap by finger while several are chosen | chooses only that one | **the layer** |
 | Which windows come back if several were closed one by one | the last | `songs.lua` |
 | Two windows of one program that show the same: which gets a new place, which form it begins with | fresh, as a list | `songs.lua` |

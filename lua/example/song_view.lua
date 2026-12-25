@@ -7,9 +7,7 @@
 --     don't give the field one themselves (field:wear).
 --   view:close(id, how): the renaming is over, as ui.behaviors' edit says
 --   view:undo(redo): the songs that changed are chosen afterwards and in sight, even if a search had left them out
---   view:key(e): Ctrl+Z and Ctrl+Y, for the outermost element
 --   view:form() -> "list" or "tiles"; view:show_as(form): the same view, in another form
-local bars = require("ui.bar")
 local changes = require("things.changes")
 local choices = require("ui.choice")
 local elements = require("ui.elements")
@@ -53,7 +51,7 @@ function M.new(o)
 	local list = lists.new({ name = "Songs", source = source, asked = o.kept:asking():of(source), choice = choice,
 		open = function(ids) if open then open(ids) end end, key = function(e) return key ~= nil and key(e) end })
 	local view = setmetatable({ songs = songs, kept = o.kept, shown = shown, source = source, choice = choice,
-		renames = o.kept:choice("renames"), list = list, bar = bars.new(), style = o.style, again = o.again, now_ms = o.now_ms, as = o.form,
+		renames = o.kept:choice("renames"), list = list, style = o.style, again = o.again, now_ms = o.now_ms, as = o.form,
 		changes = changes.new() }, View)
 	open = function(ids) view:open(ids) end
 	key = function(e)
@@ -115,13 +113,6 @@ function View:undo(redo)
 		search:touched()
 	end
 	self.choice:only(ids)
-end
-
-function View:key(e)
-	--: is(e, elements.Key)
-	if not e.ctrl or e.alt or e.super or e.key ~= "z" and e.key ~= "y" then return false end
-	self:undo(e.shift or e.key == "y")
-	return true
 end
 
 function View:form()

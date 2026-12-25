@@ -1155,7 +1155,7 @@ file. What a control does in it is what a browser does without a script.
 | `lua/example/controls_page.lua`, `controls_look.lua` | one of each control |
 | `tests/page_test.lua`, `browser.js` | the comparison, and what drives the browsers |
 
-`bin/luajit examples/run.lua songs page=DIR` writes the page, and so for `controls`. Only `examples/songs_list.lua` and `songs_tiles.lua` still use the way from before.
+`bin/luajit examples/run.lua songs page=DIR` writes the page, and so for `controls`.
 
 **The words of a rule:** `lay`, `across`, `down`, `before`, `after`, `top`, `bottom`, `least_w`, `most_w`, `least_h`, `most_h`, `size`, `weight`, `color`,
 `align`, `fill`, `line`, `round`, `ring`, `behind`, `front`, `shadows`, `solid`, `turned`, `scaled`, `blend`, `cut`, `spread`. The top of `looks.lua` says what each means. **All
