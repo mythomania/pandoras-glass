@@ -171,7 +171,33 @@ T["an address of a socket is bytes, and as long as they are"] = function()
 	eq(errno, K.EINVAL)
 	refused("Descriptor expected", c.connect, 3, view("\1\0/nowhere\0"))
 	assert(c.close(fd))
-	refused("one of the values", c.socket, 2, K.SOCK_STREAM, 0)
+	-- Netlink, and UDP.
+	refused("one of the values", c.socket, 16, K.SOCK_STREAM, 0)
+	refused("only the flags", c.socket, 2, 2, 0)
+end
+
+T["a socket that listens: no address of the other side, one option, and room for an address"] = function()
+	local s, _, L = load(libraries.libc, [[bind listen accept4 setsockopt getsockname
+		SOL_SOCKET SO_REUSEADDR SOCK_CLOEXEC AF_INET ENOTSOCK]])
+	local fd = assert(c.socket(L.AF_INET, K.SOCK_STREAM + K.SOCK_CLOEXEC, 0))
+	eq(s.setsockopt(fd, L.SOL_SOCKET, L.SO_REUSEADDR, view("\1\0\0\0")), 0)
+	eq(select(2, s.setsockopt(fd, L.SOL_SOCKET, L.SO_REUSEADDR, view("\1"))), K.EINVAL)
+	-- SO_ATTACH_FILTER, whose value has an address in it, and SO_ZEROCOPY.
+	refused("one of the values", s.setsockopt, fd, L.SOL_SOCKET, 26, view(("\1"):rep(16)))
+	refused("one of the values", s.setsockopt, fd, L.SOL_SOCKET, 60, view("\1\0\0\0"))
+	refused("one of the values", s.setsockopt, fd, 6, 1, view("\1\0\0\0"))
+	eq(s.bind(fd, view("\2\0\0\0\127\0\0\1" .. ("\0"):rep(8))), true)
+	eq(s.listen(fd, 1), true)
+	local room = new.Bytes(100)
+	eq(s.getsockname(fd, room), 16)
+	eq(room:text(4, 4), "\127\0\0\1")
+	-- C says how long the address is, also if it wrote less.
+	refused("more than there was room for", s.getsockname, fd, new.Bytes(8))
+	refused("only the flags", s.accept4, fd, 1)
+	assert(c.close(fd))
+	local file = c.open(support.root .. "/lua/path.lua", K.O_RDONLY)
+	eq(select(2, s.accept4(file, L.SOCK_CLOEXEC)), L.ENOTSOCK)
+	assert(c.close(file))
 end
 
 T["pread and pwrite leave the offset"] = function()

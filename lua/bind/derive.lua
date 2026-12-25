@@ -78,7 +78,7 @@ local NO_ARGUMENT = { kind = "", text = "", number = 0 }
 local WORDS = {}
 --: is(WORDS, Map(String, Word))
 for word, question, shape in ([[
-	is_string:what:s is_length_of:what:ps is_size_of:what:ps is_count_of:what:psv are_below:each:sp are_together_between:sum:svvp* has_length_times:what:sppv has_length:what:sv is_one:what:s is_length_at:what:ps
+	is_string:what:s is_length_of:what:ps is_size_of:what:ps is_count_of:what:psv are_below:each:sp are_together_between:sum:svvp* has_length_times:what:sppv has_length:what:sv is_one:what:s is_length_at:what:ps is_size_at:what:ps
 	is_data_for:what:sp has_size_at:what:sa is_list_of_strings:what:s has_length_from:what:sfpv*
 	is_handle:handle:sk points_to:target:st is_plain:target:s is_same:same:sp
 	keeps_nothing:keeps:s is_kept_by:keeps:sp releases:keeps:s is_kept_forever:keeps:s releases_on_success:keeps:s
@@ -1861,6 +1861,17 @@ function Deriver:check_inside(plan, name, subject, prefix)
 	end
 end
 
+-- Whether NULL is what a pointer has to be: is_one_of(it, NULL).
+function Deriver:is_left_out(subject)
+	--: is(subject, String)
+	for _, fact in ipairs(self.facts) do
+		if fact.subject == subject and fact.word == "is_one_of" and (fact.rest[1] or NO_ARGUMENT).text == "NULL" then
+			return true
+		end
+	end
+	return false
+end
+
 -- A pointer that goes in. Returns its plan and its type in Lua, "" if it isn't a parameter there.
 function Deriver:pointer(param, subject)
 	--: is(param, Param_); is(subject, String)
@@ -1885,6 +1896,14 @@ function Deriver:pointer(param, subject)
 		return plan, text
 	end
 	local what, direction = self:answer(subject, "what"), self:answer(subject, "direction")
+	if self:is_left_out(subject) then
+		-- Whatever else is said about it.
+		local values = self:answer(subject, "values")
+		if not plan.nullable or values and #values.rest ~= 1 then
+			self:unsupported("`" .. plan.label .. "` can only be left out if may_be_null(it), and then it has no other value", subject)
+		end
+		return plan, ""
+	end
 	if what and what.word == "is_data_for" then
 		-- A Lua function has its own data.
 		return plan, ""
@@ -1921,10 +1940,18 @@ function Deriver:pointer(param, subject)
 		plan.how, plan.least = "place", 1
 		for _, length in ipairs(lengths) do
 			local of = tonumber(length.subject:match("^p(%d+)$") or "") or 0
-			if length.word ~= "is_length_at" or not is_number(to) then
+			if length.word ~= "is_length_at" and length.word ~= "is_size_at" or not is_number(to) then
 				self:unsupported("`" .. plan.label .. "` is an address and no length", subject)
 			elseif of > 0 then
 				plan.how = "count"
+				-- What the wrapper counts are the elements that Lua sees, which are bytes with is_plain.
+				local own = self.params[of]
+				local memory, target = own and resolve(own.type).to, self:answer(length.subject, "target")
+				local is_one_byte = memory and declarations.size(memory) == 1
+				local is_bytes = target ~= nil and target.word == "is_plain"
+				if not is_one_byte and is_bytes ~= (length.word == "is_size_at") then
+					self:unsupported("`" .. plan.label .. "` can't be the length that " .. claims.show(length.claim) .. " says", subject)
+				end
 				local known = plan.sizes[1]
 				if known and known.of ~= of then
 					self:unsupported("`" .. plan.label .. "` is the length of two memories, which isn't built", subject)
@@ -2942,6 +2969,10 @@ function Deriver:role(subject, call)
 			if at and result.from == tonumber(at) and result.how ~= "number" and result.how ~= "boolean" then
 				return "H"
 			end
+		end
+		local to = resolve(param.type).to
+		if plan.how == "null" and to and self:is_left_out(subject) then
+			return is_number(to) and "P" or "M"
 		end
 		return ROLES[plan.how] or "N"
 	elseif param and path then

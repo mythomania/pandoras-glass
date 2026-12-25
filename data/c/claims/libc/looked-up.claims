@@ -526,18 +526,27 @@
 --    Send or receive a set of open file descriptors from another process.
 
 --: function c.socket(domain, type, protocol)
---:   is_one_of(domain, AF_UNIX)
+-- With SOCK_STREAM and 0, the internet's are TCP. What is claimed about sockets below was read for these two protocols.
+--:   is_one_of(domain, AF_UNIX, AF_INET, AF_INET6)
 --:     documented("man-pages 6d4c5b67b948", "man7/unix.7:23")
 --      socket family is used to communicate between processes on the same machine
+--:     documented("man-pages 6d4c5b67b948", "man7/ip.7:34-41")
+--      An IP socket is created using socket(2): socket(AF_INET, socket_type, protocol);
+--:     documented("man-pages 6d4c5b67b948", "man7/ipv6.7:26-31")
+--      The IPv6 API aims to be mostly compatible with the IPv4 API (see ip(7)).
 --:   is_one_of(type, SOCK_STREAM)
 --:     documented("man-pages 6d4c5b67b948", "man7/unix.7:30-31")
 --      Valid socket types in the UNIX domain are: SOCK_STREAM,
+--:     documented("man-pages 6d4c5b67b948", "man7/ip.7:43-45")
+--      Valid socket types include SOCK_STREAM to open a stream socket,
 --:   is_flags(type, SOCK_CLOEXEC, SOCK_NONBLOCK)
 --:     documented("man-pages 6d4c5b67b948", "man2/socket.2:256")
 --      flag on the new file descriptor.
 --:   is_one_of(protocol, 0)
 --:     documented("man-pages 6d4c5b67b948", "man7/unix.7:15")
 --      = socket(AF_UNIX, type, 0);
+--:     documented("man-pages 6d4c5b67b948", "man7/ip.7:53-60")
+--      Valid values for protocol include: 0 and IPPROTO_TCP for tcp(7)
 --:   is_new(result)
 --:     documented("man-pages 6d4c5b67b948", "man2/socket.2:25")
 --      creates an endpoint for communication and returns a file descriptor
@@ -548,12 +557,136 @@
 --      closes a file descriptor, so that it no longer refers to any file and
 --: end
 
+--: function c.bind(fd, addr, len)
+--:   keeps_nothing(addr)
+--:     seen_in_code("linux 7.3.5", "net/socket.c:1972")
+--      err = move_addr_to_kernel(umyaddr, addrlen, &address);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_plain(addr)
+--:     documented("man-pages 6d4c5b67b948", "man7/unix.7:138-142")
+--      The socket's address is given by the additional bytes in sun_path that are covered by the specified length
+-- A path makes a new socket file, and fails where there is a file already.
+--:   takes_any(addr)
+--:     documented("man-pages 6d4c5b67b948", "man2/bind.2:115")
+--      The given address is already in use.
+--:   never_writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/bind.2:34-38")
+--      assigns the address specified by addr to the socket referred to by the file descriptor sockfd.
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "net/socket.c:1963")
+--      CLASS(fd, f)(fd);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
+--: function c.listen(fd, backlog)
+--:   takes_any(backlog)
+--:     documented("man-pages 6d4c5b67b948", "man2/listen.2:37-42")
+--      argument defines the maximum length to which the queue of pending connections for sockfd may grow.
+--:     seen_in_code("linux 7.3.5", "net/socket.c:1994")
+--      if ((unsigned int)backlog > somaxconn)
+--:   never_writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/listen.2:24-26")
+--      marks the socket referred to by sockfd as a passive socket
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "net/socket.c:2005")
+--      CLASS(fd, f)(fd);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
+-- Without the address of the other side, which nobody needs yet.
+--: function c.accept4(fd, addr, len, flags)
+--:   is_one_of(addr, NULL)
+--:     documented("man-pages 6d4c5b67b948", "man2/accept.2:71-76")
+--      When addr is NULL, nothing is filled in; in this case, addrlen is not used, and should also be NULL.
+--:   is_one_of(len, NULL)
+--:     documented("man-pages 6d4c5b67b948", "man2/accept.2:71-76")
+--      When addr is NULL, nothing is filled in; in this case, addrlen is not used, and should also be NULL.
+--:   is_one_of(flags, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/accept.2:120-125")
+--      If flags is 0, then accept4() is the same as accept().
+--:   is_flags(flags, SOCK_CLOEXEC, SOCK_NONBLOCK)
+--:     documented("man-pages 6d4c5b67b948", "man2/accept.2:126-143")
+--      The following values can be bitwise ORed in flags to obtain different behavior:
+--:   never_writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/accept.2:43-45")
+--      creates a new connected socket, and returns a new file descriptor referring to that socket.
+--:   keeps_nothing(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/accept.2:46-48")
+--      The original socket sockfd is unaffected by this call.
+--:   is_failure(-1)
+--:     documented("man-pages 6d4c5b67b948", "man2/accept.2:153-155")
+--      On error, -1 is returned, errno is set to indicate the error, and
+--:   sets_errno()
+--:     documented("man-pages 6d4c5b67b948", "man2/accept.2:153-155")
+--      On error, -1 is returned, errno is set to indicate the error, and
+--:   is_new(result)
+--:     documented("man-pages 6d4c5b67b948", "man2/accept.2:43-45")
+--      creates a new connected socket, and returns a new file descriptor referring to that socket.
+--:   is_released_by(result, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/accept.2:151-152")
+--      these system calls return a file descriptor for the accepted socket (a nonnegative integer).
+--:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
+--      closes a file descriptor, so that it no longer refers to any file and
+--: end
+
+-- What an option means decides what `value` is, so each has to be looked at: SO_ATTACH_FILTER has an address in it, and
+-- SO_ZEROCOPY makes the kernel use memory after a call.
+--: function c.setsockopt(fd, level, name, value, len)
+--:   is_one_of(level, SOL_SOCKET)
+--:     documented("man-pages 6d4c5b67b948", "man7/socket.7:276-278")
+--      with the socket level set to SOL_SOCKET for all sockets.
+--:   is_one_of(name, SO_REUSEADDR)
+--:     documented("man-pages 6d4c5b67b948", "man7/socket.7:875-880")
+--      Indicates that the rules used in validating addresses supplied in a bind(2) call should allow reuse of local addresses.
+-- An int, of which only matters whether it's 0.
+--:   takes_any(value)
+--:     documented("man-pages 6d4c5b67b948", "man7/socket.7:279-282")
+--      Unless otherwise noted, optval is a pointer to an int.
+--:   keeps_nothing(value)
+--:     seen_in_code("linux 7.3.5", "net/core/sock.c:1216")
+--      if (copy_from_sockptr(&val, optval, sizeof(val)))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   never_writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/getsockopt.2:41-42")
+--      manipulate options for the socket referred to by the file descriptor sockfd.
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "net/socket.c:2414")
+--      CLASS(fd, f)(fd);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
+-- As bytes, as long as the family needs. Where there's less room, `len` is more than that afterwards, which is an error.
+--: function c.getsockname(fd, addr, len)
+--:   is_size_at(len, addr)
+--:     documented("man-pages 6d4c5b67b948", "man2/getsockname.2:29-34")
+--      argument should be initialized to indicate the amount of space (in bytes) pointed to by addr.
+--:     overrules("syzkaller a52fedbfba45", "man2/getsockname.2, which says so")
+--:   is_plain(addr)
+--:     documented("man-pages 6d4c5b67b948", "man7/unix.7:138-142")
+--      The socket's address is given by the additional bytes in sun_path that are covered by the specified length
+--:   keeps_nothing(addr)
+--:     seen_in_code("linux 7.3.5", "net/socket.c:303")
+--      if (copy_to_user(uaddr, kaddr, len))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(len)
+--:     seen_in_code("linux 7.3.5", "net/socket.c:294")
+--      unsafe_put_user(klen, ulen, efault_end);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   never_writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/getsockname.2:23-27")
+--      returns the current address to which the socket sockfd is bound, in the buffer pointed to by addr.
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "net/socket.c:2219")
+--      CLASS(fd, f)(fd);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
 --: function c.sendmsg(fd, msg, flags)
 --:   writes_to(fd)
 --:     documented("man-pages 6d4c5b67b948", "man2/send.2:47")
 --      are used to transmit a message to another socket.
--- Nor the data, on a Unix socket. The first parameter only takes what socket gave, which is one. Other protocols
--- weren't read.
+-- Nor the data, on a Unix or TCP socket. The first parameter only takes what socket gave, or accept4 from one of these,
+-- which is one. Other protocols weren't read.
 --:   keeps_nothing(msg)
 --:     seen_in_code("musl 1.2.6", "src/network/sendmsg.c:24")
 --      memcpy(chbuf, h.msg_control, h.msg_controllen);
@@ -563,6 +696,8 @@
 --      if (copy_from_user(ctl_buf, msg_sys->msg_control_user, ctl_len))
 --:     seen_in_code("linux 7.3.5", "net/unix/af_unix.c:2474")
 --      err = skb_copy_datagram_from_iter(skb, 0, &msg->msg_iter, size);
+--:     seen_in_code("linux 7.3.5", "net/ipv4/tcp.c:1310")
+--      err = skb_copy_to_page_nocache(sk, &msg->msg_iter, skb,
 --:     seen_in_code("linux 7.3.5", "net/socket.c:2277")
 --      flags &= ~MSG_INTERNAL_SENDMSG_FLAGS;
 --:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
@@ -595,6 +730,8 @@
 --:   keeps_nothing(msg.msg_iov.iov_base)
 --:     seen_in_code("linux 7.3.5", "net/unix/af_unix.c:2474")
 --      err = skb_copy_datagram_from_iter(skb, 0, &msg->msg_iter, size);
+--:     seen_in_code("linux 7.3.5", "net/ipv4/tcp.c:1310")
+--      err = skb_copy_to_page_nocache(sk, &msg->msg_iter, skb,
 --:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --:   keeps_nothing(msg.msg_control)
 --:     seen_in_code("linux 7.3.5", "net/socket.c:2690")
@@ -613,6 +750,8 @@
 --      if (orig) *orig = h;
 --:     seen_in_code("linux 7.3.5", "net/unix/af_unix.c:3133-3134")
 --      ret = skb_copy_datagram_msg(skb, UNIXCB(skb).consumed + skip, state->msg, chunk);
+--:     seen_in_code("linux 7.3.5", "net/ipv4/tcp.c:2842")
+--      err = skb_copy_datagram_msg(skb, offset, msg,
 --:     seen_in_code("linux 7.3.5", "net/socket.c:2975-2977")
 --      err = ____sys_recvmsg(sock, msg_sys, msg, uaddr, flags, nosec); kfree(iov); return err;
 --:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")

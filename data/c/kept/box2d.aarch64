@@ -43,7 +43,7 @@ input 0a8315081fd8866a lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
 input 2e2e675da85bdcb5 lua/bind/core.lua
 input b43935e27776ebbe lua/bind/declarations.lua
-input f6038c04ac967088 lua/bind/derive.lua
+input feeb40ff672869c0 lua/bind/derive.lua
 input a3ccc8998c9f2663 lua/bind/deriving.lua
 input 4fa835b541282d4c lua/bind/expressions.lua
 input a89ce1a74fec04b3 lua/bind/ids.lua

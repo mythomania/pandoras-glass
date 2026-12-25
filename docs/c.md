@@ -57,7 +57,7 @@ Each question comes from the C type of a parameter or result. "Needed" says whet
 | | `is_length_of(n, p)`: `n` elements of the C type; `is_size_of(n, p)`: `n` bytes | | `n` isn't a parameter in Lua. The wrapper passes what the memory knows | C reads or writes past the end |
 | | `has_length(p, 2)`: always so many | | memory that is shorter is refused | the same |
 | | `is_one(p)`: one value | | the wrapper makes the place | the same |
-| | `is_length_at(n, p)`: `*n` is the room before the call and the count after | | the wrapper sets `*n`, and refuses a count above the room | the same |
+| | `is_length_at(n, p)`: `*n` is the room before the call and the count after; `is_size_at(n, p)`: both in bytes, only for memory that `is_plain` or of bytes | | the wrapper sets `*n`, and refuses a count above the room | the same |
 | | `is_list_of_strings(p)`: addresses of texts, and NULL after the last | | a `List(String)`. The wrapper makes the list, and refuses a text with a zero byte. As a result: not built | the same |
 | | `is_data_for(p, callback)` | | always NULL: a Lua function has its own data | C reads address 0 |
 | Is any content safe? | `takes_any(p)` for a text or an array, `takes_any(T)` or `takes_any(T.field)` for structs, or what is said about a number, for a field | yes, unless C only writes there | fields are checked just before each call, also those that C wrote | an array of indexes is as dangerous as an index |
@@ -67,7 +67,7 @@ Each question comes from the C type of a parameter or result. "Needed" says whet
 | Does C write to it? | `only_reads(p)`. `const` in the header counts as this | no. Without it, a `String` can't go there | with it, memory that can't be written is accepted | a Lua string changes, also as a key in tables |
 | Does it have to be prepared? | `takes_any_order(hb_font_t)`, once for the type; or `needs_order(T)`, and then for each function `is_ready_after(p, f)`°: only once `f` has worked with this very object, or `is_always_ready(p)` | yes, for a handle to an object of C's | a function that isn't always ready can't be called | C reads what was never written |
 | Is it only handed back? | `is_only_handed_back(p)`: C never looks at what a `void *` leads to, as with user data | no | it's a whole `Number` in Lua, and no address | C follows a number |
-| May it be NULL? | `may_be_null(p)` | no. Without it, `nil` is refused | by the type | C reads address 0, which kills the process |
+| May it be NULL? | `may_be_null(p)`. With `is_one_of(p, NULL)` it's nothing else, and no parameter in Lua, such as the other side's address for `accept4` | no. Without it, `nil` is refused | by the type | C reads address 0, which kills the process |
 
 ° Understood, but not built: a function with such a claim can't be called. Section 10 has the list.
 
@@ -1335,6 +1335,7 @@ Those marked "ran" were tried in a wrapper that does what `derive` would.
 | `inflate` | a struct that lives across calls and holds pointers to memory of the last call | `is_kept_by(next_in, strm)`: the stream keeps the memory. Works, but needs more claims than any other |
 | `vfork` | returns twice | **not found from the claims**; it's on a list, see section 1 |
 | `prctl` with a filter for system calls | a filter can answer for the kernel that a call worked that never ran, and give it any result | the filter can only let a call through, end the process, or give an error that isn't 0: `is_never` on the field `k` |
+| `setsockopt` | the option decides what the value is: a number, a struct with an address in it, or leave to use memory after a call | only `SO_REUSEADDR`. Each further one has to be looked at |
 | `readdir` | NULL means the end or an error | `errno` is 0 before the call. Both are `nil`; at the end there's no second result |
 | the same | the entry is shorter than its struct | **broke an earlier version**, which copied the struct. It can also be longer, up to 720 bytes in a test. `has_size_at` |
 | `mmap` | a file that gets shorter | **can't be offered**: `has_length` is true when the call returns, and false later |

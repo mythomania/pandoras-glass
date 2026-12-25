@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 x86_64 dirent.h errno.h fcntl.h limits.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/mman.h sys/prctl.h sys/resource.h sys/socket.h sys/stat.h sys/syscall.h sys/wait.h time.h unistd.h linux/filter.h linux/landlock.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file d1656128169ecc566bb0afcbbcbda02c5ac8cd74
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input af7862dc720115f0 data/c/claims/libc/looked-up.claims
+input 4097bb97355f68da data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -132,7 +132,7 @@ input 0a8315081fd8866a lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
 input 2e2e675da85bdcb5 lua/bind/core.lua
 input b43935e27776ebbe lua/bind/declarations.lua
-input f6038c04ac967088 lua/bind/derive.lua
+input feeb40ff672869c0 lua/bind/derive.lua
 input a3ccc8998c9f2663 lua/bind/deriving.lua
 input 4fa835b541282d4c lua/bind/expressions.lua
 input a89ce1a74fec04b3 lua/bind/ids.lua
@@ -156,7 +156,9 @@ needs Int64s
 needs UInt16s	
 needs UInt32s	
 needs UInt64s	
+needs accept4	declare release_close;declare accept4;kind Descriptor;release close;
 needs access	declare access;
+needs bind	declare bind;kind Descriptor;
 needs clock_gettime	declare type_timespec;declare clock_gettime;layout timespec;
 needs close	declare close;kind Descriptor;
 needs closedir	declare closedir;kind DIR;
@@ -181,10 +183,12 @@ needs getgid	declare getgid;
 needs getpgrp	declare getpgrp;
 needs getpid	declare getpid;
 needs getppid	declare getppid;
+needs getsockname	declare getsockname;kind Descriptor;
 needs getuid	declare getuid;
 needs iovec	declare type_iovec;layout iovec;
 needs kill	declare kill;
 needs landlock_ruleset_attr	declare type_landlock_ruleset_attr;layout landlock_ruleset_attr;
+needs listen	declare listen;kind Descriptor;
 needs lseek	declare lseek;kind Descriptor;
 needs lstat	declare type_stat;declare lstat;layout stat;
 needs memfd_create	declare release_close;declare memfd_create;kind Descriptor;release close;
@@ -217,6 +221,7 @@ needs rlimit	declare type_rlimit;layout rlimit;
 needs rmdir	declare rmdir;
 needs sendmsg	declare type_msghdr;declare type_iovec;declare type_cmsghdr;declare release_close;declare sendmsg;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
 needs setrlimit	declare type_rlimit;declare setrlimit;layout rlimit;
+needs setsockopt	declare setsockopt;kind Descriptor;
 needs setusershell	declare setusershell;
 needs sigaddset	declare type_sigset_t;declare sigaddset;layout sigset_t;
 needs sigemptyset	declare type_sigset_t;declare sigemptyset;layout sigset_t;
@@ -241,80 +246,87 @@ needs unlink	declare unlink;
 needs vhangup	declare vhangup;
 needs waitpid	declare waitpid;
 needs write	declare write;kind Descriptor;
-call access	0 584
-call clock_gettime	585 626
-call close	1212 591
-call closedir	1804 599
-call connect	2404 700
-call dup	3105 556
-call endusershell	3662 227
-call fcntl.F_GETFD	3890 551
-call fcntl.F_GETFL	4442 551
-call fcntl.F_GETLEASE	4994 563
-call fcntl.F_GETOWN	5558 554
-call fcntl.F_GETPIPE_SZ	6113 569
-call fcntl.F_GETSIG	6683 555
-call fcntl.F_GET_SEALS	7239 566
-call fcntl.F_SETFL	7806 693
-call ftruncate	8500 635
-call getcwd	9136 631
-call getegid	9768 272
-call geteuid	10041 272
-call getgid	10314 270
-call getpgrp	10585 411
-call getpid	10997 270
-call getppid	11268 272
-call getuid	11541 270
-call kill	11812 521
-call lseek	12334 726
-call lstat	13061 552
-call memfd_create	13614 714
-call mkdir	14329 605
-call open	14935 709
-call open.O_CREAT	15645 928
-call opendir	16574 549
-call pipe2	17124 856
-call poll	17981 893
-call posix_spawn	18875 1065
-call posix_spawn_file_actions_addclose	19941 607
-call posix_spawn_file_actions_adddup2	20549 1065
-call posix_spawn_file_actions_addopen	21615 928
-call posix_spawn_file_actions_destroy	22544 613
-call posix_spawn_file_actions_init	23158 590
-call prctl.PR_SET_NO_NEW_PRIVS	23749 901
-call prctl.PR_SET_PDEATHSIG	24651 515
-call prctl.PR_SET_SECCOMP	25167 992
-call pread	26160 885
-call pwrite	27046 837
-call read	27884 789
-call readdir	28674 555
-call readlink	29230 687
-call realpath	29918 662
-call recvmsg	30581 1071
-call rename	31653 485
-call rmdir	32139 441
-call sendmsg	32581 1083
-call setrlimit	33665 690
-call setusershell	34356 227
-call sigaddset	34584 658
-call sigemptyset	35243 531
-call sigismember	35775 658
-call sigpending	36434 528
-call sigprocmask	36963 1024
-call sigtimedwait	37988 1104
-call socket	39093 856
-call socketpair	39950 1083
-call stat	41034 548
-call strerror	41583 357
-call sync	41941 211
-call syscall.SYS_landlock_create_ruleset	42153 1091
-call syscall.SYS_landlock_restrict_self	43245 785
-call tzset	44031 213
-call unlink	44245 444
-call vhangup	44690 401
-call waitpid	45092 771
-call write	45864 740
+call accept4	0 768
+call access	769 584
+call bind	1354 685
+call clock_gettime	2040 626
+call close	2667 591
+call closedir	3259 599
+call connect	3859 700
+call dup	4560 556
+call endusershell	5117 227
+call fcntl.F_GETFD	5345 551
+call fcntl.F_GETFL	5897 551
+call fcntl.F_GETLEASE	6449 563
+call fcntl.F_GETOWN	7013 554
+call fcntl.F_GETPIPE_SZ	7568 569
+call fcntl.F_GETSIG	8138 555
+call fcntl.F_GET_SEALS	8694 566
+call fcntl.F_SETFL	9261 693
+call ftruncate	9955 635
+call getcwd	10591 631
+call getegid	11223 272
+call geteuid	11496 272
+call getgid	11769 270
+call getpgrp	12040 411
+call getpid	12452 270
+call getppid	12723 272
+call getsockname	12996 1050
+call getuid	14047 270
+call kill	14318 521
+call listen	14840 580
+call lseek	15421 726
+call lstat	16148 552
+call memfd_create	16701 714
+call mkdir	17416 605
+call open	18022 709
+call open.O_CREAT	18732 928
+call opendir	19661 549
+call pipe2	20211 856
+call poll	21068 893
+call posix_spawn	21962 1065
+call posix_spawn_file_actions_addclose	23028 607
+call posix_spawn_file_actions_adddup2	23636 1065
+call posix_spawn_file_actions_addopen	24702 928
+call posix_spawn_file_actions_destroy	25631 613
+call posix_spawn_file_actions_init	26245 590
+call prctl.PR_SET_NO_NEW_PRIVS	26836 901
+call prctl.PR_SET_PDEATHSIG	27738 515
+call prctl.PR_SET_SECCOMP	28254 992
+call pread	29247 885
+call pwrite	30133 837
+call read	30971 789
+call readdir	31761 555
+call readlink	32317 687
+call realpath	33005 662
+call recvmsg	33668 1071
+call rename	34740 485
+call rmdir	35226 441
+call sendmsg	35668 1083
+call setrlimit	36752 690
+call setsockopt	37443 936
+call setusershell	38380 227
+call sigaddset	38608 658
+call sigemptyset	39267 531
+call sigismember	39799 658
+call sigpending	40458 528
+call sigprocmask	40987 1024
+call sigtimedwait	42012 1104
+call socket	43117 881
+call socketpair	43999 1083
+call stat	45083 548
+call strerror	45632 357
+call sync	45990 211
+call syscall.SYS_landlock_create_ruleset	46202 1091
+call syscall.SYS_landlock_restrict_self	47294 785
+call tzset	48080 213
+call unlink	48294 444
+call vhangup	48739 401
+call waitpid	49141 771
+call write	49913 740
+declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
+declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
 declare clock_gettime	int32_t @clock_gettime(int32_t, void *) __asm__("clock_gettime");
 declare close	int32_t @close(int32_t) __asm__("close");
 declare closedir	int32_t @closedir(void *) __asm__("closedir");
@@ -337,8 +349,10 @@ declare getgid	uint32_t @getgid(void) __asm__("getgid");
 declare getpgrp	int32_t @getpgrp(void) __asm__("getpgrp");
 declare getpid	int32_t @getpid(void) __asm__("getpid");
 declare getppid	int32_t @getppid(void) __asm__("getppid");
+declare getsockname	int32_t @getsockname(int32_t, void *, void *) __asm__("getsockname");
 declare getuid	uint32_t @getuid(void) __asm__("getuid");
 declare kill	int32_t @kill(int32_t, int32_t) __asm__("kill");
+declare listen	int32_t @listen(int32_t, int32_t) __asm__("listen");
 declare lseek	int64_t @lseek(int32_t, int64_t, int32_t) __asm__("lseek");
 declare lstat	int32_t @lstat(const char *, void *) __asm__("lstat");
 declare memfd_create	int32_t @memfd_create(const char *, uint32_t) __asm__("memfd_create");
@@ -371,6 +385,7 @@ declare rename	int32_t @rename(const char *, const char *) __asm__("rename");
 declare rmdir	int32_t @rmdir(const char *) __asm__("rmdir");
 declare sendmsg	int64_t @sendmsg(int32_t, void *, int32_t) __asm__("sendmsg");
 declare setrlimit	int32_t @setrlimit(int32_t, void *) __asm__("setrlimit");
+declare setsockopt	int32_t @setsockopt(int32_t, int32_t, int32_t, void *, uint32_t) __asm__("setsockopt");
 declare setusershell	void @setusershell(void) __asm__("setusershell");
 declare sigaddset	int32_t @sigaddset(void *, int32_t) __asm__("sigaddset");
 declare sigemptyset	int32_t @sigemptyset(void *) __asm__("sigemptyset");
@@ -408,23 +423,47 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	46605 466
-layout dirent	47072 864
-layout iovec	47937 1037
-layout landlock_ruleset_attr	48975 3979
-layout msghdr	52955 2792
-layout pollfd	55748 1642
-layout rlimit	57391 739
-layout siginfo_t	58131 2295
-layout sigset_t	60427 195
-layout sock_filter	60623 1692
-layout sock_fprog	62316 995
-layout stat	63312 3066
-layout timespec	66379 759
+layout cmsghdr	50654 466
+layout dirent	51121 864
+layout iovec	51986 1037
+layout landlock_ruleset_attr	53024 3979
+layout msghdr	57004 2792
+layout pollfd	59797 1642
+layout rlimit	61440 739
+layout siginfo_t	62180 2295
+layout sigset_t	64476 195
+layout sock_filter	64672 1692
+layout sock_fprog	66365 995
+layout stat	67361 3066
+layout timespec	70428 759
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
-values 67139
+values 71188
+
+-- accept4
+local core, library = ...
+local C = library.find("accept4")
+local flags_masks = { 524288, 2048 }
+local flags_values = { [0] = true }
+
+return function(fd, flags)
+	core.sweep()
+	core.handle("accept4, fd", library.kinds.Descriptor, fd)
+	core.flags("accept4, flags", flags, flags_masks, 0, flags_values)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, nil, nil, flags)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.Descriptor, result, library.endings.close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
 
 -- access
 local core, library = ...
@@ -439,6 +478,29 @@ return function(path, mode)
 	if library.callback_count > 0 then call = core.calling(library, C, core.list(path)) end
 	core.errno[0] = 0
 	local result = call(path, mode)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- bind
+local core, library = ...
+local C = library.find("bind")
+
+return function(fd, addr)
+	core.handle("bind, fd", library.kinds.Descriptor, fd)
+	core.memory("bind, addr", library.layouts.Bytes, addr, 0)
+	local len_size = addr.length
+	core.whole("bind, len", len_size, 0, 4294967295)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back or addr.store.leads_back then call = core.calling(library, C, core.list(fd, addr)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, addr.p, len_size)
 	local reason = core.last_errno()
 	if result == -1 then
 		core.raise()
@@ -865,6 +927,37 @@ return function()
 	return o1
 end
 
+-- getsockname
+local core, library = ...
+local C = library.find("getsockname")
+local new_len = library.type("uint32_t[1]")
+
+return function(fd, addr)
+	core.handle("getsockname, fd", library.kinds.Descriptor, fd)
+	core.memory("getsockname, addr", library.layouts.Bytes, addr, 0)
+	core.writable(addr)
+	core.apart("getsockname, fd and addr", fd.cell, addr.store, false, true)
+	local len_size = addr.length
+	core.whole("getsockname, len", len_size, 0, 4294967295)
+	local len_place = new_len()
+	len_place[0] = len_size
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back or addr.store.leads_back then call = core.calling(library, C, core.list(fd, addr)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, addr.p, len_place)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	if tonumber(len_place[0]) > len_size then
+		error("getsockname: C says it wrote more than there was room for", 2)
+	end
+	local o1 = tonumber(len_place[0])
+	core.raise()
+	return o1
+end
+
 -- getuid
 local core, library = ...
 local C = library.find("getuid")
@@ -889,6 +982,27 @@ return function(pid, sig)
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	core.errno[0] = 0
 	local result = call(pid, sig)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- listen
+local core, library = ...
+local C = library.find("listen")
+
+return function(fd, backlog)
+	core.handle("listen, fd", library.kinds.Descriptor, fd)
+	core.whole("listen, backlog", backlog, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, backlog)
 	local reason = core.last_errno()
 	if result == -1 then
 		core.raise()
@@ -1590,6 +1704,33 @@ return function(res, rlim)
 	return o1
 end
 
+-- setsockopt
+local core, library = ...
+local C = library.find("setsockopt")
+local level_values = { [1] = true }
+local name_values = { [2] = true }
+
+return function(fd, level, name, value)
+	core.handle("setsockopt, fd", library.kinds.Descriptor, fd)
+	core.choice("setsockopt, level", level, level_values)
+	core.choice("setsockopt, name", name, name_values)
+	core.memory("setsockopt, value", library.layouts.Bytes, value, 0)
+	local len_size = value.length
+	core.whole("setsockopt, len", len_size, 0, 4294967295)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back or value.store.leads_back then call = core.calling(library, C, core.list(fd, value)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, level, name, value.p, len_size)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
 -- setusershell
 local core, library = ...
 local C = library.find("setusershell")
@@ -1749,7 +1890,7 @@ end
 -- socket
 local core, library = ...
 local C = library.find("socket")
-local domain_values = { [1] = true }
+local domain_values = { [1] = true, [2] = true, [10] = true }
 local p2_masks = { 524288, 2048 }
 local p2_values = { [1] = true }
 local protocol_values = { [0] = true }

@@ -24,6 +24,8 @@
 --       arrives for one window ends the wait of another's poll
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
+--     listen(port, on_connection) -> linux.listeners' Listener, which takes connections from this machine
+--       only, or nil and why
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
 local c_harfbuzz = require("c.harfbuzz")
@@ -43,6 +45,7 @@ local inflate = require("inflate")
 local input_method = require("input.input_method")
 local keyboard = require("input.keyboard")
 local libc = require("c.libc")
+local listeners = require("linux.listeners")
 local memories = require("bind.memory")
 local outline = require("text.outline")
 local paint = require("text.paint")
@@ -236,6 +239,7 @@ return function(opts)
 		open_window = open_window,
 		sound = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
 			log = log, name = opts.app_id, id = opts.app_id }),
+		listen = listeners(opts.c, memory, socket, log),
 		accessibility_bus = accessibility_bus,
 	}
 end
