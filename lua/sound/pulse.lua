@@ -25,7 +25,7 @@ local char, floor = string.char, math.floor
 local M = {}
 
 M.COMMANDS = { error = 0, reply = 2, create = 3, delete = 4, auth = 8, name = 9, drain = 12, latency = 14, info = 20, request = 61, killed = 64,
-	started = 86 }
+	moved = 78, started = 86 }
 
 -- PulseAudio 1.0's, since which all that is used here is there. PipeWire
 -- says that a stream was ended only from it on.
@@ -118,6 +118,25 @@ function Reader:long(tag)
 	return high * 4294967296 + word(self.message, pos + 4)
 end
 function Reader:time() self:take("T", 8) end
+-- A text, or nil for none.
+function Reader:text()
+	local s, pos = self.message, self.pos
+	if s:sub(pos, pos) == "N" then
+		self:take("N", 0)
+		return nil
+	end
+	local last = s:find("\0", pos, true)
+	if not last then error("a message ends too early") end
+	pos = self:take("t", last - pos)
+	return s:sub(pos, last - 1)
+end
+--: is_function(Reader.text, { Reader }, { Optional(String) })
+-- What format() and places() write.
+function Reader:format() self:take("a", 6) end
+function Reader:places()
+	local count = self.message:byte(self:take("m", 1))
+	self.pos = self.pos + (count or 0)
+end
 
 local function reader(message)
 	--: is(message, String)

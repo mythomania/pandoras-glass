@@ -33,6 +33,12 @@ function Server:reply(tag, arguments) self.socket:send(framed(number(2) .. numbe
 function Server:refuse(tag, code) self.socket:send(framed(number(0) .. number(tag) .. number(code))) end
 function Server:wants(stream, bytes) self:say(61, number(stream.id) .. number(bytes)) end
 
+-- What the answer to a new stream has after the size that is wanted.
+function Server:rest(channels)
+	return number(0):rep(4) .. "a\5" .. string.char(channels) .. be(1000) .. "m" .. string.char(channels) .. ("\1"):rep(channels)
+		.. number(3) .. "t" .. self.speaker .. "\0" .. "0" .. long("U", 0)
+end
+
 function Server:handle(command, tag, rest)
 	self.asked[#self.asked + 1] = command
 	if self.mute[command] then
@@ -59,7 +65,7 @@ function Server:handle(command, tag, rest)
 		assert(not self.groups[group], "a second stream of a group")
 		self.groups[group] = true
 		self.streams[stream.id], self.created[#self.created + 1] = stream, stream
-		self:reply(tag, number(stream.id) .. number(1000 + stream.id) .. number(stream.length))
+		self:reply(tag, number(stream.id) .. number(1000 + stream.id) .. number(stream.length) .. self:rest(channels))
 	elseif command == 4 or command == 12 or command == 14 then
 		local id = word(rest, 2)
 		local stream = self.streams[id]
@@ -103,7 +109,7 @@ end
 -- A server that takes one connection; given: what is different about it.
 local function server(given)
 	local self = setmetatable({ input = "", streams = {}, groups = {}, created = {}, asked = {}, mute = {}, unanswered = {}, refuses = {}, next_id = 7,
-		version = 35 + 2 ^ 31, delay = 0, is_playing = true }, Server)
+		version = 35 + 2 ^ 31, delay = 0, is_playing = true, speaker = "one" }, Server)
 	for k, v in pairs(given or {}) do self[k] = v end
 	function self.connect()
 		if self.is_away then return nil, "nobody is there" end
@@ -220,7 +226,7 @@ function T.stopped_before_the_server_answered()
 	p.later(0)
 	one:stop()
 	s.streams[5] = { id = 5, channels = 1, data = "" }
-	s:reply(s.unanswered[3], number(5) .. number(1) .. number(800))
+	s:reply(s.unanswered[3], number(5) .. number(1) .. number(800) .. s:rest(1))
 	p.later(0)
 	eq(s.streams[5], nil)
 	-- And while no server has let it in.
@@ -244,10 +250,61 @@ function T.a_stream_that_isnt_answered()
 	p.later(300)
 	has(one.problem, "hasn't begun") eq(p.out.problem, nil)
 	assert(one:heard() > 0)
+	-- The next one, as after a pause, doesn't wait again.
+	local waiting = s.unanswered[3]
+	local next_one = p.out:play(counting(5000))
+	p.later(100)
+	assert(next_one:heard() >= 90, next_one:heard())
+	next_one:stop()
 	s.streams[5] = { id = 5, channels = 1, data = "" }
-	s:reply(s.unanswered[3], number(5) .. number(1) .. number(800))
+	s:reply(waiting, number(5) .. number(1) .. number(800) .. s:rest(1))
 	p.later(0)
 	eq(one.problem, nil) eq(#s.streams[5].data, 800)
+	-- Now it's waited for again.
+	eq(p.out:play(counting(5000)):heard(), 0)
+	p.later(100)
+	eq(p.out:play(counting(5000)):heard(), 0)
+end
+
+-- PulseAudio refuses it, or invents a speaker, which has two seconds of silence first; PipeWire invents one too.
+function T.a_server_without_a_speaker()
+	local s = server({ refuses = { [3] = 5 } })
+	local p = program(s)
+	local one = p.out:play(counting(5000))
+	p.later(0)
+	has(one.problem, "there is no such thing")
+	p.later(50)
+	assert(one:heard() >= 45, one:heard())
+
+	s = server({ speaker = "auto_null", delay = 2000 })
+	p = program(s)
+	one = p.out:play(counting(5000))
+	p.later(0)
+	local ends = p.out:play(counting(400))
+	p.later(0)
+	one:heard()
+	p.later(500)
+	eq(one:heard(), 500) eq(one.problem, "there's no speaker") eq(p.out.problem, nil)
+	eq(ends.is_over, true)
+	eq(s.created[1].data, "")
+	-- A speaker is there: it's heard from here.
+	s.speaker, s.delay = "one", 0
+	s:say(78, number(s.created[1].id) .. number(3) .. "tone\0" .. "0")
+	p.later(0)
+	eq(#s.created, 3) eq(s.streams[s.created[1].id], nil)
+	eq(math.floor(got(s.created[3])[1] * 65536 + 0.5), 500)
+	eq(one.problem, nil)
+	-- It's gone again, and time goes on.
+	s.created[3].taken = 100
+	p.later(100)
+	one:heard()
+	p.later(0)
+	local at = one:heard()
+	s:say(78, number(s.created[3].id) .. number(4) .. "tauto_null\0" .. "0")
+	p.later(0)
+	p.later(300)
+	assert(math.abs(one:heard() - at - 300) < 1, one:heard() - at)
+	eq(one.problem, "there's no speaker") eq(#s.created, 3)
 end
 
 function T.a_sound_that_isnt_ready_or_cant_be_read()
