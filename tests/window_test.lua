@@ -387,6 +387,33 @@ function T.keys_and_modifiers()
 	eq(e.key, "escape") eq(e.text, nil)
 end
 
+-- As a tool that types makes a keyboard for each key, and as a program sees it that was busy meanwhile.
+function T.a_keyboard_that_comes_and_goes_in_one_go()
+	local comp, win, _, kb = with_keyboard()
+	local seat, surface = comp:id("wl_seat"), comp:id("wl_surface")
+	local function press(code, down) comp:event(kb, 3, u32(4) .. u32(comp.now) .. u32(code - 8) .. u32(down and 1 or 0)) end
+	local function leave() comp:event(kb, 2, u32(5) .. u32(surface)) comp:event(seat, 0, u32(0)) end
+	local function keys()
+		local all = {}
+		for _, e in ipairs(win:poll(0)) do if e.type == "key" then all[#all + 1] = e.key end end
+		return table.concat(all, " ")
+	end
+	press(38, true) press(38, false) press(9, true) press(9, false) leave()
+	eq(keys(), "a escape")
+	for _ = 1, 2 do
+		comp:event(seat, 0, u32(2))
+		win:poll(0)
+		kb = comp:id("wl_keyboard")
+		comp:event(kb, 0, u32(1) .. u32(#KEYMAP + 1), { KEYMAP .. "\0" })
+		-- Escape was held before the window had this keyboard. wl_keyboard.enter: "Clients should not use the list of pressed keys to
+		-- emulate key-press events." So a key that was pressed before the compositor knew that we want this keyboard is lost.
+		comp:event(kb, 1, u32(3) .. u32(surface) .. u32(4) .. u32(1))
+		comp:event(kb, 4, u32(5) .. u32(0) .. u32(0) .. u32(0) .. u32(0))
+		press(9, false) press(38, true) press(38, false) leave()
+		eq(keys(), "a")
+	end
+end
+
 function T.dead_keys_compose_without_a_compose_table()
 	local _, win, key = with_keyboard()
 	key(48, true) key(48, false) key(38, true)

@@ -158,7 +158,7 @@ T.going_elsewhere = function()
 	wait_for(function() return speaker.playing ~= one end)
 	hear(100)
 	eq(speaker.playing.samples[0] * 32768, 12000)
-	see(player, seen_at(1.5))
+	see(player, seen_at(1.5 + 100 / 8000))
 	local count = speaker.count
 	-- As somebody drags: a key frame soon, and when the hand rests, the picture itself. Silence until it's let go.
 	player:go(1, true)
@@ -445,6 +445,28 @@ T.the_example = function()
 	-- What isn't one.
 	run({ wait = function() idle:recv(16, 5) return true end, open_film = open_film }, fonts, "/nowhere", function(text) logged[#logged + 1] = text end)
 	assert(logged[1]:find("/nowhere can't be played: cannot open", 1, true), logged[1])
+end
+
+-- With the real output, and nobody at its other end.
+T.without_a_sound_server = function()
+	local out = outputs.output({ connect = function() return nil, "there is none" end, key = function() end, watch = sockets.watch, wake = sockets.wake,
+		now_ms = support.now_ms, memory = memory, log = function() end, name = "Test", id = "org.example.Test" })
+	local player, film = open("small.mkv", nil, players({ memory = memory, sound = out, wake = sockets.wake, now_ms = support.now_ms }))
+	see(player, 0)
+	-- Until the sound is there as well, which has to be read first.
+	player:play()
+	wait_for(function() return select(2, player:now()) > 0.1 end)
+	for _ = 1, 3 do
+		player:pause()
+		local _, stood = player:now()
+		local before = support.now_ms()
+		player:play()
+		wait_for(function() return select(2, player:now()) > stood + 0.05 end)
+		local took = support.now_ms() - before
+		assert(took < 500, "it goes on after " .. took .. " ms")
+	end
+	close(player, film)
+	out:close()
 end
 
 -- tests/sound/servers runs this against a server that has only a pretended speaker.

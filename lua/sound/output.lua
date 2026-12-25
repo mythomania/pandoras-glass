@@ -30,7 +30,7 @@
 --   playing.is_over; playing.problem: why it isn't heard though there's a
 --     server, or nil
 --
--- Without a server, time goes on just the same, and nothing is heard. When
+-- Without a server, time goes on at once just the same, and nothing is heard. When
 -- there's one again, it is heard from the place where it is by then.
 --
 -- Each sound is one of the server's streams. So the server mixes, converts the
@@ -382,6 +382,9 @@ function Output:play(sound, options)
 	}, Playing)
 	self.playing[playing] = true
 	if not self.conn and now - self.tried_at >= AGAIN then connect(self) end
+	local conn = self.conn
+	-- Nobody to wait for: there's no server, or one that hasn't answered for as long as any sound would wait.
+	if not conn or not conn.is_in and now - self.tried_at >= PATIENCE then playing.since = now end
 	start(playing)
 	run_at(self, now + STEP)
 	return playing
