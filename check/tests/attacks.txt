@@ -553,8 +553,8 @@
 == 7 is after a test of its tag
 5: cannot assign to 't.kind': it is always "a" here
    help: make a new table with the other value
-6: cannot use 't' as T: its field 'kind' doesn't say which
-   help: write it in the table, as in kind = "a"
+6: 't' is used as T, but has no declared type
+   help: write --: is(t, T) directly below this
 == 7 is after two branches made it
 3: 'a' is used as T, but has no declared type
    help: write --: is(a, T) directly below this
@@ -583,7 +583,7 @@
 == 8 a key of the wrong type
 4: cannot use '3' (Number) as a key of 'sizes', which takes String
 == 9 harmless functions between
-13: 'song.album' is possibly nil again after 'math.max(1, #list)'
+13: 'song.album' is possibly nil again after 'names[key]'
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 a function that clears it
 9: 'song.album' is possibly nil again after 'clear(song)'
@@ -608,29 +608,29 @@
 9: 'song.album' is possibly nil
    help: test it first, as in: if song.album then
 == 9 cleared at the end of a round
-9: 'song.album' is possibly nil again, as the loop may have changed it
+9: 'song.album' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by a call at the end of a round
-10: 'song.album' is possibly nil again, as the loop may have changed it
+10: 'song.album' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared before continue
-11: 'song.album' is possibly nil again, as the loop may have changed it
+11: 'song.album' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared before break
-11: 'song.album' is possibly nil again, as the loop may have changed it
+11: 'song.album' is possibly nil again after 'song.album'
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 kept through a loop
-9: 'song.album' is possibly nil again, as the loop may have changed it
+9: 'song.album' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 the deeper field in a loop
-9: 'song.album' is possibly nil again, as the loop may have changed it
+9: 'song.album' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local album = song.album
 16: 's.album' is possibly nil
    help: test it first, as in: if s.album then
 16: this table is used as Album, but has no declared type
    help: put it in a local, and write --: is(<local>, Album) directly below that
 == 9 a local that goes on in a loop
-10: 'at.next' is possibly nil again, as the loop may have changed it
+10: 'at.next' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local next = at.next
 17: 's.album' is possibly nil
    help: test it first, as in: if s.album then
@@ -667,22 +667,22 @@
 9: 'song.album' is possibly nil again, as it may have changed since
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 gsub with a text
-9: 'song.album' is possibly nil again after '("a"):gsub("a", "b")'
+9: 'song.album' is possibly nil again, as the checker doesn't follow what a call changes
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by the function of sort
 9: 'song.album' is possibly nil again, as it may have changed since
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 sort without a function
-9: 'song.album' is possibly nil again after 'table.sort(list)'
+9: 'song.album' is possibly nil again, as the checker doesn't follow what a call changes
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by the function of attempt
 9: 'song.album' is possibly nil again after 'attempt(function() song.album = nil return 1 end)'
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by an iterator
-10: 'song.album' is possibly nil again, as the loop may have changed it
+10: 'song.album' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by an iterator, used in the loop
-10: 'song.album' is possibly nil again, as the loop may have changed it
+10: 'song.album' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by a method
 13: 'song.album' is possibly nil again after 'c:go()'
@@ -712,10 +712,10 @@
 9: 'list[1]' is possibly nil again after 'list[#list]'
    help: test a local instead, which nothing else can change: local value = list[1]
 == 9 an item of a list, removed
-9: 'list[1]' is possibly nil again after 'table.remove(list)'
+9: 'list[1]' is possibly nil again, as the checker doesn't follow what a call changes
    help: test a local instead, which nothing else can change: local value = list[1]
 == 9 an item of a list by a key that a loop changes
-10: 'list[i]' is possibly nil again, as the loop may have changed it
+10: 'list[i]' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local value = list[i]
 == 9 a field of a record, and a map that is assigned
 10: 'song.album' is possibly nil again after 'names[key]'
@@ -784,7 +784,7 @@
    help: write what it is after the parameters, as in --: M = { f = ... }; is(m, M)
 4: 'M' is used before its field 'f' is assigned
 == 10 a field that a loop loses
-9: 'box.at' is possibly nil again, as the loop may have changed it
+9: 'box.at' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local at = box.at
 == 10 a field with the name of a keyword, of the wrong type
 2: cannot use '1' (Number) as Boolean in field 'repeat' of Key
@@ -1085,18 +1085,18 @@
 2: 'setmetatable' needs a table literal and a class
    help: write setmetatable({ ... }, C), with C.__index = C before it
 == 17 table.move into a list that was tested
-4: 'to[1]' is possibly nil again after 'table.move(from, 1, 1, 1, to)'
+4: 'to[1]' is possibly nil again, as the checker doesn't follow what a call changes
    help: test a local instead, which nothing else can change: local value = to[1]
 == 17 table.move gives the list that it fills
 3: 'x' is Number, which has no method 'upper'
 == 17 table.remove and a list that was tested
-4: 'to[1]' is possibly nil again after 'table.remove(to, 1)'
+4: 'to[1]' is possibly nil again, as the checker doesn't follow what a call changes
    help: test a local instead, which nothing else can change: local value = to[1]
 == 17 table.sort and a list that was tested
 4: 'to[1]' is possibly nil again after 'table.sort(to, |a, b| -> a > b)'
    help: test a local instead, which nothing else can change: local value = to[1]
 == 17 table.insert and a list that was tested
-4: 'to[1]' is possibly nil again after 'table.insert(to, 1, 5)'
+4: 'to[1]' is possibly nil again, as the checker doesn't follow what a call changes
    help: test a local instead, which nothing else can change: local value = to[1]
 == 17 a function that changes a list while it is sorted
 4: 'other.x' is possibly nil again, as it may have changed since
@@ -1543,8 +1543,8 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 == 19 a list of all results, with a wrong second one
 4: '+' needs Number, but 'x' is String
 == 19 a list item that one branch sets, read after it
-7: 't[1]' is possibly nil again after 'use(t)'
-   help: test a local instead, which nothing else can change: local value = t[1]
+7: 't[1]' is possibly nil
+   help: test it first, as in: if t[1] then
 == 19 a field written to what a function made
 3: '+' needs Number, but 't.v' is String
 == 19 a method defined after a field of an instance
@@ -1736,10 +1736,10 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 == 21 assert of a comparison
 3: 'x' is Number, which has no method 'upper'
 == 21 attempt of what isn't known to be a function
-4: 't.x' is possibly nil again after 'attempt(run)'
+4: 't.x' is possibly nil again, as the checker doesn't follow what a call changes
    help: test a local instead, which nothing else can change: local x = t.x
 == 21 gsub with a table, a text and a function
-6: 't.x' is possibly nil again after '("a"):gsub("a", { a = "b" })'
+6: 't.x' is possibly nil again, as the checker doesn't follow what a call changes
    help: test a local instead, which nothing else can change: local x = t.x
 7: 'by' can give more values than the type of its function says
 == 21 a call with more arguments than can be
@@ -1794,7 +1794,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 16: 't.x' is possibly nil
    help: test it first, as in: if t.x then
 == 21 a loop with a path through a local key
-5: 'l[k]' is possibly nil again, as the loop may have changed it
+5: 'l[k]' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local value = l[k]
 15: 't.next' is possibly nil
    help: test it first, as in: if t.next then
@@ -2132,7 +2132,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 1: invalid option '%5' to 'format'
 1: invalid option '%123' to 'format'
 == 24 an item that the round before took away
-5: 'l[k]' is possibly nil again, as the loop may have changed it
+5: 'l[k]' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local value = l[k]
 == 24 a function field set to another function
 5: 'M.a' is possibly nil again after 'M.f()'
@@ -2267,9 +2267,9 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 == 27 an item of one kind that a loop changes to another
 4: '+' needs Number, but 'l[k]' is String
 == 27 a field of a field that a loop changes
-6: 't.a' is possibly nil again, as the loop may have changed it
+6: 't.a' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local a = t.a
-14: 't.a' is possibly nil again, as the loop may have changed it
+14: 't.a' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local a = t.a
 == 27 a parameter kept in a function outside
 4: 'kept()' is Number, which has no method 'upper'
@@ -2370,12 +2370,12 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 2: '+' needs Number, but 't.n' is String
 5: '+' needs Number, but 't.n' is String
 == 29 a path that a closure changes between the test and the use
-5: 't.a' is possibly nil again after 'ipairs(l)'
+5: 't.a' is possibly nil again after 'one.a'
    help: test a local instead, which nothing else can change: local a = t.a
 == 29 two tests of the same field in nested loops
 8: 't.a' is possibly nil
    help: test it first, as in: if t.a then
-9: 't.n' is possibly nil again, as the loop may have changed it
+9: 't.n' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local n = t.n
 == 29 a tag told apart in both parts of 'and' and 'or'
 7: no field 'b' on type C
@@ -2779,8 +2779,8 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 3: bad argument #5 to 'table.move' (Optional(List) expected, got table)
 == 32 a literal type given a wrong case
 7: no field 'm' on type T
-8: cannot use '{ k = "c", m = 1 }' as T or U: its field 'k' doesn't say which
-   help: write it in the table, as in k = "a"
+8: this table is used as T or U, but has no declared type
+   help: put it in a local, and write --: is(<local>, T or U) directly below that
 9: cannot use '{ m = 1 }' as T or U: its field 'k' doesn't say which
    help: write it in the table, as in k = "a"
 11: cannot use '{ k = k, n = 1 }' as T or U: its field 'k' doesn't say which
@@ -2929,7 +2929,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 == 36 a repeat that sets a local to another kind for the next round
 3: '+' needs Number, but 'x' is String
 == 36 a repeat that takes a field away for the next round
-5: 't.a' is possibly nil again, as the loop may have changed it
+5: 't.a' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local a = t.a
 == 36 a repeat whose test tells something for the next round
 4: 'x' is possibly nil
@@ -3027,7 +3027,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 == 38 found again by a search, 16
 1: 'f' is not declared
 3: bad argument #2 to 'table.sort' (Function expected, got Number)
-4: 'other.x' is possibly nil again after 'table.sort(to, 1)'
+4: 'other.x' is possibly nil again, as the checker doesn't follow what a call changes
    help: test a local instead, which nothing else can change: local x = other.x
 == 38 found again by a search, 17
 2: 's' is used as Rec, but has no declared type
@@ -3039,7 +3039,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
    help: test it first, as in: if t[l] then
 3: 'l' is not declared
 4: 'x' is not declared
-4: 't[k]' is possibly nil again after 't[l] {}'
+4: 't[k]' is possibly nil again when this function runs
    help: test a local instead, which nothing else can change: local value = t[k]
 == 38 found again by a search, 19
 1: '__index' can only be the class itself
@@ -3403,7 +3403,7 @@ b.lua:2: cannot use '"a"' (String) as Number in assignment to 'm.v'
 3: 't.at' is possibly nil
    help: test it first, as in: if t.at then
 == 66 a captured local that a loop sets
-5: 'last' is possibly nil again, as the loop may have changed it
+5: 'last' is possibly nil again after 'last'
    help: test a local instead, which nothing else can change: local last = last
 == 67 a key that is a number or a name
 6: 't.name' is possibly nil again after 't[k]'
@@ -3422,3 +3422,107 @@ b.lua:2: cannot use '"a"' (String) as Number in assignment to 'm.v'
 2: 'f' needs a type in m.lua, as its uses there don't tell all of it
 == 68 a second result of what others set, that is used
 2: 'M.ask' needs a type in m.lua, as its uses there don't tell all of it
+== 69 an assignment in a loop is the cause
+8: 'song.album' is possibly nil again after 'other.album'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 69 an assignment in a loop inside a loop is the cause
+8: 'song.album' is possibly nil again after 'other.album'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 69 a loop that changes nothing
+9: 'song.album' is possibly nil again: a test before a loop doesn't count in it or after it
+   help: test a local instead, which nothing else can change: local album = song.album
+== 69 a loop with a call
+8: 'song.album' is possibly nil again: a test before a loop doesn't count in it or after it
+   help: test a local instead, which nothing else can change: local album = song.album
+== 69 a call of our own after one of the library
+9: 'song.album' is possibly nil again after 'clear(song)'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 69 a call of our own before one of the library
+9: 'song.album' is possibly nil again after 'clear(song)'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 69 a call of the library
+8: 'song.album' is possibly nil again, as the checker doesn't follow what a call changes
+   help: test a local instead, which nothing else can change: local album = song.album
+== 69 a call of the library with a function
+8: 'song.album' is possibly nil again after 'attempt(function() clear(song) return 1 end)'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 69 an assignment after a call
+10: 'song.album' is possibly nil again after '(list[1] or song).album'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 69 an assignment on one branch, a call on the other
+8: 'song.album' is possibly nil again after '(list[1] or song).album'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 69 an assignment on one branch, read on the other
+8: 'song.album' is possibly nil again, as the checker doesn't follow what a call changes
+   help: test a local instead, which nothing else can change: local album = song.album
+== 69 an assignment below the use in a loop
+8: 'song.album' is possibly nil again: a test before a loop doesn't count in it or after it
+   help: test a local instead, which nothing else can change: local album = song.album
+== 69 in a function after a call
+9: 'song.album' is possibly nil again, as the checker doesn't follow what a call changes
+   help: test a local instead, which nothing else can change: local album = song.album
+== 69 an iterator of our own
+9: 'song.album' is possibly nil again: a test before a loop doesn't count in it or after it
+   help: test a local instead, which nothing else can change: local album = song.album
+== 70 lost on one branch, never tested on the other
+8: 'song.album' is possibly nil again after 'other.album'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 70 never tested on the first branch, lost on the other
+9: 'song.album' is possibly nil
+   help: test it first, as in: if song.album then
+== 70 lost on both branches, by an assignment on the second
+9: 'song.album' is possibly nil again after 'other.album'
+   help: test a local instead, which nothing else can change: local album = song.album
+== 71 a loop after a repeat that always continues
+10: 'bad' is possibly nil
+   help: test it first, as in: if bad then
+== 71 the test after a continue, of a local before the loop
+6: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 71 the test after a continue, of a local in the loop
+7: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 71 after a repeat that is left from a continue
+7: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 71 the test after a continue, of a field
+8: 't.x' is possibly nil
+   help: test it first, as in: if t.x then
+== 71 a function that a local gets after a continue
+7: 'go' is possibly nil
+   help: test it first, as in: if go then
+== 71 a captured local that is assigned after a continue
+2: 'x' is used before being assigned
+   help: if it can be nil, write local x = nil
+== 71 a local declared after a continue, in the test
+4: continue jumps into the scope of local 'y'
+== 72 a local after a continue that the test doesn't use
+4: continue jumps into the scope of local 'y'
+== 72 a local after a continue that a function in the test uses
+4: continue jumps into the scope of local 'y'
+== 72 two continues, a value for each
+5: cannot use '"a"' (String) as Optional(Number)
+7: '#' needs String or List, but 'x' is Number
+== 72 a continue in a repeat inside a repeat
+8: 'x' is possibly nil
+   help: test it first, as in: if x then
+== 72 a field tested in a repeat after a continue
+8: 't.x' is possibly nil
+   help: test it first, as in: if t.x then
+== 72 a table that gets a field after a continue
+7: 't.x' is used before being assigned
+== 74 a case of a union that is only read further down
+7: this table is used as E, but has no declared type
+   help: put it in a local, and write --: is(<local>, E) directly below that
+== 74 a case of a union in a local
+8: 'k' is used as E, but has no declared type
+   help: write --: is(k, E) directly below this
+== 74 a wrong case of a union that is only read further down
+7: this table is used as E, but has no declared type
+   help: put it in a local, and write --: is(<local>, E) directly below that
+== 74 a case of a union without the field
+7: cannot use '{ f = 1 }' as E: its field 'type' doesn't say which
+   help: write it in the table, as in type = "a"
+== 74 a case of a union with a computed text
+7: cannot use '{ type = tostring(1), f = 1 }' as E: its field 'type' doesn't say which
+   help: write it in the table, as in type = "a"

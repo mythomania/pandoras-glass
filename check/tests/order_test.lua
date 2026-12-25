@@ -1,5 +1,6 @@
 -- order_test.lua <seed> <programs>: moves declarations of types and definitions of functions around in random programs
--- without some or all of their types. That must not change whether a program is accepted, nor what it does.
+-- without some or all of their types. That must not change whether a program is accepted, nor what it does. The only
+-- exception is a table that is made for a OneOf before anything says so: it needs a type.
 local outside = ...
 local run = require("tests.runner")(outside)
 local programs = require("tests.programs")
@@ -99,7 +100,7 @@ for number = seed, seed + count - 1 do
 	local problem = after.errors[1] or before.errors[1]
 	if before.broken or after.broken then
 		fail(number, before.broken or after.broken)
-	elseif (#before.errors == 0) ~= (#after.errors == 0) then
+	elseif (#before.errors == 0) ~= (#after.errors == 0) and not problem.message:find("as E%d+, but has no declared type") then
 		fail(number, (#before.errors == 0 and "only after moving: " or "only before moving: ") .. problem.message)
 	elseif #before.errors == 0 then
 		passes = passes + 1

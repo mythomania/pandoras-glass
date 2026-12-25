@@ -45,7 +45,8 @@ return function(state, types, annotations, library)
 		-- What has changed in env since the branch began: old = { [declaration] = type before }, order, assigned = set.
 		local changes = { old = {}, order = {}, assigned = {} }
 		-- is_dead: nothing gets here. returns: the packs of this function, and `expected`?: the pack that it should return.
-		-- rest: the type of its `...`. loop: the innermost, { heads, exits, mark }.
+		-- rest: the type of its `...`. loop: the innermost, { heads, exits, causes, mark, continues? }. causes: { [path] = lost }:
+		-- the likeliest of what may change it in a round
 		local is_dead, returns, rest, loop = false, nil, nil, nil
 		-- What is surely assigned here. here: a table for each branch, to know what is made in it.
 		local assigned, here = state.assigned, {}
@@ -117,8 +118,8 @@ return function(state, types, annotations, library)
 			return result
 		end
 
-		-- declaration: or a path, see paths.lua. Its type can be { kind = "lost", node? }: something was known of it, until
-		-- this node may have changed it
+		-- declaration: or a path, see paths.lua. Its type can be { kind = "lost", node?, rank, since? }: something was
+		-- known of it, until this node may have changed it. rank: see LIKELY. since: the first that may have, if that is another
 		local function set_type(declaration, type, is_assignment)
 			if not changes.old[declaration] then
 				changes.old[declaration] = env[declaration] or NONE
@@ -154,16 +155,31 @@ return function(state, types, annotations, library)
 			list_path(path)
 			set_type(path, type, is_assignment)
 		end
-		-- Forgets those that is_changed(path) holds for. node?: what may have changed them
-		local function lose(node, is_changed)
+		-- How likely it is that something changed a field: a message names the likeliest of all that may have.
+		local LIKELY = { library = 1, call = 2, loop = 3, assignment = 4, ["function"] = 5 }
+
+		local function give_cause(path, lost)
+			local type = env[path]
+			if type and type.kind ~= "lost" then
+				set_type(path, lost, true)
+			elseif type and type.rank < lost.rank then
+				set_type(path, { kind = "lost", node = lost.node, rank = lost.rank, since = type.since or type.node }, true)
+			end
+			local causes = loop and not is_dead and loop.causes
+			if causes and (not causes[path] or causes[path].rank < lost.rank) then
+				causes[path] = lost
+			end
+		end
+		-- Forgets those that is_changed(path) holds for. node: what may have changed them
+		local function lose(node, is_changed, cause)
 			for _, path in ipairs(paths.all) do
-				if known(path) and is_changed(path) then
-					set_type(path, { kind = "lost", node = node }, true)
+				if is_changed(path) then
+					give_cause(path, { kind = "lost", node = node, rank = LIKELY[cause] })
 				end
 			end
 		end
-		local function lose_all(node)
-			lose(node, function() return true end)
+		local function lose_all(node, cause)
+			lose(node, function() return true end, cause)
 		end
 		-- With a local that is assigned: what begins with it, or has it as a key.
 		local function lose_local(node, declaration)
@@ -172,7 +188,7 @@ return function(state, types, annotations, library)
 					path = path.parent
 				end
 				return path.key == declaration or path.root == declaration
-			end)
+			end, "assignment")
 		end
 
 		-- LuaJIT copies most operands before it goes on, but uses a local where it is: a function that is called later in the
@@ -195,7 +211,8 @@ return function(state, types, annotations, library)
 				return here_known
 			end
 			local result = var()
-			result.origin = site("changed", here_known.node, { path = path })
+			result.origin = site("changed", here_known.node, { path = path, since = here_known.since,
+				by_library = here_known.rank == LIKELY.library })
 			types.constrain(type, result, result.origin)
 			return result
 		end
@@ -300,12 +317,14 @@ return function(state, types, annotations, library)
 
 		-- What is known of a place where paths meet, from what is known on each; or nil if it isn't known on one.
 		local function meet(list, count, node, declaration)
-			for index = 1, count do
-				if declaration.is_path and (not list[index] or list[index].kind == "lost") then
-					return { kind = "lost", node = list[index] and list[index].node }
+			local lost
+			for index = 1, declaration.is_path and count or 0 do
+				local type = list[index] or { kind = "lost", rank = math.huge }
+				if type.kind == "lost" and (not lost or lost.rank < type.rank) then
+					lost = type
 				end
 			end
-			return join(list, node, declaration)
+			return lost or join(list, node, declaration)
 		end
 
 		-- Whether the locals that a path is made of exist here: after a branch, those that were declared in it don't.
@@ -553,7 +572,7 @@ return function(state, types, annotations, library)
 				local function is_reached(path)
 					return paths.reaches(path, key, is_number)
 				end
-				lose(target, is_reached)
+				lose(target, is_reached, "assignment")
 				local path = paths.of(target)
 				-- In a circle of tables, what leads to the place can have changed with it.
 				if path and not is_reached(path.parent) and type.kind ~= "poly" then
@@ -881,7 +900,17 @@ return function(state, types, annotations, library)
 			return func
 		end
 
-		-- The results of a Call or a MethodCall, as a pack. Second: whether what is known of fields stays
+		local function only_library(func, args)
+			for _, arg in ipairs(args) do
+				if arg.kind == "function" or arg.kind == "poly" then
+					return nil
+				end
+			end
+			return func.is_library and "library" or nil
+		end
+
+		-- The results of a Call or a MethodCall, as a pack. Second: whether what is known of fields stays,
+		-- or else "library" if it calls none of ours
 		local function results_of(node)
 			if node.type == "Chain" then
 				local results, found = { rest = types.tail(), sure = 0 }, call(node.expr)
@@ -911,7 +940,7 @@ return function(state, types, annotations, library)
 					table.insert(args, 1, object)
 					table.insert(args.sites, 1, site("value", node.object))
 					args.sure = args.sure and args.sure + 1
-					return call_with(func, args, node, node.method, name)
+					return call_with(func, args, node, node.method, name), only_library(func, args)
 				end
 				-- Its type is only needed for the literals among the arguments.
 				local known = types.expected(object)
@@ -949,14 +978,14 @@ return function(state, types, annotations, library)
 			keep("called", node, func)
 			func = function_of(func, node, 0)
 			local args = arguments(func, node.args, name)
-			return call_with(func, args, node, node.callee, name)
+			return call_with(func, args, node, node.callee, name), only_library(func, args)
 		end
 		function call(node)
 			local is_unreached = is_dead
-			local results, is_kept = results_of(node)
+			local results, stays = results_of(node)
 			keep("results", node, not is_unreached and results or nil)
-			if not is_kept then
-				lose_all(node)
+			if stays ~= true then
+				lose_all(node, stays or "call")
 			end
 			return results
 		end
@@ -1247,7 +1276,7 @@ return function(state, types, annotations, library)
 			end
 			branch(nothing_said(), function()
 				-- It runs at some other time.
-				lose_all(node)
+				lose_all(node, "function")
 				statements(node.body)
 				if not is_dead and #returns > 0 then
 					-- Its `end`.
@@ -1272,7 +1301,8 @@ return function(state, types, annotations, library)
 				env[id].definition = definition
 			end
 			for declaration, type in pairs(env) do
-				own_env[declaration] = declaration.is_path and type.kind ~= "lost" and { kind = "lost", node = node } or type
+				own_env[declaration] = declaration.is_path and type.kind ~= "lost"
+					and { kind = "lost", node = node, rank = LIKELY["function"] } or type
 			end
 			function definition.walk(inner)
 				definition.first = #parameters + 1
@@ -1382,7 +1412,7 @@ return function(state, types, annotations, library)
 		local function loop_over(node, run)
 			local heads, outer = {}, loop
 			-- The end of a round can change what was tested before the loop.
-			lose_all(node)
+			lose_all(node, "loop")
 			for _, declaration in ipairs(found.assigned[node]) do
 				if env[declaration] and not locals[declaration].is_ref then
 					local head = var()
@@ -1391,7 +1421,7 @@ return function(state, types, annotations, library)
 					heads[#heads + 1] = { declaration = declaration, type = head }
 				end
 			end
-			loop = { heads = heads, exits = {}, added = {}, mark = assigned.mark(), node = node }
+			loop = { heads = heads, exits = {}, added = {}, causes = {}, mark = assigned.mark(), node = node }
 			run()
 			assigned.meet(loop.added)
 			if #loop.exits == 0 then
@@ -1404,7 +1434,11 @@ return function(state, types, annotations, library)
 				end
 				set_type(head.declaration, meet(list, #loop.exits, node, head.declaration), true)
 			end
+			local causes = loop.causes
 			loop = outer
+			for path, lost in in_order(causes) do
+				give_cause(path, lost)
+			end
 		end
 		-- The next round, or the end of the loop, gets the locals as they are here, or as `said`.
 		local function go_round(said)
@@ -1602,10 +1636,39 @@ return function(state, types, annotations, library)
 			end)
 		end
 
+		-- Before the test of a `repeat`: each `continue` in its body is a path that gets here.
+		local function meet_continues(node)
+			local continues = loop.continues
+			if #continues == 0 then
+				return
+			end
+			local branches = { { types = {}, order = {}, assigned = {}, is_dead = is_dead, added = assigned.since(loop.mark) } }
+			for _, one in ipairs(continues) do
+				for declaration, type in in_order(env) do
+					local earlier = one.types[declaration]
+					if type.kind == "definition" then
+						if earlier and earlier ~= type and type.definition then
+							set_type(declaration, { kind = "definition" })
+						end
+						one.types[declaration] = nil
+					elseif earlier ~= type and (earlier or declaration.is_path) then
+						one.types[declaration] = earlier or { kind = "lost", rank = math.huge }
+						one.order[#one.order + 1], one.assigned[declaration] = declaration, true
+					end
+				end
+				branches[#branches + 1] = one
+			end
+			assigned.undo(loop.mark)
+			is_dead = false
+			merge(branches, node)
+		end
+
 		function statement_of.Repeat(node)
 			loop_over(node, function()
+				loop.continues = {}
 				branch(nothing_said(), function()
 					statements(node.body, function()
+						meet_continues(node)
 						local _, yes, no = test(node.test)
 						leave(yes)
 						if not no.is_dead then
@@ -1651,10 +1714,6 @@ return function(state, types, annotations, library)
 				direct = where }, where)
 			loop_over(node, function()
 				branch(nothing_said(), function()
-					-- The iterator is called.
-					if not (iterator.kind == "function" and iterator.is_library) then
-						lose_all(node.values[1])
-					end
 					for index, id in ipairs(node.vars) do
 						local can_be_nil = index > (iterator.present_together or 1)
 						declare(id, can_be_nil and results[index] or present(results[index], site("value", id)), id)
@@ -1687,7 +1746,16 @@ return function(state, types, annotations, library)
 			is_dead = true
 		end
 		function statement_of.Continue()
-			go_round()
+			if not loop.continues then
+				go_round()
+			elseif not is_dead then
+				local now = {}
+				for declaration, type in pairs(env) do
+					-- A function that is assigned further down isn't there yet.
+					now[declaration] = type.kind == "definition" and not type.definition and { kind = "definition" } or type
+				end
+				loop.continues[#loop.continues + 1] = { types = now, order = {}, assigned = {}, added = assigned.since(loop.mark) }
+			end
 			is_dead = true
 		end
 		function statement_of.Goto(node)

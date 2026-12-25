@@ -9473,4 +9473,533 @@ M.reply = nil
 function M.ask() if M.reply then local _, b = M.reply() return b end return nil end
 function M.asked() if M.reply then return M.reply() end return nil end
 return M]] } },
+{ "69 an assignment in a loop is the cause", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		for _, other in ipairs(list) do other.album = nil end
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "69 an assignment in a loop inside a loop is the cause", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		for _ = 1, 2 do for _, other in ipairs(list) do if other.n > 1 then other.album = nil end end end
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "69 a loop that changes nothing", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		local n = 0
+		for _, other in ipairs(list) do n = n + other.n end
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "69 a loop with a call", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		for _, other in ipairs(list) do clear(other) end
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "69 a call of our own after one of the library", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		local n = math.max(1, 2)
+		clear(song)
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "69 a call of our own before one of the library", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		clear(song)
+		local n = math.max(1, 2)
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "69 a call of the library", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		local n = math.max(1, 2)
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "69 a call of the library with a function", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		local n = attempt(function() clear(song) return 1 end)
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "69 an assignment after a call", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		clear(list[1] or song)
+		song.n = 2
+		(list[1] or song).album = nil
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "69 an assignment on one branch, a call on the other", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		if song.n > 1 then clear(song) else (list[1] or song).album = nil end
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "69 an assignment on one branch, read on the other", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		local n = math.max(1, 2)
+		if song.n > 1 then (list[1] or song).album = nil else return song.album:upper() end
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "69 an assignment below the use in a loop", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		for _, other in ipairs(list) do
+			local x = song.album:upper()
+			other.album = nil
+		end
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "69 in a function after a call", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		local n = math.max(1, 2)
+		local function g() return song.album:upper() end
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "69 an iterator of our own", "refused", [[
+--: Song = { album = Optional(String), n = Number }
+local function clear(song) --: is(song, Song)
+	song.album = nil
+end
+local function f(song, list) --: is(song, Song); is(list, List(Song))
+	if song.album then
+		local function step() clear(song) return nil end
+		for _ in step do end
+		return song.album:upper()
+	end
+	return ""
+end
+local s = { album = "a", n = 1 } --: is(s, Song)
+clear({ album = nil, n = 1 })
+return f(s, { s })]] },
+{ "70 lost on one branch, never tested on the other", "refused", [[
+--: Song = { album = Optional(String) }
+local function f(song, other, on) --: is(song, Song); is(other, Song); is(on, Boolean)
+	if on then
+		if song.album then other.album = nil end
+	else
+		song.album = "b"
+	end
+	return song.album:upper()
+end
+return f({ album = "a" }, { album = "a" }, true)]] },
+{ "70 never tested on the first branch, lost on the other", "refused", [[
+--: Song = { album = Optional(String) }
+local function f(song, other, on) --: is(song, Song); is(other, Song); is(on, Boolean)
+	if on then
+		other = song
+	else
+		song.album = "b"
+		other.album = nil
+	end
+	return song.album:upper()
+end
+return f({ album = "a" }, { album = "a" }, true)]] },
+{ "70 lost on both branches, by an assignment on the second", "refused", [[
+--: Song = { album = Optional(String) }
+local function f(song, other, on) --: is(song, Song); is(other, Song); is(on, Boolean)
+	if not song.album then return "" end
+	if on then
+		math.max(1, 2)
+	else
+		other.album = nil
+	end
+	return song.album:upper()
+end
+return f({ album = "a" }, { album = "a" }, true)]] },
+{ "71 a loop after a repeat that always continues", "refused", [[
+local n = 0
+repeat
+	n += 1
+	if n then continue end
+	n += 1
+until n > 1
+for _ = 1, 2 do
+	local bad = ({ "a" })[1]
+	while true do
+		n = n + #bad
+		bad = nil
+	end
+end
+return n]] },
+{ "71 the test after a continue, of a local before the loop", "refused", [[
+local x, n = 1, 0 --: is(x, Optional(Number))
+repeat
+	n += 1
+	if n == 1 then x = nil continue end
+	x = 2
+until x > 1
+return n]] },
+{ "71 the test after a continue, of a local in the loop", "refused", [[
+local n = 0
+repeat
+	n += 1
+	local x = nil
+	if n == 1 then continue end
+	x = 2
+until x > 1
+return n]] },
+{ "71 after a repeat that is left from a continue", "refused", [[
+local x, n = 1, 0 --: is(x, Optional(Number))
+repeat
+	n += 1
+	if n == 2 then x = nil continue end
+	x = 2
+until n == 2
+return x + 1]] },
+{ "71 the test after a continue, of a field", "refused", [[
+--: T = { x = Optional(Number) }
+local n = 0
+local function f(t) --: is(t, T)
+	repeat
+		n += 1
+		if n == 1 then t.x = nil continue end
+		t.x = 2
+	until t.x > 1
+end
+f({ x = 1 })
+return n]] },
+{ "71 a function that a local gets after a continue", "refused", [[
+local n = 0
+local go
+repeat
+	n += 1
+	if n == 1 then continue end
+	go = function() return 1 end
+until go() == 1
+return n]] },
+{ "71 a captured local that is assigned after a continue", "refused", [[
+local n = 0
+local x --: is(x, Number)
+local function get() return x end
+repeat
+	n += 1
+	if n == 1 then continue end
+	x = 2
+until get() + n > 1
+return n]] },
+{ "71 a local declared after a continue, in the test", "refused", [[
+local n = 0
+repeat
+	n += 1
+	if n == 1 then continue end
+	local y = 2
+until y > 1
+return n]] },
+{ "71 a repeat with a continue that is right", "passes", [[
+local x, n = nil, 0 --: is(x, Optional(Number))
+repeat
+	n += 1
+	if n == 1 then x = 1 continue end
+	x = 2
+until x > 1
+return x + 1]] },
+{ "71 a repeat that only a continue leaves", "passes", [[
+local n = 0
+repeat
+	n += 1
+	if n > 2 then continue end
+	return n
+until n > 1
+return n + 1]] },
+{ "71 a continue in a loop inside a repeat", "passes", [[
+local x, n = 1, 0 --: is(x, Optional(Number))
+repeat
+	n += 1
+	for i = 1, 2 do if i == 1 then x = nil continue end x = 3 end
+	x = 2
+until x > 1
+return x + 1]] },
+{ "72 a local after a continue that the test doesn't use", "refused", [[
+local n = 0
+repeat
+	n += 1
+	if n == 1 then continue end
+	local y = "a"
+	y = nil
+	n += 1
+until n > 1
+return n]] },
+{ "72 a local after a continue that a function in the test uses", "refused", [[
+local n = 0
+repeat
+	n += 1
+	if n == 1 then continue end
+	local y = nil
+	y = 2
+	local function get() return y end
+	n += get()
+until n > 1
+return n]] },
+{ "72 two continues, a value for each", "refused", [[
+local n, x = 0, nil --: is(x, Optional(Number))
+repeat
+	n += 1
+	if n == 1 then x = 1 continue end
+	if n == 2 then x = "a" continue end
+	x = 3
+until n > 2 and #x > 0
+return n]] },
+{ "72 a continue in a repeat inside a repeat", "refused", [[
+local n, x = 0, 1 --: is(x, Optional(Number))
+repeat
+	repeat
+		n += 1
+		if n == 1 then x = nil continue end
+		x = 1
+	until n > 0
+until x > 0
+return n]] },
+{ "72 a field tested in a repeat after a continue", "refused", [[
+--: T = { x = Optional(Number) }
+local n = 0
+local function f(t) --: is(t, T)
+	repeat
+		n += 1
+		if n == 1 then continue end
+		if not t.x then return end
+	until t.x > 1
+end
+f({ })
+return n]] },
+{ "72 a field that has a value at each way to the test", "passes", [[
+--: T = { x = Optional(Number) }
+local n = 0
+local function f(t) --: is(t, T)
+	repeat
+		n += 1
+		if n == 1 then t.x = 1 continue end
+		t.x = 2
+	until t.x > 1
+end
+f({ })
+return n]] },
+{ "72 a table that gets a field after a continue", "refused", [[
+local n = 0
+repeat
+	n += 1
+	local t = {}
+	if n == 1 then continue end
+	t.x = 1
+until t.x > 0
+return n]] },
+{ "72 a block after a continue", "passes", [[
+local n = 0
+repeat
+	n += 1
+	if n == 1 then continue end
+	do
+		local y = 1
+		n += y
+	end
+until n > 1
+return n]] },
+{ "74 a case of a union that is only read further down", "refused", [[
+--: A = { type = "a", f = Number }
+--: B = { type = "b", f = String }
+--: E = OneOf(A, B)
+local C = {}
+C.__index = C
+function C:write()
+	self.k = { type = "a", f = 1 }
+end
+function C:read()
+	local v = self.k --: is(v, E)
+	return v.type
+end
+return 1]] },
+{ "74 a case of a union that is only read further down, with its type", "passes", [[
+--: A = { type = "a", f = Number }
+--: B = { type = "b", f = String }
+--: E = OneOf(A, B)
+local C = {}
+C.__index = C
+function C:write()
+	local k = { type = "a", f = 1 } --: is(k, E)
+	self.k = k
+end
+function C:read()
+	local v = self.k --: is(v, E)
+	return v.type
+end
+return 1]] },
+{ "74 a case of a union in a local", "refused", [[
+--: A = { type = "a", f = Number }
+--: B = { type = "b", f = String }
+--: E = OneOf(A, B)
+local C = {}
+C.__index = C
+function C:write()
+	local k = { type = "a", f = 1 }
+	self.k = k
+end
+function C:read()
+	local v = self.k --: is(v, E)
+	return v.type
+end
+return 1]] },
+{ "74 a wrong case of a union that is only read further down", "refused", [[
+--: A = { type = "a", f = Number }
+--: B = { type = "b", f = String }
+--: E = OneOf(A, B)
+local C = {}
+C.__index = C
+function C:write()
+	self.k = { type = "a", f = "x" }
+end
+function C:read()
+	local v = self.k --: is(v, E)
+	return v.type
+end
+return 1]] },
+{ "74 a case of a union without the field", "refused", [[
+--: A = { type = "a", f = Number }
+--: B = { type = "b", f = String }
+--: E = OneOf(A, B)
+local C = {}
+C.__index = C
+function C:write()
+	self.k = { f = 1 }
+end
+function C:read()
+	local v = self.k --: is(v, E)
+	return v.type
+end
+return 1]] },
+{ "74 a case of a union with a computed text", "refused", [[
+--: A = { type = "a", f = Number }
+--: B = { type = "b", f = String }
+--: E = OneOf(A, B)
+local C = {}
+C.__index = C
+function C:write()
+	self.k = { type = tostring(1), f = 1 }
+end
+function C:read()
+	local v = self.k --: is(v, E)
+	return v.type
+end
+return 1]] },
 }

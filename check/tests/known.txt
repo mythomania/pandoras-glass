@@ -75,7 +75,7 @@
 3: 'm.a' is possibly nil again after 'm[k]'
    help: test a local instead, which nothing else can change: local a = m.a
 == 1/12
-7: 'a.x' is possibly nil again, as the loop may have changed it
+7: 'a.x' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local x = a.x
 == 1/13
 6: bad argument #1 to 'id' (Number expected, got String)

@@ -200,6 +200,16 @@ local function errors(source_of)
 		return node.type == "Name"
 	end
 
+	-- Whether a Table node gives this field a text.
+	local function has_text(node, key)
+		for _, item in ipairs(node.items or {}) do
+			if item.key and item.key.value == key and item.value.type == "String" then
+				return true
+			end
+		end
+		return false
+	end
+
 	-- A field that tells the cases of a OneOf apart, and its text in the first of them; or nil.
 	local function tag_of(union)
 		for _, member in ipairs(union.members) do
@@ -405,6 +415,8 @@ local function errors(source_of)
 					return messages.nil_later(what)
 				elseif IS_LOOP[from.node.type] then
 					return messages.nil_by_loop(what)
+				elseif from.by_library then
+					return messages.nil_by_library(what)
 				end
 				return messages.nil_again(what, text_of(from.node, from.file))
 			end
@@ -427,6 +439,9 @@ local function errors(source_of)
 			end
 			return messages.no_fields(what, got, site.key, site.is_method)
 		elseif lhs.kind == "table" and lhs.open and not lhs.class and rhs.kind == "union" and tag_of(rhs) then
+			if has_text(lhs.node, (tag_of(rhs))) then
+				return messages.no_type(lhs.label, lhs.returned_by, wanted)
+			end
 			return messages.no_case(what, wanted, tag_of(rhs))
 		elseif lhs.kind == "table" and lhs.class_name then
 			return messages.class_as_instance(lhs.class_name, wanted)
@@ -535,7 +550,7 @@ local function errors(source_of)
 			show_too({ file = use.file, node = use.target_node or use.whole or use.node }, label.used)
 		elseif kind == "kind" and lhs.kind == "nil" then
 			show_too(from, from.kind == "missing" and label.gives_nothing or from.kind == "changed"
-				and (IS_LOOP[from.node.type] and label.loop or label.changed) or label.is_nil)
+				and (IS_LOOP[from.node.type] and label.loop or from.by_library and label.library or label.changed) or label.is_nil)
 		elseif kind == "kind" or kind == "untyped" or kind == "made" then
 			if from.kind == "capture" then
 				show_too(from, label.captured)
@@ -548,7 +563,7 @@ local function errors(source_of)
 			end
 		end
 		local is_field = kind == "no field" or kind == "unset" or kind == "incomplete"
-		local origin = lhs.kind == "nil" and (from.entry or from.node)
+		local origin = lhs.kind == "nil" and (from.entry or from.since or from.node)
 			or is_field and (name_of(lhs) or tostring(lhs)) .. " " .. tostring(key)
 			or kind == "early" and to
 			or kind == "closed" and (of and (of.key == nil and of.table or of) or rhs)

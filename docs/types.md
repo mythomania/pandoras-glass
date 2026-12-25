@@ -468,6 +468,8 @@ There is no type that turns the checker off, no cast, and no comment to ignore a
 - **No way out:** no `any`, no casts. Otherwise a mistake in one place shows up in another that looks right.
 - **Functions of one table can use each other in any order**, as in `function M.a() return M.b() end` above `M.b`. But
   code that runs before a definition can't use it.
+- **A table that is made for a `OneOf` needs a type if nothing before it says so**, as in `self.state = { type = "idle" }`
+  above the method that reads `self.state` as a `State`. This is the only place where the order of definitions matters.
 - **An error is reported once**, where it is most likely repaired. What depends on a wrong value isn't reported.
 
 ## Lists with gaps

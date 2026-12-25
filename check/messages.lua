@@ -19,6 +19,7 @@ messages.label = {
 	gives_nothing = "returns no value here",
 	changed = "this may set it to nil",
 	loop = "tested before this loop",
+	library = "called after the test",
 	gives = function(count) return "returns " .. count_of(count, "value") end,
 	captured = "'()' in a pattern gives a Number, all else a String",
 	used_as = function(type) return "used as " .. type .. " here" end,
@@ -245,7 +246,10 @@ function messages.nil_again(what, by)
 		.. (by and " after " .. quoted(by) or ", as it may have changed since")
 end
 function messages.nil_by_loop(what)
-	return this(what, "this value") .. " is possibly nil again, as the loop may have changed it"
+	return this(what, "this value") .. " is possibly nil again: a test before a loop doesn't count in it or after it"
+end
+function messages.nil_by_library(what)
+	return this(what, "this value") .. " is possibly nil again, as the checker doesn't follow what a call changes"
 end
 -- In a function that was made where it wasn't nil, but can run at any time
 function messages.nil_later(what)
