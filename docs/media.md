@@ -1,7 +1,7 @@
 # Sound and film
 
-A design. Its first five steps are built: sound by itself, `lua/sound/`, starting and locking a process, `lua/locked/`, FFmpeg with its bindings,
-films and their player, `lua/film/`. Writing isn't. `bin/luajit examples/run.lua film FILE` plays a film. It uses the words of `types.md` and `c.md`.
+A design. Its first six steps are built: sound by itself, `lua/sound/`, starting and locking a process, `lua/locked/`, FFmpeg with its bindings,
+films, their subtitles and their player, `lua/film/`. Writing isn't. `bin/luajit examples/run.lua film FILE` plays a film. It uses the words of `types.md` and `c.md`.
 
 How each statement is known: **[T]** tried, **[R]** read in the source named, **[C]** concluded, **[M]** from memory and
 not looked up. Tried on a Ryzen 9 9900X with FFmpeg 9.1, built for musl, while other work kept the machine at a load of 28
@@ -32,7 +32,7 @@ Things, not FFmpeg's functions. Films and the player are built, `lua/film/film.l
 sys.open_film({ path = "a.mkv" }, function(film, why) ... end)   -- or { bytes = ... }
 film.pictures                               -- { width, height, rate, turned, codec, count }, or nil
 film.sounds                                 -- a list: { rate, channels, language, title, codec, length }
-film.texts, film.chapters, film.about       -- which subtitles there are; { at, title }; title, artist ...
+film.texts, film.chapters, film.about       -- which subtitles there are: { language, title, codec, is_text }; { at, title }; title, artist ...
 film.length, film.has_cover, film.problems
 
 film:picture(at, done)                      -- done(picture, why): exactly what is seen at that time
@@ -40,11 +40,13 @@ film:picture_after(picture, done)           -- the next one, picture_before the 
 film:picture_number(1200, done)             -- or by its number
 film:key_picture(at, done)                  -- one shortly before, sooner
 film:sound(1, from, count, done)            -- samples of the first sound, exactly these
+film:lines(1, from, to, done)               -- the lines of the first subtitles that are seen between these times
 film:close()
 
 local player = sys.play_film(film)
 player:play() player:pause() player:go(at) player:step(1) player:step(-1) player:set_speed(0.5)
 player:now()                                -- the picture for the next frame of the window, and the time in the film
+player:read(1) player:lines()               -- the first subtitles, or those of another file; the lines for the next frame
 
 media.write(file, { pictures = ..., sounds = ..., as = "webm" }, progress)
 media.convert(film, file, { as = "webm", from = 10, to = 20 }, progress)
@@ -68,8 +70,23 @@ media.convert(film, file, { as = "webm", from = 10, to = 20 }, progress)
 Only if nothing can be read at all is there no film. If FFmpeg dies or never ends, that's an error for what was asked, and the next question gets a new
 process.
 
-**What isn't built:** the texts of subtitles, colors with more than 8 bits for editing, and removing the comb of interlaced films. Some
+**What isn't built:** subtitles that are pictures (DVD, Blu-ray, DVB) and those inside the picture stream (CEA-608), colors with more than 8 bits for editing, and removing the comb of interlaced films. Some
 raw formats are only known by the ending of the file's name, which FFmpeg doesn't get (G.722, SBC).
+
+### Subtitles
+
+FFmpeg makes events of ASS, the richest of the formats, of all that are text. `lua/film/styled.lua` makes of such an event what a program can use:
+
+- **The text, its parts** with bold, italic, underlined, struck out and colored ones, **and one of nine places** on the picture. Fonts, sizes, exact places,
+  movement and karaoke aren't taken over, but `line.event` still has them. Drawings aren't text and are left out.
+- **A file of its own** beside the film (`.srt`, `.ass`, `.vtt`) is opened like a film that has nothing else, and `player:read(n, from)` takes its lines.
+- **Text has to be UTF-8 or say what it is.** Old `.srt` files often have another encoding and don't say which. Those lines are missing, and
+  `film.problems` says so: guessing would show wrong letters as if they were right.
+- **No file says where the next line is.** So the sound is read as well, without decoding it, and its times say how far the file was read. After a jump
+  it begins 10 seconds earlier. A line that began before that and is still seen can be missing. mpv does the
+  same for Matroska, with [an option](https://mpv.io/manual/master/#options-demuxer-mkv-subtitle-preroll) for how much [R].
+- **The next lines after a jump take** 11 to 42 ms on average, 121 at most: 40 jumps in each of four films of an hour (Matroska by FFmpeg and by mkvmerge, MP4, and one without sound).
+  All lines were right. [T]
 
 ### What editing needs that playing doesn't
 
@@ -437,7 +454,7 @@ one of the few structs that Lua makes and C fills.
 |---|---|---|
 | **Should films be written as H.264 or H.265?** | not at first: AV1 and VP9 with Opus, which need no GPL | everybody's phone and program takes H.264. With x264, the GPL applies at least to the part that uses it, and you haven't said which license `everything` has |
 
-Nothing before step 6 depends on it.
+Nothing before step 7 depends on it.
 
 ## 8. The order of building
 
@@ -448,7 +465,8 @@ Nothing before step 6 depends on it.
 | 3 | FFmpeg, what `lua/bind` lacked, and the claims | built: 700, and 960 of claims |
 | 4 | opening, what is in a file, exact pictures and sounds, the index | built: 1664 |
 | 5 | the player | built: 720 |
-| 6 | writing and converting | 500 |
+| 6 | the text of subtitles | built: 600 |
+| 7 | writing and converting | 500 |
 
 1 and 2 don't depend on each other. Exact access (4) comes before playing (5), which only adds the clock and the sound to it. **It's done when** ten thousand damaged files end in an error or a film and never in anything else; a film of two hours is in step to 20 ms at its
 end; and the picture for a number is the same whether one came to it from the front, from behind or by jumping.

@@ -18,6 +18,7 @@ local memory = require("bind.memory")
 --: AVChapter = { is_open = Method({}, { Boolean }) }
 --: AVCodec = { is_open = Method({}, { Boolean }) }
 --: AVCodecContext = { is_open = Method({}, { Boolean }) }
+--: AVCodecDescriptor = { is_open = Method({}, { Boolean }) }
 --: AVCodecParameters = { is_open = Method({}, { Boolean }) }
 --: AVDictionary = { is_open = Method({}, { Boolean }) }
 --: AVFormatContext = { is_open = Method({}, { Boolean }) }
@@ -161,6 +162,7 @@ local memory = require("bind.memory")
 --: 	AVCodecContext_spatial_cplx_masking = Function({ AVCodecContext }, { Number }),
 --: 	AVCodecContext_strict_std_compliance = Function({ AVCodecContext }, { Number }),
 --: 	AVCodecContext_sub_charenc_mode = Function({ AVCodecContext }, { Number }),
+--: 	AVCodecContext_subtitle_header = Function({ AVCodecContext }, { Optional(Bytes) }),
 --: 	AVCodecContext_subtitle_header_size = Function({ AVCodecContext }, { Number }),
 --: 	AVCodecContext_sw_pix_fmt = Function({ AVCodecContext }, { Number }),
 --: 	AVCodecContext_temporal_cplx_masking = Function({ AVCodecContext }, { Number }),
@@ -172,6 +174,9 @@ local memory = require("bind.memory")
 --: 	AVCodecContext_trellis = Function({ AVCodecContext }, { Number }),
 --: 	AVCodecContext_width = Function({ AVCodecContext }, { Number }),
 --: 	AVCodecContext_workaround_bugs = Function({ AVCodecContext }, { Number }),
+--: 	AVCodecDescriptor_id = Function({ AVCodecDescriptor }, { Number }),
+--: 	AVCodecDescriptor_props = Function({ AVCodecDescriptor }, { Number }),
+--: 	AVCodecDescriptor_type = Function({ AVCodecDescriptor }, { Number }),
 --: 	AVCodecParameters_alpha_mode = Function({ AVCodecParameters }, { Number }),
 --: 	AVCodecParameters_bit_rate = Function({ AVCodecParameters }, { Number }),
 --: 	AVCodecParameters_bits_per_coded_sample = Function({ AVCodecParameters }, { Number }),
@@ -419,6 +424,7 @@ local memory = require("bind.memory")
 --: 	av_version_info = Function({}, { String }),
 --: 	avcodec_alloc_context3 = Function({ AVCodec }, { Optional(AVCodecContext) }),
 --: 	avcodec_decode_subtitle2 = Function({ AVCodecContext, AVPacket }, { Optional(Number), Optional(AVSubtitle), Optional(Number), Optional(Number) }),
+--: 	avcodec_descriptor_get = Function({ Number }, { Optional(AVCodecDescriptor) }),
 --: 	avcodec_find_decoder = Function({ Number }, { Optional(AVCodec) }),
 --: 	avcodec_flush_buffers = Function({ AVCodecContext }, {}),
 --: 	avcodec_free_context = Function({ AVCodecContext }, {}),

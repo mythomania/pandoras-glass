@@ -1,4 +1,4 @@
--- Films, and files with sound alone: what is in them, and each picture and sample
+-- Films, and files with sound or subtitles alone: what is in them, and each picture and sample
 -- exactly. FFmpeg reads them in locked processes (locked.process, film.work), and if
 -- one of those dies or takes too long, that's an error here. docs/media.md has the
 -- reasons.
@@ -22,7 +22,8 @@
 --     sounds: a list of { rate, channels, language, title, codec, length, is_measured }.
 --       channels: 1, 2, 6 or 8, as sound.output takes them. length: seconds, or nil.
 --       is_measured: the length isn't what the file says, but where the samples ended
---     texts: a list of the subtitles, { language, title, codec }
+--     texts: a list of the subtitles, { language, title, codec, is_text }. is_text: they are text that lines() can read, and not
+--       pictures of it, as on DVD and Blu-ray
 --     chapters: a list of { at, title }
 --     about: what the file says of itself, by lower-case names such as "title" and "artist"
 --     has_cover: whether there's a picture that belongs to it, such as that of an album
@@ -40,7 +41,11 @@
 --     sound(n, from, count, done): samples of the n-th of sounds, as
 --       bind.memory's Floats, those of one moment beside each other, from -1 to 1.
 --       Sample 0 is where the film begins. Where the sound has none, there's silence
+--     lines(n, from, to, done): those of the n-th of texts that are seen at some moment from one time to before the
+--       other: a list of Lines, in their order. One that began more than 10 seconds before `from` can be missing, as no file says that it's there
 --     close()
+--   Line: { at, length } and film.styled's { text, parts, place, event }. length: nil if the file doesn't say and no other
+--     line comes soon after `to`: then it's seen beyond that
 --   Picture: { px, w, h }, as draw.list's image takes them, and { at, length }:
 --     when it is seen and for how long, or nil
 --
@@ -54,6 +59,7 @@ local message = require("locked.message")
 local processes = require("locked.process")
 local raster = require("draw.raster")
 local sockets = require("linux.sockets")
+local styled = require("film.styled")
 
 -- For how long a process may calculate until it's ready, for one step, until a question has its answer, and until a film is
 -- read once (ms, all threads together).
@@ -78,7 +84,8 @@ function Request:cancel() self.is_cancelled = true end
 --: Size = { width = Number, height = Number }
 --: Pictures = { width = Number, height = Number, rate = Optional(Number), turned = Number, codec = String, count = Optional(Number) }
 --: Sound = { rate = Number, channels = Number, language = String, title = String, codec = String, length = Optional(Number), is_measured = Boolean }
---: Text = { language = String, title = String, codec = String }
+--: Text = { language = String, title = String, codec = String, is_text = Boolean }
+--: Line = { at = Number, length = Optional(Number), text = String, parts = List(styled.Part), place = Number, event = String }
 --: Chapter = { at = Number, title = String }
 --: Problem = { at = Optional(Number), why = String }
 -- tick: `at` in the unit of the file.
@@ -416,6 +423,68 @@ function Film:sound(n, from, count, done)
 end
 --: is_function(Film.sound, { Film, Number, Number, Number, Heard }, { Request })
 
+-- Subtitles -----------------------------------------------------------------
+
+--: Told = Function({ Optional(List(Line)), Optional(String) }, {})
+
+-- What "between" of film.work wrote, from the tick `start` on.
+local function read_lines(all, start, worker)
+	--: is(all, String)
+	--: is(start, Number)
+	--: is(worker, Worker)
+	local list = {}
+	--: is(list, List(Line))
+	local head, at = all:match("^(%Z*)%z()")
+	local styles = styled.styles(head or "")
+	while at and at <= #all do
+		local from, length, event, after = all:match("^(%-?%d+)%z(%-?%d+)%z(%Z*)%z()", at)
+		local tick, ticks = tonumber(from), tonumber(length)
+		if not tick or not ticks or not event then return nil end
+		local one = styled.styled(event, styles)
+		local line = { at = tick * worker.num / worker.den - start, length = ticks >= 0 and ticks * worker.num / worker.den or nil,
+			text = one.text, parts = one.parts, place = one.place, event = event }
+		--: is(line, Line)
+		-- Those that only draw something have no text.
+		if line.text ~= "" then list[#list + 1] = line end
+		at = after
+	end
+	return at and list or nil
+end
+--: is_function(read_lines, { String, Number, Worker }, { Optional(List(Line)) })
+
+function Film:lines(n, from, to, done)
+	--: is(n, Number)
+	--: is(from, Number)
+	--: is(to, Number)
+	--: is(done, Told)
+	local text, worker = self.texts[n], self.reading[n]
+	if not text or not worker then error("this film has no subtitles " .. n) end
+	if not (from <= to) then error("there is nothing from " .. from .. " to " .. to) end
+	local function tick(at)
+		--: is(at, Number)
+		return max(-message.MOST, math.min(message.MOST, tick_at(self, worker, at)))
+	end
+	local request = new_request()
+	-- One tick more, as `to` can be in the middle of one.
+	ask(self, worker, request, "between", { tick(from), tick(to) + 1 }, MOST_MS, function(answer, why)
+		local process = worker.process
+		if not answer or not process then return done(nil, why) end
+		local size = answer.numbers[2] or -1
+		local is_right = size >= 0 and size <= LIMITS.file
+		local room = self.opts.memory.Bytes(is_right and size or 0)
+		local all = is_right and process:read(0, room) and read_lines(room:text(0, size), self.start, worker)
+		if not all then return done(nil, "the subtitles aren't there") end
+		local list = {}
+		--: is(list, List(Line))
+		for _, line in ipairs(all) do
+			if line.at < to and (not line.length or line.at + line.length > from) then list[#list + 1] = line end
+		end
+		done(list)
+	end)
+	return request
+end
+--: is_function(Film.lines, { Film, Number, Number, Number, Told }, { Request })
+
 -- Opening -------------------------------------------------------------------
 
 function Film:close()
@@ -423,6 +492,7 @@ function Film:close()
 	self.is_closed = true
 	for _, worker in ipairs({ self.asking, self.looking or self.asking, self.covering or self.asking, self.indexing or self.asking }) do stop(worker) end
 	for _, worker in ipairs(self.listening) do stop(worker) end
+	for _, worker in ipairs(self.reading) do stop(worker) end
 	local file = self.file
 	if file then file:close() end
 	self.file = nil
@@ -516,9 +586,11 @@ local function read_about(self, all)
 				problem("a sound can't have " .. sound.rate .. " samples a second")
 			end
 		elseif kind == "text" then
-			local text = { language = reader:text(), title = reader:text(), codec = reader:text() }
+			local number, num, den = reader:number(), reader:number(), reader:number()
+			local text = { is_text = reader:number() == 1, language = reader:text(), title = reader:text(), codec = reader:text() }
 			--: is(text, Text)
 			self.texts[#self.texts + 1] = text
+			self.reading[#self.reading + 1] = track("lines", number, num, den)
 		elseif kind == "chapter" then
 			local at = seconds(reader:number(), reader:number(), reader:number())
 			local chapter = { at = (at or 0) - self.start, title = reader:text() }
@@ -531,7 +603,11 @@ local function read_about(self, all)
 			error("it doesn't say what is in the film", 0)
 		end
 	end
-	if not self.pictures and not self.sounds[1] then error("there are neither pictures nor sounds in it", 0) end
+	if not self.pictures and not self.sounds[1] then
+		if not self.texts[1] then error("there are no pictures, sounds or subtitles in it", 0) end
+		-- A file of subtitles counts from where its film begins, and not from its first line.
+		self.start = 0
+	end
 end
 
 --: Opened = Function({ Optional(Film), Optional(String) }, {})
@@ -566,15 +642,15 @@ local function films(opts)
 			return
 		end
 		-- start: where the film begins in its own time (seconds). file: open until it's closed. asking: the process that said what
-		-- is in it, which then finds the pictures. looking, covering, indexing, listening: for the pictures, the cover, the index
-		-- and each sound. ticks: when each picture is seen.
+		-- is in it, which then finds the pictures. looking, covering, indexing, listening, reading: for the pictures, the cover, the
+		-- index, each sound and each of the texts. ticks: when each picture is seen.
 		local self = setmetatable({ opts = opts, file = file, is_closed = false, start = 0, length = nil, format = "", pictures = nil, sounds = {}, texts = {},
 			chapters = {}, about = {}, has_cover = false, cover_size = nil, problems = {}, problem_count = 0, asking = worker_for("about", -1, 1, 1),
-			looking = nil, covering = nil, indexing = nil, listening = {}, ticks = nil }, Film)
+			looking = nil, covering = nil, indexing = nil, listening = {}, reading = {}, ticks = nil }, Film)
 		--: is(self.length, Optional(Number)); is(self.pictures, Optional(Pictures)); is(self.sounds, List(Sound))
 		--: is(self.texts, List(Text)); is(self.chapters, List(Chapter)); is(self.about, Map(String, String)); is(self.problems, List(Problem))
 		--: is(self.cover_size, Optional(Size)); is(self.looking, Optional(Worker)); is(self.covering, Optional(Worker))
-		--: is(self.indexing, Optional(Worker)); is(self.listening, List(Worker)); is(self.ticks, Optional(memories.Doubles))
+		--: is(self.indexing, Optional(Worker)); is(self.listening, List(Worker)); is(self.reading, List(Worker)); is(self.ticks, Optional(memories.Doubles))
 		local asking = self.asking
 		ask(self, asking, new_request(), "about", {}, MOST_MS, function(answer, why)
 			local process = asking.process

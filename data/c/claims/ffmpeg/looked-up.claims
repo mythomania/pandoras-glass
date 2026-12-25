@@ -29,6 +29,9 @@
 --:   takes_any_order(AVPacket)
 --:     seen_in_code("ffmpeg 9.1", "libavcodec/packet.c:69")
 --      get_packet_defaults(pkt);
+--:   takes_any_order(AVCodecDescriptor)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/codec_desc.c:34")
+--      static const AVCodecDescriptor codec_descriptors[] = {
 --:   takes_any_order(AVPixFmtDescriptor)
 --:     seen_in_code("ffmpeg 9.1", "libavutil/pixdesc.c:203")
 --      static const AVPixFmtDescriptor av_pix_fmt_descriptors[AV_PIX_FMT_NB] = {
@@ -82,6 +85,11 @@
 --      For video, a positive or negative value, which is typically indicating
 --:     documented("ffmpeg 9.1", "libavutil/frame.h:510")
 --      For audio, only linesize[0] may be set. For planar audio, each channel
+--:   is_length_of(AVCodecContext.subtitle_header_size, AVCodecContext.subtitle_header)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/ass.c:80")
+--      avctx->subtitle_header_size = strlen(avctx->subtitle_header);
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/assdec.c:39")
+--      avctx->subtitle_header_size = avctx->extradata_size;
 --:   is_length_of(AVSubtitle.num_rects, AVSubtitle.rects)
 --:     seen_in_code("ffmpeg 9.1", "libavcodec/avcodec.c:426")
 --      for (i = 0; i < sub->num_rects; i++) {
@@ -364,6 +372,20 @@
 --:   never_fails()
 --:     documented("ffmpeg 9.1", "libavcodec/codec_id.h:646")
 --      @return  a static string identifying the codec; never NULL
+--: end
+--: function c.avcodec_descriptor_get(id)
+--:   is_between(id, 0, 2147483647)
+--:     documented("ffmpeg 9.1", "libavcodec/codec_desc.h:119")
+--      @return descriptor for given codec ID or NULL if no descriptor exists.
+--:   is_handle(result, AVCodecDescriptor)
+--:     documented("ffmpeg 9.1", "libavcodec/codec_desc.h:119")
+--      @return descriptor for given codec ID or NULL if no descriptor exists.
+--:   is_static(result)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/codec_desc.c:34")
+--      static const AVCodecDescriptor codec_descriptors[] = {
+--:   is_failure(NULL)
+--:     documented("ffmpeg 9.1", "libavcodec/codec_desc.h:119")
+--      @return descriptor for given codec ID or NULL if no descriptor exists.
 --: end
 --: function c.avcodec_alloc_context3(codec)
 --:   is_handle(codec, AVCodec)

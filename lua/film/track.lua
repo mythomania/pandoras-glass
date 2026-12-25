@@ -5,8 +5,8 @@
 --     before the process is locked
 --   open() -> the opened film (an AVFormatContext), and FFmpeg has looked for
 --     its tracks. Raises an error with FFmpeg's words, as all of this does
---   track(film, number) -> a Track, before its first frame. The film is the
---     track's from then on
+--   track(film, number, clock) -> a Track, before its first frame. The film is the
+--     track's from then on. clock (optional): another track whose packets are read too, and by whose times enter() goes
 --   Track:
 --     step() -> the next frame, or nil when there's none yet: it reads one packet
 --       at most, so that whoever calls can look at the clock in between.
@@ -14,6 +14,7 @@
 --     enter(tick) -> whether it goes on at a key frame at that time or before,
 --       if the file is right; key_at: that frame's time, once it's known
 --     restart(): goes on at the first frame
+--     trouble(what, reason, tick): notes a problem; reason: FFmpeg's number, or nil
 --     tick_of(frame) -> its time, or nil; length_of(frame): how long it's seen, or 0
 --     num, den: a tick has num / den seconds. A time is a whole number of ticks
 --     problems, problem, problem_at: how many there were, FFmpeg's words for the
@@ -83,8 +84,7 @@ function M.new(sys)
 	local Track = {}
 	Track.__index = Track
 
-	local function trouble(self, what, reason, at)
-		--: is(self, Track)
+	function Track:trouble(what, reason, at)
 		--: is(what, String)
 		--: is(reason, Optional(Number))
 		--: is(at, Optional(Number))
@@ -140,7 +140,7 @@ function M.new(sys)
 		local packet = self.packet
 		local is_there, reason = f.av_read_frame(self.film, packet)
 		if not is_there then
-			if reason ~= f.AVERROR_EOF then trouble(self, "the file can't be read any further", reason, self.fed_at) end
+			if reason ~= f.AVERROR_EOF then self:trouble("the file can't be read any further", reason, self.fed_at) end
 			self.is_draining = true
 			f.avcodec_send_packet(self.context, nil)
 			return
@@ -170,7 +170,7 @@ function M.new(sys)
 				local ok
 				ok, reason = f.avcodec_send_packet(self.context, packet)
 				-- After a jump into the middle of something, that's nothing wrong with the film.
-				if not ok and not self.is_first then trouble(self, "something can't be decoded", reason, at) end
+				if not ok and not self.is_first then self:trouble("something can't be decoded", reason, at) end
 				self.fed_at, self.is_first = at, false
 			end
 		end
@@ -193,7 +193,7 @@ function M.new(sys)
 			self.is_over = true
 			return nil
 		elseif reason ~= -c.EAGAIN then
-			trouble(self, "something can't be decoded", reason, self.fed_at)
+			self:trouble("something can't be decoded", reason, self.fed_at)
 		end
 		if self.is_draining then
 			self.last_tries = self.last_tries + 1
@@ -214,7 +214,7 @@ function M.new(sys)
 
 	function Track:enter(tick)
 		--: is(tick, Number)
-		if not (f.avformat_seek_file(self.film, self.number, ALWAYS, tick, tick, 0)) then return false end
+		if not (f.avformat_seek_file(self.film, self.clock or self.number, ALWAYS, tick, tick, 0)) then return false end
 		begin(self)
 		self.is_first = true
 		self.wants_key, self.wants_time, self.rest_at = true, self.counts_times, nil
@@ -222,12 +222,13 @@ function M.new(sys)
 	end
 
 	-- The other tracks are left out while reading, as far as the format can.
-	local function choose(film, number)
+	local function choose(film, number, clock)
 		--: is(film, ffmpeg.AVFormatContext)
 		--: is(number, Number)
+		--: is(clock, Optional(Number))
 		for i = 0, f.AVFormatContext_nb_streams(film) - 1 do
 			local stream = f.AVFormatContext_streams(film, i)
-			if stream then f.AVStream_set_discard(stream, i == number and f.AVDISCARD_DEFAULT or f.AVDISCARD_ALL) end
+			if stream then f.AVStream_set_discard(stream, (i == number or i == clock) and f.AVDISCARD_DEFAULT or f.AVDISCARD_ALL) end
 		end
 	end
 
@@ -237,14 +238,15 @@ function M.new(sys)
 		local film = open()
 		if self.number >= f.AVFormatContext_nb_streams(film) then error("the film has changed", 0) end
 		self.film = film
-		choose(film, self.number)
+		choose(film, self.number, self.clock)
 		begin(self)
 		self.wants_key, self.wants_time = false, false
 	end
 
-	local function track(film, number)
+	local function track(film, number, clock)
 		--: is(film, ffmpeg.AVFormatContext)
 		--: is(number, Number)
+		--: is(clock, Optional(Number))
 		local stream = f.AVFormatContext_streams(film, number)
 		local about = stream and f.AVStream_codecpar(stream)
 		if not stream or not about then error("there is no such track", 0) end
@@ -264,7 +266,7 @@ function M.new(sys)
 		local is_open
 		is_open, reason = f.avcodec_open2(context, codec)
 		check(is_open, "nothing can be decoded", reason)
-		choose(film, number)
+		choose(film, number, clock)
 		local packet = f.av_packet_alloc()
 		if not packet then error("there isn't enough memory", 0) end
 		local early, format = {}, f.AVFormatContext_iformat_name(film)
@@ -275,13 +277,13 @@ function M.new(sys)
 		-- is how much later a frame comes out. wants_time: the times aren't right yet, which only
 		-- happens in formats with counts_times. rest_at: the place of the first packet after a jump. is_first: nothing was given
 		-- to the decoder since.
-		return setmetatable({ film = film, number = number, context = context, packet = packet, spare = nil, num = num, den = den,
+		return setmetatable({ film = film, number = number, clock = clock, context = context, packet = packet, spare = nil, num = num, den = den,
 			is_over = false, is_draining = false, last_tries = 0, wants_key = false, key_at = nil, has_no_time = false, fed_at = nil,
 			has_begun = false, is_early = false, early = early, early_step = 1, delay = nil, wants_time = false, rest_at = nil, is_first = false,
 			counts_times = format == "mpeg" or format == "ogg",
 			problems = 0, problem = "", problem_at = nil }, Track)
 	end
-	--: is_function(track, { ffmpeg.AVFormatContext, Number }, { Track })
+	--: is_function(track, { ffmpeg.AVFormatContext, Number, Optional(Number) }, { Track })
 
 	return { open = open, track = track, time_of = time_of, packet_times = packet_times, sane = sane, words = words }
 end

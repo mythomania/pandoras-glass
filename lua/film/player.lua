@@ -2,12 +2,14 @@
 --
 --   players(opts) -> play; opts: { memory, sound, wake, now_ms }: as linux.system has them
 --   play(film, options) -> Player, which stands at the beginning until it's told to play. options (optional):
---     { sound, volume, speed, size, at }: as listen, set_volume, set_speed, resize and go take them
+--     { sound, text, volume, speed, size, at }: as listen, read, set_volume, set_speed, resize and go take them
 --
 --   Player:
 --     now(ahead_ms) -> the picture (film.film) that is seen in ahead_ms (optional) from now, or nil if there is none so
 --       far, and where the film is now, in seconds. It never waits: a picture that isn't ready yet is missing, and
 --       the one before stays
+--     lines(ahead_ms) -> the lines of the subtitles (film.film) that are seen in ahead_ms (optional) from now, as far as they're
+--       there; none unless read() was called. The same table as long as they're the same lines
 --     play(), pause(). At the end, play() begins anew
 --     go(at, is_dragged): to that time. Exactly, or while somebody drags to a key frame before it, which is there sooner; if
 --       the hand rests, exactly as well. Nothing is played until go(at) says where it ended
@@ -15,12 +17,14 @@
 --     set_speed(speed): 1 is as it was made; from 0.25 to 4. The pitch stays
 --     set_volume(volume): from 0 to 1
 --     listen(n): to the n-th of film.sounds, or to none if n is nil
+--     read(n, from): the n-th of film.texts, or none if n is nil. from (optional): another film that has them, such as a file of
+--       subtitles for this one, which stays open too
 --     resize(size): { width, height } of the pictures from now on, or nil for their own
 --     close(): ends it. The film stays open, but is closed only after this
 --     is_playing: whether it was told to and hasn't come to its end; is_over: whether it has
---     problem: why pictures or sound are missing though the film has them, or nil
+--     problem: why pictures, sound or subtitles are missing though the film has them, or nil
 --
--- A program that waits (Window.poll, sys.wait) wakes up when there is another picture to see.
+-- A program that waits (Window.poll, sys.wait) wakes up when there is another picture or line to see.
 -- Two players of one film would each make the other wait, as the film reads one thing after the other.
 local films = require("film.film")
 local memories = require("bind.memory")
@@ -34,6 +38,8 @@ local PICTURES, BYTES, FEW = 8, 10 ^ 8, 2
 -- How much sound is asked for at once, how much is ready before the server wants it, and how much is kept after that, as
 -- the server has it 200 ms before it's heard, and pausing goes back to what was heard (seconds).
 local CHUNK, READY, KEPT = 0.25, 1, 1
+-- For how much of the film subtitles are asked for at once, and when for the next ones: as soon as fewer than so many are left (seconds).
+local LINES, LINES_LEFT = 30, 10
 -- A picture that comes later than this isn't waited for: the film goes on where it will be by then (seconds).
 local LATE = 0.1
 -- After so many failures in a row, the pictures or the sound are given up until somebody goes elsewhere, and how many good
@@ -47,7 +53,7 @@ local SAME = 1e-6
 local MOST_RATE = 384000
 
 --: Options = { memory = memories.Memory, sound = outputs.Output, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
---: Wanted = { sound = Optional(Number), volume = Optional(Number), speed = Optional(Number), size = Optional(films.Size), at = Optional(Number) }
+--: Wanted = { sound = Optional(Number), text = Optional(Number), volume = Optional(Number), speed = Optional(Number), size = Optional(films.Size), at = Optional(Number) }
 --: Chunk = { from = Number, count = Number, samples = Optional(memories.Floats) }
 
 local Player = {}
@@ -332,6 +338,62 @@ function go_steps(self)
 	sound_from(self)
 end
 
+-- Subtitles -----------------------------------------------------------------
+
+local function forget_lines(self)
+	--: is(self, Player)
+	local asking = self.asking_lines
+	if asking then asking:cancel() end
+	self.asking_lines, self.lines_again_at, self.line_failures = nil, nil, 0
+end
+
+-- Whether it's known what is seen then.
+local function knows_lines(self, at)
+	--: is(self, Player)
+	--: is(at, Number)
+	return at >= self.lines_from - SAME and at < self.lines_to
+end
+
+-- What was read before stays until there's something new.
+local function want_lines(self)
+	--: is(self, Player)
+	local n, again_at = self.text, self.lines_again_at
+	if not n or self.asking_lines or self.is_closed or self.is_dragged and self.rests_at or self.line_failures >= FAILURES then return end
+	local now = self.opts.now_ms()
+	if again_at and again_at > now then return run_in(self, again_at - now) end
+	local from = position(self)
+	if knows_lines(self, from) and self.lines_to - from > LINES_LEFT then return end
+	local to = from + LINES
+	self.lines_again_at = nil
+	self.asking_lines = self.text_film:lines(n, from, to, function(lines, why)
+		--: is(lines, Optional(List(films.Line)))
+		--: is(why, Optional(String))
+		self.asking_lines = nil
+		if lines then
+			self.known_lines, self.lines_from, self.lines_to, self.line_failures = lines, from, to, 0
+		else
+			self.line_failures = self.line_failures + 1
+			local wait = failed(self, self.line_failures, why or "there are no subtitles")
+			if wait then self.lines_again_at = self.opts.now_ms() + wait end
+		end
+		want_lines(self)
+		run_in(self, 0)
+	end)
+end
+
+-- When a line begins or ends next.
+local function lines_change_at(self, at)
+	--: is(self, Player)
+	--: is(at, Number)
+	local next_at = math.huge
+	if not self.text or not knows_lines(self, at) then return next_at end
+	for _, line in ipairs(self.known_lines) do
+		local ends_at = line.length and line.at + line.length or math.huge
+		if line.at > at + SAME then next_at = min(next_at, line.at) elseif ends_at > at + SAME then next_at = min(next_at, ends_at) end
+	end
+	return next_at
+end
+
 -- While somebody drags: one picture after the other, always of where the hand is by then.
 local function drag(self)
 	--: is(self, Player)
@@ -349,6 +411,7 @@ end
 local function rested(self)
 	--: is(self, Player)
 	self.rests_at = nil
+	want_lines(self)
 	if not self.film.pictures then return end
 	local asking = self.asking_picture
 	if asking then asking:cancel() end
@@ -431,6 +494,7 @@ local function turn(self)
 		local first, wait = self.ahead[1], STEP
 		if first then wait = min(wait, (first.at - at) / self.speed * 1000) end
 		if over_at then wait = min(wait, (over_at - at) / self.speed * 1000) end
+		wait = min(wait, (lines_change_at(self, at) - at) / self.speed * 1000)
 		-- The clock of the sound is corrected all the time, so it can be a little earlier than expected.
 		run_in(self, max(wait, 1))
 	end
@@ -438,6 +502,7 @@ local function turn(self)
 	if again_at and again_at > now then run_in(self, again_at - now) end
 	want_pictures(self)
 	want_sound(self)
+	want_lines(self)
 end
 
 -- For the program -----------------------------------------------------------
@@ -454,6 +519,27 @@ function Player:now(ahead_ms)
 	return self.shown, at
 end
 --: is_function(Player.now, { Player, Optional(Number) }, { Optional(films.Picture), Number })
+
+function Player:lines(ahead_ms)
+	--: is(ahead_ms, Optional(Number))
+	local at, before = position(self), self.seen_lines
+	if runs(self) then at = at + (ahead_ms or 0) / 1000 * self.speed end
+	local seen, is_same = {}, true
+	--: is(seen, List(films.Line))
+	if self.text and knows_lines(self, at) then
+		for _, line in ipairs(self.known_lines) do
+			if line.at <= at + SAME and (not line.length or line.at + line.length > at + SAME) then
+				seen[#seen + 1] = line
+				local old = before[#seen]
+				-- Read again, it's another table.
+				is_same = is_same and old ~= nil and old.at == line.at and old.event == line.event
+			end
+		end
+	end
+	if not is_same or #seen ~= #before then self.seen_lines = seen end
+	return self.seen_lines
+end
+--: is_function(Player.lines, { Player, Optional(Number) }, { List(films.Line) })
 
 function Player:play()
 	if self.is_over then self:go(0) end
@@ -487,14 +573,17 @@ function Player:go(at, is_dragged)
 			forget_sound(self)
 		end
 		self.is_dragged, self.rests_at = true, self.opts.now_ms() + REST
+		forget_lines(self)
 		run_in(self, REST)
 		return drag(self)
 	end
 	self.is_dragged, self.rests_at, self.dragged_to, self.problem = false, nil, nil, nil
 	forget_pictures(self)
 	forget_sound(self)
+	forget_lines(self)
 	sound_from(self)
 	want_pictures(self)
+	want_lines(self)
 end
 
 function Player:step(n)
@@ -554,6 +643,21 @@ function Player:listen(n)
 	start(self)
 end
 
+function Player:read(n, from)
+	--: is(n, Optional(Number))
+	--: is(from, Optional(films.Film))
+	local film = from or self.film
+	local text = film.texts[n or 0]
+	if n and not text then error("this film has no subtitles " .. n) end
+	forget_lines(self)
+	self.text, self.text_film, self.known_lines, self.lines_from, self.lines_to = n, film, {}, 0, 0
+	if text and not text.is_text then
+		self.text, self.problem = nil, text.codec .. " can't be read as text"
+	end
+	want_lines(self)
+	run_in(self, 0)
+end
+
 function Player:resize(size)
 	--: is(size, Optional(films.Size))
 	self.size = size
@@ -567,6 +671,7 @@ function Player:close()
 	stand(self)
 	forget_pictures(self)
 	forget_sound(self)
+	forget_lines(self)
 	self.is_closed, self.is_playing = true, false
 	self.opts.wake(self.turn, nil)
 end
@@ -588,10 +693,15 @@ return function(opts)
 			is_dragged = false, dragged_to = nil, rests_at = nil,
 			-- track: which sound; chunks: its samples, without a gap; used: up to where they were taken.
 			track = nil, chunks = {}, used = 0, asking_sound = nil, sound_failures = 0, sound_good = 0,
+			-- text: which of the subtitles of text_film; known_lines: those that are seen from lines_from to before lines_to.
+			text = nil, text_film = film, known_lines = {}, lines_from = 0, lines_to = 0, seen_lines = {}, asking_lines = nil, line_failures = 0,
+			lines_again_at = nil,
 			due_at = nil, turn = function() end }, Player)
 		--: is(self.size, Optional(films.Size)); is(self.problem, Optional(String)); is(self.stream, Optional(outputs.Playing)); is(self.since, Optional(Number))
 		--: is(self.shown, Optional(films.Picture)); is(self.ahead, List(films.Picture)); is(self.later, List(Number)); is(self.last, Optional(films.Picture)); is(self.asking_picture, Optional(films.Request))
 		--: is(self.again_at, Optional(Number)); is(self.dragged_to, Optional(Number)); is(self.rests_at, Optional(Number)); is(self.track, Optional(Number))
+		--: is(self.text, Optional(Number)); is(self.known_lines, List(films.Line)); is(self.seen_lines, List(films.Line))
+		--: is(self.asking_lines, Optional(films.Request)); is(self.lines_again_at, Optional(Number))
 		--: is(self.chunks, List(Chunk)); is(self.asking_sound, Optional(films.Request)); is(self.due_at, Optional(Number))
 		function self.turn() turn(self) end
 		if options then
@@ -601,6 +711,7 @@ return function(opts)
 		local n = options and options.sound
 		if not n and film.sounds[1] then n = 1 end
 		self:listen(n)
+		if options and options.text then self:read(options.text) end
 		self:go(options and options.at or 0)
 		return self
 	end

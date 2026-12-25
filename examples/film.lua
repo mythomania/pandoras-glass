@@ -10,8 +10,10 @@
 --   [ ]               slower or faster by a tenth; backspace: as it was made
 --   9 0, m            quieter or louder, or silent
 --   #                 the next of its sounds
+--   j                 the next of its subtitles, or none after the last
 --   q, escape         end
--- A click on the picture plays or pauses too, and the bar below can be dragged.
+-- A click on the picture plays or pauses too, and the bar below can be dragged. Subtitles in a file of their own beside the
+-- film, with the same name but for .srt, .ass or .vtt, are shown from the start, as mpv does it.
 local display_list = require("draw.list")
 local images = require("text.glyphs")
 local layout = require("text.layout")
@@ -28,6 +30,9 @@ local windows = require("window.window")
 local TITLE, BAR, TIMES, SIZE = 32, 36, 130, 14
 local WIDEST, HIGHEST = 1280, 720
 local BLACK, PLATE, GROOVE, DONE, TEXT = 0xff000000, 0xff282c34, 0xff4b5263, 0xff61afef, 0xffe6e6e6
+-- Subtitles: their size as a share of the height, the smallest and the largest (logical pixels), and what is behind them.
+local SHARE, SMALLEST, LARGEST, SHADE = 1 / 18, 14, 48, 0xb0000000
+local BESIDE = { ".srt", ".ass", ".vtt" }
 -- How long after it's drawn a frame is about seen (ms). The compositor doesn't say.
 local SEEN = 10
 
@@ -73,13 +78,19 @@ local function run(sys, fonts, path, log)
 	--: is(fonts, layout.Fonts)
 	--: is(path, String)
 	--: is(log, Function({ String }, {}))
-	local came, why, is_known = nil, nil, false
-	--: is(came, Optional(films.Film))
-	--: is(why, Optional(String))
-	local from = { path = path, bytes = nil }
-	--: is(from, films.From)
-	sys.open_film(from, function(film, trouble) came, why, is_known = film, trouble, true end)
-	while not is_known do sys.wait(-1) end
+	local function open(its_path)
+		--: is(its_path, String)
+		local came, why, is_known = nil, nil, false
+		--: is(came, Optional(films.Film))
+		--: is(why, Optional(String))
+		local from = { path = its_path, bytes = nil }
+		--: is(from, films.From)
+		sys.open_film(from, function(film, trouble) came, why, is_known = film, trouble, true end)
+		while not is_known do sys.wait(-1) end
+		return came, why
+	end
+	--: is_function(open, { String }, { Optional(films.Film), Optional(String) })
+	local came, why = open(path)
 	if not came then return log(path .. " can't be played: " .. (why or "")) end
 	local film = came
 	--: is(film, films.Film)
@@ -102,12 +113,34 @@ local function run(sys, fonts, path, log)
 	local win = opened
 	--: is(win, windows.Window)
 	local player = sys.play_film(film)
+	-- All subtitles that there are, and which of them is shown, or 0.
+	local texts, others, shown_text = {}, {}, 0
+	--: is(texts, List({ film = films.Film, n = Number }))
+	--: is(others, List(films.Film))
+	for i, text in ipairs(film.texts) do
+		if text.is_text then texts[#texts + 1] = { film = film, n = i } end
+	end
+	for _, ending in ipairs(BESIDE) do
+		local beside = path:match("^(.*)%.[^./]*$")
+		local other = beside and beside .. ending ~= path and open(beside .. ending)
+		if other then
+			others[#others + 1] = other
+			if other.texts[1] then texts[#texts + 1] = { film = other, n = 1 } end
+			if shown_text == 0 then shown_text = #texts end
+		end
+	end
+	local function read()
+		local text = texts[shown_text]
+		if text then player:read(text.n, text.film) else player:read(nil) end
+	end
+	read()
 	local speed, volume, is_silent, track = 1, 1, false, 1
 	local style = { fonts = fonts, size = SIZE }
 	--: is(style, layout.Wanted)
 
 	-- What is drawn: the picture of the film and, if it's turned, what became of it.
 	local drawn, image, drawn_second = nil, nil, -1
+	local drawn_lines = player:lines()
 	--: is(drawn, Optional(films.Picture))
 	--: is(image, Optional(raster.Image))
 	local is_dirty, is_open, is_dragging, x, y = true, true, false, 0, 0
@@ -135,6 +168,39 @@ local function run(sys, fonts, path, log)
 	local function groove() return 12, math.max(1, win.w / win.scale - TIMES - 24) end
 	--: is_function(groove, {}, { Number, Number })
 
+	-- Below one another, from the lower or the upper edge or in the middle, as each of them says.
+	local function draw_lines(list, lines)
+		--: is(list, display_list.DisplayList)
+		--: is(lines, List(films.Line))
+		local top, room_w, room_h = place()
+		local w, h, y0 = room_w / win.scale, room_h / win.scale, top / win.scale
+		local size = math.max(SMALLEST, math.min(LARGEST, h * SHARE))
+		local rows = { {}, {}, {} }
+		--: is(rows, List(List({ block = layout.Layout, line = films.Line })))
+		for _, line in ipairs(lines) do
+			local column = (line.place - 1) % 3
+			local own = { fonts = fonts, size = size, align = column == 0 and "left" or column == 1 and "center" or "right" }
+			--: is(own, layout.Wanted)
+			local block = layout.new(line.text, own)
+			block:set_width(w * 0.9)
+			table.insert(assert(rows[math.floor((line.place - 1) / 3) + 1]), { block = block, line = line })
+		end
+		for i, row in ipairs(rows) do
+			local high_all = 0
+			for _, one in ipairs(row) do high_all = high_all + one.block.height end
+			local y_at = i == 1 and y0 + h - high_all - size / 2 or i == 2 and y0 + (h - high_all) / 2 or y0 + size / 2
+			for _, one in ipairs(row) do
+				local block, column = one.block, (one.line.place - 1) % 3
+				local wide_text = 0
+				for _, text_line in ipairs(block.lines) do wide_text = math.max(wide_text, text_line.width) end
+				local left = w * 0.05 + (w * 0.9 - wide_text) * column / 2
+				list:fill(left - size / 4, y_at, wide_text + size / 2, block.height, SHADE)
+				list:text(block, w * 0.05, y_at, one.line.parts[1] and one.line.parts[1].color or TEXT)
+				y_at = y_at + block.height
+			end
+		end
+	end
+
 	local function draw(surface, at)
 		--: is(surface, raster.Surface)
 		--: is(at, Number)
@@ -146,6 +212,7 @@ local function run(sys, fonts, path, log)
 			local top, room_w, room_h = place()
 			list:image(seen, math.floor((room_w - seen.w) / 2) / scale, (top + math.floor((room_h - seen.h) / 2)) / scale, seen.w / scale, seen.h / scale)
 		end
+		draw_lines(list, drawn_lines)
 		if win.csd then
 			list:fill(0, 0, w, TITLE, PLATE)
 			list:text(layout.new(title, style), 12, 6, TEXT)
@@ -217,6 +284,9 @@ local function run(sys, fonts, path, log)
 		elseif e.text == "#" and film.sounds[1] then
 			track = track % #film.sounds + 1
 			player:listen(track)
+		elseif key == "j" and texts[1] then
+			shown_text = (shown_text + 1) % (#texts + 1)
+			read()
 		else
 			-- Nothing else is of use here.
 		end
@@ -260,6 +330,8 @@ local function run(sys, fonts, path, log)
 	while is_open do
 		if win:ready() then
 			local shown, at = player:now(SEEN)
+			local lines = player:lines(SEEN)
+			if lines ~= drawn_lines then drawn_lines, is_dirty = lines, true end
 			if shown and shown ~= drawn then
 				image = shown
 				if pictures and pictures.turned ~= 0 then image = turned(sys.memory, shown, pictures.turned) end
@@ -278,6 +350,7 @@ local function run(sys, fonts, path, log)
 	local problem = player.problem
 	player:close()
 	film:close()
+	for _, other in ipairs(others) do other:close() end
 	win:close()
 	if win.dead and win.dead ~= "closed" then log(win.dead) end
 	if problem then log("not all of it could be played: " .. problem) end

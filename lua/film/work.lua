@@ -11,8 +11,10 @@
 --   "pictures" track, "sound" track: what this process is for from now on
 --   "at", "after", "key" tick, width, height -> tick, length, has_alpha, is_none; see film.pictures. Written: the picture
 --   "samples" from, count -> ends_at; see film.samples. Written: the samples
+--   "lines" track: this process is for its subtitles; "between" from, to -> size; see film.lines. Written: the lines
 --   "index" track -> count. Written: when each picture is seen, in ticks, as doubles, in their order
 local ffmpeg = require("c.ffmpeg")
+local lines = require("film.lines")
 local memories = require("bind.memory")
 local message = require("locked.message")
 local pictures = require("film.pictures")
@@ -91,6 +93,10 @@ return function(sys)
 		return 0
 	end
 
+	local function is_cover(stream)
+		return f.AVStream_disposition(stream) % (2 * f.AV_DISPOSITION_ATTACHED_PIC) >= f.AV_DISPOSITION_ATTACHED_PIC
+	end
+
 	local function what_is_in(film, sane)
 		--: is(film, ffmpeg.AVFormatContext)
 		--: is(sane, Function({ Function({}, { Number }), Number }, { Number }))
@@ -106,9 +112,6 @@ return function(sys)
 			f.AVFormatContext_iformat_name(film) or "")
 		local best = f.av_find_best_stream(film, f.AVMEDIA_TYPE_VIDEO, -1, -1, 0) or -1
 		local count = f.AVFormatContext_nb_streams(film)
-		local function is_cover(stream)
-			return f.AVStream_disposition(stream) % (2 * f.AV_DISPOSITION_ATTACHED_PIC) >= f.AV_DISPOSITION_ATTACHED_PIC
-		end
 		local chosen = best >= 0 and f.AVFormatContext_streams(film, best)
 		if chosen and is_cover(chosen) then best = -1 end
 		for i = 0, count - 1 do
@@ -135,7 +138,11 @@ return function(sys)
 					tell("sound", i, num, den, f.AVCodecParameters_sample_rate(about),
 						samples.CHANNELS[f.AVCodecParameters_ch_layout_nb_channels(about)] or 8, duration, language, title, codec)
 				elseif kind == f.AVMEDIA_TYPE_SUBTITLE then
-					tell("text", language, title, codec)
+					local id = f.AVCodecParameters_codec_id(about)
+					local kind_of_text = f.avcodec_descriptor_get(id)
+					local props = kind_of_text and f.AVCodecDescriptor_props(kind_of_text) or 0
+					local is_text = props % (2 * f.AV_CODEC_PROP_TEXT_SUB) >= f.AV_CODEC_PROP_TEXT_SUB and f.avcodec_find_decoder(id) ~= nil
+					tell("text", i, num, den, is_text and 1 or 0, language, title, codec)
 				end
 			end
 		end
@@ -180,14 +187,15 @@ return function(sys)
 				sent = sent + (n or 0)
 			end
 		end
-		local function begin(number)
+		local function begin(number, clock)
 			--: is(number, Optional(Number))
+			--: is(clock, Optional(Number))
 			-- It belongs to the track from now on, which may open it anew.
-			local it = track or open_track.track(opened(), number or -1)
+			local it = track or open_track.track(opened(), number or -1, clock)
 			track = it
 			return it
 		end
-		--: is_function(begin, { Optional(Number) }, { tracks.Track })
+		--: is_function(begin, { Optional(Number), Optional(Number) }, { tracks.Track })
 
 		-- When each picture is seen, sorted: they are read in the order in which they are decoded, which is nearly the same. The
 		-- times are those that film.track finds while it decodes.
@@ -244,7 +252,8 @@ return function(sys)
 		end
 		--: is_function(index, { tracks.Track }, { Go })
 
-		local looker, listener = nil, nil
+		local looker, listener, reader = nil, nil, nil
+		--: is(reader, Optional(lines.Lines))
 		--: is(looker, Optional(pictures.Pictures))
 		--: is(listener, Optional(samples.Samples))
 		local function look_for(mode)
@@ -272,12 +281,50 @@ return function(sys)
 			looker = pictures.new(sys, begin(numbers[1]), write, open_track.words)
 			return {}
 		end
+		local function start_of(it)
+			--: is(it, ffmpeg.AVFormatContext)
+			return open_track.sane(function() return f.AVFormatContext_start_time(it) end, 0)
+		end
 		local function choose_sound(numbers)
 			--: is(numbers, List(Number))
 			local it = opened()
-			local start = open_track.sane(function() return f.AVFormatContext_start_time(it) end, 0)
-			listener = samples.new(sys, begin(numbers[1]), start, write, open_track.words)
+			listener = samples.new(sys, begin(numbers[1]), start_of(it), write, open_track.words)
 			return {}
+		end
+		-- The first track of that kind, but no cover.
+		local function first_of(kind)
+			--: is(kind, Number)
+			local it = opened()
+			for i = 0, f.AVFormatContext_nb_streams(it) - 1 do
+				local stream = f.AVFormatContext_streams(it, i)
+				local about_it = stream and f.AVStream_codecpar(stream)
+				if stream and about_it and f.AVCodecParameters_codec_type(about_it) == kind and not is_cover(stream)
+					and f.AVStream_time_base_num(stream) > 0 and f.AVStream_time_base_den(stream) > 0 then
+					return i, f.AVStream_time_base_num(stream) / f.AVStream_time_base_den(stream)
+				end
+			end
+			return nil, nil
+		end
+		--: is_function(first_of, { Number }, { Optional(Number), Optional(Number) })
+		local function choose_lines(numbers)
+			--: is(numbers, List(Number))
+			local clock, unit = first_of(f.AVMEDIA_TYPE_AUDIO)
+			if not clock then clock, unit = first_of(f.AVMEDIA_TYPE_VIDEO) end
+			local start = start_of(opened())
+			local times = { packet_times = open_track.packet_times, time_of = open_track.time_of }
+			--: is(times, lines.Times)
+			reader = lines.new(sys, begin(numbers[1], clock), unit, start / f.AV_TIME_BASE, write, times)
+			return {}
+		end
+		local function look_between(numbers)
+			--: is(numbers, List(Number))
+			local it = assert(reader, "no subtitles were chosen")
+			it:want(numbers[1] or 0, numbers[2] or 0)
+			go = function(is_late)
+				local size = it:go_on(is_late)
+				return size and { size }
+			end
+			return nil
 		end
 		local function make_index(numbers)
 			--: is(numbers, List(Number))
@@ -294,7 +341,7 @@ return function(sys)
 			end
 			return nil
 		end
-		local words = { about = about, pictures = choose_pictures, sound = choose_sound, index = make_index, samples = look_for_samples, at = look_for("at"), after = look_for("after"),
+		local words = { about = about, pictures = choose_pictures, sound = choose_sound, lines = choose_lines, between = look_between, index = make_index, samples = look_for_samples, at = look_for("at"), after = look_for("after"),
 			key = look_for("key"), more = function() return nil end }
 		--: is(words, Map(String, Function({ List(Number) }, { Optional(List(Number)) })))
 

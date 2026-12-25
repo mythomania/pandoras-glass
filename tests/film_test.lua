@@ -9,9 +9,11 @@
 --   long.ogg: 4 seconds of a tone that rises, 8000 Hz. cover.flac: 1.5 seconds of the same, with a red picture of 16x8 that belongs to it
 --   half.mov: 32x16, half transparent. turned.mp4: 48x32, with pixels 4:3 as wide as high, to be turned. odd.mov: says
 --   that its colors are number 13 of ITU-T H.273, which is reserved. A damaged ProRes film said so, and FFmpeg 9.1 ended the process when it converted the
---   picture. when.ivf: its second picture has a time of 2^60 and more, which no Number holds exactly.
+--   picture. texts.mkv: 200 seconds of nothing; its first subtitles are lines 0 to 39, line n from 5n + 1 for 2 seconds, or for
+--   8 if it ends with 0; its second ones have styles. texts.mp4: the same without the second ones; there, no two lines overlap. when.ivf: its second picture has a time of 2^60 and more, which no Number holds exactly.
 local films = require("film.film")
 local processes = require("locked.process")
+local styled = require("film.styled")
 local support = ...
 local eq, memory, c = support.eq, support.memory, support.libc
 
@@ -135,6 +137,7 @@ T.what_is_in_a_film = function()
 	eq(film.sounds[1].channels, 1)
 	eq(film.sounds[1].language, "ger")
 	eq(film.texts[1].codec, "subrip")
+	eq(assert(wait(function(done) film:lines(1, 1, 1.5, done) end))[1].text, "Second")
 	eq(film.chapters[2].title, "Down")
 	eq(film.chapters[2].at, 1)
 	eq(film.about.title, "A small film")
@@ -211,7 +214,128 @@ T.what_is_no_film = function()
 	refused({ path = support.root }, "")
 	refused({ bytes = "" }, "nothing in it")
 	refused({ bytes = ("no film at all, "):rep(1000) }, "this isn't a film that can be read")
-	refused({ bytes = "1\n00:00:00,500 --> 00:00:01,000\nA text\n\n" }, "neither pictures nor sounds")
+end
+
+local function lines(film, n, from, to) return wait(function(done) film:lines(n, from, to, done) end) end
+-- "0 1 2" for these lines of texts.mkv.
+local function which_lines(film, from, to)
+	local names = {}
+	for i, line in ipairs(assert(lines(film, 1, from, to))) do names[i] = assert(line.text:match("^Line (%d+)$")) end
+	return table.concat(names, " ")
+end
+
+T.lines_of_subtitles = function()
+	local film = open("texts.mkv")
+	eq(film.texts[1].language, "ger") eq(film.texts[1].is_text, true) eq(film.texts[2].title, "Styled")
+	eq(which_lines(film, 0, 1), "")
+	eq(which_lines(film, 0, 12), "0 1 2")
+	-- One is seen from its first moment to before its last.
+	eq(which_lines(film, 9, 11), "")
+	eq(which_lines(film, 8.999, 11.001), "0 2")
+	-- On, far on, back, and all.
+	eq(which_lines(film, 12, 30), "2 3 4 5")
+	eq(which_lines(film, 158, 162), "30 32")
+	eq(which_lines(film, 58, 58.5), "10")
+	eq(which_lines(film, 199, 1000), "")
+	local all = assert(lines(film, 1, -5, 1e9))
+	eq(#all, 40)
+	for i, line in ipairs(all) do
+		assert(near(line.at, (i - 1) * 5 + 1, 1e-9) and near(line.length, (i - 1) % 10 == 0 and 8 or 2, 1e-9))
+		eq(#line.parts, 2) eq(line.parts[2].italic, true) eq(line.parts[2].text, tostring(i - 1)) eq(line.place, 2)
+	end
+	-- The second ones, asked for at the same time as pictures.
+	local came = {}
+	film:lines(2, 0, 10, function(found, why) came.lines = assert(found, why) end)
+	film:picture(100, function(shown, why) came.picture = assert(shown, why) end)
+	wait(function(done) film:lines(1, 0, 1, done) end)
+	wait(function(done) film:picture(1, done) end)
+	wait(function(done) film:lines(2, 0, 1, done) end)
+	eq(#came.lines, 3) eq(came.picture.at, 100)
+	eq(came.lines[1].text, "Plain, with slanted and blue\nsecond")
+	-- As the style says.
+	eq(came.lines[2].place, 1) eq(came.lines[2].parts[1].color, 0xffff0000) eq(came.lines[2].parts[1].bold, true)
+	-- One that only has a drawing isn't text.
+	eq(came.lines[3].text, "after")
+	assert(not pcall(film.lines, film, 3, 0, 1, fail))
+	assert(not pcall(film.lines, film, 1, 1, 0, fail))
+	film:close()
+	eq(film.problem_count, 0)
+
+	film = open("texts.mp4")
+	eq(film.texts[1].codec, "mov_text")
+	eq(which_lines(film, 150, 163), "30 31 32")
+	eq(which_lines(film, 2, 3), "0")
+	film:close()
+end
+
+T.subtitles_in_a_file_of_their_own = function()
+	local film = assert(wait(function(done)
+		open_film({ bytes = "1\n00:00:05,500 --> 00:00:07,000\nA } \195\164\n\n2\n00:00:06,000 --> 00:00:08,000\n<b>two</b>\nlines\n\n" }, done)
+	end))
+	eq(film.pictures, nil) eq(#film.sounds, 0)
+	local found = assert(lines(film, 1, 0, 100))
+	eq(#found, 2) eq(found[1].at, 5.5) eq(found[1].length, 1.5)
+	eq(found[1].text, "A } \195\164") eq(found[2].text, "two\nlines")
+	eq(found[2].parts[1].bold, true) eq(found[2].parts[2].bold, false)
+	film:close()
+end
+
+T.subtitles_that_cant_be_read = function()
+	local bytes = read_file(support.root .. "/tests/film/texts.mkv")
+	-- Pictures instead of text.
+	local film = assert(wait(function(done) open_film({ bytes = (bytes:gsub("S_TEXT/UTF8", "S_HDMV/PGS\0")) }, done) end))
+	eq(film.texts[1].codec, "hdmv_pgs_subtitle") eq(film.texts[1].is_text, false) eq(film.texts[2].is_text, true)
+	film:close()
+	-- What isn't UTF-8 is missing, and the rest is there.
+	local broken, count = bytes:gsub("Line (<i>7<)", "\255ine %1")
+	eq(count, 1)
+	film = assert(wait(function(done) open_film({ bytes = broken }, done) end))
+	eq(which_lines(film, 30, 50), "6 8 9")
+	eq(film.problem_count, 1) assert(near(film.problems[1].at, 36, 1e-9)) assert(film.problems[1].why:find("a subtitle can't be read", 1, true))
+	film:close()
+	-- Cut off.
+	film = assert(wait(function(done) open_film({ bytes = bytes:sub(1, math.floor(#bytes / 2)) }, done) end))
+	local found = assert(lines(film, 1, 0, 1000))
+	assert(#found > 5 and #found < 40)
+	film:close()
+end
+
+T.what_a_line_says = function()
+	local styles = styled.styles("[Script Info]\r\nWrapStyle: 2\r\n[V4+ Styles]\r\nFormat: Name, PrimaryColour, Bold, Italic, Alignment\r\n"
+		.. "Style: Default,&H00FFFFFF,0,0,2\r\nStyle: Top,&H8000FF00,-1,0,8\r\nStyle: strange,,,\r\n; nothing\r\n[Fonts]\r\nStyle: Default,&H0,1,1,1\r\n")
+	local function looks(text, style, others)
+		local one = styled.styled("3,0," .. (style or "Default") .. ",,0,0,0,," .. text, others or styles)
+		local out = {}
+		for i, part in ipairs(one.parts) do
+			out[i] = (part.bold and "b" or "") .. (part.italic and "i" or "") .. (part.underline and "u" or "") .. (part.strike and "s" or "")
+				.. (part.color ~= 0xffffffff and ("%x"):format(part.color) or "") .. ":" .. part.text
+		end
+		return table.concat(out, "|"), one.place, one.text
+	end
+	local function is(text, looks_like, place, style, others)
+		local found, its_place = looks(text, style, others)
+		eq(found, looks_like) eq(its_place, place or 2)
+	end
+	is("a, b,c", ":a, b,c")
+	is("", "")
+	is("one\\Ntwo\\nthree\\hfour", ":one\ntwo\nthree\194\160four")
+	is("one\\ntwo", ":one two", 2, "", styled.styles(""))
+	is("{\\i1}a{\\b1\\i0}b{\\u1\\s1}c{\\r}d", "i:a|b:b|bus:c|:d")
+	is("{\\b700}a{\\b300}b{\\b}c", "b:a|:bc")
+	is("a{\\b}b", "b7f00ff00:ab", 8, "Top")
+	is("{\\rTop}a{\\r}b", "b7f00ff00:a|:b")
+	is("{\\c&HFF&}a{\\1c&H00FF00&}b{\\c}c{\\2c&H0&\\3c&H1&}d", "ffff0000:a|ff00ff00:b|:cd")
+	is("{\\an7}a{\\an1}b", ":ab", 7)
+	is("{\\a6}a", ":a", 8) is("{\\a10}a", ":a", 5) is("{\\a4}a", ":a") is("{\\an0}a", ":a")
+	is("{\\move(1,2,3,4)\\t(0,1,\\i1\\pos(3,4))\\fnArial\\blur3\\be1\\shad2}a", ":a")
+	is("{a comment}a{\\p1}m 0 0 l 1 1{\\p0}b", ":ab")
+	-- Braces that aren't closed, that are meant, and FFmpeg's sign after a backslash.
+	is("a{b", ":a{b") is("\\{{}a\\}", ":{a}") is("\\\226\129\160N", ":\\N") is("a\\", ":a\\")
+	is("a", ":a", 2, "Nobody")
+	eq(styled.styled("nothing of the kind", styles).text, "nothing of the kind")
+	-- SSA counts places in its own way, and has no transparency.
+	local old = styled.styles("[V4 Styles]\nFormat: Name, PrimaryColour, Alignment\nStyle: Default,255,6\n")
+	is("a", "ffff0000:a", 8, "Default", old)
 end
 
 T.a_film_that_is_cut_off = function()

@@ -122,6 +122,67 @@ T.the_pictures_follow_the_sound = function()
 	eq(player.problem, nil)
 end
 
+T.the_lines_follow_too = function()
+	-- texts.mkv has no sound: the clock runs by itself. Line n begins at 5n + 1.
+	local player, film = open("texts.mkv", { text = 1, at = 5.9 })
+	local function text(ahead)
+		local all = {}
+		for i, line in ipairs(player:lines(ahead)) do all[i] = line.text end
+		return table.concat(all, "|")
+	end
+	local function read(what)
+		wait_for(function() return text() == what end, "lines that are " .. what)
+	end
+	read("Line 0")
+	see(player, which((player:now())) or 0)
+	player:play()
+	eq(text(200), "Line 0|Line 1")
+	read("Line 0|Line 1")
+	-- The same table, so that nobody has to draw again.
+	eq(player:lines(), player:lines())
+	local _, at = player:now()
+	assert(at >= 6 and at < 6.5, at)
+	player:pause()
+	player:go(100) eq(text(), "")
+	player:go(151) read("Line 30")
+	player:go(31.5) read("Line 6")
+	-- While it's dragged, the last ones are shown where they belong, and others when the hand rests.
+	player:go(37, true) eq(text(), "Line 7")
+	player:go(171.5, true) eq(text(), "") read("Line 34")
+	player:go(36.5) read("Line 7")
+	-- The others, none, and those of another film.
+	player:read(2) eq(text(), "") player:go(4.5) read("A SIGN!x|after")
+	player:read(nil) eq(text(), "")
+	local other, why
+	open_film({ bytes = "1\n00:00:04,000 --> 00:00:05,000\nof another file\n\n" }, function(...) other, why = ... end)
+	wait_for(function() return other or why end)
+	player:read(1, assert(other, why)) read("of another file")
+	assert(not pcall(player.read, player, 3))
+	eq(player.problem, nil)
+	close(player, film)
+	other:close()
+end
+
+T.lines_that_cant_be_read = function()
+	local player, film = open("texts.mkv", { text = 1 })
+	local asked = 0
+	function film:lines(_, _, _, done)
+		asked = asked + 1
+		sockets.wake(function() done(nil, "nobody reads") end, 0)
+		return { cancel = function() end }
+	end
+	player:go(1)
+	wait_for(function() return player.problem end)
+	eq(player.problem, "nobody reads")
+	-- It's tried a few times, and the film plays all the same.
+	wait_for(function() return asked >= 5 end)
+	player:play()
+	local _, before = player:now()
+	wait_for(function() return select(2, player:now()) > before + 0.3 end)
+	eq(asked, 5) eq(#player:lines(), 0)
+	close(player, film)
+end
+
 T.pausing_and_going_on = function()
 	local player, film = open("small.mkv", { volume = 0.5, at = 0.5 })
 	player:play()
