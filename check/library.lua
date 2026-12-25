@@ -31,6 +31,7 @@ return {
 		setmetatable = "Function({ Top, Top }, { Top })",
 		attempt = "Function({ Function({}, { a }) }, { Optional(a), Optional(String) })",
 		weak_map = "Function({}, { Map(a, b) })",
+		in_pieces = "Function({ Function({ Function({}, {}) }, {}) }, { Function({}, { Boolean }) })",
 		["string.byte"] = { "Function({ String }, { Optional(Number) })",
 			"Function({ String, Optional(Number) }, { Optional(Number) })",
 			"Function({ String, Optional(Number), Optional(Number) }, { Rest(Number) })" },

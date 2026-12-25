@@ -28,8 +28,9 @@ local rows = require("things.rows")
 
 local M = {}
 
--- is_done: whether it's all of it. A reader is told when that changes, or when there is more
---: Result = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Optional(Number), Boolean }), name = Function({ String }, { String }), is_done = Function({}, { Boolean }), is_far = Optional(Boolean) }
+-- is_done: whether it's all of it. A reader is told when that changes, or when there is more. ids(): all that count() has now, in their order,
+-- for who wants every one of them: far faster than key_at for each, but with very many it takes a while
+--: Result = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Optional(Number), Boolean }), name = Function({ String }, { String }), is_done = Function({}, { Boolean }), ids = Function({}, { List(String) }), is_far = Optional(Boolean) }
 --: extends(Result, controls.Source)
 --: Try = Function({ Number }, { Optional(Boolean) })
 --: Link = { field = String, id = String }
@@ -61,6 +62,7 @@ Found.__index = Found
 --: Base = { name = String, list = Found }
 local Lists = {}
 Lists.__index = Lists
+--: Before = { list = Found, shown = Things, order = Number, job = Optional(Job), version = Number, is_partial = Boolean }
 
 function M.new(kept, memory, now_ms, later, tidy)
 	--: is(kept, kept_things.Kept)
@@ -68,11 +70,13 @@ function M.new(kept, memory, now_ms, later, tidy)
 	--: is(now_ms, Function({}, { Number }))
 	--: is(later, Function({}, {}))
 	--: is(tidy, Function({}, {}))
-	local all, bases = weak_map(), {}
+	local all, bases, looked = weak_map(), {}, {}
+	--: is(looked, List(Before))
 	--: is(all, Map(Found, Number))
 	--: is(bases, List(Base))
-	-- all: those that somebody has asked for something, and when they were last asked, as a count. bases: the last ones asked for
-	return setmetatable({ kept = kept, memory = memory, now_ms = now_ms, later = later, tidy = tidy, all = all, bases = bases, asked = 0, made = 0 }, Lists)
+	-- all: those that somebody has asked for something, and when they were last asked, as a count. bases: the last ones asked for.
+	-- looked: those that a change has asked, as they were before
+	return setmetatable({ kept = kept, memory = memory, now_ms = now_ms, later = later, tidy = tidy, all = all, bases = bases, asked = 0, made = 0, looked = looked }, Lists)
 end
 --: is_function(M.new, { kept_things.Kept, memories.Memory, Function({}, { Number }), Function({}, {}), Function({}, {}) }, { Lists })
 
@@ -119,13 +123,14 @@ local function place_for(list, one, by_of)
 	return low
 end
 
--- Takes a few out.
-local function take_out(list, few)
+-- Takes a few out, from the place `start` on.
+local function take_out(list, few, start)
 	--: is(list, Things)
 	--: is(few, Map(Number, Boolean))
-	local things, to, from = list.things, 0, 0
+	--: is(start, Number)
+	local things, to, from = list.things, start, start
 	-- What stays is moved together, as whole parts between those that go.
-	for i = 0, list.count - 1 do
+	for i = start, list.count - 1 do
 		if few[things:get(i)] then
 			if to ~= from then things:copy(to, things, from, i - from) end
 			to, from = to + i - from, i + 1
@@ -761,7 +766,7 @@ local function put_right(self, few)
 		end
 		if is_in then fitting[#fitting + 1] = { thing = thing, by = self.lists.kept:sorted_by(thing, self.order, nil) } end
 	end
-	take_out(self.shown, few)
+	take_out(self.shown, few, 0)
 	put_in(self.lists.memory, self.shown, fitting, by_now(self))
 	return true
 end
@@ -796,7 +801,10 @@ end
 function Found:step()
 	local job = self.job
 	if not job then return end
-	if job.step() then
+	local count = job.into.count
+	local is_over = job.step()
+	if self.is_partial and next(self.late) ~= nil then take_out(job.into, self.late, count) end
+	if is_over then
 		finish(self, job)
 		self:tell()
 	elseif self.is_partial and job.into.count > 0 and self.lists.now_ms() - self.told_at >= TOLD_MS then
@@ -828,6 +836,9 @@ function Found:look()
 	-- In the middle of a change, what is there now may not stay, and has to be right for who goes on writing.
 	if kept.current then
 		kept:flush()
+		local before = { list = self, shown = self.shown, order = self.order, job = self.job, version = self.version, is_partial = self.is_partial }
+		--: is(before, Before)
+		lists.looked[#lists.looked + 1] = before
 		if self.base then self.base:look() end
 		begin(self)
 		local job = self.job
@@ -837,7 +848,9 @@ function Found:look()
 		return
 	end
 	if self.version < 0 then
-		self.shown, self.is_partial, self.version = none(lists.memory), true, version
+		local late = {}
+		--: is(late, Map(Number, Boolean))
+		self.shown, self.is_partial, self.version, self.late = none(lists.memory), true, version, late
 		begin(self)
 		local job = self.job
 		if job then self.shown, self.order = job.into, job.order end
@@ -855,8 +868,10 @@ function Found:look()
 				if self.is_partial then self.is_partial, self.job = false, nil end
 				is_old = true
 			elseif self.is_partial then
-				-- They come back when the rest is there, where they belong then.
-				take_out(self.shown, few)
+				-- They come back when the rest is there, where they belong then, and not before: they can have been read already, and be read
+				-- again at another place.
+				take_out(self.shown, few, 0)
+				for thing in pairs(few) do self.late[thing] = true end
 			else
 				-- Wherever they belong in the order that it has. So it stays sorted, though they were never sorted before.
 				is_old = not put_right(self, few)
@@ -880,9 +895,11 @@ local function make(lists, wanted, base, change)
 	--: is(change, Optional(Number))
 	lists.made = lists.made + 1
 	-- shown: what it has. is_partial: that is what the job has found so far. order: what it's sorted by. version: of the changes that are
-	-- in it; -1: none
+	-- in it; -1: none. late: what was changed while it's partial
+	local late = {}
+	--: is(late, Map(Number, Boolean))
 	local self = setmetatable({ lists = lists, wanted = wanted, base = base, change = change, key = "list/" .. lists.made, shown = none(lists.memory), order = 0,
-		version = -1, job = nil, is_partial = false, told_at = 0 }, Found)
+		version = -1, job = nil, is_partial = false, late = late, told_at = 0 }, Found)
 	--: is(self.job, Optional(Job))
 	return self
 end
@@ -957,6 +974,9 @@ local function source(self)
 		end, is_done = function()
 			now()
 			return is_done(self)
+		end, ids = function()
+			now()
+			return kept:ids_of(self.shown.things, self.shown.count)
 		end }
 	--: is(list, Result)
 	return list
@@ -980,6 +1000,23 @@ function Lists:past(wanted, change)
 	--: is(wanted, Wanted)
 	--: is(change, Number)
 	return source(make(self, wanted, self:wanted(wanted), change))
+end
+
+-- What a change was told isn't for anybody else: it may stand still in the middle, or come to nothing. So each list that it asked is again
+-- as it was, and follows what was changed like any other.
+function Lists:leave()
+	for i = #self.looked, 1, -1 do
+		local one = self.looked[i]
+		if one then
+			local list = one.list
+			list.shown, list.order, list.job, list.version, list.is_partial = one.shown, one.order, one.job, one.version, one.is_partial
+		end
+	end
+	if self.looked[1] then
+		local none_yet = {}
+		--: is(none_yet, List(Before))
+		self.looked = none_yet
+	end
 end
 
 function Lists:work(ms)

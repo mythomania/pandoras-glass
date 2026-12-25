@@ -120,6 +120,21 @@ function T.attempt_says_why_it_failed()
 	eq(type(run("return select(2, attempt(nil))")), "string")
 end
 
+function T.what_runs_in_pieces_stands_still_where_it_can()
+	local did, in_pieces = {}, run("return in_pieces")
+	local go_on = in_pieces(function(pause)
+		for i = 1, 3 do
+			did[#did + 1] = i
+			pcall(pause)
+		end
+		("x"):gsub("x", pause)
+		coroutine.wrap(pause)()
+		did[#did + 1] = 4
+	end)
+	eq(#did, 0) eq(go_on(), false) eq(#did, 1) eq(go_on(), false) eq(go_on(), false) eq(#did, 3) eq(go_on(), true) eq(#did, 4)
+	fails("no more", in_pieces(function() error("no more", 0) end))
+end
+
 function T.a_weak_map_loses_what_nothing_else_has()
 	local values = run([[
 		local map, kept = weak_map(), {}

@@ -10,6 +10,24 @@ Model.__index = Model
 
 function M.new() return setmetatable({ said = {}, changes = {}, now = nil }, Model) end
 
+-- As it is now, whatever is done with this one later.
+function Model:copy()
+	local copy = M.new()
+	copy.said = self:all_said()
+	for n, change in ipairs(self.changes) do copy.changes[n] = change end
+	return copy
+end
+
+function Model:all_said()
+	local said = {}
+	for key, list in pairs(self.said) do
+		local copy = { id = list.id, field = list.field, program = list.program, item = list.item }
+		for i, one in ipairs(list) do copy[i] = { value = one.value, made = one.made, ended = one.ended } end
+		said[key] = copy
+	end
+	return said
+end
+
 -- One list for each address, oldest first: { value, made, ended }
 function Model:list(id, field, program, item)
 	local key = table.concat({ id, field, program, item }, "\1")
@@ -25,33 +43,45 @@ end
 
 function Model:last() return self.now and self.now.n or #self.changes end
 
--- value nil: nothing is said any more
-function Model:put(id, field, program, item, value)
+-- Whose word a statement is: what takes back a change says again what was said before it, and that stays the word of who said it then.
+function Model:whose(list, one)
+	while true do
+		local change = self.changes[one.made] or self.now
+		local before = change.undoes and valid(list, change.undoes - 1)
+		if not before or before.value ~= one.value then return one.made end
+		one = before
+	end
+end
+
+-- value nil: nothing is said any more. is_new: it's noted also if the same is said already
+function Model:put(id, field, program, item, value, is_new)
 	local list, n = self:list(id, field, program, item), self.now.n
 	local last = list[#list]
 	local present = last and not last.ended and last or nil
-	if (present and present.value) == value then return end
+	if (present and present.value) == value then
+		if not present or present.made == n then return end
+		local others = self.changes[self:whose(list, present)].doing
+		if not is_new and not (self.now.doing and others and others ~= self.now.doing) then return end
+	end
 	self.now.wrote[#self.now.wrote + 1] = list
 	-- What this change has said here before, it has never said.
 	if present and present.made == n then list[#list] = nil elseif present then present.ended = n end
 	last = list[#list]
-	if last and last.ended == n and last.value == value then last.ended = nil return end
+	if last and last ~= present and last.ended == n and last.value == value then last.ended = nil return end
 	if value then list[#list + 1] = { value = value, made = n } end
 end
 
 -- f may fail; then nothing of it was -> whether it's a change
 function Model:change(program, says, doing, time, f)
-	local before = {}
-	for key, list in pairs(self.said) do
-		local copy = { id = list.id, field = list.field, program = list.program, item = list.item }
-		for i, one in ipairs(list) do copy[i] = { value = one.value, made = one.made, ended = one.ended } end
-		before[key] = copy
-	end
+	local before = self:all_said()
 	self.now = { n = #self.changes + 1, program = program, says = says, doing = doing, time = time, wrote = {} }
-	local ok = pcall(f)
+	local ok, why = pcall(f)
 	local change = self.now
 	self.now = nil
-	if not ok or #change.wrote == 0 then self.said = before return false end
+	if not ok or #change.wrote == 0 then self.said = before end
+	-- Only the tests fail on purpose.
+	if not ok and why ~= "no more" then error(why, 0) end
+	if not ok or #change.wrote == 0 then return false end
 	if doing then for _, one in ipairs(self.changes) do if one.doing == doing and one.undone then one.dropped = true end end end
 	self.changes[change.n] = change
 	return true
@@ -76,6 +106,9 @@ function Model:link(id, field, at)
 end
 
 function Model:is_gone(id, at) return self:heard(id, "gone", "", at) == "btrue" end
+
+-- Deleted, or what made it was taken back.
+function Model:is_lost(id) return self:is_gone(id) or not self:was_there(id) end
 
 function Model:inside(root, id)
 	-- Things can be on each other in a circle, which leads nowhere.
@@ -133,7 +166,12 @@ function Model:all_inside(id)
 end
 
 function Model:delete(id, program)
-	for i, other in ipairs(self:all_inside(id)) do if i == 1 or not self:is_gone(other) then self:put(other, "gone", program, "", "btrue") end end
+	local _, went = self:heard(id, "gone", "")
+	if not self:is_gone(id) then went = nil end
+	for i, other in ipairs(self:all_inside(id)) do
+		local _, when = self:heard(other, "gone", "")
+		if i == 1 or not self:is_gone(other) or when == went then self:put(other, "gone", program, "", "btrue") end
+	end
 end
 
 -- What this is on isn't deleted.
@@ -201,34 +239,114 @@ function Model:step_of(doing, forth)
 	return found
 end
 
--- -> the ids that were changed, and those that were left
+-- -> the ids that were changed, and what was left: id, field and why
 function Model:step(program, doing, forth, time, root)
 	local n = self:step_of(doing, forth)
 	if not n then return {}, {} end
-	local target, changed, left, reachable = self.changes[n], {}, {}, {}
-	-- What was moved out of a smaller store meanwhile stays.
-	for _, one in ipairs(target.wrote) do reachable[one.id] = self:inside(root, one.id) or not self:was_there(one.id) end
-	self:change(program, nil, nil, time, function()
-		local done = {}
-		for _, one in ipairs(target.wrote) do
-			-- By its address: after an error there are other lists.
-			local list = self:list(one.id, one.field, one.program, one.item)
-			if not done[list] then
-				done[list] = true
-				local before, after, present = valid(list, n - 1), valid(list, n), valid(list, self:last())
-				local expected, wanted = after, before
-				if forth then expected, wanted = before, after end
-				if reachable[one.id] and (present and present.value) == (expected and expected.value) then
-					self:put(list.id, list.field, list.program, list.item, wanted and wanted.value)
-					changed[list.id] = true
-				elseif (present and present.value) ~= (wanted and wanted.value) then
-					left[list.id] = true
+	local target, changed, left = self.changes[n], {}, {}
+	local undone = forth and self.changes[target.undone_by] or target
+	local addresses, known, ids = {}, {}, {}
+	for _, one in ipairs(undone.wrote) do
+		local list = self:list(one.id, one.field, one.program, one.item)
+		if not known[list] then addresses[#addresses + 1], known[list], ids[one.id] = list, true, true end
+	end
+	local function now(list) return valid(list, self:last()) end
+	-- What the change left there, and what was there before it.
+	local function then_(list) return valid(list, undone.n) end
+	local function wanted(list) return (valid(list, undone.n - 1) or {}).value end
+	local function is_ours(list)
+		local one, other = now(list), then_(list)
+		if not one or not other then return one == other end
+		return one.value == other.value and self:whose(list, one) == self:whose(list, other)
+	end
+	local function ours(id, field)
+		local list = self:list(id, field, program, "")
+		return known[list] and is_ours(list) and list
+	end
+	local function is_here(id) return self:was_there(id) and not self:is_gone(id) end
+	-- Whether a thing would be there and not deleted, if as much as possible was taken back.
+	local function will_be(id, seen)
+		if seen[id] then return true end
+		local was, will = is_here(id), nil
+		if ids[id] and self:was_there(id) and not self:inside(root, id) then return was end
+		local gone, of = ours(id, "gone"), ours(id, "of")
+		if gone and was and wanted(gone) == "btrue" then return false end
+		if was then return true end
+		will = gone and wanted(gone) ~= "btrue" or ids[id] and not self:was_there(id) and self:was_there(id, undone.n - 1)
+		if not will then return false end
+		local on = of and (wanted(of) or ""):match("^l(.*)") or not of and self:link(id, "of")
+		seen[id] = true
+		return not on or will_be(on, seen)
+	end
+	local function said_of(id)
+		local fate
+		for _, list in pairs(self.said) do
+			if list.id == id and now(list) and not (known[list] and is_ours(list)) then
+				if list.program == "" or list.program == program then return "keep" end
+				fate = "delete"
+			end
+		end
+		return fate
+	end
+	local fixed, made = {}, {}
+	for id in pairs(ids) do
+		local of, is_gone_now = ours(id, "of"), self:was_there(id) and self:is_gone(id)
+		local on = of and (wanted(of) or ""):match("^l(.*)")
+		local goes = is_here(id) and not will_be(id, {})
+		if self:was_there(id) and not self:inside(root, id) then
+			fixed[id] = "elsewhere"
+		elseif is_here(id) and not self:was_there(id, undone.n - 1) then
+			made[id] = true
+		elseif is_here(id) then
+			if on and not goes and not will_be(on, {}) then fixed[id] = "deleted" end
+		elseif not will_be(id, {}) or is_gone_now and not (ours(id, "gone") and wanted(ours(id, "gone")) ~= "btrue") then
+			fixed[id] = "deleted"
+		end
+	end
+	local function top_of(id)
+		local first, times = id, 0
+		while made[self:link(id, "of")] and self:link(id, "of") ~= first and times < 100 do id, times = self:link(id, "of"), times + 1 end
+		return id
+	end
+	local fates = {}
+	for id in pairs(made) do
+		local fate, top = said_of(id), top_of(id)
+		for _, part in ipairs(self:ids()) do
+			if not made[part] and self:link(part, "of") == id then
+				fate = fate or "delete"
+				for _, other in ipairs(self:all_inside(part)) do if said_of(other) == "keep" then fate = "keep" end end
+			end
+		end
+		if fate and fates[top] ~= "keep" then fates[top] = fate end
+	end
+	local is_change = self:change(program, nil, nil, time, function()
+		self.now.undoes = undone.n
+		for _, list in ipairs(addresses) do
+			local id, one = list.id, now(list)
+			local why = fixed[id] or made[id] and fates[top_of(id)] == "keep" and "changed"
+			local function leave(reason) left[id .. " " .. list.field .. " " .. reason] = true end
+			if why and not (why == "deleted" and list.field == "gone" and is_ours(list) and wanted(list) == "btrue") then
+				leave(why)
+			elseif not (made[id] and fates[top_of(id)]) then
+				if not is_ours(list) then
+					leave((one and one.value) == wanted(list) and "already" or "changed")
+				elseif one ~= valid(list, undone.n - 1) then
+					local before = self:heard(id, list.field, list.item)
+					self:put(id, list.field, list.program, list.item, wanted(list), true)
+					if self:heard(id, list.field, list.item) ~= before then changed[id] = true else leave("said") end
 				end
 			end
 		end
+		for top, fate in pairs(fates) do
+			if fate == "delete" and not self:is_gone(top) then
+				for _, other in ipairs(self:all_inside(top)) do if not self:is_gone(other) then changed[other] = true end end
+				self:delete(top, program)
+			end
+		end
 	end)
-	target.undone = not forth
-	return changed, left
+	target.undone, target.dropped = not forth, target.dropped or not is_change
+	if is_change and not forth then target.undone_by = #self.changes end
+	return changed, left, is_change and #self.changes or nil
 end
 
 function Model:put_back(id, at, program, root, only)

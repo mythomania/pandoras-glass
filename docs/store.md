@@ -27,7 +27,16 @@ at a load of 30 to 40, so times are upper limits. No phone was tried, and no oth
 **History.** `was` and `log` say what a field was, who said so and when; `at(change)` shows a thing or everything as it was after a change. `put_back` writes that again, as a new change, so it can be taken back like any other. If the person does it, what
 a program said then is said by the person now, so that it looks as it did and no program's words are changed; what wasn't there then is deleted, with what is on it, which can be taken back, too.
 
-**Undo** takes back the last change of one name (`doing`), in this or an earlier run. What somebody wrote since is left as it is, and it says which things that were.
+**Undo** takes back the last change of one name (`doing`), in this or an earlier run. It takes back what that change said, and never what somebody else said, also if that's the same: if two windows delete the same song, it's back only after both have taken it back. For that, what is said already
+is noted again if somebody says it who has an undo of their own; a program that says the same again and again still writes nothing.
+
+- What is left as it is, is told for each field, with the reason: written since, deleted since, moved out of reach, already as it was, or still so because somebody else says the same.
+- On something deleted nothing is taken back, and nothing comes back to where it would be on something deleted.
+- If nothing can be taken back, it's no change: nothing in the history, nothing to do again, and the next step is about the change before.
+- What a change made goes when it's undone. If nobody else said anything about it, nothing of it is left. If programs did, or put parts on it, it's deleted with all that is on it. If a person has written on it since, it stays, and that's told.
+- Doing it again takes back what undo did, by the same rules.
+
+**The words of a change** quote a value with at most 60 characters, on one line. That is done when they're read, so nothing is copied.
 
 **Searching** finds what contains the words, anywhere in its texts and also in the middle of a word: no language needs spaces for it. `lua/unicode/folding.lua` says what counts as the same: upper and lower case in all scripts, letters with and without accents (é and e, ø and o, ё and е, ß and ss),
 wide, narrow and styled forms, Hiragana and Katakana, one space and several. Not the same are か and が, つ and っ, й and и, as those are other letters to who reads them. Lists are sorted by the same. A smaller store looks only through what is in it and never asks the index, so neither the answer nor
@@ -38,11 +47,14 @@ the time it takes says anything about the rest. [T]
 - *A list* of very many things grows at its end until `is_done`. When very much has changed, the old one stays until the new one is there. By a field that its kind was never sorted by, it's sorted by title until then. Whoever waits for that asks again every 20 ms until it is, so it needs no message from whoever sorts, and nothing is lost if another process was writing just then.
 - *A change* while another process writes is tried for 50 ms, then it waits its turn: `change` returns false, all later ones go behind it, and `ended` is called when it's done or has failed. `keeper.waiting()` says how many wait. Whoever shows what was typed keeps showing it until then, and says after a second or so that
   something else is storing. *No view does that yet.* If the program ends before, `close` stores them; what another process that writes for 5 seconds without a pause keeps it from is lost, and it says how many that is; if it's killed, they're lost.
+- *A change to very many things* runs for at most 30 ms at once. Then it stands still in the middle, `change` returns false, and it goes on in `work`, some ms at a time, before all later ones. It stays one change: until all of it is stored, everybody sees
+  everything as it was before, also this window; afterwards all of it, at once. If it fails, the program ends or the power is cut, nothing of it was. `keeper.waiting()` also says how many values it has written, and of how many, if that's known, as it is for undo. What is changed meanwhile, here or in
+  another process, waits until it's done.
 - *Waiting for the disk, sorting, and the words for the index* are the work of another process, `lua/things/helping.lua`. `sys.open_store` (`lua/linux/stores.lua`) starts one for each store that is open, and it ends with it. If it's killed, the program does its work. It isn't locked, as it reads and writes only what we wrote.
 
 A thing that has just changed isn't in the index yet. Until it is, it's looked through itself, so it's found at once.
 
-At once and not in pieces, as they are small in all that we know: `log`, `parts`, the links of one thing, `put_back` of a whole smaller store, and a list that is asked for in the middle of a change, as it has to be right for whoever goes on writing.
+At once and not in pieces, as they are small in all that we know: `ids()` of a list, 70 ms for 100,000; `log`, `parts`, the links of one thing, `put_back` of a whole smaller store, and a list that is asked for in the middle of a change, as it has to be right for whoever goes on writing.
 
 ## 2. Parts and large contents
 
@@ -124,6 +136,8 @@ Each time the store is opened again. It has to be whole, with all changes until 
 | planted: it never waits for the disk | 193 of 200 | |
 | planted: `settle` doesn't wait | 145 of 200 | |
 
+Every 60th change is to 500 other things as well and stands still at each value, with so little memory that much of it is in the log long before it's done. All of them have to say the same number. [T]
+
 Every tenth change also brings a picture as a file and names it. There, of what wasn't waited for, new names are there or not as well, and the bytes in parts of 4 KB. Every picture that a change names has to be there, byte for byte. [T]
 
 | | wrong |
@@ -160,6 +174,28 @@ The file has to be on a disk of this machine. SQLite had a bug until 3.51.3 that
 Of a long value, only what was replaced is kept, as the difference that leads back, and a whole one at least every 1,000 times. 2,300 changes of a text of 120 KB take less than 12 MB instead of 250. [T]
 
 **The log** that changes are written to first is brought into the file by the other process, once a second while there is much to do. If somebody writes so much without a pause that it can't keep up, the program helps from 64 MB on, and from 256 MB on each change waits for it, up to 5 seconds for every 64 MB more. Otherwise the log would fill the disk: 7 GB for 200 MB of things, when this was missing. [T]
+
+**A change that stands still** is one transaction of SQLite that stays open, on a connection of its own; `in_pieces` (`lua/sandbox.lua`), a coroutine, stops it at a value that it reads or writes. Meanwhile all that is read comes over another connection, which SQLite shows everything as it was before.
+So nothing new has to be right after a power cut, and no list or search has to know of half a change. The price is that nobody else can write meanwhile. The alternative was to store only what is to be done, show it at once, and do it later in small changes: then everything that reads, also in other processes,
+would have to put the two together for each value, each list and each search.
+
+**Where the time goes,** for 100,000 songs deleted by one change [T]. SQLite alone needs 1.1 s for that, 2.5 s for taking it back and 2.9 s for doing it again, as for each song rows in four or five tables are read or written, and past values looked up; the rest is Lua. All of it was 5.2 s and is 3.4 s
+since things are stored in the order in which they lie in the table, a thing is read by one query instead of three, and parts are looked for without storing first what was written until then. The plain tables in memory that this replaces took 0.2 s: they had no past, no lists to keep sorted, and nothing on a disk.
+Less than about a second would need fewer tables.
+
+`tests/store/run.lua many`, with the other process, and a window that shows 50 titles every 16 ms [T]:
+
+| 100,000 songs in one change | at once | until it's done | longest piece | slowest picture meanwhile |
+|---|---|---|---|---|
+| deleted | 30 ms | 3.6 s | 10 ms | 6 ms |
+| taken back | 30 ms | 4.7 s | 13 ms | 4 ms |
+| done again | 30 ms | 5.2 s | 12 ms | 8 ms |
+| taken back again | 30 ms | 6.5 s | 82 ms | 4 ms |
+| done again | 50 ms | 5.6 s | 58 ms | 14 ms |
+
+The two long pieces: from 64 MB of log on, this process brings it into the file itself, so that the disk can't get full. Without that, the longest was 25 ms. The list is right 0 to 10 ms after the change is done. Memory: 159 MB.
+
+**A store of an older format** is brought up to date when it's opened. What was undone before format 4 can't be done again, and a change that was done again before it can't be undone, as it wasn't noted then who took back what; that's told as "changed".
 
 **A list** holds 4 bytes for each thing in it, so any place in it is there at once. After up to 64 changes only those things are looked at again.
 
@@ -206,9 +242,25 @@ Sorting by another field happens once for each kind and field; it takes one to t
 
 Memory: 43 MB, 2 MB more while the file came in, and 15 MB in the other process. A list by what is on things shows nothing until all is there.
 
-## 7. What isn't built
+## 7. What isn't settled or built
 
-In this order; each step is of use without the next.
+**How long an id is,** which can't be changed once there are real things. Now it's 16 random bytes as 32 hexadecimal digits. How likely it is that any two of all things that ever meet in one store have the same one, wherever they were made, follows from how many there are and how many random bits each has [C]; the sizes are measured with 100,000 ids as a list in JSON [T]:
+
+| | bits | in JSON | compressed | two the same among 10⁹ |
+|---|---|---|---|---|
+| 32 hexadecimal digits, as now | 128 | 3.5 MB | 2.0 MB | 10⁻²¹ |
+| 22 letters, large and small | 128 | 2.5 MB | 1.8 MB | 10⁻²¹ |
+| **20 letters, small, and digits (base 32)** | 100 | 2.3 MB | 1.5 MB | 4·10⁻¹³ |
+| 16 letters, large and small | 96 | 1.9 MB | 1.4 MB | 6·10⁻¹² |
+| 16 letters, small, and digits | 80 | 1.9 MB | 1.2 MB | 4·10⁻⁷ |
+| numbers, as this store counts its things | | 0.6 MB | | not the same elsewhere |
+
+Proposed: 20 small letters and digits, a to z and 2 to 7. They can be names of files, also where large and small letters are the same, and a store gets 2.5 MB smaller for 100,000 things. `named` would take the first 100 bits of its SHA-256; to hit the id of a given thing, a program would have to try 2¹⁰⁰ names.
+Another form only for the line isn't worth a table on both sides: whoever chooses everything needn't send all ids, but can say "all of this list, except these".
+
+**Notes without history,** such as half-typed text: not decided. They would be a table of their own next to these, with an address and a value and no change, so nothing here is in their way.
+
+**Not built,** in this order; each step is of use without the next.
 
 1. The songs and `ui.kept` on it; a program's own store; what a view says when a change couldn't be stored.
 2. Views for pages, marks and contents, and a real program that reads.

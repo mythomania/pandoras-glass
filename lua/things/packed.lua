@@ -26,6 +26,8 @@ M.NOTHING = "-"
 function M.number(n)
 	--: is(n, Number)
 	if n < 128 then return char(n) end
+	-- Most are small, and each value that's written has several.
+	if n < 16384 then return char(n % 128 + 128, floor(n / 128)) end
 	local bytes = {}
 	--: is(bytes, List(String))
 	while n >= 128 do

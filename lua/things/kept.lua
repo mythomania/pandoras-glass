@@ -1,13 +1,15 @@
 -- What a store has on disk: who said what about which thing, how it was before, and which change did it. It knows nothing of who may see
 -- what; that's things.store, the only one that should have this. docs/store.md says what is promised.
 --
---   kept.open({ library, memory, path, random, clock, is_helped }) -> kept, or nil and why
---     library: c.rows; random(count) -> bytes that nobody can guess; clock() -> seconds since 1970; is_helped: another process does what
+--   kept.open({ library, memory, path, random, clock, now_ms, is_helped }) -> kept, or nil and why
+--     library: c.rows; random(count) -> bytes that nobody can guess; clock() -> seconds since 1970; now_ms(): a clock of which only
+--     differences count; is_helped: another process does what
 --     `tidy` does, and waits for the disk, so this one doesn't
 --   Things, fields and programs are numbers in here: kept:find(id), kept:id(thing); kept:name(text) -> number, or nil if it was never used.
 --     Source 0 is the person, item 0 a single value, change 0 before everything. Values are written as packed.lua has them
 --   kept:change(change, f) -> true: what f puts is stored as a whole, or after an error not at all. False: another process is writing, and
---     f wasn't run
+--     f wasn't run; or it was to run only for some ms and isn't done yet. Then kept.going has it, and kept:go_on(ms) goes on with it. f stands
+--     still in the middle meanwhile, at a kept:pause(), and all that is read is as it was before the change
 --   kept:put(thing, field, source, item, value): value nil ends what was said. Only inside of a change
 --   kept:valid(thing, field, source, item, at) -> value, made: what was said after the change `at`; at nil: now
 --   kept:notice() -> whether another process wrote something. kept.changes is told of all that is written, here or there:
@@ -28,26 +30,46 @@ local M = {}
 
 --: local Statement = packed.Statement
 --: local Address = packed.Address
---: Options = { library = c_rows.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }), is_helped = Optional(Boolean) }
--- What is known of a change before it's made. says: packed. doing: whose undo it belongs to, "" for none
+--: Options = { library = c_rows.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }),
+--:     now_ms = Function({}, { Number }), is_helped = Optional(Boolean) }
+-- What is known of a change before it's stored, some of it only once f has run. says: packed. doing: whose undo it belongs to, "" for none
 --: Making = { says = String, program = String, version = String, doing = String }
 --: Changed = { n = Number, time = Number, says = String, program = String, version = String, wrote = String }
--- last: the thing of the address before. first: things from here on didn't exist before this change.
+-- Who made a change, as far as undo has to know. doing: 0 for none
+--: Maker = { doing = Number, undoes = Number }
+-- doing: as in Making. undoes: the change that this one takes back, 0 for none. last: the thing of the address before. first: things from here on didn't exist before this change.
 -- steps: how many differences led back from the texts that it has replaced, by their addresses, for when it replaces its own again
 -- wrote: addresses; many of them are put together as one of `chunks`
---: Current = { n = Number, wrote = List(String), chunks = List(String), last = Number, first = Number, steps = Map(String, Number) }
+--: Current = { n = Number, doing = String, undoes = Number, wrote = List(String), chunks = List(String), last = Number, first = Number, steps = Map(String, Number) }
 -- What `sorted` and `links` have of a thing, by what the row is
 --: Row = { table = String, a = Number, b = Number, value = Optional(rows.Value) }
 --: Rows = Map(String, Row)
+-- An address of a set, without who says it
+--: Item = { field = Number, item = Number }
 -- A place in an order: what a thing is sorted by there
 --: Sorted = { thing = Number, by = rows.Value }
 --: Order = { kind = Number, field = Number }
 --: Folded = { thing = Number, text = String }
 --: Queries = Map(String, rows.Query)
+-- What belongs to one connection. While a change that takes long stands still, what is read comes over another one: it sees nothing of it
+--: Side = { database = rows.Database, queries = Queries, records = Map(Number, List(Statement)), changed_at = Map(Number, Number), remembered = Number,
+--:     waiting = Map(Number, List(Statement)), before = Map(Number, Rows), items = Map(Number, List(Item)), written = Map(Number, Boolean), waits = Number,
+--:     ids = Map(Number, String), numbers = Map(String, Number), names = Map(String, Number), texts = Map(Number, String), makers = Map(Number, Maker),
+--:     orders = Map(Number, List(Number)), orders_read = Optional(String), unmade = List(Order), folded = Optional(Folded), current = Optional(Current) }
+-- A change that runs in pieces. pause: stands still, at any time after until_ms. wrote: how many values so far; of: how many it will be, if
+-- that's known. side: its own while it stands still. finish(): what is done at the end -> whether it was stored, or an error
+--: Going = { go_on = Function({}, { Boolean }), pause = Function({}, {}), until_ms = Number, wrote = Number, of = Optional(Number), side = Optional(Side), finish = Function({}, { Boolean }) }
 
-local VERSION = 3
--- What a store of version 2 lacks. What an even older one is, nobody has.
-local UPGRADE = "create table contents (hash blob primary key, size integer not null) without rowid"
+local VERSION = 4
+-- What a store of a version lacks to be one of the next. What an even older one is, nobody has.
+-- 3: which change took what back wasn't noted, so what was taken back until then stays so.
+local UPGRADES = {
+	[2] = "create table contents (hash blob primary key, size integer not null) without rowid",
+	[3] = [[alter table changes add column undoes integer not null default 0;
+alter table changes add column undone_by integer not null default 0;
+update changes set undone = 2 where undone = 1]],
+}
+--: is(UPGRADES, Map(Number, String))
 
 -- sorted: what lists are made of. For each kind, its things by their titles, and by each other field that a list was once wanted by
 -- (orders). Without things that were deleted.
@@ -58,7 +80,7 @@ local UPGRADE = "create table contents (hash blob primary key, size integer not 
 -- pieces: how many it has, if there are several. unread: things whose words aren't in there as they are now; done: how many pieces are.
 -- changes.n: in which order they came here, also those from other places; place and number: what they are everywhere.
 -- contents: those that a change has ever named (things.contents has the files).
--- undone: 1 taken back, 2 taken back and then something else was done.
+-- undone: 1 taken back, by the change undone_by; 2: neither can be done about it any more. undoes: the change that this one takes back.
 local TABLES = [[
 create table store (place integer not null, last integer not null, settled integer not null);
 create table names (n integer primary key, text text not null unique);
@@ -67,7 +89,8 @@ create table long (thing, field, source, value blob not null, primary key (thing
 create table items (thing, field, source, item, made integer not null, value blob not null, primary key (thing, field, source, item)) without rowid;
 create table past (thing, field, source, item, ended, made integer not null, value blob not null, primary key (thing, field, source, item, ended)) without rowid;
 create table changes (n integer primary key, place integer not null, number integer not null, time integer not null, program integer not null,
-	version integer not null, says blob not null, doing integer, undone integer not null default 0, wrote blob not null);
+	version integer not null, says blob not null, doing integer, undone integer not null default 0, wrote blob not null,
+	undoes integer not null default 0, undone_by integer not null default 0);
 create index doings on changes (doing, undone, n) where doing is not null;
 create table sorted (kind, field, value, thing, primary key (kind, field, value, thing)) without rowid;
 create table links (field, target, thing, primary key (field, target, thing)) without rowid;
@@ -90,9 +113,9 @@ local SQL = {
 	add_name = "insert into names (text) values (?) returning n",
 	find = "select n from things where id = ?",
 	newest = "select max(n) from things",
-	thing = "select id, changed from things where n = ?",
+	thing = "select id, changed, record from things where n = ?",
+	ids = "select n, id from things where n between ? and ?",
 	add_thing = "insert into things (id) values (?) returning n",
-	record = "select record from things where n = ?",
 	keep_record = "update things set record = ?, changed = ? where n = ?",
 	long = "select value from long where thing = ? and field = ? and source = ?",
 	keep_long = "insert or replace into long values (?, ?, ?, ?)",
@@ -108,12 +131,14 @@ local SQL = {
 	drop_past = "delete from past where thing = ? and field = ? and source = ? and item = ? and ended = ?",
 	next_past = "select field, source, item from past where thing = ? and (field, source, item) > (?, ?, ?) order by field, source, item limit 1",
 	change = "select time, says, program, version, wrote from changes where n = ?",
-	add_change = "insert into changes (n, place, number, time, program, version, says, doing, wrote) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	add_change = "insert into changes (n, place, number, time, program, version, says, doing, wrote, undoes) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	maker = "select doing, undoes from changes where n = ?",
+	undone_by = "select undone_by from changes where n = ?",
 	wrote_since = "select n, wrote from changes where n > ? and n <= ? order by n limit ?",
 	until_time = "select n from changes where time <= ? order by n desc limit 1",
 	back = "select n from changes where doing = ? and undone = 0 order by n desc limit 1",
 	forth = "select n from changes where doing = ? and undone = 1 order by n limit 1",
-	mark = "update changes set undone = ? where n = ?",
+	mark = "update changes set undone = ?, undone_by = ? where n = ?",
 	no_forth = "update changes set undone = 2 where doing = ? and undone = 1",
 	add_sorted = "insert or ignore into sorted values (?, ?, ?, ?)",
 	drop_sorted = "delete from sorted where kind = ? and field = ? and value = ? and thing = ?",
@@ -153,6 +178,8 @@ local REMEMBERED = 2000
 -- As in things.rows.
 local WAIT_MS, OPENING_MS = 50, 5000
 local WAITING = 1000
+-- How many makers of changes are remembered.
+local MAKERS = 1000
 -- With another process that brings the log into the file, this one only does it from so many pages of 4 KB on. The other one can't begin
 -- the log anew while somebody writes without a pause, and then it would grow until the disk is full.
 local LOG_PAGES = 16000
@@ -183,7 +210,7 @@ Kept.__index = Kept
 
 local function forget(self)
 	--: is(self, Kept)
-	self.records, self.remembered, self.ids, self.numbers, self.names, self.texts = {}, 0, {}, {}, {}, {}
+	self.records, self.changed_at, self.remembered, self.ids, self.numbers, self.names, self.texts, self.makers, self.made = {}, {}, 0, {}, {}, {}, {}, {}, 0
 end
 
 local function read_orders(self)
@@ -233,26 +260,33 @@ function M.open(options)
 			end)
 			if not is_done then error("another process is writing", 0) end
 		end
-		if version == 2 then
+		while version < VERSION do
 			local is_done = db:change(function()
 				asked:one({})
 				version = asked:number(1) or 0
-				if version ~= 2 then return end
-				db:run(UPGRADE)
-				db:run("pragma user_version = " .. VERSION)
-				version = VERSION
+				local upgrade = UPGRADES[version]
+				if version >= VERSION then return end
+				if not upgrade then error("made by an older version", 0) end
+				db:run(upgrade)
+				version = version + 1
+				db:run("pragma user_version = " .. version)
 			end)
 			if not is_done then error("another process is writing", 0) end
 		end
 		db:wait(WAIT_MS)
 		return true
 	end)
-	if ok and version ~= VERSION then ok, reason = nil, version < VERSION and "made by an older version" or "made by a newer version" end
+	if ok and version ~= VERSION then ok, reason = nil, "made by a newer version" end
 	if not ok then
 		db:close()
 		return nil, "cannot open " .. options.path .. ": " .. (reason or "")
 	end
 	local records, waiting, before, ids, numbers, names, texts, orders, queries, unmade, wished = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+	local changed_at, items, written, makers = {}, {}, {}, {}
+	--: is(makers, Map(Number, Maker))
+	--: is(changed_at, Map(Number, Number))
+	--: is(items, Map(Number, List(Item)))
+	--: is(written, Map(Number, Boolean))
 	--: is(wished, List(Order))
 	--: is(records, Map(Number, List(Statement)))
 	--: is(waiting, Map(Number, List(Statement)))
@@ -265,12 +299,17 @@ function M.open(options)
 	--: is(queries, Queries)
 	--: is(unmade, List(Order))
 	-- unmade: the orders that aren't made yet. folded: of the last thing with a long text
-	-- records: what was read lately, by thing. waiting: those that this change has written to, not stored yet; before: their rows in
-	-- `sorted` and `links` until then. seen: the last change that `changes` was told of. orders: by kind
+	-- records: what was read lately, by thing; changed_at: the last change to each of those. waiting: those that this change has written to, not stored yet; before: their rows in
+	-- `sorted` and `links` until then, and items: which addresses in sets they have; written: the fields that were written to. seen: the last change that `changes` was told of. orders: by kind
 	local self = setmetatable({ database = db, random = options.random, clock = options.clock, memory = options.memory, queries = queries,
-		changes = changes.new(), records = records, remembered = 0, waiting = waiting, waits = 0, before = before, ids = ids, numbers = numbers,
+		changes = changes.new(), records = records, changed_at = changed_at, items = items, written = written, remembered = 0, waiting = waiting, waits = 0, before = before, ids = ids, numbers = numbers,
 		names = names, texts = texts, orders = orders, current = nil, seen = 0, place = 0, unmade = unmade, wished = wished, folded = nil,
-		is_helped = options.is_helped == true, most_log = MOST_LOG_PAGES }, Kept)
+		is_helped = options.is_helped == true, most_log = MOST_LOG_PAGES, makers = makers, made = 0, orders_read = nil, library = options.library, path = options.path,
+		now_ms = options.now_ms, going = nil, spare = nil }, Kept)
+	--: is(self.orders_read, Optional(String))
+	--: is(self.going, Optional(Going))
+	--: is(self.spare, Optional(Side))
+	-- going: the change that isn't done yet. spare: the other connection, once there was one that took long
 	--: is(self.current, Optional(Current))
 	--: is(self.folded, Optional(Folded))
 	for name, sql in pairs(SQL) do queries[name] = db:query(sql) end
@@ -285,7 +324,10 @@ function M.open(options)
 end
 --: is_function(M.open, { Options }, { Optional(Kept), Optional(String) })
 
-function Kept:close() self.database:close() end
+function Kept:close()
+	self.database:close()
+	if self.spare then self.spare.database:close() end
+end
 
 function Kept:query(name)
 	--: is(name, String)
@@ -396,12 +438,37 @@ function Kept:id(thing)
 	return id
 end
 
+-- The ids of many things, in their order.
+function Kept:ids_of(things, count)
+	--: is(things, memories.UInt32s)
+	--: is(count, Number)
+	local ids, places, query, first, last = {}, {}, self:query("ids"), math.huge, 0
+	--: is(ids, List(String))
+	--: is(places, Map(Number, Number))
+	for i = 0, count - 1 do
+		local thing = things:get(i)
+		first, last = math.min(first, thing), math.max(last, thing)
+		ids[i + 1], places[thing] = "", i + 1
+	end
+	-- One after the other as they lie in the table is much faster than each by itself, unless most there are others.
+	if last - first > count * 8 then
+		for i = 1, count do ids[i] = self:id(things:get(i - 1)) end
+		return ids
+	end
+	query:each({ first, last }, function()
+		local place = places[query:number(1) or 0]
+		if place then ids[place] = query:text(2) or "" end
+		return false
+	end)
+	return ids
+end
+--: is_function(Kept.ids_of, { Kept, memories.UInt32s, Number }, { List(String) })
+
 -- Whether anything was ever said about it.
 function Kept:is_known(thing)
 	--: is(thing, Number)
-	if self.waiting[thing] then return true end
-	local query = self:query("thing")
-	return query:one({ thing }) and query:number(2) ~= nil
+	self:statements(thing)
+	return self.waiting[thing] ~= nil or self.changed_at[thing] ~= nil
 end
 
 -- What is said now --------------------------------------------------------------------------------------------------------
@@ -417,10 +484,13 @@ function Kept:statements(thing)
 	--: is(thing, Number)
 	local known = self.waiting[thing] or self.records[thing]
 	if known then return known end
-	local query = self:query("record")
-	local list = packed.statements(query:one({ thing }) and query:text(1) or "")
-	if self.remembered >= REMEMBERED then self.records, self.remembered, self.ids, self.numbers = {}, 0, {}, {} end
-	self.records[thing], self.remembered = list, self.remembered + 1
+	local query = self:query("thing")
+	local is_there = query:one({ thing })
+	local list, id = packed.statements(is_there and query:text(3) or ""), is_there and query:text(1)
+	if self.remembered >= REMEMBERED then self.records, self.changed_at, self.remembered, self.ids, self.numbers = {}, {}, 0, {}, {} end
+	self.records[thing], self.remembered, self.changed_at[thing] = list, self.remembered + 1, query:number(2)
+	-- Whoever reads a thing mostly wants its id as well.
+	if id then self.ids[thing], self.numbers[id] = id, thing end
 	return list
 end
 
@@ -468,6 +538,8 @@ function Kept:valid(thing, field, source, item, at)
 		local value, made = present(self, thing, field, source, item)
 		return value, made
 	end
+	local now, began = present(self, thing, field, source, item)
+	if now and began and began <= at then return now, began end
 	local wanted, found, differences, made_then = at, nil, {}, nil
 	--: is(found, Optional(String))
 	--: is(differences, List(String))
@@ -490,13 +562,9 @@ function Kept:valid(thing, field, source, item, at)
 	end)
 	if not is_there then return nil end
 	if not is_whole then
-		local value, made = present(self, thing, field, source, item)
-		if not value or not made then return nil end
-		if not made_then then
-			if made > wanted then return nil end
-			made_then = made
-		end
-		found = value
+		-- What is so now began later, so without one that ended after it nothing was said then.
+		if not now or not made_then then return nil end
+		found = now
 	end
 	local value = found or ""
 	for i = #differences, 1, -1 do value = packed.undiffer(differences[i] or "", value) end
@@ -564,20 +632,22 @@ function Kept:heard(thing, field, item, at)
 	--: is(at, Optional(Number))
 	local value, made, by = nil, -1, 0
 	--: is(value, Optional(String))
+	local own, own_made = self:valid(thing, field, 0, item, at)
+	if own and own_made then return own, own_made, 0 end
+	if not at and item == 0 then
+		for _, one in ipairs(self:statements(thing)) do
+			if one.field == field and one.source ~= 0 and one.made > made then value, made, by = whole(self, thing, one), one.made, one.source end
+		end
+		return value, made, by
+	end
 	local function hear(source)
 		--: is(source, Number)
 		local other, when = self:valid(thing, field, source, item, at)
-		if other and when and (source == 0 or when > made) then value, made, by = other, when, source end
-		return other ~= nil
+		if other and when and when > made then value, made, by = other, when, source end
 	end
-	if hear(0) then return value, made, by end
 	if at then
 		for _, one in ipairs(self:addresses(thing, field)) do
 			if one.item == item and one.source ~= 0 then hear(one.source) end
-		end
-	elseif item == 0 then
-		for _, one in ipairs(self:statements(thing)) do
-			if one.field == field and one.source ~= 0 and one.made > made then value, made, by = whole(self, thing, one), one.made, one.source end
 		end
 	else
 		local items = self:query("items")
@@ -680,20 +750,31 @@ function M.comes_before(value, thing, other_value, other)
 	return thing < other
 end
 
--- The rows that `sorted` and `links` should have of a thing.
+-- Forgets what the change has written until now and isn't stored.
+local function drop_waiting(self)
+	--: is(self, Kept)
+	self.waiting, self.before, self.items, self.written, self.waits = {}, {}, {}, {}, 0
+end
+
+-- The rows that `sorted` and `links` should have of a thing. Only inside of a change.
 local function rows_of(self, thing)
 	--: is(self, Kept)
 	--: is(thing, Number)
 	local found = {}
 	--: is(found, Rows)
 	local list = self:statements(thing)
-	local items = {}
-	--: is(items, List({ field = Number, item = Number }))
-	local query = self:query("all_items")
-	query:each({ thing }, function()
-		items[#items + 1] = { field = query:number(1) or 0, item = query:number(3) or 0 }
-		return false
-	end)
+	local items = self.items[thing]
+	if not items then
+		local all = {}
+		--: is(all, List(Item))
+		local query = self:query("all_items")
+		query:each({ thing }, function()
+			all[#all + 1] = { field = query:number(1) or 0, item = query:number(3) or 0 }
+			return false
+		end)
+		items = all
+		self.items[thing] = all
+	end
 	if #list == 0 and #items == 0 then return found end
 	local function add_link(field, target)
 		--: is(field, Number); is(target, Number)
@@ -738,7 +819,14 @@ end
 local function flush(self, n)
 	--: is(self, Kept)
 	--: is(n, Number)
-	for thing, list in pairs(self.waiting) do
+	local things = {}
+	--: is(things, List(Number))
+	for thing in pairs(self.waiting) do things[#things + 1] = thing end
+	-- As they lie in the tables: that's three times as fast.
+	table.sort(things)
+	for _, thing in ipairs(things) do
+		self:pause()
+		local list = self:statements(thing)
 		self:query("keep_record"):run({ rows.bytes(packed.record(list)), n, thing })
 		-- By its title everything can be found, so each kind is sorted by that as soon as there's one.
 		local kind = self:kind(thing, nil)
@@ -758,7 +846,7 @@ local function flush(self, n)
 			end
 		end
 	end
-	self.waiting, self.before, self.waits = {}, {}, 0
+	drop_waiting(self)
 end
 
 -- What was put until now is found from here on, also in the middle of a change.
@@ -878,7 +966,7 @@ function Kept:linking(field, target, after, most)
 	local list = {}
 	--: is(list, List(Number))
 	-- What this change has written so far isn't in the tables yet.
-	if self.current then self:flush() end
+	if self.written[field] then self:flush() end
 	local query = self:query("linking")
 	query:each({ field, target, after, most }, function()
 		list[#list + 1] = query:number(1) or 0
@@ -1100,68 +1188,230 @@ local function shorten_log(self)
 	self.most_log = all:number(1) == 0 and MOST_LOG_PAGES or pages + LOG_PAGES
 end
 
--- is_again: it waited its turn already, so if another process still writes, that's said at once.
-function Kept:change(making, f, is_again)
+-- The connection that is used, with all that belongs to it.
+local function side_of(self)
+	--: is(self, Kept)
+	return { database = self.database, queries = self.queries, records = self.records, changed_at = self.changed_at, remembered = self.remembered,
+		waiting = self.waiting, before = self.before, items = self.items, written = self.written, waits = self.waits, ids = self.ids, numbers = self.numbers,
+		names = self.names, texts = self.texts, makers = self.makers, orders = self.orders, orders_read = self.orders_read, unmade = self.unmade,
+		folded = self.folded, current = self.current }
+end
+--: is_function(side_of, { Kept }, { Side })
+
+local function use(self, side)
+	--: is(self, Kept)
+	--: is(side, Side)
+	self.database, self.queries, self.records, self.changed_at, self.remembered = side.database, side.queries, side.records, side.changed_at, side.remembered
+	self.waiting, self.before, self.items, self.written, self.waits = side.waiting, side.before, side.items, side.written, side.waits
+	self.ids, self.numbers, self.names, self.texts, self.makers = side.ids, side.numbers, side.names, side.texts, side.makers
+	self.orders, self.orders_read, self.unmade, self.folded, self.current = side.orders, side.orders_read, side.unmade, side.folded, side.current
+end
+
+-- From here on, what is read is as it was before the change that stands still. -> false: there's no other connection for that
+local function step_aside(self, going)
+	--: is(self, Kept)
+	--: is(going, Going)
+	local own, spare = side_of(self), self.spare
+	local ready = attempt(function()
+		if spare then
+			use(self, spare)
+		else
+			local database = rows.open(self.library, self.memory, self.path)
+			if not database then return false end
+			local queries = {}
+			--: is(queries, Queries)
+			for name, sql in pairs(SQL) do queries[name] = database:query(sql) end
+			if self.is_helped then database:run(("pragma wal_autocheckpoint = %d"):format(LOG_PAGES)) end
+			self.database, self.queries = database, queries
+		end
+		-- What was remembered is of the other one, or old.
+		drop_waiting(self)
+		forget(self)
+		self.orders_read, self.folded, self.current = nil, nil, nil
+		read_orders(self)
+		return true
+	end)
+	if ready then
+		self.spare, going.side = nil, own
+	else
+		use(self, own)
+	end
+	return ready == true
+end
+
+-- Goes on with the change that isn't done, for about so long. -> whether it's stored now; an error if it failed
+function Kept:go_on(ms)
+	--: is(ms, Number)
+	local going = self.going
+	if not going then error("no change is under way", 0) end
+	going.until_ms = self.now_ms() + ms
+	local side = going.side
+	if side then
+		self.spare, going.side = side_of(self), nil
+		use(self, side)
+	end
+	while not going.go_on() do
+		if step_aside(self, going) then return false end
+		-- Then it stands still for nothing.
+		going.until_ms = math.huge
+	end
+	self.going = nil
+	return going.finish()
+end
+--: is_function(Kept.go_on, { Kept, Number }, { Boolean })
+
+-- A change that takes long can stand still here for a while. Everybody else goes on, and sees nothing of it.
+function Kept:pause()
+	local going = self.going
+	if going and self.current and self.now_ms() >= going.until_ms then going.pause() end
+end
+
+-- How many values the change that is under way has written, and of how many, if that's known; nil if there is none.
+function Kept:progress()
+	local going = self.going
+	if not going then return nil end
+	return going.wrote, going.of
+end
+--: is_function(Kept.progress, { Kept }, { Optional(Number), Optional(Number) })
+
+-- Whoever writes knows how many values it will be.
+function Kept:expect(count)
+	--: is(count, Number)
+	if self.going then self.going.of = count end
+end
+
+-- is_again: it waited its turn already, so if another process still writes, that's said at once. ms: for how long f may run before it stands
+-- still, nil: until it's done
+function Kept:change(making, f, is_again, ms)
 	--: is(making, Making)
 	--: is(f, Function({}, {}))
 	--: is(is_again, Optional(Boolean))
+	--: is(ms, Optional(Number))
 	if self.current then error("a change inside of a change", 0) end
-	local wrote, n = "", 0
-	if is_again then self.database:wait(0) end
-	local done, why = attempt(function()
-		return self.database:change(function()
-			-- Nobody else can write any more, so what f reads is what there is.
-			self:notice()
-			read_orders(self)
-			n = self:last() + 1
-			local parts, chunks, led = {}, {}, {}
-			--: is(parts, List(String))
-			--: is(chunks, List(String))
-			--: is(led, Map(String, Number))
-			local newest = self:query("newest")
-			newest:one({})
-			local current = { n = n, wrote = parts, chunks = chunks, last = 0, first = (newest:number(1) or 0) + 1, steps = led }
-			--: is(current, Current)
-			self.current = current
-			f()
-			flush(self, n)
-			wrote = table.concat(current.chunks) .. table.concat(current.wrote)
-			if wrote == "" then return end
-			local doing = making.doing ~= "" and self:add_name(making.doing) or nil
-			if doing then self:query("no_forth"):run({ doing }) end
-			self:query("add_change"):run({ n, self.place, n, self.clock(), making.program == "" and 0 or self:add_name(making.program),
-				self:add_name(making.version), rows.bytes(making.says), doing or rows.NOTHING, rows.bytes(wrote) })
-			self:query("advance"):run({ n })
-		end) and "done" or "locked"
-	end)
-	self.current = nil
-	if is_again then self.database:wait(WAIT_MS) end
-	if done == "locked" then return false end
-	if not done or wrote == "" then
-		-- What was read or made meanwhile may be of what isn't there now.
-		self.waiting, self.before, self.waits = {}, {}, 0
-		forget(self)
-		read_orders(self)
-		self.folded = nil
+	-- This process is the one that writes.
+	if self.going then return false end
+	local wrote, n, done, why = "", 0, nil, nil
+	--: is(done, Optional(String))
+	--: is(why, Optional(String))
+	local database = self.database
+	local function run()
+		done, why = attempt(function()
+			return database:change(function()
+				-- Nobody else can write any more, so what f reads is what there is.
+				self:notice()
+				read_orders(self)
+				n = self:last() + 1
+				local parts, chunks, led = {}, {}, {}
+				--: is(parts, List(String))
+				--: is(chunks, List(String))
+				--: is(led, Map(String, Number))
+				local newest = self:query("newest")
+				newest:one({})
+				local current = { n = n, doing = making.doing, undoes = 0, wrote = parts, chunks = chunks, last = 0, first = (newest:number(1) or 0) + 1, steps = led }
+				--: is(current, Current)
+				self.current = current
+				f()
+				flush(self, n)
+				wrote = table.concat(current.chunks) .. table.concat(current.wrote)
+				if wrote == "" then return end
+				local doing = making.doing ~= "" and self:add_name(making.doing) or nil
+				if doing then self:query("no_forth"):run({ doing }) end
+				self:query("add_change"):run({ n, self.place, n, self.clock(), making.program == "" and 0 or self:add_name(making.program),
+					self:add_name(making.version), rows.bytes(making.says), doing or rows.NOTHING, rows.bytes(wrote), current.undoes })
+				self:query("advance"):run({ n })
+			end) and "done" or "locked"
+		end)
 	end
-	if not done then error(why or "", 0) end
-	if wrote == "" then return true end
-	if self.is_helped then shorten_log(self) end
-	self.seen = n
-	if #wrote > MUCH then self.changes:wrote_much() else tell(self, n, wrote) end
-	if making.doing ~= "" then self.changes:wrote("doing/" .. making.doing) end
-	return true
+	local function finish()
+		self.current = nil
+		if is_again then database:wait(WAIT_MS) end
+		if done == "locked" then return false end
+		if not done or wrote == "" then
+			-- What was read or made meanwhile may be of what isn't there now.
+			drop_waiting(self)
+			forget(self)
+			read_orders(self)
+			self.folded = nil
+		end
+		if not done then error(why or "", 0) end
+		if wrote == "" then return true end
+		if self.is_helped then shorten_log(self) end
+		self.seen = n
+		if #wrote > MUCH then self.changes:wrote_much() else tell(self, n, wrote) end
+		if making.doing ~= "" then self.changes:wrote("doing/" .. making.doing) end
+		return true
+	end
+	--: is_function(finish, {}, { Boolean })
+	if is_again then database:wait(0) end
+	local function pause() end
+	local going = { go_on = function() return true end, pause = pause, until_ms = 0, wrote = 0, of = nil, side = nil, finish = finish }
+	--: is(going, Going)
+	going.go_on = in_pieces(function(stand_still)
+		going.pause = stand_still
+		run()
+	end)
+	self.going = going
+	return self:go_on(ms or math.huge)
 end
---: is_function(Kept.change, { Kept, Making, Function({}, {}), Optional(Boolean) }, { Boolean })
+--: is_function(Kept.change, { Kept, Making, Function({}, {}), Optional(Boolean), Optional(Number) }, { Boolean })
 
-function Kept:put(thing, field, source, item, value)
+-- Who made a change. What takes back another has no undo of its own.
+local function maker_of(self, n)
+	--: is(self, Kept)
+	--: is(n, Number)
+	local known = self.makers[n]
+	if known then return known end
+	local query = self:query("maker")
+	query:one({ n })
+	local maker = { doing = query:number(1) or 0, undoes = query:number(2) or 0 }
+	--: is(maker, Maker)
+	self.makers[n], self.made = maker, self.made + 1
+	if self.made > MAKERS then self.makers, self.made = { [n] = maker }, 1 end
+	return maker
+end
+--: is_function(maker_of, { Kept, Number }, { Maker })
+
+-- Whose word a value is that was written by the change `made`: whoever takes something back says again what somebody said before, and doesn't
+-- mean it themselves. -> the number of that change
+function Kept:whose(address, value, made)
+	--: is(address, Address)
+	--: is(value, String); is(made, Number)
+	local by = made
+	while true do
+		local current = self.current
+		local undoes = current and by == current.n and current.undoes or maker_of(self, by).undoes
+		if undoes == 0 then return by end
+		local before, when = self:valid(address.thing, address.field, address.source, address.item, undoes - 1)
+		if before ~= value or not when then return by end
+		by = when
+	end
+end
+--: is_function(Kept.whose, { Kept, Address, String, Number }, { Number })
+
+-- Whether somebody else can take back what is said here already, so that whoever says the same has to be noted, too.
+local function is_others(self, address, value, made)
+	--: is(self, Kept)
+	--: is(address, Address)
+	--: is(value, String); is(made, Number)
+	local current = self.current
+	if not current or current.doing == "" or made == current.n then return false end
+	local doing = maker_of(self, self:whose(address, value, made)).doing
+	return doing ~= 0 and doing ~= self:name(current.doing)
+end
+
+-- is_new: it's noted as said now also if the same was said before.
+function Kept:put(thing, field, source, item, value, is_new)
 	--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
 	--: is(value, Optional(String))
+	--: is(is_new, Optional(Boolean))
 	local current = self.current
 	if not current then error("nothing is written outside of a change", 0) end
+	self:pause()
+	if self.going then self.going.wrote = self.going.wrote + 1 end
 	local n = current.n
 	local old, made, steps = present(self, thing, field, source, item)
-	if old == value then return end
+	if old == value and (not old or not made or made == n
+		or not is_new and not is_others(self, { thing = thing, field = field, source = source, item = item }, old, made)) then return end
 	-- Kinds are looked up by their numbers.
 	local kind = value and field == self:name("kind") and packed.plain(value)
 	if type(kind) == "string" then self:add_name(kind) end
@@ -1170,14 +1420,18 @@ function Kept:put(thing, field, source, item, value)
 		if content then self:query("add_content"):run({ rows.bytes(content), size }) end
 	end
 	if self.waits >= WAITING and not self.waiting[thing] then flush(self, n) end
+	local is_first = false
+	--: is(is_first, Boolean)
 	if not self.waiting[thing] then
+		self:statements(thing)
+		is_first = self.changed_at[thing] ~= n
 		-- Of what is new, nothing is in any table yet.
-		local is_new = thing >= current.first and not self:is_known(thing)
+		local is_unknown = thing >= current.first and not self:is_known(thing)
 		local none, nothing = {}, {}
 		--: is(none, List(Statement))
 		--: is(nothing, Rows)
-		self.before[thing] = is_new and nothing or rows_of(self, thing)
-		self.waiting[thing], self.waits = is_new and none or self:statements(thing), self.waits + 1
+		self.before[thing] = is_unknown and nothing or rows_of(self, thing)
+		self.waiting[thing], self.waits = is_unknown and none or self:statements(thing), self.waits + 1
 		-- From here on it's only that one.
 		if self.records[thing] then self.records[thing], self.remembered = nil, self.remembered - 1 end
 	end
@@ -1186,11 +1440,12 @@ function Kept:put(thing, field, source, item, value)
 		current.wrote[#current.wrote + 1] = packed.address({ thing = thing, field = field, source = source, item = item }, current.last)
 		current.last = thing
 	end
-	local address = packed.address({ thing = thing, field = field, source = source, item = item }, 0)
-	if made == n or not made and thing < current.first then
+	local address, was_here = packed.address({ thing = thing, field = field, source = source, item = item }, 0), false
+	--: is(was_here, Boolean)
+	if made == n or not made and not is_first then
 		-- Maybe this change has written here before. What was there until then may be kept as a difference from what goes now.
 		local query = self:query("after")
-		old, made, steps = nil, nil, 0
+		old, made, steps, was_here = nil, nil, 0, true
 		if query:one({ thing, field, source, item, n - 1 }) then
 			steps = current.steps[address]
 			old, made = self:valid(thing, field, source, item, n - 1)
@@ -1198,7 +1453,7 @@ function Kept:put(thing, field, source, item, value)
 		end
 	end
 	local led, began = 0, n
-	if old and made and old == value then
+	if old and made and old == value and was_here then
 		-- It's as it was before the change.
 		led, began = steps or 0, made
 	elseif old and made then
@@ -1207,7 +1462,9 @@ function Kept:put(thing, field, source, item, value)
 		if difference then led = (steps or 0) + 1 end
 		self:query("keep_past"):run({ thing, field, source, item, n, made, rows.bytes(difference or old) })
 	end
+	self.written[field] = true
 	if item ~= 0 then
+		self.items[thing] = nil
 		if value then
 			self:query("keep_item"):run({ thing, field, source, item, began, rows.bytes(value) })
 		else
@@ -1279,6 +1536,7 @@ end
 function Kept:was_there(thing, at)
 	--: is(thing, Number)
 	--: is(at, Optional(Number))
+	for _, one in ipairs(self:statements(thing)) do if not at or one.made <= at then return true end end
 	for _, one in ipairs(self:addresses(thing, nil)) do if self:valid(thing, one.field, one.source, one.item, at) then return true end end
 	return false
 end
@@ -1294,11 +1552,38 @@ function Kept:step(doing, forth)
 end
 --: is_function(Kept.step, { Kept, String, Boolean }, { Optional(Number) })
 
--- Only inside of a change.
-function Kept:mark(n, is_undone)
+-- The change that took back the change n, 0 for none.
+function Kept:undone_by(n)
 	--: is(n, Number)
-	--: is(is_undone, Boolean)
-	self:query("mark"):run({ is_undone and 1 or 0, n })
+	local query = self:query("undone_by")
+	return query:one({ n }) and query:number(1) or 0
+end
+
+-- Says that this change takes back the change n. Before anything is put.
+function Kept:undoes(n)
+	--: is(n, Number)
+	if self.current then self.current.undoes = n end
+end
+
+-- Whether this change is the one with that number.
+function Kept:is_now(n)
+	--: is(n, Number)
+	return self.current ~= nil and self.current.n == n
+end
+
+-- Whether this change has written anything.
+function Kept:has_written()
+	local current = self.current
+	return current ~= nil and (current.wrote[1] ~= nil or current.chunks[1] ~= nil)
+end
+
+-- What can be done about the change n from here on: "again", as this change takes it back; "back", as it was done again; "nothing". Only
+-- inside of a change.
+function Kept:mark(n, what)
+	--: is(n, Number)
+	--: is(what, String)
+	local current = self.current
+	self:query("mark"):run({ what == "again" and 1 or what == "back" and 0 or 2, what == "again" and current and current.n or 0, n })
 end
 
 M.Kept = Kept

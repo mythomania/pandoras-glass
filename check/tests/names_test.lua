@@ -334,7 +334,7 @@ same_names("inside, modules", outside.names.modules, outside.inside.modules)
 -- What sandbox.lua adds is there inside, and nowhere else.
 for name in pairs(outside.names.globals) do
 	if not provided.globals[name] then
-		expect(name, name == "attempt" or name == "weak_map", name .. " is not in LuaJIT")
+		expect(name, name == "attempt" or name == "weak_map" or name == "in_pieces", name .. " is not in LuaJIT")
 		expect_errors("return " .. name, {})
 		expect_errors("return " .. name, { { name, "'" .. name .. "' is not declared" } }, "lua/start.lua")
 	end

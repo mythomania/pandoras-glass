@@ -9,6 +9,7 @@
 --   bin/luajit tests/store/run.lua other <directory> <name> <count>: so many changes to a store that others have open
 --   bin/luajit tests/store/run.lua large <directory> <count>: a store with so many things, how long it takes, and how long a window would stand still
 --   bin/luajit tests/store/run.lua pages <directory> <count> <MB>: the same for pages with parts, and for a file of that size
+--   bin/luajit tests/store/run.lua many <directory> <count>: that many songs deleted in one change, taken back and deleted again
 local ffi = require("ffi")
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
@@ -50,6 +51,8 @@ end
 
 -- The picture that every 10th change brings: a small one, or one that is copied in several pieces.
 local PICTURES = 10
+-- Every so many changes one is to so many other things as well, and stands still again and again.
+local LARGE, CROWD = 60, 500
 local function picture(n) return ("picture " .. n .. "; "):rep(n % 100 == 50 and 30000 or 150) end
 
 local function write(directory, mistake)
@@ -67,6 +70,8 @@ local function write(directory, mistake)
 		if mistake == "off" and sql:find("synchronous") or mistake == "unsettled" and sql:find("synchronous = full") then return 0 end
 		local result, why = real.rows_do(db, sql)
 		if mistake == "off" and sql:find("journal_mode") then real.rows_do(db, "pragma synchronous = off") end
+		-- So little memory that a large change is written to the log long before it's done.
+		if sql:find("journal_mode") then real.rows_do(db, "pragma cache_size = 20") end
 		return result, why
 	end }, { __index = real })
 	local keeper = assert(open(directory .. "/things", used, files_used))
@@ -86,13 +91,26 @@ local function write(directory, mistake)
 				keeper.work(1)
 			end
 		end
-		store.change({ "change " .. n .. ": ", thing.after("title") }, function()
+		local is_large, is_ended, trouble = n % LARGE == 0, false, nil
+		stores.AMOUNTS.change_ms = is_large and 0 or math.huge
+		local is_done = store.change({ "change " .. n .. ": ", thing.after("title") }, function()
 			thing.set("title", "Title " .. n)
 			thing.set("kind", "thing")
 			thing.add("tags", store.named("tag " .. n), "a")
 			book.set("text", text)
 			if content then book.set_content("image", content) end
-		end)
+			for i = 1, is_large and CROWD or 0 do
+				local one = store.named("crowd " .. i)
+				one.set("kind", "crowd")
+				one.set("count", n)
+			end
+		end, function(why) is_ended, trouble = true, why end)
+		assert(is_done == not is_large)
+		while is_large and not is_ended do
+			keeper.work(0)
+			assert(is_ended or (store.named("crowd 1").number("count") or 0) == n - LARGE, "half a change can be seen")
+		end
+		assert(not trouble, trouble)
 		ffi.C.mark(1, n)
 		if n % SETTLED == 0 then
 			keeper.settle(function() end)
@@ -197,8 +215,8 @@ local function cuts(directory, count, seed)
 		local synced = { 0, 0 }
 		for i = 1, last do if trace[i].kind == "s" then synced[trace[i].file] = i end end
 		local files, done, settled = { new_file(), new_file() }, 0, 0
-		-- Little, half or nearly all of what nobody waited for is there.
-		local part = ({ 0.1, 0.5, 0.95 })[math.random(3)]
+		-- Little, half, nearly all or all of what nobody waited for is there.
+		local part = ({ 0.1, 0.5, 0.95, 1 })[math.random(4)]
 		for i = 1, last do
 			local one = trace[i]
 			local file, is_sure = files[one.file], i < (synced[one.file] or 0)
@@ -254,6 +272,9 @@ local function cuts(directory, count, seed)
 				local content = assert(book.at(i).content("image"), "half a change: a picture")
 				assert(content.read(0, 2 ^ 21) == picture(i), "a picture is damaged or missing")
 			end
+			local large = n - n % LARGE
+			assert(store.find({ kind = "crowd" }).count() == (large > 0 and CROWD or 0), "half a large change: the list")
+			for i = 1, large > 0 and CROWD or 0 do assert(store.named("crowd " .. i).number("count") == large, "half a large change") end
 			local earlier = math.random(0, n)
 			assert(book.at(earlier).text("text") == texts[earlier], "the past is another")
 			if n > 0 then assert(store.log(nil, 1)[1].says == "change " .. n .. ": Title " .. n, "half a change: the words") end
@@ -303,7 +324,8 @@ end
 local function measuring(directory)
 	io.stdout:setvbuf("line")
 	math.randomseed(1)
-	local M = {}
+	-- picture(): what the window does for each picture, if anything
+	local M = { picture = nil }
 	-- As a program has it: with a process that helps.
 	local socket = library.require("linux.sockets")(sys.c, sys.memory, function(message) io.stderr:write(message, "\n") end)
 	local open_helped = library.require("linux.stores")({ c = sys.c, memory = sys.memory, library = sys.libraries.rows, architecture = sys.architecture, root = root, files = files,
@@ -327,7 +349,7 @@ local function measuring(directory)
 	function M.finish(until_done)
 		local from, longest = now(), 0
 		local looking = not until_done and assert(library.require("things.kept").open({ library = sys.libraries.rows, memory = sys.memory, path = directory .. "/things",
-			random = random, clock = os.time }))
+			random = random, clock = os.time, now_ms = now }))
 		local asked = 0
 		local function is_done()
 			-- The other process may have been writing.
@@ -337,8 +359,13 @@ local function measuring(directory)
 			asked = now()
 			return #looking:unread(0, 1) == 0 and #looking:unsorted() == 0
 		end
+		local shown = 0
 		while not is_done() do
 			local before = now()
+			if M.picture and before - shown > 16 then
+				shown = before
+				M.picture()
+			end
 			socket.wait(0)
 			longest = math.max(longest, now() - before)
 		end
@@ -544,12 +571,78 @@ local function pages(directory, count, megabytes)
 end
 
 local what = arg[1]
+-- One change to all of many things, while a window goes on showing them.
+local function many(directory, count)
+	local M = measuring(directory)
+	local title = titles()
+	local keeper = M.open()
+	local person, program = keeper.person, keeper.for_program({ program = "songs", version = "1" })
+	for from = 1, count, 100 do
+		program.change({ "bring in" }, function()
+			local artist = program.named("artist " .. math.random(300))
+			artist.set("kind", "artist") artist.set("title", "Artist")
+			for i = from, math.min(from + 99, count) do
+				local song = program.named("song " .. i)
+				song.set("kind", "song") song.set("title", title(i)) song.set_link("artist", artist) song.set("seconds", i % 600)
+			end
+		end)
+		M.wait()
+	end
+	print("the words into the index: " .. M.finish())
+	local before = now()
+	local list = person.find({ kind = "song" })
+	while not list.is_done() do M.finish(list.is_done) end
+	local ids = list.ids()
+	print(("the ids of %d: %.0f ms"):format(#ids, now() - before))
+	assert(#ids == count)
+	local place = person.doing("a window")
+	-- expected: how many the list has until it's done. begin(ended) -> whether it's done already
+	local function measure(what, expected, after, begin)
+		local from, is_ended, trouble, shown = now(), false, nil, {}
+		local is_done = begin(function(why) is_ended, trouble = true, why end)
+		local at_once = now() - from
+		local renamed, was_renamed = person.named("artist 1"), nil
+		if not is_done then person.change({ "rename" }, function() renamed.set("title", what) end, function() was_renamed = now() end) end
+		M.picture = function()
+			local start = now()
+			if not is_ended then assert(list.count() == expected, "half a change can be seen") end
+			for i = 1, math.min(50, list.count()) do person.thing(list.key_at(i)).text("title") end
+			shown[#shown + 1] = now() - start
+		end
+		local took = is_done and "" or M.finish(function() return is_ended and was_renamed end)
+		assert(not trouble, trouble)
+		local stored = now()
+		while list.count() ~= after or not list.is_done() do M.finish(list.is_done) end
+		local slowest = 0
+		M.picture = nil
+		for _, one in ipairs(shown) do slowest = math.max(slowest, one) end
+		print(("%s: %.0f ms at once, then %s; the list after it %.0f ms; %d pictures, the slowest %.1f ms"):format(what, at_once, took, now() - stored, #shown, slowest))
+	end
+	measure("deleting them", count, 0, function(ended)
+		return place.change({ "delete" }, function()
+			for _, id in ipairs(ids) do
+				local song = person.thing(id)
+				if song and song.text("kind") == "song" and not song.is_gone() then song.delete() end
+			end
+		end, ended)
+	end)
+	for _ = 1, 2 do
+		measure("taking it back", 0, count, function(ended) return place.step(false, ended) ~= nil end)
+		measure("doing it again", count, 0, function(ended) return place.step(true, ended) ~= nil end)
+	end
+	assert(#person.log(nil, 20) >= 6 and keeper.close() == 0, "changes are lost")
+	print(("memory: %.0f MB"):format(M.memory()))
+end
+
 if what == "write" then
+
 	write(arg[2], arg[3])
 elseif what == "cuts" then
 	cuts(arg[2], tonumber(arg[3]), tonumber(arg[4]))
 elseif what == "other" then
 	other(arg[2], arg[3], tonumber(arg[4]))
+elseif what == "many" then
+	many(arg[2], tonumber(arg[3]))
 elseif what == "large" then
 	large(arg[2], tonumber(arg[3]))
 elseif what == "pages" then

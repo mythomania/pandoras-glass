@@ -5,7 +5,7 @@
 --     contents: things.contents, or nil for a store without large contents; later(), or nil: called when there is something to do for
 --     keeper.work; helper: things.helping's, or nil
 --   Nothing here takes longer than a moment, so a window can call all of it. What would take longer goes on in keeper.work:
---   lists of very many things, and changes while another process is writing. Without a helper that is also where words are read, things
+--   lists of very many things, very large changes, and changes while another process is writing. Without a helper that is also where words are read, things
 --   are sorted, and now and then the disk is waited for. linux.stores opens a store with a helper, and calls `work` itself
 -- What is handed on is a record of functions, and nothing leads from it to more than it says: it has no field with the store in it.
 -- Whoever is handed one can use all of it. For less, hand on less:
@@ -57,10 +57,18 @@ local M = {}
 --: Was = { value = Function({}, { Optional(Plain) }), link = Function({}, { Optional(String) }), content = Function({}, { Optional(Content) }), author = Author, change = Number, time = Number, says = Optional(String), ended = Optional(Number) }
 -- things: the ids of what it wrote to
 --: Entry = { change = Number, time = Number, author = Author, says = Optional(String), things = Function({}, { List(String) }) }
--- left: what was written since by others, or elsewhere, and is therefore left as it is
 -- Called when a change that had to wait was done, or with why it failed
 --: Ended = Function({ Optional(String) }, {})
---: Back = { changed = List(String), left = List(String) }
+-- What undo leaves as it is. field: one of the fields it's about; why:
+--   "changed": somebody has written there since, or, if the thing itself would go, a person has written on it
+--   "deleted": it was deleted since, or what it would be on
+--   "elsewhere": it was moved out of the smaller store
+--   "already": it already is as it was before
+--   "said": this word was taken back, but somebody else says the same, so nothing looks different
+--: Left = { id = String, field = String, why = String }
+-- changed: the ids of what looks different now. change: the number of the change that undo itself is; nil if there was nothing to take back. Then
+-- nothing is in the history, there is nothing to do again, and the next step is about the change before
+--: Back = { changed = List(String), left = List(Left), change = Optional(Number) }
 -- An undo of its own. says: what going back would take back and going forth would do again. step(forth)
 -- -> nil: it waits its turn, and ended(why, back) is called when it was done or failed
 --: Doing = { change = Function({ List(Word), Function({}, {}), Optional(Ended) }, { Boolean }), says = Function({}, { Optional(String), Optional(String) }),
@@ -86,8 +94,10 @@ local M = {}
 --: Query = { kind = Optional(String), links = Optional(Map(String, OneOf(String, List(String)))), with_parts = Optional(Boolean), words = Optional(String), order = Optional(String) }
 -- thing(id) -> nil if it isn't in this store. named: the same thing for the same name, at every place; in a smaller store, only its own
 -- change(says, f, ended) -> true: all that f writes is one change: all of it or, after an error, nothing. Nothing is written outside of one.
---   False: another process is writing, and still was after a moment. Then it waits its turn, before all later ones: f runs in keeper.work, as
---   soon as nobody else writes, and ended() is called, or ended(why) if it failed. So f reads what it needs itself
+--   False: it goes on in keeper.work, before all later ones, and then ended() is called, or ended(why) if it failed. Because
+--     another process is writing, and still was after a moment. f runs as soon as nobody else writes, so f reads what it needs itself
+--     or it takes long. f stands still in the middle, at something that it writes, and goes on later. Until all of it is stored, everybody else sees
+--       everything as it was before
 -- receive() -> where the bytes of a new content go, or nil and why
 -- moment(time) -> the last change until then. at(change).find looks at how everything was. put_back: all that changed since
 --: Then = { thing = Function({ String }, { Optional(Look) }), find = Function({ Query }, { found.Result }) }
@@ -98,14 +108,15 @@ local M = {}
 -- person: the store as the person at the device has it. for_program(author, thing): what a program is handed, all of it or a thing with
 -- what's on it. notice() -> whether another process changed something, and tells who reads it; before each picture, and now and then
 -- without one. work(ms) -> after how many ms it should be called again, or nil if there is no more: goes on for about
--- so long with what isn't done yet. waiting() -> how many changes wait their turn: whoever shows that says that something else is storing.
+-- so long with what isn't done yet. waiting() -> how many changes aren't stored yet, and whether the first of them is under way: how many values it has
+-- written, and of how many, if that's known. Without that, something else is storing.
 -- take_in(path, done): makes a content of a file, as it is now; the file stays. taking() -> how many contents aren't in yet; closing
 -- loses them. path_of(content) -> its file, to open it with sys.open_picture and so on; nobody may write to it. settle(done) ->
 -- whether all of it would survive a power cut now; if not, done() is called as soon as it would. close() stores the changes that still
 -- wait -> how many are lost, as another process was writing for some seconds without a pause
 --: Keeper = { person = Store, for_program = Function({ Author, Optional(Thing) }, { Store }), notice = Function({}, { Boolean }), work = Function({ Number }, { Optional(Number) }),
 --:     take_in = Function({ String, Taken }, {}), taking = Function({}, { Number }), path_of = Function({ Content }, { String }),
---:     waiting = Function({}, { Number }), settle = Function({ Function({}, {}) }, { Boolean }), close = Function({}, { Number }) }
+--:     waiting = Function({}, { Number, Optional(Number), Optional(Number) }), settle = Function({ Function({}, {}) }, { Boolean }), close = Function({}, { Number }) }
 --: Options = { library = c_rows.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }),
 --:     contents = Optional(contents_of_stores.Contents), now_ms = Function({}, { Number }), log = Function({ String }, {}), later = Optional(Function({}, {})), helper = Optional(Helper) }
 -- Another process, which does for this one what takes long. tidy(): there may be something. settle(done): calls done() once all that was
@@ -113,11 +124,11 @@ local M = {}
 -- take(name, path, done): contents:taking there; done(true, hash, size, why)
 --: Helper = { take = Function({ String, Optional(String), Function({ Boolean, Optional(String), Optional(Number), Optional(String) }, {}) }, {}),
 --:     tidy = Function({}, {}), settle = Function({ Function({ Boolean }, {}) }, {}), is_there = Function({}, { Boolean }), close = Function({}, {}) }
--- A change that waits. run(is_again) -> whether it was done
---: Waiting = { run = Function({ Boolean }, { Boolean }), ended = Ended }
+-- A change that waits. run(is_again, ms) -> whether it was done. ms: when it should stand still if it isn't
+--: Waiting = { run = Function({ Boolean, Number }, { Boolean }), ended = Ended }
 -- What all that is handed out by one keeper shares. queue: the changes that wait, the first one first
 -- done: tells that something was written
---: Shared = { kept = kept_things.Kept, lists = found.Lists, queue = List(Waiting), later = Function({}, {}), tidy = Function({}, {}), log = Function({ String }, {}),
+--: Shared = { kept = kept_things.Kept, now_ms = Function({}, { Number }), lists = found.Lists, queue = List(Waiting), later = Function({}, {}), tidy = Function({}, {}), log = Function({ String }, {}),
 --:     contents = Optional(contents_of_stores.Contents), take = Function({ String, Optional(String), Taken, Optional(String) }, {}) }
 
 local PERSON = { program = "", version = "" }
@@ -125,9 +136,16 @@ local PERSON = { program = "", version = "" }
 
 -- So deep can parts be on parts.
 local DEEP = 100
+-- So many characters of a value are quoted in the words of a change.
+local QUOTED = 60
 local MOST = 100
 -- How long closing waits for another process, for the sake of changes that aren't stored yet.
 local CLOSING_MS = 5000
+-- A change may take so long at once. What takes longer goes on in keeper.work. A test makes it small.
+M.AMOUNTS = { change_ms = 30 }
+local AMOUNTS = M.AMOUNTS
+-- How often who shows how far a change is, is told of it.
+local TOLD_MS = 100
 -- How long until what another process is in the way of, or has to do first, is tried again.
 local AGAIN_MS = 20
 
@@ -162,6 +180,8 @@ local function read(scope, id, field)
 	--: is(scope, Scope)
 	--: is(id, String); is(field, String)
 	local kept = scope.kept
+	-- Whoever changes much reads much first.
+	kept:pause()
 	kept.changes:read(id)
 	if field ~= "title" and not inside(scope, id) then error("only the title of this can be read here", 0) end
 	local thing, name = kept:find(id), kept:name(field)
@@ -303,6 +323,20 @@ local function pack_words(scope, says)
 	return table.concat(out)
 end
 
+-- A value as it's quoted in words, which are one line: a title fits, a text only begins.
+local function short(value)
+	--: is(value, String)
+	-- As a character has at most 4 bytes, that's enough to see whether there are more.
+	local text = kept_things.beginning(value, QUOTED * 8):gsub("%s+", " ")
+	local at, count = 1, 0
+	while at <= #text do
+		if count == QUOTED then return text:sub(1, at - 1) .. "…" end
+		count, at = count + 1, at + 1
+		while (text:byte(at) or 0) >= 128 and (text:byte(at) or 0) < 192 do at = at + 1 end
+	end
+	return #value > QUOTED * 8 and text .. "…" or text
+end
+
 local function words_of(scope, n)
 	--: is(scope, Scope)
 	--: is(n, Number)
@@ -329,7 +363,7 @@ local function words_of(scope, n)
 			-- What was in reach when it was written may not be any more.
 			if kept:text(field) == "title" or inside(scope, kept:id(thing)) then value = kept:heard(thing, field, 0, kind == 2 and n or n - 1) end
 			local shown = value and packed.plain(value)
-			said[#said + 1] = shown ~= nil and tostring(shown) or "…"
+			said[#said + 1] = shown ~= nil and short(tostring(shown)) or "…"
 		end
 	end
 	return table.concat(said)
@@ -471,6 +505,13 @@ end
 local writing = weak_map()
 --: is(writing, Map(kept_things.Kept, Author))
 
+-- Whether something was there and isn't any more: deleted, or what made it was taken back.
+local function is_lost(kept, thing)
+	--: is(kept, kept_things.Kept)
+	--: is(thing, Number)
+	return kept:is_gone(thing, nil) or kept:is_known(thing) and not kept:was_there(thing, nil)
+end
+
 local function write(scope, id, field, item, value)
 	--: is(scope, Scope)
 	--: is(id, String); is(field, String)
@@ -485,7 +526,7 @@ local function write(scope, id, field, item, value)
 	if root and not inside(scope, id) then
 		-- Neither what others said something about nor what they only link to until now.
 		if not kept:is_new(thing) then error("this can't be changed here", 0) end
-		if kept:is_gone(kept:add(root), nil) then error("what this would be on is deleted", 0) end
+		if is_lost(kept, kept:add(root)) then error("what this would be on is deleted", 0) end
 		-- What is made in a smaller store belongs to its thing.
 		kept:put(thing, kept:add_name("of"), source, 0, packed.link(kept:add(root)))
 	end
@@ -501,10 +542,16 @@ end
 local function delete(scope, id)
 	--: is(scope, Scope)
 	--: is(id, String)
-	local kept = scope.kept
+	local kept, went = scope.kept, nil
+	--: is(went, Optional(Number))
 	for i, other in ipairs(all_inside(scope, id)) do
-		local thing = kept:find(other)
-		if i == 1 or thing and not kept:is_gone(thing, nil) then write(scope, other, "gone", nil, packed.value(true)) end
+		local thing, gone = kept:find(other), kept:name("gone")
+		local value, when = nil, 0
+		--: is(value, Optional(String))
+		if thing and gone then value, when = kept:heard(thing, gone, 0, nil) end
+		if i == 1 and value == "t" then went = when end
+		-- Who deletes what is deleted already says it of all that went with it, or not all of it would come back.
+		if i == 1 or value ~= "t" or when == went then write(scope, other, "gone", nil, packed.value(true)) end
 	end
 end
 
@@ -518,7 +565,7 @@ local function restore(scope, id)
 	local on, all, is_circle = kept:on(thing, nil), all_inside(scope, id), false
 	-- Things can be on each other in a circle, and then come back together.
 	for _, other in ipairs(all) do is_circle = is_circle or kept:find(other) == on end
-	if on and not is_circle and kept:is_gone(on, nil) then error("what this is on is deleted", 0) end
+	if on and not is_circle and is_lost(kept, on) then error("what this is on is deleted", 0) end
 	for _, other in ipairs(all) do
 		local part = kept:find(other) or 0
 		local value, when = kept:heard(part, gone, 0, nil)
@@ -543,13 +590,15 @@ local function linkable(scope, thing)
 end
 
 -- Changes that wait their turn go first, so that they come in the order in which they were made. is_again: they don't wait for the
--- other process, not even a moment. -> whether none is left
-local function do_waiting(shared, is_again)
+-- other process, not even a moment. ms: for about how long. -> whether none is left
+local function do_waiting(shared, is_again, ms)
 	--: is(shared, Shared)
 	--: is(is_again, Boolean)
+	--: is(ms, Number)
+	local from = shared.now_ms()
 	while shared.queue[1] and not writing[shared.kept] do
 		local first = shared.queue[1]
-		if not first.run(is_again) then return false end
+		if not first.run(is_again, ms) or shared.now_ms() - from >= ms then break end
 	end
 	return #shared.queue == 0
 end
@@ -565,32 +614,44 @@ local function perform(scope, doing, says, f, ended)
 	if writing[kept] then error("a change inside of a change", 0) end
 	local making = { says = "", program = scope.author.program, version = scope.author.version, doing = doing }
 	--: is(making, kept_things.Making)
-	-- -> "done", "locked", or nil and why it failed
-	local function try(is_again)
+	local is_begun = false
+	-- -> "done", "waiting", or nil and why it failed
+	local function try(is_again, ms)
 		--: is(is_again, Boolean)
+		--: is(ms, Number)
 		local result, why = attempt(function()
-			return kept:change(making, function()
+			local is_done
+			if is_begun then
 				writing[kept] = scope.author
-				f()
-				making.says = says()
-			end, is_again) and "done" or "locked"
+				is_done = kept:go_on(ms)
+			else
+				is_done = kept:change(making, function()
+					writing[kept], is_begun = scope.author, true
+					f()
+					making.says = says()
+				end, is_again, ms)
+			end
+			return is_done and "done" or "waiting"
 		end)
 		writing[kept] = nil
+		shared.lists:leave()
 		return result, why
 	end
-	--: is_function(try, { Boolean }, { Optional(String), Optional(String) })
-	if do_waiting(shared, true) then
-		local result, why = try(false)
+	--: is_function(try, { Boolean, Number }, { Optional(String), Optional(String) })
+	-- What is under way already is for `work`.
+	if not kept.going and do_waiting(shared, true, AMOUNTS.change_ms) then
+		local result, why = try(false, AMOUNTS.change_ms)
 		if result == "done" then
 			shared.tidy()
 			return true
 		end
 		if not result then error(why or "", 0) end
 	end
-	local waiting = { ended = ended or function() end, run = function(is_again)
+	local waiting = { ended = ended or function() end, run = function(is_again, ms)
 			--: is(is_again, Boolean)
-			local result, why = try(is_again)
-			if result == "locked" then return false end
+			--: is(ms, Number)
+			local result, why = try(is_again, ms)
+			if result == "waiting" then return false end
 			table.remove(shared.queue, 1)
 			shared.tidy()
 			kept.changes:tell("waiting")
@@ -605,7 +666,250 @@ local function perform(scope, doing, says, f, ended)
 end
 --: is_function(perform, { Scope, String, Function({}, { String }), Function({}, {}), Optional(Ended) }, { Boolean })
 
--- Taking back is a change like any other, so it reaches other places and can itself be looked up.
+-- What undo finds at an address
+--: There = { value = Optional(String), when = Optional(Number), is_as_left = Boolean, wanted = Optional(String), wanted_when = Optional(Number) }
+
+-- What a change made that is to be taken back is only there because of it. So it goes, unless a person has written on it since, or on what is
+-- on it. What programs said about it, and put on it, goes with it. -> for each thing: "keep", or "delete": it goes with all that is on it;
+-- nil: nothing else is said about it, so what was said about it can be unsaid.
+-- made: those things. is_ours(address, value, made): whether that change wrote it, and nobody else since
+--: Fates = Map(Number, String)
+local function fates_of(scope, made, is_ours)
+	--: is(scope, Scope)
+	--: is(made, Map(Number, Boolean))
+	--: is(is_ours, Function({ packed.Address, String, Number }, { Boolean }))
+	local kept, source, fates = scope.kept, source_of(scope), {}
+	--: is(fates, Fates)
+	local of = kept:name("of")
+	-- What others said about this one thing.
+	local function said_of(thing)
+		--: is(thing, Number)
+		local found_fate = nil
+		--: is(found_fate, Optional(String))
+		for _, address in ipairs(kept:addresses(thing, nil)) do
+			local value, when = kept:valid(thing, address.field, address.source, address.item, nil)
+			if value and when and not is_ours(address, value, when) then
+				if address.source == 0 or address.source == source then return "keep" end
+				found_fate = "delete"
+			end
+		end
+		return found_fate
+	end
+	--: is_function(said_of, { Number }, { Optional(String) })
+	-- The outermost of the things around it that were made as well.
+	local function top_of(from)
+		--: is(from, Number)
+		local thing = from
+		for _ = 1, DEEP do
+			local on = kept:on(thing, nil)
+			if not on or not made[on] or on == from then break end
+			thing = on
+		end
+		return thing
+	end
+	for thing in pairs(made) do
+		kept:pause()
+		local fate, top = said_of(thing), top_of(thing)
+		for _, part in ipairs(of and kept:linking(of, thing, 0, 2 ^ 31) or {}) do
+			if not made[part] and kept:on(part, nil) == thing then
+				fate = fate or "delete"
+				for _, other in ipairs(all_inside(scope, kept:id(part))) do
+					if said_of(kept:find(other) or 0) == "keep" then fate = "keep" end
+				end
+			end
+		end
+		if fate and fates[top] ~= "keep" then fates[top] = fate end
+	end
+	local all = {}
+	--: is(all, Fates)
+	for thing in pairs(made) do
+		local fate = fates[top_of(thing)]
+		if fate then all[thing] = fate end
+	end
+	return all
+end
+--: is_function(fates_of, { Scope, Map(Number, Boolean), Function({ packed.Address, String, Number }, { Boolean }) }, { Fates })
+
+-- Takes back what the change n wrote, inside of another change. What was written there since stays, as does what is deleted now.
+local function take_back(scope, n, wrote, back)
+	--: is(scope, Scope)
+	--: is(n, Number)
+	--: is(wrote, String)
+	--: is(back, Back)
+	local kept = scope.kept
+	local of, gone = kept:name("of"), kept:name("gone")
+	local known = {}
+	--: is(known, Map(String, Boolean))
+	local function note_changed(thing)
+		--: is(thing, Number)
+		local id = kept:id(thing)
+		if known[id] then return end
+		known[id], back.changed[#back.changed + 1] = true, id
+	end
+	local function note_left(thing, field, why)
+		--: is(thing, Number); is(field, Number)
+		--: is(why, String)
+		local id = kept:id(thing)
+		local key = id .. field .. why
+		if known[key] then return end
+		local one = { id = id, field = kept:text(field), why = why }
+		--: is(one, Left)
+		known[key], back.left[#back.left + 1] = true, one
+	end
+	-- Whether what is said there now is still what that change left there, and nobody has said it again.
+	local function is_ours(address, value, made)
+		--: is(address, packed.Address)
+		--: is(value, String); is(made, Number)
+		if made == n then return true end
+		local then_, when = kept:valid(address.thing, address.field, address.source, address.item, n)
+		return then_ ~= nil and then_ == value and when ~= nil and kept:whose(address, value, made) == kept:whose(address, then_, when)
+	end
+	--: is_function(is_ours, { packed.Address, String, Number }, { Boolean })
+	local function is_as_left(address)
+		--: is(address, packed.Address)
+		local value, made = kept:valid(address.thing, address.field, address.source, address.item, nil)
+		if value and made then return is_ours(address, value, made) end
+		return kept:valid(address.thing, address.field, address.source, address.item, n) == nil
+	end
+	--: is_function(is_as_left, { packed.Address }, { Boolean })
+	-- What is said there now, whether that's as this change left it, and what was said before it: a value and when it was written.
+	local function look(address)
+		--: is(address, packed.Address)
+		local value, when = kept:valid(address.thing, address.field, address.source, address.item, nil)
+		local wanted, wanted_when = kept:valid(address.thing, address.field, address.source, address.item, n - 1)
+		local found_there = { value = value, when = when, is_as_left = is_as_left(address), wanted = wanted, wanted_when = wanted_when }
+		--: is(found_there, There)
+		return found_there
+	end
+	-- Asked twice, and each time it costs as much as writing. Only for whole things, so by the thing and who says it.
+	local of_gone, of_on = {}, {}
+	--: is(of_gone, Map(Number, There))
+	--: is(of_on, Map(Number, There))
+	local function place_of(address)
+		--: is(address, packed.Address)
+		return address.source * 2 ^ 32 + address.thing
+	end
+	-- Before anything is taken back, as each of these can be a part of it.
+	-- fixed: why nothing of a thing is taken back. made: what is only there since. here: what is there and not deleted. returns: what is deleted
+	-- or not there, and then won't be; goes: the other way round. moves: what it will be on, 0 for nothing
+	local fixed, made, here, returns, goes, moves, seen, count = {}, {}, {}, {}, {}, {}, {}, 0
+	--: is(fixed, Map(Number, String))
+	--: is(made, Map(Number, Boolean))
+	--: is(here, Map(Number, Boolean))
+	--: is(returns, Map(Number, Boolean))
+	--: is(goes, Map(Number, Boolean))
+	--: is(moves, Map(Number, Number))
+	--: is(seen, Map(Number, Boolean))
+	packed.each_address(wrote, function(thing, field, source, item)
+		--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
+		kept:pause()
+		count = count + 1
+		if not seen[thing] then
+			seen[thing] = true
+			local was_there = kept:was_there(thing, n - 1)
+			local is_there = kept:was_there(thing, nil)
+			here[thing] = is_there and not kept:is_gone(thing, nil)
+			if is_there and not inside(scope, kept:id(thing)) then
+				fixed[thing] = "elsewhere"
+			elseif here[thing] and not was_there then
+				made[thing] = true
+			elseif not is_there and was_there then
+				returns[thing] = true
+			end
+		end
+		if item ~= 0 or field ~= of and field ~= gone or fixed[thing] then return end
+		local address = { thing = thing, field = field, source = source, item = item }
+		--: is(address, packed.Address)
+		local there = look(address)
+		local list = field == of and of_on or of_gone
+		list[place_of(address)] = there
+		if not there.is_as_left then return end
+		local wanted = there.wanted
+		if field == of then
+			moves[thing] = wanted and packed.linked(wanted) or 0
+		elseif wanted ~= "t" then
+			returns[thing] = returns[thing] or not here[thing]
+		elseif here[thing] then
+			goes[thing] = true
+		end
+	end)
+	kept:expect(count)
+	-- Whether a thing will be there and not deleted. depth: things can be on each other in a circle
+	local function will_be(thing, depth)
+		--: is(thing, Number); is(depth, Number)
+		local is_here = here[thing]
+		if is_here == nil then is_here = not is_lost(kept, thing) end
+		if goes[thing] or fixed[thing] == "deleted" or not (is_here or returns[thing]) then return false end
+		if not returns[thing] or depth > DEEP then return true end
+		local on = moves[thing] or kept:on(thing, nil) or 0
+		return on == 0 or will_be(on, depth + 1)
+	end
+	--: is_function(will_be, { Number, Number }, { Boolean })
+	for thing in pairs(seen) do
+		kept:pause()
+		local on = moves[thing] or 0
+		-- What is deleted stays as it is, and nothing comes back to where it would be on something deleted.
+		if not fixed[thing] and (not here[thing] and not returns[thing] or returns[thing] and not will_be(thing, 0)
+			or on ~= 0 and not made[thing] and not goes[thing] and not will_be(on, 0)) then
+			fixed[thing] = "deleted"
+		end
+	end
+	local fates = fates_of(scope, made, function(address, value, when)
+		if when == n then return true end
+		-- What was put on something since may be older than that change.
+		local _, then_ = kept:valid(address.thing, address.field, address.source, address.item, n)
+		return then_ == n and is_ours(address, value, when)
+	end)
+	-- What nothing is said about any more doesn't tell by which change.
+	local unsaid, is_told = {}, {}
+	--: is(unsaid, Map(String, Boolean))
+	-- By place_of: that something is deleted, and that was dealt with. An address can have been written twice.
+	--: is(is_told, Map(Number, Boolean))
+	packed.each_address(wrote, function(thing, field, source, item)
+		--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
+		local why = fixed[thing]
+		if why then
+			-- That somebody deleted it can be taken back also if somebody else did it before, and it stays deleted.
+			local place = source * 2 ^ 32 + thing
+			if field == gone and is_told[place] then return end
+			local there = field == gone and of_gone[place]
+			if why ~= "deleted" or not there or not there.is_as_left or there.wanted ~= "t" then return note_left(thing, field, why) end
+		end
+		if fates[thing] == "keep" then return note_left(thing, field, "changed") end
+		if fates[thing] then return end
+		local address = { thing = thing, field = field, source = source, item = item }
+		--: is(address, packed.Address)
+		local known_there = item == 0 and (field == of and of_on[place_of(address)] or field == gone and of_gone[place_of(address)]) or nil
+		if known_there then
+			-- Written twice, and taken back already: then that isn't so any more.
+			local list = field == of and of_on or of_gone
+			list[place_of(address)] = nil
+			if field == gone then is_told[place_of(address)] = true end
+		end
+		local there = known_there or look(address)
+		local value, when, wanted = there.value, there.when, there.wanted
+		if when and kept:is_now(when) or not value and unsaid[packed.address(address, 0)] then return end
+		if not there.is_as_left then return note_left(thing, field, value == wanted and "already" or "changed") end
+		if value == wanted and when == there.wanted_when then return end
+		local before = kept:heard(thing, field, item, nil)
+		kept:put(thing, field, source, item, wanted, true)
+		if not wanted then unsaid[packed.address(address, 0)] = true end
+		if before ~= (kept:heard(thing, field, item, nil)) then note_changed(thing) else note_left(thing, field, "said") end
+	end)
+	for thing, fate in pairs(fates) do
+		if fate == "delete" and not kept:is_gone(thing, nil) then
+			local on = kept:on(thing, nil)
+			if not on or not made[on] then
+				for _, other in ipairs(all_inside(scope, kept:id(thing))) do
+					if not kept:is_gone(kept:find(other) or 0, nil) then note_changed(kept:find(other) or 0) end
+				end
+				delete(scope, kept:id(thing))
+			end
+		end
+	end
+end
+
+-- Taking back is a change like any other, so it reaches other places and can itself be looked up. Doing it again takes back that one.
 local function step(scope, doing, forth, ended)
 	--: is(scope, Scope)
 	--: is(doing, String)
@@ -613,10 +917,9 @@ local function step(scope, doing, forth, ended)
 	--: is(ended, Optional(Function({ Optional(String), Optional(Back) }, {})))
 	local kept, changed, left = scope.kept, {}, {}
 	--: is(changed, List(String))
-	--: is(left, List(String))
-	local back, known = { changed = changed, left = left }, {}
+	--: is(left, List(Left))
+	local back = { changed = changed, left = left, change = nil }
 	--: is(back, Back)
-	--: is(known, Map(String, Boolean))
 	local target = 0
 	local is_done = perform(scope, "", function()
 		local start = forth and "again: " or "take back: "
@@ -624,36 +927,15 @@ local function step(scope, doing, forth, ended)
 	end, function()
 		-- Asked only here, as another process may have done something until now.
 		target = kept:step(doing, forth) or 0
-		local change = kept:changed(target)
+		local n = forth and kept:undone_by(target) or target
+		local change = kept:changed(n)
 		if not change then return end
-		local reachable, wrote = {}, change.wrote
-		--: is(reachable, Map(Number, Boolean))
-		-- Before anything is taken back, as that a thing is in here may be a part of it.
-		packed.each_address(wrote, function(thing)
-			--: is(thing, Number)
-			if reachable[thing] == nil then reachable[thing] = inside(scope, kept:id(thing)) or not kept:was_there(thing, nil) end
-		end)
-		packed.each_address(wrote, function(thing, field, source, item)
-			--: is(thing, Number); is(field, Number); is(source, Number); is(item, Number)
-			local function at(n)
-				--: is(n, Optional(Number))
-				return (kept:valid(thing, field, source, item, n))
-			end
-			local present, expected, wanted = at(nil), at(target), at(target - 1)
-			if forth then expected, wanted = wanted, expected end
-			local is_left = present ~= expected or not reachable[thing]
-			-- It already is as it should be: somebody else did the same, or it was written twice.
-			if is_left and present == wanted then return end
-			if not is_left then kept:put(thing, field, source, item, wanted) end
-			local id = kept:id(thing)
-			local key = (is_left and "l" or "c") .. id
-			if not known[key] then
-				known[key] = true
-				local list = is_left and left or changed
-				list[#list + 1] = id
-			end
-		end)
-		kept:mark(target, not forth)
+		kept:undoes(n)
+		take_back(scope, n, change.wrote, back)
+		-- With nothing to take back, the next step is about something else, or nobody could ever get past this.
+		local has_written = kept:has_written()
+		if has_written then back.change = kept:last() + 1 end
+		kept:mark(target, not has_written and "nothing" or forth and "back" or "again")
 	end, function(why)
 		kept.changes:wrote("doing/" .. doing)
 		if ended then ended(why, not why and back or nil) end
@@ -822,7 +1104,7 @@ function thing_of(scope, id)
 		set_link = function(field, thing)
 			local to = thing and linkable(scope, thing)
 			local kept = scope.kept
-			if to and field == "of" and kept:is_gone(kept:add(to), nil) then error("what this would be on is deleted", 0) end
+			if to and field == "of" and is_lost(kept, kept:add(to)) then error("what this would be on is deleted", 0) end
 			write(scope, id, field, nil, to and packed.link(scope.kept:add(to)) or packed.NOTHING)
 		end,
 		set_content = function(field, content)
@@ -1023,7 +1305,7 @@ end
 function M.open(options)
 	--: is(options, Options)
 	local opened, why = kept_things.open({ library = options.library, memory = options.memory, path = options.path, random = options.random, clock = options.clock,
-		is_helped = options.helper ~= nil })
+		now_ms = options.now_ms, is_helped = options.helper ~= nil })
 	if not opened then return nil, why end
 	local kept, things, words, named = opened, weak_map(), weak_map(), weak_map()
 	--: is(named, Map(Content, Named))
@@ -1043,7 +1325,8 @@ function M.open(options)
 	local anywhere = nil
 	--: is(anywhere, Optional(Scope))
 	-- Contents that this process brings in, for want of a helper.
-	local contents, jobs, coming = options.contents, {}, 0
+	-- told: when it was last said how far a change is.
+	local contents, jobs, coming, told = options.contents, {}, 0, 0
 	--: is(jobs, List({ step = contents_of_stores.Step, done = Function({ Optional(String), Optional(Number), Optional(String) }, {}) }))
 	-- refused: it came to nothing already, which is said later as well.
 	local function take(name, path, done, refused)
@@ -1072,7 +1355,7 @@ function M.open(options)
 		helper.take(name, path, function(is_done, hashed, size, why) if is_done then finish(hashed, size, why) else here() end end)
 	end
 	--: is_function(take, { String, Optional(String), Taken, Optional(String) }, {})
-	local shared = { kept = kept, lists = found.new(kept, options.memory, options.now_ms, later, tidy), queue = queue, later = later, tidy = tidy, log = options.log,
+	local shared = { kept = kept, now_ms = options.now_ms, lists = found.new(kept, options.memory, options.now_ms, later, tidy), queue = queue, later = later, tidy = tidy, log = options.log,
 		contents = contents, take = take }
 	--: is(shared, Shared)
 	anywhere = { kept = kept, shared = shared, issued = issued, author = PERSON, root = nil, at = nil }
@@ -1100,11 +1383,17 @@ function M.open(options)
 		work = function(ms)
 			local from = options.now_ms()
 			-- What somebody did comes first, then what somebody looks at, then what nobody notices.
-			local is_free = do_waiting(shared, true)
+			local is_free = do_waiting(shared, true, ms)
+			local is_going = kept.going ~= nil
+			if is_going and from - told >= TOLD_MS then
+				told = from
+				kept.changes:tell("waiting")
+			end
 			-- Lists that wait for being sorted.
 			local has_orders = kept:has_orders()
 			if not has_orders and helper then helper.tidy() end
-			local more, is_locked = shared.lists:work(ms), false
+			-- Each gets its share.
+			local more, is_locked = shared.lists:work(is_going and 0 or ms), false
 			-- One piece each time, as somebody waits for it, but not for the next picture.
 			local job = jobs[1]
 			if job then
@@ -1126,15 +1415,15 @@ function M.open(options)
 				is_locked = is_locked or settling[1] ~= nil
 			end
 			-- What is sorted now can be shown so.
-			if more or jobs[1] or shared.lists:work(0) then return 0 end
+			if more or is_going or jobs[1] or shared.lists:work(0) then return 0 end
 			return (is_locked or not is_free or not kept:has_orders()) and AGAIN_MS or nil
 		end,
 		waiting = function()
 			kept.changes:read("waiting")
-			return #queue
+			return #queue, kept:progress()
 		end,
 		settle = function(done)
-			if not is_helped() and kept:settle() then return true end
+			if not is_helped() and not kept.going and kept:settle() then return true end
 			local function wait()
 				settling[#settling + 1] = done
 				later()
@@ -1144,8 +1433,9 @@ function M.open(options)
 		end,
 		close = function()
 			local from, left = options.now_ms(), #queue
-			while not do_waiting(shared, false) and options.now_ms() - from < CLOSING_MS do
-				if #queue < left then from, left = options.now_ms(), #queue end
+			while not do_waiting(shared, false, CLOSING_MS) and options.now_ms() - from < CLOSING_MS do
+				-- Not while something goes forward.
+				if #queue < left or kept.going then from, left = options.now_ms(), #queue end
 			end
 			if queue[1] then options.log(#queue .. " changes are lost, as another process was writing all the time") end
 			if coming > 0 then options.log(coming .. " contents weren't in yet and are lost") end

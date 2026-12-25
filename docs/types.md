@@ -416,7 +416,7 @@ main.lua:5:19: error: cannot use 'found' as String: it can be String or Number, 
 | `pcall`, `xpcall` | `attempt` |
 | `rawget`, `rawset`, `rawequal` | `t[k]`, `t[k] = v`, `==` |
 | `select` | a list |
-| coroutines | |
+| coroutines | `in_pieces` |
 | 64-bit integers and complex numbers, `1LL`, `2i` | `Number` |
 | tables with weak keys through `__mode` | `weak_map()` |
 | types with parameters of their own, such as a declared `Stack(T)` | a type for each; functions can be generic without any annotation |

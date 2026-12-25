@@ -101,9 +101,9 @@ function Database:query(sql)
 	if not query then error(why(self) .. ": " .. sql, 0) end
 	local starts = {}
 	--: is(starts, List(Number))
-	-- starts: where the columns of the present row begin in room, empty without one. at: where the next row does. filled: how much of room is rows
+	-- starts: where the columns of the present row begin in room, if it has_row. at: where the next row does. filled: how much of room is rows
 	local made = setmetatable({ database = self, query = query, given = self.memory.Bytes(FIRST_ROOM), room = self.memory.Bytes(FIRST_ROOM),
-		starts = starts, columns = self.library.rows_columns(query), at = 0, filled = 0, reading = false }, Query)
+		starts = starts, has_row = false, columns = self.library.rows_columns(query), at = 0, filled = 0, reading = false }, Query)
 	self.queries[#self.queries + 1] = made
 	return made
 end
@@ -187,8 +187,7 @@ local function ask(self, values)
 			end
 		end
 	end
-	self.at, self.filled = 0, 0
-	if self.starts[1] then self.starts = {} end
+	self.at, self.filled, self.has_row = 0, 0, false
 	local waiting = self.database.library.rows_ask(self.query, given:view(0, at))
 	if not waiting then error(why(self.database), 0) end
 	return waiting ~= 0
@@ -219,10 +218,8 @@ end
 local function step(self)
 	--: is(self, Query)
 	local starts = self.starts
-	if self.at == self.filled and not fill(self) then
-		if starts[1] then self.starts = {} end
-		return false
-	end
+	self.has_row = self.at < self.filled or fill(self)
+	if not self.has_row then return false end
 	local room, at = self.room, self.at
 	for i = 1, self.columns do
 		starts[i] = at
@@ -266,7 +263,7 @@ end
 
 function Query:text(i)
 	--: is(i, Number)
-	local start = self.starts[i]
+	local start = self.has_row and self.starts[i]
 	if not start or self.room:get(start) < 3 then return nil end
 	return self.room:text(start + 5, get_size(self.room, start + 1))
 end
@@ -275,13 +272,13 @@ end
 -- Whether it's bytes, not a text.
 function Query:is_bytes(i)
 	--: is(i, Number)
-	local start = self.starts[i]
-	return start ~= nil and self.room:get(start) == 4
+	local start = self.has_row and self.starts[i]
+	return start and self.room:get(start) == 4 or false
 end
 
 function Query:number(i)
 	--: is(i, Number)
-	local start, numbers = self.starts[i], self.database.numbers
+	local start, numbers = self.has_row and self.starts[i], self.database.numbers
 	local kind = start and self.room:get(start)
 	if not start or kind ~= 1 and kind ~= 2 then return nil end
 	if kind == 1 then

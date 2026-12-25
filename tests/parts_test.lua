@@ -255,6 +255,7 @@ function T.a_store_of_the_version_before_is_taken_over()
 	keeper.person.change({ "x" }, function() one.set("title", "Of before") end)
 	keeper.close()
 	local database = assert(rows.open(support.rows, memory, directory.path .. "/things"))
+	for _, column in ipairs({ "undoes", "undone_by" }) do database:run("alter table changes drop column " .. column) end
 	database:run("drop table contents")
 	database:run("pragma user_version = 2")
 	database:close()

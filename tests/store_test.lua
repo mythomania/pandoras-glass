@@ -6,6 +6,8 @@ local stores = require("things.store")
 local packed = require("things.packed")
 
 local eq, memory = support.eq, support.memory
+-- A change is done at once here, unless a test is about those that take longer: the clock is no real one.
+local change_ms = math.huge
 
 local T = {}
 
@@ -47,8 +49,10 @@ local function finish(keeper)
 end
 
 local function with_file(f)
-	local directory = support.directory()
+	local directory, usual = support.directory(), stores.AMOUNTS.change_ms
+	stores.AMOUNTS.change_ms = change_ms
 	local ok, why = xpcall(function() f(directory.path .. "/things", directory) end, function(e) return type(e) == "table" and e or support.traceback(e) end)
+	stores.AMOUNTS.change_ms = usual
 	directory.remove()
 	if not ok then error(why, 0) end
 end
@@ -324,7 +328,7 @@ function T.nothing_leaves_or_enters_a_smaller_store()
 		eq(ocr.thing(mine.id), nil)
 		refused("only the title", mine.text, "text")
 		local back = doing.step(false)
-		eq(#back.changed, 0) eq(back.left[1], mine.id) eq(store.thing(mine.id).text("text"), "y")
+		eq(#back.changed, 0) eq(back.left[1].id, mine.id) eq(back.left[1].why, "elsewhere") eq(store.thing(mine.id).text("text"), "y")
 		eq(sword.text("text"), "about the sword")
 	end)
 end
@@ -359,7 +363,7 @@ function T.undo_leaves_what_others_wrote_since()
 		ocr.change({ "x" }, function() ocr.thing(page.id).set("title", "Its own") end)
 		store.change({ "elsewhere" }, function() page.set("title", "Theirs") end)
 		local back = doing.step(false)
-		eq(words(back.changed), page.id) eq(words(back.left), page.id)
+		eq(words(back.changed), page.id) eq(#back.left, 1) eq(back.left[1].id, page.id) eq(back.left[1].field, "title") eq(back.left[1].why, "changed")
 		eq(page.text("title"), "Theirs") eq(page.number("number"), 7) eq(#page.said("title"), 2)
 		eq(doing.says(), nil) eq(select(2, doing.says()), "rename “Chapter 3” to “Mine”")
 		eq(page.log()[1].says, "take back: rename “Chapter 3” to “Mine”")
@@ -370,6 +374,287 @@ function T.undo_leaves_what_others_wrote_since()
 		doing.change({ "number" }, function() page.set("number", 9) end)
 		eq(doing.says(), "number") eq(select(2, doing.says()), nil)
 		eq(#doing.step(true).changed, 0) eq(page.number("number"), 9)
+	end)
+end
+
+-- Two windows delete the same song: whoever takes theirs back doesn't speak for the other.
+function T.undo_takes_back_only_ones_own_word()
+	with_store(function(store)
+		local song, part = store.new(), store.new()
+		store.change({ "x" }, function() song.set("title", "One") part.set("title", "Line") part.set_link("of", song) end)
+		local one, other = store.doing("one"), store.doing("other")
+		local function delete() song.delete() end
+		one.change({ "delete" }, delete) other.change({ "delete" }, delete)
+		local back = one.step(false)
+		eq(#back.changed, 0) eq(#back.left, 2) eq(back.left[1].why, "deleted") eq(back.left[1].field, "gone") eq(back.change, nil)
+		eq(song.is_gone(), true)
+		-- Nobody else stands behind it now.
+		back = other.step(false)
+		eq(#store.log(), 4) eq(back.change, 4)
+		eq(#back.changed, 0) eq(back.left[1].why, "said") eq(song.is_gone(), true)
+
+		-- The other way round: whoever comes back to what somebody else said leaves it to them.
+		song.change({ "x" }, function() song.restore() end)
+		eq(song.is_gone(), false) eq(part.is_gone(), false)
+		one.change({ "delete" }, delete) other.change({ "delete" }, delete)
+		eq(other.step(false).left[1].why, "said") eq(#one.step(false).changed, 2) eq(song.is_gone(), false) eq(part.is_gone(), false)
+		-- And again, in the order in which it was done.
+		eq(#one.step(true).changed, 2) eq(song.is_gone(), true)
+		eq(#other.step(true).changed, 0) eq(#one.step(false).changed, 0) eq(song.is_gone(), true)
+		-- What went at once comes back at once, however often it was said.
+		song.change({ "x" }, function() song.restore() end)
+		eq(song.is_gone(), false) eq(part.is_gone(), false)
+	end)
+end
+
+function T.undo_that_takes_back_nothing_is_no_change()
+	with_store(function(store)
+		local song, doing = store.new(), store.doing("a window")
+		doing.change({ "bring in" }, function() song.set("title", "One") song.set("kind", "song") end)
+		doing.change({ "rename" }, function() song.set("title", "Two") end)
+		store.change({ "delete" }, function() song.delete() end)
+		local before = #store.log()
+		local back = doing.step(false)
+		eq(#back.changed, 0) eq(#back.left, 1) eq(back.left[1].id, song.id) eq(back.left[1].field, "title") eq(back.left[1].why, "deleted") eq(back.change, nil)
+		eq(#store.log(), before) eq(song.text("title"), "Two")
+		-- There's nothing to do again, and the next step is about what was done before that.
+		local says, again = doing.says()
+		eq(says, "bring in") eq(again, nil)
+		eq(#doing.step(true).changed, 0) eq(#store.log(), before)
+		store.change({ "x" }, function() song.restore() end)
+		eq(song.text("title"), "Two") eq(song.is_gone(), false)
+
+		-- Somebody else did the same already.
+		doing.change({ "rename" }, function() song.set("title", "Three") end)
+		store.change({ "x" }, function() song.set("title", "Two") end)
+		back = doing.step(false)
+		eq(back.left[1].why, "already") eq(back.change, nil)
+		-- Nothing at all was done.
+		back = store.doing("nobody").step(false)
+		eq(#back.changed + #back.left, 0) eq(back.change, nil)
+	end)
+end
+
+-- Undoing what made a page: nothing may be left on something that isn't there.
+function T.undo_of_a_page_takes_what_programs_put_on_it_along()
+	with_store(function(store, keeper)
+		local page, mark, doing = store.new(), store.new(), store.doing("a window")
+		doing.change({ "new page" }, function() page.set("kind", "page") page.set("title", "One") mark.set("kind", "part") mark.set_link("of", page) end)
+		local ocr = keeper.for_program(OCR, page)
+		local line, note = ocr.new(), ocr.new()
+		ocr.change({ "read" }, function() line.set("text", "a line") note.set("text", "on the mark") note.set_link("of", ocr.thing(mark.id)) end)
+		local all = store.find({})
+		eq(all.count(), 4)
+		local back = doing.step(false)
+		eq(#back.changed, 4) eq(#back.left, 0) eq(all.count(), 0) eq(page.is_gone(), true) eq(store.thing(note.id).is_gone(), true)
+		refused("is deleted", ocr.change, { "x" }, function() ocr.new().set("text", "late") end)
+		eq(#doing.step(true).changed, 4) eq(all.count(), 4) eq(#page.parts(), 2) eq(page.text("title"), "One")
+
+		-- A person has written on it since: then it's no longer only this change that it's there for.
+		store.change({ "correct" }, function() store.thing(line.id).set("text", "a better line") end)
+		back = doing.step(false)
+		eq(#back.changed, 0) eq(back.left[1].why, "changed") eq(back.change, nil) eq(all.count(), 4)
+
+		-- With nothing else on it, nothing of it stays, and nothing can be put there from then on.
+		local other = store.new()
+		doing.change({ "new page" }, function() other.set("title", "Two") end)
+		local late = keeper.for_program(OCR, other)
+		eq(#doing.step(false).changed, 1) eq(other.is_gone(), false) eq(all.count(), 4)
+		refused("is deleted", late.change, { "x" }, function() late.new().set("text", "late") end)
+		refused("is deleted", store.change, { "x" }, function() mark.set_link("of", other) end)
+		eq(#doing.step(true).changed, 1) eq(other.text("title"), "Two")
+	end)
+end
+
+-- What was on something comes back only with it.
+function T.undo_puts_nothing_on_what_is_deleted()
+	with_store(function(store)
+		local page, line, doing = store.new(), store.new(), store.doing("a window")
+		store.change({ "x" }, function() page.set("title", "One") line.set("text", "a line") line.set_link("of", page) end)
+		doing.change({ "delete" }, function() line.delete() end)
+		store.change({ "x" }, function() page.delete() end)
+		eq(doing.step(false).left[1].why, "deleted") eq(line.is_gone(), true)
+		store.change({ "x" }, function() page.restore() line.restore() end)
+		eq(line.is_gone(), false)
+		local other = store.new()
+		doing.change({ "move" }, function() other.set("title", "Two") line.set_link("of", other) end)
+		store.change({ "x" }, function() page.delete() end)
+		local back = doing.step(false)
+		eq(line.link("of").id, other.id) eq(#back.changed, 0) eq(other.is_gone(), false)
+		-- The line can't go back, so what it's on can't go either.
+		eq(back.left[1].field .. " " .. back.left[1].why, "title changed") eq(back.left[2].field .. " " .. back.left[2].why, "of deleted")
+	end)
+end
+
+function T.words_quote_only_the_beginning_of_a_long_value()
+	with_store(function(store)
+		local song = store.new()
+		local function said(title)
+			store.change({ "rename to “", song.after("title"), "”" }, function() song.set("title", title) end)
+			return store.log(nil, 1)[1].says
+		end
+		eq(said(("a"):rep(60)), "rename to “" .. ("a"):rep(60) .. "”")
+		eq(said(("a"):rep(61)), "rename to “" .. ("a"):rep(60) .. "…”")
+		eq(said(("剣"):rep(60)), "rename to “" .. ("剣"):rep(60) .. "”")
+		eq(said(("剣"):rep(100000)), "rename to “" .. ("剣"):rep(60) .. "…”")
+		eq(said("one\n\n  two\tthree"), "rename to “one two three”")
+		eq(said((" "):rep(5000) .. "x"), "rename to “ …”")
+		eq(song.was("title")[1].value(), (" "):rep(5000) .. "x")
+	end)
+end
+
+function T.a_list_gives_all_its_ids_at_once()
+	with_store(function(store, keeper)
+		store.change({ "x" }, function()
+			for i = 1, 200 do
+				local new = store.new()
+				new.set("kind", i % 50 == 0 and "rare" or "song") new.set("title", "Song " .. i * 7919 % 211)
+			end
+		end)
+		finish(keeper)
+		for _, query in ipairs({ { kind = "song" }, { kind = "rare" }, { words = "song 1" }, { words = "nothing" }, {} }) do
+			local list = store.find(query)
+			local ids = list.ids()
+			eq(#ids, list.count())
+			for i, id in ipairs(ids) do eq(id, list.key_at(i)) end
+		end
+	end)
+end
+
+-- Changes that take long ------------------------------------------------------------------------------------------------------------------
+
+-- Inside of f, each change stands still at every value that it writes.
+local function standing_still(f)
+	local usual = stores.AMOUNTS.change_ms
+	change_ms, stores.AMOUNTS.change_ms = 0, 0
+	local ok, why = pcall(f)
+	change_ms, stores.AMOUNTS.change_ms = math.huge, usual
+	if not ok then error(why, 0) end
+end
+
+function T.a_change_that_takes_long_is_seen_as_a_whole()
+	with_store(function(store, keeper, path)
+		local second = open(path)
+		local songs = {}
+		store.change({ "x" }, function() for i = 1, 40 do songs[i] = store.new() songs[i].set("kind", "song") songs[i].set("title", "Song") end end)
+		finish(keeper)
+		local list, theirs, doing = store.find({ kind = "song" }), second.person.find({ kind = "song" }), store.doing("a window")
+		second.notice()
+		eq(list.count(), 40) eq(theirs.count(), 40)
+		standing_still(function()
+			local order, count = {}, nil
+			local function ended(name) return function(why) order[#order + 1] = why or name end end
+			eq(doing.change({ "delete all" }, function()
+				-- Whoever writes sees what they wrote, in a list that others look at as well.
+				for i, song in ipairs(songs) do
+					song.delete()
+					if i == 2 then eq(list.count(), 38) end
+				end
+				count = list.count()
+			end, ended("all")), false)
+			-- What is done meanwhile comes after it, and finds what it left.
+			eq(store.change({ "rename" }, function() songs[1].set("title", songs[1].is_gone() and "deleted" or "there") end, ended("rename")), false)
+			eq(doing.step(false, function(why, back) order[#order + 1] = why or "back " .. #back.changed end), nil)
+			local last = 0
+			for _ = 1, 20 do
+				keeper.work(0)
+				local waiting, wrote = keeper.waiting()
+				eq(waiting, 3) assert(wrote and wrote >= last, "it doesn't say how far it is")
+				last = wrote
+				eq(list.count(), 40) eq(songs[1].is_gone(), false) eq(#store.log(), 1) eq(doing.says(), nil)
+				second.notice() eq(theirs.count(), 40)
+				eq(keeper.settle(function() end), false)
+			end
+			assert(last > 5)
+			-- Others have to wait with what they write.
+			eq(second.person.change({ "x" }, function() second.person.thing(songs[2].id).set("title", "Theirs") end, ended("theirs")), false)
+			local is_seen, of = false, nil
+			while keeper.waiting() > 0 do
+				keeper.work(0)
+				if order[1] and not order[2] then is_seen = is_seen or list.count() == 0 end
+				if order[2] then of = select(3, keeper.waiting()) or of end
+			end
+			eq(count, 0) eq(is_seen, true) eq(of, 40)
+			while second.waiting() > 0 do second.work(0) end
+			eq(words(order), "all rename back 40 theirs")
+		end)
+		keeper.notice()
+		eq(list.count(), 40) eq(songs[1].text("title"), "deleted") eq(songs[2].text("title"), "Theirs")
+		eq(#store.log(), 5) eq(store.log()[4].says, "delete all") eq(select(2, doing.says()), "delete all")
+		second.close()
+	end)
+end
+
+function T.a_change_finds_the_parts_that_it_has_just_put_on_something()
+	with_store(function(store)
+		local page, part, other = store.new(), store.new(), store.new()
+		store.change({ "x" }, function()
+			page.set("kind", "page") part.set("title", "Part") other.set("title", "Other")
+			part.set_link("of", page)
+			eq(#page.parts(), 1)
+			other.set_link("of", page)
+			page.delete()
+		end)
+		eq(part.is_gone(), true) eq(other.is_gone(), true)
+	end)
+end
+
+function T.nothing_of_a_long_change_stays_if_it_fails_or_the_program_ends()
+	with_store(function(store, keeper, path)
+		local song = store.new()
+		store.change({ "x" }, function() song.set("title", "One") end)
+		standing_still(function()
+			local why
+			eq(store.change({ "wrong" }, function()
+				for i = 1, 20 do store.new().set("title", "New " .. i) end
+				song.set("title", "Two")
+				error("no more", 0)
+			end, function(reason) why = reason end), false)
+			while keeper.waiting() > 0 do
+				eq(store.find({}).count(), 1)
+				keeper.work(0)
+			end
+			eq(why, "no more") eq(song.text("title"), "One") eq(store.find({}).count(), 1) eq(#store.log(), 1)
+			-- Somebody opens it while it's under way, as if this program had ended there.
+			store.change({ "later" }, function() for i = 1, 20 do store.new().set("title", "New " .. i) end end)
+			for _ = 1, 10 do keeper.work(0) end
+			assert(select(2, keeper.waiting()) > 5)
+			local other = open(path)
+			eq(other.person.find({}).count(), 1) eq(#other.person.log(), 1)
+			other.close()
+			eq(keeper.close(), 0)
+		end)
+		local again = open(path)
+		eq(again.person.find({}).count(), 21) eq(#again.person.log(), 2)
+		again.close()
+		keeper.close = function() end
+	end)
+end
+
+-- What a change calls may be something that can't stand still, or something that stands still itself.
+function T.a_long_change_can_do_what_any_change_can()
+	with_store(function(store, keeper)
+		standing_still(function()
+			local count, trouble = 0, nil
+			local words_of_it = {}
+			store.change({ "x" }, function()
+				local text = ("a b c d "):gsub("%a", function(letter)
+					local new = store.new()
+					new.set("title", letter)
+					words_of_it[#words_of_it + 1] = new
+				end)
+				eq(text, "a b c d ")
+				table.sort(words_of_it, function(a, b)
+					a.set("asked", true)
+					return a.text("title") > b.text("title")
+				end)
+				local list = coroutine.wrap(function() for i = 1, 5 do store.new().set("title", "n" .. i) coroutine.yield(i) end end)
+				for _ = 1, 5 do count = count + list() end
+				refused("a change inside of a change", store.change, { "y" }, function() end)
+			end, function(why) trouble = why end)
+			while keeper.waiting() > 0 do keeper.work(0) end
+			eq(trouble, nil) eq(count, 15) eq(words_of_it[1].text("title"), "d") eq(store.find({}).count(), 9)
+		end)
 	end)
 end
 
@@ -613,6 +898,51 @@ function T.a_list_grows_only_at_its_end()
 		eq(list.index_of(songs[60].id), 60) eq(list.index_of("nothing"), 1)
 		assert(growing > 5)
 		eq(select(2, titles(store, list)), 60)
+	end)
+end
+
+-- Things of each kind are read ahead, so one that changes its kind can have been read as both.
+function T.what_changes_its_kind_while_a_list_of_all_is_made_is_in_it_once()
+	for ahead = 1, 6 do
+		with_songs(function(store, keeper, songs)
+			store.change({ "kinds" }, function() for i = 2, 60, 2 do songs[i].set("kind", "other") end end)
+			local list, moved = store.find({}), 0
+			while not list.is_done() do
+				keeper.work(0)
+				local song = songs[list.count() + ahead]
+				if song and not list.is_done() then
+					moved = moved + 1
+					store.change({ "move" }, function() song.set("kind", song.text("kind") == "song" and "other" or "song") end)
+				end
+				titles(store, list)
+			end
+			assert(moved > 5)
+			eq(select(2, titles(store, list)), 60)
+		end)
+	end
+end
+
+-- What a change asks a list isn't for the window that shows it, which has no reason to begin anew.
+function T.a_list_that_a_long_change_asks_stays_as_it_is_for_others()
+	with_songs(function(store, keeper)
+		local list = store.find({ kind = "song" })
+		while not list.is_done() do keeper.work(0) end
+		local before = titles(store, list)
+		standing_still(function()
+			local first = store.thing(list.key_at(1))
+			eq(store.change({ "delete" }, function()
+				first.delete()
+				eq(list.count(), 59)
+				for i = 1, 10 do store.new().set("title", "Other " .. i) end
+			end), false)
+			for _ = 1, 8 do
+				keeper.work(0)
+				eq(list.is_done(), true) eq(titles(store, list), before)
+			end
+			while keeper.waiting() > 0 do keeper.work(0) end
+			while not list.is_done() do keeper.work(0) end
+			eq(list.count(), 59)
+		end)
 	end)
 end
 
@@ -1117,7 +1447,9 @@ end
 local FIELDS = { "title", "text", "a", "tags", "next" }
 local QUERIES = { {}, { kind = "song" }, { kind = "page", order = "a" }, { kind = "song", words = "OTHER" }, { words = "x", order = "text" } }
 
-local function random_steps(seed, count)
+-- is_slow: it's called with standing_still
+local function random_steps(seed, count, is_slow)
+	local stood_still = 0
 	with_file(function(path)
 		local function random(most)
 			seed = seed * 16807 % 2147483647
@@ -1162,7 +1494,7 @@ local function random_steps(seed, count)
 			-- What a program makes belongs to its page, and on a deleted one nothing new can be.
 			local is_new = scope.root ~= nil and not model:inside(scope.root, id)
 			if is_new then
-				if model:is_gone(scope.root) then return end
+				if model:is_lost(scope.root) then return end
 				model:put(id, "of", program, "", "l" .. scope.root)
 			end
 			if what <= 5 then
@@ -1181,7 +1513,7 @@ local function random_steps(seed, count)
 				model:delete(id, program)
 			elseif what == 8 and not is_new then
 				local on = model:link(id, "of")
-				if not (on and model:is_gone(on)) then
+				if not (on and model:is_lost(on)) then
 					thing.restore()
 					model:restore(id, program)
 				end
@@ -1193,7 +1525,7 @@ local function random_steps(seed, count)
 				elseif what == 10 then
 					thing.take(field, other)
 					model:put(id, field, program, other.id, "-")
-				elseif what == 11 and not model:is_gone(other.id) and not model:inside(id, other.id) and id ~= scope.root then
+				elseif what == 11 and not model:is_lost(other.id) and not model:inside(id, other.id) and id ~= scope.root then
 					thing.set_link("of", other)
 					model:put(id, "of", program, "", "l" .. other.id)
 				else
@@ -1257,6 +1589,15 @@ local function random_steps(seed, count)
 					local some, before = {}, random(last + 1)
 					for _, n in ipairs(numbers) do if n < before and #some < 3 then some[#some + 1] = n end end
 					same_past(thing.log(before, 3), some)
+					local all_said, theirs = {}, {}
+					for i, one in ipairs(thing.was("text", nil, 1000)) do all_said[i] = one.change .. " " .. (one.ended or "") .. one.author.program end
+					for _, list in pairs(model.said) do
+						if list.id == id and list.field == "text" and list.item == "" then
+							for _, one in ipairs(list) do theirs[#theirs + 1] = one.made .. " " .. (one.ended or "") .. list.program end
+						end
+					end
+					table.sort(all_said) table.sort(theirs)
+					eq(words(all_said), words(theirs), "who said what when")
 					for _, one in ipairs(thing.was("text", nil, 5)) do
 						local found = false
 						for _, list in pairs(model.said) do
@@ -1317,6 +1658,43 @@ local function random_steps(seed, count)
 			if scope.root then same_past(scope.store.log(nil, 1000), model:log(nil, scope.root)) else eq(#scope.store.log(nil, 1000), last) end
 		end
 
+		-- What everybody sees while a change is under way: what there was before it.
+		local function look_meanwhile(before)
+			local now = model
+			model = before
+			local ok, why = xpcall(function()
+				for k = 1, 2 do
+					keepers[k].notice()
+					for _ = 1, #things > 0 and 2 or 0 do
+						local id = one_of(things)
+						local thing = keepers[k].person.thing(id)
+						if thing then same_look(thing, id, nil, true) else eq(model:was_there(id), false) end
+					end
+					eq(#keepers[k].person.log(nil, 1000), #model.changes)
+					local i = random(#QUERIES)
+					sources[k][i] = sources[k][i] or keepers[k].person.find(QUERIES[i])
+					local list = list_of(sources[k][i])
+					if sources[k][i].is_done() then same_list(list, QUERIES[i]) end
+				end
+			end, support.traceback)
+			model = now
+			if not ok then error("meanwhile: " .. why, 0) end
+		end
+		-- begin(ended): begins a change by the k-th -> as pcall, but once it's over
+		local function until_over(k, begin)
+			local before = is_slow and model:copy()
+			local is_ended, trouble, later = false, nil, nil
+			local ok, result = pcall(begin, function(why, back) is_ended, trouble, later = true, why, back end)
+			if not is_slow or not ok or result then return ok, result end
+			while not is_ended do
+				eq(keepers[k].waiting(), 1)
+				stood_still = stood_still + 1
+				if random(4) == 1 then look_meanwhile(before) end
+				keepers[k].work(0)
+			end
+			return not trouble, trouble or later or true
+		end
+
 		local writer = assert(require("things.rows").open(support.rows, memory, path))
 		for step = 1, count do
 			local ok, why = xpcall(function()
@@ -1352,37 +1730,39 @@ local function random_steps(seed, count)
 					end
 					-- Both at once: a change of the model inside of one of the store.
 					local wrote
-					local done = pcall(scope.store[doing and "doing" or "change"], doing or { "x" }, not doing and function()
-						wrote = model:change(scope.program, "x", nil, now, function() f(function(thing) write(scope, thing) end) end)
-						if is_failing then error("no more", 0) end
-					end or nil)
-					if doing then
-						done = pcall(scope.store.doing(doing).change, { "x" }, function()
+					local done, trouble = until_over(k, function(ended)
+						return (doing and scope.store.doing(doing) or scope.store).change({ "x" }, function()
 							wrote = model:change(scope.program, "x", key_of_doing, now, function() f(function(thing) write(scope, thing) end) end)
 							if is_failing then error("no more", 0) end
-						end)
-					end
-					eq(done, not is_failing)
+						end, ended)
+					end)
+					eq(done, not is_failing, trouble)
 					if wrote and scope.store.thing(new.id) then
 						things[#things + 1] = new.id
 						if scope.program == "" and #roots < 2 then roots[#roots + 1] = new.id end
 					end
 				elseif what <= 17 and doing then
 					local forth = random(3) == 1
-					local back = scope.store.doing(doing).step(forth)
-					local changed, left = model:step(scope.program, key_of_doing, forth, time, scope.root)
-					table.sort(back.changed) table.sort(back.left)
-					eq(words(back.changed), key(changed), "taken back") eq(words(back.left), key(left), "left")
+					local ok, back = until_over(k, function(ended) return scope.store.doing(doing).step(forth, ended) end)
+					eq(ok, true, back)
+					local changed, left, change = model:step(scope.program, key_of_doing, forth, time, scope.root)
+					table.sort(back.changed)
+					local reasons = {}
+					for _, one in ipairs(back.left) do reasons[one.id .. " " .. one.field .. " " .. one.why] = true end
+					eq(words(back.changed), key(changed), "taken back") eq(key(reasons), key(left), "left") eq(back.change, change)
 				elseif #things > 0 and #model.changes > 0 then
 					local at, id, only = random(#model.changes) - 1, one_of(things), random(3) == 1 and one_of(FIELDS) or nil
 					local thing = scope.store.thing(id)
 					if thing then
-						scope.store.change({ "x" }, function()
-							model:change(scope.program, "x", nil, time, function()
-								thing.put_back(at, only)
-								model:put_back(id, at, scope.program, scope.root, only)
-							end)
+						local ok, why = until_over(k, function(ended)
+							return scope.store.change({ "x" }, function()
+								model:change(scope.program, "x", nil, time, function()
+									thing.put_back(at, only)
+									model:put_back(id, at, scope.program, scope.root, only)
+								end)
+							end, ended)
 						end)
+						eq(ok, true, why)
 						if scope.program == "" and not only then same_look(thing, id, model:was_there(id, at) and at or nil, true, true) end
 					end
 				end
@@ -1410,6 +1790,7 @@ local function random_steps(seed, count)
 		writer:close()
 		for k = 1, 2 do keepers[k].close() end
 	end)
+	return stood_still
 end
 
 function T.random_steps_do_what_plain_tables_do()
@@ -1421,6 +1802,13 @@ function T.random_steps_in_small_pieces_do_what_plain_tables_do()
 	local first = support.setting("SEED", 1)
 	in_small_pieces(function() for seed = first, first + 2 do random_steps(seed, support.setting("COUNT", 150)) end end)
 	assert(unfinished > 20, "all was done at once")
+end
+
+-- Every change stands still at each value that it writes, and nobody sees any of it until all is there.
+function T.random_steps_that_stand_still_do_what_plain_tables_do()
+	local first, stood_still = support.setting("SEED", 1), 0
+	standing_still(function() stood_still = random_steps(first, support.setting("COUNT", 150), true) end)
+	assert(stood_still > 200, "nothing stood still")
 end
 
 return T

@@ -97,6 +97,7 @@ local RIGHT = {
 	"local a, b = unpack(ns) if a and b then n = a + b end", "local a = unpack(ns, 1) if a then n = a end", "local a = unpack(ns, 1, 2) if a then n = a end",
 	"local x = attempt(|| -> n) if x then n = x end", "local _, why = attempt(function() end) if why then s = why end",
 	"s = tostring(attempt(function() end))", "local w = weak_map() --: is(w, Map(List(Number), Number))\nw[ns] = n",
+	"local go_on = in_pieces(function(pause) pause() n = 1 end) if go_on() then n = 2 end",
 	"local a = s:byte() if a then n = a end", "local a = s:byte(1) if a then n = a end", "local a = s:byte(nil) if a then n = a end",
 	"local a, b = s:byte(1, 2) if a and b then n = a + b end", "local a, b = s:byte(nil, nil) if a and b then n = a + b end",
 	"local l = { s:byte(1, -1) } --: is(l, List(Number))", "s = string.char()", "s = string.char(1, 2, 3)", "s = string.char(s:byte(1, -1))",
@@ -150,6 +151,7 @@ local WRONG = {
 	"local a = math.frexp(s)", "local a, b = math.frexp(n) s = b", "local a = math.frexp(n) s = a", "local a = math.modf(s)", "local a, b = math.modf(n) s = b", "local a = math.modf(n) s = a",
 	"n = math.log(s)", "n = math.log(n, s)", "s = math.log(n)", "s = math.log(n, n)", "s = bit.tohex(s)", "s = bit.tohex(n, s)", "n = bit.tohex(n)", "n = bit.tohex(n, 1)", "n = math.max()",
 	"n = math.max(s)", "n = math.max(n, s)", "s = math.max(n)", "n = bit.band(s)", "n = bit.band()", "local w = weak_map() --: is(w, Map(String, Number))\ns = w[s]",
+	"in_pieces(function(pause) n = pause() end)", "in_pieces(function(pause) pause.x = 1 end)", "s = in_pieces(function() end)()", "in_pieces(n)",
 	"local x = setmetatable(n, {})",
 }
 -- Of those that share a type.
