@@ -4,6 +4,7 @@
 --   http.read(text) -> request, or nil: more has to come. An error: this isn't one, or it's too long. rest: what came after it.
 --     request: { method, path (without what is after "?"), headers (names in small letters), body, rest }
 --   http.answer(status, headers, body, without_body) -> text; headers: a list of { name, value }
+--   http.takes(request, encoding) -> whether the answer may be packed that way
 --   http.cookies(request, name) -> all values of that name, as a stranger can add some
 local M = {}
 
@@ -65,6 +66,16 @@ function M.answer(status, headers, body, without_body)
 	if status ~= 101 then out[#out + 1] = ("Content-Length: %d\r\nConnection: close\r\n"):format(#body) end
 	return table.concat(out) .. "\r\n" .. (without_body and "" or body)
 end
+
+function M.takes(request, encoding)
+	--: is(request, Request)
+	--: is(encoding, String)
+	for part in (request.headers["accept-encoding"] or ""):lower():gmatch("[^,]+") do
+		if part:match("^%s*([^;%s]*)") == encoding then return (tonumber(part:match(";%s*q=([%d.]*)") or "1") or 0) > 0 end
+	end
+	return false
+end
+--: is_function(M.takes, { Request, String }, { Boolean })
 
 function M.cookies(request, name)
 	--: is(request, Request)

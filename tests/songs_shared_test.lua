@@ -1,5 +1,6 @@
 -- Two real browsers and a window that show the songs of one program, over the line, as examples/run.lua has it (tests/songs_shared.js).
 local support = ...
+local files_of = require("web.files")
 local pages = require("example.song_pages")
 local persons = require("ui.person")
 local servers = require("linux.system")
@@ -23,19 +24,17 @@ local function check(kind)
 	local person, clock = persons.new(support.style(16).fonts, 1, false), { now = 0 }
 	local program, trial, handing, port, saved = nil, nil, nil, 0, nil
 	local ok, why = pcall(function()
-		local built, said = support.run(100, support.root .. "/page/build", directory.path .. "/page", "handed=lua/example/song_handed.lua:Handed")
-		if not built then error(said, 0) end
+		support.run(5, "mkdir", directory.path .. "/page")
 		directory.write("page/songs_page.js", support.read(support.root .. "/examples/songs_page.js"))
+		local built, said = support.run(100, support.root .. "/page/build", directory.path .. "/page", "handed=lua/example/song_handed.lua:Handed", "one=songs_page.js")
+		if not built then error(said, 0) end
 		local made, stamp = support.made(directory.path .. "/handed.lua"), directory.read("stamp"):match("%x+")
-		local files = setmetatable({}, { __index = function(_, path)
-			local there, text = pcall(directory.read, "page" .. path)
-			return there and { type = (path:find("%.css$") and "text/css" or "text/javascript") .. "; charset=utf-8", body = text } or nil
-		end })
+		local files
 		local function start()
 			program = support.example("songs")({ person = person, now_ms = function() return clock.now end, count = COUNT, saved = saved, open = function(one)
 				trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = one.kept, root = one.root, w = 640, h = 480, clock = clock })
 			end })
-			handing = assert(sys.web:hand_out({ name = "songs", port = port, things = made(program.handing.handed), stamp = stamp, saved = saved and saved.handing,
+			handing = assert(sys.web:hand_out({ name = "songs", port = port, things = function(device) return made(program.handing:of(device)) end, stamp = stamp, saved = saved and saved.handing,
 				origins = function(at) return { "http://songs.localhost:" .. at } end, content = pages.new(program, files, false) }))
 			port = handing.port
 		end
@@ -44,9 +43,11 @@ local function check(kind)
 			all.handing = handing:out()
 			return support.through_text(all)
 		end
+		local _, page = support.example("songs")({ person = person, now_ms = function() return clock.now end, count = 1 }).page("window", "")
+		files = pages.sheets(page)
+		files["songs_page.js"] = directory.read("page/songs_page.js")
+		files = files_of.new(files)
 		start()
-		local _, page = program.page(program.place, "")
-		for name, text in pairs(pages.sheets(page)) do directory.write("page/" .. name, text) end
 		directory.write("link", handing:invite())
 		directory.write("link2", handing:invite())
 		local does = {

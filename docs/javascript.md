@@ -274,6 +274,29 @@ refusals that only the computer knows: after 3,000 random runs, both pages alway
 
 **Two devices** are two UIs of the same things. `kept` lives in the page and is saved on the computer under the device's name.
 
+### Whose things they are
+
+**Each device is handed its own things.** `hand_out` takes a function, `things(device)`, and the line calls it once for each device, when it first connects. What a device is handed does only what this device may: whoever has a thing can use all of it. So no function takes a device, and a page has no word for one.
+
+- What belongs to a device, as its history, is found when its things are made, not by an argument when they're called. The compiler's names and types stay as they are.
+- Windows are handed theirs the same way.
+- When a device is ended, the line lets go of its things together with its pages.
+- The name of a window stays an argument, `kept.save(window, …)`: the windows of a device are its own, and it may know of all of them.
+
+### How a page starts
+
+A trip is there and back. What it needs: the page, its program, its style, and what it shows first. Only then can somebody work with it.
+
+- **The page brings its first values along,** those that its program reads before it can show anything. They stand in it as JSON, in a `script` that isn't run, as `[thing, name, arguments, value]` each. A stand-in that is read before the line is there gives that value instead of `waiting`. It's read over the line all the same, so what has changed since is put right with the first message. So the page works as soon as its program is there, and doesn't wait for the line: what is changed before that is sent when it's there.
+- **The program is one file.** `page/build DIR one=FILE.js` puts all that FILE imports into it, each module as a function of its own, in their order. What it doesn't know, such as a circle, it refuses.
+- **The program and the style sheets lie at an address with the hash of their content in it,** and may be kept by the browser: `private, immutable`, for a year. Nothing else may: the page, with what is in it, is `no-store` as before. So a new program has new addresses, a page can't get parts of an old one, and an old page that is still open is noticed by its `stamp`, as before.
+- **If the program is replaced between a page and its script,** the script's address is of the old one. What is there then loads the page again.
+- **Texts are packed** (gzip) if the browser takes that. A connection begins with about 14 KB, and more needs further trips. The first page with its values is above that and packed far below.
+
+So it takes two trips the first time, plus those for a connection, for the key and for what is above 14 KB, and one trip after that. What it came to is in the next part.
+
+`examples/run.lua controls browser` has one file, too, and is packed, but has no addresses that may be kept.
+
 ### The songs over it
 
 `examples/run.lua songs browser` has one list of songs, for its windows and for all pages. [T] The files: `lua/example/song_handed.lua` is the type of what is handed out, `song_handing.lua` gives it, `song_view.lua` is the same for the window and the page, `song_pages.lua` gives the pages, `examples/songs_page.js` runs in them.
@@ -283,26 +306,33 @@ refusals that only the computer knows: after 3,000 random runs, both pages alway
 - **Undo takes back what was done from this device,** and only the songs that are still as that step left them. The rest stays as somebody else has made it, and it's said how many. If none is left, that is refused with the reason.
 - **What is open** goes to the computer 0.3 s after something in it has changed, and when the page is left. Firefox has ended the connection by the time of `pagehide`, so it's saved at `beforeunload` as well. [T]
 - **A refused change** is said beside the field where it was typed, as an alert; what has no field, such as Delete, above the list. A status says that there is no connection, and what was taken back. "There is no connection right now" goes when there is one again, and what was typed stays.
-- **All is saved in one file:** the songs, what each device did and has open, and what the line needs so as not to do anything twice.
+- **All is saved in one file,** a second after something was done (`song_saving.lua`): the songs, what each device did and has open, and what the line needs so as not to do anything twice.
 
 **What runs late.** `tests/late.lua` has all answers and ends come late, and the tests of the window run a second time with it. Four things relied on the order: a second quick key acted on what was active before the first; Undo was off while a delete was on its way; how far a key goes was decided too early; a press was lost when an answer moved its button between down and up. [T]
 
-**What a person notices,** in ms, median of five, 100,000 songs. The delay is each way, so a trip takes twice that. [T]
+**What a person notices,** in ms, 100,000 songs. The delay is each way, so a trip takes twice that. Chromium, median of three, over TCP as it is, with its slow start, on a computer that was busy with other things. [T]
 
 | | nothing | 50 | 200 |
 |---|---|---|---|
-| **as `tailscale serve` hands it on,** HTTP/2: the first songs can be read | 44 | 248 | 848 |
-| the page works | 86 | 1,294 | 4,905 |
-| the same if the page named all its modules at once | 112 | 1,025 | 3,784 |
-| **straight from the program,** a connection for each file: can be read | 76 | 464 | 1,672 |
-| the page works | 170 | 2,205 | 8,235 |
-| a rename is seen, after Enter | 31 | 132 | 445 |
-| undo | 38 | 123 | 429 |
-| End, to the last song | 41 | 235 | 845 |
-| the first letter of a search | 46 | 252 | 842 |
-| Down, to a song that's near | 6 | 9 | 7 |
+| **As `tailscale serve` hands it on,** HTTP/2: the page works the first time, by the link | 160 | 442 | 1,380 |
+| loaded again | 127 | 256 | 551 |
+| later, with a new connection | 143 | 465 | 1,316 |
+| *before,* with 33 files asked for each time: the first time | 279 | 1,584 | 5,812 |
+| *before,* loaded again | 291 | 1,553 | 5,028 |
+| **Straight from the program,** a connection for each file: the first time | 166 | 632 | 2,140 |
+| loaded again | 168 | 304 | 936 |
+| *before,* loaded again | 192 | 2,376 | 8,889 |
+| a rename is seen, after Enter | 44 | 141 | 445 |
+| undo | 43 | 128 | 436 |
+| End, to the last song | 63 | 235 | 840 |
+| the first letter of a search | 49 | 265 | 857 |
+| Down, to a song that's near | 15 | 16 | 10 |
 
-Chromium; Firefox, tried straight from the program, is within 5 %. A rename takes one trip, End and a search two. What takes long is the start: 33 files, each asked for anew at every load, as nothing of ours may stay in the browser's store. Guessing changes nothing about that. What would: one file instead of 33, keeping them under an address with the stamp in it, and the values with the first page. *Not built.*
+The songs can be read as soon as the page works, or up to 0.4 s earlier. Firefox is about as fast. A rename takes one trip, End and a search two.
+
+**What is left of the start** are trips that nobody can save: loaded again, it's one. A new connection takes two more, for TCP and TLS; straight from the program, each file needs a new one. The first time, the key is fetched first and then the program. The line is there two to four trips after the page works. What is changed before that waits for it.
+
+**So before the line is there, the page shows what was so when it was made.** That's 1.6 s at 200 ms.
 
 ### The messages
 
@@ -438,7 +468,7 @@ done before the end stays done. The same goes for one page whose connection ends
 
 **`kept`** needs no message of its own. It's a thing that is handed out, `kept.save(saved)`, a change; what was saved comes with the page. While there is no line it isn't refused but sent later, only the last one; the program names such changes (`latest` of `live.js`). If the line ends for good before that, the page says once that it's refused, and nothing more for later ones. [T]
 
-**With the first page** come the answers to what it reads, in the form of these messages, so that it can be shown and taken over without a trip. They are read again when the line is there, about 10 KB for a screen of songs. That is simpler than saying what one has.
+**With the first page** come the values of what it reads first, as a list of `[thing, name, arguments, value]` in a `script` of the type `application/json`. They are read again when the line is there, which is simpler than saying what one has. After its `hello` was answered, the page doesn't look at them any more. [T]
 
 **What the build gives the computer:** a Lua module that is made from the types, and checked like any other. It has a function that takes what is handed out and gives the calls (`Things` in `lua/web/line.lua`):
 
@@ -463,7 +493,7 @@ end }
 - **Nothing describes the types a second time** while the program runs. A wrong name or type in this module is found by the checker.
 - **The `stamp`** is a hash of all files of the page and of this module. It's written beside the module and into the page.
 
-`page/build DIR handed=FILE:TYPE` makes it from the type of what is handed out: `handed.lua` and `stamp` beside the directory, `handed.js` and `stamp.js` in it. The module goes through the checker each time. A function or a value that can't cross is refused with the way to it and the reason. [T]
+`page/build DIR handed=FILE:TYPE [one=FILE.js]` makes it from the type of what is handed out: `handed.lua` and `stamp` beside the directory, `handed.js` and `stamp.js` in it. `one=` joins that file with all that it imports. The module goes through the checker each time. A function or a value that can't cross is refused with the way to it and the reason. [T]
 
 **Not part of this:** pictures and sounds, which have an address of their own; and numbers that move by themselves (`web.md`, section 5), which come when something needs them.
 
@@ -495,6 +525,8 @@ This is how Cap'n Web and CapTP hand out objects. [M] *Not built.*
 10. **Alone or together:** each file gives the same. [T]
 11. **Every kind of value by every way to every use:** `forms.lua`, see section 3. It found what 3 didn't, as those functions stay in one file and use few kinds. [T]
 12. **The line:** `tests/page/line_cases.mjs` has the page's side against a program that says exactly what a case needs, and `line_random.mjs` against the real other side; `tests/shared_test.lua` has two real browsers with one program, which is stopped, started again and changed meanwhile. [T]
+13. **The songs over it:** `songs_random.mjs` has three pages on two devices and somebody at the computer do random things to the same few songs, while lines break, the program ends or loses its power, and a device is ended. A model written from what `songs.lua` and `history.lua` say decides what each change has to do. Each change ends once and is done once, only the last second before a power cut is lost, and all pages show the same in the end. Of ten faults that were planted, it notices nine; the tenth, a change that is sent twice, our page never does, and `tests/web_test.lua` has it. [T]
+14. **All in one file:** the programs of the page say the same joined as apart. [T]
 
 Speed: 2,000,000 steps took LuaJIT 26 s and Node 10.5 s, with the prototype. [T] Mostly joining text, so it says only that it isn't slower.
 

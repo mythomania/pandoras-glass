@@ -28,7 +28,7 @@ local function check(kind)
 		local program, made = new_program(sys.now_ms), support.made(directory.path .. "/handed.lua")
 		local port, stamp, saved = 0, directory.read("stamp"):match("%x+"), nil
 		local function start(of)
-			handing = assert(sys.web:hand_out({ name = "songs", port = port, things = made({ songs = program.songs }), stamp = of or stamp, saved = saved,
+			handing = assert(sys.web:hand_out({ name = "songs", port = port, things = function() return made({ songs = program.songs }) end, stamp = of or stamp, saved = saved,
 				origins = function(at) return { "http://songs.localhost:" .. at } end, content = function(path)
 					if path == "/" then return { type = "text/html; charset=utf-8", body = PAGE } end
 					local there, text = pcall(directory.read, "page" .. path)

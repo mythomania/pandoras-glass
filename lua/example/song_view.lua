@@ -32,10 +32,10 @@ local FEW = 32
 -- Of so many songs it is remembered where they were seen.
 local REMEMBERED = 4000
 
--- place: whose history it is, see song_handed. kept: of this window alone. again(): opens another window. form: how it is shown at
+-- songs: those handed to this place. kept: of this window alone. again(): opens another window. form: how it is shown at
 -- first. connection(): "here", or why there is none: "broken", "not let in" or "stopped"; nil: nothing is far. It says that it has
 -- changed like any other thing (things.changes).
---: Options = { songs = handed_out.Songs, place = String, kept = keeping.Kept, now_ms = Function({}, { Number }), form = String, again = Function({}, {}), connection = Optional(Function({}, { String })) }
+--: Options = { songs = handed_out.Songs, kept = keeping.Kept, now_ms = Function({}, { Number }), form = String, again = Function({}, {}), connection = Optional(Function({}, { String })) }
 -- Where a song was: the k-th of part n of the list for text.
 --: Seen = { text = String, n = Number, k = Number, song = Optional(handed_out.Song) }
 -- Why a song hasn't got the title text, or, with "" as text, why something else wasn't done. offline: there was no connection, which is
@@ -223,7 +223,7 @@ function M.new(o)
 		end })
 	-- shown: what the list shows is searched for, which isn't what is typed until that is here. sent: titles that wait for their end.
 	-- said: what was taken back last. problem: why something else wasn't done.
-	local made = setmetatable({ songs = o.songs, place = o.place, kept = o.kept, source = source, choice = choice, asked = asked,
+	local made = setmetatable({ songs = o.songs, kept = o.kept, source = source, choice = choice, asked = asked,
 		renames = o.kept:choice("renames"), list = list, again = o.again, now_ms = o.now_ms, as = o.form, connection = o.connection,
 		changes = view_changes, shown = search.on.text, seen = seen, seen_count = 0, problems = problems, sent = sent, said = "", wrong = nil }, View)
 	--: is(made.wrong, Optional(Problem))
@@ -336,7 +336,7 @@ function View:close(id, how)
 		if self.sent[id] == text or not self.renames.keys[id] then return done() end
 		self.sent[id], self.problems[id], self.wrong = text, nil, nil
 		self.changes:wrote("problem")
-		self.songs.rename(self.place, id, text, function(ended)
+		self.songs.rename(id, text, function(ended)
 			--: is(ended, handed_out.Ended)
 			if self.sent[id] == text then self.sent[id] = nil end
 			local new = why_not(self, ended, text)
@@ -370,7 +370,7 @@ function View:delete()
 		local ids = all_chosen(self)
 		if #ids == 0 then return done() end
 		begin(self)
-		self.songs.delete(self.place, self:text(), ids, function(ended)
+		self.songs.delete(self:text(), ids, function(ended)
 			ended_with(self, ended)
 			done()
 		end)
@@ -402,27 +402,28 @@ function View:undo(redo)
 		--: is(done, Function({}, {}))
 		begin(self)
 		-- Asked in the same message, so what was changed is known as soon as it is.
-		local is_done, what = false, nil
+		local is_done, is_answered, what = false, false, nil
 		--: is(what, Optional(handed_out.Took))
-		self.songs.undo(self.place, redo, function(ended)
+		self.songs.undo(redo, function(ended)
 			--: is(ended, handed_out.Ended)
 			ended_with(self, ended)
 			is_done = ended.is == "done"
 			if is_done and what then took(self, what, redo) end
-			if not is_done or what then done() end
+			if not is_done or is_answered then done() end
 		end)
-		self.songs.took(self.place, self:text(), function(one)
+		self.songs.took(self:text(), function(one)
 			--: is(one, Optional(handed_out.Took))
-			what = one
-			if not is_done or not one then return end
-			took(self, one, redo)
+			-- Nothing, if another window of this place has tried to undo something since.
+			is_answered, what = true, one
+			if not is_done then return end
+			if one then took(self, one, redo) end
 			done()
 		end)
 	end)
 end
 
 function View:says()
-	local says, is_open = self.songs.says(self.place), self.kept:asking():is_busy()
+	local says, is_open = self.songs.says(), self.kept:asking():is_busy()
 	if says.is == "here" then return says.back, says.forth, is_open end
 	return nil, nil, is_open
 end

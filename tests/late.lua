@@ -30,17 +30,17 @@ return function(songs)
 		among = function(text, ids, f)
 			later(function() songs.among(text, ids, function(there) later(function() f(there) end) end) end)
 		end,
-		took = function(place, text, f)
-			later(function() songs.took(place, text, function(took) later(function() f(took) end) end) end)
+		took = function(text, f)
+			later(function() songs.took(text, function(took) later(function() f(took) end) end) end)
 		end,
-		rename = function(place, id, title, ended)
-			later(function() songs.rename(place, id, title, function(how) later(function() ended(how) end) end) end)
+		rename = function(id, title, ended)
+			later(function() songs.rename(id, title, function(how) later(function() ended(how) end) end) end)
 		end,
-		delete = function(place, text, ids, ended)
-			later(function() songs.delete(place, text, ids, function(how) later(function() ended(how) end) end) end)
+		delete = function(text, ids, ended)
+			later(function() songs.delete(text, ids, function(how) later(function() ended(how) end) end) end)
 		end,
-		undo = function(place, redo, ended)
-			later(function() songs.undo(place, redo, function(how) later(function() ended(how) end) end) end)
+		undo = function(redo, ended)
+			later(function() songs.undo(redo, function(how) later(function() ended(how) end) end) end)
 		end,
 	}
 	--: is(handed, handed_out.Songs)

@@ -149,8 +149,7 @@ function T.a_page_needs_nothing_of_a_window()
 	files["main.lua"] = [[
 		local songs = require("example.songs")
 		local handing = require("example.song_handing").new({ songs = songs.new(songs.invented(3)), most = 1000 })
-		handing:let_in("a")
-		local page = require("example.song_page")(require("example.song_view").new({ songs = handing.handed.songs, place = "a",
+		local page = require("example.song_page")(require("example.song_view").new({ songs = handing:of("a").songs,
 			kept = require("ui.kept").new(nil), now_ms = function() return 0 end, form = "list", again = function() end }))
 		return require("ui.page").html(page(require("example.song_looks").list), { language = "en", rows = 200, styles = {} })]]
 	local html = support.sandbox(files).load("main.lua")()

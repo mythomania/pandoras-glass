@@ -27,7 +27,7 @@ local function check(kind, name)
 			support.root .. "/tests/entering.js", kind, browser, directory.path, name or "")
 		local stop, is_ended = sys.now_ms() + (LONGEST + 6) * 1000, false
 		while name and not has("front") and not has("out") and sys.now_ms() < stop do sys.wait(20) end
-		handing = assert(sys.web:hand_out({ name = "songs", port = 0, things = {}, stamp = "s1",
+		handing = assert(sys.web:hand_out({ name = "songs", port = 0, things = function() return {} end, stamp = "s1",
 			-- Browsers lead every name under "localhost" to this machine.
 			origins = function(port) return { name and directory.read("front") or "http://songs.localhost:" .. port, "http://localhost:" .. port } end,
 			content = function(path) return path == "/" and { type = "text/html; charset=utf-8", body = PAGE } or nil end }))

@@ -17,7 +17,7 @@ local program = new_program(now_ms)
 
 local line
 local function start()
-	line = lines.new({ things = make({ songs = program.songs }), stamp = "s1", now_ms = now_ms, soon = function() end, saved = saved,
+	line = lines.new({ things = function() return make({ songs = program.songs }) end, stamp = "s1", now_ms = now_ms, soon = function() end, saved = saved,
 		log = function(message) say("log", message) end })
 end
 start()

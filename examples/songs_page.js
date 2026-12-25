@@ -1,6 +1,6 @@
 // The songs of examples/run.lua in a page on another device: the same as in its windows, over the line (docs/javascript.md, section
-// 4). It lies beside what page/build makes. Its address says whose page it is and which window of that device's; what is open
-// in it is kept on the computer.
+// 4). It lies beside what page/build makes. The end of the page's address says which window of this device it is; what is open in
+// it is kept on the computer.
 import stand_ins from "./handed.js";
 import stamp from "./stamp.js";
 import * as keeping from "./ui/kept.js";
@@ -14,8 +14,7 @@ import { forget, reader, reading } from "./things/changes.js";
 // So long after something has changed, what is open is saved (ms).
 const SAVED_AFTER = 300;
 
-const address = new URL(import.meta.url).searchParams;
-const place = address.get("place") ?? "", name = address.get("window") ?? "";
+const name = location.pathname.split("/").at(-1) ?? "";
 
 /** @type {keeping.Kept | undefined} */
 let kept;
@@ -37,18 +36,18 @@ function connection() {
 let view;
 /** Whether all is here that is seen first. It has read what is missing, so it is told when that comes. */
 function is_here() {
-	const saved = handed.kept.saved(place, name);
+	const saved = handed.kept.saved(name);
 	if (!view) {
 		if (saved.is === "waiting") return false;
 		kept = keeping.new(saved.open);
 		view = new View({
-			songs: handed.songs, place, kept, form: saved.form, connection, now_ms: () => performance.now(),
+			songs: handed.songs, kept, form: saved.form, connection, now_ms: () => performance.now(),
 			// A window of its own, which nobody has had before.
 			again: () => open(crypto.getRandomValues(new Uint32Array(1))[0]?.toString(16).padStart(8, "0")),
 		});
 	}
 	const text = view.text();
-	return typeof handed.songs.count(text) === "number" && handed.songs.part(text, 1).is === "here" && handed.songs.says(place).is === "here";
+	return typeof handed.songs.count(text) === "number" && handed.songs.part(text, 1).is === "here" && handed.songs.says().is === "here";
 }
 
 const starting = reader(() => queueMicrotask(start));
@@ -68,11 +67,11 @@ function start() {
 }
 const watching = reader(() => queueMicrotask(start));
 
-/** @param {string} look */
+/** All of them come with the page, at addresses with a hash. @param {string} look */
 function sheet(look) {
-	const link = document.querySelector(`link[href="${look}.css"]`);
-	if (link instanceof HTMLLinkElement) return link;
-	return document.head.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", media: "not all", href: `${look}.css` }));
+	const link = document.querySelector(`link[href^="${look}."]`);
+	if (!(link instanceof HTMLLinkElement)) throw new Error(`the page has no style sheet for ${look}`);
+	return link;
 }
 
 /**
@@ -92,7 +91,7 @@ function run(view, kept) {
 		const text = JSON.stringify([form, out], (_, value) => value instanceof Map ? [...value] : value);
 		if (text === saved) return;
 		saved = text;
-		handed.kept.save(place, name, form, out);
+		handed.kept.save(name, form, out);
 	}
 	const keep = show({
 		kept,

@@ -16,8 +16,9 @@ M.BASE, M.css = styles.BASE, styles.css
 --: local Attribute = markup.Attribute
 
 -- rows: how many lines of a table to write; the page says how many there are. rtl: from right to left. styles: the
--- addresses of the style sheets, in order. scripts: of modules. pictures: as for page.css.
---: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), scripts = Optional(List(String)), pictures = Optional(styles.Pictures) }
+-- addresses of the style sheets, in order. others: those of further looks, which a script can put in place. scripts: of modules.
+-- first: JSON for them, in a script element of that type. pictures: as for page.css.
+--: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), first = Optional(String), scripts = Optional(List(String)), pictures = Optional(styles.Pictures) }
 
 local ESCAPED = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;" }
 --: is(ESCAPED, Map(String, String))
@@ -66,7 +67,11 @@ local function write(piece, out, ids, indent)
 	if piece.tag == "textarea" then out[#out + 1] = "\n" end
 	if VOID[piece.tag] then return end
 	local deep = indent and (BLOCK[piece.tag] or piece.tag == "li" and #piece.children > 1) and #piece.children > 0
-	for _, child in ipairs(piece.children) do write(child, out, ids, deep and (indent or "") .. (piece.tag == "html" and "" or "\t") or nil) end
+	for _, child in ipairs(piece.children) do
+		-- A browser reads what is in a script as it is, up to "</script" (HTML, section 13.2.5.4). In JSON, "<" is only in texts.
+		if piece.tag == "script" and child.kind == "words" then out[#out + 1] = (child.text:gsub("<", "\\u003c"))
+		else write(child, out, ids, deep and (indent or "") .. (piece.tag == "html" and "" or "\t") or nil) end
+	end
 	if deep and indent then out[#out + 1] = indent end
 	out[#out + 1] = "</" .. piece.tag .. ">"
 end
@@ -79,7 +84,9 @@ function M.html(page, o)
 		element("title", {}, { { kind = "words", text = page.title } }) }
 	--: is(head, List(Piece))
 	for _, address in ipairs(o.styles) do head[#head + 1] = element("link", { { "rel", "stylesheet" }, { "href", address } }, {}) end
+	for _, address in ipairs(o.others or {}) do head[#head + 1] = element("link", { { "rel", "stylesheet" }, { "href", address }, { "media", "not all" } }, {}) end
 	for _, address in ipairs(o.scripts or {}) do head[#head + 1] = element("script", { { "type", "module" }, { "src", address } }, {}) end
+	if o.first then head[#head + 1] = element("script", { { "type", "application/json" } }, { { kind = "words", text = o.first } }) end
 	local body, out = markup.page(page, { pictures = o.pictures, rows = function() return 1, o.rows end }), { "<!doctype html>" }
 	--: is(out, List(String))
 	local ids = {}

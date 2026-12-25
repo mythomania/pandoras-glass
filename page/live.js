@@ -5,10 +5,13 @@ import { line } from "./line.js";
 /** For which stamp the page was loaded again, so that it isn't done over and over. */
 const LOADED_FOR = "loaded for another stamp than";
 
+/** What came with the page: a list of [thing, name, arguments, value]. */
+const FIRST = 'head > script[type="application/json"]';
+
 /** @param {Pick<Options, "stamp" | "say" | "latest">} o */
 export function live({ stamp, say, latest = [] }) {
 	const the_line = line({
-		stamp, say, latest,
+		stamp, say, latest, first: JSON.parse(document.querySelector(FIRST)?.textContent ?? "[]"),
 		log: (message) => console.warn(message),
 		connect(on) {
 			const at = new URL("line", location.href);

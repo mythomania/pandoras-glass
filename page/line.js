@@ -28,6 +28,8 @@ import { items, number, text, wrong } from "./values.js";
  * @property {() => boolean} reload loads the page again, unless it was just loaded for that: then false
  * @property {(problem: Problem) => void} say
  * @property {(message: string) => void} log for who looks after the program
+ * @property {unknown} [first] what came with the page: a list of [thing, name, arguments, value]. A reading that isn't there yet gives
+ *   that until the program is asked for the first time
  * @property {string[]} [latest] changes, as "kept.save", of which only the newest counts: without a line it waits
  */
 /** @typedef {ReturnType<typeof line>} Line */
@@ -47,7 +49,7 @@ const WAITING = { is: "waiting" };
 const NO_LINE = "There is no connection right now.", TOO_MUCH = "That is too much at once.", FAILED = "It failed. The program's log says why.";
 
 /** @param {Options} o */
-export function line({ connect, stamp, new_id, now, later, soon, random, reload, say, log, latest = [] }) {
+export function line({ connect, stamp, new_id, now, later, soon, random, reload, say, log, latest = [], first = [] }) {
 	const changes = new Changes();
 	/**
 	 * r: its number in this connection, 0 before it is sent. unused: since when nobody reads it.
@@ -55,6 +57,12 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 	 */
 	/** @type {Map<string, Reading>} */
 	const readings = new Map();
+	/** By the key of a reading. @type {Map<string, unknown>} */
+	const early = new Map();
+	for (const one of items(first)) {
+		const [thing, name, args, value] = items(one);
+		early.set(JSON.stringify([thing, name, args]), value);
+	}
 	/** @type {Map<number, Reading>} */
 	let by_number = new Map();
 	/** @type {number[]} */
@@ -315,6 +323,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 					sent = last;
 					told = known;
 					here_since = now();
+					early.clear();
 					become({ is: "here" });
 				} else if (state.is !== "here") wrong();
 				else if (kind === "value") by_number.get(number(parts[1]))?.take(parts[2]);
@@ -390,6 +399,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 						},
 						drop: () => values.delete(key),
 					});
+					if (early.has(key)) values.set(key, { value: reader(early.get(key)) });
 					flush_soon();
 				}
 				const here = values.get(key);

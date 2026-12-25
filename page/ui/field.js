@@ -2,15 +2,17 @@
 // and what is wanted of the element. In a page it stands for lua/ui/field.lua.
 import { Changes } from "../things/changes.js";
 
+/** @typedef {{ anchor: number, caret: number }} Selection */
+/** Of lua/text/edit.lua. @typedef {{ kind: string, pos: number, removed: string, inserted: string, before: Selection, after: Selection, at: number }} Edit */
 /**
- * As the window keeps it. Taking back is the browser's, so there is nothing of it here.
+ * As the window keeps it. Taking back is the browser's, so there is nothing of it here, and what a window has there isn't used.
  * @typedef {object} Saved
  * @property {string} text
  * @property {number} anchor
  * @property {number} caret
  * @property {string} affinity
- * @property {never[]} done
- * @property {never[]} undone
+ * @property {Edit[]} done
+ * @property {Edit[]} undone
  */
 
 /**

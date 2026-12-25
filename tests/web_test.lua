@@ -2,9 +2,11 @@
 -- It listens on ports of this machine that are free.
 local changes = require("things.changes")
 local devices_of = require("web.devices")
+local files_of = require("web.files")
 local frames = require("web.frames")
 local hash = require("web.hash")
 local http = require("web.http")
+local inflate = require("inflate")
 local json = require("web.json")
 local lines = require("web.line")
 local libc = require("c.libc")
@@ -143,7 +145,7 @@ local function desk_of(saved, songs)
 	--: is(clock, Clock)
 	--: is(log, List(String))
 	local its = songs or songs_of()
-	return { songs = its, clock = clock, log = log, line = lines.new({ things = things_of(its), stamp = "s1", now_ms = function() return clock.now end,
+	return { songs = its, clock = clock, log = log, line = lines.new({ things = function() return things_of(its) end, stamp = "s1", now_ms = function() return clock.now end,
 		log = function(message) log[#log + 1] = message end, soon = function() end, saved = saved }) }
 end
 --: is_function(desk_of, { Optional(lines.Saved), Optional(Songs) }, { Desk })
@@ -205,6 +207,38 @@ function T.reading_and_changing()
 	desk.songs.titles.slow = "Here" desk.songs.changes:wrote("slow") eq(say(desk, one, "[]"), '[["value",3,"Here"]]')
 	eq(say(desk, one, '[["drop",[1,3]]]'), "")
 	desk.songs.titles.a = "Unseen" desk.songs.changes:wrote("a") eq(say(desk, one, "[]"), "")
+end
+
+-- No message can say another device: each does only what its own things do.
+function T.each_device_is_handed_its_own()
+	local clock, made, named = { now = 0 }, {}, {}
+	--: is(clock, Clock)
+	--: is(made, Map(String, Songs))
+	--: is(named, List(String))
+	local line = lines.new({ things = function(device)
+		named[#named + 1] = device
+		local its = songs_of()
+		made[device] = its
+		return things_of(its)
+	end, stamp = "s1", now_ms = function() return clock.now end, log = function(message) error(message, 0) end, soon = function() end, saved = nil })
+	local desk = { songs = songs_of(), line = line, clock = clock, log = named }
+	--: is(desk, Desk)
+	local first = line:first("d1", { '["songs","get",["a"]]', '["songs","get",["slow"]]', '["songs","get",["x"]]' })
+	eq(first, '[["songs","get",["a"],"Blue"],["songs","get",["x"],null]]', "what a page brings along, without what isn't there yet")
+	local one, two, other = tab_of(desk, "d1"), tab_of(desk, "d1"), tab_of(desk, "d2")
+	eq(table.concat(named, " "), "d1 d2", "once for each device")
+	for _, tab in ipairs({ one, two, other }) do say(desk, tab, "[" .. hello(tab == two and P2 or P1, 0, 0) .. "]") end
+	eq(say(desk, one, '[["change",1,"songs","rename",["a","Red"]]]'), '[["done",1]]')
+	eq(say(desk, two, '[["read",1,"songs","get",["a"]]]'), '[["value",1,"Red"]]')
+	eq(say(desk, other, '[["read",1,"songs","get",["a"]]]'), '[["value",1,"Blue"]]')
+	-- Whoever comes in anew under the same name gets others.
+	line:forget("d1") eq(one.code, 4001)
+	eq(line:first("d1", { '["songs","get",["a"]]' }), '[["songs","get",["a"],"Blue"]]') eq(table.concat(named, " "), "d1 d2 d1")
+	for text, why in pairs({ ['["songs","rename",["a","b"]]'] = "not a reading", ['["songs","none",[]]'] = "nothing of this name is handed out",
+		['["songs","get",[1]]'] = "not what was expected" }) do
+		local ok, said = attempt(function() return line:first("d1", { text }) end)
+		eq(ok, nil) has(said, why)
+	end
 end
 
 function T.asking()
@@ -426,7 +460,7 @@ local function house_of(saved, songs, content)
 			count = count + 1
 			return hash.sha256("secret " .. count):sub(1, n)
 		end, log = function(message) said[#said + 1] = message end })
-	local handing, why = server:hand_out({ name = "songs", port = 0, origins = function(port) return { OWN, "http://localhost:" .. port } end, things = things_of(its), stamp = "s1", saved = saved,
+	local handing, why = server:hand_out({ name = "songs", port = 0, origins = function(port) return { OWN, "http://localhost:" .. port } end, things = function() return things_of(its) end, stamp = "s1", saved = saved,
 		content = content or function(path) return path == "/" and { type = "text/html", body = "<p>Songs" } or path == "/large" and { type = "text/plain", body = ("x"):rep(3000000) } or nil end })
 	if not handing then error(why or "not handed out") end
 	return { songs = its, handing = handing, clock = clock, log = said, come = function()
@@ -619,6 +653,48 @@ function T.nobody_is_told_the_path_of_a_device()
 end
 
 -- A request that fails is written down without its path.
+-- Only what has a hash in its address is kept, and that holds nothing of the person's.
+function T.what_a_browser_may_keep()
+	local program = ("const a = 1;\n"):rep(200)
+	local files = files_of.new({ ["page.js"] = program, ["page.js.map"] = "{}", ["look.css"] = "p {}" })
+	local address = files:address("page.js")
+	eq(address:find("^page%.%x+%.js$"), 1) eq(#address, 40)
+	eq(files_of.new({ ["page.js"] = program }):address("page.js"), address) eq(files_of.new({ ["page.js"] = program .. " " }):address("page.js") == address, false)
+	local house = house_of(nil, nil, function(path) return path == "/" and { type = "text/html; charset=utf-8", body = ("<p>Songs"):rep(500) } or files:content(path) end)
+	local cookie = enter(house)
+	local KEPT, FRESH = "\r\nCache-Control: private, max-age=31536000, immutable\r\n", "\r\nCache-Control: no-store\r\n"
+	local function get(path, more)
+		--: is(path, String)
+		--: is(more, Optional(String))
+		return fetch(house, request("GET", at(cookie, path), cookie .. (more or "")))
+	end
+	--: is_function(get, { String, Optional(String) }, { String })
+	has(get("/"), FRESH)
+	local plain = get("/" .. address)
+	has(plain, KEPT) has(plain, "\r\nVary: Accept-Encoding\r\n") has(plain, "\r\nContent-Type: text/javascript; charset=utf-8\r\n") has(plain, "\r\n\r\n" .. program)
+	has(get("/" .. files:address("look.css")), KEPT) has(get("/page.js.map"), FRESH)
+	for _, path in ipairs({ "/page.js", "/other." .. address:sub(6), "/look." .. address:sub(6) }) do has(get(path), "HTTP/1.1 404 ") end
+	-- The script of a program that was replaced since. It isn't kept, as it says something else.
+	local old = get("/page." .. ("0"):rep(32) .. ".js")
+	has(old, "HTTP/1.1 200 ") has(old, FRESH) has(old, "\r\n\r\nlocation.reload();\n")
+	-- Who isn't let in gets nothing of it.
+	eq(fetch(house, request("GET", "/" .. address)):find("const a", 1, true), nil)
+	-- Packed only for whoever takes it, and only if it's worth it.
+	for more, is_packed in pairs({ ["Accept-Encoding: gzip, deflate, br\r\n"] = true, ["Accept-Encoding: br;q=1, GZIP;q=0.5\r\n"] = true, ["Accept-Encoding: gzip;q=0\r\n"] = false,
+		["Accept-Encoding: xgzip\r\n"] = false }) do
+		for _, path in ipairs({ "/", "/" .. address, "/" .. address }) do
+			local answer = get(path, more)
+			local head, body = answer:match("^(.-\r\n)\r\n(.*)$")
+			assert(head and body)
+			eq(head:find("\r\nContent-Encoding: gzip\r\n", 1, true) ~= nil, is_packed, more)
+			eq(tonumber(head:match("\r\nContent%-Length: (%d+)")), #body)
+			if is_packed then eq((inflate(support.memory).decompress(body)), path == "/" and ("<p>Songs"):rep(500) or program) end
+		end
+		eq(get("/" .. files:address("look.css"), more):find("gzip", 1, true), nil)
+	end
+	eq(#house.log, 0)
+end
+
 function T.a_path_is_in_no_message()
 	local house = house_of(nil, nil, function() error("no such song") end)
 	local cookie = enter(house)

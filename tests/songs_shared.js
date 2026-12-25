@@ -22,10 +22,10 @@ async function program(does) {
 	}
 }
 const is = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) wrong.push(`${what}: ${JSON.stringify(got)} instead of ${JSON.stringify(want)}`); };
-/** Waits until the expression has that value. */
-async function sees(browser, expression, want, what) {
+/** Waits until the expression has that value, for so long (ms). */
+async function sees(browser, expression, want, what, most = 10000) {
 	let got;
-	for (const end = Date.now() + 10000; Date.now() < end; await Bun.sleep(20)) {
+	for (const end = Date.now() + most; Date.now() < end; await Bun.sleep(20)) {
 		got = await browser.evaluate(expression).catch((error) => String(error));
 		if (want instanceof RegExp ? want.test(got) : JSON.stringify(got) === JSON.stringify(want)) return;
 	}
@@ -41,9 +41,12 @@ const seen = '(() => { const top = document.querySelector("header").getBoundingC
 async function click(browser, expression, how) {
 	// As somebody else may have moved it out of sight.
 	await browser.evaluate(`(() => { const one = ${expression}; if (one.closest("tbody")) one.scrollIntoView({ block: "center" }); })()`);
-	const { x, y } = await browser.evaluate(`(() => { const { left, top, height } = ${expression}.getBoundingClientRect(); return { x: left + 20, y: top + height / 2 }; })()`);
+	// Rows that come into sight can move it for some frames.
+	const { x, y } = await browser.evaluate(`new Promise((good) => { let last; (function look() { const { left, top, height } = ${expression}.getBoundingClientRect(); if (top === last) good({ x: left + 20, y: top + height / 2 }); else { last = top; requestAnimationFrame(look); } })(); })`);
 	await browser.click(x, y, how);
 }
+/** A page waits up to 37.5 s before it tries again (page/line.js). Its rows move when it's connected, as what it said goes. */
+const connected = (browser, what) => sees(browser, STATUS, "", what, 45000);
 const press = (id) => `document.getElementById("${id}")`;
 /** The id of the n-th row that is there. */
 const at = (n) => `document.querySelectorAll("tbody tr")[${n - 1}]?.id.replace("main:list/", "")`;
@@ -155,7 +158,7 @@ try {
 	await two.press("delete");
 	await sees(two, ALERTS, "top: There is no connection right now.", "nothing is deleted");
 	await program("start");
-	await sees(one, STATUS, "", "with the program again");
+	for (const browser of browsers) await connected(browser, "with the program again");
 	await one.press("enter");
 	await sees(one, `${ALERTS} + document.querySelectorAll("tr input").length`, "0", "the title is taken");
 	is((await program(`says ${active}`)).split(", ")[1], "Half typed", "by the program");
@@ -170,12 +173,14 @@ try {
 		await program("keep");
 		const id = await two.evaluate(at(4)), was = await two.evaluate(title(id)), to = `Aa ${cut}`;
 		await click(two, row(id));
+		await sees(two, "view.choice.active", id, `${cut}: the song that was pressed`);
 		await two.press("f2"); await two.type(to);
+		is(await two.evaluate("document.activeElement.value"), to, `${cut}: what was typed is in the field`);
 		const steps = await program("steps");
 		await two.press("enter");
 		await program(cut);
 		await program("start");
-		await sees(two, STATUS, "", "connected again");
+		await connected(two, "connected again");
 		await sees(two, `${ALERTS} !== "" || !document.querySelector("tr input") || view.kept.asking().is_busy() === false`, true, "it has heard the end");
 		const alert = await two.evaluate(ALERTS), is_open = await two.evaluate('!!document.querySelector("tr input")'), is_done = (await program(`says ${id}`)).split(", ")[1] === to;
 		const more = (sum) => sum.split(" ").reduce((all, one) => all + Number(one), 0);

@@ -3157,8 +3157,9 @@ export function other(f) {
 }
 
 /**
- * @param {() => unknown} f
- * @returns {unknown}
+ * @template T
+ * @param {() => T} f
+ * @returns {T}
  */
 export function third(f) {
 	const [result, why] = attempt(f);

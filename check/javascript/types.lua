@@ -37,9 +37,12 @@ return function(path, module_name, own)
 		return type.name
 	end
 
-	-- Variables that are bound to each other stand for the same type.
-	local class_of = setmetatable({}, { __mode = "k" })
-	local function representative(variable)
+	-- Variables that are bound to each other stand for the same type. What is left of one after a test for nil does, too, only
+	-- without that; is_tested: those of which there is such a rest. That is looked at where something is unknown otherwise.
+	local plain_classes, tested_classes = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+	local is_tested, through_tests = setmetatable({}, { __mode = "k" }), false
+	local function representative(variable, through)
+		local class_of = through and tested_classes or plain_classes
 		if not class_of[variable] then
 			local waiting = { variable }
 			class_of[variable] = variable
@@ -47,6 +50,10 @@ return function(path, module_name, own)
 				local one = table.remove(waiting)
 				for _, bounds in ipairs({ one.lower or {}, one.upper or {} }) do
 					for _, other in ipairs(bounds) do
+						if through and other.kind == "split" and (other.test.kind == "nil" or other.test.kind == "truthy") then
+							is_tested[one] = true
+							other = other.test.kind == "nil" and other.no or other.yes
+						end
 						if other.kind == "var" and not class_of[other] then
 							class_of[other] = variable
 							waiting[#waiting + 1] = other
@@ -58,12 +65,17 @@ return function(path, module_name, own)
 		return class_of[variable]
 	end
 	local function parameter(variable)
-		local one = representative(variable)
+		local one = representative(variable, through_tests)
 		if counting then
 			counting[one] = (counting[one] or 0) + 1
 			counting[#counting + 1] = counting[one] == 1 and one or nil
 		end
-		return parameters[one] or "unknown"
+		if parameters[one] then
+			return parameters[one], through_tests and is_tested[variable]
+		end
+		-- That of a function around this one, which needed it.
+		local around = parameters[representative(variable, true)]
+		return around or "unknown", around and is_tested[variable]
 	end
 
 	local SHORT = { string = "text", number = "n", boolean = "on", unknown = "value" }
@@ -207,11 +219,12 @@ return function(path, module_name, own)
 			end
 		end
 		if any then
-			local name = parameter(any)
+			local name, can_miss = parameter(any)
 			if name == "unknown" then
 				return name
 			end
 			add(name)
+			is_optional = is_optional or can_miss
 		end
 		if empty and #list == 1 and not any and parameter(empty) ~= "unknown" then
 			-- What a function that is handed over gives, where that may be missing.
@@ -302,7 +315,7 @@ return function(path, module_name, own)
 		return list
 	end
 
-	function writer.generic(taken, run)
+	local function generic_once(taken, run)
 		local outer, outer_counting = parameters, counting
 		counting = {}
 		run()
@@ -320,6 +333,37 @@ return function(path, module_name, own)
 			end
 		end
 		return run(), list, function() parameters = outer end
+	end
+	local function has_unknown(lines)
+		for _, line in ipairs(lines) do
+			-- The second item is a binding, whose name comes later.
+			local text = type(line) == "table" and line[1] or line
+			if text:find("%f[%w_]unknown%f[^%w_]") then
+				return true
+			end
+		end
+		return false
+	end
+	function writer.generic(taken, run)
+		local outer_through = through_tests
+		through_tests = false
+		local lines, list, done = generic_once(taken, run)
+		if has_unknown(lines) then
+			done()
+			through_tests = true
+			local others, other_list, other_done = generic_once(taken, run)
+			if has_unknown(others) then
+				other_done()
+				through_tests = false
+				lines, list, done = generic_once(taken, run)
+			else
+				lines, list, done = others, other_list, other_done
+			end
+		end
+		return lines, list, function()
+			done()
+			through_tests = outer_through
+		end
 	end
 
 	-- Breaks at the "|" or "," that aren't in any parentheses, or in the first ones that are around all of it.

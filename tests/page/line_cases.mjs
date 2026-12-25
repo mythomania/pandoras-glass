@@ -8,7 +8,7 @@ const { reader: new_reader, reading: in_reading } = await import(resolve(dir, "t
 const reading = (part, f) => in_reading(part, f)[0];
 const same = assert.deepEqual;
 
-function world({ latest = ["kept.save"], reloads = false, random = 0.5 } = {}) {
+function world({ first = [], latest = ["kept.save"], reloads = false, random = 0.5 } = {}) {
 	let now = 0, ids = 0, order = 0, queue = [];
 	const at = (ms, f) => { const e = { at: now + ms, order: order++, f }; queue.push(e); return () => { queue = queue.filter((one) => one !== e); }; };
 	const w = {
@@ -34,7 +34,7 @@ function world({ latest = ["kept.save"], reloads = false, random = 0.5 } = {}) {
 	};
 	globalThis.reportError = (e) => w.reported.push(e);
 	w.line = line({
-		stamp: "s1", now: () => now, later: at, soon: (f) => at(0, f), random: () => random, latest,
+		stamp: "s1", now: () => now, later: at, soon: (f) => at(0, f), random: () => random, latest, first,
 		new_id: () => String(++ids).repeat(32).slice(0, 32), say: (p) => w.problems.push(p), log: (text) => w.logged.push(text), reload: () => { w.reloaded++; return reloads; },
 		connect(on) { const one = { on, sent: [], closed: false, at: now }; w.wires.push(one); return { send: (t) => { assert(!one.closed, "sent after the end"); one.sent.push(t); }, close: () => { one.closed = true; } }; },
 	});
@@ -62,6 +62,32 @@ const cases = {
 		same(got, [{ is: "done" }, "all"]);
 		same(w.said(), [["known", 1]]);
 		same([w.problems, w.reported], [[], []]);
+	},
+	"what came with the page is there at once, and is read all the same"() {
+		const w = world({ first: [["t", "get", ["a"], "early"], ["t", "get", ["b"], "never read"], ["t", "get", ["c"], "same"]] }), get = w.line.reading("t", "get", text);
+		let told = 0;
+		const part = new_reader(() => told++), look = () => reading(part, () => [get(["a"]), get(["c"]), get(["d"])]);
+		same(look(), ["early", "same", { is: "waiting" }]);
+		w.line.change("t", "set", ["a"]);
+		w.run();
+		w.wire.on.open();
+		w.run();
+		same(w.messages(), [[["hello", "s1", P1, 0, 0]], [["read", 1, "t", "get", ["a"]], ["read", 2, "t", "get", ["c"]], ["read", 3, "t", "get", ["d"]]]]);
+		w.tell(["hello", 0], ["value", 1, "now"], ["value", 2, "same"], ["value", 3, "D"]);
+		same(w.said(), [["change", 1, "t", "set", ["a"]]]);
+		same(told, 1);
+		same(look(), ["now", "same", "D"]);
+		// From then on it's old.
+		same(get(["b"]), { is: "waiting" });
+		same(w.reported, []);
+	},
+	"what came with the page stays while there is no line"() {
+		const w = world({ first: [["t", "get", ["a"], "early"], ["t", "get", ["b"], "later"]] }), get = w.line.reading("t", "get", text);
+		same(get(["a"]), "early");
+		w.run();
+		w.wire.on.closed(1006);
+		w.run(1000);
+		same([get(["a"]), get(["b"])], ["early", "later"]);
 	},
 	"values are there before anything is told of its end"() {
 		const w = world(), get = w.line.reading("t", "get", text);

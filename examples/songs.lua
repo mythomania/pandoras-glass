@@ -5,8 +5,8 @@
 --   program(options) -> { songs, place, handing, windows, page, out }
 --     open: called for each window, also for those that the person asks for later; without it there are none. saved: what out() gave some time.
 --     handed: what windows get in place of what is handed out, for tests.
---     songs: the thing, which knows of no UI. place: that of the windows. handing: example.song_handing, what pages are handed and what belongs to each
---       device. page(place, window) -> form, page(look) of ui.things: what there is to see for that device in that window of it. windows: those that are open, each { title, root, frame, kept, view, closed }
+--     songs: the thing, which knows of no UI. place: that of the windows. handing: example.song_handing, what each device is handed and what belongs
+--       to it. page(place, window) -> form, page(look) of ui.things, view: what there is to see for that device in that window of it. windows: those that are open, each { title, root, frame, kept, view, closed }
 --       for ui.window or ui.trial; closed() has to be called when it was
 --     out() -> all that the person has done and where they are, as plain data
 local elements = require("ui.elements")
@@ -61,8 +61,8 @@ return function(o)
 	local handing = handings.new({ songs = songs, most = HISTORY, saved = places })
 	-- Only now, so that it's known where the songs were that are deleted.
 	if saved then songs:restore(saved.songs) end
-	handing:let_in(HERE)
-	local handed = o.handed and o.handed(handing.handed.songs) or handing.handed.songs
+	local handed = handing:of(HERE).songs
+	if o.handed then handed = o.handed(handed) end
 	local windows = {}
 	--: is(windows, List(Window))
 
@@ -73,7 +73,7 @@ return function(o)
 		--: is(form, String)
 		--: is(again, Function({}, {}))
 		local its_own = kept:under(name)
-		local view = song_view.new({ songs = handed, place = HERE, kept = its_own, now_ms = o.now_ms, form = form, again = again })
+		local view = song_view.new({ songs = handed, kept = its_own, now_ms = o.now_ms, form = form, again = again })
 		local page = song_page(view)
 		local root = shown.new({ person = person, kept = its_own, page = function()
 			return page(view:form() == "tiles" and song_looks.tiles or song_looks.list)
@@ -116,10 +116,10 @@ return function(o)
 		--: is(name, String)
 		local form, its = handing:open(place, name)
 		local its_own = keeping.new(its)
-		local view = song_view.new({ songs = handing.handed.songs, place = place, kept = its_own, now_ms = o.now_ms, form = form, again = function() end })
+		local view = song_view.new({ songs = handing:of(place).songs, kept = its_own, now_ms = o.now_ms, form = form, again = function() end })
 		-- As in a new window.
 		if not its then view:search():ask() end
-		return form, song_page(view)
+		return form, song_page(view), view
 	end, out = function()
 		local shapes = {}
 		--: is(shapes, List(Shape))

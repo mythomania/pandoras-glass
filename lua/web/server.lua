@@ -9,10 +9,12 @@
 --     name: a word of small letters, for the cookie: programs under one name of a machine would otherwise share it
 --     port: 0 for any that is free; origins(port) -> list: under which addresses the page is reached, as "https://machine.example.ts.net". Requests
 --       for any other are refused. The first is used for links. What stands in front has to hand on the Host that the browser sent.
---     content(path, device) -> { type, body }, or nil: the page, "/", and its files. Only devices that were let in get any. For
+--     content(path, device, first) -> { type, body, keep }, or nil: the page, "/", and its files. Only devices that were let in get any. For
 --       a browser all of it lies in a path of the device's own (web.devices), so addresses in it have to be relative: "ui.js", "line".
+--       keep: a browser may keep it for ever, as for web.files'; nothing of the person's is to be kept. first(asked): web.line's line:first
+--       for this device, for the page to bring along.
 --       A body can't contain scripts that a browser would run: only files are allowed as such.
---     things, stamp: web.line's. saved: what handing:out() gave
+--     things(device), stamp: web.line's. saved: what handing:out() gave
 --   server.origin(text) -> an address as a browser writes it, small and without the usual port, or nil if it isn't one of a whole name
 --   handing:invite() -> a link that lets one device in, once and for five minutes
 --   handing:left(link) -> for how many ms it still lets somebody in, or nil
@@ -20,6 +22,7 @@
 --   handing:finish(id): ends a device, all of its pages at once
 --   handing:stop(): ends all, and listens no more. Devices stay let in, for the next time
 --   handing:out() -> what has to be kept together with the things
+local deflate = require("deflate")
 local devices_of = require("web.devices")
 local frames = require("web.frames")
 local hash = require("web.hash")
@@ -43,20 +46,23 @@ local REQUEST_MS, STUCK_MS, CLOSE_MS = 10000, 30000, 2000
 local HANDSHAKE = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 -- As long as browsers allow (seconds).
 local COOKIE_AGE = 400 * 24 * 3600
+-- What is shorter fits into a packet as it is (bytes).
+local PACKED_FROM = 1000
 
 --: local Header = http.Header
 --: Connection = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}) }
 --: Listener = { port = Number, close = Method({}, {}) }
 --: Listen = Function({ Number, Function({ Connection }, {}) }, { Optional(Listener), Optional(String) })
---: Content = { type = String, body = String }
+--: Content = { type = String, body = String, keep = Optional(Boolean) }
+--: First = Function({ List(String) }, { String })
 --: Options = { listen = Listen, wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
 --: Saved = { devices = devices_of.Saved, pages = lines.Saved }
---: What = { name = String, port = Number, origins = Function({ Number }, { List(String) }), content = Function({ String, String }, { Optional(Content) }), things = lines.Things, stamp = String, saved = Optional(Saved) }
+--: What = { name = String, port = Number, origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), things = Function({ String }, { lines.Things }), stamp = String, saved = Optional(Saved) }
 
 local SAFE = {
 	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
 	{ "X-Content-Type-Options", "nosniff" }, { "Referrer-Policy", "no-referrer" }, { "Cross-Origin-Resource-Policy", "same-origin" },
-	{ "Cross-Origin-Opener-Policy", "same-origin" }, { "Cache-Control", "no-store" },
+	{ "Cross-Origin-Opener-Policy", "same-origin" },
 }
 --: is(SAFE, List(Header))
 
@@ -181,13 +187,16 @@ local function hang_up(self, code)
 	finish(self)
 end
 
-local function answer(self, status, more, body, without_body)
+-- keep: whether a browser may.
+local function answer(self, status, more, body, without_body, keep)
 	--: is(self, Visitor)
 	--: is(status, Number)
 	--: is(more, List(Header))
 	--: is(body, String)
 	--: is(without_body, Optional(Boolean))
-	local headers = {}
+	--: is(keep, Optional(Boolean))
+	-- For a year, without asking whether it's still the same; and only the browser, not what stands between.
+	local headers = { { "Cache-Control", keep and "private, max-age=31536000, immutable" or "no-store" } }
 	--: is(headers, List(Header))
 	for _, header in ipairs(SAFE) do headers[#headers + 1] = header end
 	for _, header in ipairs(more) do headers[#headers + 1] = header end
@@ -327,23 +336,35 @@ local function respond(self, request)
 	end
 	if request.method ~= "GET" and request.method ~= "HEAD" then return plain(self, 405, "This can only be read.") end
 	local without_body = request.method == "HEAD"
-	local function give(status, kind, body)
+	local function give(status, kind, body, keep)
 		--: is(status, Number)
 		--: is(kind, String)
 		--: is(body, String)
-		local type_of = { { "Content-Type", kind } }
-		--: is(type_of, List(Header))
-		answer(self, status, type_of, body, without_body)
+		--: is(keep, Optional(Boolean))
+		local about = { { "Content-Type", kind } }
+		--: is(about, List(Header))
+		if (kind:find("^text/") or kind == "application/json") and #body >= PACKED_FROM then
+			about[2] = { "Vary", "Accept-Encoding" }
+			if http.takes(request, "gzip") then
+				about[3] = { "Content-Encoding", "gzip" }
+				-- What is kept is the same for all.
+				local packed = handing.packed[body] or handing.gzip(body)
+				if keep then handing.packed[body] = packed end
+				body = packed
+			end
+		end
+		answer(self, status, about, body, without_body, keep)
 	end
 	if request.path == "/enter.js" then return give(200, "text/javascript; charset=utf-8", ENTER) end
 	if request.path == "/" then return give(200, "text/html; charset=utf-8", ENTRY) end
 	-- The same for a path that a device has and for one that nobody has.
 	if not device then return give(403, "text/html; charset=utf-8", ENTRY) end
-	local content = handing.content(path, device)
+	local id = device
+	local content = handing.content(path, id, function(asked) return handing.line:first(id, asked) end)
 	-- What gave it may have ended the device.
 	if self.state == "over" then return end
 	if not content then return plain(self, 404, "There is nothing here.") end
-	give(200, content.type, content.body)
+	give(200, content.type, content.body, content.keep)
 end
 
 function Visitor:ready()
@@ -474,13 +495,15 @@ function Server:hand_out(what)
 		origins[i], hosts[i] = origin, origin:match("//(.*)$") or ""
 	end
 	local devices = devices_of.new({ random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, saved = saved and saved.devices })
+	local packed = {}
+	--: is(packed, Map(String, String))
 	local run, soon = function() end, function() end
 	--: is(run, Function({}, {}))
 	--: is(soon, Function({}, {}))
 	local function on_time() run() end
 	local line = lines.new({ things = what.things, stamp = what.stamp, now_ms = o.now_ms, log = o.log, soon = function() soon() end,
 		saved = saved and saved.pages })
-	local one = setmetatable({ listener = listener, origins = origins, hosts = hosts, visitors = visitors, devices = devices, line = line, content = what.content,
+	local one = setmetatable({ listener = listener, origins = origins, hosts = hosts, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, packed = packed,
 		cookie = "key-" .. what.name, port = listener.port, is_over = false, is_soon = false, turn = on_time, wake = o.wake, memory = o.memory, now_ms = o.now_ms,
 		log = o.log }, Handing)
 	run, soon = function() turn(one) end, function() one:soon() end

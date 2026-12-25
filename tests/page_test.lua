@@ -1474,7 +1474,7 @@ local function song_cases()
 				local on = view or error("no window", 0)
 				on:show_as(form)
 				if state ~= "as it begins" then
-					on.songs.rename(program.place, "s7", "A rather long title that somebody gave to this song", function() end)
+					on.songs.rename("s7", "A rather long title that somebody gave to this song", function() end)
 					on.choice:only({ "s2" })
 					on:open({ "s2" })
 				end

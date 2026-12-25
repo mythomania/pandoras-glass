@@ -22,8 +22,11 @@ function resolve(name, js, line) {
 const wrong = [];
 for (const path of readdirSync(directory, { recursive: true })) {
 	if (!path.endsWith(".js.map")) continue;
-	const map = JSON.parse(readFileSync(join(directory, path), "utf8"));
-	const js = readFileSync(join(directory, path.slice(0, -4)), "utf8").split("\n");
+	const whole = JSON.parse(readFileSync(join(directory, path), "utf8")), all = readFileSync(join(directory, path.slice(0, -4)), "utf8").split("\n");
+	// What one.lua has joined has a map for each part (ECMA-426, section 9).
+	for (const [at, { offset, map }] of (whole.sections ?? [{ offset: { line: 0 }, map: whole }]).entries()) check(path, map, all.slice(offset.line, whole.sections?.[at + 1]?.offset.line));
+}
+function check(path, map, js) {
 	const lua = map.sourcesContent[0].split("\n");
 	const entries = new SourceMap(map);
 	const names_before = names;

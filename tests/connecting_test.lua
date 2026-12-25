@@ -88,7 +88,7 @@ local function start(origin)
 	local none = {}
 	--: is(none, lines.Things)
 	local handing = server:hand_out({ name = "songs", port = 8443, origins = function() return { origin or "https://songs.example" } end,
-		content = function() return nil end, things = none, stamp = "1" }) or error("nothing is handed out", 0)
+		content = function() return nil end, things = function() return none end, stamp = "1" }) or error("nothing is handed out", 0)
 	local kept, person = keeping.new(nil), persons.new(support.style(16).fonts, 1, false)
 	local view = connecting.new({ handing = handing, gives = "Whoever is connected can see and change your songs.", copy = function(text) copied[#copied + 1] = text end,
 		timers = kept:timers(), memory = support.memory })

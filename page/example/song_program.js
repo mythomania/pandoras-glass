@@ -14,10 +14,9 @@ const HISTORY = 4e6;
 const count = Number(new URLSearchParams(location.search).get("count") ?? 100_000);
 const songs = new songs_of.Songs(songs_of.invented(count));
 const handing = new Handing({ songs, most: HISTORY });
-handing.let_in("page");
 const kept = keeping.new();
 const view = new song_view.View({
-	songs: handing.handed.songs, place: "page", kept, form: "list", now_ms: () => performance.now(), again: () => open(location.href),
+	songs: handing.of("page").songs, kept, form: "list", now_ms: () => performance.now(), again: () => open(location.href),
 });
 const page = song_page(view);
 /** @param {string} name */

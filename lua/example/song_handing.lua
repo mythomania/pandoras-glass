@@ -3,9 +3,9 @@
 --
 --   handing.new({ songs, most, saved }) -> handing. songs: example.songs', before they are restored, so that it's known where
 --     those were that are deleted. most: how much the history of a place may take, bytes. saved: what out() gave some time, or nil
---   handing.handed: what is handed out, song_handed.Handed
---   handing:let_in(place): from now on something can be done there. Whoever names another place is refused
---   handing:let_out(place): what belongs to it is forgotten
+--   handing:of(place) -> what is handed out there, song_handed.Handed: whoever has it does all in that place and in no other.
+--     From now on, that place is one of places()
+--   handing:let_out(place): what belongs to it is forgotten. What was handed out there must not be used any more
 --   handing:places() -> list; handing:open(place, window) -> form, saved: what kept.save was given last, or "list" and nil
 --   handing:out() -> plain data, to be kept together with the songs
 --   handing.changes: "kept" is written when something else is open somewhere
@@ -40,12 +40,6 @@ local function told(ended, why)
 	if why then ended({ is = "refused", why = why }) else ended({ is = "done" }) end
 end
 
-local function place_of(places, name)
-	--: is(places, Map(String, Place))
-	--: is(name, String)
-	return places[name] or error("nobody was let in there", 0)
-end
-
 local function place(most, saved)
 	--: is(most, Number)
 	--: is(saved, Optional(SavedPlace))
@@ -57,9 +51,9 @@ local function place(most, saved)
 	return new
 end
 
-local function songs_handed(songs, places)
+-- What gives the songs for a place.
+local function songs_for(songs)
 	--: is(songs, songs_of.Songs)
-	--: is(places, Map(String, Place))
 	local shown = sorted.new(songs.changes, function() return songs:ids() end, function(id)
 		local song = songs:get(id)
 		return song and song.title
@@ -91,91 +85,93 @@ local function songs_handed(songs, places)
 
 	local parts, count, version = {}, 0, songs.changes.version
 	--: is(parts, Map(String, Map(Number, handed_out.Part)))
-	local handed = {
-		count = function(text) return shown:count(text) end,
-		part = function(text, n)
-			-- It says that somebody wants to know when any song is another one.
-			shown:count(text)
-			if count >= PARTS or version ~= songs.changes.version then parts, count, version = {}, 0, songs.changes.version end
-			local of = parts[text] or {}
-			--: is(of, Map(Number, handed_out.Part))
-			local known = of[n]
-			if known then return known end
-			local songs_there = {}
-			--: is(songs_there, List(handed_out.Song))
-			local part = { is = "here", songs = songs_there }
-			--: is(part, handed_out.Part)
-			changes.aside(function()
-				for i = (n - 1) * handed_out.PART + 1, n * handed_out.PART do
-					local id = shown:key_at(text, i)
-					local song = id and songs:get(id)
-					if not song then break end
-					songs_there[#songs_there + 1] = song
-				end
-				return true
-			end)
-			of[n], parts[text], count = part, of, count + 1
-			return part
-		end,
-		where = function(text, id)
-			local index, there = shown:index_of(text, id)
-			return { is = "here", index = index, there = there }
-		end,
-		get = function(id)
-			local song = songs:get(id)
-			if song then return { is = "here", song = song } end
-			return { is = "gone" }
-		end,
-		says = function(name)
-			local back, forth = place_of(places, name).history:says()
-			return { is = "here", back = back, forth = forth }
-		end,
-		step = function(text, from, by, f)
-			local id, index = list(text).step(from, by)
-			f(found(id, index))
-		end,
-		between = function(text, a, b, f) f(list(text).between(a, b)) end,
-		all = function(text, f) f(list(text).all()) end,
-		next = function(text, begins, from, later, f)
-			local id, index = list(text).next(begins, from, later)
-			f(found(id, index))
-		end,
-		among = function(text, ids, f) f(list(text).among(ids)) end,
-		took = function(name, text, f)
-			local undone = place_of(places, name).undone
-			local first = undone and undone.ids[1]
-			if not undone or not first then return f(nil) end
-			local index, there = shown:index_of(text, first)
-			f({ says = undone.says, ids = undone.ids, left = undone.left, index = index, there = there, gone = songs:get(first) == nil })
-		end,
-		rename = function(name, id, title, ended) told(ended, songs:rename(id, title, place_of(places, name).history)) end,
-		delete = function(name, text, ids, ended)
-			local history, there = place_of(places, name).history, list(text).among(ids)
-			told(ended, #there > 0 and songs:delete(there, history) or #there == 0 and "Nothing of what is chosen is in the list." or nil)
-		end,
-		undo = function(name, redo, ended)
-			local at = place_of(places, name)
-			local undone, why = songs:undo(at.history, redo)
-			at.undone = undone
-			told(ended, why)
-		end,
-	}
-	--: is(handed, handed_out.Songs)
-	return handed
+	return function(mine)
+		--: is(mine, Place)
+		local handed = {
+			count = function(text) return shown:count(text) end,
+			part = function(text, n)
+				-- It says that somebody wants to know when any song is another one.
+				shown:count(text)
+				if count >= PARTS or version ~= songs.changes.version then parts, count, version = {}, 0, songs.changes.version end
+				local of = parts[text] or {}
+				--: is(of, Map(Number, handed_out.Part))
+				local known = of[n]
+				if known then return known end
+				local songs_there = {}
+				--: is(songs_there, List(handed_out.Song))
+				local part = { is = "here", songs = songs_there }
+				--: is(part, handed_out.Part)
+				changes.aside(function()
+					for i = (n - 1) * handed_out.PART + 1, n * handed_out.PART do
+						local id = shown:key_at(text, i)
+						local song = id and songs:get(id)
+						if not song then break end
+						songs_there[#songs_there + 1] = song
+					end
+					return true
+				end)
+				of[n], parts[text], count = part, of, count + 1
+				return part
+			end,
+			where = function(text, id)
+				local index, there = shown:index_of(text, id)
+				return { is = "here", index = index, there = there }
+			end,
+			get = function(id)
+				local song = songs:get(id)
+				if song then return { is = "here", song = song } end
+				return { is = "gone" }
+			end,
+			says = function()
+				local back, forth = mine.history:says()
+				return { is = "here", back = back, forth = forth }
+			end,
+			step = function(text, from, by, f)
+				local id, index = list(text).step(from, by)
+				f(found(id, index))
+			end,
+			between = function(text, a, b, f) f(list(text).between(a, b)) end,
+			all = function(text, f) f(list(text).all()) end,
+			next = function(text, begins, from, later, f)
+				local id, index = list(text).next(begins, from, later)
+				f(found(id, index))
+			end,
+			among = function(text, ids, f) f(list(text).among(ids)) end,
+			took = function(text, f)
+				local undone = mine.undone
+				local first = undone and undone.ids[1]
+				if not undone or not first then return f(nil) end
+				local index, there = shown:index_of(text, first)
+				f({ says = undone.says, ids = undone.ids, left = undone.left, index = index, there = there, gone = songs:get(first) == nil })
+			end,
+			rename = function(id, title, ended) told(ended, songs:rename(id, title, mine.history)) end,
+			delete = function(text, ids, ended)
+				local there = list(text).among(ids)
+				told(ended, #there > 0 and songs:delete(there, mine.history) or #there == 0 and "Nothing of what is chosen is in the list." or nil)
+			end,
+			undo = function(redo, ended)
+				local undone, why = songs:undo(mine.history, redo)
+				mine.undone = undone
+				told(ended, why)
+			end,
+		}
+		--: is(handed, handed_out.Songs)
+		return handed
+	end
 end
---: is_function(songs_handed, { songs_of.Songs, Map(String, Place) }, { handed_out.Songs })
+--: is_function(songs_for, { songs_of.Songs }, { Function({ Place }, { handed_out.Songs }) })
 
-local function kept_handed(places, noted)
-	--: is(places, Map(String, Place))
+local function kept_for(mine, noted)
+	--: is(mine, Place)
 	--: is(noted, changes.Changes)
 	local handed = {
-		saved = function(name, window)
+		saved = function(window)
 			noted:read("kept")
-			local open = place_of(places, name).windows[window]
+			local open = mine.windows[window]
 			return { is = "here", form = open and open.form or "list", open = open and open.saved }
 		end,
-		save = function(name, window, form, saved)
-			local windows = place_of(places, name).windows
+		save = function(window, form, saved)
+			local windows = mine.windows
 			local count, oldest, used, newest = 0, nil, math.huge, 0
 			--: is(oldest, Optional(String))
 			for other, open in pairs(windows) do
@@ -192,22 +188,25 @@ local function kept_handed(places, noted)
 	--: is(handed, handed_out.Kept)
 	return handed
 end
---: is_function(kept_handed, { Map(String, Place), changes.Changes }, { handed_out.Kept })
+--: is_function(kept_for, { Place, changes.Changes }, { handed_out.Kept })
 
 function M.new(o)
 	--: is(o, Options)
 	local places, noted = {}, changes.new()
 	--: is(places, Map(String, Place))
 	for name, saved in pairs(o.saved or {}) do places[name] = place(o.most, saved) end
-	local handed = { songs = songs_handed(o.songs, places), kept = kept_handed(places, noted) }
-	--: is(handed, handed_out.Handed)
-	return setmetatable({ handed = handed, by_name = places, most = o.most, changes = noted }, Handing)
+	return setmetatable({ songs_for = songs_for(o.songs), by_name = places, most = o.most, changes = noted }, Handing)
 end
 
-function Handing:let_in(name)
+function Handing:of(name)
 	--: is(name, String)
-	if not self.by_name[name] then self.by_name[name] = place(self.most, nil) end
+	local mine = self.by_name[name] or place(self.most, nil)
+	self.by_name[name] = mine
+	local handed = { songs = self.songs_for(mine), kept = kept_for(mine, self.changes) }
+	--: is(handed, handed_out.Handed)
+	return handed
 end
+--: is_function(Handing.of, { Handing, String }, { handed_out.Handed })
 
 function Handing:let_out(name)
 	--: is(name, String)
@@ -225,7 +224,8 @@ end
 function Handing:open(name, window)
 	--: is(name, String)
 	--: is(window, String)
-	local open = place_of(self.by_name, name).windows[window]
+	local mine = self.by_name[name]
+	local open = mine and mine.windows[window]
 	return open and open.form or "list", open and open.saved
 end
 --: is_function(Handing.open, { Handing, String, String }, { String, Optional(keeping.Saved) })

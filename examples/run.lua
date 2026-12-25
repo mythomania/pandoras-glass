@@ -106,9 +106,6 @@ end
 -- Until the last one is closed, or Ctrl+C.
 local function run(windows) until_ended(function() windows:run() end, function() end) end
 
--- What was done in browsers is saved so long after (ms).
-local SAVED_AFTER = 1000
-
 local TYPES = { html = "text/html; charset=utf-8", css = "text/css; charset=utf-8", js = "text/javascript; charset=utf-8" }
 
 -- All files in the directory, by path.
@@ -161,11 +158,11 @@ end
 
 -- Has make write a page and builds what belongs to it. For browsers it lies in a directory of its own, which use(directory) is told, and
 -- which is gone when that has returned the handing, what shows its link, and optional, what has to be done at the end.
--- handed: "handed=FILE:TYPE" for page/build, or "".
-local function as_page(options, handed, make, use)
+-- more: further arguments of page/build.
+local function as_page(options, more, make, use)
 	local function build(before, after)
 		make()
-		return os.execute(before .. quoted(root .. "/page/build") .. " " .. quoted(options.page) .. " " .. handed .. after)
+		return os.execute(before .. quoted(root .. "/page/build") .. " " .. quoted(options.page) .. " " .. more .. after)
 	end
 	if not options.browser then return assert(build("", "") == 0, "page/build failed") end
 	local handing, act, finish, directory
@@ -210,7 +207,7 @@ end
 
 -- With the songs in it, as the other half of the program: what the pages do is done there, and what is open in them is kept with it.
 local function songs_for_browsers(options)
-	local pages, changes = require("example.song_pages"), require("things.changes")
+	local pages, files = require("example.song_pages"), nil
 	-- Only the program and its style sheets. What there is to see is made for each device as it comes.
 	local function make()
 		assert(os.execute("mkdir -p " .. quoted(options.page)) == 0, "there is no " .. options.page)
@@ -221,52 +218,41 @@ local function songs_for_browsers(options)
 		end
 		local program = library.load(root .. "/examples/songs.lua")()({ person = person_alone(options), now_ms = sys.now_ms, count = 1 })
 		local _, page = program.page(program.place, "")
-		for name, text in pairs(pages.sheets(page)) do write(name, text) end
+		files = pages.sheets(page)
 		local file = assert(io.open(root .. "/examples/songs_page.js", "rb"))
 		write("songs_page.js", file:read("*a"))
 		file:close()
 	end
-	as_page(options, "handed=lua/example/song_handed.lua:Handed", make, function(directory)
+	as_page(options, "handed=lua/example/song_handed.lua:Handed one=songs_page.js", make, function(directory)
 		local saved, keep = state(options, "song-list")
 		local made = library.load(directory .. "/handed.lua")()
 		local file = assert(io.open(directory .. "/stamp", "rb"))
 		local stamp = file:read("*l")
 		file:close()
-		local person, windows, program, handing, act, noted, due
-		if options.window then person, windows = person_and_windows(options, "Songs") else person = person_alone(options) end
-		-- The songs, what is open, and what the line has to know so as not to do anything twice: all at once, as the parts belong together.
-		local function save()
-			if not handing then return end
-			due = nil
-			-- Only who is still let in has something that is kept.
-			local there = {}
-			for _, device in ipairs(handing.devices:list()) do there[device.id] = true end
-			for _, place in ipairs(program.handing:places()) do
-				if place ~= program.place and not there[place] then program.handing:let_out(place) end
-			end
-			local out = program.out()
-			out.handing = handing:out()
-			keep(out)
-			changes.reading(noted, function()
-				for _, of in ipairs({ program.songs.changes, program.handing.changes, handing.devices.changes }) do of:read("*") end
-				return true
-			end)
+		for _, name in ipairs({ "songs_page.js", "songs_page.js.map" }) do
+			local text = assert(io.open(options.page .. "/" .. name, "rb"))
+			files[name] = text:read("*a")
+			text:close()
 		end
-		-- What was done in a browser is saved soon after.
-		noted = changes.reader(function()
-			due = sys.now_ms() + SAVED_AFTER
+		local person, windows, program, handing, act, saving
+		if options.window then person, windows = person_and_windows(options, "Songs") else person = person_alone(options) end
+		local function save() if saving then saving:save() end end
+		-- Without a window, turn is called whenever something has happened.
+		local function later(ms)
 			local one = windows and windows.all[1]
-			if one then one.ui.hub.kept:timers():after(SAVED_AFTER, function() if due then save() end end) end
-		end)
+			if one then one.ui.hub.kept:timers():after(ms, function()
+				local left = saving:turn()
+				if left then later(left) end
+			end) end
+		end
 		program = songs_program(person, saved, windows, save)
-		handing, act = hand_out(options, { name = "songs", person = person, windows = windows, things = made(program.handing.handed), stamp = stamp,
+		handing, act = hand_out(options, { name = "songs", person = person, windows = windows, things = function(device) return made(program.handing:of(device)) end, stamp = stamp,
 			saved = saved and saved.handing, gives = "Whoever is connected sees the same songs as here, and can change them.",
-			content = pages.new(program, files_in(options.page), options.rtl ~= nil), turn = function()
-				if due and sys.now_ms() >= due then save() end
-				return due and math.max(0, math.ceil(due - sys.now_ms()))
+			content = pages.new(program, require("web.files").new(files), options.rtl ~= nil), turn = function()
+				local left = saving:turn()
+				return left and math.ceil(left)
 			end })
-		-- They may come over the line before they ask for a page.
-		for _, device in ipairs(handing.devices:list()) do program.handing:let_in(device.id) end
+		saving = require("example.song_saving").new({ program = program, handing = handing, keep = keep, now_ms = sys.now_ms, later = later })
 		save()
 		return handing, act, save
 	end)
@@ -298,13 +284,13 @@ end
 local function controls(options)
 	local saved, keep = state(options, "controls")
 	if options.page or options.browser then
-		return as_page(options, "", function()
+		return as_page(options, options.browser and "one=example/controls_program.js" or "", function()
 			write_pages(options, { controls = library.load(root .. "/examples/controls.lua")()({ person = person_alone(options), now_ms = sys.now_ms }).page() },
 				{ rows = 200, scripts = { "example/controls_program.js" } })
 		end, function()
 			local content = files_in(options.page)
 			content["/"] = content["/controls.html"]
-			return hand_out(options, { name = "controls", things = {}, stamp = "", content = function(path) return content[path] end,
+			return hand_out(options, { name = "controls", things = function() return {} end, stamp = "", content = function(path) return content[path] end,
 				gives = "Whoever is connected gets this page, with controls of its own. Nothing here is changed by it." })
 		end)
 	end

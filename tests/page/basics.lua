@@ -1,5 +1,6 @@
 -- What the page has by hand: unicode/texts and the order of texts, remainders and patterns, on random values, as text.
 -- check/javascript/tests runs it in LuaJIT and in a page, where it has to say the same.
+local changes = require("things.changes")
 local texts = require("unicode.texts")
 
 local M = {}
@@ -55,6 +56,20 @@ local function changed(n)
 	return table.concat(said, ", ")
 end
 
+-- What another function gives through one that only says that it's something, TypeScript has to know of, too.
+local function through(n)
+	--: is(n, Number)
+	local function make()
+		local part = { next = nil, is_on = false, side = "right", name = "through " .. ("%d"):format(n) }
+		--: is(part, Part)
+		return part
+	end
+	--: is_function(make, {}, { Part })
+	local part = changes.aside(make)
+	change(part, n)
+	return part.side .. " " .. part.name
+end
+
 local PARTS = { "a", "B", "Z", "z", "@", "[", "Ä", "ä", "ß", "İ", "日", "😀", "！", "\u{E000}", "\u{D7FF}", "\u{10FFFF}", " ", "\n", "-", "0", "7", "" }
 
 function M.run(seed, count, line)
@@ -101,6 +116,7 @@ function M.run(seed, count, line)
 			line(step .. (" remainder %d %d"):format(a % b * 8, a / 8 % 3 * 8))
 		elseif kind == 6 then
 			line(step .. " changed " .. changed(pick(40)))
+			line(step .. " " .. through(pick(40)))
 		else
 			local found = {}
 			for word, digits in text(12):gmatch("([%a@]+)([%d%-]*)") do

@@ -1201,7 +1201,7 @@ file. What a control does in it is what a browser does without a script.
 | `lua/ui/markup.lua` | the description as elements of a page, as data. It also compiles to JavaScript (`javascript.md`) |
 | `lua/ui/page.lua`, `styles.lua` | those elements as HTML, and a look as CSS |
 | `lua/example/song_page.lua`, `song_looks.lua` | the songs, and their two looks |
-| `lua/example/song_handed.lua`, `song_handing.lua`, `song_pages.lua`, `examples/songs_page.js` | the songs for pages on other devices (`javascript.md`, section 4) |
+| `lua/example/song_handed.lua`, `song_handing.lua`, `song_pages.lua`, `song_saving.lua`, `examples/songs_page.js` | the songs for pages on other devices (`javascript.md`, section 4) |
 | `tests/songs_shared_test.lua`, `songs_shared.js` | two browsers and a window with the same songs |
 | `lua/example/controls_page.lua`, `controls_look.lua` | one of each control |
 | `tests/page_test.lua`, `browser.js` | the comparison, and what drives the browsers |

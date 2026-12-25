@@ -1,15 +1,13 @@
 // line_random.mjs <directory with the page> <handed.lua> <first seed> <last seed> [show]: page/line.js against lua/web/line.lua,
-// which runs in LuaJIT (computer.lua). Clock and network are made here: messages take a random time, lines break with and
-// without a word, there is no network for a while, and the program is started again, with or without what it had saved. In
+// which runs in LuaJIT (computer.lua), over a network that breaks (simulated.mjs), and the program is started again, with or without what it had saved. In
 // the end all is quiet, and the page has to show what the computer has. show: prints all that crossed the line.
-import { spawn } from "node:child_process";
 import { resolve } from "node:path";
+import { computer, randomly, simulated } from "./simulated.mjs";
 const [page, made, first, last, show] = process.argv.slice(2);
 const load = (name) => import(resolve(page, name));
 const { line } = await load("line.js");
 const { default: stand_ins } = await load("handed.js");
 const { reader, reading } = await load("things/changes.js");
-const root = resolve(import.meta.dirname, "../..");
 
 const PLACES = [
 	["p", "p"], [7, "7"], [true, "true"],
@@ -18,109 +16,23 @@ const PLACES = [
 ];
 const totals = { done: 0, refused: 0, unknown: 0, answered: 0, dropped: 0, connections: 0 };
 
-/** xorshift: numbers from 0 up to 1 */
-function randomly(seed) {
-	let x = Math.imul(seed, 2654435761) >>> 0 || 1;
-	return () => {
-		x ^= x << 13;
-		x ^= x >>> 17;
-		x ^= x << 5;
-		x >>>= 0;
-		return x / 2 ** 32;
-	};
-}
-
-/** The program on the computer: ask(command) gives what it says to that, line by line. */
-function computer() {
-	const child = spawn(`${root}/bin/luajit`, [`${root}/tests/page/run_computer.lua`, made], { stdio: ["pipe", "pipe", "inherit"] });
-	child.stdout.setEncoding("utf8");
-	const lines = (async function* () {
-		let rest = "";
-		for await (const chunk of child.stdout) {
-			// Not readline: that also ends a line at U+2028, which a title can have.
-			const all = (rest + chunk).split("\n");
-			rest = all.pop();
-			yield* all;
-		}
-	})();
-	return {
-		async ask(command) {
-			child.stdin.write(`${command}\n`);
-			const said = [];
-			for (;;) {
-				const { value, done } = await lines.next();
-				if (done) throw new Error("the program ended");
-				if (value === ".") return said;
-				said.push(value.match(/^(\S+) ?(\S*) ?([^]*)$/).slice(1));
-			}
-		},
-		end: () => child.stdin.end(),
-	};
-}
-
 async function run(seed) {
-	const random = randomly(seed), pick = (n) => Math.floor(random() * n);
-	const program = computer(), crossed = [], problems = [], errors = [], wires = new Map();
-	let now = 0, order = 0, count = 0, queue = [], has_network = true, there;
+	const random = randomly(seed), program = computer("run_computer.lua", made), problems = [], errors = [];
+	let there;
 	globalThis.reportError = (error) => errors.push(error);
-
-	function at(ms, act) {
-		const one = { at: now + ms, order: order++, act };
-		queue.push(one);
-		return () => { queue = queue.filter((other) => other !== one); };
-	}
-	/** way: "up" or "down". Nothing overtakes what was sent before it. */
-	function deliver(wire, way, act) {
-		wire[way] = Math.max(wire[way], now + 5 + pick(random() < 0.1 ? 4000 : 200));
-		at(wire[way] - now, () => wire.is_cut ? undefined : act());
-	}
-	async function tell(command) {
-		for (const [what, name, rest] of await program.ask(command)) {
-			const wire = wires.get(name);
-			if (what === "log" && !/^(a reading|a change)$/.test(`${name} ${rest.split(" ")[0]}`)) errors.push(new Error(`${name} ${rest}`));
-			else if (what === "dump") there = JSON.parse(rest);
-			else if (wire) {
-				crossed.push(`${now} < ${name} ${what} ${rest}`);
-				if (what === "send") deliver(wire, "down", () => wire.on.message(rest));
-				else deliver(wire, "down", () => end(wire, Number(rest)));
-			}
-		}
-	}
-	function end(wire, code) {
-		wires.delete(wire.name);
-		if (!wire.is_left) wire.on.closed(code);
-	}
-	/** The line breaks: the page hears it soon or only by the silence, and the computer some time later. */
-	function cut(wire, is_heard) {
-		wire.is_cut = true;
-		if (is_heard) at(pick(500), () => end(wire, 1006));
-		at(pick(50_000), () => tell(`gone ${wire.name}`));
-	}
+	const world = simulated({
+		random, program,
+		said(what, name, rest) {
+			if (what === "dump") there = JSON.parse(rest);
+			else if (what !== "log" || !/^(a reading|a change)$/.test(`${name} ${rest.split(" ")[0]}`)) errors.push(new Error(`${name} ${rest}`));
+		},
+	});
+	const { at, pick, tell, until, crossed } = world;
 	const the_line = line({
-		stamp: "s1", now: () => now, later: at, soon: (act) => at(0, act), random, reload: () => false,
+		stamp: "s1", now: () => world.now, later: at, soon: (act) => at(0, act), random, reload: () => false,
 		say: (problem) => problems.push(problem.is), log: (message) => errors.push(new Error(message)),
 		new_id: () => Array.from({ length: 32 }, () => "0123456789abcdef"[pick(16)]).join(""),
-		connect(on) {
-			const wire = { name: `${++count}`, on, up: now, down: now, is_cut: !has_network, is_left: false };
-			totals.connections++;
-			if (has_network) {
-				wires.set(wire.name, wire);
-				deliver(wire, "up", async () => {
-					await tell(`connect ${wire.name}`);
-					deliver(wire, "down", on.open);
-				});
-			} else at(100, () => end(wire, 1006));
-			return {
-				send(message) {
-					crossed.push(`${now} > ${wire.name} ${message}`);
-					deliver(wire, "up", () => tell(`msg ${wire.name} ${message}`));
-				},
-				close() {
-					wire.is_left = true;
-					if (!wire.is_cut) cut(wire, false);
-				},
-			};
-		},
+		connect: world.connect("device"),
 	});
 	const { songs } = stand_ins(the_line);
 
@@ -168,15 +80,8 @@ async function run(seed) {
 		(i, id) => tell(`own ${id} ${random() < 0.3 ? "" : `own${i}`}`),
 	];
 	const disturbances = [
-		() => { for (const wire of wires.values()) if (!wire.is_cut) cut(wire, random() < 0.5); },
-		() => {
-			has_network = false;
-			for (const wire of wires.values()) if (!wire.is_cut) cut(wire, true);
-			at(pick(20_000), () => {
-				has_network = true;
-				if (random() < 0.5) the_line.again();
-			});
-		},
+		() => world.cut_all(() => random() < 0.5),
+		() => world.no_network(pick(20_000), () => { if (random() < 0.5) the_line.again(); }),
 		() => tell(`restart ${random() < 0.5 ? "keep" : "lose"}`),
 	];
 	for (let i = 0; i < 60; i++) at(pick(100_000), () => actions[pick(actions.length)](i, "abcde"[pick(5)]));
@@ -184,26 +89,10 @@ async function run(seed) {
 	const disturbed = pick(3) * 4;
 	for (let i = 0; i < disturbed; i++) at(pick(100_000), () => disturbances[pick(3)]());
 
-	async function until(end_time) {
-		while (now < end_time) {
-			const next = queue.reduce((best, one) => !best || one.at < best.at || one.at === best.at && one.order < best.order ? one : best, undefined);
-			const second = Math.floor(now / 1000 + 1) * 1000;
-			if (!next || next.at > second) {
-				now = second;
-				await tell(`time ${now}`);
-				continue;
-			}
-			queue.splice(queue.indexOf(next), 1);
-			if (next.at > now) {
-				now = next.at;
-				await tell(`time ${now}`);
-			}
-			await next.act();
-		}
-	}
 	await until(260_000);
 	await tell("dump");
 	program.end();
+	totals.connections += world.connections;
 
 	const bad = [], text = JSON.stringify;
 	const expect = (is_good, what) => { if (!is_good) bad.push(what); };

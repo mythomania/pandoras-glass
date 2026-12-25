@@ -3,7 +3,8 @@
 -- no sockets; web.server has those.
 --
 --   line.new({ things, stamp, now_ms(), log(message), soon(), saved }) -> line
---     things: by name, their functions by name: { kind, prepare }, see Crossing. stamp: which program the pages
+--     things(device) -> by name, their functions by name: { kind, prepare }, see Crossing. A device is handed its own, which can do
+--       only what this device may, as no message says who asks. Called once for each, until it's forgotten. stamp: which program the pages
 --       have to be made for. soon(): turn has to be called in the next turn of the program. saved: what out() gave, or nil
 --   line:connect(device, wire) -> connection; device: a text, of somebody who has been let in. wire: { next() -> the next
 --     whole message or nil, send(text), unsent() -> how many bytes haven't left yet, close(code) }; once closed, the line
@@ -11,6 +12,8 @@
 --   connection:alive(): something came; connection:gone(): it has ended by itself
 --   line:turn() -> after how many ms it has to be called again, or nil: deals with one message of each page, then tells
 --     each what is different. Also to be called when something came, or left.
+--   line:first(device, asked) -> for a page that this device gets, as JSON: what these readings give now, for page/live.js. asked: each
+--     as JSON, '["songs","get",["s12"]]'. One that is waiting is left out.
 --   line:forget(device): ends it, at once and for all of its pages. Nothing of it is done or told from then on.
 --   line:pages(device) -> how many are connected; line.changes: a device is written when that is another number
 --   line:stop(): says that the program ends
@@ -50,7 +53,7 @@ local WRONG, NOT_LET_IN, AGAIN, OTHER_STAMP, ENDS = 4000, 4001, 4002, 4003, 1001
 --: Wire = { next = Function({}, { Optional(String) }), send = Function({ String }, {}), unsent = Function({}, { Number }), close = Function({ Number }, {}) }
 -- told: what was sent last, as it was sent. run: gives the entry to send, or "" if there's nothing to say yet.
 --: Read = { reader = changes.Reader, told = String, run = Function({}, { String }) }
---: Options = { things = Things, stamp = String, now_ms = Function({}, { Number }), log = Function({ String }, {}), soon = Function({}, {}), saved = Optional(Saved) }
+--: Options = { things = Function({ String }, { Things }), stamp = String, now_ms = Function({}, { Number }), log = Function({ String }, {}), soon = Function({}, {}), saved = Optional(Saved) }
 
 local Line = {}
 Line.__index = Line
@@ -91,7 +94,9 @@ function M.new(o)
 		end
 		devices[device] = kept
 	end
-	return setmetatable({ things = o.things, stamp = o.stamp, now_ms = o.now_ms, log = o.log, soon = o.soon, devices = devices, all = all, count = count, changes = changes.new() }, Line)
+	local handed = {}
+	--: is(handed, Map(String, Things))
+	return setmetatable({ things = o.things, handed = handed, stamp = o.stamp, now_ms = o.now_ms, log = o.log, soon = o.soon, devices = devices, all = all, count = count, changes = changes.new() }, Line)
 end
 
 function Line:out()
@@ -112,13 +117,47 @@ function Line:out()
 end
 --: is_function(Line.out, { Line }, { Saved })
 
+local function find(things, thing, name)
+	--: is(things, Things)
+	--: is(thing, Optional(Json))
+	--: is(name, Optional(Json))
+	local functions = things[text_of(thing)]
+	return functions and functions[text_of(name)] or error("nothing of this name is handed out", 0)
+end
+--: is_function(find, { Things, Optional(Json), Optional(Json) }, { Crossing })
+
+local function handed_to(self, device)
+	--: is(self, Line)
+	--: is(device, String)
+	local things = self.handed[device] or self.things(device)
+	self.handed[device] = things
+	return things
+end
+--: is_function(handed_to, { Line, String }, { Things })
+
+function Line:first(device, asked)
+	--: is(device, String)
+	--: is(asked, List(String))
+	local things, out = handed_to(self, device), {}
+	--: is(out, List(String))
+	for _, text in ipairs(asked) do
+		local entry = items_of(json.read(text))
+		local crossing = find(things, entry[1], entry[2])
+		if crossing.kind ~= "read" then error("not a reading: " .. text, 0) end
+		local value = crossing.prepare(items_of(entry[3]))()
+		if value then out[#out + 1] = text:sub(1, -2) .. "," .. value .. "]" end
+	end
+	return "[" .. table.concat(out, ",") .. "]"
+end
+--: is_function(Line.first, { Line, String, List(String) }, { String })
+
 function Line:connect(device, wire)
 	--: is(device, String)
 	--: is(wire, Wire)
 	local readings, due, now = {}, {}, self.now_ms()
 	--: is(readings, Map(Number, Read))
 	--: is(due, List(String))
-	local one = setmetatable({ line = self, device = device, wire = wire, over = false, id = nil, page = nil, said_hello = false, readings = readings,
+	local one = setmetatable({ line = self, device = device, things = handed_to(self, device), wire = wire, over = false, id = nil, page = nil, said_hello = false, readings = readings,
 		next_reading = 1, reading_count = 0, next_question = 1, question_count = 0, due = due, dirty = false, heard = now, sent = now }, Connection)
 	--: is(one.id, Optional(String))
 	--: is(one.page, Optional(Page))
@@ -171,23 +210,13 @@ end
 
 function Line:forget(device)
 	--: is(device, String)
-	self.devices[device] = nil
+	self.devices[device], self.handed[device] = nil, nil
 	for _, one in ipairs(those_of(self, device)) do finish(one, NOT_LET_IN) end
 end
 
 function Line:stop()
 	for _, one in ipairs(those_of(self, nil)) do finish(one, ENDS) end
 end
-
--- What was handed out under these names, if it is of this kind.
-local function find(self, thing, name)
-	--: is(self, Connection)
-	--: is(thing, Optional(Json))
-	--: is(name, Optional(Json))
-	local functions = self.line.things[text_of(thing)]
-	return functions and functions[text_of(name)] or error("nothing of this name is handed out", 0)
-end
---: is_function(find, { Connection, Optional(Json), Optional(Json) }, { Crossing })
 
 local function hello(self, entry)
 	--: is(self, Connection)
@@ -249,7 +278,7 @@ end
 local function read(self, entry)
 	--: is(self, Connection)
 	--: is(entry, List(Json))
-	local r, crossing = whole(entry[2], 1), find(self, entry[3], entry[4])
+	local r, crossing = whole(entry[2], 1), find(self.things, entry[3], entry[4])
 	if r ~= self.next_reading then wrong("a reading out of order") end
 	if crossing.kind ~= "read" then error("not a reading", 0) end
 	local call, line = crossing.prepare(items_of(entry[5])), self.line
@@ -290,7 +319,7 @@ end
 local function ask(self, entry)
 	--: is(self, Connection)
 	--: is(entry, List(Json))
-	local q, crossing = whole(entry[2], 1), find(self, entry[3], entry[4])
+	local q, crossing = whole(entry[2], 1), find(self.things, entry[3], entry[4])
 	if q ~= self.next_question then wrong("a question out of order") end
 	if crossing.kind ~= "ask" then error("not a question", 0) end
 	local call, line, is_open = crossing.prepare(items_of(entry[5])), self.line, true
@@ -326,7 +355,7 @@ local function change(self, entry)
 	--: is(entry, List(Json))
 	local page, line = self.page, self.line
 	if not page then error("a change of a page that isn't known", 0) end
-	local n, crossing = whole(entry[2], 1), find(self, entry[3], entry[4])
+	local n, crossing = whole(entry[2], 1), find(self.things, entry[3], entry[4])
 	if crossing.kind ~= "change" then error("not a change", 0) end
 	local call = crossing.prepare(items_of(entry[5]))
 	if n <= page.last then
