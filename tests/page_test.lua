@@ -667,7 +667,7 @@ local function check(kind, cases, scale)
 			local high = body and (body.numbers[4] or 0) > (tonumber(job:match("^[^\t]*\t[^\t]*\t[^\t]*\t(%d+)") or "") or 0)
 			if different and not high and tight then doubtful = doubtful + 1 end
 			if different and not high and not tight then
-				wrong[#wrong + 1] = name .. "\n" .. different
+				wrong[#wrong + 1] = ("%s\n%s\nin the page, %s"):format(name, different, directory.read(i .. ".so"))
 				if keep_all then
 					local all = {}
 					--: is(all, List(String))
