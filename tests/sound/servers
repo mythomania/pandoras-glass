@@ -39,11 +39,11 @@ else
 		context.objects = [ { factory = adapter args = { factory.name = support.null-audio-sink node.name = "none"
 			media.class = Audio/Sink object.linger = true audio.position = [ FL FR ] } } ]
 	EOF
-	{
-		"$2" &
-		"$3" &
-		"$(dirname "$2")/pipewire-pulse" &
-	} >/tmp/log 2>&1
+	# The other two need PipeWire's socket when they start: WirePlumber quits without it. systemd opens it before them.
+	"$2" >>/tmp/log 2>&1 &
+	while [ ! -S $XDG_RUNTIME_DIR/pipewire-0-manager ] && kill -0 $!; do sleep 0.02; done
+	"$3" >>/tmp/log 2>&1 &
+	"$(dirname "$2")/pipewire-pulse" >>/tmp/log 2>&1 &
 fi
 cd /tmp/repository
 if ! SOUND_SERVER=$socket bin/luajit tests/run.lua "sound: on_a_real_server"; then

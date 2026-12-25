@@ -1,7 +1,7 @@
 -- Stream sockets in the Unix domain that carry file descriptors
 -- (SCM_RIGHTS), and the other descriptors served while waiting on one.
 --
---   sockets(c, memory, log) -> { connect, socket, watch, wake }; c: the C library
+--   sockets(c, memory, log) -> { connect, socket, watch, wake, wait }; c: the C library
 --     (c.libc); memory: bind.memory; log(message) hears of a handler that
 --     failed, which is then no longer called.
 local libc = require("c.libc")
@@ -39,8 +39,8 @@ return function(c, memory, log)
 	local in_handler = false
 
 	-- Calls handler() whenever fd is readable (with mode "write", writable; with
-	-- "both", either), has hung up or failed, while a recv waits; handler nil
-	-- stops it. A recv inside a handler serves no others.
+	-- "both", either), has hung up or failed, while a recv or M.wait waits;
+	-- handler nil stops it. A recv inside a handler serves no others.
 	function M.watch(fd, handler, mode)
 		--: is(fd, Descriptor)
 		--: is(handler, Optional(Handler))
@@ -49,7 +49,7 @@ return function(c, memory, log)
 		events_of[fd] = handler and (mode == "both" and c.POLLIN + c.POLLOUT or mode == "write" and c.POLLOUT or c.POLLIN) or nil
 	end
 
-	-- Calls handler() once, while a recv waits, when processes.now_ms has reached
+	-- Calls handler() once, while a recv or M.wait waits, when processes.now_ms has reached
 	-- time; time nil stops it. A handler has one time: a new one replaces it.
 	function M.wake(handler, time)
 		--: is(handler, Handler)
@@ -69,11 +69,11 @@ return function(c, memory, log)
 		return not ok and (err or "a handler failed") or nil
 	end
 
-	-- Waits until fd or a watched descriptor is ready or a time of wake has
-	-- come, and serves all but fd. Returns whether fd is ready and whether any
-	-- were served, or nil, false and why.
+	-- Waits until fd, if there is one, or a watched descriptor is ready or a
+	-- time of wake has come, and serves all but fd. Returns whether fd is ready
+	-- and whether any were served, or nil, false and why.
 	local function wait(fd, timeout_ms)
-		--: is(fd, Descriptor)
+		--: is(fd, Optional(Descriptor))
 		local list = {}
 		--: is(list, List(Descriptor))
 		if not in_handler then
@@ -85,10 +85,12 @@ return function(c, memory, log)
 				timeout_ms = timeout_ms < 0 and left or math.min(timeout_ms, left)
 			end
 		end
-		-- fd is behind the others.
+		-- fd is behind the others. A negative one, as in a new struct, is passed over (poll.2).
 		local p = c.new.pollfd(#list + 1)
-		p:set_fd(#list, fd)
-		p:set_events(#list, c.POLLIN)
+		if fd then
+			p:set_fd(#list, fd)
+			p:set_events(#list, c.POLLIN)
+		end
 		for i, other in ipairs(list) do
 			p:set_fd(i - 1, other)
 			p:set_events(i - 1, events_of[other] or 0)
@@ -127,6 +129,17 @@ return function(c, memory, log)
 			end
 		end
 		return p:get_revents(#list) ~= 0, served
+	end
+
+	-- Waits without a socket of one's own, at most timeout_ms (-1: without an
+	-- end), until handlers of watch or wake have run. Returns whether any did. In
+	-- a handler it's an error, as it would serve none.
+	function M.wait(timeout_ms)
+		--: is(timeout_ms, Number)
+		if in_handler then error("a handler can't wait: what it would wait for runs after it") end
+		local _, served, why = wait(nil, timeout_ms)
+		if why then error(why) end
+		return served
 	end
 
 	local Socket = {}

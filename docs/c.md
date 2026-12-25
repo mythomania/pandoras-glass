@@ -1335,7 +1335,7 @@ Those marked "ran" were tried in a wrapper that does what `derive` would.
 | `inflate` | a struct that lives across calls and holds pointers to memory of the last call | `is_kept_by(next_in, strm)`: the stream keeps the memory. Works, but needs more claims than any other |
 | `vfork` | returns twice | **not found from the claims**; it's on a list, see section 1 |
 | `prctl` with a filter for system calls | a filter can answer for the kernel that a call worked that never ran, and give it any result | the filter can only let a call through, end the process, or give an error that isn't 0: `is_never` on the field `k` |
-| `setsockopt` | the option decides what the value is: a number, a struct with an address in it, or leave to use memory after a call | only `SO_REUSEADDR`. Each further one has to be looked at |
+| `setsockopt` | the option decides what the value is: a number, a struct with an address in it, or leave to use memory after a call | only `SO_REUSEADDR` and `TCP_NODELAY`, each a case with its own level, as the same number is another option at another level. Each further one has to be looked at |
 | `readdir` | NULL means the end or an error | `errno` is 0 before the call. Both are `nil`; at the end there's no second result |
 | the same | the entry is shorter than its struct | **broke an earlier version**, which copied the struct. It can also be longer, up to 720 bytes in a test. `has_size_at` |
 | `mmap` | a file that gets shorter | **can't be offered**: `has_length` is true when the call returns, and false later |

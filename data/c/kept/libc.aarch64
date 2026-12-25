@@ -1,9 +1,9 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version musl 1.2.6
-entry libc musl 1.2.6 aarch64 dirent.h errno.h fcntl.h limits.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/mman.h sys/prctl.h sys/resource.h sys/socket.h sys/stat.h sys/syscall.h sys/wait.h time.h unistd.h linux/filter.h linux/landlock.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
+entry libc musl 1.2.6 aarch64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/mman.h sys/prctl.h sys/resource.h sys/socket.h sys/stat.h sys/syscall.h sys/wait.h time.h unistd.h linux/filter.h linux/landlock.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file a2407ccede8e47850e8ee6af52d0f8cc2effa2e0
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input 4097bb97355f68da data/c/claims/libc/looked-up.claims
+input bb2383dcb2f03ae6 data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -29,9 +29,11 @@ input 262d70819233e489 data/c/libc/aarch64/bits/stat.h
 input e6c9a4dc25c83d63 data/c/libc/aarch64/bits/stdint.h
 input 0312b3244b0f7f25 data/c/libc/aarch64/bits/syscall.h
 input - data/c/libc/aarch64/dirent.h
+input - data/c/libc/aarch64/endian.h
 input - data/c/libc/aarch64/errno.h
 input - data/c/libc/aarch64/fcntl.h
 input - data/c/libc/aarch64/features.h
+input - data/c/libc/aarch64/inttypes.h
 input - data/c/libc/aarch64/limits.h
 input - data/c/libc/aarch64/linux/bpf_common.h
 input - data/c/libc/aarch64/linux/filter.h
@@ -40,6 +42,8 @@ input - data/c/libc/aarch64/linux/posix_types.h
 input - data/c/libc/aarch64/linux/seccomp.h
 input - data/c/libc/aarch64/linux/stddef.h
 input - data/c/libc/aarch64/linux/types.h
+input - data/c/libc/aarch64/netinet/in.h
+input - data/c/libc/aarch64/netinet/tcp.h
 input - data/c/libc/aarch64/poll.h
 input - data/c/libc/aarch64/signal.h
 input - data/c/libc/aarch64/spawn.h
@@ -56,6 +60,7 @@ input - data/c/libc/aarch64/sys/socket.h
 input - data/c/libc/aarch64/sys/stat.h
 input - data/c/libc/aarch64/sys/syscall.h
 input - data/c/libc/aarch64/sys/time.h
+input - data/c/libc/aarch64/sys/types.h
 input - data/c/libc/aarch64/sys/wait.h
 input - data/c/libc/aarch64/time.h
 input - data/c/libc/aarch64/unistd.h
@@ -68,9 +73,11 @@ input - data/c/libc/asm/bitsperlong.h
 input - data/c/libc/asm/posix_types.h
 input - data/c/libc/asm/types.h
 input 3bfe3db492377bab data/c/libc/dirent.h
+input dea48390c70e790f data/c/libc/endian.h
 input 21ad98bc4fb4873b data/c/libc/errno.h
 input aed17467f1ca73e9 data/c/libc/fcntl.h
 input da561a739089be34 data/c/libc/features.h
+input 6721d52e69e4ed31 data/c/libc/inttypes.h
 input c7de6e52f49ea7a2 data/c/libc/limits.h
 input - data/c/libc/linux/bpf_common.h
 input - data/c/libc/linux/filter.h
@@ -79,6 +86,8 @@ input - data/c/libc/linux/posix_types.h
 input - data/c/libc/linux/seccomp.h
 input - data/c/libc/linux/stddef.h
 input - data/c/libc/linux/types.h
+input fda22d026f03de2a data/c/libc/netinet/in.h
+input 8b81d63f4c87e88c data/c/libc/netinet/tcp.h
 input 26fc1b4a0a6629b3 data/c/libc/poll.h
 input 14122e4b9f74add2 data/c/libc/signal.h
 input ef6066a0c02e4fdc data/c/libc/spawn.h
@@ -95,6 +104,7 @@ input b8000df9acc7cad0 data/c/libc/sys/socket.h
 input 4c7992af4a919182 data/c/libc/sys/stat.h
 input 568aa2be797ed3a3 data/c/libc/sys/syscall.h
 input f24cc4cf40b34af8 data/c/libc/sys/time.h
+input d6ad81aa6c0ccefe data/c/libc/sys/types.h
 input 4b499e80ef9bf512 data/c/libc/sys/wait.h
 input 7270d06eeea12e62 data/c/libc/time.h
 input 7b8aa8b34d5a07b0 data/c/libc/unistd.h
@@ -218,7 +228,8 @@ needs rlimit	declare type_rlimit;layout rlimit;
 needs rmdir	declare rmdir;
 needs sendmsg	declare type_msghdr;declare type_iovec;declare type_cmsghdr;declare release_close;declare sendmsg;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
 needs setrlimit	declare type_rlimit;declare setrlimit;layout rlimit;
-needs setsockopt	declare setsockopt;kind Descriptor;
+needs setsockopt.SO_REUSEADDR	declare setsockopt_SO_REUSEADDR;kind Descriptor;
+needs setsockopt.TCP_NODELAY	declare setsockopt_TCP_NODELAY;kind Descriptor;
 needs setusershell	declare setusershell;
 needs sigaddset	declare type_sigset_t;declare sigaddset;layout sigset_t;
 needs sigemptyset	declare type_sigset_t;declare sigemptyset;layout sigset_t;
@@ -301,26 +312,27 @@ call rename	34738 485
 call rmdir	35224 441
 call sendmsg	35666 1083
 call setrlimit	36750 690
-call setsockopt	37441 936
-call setusershell	38378 227
-call sigaddset	38606 658
-call sigemptyset	39265 531
-call sigismember	39797 658
-call sigpending	40456 528
-call sigprocmask	40985 1024
-call sigtimedwait	42010 1104
-call socket	43115 881
-call socketpair	43997 1083
-call stat	45081 548
-call strerror	45630 357
-call sync	45988 211
-call syscall.SYS_landlock_create_ruleset	46200 1091
-call syscall.SYS_landlock_restrict_self	47292 785
-call tzset	48078 213
-call unlink	48292 444
-call vhangup	48737 401
-call waitpid	49139 771
-call write	49911 740
+call setsockopt.SO_REUSEADDR	37441 943
+call setsockopt.TCP_NODELAY	38385 937
+call setusershell	39323 227
+call sigaddset	39551 658
+call sigemptyset	40210 531
+call sigismember	40742 658
+call sigpending	41401 528
+call sigprocmask	41930 1024
+call sigtimedwait	42955 1104
+call socket	44060 881
+call socketpair	44942 1083
+call stat	46026 548
+call strerror	46575 357
+call sync	46933 211
+call syscall.SYS_landlock_create_ruleset	47145 1091
+call syscall.SYS_landlock_restrict_self	48237 785
+call tzset	49023 213
+call unlink	49237 444
+call vhangup	49682 401
+call waitpid	50084 771
+call write	50856 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -382,7 +394,8 @@ declare rename	int32_t @rename(const char *, const char *) __asm__("rename");
 declare rmdir	int32_t @rmdir(const char *) __asm__("rmdir");
 declare sendmsg	int64_t @sendmsg(int32_t, void *, int32_t) __asm__("sendmsg");
 declare setrlimit	int32_t @setrlimit(int32_t, void *) __asm__("setrlimit");
-declare setsockopt	int32_t @setsockopt(int32_t, int32_t, int32_t, void *, uint32_t) __asm__("setsockopt");
+declare setsockopt_SO_REUSEADDR	int32_t @setsockopt_SO_REUSEADDR(int32_t, int32_t, int32_t, void *, uint32_t) __asm__("setsockopt");
+declare setsockopt_TCP_NODELAY	int32_t @setsockopt_TCP_NODELAY(int32_t, int32_t, int32_t, void *, uint32_t) __asm__("setsockopt");
 declare setusershell	void @setusershell(void) __asm__("setusershell");
 declare sigaddset	int32_t @sigaddset(void *, int32_t) __asm__("sigaddset");
 declare sigemptyset	int32_t @sigemptyset(void *) __asm__("sigemptyset");
@@ -420,23 +433,23 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	50652 466
-layout dirent	51119 864
-layout iovec	51984 1037
-layout landlock_ruleset_attr	53022 3979
-layout msghdr	57002 2792
-layout pollfd	59795 1642
-layout rlimit	61438 739
-layout siginfo_t	62178 2295
-layout sigset_t	64474 195
-layout sock_filter	64670 1692
-layout sock_fprog	66363 995
-layout stat	67359 3062
-layout timespec	70422 759
+layout cmsghdr	51597 466
+layout dirent	52064 864
+layout iovec	52929 1037
+layout landlock_ruleset_attr	53967 3979
+layout msghdr	57947 2792
+layout pollfd	60740 1642
+layout rlimit	62383 739
+layout siginfo_t	63123 2295
+layout sigset_t	65419 195
+layout sock_filter	65615 1692
+layout sock_fprog	67308 995
+layout stat	68304 3062
+layout timespec	71367 759
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
-values 71182
+values 72127
 
 -- accept4
 local core, library = ...
@@ -1701,23 +1714,46 @@ return function(res, rlim)
 	return o1
 end
 
--- setsockopt
+-- setsockopt.SO_REUSEADDR, which is C's setsockopt
 local core, library = ...
-local C = library.find("setsockopt")
+local C = library.find("setsockopt_SO_REUSEADDR")
 local level_values = { [1] = true }
-local name_values = { [2] = true }
 
-return function(fd, level, name, value)
-	core.handle("setsockopt, fd", library.kinds.Descriptor, fd)
-	core.choice("setsockopt, level", level, level_values)
-	core.choice("setsockopt, name", name, name_values)
-	core.memory("setsockopt, value", library.layouts.Bytes, value, 0)
+return function(fd, level, value)
+	core.handle("setsockopt.SO_REUSEADDR, fd", library.kinds.Descriptor, fd)
+	core.choice("setsockopt.SO_REUSEADDR, level", level, level_values)
+	core.memory("setsockopt.SO_REUSEADDR, value", library.layouts.Bytes, value, 0)
 	local len_size = value.length
-	core.whole("setsockopt, len", len_size, 0, 4294967295)
+	core.whole("setsockopt.SO_REUSEADDR, len", len_size, 0, 4294967295)
 	local call = C
 	if library.callback_count > 0 or fd.cell.leads_back or value.store.leads_back then call = core.calling(library, C, core.list(fd, value)) end
 	core.errno[0] = 0
-	local result = call(fd.cell.pointer, level, name, value.p, len_size)
+	local result = call(fd.cell.pointer, level, 2, value.p, len_size)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- setsockopt.TCP_NODELAY, which is C's setsockopt
+local core, library = ...
+local C = library.find("setsockopt_TCP_NODELAY")
+local level_values = { [6] = true }
+
+return function(fd, level, value)
+	core.handle("setsockopt.TCP_NODELAY, fd", library.kinds.Descriptor, fd)
+	core.choice("setsockopt.TCP_NODELAY, level", level, level_values)
+	core.memory("setsockopt.TCP_NODELAY, value", library.layouts.Bytes, value, 0)
+	local len_size = value.length
+	core.whole("setsockopt.TCP_NODELAY, len", len_size, 0, 4294967295)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back or value.store.leads_back then call = core.calling(library, C, core.list(fd, value)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, level, 1, value.p, len_size)
 	local reason = core.last_errno()
 	if result == -1 then
 		core.raise()
@@ -2887,6 +2923,7 @@ constant BC_BASE_MAX	99
 constant BC_DIM_MAX	2048
 constant BC_SCALE_MAX	99
 constant BC_STRING_MAX	1000
+constant BIG_ENDIAN	4321
 constant BPF_A	16
 constant BPF_ABS	32
 constant BPF_ADD	0
@@ -2937,6 +2974,7 @@ constant BUS_ADRERR	2
 constant BUS_MCEERR_AO	5
 constant BUS_MCEERR_AR	4
 constant BUS_OBJERR	3
+constant BYTE_ORDER	1234
 constant CHARCLASS_NAME_MAX	14
 constant CHAR_BIT	8
 constant CHAR_MAX	255
@@ -3196,6 +3234,18 @@ constant ILL_ILLOPN	2
 constant ILL_ILLTRP	4
 constant ILL_PRVOPC	5
 constant ILL_PRVREG	6
+constant INADDR_ALLHOSTS_GROUP	3758096385
+constant INADDR_ALLRTRS_GROUP	3758096386
+constant INADDR_ALLSNOOPERS_GROUP	3758096490
+constant INADDR_ANY	0
+constant INADDR_BROADCAST	4294967295
+constant INADDR_DUMMY	3221225480
+constant INADDR_LOOPBACK	2130706433
+constant INADDR_MAX_LOCAL_GROUP	3758096639
+constant INADDR_NONE	4294967295
+constant INADDR_UNSPEC_GROUP	3758096384
+constant INET6_ADDRSTRLEN	46
+constant INET_ADDRSTRLEN	16
 constant INT16_MAX	32767
 constant INT16_MIN	-32768
 constant INT32_MAX	2147483647
@@ -3216,7 +3266,178 @@ constant INT_LEAST8_MAX	127
 constant INT_LEAST8_MIN	-128
 constant INT_MAX	2147483647
 constant INT_MIN	-2147483648
+constant IN_CLASSA_HOST	16777215
+constant IN_CLASSA_MAX	128
+constant IN_CLASSA_NET	4278190080
+constant IN_CLASSA_NSHIFT	24
+constant IN_CLASSB_HOST	65535
+constant IN_CLASSB_MAX	65536
+constant IN_CLASSB_NET	4294901760
+constant IN_CLASSB_NSHIFT	16
+constant IN_CLASSC_HOST	255
+constant IN_CLASSC_NET	4294967040
+constant IN_CLASSC_NSHIFT	8
+constant IN_LOOPBACKNET	127
 constant IOV_MAX	1024
+constant IPPORT_RESERVED	1024
+constant IPPROTO_AH	51
+constant IPPROTO_BEETPH	94
+constant IPPROTO_COMP	108
+constant IPPROTO_DCCP	33
+constant IPPROTO_DSTOPTS	60
+constant IPPROTO_EGP	8
+constant IPPROTO_ENCAP	98
+constant IPPROTO_ESP	50
+constant IPPROTO_ETHERNET	143
+constant IPPROTO_FRAGMENT	44
+constant IPPROTO_GRE	47
+constant IPPROTO_HOPOPTS	0
+constant IPPROTO_ICMP	1
+constant IPPROTO_ICMPV6	58
+constant IPPROTO_IDP	22
+constant IPPROTO_IGMP	2
+constant IPPROTO_IP	0
+constant IPPROTO_IPIP	4
+constant IPPROTO_IPV6	41
+constant IPPROTO_MAX	263
+constant IPPROTO_MH	135
+constant IPPROTO_MPLS	137
+constant IPPROTO_MPTCP	262
+constant IPPROTO_MTP	92
+constant IPPROTO_NONE	59
+constant IPPROTO_PIM	103
+constant IPPROTO_PUP	12
+constant IPPROTO_RAW	255
+constant IPPROTO_ROUTING	43
+constant IPPROTO_RSVP	46
+constant IPPROTO_SCTP	132
+constant IPPROTO_TCP	6
+constant IPPROTO_TP	29
+constant IPPROTO_UDP	17
+constant IPPROTO_UDPLITE	136
+constant IPV6_2292DSTOPTS	4
+constant IPV6_2292HOPLIMIT	8
+constant IPV6_2292HOPOPTS	3
+constant IPV6_2292PKTINFO	2
+constant IPV6_2292PKTOPTIONS	6
+constant IPV6_2292RTHDR	5
+constant IPV6_ADDRFORM	1
+constant IPV6_ADDR_PREFERENCES	72
+constant IPV6_ADD_MEMBERSHIP	20
+constant IPV6_AUTHHDR	10
+constant IPV6_AUTOFLOWLABEL	70
+constant IPV6_CHECKSUM	7
+constant IPV6_DONTFRAG	62
+constant IPV6_DROP_MEMBERSHIP	21
+constant IPV6_DSTOPTS	59
+constant IPV6_FREEBIND	78
+constant IPV6_HDRINCL	36
+constant IPV6_HOPLIMIT	52
+constant IPV6_HOPOPTS	54
+constant IPV6_IPSEC_POLICY	34
+constant IPV6_JOIN_ANYCAST	27
+constant IPV6_JOIN_GROUP	20
+constant IPV6_LEAVE_ANYCAST	28
+constant IPV6_LEAVE_GROUP	21
+constant IPV6_MINHOPCOUNT	73
+constant IPV6_MTU	24
+constant IPV6_MTU_DISCOVER	23
+constant IPV6_MULTICAST_ALL	29
+constant IPV6_MULTICAST_HOPS	18
+constant IPV6_MULTICAST_IF	17
+constant IPV6_MULTICAST_LOOP	19
+constant IPV6_NEXTHOP	9
+constant IPV6_ORIGDSTADDR	74
+constant IPV6_PATHMTU	61
+constant IPV6_PKTINFO	50
+constant IPV6_PMTUDISC_DO	2
+constant IPV6_PMTUDISC_DONT	0
+constant IPV6_PMTUDISC_INTERFACE	4
+constant IPV6_PMTUDISC_OMIT	5
+constant IPV6_PMTUDISC_PROBE	3
+constant IPV6_PMTUDISC_WANT	1
+constant IPV6_PREFER_SRC_CGA	8
+constant IPV6_PREFER_SRC_COA	4
+constant IPV6_PREFER_SRC_HOME	1024
+constant IPV6_PREFER_SRC_NONCGA	2048
+constant IPV6_PREFER_SRC_PUBLIC	2
+constant IPV6_PREFER_SRC_PUBTMP_DEFAULT	256
+constant IPV6_PREFER_SRC_TMP	1
+constant IPV6_RECVDSTOPTS	58
+constant IPV6_RECVERR	25
+constant IPV6_RECVFRAGSIZE	77
+constant IPV6_RECVHOPLIMIT	51
+constant IPV6_RECVHOPOPTS	53
+constant IPV6_RECVORIGDSTADDR	74
+constant IPV6_RECVPATHMTU	60
+constant IPV6_RECVPKTINFO	49
+constant IPV6_RECVRTHDR	56
+constant IPV6_RECVTCLASS	66
+constant IPV6_ROUTER_ALERT	22
+constant IPV6_ROUTER_ALERT_ISOLATE	30
+constant IPV6_RTHDR	57
+constant IPV6_RTHDRDSTOPTS	55
+constant IPV6_RTHDR_LOOSE	0
+constant IPV6_RTHDR_STRICT	1
+constant IPV6_RTHDR_TYPE_0	0
+constant IPV6_RXDSTOPTS	59
+constant IPV6_RXHOPOPTS	54
+constant IPV6_TCLASS	67
+constant IPV6_TRANSPARENT	75
+constant IPV6_UNICAST_HOPS	16
+constant IPV6_UNICAST_IF	76
+constant IPV6_V6ONLY	26
+constant IPV6_XFRM_POLICY	35
+constant IP_ADD_MEMBERSHIP	35
+constant IP_ADD_SOURCE_MEMBERSHIP	39
+constant IP_BIND_ADDRESS_NO_PORT	24
+constant IP_BLOCK_SOURCE	38
+constant IP_CHECKSUM	23
+constant IP_DEFAULT_MULTICAST_LOOP	1
+constant IP_DEFAULT_MULTICAST_TTL	1
+constant IP_DROP_MEMBERSHIP	36
+constant IP_DROP_SOURCE_MEMBERSHIP	40
+constant IP_FREEBIND	15
+constant IP_HDRINCL	3
+constant IP_IPSEC_POLICY	16
+constant IP_MAX_MEMBERSHIPS	20
+constant IP_MINTTL	21
+constant IP_MSFILTER	41
+constant IP_MTU	14
+constant IP_MTU_DISCOVER	10
+constant IP_MULTICAST_ALL	49
+constant IP_MULTICAST_IF	32
+constant IP_MULTICAST_LOOP	34
+constant IP_MULTICAST_TTL	33
+constant IP_NODEFRAG	22
+constant IP_OPTIONS	4
+constant IP_ORIGDSTADDR	20
+constant IP_PASSSEC	18
+constant IP_PKTINFO	8
+constant IP_PKTOPTIONS	9
+constant IP_PMTUDISC	10
+constant IP_PMTUDISC_DO	2
+constant IP_PMTUDISC_DONT	0
+constant IP_PMTUDISC_INTERFACE	4
+constant IP_PMTUDISC_OMIT	5
+constant IP_PMTUDISC_PROBE	3
+constant IP_PMTUDISC_WANT	1
+constant IP_RECVERR	11
+constant IP_RECVERR_RFC4884	26
+constant IP_RECVFRAGSIZE	25
+constant IP_RECVOPTS	6
+constant IP_RECVORIGDSTADDR	20
+constant IP_RECVRETOPTS	7
+constant IP_RECVTOS	13
+constant IP_RECVTTL	12
+constant IP_RETOPTS	7
+constant IP_ROUTER_ALERT	5
+constant IP_TOS	1
+constant IP_TRANSPARENT	19
+constant IP_TTL	2
+constant IP_UNBLOCK_SOURCE	37
+constant IP_UNICAST_IF	50
+constant IP_XFRM_POLICY	17
 constant ITIMER_PROF	2
 constant ITIMER_REAL	0
 constant ITIMER_VIRTUAL	1
@@ -3254,6 +3475,7 @@ constant LANDLOCK_RULE_PATH_BENEATH	1
 constant LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET	1
 constant LANDLOCK_SCOPE_SIGNAL	2
 constant LINE_MAX	4096
+constant LITTLE_ENDIAN	1234
 constant LOGIN_NAME_MAX	256
 constant LONG_BIT	64
 constant L_INCR	1
@@ -3323,6 +3545,15 @@ constant MAP_SYNC	524288
 constant MAP_TYPE	15
 constant MAX_HANDLE_SZ	128
 constant MB_LEN_MAX	4
+constant MCAST_BLOCK_SOURCE	43
+constant MCAST_EXCLUDE	0
+constant MCAST_INCLUDE	1
+constant MCAST_JOIN_GROUP	42
+constant MCAST_JOIN_SOURCE_GROUP	46
+constant MCAST_LEAVE_GROUP	45
+constant MCAST_LEAVE_SOURCE_GROUP	47
+constant MCAST_MSFILTER	48
+constant MCAST_UNBLOCK_SOURCE	44
 constant MCL_CURRENT	1
 constant MCL_FUTURE	2
 constant MCL_ONFAULT	4
@@ -3397,6 +3628,7 @@ constant O_TRUNC	512
 constant O_TTY_INIT	0
 constant O_WRONLY	1
 constant PATH_MAX	4096
+constant PDP_ENDIAN	3412
 constant PF_ALG	38
 constant PF_APPLETALK	5
 constant PF_ASH	18
@@ -3490,6 +3722,90 @@ constant PRIO_MIN	-20
 constant PRIO_PGRP	1
 constant PRIO_PROCESS	0
 constant PRIO_USER	2
+string PRIX16	X
+string PRIX32	X
+string PRIX64	lX
+string PRIX8	X
+string PRIXFAST16	X
+string PRIXFAST32	X
+string PRIXFAST64	lX
+string PRIXFAST8	X
+string PRIXLEAST16	X
+string PRIXLEAST32	X
+string PRIXLEAST64	lX
+string PRIXLEAST8	X
+string PRIXMAX	lX
+string PRIXPTR	lX
+string PRId16	d
+string PRId32	d
+string PRId64	ld
+string PRId8	d
+string PRIdFAST16	d
+string PRIdFAST32	d
+string PRIdFAST64	ld
+string PRIdFAST8	d
+string PRIdLEAST16	d
+string PRIdLEAST32	d
+string PRIdLEAST64	ld
+string PRIdLEAST8	d
+string PRIdMAX	ld
+string PRIdPTR	ld
+string PRIi16	i
+string PRIi32	i
+string PRIi64	li
+string PRIi8	i
+string PRIiFAST16	i
+string PRIiFAST32	i
+string PRIiFAST64	li
+string PRIiFAST8	i
+string PRIiLEAST16	i
+string PRIiLEAST32	i
+string PRIiLEAST64	li
+string PRIiLEAST8	i
+string PRIiMAX	li
+string PRIiPTR	li
+string PRIo16	o
+string PRIo32	o
+string PRIo64	lo
+string PRIo8	o
+string PRIoFAST16	o
+string PRIoFAST32	o
+string PRIoFAST64	lo
+string PRIoFAST8	o
+string PRIoLEAST16	o
+string PRIoLEAST32	o
+string PRIoLEAST64	lo
+string PRIoLEAST8	o
+string PRIoMAX	lo
+string PRIoPTR	lo
+string PRIu16	u
+string PRIu32	u
+string PRIu64	lu
+string PRIu8	u
+string PRIuFAST16	u
+string PRIuFAST32	u
+string PRIuFAST64	lu
+string PRIuFAST8	u
+string PRIuLEAST16	u
+string PRIuLEAST32	u
+string PRIuLEAST64	lu
+string PRIuLEAST8	u
+string PRIuMAX	lu
+string PRIuPTR	lu
+string PRIx16	x
+string PRIx32	x
+string PRIx64	lx
+string PRIx8	x
+string PRIxFAST16	x
+string PRIxFAST32	x
+string PRIxFAST64	lx
+string PRIxFAST8	x
+string PRIxLEAST16	x
+string PRIxLEAST32	x
+string PRIxLEAST64	lx
+string PRIxLEAST8	x
+string PRIxMAX	lx
+string PRIxPTR	lx
 constant PROT_BTI	16
 constant PROT_EXEC	4
 constant PROT_GROWSDOWN	16777216
@@ -3693,6 +4009,76 @@ constant SCM_TIMESTAMPING_PKTINFO	58
 constant SCM_TIMESTAMPNS	35
 constant SCM_TXTIME	61
 constant SCM_WIFI_STATUS	41
+string SCNd16	hd
+string SCNd32	d
+string SCNd64	ld
+string SCNd8	hhd
+string SCNdFAST16	d
+string SCNdFAST32	d
+string SCNdFAST64	ld
+string SCNdFAST8	hhd
+string SCNdLEAST16	hd
+string SCNdLEAST32	d
+string SCNdLEAST64	ld
+string SCNdLEAST8	hhd
+string SCNdMAX	ld
+string SCNdPTR	ld
+string SCNi16	hi
+string SCNi32	i
+string SCNi64	li
+string SCNi8	hhi
+string SCNiFAST16	i
+string SCNiFAST32	i
+string SCNiFAST64	li
+string SCNiFAST8	hhi
+string SCNiLEAST16	hi
+string SCNiLEAST32	i
+string SCNiLEAST64	li
+string SCNiLEAST8	hhi
+string SCNiMAX	li
+string SCNiPTR	li
+string SCNo16	ho
+string SCNo32	o
+string SCNo64	lo
+string SCNo8	hho
+string SCNoFAST16	o
+string SCNoFAST32	o
+string SCNoFAST64	lo
+string SCNoFAST8	hho
+string SCNoLEAST16	ho
+string SCNoLEAST32	o
+string SCNoLEAST64	lo
+string SCNoLEAST8	hho
+string SCNoMAX	lo
+string SCNoPTR	lo
+string SCNu16	hu
+string SCNu32	u
+string SCNu64	lu
+string SCNu8	hhu
+string SCNuFAST16	u
+string SCNuFAST32	u
+string SCNuFAST64	lu
+string SCNuFAST8	hhu
+string SCNuLEAST16	hu
+string SCNuLEAST32	u
+string SCNuLEAST64	lu
+string SCNuLEAST8	hhu
+string SCNuMAX	lu
+string SCNuPTR	lu
+string SCNx16	hx
+string SCNx32	x
+string SCNx64	lx
+string SCNx8	hhx
+string SCNxFAST16	x
+string SCNxFAST32	x
+string SCNxFAST64	lx
+string SCNxFAST8	hhx
+string SCNxLEAST16	hx
+string SCNxLEAST32	x
+string SCNxLEAST64	lx
+string SCNxLEAST8	hhx
+string SCNxMAX	lx
+string SCNxPTR	lx
 constant SECCOMP_ADDFD_FLAG_SEND	2
 constant SECCOMP_ADDFD_FLAG_SETFD	1
 constant SECCOMP_FILTER_FLAG_LOG	2
@@ -3847,6 +4233,7 @@ constant SOL_RAW	255
 constant SOL_RDS	276
 constant SOL_RXRPC	272
 constant SOL_SOCKET	1
+constant SOL_TCP	6
 constant SOL_TIPC	271
 constant SOL_TLS	282
 constant SOL_X25	262
@@ -4327,6 +4714,118 @@ constant S_IWUSR	128
 constant S_IXGRP	8
 constant S_IXOTH	1
 constant S_IXUSR	64
+constant TCPI_OPT_ECN	8
+constant TCPI_OPT_SACK	2
+constant TCPI_OPT_TIMESTAMPS	1
+constant TCPI_OPT_WSCALE	4
+constant TCPOLEN_MAXSEG	4
+constant TCPOLEN_SACK_PERMITTED	2
+constant TCPOLEN_TIMESTAMP	10
+constant TCPOLEN_WINDOW	3
+constant TCPOPT_EOL	0
+constant TCPOPT_MAXSEG	2
+constant TCPOPT_NOP	1
+constant TCPOPT_SACK	5
+constant TCPOPT_SACK_PERMITTED	4
+constant TCPOPT_TIMESTAMP	8
+constant TCPOPT_WINDOW	3
+constant TCP_CA_CWR	2
+constant TCP_CA_Disorder	1
+constant TCP_CA_Loss	4
+constant TCP_CA_Open	0
+constant TCP_CA_Recovery	3
+constant TCP_CC_INFO	26
+constant TCP_CLOSE	7
+constant TCP_CLOSE_WAIT	8
+constant TCP_CLOSING	11
+constant TCP_CM_INQ	36
+constant TCP_CONGESTION	13
+constant TCP_CORK	3
+constant TCP_DEFER_ACCEPT	9
+constant TCP_ESTABLISHED	1
+constant TCP_FASTOPEN	23
+constant TCP_FASTOPEN_CONNECT	30
+constant TCP_FASTOPEN_KEY	33
+constant TCP_FASTOPEN_NO_COOKIE	34
+constant TCP_FIN_WAIT1	4
+constant TCP_FIN_WAIT2	5
+constant TCP_INFO	11
+constant TCP_INQ	36
+constant TCP_KEEPCNT	6
+constant TCP_KEEPIDLE	4
+constant TCP_KEEPINTVL	5
+constant TCP_LAST_ACK	9
+constant TCP_LINGER2	8
+constant TCP_LISTEN	10
+constant TCP_MAXSEG	2
+constant TCP_MD5SIG	14
+constant TCP_MD5SIG_EXT	32
+constant TCP_MD5SIG_FLAG_IFINDEX	2
+constant TCP_MD5SIG_FLAG_PREFIX	1
+constant TCP_MD5SIG_MAXKEYLEN	80
+constant TCP_NLA_BUSY	1
+constant TCP_NLA_BYTES_NOTSENT	24
+constant TCP_NLA_BYTES_RETRANS	19
+constant TCP_NLA_BYTES_SENT	18
+constant TCP_NLA_CA_STATE	14
+constant TCP_NLA_DATA_SEGS_OUT	4
+constant TCP_NLA_DELIVERED	16
+constant TCP_NLA_DELIVERED_CE	17
+constant TCP_NLA_DELIVERY_RATE	7
+constant TCP_NLA_DELIVERY_RATE_APP_LMT	12
+constant TCP_NLA_DSACK_DUPS	20
+constant TCP_NLA_EDT	25
+constant TCP_NLA_MIN_RTT	10
+constant TCP_NLA_PACING_RATE	6
+constant TCP_NLA_PAD	0
+constant TCP_NLA_RECUR_RETRANS	11
+constant TCP_NLA_REORDERING	9
+constant TCP_NLA_REORD_SEEN	21
+constant TCP_NLA_RWND_LIMITED	2
+constant TCP_NLA_SNDBUF_LIMITED	3
+constant TCP_NLA_SNDQ_SIZE	13
+constant TCP_NLA_SND_CWND	8
+constant TCP_NLA_SND_SSTHRESH	15
+constant TCP_NLA_SRTT	22
+constant TCP_NLA_TIMEOUT_REHASH	23
+constant TCP_NLA_TOTAL_RETRANS	5
+constant TCP_NLA_TTL	26
+constant TCP_NODELAY	1
+constant TCP_NOTSENT_LOWAT	25
+constant TCP_QUEUE_SEQ	21
+constant TCP_QUICKACK	12
+constant TCP_RECEIVE_ZEROCOPY_FLAG_TLB_CLEAN_HINT	1
+constant TCP_REPAIR	19
+constant TCP_REPAIR_OFF	0
+constant TCP_REPAIR_OFF_NO_WP	-1
+constant TCP_REPAIR_ON	1
+constant TCP_REPAIR_OPTIONS	22
+constant TCP_REPAIR_QUEUE	20
+constant TCP_REPAIR_WINDOW	29
+constant TCP_SAVED_SYN	28
+constant TCP_SAVE_SYN	27
+constant TCP_SYNCNT	7
+constant TCP_SYN_RECV	3
+constant TCP_SYN_SENT	2
+constant TCP_THIN_DUPACK	17
+constant TCP_THIN_LINEAR_TIMEOUTS	16
+constant TCP_TIMESTAMP	24
+constant TCP_TIME_WAIT	6
+constant TCP_TX_DELAY	37
+constant TCP_ULP	31
+constant TCP_USER_TIMEOUT	18
+constant TCP_WINDOW_CLAMP	10
+constant TCP_ZEROCOPY_RECEIVE	35
+constant TFO_COOKIE_UNAVAILABLE	1
+constant TFO_DATA_NOT_ACKED	2
+constant TFO_STATUS_UNSPEC	0
+constant TFO_SYN_RETRANSMITTED	3
+constant TH_ACK	16
+constant TH_FIN	1
+constant TH_PUSH	8
+constant TH_RST	4
+constant TH_SYN	2
+constant TH_URG	32
 constant TIMER_ABSTIME	1
 constant TIME_UTC	1
 constant TMP_MAX	10000

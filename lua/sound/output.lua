@@ -242,6 +242,7 @@ local function start(self)
 			self.problem = "the sound server refuses it: " .. (why or "")
 			return
 		end
+		self.problem = nil
 		local stream = answer:number()
 		answer:number()
 		if self.is_over then return conn:ask(COMMANDS.delete, pulse.number(stream), function() end) end
@@ -336,6 +337,10 @@ local function step(output)
 			starved = starved or playing.is_starved
 		else
 			if not playing.since and (playing.refused or now >= playing.waits_until) then playing.since = now end
+			-- PipeWire doesn't as long as nothing decides which speaker it goes to, which is WirePlumber's part.
+			if conn and playing.started_on == conn and not playing.refused and now >= playing.waits_until then
+				playing.problem = "the sound server hasn't begun with it yet"
+			end
 			local count = playing.sound.count
 			if count and position(playing) >= count then finish(playing) end
 		end

@@ -234,6 +234,22 @@ function T.stopped_before_the_server_answered()
 	eq(#s.created, 0)
 end
 
+-- As PipeWire does while nothing decides which speaker a stream goes to.
+function T.a_stream_that_isnt_answered()
+	local s = server({ mute = { [3] = true } })
+	local p = program(s)
+	local one = p.out:play(counting(5000))
+	p.later(900)
+	eq(one.problem, nil) eq(one:heard(), 0)
+	p.later(300)
+	has(one.problem, "hasn't begun") eq(p.out.problem, nil)
+	assert(one:heard() > 0)
+	s.streams[5] = { id = 5, channels = 1, data = "" }
+	s:reply(s.unanswered[3], number(5) .. number(1) .. number(800))
+	p.later(0)
+	eq(one.problem, nil) eq(#s.streams[5].data, 800)
+end
+
 function T.a_sound_that_isnt_ready_or_cant_be_read()
 	local s = server()
 	local p = program(s)
@@ -524,7 +540,10 @@ function T.on_a_real_server()
 	repeat
 		wait(20)
 	until long.stream and long.since and long:heard() > 0 or now_ms() - start > 20000
-	assert(long.stream, out.problem)
+	if not long.stream or not long.since or long:heard() == 0 then
+		error(("nothing is heard after 20 s: %s; %s; it %s a stream"):format(long.problem or "the sound has no problem",
+			out.problem or "the output has none", long.stream and "has" or "doesn't have"))
+	end
 	wait(1000)
 	told = {}
 	-- Pauses such as those of the garbage collector don't make it stop.
@@ -551,7 +570,8 @@ function T.on_a_real_server()
 		wait(5)
 		over = 0
 		for _, one in ipairs(all) do
-			eq(one.problem, nil)
+			-- On a very busy machine the server takes longer than the second that a sound waits for it.
+			assert(not one.problem or one.problem:find("hasn't begun", 1, true) and now_ms() - begun >= 1000, one.problem)
 			if one.is_over then over = over + 1 end
 		end
 		assert(over == 0 or now_ms() - begun >= 90, "over too early")

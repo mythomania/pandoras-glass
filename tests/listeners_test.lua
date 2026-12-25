@@ -63,6 +63,66 @@ end
 
 local T = {}
 
+T.waiting_without_a_window = function()
+	local now_ms = support.now_ms
+	-- What the tests before this one left.
+	while sockets.wait(0) do end
+	local begun = now_ms()
+	eq(sockets.wait(30), false)
+	assert(now_ms() - begun >= 29)
+	-- A time, without any limit.
+	local rung = 0
+	local function ring() rung = rung + 1 end
+	begun = now_ms()
+	sockets.wake(ring, begun + 20)
+	eq(sockets.wait(-1), true) eq(rung, 1)
+	assert(now_ms() - begun >= 20)
+	eq(sockets.wait(0), false)
+	-- A server.
+	local listener = assert(listen(0, function(one)
+		one:watch(function()
+			local got = one:read(100)
+			if got then one:write(got:upper()) else one:close() end
+		end)
+	end))
+	local client = assert(connect(listener.port))
+	client:send("hello")
+	local told
+	sockets.watch(client.fd, function() told = c.read(client.fd, memory.Bytes(5)) end)
+	while not told do eq(sockets.wait(30000), true) end
+	eq(told, 5)
+	client:close()
+	eq(sockets.wait(30000), true)
+	listener:close()
+	-- One in a handler would wait for what can't run.
+	local ok, why
+	sockets.wake(function() ok, why = pcall(sockets.wait, -1) end, 0)
+	eq(sockets.wait(-1), true) eq(ok, false)
+	assert(tostring(why):find("a handler can't wait", 1, true), why)
+end
+
+T.small_writes_go_at_once = function()
+	local one, client, listener = connected()
+	-- 20 pairs of small writes, each answered only after its second one: with Nagle's algorithm, the second would wait for
+	-- the other side to acknowledge the first, which Linux puts off by at least 40 ms (net/tcp.h, TCP_DELACK_MIN).
+	client:send("x")
+	wait_for(function() return one:read(10) == "x" end)
+	local times = {}
+	for i = 1, 20 do
+		local begun = support.now_ms()
+		one:write("a")
+		one:write("b")
+		local got = ""
+		while #got < 2 do got = got .. assert(client:recv(10, 30000)).data end
+		times[i] = support.now_ms() - begun
+		client:send("c")
+		wait_for(function() return one:read(10) == "c" end)
+	end
+	table.sort(times)
+	assert(times[5] < 35, times[5])
+	one:close() client:close() listener:close()
+end
+
 T.only_this_machine = function()
 	local listener = assert(listen(0, function() end))
 	local found, count = listening(listener.port), 0

@@ -26,6 +26,9 @@
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     listen(port, on_connection) -> linux.listeners' Listener, which takes connections from this machine
 --       only, or nil and why
+--     wait(timeout_ms) -> whether something happened: for a program without a window. Until then, or up to
+--       timeout_ms (-1: without an end), nothing runs; then what sound, connections and so on have to do.
+--       With a window, its poll does this. An error in a handler, such as that of a connection
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
 local c_harfbuzz = require("c.harfbuzz")
@@ -240,6 +243,7 @@ return function(opts)
 		sound = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
 			log = log, name = opts.app_id, id = opts.app_id }),
 		listen = listeners(opts.c, memory, socket, log),
+		wait = socket.wait,
 		accessibility_bus = accessibility_bus,
 	}
 end

@@ -16,7 +16,8 @@
 --       nil and "closed" once the other side sends no more, which may still
 --       read; nil and why after an error
 --     write(data) -> how many bytes of it were taken, from the front, which is
---       fewer than all if the other side doesn't read as fast; nil and why
+--       fewer than all if the other side doesn't read as fast; nil and why.
+--       It's sent at once, however small it is
 --     watch(handler, mode): calls handler() while there is something to read,
 --       which the end and errors are too; mode "write": while there is room to
 --       write; "both": either. It replaces the one before; nil stops it
@@ -109,7 +110,7 @@ return function(c, memory, socket, log)
 		if not fd then return nil, reason, "socket" end
 		-- Otherwise a port can't be used for a minute after the last program that
 		-- had it (socket.7).
-		local set, what = c.setsockopt(fd, c.SOL_SOCKET, c.SO_REUSEADDR, memory.view("\1\0\0\0")), "setsockopt"
+		local set, what = c.setsockopt_SO_REUSEADDR(fd, c.SOL_SOCKET, memory.view("\1\0\0\0")), "setsockopt"
 		local ok = set ~= nil
 		if ok then ok, reason = c.bind(fd, memory.view(address(family, port))) what = "bind" end
 		if ok then ok, reason = c.listen(fd, WAITING) what = "listen" end
@@ -174,6 +175,9 @@ return function(c, memory, socket, log)
 			local new, reason = c.accept4(fd, c.SOCK_CLOEXEC + c.SOCK_NONBLOCK)
 			if new then
 				self.is_short = false
+				-- Otherwise a small write can wait until the other side has acknowledged the one before (tcp.7).
+				local set, problem = c.setsockopt_TCP_NODELAY(new, c.IPPROTO_TCP, memory.view("\1\0\0\0"))
+				if not set then log(message("setsockopt", problem)) end
 				local one = connection(new)
 				local ok, trouble = attempt(function()
 					self.on_connection(one)

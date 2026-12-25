@@ -176,16 +176,20 @@ T["an address of a socket is bytes, and as long as they are"] = function()
 	refused("only the flags", c.socket, 2, 2, 0)
 end
 
-T["a socket that listens: no address of the other side, one option, and room for an address"] = function()
-	local s, _, L = load(libraries.libc, [[bind listen accept4 setsockopt getsockname
-		SOL_SOCKET SO_REUSEADDR SOCK_CLOEXEC AF_INET ENOTSOCK]])
+T["a socket that listens: no address of the other side, two options, and room for an address"] = function()
+	local s, _, L = load(libraries.libc, [[bind listen accept4 getsockname
+		setsockopt.SO_REUSEADDR setsockopt.TCP_NODELAY SOL_SOCKET SO_REUSEADDR IPPROTO_TCP TCP_NODELAY SOCK_CLOEXEC AF_INET ENOTSOCK]])
 	local fd = assert(c.socket(L.AF_INET, K.SOCK_STREAM + K.SOCK_CLOEXEC, 0))
-	eq(s.setsockopt(fd, L.SOL_SOCKET, L.SO_REUSEADDR, view("\1\0\0\0")), 0)
-	eq(select(2, s.setsockopt(fd, L.SOL_SOCKET, L.SO_REUSEADDR, view("\1"))), K.EINVAL)
-	-- SO_ATTACH_FILTER, whose value has an address in it, and SO_ZEROCOPY.
-	refused("one of the values", s.setsockopt, fd, L.SOL_SOCKET, 26, view(("\1"):rep(16)))
-	refused("one of the values", s.setsockopt, fd, L.SOL_SOCKET, 60, view("\1\0\0\0"))
-	refused("one of the values", s.setsockopt, fd, 6, 1, view("\1\0\0\0"))
+	for _, one in ipairs({ { s.setsockopt_SO_REUSEADDR, L.SOL_SOCKET, L.IPPROTO_TCP }, { s.setsockopt_TCP_NODELAY, L.IPPROTO_TCP, L.SOL_SOCKET } }) do
+		local set, level, other = unpack(one)
+		eq(set(fd, level, view("\1\0\0\0")), 0)
+		eq(select(2, set(fd, level, view("\1"))), K.EINVAL)
+		-- The same number means something else there.
+		refused("one of the values", set, fd, other, view("\1\0\0\0"))
+	end
+	-- Others aren't there: the value of SO_ATTACH_FILTER has an address in it.
+	local ok, why = pcall(load, libraries.libc, "setsockopt")
+	eq(ok, false) assert(tostring(why):find("safe for `level`", 1, true), why)
 	eq(s.bind(fd, view("\2\0\0\0\127\0\0\1" .. ("\0"):rep(8))), true)
 	eq(s.listen(fd, 1), true)
 	local room = new.Bytes(100)
@@ -921,13 +925,8 @@ T["headers that no compiler would like"] = function()
 end
 
 T["claims: all of the shipped ones are about something that is there"] = function()
-	for name, count in pairs({ libc = 1, harfbuzz = 0 }) do
-		local strange = bind.library(libraries[name]):derive({}).strange
-		-- Syzkaller knows a struct of the kernel that no header of this library has.
-		eq(#strange, count)
-		for _, claim in ipairs(strange) do
-			eq(claim.file:match("[^/]*$"), "syzkaller.claims")
-		end
+	for _, name in ipairs({ "libc", "harfbuzz" }) do
+		eq(#bind.library(libraries[name]):derive({}).strange, 0)
 	end
 end
 
