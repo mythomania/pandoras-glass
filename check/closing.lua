@@ -63,12 +63,12 @@ return function(types)
 			orders[demand] = base
 			return base == type and (type == types.NUMBER or type == types.STRING)
 		end
-		for _, member in ipairs(kind == "union" and demand.members or {}) do
+		for _, member in ipairs(demand.members or {}) do
 			if fits(type, member, seen, orders) then
 				return true
 			end
 		end
-		return types.is_a(type, demand) or false
+		return types.is_a(type, demand)
 	end)
 
 	-- What a variable that others can read and write has to get, or nil if that is known.
@@ -83,24 +83,21 @@ return function(types)
 					look(lower)
 				else
 					is_known = is_known or lower ~= NIL
-					has_boolean = has_boolean or lower.kind == "literal" and lower.base == BOOLEAN
+					has_boolean = has_boolean or lower.base == BOOLEAN
 				end
 			end
 		end)
 		look(variable)
-		if is_known and not has_boolean then
-			return nil
-		end
 		-- `false` is written for a Boolean, as in TypeScript, which widens literals of what can be assigned.
-		local found = has_boolean and fits(BOOLEAN, variable, {}, {}) and BOOLEAN or nil
+		local found = has_boolean and fits(BOOLEAN, variable, {}, {}) and BOOLEAN
 		types.demands(variable, function(type)
 			local kind = type.kind
 			if kind == "ordered" and type.base then
 				type, kind = type.base, "prim"
 			end
-			if not is_known and not found and (kind == "prim" or kind == "union" or kind == "literal"
-				or kind == "table" and (type.declared or type.class or type.index) or kind == "function" and not type.direct) then
-				found = is_ground(type) and fits(type, variable, {}, {}) and type or nil
+			if not is_known and not found and (kind == "prim" or kind == "union" or kind == "literal" or kind == "function"
+				or type.declared or type.class or type.index) then
+				found = is_ground(type) and fits(type, variable, {}, {}) and type
 			end
 		end, nil, true)
 		return found
@@ -123,8 +120,7 @@ return function(types)
 			seen[type] = true
 			of = type.of or of
 			if type.kind == "var" or type.kind == "ordered" then
-				if type.level == 0 and not reached[type] then
-					reached[type] = true
+				if type.level == 0 then
 					reached[#reached + 1] = type
 				end
 				type.found_in = of
@@ -139,17 +135,16 @@ return function(types)
 					reach(item, true, of, is_known)
 				end
 				return
-			elseif type.kind == "table" and type.open then
+			elseif type.open then
 				-- What is handed in is one that others have got from here, so nothing in it is new.
 				is_known = is_known or not is_read
 				type.found_in = of
-				if type.level == 0 and not reached[type] then
-					reached[type] = true
+				if type.level == 0 then
 					reached[#reached + 1] = type
 				end
 				local function part(entry, key)
 					local here = { table = type, key = key }
-					for _, one in ipairs({ entry.get or NIL, entry.value or NIL }) do
+					for _, one in ipairs({ entry.get or NIL, entry.value }) do
 						reach(one, is_read, here, is_known)
 					end
 					if entry.set then
@@ -163,15 +158,15 @@ return function(types)
 					part(type.index.key)
 					part(type.index.value)
 				end
+				if type.class then
+					reach(type.class, is_read, of, is_known)
+				end
+				return
 			end
-			if type.kind ~= "table" or not type.open then
-				local inside = type.kind == "function" and of and not of.within and { within = of } or of
-				types.each_part(type, function(part, flips)
-					reach(part, is_read ~= flips, inside, is_known)
-				end)
-			elseif type.instances or type.class then
-				reach(type.instances or type.class, is_read, of, is_known)
-			end
+			local inside = type.kind == "function" and of and not of.within and { within = of } or of
+			types.each_part(type, function(part, flips)
+				reach(part, is_read ~= flips, inside, is_known)
+			end)
 		end)
 		local function reach_given()
 			while #given > 0 do
@@ -179,7 +174,7 @@ return function(types)
 				is_known = is_known or direct[type]
 				for _, bound in ipairs(type.upper or {}) do
 					-- Only what has this type arrives, and that has all of its fields already.
-					is_known = is_known or bound.kind ~= "var" and is_ground(bound)
+					is_known = is_known or is_ground(bound)
 				end
 				for _, bound in ipairs(type.upper or {}) do
 					reach(bound, false, of, is_known)
@@ -194,7 +189,7 @@ return function(types)
 		reach_given()
 		for _, one in ipairs(reached) do
 			-- A bound between two variables is kept at one of them. From now on it is needed at the lower one.
-			for index, lower in ipairs(one.kind == "var" and one.lower or {}) do
+			for index, lower in ipairs(one.lower or {}) do
 				if lower.kind == "var" and lower.level == 0 and not lower.closed and not lower.seen_upper[one] then
 					lower.seen_upper[one] = true
 					lower.upper[#lower.upper + 1], lower.upper_from[#lower.upper + 1] = one, one.lower_from[index]
@@ -208,9 +203,9 @@ return function(types)
 			end
 		end
 		for _, one in ipairs(reached) do
-			one.closed = one.kind == "table" or direct[one] and "read" or "given"
+			one.closed = direct[one] and "read" or "given"
 			one.file, one.splits, one.reads = path, nil, nil
-			if one.kind == "table" and one.index and not one.class and not one.shape then
+			if one.index and not one.class and not one.shape then
 				-- Other files mustn't decide it, as they could disagree.
 				one.shape = types.is_number(one.index.key.get) and "list" or "map"
 			end

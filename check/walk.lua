@@ -693,6 +693,7 @@ return function(state, types, annotations, library)
 				return
 			end
 			local definition = value.uses and value
+			stated = stated and not stated.is_wrong and stated or nil
 			local entry = { value = definition and NIL or stated or value, definition = definition or nil, stated = stated,
 				own = value, set_at = site("set", node) }
 			object.fields[key] = entry
@@ -962,8 +963,7 @@ return function(state, types, annotations, library)
 			local facts = (func.body or func).facts or {}
 			if facts.makes_instance then
 				return { make_instance(node) }, true
-			elseif facts.asserts and node.args[1] and not (#node.args == 1
-				and (node.args[1].type == "Call" or node.args[1].type == "MethodCall")) then
+			elseif facts.asserts and node.args[1] and not (#node.args == 1 and gives_many(node.args[1])) then
 				-- Its first argument passes as a condition, or it doesn't return.
 				local type, yes = test(node.args[1])
 				for declaration, refined in in_order(yes.types) do
@@ -1129,7 +1129,8 @@ return function(state, types, annotations, library)
 				if type and type.kind == "definition" then
 					if type.definition then
 						local own = state.use(type.definition)
-						return stated[declaration] or own
+						local wanted = stated[declaration]
+						return wanted and not wanted.is_wrong and wanted or own
 					end
 					local message, help = messages.undefined_yet(node.name, true)
 					report(node, message, help)
@@ -1838,6 +1839,9 @@ return function(state, types, annotations, library)
 			if mistakes > before then
 				-- What a wrong annotation meant to say isn't asked for once more.
 				excused[declarations[args[1]] or NONE] = true
+				if resolved[node].kind == "function" then
+					resolved[node].is_wrong = true
+				end
 			end
 			return args[1], resolved[node]
 		end
@@ -1879,7 +1883,7 @@ return function(state, types, annotations, library)
 				report(node, messages.is_target())
 			elseif definition then
 				local entry = node.type == "Index" and object_type(node.object).fields[constant_key(node)]
-				if not (entry and entry.stated or stated[declaration]) then
+				if not (entry and entry.stated or stated[declaration] or wanted.is_wrong) then
 					report(node, messages.type_too_far(text(node)))
 				end
 				when_done(definition, function(type)

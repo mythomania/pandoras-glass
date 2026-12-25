@@ -722,7 +722,7 @@ return function(state)
 			return true
 		elseif right == "some" then
 			return left ~= "nil" and left ~= "top"
-		elseif left == "table" and right == "table" and (upper.declared or upper.open) then
+		elseif upper.declared or upper.open then
 			return extends(lower, upper)
 		elseif left == right and (left == "function" or left == "table") then
 			return nil
@@ -740,7 +740,7 @@ return function(state)
 			end
 			if member.kind == "var" or member.kind == "top" then
 				variable = member
-			elseif is_a(lhs, member) ~= false and (lhs.kind ~= "table" or member.declared or member.open
+			elseif is_a(lhs, member) ~= false and (member.declared or member.open
 				or not (lhs.declared or lhs.bound)) then
 				-- The types in an annotation can be told apart, so there is only one.
 				found = found or member
@@ -868,9 +868,6 @@ return function(state)
 			end
 			other = rhs.first or lhs
 		elseif not rhs.results.is_exact then
-			return true
-		end
-		if other == lhs then
 			return true
 		end
 		local given, can_change = count_of(lhs.results, {})
@@ -1078,9 +1075,7 @@ return function(state)
 		local is_item = not table.open or table.bound or not table.class and (table.completed or not is_set)
 		if index and (table.is_map
 			or is_item and not (is_set and table.open and type(key) == "string" and not table.bound)) then
-			if index.key.set then
-				constrain_key(key, table)
-			end
+			constrain_key(key, table)
 			return { get = index.value.get and optional(index.value.get), set = index.value.set }, table
 		elseif not table.open or table.closed or table.bound or not table.class and (table.completed or not is_set)
 			or not is_set and table.class.later[key] then
@@ -1191,7 +1186,6 @@ return function(state)
 		end
 		return index
 	end
-	types.index_of = index_of
 
 	-- The case of a union that a table literal is, by its tags. tag_of(key) -> the string that the literal has there
 	function types.case_of(union, tag_of)
@@ -1276,7 +1270,7 @@ return function(state)
 			return state.fail("kind", lhs, rhs, from, to)
 		elseif rhs.shape and (lhs.class or lhs.shape and lhs.shape ~= rhs.shape) then
 			return state.fail("kind", lhs, rhs, from, to)
-		elseif rhs.shape and lhs.open and not lhs.class and not lhs.closed then
+		elseif rhs.shape and lhs.open and not lhs.closed then
 			-- As with a declared type, the first one that it is used as is its own.
 			lhs.shape = rhs.shape
 		end
@@ -1314,7 +1308,7 @@ return function(state)
 			end
 			state.is_inner = true
 			local key, value = rhs.index.key, rhs.index.value
-			if key.set and index.key.set then
+			if key.set then
 				local before, where = state.site, key_site(to)
 				if before == to and where ~= to then
 					state.site, state.is_inner = where, false
@@ -1322,9 +1316,7 @@ return function(state)
 				constrain(key.set, index.key.set, where, from)
 				state.site, state.is_inner = before, true
 			end
-			if key.get and not index.key.get then
-				state.fail("no index", lhs, rhs, from, to)
-			elseif key.get then
+			if key.get then
 				constrain(index.key.get, key.get, from, to)
 			end
 			if value.get then
@@ -1361,7 +1353,7 @@ return function(state)
 	tells = deep(function(rhs, lhs, seen)
 		seen[rhs] = true
 		for _, lower in ipairs(rhs.lower) do
-			local fits = lower.kind ~= "var" and is_a(lhs, lower)
+			local fits = is_a(lhs, lower)
 			if fits or lower.kind == "var" and not seen[lower] and tells(lower, lhs, seen) then
 				return true
 			elseif fits == nil or lower.class and lhs.kind == "table" then
