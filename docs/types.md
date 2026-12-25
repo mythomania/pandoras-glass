@@ -125,8 +125,8 @@ return find({ single }, "One")
   What it never returns is written as `nil`, as in `return x, nil`. If it returns all of them in one place, those that can
   be `nil` may be left out in another, as in `return x` next to `return nil, "why"`. But the first is always there: for
   `Optional(Number)`, a function that ends without `return` has to say `return nil`. So `assert(f())` and `tostring(f())`
-  get a value from every function whose type has a result. Only `Function({}, {})` takes a function with any results, and then they can't be used. If one call can call
-  several functions, they return the same number of values.
+  get a value from every function whose type has a result. Only `Function({}, {})` takes a function with any results, and
+  then they can't be used. If one call can call several functions, they return the same number of values.
 - `List(T)`, `Map(Number, T)` and `Set(Number)` are different types, although all are tables with numbers as keys. `#`,
   `ipairs` and the functions of `table` want a list. A table that is written out and has no stated type becomes the first
   of these that it is used as, and can't be another one later.
@@ -180,8 +180,9 @@ end
 return first:upper() .. (names[2] or "none"):upper()
 ```
 
-`ipairs` and `pairs` never give `nil`. A test of a field holds until something could have changed the field, which any
-call of a function that isn't in the library can do. A local keeps it:
+`ipairs` and `pairs` never give `nil`. A test of a field holds until something could have changed the field: a call of any
+function, also one of the library, an assignment to a field of the same name or with a computed key, or a loop. A test
+before a loop doesn't count in it or after it. A local keeps it:
 
 ```lua
 --: Player = { song = Optional(String) }
@@ -298,8 +299,8 @@ return total({ Square.new(2), Square.new(3) })
 ```
 
 A class is written just like this: `C.__index = C`, and `setmetatable` with a table literal. A field that isn't in the
-literal, or is `nil` there, may be `nil` in every method. The class is also a type, `Square`. `extends` goes below the
-methods.
+literal, or is `nil` there, may be `nil` in every method. An instance has only fields with names; a list goes into one of
+them, as in `self.items[i]`. The class is also a type, `Square`. `extends` goes below the methods.
 
 ### Files
 
@@ -418,8 +419,11 @@ main.lua:5:19: error: cannot use 'found' as String: it can be String or Number, 
 | types with parameters of their own, such as a declared `Stack(T)` | a type for each; functions can be generic without any annotation |
 | C pointers, `ffi` | |
 
-Also not known: that an index is within a list, so `names[i]` can be `nil` even in `for i = 1, #names`; and that two
-results are `nil` together, so each needs its own test. The captures of a literal pattern are the exception.
+Also not known: that an index is within a list, so `names[i]` can be `nil` even in `for i = 1, #names`; and that one of
+two results is there when the other is `nil`. After `local value, why = open(name)`, `return value or #why` is refused,
+whether `open` has a type or not: `why` needs a test of its own, or a default, as in `why or "?"`. Only the library has
+functions whose results are known to be there together: `for key, value in pairs(t)`, and the captures of a literal
+pattern in `for a, b in text:gmatch("(%a)=(%d)")`.
 
 Two mistakes are found late or not at all:
 
@@ -442,7 +446,7 @@ There is no type that turns the checker off, no cast, and no comment to ignore a
 | A local that a function captures and that is assigned later has one type | `ref` in ML |
 | Functions that use each other get their types together | Haskell 98 report, 4.5.1; Tarjan's algorithm |
 | What is assigned before it is used | Java Language Specification, chapter 16; for fields, the initializers of Swift |
-| Tests of fields hold until a call or an assignment | Flow |
+| Tests of fields hold until a call, an assignment or a loop | Flow |
 | Patterns and formats are read | the formats of OCaml's `printf` |
 | Any number of results, and that a function has as many as its type | the type packs of Luau |
 | The first result is there wherever a function returns | `noImplicitReturns` in TypeScript |

@@ -541,7 +541,7 @@ local M = {}
 local function all() for _, f in pairs(M) do return f(1) + 1 end end
 function M.f() return "a" end
 return all()]] },
-{ "an instance as a list, with fields", "passes", [[
+{ "an instance as a list, with fields", "refused", [[
 local C = {}
 C.__index = C
 function C:add(x) self.n = self.n + 1 self[self.n] = x end
@@ -1490,7 +1490,7 @@ end
 local s = { album = { title = "a" }, n = 1 }
 --: is(s, Song)
 return M.f(s, s, { "a" }, { a = "b" })]] },
-{ "9 harmless functions between", "passes", [[
+{ "9 harmless functions between", "refused", [[
 local M = {}
 --: Album = { title = String, next = Optional(Album) }; Song = { album = Optional(Album), other = Optional(Album), n = Number }
 local function clear(song) --: is(song, Song)
@@ -1704,7 +1704,7 @@ end
 local s = { album = { title = "a" }, n = 1 }
 --: is(s, Song)
 return M.f(s, s, { "a" }, { a = "b" })]] },
-{ "9 kept through a loop", "passes", [[
+{ "9 kept through a loop", "refused", [[
 local M = {}
 --: Album = { title = String, next = Optional(Album) }; Song = { album = Optional(Album), other = Optional(Album), n = Number }
 local function clear(song) --: is(song, Song)
@@ -1943,7 +1943,7 @@ end
 local s = { album = { title = "a" }, n = 1 }
 --: is(s, Song)
 return M.f(s, s, { "a" }, { a = "b" })]] },
-{ "9 gsub with a text", "passes", [[
+{ "9 gsub with a text", "refused", [[
 local M = {}
 --: Album = { title = String, next = Optional(Album) }; Song = { album = Optional(Album), other = Optional(Album), n = Number }
 local function clear(song) --: is(song, Song)
@@ -1973,7 +1973,7 @@ end
 local s = { album = { title = "a" }, n = 1 }
 --: is(s, Song)
 return M.f(s, s, { "b", "a", "c" }, {})]] },
-{ "9 sort without a function", "passes", [[
+{ "9 sort without a function", "refused", [[
 local M = {}
 --: Album = { title = String, next = Optional(Album) }; Song = { album = Optional(Album), other = Optional(Album), n = Number }
 local function clear(song) --: is(song, Song)
@@ -2247,7 +2247,7 @@ end
 local s = { album = { title = "a" }, n = 1 }
 --: is(s, Song)
 return M.f(s, s, { "a" }, { a = "b" })]] },
-{ "9 a field of a record, and a map that is assigned", "passes", [[
+{ "9 a field of a record, and a map that is assigned", "refused", [[
 local M = {}
 --: Album = { title = String, next = Optional(Album) }; Song = { album = Optional(Album), other = Optional(Album), n = Number }
 local function clear(song) --: is(song, Song)
@@ -2419,13 +2419,13 @@ local t = {}
 function t.f(x) return x end
 t[key] = function(x) return x end
 return t]] },
-{ "9 map: a function after it", "refused", [[
+{ "9 map: a function after it", "passes", [[
 local key = "a"
 local t = {}
 t[key] = function(x) return x end
 function t.f(x) return x end
 return t]] },
-{ "9 map: functions as items", "passes", [[
+{ "9 map: functions as items", "refused", [[
 local key = "a"
 local t = {}
 t.f = function(x) return x + 1 end
@@ -7744,7 +7744,7 @@ M.v = nil
 M.w = nil
 function M.use() return M.v and M.w and M.v < M.w and M.v + 1 end
 return M]] } },
-{ "46 compared, then compared with a third that another file sets", "passes", { main = [[
+{ "46 compared, then compared with a third that another file sets", "refused", { main = [[
 local m = require("m")
 m.v = 1
 return m.use()]], m = [[
@@ -9223,4 +9223,254 @@ local function use(f) --: is(f, Three)
 	return f(1)
 end
 return (use(function(n) return n end))]] } },
+{ "66 a local between functions of the library", "passes", [[
+local M = {}
+--: Album = { title = String }; Song = { album = Optional(Album) }
+function M.f(song, list, names) --: is(song, Song); is(list, List(String)); is(names, Map(String, String))
+	local album = song.album
+	if album then
+		local n = math.max(1, #list)
+		table.insert(list, tostring(n):upper())
+		return album.title
+	end
+	return nil
+end
+local s = { album = { title = "a" } } --: is(s, Song)
+return M.f(s, { "a" }, { a = "b" })]] },
+{ "66 a local in a loop and after it", "passes", [[
+local M = {}
+--: Album = { title = String }; Song = { album = Optional(Album) }
+function M.f(song, list, names) --: is(song, Song); is(list, List(String)); is(names, Map(String, String))
+	local album = song.album
+	if album then
+		for _ = 1, 3 do table.insert(list, album.title) end
+		return album.title
+	end
+	return nil
+end
+local s = { album = { title = "a" } } --: is(s, Song)
+return M.f(s, { "a" }, { a = "b" })]] },
+{ "66 a local after gsub", "passes", [[
+local M = {}
+--: Album = { title = String }; Song = { album = Optional(Album) }
+function M.f(song, list, names) --: is(song, Song); is(list, List(String)); is(names, Map(String, String))
+	local album = song.album
+	if album then
+		local _ = ("a"):gsub("a", "b")
+		return album.title
+	end
+	return nil
+end
+local s = { album = { title = "a" } } --: is(s, Song)
+return M.f(s, { "a" }, { a = "b" })]] },
+{ "66 a local after sort", "passes", [[
+local M = {}
+--: Album = { title = String }; Song = { album = Optional(Album) }
+function M.f(song, list, names) --: is(song, Song); is(list, List(String)); is(names, Map(String, String))
+	local album = song.album
+	if album then
+		table.sort(list)
+		return album.title
+	end
+	return nil
+end
+local s = { album = { title = "a" } } --: is(s, Song)
+return M.f(s, { "a" }, { a = "b" })]] },
+{ "66 a local after a map is assigned", "passes", [[
+local M = {}
+--: Album = { title = String }; Song = { album = Optional(Album) }
+function M.f(song, list, names) --: is(song, Song); is(list, List(String)); is(names, Map(String, String))
+	local album = song.album
+	if album then
+		for key in pairs(names) do names[key] = "x" end
+		return album.title
+	end
+	return nil
+end
+local s = { album = { title = "a" } } --: is(s, Song)
+return M.f(s, { "a" }, { a = "b" })]] },
+{ "66 a table for the functions with computed keys", "passes", [[
+local key = "a"
+local t, by_key = {}, {}
+t.f = function(x) return x + 1 end
+by_key[key] = function(x) return x + 2 end
+local f = by_key.a
+return t.f(1) + (f and f(1) or 0)]] },
+{ "66 the items of an instance in a field", "passes", [[
+local C = {}
+C.__index = C
+function C:add(x) self.items[#self.items + 1] = x end
+local c = setmetatable({ items = {} }, C)
+c:add("a")
+local x = c.items[1]
+if x then return x:upper() end]] },
+{ "66 items of an instance in the literal", "refused", [[
+local C = {}
+C.__index = C
+local c = setmetatable({ 1, 2 }, C)
+return c]] },
+{ "66 pairs over an instance", "refused", [[
+local C = {}
+C.__index = C
+local c = setmetatable({ a = 1 }, C)
+for k, v in pairs(c) do local _ = k, v end
+return 1]] },
+{ "66 the length of an instance", "refused", [[
+local C = {}
+C.__index = C
+local c = setmetatable({ a = 1 }, C)
+return #c]] },
+{ "66 compared with a third that another file sets, with a type", "passes", { main = [[
+local m = require("m")
+m.v = 1
+return m.use()]], m = [[
+local M = {}
+M.v = nil --: is(M.v, Optional(Number))
+M.w = nil
+M.u = nil
+function M.use() return M.v and M.w and M.u and M.w < M.u and M.v < M.w and M.u + 1 end
+return M]] } },
+{ "66 a loop that tests again in each round", "passes", [[
+--: Node = { next = Optional(Node), n = Number }
+local function sum(node) --: is(node, Node)
+	local total = 0
+	while node.next do
+		total = total + node.next.n
+		node = node.next
+	end
+	for _ = 1, 2 do
+		if node.next then total = total + node.next.n end
+	end
+	return total
+end
+return sum({ n = 1, next = { n = 2, next = nil } })]] },
+{ "66 a field that a loop sets", "refused", [[
+local t = { at = nil } --: is(t, { at = Optional(Number) })
+for i = 1, 2 do t.at = i end
+return t.at + 1]] },
+{ "66 a captured local that a loop sets", "refused", [[
+local last = nil
+local function get() return last end
+last = 1
+for i = 1, 2 do last = i end
+return last + 1, get()]] },
+{ "66 either a text or a number, and compared with another field", "passes", { main = [[
+local m = require("m")
+return m.use()]], m = [[
+local M = {}
+M.v = nil
+M.w = nil
+local function either(x) --: is(x, OneOf(String, Number))
+	return x
+end
+function M.use() local v, w = M.v, M.w return v and w and either(v) and v < w end
+return M]] } },
+{ "67 a key that is a number or a name", "refused", [[
+local function f(t, x) --: is(t, Map(OneOf(String, Number), Number)); is(x, Boolean)
+	local k = 1
+	if x then k = "name" end
+	if t.name then
+		t[k] = nil
+		return t.name + 1
+	end
+	return 0
+end
+return f({ name = 1 }, true)]] },
+{ "67 a number as a key leaves the names alone", "passes", [[
+local function f(t, x) --: is(t, Map(OneOf(String, Number), Number)); is(x, Boolean)
+	local k = 1
+	if x then k = 2 end
+	if t.name then
+		t[k] = nil
+		return t.name + 1
+	end
+	return 0
+end
+return f({ name = 1 }, true)]] },
+{ "67 the second class that a field holds, set by another file", "passes", { main = [[
+local m = require("m")
+m.v = m.b()
+return 1]], m = [[
+local M = {}
+local A, B = {}, {}
+A.__index = A
+B.__index = B
+function M.a() return setmetatable({ x = 1 }, A) end
+function M.b() return setmetatable({ x = "a" }, B) end
+M.v = M.a()
+M.v = M.b()
+return M]] } },
+{ "67 a third class that a field doesn't hold, set by another file", "refused", { main = [[
+local m = require("m")
+m.v = m.c()
+return 1]], m = [[
+local M = {}
+local A, B, C = {}, {}, {}
+A.__index = A
+B.__index = B
+C.__index = C
+function M.a() return setmetatable({ x = 1 }, A) end
+function M.b() return setmetatable({ x = "a" }, B) end
+function M.c() return setmetatable({ x = "a" }, C) end
+M.v = M.a()
+M.v = M.b()
+return M]] } },
+{ "67 a function of the library that others replace by one without a result", "refused", { main = [[
+local m = require("m")
+m.set(function(a) end)
+return tostring(m.get()("1"))]], m = [[
+local M, kept = {}, nil
+kept = tonumber
+function M.set(f) kept = f end
+function M.get() return kept end
+return M]] } },
+{ "67 a field that is a declared type, set by one that extends it", "passes", { main = [[
+local m = require("m")
+m.v = m.dog()
+return m.v.name]], m = [[
+--: Animal = { name = String }
+--: Dog = { name = String }
+--: extends(Dog, Animal)
+local M = {}
+function M.animal() local a = { name = "a" } --: is(a, Animal)
+	return a end
+function M.dog() local a = { name = "a" } --: is(a, Dog)
+	return a end
+M.v = M.animal()
+return M]] } },
+{ "67 a field that is a declared type, set by the one that it extends", "refused", { main = [[
+local m = require("m")
+m.v = m.animal()
+return m.v.name]], m = [[
+--: Animal = { name = String }
+--: Dog = { name = String }
+--: extends(Dog, Animal)
+local M = {}
+function M.animal() local a = { name = "a" } --: is(a, Animal)
+	return a end
+function M.dog() local a = { name = "a" } --: is(a, Dog)
+	return a end
+M.v = M.dog()
+return M]] } },
+{ "68 a second result that another file hands in", "refused", { main = [[
+local m = require("m")
+m.set(function() return 1, "x" end)
+local _, x = m.get()
+return x]], m = [[
+local kept, M = nil, {}
+function M.set(f) kept = f end
+function M.get() if kept then return kept() end return nil end
+local _, second = M.get()
+M.second = second
+return M]] } },
+{ "68 a second result of what others set, that is used", "refused", { main = [[
+local m = require("m")
+m.reply = function() return 1, 2, 3 end
+local _, x = m.asked()
+return x]], m = [[
+local M = {}
+M.reply = nil
+function M.ask() if M.reply then local _, b = M.reply() return b end return nil end
+function M.asked() if M.reply then return M.reply() end return nil end
+return M]] } },
 }

@@ -62,6 +62,7 @@ M.stride = stride
 -- the whole row, right of it nothing.
 local function line(acc, w, h, x0, y0, x1, y1)
 	--: is(acc, Floats)
+	--: is(y0, Number)
 	if y0 == y1 then return end
 	local dir = 1
 	if y0 > y1 then

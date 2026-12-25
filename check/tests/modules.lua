@@ -31,6 +31,11 @@ local MODULE = {
 	"local texts = {} --: is(texts, List(String))\nfunction M.text(x) texts[#texts + 1] = x end\nfunction M.texts() return texts end",
 	"local function pass(...) return ... end\nM.pass = pass\nM.both = { pass = function(...) return ... end }",
 	"local held = weak_map()\nfunction M.hold(k, v) held[k] = v end\nfunction M.held(k) return held[k] end",
+	"local many = nil\nfunction M.set_many(f) many = f end\nfunction M.many() if many then return many() end return nil end\nlocal _, second = M.many()\nM.second_of = second",
+	"M.reply = nil\nfunction M.ask(x) if M.reply then local _, b = M.reply(x) return b end return nil end\nfunction M.asked(x) if M.reply then return M.reply(x) end return nil end",
+	"M.lib = string.upper\nfunction M.set_lib(f) M.lib = f end\nfunction M.get_lib() return M.lib end", "M.to_number = tonumber\nfunction M.set_to_number(f) M.to_number = f end", "local adds = nil\nadds = table.insert\nfunction M.set_adds(f) adds = f end\nfunction M.adds() return adds end",
+	"--: Tree = OneOf(String, List(Tree))\nlocal function walk(t) --: is(t, Tree)\n\treturn #t\nend\nM.tree = nil\nfunction M.grow() return M.tree and walk(M.tree) end", "--: Id = OneOf(String, Number)\nlocal function id(x) --: is(x, Id)\n\treturn x\nend\nM.id = nil\nM.low = nil\nfunction M.under() local v, w = M.id, M.low return v and w and id(v) and v < w end",
+	"M.rest = function(x, ...) local _, b = ... return b or x end\nM.all = function(...) return ... end",
 }
 local VALUES = { "1", "2", '"a"', "true", "false", "{}", "{ 1 }", "{ name = \"a\" }", "nil", "|x| -> x", "|x| -> 1", "function() end", "m", "tostring" }
 local DO = {
@@ -42,6 +47,9 @@ local DO = {
 	"m.record.a = %s", "m.record.c = %s", "m.record[\"a\" .. \"b\"] = %s", "m.handler = %s", "m.change = %s", "m.tools.id = %s", "m.shared:set(%s)", "m.shared.value = %s", "m.shared.other = %s",
 	"m.shared.new = %s", "m.counter:more(%s)", "m.counter.sum = %s", "m.counter.top = %s", "m.text(%s)", "m.fresh = %s", "m.hold(\"k\", %s)", "m.hold(%s, 1)", "m.list = %s", "m.map = %s", "m.shared = %s",
 	"function m.first() return %s end", "local list = m.list list[2] = %s", "local s = m.shared s.value = %s",
+	"m.set_many(%s)", "m.set_many(function() return %s, %s end)", "m.set_many(function() return %s end)", "m.reply = %s", "m.reply = function(x) return x, %s end", "m.reply = function() return %s, %s, %s end",
+	"m.lib = %s", "m.set_lib(%s)", "m.lib = string.lower", "m.set_lib(string.rep)", "m.to_number = %s", "m.to_number = function(x) end", "m.set_to_number(%s)", "m.set_to_number(function(a, b) end)", "m.set_adds(%s)", "m.set_adds(table.remove)", "m.set_adds(function(l, x) l[1] = x end)",
+	"m.tree = %s", "m.tree = { \"a\", { \"b\" } }", "m.id = %s", "m.low = %s", "m.rest = %s", "m.all = %s",
 }
 local READ = {
 	"m.v", "m.w", "m.use()", "m.second()", "m.more()", "m.kept().value", "m.kept().list[1]", "m.dig()", "m.deep.inner.list[1]", "m.deep.inner.v", "m.table().name", "m.table()", "m.name_of()", "m.maker().get()", "m.one_made.get()", "m.one_made", "m.by_number[1]", "#m.by_number",
@@ -50,6 +58,8 @@ local READ = {
 	"m.record.a", "m.record.c", "m.run(%s)", "m.change(%s)", "m.tools.id(%s)", "m.tools.less(%s, %s)", "m.memo(%s, |k| -> %s)", "m.shared:get()", "m.shared.value", "m.shared.other", "m.shared.new",
 	"m.new(%s):get()", "m.new(%s).value", "m.counter.sum", "m.counter.top", "m.top(%s)", "m.texts()[1]", "m.pass(%s)", "m.both.pass(%s, %s)", "m.held(\"k\")", "m.fresh", "m.handler",
 	"m.tools.less", "m.change", "m.shared",
+	"m.many()", "nil local _, x = m.many()", "m.second_of", "m.ask(%s)", "nil local _, x = m.asked(%s)", "m.reply", "m.lib(\"a\")", "m.lib", "m.get_lib()(\"a\")", "m.to_number(%s)", "tostring(m.to_number(%s))", "m.adds()", "m.tree", "m.grow()", "m.id", "m.under()",
+	"m.rest(%s, %s)", "nil local _, x = m.all(%s, %s)", "m.all(%s)",
 }
 local USE = {
 	"local y = x + 1", "local y = x:upper()", "local y = x .. \"\"", "local y = x(1)", "local y = x.name", "for _, z in ipairs(x) do local y = z + 1 end", "for k in pairs(x) do local y = k:upper() end",

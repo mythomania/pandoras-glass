@@ -1,13 +1,12 @@
 -- What the walk has to know of a local before it gets there: whether it is assigned later, and in which loops.
 --
--- scan(chunk, declarations) -> { locals, assigned, declared_types, later, maps, annotations, functions }
+-- scan(chunk, declarations) -> { locals, assigned, declared_types, later, annotations, functions }
 --   declarations: those of check/names.lua
 --   locals: { [declaration] = { is_ref, is_late, count } }
 --     is_ref: a function inside captures it, and it is assigned after its declaration. Such a local has one type
 --     is_late: `local f` without a value, and a function is assigned to it further down in the same block and nowhere else
 --     count: of assignments after the declaration; assigned_at: where the first of them is, or nil
 --   later: { [declaration] = { [key] = Index } }: the functions that are defined as fields of a local, `function M.f`
---   maps: { [declaration] = Index }: a place where a local's table is assigned with a key that isn't written there, t[k] = v
 --   assigned: { [loop] = declaration[] }: the locals from outside of the loop that are assigned in it
 --   declared_types: { [Name] = value }: the value of `Song = { ... }` in an annotation, by the Name that declares it
 --   annotations: a list of all. functions: { [value] = node }: what it is assigned to, for messages
@@ -17,7 +16,7 @@ local deep = require("deep")
 local LOOPS = { While = true, Repeat = true, NumericFor = true, GenericFor = true }
 
 return function(chunk, declarations)
-	local locals, assigned, declared_types, later, maps, annotations, functions = {}, {}, {}, {}, {}, {}, {}
+	local locals, assigned, declared_types, later, annotations, functions = {}, {}, {}, {}, {}, {}
 	local depth, loops, block = 1, {}, nil
 
 	local function declare(id)
@@ -37,17 +36,6 @@ return function(chunk, declarations)
 			if not list[info] then
 				list[info] = true
 				list[#list + 1] = declarations[name]
-			end
-		end
-	end
-
-	local function assign_index(target)
-		target = target.type == "Chain" and target.expr or target
-		if target.type == "Index" and target.object.type == "Name" and target.key.type ~= "String"
-			and target.key.type ~= "Number" then
-			local declaration = declarations[target.object]
-			if locals[declaration] then
-				maps[declaration] = maps[declaration] or target
 			end
 		end
 	end
@@ -147,15 +135,12 @@ return function(chunk, declarations)
 				if target.type == "Name" then
 					assign(target)
 				else
-					assign_index(target)
 					walk(target)
 				end
 			end
 			walk_list(node.values)
 			return
-		elseif kind == "CompoundAssign" and node.target.type ~= "Name" then
-			assign_index(node.target)
-		elseif kind == "CompoundAssign" then
+		elseif kind == "CompoundAssign" and node.target.type == "Name" then
 			walk(node.target)
 			assign(node.target)
 		end
@@ -184,6 +169,6 @@ return function(chunk, declarations)
 		info.is_late = info.is_late and info.count == 1
 		info.is_ref = info.captured and info.count > 0 and not info.is_late
 	end
-	return { locals = locals, assigned = assigned, declared_types = declared_types, later = later, maps = maps,
+	return { locals = locals, assigned = assigned, declared_types = declared_types, later = later,
 		annotations = annotations, functions = functions }
 end

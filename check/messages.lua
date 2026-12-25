@@ -14,11 +14,11 @@ messages.label = {
 	defined = "defined here", -- Swift, TS: "'x' is declared here"
 	assigned = "assigned here",
 	used = "used here",
-	computed = "computed key",
 	is_nil = "nil comes from here",
 	no_type = "has no type here",
 	gives_nothing = "returns no value here",
 	changed = "this may set it to nil",
+	loop = "tested before this loop",
 	gives = function(count) return "returns " .. count_of(count, "value") end,
 	captured = "'()' in a pattern gives a Number, all else a String",
 	used_as = function(type) return "used as " .. type .. " here" end,
@@ -244,6 +244,9 @@ function messages.nil_again(what, by)
 	return this(what, "this value") .. " is possibly nil again"
 		.. (by and " after " .. quoted(by) or ", as it may have changed since")
 end
+function messages.nil_by_loop(what)
+	return this(what, "this value") .. " is possibly nil again, as the loop may have changed it"
+end
 -- In a function that was made where it wasn't nil, but can run at any time
 function messages.nil_later(what)
 	return this(what, "this value") .. " is possibly nil again when this function runs"
@@ -321,16 +324,13 @@ function messages.field_twice(key, class)
 	return "the class " .. class .. " and its instances both have a field " .. quoted(key), "give one of them another name"
 end
 -- map: the name of a table
-function messages.map_with_function(map, key)
-	return quoted(map) .. " cannot have both the function " .. quoted(key) .. " and items with computed keys",
-		"write " .. map .. "." .. key .. " = function, if it is an item like the others, or put the items in another table"
-end
 function messages.not_a_map(what)
 	return this(what, "this table") .. " has named functions or a declared type, so it cannot have items with computed keys",
 		"put the items in another table"
 end
-function messages.instance_list(class)
-	return "an instance of " .. class .. " cannot have list items", "put the list in a field, as in { items = { ... } }"
+function messages.instance_items(class)
+	return "an instance of " .. class .. " can only have fields with names, not items",
+		"put the items in a field of it, as in items = { ... }"
 end
 
 -- Order ---------------------------------------------------------------------------------------------------------------

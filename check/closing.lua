@@ -22,7 +22,7 @@ return function(types)
 	is_ground = deep(function(type)
 		if type.class then
 			return true
-		elseif type.kind == "var" or type.kind == "poly" or type.open or type.kind == "function" and (type.forms or type.is_library) then
+		elseif type.kind == "var" or type.kind == "poly" or type.open or type.is_library then
 			return false
 		end
 		local result = true
@@ -33,52 +33,42 @@ return function(types)
 	end)
 	types.is_ground = is_ground
 
-	-- Whether a type without variables surely is all that is demanded. seen: the variables that it was compared with
+	-- Whether a type without variables surely is all that is demanded. seen: the variables that it was compared with.
+	-- orders: { [ordered] = base }: what its members so far were compared as
 	local fits
-	fits = deep(function(type, demand, seen)
+	fits = deep(function(type, demand, seen, orders)
 		local kind = demand.kind
 		if kind == "var" then
 			for _, one in ipairs(seen[demand] and {} or demand.upper) do
 				seen[demand] = true
-				if not fits(type, one, seen) then
+				if not fits(type, one, seen, orders) then
 					return false
 				end
 			end
 			return true
 		elseif type.kind == "union" then
 			for _, member in ipairs(type.members) do
-				-- Only Numbers can be compared, or only Strings.
-				if kind == "ordered" or not fits(member, demand, {}) then
+				if not fits(member, demand, {}, orders) then
 					return false
 				end
 			end
 			return true
 		elseif kind == "split" then
 			local passes = types.passes(type, demand.test)
-			return (passes == false or fits(type, demand.yes, seen)) and (passes == true or fits(type, demand.no, seen))
+			return (passes == false or fits(type, demand.yes, seen, orders))
+				and (passes == true or fits(type, demand.no, seen, orders))
+		elseif kind == "ordered" then
+			-- Only Numbers can be compared, or only Strings.
+			local base = demand.base or orders[demand] or type
+			orders[demand] = base
+			return base == type and (type == types.NUMBER or type == types.STRING)
 		end
 		for _, member in ipairs(kind == "union" and demand.members or {}) do
-			if fits(type, member, seen) then
+			if fits(type, member, seen, orders) then
 				return true
 			end
 		end
-		return kind == "top" or kind == "some" and type ~= NIL or type == demand
-			or kind == "ordered" and (type == types.NUMBER or type == types.STRING) and (demand.base or type) == type or type.kind == "literal" and type.base == demand
-			or type.kind == "table" and kind == "table" and demand.declared and types.extends(type, demand)
-	end)
-
-	-- Calls visit(demand) for all that is demanded of what gets to a variable, if only of some of it.
-	local each_demand
-	each_demand = deep(function(demand, visit, seen)
-		if seen[demand] then
-			return
-		end
-		seen[demand] = true
-		visit(demand)
-		for _, one in ipairs(demand.kind == "var" and demand.upper or demand.kind == "union" and not demand.name and demand.members
-			or demand.kind == "split" and { demand.yes, demand.no } or {}) do
-			each_demand(one, visit, seen)
-		end
+		return types.is_a(type, demand) or false
 	end)
 
 	-- What a variable that others can read and write has to get, or nil if that is known.
@@ -102,32 +92,18 @@ return function(types)
 			return nil
 		end
 		-- `false` is written for a Boolean, as in TypeScript, which widens literals of what can be assigned.
-		local found = has_boolean and fits(BOOLEAN, variable, {}) and BOOLEAN or nil
-		each_demand(variable, function(type)
+		local found = has_boolean and fits(BOOLEAN, variable, {}, {}) and BOOLEAN or nil
+		types.demands(variable, function(type)
 			local kind = type.kind
 			if kind == "ordered" and type.base then
 				type, kind = type.base, "prim"
 			end
 			if not is_known and not found and (kind == "prim" or kind == "union" or kind == "literal"
 				or kind == "table" and (type.declared or type.class or type.index) or kind == "function" and not type.direct) then
-				found = is_ground(type) and fits(type, variable, {}) and type or nil
+				found = is_ground(type) and fits(type, variable, {}, {}) and type or nil
 			end
-		end, {})
+		end, nil, true)
 		return found
-	end
-
-	-- Whether all that is known of a key is that it is a Number.
-	local function is_number(key, seen)
-		if seen[key] then
-			return true
-		end
-		seen[key] = true
-		for _, lower in ipairs(key.kind == "var" and key.lower or {}) do
-			if not is_number(lower, seen) then
-				return false
-			end
-		end
-		return key.kind == "var" and #key.lower > 0 or key == types.NUMBER or key.kind == "literal" and key.base == types.NUMBER
 	end
 
 	return function(result, named_types, path)
@@ -137,18 +113,16 @@ return function(types)
 		-- What demands lead to of a variable that others also read: nothing gets there that isn't known already.
 		local known = { [true] = {}, [false] = {} }
 		local reach
-		reach = deep(function(type, is_read, of, is_known, is_bound)
+		reach = deep(function(type, is_read, of, is_known)
 			local seen = is_read and readable or writable
-			direct[type] = direct[type] or is_read and not is_bound and not is_known
-			if seen[type] or type.closed or type.declared or is_known and known[is_read][type] then
+			direct[type] = direct[type] or is_read and not is_known
+			if seen[type] or type.closed or is_known and known[is_read][type] then
 				return
 			end
 			seen = is_known and known[is_read] or seen
 			seen[type] = true
 			of = type.of or of
-			if type.kind == "poly" then
-				return reach(type.body, is_read, of, is_known)
-			elseif type.kind == "var" or type.kind == "ordered" then
+			if type.kind == "var" or type.kind == "ordered" then
 				if type.level == 0 and not reached[type] then
 					reached[type] = true
 					reached[#reached + 1] = type
@@ -159,8 +133,7 @@ return function(types)
 					return
 				end
 				for _, bound in ipairs(type.lower or {}) do
-					-- One that is generic is read as a copy, which nothing arrives in later.
-					reach(bound, true, of, is_known, bound.kind == "var" and type.level == 0)
+					reach(bound, true, of, is_known)
 				end
 				for _, item in in_order(type.items or {}) do
 					reach(item, true, of, is_known)
@@ -206,18 +179,14 @@ return function(types)
 				is_known = is_known or direct[type]
 				for _, bound in ipairs(type.upper or {}) do
 					-- Only what has this type arrives, and that has all of its fields already.
-					is_known = is_known or bound.kind == "table" and bound.open or bound.kind ~= "var" and is_ground(bound)
+					is_known = is_known or bound.kind ~= "var" and is_ground(bound)
 				end
 				for _, bound in ipairs(type.upper or {}) do
 					reach(bound, false, of, is_known)
 				end
-				for _, item in in_order(type.items or {}) do
-					reach(item, false, of, is_known)
-				end
 			end
 		end
 		reach(result, true)
-		reach_given()
 		-- Of what isn't reached by now no other file ever has a value, but it can write code for one.
 		for _, type in ipairs(named_types) do
 			reach(type, true, nil, true)
@@ -232,28 +201,10 @@ return function(types)
 				end
 			end
 		end
-		-- What is compared with a Number has to be one.
-		local is_changed = false
 		for _, one in ipairs(reached) do
-			is_changed = is_changed or one.kind == "ordered" and not one.base
-		end
-		while is_changed do
-			is_changed = false
-			for _, one in ipairs(reached) do
-				local orders = {}
-				each_demand(one, function(demand)
-					orders[#orders + 1] = demand.kind == "ordered" and not demand.base and demand or nil
-				end, {})
-				local type = one.kind == "var" and orders[1] and default(one)
-				for _, order in ipairs((type == types.NUMBER or type == types.STRING) and orders or {}) do
-					order.base, is_changed = type, true
-				end
-			end
-		end
-		for _, one in ipairs(reached) do
-			local type = one.kind == "var" and direct[one] and writable[one] and not one.is_wrong and default(one)
+			local type = one.kind == "var" and direct[one] and writable[one] and default(one)
 			if type then
-				types.constrain(type, one, { kind = "value", file = path, node = one.of and (one.of.node or one.of.table.node) })
+				types.constrain(type, one, { kind = "value", file = path, node = one.of and one.of.node })
 			end
 		end
 		for _, one in ipairs(reached) do
@@ -261,7 +212,7 @@ return function(types)
 			one.file, one.splits, one.reads = path, nil, nil
 			if one.kind == "table" and one.index and not one.class and not one.shape then
 				-- Other files mustn't decide it, as they could disagree.
-				one.shape = is_number(one.index.key.get, {}) and "list" or "map"
+				one.shape = types.is_number(one.index.key.get) and "list" or "map"
 			end
 		end
 	end

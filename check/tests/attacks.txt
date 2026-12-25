@@ -51,13 +51,9 @@
 3: cannot assign to 'M.f' because it is read-only
 4: bad argument #1 to 'M.f' (Number expected, got String)
 == a definition replaced by a computed key
-2: 'M' cannot have both the function 'f' and items with computed keys
-   help: write M.f = function, if it is an item like the others, or put the items in another table
-5: 'M.f' is possibly nil
-   help: test it first, as in: if M.f then
+4: 'M' has named functions or a declared type, so it cannot have items with computed keys
+   help: put the items in another table
 == a definition replaced by a computed key first
-4: 'M' cannot have both the function 'f' and items with computed keys
-   help: write M.f = function, if it is an item like the others, or put the items in another table
 6: cannot call 'M.f': it is Number, not a function
 == a tag changed
 4: cannot assign to 'x.type': it is always "a" here
@@ -215,8 +211,9 @@
 2: 'a' is possibly nil
    help: test it first, as in: if a then
 == a value of an instance's list part
-3: 'self[#self]' is possibly nil
-   help: put it in a local and test that, as in: local value = self[#self]
+3: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+3: '#' needs String or List, but 'self' is C
 == a string's length as a field
 1: '+' needs Number, but '('a').len' is a Function
 == type() of a generic value
@@ -225,7 +222,8 @@
 2: 'M' is used before its field 'f' is assigned
 4: cannot assign to 'N.f' because it is read-only
 == a number as a key of an instance
-5: cannot use 'k' (String) as a key of 'c', which takes Number
+5: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
 == a local function assigned later
 2: 'f' is possibly nil
    help: test it first, as in: if f then
@@ -265,8 +263,16 @@
 2: 'M' is used before its field 'f' is assigned
 == a loop over definitions
 2: '+' needs Number, but 'f(1)' is String
+== an instance as a list, with fields
+3: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+6: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
 == an instance as a list, read as another kind
-8: '+' needs Number, but 'x' is String
+3: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+5: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
 == a function whose parameter is a table that it changes
 1: parameter 't' needs a type
    help: write what it is after the parameters, as in --: T = { x = ... }; is(t, T)
@@ -576,6 +582,9 @@
    help: write --: is(text, String)
 == 8 a key of the wrong type
 4: cannot use '3' (Number) as a key of 'sizes', which takes String
+== 9 harmless functions between
+13: 'song.album' is possibly nil again after 'math.max(1, #list)'
+   help: test a local instead, which nothing else can change: local album = song.album
 == 9 a function that clears it
 9: 'song.album' is possibly nil again after 'clear(song)'
    help: test a local instead, which nothing else can change: local album = song.album
@@ -599,27 +608,30 @@
 9: 'song.album' is possibly nil
    help: test it first, as in: if song.album then
 == 9 cleared at the end of a round
-9: 'song.album' is possibly nil
-   help: test it first, as in: if song.album then
+9: 'song.album' is possibly nil again, as the loop may have changed it
+   help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by a call at the end of a round
-10: 'song.album' is possibly nil again after 'clear(song)'
+10: 'song.album' is possibly nil again, as the loop may have changed it
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared before continue
-11: 'song.album' is possibly nil
-   help: test it first, as in: if song.album then
+11: 'song.album' is possibly nil again, as the loop may have changed it
+   help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared before break
-11: 'song.album' is possibly nil
-   help: test it first, as in: if song.album then
+11: 'song.album' is possibly nil again, as the loop may have changed it
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 kept through a loop
+9: 'song.album' is possibly nil again, as the loop may have changed it
+   help: test a local instead, which nothing else can change: local album = song.album
 == 9 the deeper field in a loop
-9: 'song.album.next' is possibly nil again after 'song.album'
-   help: test a local instead, which nothing else can change: local next = song.album.next
+9: 'song.album' is possibly nil again, as the loop may have changed it
+   help: test a local instead, which nothing else can change: local album = song.album
 16: 's.album' is possibly nil
    help: test it first, as in: if s.album then
 16: this table is used as Album, but has no declared type
    help: put it in a local, and write --: is(<local>, Album) directly below that
 == 9 a local that goes on in a loop
-10: 'at.next' is possibly nil
-   help: test it first, as in: if at.next then
+10: 'at.next' is possibly nil again, as the loop may have changed it
+   help: test a local instead, which nothing else can change: local next = at.next
 17: 's.album' is possibly nil
    help: test it first, as in: if s.album then
 17: this table is used as Album, but has no declared type
@@ -654,17 +666,23 @@
 == 9 cleared by the function of gsub
 9: 'song.album' is possibly nil again, as it may have changed since
    help: test a local instead, which nothing else can change: local album = song.album
+== 9 gsub with a text
+9: 'song.album' is possibly nil again after '("a"):gsub("a", "b")'
+   help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by the function of sort
 9: 'song.album' is possibly nil again, as it may have changed since
+   help: test a local instead, which nothing else can change: local album = song.album
+== 9 sort without a function
+9: 'song.album' is possibly nil again after 'table.sort(list)'
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by the function of attempt
 9: 'song.album' is possibly nil again after 'attempt(function() song.album = nil return 1 end)'
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by an iterator
-10: 'song.album' is possibly nil again after 'each'
+10: 'song.album' is possibly nil again, as the loop may have changed it
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by an iterator, used in the loop
-10: 'song.album' is possibly nil again after 'each'
+10: 'song.album' is possibly nil again, as the loop may have changed it
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by a method
 13: 'song.album' is possibly nil again after 'c:go()'
@@ -697,8 +715,11 @@
 9: 'list[1]' is possibly nil again after 'table.remove(list)'
    help: test a local instead, which nothing else can change: local value = list[1]
 == 9 an item of a list by a key that a loop changes
-10: 'list[i]' is possibly nil
-   help: test it first, as in: if list[i] then
+10: 'list[i]' is possibly nil again, as the loop may have changed it
+   help: test a local instead, which nothing else can change: local value = list[i]
+== 9 a field of a record, and a map that is assigned
+10: 'song.album' is possibly nil again after 'names[key]'
+   help: test a local instead, which nothing else can change: local album = song.album
 == 9 the same, cleared by a call
 6: 'cache' is possibly nil
    help: test it first, as in: if cache then
@@ -738,11 +759,11 @@
 == 9 map: an item of another type, written further down
 5: '+' needs Number, but '(t[key] or 0)' is String
 == 9 map: a function before it
-3: 't' cannot have both the function 'f' and items with computed keys
-   help: write t.f = function, if it is an item like the others, or put the items in another table
-== 9 map: a function after it
-4: 't' cannot have both the function 'f' and items with computed keys
-   help: write t.f = function, if it is an item like the others, or put the items in another table
+4: 't' has named functions or a declared type, so it cannot have items with computed keys
+   help: put the items in another table
+== 9 map: functions as items
+4: 't' has named functions or a declared type, so it cannot have items with computed keys
+   help: put the items in another table
 == 9 map: written by a function that gets it
 4: 't.a' is possibly nil
    help: test it first, as in: if t.a then
@@ -763,7 +784,7 @@
    help: write what it is after the parameters, as in --: M = { f = ... }; is(m, M)
 4: 'M' is used before its field 'f' is assigned
 == 10 a field that a loop loses
-9: 'box.at' is possibly nil again after 'clear(box)'
+9: 'box.at' is possibly nil again, as the loop may have changed it
    help: test a local instead, which nothing else can change: local at = box.at
 == 10 a field with the name of a keyword, of the wrong type
 2: cannot use '1' (Number) as Boolean in field 'repeat' of Key
@@ -1232,31 +1253,32 @@
 2: no field 'a' on 't'
 2: no field 'b' on 't'
 == 17 a number as a key of an instance
-11: '+' needs Number, but 'c[1]' is String
+4: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+5: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+10: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
 == 17 a list of a class and its names
-6: the key in [...] has to be the name of a field of C
-   help: write the name, as in c.name, or give 'c' a type such as Map(String, Number)
-6: '+' needs Number, but 'x:upper()' is String
-7: the key in [...] has to be the name of a field of C
-   help: write the name, as in c.name, or give 'c' a type such as Map(String, Number)
+5: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+6: bad argument #1 to 'ipairs' (List expected, got C)
+7: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
 == 17 a field that instances don't get
 5: 'self.n' is possibly nil
 5: 'self.m' is possibly nil
 == 17 a field that only a method sets
 5: 'self.m' is possibly nil
 == 17 a table that is a class and a map
-2: '__index' can only be the class itself
-   help: write C.__index = C right after local C = {}
-3: 'C' cannot have both the function 'new' and items with computed keys
-   help: write C.new = function, if it is an item like the others, or put the items in another table
-3: 'setmetatable' needs a table literal and a class
-   help: write setmetatable({ ... }, C), with C.__index = C before it
+5: 'C' has named functions or a declared type, so it cannot have items with computed keys
+   help: put the items in another table
 == 17 a map made of a declared table
 4: the key in 'song[k]' has to be the name of a field of Song
    help: write the name, as in song.name, or give 'song' a type such as Map(String, Number)
 == 17 a map made of a table with functions
-2: 'M' cannot have both the function 'f' and items with computed keys
-   help: write M.f = function, if it is an item like the others, or put the items in another table
+4: 'M' has named functions or a declared type, so it cannot have items with computed keys
+   help: put the items in another table
 == 17 what is read before a table becomes a map
 7: '+' needs Number, but 'get()' is String
 == 17 a field that tells cases apart, changed
@@ -1407,8 +1429,6 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 == 18 a sum assigned to an item before it is a map
 3: 't[k]' is possibly nil
    help: test it first, as in: if t[k] then
-5: 't.a' is possibly nil
-   help: test it first, as in: if t.a then
 7: 't.c' is possibly nil
    help: test it first, as in: if t.c then
 == 18 the third result, of a function that gives any number
@@ -1457,7 +1477,12 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 4: argument #1 to 'ipairs' has a key that is String, but only Number is allowed
 4: cannot call 'upper' on 'x' (Number): it needs String
 == 18 an instance that becomes a list of two kinds
-11: cannot call 'upper' on 'x' (Number): it needs String
+4: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+8: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+10: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
 == 18 a declared list with names
 4: cannot use '3' (Number) as String in assignment to 'r[2]'
 5: no field '3' on type Row
@@ -1714,9 +1739,9 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 4: 't.x' is possibly nil again after 'attempt(run)'
    help: test a local instead, which nothing else can change: local x = t.x
 == 21 gsub with a table, a text and a function
-7: 'by' can give more values than the type of its function says
-8: 't.x' is possibly nil again after '("a"):gsub("a", by)'
+6: 't.x' is possibly nil again after '("a"):gsub("a", { a = "b" })'
    help: test a local instead, which nothing else can change: local x = t.x
+7: 'by' can give more values than the type of its function says
 == 21 a call with more arguments than can be
 2: expected 1 argument to 'f', but got 3
 7: expected 1 argument to 'go', but got 3
@@ -1732,12 +1757,12 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 == 21 the last items of a literal are results
 3: '+' needs Number, but 't[3]' is String
 == 21 a list as an instance
-3: an instance of C cannot have list items
-   help: put the list in a field, as in { items = { ... } }
+3: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
 4: '__index' can only be the class itself
    help: write C.__index = C right after local C = {}
-6: an instance of C cannot have list items
-   help: put the list in a field, as in { items = { ... } }
+6: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
 == 21 a class made by another name
 2: '__index' can only be the class itself
    help: write C.__index = C right after local C = {}
@@ -1769,8 +1794,8 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 16: 't.x' is possibly nil
    help: test it first, as in: if t.x then
 == 21 a loop with a path through a local key
-5: 'l[k]' is possibly nil
-   help: test it first, as in: if l[k] then
+5: 'l[k]' is possibly nil again, as the loop may have changed it
+   help: test a local instead, which nothing else can change: local value = l[k]
 15: 't.next' is possibly nil
    help: test it first, as in: if t.next then
 == 21 calls through a chain
@@ -2107,7 +2132,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 1: invalid option '%5' to 'format'
 1: invalid option '%123' to 'format'
 == 24 an item that the round before took away
-5: 'l[k]' is possibly nil again after 'l["b"]'
+5: 'l[k]' is possibly nil again, as the loop may have changed it
    help: test a local instead, which nothing else can change: local value = l[k]
 == 24 a function field set to another function
 5: 'M.a' is possibly nil again after 'M.f()'
@@ -2242,10 +2267,10 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 == 27 an item of one kind that a loop changes to another
 4: '+' needs Number, but 'l[k]' is String
 == 27 a field of a field that a loop changes
-6: 't.a.b' is possibly nil again after 't.a'
-   help: test a local instead, which nothing else can change: local b = t.a.b
-14: 't.a.b' is possibly nil
-   help: test it first, as in: if t.a.b then
+6: 't.a' is possibly nil again, as the loop may have changed it
+   help: test a local instead, which nothing else can change: local a = t.a
+14: 't.a' is possibly nil again, as the loop may have changed it
+   help: test a local instead, which nothing else can change: local a = t.a
 == 27 a parameter kept in a function outside
 4: 'kept()' is Number, which has no method 'upper'
 == 27 a parameter kept in a list outside
@@ -2345,11 +2370,13 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 2: '+' needs Number, but 't.n' is String
 5: '+' needs Number, but 't.n' is String
 == 29 a path that a closure changes between the test and the use
-5: 't.a' is possibly nil again after 'one.a'
+5: 't.a' is possibly nil again after 'ipairs(l)'
    help: test a local instead, which nothing else can change: local a = t.a
 == 29 two tests of the same field in nested loops
 8: 't.a' is possibly nil
    help: test it first, as in: if t.a then
+9: 't.n' is possibly nil again, as the loop may have changed it
+   help: test a local instead, which nothing else can change: local n = t.n
 == 29 a tag told apart in both parts of 'and' and 'or'
 7: no field 'b' on type C
 12: no field 'b' on type A
@@ -2560,7 +2587,6 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 2: 't' is a Function, which has no field '2'
 3: argument #1 to 'ipairs' is missing (List expected)
 3: 'y' is not declared
-3: cannot use 'x()' (Function) as table
 == 31 found by a search, 44
 1: 'f' is not declared
 2: 't' is not declared
@@ -2576,6 +2602,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 3: a function uses 'C' before its field 'go' is assigned
 5: 't' is not declared
 6: 'i' is not declared
+7: 'self.next' is possibly nil
 == 31 found by a search, 47
 1: cannot compare String with Number
 1: 'x' is not declared
@@ -2902,8 +2929,8 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 == 36 a repeat that sets a local to another kind for the next round
 3: '+' needs Number, but 'x' is String
 == 36 a repeat that takes a field away for the next round
-5: 't.a' is possibly nil
-   help: test it first, as in: if t.a then
+5: 't.a' is possibly nil again, as the loop may have changed it
+   help: test a local instead, which nothing else can change: local a = t.a
 == 36 a repeat whose test tells something for the next round
 4: 'x' is possibly nil
    help: test it first, as in: if x then
@@ -2972,7 +2999,9 @@ b.lua:3: '+' needs Number, but 'M.y' is String
    help: make one with setmetatable({ ... }, C)
 == 38 found again by a search, 9
 4: 'n' is not declared
-4: 'x' is not declared
+4: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+5: 'x' is not declared
 5: no method 'first' on type C
 == 38 found again by a search, 10
 1: 'drop' is not declared
@@ -2998,6 +3027,8 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 == 38 found again by a search, 16
 1: 'f' is not declared
 3: bad argument #2 to 'table.sort' (Function expected, got Number)
+4: 'other.x' is possibly nil again after 'table.sort(to, 1)'
+   help: test a local instead, which nothing else can change: local x = other.x
 == 38 found again by a search, 17
 2: 's' is used as Rec, but has no declared type
    help: write --: is(s, Rec) directly below this
@@ -3129,6 +3160,9 @@ a.lua:3: bad argument #1 to 'g' (Animal expected, got Dog)
 2: cannot use '1' (Number) as String in assignment to 'm.v'
 == 46 two that are compared that another file sets wrongly
 2: cannot use '"a"' (String) as Number in assignment to 'm.v'
+== 46 compared, then compared with a third that another file sets
+2: 'M.v' needs a type in m.lua, as this puts Number into it
+   help: write --: is(M.v, Optional(Number)) there
 == 46 compared, then compared with a third that another file sets wrongly
 2: cannot use '"a"' (String) as Number in assignment to 'm.v'
 == 46 a declared type that another file sets wrongly
@@ -3357,3 +3391,34 @@ b.lua:2: cannot use '"a"' (String) as Number in assignment to 'm.v'
    help: make one with setmetatable({ ... }, C)
 == 64 one of two missing results can't be nil
 5: argument #1 to 'use' returns 1 value, but it has to return 3
+== 66 items of an instance in the literal
+3: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+== 66 pairs over an instance
+4: an instance of C can only have fields with names, not items
+   help: put the items in a field of it, as in items = { ... }
+== 66 the length of an instance
+4: '#' needs String or List, but 'c' is C
+== 66 a field that a loop sets
+3: 't.at' is possibly nil
+   help: test it first, as in: if t.at then
+== 66 a captured local that a loop sets
+5: 'last' is possibly nil again, as the loop may have changed it
+   help: test a local instead, which nothing else can change: local last = last
+== 67 a key that is a number or a name
+6: 't.name' is possibly nil again after 't[k]'
+   help: test a local instead, which nothing else can change: local name = t.name
+== 67 a third class that a field doesn't hold, set by another file
+2: cannot use 'm' (C) as A
+== 67 a function of the library that others replace by one without a result
+2: 'f' needs a type in m.lua, as this puts Function into it
+3: 'm.get()("1")' may give no value, but 'tostring' needs one
+   help: write (m.get()("1")) in parentheses, which gives nil then
+3: 'm.get()' is possibly nil
+   help: put it in a local and test that, as in: local value = m.get()
+== 67 a field that is a declared type, set by the one that it extends
+2: 'M.v' needs a type in m.lua, as this puts Animal into it
+== 68 a second result that another file hands in
+2: 'f' needs a type in m.lua, as its uses there don't tell all of it
+== 68 a second result of what others set, that is used
+2: 'M.ask' needs a type in m.lua, as its uses there don't tell all of it

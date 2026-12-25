@@ -200,7 +200,7 @@ return function(state)
 				local found = one.count + place
 				constrain(at(one.pack, found), item, found > #one.pack and one.site or one.from, one.from)
 			end
-			item.closed, item.of = rest.closed, rest.of
+			item.closed, item.of, item.file, item.found_in = rest.closed, rest.of, rest.file, rest.found_in
 		end
 		return rest.items[place]
 	end
@@ -604,8 +604,9 @@ return function(state)
 	end
 
 	-- Calls visit(demand, site) for all that a value of a type has to be. What a test for nil lets pass is the same value.
-	-- seen: the variables that were visited
-	function types.demands(type, visit, seen)
+	-- seen: the variables that were visited. of_some: also for what only some of the values have to be, and for each case of
+	-- a union
+	function types.demands(type, visit, seen, of_some)
 		seen = seen or {}
 		local follow
 		follow = deep(function(one, site)
@@ -616,11 +617,14 @@ return function(state)
 						follow(one.upper[index], one.upper_from[index])
 					end
 				end
-			elseif one.kind == "split" and (one.test.kind == "truthy" or one.test.kind == "nil") then
+			elseif one.kind == "split" and (of_some or one.test.kind == "truthy" or one.test.kind == "nil") then
 				follow(one.yes, site)
 				follow(one.no, site)
 			else
 				visit(one, site)
+				for _, member in ipairs(of_some and one.kind == "union" and one.members or {}) do
+					follow(member, site)
+				end
 			end
 		end)
 		follow(type)
@@ -710,20 +714,22 @@ return function(state)
 		return type.kind == "literal" and type.base or type
 	end
 
-	-- Whether a value could be of this member of a union.
-	local function is_of(lhs, member)
-		if lhs.kind == "table" and member.kind == "table" then
-			if member.class then
-				return extends(lhs, member)
-			elseif not member.declared then
-				return not (lhs.declared or lhs.bound)
-			end
-			return extends(lhs, member)
-		elseif member.kind == "literal" then
-			return lhs == member
+	-- Whether what is of one type, but no variable or union, also is of another one, by their kinds and names: true, false, or
+	-- nil if only their parts can say so, as with two functions.
+	local function is_a(lower, upper)
+		local left, right = lower.kind, upper.kind
+		if lower == upper or right == "top" or base_of(lower) == upper then
+			return true
+		elseif right == "some" then
+			return left ~= "nil" and left ~= "top"
+		elseif left == "table" and right == "table" and (upper.declared or upper.open) then
+			return extends(lower, upper)
+		elseif left == right and (left == "function" or left == "table") then
+			return nil
 		end
-		return base_of(lhs) == member or lhs.kind == member.kind and lhs.kind ~= "prim" and lhs.kind ~= "literal"
+		return false
 	end
+	types.is_a = is_a
 
 	local function constrain_union(lhs, rhs, from, to)
 		local variable, found
@@ -734,7 +740,8 @@ return function(state)
 			end
 			if member.kind == "var" or member.kind == "top" then
 				variable = member
-			elseif is_of(lhs, member) then
+			elseif is_a(lhs, member) ~= false and (lhs.kind ~= "table" or member.declared or member.open
+				or not (lhs.declared or lhs.bound)) then
 				-- The types in an annotation can be told apart, so there is only one.
 				found = found or member
 			end
@@ -759,10 +766,20 @@ return function(state)
 		end
 		return base_of(type) == STRING
 	end)
-	-- Whether it surely is a number, also if that is only known of what is in a variable.
-	function types.is_number(type)
-		return type == NUMBER or type.kind == "var" and type.lower[1] == NUMBER
-	end
+	-- Whether all that is known to be in it are numbers, and there is something.
+	types.is_number = deep(function(type, seen)
+		seen = seen or {}
+		if type.kind ~= "var" or seen[type] then
+			return type == NUMBER or type.kind == "var"
+		end
+		seen[type] = true
+		for _, lower in ipairs(type.lower) do
+			if not types.is_number(lower, seen) then
+				return false
+			end
+		end
+		return #type.lower > 0
+	end)
 
 	-- The one of the types of a library function that takes so many arguments. can_be_more: at least so many
 	function types.form(func, count, can_be_more)
@@ -1039,20 +1056,18 @@ return function(state)
 	-- instance, that can be the class. is_set: it is needed to set it
 	local function field(table, key, is_set)
 		local index = table.index
-		if table.class and type(key) == "number" then
-			index = index_of(table)
-		end
 		local entry = table.fields[key]
 		if entry then
 			return entry, table
 		elseif table.class and table.class.fields[key] then
 			return table.class.fields[key], table.class
+		elseif table.class and type(key) == "number" then
+			return nil
 		elseif table.completed and not table.bound and type(key) == "number" then
 			index = index_of(table)
 		end
 		-- Once a table has items of any key, a key that isn't set for sure is one of those.
-		local is_item = not table.open or table.bound or table.class and type(key) == "number"
-			or not table.class and (table.completed or not is_set)
+		local is_item = not table.open or table.bound or not table.class and (table.completed or not is_set)
 		if index and (table.is_map
 			or is_item and not (is_set and table.open and type(key) == "string" and not table.bound)) then
 			if index.key.set then
@@ -1129,59 +1144,44 @@ return function(state)
 	-- What a table can be read and written as with keys that aren't known. Made for a literal when it is needed. One that is
 	-- written with them is a map: all its values have one type, and none is known to be there.
 	function index_of(table, is_written)
-		if not table.open or table.closed and (table.class or table.index and (table.is_map or not is_written)) then
-			return table.index
-		elseif table.closed then
-			-- The same as below, but the table stays as it is.
-			local key, value = var(0), var(0)
-			for name, entry in in_order(table.fields) do
-				constrain(literal(name), key, state.site, state.site)
-				constrain(entry.value or entry.get, value, state.site, state.site)
-				if is_written and (not entry.set or entry.is_fixed) then
-					state.fail("not a map", table, value, state.site, state.site)
-					return nil
-				elseif is_written then
-					constrain(value, entry.set, state.site, state.site)
-				end
-			end
-			key.closed, value.closed, key.of, value.of = "read", "read", { table = table }, { table = table }
-			key.file, value.file = table.file, table.file
-			return { key = { get = key, set = key }, value = { get = value, set = value } }
-		elseif table.class then
-			-- An instance can be a list besides. What is in the class has names, so a number never finds it.
-			local value = not table.index and var(table.level)
-			if value then
-				value.of = { table = table }
-			end
-			table.index = table.index or { key = { set = NUMBER }, value = { get = value, set = value } }
+		if not table.open or table.class or table.closed and table.index and (table.is_map or not is_written) then
 			return table.index
 		end
-		if not table.index then
-			local key, value = var(table.level), var(table.level)
-			key.of, value.of = { table = table }, { table = table }
-			table.index = { key = { get = key, set = key }, value = { get = value, set = value } }
+		-- One of a finished file stays as it is.
+		local index, is_kept, site = table.index, table.closed, state.site
+		if not index then
+			local level, of = is_kept and 0 or table.level, { table = table }
+			local key, value = var(level), var(level)
+			key.of, value.of = of, of
+			index = { key = { get = key, set = key }, value = { get = value, set = value } }
+			table.index = not is_kept and index or nil
 			for name, entry in in_order(table.fields) do
-				constrain(literal(name), key, state.site, state.site)
-				constrain(entry.definition and state.use(entry.definition) or entry.value or entry.get, value, state.site,
-					state.site)
+				constrain(literal(name), key, site, site)
+				constrain(entry.definition and state.use(entry.definition) or entry.value or entry.get, value, site, site)
 			end
 		end
 		if is_written and not table.is_map then
-			table.is_map = true
-			if table.instances or table.bound then
-				state.fail("not a map", table, table.index.value.get, state.site, state.site)
+			local can_be = not table.instances and not table.bound
+			for _, entry in in_order(table.fields) do
+				can_be = can_be and entry.set and not entry.is_fixed
+			end
+			table.is_map = not is_kept
+			if not can_be then
+				state.fail("not a map", table, index.value.get, site, site)
+				return not is_kept and index or nil
 			end
 			for _, entry in in_order(table.fields) do
-				if not entry.set or entry.is_fixed then
-					state.fail("not a map", table, table.index.value.get, state.site, state.site)
-					return table.index
-				end
 				-- Those who read it before see what is written now.
-				constrain(table.index.value.get, entry.set, state.site, state.site)
+				constrain(index.value.get, entry.set, site, site)
 			end
-			table.fields = {}
+			table.fields = is_kept and table.fields or {}
 		end
-		return table.index
+		if is_kept then
+			for _, one in ipairs({ index.key.get, index.value.get }) do
+				one.closed, one.file = "read", table.file
+			end
+		end
+		return index
 	end
 	types.index_of = index_of
 
@@ -1266,7 +1266,7 @@ return function(state)
 				return state.fail("untyped", lhs, rhs, from, to)
 			end
 			return state.fail("kind", lhs, rhs, from, to)
-		elseif lhs.shape and rhs.shape and lhs.shape ~= rhs.shape then
+		elseif rhs.shape and (lhs.class or lhs.shape and lhs.shape ~= rhs.shape) then
 			return state.fail("kind", lhs, rhs, from, to)
 		elseif rhs.shape and lhs.open and not lhs.class and not lhs.closed then
 			-- As with a declared type, the first one that it is used as is its own.
@@ -1347,22 +1347,17 @@ return function(state)
 		return false
 	end
 
-	-- Whether a closed variable tells of a value that arrives in it.
+	-- Whether a closed variable tells of a value that arrives in it. seen: the variables that were visited; seen.like: the
+	-- first type in them that it has to be compared with then, or nil
 	local tells
-	tells = deep(function(rhs, lhs, from, to, seen)
+	tells = deep(function(rhs, lhs, seen)
 		seen[rhs] = true
 		for _, lower in ipairs(rhs.lower) do
-			if lower.kind == "var" then
-				if not seen[lower] and tells(lower, lhs, from, to, seen) then
-					return true
-				end
-			elseif lower == lhs or lower == base_of(lhs) or lower.kind == "top"
-				or lower.kind == "table" and lhs.kind == "table" and extends(lhs, lower) then
+			local fits = lower.kind ~= "var" and is_a(lhs, lower)
+			if fits or lower.kind == "var" and not seen[lower] and tells(lower, lhs, seen) then
 				return true
-			elseif lower.kind == lhs.kind and (lower.kind == "function" or lower.kind == "table" and not lower.declared)
-				and types.is_ground(lower) then
-				constrain(lhs, lower, from, to)
-				return true
+			elseif fits == nil or lower.class and lhs.kind == "table" then
+				seen.like = seen.like or types.is_ground(lower) and lower or nil
 			end
 		end
 		return false
@@ -1374,7 +1369,12 @@ return function(state)
 		for index = 1, #rhs.upper do
 			constrain(lhs, rhs.upper[index], from, rhs.upper_from[index])
 		end
-		if rhs.closed == "read" and state.failed == failed and not tells(rhs, lhs, from, state.site, {}) and state.failed == failed then
+		local seen = {}
+		if rhs.closed ~= "read" or state.failed > failed or tells(rhs, lhs, seen) then
+			return
+		elseif seen.like then
+			constrain(lhs, seen.like, from, state.site)
+		else
 			state.fail("closed", lhs, rhs, from, state.site)
 		end
 	end

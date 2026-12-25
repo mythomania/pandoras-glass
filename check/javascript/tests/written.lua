@@ -151,7 +151,7 @@ local given = g() return n > 1 and (given or 1) end return f]=] },
 	{ "item_twice", "if on then map[text] = 1 else map[text] = 2 end return map[text] + 1", "map[text]",
 		fixed = [=[local value = on and 1 or 2 map[text] = value return value + 1]=] },
 	-- In the second round, this isn't the item that was tested any more.
-	{ "item_twice", "if map[text] then for i = 1, 3 do n = n + map[text] map[text] = 5 end end return n", "map[text]",
+	{ "the checker", "if map[text] then for i = 1, 3 do n = n + map[text] map[text] = 5 end end return n", "map[text]",
 		fixed = [=[local value = map[text] if value then for i = 1, 3 do n = n + value value = 5 map[text] = value end end return n]=] },
 	{ "item_twice", "list[n] = 1 local item = list[n] return item + 1", "list[n]", fixed = [=[local item = 1 list[n] = item return item + 1]=] },
 	{ "gap", "list[1] = nil", "list[1]", fixed = [=[table.remove(list, 1)]=] },

@@ -819,12 +819,12 @@ return function(state, types, annotations, library)
 			end
 			local made, instances = table_literal(literal, class_type.instances), class_type.instances
 			if made.index then
-				report(literal, messages.instance_list(instances.name))
+				report(literal, messages.instance_items(instances.name))
 			end
 			for key, entry in in_order(made.fields) do
 				local field = instances.fields[key]
 				if type(key) == "number" then
-					report(literal, messages.instance_list(instances.name))
+					report(literal, messages.instance_items(instances.name))
 				elseif class_type.fields[key] then
 					report(literal, messages.field_twice(tostring(key), instances.name))
 				elseif not field and instances.closed then
@@ -881,19 +881,7 @@ return function(state, types, annotations, library)
 			return func
 		end
 
-		-- What a call of a function can change of what is known of fields: "nothing", "items" of lists, or nil: all.
-		local function effect_of(func, args)
-			func = func.body or func
-			local facts = func.facts or {}
-			local runs = facts.runs and args[facts.runs]
-			if not func.is_library or runs and runs.kind ~= "prim" and runs.kind ~= "literal" and runs.kind ~= "nil"
-				and runs.kind ~= "table" or facts.runs and args.is_open then
-				return nil
-			end
-			return facts.changes_items and "items" or "nothing"
-		end
-
-		-- The results of a Call or a MethodCall, as a pack; and its effect.
+		-- The results of a Call or a MethodCall, as a pack. Second: whether what is known of fields stays
 		local function results_of(node)
 			if node.type == "Chain" then
 				local results, found = { rest = types.tail(), sure = 0 }, call(node.expr)
@@ -903,7 +891,7 @@ return function(state, types, annotations, library)
 				for _, pack in ipairs({ found, {} }) do
 					types.add_pack(results.rest, pack, #results, site("value", node))
 				end
-				return results, "nothing"
+				return results, true
 			elseif node.type == "MethodCall" then
 				local object = object_of(node, node.object)
 				local name = node.method.value
@@ -917,14 +905,13 @@ return function(state, types, annotations, library)
 					func = at_site(where, types.read, of, name, { call = true }, where, where) or var()
 				end
 				if func then
-					local called = func
 					keep("called", node, func)
 					func = function_of(func, node, 1)
 					local args = arguments(func, node.args, name, object, node.object)
 					table.insert(args, 1, object)
 					table.insert(args.sites, 1, site("value", node.object))
 					args.sure = args.sure and args.sure + 1
-					return call_with(func, args, node, node.method, name), effect_of(called, args)
+					return call_with(func, args, node, node.method, name)
 				end
 				-- Its type is only needed for the literals among the arguments.
 				local known = types.expected(object)
@@ -939,12 +926,12 @@ return function(state, types, annotations, library)
 				return { (require_file(required[node], node)) }
 			elseif declarations[node.callee] == "require" then
 				local argument = node.args[1]
-				return { argument and library.globals[argument.value] or var() }, "nothing"
+				return { argument and library.globals[argument.value] or var() }, true
 			end
 			local func = node.safe and object_of(node, node.callee) or scheme(node.callee)
 			local facts = (func.body or func).facts or {}
 			if facts.makes_instance then
-				return { make_instance(node) }, "nothing"
+				return { make_instance(node) }, true
 			elseif facts.asserts and node.args[1] and not (#node.args == 1
 				and (node.args[1].type == "Call" or node.args[1].type == "MethodCall")) then
 				-- Its first argument passes as a condition, or it doesn't return.
@@ -956,22 +943,20 @@ return function(state, types, annotations, library)
 				local results = pack_of(others)
 				table.insert(results, 1, (types.split(type, TRUTHY, site("value", node))))
 				is_dead = is_dead or yes.is_dead or false
-				return results, "nothing"
+				return results, true
 			end
-			local name, called = text(node.callee), func
+			local name = text(node.callee)
 			keep("called", node, func)
 			func = function_of(func, node, 0)
 			local args = arguments(func, node.args, name)
-			return call_with(func, args, node, node.callee, name), effect_of(called, args)
+			return call_with(func, args, node, node.callee, name)
 		end
 		function call(node)
 			local is_unreached = is_dead
-			local results, effect = results_of(node)
+			local results, is_kept = results_of(node)
 			keep("results", node, not is_unreached and results or nil)
-			if effect ~= "nothing" then
-				lose(node, function(path)
-					return effect ~= "items" or paths.reaches(path, nil, true)
-				end)
+			if not is_kept then
+				lose_all(node)
 			end
 			return results
 		end
@@ -1133,13 +1118,7 @@ return function(state, types, annotations, library)
 				if key == nil then
 					return recall(path, read_index(node, object))
 				end
-				local type = read_field(object, key, site("field", node.object, { key = key, whole = node }))
-				if path then
-					local is_record = object.kind == "table" and (object.class or object.instances or object.bound
-						or object.declared and not object.index)
-					path.is_record = path.is_record ~= false and is_record and true or false
-				end
-				return recall(path, type)
+				return recall(path, read_field(object, key, site("field", node.object, { key = key, whole = node })))
 			end,
 			Binary = function(node, wanted)
 				if node.op == "and" or node.op == "or" or node.op == "??" then
@@ -1374,10 +1353,6 @@ return function(state, types, annotations, library)
 					type.label, type.later = id.name, found.later[id] or type.later
 					own_types[id.name] = type
 					keep("tables", id, type)
-					if found.maps[id] then
-						at_site(site("value", type.node), types.index_of, type, true)
-						type.later = {}
-					end
 				end
 			end
 		end
@@ -1403,48 +1378,11 @@ return function(state, types, annotations, library)
 			return object.kind == "table" and object.branch == here and not object.is_map and object
 		end
 
-		-- What is read at a path that nothing is known of any more, for the next round of a loop. head: see loop_over
-		local function read_again(head, node)
-			local type, where = head.start, site("changed", node, { path = head.declaration })
-			for _, path in ipairs(head.steps) do
-				local object = types.instantiate(type)
-				-- Asking whether a table is nil would be a use of all of it, see types.complete.
-				if object.kind ~= "table" then
-					object = select(2, types.split(object, IS_NIL, where))
-				end
-				if locals[path.key] then
-					type = var()
-					types.constrain(object, { kind = "table", fields = {}, index = { key = { set = env[path.key] },
-						value = { get = type } } }, where)
-					type = optional(type)
-				else
-					type = read_field(object, path.key, where)
-				end
-			end
-			return types.instantiate(type)
-		end
-
-		-- heads: the type that each local which the loop assigns has at the start of a round, and each path that something is
-		-- known of: { declaration, type, start, steps }. start, steps: what a path begins with that has a type, and the rest
+		-- heads: { declaration, type }[]: the type that each local which the loop assigns has at the start of a round
 		local function loop_over(node, run)
 			local heads, outer = {}, loop
-			for _, declaration in ipairs(found.assigned[node]) do
-				lose_local(nil, declaration)
-			end
-			for _, path in ipairs(paths.all) do
-				if known(path) then
-					local steps, base = { path.parent and path }, path.parent
-					while base and base.parent and not known(base) do
-						table.insert(steps, 1, base)
-						base = base.parent
-					end
-					local head = var()
-					types.constrain(env[path], head, origin(path, env[path], node))
-					heads[#heads + 1] = { declaration = path, type = head, steps = steps,
-						start = base and known(base) or env[path.root] }
-					set_type(path, head, true)
-				end
-			end
+			-- The end of a round can change what was tested before the loop.
+			lose_all(node)
 			for _, declaration in ipairs(found.assigned[node]) do
 				if env[declaration] and not locals[declaration].is_ref then
 					local head = var()
@@ -1472,12 +1410,7 @@ return function(state, types, annotations, library)
 		local function go_round(said)
 			for _, head in ipairs(is_dead and {} or loop.heads) do
 				local type = said and said.types[head.declaration] or env[head.declaration]
-				local where = origin(head.declaration, type, loop.node)
-				if type.kind == "lost" then
-					where = site("changed", type.node or loop.node, { path = head.declaration })
-					type = read_again(head, type.node or loop.node)
-				end
-				types.constrain(type, head.type, where)
+				types.constrain(type, head.type, origin(head.declaration, type, loop.node))
 			end
 		end
 		local function leave(said)
@@ -1542,13 +1475,7 @@ return function(state, types, annotations, library)
 			end
 			local object = made_here(target)
 			local key = constant_key(target)
-			local map = found.maps[declarations[target.object]]
-			if map then
-				local message, help = messages.map_with_function(text(target.object), key)
-				report(target, message, help, map, messages.label.computed, map)
-				walk_function(node.func, node.method and node)
-				return
-			elseif METAMETHODS[key] then
+			if METAMETHODS[key] then
 				report(target, messages.metamethod(key))
 			end
 			local self_type = node.method and object_type(target.object) or nil

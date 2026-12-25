@@ -16,6 +16,8 @@ local label = messages.label
 local DEMANDS = { argument = true, operand = true, field = true, index = true, call = true, set = true,
 	handled = true, key = true }
 
+local IS_LOOP = { While = true, Repeat = true, NumericFor = true, GenericFor = true }
+
 local DEPTH = 3
 
 -- Whether `show` writes the text of a literal type instead of what it is.
@@ -306,6 +308,8 @@ local function errors(source_of)
 			return messages.needs_type_there(name, rhs.file, is_all and got or nil, type)
 		elseif kind == "unhandled" then
 			return messages.not_exhaustive(site.of, got)
+		elseif kind == "no field" and lhs.class and type(key) == "number" then
+			return messages.instance_items(name_of(lhs))
 		elseif kind == "no field" then
 			local is_method = site.is_method
 			if name_of(lhs) then
@@ -399,6 +403,8 @@ local function errors(source_of)
 			elseif from.kind == "changed" then
 				if from.node.type == "Function" then
 					return messages.nil_later(what)
+				elseif IS_LOOP[from.node.type] then
+					return messages.nil_by_loop(what)
 				end
 				return messages.nil_again(what, text_of(from.node, from.file))
 			end
@@ -406,7 +412,9 @@ local function errors(source_of)
 		elseif site.kind == "index" or kind == "no index" then
 			local whole = site.whole or site.target_node
 			whole = whole and text_of(whole, site.file)
-			if name_of(lhs) and lhs.kind == "table" then
+			if lhs.class then
+				return messages.instance_items(name_of(lhs))
+			elseif name_of(lhs) and lhs.kind == "table" then
 				local object = site.target_node and site.target_node.object
 				return messages.unknown_key(object and text_of(object, site.file) or what, got, whole)
 			end
@@ -526,8 +534,8 @@ local function errors(source_of)
 			local use = to == at and from or to
 			show_too({ file = use.file, node = use.target_node or use.whole or use.node }, label.used)
 		elseif kind == "kind" and lhs.kind == "nil" then
-			show_too(from, from.kind == "missing" and label.gives_nothing or from.kind == "changed" and label.changed
-				or label.is_nil)
+			show_too(from, from.kind == "missing" and label.gives_nothing or from.kind == "changed"
+				and (IS_LOOP[from.node.type] and label.loop or label.changed) or label.is_nil)
 		elseif kind == "kind" or kind == "untyped" or kind == "made" then
 			if from.kind == "capture" then
 				show_too(from, label.captured)
