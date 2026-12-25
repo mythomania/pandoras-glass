@@ -14,10 +14,13 @@
 --     name or its place would tell what the list is sorted by
 --   lists:past(wanted, change) -> Result: as it was after that change
 --   lists:work(ms) -> whether there is more to do. Goes on with what was asked for last
---   Wanted: kind, order: names, which may not be used yet; nil: any, and the title. links: field and id of what it links to.
+--   Wanted: kind, order: names, which may not be used yet; nil: any, and the title. links: all that it has to link to.
 --     words: folded, "" for any. root: only this thing and what is on it; then nothing else is looked at, so not even the time that it
 --       takes says anything about the rest of the store
---     fits(thing, at) -> whether it belongs in it. can_reach(thing): whether anything may be said about it, fitting or not
+--     with_parts: what is on it counts as its own. meets(thing, i): whether a thing by itself has the i-th link or, after those, the words
+--     trying(thing, at, parts_then) -> step(most) -> whether it belongs in it, or nil: not known yet, as it has more than `most` parts to be
+--       looked at. parts_then: for the past, what was on things and may not be any more
+--     can_reach(thing): whether anything may be said about it, fitting or not
 local controls = require("ui.control")
 local kept_things = require("things.kept")
 local memories = require("bind.memory")
@@ -28,8 +31,10 @@ local M = {}
 -- is_done: whether it's all of it. A reader is told when that changes, or when there is more
 --: Result = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Optional(Number), Boolean }), name = Function({ String }, { String }), is_done = Function({}, { Boolean }), is_far = Optional(Boolean) }
 --: extends(Result, controls.Source)
---: Wanted = { kind = Optional(String), order = Optional(String), links = Map(String, String), words = String, root = Optional(String),
---:     fits = Function({ Number, Optional(Number) }, { Boolean }), can_reach = Function({ Number }, { Boolean }) }
+--: Try = Function({ Number }, { Optional(Boolean) })
+--: Link = { field = String, id = String }
+--: Wanted = { kind = Optional(String), order = Optional(String), links = List(Link), with_parts = Boolean, words = String, root = Optional(String),
+--:     trying = Function({ Number, Optional(Number), Optional(Map(Number, List(Number))) }, { Try }), meets = Function({ Number, Number, Optional(Number) }, { Boolean }), can_reach = Function({ Number }, { Boolean }) }
 --: local Sorted = kept_things.Sorted
 --: Things = { things = memories.UInt32s, count = Number }
 -- step() -> whether it's done. into: what it has made so far
@@ -40,9 +45,10 @@ local M = {}
 -- few: after a change of at most so many things, they are put where they belong at once.
 -- rows, walked, read: how much one step does: rows of a table, things of a list, things that have to be read one by one. Each is far below
 --   a millisecond, or a few for what has to be read.
+-- parts: how many parts of a changed thing are looked at to put it where it belongs at once. With more, the list is made anew.
 -- first: what is done at once when a list is first asked for: so many steps, but not for longer than MOST_FIRST_MS, and more until FIRST_MS.
 -- A test makes them small.
-M.AMOUNTS = { few = 64, rows = 2000, walked = 50000, read = 50, first = 6 }
+M.AMOUNTS = { few = 64, rows = 2000, walked = 50000, read = 50, parts = 500, first = 6 }
 local AMOUNTS = M.AMOUNTS
 local FIRST_MS, MOST_FIRST_MS = 4, 12
 -- How often who shows a list that isn't done is told of what is new in it (ms).
@@ -65,7 +71,7 @@ function M.new(kept, memory, now_ms, later, tidy)
 	local all, bases = weak_map(), {}
 	--: is(all, Map(Found, Number))
 	--: is(bases, List(Base))
-	-- all: those that aren't done, or not in the order that's wanted, and when they were last asked for, as a count. bases: the last ones asked for
+	-- all: those that somebody has asked for something, and when they were last asked, as a count. bases: the last ones asked for
 	return setmetatable({ kept = kept, memory = memory, now_ms = now_ms, later = later, tidy = tidy, all = all, bases = bases, asked = 0, made = 0 }, Lists)
 end
 --: is_function(M.new, { kept_things.Kept, memories.Memory, Function({}, { Number }), Function({}, {}), Function({}, {}) }, { Lists })
@@ -335,7 +341,6 @@ local function take_order(self, from)
 	--: is(from, Found)
 	local own = self.job
 	if own then own.order = from.order end
-	self.is_sorted = from.is_sorted
 end
 
 -- Those of a list that are in some sets.
@@ -366,8 +371,8 @@ local function choose(self, base, order)
 		return #list == AMOUNTS.rows and list[AMOUNTS.rows] or nil
 	end
 	--: is_function(mark, { memories.Bytes, List(Number) }, { Optional(Number) })
-	for field, id in pairs(wanted.links) do
-		local name, target = kept:name(field), kept:find(id)
+	for _, link in ipairs(wanted.links) do
+		local name, target = kept:name(link.field), kept:find(link.id)
 		if not name or not target then return job(self, order, function() return true end, into) end
 		fill(function(after, set) return mark(set, kept:linking(name, target, after, AMOUNTS.rows)) end)
 	end
@@ -393,6 +398,34 @@ local function choose(self, base, order)
 			return reached == nil
 		end)
 	end
+	-- With parts, each set gets the things that what is in it is on, and that is on: 2 for what is sure and has been followed. Then all is
+	-- sure, but for what has changed since, which is put right at the end.
+	local function follow(i, set)
+		--: is(i, Number)
+		--: is(set, memories.Bytes)
+		local thing, is_words = 0, unread ~= nil and i == #sets
+		gather[#gather + 1] = function()
+			local most, followed = math.min(size - 1, thing + AMOUNTS.walked), 0
+			while thing < most and followed < AMOUNTS.read do
+				thing = thing + 1
+				local is_unread = is_words and unread ~= nil and unread:get(thing) == 1
+				local has = set:get(thing)
+				if has == 1 or has == 0 and is_unread then
+					followed = followed + 1
+					local is_sure = not is_unread and not (is_words and start ~= words)
+					local on = (is_sure or wanted.meets(thing, i, nil)) and thing or nil
+					--: is(on, Optional(Number))
+					if not on then set:set(thing, 0) end
+					while on and on < size and set:get(on) ~= 2 do
+						set:set(on, 2)
+						on = not kept:is_gone(on, nil) and kept:on(on, nil) or nil
+					end
+				end
+			end
+			return thing >= size - 1
+		end
+	end
+	if wanted.with_parts then for i, set in ipairs(sets) do follow(i, set) end end
 	local at, from, count = 1, 0, 0
 	local source = none(memory)
 	return job(self, order, function()
@@ -417,11 +450,13 @@ local function choose(self, base, order)
 		while from < count and looked_at < AMOUNTS.read do
 			local thing = things:get(from)
 			from = from + 1
-			local is_in, is_sure = true, #start == #words
+			local is_in, is_sure = true, wanted.with_parts or #start == #words
 			for i = 1, #sets do
 				local set = sets[i]
+				if wanted.with_parts then
+					is_in = is_in and set ~= nil and thing < size and set:get(thing) == 2
 				-- The words are the last set. What isn't read yet has to be looked at.
-				if set and (thing >= size or set:get(thing) == 0) then
+				elseif set and (thing >= size or set:get(thing) == 0) then
 					is_in = is_in and i == #sets and unread ~= nil and (thing >= size or unread:get(thing) == 1)
 					is_sure = false
 				elseif set and i == #sets and unread and unread:get(thing) == 1 then
@@ -430,7 +465,7 @@ local function choose(self, base, order)
 			end
 			if is_in and not is_sure then
 				looked_at = looked_at + 1
-				is_in = wanted.fits(thing, nil)
+				is_in = wanted.trying(thing, nil, nil)(1) == true
 			end
 			if is_in then add(memory, into, thing) end
 		end
@@ -462,21 +497,26 @@ local function walk(self, root, order)
 	--: is(self, Found)
 	--: is(root, String)
 	--: is(order, Number)
-	local kept, memory, fits = self.lists.kept, self.lists.memory, self.wanted.fits
+	local kept, memory, trying = self.lists.kept, self.lists.memory, self.wanted.trying
 	local into, sort, of, top = none(memory), sorter(), kept:name("of"), kept:find(root)
 	if not top then return job(self, order, function() return true end, into) end
 	local found, known, at, read, last = { top }, { [top] = true }, 1, 0, 0
 	--: is(known, Map(Number, Boolean))
-	local finish = nil
+	local finish, try = nil, nil
 	--: is(finish, Optional(Function({}, { Boolean })))
+	--: is(try, Optional(Try))
 	return job(self, order, function()
 		if finish then return finish() end
 		-- As many are looked at as can be, then what is on the next one is asked for.
 		for _ = 1, AMOUNTS.read do
 			local thing = found[read + 1]
 			if not thing then break end
+			local step = try or trying(thing, nil, nil)
+			local is_in = step(AMOUNTS.read)
+			try = is_in == nil and step or nil
+			if try then return false end
 			read = read + 1
-			if fits(thing, nil) then sort.add({ thing = thing, by = kept:sorted_by(thing, order, nil) }) end
+			if is_in then sort.add({ thing = thing, by = kept:sorted_by(thing, order, nil) }) end
 		end
 		local thing = found[at]
 		if read < #found then return false end
@@ -501,13 +541,29 @@ local function look_back(self, now, change, order)
 	--: is(now, Found)
 	--: is(change, Number)
 	--: is(order, Number)
-	local kept, memory, fits = self.lists.kept, self.lists.memory, self.wanted.fits
-	local into, sort, changed, marked = none(memory), sorter(), {}, {}
+	local kept, memory, wanted = self.lists.kept, self.lists.memory, self.wanted
+	local into, sort, changed, marked, parts_then = none(memory), sorter(), {}, {}, {}
+	--: is(parts_then, Map(Number, List(Number)))
 	--: is(changed, List(Number))
 	--: is(marked, Map(Number, Boolean))
 	local part, read, last, from, source = 1, 0, 0, 0, none(memory)
-	local stream = nil
+	local stream, try, climbed = nil, nil, 0
 	--: is(stream, Optional(Stream))
+	--: is(try, Optional(Try))
+	-- Until which change parts_then has what was on things.
+	local known_until = 0
+	-- What a thing was on then, and is on now, can have been found by it.
+	local function climb(thing)
+		--: is(thing, Number)
+		for _, on in ipairs({ kept:on(thing, change) or 0, kept:on(thing, last) or 0 }) do
+			if on ~= 0 and not marked[on] then changed[#changed + 1], marked[on] = on, true end
+		end
+		local on = kept:on(thing, change)
+		if not on then return end
+		local list = parts_then[on] or {}
+		parts_then[on] = list
+		list[#list + 1] = thing
+	end
 	-- By what they were sorted by when the list was taken, as they can change later.
 	local function by_of(thing)
 		--: is(thing, Number)
@@ -524,20 +580,41 @@ local function look_back(self, now, change, order)
 			source.things:copy(0, now.shown.things, 0, source.count)
 			take_order(self, now)
 			order, last, part, from = now.order, kept.seen, 2, change
+			known_until = last
 		elseif part == 2 then
-			local reached = kept:changed_since(from, last, AMOUNTS.read, function(thing)
+			local reached = kept:changed_since(from, known_until, AMOUNTS.read, function(thing)
 				--: is(thing, Number)
 				if not marked[thing] then changed[#changed + 1], marked[thing] = thing, true end
 			end)
-			if reached then from = reached else part = 3 end
+			if reached then from = reached else part = wanted.with_parts and 3 or 4 end
 		elseif part == 3 then
+			for _ = 1, AMOUNTS.read do
+				local thing = changed[climbed + 1]
+				if not thing then
+					part = 4
+					return false
+				end
+				climbed = climbed + 1
+				climb(thing)
+			end
+		elseif part == 4 then
 			for _ = 1, AMOUNTS.read do
 				local thing = changed[read + 1]
 				if not thing then break end
+				local step = try or wanted.trying(thing, change, parts_then)
+				local is_in = step(AMOUNTS.read)
+				try = is_in == nil and step or nil
+				if try then return false end
+				-- What was moved away since, by whomever, wasn't found on it now nor among what was on it then.
+				local newest = not is_in and wanted.with_parts and kept:last() or known_until
+				if newest > known_until then
+					part, from, known_until = 2, known_until, newest
+					return false
+				end
 				read = read + 1
-				if fits(thing, change) then sort.add({ thing = thing, by = kept:sorted_by(thing, order, change) }) end
+				if is_in then sort.add({ thing = thing, by = kept:sorted_by(thing, order, change) }) end
 			end
-			if read == #changed then stream, part, from = merged(sort.streams()), 4, 0 end
+			if read == #changed then stream, part, from = merged(sort.streams()), 5, 0 end
 		else
 			local sorted = stream
 			for _ = 1, AMOUNTS.read do
@@ -563,15 +640,21 @@ end
 
 -- Lists -------------------------------------------------------------------------------------------------------------------
 
--- The kinds that a list can have, and by what they can be sorted now -> kinds, field, whether that is what's wanted, and
--- what is
+-- By what a list should be sorted. Nothing may have that field yet, and then it's by title.
+local function wanted_order(self)
+	--: is(self, Found)
+	local kept, order = self.lists.kept, self.wanted.order
+	return order and kept:name(order) or kept:name("title") or 0
+end
+--: is_function(wanted_order, { Found }, { Number })
+
+-- The kinds that a list can have, and by what they can be sorted now. Has them sorted as they should be, if they aren't.
 local function sorting(self)
 	--: is(self, Found)
-	local kept, wanted = self.lists.kept, self.wanted
-	local kinds, title = {}, kept:name("title") or 0
+	local kept, wanted, order = self.lists.kept, self.wanted, wanted_order(self)
+	local kinds = {}
 	--: is(kinds, List(Number))
-	local order = wanted.order and kept:name(wanted.order) or title
-	if wanted.root then return kinds, order, true, order end
+	if wanted.root then return kinds, order end
 	if wanted.kind then
 		local kind = kept:name(wanted.kind)
 		if kind and #kept:fields(kind) > 0 then kinds[1] = kind end
@@ -581,7 +664,6 @@ local function sorting(self)
 	local is_sorted = true
 	for _, kind in ipairs(kinds) do
 		if not kept:is_sorted(kind, order) then
-			is_sorted = false
 			if not kept:is_being_sorted(kind, order) then
 				kept:sort(kind, order)
 				self.lists.tidy()
@@ -590,15 +672,21 @@ local function sorting(self)
 			is_sorted = kept:is_sorted(kind, order) and is_sorted
 		end
 	end
-	return kinds, is_sorted and order or title, is_sorted, order
+	return kinds, is_sorted and order or kept:name("title") or 0
 end
---: is_function(sorting, { Found }, { List(Number), Number, Boolean, Number })
+--: is_function(sorting, { Found }, { List(Number), Number })
+
+-- Whether it's all of it, in the order that's wanted. Nothing notes that, so nothing can be noted wrongly.
+local function is_done(self)
+	--: is(self, Found)
+	return self.job == nil and self.version >= 0 and self.order == wanted_order(self)
+end
+--: is_function(is_done, { Found }, { Boolean })
 
 local function begin(self)
 	--: is(self, Found)
 	local wanted, change = self.wanted, self.change
-	local kinds, order, is_sorted = sorting(self)
-	self.is_sorted = is_sorted
+	local kinds, order = sorting(self)
 	local base = self.base
 	if change and base then
 		self.job = look_back(self, base, change, order)
@@ -609,7 +697,6 @@ local function begin(self)
 	else
 		self.job = read_all(self, kinds, order)
 	end
-	self.lists.all[self] = self.lists.asked
 	self.lists.later()
 end
 
@@ -629,35 +716,56 @@ local function changed_after(self, version)
 	--: is(version, Number)
 	local kept, few, count = self.lists.kept, {}, 0
 	--: is(few, Map(Number, Boolean))
+	local with_parts = self.wanted.with_parts
+	local function add_one(found_thing)
+		--: is(found_thing, Optional(Number))
+		local thing = found_thing
+		while thing and not few[thing] and count <= AMOUNTS.few do
+			few[thing], count = true, count + 1
+			thing = with_parts and kept:on(thing, nil) or nil
+		end
+	end
+	--: is_function(add_one, { Optional(Number) }, {})
 	local keys = kept.changes:since(version)
 	if not keys then return nil end
 	for _, key in ipairs(keys) do
 		-- What isn't an id says that something was put on a thing, or is about undo.
 		if key:find("/", 1, true) then
-			if self.wanted.root and key:sub(1, 6) == "parts/" then return nil end
+			if key:sub(1, 6) == "parts/" then
+				if self.wanted.root then return nil end
+				if with_parts then add_one(kept:find(key:sub(7))) end
+			end
 		else
-			local thing = kept:find(key)
-			if thing and not few[thing] then few[thing], count = true, count + 1 end
-			if count > AMOUNTS.few then return nil end
+			add_one(kept:find(key))
 		end
+		if count > AMOUNTS.few then return nil end
 	end
 	return few
 end
 --: is_function(changed_after, { Found, Number }, { Optional(Map(Number, Boolean)) })
 
--- Puts what was changed where it belongs now.
+-- Puts what was changed where it belongs now. -> false, and nothing is changed: that takes too long
 local function put_right(self, few)
 	--: is(self, Found)
 	--: is(few, Map(Number, Boolean))
-	if next(few) == nil then return end
-	take_out(self.shown, few)
-	local fitting = {}
+	if next(few) == nil then return true end
+	local fitting, most = {}, AMOUNTS.parts
 	--: is(fitting, List(Sorted))
 	for thing in pairs(few) do
-		if self.wanted.fits(thing, nil) then fitting[#fitting + 1] = { thing = thing, by = self.lists.kept:sorted_by(thing, self.order, nil) } end
+		local step = self.wanted.trying(thing, nil, nil)
+		local is_in = step(AMOUNTS.read)
+		while is_in == nil do
+			most = most - AMOUNTS.read
+			if most <= 0 then return false end
+			is_in = step(AMOUNTS.read)
+		end
+		if is_in then fitting[#fitting + 1] = { thing = thing, by = self.lists.kept:sorted_by(thing, self.order, nil) } end
 	end
+	take_out(self.shown, few)
 	put_in(self.lists.memory, self.shown, fitting, by_now(self))
+	return true
 end
+--: is_function(put_right, { Found, Map(Number, Boolean) }, { Boolean })
 
 function Found:tell()
 	self.told_at = self.lists.now_ms()
@@ -669,16 +777,14 @@ local function finish(self, job)
 	--: is(job, Job)
 	local kept, lists = self.lists.kept, self.lists
 	self.shown, self.order, self.job, self.is_partial = job.into, job.order, nil, false
-	if self.is_sorted then lists.all[self] = nil end
 	-- The past stays as it was, but for what may be seen of it.
 	if self.change then
 		self.version = kept.changes.version
 		return
 	end
 	local few = changed_after(self, job.version)
-	if few then
+	if few and put_right(self, few) then
 		self.version = kept.changes.version
-		put_right(self, few)
 	else
 		each_once(lists.memory, self.shown, kept:newest())
 		self.version = job.version
@@ -719,9 +825,6 @@ end
 function Found:look()
 	local kept, lists = self.lists.kept, self.lists
 	local version = kept.changes.version
-	if self.version == version and not kept.current and (self.is_sorted or kept.orders == self.orders) then return end
-	-- What is sorted while it's being made has to be seen once it's done.
-	if not self.job then self.orders = kept.orders end
 	-- In the middle of a change, what is there now may not stay, and has to be right for who goes on writing.
 	if kept.current then
 		kept:flush()
@@ -730,7 +833,7 @@ function Found:look()
 		local job = self.job
 		while job and not job.step() do end
 		if job then self.shown, self.order = job.into, job.order end
-		self.job, self.version, self.is_partial, lists.all[self] = nil, -1, false, nil
+		self.job, self.version, self.is_partial = nil, -1, false
 		return
 	end
 	if self.version < 0 then
@@ -740,39 +843,31 @@ function Found:look()
 		if job then self.shown, self.order = job.into, job.order end
 		return hurry(self)
 	end
-	if self.version == version or self.change then
-		-- Of the past only what is in a smaller store can be other things now.
-		if self.version ~= version and self.wanted.root and not self.job then begin(self) end
-		self.version = version
-		if not self.is_sorted and not self.job then
-			local _, order, is_sorted = sorting(self)
-			self.is_sorted = is_sorted
-			if order ~= self.order then
-				begin(self)
-				hurry(self)
+	local is_old = false
+	if self.version ~= version then
+		if self.change then
+			-- Of the past only what is in a smaller store can be other things now.
+			is_old = self.wanted.root ~= nil
+		else
+			local few = changed_after(self, self.version)
+			if not few then
+				-- What there is so far stays, until all is there.
+				if self.is_partial then self.is_partial, self.job = false, nil end
+				is_old = true
+			elseif self.is_partial then
+				-- They come back when the rest is there, where they belong then.
+				take_out(self.shown, few)
+			else
+				-- Wherever they belong in the order that it has. So it stays sorted, though they were never sorted before.
+				is_old = not put_right(self, few)
+				sorting(self)
 			end
 		end
-		return
+		self.version = version
 	end
-	local _, order, is_sorted, best = sorting(self)
-	-- It was, if nothing had this field or kind when it was looked at last.
-	self.is_sorted = is_sorted or best == self.order
-	if not self.is_sorted then
-		lists.all[self] = lists.asked
-		lists.later()
-	end
-	-- Those that are new don't need the table to be put where they belong. So the list stays sorted, though they were never sorted before.
-	local few = (order == self.order or best == self.order) and changed_after(self, self.version) or nil
-	self.version = version
-	if few and not self.is_partial then return put_right(self, few) end
-	if few then
-		-- They come back when the rest is there, where they belong then.
-		take_out(self.shown, few)
-		return
-	end
-	-- What there is so far stays, until all is there.
-	if self.is_partial then self.is_partial, self.job = false, nil end
-	if not self.job then
+	if self.job or not is_old and is_done(self) then return end
+	local _, order = sorting(self)
+	if is_old or order ~= self.order then
 		begin(self)
 		hurry(self)
 	end
@@ -785,11 +880,10 @@ local function make(lists, wanted, base, change)
 	--: is(change, Optional(Number))
 	lists.made = lists.made + 1
 	-- shown: what it has. is_partial: that is what the job has found so far. order: what it's sorted by. version: of the changes that are
-	-- in it; -1: none. is_sorted: whether that's the order that is wanted; orders: those there were when it was last looked at
+	-- in it; -1: none
 	local self = setmetatable({ lists = lists, wanted = wanted, base = base, change = change, key = "list/" .. lists.made, shown = none(lists.memory), order = 0,
-		version = -1, job = nil, is_partial = false, is_sorted = true, orders = nil, told_at = 0 }, Found)
+		version = -1, job = nil, is_partial = false, told_at = 0 }, Found)
 	--: is(self.job, Optional(Job))
-	--: is(self.orders, Optional(Map(Number, List(Number))))
 	return self
 end
 --: is_function(make, { Lists, Wanted, Optional(Found), Optional(Number) }, { Found })
@@ -806,13 +900,12 @@ function base_of(lists, wanted)
 		end
 	end
 	local kind = wanted.kind
-	local all = { kind = kind, order = wanted.order, links = {}, words = "", root = nil,
-		fits = function(thing, at)
-			if kept:is_gone(thing, at) then return false end
+	local all = { kind = kind, order = wanted.order, links = {}, with_parts = false, words = "", root = nil,
+		trying = function(thing, at)
 			local own = kept:kind(thing, at)
-			if kind and (own == 0 or own ~= kept:name(kind)) then return false end
-			return kept:was_there(thing, at)
-		end, can_reach = function() return true end }
+			local is_in = not kept:is_gone(thing, at) and (not kind or own ~= 0 and own == kept:name(kind)) and kept:was_there(thing, at)
+			return function() return is_in end
+		end, meets = function() return true end, can_reach = function() return true end }
 	--: is(all, Wanted)
 	local base = { name = name, list = make(lists, all, nil, nil) }
 	--: is(base, Base)
@@ -829,11 +922,9 @@ local function source(self)
 		kept.changes:read("*")
 		kept.changes:read(self.key)
 		lists.asked = lists.asked + 1
+		lists.all[self] = lists.asked
 		self:look()
-		if self.job then
-			lists.all[self] = lists.asked
-			lists.later()
-		end
+		if not is_done(self) then lists.later() end
 	end
 	local function by(thing)
 		--: is(thing, Number)
@@ -865,7 +956,7 @@ local function source(self)
 			return type(shown) == "string" and shown or type(shown) == "number" and tostring(shown) or ""
 		end, is_done = function()
 			now()
-			return self.job == nil and self.is_sorted
+			return is_done(self)
 		end }
 	--: is(list, Result)
 	return list
@@ -876,7 +967,7 @@ function Lists:wanted(wanted)
 	--: is(wanted, Wanted)
 	if wanted.root then return make(self, wanted, nil, nil) end
 	local base = base_of(self, wanted)
-	if wanted.words == "" and next(wanted.links) == nil then return base end
+	if wanted.words == "" and #wanted.links == 0 then return base end
 	return make(self, wanted, base, nil)
 end
 
@@ -894,16 +985,11 @@ end
 function Lists:work(ms)
 	--: is(ms, Number)
 	local from = self.now_ms()
-	-- What had to be sorted first may be sorted now.
-	local unsorted = {}
-	--: is(unsorted, List(Found))
-	for list in pairs(self.all) do unsorted[#unsorted + 1] = list end
-	for _, list in ipairs(unsorted) do
-		if not list.job and list.orders ~= self.kept.orders then
-			list:look()
-			if list.is_sorted then list:tell() end
-		end
-	end
+	-- All that aren't done, each time: whatever kept them from it may be over.
+	local open = {}
+	--: is(open, List(Found))
+	for list in pairs(self.all) do if not is_done(list) then open[#open + 1] = list end end
+	for _, list in ipairs(open) do list:look() end
 	repeat
 		local newest, asked = nil, -1
 		--: is(newest, Optional(Found))

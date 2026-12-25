@@ -45,7 +45,9 @@ local M = {}
 --: Folded = { thing = Number, text = String }
 --: Queries = Map(String, rows.Query)
 
-local VERSION = 2
+local VERSION = 3
+-- What a store of version 2 lacks. What an even older one is, nobody has.
+local UPGRADE = "create table contents (hash blob primary key, size integer not null) without rowid"
 
 -- sorted: what lists are made of. For each kind, its things by their titles, and by each other field that a list was once wanted by
 -- (orders). Without things that were deleted.
@@ -55,6 +57,7 @@ local VERSION = 2
 -- words: the folded texts of each thing. The first piece of a thing has its number, further ones of a long text those from piece_of on;
 -- pieces: how many it has, if there are several. unread: things whose words aren't in there as they are now; done: how many pieces are.
 -- changes.n: in which order they came here, also those from other places; place and number: what they are everywhere.
+-- contents: those that a change has ever named (things.contents has the files).
 -- undone: 1 taken back, 2 taken back and then something else was done.
 local TABLES = [[
 create table store (place integer not null, last integer not null, settled integer not null);
@@ -72,6 +75,7 @@ create table orders (kind, field, is_made integer not null, value, thing, primar
 create virtual table words using fts5(text, content='', contentless_delete=1, tokenize='pairs', prefix='1');
 create table pieces (thing integer primary key, count integer not null);
 create table unread (thing integer primary key, done integer not null);
+create table contents (hash blob primary key, size integer not null) without rowid;
 ]]
 
 local SQL = {
@@ -134,6 +138,8 @@ local SQL = {
 	unread_after = "select thing from unread where thing > ? order by thing limit ?",
 	read_until = "update unread set done = ? where thing = ?",
 	drop_unread = "delete from unread where thing = ?",
+	is_content = "select 1 from contents where hash = ?",
+	add_content = "insert or ignore into contents values (?, ?)",
 	is_unread = "select 1 from unread where thing = ?",
 }
 --: is(SQL, Map(String, String))
@@ -223,6 +229,17 @@ function M.open(options)
 				local name = db:query(SQL.add_name or "")
 				name:one({ hash.hex(options.random(16)) })
 				db:query("insert into store values (?, 0, 0)"):run({ name:number(1) or 0 })
+				version = VERSION
+			end)
+			if not is_done then error("another process is writing", 0) end
+		end
+		if version == 2 then
+			local is_done = db:change(function()
+				asked:one({})
+				version = asked:number(1) or 0
+				if version ~= 2 then return end
+				db:run(UPGRADE)
+				db:run("pragma user_version = " .. VERSION)
 				version = VERSION
 			end)
 			if not is_done then error("another process is writing", 0) end
@@ -707,6 +724,8 @@ local function add_order(self, kind, field, is_made)
 	--: is(kind, Number); is(field, Number)
 	--: is(is_made, Boolean)
 	self:query("add_order"):run({ kind, field, is_made and 1 or 0 })
+	-- If the change comes to nothing, the table is as it was read, but this isn't.
+	self.orders_read = "unknown"
 	local order = { kind = kind, field = field }
 	--: is(order, Order)
 	if not is_made then self.unmade[#self.unmade + 1] = order end
@@ -843,11 +862,23 @@ function Kept:in_order(kind, field, after, most, f)
 	end)
 end
 
+-- The thing that this one is a part of.
+function Kept:on(thing, at)
+	--: is(thing, Number)
+	--: is(at, Optional(Number))
+	local of = self:name("of")
+	local value = of and self:heard(thing, of, 0, at)
+	return value and packed.linked(value) or nil
+end
+--: is_function(Kept.on, { Kept, Number, Optional(Number) }, { Optional(Number) })
+
 -- What leads to a thing through a field: at most `most` things with larger numbers than `after`, by their numbers.
 function Kept:linking(field, target, after, most)
 	--: is(field, Number); is(target, Number); is(after, Number); is(most, Number)
 	local list = {}
 	--: is(list, List(Number))
+	-- What this change has written so far isn't in the tables yet.
+	if self.current then self:flush() end
 	local query = self:query("linking")
 	query:each({ field, target, after, most }, function()
 		list[#list + 1] = query:number(1) or 0
@@ -864,12 +895,13 @@ function Kept:words(thing, at)
 	--: is(at, Optional(Number))
 	local known = self.folded
 	if known and known.thing == thing and not at then return known.text end
-	local parts, seen, kind = {}, {}, self:name("kind")
+	local parts, seen, kind, where = {}, {}, self:name("kind"), self:name("where")
 	--: is(parts, List(String))
 	--: is(seen, Map(Number, Boolean))
 	local function add(field)
 		--: is(field, Number)
-		if seen[field] or field == kind then return end
+		-- Nobody looks for a kind or a place by typing.
+		if seen[field] or field == kind or field == where then return end
 		seen[field] = true
 		local value = self:heard(thing, field, 0, at)
 		local plain = value and packed.plain(value)
@@ -1133,6 +1165,10 @@ function Kept:put(thing, field, source, item, value)
 	-- Kinds are looked up by their numbers.
 	local kind = value and field == self:name("kind") and packed.plain(value)
 	if type(kind) == "string" then self:add_name(kind) end
+	if value then
+		local content, size = packed.contained(value)
+		if content then self:query("add_content"):run({ rows.bytes(content), size }) end
+	end
 	if self.waits >= WAITING and not self.waiting[thing] then flush(self, n) end
 	if not self.waiting[thing] then
 		-- Of what is new, nothing is in any table yet.
@@ -1190,6 +1226,18 @@ function Kept:put(thing, field, source, item, value)
 	local new = { field = field, source = source, made = began, steps = led, bytes = #value > SHORT and "o" or value }
 	--: is(new, Statement)
 	list[at or #list + 1] = new
+end
+
+-- Whether a change ever named it. Whoever wants to be sure for longer has to ask inside of a change.
+function Kept:is_content(hash)
+	--: is(hash, String)
+	return self:query("is_content"):one({ rows.bytes(hash) })
+end
+
+-- f runs while nobody else can write, but it isn't a change: for what is kept outside of the tables. -> false: another process is writing
+function Kept:alone(f)
+	--: is(f, Function({}, {}))
+	return at_once(self, f)
 end
 
 function Kept:changed(n)

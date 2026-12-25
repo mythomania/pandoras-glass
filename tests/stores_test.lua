@@ -12,7 +12,7 @@ local function random(n)
 	return (("%016d"):format(count):rep(math.ceil(n / 16))):sub(1, n)
 end
 
-local open = require("linux.stores")({ c = c, memory = memory, library = support.rows, architecture = support.architecture, root = support.root, socket = sockets,
+local open = require("linux.stores")({ c = c, memory = memory, library = support.rows, architecture = support.architecture, root = support.root, socket = sockets, files = support.files,
 	random = random, unix_time = process.unix_time, now_ms = support.now_ms, log = logs })
 
 local function wait_for(is_done, why)
@@ -169,6 +169,64 @@ function T.the_log_stays_small_however_much_is_written()
 		end
 		assert(largest < 100e6, largest)
 	end)
+end
+
+-- A file with bytes that aren't the same anywhere, of some MB.
+local function large_file(path)
+	local parts = {}
+	for i = 1, 60000 do parts[i] = ("%d a line of a large file, \0\255 and more of it\n"):format(i * 7919) end
+	local text = table.concat(parts)
+	assert(support.files.replace_file(path, text))
+	return text
+end
+
+function T.a_large_file_is_taken_in_by_another_process()
+	with_store(function(store, keeper, path)
+		local from = path .. " a film: with\nan odd name"
+		local text = large_file(from)
+		local thing, content, why = store.new(), nil, nil
+		keeper.take_in(from, function(one) content = one end)
+		keeper.take_in(from .. " that isn't there", function(one, reason) assert(not one) why = reason end)
+		-- Something else goes on meanwhile.
+		change(store, keeper, function() thing.set("title", "Film") end)
+		wait_for(function() return why ~= nil end)
+		eq(keeper.taking(), 0)
+		change(store, keeper, function() thing.set_content("film", content) end)
+		eq(support.files.read_file(keeper.path_of(thing.content("film"))) == text, true)
+		eq(thing.content("film").read(#text - 4, 10), text:sub(-4))
+		-- And from bytes that come in pieces.
+		local incoming, other = assert(store.receive()), nil
+		for at = 1, #text, 500000 do assert(incoming.write(text:sub(at, at + 499999))) end
+		incoming.finish(function(one) other = one end)
+		wait_for(function() return other ~= nil end)
+		eq(other.hash, content.hash)
+		eq(#support.files.list(path .. "-contents"), 1)
+		eq(#log, 0, log[1])
+	end)
+end
+
+function T.a_file_comes_in_though_the_other_process_ends()
+	with_store(function(store, keeper, path)
+		local text, own, got = large_file(path .. ".film"), helpers(), {}
+		for i = 1, 3 do keeper.take_in(path .. ".film", function(one, why) got[i] = one or why end) end
+		wait_for(function() return got[1] ~= nil end)
+		for _, id in ipairs(own) do c.kill(id, c.SIGKILL) end
+		wait_for(function() return got[3] ~= nil end)
+		for i = 1, 3 do eq(support.files.read_file(keeper.path_of(got[i])) == text, true) end
+		eq(keeper.taking(), 0) eq(store.moment(math.huge), 0)
+	end)
+end
+
+function T.messages_are_whole_however_they_are_cut()
+	local messages = require("things.messages")
+	local list, sent = { "t", "", "c\0/a:7:b", ("x"):rep(1000), "3:abc" }, ""
+	for _, one in ipairs(list) do sent = sent .. messages.framed(one) end
+	for size = 1, 40 do
+		local read, got = messages.reader(), {}
+		for at = 1, #sent, size do for _, one in ipairs(read(sent:sub(at, at + size - 1))) do got[#got + 1] = one end end
+		eq(#got, #list)
+		for i, one in ipairs(list) do eq(got[i], one) end
+	end
 end
 
 -- Whatever ends the other process, this one does its work, and what waited for it is told.

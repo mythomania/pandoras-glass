@@ -1,7 +1,7 @@
 -- How values, records and changes are written into the tables of a store (things.kept).
 --
 --   A number is written in groups of 7 bits, the lowest first, each but the last with 128 added.
---   A value is a letter and what it needs: s text; n number; t, f; l number of the linked thing; - "there is nothing";
+--   A value is a letter and what it needs: s text; n number; t, f; l number of the linked thing; c size and hash of a content; - "there is nothing";
 --     o: it's in the table `long`; d: a text, as the difference from the one that came after it
 --   A record is all that a thing says in single fields: for each statement its field, its source, the change that wrote it, how many
 --     differences lead back from it to a whole value, the length of the value, and the value.
@@ -95,7 +95,23 @@ function M.link(thing)
 	return "l" .. number(thing)
 end
 
--- nil for a link and for nothing
+-- hash: 32 bytes
+function M.content(hash, size)
+	--: is(hash, String)
+	--: is(size, Number)
+	return "c" .. number(size) .. hash
+end
+
+-- -> hash, size; nil if it isn't one
+function M.contained(bytes)
+	--: is(bytes, String)
+	if sub(bytes, 1, 1) ~= "c" then return nil, 0 end
+	local size, at = read(bytes, 2)
+	return sub(bytes, at), size
+end
+--: is_function(M.contained, { String }, { Optional(String), Number })
+
+-- nil for a link, a content and nothing
 function M.plain(bytes)
 	--: is(bytes, String)
 	local kind = sub(bytes, 1, 1)

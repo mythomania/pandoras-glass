@@ -226,19 +226,22 @@ return function(c, memory)
 	end
 	--: is_function(sync_dir, { String }, { Optional(Boolean), Optional(String) })
 
-	local function make_dirs(p)
+	-- mode: of p itself, if it has to be made; nil: as usual
+	local function make_dirs(p, mode)
+		--: is(p, String)
+		--: is(mode, Optional(Number))
 		if M.kind(p) == "dir" then return true end
 		local up = path.dirname(p)
 		if up ~= p then
-			local ok, err = make_dirs(up)
+			local ok, err = make_dirs(up, nil)
 			if not ok then return nil, err end
 		end
-		local ok, reason = c.mkdir(p, 511) -- 0777, less the umask
+		local ok, reason = c.mkdir(p, mode or 511) -- 0777, less the umask
 		if ok then return sync_dir(up) end
 		if M.kind(p) == "dir" then return true end
 		return nil, message("cannot create directory", p, reason)
 	end
-	--: is_function(make_dirs, { String }, { Optional(Boolean), Optional(String) })
+	--: is_function(make_dirs, { String, Optional(Number) }, { Optional(Boolean), Optional(String) })
 
 	local function write_all(fd, bytes)
 		--: is(fd, Descriptor)
@@ -268,11 +271,67 @@ return function(c, memory)
 	end
 	--: is_function(M.in_memory, { String, String }, { Optional(File), Optional(String) })
 
+	M.sync_dir = sync_dir
+
+	-- Makes a directory that only this user can look into, unless it's there. It survives a power cut when this returns true.
+	function M.make_private(p)
+		--: is(p, String)
+		return make_dirs(p, 448) -- 0700
+	end
+	--: is_function(M.make_private, { String }, { Optional(Boolean), Optional(String) })
+
+	-- A new file, to be written, which only this user can read. There must be none with this name.
+	function M.create(p)
+		--: is(p, String)
+		local fd, reason = c.open_O_CREAT(named(p), c.O_WRONLY + c.O_CREAT + c.O_EXCL + c.O_CLOEXEC, 384) -- 0600
+		if not fd then return nil, message("cannot create", p, reason) end
+		return setmetatable({ fd = fd, path = p }, File)
+	end
+	--: is_function(M.create, { String }, { Optional(File), Optional(String) })
+
+	-- Where reading and writing goes on.
+	function File:write(bytes)
+		--: is(bytes, View)
+		local fd = self.fd
+		if not fd then return nil, "cannot write " .. self.path .. ": it is closed" end
+		local ok, reason = write_all(fd, bytes)
+		if ok then return true end
+		return nil, message("cannot write", self.path, reason)
+	end
+	--: is_function(File.write, { File, View }, { Optional(Boolean), Optional(String) })
+
+	-- Waits until the disk has all of it. Its name is stored apart: sync_dir.
+	function File:sync()
+		local fd = self.fd
+		if not fd then return nil, "cannot store " .. self.path .. ": it is closed" end
+		local ok, reason = sync(fd)
+		if ok then return true end
+		return nil, message("cannot store", self.path, reason)
+	end
+	--: is_function(File.sync, { File }, { Optional(Boolean), Optional(String) })
+
+	-- What has the new name already is gone then.
+	function M.rename(from, to)
+		--: is(from, String); is(to, String)
+		local ok, reason = c.rename(named(from), named(to))
+		if ok then return true end
+		return nil, message("cannot rename", from, reason)
+	end
+	--: is_function(M.rename, { String, String }, { Optional(Boolean), Optional(String) })
+
+	function M.remove(p)
+		--: is(p, String)
+		local ok, reason = c.unlink(named(p))
+		if ok then return true end
+		return nil, message("cannot remove", p, reason)
+	end
+	--: is_function(M.remove, { String }, { Optional(Boolean), Optional(String) })
+
 	-- Writes p in one step, making its directory. A reader sees the old contents or the new, and so does who starts the
 	-- computer after a power cut. When it returns true, those are the new ones.
 	function M.replace_file(p, bytes)
 		--: is(p, String)
-		local ok, err = make_dirs(path.dirname(p))
+		local ok, err = make_dirs(path.dirname(p), nil)
 		if not ok then return nil, err end
 		local tmp = p .. ".tmp" .. c.getpid()
 		-- One left by a process that had this id and died.

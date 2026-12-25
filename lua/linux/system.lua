@@ -274,7 +274,7 @@ return function(opts)
 	local picture = pictures({ files = file, memory = memory, root = opts.root, socket = socket, start = start, now_ms = process.now_ms })
 
 	local rows = opts.rows
-	local open_store = rows and stores({ c = opts.c, memory = memory, library = rows, architecture = opts.architecture, root = opts.root, socket = socket,
+	local open_store = rows and stores({ c = opts.c, memory = memory, library = rows, architecture = opts.architecture, root = opts.root, socket = socket, files = file,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
 

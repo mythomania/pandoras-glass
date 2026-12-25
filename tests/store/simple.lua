@@ -120,6 +120,35 @@ function Model:parts(id, at)
 	return found
 end
 
+-- With what is on it, and on that, deleted or not.
+function Model:all_inside(id)
+	local all, known, i = { id }, { [id] = true }, 1
+	while all[i] do
+		for _, other in ipairs(self:ids()) do
+			if not known[other] and self:link(other, "of") == all[i] then all[#all + 1], known[other] = other, true end
+		end
+		i = i + 1
+	end
+	return all
+end
+
+function Model:delete(id, program)
+	for i, other in ipairs(self:all_inside(id)) do if i == 1 or not self:is_gone(other) then self:put(other, "gone", program, "", "btrue") end end
+end
+
+-- What this is on isn't deleted.
+function Model:restore(id, program)
+	if not self:is_gone(id) then return end
+	local _, made = self:heard(id, "gone", "")
+	for _, other in ipairs(self:all_inside(id)) do
+		local value, when = self:heard(other, "gone", "")
+		if value == "btrue" and when == made then
+			self:put(other, "gone", program, "", nil)
+			if self:is_gone(other) then self:put(other, "gone", program, "", "-") end
+		end
+	end
+end
+
 function Model:fits(id, query, root, at)
 	if self:is_gone(id, at) or not self:inside(root, id) or not self:was_there(id, at) then return false end
 	if query.kind and self:heard(id, "kind", "", at) ~= "s" .. query.kind then return false end
@@ -203,6 +232,10 @@ function Model:step(program, doing, forth, time, root)
 end
 
 function Model:put_back(id, at, program, root, only)
+	if program == "" and not only and not self:was_there(id, at) then
+		if self:was_there(id) and not self:is_gone(id) then self:delete(id, "") end
+		return
+	end
 	local lists = {}
 	for _, list in pairs(self.said) do if list.id == id and (not only or list.field == only) and not (root and list.field == "of") then lists[#lists + 1] = list end end
 	for _, list in ipairs(lists) do
@@ -212,10 +245,6 @@ function Model:put_back(id, at, program, root, only)
 		end
 	end
 	if program ~= "" then return end
-	if not only and not self:was_there(id, at) then
-		if self:was_there(id) and not self:is_gone(id) then self:put(id, "gone", "", "", "btrue") end
-		return
-	end
 	for _, list in ipairs(lists) do
 		if list.program ~= "" then
 			local value = self:heard(id, list.field, list.item, at)

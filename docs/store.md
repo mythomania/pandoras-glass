@@ -25,7 +25,7 @@ at a load of 30 to 40, so times are upper limits. No phone was tried, and no oth
 `tests/store_test.lua` tries each of these. Two programs are told apart by their names, so whoever hands out stores has to make sure that no program gets another's.
 
 **History.** `was` and `log` say what a field was, who said so and when; `at(change)` shows a thing or everything as it was after a change. `put_back` writes that again, as a new change, so it can be taken back like any other. If the person does it, what
-a program said then is said by the person now, so that it looks as it did and no program's words are changed; what wasn't there then is deleted, which can be taken back, too.
+a program said then is said by the person now, so that it looks as it did and no program's words are changed; what wasn't there then is deleted, with what is on it, which can be taken back, too.
 
 **Undo** takes back the last change of one name (`doing`), in this or an earlier run. What somebody wrote since is left as it is, and it says which things that were.
 
@@ -44,7 +44,44 @@ A thing that has just changed isn't in the index yet. Until it is, it's looked t
 
 At once and not in pieces, as they are small in all that we know: `log`, `parts`, the links of one thing, `put_back` of a whole smaller store, and a list that is asked for in the middle of a change, as it has to be right for whoever goes on writing.
 
-## 2. What can't be changed later
+## 2. Parts and large contents
+
+**A part is a thing of its own**, so it can be tagged, linked, corrected and taken back like any other. These fields make one, and `lua/things/places.lua` writes and reads the notation:
+
+| field | |
+|---|---|
+| `of` | the thing it's on. Parts can be on parts: a line in a bubble in a panel |
+| `where` | which field of that thing, and where in it, as in the fragment of an address: `image#xywh=pixel:120,340,60,80`, `text#char=120,180&before=…&after=…`, `film#t=10,20` (W3C Media Fragments, RFC 5147). A search for words leaves it out |
+| `on` | for a picture or a film: the content it was marked on. If the page has got another scan since, the mark says so instead of pointing somewhere |
+| `quote` | for a text: the words themselves |
+
+A part of a text is found again after the text has changed: by its words, and by up to 96 bytes on each side. If the words are there several times, the surroundings decide, then the nearest. If somebody corrected the words themselves, what is between the same surroundings now is it. If nothing fits, it's lost, and is shown as that with its words, not put somewhere.
+
+**A manga page** is made of just this: a page with an `image`; marks on it, whose field `shows` links to one or more wiki entries; and lines of dialogue on it, with `text`. None of these kinds or fields is known to the store.
+
+**Finding by what is on it:** a query `with_parts` counts what's on a thing as its own. So `{ kind = "page", links = { shows = { id, other } }, words = "剣" }` finds pages that show both and have the word, each on some part or on the page itself. Without `with_parts`, the same query finds the marks and lines.
+
+**Read by a program, corrected by a person** (`lua/things/reading.lua`): the program says what it read, the person's correction stands beside it and is the one that's heard and found. `said("text")` shows both. When the program reads again, it finds its own lines again by where they are, as a new thing each time would lose what the person said about the old one. So
+
+- a correction stays, and the program's own words beside it become the new ones;
+- a line that the person deleted stays deleted, also if the program sees it again;
+- a line that the person drew gets the program's words beside the person's, not a second line on top;
+- a line that isn't there any more is deleted, unless a person ever said anything about it.
+
+**What is deleted** takes what is on it along, in the same change; `restore` brings back just what went with it, not what was deleted before. On something deleted nothing new can be put, so a program that is late doesn't leave lines without a page.
+
+**A large content is a file,** next to the store: `things-contents/<SHA-256>`, as it is. So FFmpeg and everything else can read it, and memory doesn't grow with it. The store only has its name and size.
+
+- It's written once and never changed. The same bytes are there only once.
+- It goes there in pieces, in the other process: into a file `new-…`, a wait for the disk, the new name, a wait for the directory. **Only then is it handed to whoever wants to say something with it.** So a change never names something that isn't there, whenever the power fails.
+- What no change names after a day is deleted: from a program that ended in between.
+- A copy of a store needs the directory, too: first the store, then that, as it only gets more.
+- What was named once stays, also when the page is deleted, as that can be taken back. Until there are rules for history, nothing gives that space back.
+- A program gets a content as a record that can be read. Knowing a hash gives nothing, and a program gets no path. `keeper.path_of` has it, for whoever opens pictures.
+
+*Why files:* in SQLite each byte would be written twice, copies of the store would take as long as all films do, and FFmpeg couldn't read it. *Why SHA-256:* everything else can check it, and two stores that have the same picture give it the same name. It's 100 MB/s here in plain Lua, felt only as how long it takes until a film is in.
+
+## 3. What can't be changed later
 
 All else is a file of ours, or can be made anew by writing each store once from its own export.
 
@@ -55,10 +92,12 @@ All else is a file of ours, or can be made anew by writing each store once from 
 5. The types of values: text, number, boolean, link, content, nothing. New ones can be added.
 6. A field never changes its meaning or type. A new meaning is a new name.
 7. What a version doesn't know, it keeps and hands on.
+8. A content is named by the SHA-256 of all its bytes.
+9. What `of`, `where`, `on`, `quote`, `gone`, `kind` and `title` mean, and the notation in `where`. New ways to say where can be added.
 
-Nothing of this is on a disk yet, so today it can still be changed. SQLite, its tables, how values are packed, and the functions below aren't on the list.
+SQLite, its tables, how values are packed, where contents lie, and the functions below aren't on the list.
 
-## 3. What is promised
+## 4. What is promised
 
 | | |
 |---|---|
@@ -85,12 +124,20 @@ Each time the store is opened again. It has to be whole, with all changes until 
 | planted: it never waits for the disk | 193 of 200 | |
 | planted: `settle` doesn't wait | 145 of 200 | |
 
-`tests/store_test.lua` does it 60 times (`CUTS`), and 20 times with each mistake, which it has to find. It needs a C compiler. It leaves out what file systems do with directories, and real disks.
+Every tenth change also brings a picture as a file and names it. There, of what wasn't waited for, new names are there or not as well, and the bytes in parts of 4 KB. Every picture that a change names has to be there, byte for byte. [T]
+
+| | wrong |
+|---|---|
+| as it is | 0 of 120 |
+| planted: no wait for the file | 20 of 20 |
+| planted: no wait for the directory | 16 of 20 |
+
+`tests/store_test.lua` does it 60 times (`CUTS`), and 20 times with each mistake, which it has to find. It needs a C compiler. It leaves out real disks.
 
 **A file of our own** is written by `replace_file` in `lua/linux/files.lua`: the bytes into a new file, a wait for the disk, the new name, and a wait for the directory. Without the first wait, some file systems store the name before the bytes, and a power cut leaves an empty file [C]. `sys.replace_file`
 hands it to programs; `examples/run.lua` saves its state with it. The test checks the order, as a power cut can't be tried there. [T]
 
-## 4. SQLite
+## 5. SQLite
 
 **Why SQLite:** the power cuts; changes that needn't wait for the disk; an index of words; any tool opens the file. LMDB reads faster, but only waiting for the disk makes it safe, 6.6 ms for each change, and it took 482 MB for a million things instead of 227. [T] Our own would be a log, a tree and an index, each of which needs years of power cuts.
 
@@ -106,7 +153,7 @@ reaches Lua, and nothing has to be claimed about how long a text lives. All 45 c
 **Several processes can have the same file open.** `change` takes the lock for writing before it reads, so nobody writes in between, and it waits 50 ms for it. Three processes made 20,000 changes each at the same time, each reading the last number and writing the next: 60,000 different numbers, none missing, the file whole. [T]
 The file has to be on a disk of this machine. SQLite had a bug until 3.51.3 that could damage a file with several connections [R].
 
-## 5. How the store is on the disk
+## 6. How the store is on the disk
 
 `lua/things/kept.lua` holds the tables, `packed.lua` how a value and a difference are written, `found.lua` the lists. All that is said of a thing now is in one row, long values in rows of their own; the past, links and lists have their tables.
 
@@ -142,11 +189,28 @@ Until those are in the index, a search looks through the things themselves: 20 s
 
 Sorting by another field happens once for each kind and field; it takes one to two seconds for 20,000 things. Memory: 318 MB with all these lists.
 
-## 6. What isn't built
+**50,000 pages with eight parts each,** 450,500 things, and a file of 900 MB, by `tests/store/run.lua pages`, while about 70 other processes wanted the processor [T]. So each of these can be several times shorter, and *longest* says more about them than about the store: a piece of the work is meant to take 4 ms. 141 MB without the file.
+
+| | median, or until all is there | longest |
+|---|---|---|
+| opening | 7 ms | |
+| pages by one who is on them (300), by two (100) | 0.4, 0.3 s | 95 ms |
+| pages by a word of the dialogue: “zanzibar” (50), “store” (847), “剣” (3,807) | 0.04, 0.7, 1.9 s | 161 ms |
+| pages by “e”, which is in 50,000 of them | 16 s | 220 ms |
+| all parts of a page, with what they say | 0.5 ms | 60 ms |
+| a line corrected, with a list of pages by a word after it | 6 ms | 481 ms |
+| a page deleted, or taken back | 0.9 ms | 81 ms |
+| the file of 900 MB until it's in | 27 s | 69 ms |
+| 64 KB from any place of it | 0.2 ms | 19 ms |
+| a picture of 1 MB until it's in | 71 ms | |
+
+Memory: 43 MB, 2 MB more while the file came in, and 15 MB in the other process. A list by what is on things shows nothing until all is there.
+
+## 7. What isn't built
 
 In this order; each step is of use without the next.
 
 1. The songs and `ui.kept` on it; a program's own store; what a view says when a change couldn't be stored.
-2. Large contents, parts of pictures and texts; a manga page as an example.
-3. Rules for history, erasing.
+2. Views for pages, marks and contents, and a real program that reads.
+3. Rules for history, erasing; then also contents that nobody needs any more.
 4. Export and import, then sync: a folder first, encryption before any place that isn't one's own.

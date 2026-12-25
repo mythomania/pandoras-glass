@@ -1,13 +1,13 @@
 -- What the process does that helps others with a store: the work that takes long, and that nobody should have to wait for. It sorts,
--- puts words into the index, and waits for the disk. linux.stores starts it, with lua/things/helping_start.lua.
+-- puts words into the index, brings in large contents, and waits for the disk. linux.stores starts it, with lua/things/helping_start.lua.
 --
---   helping.serve({ library, memory, path, random, clock, now_ms, wait }): returns when nobody needs it any more
---     wait(ms) -> what was said meanwhile, "" for nothing, or nil once nobody is there; ms: at most so long, -1 for any time
+--   helping.serve({ library, memory, path, contents, random, clock, now_ms, wait, say }): returns when nobody needs it any more
+--     contents: things.contents
+--     wait(ms) -> what was said meanwhile, a list of messages (things.messages), or nil once nobody is there; ms: at most so long, -1 for any time
 --     say(text): tells the other side
---   It's told "t" when there may be something to do, and "s" when all that was written until now has to be on the disk. It says "s" when
---   it is, and "t" when something is sorted that wasn't, as somebody may be waiting for that.
 --   It does nothing that couldn't be ended at any time, and nothing that another helper can't do at the same time.
 local c_rows = require("c.rows")
+local contents_of_stores = require("things.contents")
 local kept_things = require("things.kept")
 local memories = require("bind.memory")
 
@@ -19,9 +19,11 @@ local PAGES = 1000
 local STORE_MS = 1000
 -- How long it waits before it tries again what another process was in the way of, and how long it rests at least.
 local AGAIN_MS, REST_MS = 50, 1
+-- For how long it goes on with a content before it looks what else there is.
+local TAKING_MS = 20
 
---: Options = { library = c_rows.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }),
---:     now_ms = Function({}, { Number }), wait = Function({ Number }, { Optional(String) }), say = Function({ String }, {}) }
+--: Options = { library = c_rows.Library, memory = memories.Memory, path = String, contents = contents_of_stores.Contents, random = Function({ Number }, { String }), clock = Function({}, { Number }),
+--:     now_ms = Function({}, { Number }), wait = Function({ Number }, { Optional(List(String)) }), say = Function({ String }, {}) }
 
 function M.serve(options)
 	--: is(options, Options)
@@ -30,6 +32,23 @@ function M.serve(options)
 	if not opened then error(why, 0) end
 	local kept, now_ms = opened, options.now_ms
 	local more, settling, stored = true, 0, now_ms()
+	local taking = {}
+	--: is(taking, List(contents_of_stores.Step))
+	-- What programs left that ended while they brought something in. Once is enough.
+	local sweep = options.contents:sweeping(kept)
+	--: is(sweep, Optional(Function({}, { Boolean })))
+	local function take()
+		local step, from = taking[1], now_ms()
+		if not step then return end
+		repeat
+			local is_done, hashed, size, reason = step()
+			if is_done then
+				table.remove(taking, 1)
+				options.say(hashed and ("c%s%d"):format(hashed, size or 0) or "x" .. (reason or ""))
+				return
+			end
+		until now_ms() - from >= TAKING_MS
+	end
 	local function store_log()
 		local pages, is_stored = kept:store_log()
 		stored = now_ms()
@@ -38,6 +57,7 @@ function M.serve(options)
 	end
 	--: is_function(store_log, {}, { Boolean })
 	while true do
+		take()
 		local from, is_locked = now_ms(), false
 		--: is(is_locked, Boolean)
 		if settling > 0 then
@@ -46,7 +66,7 @@ function M.serve(options)
 			local asked = settling
 			if kept:settle() then
 				settling = 0
-				options.say(("s"):rep(asked))
+				for _ = 1, asked do options.say("s") end
 			else
 				is_locked = true
 			end
@@ -56,15 +76,24 @@ function M.serve(options)
 			more, is_locked = kept:tidy()
 			-- Only so that nobody waits longer than needed: who needs it asks again anyway.
 			if #kept:unsorted() < unmade then options.say("t") end
+		elseif sweep and not taking[1] then
+			if not sweep() then sweep = nil end
 		else
 			is_locked = not store_log()
 		end
 		-- It rests as long as it worked, so others who want to write get their turn.
-		local ms = is_locked and AGAIN_MS or (more or settling > 0) and math.max(REST_MS, math.ceil(now_ms() - from)) or -1
+		local ms = is_locked and AGAIN_MS or (more or settling > 0 or sweep) and math.max(REST_MS, math.ceil(now_ms() - from)) or taking[1] and 0 or -1
 		local said = options.wait(ms)
 		if not said then break end
-		for _ in said:gmatch("s") do settling = settling + 1 end
-		if said:find("t", 1, true) then more = true end
+		for _, message in ipairs(said) do
+			local kind = message:sub(1, 1)
+			if kind == "s" then settling = settling + 1 end
+			if kind == "t" then more = true end
+			if kind == "c" then
+				local name, path = message:match("^c([^%z]*)%z?(.*)$")
+				if name then taking[#taking + 1] = options.contents:taking(name, path ~= "" and path or nil) end
+			end
+		end
 	end
 	kept:close()
 end

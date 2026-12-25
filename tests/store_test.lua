@@ -419,10 +419,36 @@ function T.any_earlier_state_can_be_seen_and_brought_back()
 		eq(page.text("title"), "Chapter 3") eq(page.text("language"), "en")
 		doing.change({ "as it was" }, function() store.put_back(2) end)
 		eq(page.text("language"), "ja", "what a program said is said by the person now") eq(page.said("language")[1].author.program, "")
-		eq(page.said("language")[2].value, "en") eq(sword.is_gone(), false) eq(#mark.links("shows"), 1) eq(store.thing(later.id) and later.text("title"), nil)
+		eq(page.said("language")[2].value, "en") eq(sword.is_gone(), false) eq(#mark.links("shows"), 1) eq(later.is_gone(), true)
 		eq(store.find({ kind = "page" }).count(), 1)
 		doing.step(false)
-		eq(later.text("title"), "Later") eq(sword.is_gone(), true) eq(page.text("language"), "en")
+		eq(later.is_gone(), false) eq(sword.is_gone(), true) eq(page.text("language"), "en")
+	end)
+end
+
+-- The first of its kind, looked for in the same change, which then comes to nothing: what it had begun to sort is gone, too.
+function T.a_kind_that_a_failed_change_was_the_first_to_use_is_sorted_later()
+	with_file(function(path)
+		local keeper = open(path)
+		local store = keeper.person
+		refused("no more", store.change, { "x" }, function()
+			store.new().set("kind", "song")
+			eq(store.find({ kind = "song" }).count(), 1)
+			error("no more", 0)
+		end)
+		eq(store.find({ kind = "song", order = "size" }).count(), 0)
+		finish(keeper)
+		local thing = store.new()
+		store.change({ "x" }, function() thing.set("kind", "song") thing.set("title", "One") end)
+		finish(keeper)
+		-- Another one has only what is in the file.
+		local other = open(path)
+		for _, one in ipairs({ keeper, other }) do
+			eq(words(list_of(one.person.find({ kind = "song" }))), thing.id)
+			eq(words(list_of(one.person.find({ words = "one" }))), thing.id)
+		end
+		other.close()
+		keeper.close()
 	end)
 end
 
@@ -1043,7 +1069,7 @@ local function power_cuts(count, mistake)
 		local built, trouble = support.run(60, compiler, "-O2", "-fPIC", "-ffreestanding", "-fno-stack-protector", "-shared", "-nostdlib", "-o", recorder,
 			support.root .. "/tests/store/recorder.c")
 		assert(built, trouble)
-		local wrote, text = support.run(60, "env", "TRACE=" .. directory.path .. "/trace", "LD_PRELOAD=" .. recorder, LUAJIT, RUN, "write", directory.path, mistake or "none")
+		local wrote, text = support.run(60, "env", "TRACE=" .. directory.path .. "/trace", "RECORDED=" .. directory.path, "LD_PRELOAD=" .. recorder, LUAJIT, RUN, "write", directory.path, mistake or "none")
 		assert(wrote, text)
 		local ended
 		ended, printed = support.run(110, LUAJIT, RUN, "cuts", directory.path, tostring(count), tostring(support.setting("SEED", 1)))
@@ -1068,6 +1094,14 @@ end
 function T.power_cuts_find_a_settle_that_does_not_wait()
 	local printed, wrong = power_cuts(20, "unsettled")
 	assert(wrong > 0 and printed:find("a settled change is missing", 1, true), printed)
+end
+
+-- What is kept as a file: each tenth change names one.
+function T.power_cuts_find_a_picture_that_was_named_too_early()
+	for _, mistake in ipairs({ "file", "directory" }) do
+		local printed, wrong = power_cuts(20, mistake)
+		assert(wrong > 0 and printed:find("a picture is damaged or missing", 1, true), printed)
+	end
 end
 
 -- Random steps, here and with plain tables ----------------------------------------------------------------------------------------
@@ -1125,8 +1159,12 @@ local function random_steps(seed, count)
 		-- One thing that is written, in the store and in the model.
 		local function write(scope, thing)
 			local id, program, field, what = thing.id, scope.program, one_of(FIELDS), random(12)
-			-- What a program makes belongs to its page.
-			if scope.root and not model:inside(scope.root, id) then model:put(id, "of", program, "", "l" .. scope.root) end
+			-- What a program makes belongs to its page, and on a deleted one nothing new can be.
+			local is_new = scope.root ~= nil and not model:inside(scope.root, id)
+			if is_new then
+				if model:is_gone(scope.root) then return end
+				model:put(id, "of", program, "", "l" .. scope.root)
+			end
 			if what <= 5 then
 				local v = value()
 				thing.set(field, v)
@@ -1140,7 +1178,13 @@ local function random_steps(seed, count)
 				model:put(id, "kind", program, "", "s" .. kind)
 			elseif what == 8 and random(3) == 1 then
 				thing.delete()
-				model:put(id, "gone", program, "", "btrue")
+				model:delete(id, program)
+			elseif what == 8 and not is_new then
+				local on = model:link(id, "of")
+				if not (on and model:is_gone(on)) then
+					thing.restore()
+					model:restore(id, program)
+				end
 			else
 				local other = #things > 0 and handle(scope, one_of(things)) or thing
 				if what == 9 then
@@ -1149,7 +1193,7 @@ local function random_steps(seed, count)
 				elseif what == 10 then
 					thing.take(field, other)
 					model:put(id, field, program, other.id, "-")
-				elseif what == 11 and not model:inside(id, other.id) and id ~= scope.root then
+				elseif what == 11 and not model:is_gone(other.id) and not model:inside(id, other.id) and id ~= scope.root then
 					thing.set_link("of", other)
 					model:put(id, "of", program, "", "l" .. other.id)
 				else

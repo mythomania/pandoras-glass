@@ -1,19 +1,23 @@
 -- What the tests of the store do in a process of their own:
 --
---   bin/luajit tests/store/run.lua write <directory> [off or unsettled]
---     600 changes in a new store there. With recorder.so (LD_PRELOAD), <directory>/trace says what was written. off: a mistake, it never
---     waits for the disk; unsettled: another, `settle` doesn't
+--   bin/luajit tests/store/run.lua write <directory> [off, unsettled, file or directory]
+--     600 changes in a new store there, some with a picture. With recorder.so (LD_PRELOAD), <directory>/trace says what was written.
+--     Mistakes: off: it never waits for the disk; unsettled: `settle` doesn't; file, directory: what is kept as a file doesn't wait for it
+--     or for its name
 --   bin/luajit tests/store/run.lua cuts <directory> <count> <seed>
 --     cuts the power at so many moments of that, looks at what is left each time, and prints how often something was wrong
 --   bin/luajit tests/store/run.lua other <directory> <name> <count>: so many changes to a store that others have open
 --   bin/luajit tests/store/run.lua large <directory> <count>: a store with so many things, how long it takes, and how long a window would stand still
+--   bin/luajit tests/store/run.lua pages <directory> <count> <MB>: the same for pages with parts, and for a file of that size
 local ffi = require("ffi")
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
 local sys = dofile(root .. "/lua/linux.lua")({ root = root, libraries = { "rows" }, only_c = true })
 local stores = library.require("things.store")
+local contents = library.require("things.contents")
 local rows = library.require("things.rows")
+local files = library.require("linux.files")(sys.c, sys.memory)
 ffi.cdef([[
 	typedef struct { long s; long ns; } store_test_time;
 	int clock_gettime(int, store_test_time *);
@@ -30,8 +34,9 @@ local function random(count)
 	file:close()
 	return bytes
 end
-local function open(path, rows_library)
-	return stores.open({ library = rows_library or sys.libraries.rows, memory = sys.memory, path = path, random = random, clock = os.time, now_ms = now,
+local function open(path, rows_library, files_used)
+	return stores.open({ contents = contents.open({ files = files_used or files, memory = sys.memory, directory = path .. "-contents", random = random, clock = os.time }),
+		 library = rows_library or sys.libraries.rows, memory = sys.memory, path = path, random = random, clock = os.time, now_ms = now,
 		log = function(message) io.stderr:write(message, "\n") end })
 end
 
@@ -43,7 +48,20 @@ local function text_after(text, n)
 	return text:sub(1, at) .. n .. text:sub(at + 3)
 end
 
+-- The picture that every 10th change brings: a small one, or one that is copied in several pieces.
+local PICTURES = 10
+local function picture(n) return ("picture " .. n .. "; "):rep(n % 100 == 50 and 30000 or 150) end
+
 local function write(directory, mistake)
+	local files_used = setmetatable({}, { __index = files })
+	if mistake == "directory" then files_used.sync_dir = function() return true end end
+	if mistake == "file" then
+		files_used.open = function(path)
+			local file, why = files.open(path)
+			if not file then return nil, why end
+			return { fill = function(_, room) return file:fill(room) end, sync = function() return true end, close = function() file:close() end }
+		end
+	end
 	local real = sys.libraries.rows
 	local used = setmetatable({ rows_do = function(db, sql)
 		if mistake == "off" and sql:find("synchronous") or mistake == "unsettled" and sql:find("synchronous = full") then return 0 end
@@ -51,19 +69,29 @@ local function write(directory, mistake)
 		if mistake == "off" and sql:find("journal_mode") then real.rows_do(db, "pragma synchronous = off") end
 		return result, why
 	end }, { __index = real })
-	local keeper = assert(open(directory .. "/things", used))
+	local keeper = assert(open(directory .. "/things", used, files_used))
 	keeper.settle(function() end)
 	ffi.C.mark(1, 0)
 	ffi.C.mark(2, 0)
 	local store, text = keeper.person, ""
 	for n = 1, CHANGES do
 		text = text_after(text, n)
-		local thing, book = store.named("thing " .. n % THINGS), store.named("book")
+		local thing, book, content = store.named("thing " .. n % THINGS), store.named("book"), nil
+		if n % PICTURES == 0 then
+			local incoming, trouble = assert(store.receive()), nil
+			assert(incoming.write(picture(n)))
+			incoming.finish(function(one, why) content, trouble = one, why end)
+			while not content do
+				assert(not trouble, trouble)
+				keeper.work(1)
+			end
+		end
 		store.change({ "change " .. n .. ": ", thing.after("title") }, function()
 			thing.set("title", "Title " .. n)
 			thing.set("kind", "thing")
 			thing.add("tags", store.named("tag " .. n), "a")
 			book.set("text", text)
+			if content then book.set_content("image", content) end
 		end)
 		ffi.C.mark(1, n)
 		if n % SETTLED == 0 then
@@ -80,10 +108,68 @@ local function read_trace(path)
 	for line in file:lines() do
 		local kind, which, offset, length = line:match("^(%a) (%d) (%d+) (%d+)$")
 		assert(kind, "no trace")
-		list[#list + 1] = { kind = kind, file = tonumber(which), offset = tonumber(offset), bytes = tonumber(length) > 0 and file:read(tonumber(length)) or "" }
+		local bytes, names = tonumber(length) > 0 and file:read(tonumber(length)) or "", nil
+		if kind:find("%u") then
+			names = {}
+			for i = 1, kind == "R" and 2 or 1 do names[i], bytes = bytes:match("^(%Z*)%z(.*)$") end
+		end
+		list[#list + 1] = { kind = kind, file = tonumber(which), offset = tonumber(offset), bytes = bytes, names = names }
 	end
 	file:close()
 	return list
+end
+
+-- The files of contents at entry `last`: { [name] = bytes }, or nil if not even the directory is there. What nobody waited for may be there
+-- or not: names, and any part of the bytes.
+local function left_of_contents(trace, last, part)
+	local synced, is_sure_directory, is_made, named_until = {}, false, false, 0
+	for i = 1, last do
+		local one = trace[i]
+		if one.kind == "S" then synced[one.names[1]] = i end
+		if one.kind == "R" then synced[one.names[2]], synced[one.names[1]] = synced[one.names[1]], nil end
+		if one.kind == "M" then is_made = true end
+		if one.kind == "P" and is_made then is_sure_directory = true end
+		if one.kind == "D" then named_until = i end
+	end
+	if not is_made or not is_sure_directory and math.random(2) == 1 then return nil end
+	-- now: what the program saw; left: what is on the disk
+	local now, left = {}, {}
+	for i = 1, last do
+		local one = trace[i]
+		local is_kept = i < named_until or math.random() < part
+		if one.kind == "W" then
+			local name = one.names[1]
+			local file = now[name]
+			if not file then
+				file = { size = 0, writes = {} }
+				now[name] = file
+				if is_kept then left[name] = file end
+			end
+			file.writes[#file.writes + 1] = { at = i, offset = one.offset, bytes = one.bytes }
+			file.size = math.max(file.size, one.offset + #one.bytes)
+		elseif one.kind == "S" then
+			if now[one.names[1]] then now[one.names[1]].synced = i end
+		elseif one.kind == "R" then
+			local from, to = one.names[1], one.names[2]
+			if is_kept then left[to], left[from] = now[from], nil end
+			now[to], now[from] = now[from], nil
+		elseif one.kind == "U" then
+			now[one.names[1]] = nil
+			if is_kept then left[one.names[1]] = nil end
+		end
+	end
+	local all = {}
+	for name, file in pairs(left) do
+		local bytes = ffi.new("char[?]", file.size + 1)
+		for _, write in ipairs(file.writes) do
+			for at = 0, #write.bytes - 1, 4096 do
+				local piece = write.bytes:sub(at + 1, at + 4096)
+				if write.at < (file.synced or 0) or math.random() < part then ffi.copy(bytes + write.offset + at, piece, #piece) end
+			end
+		end
+		all[name] = ffi.string(bytes, file.size)
+	end
+	return all
 end
 
 -- What a file is after some of what was written to it, in memory.
@@ -130,7 +216,14 @@ local function cuts(directory, count, seed)
 				end
 			end
 		end
-		for _, name in ipairs({ "things", "things-wal", "things-shm" }) do os.remove(directory .. "/left/" .. name) end
+		os.execute("rm -rf '" .. directory .. "/left' && mkdir '" .. directory .. "/left'")
+		local all = left_of_contents(trace, last, part)
+		if all then os.execute("mkdir '" .. directory .. "/left/things-contents'") end
+		for name, bytes in pairs(all or {}) do
+			local file = assert(io.open(directory .. "/left/things-contents/" .. name, "wb"))
+			file:write(bytes)
+			file:close()
+		end
 		for i, name in ipairs({ "things", "things-wal" }) do
 			local file = assert(io.open(directory .. "/left/" .. name, "wb"))
 			file:write(ffi.string(files[i].bytes, files[i].size))
@@ -157,6 +250,10 @@ local function cuts(directory, count, seed)
 			local book = store.named("book")
 			assert(book.text("text") == texts[n], "half a change: the text")
 			assert(store.find({ kind = "thing" }).count() == math.min(n, THINGS), "half a change: the list")
+			for i = PICTURES, n, PICTURES do
+				local content = assert(book.at(i).content("image"), "half a change: a picture")
+				assert(content.read(0, 2 ^ 21) == picture(i), "a picture is damaged or missing")
+			end
 			local earlier = math.random(0, n)
 			assert(book.at(earlier).text("text") == texts[earlier], "the past is another")
 			if n > 0 then assert(store.log(nil, 1)[1].says == "change " .. n .. ": Title " .. n, "half a change: the words") end
@@ -201,16 +298,22 @@ local function titles()
 	end
 end
 
-local function large(directory, count)
+-- A store as a program has it, and how long things take in it: { keeper, open() -> keeper, wait(), median, finish, show, memory(id) }. wait():
+-- until all that was changed is stored. finish(until_done), show(query): below. memory: what a process holds, in MB
+local function measuring(directory)
 	io.stdout:setvbuf("line")
 	math.randomseed(1)
+	local M = {}
 	-- As a program has it: with a process that helps.
 	local socket = library.require("linux.sockets")(sys.c, sys.memory, function(message) io.stderr:write(message, "\n") end)
-	local open_helped = library.require("linux.stores")({ c = sys.c, memory = sys.memory, library = sys.libraries.rows, architecture = sys.architecture, root = root,
+	local open_helped = library.require("linux.stores")({ c = sys.c, memory = sys.memory, library = sys.libraries.rows, architecture = sys.architecture, root = root, files = files,
 		socket = socket, random = random, unix_time = os.time, now_ms = now, log = function(message) io.stderr:write(message, "\n") end })
-	local keeper = assert(open_helped(directory .. "/things"))
-	local store, title = keeper.person, titles()
-	local function median(times, f)
+	function M.open()
+		M.keeper = assert(open_helped(directory .. "/things"))
+		return M.keeper
+	end
+	function M.wait() while M.keeper.waiting() > 0 do socket.wait(-1) end end
+	function M.median(times, f)
 		local all = {}
 		for i = 1, times do
 			local before = now()
@@ -221,14 +324,14 @@ local function large(directory, count)
 		return ("%.3f ms, slowest %.1f"):format(all[math.ceil(times / 2)], all[times])
 	end
 	-- What a window does when nothing else is to be done -> how long all took, and the longest that it couldn't have answered.
-	local function finish(until_done)
+	function M.finish(until_done)
 		local from, longest = now(), 0
 		local looking = not until_done and assert(library.require("things.kept").open({ library = sys.libraries.rows, memory = sys.memory, path = directory .. "/things",
 			random = random, clock = os.time }))
 		local asked = 0
 		local function is_done()
 			-- The other process may have been writing.
-			if keeper.waiting() > 0 then return false end
+			if M.keeper.waiting() > 0 then return false end
 			if until_done then return until_done() end
 			if now() - asked < 100 then return false end
 			asked = now()
@@ -243,15 +346,29 @@ local function large(directory, count)
 		return ("%.0f ms, in pieces of at most %.1f"):format(now() - from, longest)
 	end
 	-- How long it takes until a list is there, and until it's all of it.
-	local function show(query)
+	function M.show(query)
 		local before = now()
-		local list = store.find(query)
+		local list = M.keeper.person.find(query)
 		local first = list.count()
 		local at_once = now() - before
 		local was_done = list.is_done()
-		local rest = was_done and "all of it" or first .. " of them, all after " .. finish(list.is_done)
+		local rest = was_done and "all of it" or first .. " of them, all after " .. M.finish(list.is_done)
 		return ("%d: %.1f ms for %s"):format(list.count(), at_once, rest), list
 	end
+	function M.memory(id)
+		for line in io.lines("/proc/" .. (id or "self") .. "/status") do
+			local resident = line:match("^VmRSS:%s+(%d+)")
+			if resident then return resident / 1024 end
+		end
+	end
+	return M
+end
+
+local function large(directory, count)
+	local M = measuring(directory)
+	local median, finish, show, title = M.median, M.finish, M.show, titles()
+	local keeper = M.open()
+	local store = keeper.person
 	local function name(i) return "thing " .. i end
 	local function any() return store.named(name(math.random(count))) end
 	local function size(name)
@@ -264,7 +381,7 @@ local function large(directory, count)
 	for i = 1, 300 do tags[i] = store.named("tag " .. i) end
 	local before, slowest = now(), 0
 	store.change({ "tags" }, function() for i, tag in ipairs(tags) do tag.set("kind", "tag") tag.set("title", "Tag " .. i) end end)
-	while keeper.waiting() > 0 do socket.wait(-1) end
+	M.wait()
 	for from = 1, count, 1000 do
 		local start = now()
 		store.change({ "bring in" }, function()
@@ -279,7 +396,7 @@ local function large(directory, count)
 			end
 		end)
 		-- Who brings in much waits until it's stored, or all of it would have to wait in memory.
-		while keeper.waiting() > 0 do socket.wait(-1) end
+		M.wait()
 		slowest = math.max(slowest, now() - start)
 		log = math.max(log, size("things-wal"))
 		-- It would fill the disk.
@@ -288,7 +405,7 @@ local function large(directory, count)
 	print(("%d things brought in, a thousand in each change: %.0f s, the slowest change %.0f ms, the log at most %.0f MB"):format(count, (now() - before) / 1e3, slowest, log))
 	assert(keeper.close() == 0, "changes are lost")
 	local without = size("things")
-	keeper = assert(open_helped(directory .. "/things"))
+	keeper = M.open()
 	store = keeper.person
 	print("words, before any is in the index: " .. show({ kind = "song", words = "garden" }))
 	print("all words into the index: " .. finish())
@@ -296,7 +413,7 @@ local function large(directory, count)
 	print(("on disk: %.0f MB, %.0f of them for words"):format(size("things"), size("things") - without))
 	collectgarbage() collectgarbage()
 	before = now()
-	keeper = assert(open_helped(directory .. "/things"))
+	keeper = M.open()
 	store = keeper.person
 	print(("opening: %.1f ms"):format(now() - before))
 	print("one thing with six fields: " .. median(3000, function()
@@ -334,10 +451,95 @@ local function large(directory, count)
 	first = now() - first
 	print(("as it was 100 changes ago: %.1f ms, all after %s"):format(first, finish(past.is_done)))
 	collectgarbage() collectgarbage()
-	for line in io.lines("/proc/self/status") do
-		local resident = line:match("^VmRSS:%s+(%d+)")
-		if resident then print(("memory: %.0f MB, of which Lua's: %.0f"):format(resident / 1024, collectgarbage("count") / 1024)) end
+	print(("memory: %.0f MB, of which Lua's: %.0f"):format(M.memory(), collectgarbage("count") / 1024))
+	assert(keeper.close() == 0, "changes are lost")
+end
+
+-- Pages with marks for who is on them and lines of dialogue, of which a person corrected some, and a file of so many MB.
+local MARKS, LINES, CHARACTERS = 3, 5, 500
+local function pages(directory, count, megabytes)
+	local M = measuring(directory)
+	local median, finish, show, title = M.median, M.finish, M.show, titles()
+	local places = library.require("things.places")
+	local keeper = M.open()
+	local store, characters, before = keeper.person, {}, now()
+	for i = 1, CHARACTERS do characters[i] = store.named("character " .. i) end
+	store.change({ "entries" }, function() for i, one in ipairs(characters) do one.set("kind", "entry") one.set("title", "Character " .. i) end end)
+	M.wait()
+	local function page(i) return store.named("page " .. i) end
+	local EACH = 100
+	for from = 1, count, EACH do
+		store.change({ "bring in" }, function()
+			for i = from, math.min(from + EACH - 1, count) do
+				local own = page(i)
+				own.set("kind", "page") own.set("title", "Page " .. i)
+				for k = 1, MARKS + LINES do
+					local part = store.named("page " .. i .. " " .. k)
+					part.set_link("of", own) part.set("where", places.area("image", { x = 100 * k, y = 10, width = 80, height = 200 }))
+					if k <= MARKS then
+						part.set("kind", "mark") part.add("shows", characters[(i * 7 + k * k * 31) % CHARACTERS + 1], "a")
+					else
+						part.set("kind", "line") part.set("text", title(i * 8 + k) .. (i % 1000 == 1 and k == 5 and " zanzibar" or ""))
+					end
+				end
+			end
+		end)
+		M.wait()
 	end
+	print(("%d pages with %d parts each: %.0f s"):format(count, MARKS + LINES, (now() - before) / 1e3))
+	print("all words into the index: " .. finish())
+	assert(keeper.close() == 0, "changes are lost")
+	collectgarbage() collectgarbage()
+	before = now()
+	keeper = M.open()
+	store = keeper.person
+	print(("opening: %.1f ms"):format(now() - before))
+	print("all pages, " .. (show({ kind = "page" })))
+	local function with(query) query.kind, query.with_parts = "page", true return query end
+	print("by who is on it, " .. (show(with({ links = { shows = characters[8].id } }))))
+	print("by two who are on it, " .. (show(with({ links = { shows = { characters[(7 + 31) % CHARACTERS + 1].id, characters[(7 + 124) % CHARACTERS + 1].id } } }))))
+	for _, words in ipairs({ "zanzibar", "store", "時間", "剣", "e" }) do print("by “" .. words .. "” in the dialogue, " .. (show(with({ words = words })))) end
+	print("by both, " .. (show(with({ words = "store", links = { shows = characters[8].id } }))))
+	local _, shown = show(with({ words = "corrected" }))
+	print("a line corrected, with the list of pages that have the word: " .. median(200, function(i)
+		local own = page(math.random(count))
+		store.change({ "correct" }, function() own.parts()[MARKS + 1].set("text", "corrected " .. i) end)
+		assert(shown.count() > 0)
+	end))
+	print("all parts of a page, with what they say: " .. median(300, function()
+		for _, part in ipairs(page(math.random(count)).parts()) do local _ = part.text("where"), part.text("text"), part.links("shows") end
+	end))
+	print("a page deleted: " .. median(100, function(i) store.change({ "x" }, function() page(i).delete() end) end))
+	print("and taken back: " .. median(100, function(i) store.change({ "x" }, function() page(i).restore() end) end))
+	collectgarbage() collectgarbage()
+	print(("memory: %.0f MB, of which Lua's: %.0f"):format(M.memory(), collectgarbage("count") / 1024))
+	-- A file that nobody could hold in memory, but for the size of it.
+	local file, piece = assert(io.open(directory .. "/film", "wb")), random(2 ^ 20)
+	for i = 1, megabytes do file:write(("%08d"):format(i), piece:sub(9)) end
+	file:close()
+	local held, content = M.memory(), nil
+	keeper.take_in(directory .. "/film", function(one, why) content = assert(one, why) end)
+	local most, helper = 0, io.open(("/proc/self/task/%d/children"):format(sys.c.getpid())):read("*a"):match("%d+")
+	print(("a file of %d MB is in: "):format(megabytes) .. finish(function()
+		most = math.max(most, M.memory(helper))
+		return content ~= nil
+	end) .. (", with %.0f MB more here, and %.0f in the other process"):format(M.memory() - held, most))
+	os.remove(directory .. "/film")
+	store.change({ "x" }, function() page(1).set_content("film", content) end)
+	print("64 KB from any place of it: " .. median(300, function() assert(#page(1).content("film").read(math.random(0, megabytes - 1) * 2 ^ 20, 65536) == 65536) end))
+	print("100 pictures of 1 MB, one after the other: " .. (function()
+		local slowest, from = 0, now()
+		for i = 1, 100 do
+			local got
+			local incoming = assert(store.receive())
+			local start = now()
+			incoming.write(piece:sub(1, -9) .. ("%08d"):format(i))
+			slowest = math.max(slowest, now() - start)
+			incoming.finish(function(one, why) got = assert(one, why) end)
+			finish(function() return got end)
+		end
+		return ("%.0f ms, the slowest writing %.1f"):format(now() - from, slowest)
+	end)())
 	assert(keeper.close() == 0, "changes are lost")
 end
 
@@ -350,4 +552,6 @@ elseif what == "other" then
 	other(arg[2], arg[3], tonumber(arg[4]))
 elseif what == "large" then
 	large(arg[2], tonumber(arg[3]))
+elseif what == "pages" then
+	pages(arg[2], tonumber(arg[3]), tonumber(arg[4]))
 end

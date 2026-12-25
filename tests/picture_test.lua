@@ -521,4 +521,23 @@ function T.a_process_that_ends_is_an_error_and_then_there_is_a_new_one()
 	picture:close()
 end
 
+-- A content's file has no name that says what it is, and lies in a directory that only this user can look into.
+function T.a_picture_of_a_store_is_opened_by_its_path()
+	local directory, now = support.directory(), 0
+	local keeper = assert(require("things.store").open({ library = support.rows, memory = memory, path = directory.path .. "/things", random = function(n) return ("r"):rep(n) end,
+		clock = function() return 1 end, log = fail, now_ms = function()
+			now = now + 1
+			return now
+		end, contents = require("things.contents").open({ files = support.files, memory = memory, directory = directory.path .. "/things-contents",
+			random = function(n) return ("r"):rep(n) end, clock = function() return 1 end }) }))
+	local content
+	keeper.take_in(path_of("four.jpg"), function(one, why) content = assert(one, why) end)
+	while keeper.work(5) do end
+	local picture = open({ path = keeper.path_of(content) })
+	has(read(picture), "RGBW", "from the store")
+	picture:close()
+	keeper.close()
+	directory.remove()
+end
+
 return T
