@@ -1243,6 +1243,8 @@ browser's own), and the third state of a check, which looks and is announced as 
 - Beside a `top` that is narrower than the window, a page shows what is scrolled or sticks out upward there. In a window, what the page is about ends below `top`.
 - While a menu is open, a browser still shows what is hovered outside of it.
 - A check gets the focus when it is pressed, in a browser when its text is let go.
+- The arrow of a button that is too narrow for it is drawn over what comes after it in a page, as something cut lies over what isn't, and under it in a window.
+  What is pressed there is the same in both.
 - The edges of tiles, cut shapes and flat arcs are smoothed a little differently by each program.
 
 **The comparison** goes through these, each in Chromium 158 and Firefox 160, from both sides, at up to five widths:
@@ -1251,7 +1253,7 @@ browser's own), and the third state of a check, which looks and is announced as 
 |---|---|
 | places, sizes and colors of all boxes, and of each line of text | each word and each condition on each kind; the songs in both looks; `controls`, also with a menu open; 120 random descriptions |
 | the same with the person's text one and a half times as large | songs, controls, other kinds |
-| pixel by pixel | what is drawn: each paint on each kind, the weights, random looks |
+| pixel by pixel | what is drawn: each paint on each kind, the top over what is behind the page, the weights, random looks |
 | what a screen reader is told | songs, controls, other kinds, with a menu or a dialog open |
 
 Boxes agree within 0.35 pixels. [T] Texts are allowed 1.5 pixels down, as browsers round where a line stands. In Firefox each field adds up to 0.5 pixels, as it

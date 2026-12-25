@@ -474,4 +474,47 @@ function T.beside_a_view_as_high_as_its_items()
 	eq(below.y, 50)
 end
 
+-- As :hover and :active of a page: what is held down and all around it, even where nothing happens.
+function T.what_is_held_down()
+	local function felt(key, text)
+		return { kind = "group", key = key, felt = true, arrange = COLUMN, children = { words(text) } }
+	end
+	--: is_function(felt, { String, String }, { elements.Element })
+	local t = start(function()
+		return { kind = "group", key = "all", felt = true, arrange = COLUMN, children = { felt("title", "Title"),
+			{ kind = "group", key = "row", is = { role = "button", name = "Row", press = function() end }, arrange = COLUMN, children = { felt("first", "First"), felt("second", "Second") } } } }
+	end)
+	local state = t.ui.hub.state
+	local function so(want, what)
+		--: is(want, String)
+		--: is(what, String)
+		local out = {}
+		--: is(out, List(String))
+		for _, name in ipairs({ "/all", "/all/title", "/all/row", "/all/row/first", "/all/row/second" }) do
+			out[#out + 1] = (state:hovered(name) and "h" or "-") .. (state:pressed(name) and "p" or "-")
+		end
+		eq(table.concat(out, " "), want, what)
+	end
+	--: is_function(so, { String, String }, {})
+	local function middle(path)
+		--: is(path, String)
+		local node = t.ui.hub.by_path[path] or error("no " .. path, 0)
+		return node.sx + 5, node.sy + node.h / 2
+	end
+	--: is_function(middle, { String }, { Number, Number })
+	local function down(path)
+		--: is(path, String)
+		local x, y = middle(path)
+		t.input:move(x, y)
+		t.input:down(x, y, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
+	end
+	--: is_function(down, { String }, {})
+	down("/all/title") so("hp hp -- -- --", "a text that does nothing")
+	eq(t.ui.hub.pressed, nil, "nothing happens there")
+	t.input:up(middle("/all/title")) so("h- h- -- -- --", "let go")
+	down("/all/row/first") so("hp -- hp hp --", "a part of what is pressed")
+	eq(t.ui.hub.pressed, "/all/row")
+	t.input:cancel() so("h- -- h- h- --", "taken away")
+end
+
 return T

@@ -41,7 +41,7 @@ function M.new(ui, now_ms, clipboard)
 	--: is(now_ms, Function({}, { Number }))
 	--: is(clipboard, Clipboard)
 	return setmetatable({ ui = ui, now_ms = now_ms, clipboard = clipboard, gesture = nil, last_at = -huge, last_x = 0,
-		last_y = 0, last_count = 0, scroll_path = nil, scroll_at = -huge, inside = false, x = 0, y = 0, over = nil }, Input)
+		last_y = 0, last_count = 0, scroll_path = nil, scroll_at = -huge, inside = false, x = 0, y = 0, over = nil, held = nil }, Input)
 end
 
 -- x, y: from tree.place_in.
@@ -201,22 +201,34 @@ end
 
 function Input:hover()
 	local gesture, hub = self.gesture, self.ui.hub
-	local hovered, pressed, over = nil, nil, nil
+	local hovered, pressed, over, held = nil, nil, nil, nil
 	--: is(over, Optional(String))
+	--: is(held, Optional(String))
 	if gesture and not gesture.over and not gesture.scrolling and not gesture.selecting then
 		local path = pressable(self, gesture.paths)
 		local node = node_of(self, path)
-		if node and (gesture.dragging or holds(node, gesture, self.x, self.y)) then hovered, pressed, over = path, path, path end
+		if node and (gesture.dragging or holds(node, gesture, self.x, self.y)) then hovered, pressed = path, path end
+		if gesture.dragging then held = pressed else
+			-- The innermost that the pointer is still on.
+			for _, inner in ipairs(gesture.paths) do
+				local one = node_of(self, inner)
+				if one and holds(one, gesture, self.x, self.y) then
+					held = inner
+					break
+				end
+			end
+		end
+		over = held
 	elseif not gesture and self.inside then
 		local paths = {}
 		--: is(paths, List(String))
 		for _, node in ipairs(self:at(self.x, self.y)) do paths[#paths + 1] = node.path end
 		hovered, over = pressable(self, paths), paths[1]
 	end
-	if hovered == hub.hovered and pressed == hub.pressed and over == self.over then return false end
-	self.over = over
+	if hovered == hub.hovered and pressed == hub.pressed and over == self.over and held == self.held then return false end
+	self.over, self.held = over, held
 	local was = hub.hovered ~= hovered and is_of(node_of(self, hub.hovered)) or nil
-	self.ui:point(hovered, pressed, over)
+	self.ui:point(hovered, pressed, over, held)
 	if was and was.left then was.left() end
 	return true
 end

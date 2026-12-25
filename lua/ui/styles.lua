@@ -113,6 +113,8 @@ M.BASE = [[
 	summary { list-style: none; }
 	summary::before, [aria-haspopup="menu"]::after, [aria-checked]::after {
 		content: "";
+		/* Being clipped lifts it over what comes later. Where it sticks out, that is still what is pressed. */
+		pointer-events: none;
 		flex: none;
 		width: .625em;
 		height: .625em;
@@ -322,7 +324,8 @@ end
 -- areas: rules that are also the name of a place. nested: rules under which some arrangement has places and another hasn't,
 -- so that a name of a place counts only in some of them. kinds: of what has a rule. lays: all that can arrange what is in things of a rule.
 -- elements: what stands for a kind. layered: something has more than a color behind it; framed: and something a frame.
---: Sheet = { look = looks.Sheet, colors = List(String), known = Map(String, Number), areas = Map(String, Boolean), nested = Map(String, Boolean), lays = Map(String, List(lays.Lay)), kinds = Map(String, String), elements = Map(String, String), pictures = Pictures, layered = Boolean, framed = Boolean }
+-- page_layers: how many layers lie behind the page, at most. under: they can be seen behind those of the top.
+--: Sheet = { look = looks.Sheet, colors = List(String), known = Map(String, Number), areas = Map(String, Boolean), nested = Map(String, Boolean), lays = Map(String, List(lays.Lay)), kinds = Map(String, String), elements = Map(String, String), pictures = Pictures, layered = Boolean, framed = Boolean, page_layers = Number, under = Boolean }
 
 local function selector_of(on, name)
 	--: is(on, Sheet)
@@ -519,14 +522,26 @@ end
 local function plain_number(n) return ("%g"):format(n) end
 --: is_function(plain_number, { Number }, { String })
 
+-- How many layers a rule has behind it, at most.
+local function most_layers(rule)
+	--: is(rule, Optional(looks.Rule))
+	if not rule then return 0 end
+	local most = #(rule.behind or {})
+	for _, w in ipairs(rule.when or {}) do most = math.max(most, #(w.behind or {})) end
+	return most
+end
+--: is_function(most_layers, { Optional(looks.Rule) }, { Number })
+
+-- The image of no layer, its position, size and repeat.
+local NOTHING = { "none", "0 0", "auto", "repeat" }
+
 -- What lies behind or in front. Whatever is said first is on top in CSS, and last here.
 local function layers_of(on, layers, kind, out)
 	--: is(on, Sheet)
 	--: is(layers, List(looks.Layer))
 	--: is(kind, String)
 	--: is(out, List(String))
-	local images, places, sizes, repeats, fixed, framed = {}, {}, {}, {}, {}, false
-	--: is(fixed, List(String))
+	local images, places, sizes, repeats, framed = {}, {}, {}, {}, false
 	--: is(images, List(String))
 	--: is(places, List(String))
 	--: is(sizes, List(String))
@@ -544,30 +559,25 @@ local function layers_of(on, layers, kind, out)
 		end
 	end
 	if on.framed and not framed and kind ~= "front" then out[#out + 1] = "border-image: none" end
-	-- The picture of the page is seen behind it too. It would be gone, as this takes its place.
-	local page, top = on.look.page, on.look.top
-	local under = kind == "top" and page and page.behind
-	if under and not (top and top.fill) then
-		for i = #under, 1, -1 do
-			local layer = under[i]
-			if layer then
-				local n = #images + 1
-				images[n], places[n], sizes[n], repeats[n] = layer_of(on, layer)
-				fixed[n] = "fixed"
-			end
-		end
-		for i in ipairs(images) do fixed[i] = fixed[i] or "scroll" end
-		out[#out + 1] = "background-attachment: " .. table.concat(fixed, ", ")
-	elseif under then out[#out + 1] = "background-attachment: scroll" end
-	if #images == 0 then images[1], places[1], sizes[1], repeats[1] = "none", "0 0", "auto", "repeat" end
-	out[#out + 1] = "background-image: " .. table.concat(images, ", ")
-	out[#out + 1] = "background-position: " .. table.concat(places, ", ")
-	out[#out + 1] = "background-size: " .. table.concat(sizes, ", ")
-	out[#out + 1] = "background-repeat: " .. table.concat(repeats, ", ")
+	if #images == 0 then images[1], places[1], sizes[1], repeats[1] = NOTHING[1], NOTHING[2], NOTHING[3], NOTHING[4] end
+	local names = { "image", "position", "size", "repeat" }
+	for i, all in ipairs({ images, places, sizes, repeats }) do
+		local name, said = names[i] or "", table.concat(all, ", ")
+		if on.under and kind == "page" then
+			-- What the top has behind it takes the place of what it inherits, so it has to say this again.
+			out[#out + 1] = ("--page-%s: %s"):format(name, said)
+			said = ("var(--page-%s)"):format(name)
+		elseif on.under and kind == "top" then said = said .. (", var(--page-%s, %s)"):format(name, NOTHING[i] or "") end
+		out[#out + 1] = ("background-%s: %s"):format(name, said)
+	end
 	if kind == "one_of" then out[#out + 1] = "background-origin: padding-box, padding-box" .. (", border-box"):rep(#images - 1)
 	elseif kind ~= "front" then out[#out + 1] = "background-origin: border-box" end
 	-- The picture behind the page stands still when it scrolls, as in a window.
-	if kind == "page" then out[#out + 1] = "background-attachment: fixed" end
+	if kind == "page" then out[#out + 1] = "background-attachment: fixed"
+	-- The top inherits that. More of them than there are images count for nothing.
+	elseif kind == "top" and on.page_layers > 0 then
+		out[#out + 1] = "background-attachment: scroll" .. (on.under and (", scroll"):rep(#images - 1) .. (", fixed"):rep(on.page_layers) or "")
+	end
 end
 --: is_function(layers_of, { Sheet, List(looks.Layer), String, List(String) }, {})
 
@@ -715,9 +725,10 @@ local function said(on, w, name, kind, first)
 		if w.align ~= "center" then blocks[#blocks + 1] = "&:where(:dir(rtl)) {\n\ttext-align: " .. (w.align == "end" and "left" or "right") .. ";\n}" end
 	end
 	if w.fill then out[#out + 1] = ((on.layered or kind == "one_of") and "background-color: " or "background: ") .. color(on, w.fill) end
-	if w.behind then layers_of(on, w.behind, kind, out)
+	if w.behind or first and on.under and kind == "top" then layers_of(on, w.behind or {}, kind, out)
 	-- What it inherits from the page would lie over its own color.
-	elseif kind == "top" and w.fill and on.layered and not (on.look.top and on.look.top.behind) then out[#out + 1] = "background-image: none" end
+	elseif kind == "top" and w.fill and on.page_layers > 0 and not on.under and (first or most_layers(on.look.top) == 0) then out[#out + 1] = "background-image: none" end
+	if kind == "top" and w.fill and on.under then out[#out + 1] = "--page-image: none" end
 	if w.line then out[#out + 1] = "border: 1px solid " .. color(on, w.line) end
 	if w.round then out[#out + 1] = "border-radius: " .. rem(w.round) end
 	if w.ring == looks.NONE then out[#out + 1] = "outline: none"
@@ -909,8 +920,9 @@ function M.css(page, pictures)
 	local uses, has = uses_of(page)
 	local look = with_focus(looks.sheet(page.look), uses)
 	local on = { look = look, colors = {}, known = {}, areas = {}, nested = {}, lays = {}, kinds = {}, elements = elements_of(has), pictures = pictures or no_pictures,
-		layered = false, framed = false }
+		layered = false, framed = false, page_layers = most_layers(look.page), under = false }
 	--: is(on, Sheet)
+	on.under = on.page_layers > 0 and most_layers(look.top) > 0 and not (look.top and look.top.fill)
 	for name, rule in pairs(look) do
 		if ELEMENTS[name] then looks.check(name, rule) end
 	end

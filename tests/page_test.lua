@@ -927,6 +927,9 @@ local CONDITIONS = {
 	{ name = "pressed button", on = "push", when = { pressed = true }, act = does("press", BUTTON), met = 1 },
 	{ name = "button that is only hovered", on = "push", when = { pressed = true }, act = does("hover", BUTTON), met = 0 },
 	{ name = "group with something pressed in it", on = "frame", when = { pressed = true }, act = does("press", BUTTON), met = 1 },
+	-- What does nothing is held down, too.
+	{ name = "group with a text pressed in it", on = "frame", when = { pressed = true }, act = { does = "press", path = "/group/inner", id = "" }, met = 1 },
+	{ name = "pressed text", on = "words", when = { pressed = true }, act = { does = "press", path = "/text", id = "" }, met = 1 },
 	{ name = "chosen row", on = "line", when = { chosen = true }, met = 1 },
 	{ name = "active button", on = "push", when = { active = true }, act = does("focus", BUTTON), met = 1 },
 	{ name = "active button, after a press", on = "push", when = { active = true }, act = does("press", BUTTON), met = 0 },
@@ -1499,6 +1502,22 @@ local function control_cases()
 end
 --: is_function(control_cases, {}, { List(Case) })
 
+-- The arrow of a button that is too narrow for it, over the field beside it: what is pressed there is the field.
+local function arrow_cases()
+	return { { name = "a field below an arrow", sizes = { 640 }, high = 600, act = { does = "press", path = "/beside/field/field", id = "field" }, page = function(kept)
+		local sheet = plain()
+		sheet.beside = { lay = { kind = "places", gap = 0, columns = { { kind = "fixed", size = 6 }, { kind = "fixed", size = 2 } }, lines = { { "push", "name" } } } }
+		-- So that the arrow is in the middle of the field.
+		sheet.push, sheet.name = { across = 2.75 }, { across = 0, when = { { active = true, fill = color(0x803020) } } }
+		looks.sheet(sheet)
+		return { title = "Arrow", look = sheet, top = { { kind = "group", key = "beside", look = sheet.beside, children = {
+			{ kind = "button", key = "push", look = sheet.push, text = "sunrises", menu = function() return { { key = "one", text = "One", press = nothing } } end },
+			{ kind = "field", key = "field", look = sheet.name, label = "Name", field = kept:field("name", { text = "", now_ms = function() return 0 end }) },
+		} } }, main = { kind = "text", key = "main", text = "Main" } }
+	end } }
+end
+--: is_function(arrow_cases, {}, { List(Case) })
+
 -- What is drawn ---------------------------------------------------------------------------------------
 
 local RED, BLUE, HALF, SHADE_OF = looks.color("red", 0xffd03020), looks.color("blue", 0xff3060c0), looks.color("half", 0x8020a050), looks.color("shade", 0x99000000)
@@ -1599,6 +1618,42 @@ local function paint_cases()
 	return cases
 end
 --: is_function(paint_cases, {}, { List(Case) })
+
+-- What the page and its top say about what is behind them, each not at all, always, or in a window that is wide enough.
+local function top_cases()
+	local cases, ways, ENOUGH = {}, { "never", "always", "if wide" }, 25
+	--: is(cases, List(Case))
+	local function say(rule, way, says)
+		--: is(rule, looks.Rule)
+		--: is(way, String)
+		--: is(says, looks.Rule)
+		if way == "always" then return looks.over(rule, says) end
+		if way == "never" then return rule end
+		local new, when, w = looks.over(rule, nil), {}, looks.words(says)
+		--: is(when, List(looks.When))
+		for i, old in ipairs(rule.when or {}) do when[i] = old end
+		w.above = ENOUGH
+		when[#when + 1], new.when = w, when
+		return new
+	end
+	--: is_function(say, { looks.Rule, String, looks.Rule }, { looks.Rule })
+	for _, page in ipairs({ "always", "if wide" }) do
+		for _, fill in ipairs(ways) do
+			for _, behind in ipairs(ways) do
+				cases[#cases + 1] = { name = ("page %s, fill of the top %s, picture of the top %s"):format(page, fill, behind), sizes = { 340, 480 }, high = 700, painted = true,
+					page = function(kept)
+						local sheet = unwritten(plain())
+						sheet.page = say(sheet.page or {}, page, { behind = { DIAGONAL } })
+						-- With room around what is in it, or nothing of it would be seen.
+						sheet.top = say(say({ across = 3, down = 2 }, fill, { fill = color(0xe0e0e0) }), behind, { behind = { { kind = "whole", picture = "cat" } } })
+						return sample(sheet, kept)
+					end }
+			end
+		end
+	end
+	return cases
+end
+--: is_function(top_cases, {}, { List(Case) })
 
 -- Those that are compared by themselves only. Whether half a tile more is one more hangs by a hair, and so does where each of
 -- many thin rings goes. Browsers smooth what they enlarge without what of the picture is cut off. Firefox doesn't smooth where one tile meets the next, and lets a turned shadow shine through where two
@@ -1728,6 +1783,8 @@ for _, kind in ipairs({ "chromium", "firefox" }) do
 	M["each_condition_in_" .. kind] = function() check(kind, condition_cases(kind, CONDITIONS)) end
 	M["each_condition_of_others_in_" .. kind] = function() check(kind, condition_cases(kind, OTHER_CONDITIONS)) end
 	M["the_focus_in_" .. kind] = function() check(kind, focus_cases()) end
+	M["behind_the_top_in_" .. kind] = function() check(kind, top_cases()) end
+	M["an_arrow_over_a_field_in_" .. kind] = function() check(kind, arrow_cases()) end
 	M["random_drawn_in_" .. kind] = function()
 		local cases = {}
 		--: is(cases, List(Case))

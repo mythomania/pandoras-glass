@@ -1017,13 +1017,14 @@ local function around(hub, path)
 end
 --: is_function(around, { Hub, Optional(String) }, { states.Names })
 
--- over: the innermost under the pointer, whether anything happens there or not.
-function UI:point(hovered, pressed, over)
+-- over, held: the innermost under the pointer and the innermost that it holds down, whether anything happens there or not.
+function UI:point(hovered, pressed, over, held)
 	--: is(hovered, Optional(String))
 	--: is(pressed, Optional(String))
 	--: is(over, Optional(String))
+	--: is(held, Optional(String))
 	local hub = self.hub
-	hub.state:point(around(hub, over), around(hub, pressed))
+	hub.state:point(around(hub, over), around(hub, held))
 	if hub.hovered ~= hovered then
 		restate(hub, hub.hovered)
 		restate(hub, hovered)
