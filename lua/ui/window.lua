@@ -2,6 +2,7 @@
 --
 --   window.new(system, reader) -> windows; system: what linux.system gives. reader: ui.atspi's, or nil
 --   windows:open(options) -> true, or nil and why there is none; also while they run. options: as below
+--   windows:copy(text): to the clipboard, from the window that is being used
 --   windows:run(): until the person has closed the last of them
 local atspi = require("ui.atspi")
 local changes = require("things.changes")
@@ -191,7 +192,7 @@ function M.new(system, reader)
 	--: is(reader, Optional(atspi.Reader))
 	local all = {}
 	--: is(all, List(Shown))
-	return setmetatable({ system = system, reader = reader, all = all }, Windows)
+	return setmetatable({ system = system, reader = reader, all = all, used = nil }, Windows)
 end
 
 function Windows:open(o)
@@ -203,6 +204,12 @@ function Windows:open(o)
 	return true, nil
 end
 --: is_function(Windows.open, { Windows, Options }, { Optional(Boolean), Optional(String) })
+
+function Windows:copy(text)
+	--: is(text, String)
+	local win = self.used
+	if win then win:set_clipboard("clipboard", text) end
+end
 
 function Windows:run()
 	while #self.all > 0 do
@@ -225,6 +232,7 @@ function Windows:run()
 		local left = {}
 		--: is(left, List(Shown))
 		for i, shown in ipairs(self.all) do
+			self.used = shown.win
 			if shown.handle(shown.win:poll(i == 1 and wait or 0)) then
 				left[#left + 1] = shown
 			else

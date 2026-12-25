@@ -193,6 +193,28 @@ function T.tab_goes_through_what_can_be_used()
 	t:press("button", "a") eq(t.ui.hub.by_key, false)
 end
 
+-- As in browsers: from where the focus was, though it can't be used any more.
+function T.tab_goes_on_from_what_was_disabled()
+	local off = false
+	local noted = changes.new()
+	local t = start(function()
+		noted:read("off")
+		local all = {}
+		--: is(all, List(elements.Element))
+		for i, name in ipairs({ "a", "b", "c" }) do
+			all[i] = control(name, behaviors.button({ name = name, disabled = off and name == "b", press = function()
+				off = true
+				noted:wrote("off")
+			end }))
+		end
+		return column(all)
+	end)
+	for _, one in ipairs({ { "", "/c" }, { "shift", "/a" } }) do
+		off = false noted:wrote("off") t:settle()
+		t:press("button", "b") t:key("tab", one[1]) eq(t.ui.hub.focus, one[2])
+	end
+end
+
 -- Something was typed into it, some of that chosen, copied, cut and pasted.
 function T.a_text_field()
 	local kept, saved = keeping.new(nil), {}

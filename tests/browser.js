@@ -79,10 +79,10 @@ const SO = `[...["hover", "active", "focus", "focus-visible"].map((so) => so + "
 const PAINTED = "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))";
 const READY = `document.fonts.load("16px same").then(() => document.fonts.ready).then(() => document.fonts.check("16px same"))`;
 // The id of a check is that of its label, and so on. A page would be scrolled sideways to what sticks out because it's turned.
-const focus = (id) => `{
+const focus = (id) => `(() => {
 	const key = ${JSON.stringify(id)}, at = document.getElementById(key) ?? [...document.querySelectorAll("[id]")].find((el) => el.id.endsWith("/" + key) || el.id.endsWith(":" + key));
 	(at.matches("label, fieldset, details") ? at.querySelector(":scope > summary") ?? at.querySelector("input:checked") ?? at.querySelector("input") : at).focus({ focusVisible: true, preventScroll: true });
-}`;
+})()`;
 
 let failed = 0, browser;
 try {
@@ -94,26 +94,26 @@ try {
 		await browser.size(+w, +h);
 		// Where no thing reaches: page_test only takes pages that end above it. It can't be where a thing may be, as Firefox can send
 		// where the pointer was to a page that is opened later.
-		const away = () => browser.pointer(w - 1, h - 1, false);
+		const away = () => browser.move(w - 1, h - 1);
 		if (file !== open || touched || words !== before) {
 			// Where the pointer still is from the last job would count, too.
 			await away();
 			await browser.open(`http://127.0.0.1:${server.port}/${file}`);
-			if (!await browser.run(READY)) throw new Error("the font wasn't loaded");
+			if (!await browser.evaluate(READY)) throw new Error("the font wasn't loaded");
 		}
 		[open, before, touched] = [file, words, action !== "none"];
-		if (action === "focus") await browser.run(focus(id));
-		else if (action !== "none") await browser.pointer(+x, +y, action === "press" || action === "click");
+		if (action === "focus") await browser.evaluate(focus(id));
+		else if (action !== "none") await (action === "press" || action === "click" ? browser.hold : browser.move)(+x, +y);
 		if (action === "click") {
 			await browser.release(+x, +y);
 			// A window knows of nothing hovered that is behind what is open.
 			await away();
 		}
 		// Firefox then shows late, or not at all, what an action changes.
-		if (await browser.run("document.visibilityState") !== "visible") throw new Error("something is in front of the page, so it's hidden");
-		if (action !== "none") await browser.run(PAINTED);
-		fs.writeFileSync(`${dir}/${name}.out`, await browser.run(MEASURE) + "\n");
-		fs.writeFileSync(`${dir}/${name}.so`, await browser.run(SO));
+		if (await browser.evaluate("document.visibilityState") !== "visible") throw new Error("something is in front of the page, so it's hidden");
+		if (action !== "none") await browser.evaluate(PAINTED);
+		fs.writeFileSync(`${dir}/${name}.out`, await browser.evaluate(MEASURE) + "\n");
+		fs.writeFileSync(`${dir}/${name}.so`, await browser.evaluate(SO));
 		if (more === "painted") fs.writeFileSync(`${dir}/${name}.png`, Buffer.from(await browser.picture(), "base64"));
 		if (more === "said") {
 			const asked = fs.readFileSync(`${dir}/${name}.ask`, "utf8").split("\n");

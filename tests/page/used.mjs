@@ -1,12 +1,12 @@
-// used.mjs <browser> <directory> <number of songs>: does the steps of <directory>/steps in <directory>/list.html, and
+// used.mjs chromium|firefox <browser> <directory> <number of songs>: does the steps of <directory>/steps in <directory>/list.html, and
 // writes to <directory>/said what one sees after each. tests/used_test.lua says what the steps mean and does the same in a
 // window. The browser gets a new profile in the directory.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "../../page/serve.mjs";
-import { start } from "./driver.mjs";
+import { launch } from "../driver.js";
 
-const [binary, directory, count, width, height] = process.argv.slice(2);
+const [kind, binary, directory, count, width, height] = process.argv.slice(2);
 const { server, address } = await serve(directory);
 
 // Runs in the page. What there is only as data is asked of the program (view); that the elements say the same is looked at.
@@ -58,7 +58,7 @@ function state() {
 }
 const PRESSED = 40;
 
-const browser = await start(binary, join(directory, "profile"));
+const browser = await launch(kind, binary, directory);
 const said = [];
 async function settled() {
 	await browser.evaluate("new Promise((go_on) => requestAnimationFrame(() => requestAnimationFrame(go_on)))");
@@ -110,7 +110,7 @@ try {
 	}
 } finally {
 	writeFileSync(join(directory, "said"), said.join("\n"));
-	browser.close();
+	await browser.end();
 	server.close();
 	server.closeAllConnections();
 }

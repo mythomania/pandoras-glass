@@ -411,8 +411,14 @@ export function show({ kept, page, styles, pictures }) {
 
 	// A press beside an open menu only closes it, as in a window.
 	let is_closing = false, is_by_key = false;
+	// The button that a press began on, where it was, and how far it went by what the press took the focus from.
+	/** @type {{ node: Element, x: number, y: number, by_x: number, by_y: number } | undefined} */
+	let pressed;
 	on("pointerdown", ({ target }) => {
 		is_by_key = false;
+		const node = target instanceof Element ? target.closest("button") : null;
+		const { x, y } = node?.getBoundingClientRect() ?? { x: 0, y: 0 };
+		pressed = node ? { node, x, y, by_x: 0, by_y: 0 } : undefined;
 		const open = [...opened.values()].filter(({ menu }) => menu.open);
 		is_closing = open.length > 0 && !(target instanceof Element && target.closest("menu"));
 		if (!is_closing) return;
@@ -432,6 +438,12 @@ export function show({ kept, page, styles, pictures }) {
 			is_closing = false;
 			e.preventDefault();
 			return e.stopPropagation();
+		}
+		if (pressed && e.target instanceof Element && !pressed.node.contains(e.target) && e.target.contains(pressed.node)) {
+			// The browser gives the click to what is around both places.
+			const { left, right, top, bottom } = pressed.node.getBoundingClientRect();
+			const x = e.clientX + pressed.by_x, y = e.clientY + pressed.by_y;
+			if (pressed.node instanceof HTMLElement && x >= left && x < right && y >= top && y < bottom) return pressed.node.click();
 		}
 		const from = origin(e.target)?.from;
 		if (from?.is === "row") {
@@ -454,19 +466,23 @@ export function show({ kept, page, styles, pictures }) {
 		const at = origin(e.target);
 		if (at?.from.is === "thing") open_menu(button, at.node.id, at.from.before);
 	}
-	/** @type {{ node: Element | undefined, is: Is | undefined }} */
-	let over = { node: undefined, is: undefined };
+	/** @type {{ node: Element | undefined, is: Is | undefined, x: number, y: number }} */
+	let over = { node: undefined, is: undefined, x: 0, y: 0 };
 	document.addEventListener("pointermove", (e) => {
+		const { x: from_x, y: from_y } = over;
+		Object.assign(over, { x: e.clientX, y: e.clientY });
 		const open = e.pointerType === "touch" ? [] : [...document.querySelectorAll("menu:popover-open")];
 		if (open.length === 0 && !over.is) return;
 		const is = open.length > 0 ? item_at(e.target) : undefined, node = is && origin(e.target)?.node;
 		if (node !== over.node) over.is?.left?.();
-		over = { node, is };
+		Object.assign(over, { node, is });
+		// What was moved by something else may lie there without having been entered.
+		const there = node !== undefined && origin(document.elementFromPoint(from_x, from_y))?.node === node;
 		const above = open.map((menu) => {
 			const { x, y, width: w, height: h } = menu.getBoundingClientRect();
 			return { x, y, w, h };
 		});
-		is?.entered?.({ x: e.clientX, y: e.clientY, above });
+		is?.entered?.({ x: e.clientX, y: e.clientY, above, there });
 		settle();
 	});
 	on("contextmenu", (e) => {
@@ -509,6 +525,11 @@ export function show({ kept, page, styles, pictures }) {
 		const from = origin(target)?.from;
 		if (from?.is === "thing" && from.thing.kind === "field" && document.hasFocus()) from.thing.done?.("left");
 	});
+	document.addEventListener("focusout", () => {
+		if (!pressed) return;
+		const { x, y } = pressed.node.getBoundingClientRect();
+		Object.assign(pressed, { by_x: x - pressed.x, by_y: y - pressed.y });
+	}, { capture: true });
 	on("focusin", ({ target }) => {
 		const from = origin(target)?.from;
 		const el = from?.is === "row" ? from.table : from?.is === "thing" && from.thing.kind === "table" ? from.thing : undefined;

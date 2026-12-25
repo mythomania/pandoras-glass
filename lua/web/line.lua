@@ -12,7 +12,7 @@
 --   line:turn() -> after how many ms it has to be called again, or nil: deals with one message of each page, then tells
 --     each what is different. Also to be called when something came, or left.
 --   line:forget(device): ends it, at once and for all of its pages. Nothing of it is done or told from then on.
---   line:pages(device) -> how many are connected
+--   line:pages(device) -> how many are connected; line.changes: a device is written when that is another number
 --   line:stop(): says that the program ends
 --   line:out() -> what has to be kept together with the things, as plain data, so that no change is done twice
 local changes = require("things.changes")
@@ -91,7 +91,7 @@ function M.new(o)
 		end
 		devices[device] = kept
 	end
-	return setmetatable({ things = o.things, stamp = o.stamp, now_ms = o.now_ms, log = o.log, soon = o.soon, devices = devices, all = all, count = count }, Line)
+	return setmetatable({ things = o.things, stamp = o.stamp, now_ms = o.now_ms, log = o.log, soon = o.soon, devices = devices, all = all, count = count, changes = changes.new() }, Line)
 end
 
 function Line:out()
@@ -123,6 +123,7 @@ function Line:connect(device, wire)
 	--: is(one.id, Optional(String))
 	--: is(one.page, Optional(Page))
 	self.all[#self.all + 1] = one
+	self.changes:wrote(device)
 	return one
 end
 
@@ -140,6 +141,7 @@ function Connection:gone()
 			break
 		end
 	end
+	self.line.changes:wrote(self.device)
 end
 
 local function finish(self, code)
@@ -163,6 +165,7 @@ end
 
 function Line:pages(device)
 	--: is(device, String)
+	self.changes:read(device)
 	return #those_of(self, device)
 end
 

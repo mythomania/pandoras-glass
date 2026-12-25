@@ -15,7 +15,8 @@ local M = {}
 --: Press = { x = Number, y = Number, w = Number, h = Number, count = Number, shift = Boolean, ctrl = Boolean, device = String }
 
 -- Where the pointer is, and the boxes of all that is open above everything else, in coordinates that both have in common.
---: Pointer = { x = Number, y = Number, above = List(Box) }
+-- there: it lay on the element before it moved.
+--: Pointer = { x = Number, y = Number, above = List(Box), there = Boolean }
 
 -- A pointer that was put down on an element and is held. start: it was put down just now. x, y: also outside of it.
 --: Drag = { x = Number, y = Number, w = Number, h = Number, start = Boolean, device = String }
@@ -27,14 +28,14 @@ local M = {}
 --   role: ARIA's names. checked: "true", "false" or "mixed". choice: of the items
 --   inside. columns: what those of a table are called. expanded: whether what it opens is open; popup: the role of that. modal: nothing else can be
 --   used while it is there. active: the key of the item that stands for the focus inside;
---   it is brought into view when active or asked is another.
+--   it is brought into view when active or asked is another. reveals: also if the view is new.
 --   focusable: Tab stops here. asks: it wants the focus, now. stays: a press leaves the focus where it is, for controls
 --   that act on what has it. key(e): whether it took the key. copy(cut): the text to copy, or nil. context: a menu was asked for, by the right button, the
 --   menu key or Shift+F10. entered(at): the pointer moved over it; left(): it isn't over it any more. drag: instead of
 --   press. bar: a wheel over it scrolls the view of that bar. scrolls: keys that scroll do so in the view of that bar, which is
 --   in it. focused(got, by_key): the focus came or went, and whether by
 --   Tab.
---: Is = { role = String, name = Optional(String), value = Optional(String), selected = Optional(Boolean), checked = Optional(String), disabled = Optional(Boolean), choice = Optional(Chosen), columns = Optional(List(String)), expanded = Optional(Boolean), popup = Optional(String), modal = Optional(Boolean), active = Optional(String), asked = Optional(Number), focusable = Optional(Boolean), asks = Optional(Boolean), stays = Optional(Boolean), press = Optional(Function({ Press }, {})), context = Optional(Function({ Press }, {})), entered = Optional(Function({ Pointer }, {})), left = Optional(Function({}, {})), drag = Optional(Function({ Drag }, {})), bar = Optional(bars.Bar), scrolls = Optional(bars.Bar), key = Optional(Function({ Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), edit = Optional(field.Field), focused = Optional(Function({ Boolean, Boolean }, {})) }
+--: Is = { role = String, name = Optional(String), value = Optional(String), selected = Optional(Boolean), checked = Optional(String), disabled = Optional(Boolean), choice = Optional(Chosen), columns = Optional(List(String)), expanded = Optional(Boolean), popup = Optional(String), modal = Optional(Boolean), active = Optional(String), asked = Optional(Number), focusable = Optional(Boolean), asks = Optional(Boolean), reveals = Optional(Boolean), stays = Optional(Boolean), press = Optional(Function({ Press }, {})), context = Optional(Function({ Press }, {})), entered = Optional(Function({ Pointer }, {})), left = Optional(Function({}, {})), drag = Optional(Function({ Drag }, {})), bar = Optional(bars.Bar), scrolls = Optional(bars.Bar), key = Optional(Function({ Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), edit = Optional(field.Field), focused = Optional(Function({ Boolean, Boolean }, {})) }
 
 -- What a view shows: things in an order, by key.
 --   key_at(index): nil if there is one but it isn't here yet. Being asked is the time to get it; when it is here, the source

@@ -2,7 +2,7 @@
 --
 --   bin/luajit examples/run.lua [window]
 --   bin/luajit examples/run.lua songs [scale=1.5] [rtl] [state=FILE]
---   bin/luajit examples/run.lua songs browser[=PORT] [rtl]
+--   bin/luajit examples/run.lua songs browser[=PORT] [window] [rtl]
 --   bin/luajit examples/run.lua songs page=DIR [rtl]
 --   bin/luajit examples/run.lua controls [the same]
 --   bin/luajit examples/run.lua falling     plays sounds
@@ -10,6 +10,8 @@
 --     else song-list or controls in $XDG_STATE_HOME/everything. Whoever deletes it starts anew. DIR: where it writes what its
 --     first window shows as a page instead of opening it: controls.html, or list.html and tiles.html, and their style sheets.
 --     browser: hands the page out to browsers on this machine, until it's stopped with Ctrl+C, and prints a link to it.
+--     window: opens a window with the link, a picture of it to scan and who is connected, instead of printing it; closing
+--     that ends it.
 --     The page has the whole program with it, with songs of its own; nothing is kept.
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
@@ -101,6 +103,20 @@ local function hand_out(options, name, first)
 	local port = tonumber(options.browser) or 0
 	local handing = assert(sys.web:hand_out({ name = name, port = port, things = {}, stamp = "", content = function(path) return content[path] end,
 		origins = function(at) return { ("http://localhost:%d"):format(at) } end }))
+	if options.window then
+		local person, windows = person_and_windows(options, "Connect a device")
+		local kept, look = require("ui.kept").new(nil), require("example.connecting_look")
+		local view = require("web.connecting").new({ handing = handing, gives = "Whoever is connected gets this page, with songs or controls of its own. Nothing here is changed by it.",
+			copy = function(text) windows:copy(text) end, timers = kept:timers(), memory = sys.memory })
+		local function page()
+			return { title = "Connect a device", look = look, top = {}, main = { kind = "group", key = "all", look = look.everything, children = view:things(look) } }
+		end
+		assert(windows:open({ title = "Connect a device", person = person, kept = kept, paused = function() end, closed = function() end, log = log,
+			root = require("ui.shown").new({ person = person, kept = kept, page = page, pictures = function(which) return view:picture(which) end }),
+			frame = require("example.frame")(person, "Connect a device") }))
+		windows:run()
+		return handing:stop()
+	end
 	local count
 	while true do
 		if #handing.devices:list() ~= count then

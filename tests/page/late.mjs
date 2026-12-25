@@ -1,15 +1,15 @@
-// late.mjs <browser> <directory> <number of songs>: opens <directory>/list.html without its script, uses the page as it came as HTML, then adds
+// late.mjs chromium|firefox <browser> <directory> <number of songs>: opens <directory>/list.html without its script, uses the page as it came as HTML, then adds
 // the script. Says what is wrong then, one thing on each line. The browser gets a new profile in the directory.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "../../page/serve.mjs";
-import { start } from "./driver.mjs";
+import { launch } from "../driver.js";
 
-const [binary, directory, count] = process.argv.slice(2);
+const [kind, binary, directory, count] = process.argv.slice(2);
 writeFileSync(join(directory, "late.html"), readFileSync(join(directory, "list.html"), "utf8").replace(/<script.*?<\/script>/, ""));
 const { server, address } = await serve(directory);
 const wrong = [];
-const browser = await start(binary, join(directory, "profile"));
+const browser = await launch(kind, binary, directory);
 async function begin() {
 	await browser.open(`${address}late.html?count=${count}`, 1040, 480);
 	await browser.evaluate(`(() => {
@@ -64,7 +64,7 @@ try {
 	await go_on();
 	await same("where it is scrolled to", "scrollY", before);
 } finally {
-	browser.close();
+	await browser.end();
 	server.close();
 	server.closeAllConnections();
 }

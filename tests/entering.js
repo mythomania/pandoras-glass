@@ -22,13 +22,13 @@ const theirs = `http://${new URL(link).hostname}:${other.port}`;
 
 let browser;
 try {
-	browser = await launch(kind, binary, dir, 16);
+	browser = await launch(kind, binary, dir);
 	// Until the page says so: scripts of it can open another one.
 	const until = async (expression, what) => {
 		for (const end = Date.now() + 10000; Date.now() < end; await Bun.sleep(30)) {
-			try { if (await browser.run(expression)) return; } catch {}
+			try { if (await browser.evaluate(expression)) return; } catch {}
 		}
-		throw new Error(`${what}: ${await browser.run("location.pathname.replace(/[0-9a-f]{32}/, 'PATH') + ' ' + document.title + ' ' + document.body?.textContent")}`);
+		throw new Error(`${what}: ${await browser.evaluate("location.pathname.replace(/[0-9a-f]{32}/, 'PATH') + ' ' + document.title + ' ' + document.body?.textContent")}`);
 	};
 	const IN = "document.title === 'Songs' && document.readyState === 'complete'", OUT = "document.title === 'Not connected' && document.readyState === 'complete'";
 	const KEPT = "localStorage.getItem('path')", PATH = "location.pathname";
@@ -42,17 +42,17 @@ try {
 
 	await browser.open(link);
 	await until(IN, "comes in");
-	const path = await browser.run(PATH);
+	const path = await browser.evaluate(PATH);
 	is(/^\/[0-9a-f]{32}\/$/.test(path), true, "a path of its own");
-	is(await browser.run(KEPT), path, "it's kept");
-	is(await browser.run("location.hash + document.cookie"), "", "nothing of the word or the key is left");
-	is(await browser.run(LINE), '[["hello",0]]', "the line");
+	is(await browser.evaluate(KEPT), path, "it's kept");
+	is(await browser.evaluate("location.hash + document.cookie"), "", "nothing of the word or the key is left");
+	is(await browser.evaluate(LINE), '[["hello",0]]', "the line");
 
 	// The other program, by a link in our own page, and as any page can lead there.
-	await browser.run(`location.href = ${JSON.stringify(theirs)}; true`);
+	await browser.evaluate(`(location.href = ${JSON.stringify(theirs)}, true)`);
 	await until("document.title === 'Other'", "goes to the other program");
-	is(await browser.run("document.referrer"), "", "where it came from");
-	is(await browser.run(KEPT + " ?? 'nothing'"), "nothing", "what is kept for the other one");
+	is(await browser.evaluate("document.referrer"), "", "where it came from");
+	is(await browser.evaluate(KEPT + " ?? 'nothing'"), "nothing", "what is kept for the other one");
 	for (const at of ["/", "/line", `/${"0f".repeat(16)}/`, `/${"0f".repeat(16)}/line`]) await browser.open(theirs + at);
 	for (const one of got) {
 		is(one.cookie, null, "the cookie at " + one.pathname);
@@ -66,28 +66,28 @@ try {
 
 	await browser.open(own + "/");
 	await until(IN, "/ leads there");
-	is(await browser.run(PATH), path, "/ leads to its path");
+	is(await browser.evaluate(PATH), path, "/ leads to its path");
 	// A second link isn't a second device.
 	await browser.open(fs.readFileSync(dir + "/link2", "utf8"));
 	await until(IN, "a second link");
-	is(await browser.run(PATH), path, "a second link leads to the same path");
-	await browser.run("localStorage.clear()");
+	is(await browser.evaluate(PATH), path, "a second link leads to the same path");
+	await browser.evaluate("localStorage.clear()");
 	await browser.open(own + "/");
 	await until(OUT, "/ without what is kept");
-	is(await browser.run(PATH), "/", "/ without what is kept");
+	is(await browser.evaluate(PATH), "/", "/ without what is kept");
 	await browser.open(own + path);
 	await until(IN, "its path without what is kept");
 
-	await browser.run(`localStorage.setItem("path", ${JSON.stringify(path)})`);
+	await browser.evaluate(`localStorage.setItem("path", ${JSON.stringify(path)})`);
 	fs.writeFileSync(dir + "/end", "");
 	while (!fs.existsSync(dir + "/ended")) await Bun.sleep(20);
 	await browser.open(own + "/");
 	await until(OUT + " && " + KEPT + " === null", "once it's ended");
-	is(await browser.run(PATH), path, "it says so where it was");
-	is(await browser.run(LINE), "4001", "the line once it's ended");
+	is(await browser.evaluate(PATH), path, "it says so where it was");
+	is(await browser.evaluate(LINE), "4001", "the line once it's ended");
 	await browser.open(own + "/");
 	await until(OUT, "/ once it's ended");
-	is(await browser.run(PATH), "/", "/ once it's ended");
+	is(await browser.evaluate(PATH), "/", "/ once it's ended");
 } catch (error) {
 	wrong.push(error.message);
 }

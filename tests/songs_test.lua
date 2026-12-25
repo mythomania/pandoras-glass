@@ -130,6 +130,9 @@ function T.a_page_needs_nothing_of_a_window()
 		return require("ui.page").html(page(require("example.song_looks").list), { language = "en", rows = 200, styles = {} })]]
 	local html = support.sandbox(files).load("main.lua")()
 	assert(html:find("<table", 1, true)) assert(html:find('type="search"', 1, true))
+	-- As the keys are called in KeyboardEvent.key, and letters as on keys.
+	assert(html:find('aria-keyshortcuts="Control+Z"', 1, true)) assert(html:find('aria-keyshortcuts="Control+Shift+Z', 1, true))
+	assert(not html:find('aria%-keyshortcuts="[^"]*%f[%w]%l[%w]?%f[%W]'), "a small letter")
 end
 
 function T.each_id_is_there_once_whatever_the_keys_are()
@@ -511,6 +514,55 @@ function T.a_half_typed_title_goes_along_to_the_other_look()
 	t:type(" way") t:key("z", "ctrl") t:key("z", "ctrl shift") view:show_as("list") t:settle()
 	t:type("!") t:key("enter")
 	eq(title(p, id), "Half way!") eq(t.ui.hub.focus, list(t).path)
+end
+
+-- How many tiles are side by side goes by how many fit, as in a page (CSS Grid 1, 7.2.3.2): n of 11rem and n - 1 gaps of 0.25rem,
+-- beside 0.5rem and a line of 1 pixel on each side, and the scroll bar of 12 pixels, which is always there.
+function T.as_many_tiles_side_by_side_as_fit()
+	local t = start(100)
+	t:press("button", "Tiles")
+	for n = 1, 3 do
+		for _, one in ipairs({ { n * 176 + (n - 1) * 4 + 30, n }, { (n + 1) * 176 + n * 4 + 29, n } }) do
+			t.ui:resize(one[1] or 0, 480, 1) t:settle()
+			local first, count = shown(t, 1).sy, 0
+			for _, node in ipairs(list(t).nodes) do count = count + (node.sy == first and 1 or 0) end
+			eq(count, one[2], one[1] .. " wide")
+		end
+	end
+end
+
+-- Going elsewhere renames the song, and what that says moves what was pressed.
+function T.what_moves_away_when_pressed_is_pressed()
+	for _, name in ipairs({ "Tiles", "List" }) do
+		local t, p = start(100)
+		if name == "List" then t:press("button", "Tiles") end
+		local id = shown(t, 2).key
+		hit(t, shown(t, 2)) t:key("f2") t:type("A new and much longer title")
+		local before = t:need("button", name).sx
+		t:press("button", name)
+		eq(t:find("button", name), nil) t:need("button", name == "Tiles" and "List" or "Tiles")
+		eq(title(p, id), "A new and much longer title") assert(t:need("button", name == "Tiles" and "List" or "Tiles").sx > before, "it moves")
+	end
+end
+
+function T.what_undo_brings_back_is_in_sight()
+	for _, form in ipairs({ "List", "Tiles" }) do
+		local t, p = start(3000)
+		if form == "Tiles" then t:press("button", "Tiles") end
+		-- One far down, so that nothing else brings it into sight.
+		local id = p.source.key_at(2000) or error("too few", 0)
+		p.choice:only({ id }) t:settle()
+		hit(t, item(t, id) or error("not seen", 0)) t:key("delete")
+		t:key("home") t:press("textbox", "Search") t:type("winter")
+		t:press("button", "Undo")
+		eq(p.search.on.text, "") eq(p.choice.active, id)
+		local node = item(t, id) or error("not in sight", 0)
+		assert(node.y >= 0 and node.y + node.h <= list(t).h, "all of it is seen")
+		-- Who only ends a search is where they were.
+		t:key("home") local first = shown(t, 1).key
+		t:press("textbox", "Search") t:type("winter") hit(t, shown(t, 3)) t:key("down") t:press("textbox", "Search") t:key("a", "ctrl") t:key("backspace")
+		eq(shown(t, 1).key, first)
+	end
 end
 
 -- A second window begins anew, shows the same songs, and is there again after a restart.

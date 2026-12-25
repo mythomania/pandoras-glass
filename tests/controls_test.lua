@@ -154,6 +154,26 @@ function T.a_submenu_opens_by_resting()
 	t:key("down") eq(t:find("menu", "Share"), nil, "another item is active")
 end
 
+-- As it was closed on purpose, only who goes away and comes back opens it again by resting.
+function T.a_submenu_closed_by_a_key_stays_closed()
+	for _, way in ipairs({ "in it and back", "by keys", "in it" }) do
+		local t = start().trial
+		t:press("button", "File")
+		local x, y = middle(t, "Share")
+		t:point(x, y) t:wait(300)
+		if way == "by keys" then t:key("right") eq(focus(t), "menuitem As text")
+		else
+			t:point(middle(t, "As text"))
+			if way == "in it and back" then t:point(x, y) end
+		end
+		t:key("escape") eq(t:find("menu", "Share"), nil) t:need("menu", "File")
+		local at_x, at_y = t.input.x, t.input.y
+		t:point(at_x + 1, at_y) t:wait(1000) eq(t:find("menu", "Share"), nil, way)
+		t:point(at_x, at_y + 1) t:wait(1000) eq(t:find("menu", "Share"), nil, way)
+		t:point(middle(t, "New")) t:wait(1000) t:point(x, y) t:wait(300) eq(t:find("menu", "Share") ~= nil, true, way .. ", then away and back")
+	end
+end
+
 -- The conditions of the rules that are met, as a number: 0 for none.
 local function met(t, role, name)
 	--: is(t, trials.Trial)

@@ -284,7 +284,7 @@ local function with_page(kind, use)
 		local built, problem = support.run(60, support.root .. "/page/build", directory.path)
 		if not built then error("page/build: " .. problem, 0) end
 		use(directory, function(script)
-			local ok, printed = support.run(170, bun, support.root .. "/tests/page/" .. script, browser, directory.path, ("%d"):format(COUNT), ("%d"):format(W), ("%d"):format(H))
+			local ok, printed = support.run(170, bun, support.root .. "/tests/page/" .. script, kind, browser, directory.path, ("%d"):format(COUNT), ("%d"):format(W), ("%d"):format(H))
 			if not ok then error(kind .. " didn't work: " .. printed, 0) end
 			return printed
 		end)

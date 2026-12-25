@@ -131,7 +131,7 @@ function M.run(seed, count, line)
 			local is = item and at:item(item)
 			local entered, left, press = is and is.entered, is and is.left, is and is.press
 			if what <= 14 and entered then
-				entered({ x = roll(100), y = roll(100), above = { { x = 100, y = roll(100), w = 50, h = roll(90) }, { x = -50, y = 0, w = 50 - roll(9), h = 60 } } })
+				entered({ x = roll(100), y = roll(100), above = { { x = 100, y = roll(100), w = 50, h = roll(90) }, { x = -50, y = 0, w = 50 - roll(9), h = 60 } }, there = roll(2) == 1 })
 			elseif what == 15 and left then left()
 			elseif press then
 				press({ x = 1, y = 1, w = 9, h = 9, count = 1, shift = false, ctrl = false, device = ({ "mouse", "touch", "reader" })[roll(3)] or "pen" })

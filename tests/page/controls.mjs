@@ -1,13 +1,13 @@
-// controls.mjs <browser> <directory>: uses <directory>/controls.html with real events, as tests/controls_test.lua does the
+// controls.mjs chromium|firefox <browser> <directory>: uses <directory>/controls.html with real events, as tests/controls_test.lua does the
 // window. Says what is wrong then, one thing on each line. The browser gets a new profile in the directory.
 import { join } from "node:path";
 import { serve } from "../../page/serve.mjs";
-import { start } from "./driver.mjs";
+import { launch } from "../driver.js";
 
-const [binary, directory] = process.argv.slice(2);
+const [kind, binary, directory] = process.argv.slice(2);
 const { server, address } = await serve(directory);
 const wrong = [];
-const browser = await start(binary, join(directory, "profile"));
+const browser = await launch(kind, binary, directory);
 const { press, type, evaluate } = browser;
 
 // What an element is called: its label, or what is written on it.
@@ -123,7 +123,7 @@ try {
 		await keys("shift+tab", "shift+tab", "shift+tab", "shift+tab", "enter", "r", "enter"); await so("from the menu", "Name", "", "Rename…");
 	});
 } finally {
-	browser.close();
+	await browser.end();
 	server.close();
 	server.closeAllConnections();
 }

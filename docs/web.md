@@ -913,12 +913,12 @@ words, and they come afterwards.
 **Nothing knows who holds a link,** the person themselves or somebody else. So there's no such distinction. Whoever has the key can do what is in that description, until it's taken back. By default there is nothing to connect to: no port is open. Somebody says at the
 computer "show this on another device". Then:
 
-*Built, without the window that shows it:* `lua/web/server.lua` and `devices.lua`, handed to a program as `sys.web`. Tried with Chromium and Firefox. [T]
+*Built:* `lua/web/server.lua` and `devices.lua`, handed to a program as `sys.web`; `connecting.lua` describes the window for it, which `examples/run.lua songs browser window` opens. Tried with Chromium and Firefox. [T]
 
-1. The window shows a link and the same as a picture to scan. *The picture isn't built.* In it is a random word that works once and for a few minutes. It stands after the `#`, so it isn't sent
+1. The window shows a link and the same as a picture to scan, a QR code (ISO/IEC 18004, `lua/web/qr.lua`). zxing-cpp read it out of pictures of the window, at scale 1 and 1.5 [T]; no phone has tried it yet. When a link was used or is too old, there is another one. In it is a random word that works once and for a few minutes. It stands after the `#`, so it isn't sent
    along or written down anywhere on the way.
 2. The device opens it and gets a key of its own: a cookie of 32 random bytes that scripts can't read and other pages can't use. It belongs to a path that is random, too, and that only this device has (see "Other programs under the same name"). The program keeps only one hash of both.
-3. The computer shows who is connected and since when, and can end it for each one.
+3. The computer shows which devices were let in, how long ago, and whether one has the page open now, and can end it for each one. What it calls them, such as "Firefox on Android", is what their browser says of itself, so it only helps to tell them apart.
 
 What such a device can do is what the description offers, no more: press what is shown, type into what is shown. The program checks that for each thing done (section 5), so leaving a button out is enough. *What a program lets one do with files, it lets a connected device do as well*, so what is handed out has to be shown when it's handed out.
 

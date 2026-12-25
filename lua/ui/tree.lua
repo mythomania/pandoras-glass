@@ -513,7 +513,7 @@ local function settle_view(node, el, old)
 		seen.reveal, seen.was_first = is.active, seen.first
 	end
 	-- One that is there already, and may stand elsewhere, is as the person left it; one that opens shows where it begins.
-	if seen and is and is.active and not was and is.asks then seen.reveal = is.active end
+	if seen and is and is.active and not was and (is.asks or is.reveals) then seen.reveal = is.active end
 	refill(node)
 end
 
@@ -1138,8 +1138,9 @@ local function show_focus(hub)
 		local stamp, typing = on_stamp(node.el), typing_of(node)
 		local moved = typing.stamp and typing.stamp ~= stamp
 		typing.stamp = stamp
+		if not moved and wanted ~= node.path then return end
 		local _, y, h = on:caret_rect()
-		if y and h and (moved or wanted == node.path) then show(node, y, h) end
+		if y and h then show(node, y, h) end
 	elseif wanted == node.path then
 		show(node, 0, node.h)
 	end
@@ -1158,6 +1159,7 @@ local function box_of(node)
 	return { x = x, y = y, w = node.w, h = node.h }
 end
 --: is_function(box_of, { Node }, { Optional(controls.Box) })
+M.laid = box_of
 
 local function place_tops(self)
 	--: is(self, UI)
@@ -1176,16 +1178,18 @@ local function place_tops(self)
 end
 
 -- What takes the focus in node, in the order of the description; not what is above the others in it.
-local function stops(node, found)
+-- Where Tab stops in node, and focus, the path of what has it, in any case.
+local function stops(node, found, focus)
 	--: is(node, Node)
 	--: is(found, List(String))
+	--: is(focus, Optional(String))
 	local is = node.el.is
-	if is and is.focusable and not is.disabled then found[#found + 1] = node.path end
+	if is and is.focusable and (not is.disabled or node.path == focus) then found[#found + 1] = node.path end
 	for _, child in ipairs(node.nodes) do
-		if not above_of(child.el) then stops(child, found) end
+		if not above_of(child.el) then stops(child, found, focus) end
 	end
 end
---: is_function(stops, { Node, List(String) }, {})
+--: is_function(stops, { Node, List(String), Optional(String) }, {})
 
 local function blocks(top)
 	--: is(top, Node)
@@ -1238,7 +1242,7 @@ function UI:update()
 		place_tops(self)
 		-- Views whose surroundings stayed as they were
 		local unfilled = hub.unfilled
-		hub.unfilled = {}
+		if #unfilled > 0 then hub.unfilled = {} end
 		for _, node in ipairs(unfilled) do
 			local seen = node.seen
 			if seen and node.parent and node.given_w >= 0 then
@@ -1268,7 +1272,7 @@ function UI:update()
 		if opened and opened.parent and not lies_inside(hub.focus and hub.by_path[hub.focus], opened) then
 			local inside = {}
 			--: is(inside, List(String))
-			stops(opened, inside)
+			stops(opened, inside, nil)
 			if inside[1] then self:set_focus(inside[1], hub.by_key) end
 		end
 		show_focus(hub)

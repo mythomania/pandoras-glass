@@ -36,12 +36,16 @@ local max, min, huge = math.max, math.min, math.huge
 --: local Worn = dresses.Worn
 --: Around = { behind = Optional(elements.Under), ink = Ink, path = String, near = Optional(Near) }
 
--- What is kept of a table from one description to the next. sign: what else its rows were made with.
---: Table = { el = things.Table, columns = String, rule = looks.Rule, dress = Dress, ink = Ink, near = Optional(Near), sign = String, bar = bars.Bar, view = Function({ String }, { elements.Element }), thumb = Function({ String }, { elements.Element }), menu = menus.Menu, sheet = elements.Element, asked = Optional(String) }
+-- What is kept of a table from one description to the next. sign: what else its rows were made with. shown: how often something was to be brought into view
+-- when it was described last.
+--: Table = { el = things.Table, columns = String, rule = looks.Rule, dress = Dress, ink = Ink, near = Optional(Near), sign = String, bar = bars.Bar, view = Function({ String }, { elements.Element }), thumb = Function({ String }, { elements.Element }), menu = menus.Menu, sheet = elements.Element, asked = Optional(String), shown = Optional(Number) }
 -- And of a menu, by the place of what it belongs to; items: as they are now.
 --: Menu = { menu = menus.Menu, items = Function({}, { List(things.Item) }) }
 -- option: makes the element of one that can be chosen; it is another function if anything that it says may be different.
 --: Choosing = { el = things.Choose, select = selects.Select, radios = radios.Radios, bar = bars.Bar, option = Function({ String }, { elements.Element }), dress = Dress, ink = Ink, near = Near, value = Optional(String) }
+
+-- A picture as it was handed over last; it can be another one under the same name.
+--: Image = { image = paints.Image, draw = elements.Draw }
 
 -- How small the thumb of a scroll bar gets, logical pixels.
 local THUMB, BAR = 28, dresses.BAR
@@ -201,7 +205,7 @@ function M.new(o)
 	--: is(viewing, Map(String, bars.Bar))
 	--: is(lines, Map(String, elements.Arrange))
 	--: is(signs, Map(String, elements.Draw))
-	--: is(images, Map(String, elements.Draw))
+	--: is(images, Map(String, Image))
 
 	-- A thing's own mark for conditions.
 	local function near_of(kind, look, around, path, off, states)
@@ -256,9 +260,8 @@ function M.new(o)
 	-- Draws the picture as large as it fits.
 	local function image_of(name)
 		--: is(name, String)
-		local known = images[name]
-		if known then return known end
-		local image = dresser.picture(name) or error("nobody handed over the picture " .. name, 0)
+		local image, known = dresser.picture(name) or error("nobody handed over the picture " .. name, 0), images[name]
+		if known and known.image == image then return known.draw end
 		local function draw(list, w, h, corners)
 			local by = min(w / image.w, h / image.h)
 			local wide, high = image.w * by, image.h * by
@@ -268,7 +271,7 @@ function M.new(o)
 			if round then list:group(into, { cut = { x = 0, y = 0, w = w, h = h, corners = corners } }) end
 		end
 		--: is(draw, elements.Draw)
-		images[name] = draw
+		images[name] = { image = image, draw = draw }
 		return draw
 	end
 	--: is_function(image_of, { String }, { elements.Draw })
@@ -804,12 +807,18 @@ function M.new(o)
 				local is = list and list:grid() or { role = "table", name = el.name }
 				--: is(is, controls.Is)
 				is.columns = names
+				-- What was asked for together with showing something else, such as by an undo that ends a search.
+				local now = tables[path]
+				if now then
+					is.reveals = now.shown ~= nil and is.asked ~= nil and now.shown ~= is.asked
+					now.shown = is.asked
+				end
 				return { kind = "view", key = el.shows or "rows", source = el.source, item = item, fill = fill, bar = bar, grows = not is_main, ends = is_main,
 					is = is }
 			end
 			--: is_function(view, { String }, { elements.Element })
 			local new = { el = el, columns = columns, rule = rule, dress = dress, ink = ink, near = near, sign = sign, bar = bar, menu = menu, view = view,
-				thumb = function() return nothing() end, asked = kept and kept.asked,
+				thumb = function() return nothing() end, asked = kept and kept.asked, shown = kept and kept.shown,
 				sheet = elements.part("menu", function() return menu_of(dress, around, menu, inside) end) }
 			--: is(new, Table)
 			tables[path] = new

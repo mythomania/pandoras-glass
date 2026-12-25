@@ -14,6 +14,7 @@
 --       A body can't contain scripts that a browser would run: only files are allowed as such.
 --     things, stamp: web.line's. saved: what handing:out() gave
 --   handing:invite() -> a link that lets one device in, once and for five minutes
+--   handing:left(link) -> for how many ms it still lets somebody in, or nil
 --   handing.devices: web.devices, to list them; handing:pages(id) -> how many pages it has open
 --   handing:finish(id): ends a device, all of its pages at once
 --   handing:stop(): ends all, and listens no more. Devices stay let in, for the next time
@@ -477,6 +478,12 @@ end
 --: is_function(Server.hand_out, { Server, What }, { Optional(Handing), Optional(String) })
 
 function Handing:invite() return (self.origins[1] or "") .. "/#" .. self.devices:invite() end
+
+function Handing:left(link)
+	--: is(link, String)
+	return self.devices:left(link:match("#(%x+)$") or "")
+end
+--: is_function(Handing.left, { Handing, String }, { Optional(Number) })
 
 function Handing:pages(id)
 	--: is(id, String)

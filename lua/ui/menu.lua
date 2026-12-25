@@ -36,7 +36,7 @@ local function new(o)
 	local subs = {}
 	--: is(subs, Map(String, Menu))
 	return setmetatable({ o = o, items = o.items, changes = changes.new(), open = false, x = nil, y = nil, active = nil, asks = false,
-		above = nil, subs = subs, ahead = type_ahead.new(), timer = nil, rested = nil, from = nil }, Menu)
+		above = nil, subs = subs, ahead = type_ahead.new(), timer = nil, rested = nil, from = nil, closed = nil, of = nil }, Menu)
 end
 M.new = new
 
@@ -95,7 +95,7 @@ function Menu:sub(item)
 	local sub, o = self.subs[item.key], self.o
 	if not sub then
 		sub = new({ name = item.name, items = function() return item.items and item.items() or {} end, asking = o.asking, timers = o.timers, rtl = o.rtl })
-		sub.above = self
+		sub.above, sub.of = self, item.key
 		self.subs[item.key] = sub
 	end
 	return sub
@@ -192,6 +192,9 @@ local function pointed(self, item, at)
 	--: is(opened, Optional(String))
 	stop_above(self)
 	self.from = at
+	-- Closed by a key while the pointer lay there, or came to lie there by that, it stays closed until the pointer has been away.
+	if self.closed == key and at.there then self.rested = key end
+	self.closed = nil
 	for of, sub in pairs(self.subs) do
 		if sub.open then opened = of end
 	end
@@ -210,7 +213,6 @@ local function pointed(self, item, at)
 		return
 	end
 	if self.active ~= key then go(self, key) end
-	-- Closed by a key while the pointer is still there, it stays closed.
 	if item.items and self.rested ~= key then rest(self, item) end
 end
 
@@ -237,8 +239,13 @@ local function key_down(self, e)
 	if key == "tab" then
 		hide_all(self)
 		return false
-	elseif item and opened and (key == "escape" or key == out) then self:sub(item):hide()
-	elseif key == "escape" or key == out and self.above then self:hide()
+	elseif item and opened and (key == "escape" or key == out) then
+		self:sub(item):hide()
+		self.closed = item.key
+	elseif key == "escape" or key == out and self.above then
+		self:hide()
+		local above = self.above
+		if above then above.closed = self.of end
 	elseif count == 0 then return true
 	elseif key == "down" or key == "up" then
 		local to = items[key == "down" and at % count + 1 or (at - 2) % count + 1]

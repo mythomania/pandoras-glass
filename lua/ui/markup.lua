@@ -48,8 +48,10 @@ local KEYS = { ctrl = "Control", alt = "Alt", shift = "Shift", super = "Meta", d
 	space = "Space", up = "ArrowUp", down = "ArrowDown", left = "ArrowLeft", right = "ArrowRight", page_up = "PageUp",
 	page_down = "PageDown", home = "Home", ["end"] = "End", backspace = "Backspace", tab = "Tab" }
 --: is(KEYS, Map(String, String))
+for small, large in ("aA bB cC dD eE fF gG hH iI jJ kK lL mM nN oO pP qQ rR sS tT uU vV wW xX yY zZ"):gmatch("(%l)(%u)") do KEYS[small] = large end
+for i = 1, 12 do KEYS[("f%d"):format(i)] = ("F%d"):format(i) end
 
--- As aria-keyshortcuts wants them.
+-- As aria-keyshortcuts wants them: by the names of KeyboardEvent.key, letters as they are written on keys.
 local function shortcuts(keys)
 	--: is(keys, Optional(List(String)))
 	local out = {}

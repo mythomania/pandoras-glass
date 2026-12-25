@@ -51,12 +51,22 @@ function Devices:invite()
 end
 --: is_function(Devices.invite, { Devices }, { String })
 
+-- How long a word still works (ms), or nil if it doesn't.
+function Devices:left(word)
+	--: is(word, String)
+	self.changes:read("words")
+	local ends, now = self.words[hashed(word)], self.now_ms()
+	return ends and ends > now and ends - now or nil
+end
+--: is_function(Devices.left, { Devices, String }, { Optional(Number) })
+
 function Devices:enter(word, says)
 	--: is(word, String)
 	--: is(says, String)
 	local known = hashed(word)
 	local ends = self.words[known]
 	self.words[known] = nil
+	if ends then self.changes:wrote("words") end
 	if not ends or ends <= self.now_ms() then return nil end
 	local path, key = hash.hex(self.random(16)), hash.hex(self.random(32))
 	if #says > SAYS or not json.is_utf8(says) then says = "" end

@@ -33,7 +33,8 @@ local Input = {}
 Input.__index = Input
 
 -- paths: what lay under the pointer, from the inside out. selecting: the field; scrolling: the view; dragging: who has drag.
---: Gesture = { how = How, x = Number, y = Number, last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String), over = Boolean, count = Number }
+-- moved_x, moved_y: how far what was pressed went by that.
+--: Gesture = { how = How, x = Number, y = Number, last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String), over = Boolean, count = Number, moved_x = Number, moved_y = Number }
 
 function M.new(ui, now_ms, clipboard)
 	--: is(ui, tree.UI)
@@ -176,6 +177,16 @@ local function is_of(node)
 end
 --: is_function(is_of, { Optional(tree.Node) }, { Optional(controls.Is) })
 
+-- Whether the pointer is on what was pressed, or was before the press itself moved that, as going elsewhere can change what is
+-- beside it.
+local function holds(node, gesture, x, y)
+	--: is(node, tree.Node)
+	--: is(gesture, Gesture)
+	--: is(x, Number)
+	--: is(y, Number)
+	return is_at(node, x, y) or is_at(node, x + gesture.moved_x, y + gesture.moved_y)
+end
+
 -- The first of paths that says what happens to a press there.
 local function pressable(self, paths)
 	--: is(self, Input)
@@ -195,7 +206,7 @@ function Input:hover()
 	if gesture and not gesture.over and not gesture.scrolling and not gesture.selecting then
 		local path = pressable(self, gesture.paths)
 		local node = node_of(self, path)
-		if node and (gesture.dragging or is_at(node, self.x, self.y)) then hovered, pressed, over = path, path, path end
+		if node and (gesture.dragging or holds(node, gesture, self.x, self.y)) then hovered, pressed, over = path, path, path end
 	elseif not gesture and self.inside then
 		local paths = {}
 		--: is(paths, List(String))
@@ -319,6 +330,8 @@ function Input:down(x, y, button, how)
 	local again = now >= self.last_at and now - self.last_at < AGAIN_MS and abs(x - self.last_x) < 4 and abs(y - self.last_y) < 4
 	self.last_count = again and self.last_count + 1 or 1
 	self.last_at, self.last_x, self.last_y = now, x, y
+	local pressed = node_of(self, (pressable(self, paths)))
+	local before = pressed and tree.laid(pressed)
 	for _, path in ipairs(paths) do
 		local is = is_of(node_of(self, path))
 		if is and is.stays then break end
@@ -333,10 +346,14 @@ function Input:down(x, y, button, how)
 	if node and field then press_field(node, field, x, y, self.last_count, how.shift) end
 	local gesture = { how = how, x = x, y = y, last_y = y, paths = paths, selecting = nil, scrolling = nil,
 		dragging = is and is.drag and not is.disabled and path or nil, over = false,
-		count = self.last_count }
+		count = self.last_count, moved_x = 0, moved_y = 0 }
 	--: is(gesture, Gesture)
 	self.gesture = gesture
 	if gesture.dragging then drag(node, x, y, true, how.device) end
+	catch_up(self)
+	pressed = node_of(self, path)
+	local after = pressed and tree.laid(pressed)
+	if before and after then gesture.moved_x, gesture.moved_y = after.x - before.x, after.y - before.y end
 	self:hover()
 end
 
@@ -366,6 +383,7 @@ function Input:move(x, y)
 	local gesture = self.gesture
 	if not gesture then
 		self.inside = true
+		local before = self.ui.hub.hovered
 		self:hover()
 		local is = is_of(node_of(self, self.ui.hub.hovered))
 		local entered = is and is.entered
@@ -376,7 +394,7 @@ function Input:move(x, y)
 				local left, top, w, h = tree.box_of(node)
 				above[i] = { x = left, y = top, w = w, h = h }
 			end
-			entered({ x = x, y = y, above = above })
+			entered({ x = x, y = y, above = above, there = self.ui.hub.hovered == before })
 		end
 		return
 	end
@@ -422,7 +440,7 @@ function Input:up(x, y)
 	if is and is.edit then
 		local text = copy and copy(false)
 		if text then self.clipboard.set("primary", text) end
-	elseif node and is and press and not is.disabled and is_at(node, x, y) then
+	elseif node and is and press and not is.disabled and holds(node, gesture, x, y) then
 		-- Let go elsewhere, nobody was pressed.
 		local at_x, at_y = tree.place_in(node, x, y)
 		press({ x = at_x - node.sx, y = at_y - node.sy, w = node.w, h = node.h, count = gesture.count, shift = gesture.how.shift,
@@ -470,14 +488,15 @@ end
 
 -- Keys and focus --------------------------------------------------------------------------
 
--- To the next element that takes the focus, in the order of the description, or the one before.
+-- To the next element that takes the focus, in the order of the description, or the one before. What has it may be disabled
+-- since; it goes on from there.
 function Input:tab(back)
 	--: is(back, Boolean)
 	-- The key may have closed something on its way here.
 	catch_up(self)
 	local found, focus = {}, self.ui.hub.focus
 	--: is(found, List(String))
-	tree.stops(self.ui:blocking() or self.ui.root, found)
+	tree.stops(self.ui:blocking() or self.ui.root, found, focus)
 	if #found == 0 then return end
 	local at = back and 1 or 0
 	for i, path in ipairs(found) do
