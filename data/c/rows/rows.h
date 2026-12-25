@@ -7,7 +7,7 @@
 typedef struct rows_db rows_db;
 typedef struct rows_query rows_query;
 
-// "rows-1". Another number as soon as anything here changes.
+// "rows-2". Another number as soon as anything here changes.
 const char *rows_version(void);
 
 // Makes the file if there is none, for this user only. NULL if it can't be opened.
@@ -19,15 +19,18 @@ int rows_do(rows_db *db, const char *sql);
 // Writes what went wrong last, as much of it as fits. Returns its length.
 int rows_why(rows_db *db, unsigned char *room, size_t size);
 
-// One statement, with ? for its values. NULL if it's wrong: rows_why.
+// One statement, with ? for its values. NULL if it's wrong, or if there are more: rows_why.
 rows_query *rows_prepare(rows_db *db, const char *sql);
 void rows_end(rows_query *query);
 // How many values each of its rows has.
 int rows_columns(rows_query *query);
 // Starts it anew with these values; ? without one are nothing. 1: there are rows to get, 0: there are none, and it's done.
-// While rows are left, the file is still being read as it was, and its log can't be emptied.
+// While rows are left, the file is still being read as it was: its log can't be emptied, and once another process has written, this
+// one can't. So whoever doesn't want the rest says so with rows_stop.
 int rows_ask(rows_query *query, const unsigned char *values, size_t length);
-// Writes as many whole rows as fit. Returns how many bytes, 0 after the last row, or ROWS_LARGER - n if the next row alone needs n.
+void rows_stop(rows_query *query);
+// Writes as many whole rows as fit. Returns how many bytes, 0 after the last row, or ROWS_LARGER - n if the next row alone needs n,
+// which is ROWS_LARGER itself if that is more than 2^30, the most that can be given.
 int rows_next(rows_query *query, unsigned char *room, size_t size);
 
 #define ROWS_LARGER (-(1 << 30))

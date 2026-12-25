@@ -90,6 +90,8 @@ function support.program(variable, ...)
 		if path then return path end
 	end
 end
+-- Where an error was, for a test that has to clean up before it passes it on.
+support.traceback = debug.traceback
 -- A number that whoever runs the tests can set in the environment.
 function support.setting(variable, usual) return tonumber(os.getenv(variable)) or usual end
 -- A file that something made, loaded as the files here are -> what it returned.

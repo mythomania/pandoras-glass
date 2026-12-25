@@ -27,6 +27,7 @@ return {
 		["tests/looks/compare.lua"] = true,
 		["tests/page/run_computer.lua"] = true,
 		["tests/run.lua"] = true,
+		["tests/store/run.lua"] = true,
 		["tools/claims/keep.lua"] = true,
 		["tools/claims/write.lua"] = true,
 		["lua/locked/start.lua"] = true,

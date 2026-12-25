@@ -1,13 +1,13 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
-version rows 1
-entry rows rows 1 x86_64 rows.h ; data/c/rows/ data/c/libc/ARCH/ data/c/libc/ ; data/c/claims/rows/looked-up.claims ; ;
-file 42b18ec69b22389c
-input 135b8ff4cfe0d187 data/c/claims/rows/looked-up.claims
+version rows 2
+entry rows rows 2 x86_64 rows.h ; data/c/rows/ data/c/libc/ARCH/ data/c/libc/ ; data/c/claims/rows/looked-up.claims ; ;
+file bcac72fc7832d2a2
+input c0bfc50505f4e440 data/c/claims/rows/looked-up.claims
 input f0dab6ae717396b4 data/c/libc/stddef.h
 input bb783c1e7bcb2dcf data/c/libc/x86_64/bits/alltypes.h
 input - data/c/libc/x86_64/stddef.h
 input - data/c/rows/bits/alltypes.h
-input c4f8cca0e65e5963 data/c/rows/rows.h
+input 3f04b7271d4985fc data/c/rows/rows.h
 input - data/c/rows/stddef.h
 input 9da1a241dde6bb00 lua/bind/cells.lua
 input 37216ace9c4e2f3f lua/bind/checks.lua
@@ -48,6 +48,7 @@ needs rows_end	declare rows_end;kind rows_query;
 needs rows_next	declare rows_next;kind rows_query;
 needs rows_open	declare release_rows_close;declare rows_open;kind rows_db;release rows_close;
 needs rows_prepare	declare release_rows_end;declare rows_prepare;kind rows_db;kind rows_query;release rows_end;
+needs rows_stop	declare rows_stop;kind rows_query;
 needs rows_version	declare rows_version;
 needs rows_why	declare rows_why;kind rows_db;
 call rows_ask	0 778
@@ -58,8 +59,9 @@ call rows_end	2100 433
 call rows_next	2534 778
 call rows_open	3313 476
 call rows_prepare	3790 648
-call rows_version	4439 288
-call rows_why	4728 674
+call rows_stop	4439 340
+call rows_version	4780 288
+call rows_why	5069 674
 declare release_rows_close	void @release_rows_close(void *) __asm__("rows_close");
 declare release_rows_end	void @release_rows_end(void *) __asm__("rows_end");
 declare rows_ask	int32_t @rows_ask(void *, void *, uint64_t) __asm__("rows_ask");
@@ -70,13 +72,14 @@ declare rows_end	void @rows_end(void *) __asm__("rows_end");
 declare rows_next	int32_t @rows_next(void *, void *, uint64_t) __asm__("rows_next");
 declare rows_open	void * @rows_open(const char *) __asm__("rows_open");
 declare rows_prepare	void * @rows_prepare(void *, const char *) __asm__("rows_prepare");
+declare rows_stop	void @rows_stop(void *) __asm__("rows_stop");
 declare rows_version	const char * @rows_version(void) __asm__("rows_version");
 declare rows_why	int32_t @rows_why(void *, void *, uint64_t) __asm__("rows_why");
 kind rows_db	address
 kind rows_query	address
 release rows_close	release_rows_close
 release rows_end	release_rows_end
-values 5403
+values 5744
 
 -- rows_ask
 local core, library = ...
@@ -224,6 +227,18 @@ return function(db, sql)
 	local o1 = core.object(library.kinds.rows_query, result, library.endings.rows_end, true, core.none, core.list(db.cell))
 	core.raise()
 	return o1
+end
+
+-- rows_stop
+local core, library = ...
+local C = library.find("rows_stop")
+
+return function(query)
+	core.handle("rows_stop, query", library.kinds.rows_query, query)
+	local call = C
+	if library.callback_count > 0 or query.cell.leads_back then call = core.calling(library, C, core.list(query)) end
+	call(query.cell.pointer)
+	core.raise()
 end
 
 -- rows_version

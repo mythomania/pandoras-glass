@@ -13,6 +13,7 @@
 
 struct rows_db {
 	sqlite3 *sqlite;
+	const char *why; // what went wrong last, if it wasn't SQLite that said it
 };
 
 struct rows_query {
@@ -21,7 +22,7 @@ struct rows_query {
 };
 
 const char *rows_version(void) {
-	return "rows-1";
+	return "rows-2";
 }
 
 rows_db *rows_open(const char *path) {
@@ -44,11 +45,12 @@ void rows_close(rows_db *db) {
 }
 
 int rows_do(rows_db *db, const char *sql) {
+	db->why = NULL;
 	return -sqlite3_exec(db->sqlite, sql, NULL, NULL, NULL);
 }
 
 int rows_why(rows_db *db, unsigned char *room, size_t size) {
-	const char *why = sqlite3_errmsg(db->sqlite);
+	const char *why = db->why ? db->why : sqlite3_errmsg(db->sqlite);
 	size_t length = strlen(why);
 	if (length > size)
 		length = size;
@@ -59,12 +61,37 @@ int rows_why(rows_db *db, unsigned char *room, size_t size) {
 	return (int)length;
 }
 
+// Whether something other than spaces and comments is left, right or wrong.
+static int is_statement(rows_db *db, const char *sql) {
+	sqlite3_stmt *statement = NULL;
+	while (*sql) {
+		const char *rest;
+		int result = sqlite3_prepare_v3(db->sqlite, sql, -1, 0, &statement, &rest);
+		sqlite3_finalize(statement);
+		if (result || statement)
+			return 1;
+		if (rest == sql)
+			break;
+		sql = rest;
+	}
+	return 0;
+}
+
 rows_query *rows_prepare(rows_db *db, const char *sql) {
+	const char *rest;
 	rows_query *query = calloc(1, sizeof *query);
-	if (!query)
+	db->why = NULL;
+	if (!query) {
+		db->why = "out of memory";
 		return NULL;
-	// Without an error, there is no statement if sql is only spaces and comments.
-	if (sqlite3_prepare_v3(db->sqlite, sql, -1, SQLITE_PREPARE_PERSISTENT, &query->statement, NULL) || !query->statement) {
+	}
+	int result = sqlite3_prepare_v3(db->sqlite, sql, -1, SQLITE_PREPARE_PERSISTENT, &query->statement, &rest);
+	if (!result && !query->statement)
+		db->why = "no statement";
+	else if (!result && is_statement(db, rest))
+		db->why = "more than one statement";
+	if (result || db->why) {
+		sqlite3_finalize(query->statement);
 		free(query);
 		return NULL;
 	}
@@ -132,6 +159,11 @@ int rows_ask(rows_query *query, const unsigned char *values, size_t length) {
 	return result ? -result : step(query);
 }
 
+void rows_stop(rows_query *query) {
+	query->waiting = 0;
+	sqlite3_reset(query->statement);
+}
+
 static size_t size_of_row(sqlite3_stmt *statement, int columns) {
 	size_t size = 0;
 	for (int i = 0; i < columns; i++) {
@@ -181,7 +213,7 @@ int rows_next(rows_query *query, unsigned char *room, size_t size) {
 		if (needed > size - (size_t)(to - room)) {
 			if (to > room)
 				break;
-			return ROWS_LARGER - (int)(needed < MOST ? needed : MOST - 1);
+			return needed > MOST ? ROWS_LARGER : ROWS_LARGER - (int)needed;
 		}
 		to = write_row(query->statement, columns, to);
 		int result = step(query);

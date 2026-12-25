@@ -8,8 +8,9 @@
 --   database:change(f): all that f writes, or after an error, nothing. Another process waits meanwhile, and what f reads was
 --     written by nobody else since
 --   database:close(), its queries as well
---   query:ask(values): starts it. query:next() -> whether there's a (further) row, whose columns are then
---     query:text(i): a text, or bytes. query:number(i). nil if there is nothing, or something else. From 1
+--   query:run(values): for what gives no rows. query:one(values) -> whether there's a row
+--   query:each(values, f): runs f for each row, until it returns true. Meanwhile nothing can be changed, and the query not asked again
+--     The columns of the row are query:text(i), a text or bytes, and query:number(i), from 1. nil if there's nothing, or something else
 --   rows.bytes(s), rows.NOTHING: values that are bytes, not text, or none
 --   What goes wrong is an error, in SQLite's words.
 local c_rows = require("c.rows")
@@ -68,7 +69,7 @@ function M.open(library, memory, path)
 	local whole, double = memory.Int64s(1), memory.Doubles(1)
 	local numbers = { whole = whole, whole_bytes = whole:bytes(), double = double, double_bytes = double:bytes() }
 	--: is(numbers, Numbers)
-	local self = setmetatable({ library = library, memory = memory, db = db, numbers = numbers, queries = queries, changing = false }, Database)
+	local self = setmetatable({ library = library, memory = memory, db = db, numbers = numbers, queries = queries, changing = false, reading = 0 }, Database)
 	-- Only now it reads the file. A small change then costs no wait for the disk, and a power cut never leaves half of one.
 	if not library.rows_do(db, "pragma busy_timeout = " .. WAIT_MS .. "; pragma journal_mode = wal") then
 		local reason = why(self)
@@ -90,9 +91,9 @@ function Database:query(sql)
 	if not query then error(why(self) .. ": " .. sql, 0) end
 	local starts = {}
 	--: is(starts, List(Number))
-	-- starts: where the columns of the present row begin in room. at: where the next row does. filled: how much of room is rows
+	-- starts: where the columns of the present row begin in room, empty without one. at: where the next row does. filled: how much of room is rows
 	local made = setmetatable({ database = self, query = query, given = self.memory.Bytes(FIRST_ROOM), room = self.memory.Bytes(FIRST_ROOM),
-		starts = starts, at = 0, filled = 0 }, Query)
+		starts = starts, columns = self.library.rows_columns(query), at = 0, filled = 0, reading = false }, Query)
 	self.queries[#self.queries + 1] = made
 	return made
 end
@@ -100,6 +101,7 @@ end
 function Database:change(f)
 	--: is(f, Function({}, {}))
 	if self.changing then error("a change inside of a change", 0) end
+	if self.reading > 0 then error("a change while rows are read", 0) end
 	-- Immediate: else another process could write between what f reads and what it writes, and the change would fail.
 	self:run("begin immediate")
 	self.changing = true
@@ -137,8 +139,11 @@ local function get_size(room, at)
 	return room:get(at) + room:get(at + 1) * 256 + room:get(at + 2) * 65536 + room:get(at + 3) * 16777216
 end
 
-function Query:ask(values)
+-- Starts it with these values -> whether there are rows, which is for rows_stop to end if they aren't all read.
+local function ask(self, values)
+	--: is(self, Query)
 	--: is(values, List(Value))
+	if self.reading then error("this query is being read", 0) end
 	local needed = 0
 	for _, value in ipairs(values) do
 		local bytes = bytes_of(value)
@@ -166,9 +171,13 @@ function Query:ask(values)
 			end
 		end
 	end
-	self.at, self.filled, self.starts = 0, 0, {}
-	if not self.database.library.rows_ask(self.query, given:view(0, at)) then error(why(self.database), 0) end
+	self.at, self.filled = 0, 0
+	if self.starts[1] then self.starts = {} end
+	local waiting = self.database.library.rows_ask(self.query, given:view(0, at))
+	if not waiting then error(why(self.database), 0) end
+	return waiting ~= 0
 end
+--: is_function(ask, { Query, List(Value) }, { Boolean })
 
 -- Whether room has another row.
 local function fill(self)
@@ -180,28 +189,64 @@ local function fill(self)
 			self.at, self.filled = 0, size
 			return size > 0
 		end
-		if not reason or reason > library.ROWS_LARGER then error(why(self.database), 0) end
+		if not reason or reason >= library.ROWS_LARGER then
+			local trouble = reason == library.ROWS_LARGER and "a row of more than 2^30 bytes" or why(self.database)
+			library.rows_stop(self.query)
+			error(trouble, 0)
+		end
 		self.room = self.database.memory.Bytes(library.ROWS_LARGER - reason)
 	end
 end
 --: is_function(fill, { Query }, { Boolean })
 
-function Query:next()
+-- To the next row, if there is one.
+local function step(self)
+	--: is(self, Query)
+	local starts = self.starts
 	if self.at == self.filled and not fill(self) then
-		self.starts = {}
+		if starts[1] then self.starts = {} end
 		return false
 	end
-	local room, at, starts = self.room, self.at, {}
-	--: is(starts, List(Number))
-	for i = 1, self.database.library.rows_columns(self.query) do
+	local room, at = self.room, self.at
+	for i = 1, self.columns do
 		starts[i] = at
 		local kind = room:get(at)
 		at = at + (kind == 0 and 1 or kind < 3 and 9 or 5 + get_size(room, at + 1))
 	end
-	self.starts, self.at = starts, at
+	self.at = at
 	return true
 end
---: is_function(Query.next, { Query }, { Boolean })
+--: is_function(step, { Query }, { Boolean })
+
+function Query:run(values)
+	--: is(values, List(Value))
+	if ask(self, values) then self.database.library.rows_stop(self.query) end
+end
+
+function Query:one(values)
+	--: is(values, List(Value))
+	if not ask(self, values) then return false end
+	local found = step(self)
+	self.database.library.rows_stop(self.query)
+	return found
+end
+--: is_function(Query.one, { Query, List(Value) }, { Boolean })
+
+function Query:each(values, f)
+	--: is(values, List(Value))
+	--: is(f, Function({}, { Optional(Boolean) }))
+	if not ask(self, values) then return end
+	local database = self.database
+	self.reading, database.reading = true, database.reading + 1
+	local ok, reason = attempt(function()
+		while step(self) and not f() do end
+		return true
+	end)
+	-- However it ended: what is still being read keeps the log from being emptied, and this process from writing after another did.
+	self.reading, database.reading = false, database.reading - 1
+	database.library.rows_stop(self.query)
+	if not ok then error(reason or "", 0) end
+end
 
 function Query:text(i)
 	--: is(i, Number)
