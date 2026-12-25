@@ -5,6 +5,7 @@ local message = require("locked.message")
 local processes = require("locked.process")
 local support = ...
 local eq, memory, c = support.eq, support.memory, support.libc
+local function read_file(path) return (support.files.read_file(path)) end
 
 local log = {}
 local sockets, _, pair = support.connections(function(text) log[#log + 1] = text end)
@@ -12,7 +13,7 @@ local sockets, _, pair = support.connections(function(text) log[#log + 1] = text
 local idle, other_end = pair()
 
 local start = processes({ c = c, memory = memory, architecture = support.architecture, root = support.root, socket = sockets,
-	now_ms = support.now_ms, log = function(text) log[#log + 1] = text end })
+	read_file = read_file, now_ms = support.now_ms, log = function(text) log[#log + 1] = text end })
 
 local function work(changes)
 	local one = { directory = support.root .. "/tests/", module = "locked/work", libraries = {},
@@ -167,6 +168,26 @@ T.whoever_takes_too_long_is_ended = function()
 	assert(support.now_ms() - before >= 50)
 	wait_until_gone(process)
 	eq(#log, 0)
+end
+
+-- As it is with a slow disk: only the time counts in which it calculates.
+T.whoever_waits_is_not_ended = function()
+	local process = assert(start(work()))
+	assert(ask(process, {}, "echo"))
+	c.kill(process.pid, c.SIGSTOP)
+	local answer, why
+	process:ask({ 7 }, "echo", 50, function(...) answer, why = ... end)
+	local go_on = support.now_ms() + 1300 -- longer than it takes until it's looked after
+	while support.now_ms() < go_on do idle:recv(16, 50) end
+	eq(answer, nil)
+	eq(why, nil)
+	c.kill(process.pid, c.SIGCONT)
+	wait_for(function() return answer or why end)
+	eq(why, nil)
+	eq(answer.numbers[1], 7)
+	assert(process:calculated_ms() < 1300)
+	process:close()
+	eq(process:calculated_ms(), 0)
 end
 
 T.nonsense_ends_it = function()

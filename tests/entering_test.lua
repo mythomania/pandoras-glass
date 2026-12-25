@@ -17,7 +17,7 @@ local function check(kind)
 		or kind == "chromium" and support.program("CHROMIUM", "chromium", "chromium-browser", "google-chrome")
 	if not browser then support.skip(("there is no %s in PATH (%s says where it is)"):format(kind, kind:upper())) end
 	local log, directory = {}, support.directory()
-	local sys = require("linux.system")({ c = support.libc, hb = support.harfbuzz, memory = support.memory, getenv = function() end,
+	local sys = require("linux.system")({ c = support.libc, hb = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
 		root = support.root, app_id = "org.example.Test", shm_name = "test", log = function(message) log[#log + 1] = message end })
 	-- Browsers lead every name under "localhost" to this machine.
 	local handing = assert(sys.web:hand_out({ name = "songs", port = 0, things = {}, stamp = "s1",

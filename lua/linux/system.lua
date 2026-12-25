@@ -5,6 +5,7 @@
 --   system(opts) -> sys; opts:
 --     c, hb: the C library and HarfBuzz (c.libc, c.harfbuzz)
 --     memory: bind.memory
+--     architecture: "x86_64" or "aarch64"
 --     getenv(name) -> an environment variable, or nil
 --     root: the directory that holds native/ and data/
 --     app_id: the program's id, for the compositor, input methods and the sound server
@@ -24,6 +25,8 @@
 --       arrives for one window ends the wait of another's poll
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
+--     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
+--       { bytes }. done(film, why) is called while the program waits for something
 --     listen(port, on_connection) -> linux.listeners' Listener, which takes connections from this machine
 --       only, or nil and why
 --     wait(timeout_ms) -> whether something happened: for a program without a window. Until then, or up to
@@ -39,6 +42,7 @@ local dbus = require("input.dbus")
 local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
+local films = require("film.film")
 local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
 local fonts = require("text.fonts")
@@ -50,6 +54,7 @@ local input_method = require("input.input_method")
 local keyboard = require("input.keyboard")
 local libc = require("c.libc")
 local listeners = require("linux.listeners")
+local locked = require("locked.process")
 local memories = require("bind.memory")
 local outline = require("text.outline")
 local paint = require("text.paint")
@@ -67,7 +72,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { c = libc.Library, hb = c_harfbuzz.Library, memory = memories.Memory, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, shm_name = String, font_cache = Optional(String), log = Function({ String }, {}) }
+--: Options = { c = libc.Library, hb = c_harfbuzz.Library, memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, shm_name = String, font_cache = Optional(String), log = Function({ String }, {}) }
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean) }
 --: extends(files.File, font_file.File)
 --: extends(listeners.Connection, servers.Connection)
@@ -250,6 +255,9 @@ return function(opts)
 
 	local listen = listeners(opts.c, memory, socket, log)
 
+	local start = locked({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, read_file = read_file,
+		now_ms = process.now_ms, log = log })
+
 	return {
 		now_ms = process.now_ms,
 		memory = memory,
@@ -259,6 +267,7 @@ return function(opts)
 		open_window = open_window,
 		sound = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
 			log = log, name = opts.app_id, id = opts.app_id }),
+		open_film = films({ files = file, memory = memory, root = opts.root, socket = socket, start = start }),
 		listen = listen,
 		wait = socket.wait,
 		web = servers.new({ listen = listen, wake = socket.wake, memory = memory, now_ms = process.now_ms, unix_time = process.unix_time, random = random, log = log }),

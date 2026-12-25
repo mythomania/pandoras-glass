@@ -1,6 +1,7 @@
--- Takes away from this process everything but what it has open, and memory and
--- time of its own. There is no way back, also not for code that a broken file
--- has smuggled in. docs/media.md, "What it may still do".
+-- Has the kernel refuse this process every system call but a few, those for what
+-- it has open, and for memory, threads and time of its own; also to code that a
+-- broken file has smuggled in, unless that finds a hole in the kernel. docs/media.md,
+-- "What it may still do", has what was tried. Nobody who wants out has attacked it.
 --
 --   lock(c, architecture, limits) -> whether Landlock helps, or nil and why it
 --     isn't locked. c: the C library (c.libc); architecture: "x86_64" or

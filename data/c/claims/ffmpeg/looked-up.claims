@@ -29,6 +29,9 @@
 --:   takes_any_order(AVPacket)
 --:     seen_in_code("ffmpeg 9.1", "libavcodec/packet.c:69")
 --      get_packet_defaults(pkt);
+--:   takes_any_order(AVPixFmtDescriptor)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/pixdesc.c:203")
+--      static const AVPixFmtDescriptor av_pix_fmt_descriptors[AV_PIX_FMT_NB] = {
 --:   takes_any_order(AVFrame)
 --:     seen_in_code("ffmpeg 9.1", "libavutil/frame.c:60")
 --      get_frame_defaults(frame);
@@ -609,6 +612,27 @@
 --:     documented("ffmpeg 9.1", "libavutil/frame.h:562")
 --      format of the frame, -1 if unknown or unset
 --: end
+-- A picture that came from a decoder can get these too: its bytes aren't read by them.
+--: function c.AVFrame.set_flags(frame, value)
+--:   is_one_of(value, 0)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:721")
+--      Frame flags, a combination of @ref lavu_frame_flags
+--: end
+--: function c.AVFrame.set_colorspace(frame, value)
+--:   is_one_of(value, AVCOL_SPC_UNSPECIFIED, AVCOL_SPC_BT709, AVCOL_SPC_SMPTE170M)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:737")
+--      YUV colorspace type.
+--: end
+--: function c.AVFrame.set_color_primaries(frame, value)
+--:   is_one_of(value, AVCOL_PRI_UNSPECIFIED)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/frame.h:732")
+--      enum AVColorPrimaries color_primaries;
+--: end
+--: function c.AVFrame.set_color_trc(frame, value)
+--:   is_one_of(value, AVCOL_TRC_UNSPECIFIED)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/frame.h:734")
+--      enum AVColorTransferCharacteristic color_trc;
+--: end
 --: function c.AVFrame.set_sample_rate(frame, value)
 --:   is_between(value, 1, 2147483647)
 --:     documented("ffmpeg 9.1", "libavutil/frame.h:640")
@@ -756,6 +780,61 @@
 --:   is_never_for(src, AVFrame.format, -1)
 --:     seen_in_code("ffmpeg 9.1", "libswscale/swscale.c:1531")
 --      av_assert0(src_desc);
+--:   -- They have a number but no colors: sws_test_primaries lets them through, and what is calculated from 0/0 is then an index.
+--:   is_never_for(src, AVFrame.color_primaries, 13)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(src, AVFrame.color_primaries, 14)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(src, AVFrame.color_primaries, 15)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(src, AVFrame.color_primaries, 16)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(src, AVFrame.color_primaries, 17)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(src, AVFrame.color_primaries, 18)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(src, AVFrame.color_primaries, 19)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(src, AVFrame.color_primaries, 20)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(src, AVFrame.color_primaries, 21)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(dst, AVFrame.color_primaries, 13)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(dst, AVFrame.color_primaries, 14)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(dst, AVFrame.color_primaries, 15)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(dst, AVFrame.color_primaries, 16)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(dst, AVFrame.color_primaries, 17)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(dst, AVFrame.color_primaries, 18)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(dst, AVFrame.color_primaries, 19)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(dst, AVFrame.color_primaries, 20)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
+--:   is_never_for(dst, AVFrame.color_primaries, 21)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/csp.c:87")
+--      [AVCOL_PRI_JEDEC_P22] = { WP_D65, { { AVR(0.630), AVR(0.340) }, { AVR(0.295), AVR(0.605) }, { AVR(0.155), AVR(0.077) } } },
 --:   is_failure_below(0)
 --:     documented("ffmpeg 9.1", "libswscale/swscale.h:437")
 --      @return >= 0 on success, a negative AVERROR code on failure.
@@ -953,6 +1032,20 @@
 --:   is_failure(NULL)
 --:     documented("ffmpeg 9.1", "libavutil/pixdesc.h:318")
 --      Return the short name for a pixel format, NULL in case pix_fmt is
+--: end
+--: function c.av_pix_fmt_desc_get(pix_fmt)
+--:   is_between(pix_fmt, -1, 2147483647)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/pixdesc.c:3486")
+--      if (pix_fmt < 0 || pix_fmt >= AV_PIX_FMT_NB)
+--:   is_handle(result, AVPixFmtDescriptor)
+--:     documented("ffmpeg 9.1", "libavutil/pixdesc.h:183")
+--      @return a pixel format descriptor for provided pixel format or NULL if
+--:   is_static(result)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/pixdesc.c:203")
+--      static const AVPixFmtDescriptor av_pix_fmt_descriptors[AV_PIX_FMT_NB] = {
+--:   is_failure(NULL)
+--:     documented("ffmpeg 9.1", "libavutil/pixdesc.h:183")
+--      @return a pixel format descriptor for provided pixel format or NULL if
 --: end
 --: function c.av_max_alloc(max)
 --:   is_between(max, 1, 9007199254740991)

@@ -1,8 +1,8 @@
--- Programs that read what strangers made, each in a process of its own that can
--- reach nothing else (docs/media.md, "The process that decodes").
+-- Programs that read what strangers made, each in a process of its own to which
+-- the kernel refuses nearly everything else (docs/media.md, "The process that decodes").
 --
 --   processes(opts) -> start; opts: { c, memory, architecture, root, socket,
---     now_ms, log }: as linux.system has them; socket: linux.sockets
+--     read_file, now_ms, log }: as linux.system has them; socket: linux.sockets
 --   start({ directory, module, libraries, film, limits, start_ms }) -> a
 --     Process, or nil and why. directory, module, libraries: as in start.lua;
 --     film: a file for it to read, or nil. The descriptor stays the caller's, and
@@ -10,10 +10,12 @@
 --     limits: of locked.lock; start_ms: how long it may take until it's locked
 --   Process:
 --     ask(numbers, text, most_ms, done): done(answer, why) runs while a recv
---       waits: with { numbers, text }, or with nil and why it has none. It has
---       most_ms for the answer, from when it gets the question: one after the
---       other. If that isn't enough, the process is ended, and with it all that
---       was asked
+--       waits: with { numbers, text }, or with nil and why it has none. It may
+--       calculate for most_ms to find the answer, all its threads together: one
+--       question after the other. If that isn't enough, the process is ended, and
+--       with it all that was asked. Waiting for a slow disk doesn't count, but
+--       if it neither calculates nor reads for 30 seconds, it is ended as well
+--     calculated_ms() -> for how long it has calculated so far, in steps of 10
 --     read(at, into) -> whether the file in its memory has bytes for all of
 --       `into` (bind.memory's Bytes) from byte `at`, which are there then. They
 --       can be anything, and change while it answers a question
@@ -30,8 +32,12 @@ local sockets = require("linux.sockets")
 local REAP_MS = 10
 -- How long one that closed its socket has until it's told to end.
 local LEAVE_MS = 200
+-- How often one that hasn't answered yet is looked after, and after which time without any sign it won't answer any more.
+local LOOK_MS, STILL_MS = 1000, 30000
+-- What times in /proc/<pid>/stat are counted in: 100 a second for every program (USER_HZ in include/asm-generic/param.h).
+local TICK_MS = 10
 
---: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, read_file = Function({ String }, { Optional(String) }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 --: Work = { directory = String, module = String, libraries = List(String), film = Optional(libc.Descriptor), limits = lock.Limits, start_ms = Number }
 --: Done = Function({ Optional(message.Message), Optional(String) }, {})
 --: Question = { bytes = String, most_ms = Number, done = Done }
@@ -79,6 +85,31 @@ local function reap(self, kill_at, told)
 	step()
 end
 
+-- For how long it has calculated (ms), and how many bytes it has read. Also of one that has just ended. Nil if this system doesn't
+-- say, as with a /proc that hides it.
+local function progress(self)
+	--: is(self, Process)
+	local stat = self.opts.read_file("/proc/" .. self.pid .. "/stat")
+	-- Its name can have spaces and parentheses. Then utime and stime are the 12th and 13th (proc_pid_stat.5).
+	local rest = stat and stat:match("^.*%) (.*)$")
+	local user, system = (rest or ""):match("^" .. ("%S+ "):rep(11) .. "(%d+) (%d+)")
+	local io = self.opts.read_file("/proc/" .. self.pid .. "/io")
+	local calculated = user and system and (tonumber(user) or 0) + (tonumber(system) or 0)
+	return calculated and calculated * TICK_MS or nil, tonumber((io or ""):match("rchar: (%d+)") or 0) or 0
+end
+--: is_function(progress, { Process }, { Optional(Number), Number })
+
+-- From now on it has most_ms for what it does next.
+local function give_time(self, most_ms)
+	--: is(self, Process)
+	--: is(most_ms, Number)
+	local now = self.opts.now_ms()
+	self.most_ms, self.began_at, self.changed_at = most_ms, now, now
+	self.calculated, self.read_bytes = progress(self)
+	self.calculated_before = self.calculated or 0
+	self.opts.socket.wake(self.on_time, now + math.min(most_ms, LOOK_MS))
+end
+
 -- Nothing is asked or read any more. why: for all that still wait.
 function ended(self, why)
 	--: is(self, Process)
@@ -106,7 +137,7 @@ function next_question(self)
 	--: is(self, Process)
 	local question = self.questions[1]
 	if not question or not self.is_ready then return end
-	self.opts.socket.wake(self.on_time, self.opts.now_ms() + question.most_ms)
+	give_time(self, question.most_ms)
 	-- There is room for it, as it's the only one. If the other side is gone, a
 	-- recv says so.
 	self.conn:send(question.bytes)
@@ -186,6 +217,8 @@ function Process:read(at, into)
 	return place ~= nil
 end
 
+function Process:calculated_ms() return self.why and 0 or (progress(self)) or 0 end
+
 function Process:problem() return self.why end
 
 function Process:is_doubly_locked() return self.by_landlock end
@@ -249,14 +282,24 @@ return function(opts)
 		-- closed, and its end is waited for. why: it's no longer there.
 		local self = setmetatable({ opts = opts, pid = pid, conn = opts.socket.socket(ours), fd = ours, heard = "", fds = {},
 			questions = {}, place = nil, is_ready = false, by_landlock = false, is_leaving = false, why = nil,
-			on_time = function() end }, Process)
+			on_time = function() end, most_ms = 0, began_at = 0, changed_at = 0, calculated = 0, calculated_before = 0, read_bytes = 0 }, Process)
 		--: is(self.fds, List(libc.Descriptor))
 		--: is(self.questions, List(Question))
 		--: is(self.place, Optional(libc.Descriptor))
 		--: is(self.why, Optional(String))
-		function self.on_time() stop(self, "it took too long") end
+		--: is(self.calculated, Optional(Number))
+		function self.on_time()
+			local now = opts.now_ms()
+			local calculated, read_bytes = progress(self)
+			if calculated ~= self.calculated or read_bytes ~= self.read_bytes then self.changed_at = now end
+			self.calculated, self.read_bytes = calculated, read_bytes
+			local spent = calculated and calculated - self.calculated_before or now - self.began_at
+			if spent >= self.most_ms then return stop(self, "it took too long") end
+			if now - self.changed_at >= STILL_MS then return stop(self, "it has done nothing for 30 seconds") end
+			opts.socket.wake(self.on_time, now + math.max(TICK_MS, math.min(self.most_ms - spent, LOOK_MS)))
+		end
 		opts.socket.watch(ours, function() receive(self) end)
-		opts.socket.wake(self.on_time, opts.now_ms() + work.start_ms)
+		give_time(self, work.start_ms)
 
 		return self
 	end

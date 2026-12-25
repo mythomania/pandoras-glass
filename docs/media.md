@@ -1,6 +1,7 @@
 # Sound and film
 
-A design. Its first three steps are built: sound by itself, `lua/sound/`, starting and locking a process, `lua/locked/`, and FFmpeg with its bindings. The rest isn't. It uses the words of `types.md` and `c.md`.
+A design. Its first four steps are built: sound by itself, `lua/sound/`, starting and locking a process, `lua/locked/`, FFmpeg with its bindings, and
+films, `lua/film/`. The player and writing aren't. It uses the words of `types.md` and `c.md`.
 
 How each statement is known: **[T]** tried, **[R]** read in the source named, **[C]** concluded, **[M]** from memory and
 not looked up. Tried on a Ryzen 9 9900X with FFmpeg 9.1, built for musl, while other work kept the machine at a load of 28
@@ -25,17 +26,21 @@ the sound servers in the trials ran in a sandbox without devices or network. Sec
 
 ## 1. What a program asks for
 
-Things, not FFmpeg's functions. Names are first tries.
+Things, not FFmpeg's functions. Films are built, `lua/film/film.lua` says all of it. For the rest, names are first tries.
 
 ```lua
-local film, why = media.open(file)          -- a file that is open already, or nil and what's wrong with it
-film.pictures                               -- { width, height, rate, count, length, turned, colors }, or nil
-film.sounds                                 -- a list: { rate, channels, language, title, length }
-film.texts, film.chapters, film.about       -- subtitles; { at, title }; title, artist, cover ...
+sys.open_film({ path = "a.mkv" }, function(film, why) ... end)   -- or { bytes = ... }
+film.pictures                               -- { width, height, rate, turned, codec, count }, or nil
+film.sounds                                 -- a list: { rate, channels, language, title, codec, length }
+film.texts, film.chapters, film.about       -- which subtitles there are; { at, title }; title, artist ...
+film.length, film.has_cover, film.problems
 
-local picture = film:picture(at)            -- exactly what is seen at that time
-local picture = film:picture_number(1200)   -- or by its number
-local sound = film:sound(1, from, count)    -- samples of the first sound, exactly these
+film:picture(at, done)                      -- done(picture, why): exactly what is seen at that time
+film:picture_after(picture, done)           -- the next one, picture_before the one before
+film:picture_number(1200, done)             -- or by its number
+film:key_picture(at, done)                  -- one shortly before, sooner
+film:sound(1, from, count, done)            -- samples of the first sound, exactly these
+film:close()
 
 local player = media.player(film, { sound = output })
 player:play() player:pause() player:go(at) player:step(1) player:step(-1) player.speed = 0.5
@@ -45,19 +50,26 @@ media.write(file, { pictures = ..., sounds = ..., as = "webm" }, progress)
 media.convert(film, file, { as = "webm", from = 10, to = 20 }, progress)
 ```
 
-- **A time is a whole number of ticks, and how many ticks a second has.** Films have 24000/1001 pictures a second, and
-  as a decimal number that's always a bit wrong. FFmpeg and all formats count like this. A Number holds whole ticks up to
-  2⁵³, which at a billionth of a second is 104 days. A program may still say `10`, for ten seconds.
-- **A picture is what the UI shows already**: `draw.list` has pictures. It has a size, its time, how long it's
-  seen, and `close()`, as it occupies memory that both processes see. The garbage collector closes it as well, but later.
-- **Sound is a memory of floats**, one after the other for each channel, always from -1 to 1. A program can calculate with it.
-- **What can take long doesn't block.** `media.write` goes on by itself and says how far it is. For a window, `player:now()`
-  never waits: it gives the newest picture that is there.
+- **Nothing waits.** Each question gives a request back at once, and calls `done` while the program waits for something else. A program without
+  a window calls `sys.wait` until it has what it wants. `request:cancel()` drops it, also in the middle.
+- **A time is a Number of seconds, from where the film begins.** The first design had whole ticks and how many of them a second
+  has, as files have them. Seconds are simpler, and lose nothing: 24000/1001 pictures a second make times that a Number has to round, but
+  the tick next to it is still the right one, for a billionth of a second up to weeks. So `picture.at` always leads back to
+  this picture. In the file, the film may begin at any time, and MPEG's streams do.
+- **A picture is what the UI shows already**: `draw.list` takes it as an image. It has a size, its time and how long it's
+  seen. It's the program's own copy, so nobody has to give it back, as the first design wanted. A program can ask for another size, which FFmpeg
+  makes: nobody has to handle 4K pictures for a window of 800 pixels. Pixels are always square.
+- **Sound is a memory of floats**, those of one moment beside each other, from -1 to 1. A program can calculate with it. Sample 0 is where the film begins, with silence
+  up to a sound that begins later. So sample `n` of a sound and the picture at `n / rate` belong together.
 - **What is in a file is known without decoding it**, but often without its exact length, see below. Everything
   that a file says is text or a number that somebody else wrote.
 
 **Broken files.** A picture that can't be decoded is missing, the film goes on, and `film.problems` says what was wrong where.
-Only if nothing can be read at all does `media.open` give nil.
+Only if nothing can be read at all is there no film. If FFmpeg dies or never ends, that's an error for what was asked, and the next question gets a new
+process.
+
+**What isn't built:** the texts of subtitles, colors with more than 8 bits for editing, and removing the comb of interlaced films. Some
+raw formats are only known by the ending of the file's name, which FFmpeg doesn't get (G.722, SBC).
 
 ### What editing needs that playing doesn't
 
@@ -79,6 +91,8 @@ has to say so: `film:cuts()` gives these places, and `media.convert` with `keep 
 
 ### Exactly there
 
+What's tried is in `tests/film_test.lua`, and more in section 9.
+
 A file can only be entered at a key frame. From there everything is decoded and thrown away up to the picture that is wanted.
 That's how mpv does it ([`--hr-seek`](https://mpv.io/manual/master/#options-hr-seek)) [R].
 
@@ -88,31 +102,36 @@ That's how mpv does it ([`--hr-seek`](https://mpv.io/manual/master/#options-hr-s
 | pictures decoded for it | 35, at most 214 |
 
 - **While somebody drags,** the key frame before is shown at once, and the exact picture as soon as the hand rests.
-- **Backwards** a whole stretch between two key frames is decoded and kept. mpv calls its own way of playing backwards
-  ["extremely fragile"](https://mpv.io/manual/master/#options-play-direction) [R]. We only promise single steps and stretches that
-  fit into memory: 250 pictures of 1920×1080 are 780 MB, so they are kept at half the size, except for the one that's seen. [C]
+- **Backwards**, what was decoded on the way to a picture is kept, up to 128 MB, which are 40 pictures of 1920×1080. So a step back costs a
+  jump once in a while. mpv calls its own way of playing backwards
+  ["extremely fragile"](https://mpv.io/manual/master/#options-play-direction) [R].
 - **mpv warns that some formats enter after the place that was asked for**, and has an option to aim earlier [R]. We look at the
-  time of what comes, and if it's too late, enter one key frame earlier.
+  time of what comes, and if it's too late, enter earlier, each time twice as far back, and in the end at the start of the file.
+- **What comes before the key frame but is decoded after it is thrown away**, as it can need pictures from before the jump (open GOP).
+- **Some formats say wrong times after a jump.** In MPEG's program streams and in Ogg, only some packets have a time, and FFmpeg counts from
+  a wrong one until the next of those comes. [T] So we wait for that one. AVI only says in which order the pictures are read. When they are seen
+  is counted, by how many the decoder keeps back.
+- **Files round the time of a sound**, Matroska to a millisecond, which is 48 samples. All frames of a sound have the same length, so the time only has to say which frame it is.
+  Half a second before the wanted sample is decoded and left out, until the decoder has settled.
 - **Numbers of pictures need an index.** An MP4 brings it: all 1,439 pictures were known after opening. The same film in a
   Matroska file had one entry. There, the whole file has to be read once, without decoding: 35 ms for 61 MB from memory. [T] From a
-  disk that's as fast as the disk. So the index is made when a program first asks for a number, in the background, and can be kept
-  by the program. FFMS2, which exists for exact access, does it for every file before anything else, and says that this makes it unfit for
+  disk that's as fast as the disk. So the index is made when a program first asks for a number, by a process of its own. FFMS2, which exists for exact access, does it for every file before anything else, and says that this makes it unfit for
   playing ([its documentation](https://github.com/FFMS/ffms2/blob/master/doc/ffms2-api.md)) [R].
 
-**Very long files** need nothing special, as nothing is read as a whole: places in files are Numbers, the index has about 30 bytes for a
-picture, so 20 MB for eight hours at 24 pictures a second, and what is decoded has a fixed amount of memory. [C]
+**Very long files** need nothing special, as nothing is read as a whole: places in files are Numbers, the index has 8 bytes for a
+picture, so 5.5 MB for eight hours at 24 pictures a second, and what is decoded has a fixed amount of memory. [C]
 
 ## 2. The process that decodes
 
-**Does it hold that a broken file can't reach anything else?** Yes, with what the kernel offers everybody, except for what stays in
-the last part of this section. FFmpeg is C that reads what strangers wrote. Chromium's rule for that: of
+**What keeps a broken file from reaching anything else?** The kernel, with what it offers everybody. This section says what is refused, what was tried, and
+what stays. Nobody who wants out has attacked it so far, so nothing here says that it can't be done. FFmpeg is C that reads what strangers wrote. Chromium's rule for that: of
 untrusted input, an unsafe language and high privilege,
 [at most two](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/security/rule-of-2.md) [R]. Our claims make sure
 that *we* call FFmpeg correctly. They can't make it correct inside.
 
 ```
  program ──"picture at 10 s"──▶ media process ──▶ FFmpeg
- (Lua, checked)                 (Lua, checked, locked down, one per open file)
+ (Lua, checked)                 (Lua, checked, locked down, for one film)
     ▲  │   ◀──"it's in place 3"──   │
     │  └── sound ──▶ PipeWire       │ writes
     └── reads ── shared memory ◀────┘
@@ -121,16 +140,17 @@ that *we* call FFmpeg correctly. They can't make it correct inside.
 - **It's our LuaJIT, started anew, with our bindings**, not a copy of the running program: a copy would have everything in its memory that
   the program has. It gets two descriptors: the film, opened anew for reading, as 0, and a socket to us as 3. All others are closed when it
   starts, also those that something here forgot to mark. It makes the shared memory itself and sends it to us.
-- **It locks itself before it reads the first byte.** After that no way leads back, also not for code that a file has smuggled in.
-- **One process per open file.** So a file can't reach what another one shows either, and closing or killing
-  is simple.
+- **It locks itself before it reads the first byte.** The kernel has no call that takes this back, for whoever runs in it.
+- **No process has more than one film**, so what a film smuggles in finds no other there, and closing or killing
+  is simple. A film has one for its pictures, and one for each sound and for the index once they are asked for. Each reads the file at a place of its own, and a
+  picture that takes long never holds up the sound.
+- **It works in steps of 20 ms**, and says after each whether it's done. So a program can want something else meanwhile.
 - **FFmpeg reads descriptor 0 and nothing else.** Of all its ways to reach something it's only built with `fd:`, which takes no name, only a number.
   A film that names other files or addresses finds nothing. [T]
 
-`lua/locked/` is this without FFmpeg: `locked.process` starts a process for any module that answers questions, such as `tests/locked/work.lua`, or
-`tests/film/read.lua`, which has FFmpeg. **Nothing of FFmpeg is ever loaded into the program itself**, not even for a short look at a file.
-The module has the whole C library until the process locks itself. So `sys` doesn't offer that to programs: with step 4, FFmpeg becomes
-such a module, and `sys` offers films.
+`lua/locked/` is this without FFmpeg: `locked.process` starts a process for any module that answers questions, such as `lua/film/work.lua`, which has FFmpeg, or
+`tests/locked/work.lua`. **Nothing of FFmpeg is ever loaded into the program itself**, not even for a short look at a file.
+The module has the whole C library until the process locks itself. So `sys` doesn't offer that to programs, but films.
 
 ### What it may still do
 
@@ -153,7 +173,7 @@ of a system call up to 1023 that isn't listed, the other kinds of `clone`, and e
 - **`clone` is only allowed with exactly the flags with which musl starts a thread**, so it can't start processes.
 - **Nothing that sends or receives descriptors is allowed.** The film is there from the start, and the shared memory goes through the socket before the process
   locks itself. It may make copies of what it has (`F_DUPFD_CLOEXEC`), as FFmpeg does with the film.
-- **If `seccomp` isn't there** (switched off, or forbidden by a container), `media.open` is an error that says so. Going on without it would be
+- **If `seccomp` isn't there** (switched off, or forbidden by a container), opening a film is an error that says so. Going on without it would be
   a guess about what matters to the user.
 - **The compiler of LuaJIT is switched off there**, once the libraries are loaded, which takes 23 ms with it and 700 without, for FFmpeg [T]. Then no memory has to become executable after locking, which takes away the usual next
   step of an attack. It costs nothing that could be measured: Lua only hands things on. [T] `mmap` and `mprotect` are refused for executable memory.
@@ -167,8 +187,9 @@ of a system call up to 1023 that isn't listed, the other kinds of `clone`, and e
   there is less to read, and that is an error. That copies once more, 0.3 ms at 1920×1080. [C] It's filled with pixels and samples, where any bits are fine. Floats need a
   look, though: some NaNs are dangerous in LuaJIT (`c.md`, section 6), and `lua/bind` has the check. If the
   compositor gets the shared memory itself later, for a film that is shown as it is, its size has to be sealed first (`F_SEAL_SHRINK`).
-- **Whoever takes too long is killed.** Each question has a time by which there must be an answer, and one is asked after the other.
-  The film can then be opened again at the same place. If it happens there again, that place is skipped.
+- **Whoever takes too long is killed.** What counts is how long it calculates, as the kernel says (`/proc/<pid>/stat`): 20 seconds for a step, two minutes for a picture. A film on a
+  slow disk may take longer, and whoever waits for it can close it. Only if a process neither calculates nor reads for 30 seconds is it killed as well.
+  The next question starts a new one.
 - **Memory:** `max_pixels` and `av_max_alloc` of FFmpeg, and `RLIMIT_AS` around everything. `RLIMIT_FSIZE` limits the shared memory.
 
 ### What it costs
@@ -189,8 +210,7 @@ of a system call up to 1023 that isn't listed, the other kinds of `clone`, and e
 
 **What changes for whoever uses it:**
 
-- A film is opened by something that can be handed over: a file, or bytes. A name alone means that our side opens it.
-- Pictures have to be closed soon, as there are only so many places.
+- Our side opens the file, and hands it over.
 - FFmpeg can't be called from a program directly. Who wants a function that isn't offered here has to add it to the
   media process. This is the real price: the bindings are direct, but on the other side of the wall.
 - It shows up as further processes in lists of what runs.
@@ -306,8 +326,9 @@ Chromium the picture asks the sound for the time ([README](https://chromium.goog
 the sound goes on.
 
 **Colors.** Nearly all films have brightness and color separately, with a quarter of the color, by one of several rules. FFmpeg's `libswscale`
-converts it in the media process. Which rule applies is in the file, or missing; then it's guessed by size, as everybody does [M], and `film.pictures.colors` says
-that it was. Films with more brightness than the screen has (HDR) need a decision about how they should look, and are left for later.
+converts it in the media process. Which rule applies is in the file, or missing; then it's guessed by size, as
+[mpv](https://github.com/mpv-player/mpv/blob/master/video/csputils.c) does. A program doesn't hear of it so far. Films with more brightness than the screen has (HDR) need a
+decision about how they should look, and are left for later.
 
 ## 5. The graphics card
 
@@ -401,7 +422,7 @@ Nothing before step 6 depends on it.
 | 1 | sound by itself: the protocol, a memory of samples to the speaker | built: 690 |
 | 2 | starting and locking the process, messages, shared memory | built: 615 |
 | 3 | FFmpeg, what `lua/bind` lacked, and the claims | built: 700, and 960 of claims |
-| 4 | opening, what is in a file, exact pictures and sounds, the index | 600 |
+| 4 | opening, what is in a file, exact pictures and sounds, the index | built: 1664 |
 | 5 | the player | 400 |
 | 6 | writing and converting | 500 |
 
@@ -413,12 +434,22 @@ end; and the picture for a number is the same whether one came to it from the fr
 - **A real speaker, and a real desktop's sound server.** The delay that a server reports was never compared with what is heard.
 - **Whether films stay in step for hours**, and how steady the server's clock is on real devices.
 - **Real films.** Mine were made by FFmpeg itself, and are easier or harder than what a camera makes.
-- **Damaged files.** `tests/ffmpeg_test.lua` has 12, each an answer or an error of FFmpeg. That isn't ten thousand.
+- **Exact pictures and samples**, in 71 films of 600 pictures and 38 sounds, made by FFmpeg: H.264, H.265, VP8, VP9, AV1, MPEG-1, 2 and 4 and others; with B-frames, open GOPs, a changing rate
+  and times that begin late, or that the file doesn't say. Each of 60 jumps, 33 steps forth and back and 10 numbers gave the same picture as playing up to it. [T] Of the sounds, all are at the same place, and all but
+  four codecs have the same bits: AC-3 and E-AC-3 get noise from the decoder, and MP2 and Opus differ by about the smallest step of 16 bits at most.
+- **Damaged files.** 452 small films with some 100 codecs, in files with 68 different endings, all made by FFmpeg itself, were damaged in 24,000 ways: bytes changed, left out,
+  doubled, set to extreme values, or the end cut off. Each was opened, and pictures, sounds and the number of pictures were asked for. [T]
+  - The first 12,000 found two mistakes. One film ended the process: FFmpeg 9.1 converts a picture whose colors have a reserved number (13 to 21 of
+    ITU-T H.273) with an index that it calculates from 0/0. The program got an error, as it should. We now take that number for one that isn't given. Eleven had times that no Number
+    holds, for which our own code had an error at every question. Both are in `tests/film/`, as `odd.mov` and `when.ivf`.
+  - The other 12,000, after that: 1,266 were no film, 8,353 answered everything, 2,192 did and said what they couldn't read, and 189 answered some questions with
+    an error. No process died, and none took longer than 1.7 seconds for all questions together.
+  - They were changed at random. Somebody who knows a hole in FFmpeg finds more than this.
 - **aarch64**: the list of system calls is made from the headers of each architecture, and all of them exist there. But the lock never ran:
   what I have for aarch64 is an emulator that has no `seccomp`. It says so and the process doesn't start, as it should.
 - **The compositor taking brightness and color as they are**, which would save converting. Wayland has it as an option for shared memory [M].
 - **Termux**, which has no Wayland by itself and gets its sound from PulseAudio [M]. The protocol would be the same.
-- **HDR, films with transparency, and films whose pictures come at uneven times.** The design has a place for the last two, and nothing was tried.
+- **HDR.** FFmpeg makes ordinary colors of it by itself, and nobody has judged how that looks. Films with transparency, and films whose pictures come at uneven times, are in `tests/film_test.lua`.
 
 In `/tmp/claude-1000/s/208316410056/scratchpad/mine/ff/`. The scratchpad can be cleared, so copy what should stay.
 

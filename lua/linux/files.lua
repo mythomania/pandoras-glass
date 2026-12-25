@@ -111,7 +111,8 @@ return function(c, memory)
 
 	function M.open(p)
 		--: is(p, String)
-		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_CLOEXEC)
+		-- O_NONBLOCK: a pipe with nobody at its other end would be waited for. Files don't mind.
+		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_CLOEXEC + c.O_NONBLOCK)
 		if not fd then return nil, message("cannot open", p, reason) end
 		return setmetatable({ fd = fd, path = p }, File)
 	end
@@ -229,6 +230,19 @@ return function(c, memory)
 		end
 		return true
 	end
+
+	-- A file that only is in memory, with these bytes. name: for what goes wrong.
+	function M.in_memory(name, bytes)
+		--: is(name, String)
+		--: is(bytes, String)
+		local fd, reason = c.memfd_create(name, c.MFD_CLOEXEC)
+		if not fd then return nil, message("cannot create", name, reason) end
+		local ok, why = write_all(fd, memory.view(bytes))
+		if ok then return setmetatable({ fd = fd, path = name }, File) end
+		c.close(fd)
+		return nil, message("cannot write", name, why)
+	end
+	--: is_function(M.in_memory, { String, String }, { Optional(File), Optional(String) })
 
 	-- Writes p in one step (a reader sees the old contents or the new), making
 	-- its directory.

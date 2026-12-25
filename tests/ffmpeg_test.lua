@@ -8,12 +8,13 @@
 local processes = require("locked.process")
 local support = ...
 local eq, memory, c = support.eq, support.memory, support.libc
+local function read_file(path) return (support.files.read_file(path)) end
 
 local function fail(why) error(why, 0) end
 local sockets, _, pair = support.connections(fail)
 local idle, other_end = pair()
 local start = processes({ c = c, memory = memory, architecture = support.architecture, root = support.root, socket = sockets,
-	now_ms = support.now_ms, log = fail })
+	read_file = read_file, now_ms = support.now_ms, log = fail })
 
 local SMALL = support.root .. "/tests/film/small.mkv"
 

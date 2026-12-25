@@ -17,6 +17,7 @@ local c = sys.c
 if arg[1] == "orphan" then
 	local socket = require("linux.sockets")(c, sys.memory, print)
 	local start = require("locked.process")({ c = c, memory = sys.memory, architecture = sys.architecture, root = root, socket = socket,
+		read_file = require("linux.files")(c, sys.memory).read_file,
 		now_ms = require("linux.processes")(c).now_ms, log = print })
 	local process = assert(start({ directory = root .. "/tests/", module = "locked/work", libraries = {},
 		limits = { memory = 2 ^ 30, file = 2 ^ 20 }, start_ms = 5000 }))

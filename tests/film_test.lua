@@ -1,0 +1,298 @@
+-- Films by film.film: each picture and each sample exactly, whichever way one came to it. FFmpeg runs in locked processes, as for a program.
+--
+-- The films in tests/film/ were made with FFmpeg from nothing that is somebody's. Unless said otherwise, picture n has the
+-- brightness 16 + 4n, has 64x48 pixels and is seen at n / 24 seconds. Most have pictures that need later ones (B-frames).
+--   small.mkv: tests/ffmpeg_test.lua describes it
+--   late.ts: begins 26 hours after 0; with a sound
+--   uneven.mp4: without pictures 20 to 30, 3, 10, 17 and so on; those before a key frame can need the time before it
+--   counted.avi: only says in which order the pictures are read; rare.vob: only says the time of some pictures
+--   long.ogg: 4 seconds of a tone that rises, 8000 Hz. cover.flac: 1.5 seconds of the same, with a red picture of 16x8 that belongs to it
+--   half.mov: 32x16, half transparent. turned.mp4: 48x32, with pixels 4:3 as wide as high, to be turned. odd.mov: says
+--   that its colors are number 13 of ITU-T H.273, which is reserved. A damaged ProRes film said so, and FFmpeg 9.1 ended the process when it converted the
+--   picture. when.ivf: its second picture has a time of 2^60 and more, which no Number holds exactly.
+local films = require("film.film")
+local processes = require("locked.process")
+local support = ...
+local eq, memory, c = support.eq, support.memory, support.libc
+
+local function fail(why) error(why, 0) end
+local sockets, _, pair = support.connections(fail)
+local idle, other_end = pair()
+local function read_file(path) return (support.files.read_file(path)) end
+local start = processes({ c = c, memory = memory, architecture = support.architecture, root = support.root, socket = sockets,
+	read_file = read_file, now_ms = support.now_ms, log = fail })
+-- Those that were started, for tests that do something to them.
+local started = {}
+local open_film = films({ files = support.files, memory = memory, root = support.root, socket = sockets, start = function(work)
+	local process, why = start(work)
+	started[#started + 1] = process
+	return process, why
+end })
+
+-- What ask(done) gives to done.
+local function wait(ask)
+	local value, why, is_done
+	ask(function(...)
+		value, why = ...
+		is_done = true
+	end)
+	assert(not is_done, "it was there before the request")
+	local give_up = support.now_ms() + 60000
+	while not is_done do
+		assert(other_end.fd and support.now_ms() < give_up, "nothing happens")
+		idle:recv(16, 50)
+	end
+	return value, why
+end
+local function open(name)
+	return assert(wait(function(done) open_film({ path = support.root .. "/tests/film/" .. name }, done) end))
+end
+local function picture(film, at, size) return wait(function(done) film:picture(at, done, size) end) end
+local function after(film, shown) return wait(function(done) film:picture_after(shown, done) end) end
+local function before(film, shown) return wait(function(done) film:picture_before(shown, done) end) end
+local function sound(film, from, count) return assert(wait(function(done) film:sound(1, from, count, done) end)) end
+
+-- Which picture it is.
+local function which(shown)
+	local light = shown.px:get(24 * shown.w + 32) % 256
+	return math.floor(light * 219 / 255 / 4 + 0.5)
+end
+
+local function near(a, b, most) return math.abs(a - b) <= most end
+
+local T = {}
+
+-- All pictures by playing, then the same by jumping, backwards and by their number, each in a film that was just opened.
+for name, wanted in pairs({ ["small.mkv"] = {}, ["late.ts"] = {}, ["counted.avi"] = {}, ["rare.vob"] = {},
+	["uneven.mp4"] = { count = 31, is_uneven = true } }) do
+	T["the_same_pictures_whichever_way_" .. name:gsub("%W", "_")] = function()
+		local film = open(name)
+		local all, shown = {}, picture(film, 0)
+		while shown do
+			all[#all + 1] = shown
+			shown = after(film, shown)
+		end
+		film:close()
+		eq(#all, wanted.count or 48)
+		local rate = name == "small.mkv" and 24000 / 1001 or 24
+		for i, one in ipairs(all) do
+			-- Matroska has whole milliseconds, late.ts and rare.vob begin with their sound or the first time that they say.
+			assert(near(one.at - all[1].at, which(one) / rate, 0.0011), name .. ": picture " .. which(one) .. " is seen at " .. one.at)
+			if not wanted.is_uneven then eq(which(one), i - 1) end
+			local next_one = all[i + 1]
+			if next_one then
+				assert(near(one.length, next_one.at - one.at, 1e-6))
+				assert(which(next_one) > which(one))
+			end
+		end
+		local function same(got, i, how)
+			assert(got, name .. ": none by " .. how)
+			eq(got.at, all[i].at, how .. " to " .. i)
+			eq(which(got), which(all[i]), how .. " to " .. i)
+		end
+
+		film = open(name)
+		local place = 1
+		for _ = 1, 30 do
+			place = (place * 29 + 7) % #all + 1
+			local one = all[place]
+			same(picture(film, one.at), place, "its time")
+			same(picture(film, one.at + 0.9 * one.length), place, "a time in it")
+			local key = wait(function(done) film:key_picture(one.at, done) end)
+			assert(key.at <= one.at, "a key frame before it")
+		end
+		film:close()
+
+		film = open(name)
+		eq(wait(function(done) film:count_pictures(done) end), #all)
+		eq(film.pictures.count, #all)
+		for _, i in ipairs({ #all, 1, 14, 13 }) do same(wait(function(done) film:picture_number(i - 1, done) end), i, "its number") end
+		local none, why = wait(function(done) film:picture_number(#all, done) end)
+		eq(none, nil)
+		eq(why, "there is no picture " .. #all)
+
+		shown = picture(film, 1e6)
+		for i = #all, 1, -1 do
+			same(shown, i, "going back")
+			shown = before(film, shown)
+		end
+		eq(shown, nil)
+		same(picture(film, -5), 1, "a time before all")
+		film:close()
+	end
+end
+
+T.what_is_in_a_film = function()
+	local film = open("small.mkv")
+	eq(film.pictures.width, 64)
+	eq(film.pictures.height, 48)
+	eq(film.pictures.codec, "h264")
+	eq(film.pictures.turned, 0)
+	assert(near(film.pictures.rate, 24000 / 1001, 1e-9))
+	eq(film.length, 2.002)
+	eq(#film.sounds, 1)
+	eq(film.sounds[1].rate, 8000)
+	eq(film.sounds[1].channels, 1)
+	eq(film.sounds[1].language, "ger")
+	eq(film.texts[1].codec, "subrip")
+	eq(film.chapters[2].title, "Down")
+	eq(film.chapters[2].at, 1)
+	eq(film.about.title, "A small film")
+	-- With both signs that FFmpeg writes a backslash before.
+	eq(film.about.artist, "nobody; really=")
+	eq(film.has_cover, false)
+	eq(film.problem_count, 0)
+	assert(not attempt(function() film:cover(fail) return true end))
+	film:close()
+end
+
+T.its_size_and_what_it_covers = function()
+	local film = open("turned.mp4")
+	eq(film.pictures.width, 64)
+	eq(film.pictures.height, 32)
+	eq(film.pictures.turned, 270)
+	local small = picture(film, 0, { width = 10, height = 7 })
+	eq(small.w, 10)
+	eq(small.px:size(), 70)
+	for _, wrong in ipairs({ { width = 0, height = 1 }, { width = 1.5, height = 1 }, { width = 1e6, height = 1e6 } }) do
+		assert(not attempt(function() film:picture(0, fail, wrong) return true end))
+	end
+	film:close()
+	film = open("half.mov")
+	-- 0x804020 at half its strength.
+	eq(picture(film, 0).px:get(100), 0x7f402010)
+	film:close()
+end
+
+T.samples_whichever_way = function()
+	local film = open("long.ogg")
+	local all = sound(film, 0, 32000)
+	for i = 0, 31999, 97 do assert(near(all:get(i), 0.5 * math.sin(300 * (i / 8000) ^ 2), 0.2), "sample " .. i) end
+	film:close()
+	film = open("long.ogg")
+	for _, from in ipairs({ 30000, 9000, 9100, 123, 21000, 0 }) do
+		local some = sound(film, from, 100)
+		for i = 0, 99 do assert(near(some:get(i), all:get(from + i), 1e-5), "sample " .. from + i) end
+	end
+	local past = sound(film, 31990, 1000)
+	eq(past:get(500), 0)
+	eq(film.sounds[1].length, 4)
+	film:close()
+
+	-- Sample n is n / 32768.
+	film = open("small.mkv")
+	for _, from in ipairs({ 12000, 100, 5000 }) do
+		local some = sound(film, from, 500)
+		for i = 0, 499 do eq(some:get(i) * 32768, from + i) end
+	end
+	film:close()
+end
+
+T.the_picture_that_belongs_to_a_sound = function()
+	local film = open("cover.flac")
+	eq(film.pictures, nil)
+	eq(film.about.title, "Sweep")
+	eq(film.has_cover, true)
+	local cover = wait(function(done) film:cover(done) end)
+	eq(cover.w, 16)
+	eq(cover.h, 8)
+	eq(cover.px:get(20), 0xffff0000)
+	assert(near(sound(film, 8000, 1):get(0), 0.5 * math.sin(300), 1e-3))
+	film:close()
+end
+
+T.what_is_no_film = function()
+	local function refused(from, words)
+		local film, why = wait(function(done) open_film(from, done) end)
+		eq(film, nil)
+		assert(why:find(words, 1, true), why)
+	end
+	refused({ path = "/nowhere/film.mkv" }, "cannot open /nowhere/film.mkv")
+	refused({ path = support.root }, "")
+	refused({ bytes = "" }, "nothing in it")
+	refused({ bytes = ("no film at all, "):rep(1000) }, "this isn't a film that can be read")
+	refused({ bytes = "1\n00:00:00,500 --> 00:00:01,000\nA text\n\n" }, "neither pictures nor sounds")
+end
+
+T.a_film_that_is_cut_off = function()
+	local bytes = read_file(support.root .. "/tests/film/small.mkv")
+	local film = assert(wait(function(done) open_film({ bytes = bytes:sub(1, math.floor(#bytes * 0.7)) }, done) end))
+	local count, shown, why = 0, picture(film, 0), nil
+	while shown do
+		eq(which(shown), count)
+		count = count + 1
+		shown, why = after(film, shown)
+	end
+	eq(why, nil)
+	assert(count > 12 and count < 40, count .. " pictures")
+	eq(which(picture(film, 2)), count - 1)
+	film:close()
+end
+
+T.colors_that_nobody_has_given_a_meaning = function()
+	local film = open("odd.mov")
+	local shown = assert(picture(film, 0))
+	assert(shown.w > 0 and shown.h > 0)
+	film:close()
+end
+
+T.a_time_that_cannot_be = function()
+	local film = open("when.ivf")
+	local shown = assert(picture(film, 0))
+	eq(shown.at, 0)
+	-- An answer, whatever it is, and not one that ends the program or the process.
+	after(film, shown)
+	assert(picture(film, 0))
+	eq(film.looking.process:problem(), nil)
+	film:close()
+end
+
+T.nothing_waits = function()
+	local film = open("small.mkv")
+	local process = started[#started]
+	-- As it is for whoever asks when its disk doesn't answer.
+	c.kill(process.pid, c.SIGSTOP)
+	local turns, shown = 0, nil
+	local first = film:picture(1, function(...) shown = ... end)
+	local second_shown
+	film:picture(0.5, function(...) second_shown = ... end)
+	local function turn()
+		turns = turns + 1
+		if turns < 20 then sockets.wake(turn, support.now_ms() + 1) end
+	end
+	turn()
+	local give_up = support.now_ms() + 30000
+	while turns < 20 and support.now_ms() < give_up do idle:recv(16, 50) end
+	eq(turns, 20)
+	eq(shown, nil)
+	-- Nobody hears of what was canceled.
+	first:cancel()
+	c.kill(process.pid, c.SIGCONT)
+	while not second_shown and support.now_ms() < give_up do idle:recv(16, 50) end
+	eq(which(second_shown), 11)
+	eq(shown, nil)
+	film:close()
+	assert(not attempt(function() film:picture(0, fail) return true end))
+end
+
+T.what_dies_is_an_error_and_starts_anew = function()
+	local film = open("small.mkv")
+	eq(which(picture(film, 1)), 23)
+	c.kill(started[#started].pid, c.SIGSTOP)
+	local got, why, is_done
+	film:picture(0, function(...)
+		got, why = ...
+		is_done = true
+	end)
+	c.kill(started[#started].pid, c.SIGKILL)
+	while not is_done do idle:recv(16, 50) end
+	eq(got, nil)
+	eq(why, "signal 9 ended it")
+	eq(which(picture(film, 1)), 23)
+	-- What was open at the end is closed with the film, also in the middle of something.
+	film:picture(0, fail)
+	film:close()
+	film:close()
+end
+
+return T

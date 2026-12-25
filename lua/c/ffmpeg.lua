@@ -23,6 +23,7 @@ local memory = require("bind.memory")
 --: AVFormatContext = { is_open = Method({}, { Boolean }) }
 --: AVFrame = { is_open = Method({}, { Boolean }) }
 --: AVPacket = { is_open = Method({}, { Boolean }) }
+--: AVPixFmtDescriptor = { is_open = Method({}, { Boolean }) }
 --: AVStream = { is_open = Method({}, { Boolean }) }
 --: AVSubtitle = { is_open = Method({}, { Boolean }) }
 --: SwrContext = { is_open = Method({}, { Boolean }) }
@@ -294,6 +295,10 @@ local memory = require("bind.memory")
 --: 	AVFrame_sample_aspect_ratio_den = Function({ AVFrame }, { Number }),
 --: 	AVFrame_sample_aspect_ratio_num = Function({ AVFrame }, { Number }),
 --: 	AVFrame_sample_rate = Function({ AVFrame }, { Number }),
+--: 	AVFrame_set_color_primaries = Function({ AVFrame, Number }, {}),
+--: 	AVFrame_set_color_trc = Function({ AVFrame, Number }, {}),
+--: 	AVFrame_set_colorspace = Function({ AVFrame, Number }, {}),
+--: 	AVFrame_set_flags = Function({ AVFrame, Number }, {}),
 --: 	AVFrame_set_format = Function({ AVFrame, Number }, {}),
 --: 	AVFrame_set_height = Function({ AVFrame, Number }, {}),
 --: 	AVFrame_set_sample_rate = Function({ AVFrame, Number }, {}),
@@ -314,6 +319,15 @@ local memory = require("bind.memory")
 --: 	AVPacket_stream_index = Function({ AVPacket }, { Number }),
 --: 	AVPacket_time_base_den = Function({ AVPacket }, { Number }),
 --: 	AVPacket_time_base_num = Function({ AVPacket }, { Number }),
+--: 	AVPixFmtDescriptor_comp_depth = Function({ AVPixFmtDescriptor, Number }, { Number }),
+--: 	AVPixFmtDescriptor_comp_offset = Function({ AVPixFmtDescriptor, Number }, { Number }),
+--: 	AVPixFmtDescriptor_comp_plane = Function({ AVPixFmtDescriptor, Number }, { Number }),
+--: 	AVPixFmtDescriptor_comp_shift = Function({ AVPixFmtDescriptor, Number }, { Number }),
+--: 	AVPixFmtDescriptor_comp_step = Function({ AVPixFmtDescriptor, Number }, { Number }),
+--: 	AVPixFmtDescriptor_flags = Function({ AVPixFmtDescriptor }, { Number }),
+--: 	AVPixFmtDescriptor_log2_chroma_h = Function({ AVPixFmtDescriptor }, { Number }),
+--: 	AVPixFmtDescriptor_log2_chroma_w = Function({ AVPixFmtDescriptor }, { Number }),
+--: 	AVPixFmtDescriptor_nb_components = Function({ AVPixFmtDescriptor }, { Number }),
 --: 	AVStream_attached_pic_dts = Function({ AVStream }, { Number }),
 --: 	AVStream_attached_pic_duration = Function({ AVStream }, { Number }),
 --: 	AVStream_attached_pic_flags = Function({ AVStream }, { Number }),
@@ -399,6 +413,7 @@ local memory = require("bind.memory")
 --: 	av_packet_alloc = Function({}, { Optional(AVPacket) }),
 --: 	av_packet_free = Function({ AVPacket }, {}),
 --: 	av_packet_unref = Function({ AVPacket }, {}),
+--: 	av_pix_fmt_desc_get = Function({ Number }, { Optional(AVPixFmtDescriptor) }),
 --: 	av_read_frame = Function({ AVFormatContext, AVPacket }, { Boolean, Optional(Number) }),
 --: 	av_strerror = Function({ Number, Bytes }, { Number }),
 --: 	av_version_info = Function({}, { String }),

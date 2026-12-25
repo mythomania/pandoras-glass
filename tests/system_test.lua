@@ -154,6 +154,13 @@ function T.long_messages_with_descriptors()
 	eq(#log, 0)
 end
 
+function T.a_file_without_a_name()
+	local file = assert(files.in_memory("some bytes", "what is in it"))
+	eq(files.kind("some bytes"), nil)
+	eq(assert(file:bytes(5, 7)):text(0, 7), "is in i")
+	file:close()
+end
+
 function T.files()
 	local dir = "/tmp/system_test." .. tostring({}):match("0x(%x+)")
 	eq(files.kind(dir), nil)
@@ -185,7 +192,7 @@ end
 -- As a program without a window has it: its clock, its random bytes, and a device that comes in while it waits.
 function T.things_are_handed_out_without_a_window()
 	local said = {}
-	local sys = require("linux.system")({ c = support.libc, hb = support.harfbuzz, memory = support.memory, getenv = function() end,
+	local sys = require("linux.system")({ c = support.libc, hb = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
 		root = support.root, app_id = "org.example.Test", shm_name = "test", log = function(message) said[#said + 1] = message end })
 	local handing = assert(sys.web:hand_out({ name = "test", port = 0, things = {}, stamp = "1",
 		origins = function(port) return { "http://localhost:" .. port } end,
