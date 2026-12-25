@@ -1,8 +1,9 @@
 -- Every kind of value that JavaScript has more than one form for, by every way that it can take, to every use of it: short
 -- pieces of Lua, for forms_test.lua. docs/javascript.md, section 3, says what decides each form.
 --
--- forms() -> { here, other?, is_good? }[]: here: the body of a function that has call(text); other: what stands in another file that
+-- forms(random?, count) -> { here, other?, is_good? }[]: here: the body of a function that has call(text); other: what stands in another file that
 -- it requires, as `two`. Names of that file end with "_", for which the test puts a number.
+-- random(n): then they are so many random ones, of values that take several ways in a row.
 -- is_good: the compiler has to take it; what comes from the lists can be refused.
 local pieces = {}
 
@@ -46,7 +47,7 @@ local LENGTH, EACH = "call(tostring(#x))", "local n = 0 for _ in pairs(x) do n =
 local NEXT, IN_ORDER = 'call(next(x) == nil and "none" or "some")', 'for i, v in ipairs(x) do call("i") end'
 local FILLED, KEY = 'if next(x) then call("some") end', 'call(x[k] == nil and "nil" or x[k] == true and "true" or "it")'
 local HEAD = 'local k, on = "k", #{ 1 } == 1 '
-for _, kind in ipairs({
+local KINDS = {
 	{ "{ 1, 2 }", "{}", "List(Number)", LENGTH, IN_ORDER, EACH, NEXT, FILLED, "x[#x + 1] = 9 call(tostring(#x))", "table.sort(x) call(tostring(#x))" },
 	{ "{ 1, 2 }", "{ 3 }", "List(Number)", LENGTH, IN_ORDER, EACH, NEXT },
 	{ "{ [k] = 1 }", "{}", "Map(String, Number)", EACH, NEXT, FILLED, KEY, 'x[k] = nil call(next(x) == nil and "none" or "some")' },
@@ -56,7 +57,8 @@ for _, kind in ipairs({
 	{ "{ a = 1 }", "{ a = 2 }", "{ a = Number }", EACH, "call(x.a == 2 and \"2\" or \"1\")", "x.a = 5 call(x.a == 5 and \"5\" or \"other\")" },
 	{ '"7"', "8", "OneOf(String, Number)", 'call(x == "7" and "text" or x == 8 and "number" or "other")', "call(tostring(x))", 'call("v" .. x)' },
 	{ "{ { 1 } }", "{ {} }", "List(List(Number))", LENGTH, "local y = x[1] if y then call(tostring(#y)) end" },
-}) do
+}
+for _, kind in ipairs(KINDS) do
 	add(HEAD, MADE, { unpack(kind, 4) }, { a = kind[1], b = kind[2], T = kind[3] })
 end
 
@@ -91,10 +93,12 @@ local PUT = {
 	"local a = two.new_() a:put() local x = a.v @@ local C_ = {} C_.__index = C_ function M.new_() return setmetatable({ v = $v }, C_) end function C_:put() self.v = $w end",
 	"local a, b = two.new_($v), two.new_($w) local x = b.v @@ local C_ = {} C_.__index = C_ function M.new_(q) return setmetatable({ v = q }, C_) end",
 }
-for _, pair in ipairs({ { "true", "false" }, { '"a"', "false" }, { "1", '"b"' }, { '"a"', "1e15" }, { "true", "nil" }, { "{ 1 }", "false" } }) do
-	add('local k, i, on = "k", 2, true ', PUT, { 'local y = x or "z" call(y == "z" and "z" or "it")', 'if x then call("yes") else call("no") end',
+local PAIRS = { { "true", "false" }, { '"a"', "false" }, { "1", '"b"' }, { '"a"', "1e15" }, { "true", "nil" }, { "{ 1 }", "false" } }
+local TOLD = { 'local y = x or "z" call(y == "z" and "z" or "it")', 'if x then call("yes") else call("no") end',
 		'call(x == nil and "nil" or not x and "not" or "it")', 'local y = x and "s" call(y == "s" and "s" or y == nil and "nil" or "false")',
-		'if x then call(x .. "!") end' }, { v = pair[1], w = pair[2] })
+		'if x then call(x .. "!") end' }
+for _, pair in ipairs(PAIRS) do
+	add('local k, i, on = "k", 2, true ', PUT, TOLD, { v = pair[1], w = pair[2] })
 end
 
 -- How many values a function gives ---------------------------------------------------------------------------------------------
@@ -258,10 +262,135 @@ self.l[#self.l + 1] = k self.n = self.n + k return self end function C_:sum() lo
 	{ [=[
 call(two.B_) two.up_() call(tostring(two.also_() == 2))]=], [=[
 M.A_ = "a" M.B_ = M.A_ .. "b" local n = 0 function M.up_() n = n + 1 return n end M.also_ = M.up_]=] },
+	-- The last branch, if it's sure and if it isn't
+	{ [=[
+call(two.f_({ is = "a" })) call(two.f_({ is = "b" })) call(two.f_({ is = "c" }))]=], [=[
+--: Case_ = OneOf({ is = "a" }, { is = "b" }, { is = "c" })
+function M.f_(v) --: is(v, Case_)
+if v.is == "a" then return "A" elseif v.is == "b" then return "B" end return "rest" end]=] },
+	{ [=[
+call(two.f_({ is = "a" })) call(two.f_({ is = "b" }))]=], [=[
+--: Case_ = OneOf({ is = "a" }, { is = "b" })
+function M.f_(v) --: is(v, Case_)
+if v.is == "a" then return "A" elseif v.is ~= "b" then return "never" end return "rest" end]=] },
+	{ [=[
+call(two.f_({ is = "a" })) call(two.f_({ is = "b" }))]=], [=[
+--: Case_ = OneOf({ is = "a" }, { is = "b" })
+function M.f_(v) --: is(v, Case_)
+local out, w = "none", v if w.is == "a" then out = "A" else w = { is = "a" } if w.is == "b" then out = "B" end end return out end]=] },
+	-- What goes in a circle
+	{ [=[
+local line = false for _, v in ipairs({ 1, 2 }) do line = line or v > 1 end call(tostring(line))]=] },
+	{ [=[
+local a, b = false, false for _, v in ipairs({ 1, 2, 3 }) do a = b or v > 1 b = a and v > 2 end call(tostring(a)) call(tostring(b))]=] },
+	{ [=[
+local a, b, c = nil, 1, "x" for i = 1, 4 do a, b, c = b, c, a end call(a == 1 and "1" or "other") call(b == "x" and "x" or "other") call(c == nil and "nil" or "other")]=] },
+	{ [=[
+local function f(n) if n == 0 then return nil end return f(n - 1) end call(f(3) == nil and "nil" or "some")]=] },
+	{ [=[
+local function f(n) if n == 0 then return false end return f(n - 1) end local x = f(3) call(x == false and "false" or "other") local y = x or "z" call(y == "z" and "z" or "it")]=] },
+	{ [=[
+local l = { 1 } for i = 1, 3 do l[#l + 1] = l[i] end call(tostring(#l))]=] },
+	{ [=[
+local t = { v = {} } for i = 1, 3 do t = { v = { t.v } } end call(tostring(#t.v))]=] },
+	{ [=[
+local x = nil for i = 1, 3 do x = x and x or i > 2 and "a" or nil end call(x or "none")]=] },
+	-- Plain ways of writing, with no more types than somebody would write.
+	{ [=[
+local t = { { n = 3 }, { n = 1 } } table.sort(t, function(a, b) return a.n < b.n end) for _, one in ipairs(t) do call(("%d"):format(one.n)) end]=] },
+	{ [=[
+local t = { { n = "b" } } t[#t + 1] = { n = "c" } table.insert(t, { n = "a" }) table.sort(t, function(a, b) return a.n < b.n end) for _, one in ipairs(t) do call(one.n) end]=] },
+	{ [=[
+local t = {} for i = 1, 3 do t[#t + 1] = { n = -i } end table.sort(t, function(a, b) return a.n < b.n end) for _, one in ipairs(t) do call(("%d"):format(one.n)) end]=] },
+	{ [=[
+local grid = {} for y = 1, 2 do local row = {} for x = 1, 2 do row[x] = x * y end grid[y] = row end local row = grid[2] local v = row and row[2] if v then call(("%d"):format(v)) end]=] },
+	{ [=[
+local groups = {} --: is(groups, Map(String, List(String)))
+for _, w in ipairs({ "a", "b", "a" }) do local g = groups[w] or {} groups[w] = g g[#g + 1] = w end local g = groups.a call(tostring(g and #g or 0))]=] },
+	{ [=[
+local h = { a = function() return "1" end } --: is(h, Map(String, Function({}, { String })))
+local k = "a" local f = h[k] if f then call(f()) end]=] },
+	{ [=[
+call(two.get_("a") == nil and "none" or "some") two.put_("a", 1) call(two.get_("a") == 1 and "1" or "other")]=], [=[
+M.cache_ = {} --: is(M.cache_, Map(String, Number))
+function M.put_(k, v) --: is(k, String) is(v, Number)
+M.cache_[k] = v end function M.get_(k) --: is(k, String)
+return M.cache_[k] end]=] },
+	{ [=[
+local s = two.new_() s:push(1) s:push(2) local x = s:pop() if x then call(("%d"):format(x)) end]=], [=[
+local C_ = {} C_.__index = C_ function M.new_() local items = {} --: is(items, List(Number))
+return setmetatable({ items = items }, C_) end function C_:push(v) --: is(v, Number)
+self.items[#self.items + 1] = v end function C_:pop() return table.remove(self.items) end]=] },
+	{ [=[
+call(("%d %d"):format(two.f_(), two.f_({ size = 2 })))]=], [=[
+function M.f_(opts) --: is(opts, Optional({ size = Optional(Number) }))
+opts = opts or {} return opts.size or 1 end]=] },
 }) do
 	pieces[#pieces + 1] = { here = one[1], other = one[2], is_good = true }
 end
 
-return function()
-	return pieces
+-- A set and a map in the same place
+for _, one in ipairs({ "local x = { [k] = true } if on then x = s end", "local x = {} for _, y in pairs({ [k] = s }) do x = y end",
+	"local x = {} for _, y in ipairs({ s }) do x = y end", "local x = on and s or { [k] = true }" }) do
+	for _, use in ipairs({ 'call(x[k] and "in" or "out")', "x[k] = true local n = 0 for _ in pairs(x) do n = n + 1 end call(tostring(n))" }) do
+		pieces[#pieces + 1] = { here = HEAD .. " local s = {} --: is(s, Set(String))\n" .. one .. " " .. use }
+	end
+end
+
+-- Several ways in a row ------------------------------------------------------------------------------------------------------
+
+-- Each takes the value from $x to $o, with $e as another one of the kind that is there first, and $s to make names differ.
+local IS_THERE = " if $o == nil then call(\"nil\") return end"
+local STEPS = {
+	"local o$s = { v = $x } local $o = o$s.v", "local o$s = { v = $e } o$s.v = $x local $o = o$s.v", "local l$s = { $x } local $o = l$s[1]" .. IS_THERE,
+	"local l$s = { $e } table.insert(l$s, $x) local $o = l$s[2]" .. IS_THERE, "local l$s = { $e } l$s[1] = $x local $o = l$s[1]" .. IS_THERE,
+	"local l$s = { $e } l$s[#l$s + 1] = $x local $o = l$s[2]" .. IS_THERE, "local m$s = {} m$s[k] = $x local $o = m$s[k]" .. IS_THERE,
+	"local function f$s(p) return p end f$s($e) local $o = f$s($x)", "local function f$s() return $x end local $o = f$s()",
+	"local u$s = $e local function f$s(p) u$s = p end f$s($x) local $o = u$s", "local function f$s() return 1, $x end local _, $o = f$s()",
+	"local $o = on and $x or $e", "local $o = $e if on then $o = $x end", "local $o = $e for _, y in ipairs({ $x }) do $o = y end",
+	"local $o = $e for _, y in pairs({ [k] = $x }) do $o = y end", "local o$s = { v = $e } local function f$s(p) p.v = $x end f$s(o$s) local $o = o$s.v",
+	"local o$s = { v = { $e } } table.insert(o$s.v, 1, $x) local $o = o$s.v[1]" .. IS_THERE, "local l$s = { $e, $x } local $o = table.remove(l$s)" .. IS_THERE,
+	"two.f$s_($e) local $o = two.f$s_($x) @@ function M.f$s_(p) return p end", "two.o$s_.v = $x local $o = two.o$s_.v @@ M.o$s_ = { v = $e }",
+	"two.l$s_[1] = $x local $o = two.l$s_[1]" .. IS_THERE .. " @@ M.l$s_ = { $e }", "table.insert(two.l$s_, $x) local $o = two.l$s_[2]" .. IS_THERE .. " @@ M.l$s_ = { $e }",
+	"two.set$s_($x) local $o = two.get$s_() @@ local h$s_ = $e function M.set$s_(p) h$s_ = p end function M.get$s_() return h$s_ end",
+	"local $o = two.new$s_($x):get() @@ local C$s_ = {} C$s_.__index = C$s_ function M.new$s_(p) return setmetatable({ v = p }, C$s_) end function C$s_:get() return self.v end",
+	"local a$s = two.new$s_() a$s.v = $x local $o = a$s.v @@ local C$s_ = {} C$s_.__index = C$s_ function M.new$s_() return setmetatable({ v = $e }, C$s_) end",
+	"local o$s = two.f$s_($x) local $o = o$s.v @@ function M.f$s_(p) return { v = p } end",
+}
+local BEGIN = { "local x1 = $b", "local x1 = $a if on then x1 = $b end", "local x1 = $a if not on then x1 = $b end", "local x1 = $b --: is(x1, $T)\n",
+	"local x1 = $a --: is(x1, $T)\nif on then x1 = $b end" }
+
+local function random_piece(random)
+	local values, uses
+	if random(3) == 1 then
+		local pair = PAIRS[random(#PAIRS)]
+		local T = { ["true false"] = "Boolean", ['"a" false'] = "OneOf(String, Boolean)", ['1 "b"'] = "OneOf(Number, String)", ['"a" 1e15'] = "OneOf(String, Number)",
+			["true nil"] = "Optional(Boolean)", ["{ 1 } false"] = "OneOf(List(Number), Boolean)" }
+		values, uses = { a = pair[1], b = pair[2], T = T[pair[1] .. " " .. pair[2]] }, TOLD
+	else
+		local kind = KINDS[random(#KINDS)]
+		values, uses = { a = kind[1], b = kind[2], T = kind[3] }, { unpack(kind, 4) }
+	end
+	local count = random(2, 3)
+	local here, others = { HEAD, fill(BEGIN[random(#BEGIN)], values) }, {}
+	for index = 1, count do
+		local step = STEPS[random(#STEPS)]
+		local own, other = step:match("^(.-) @@ (.*)$")
+		local names = { x = "x" .. index, o = index < count and "x" .. index + 1 or "x", e = random(2) == 1 and values.a or values.b, s = ("abc"):sub(index, index) }
+		here[#here + 1] = fill(own or step, names)
+		others[#others + 1] = other and fill(other, names)
+	end
+	here[#here + 1] = uses[random(#uses)]
+	return { here = table.concat(here, " "), other = #others > 0 and table.concat(others, " ") or nil }
+end
+
+return function(random, count)
+	if not random then
+		return pieces
+	end
+	local list = {}
+	for index = 1, count do
+		list[index] = random_piece(random)
+	end
+	return list
 end

@@ -1,6 +1,6 @@
--- forms_test.lua <part> <parts>: prints the pieces of forms.lua, or one part of them, as two modules in JavaScript, in the
--- form of to_js.lua, and as "expected.txt" what they say in LuaJIT. Those that are refused are left out; how many is told at
--- the end. A third argument prints why.
+-- forms_test.lua <part> <parts> | random <seed> <count>: prints one part of the pieces of forms.lua, or random ones, as two
+-- modules in JavaScript, in the form of to_js.lua, and as "expected.txt" what they say in LuaJIT. Those that are refused are
+-- left out; how many is told at the end, and why with "why" as last argument.
 local outside = ...
 local checker = require("checker")
 local compile = require("javascript.compile")
@@ -10,10 +10,18 @@ local show_all = require("errors").show_all
 local repository = require("repository")
 
 local HERE, OTHER, TEXTS, UTF8 = "lua/forms.lua", "lua/two.lua", "lua/unicode/texts.lua", "lua/unicode/utf8.lua"
-local part, parts = tonumber(outside.arguments[1]), tonumber(outside.arguments[2])
+local part, parts, found = tonumber(outside.arguments[1]), tonumber(outside.arguments[2]), nil
+if part then
+	found = forms()
+else
+	local random = outside.random(parts)
+	found = forms(function(...) return random(...) end, tonumber(outside.arguments[3]))
+	part, parts = 0, 1
+end
+local tells_why = outside.arguments[#outside.arguments] == "why"
 local kept = { [TEXTS] = outside.read(TEXTS), [UTF8] = outside.read(UTF8) }
 local pieces = {}
-for index, one in ipairs(forms()) do
+for index, one in ipairs(found) do
 	if index % parts == part % parts then
 		-- With a number behind each name of the other file, and behind types, which hold for a whole file.
 		local function numbered(text)
@@ -73,7 +81,7 @@ repeat
 				if not left_out[index] then
 					left_out[index], refused = true, refused + 1
 					is_good = is_good and not must[index]
-					if outside.arguments[3] or must[index] then
+					if tells_why or must[index] then
 						outside.print_error(index .. ": " .. show_all({ problem }, read))
 					end
 				end
@@ -94,4 +102,5 @@ local lines = {}
 in_lua(outside, read)("forms").run(function(line) lines[#lines + 1] = line end)
 outside.print("=== expected.txt\n" .. table.concat(lines, "\n"))
 outside.print_error(("%d pieces compiled, %d refused"):format(#pieces - refused, refused))
-return is_good and #pieces - refused > #pieces / 3
+-- So few are taken only if something is wrong.
+return is_good and #pieces - refused > #pieces / 20

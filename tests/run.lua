@@ -92,6 +92,8 @@ function support.program(variable, ...)
 end
 -- A number that whoever runs the tests can set in the environment.
 function support.setting(variable, usual) return tonumber(os.getenv(variable)) or usual end
+-- A file that something made, loaded as the files here are -> what it returned.
+function support.made(path) return modules.load(path)() end
 -- Ends a test that can't run here.
 function support.skip(why) error({ skipped = why }, 0) end
 support.compositor = modules.load(here .. "/compositor.lua")(support)

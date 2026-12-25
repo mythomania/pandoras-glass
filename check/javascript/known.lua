@@ -89,18 +89,22 @@ return function(c)
 		local list = c.proven(node)
 		if not list then return nil, "unknown_table" end
 		for _, one in ipairs(list) do
-			local shape = (not c.is_demanded[one] or one.shape) and shapes.shape(one) or nil
+			if c.is_demanded[one] and not one.shape then
+				return nil, "unknown_table"
+			end
+			local shape = shapes.shape(one)
 			shape = shape == "class" and "record" or shape
 			-- What it's used as is known of a copy, but it is what it was made as.
 			local home = one.file and one.file ~= facts.path and c.proof_of(one.file) or c
 			local made = home.made_by(one)
-			if shape and made and home.made_shape(made) ~= shape then
+			local form = shape
+			if made then
+				form = home.made_shape(made)
+			end
+			if one.kind == "table" and not form or shape and shape ~= form or found and form and form ~= found then
 				return nil, "unknown_table"
 			end
-			if shape and found and shape ~= found then
-				return nil, "unknown_table"
-			end
-			found = found or shape
+			found = found or form
 		end
 		return found, "unknown_table"
 	end

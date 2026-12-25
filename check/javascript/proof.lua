@@ -23,6 +23,7 @@ local strip, each = tree.strip, tree.each
 
 local NIL, NUMBER = { kind = "nil" }, { kind = "prim", name = "Number" }
 local STRING, BOOLEAN = { kind = "prim", name = "String" }, { kind = "prim", name = "Boolean" }
+local TRUE, FALSE = { kind = "literal", value = true, base = BOOLEAN }, { kind = "literal", value = false, base = BOOLEAN }
 -- What functions of the library give, whatever they are given.
 local TEXT, COUNT = { STRING }, { NUMBER }
 local GIVES = { ["string.find"] = { { NUMBER, NIL }, { NUMBER, NIL } },
@@ -216,7 +217,7 @@ return function(c)
 			local is_boolean = one.kind == "prim" and one.name == "Boolean"
 			local is_nothing = one.kind == "nil" or one.kind == "literal" and one.value == false
 			if is_boolean then
-				result[#result + 1] = { kind = "literal", value = wants_something, base = BOOLEAN }
+				result[#result + 1] = wants_something and TRUE or FALSE
 			elseif is_nothing ~= wants_something then
 				result[#result + 1] = one
 			end
@@ -421,15 +422,10 @@ return function(c)
 		functions[id] = value and value.type == "Function" and value or functions[id]
 	end
 
-	-- What is being asked further out. Whatever goes in a circle adds nothing by that.
-	local open, circles = {}, 0
-	local function together(key, list)
+	local function together(list)
 		if list.is_open then
 			return nil
-		elseif open[key] then
-			return {}
 		end
-		open[key], circles = true, circles + 1
 		local all = {}
 		for _, one in ipairs(list) do
 			local found = one.func and { facts.function_type(one.func) } or not one.value and { NIL }
@@ -441,7 +437,6 @@ return function(c)
 			end
 			add(all, found)
 		end
-		open[key], circles = nil, circles - 1
 		return all
 	end
 
@@ -510,7 +505,7 @@ return function(c)
 				list[#list + 1] = one == table_type and write or nil
 			end
 		end
-		local all = with_arrived(together(table_type, list), table_type.index and table_type.index.value.get)
+		local all = with_arrived(together(list), table_type.index and table_type.index.value.get)
 		for key, entry in pairs(table_type.fields) do
 			all = type(key) == "number" and with_arrived(all, entry.value or entry.get) or all
 		end
@@ -519,7 +514,7 @@ return function(c)
 
 	function c.proven_field(type, key)
 		local entry = type.fields[key] or type.class and type.class.fields[key]
-		return fields[key] and with_arrived(together(put_into(type, key), put_into(type, key)), entry and (entry.value or entry.get)) or nil
+		return fields[key] and with_arrived(together(put_into(type, key)), entry and (entry.value or entry.get)) or nil
 	end
 
 	-- { from, to }[] by Id: where a local was tested before, so that it's neither nil nor false there. Only for those that
@@ -611,12 +606,12 @@ return function(c)
 		end
 	end
 	function c.given_to(id)
-		return given_to[id] and together(id, given_to[id]) or nil
+		return given_to[id] and together(given_to[id]) or nil
 	end
 	-- Whether nil is surely among what a local gets.
 	function c.gets_nil(id)
 		for _, value in ipairs(is_local[id] and values_of[id] or given_to[id] or {}) do
-			for _, one in ipairs(together(id, { value }) or {}) do
+			for _, one in ipairs(together({ value }) or {}) do
 				if one.kind == "nil" and (value.value or locals[id].count == 0 or not is_local[id]) then
 					return true
 				end
@@ -641,14 +636,7 @@ return function(c)
 		if not last or last.type ~= "Return" then
 			list[#list + 1] = { index = 1 }
 		end
-		open[func] = open[func] or {}
-		if open[func][index] then
-			return {}
-		end
-		open[func][index] = true
-		local all = together(list, list)
-		open[func][index] = nil
-		return all
+		return together(list)
 	end
 
 	local function called(node)
@@ -720,8 +708,16 @@ return function(c)
 		return found
 	end
 
-	local result_of
+	local result_of, new_result
+	-- { [call] = { [index] = key } }
+	local result_keys = {}
 	function c.proven_result(node, index)
+		local keys = result_keys[node] or {}
+		result_keys[node] = keys
+		keys[index] = keys[index] or {}
+		return c.ask(keys[index], function() return new_result(node, index) end)
+	end
+	function new_result(node, index)
 		local results = facts.results(node)
 		local list
 		if index == 1 then
@@ -767,20 +763,9 @@ return function(c)
 	end
 
 	local from_where, prove
-	local from_where_untested = false
-	-- What is found while something further out is being asked can lack what goes in a circle, so that isn't kept.
-	local found_before = {}
 	function c.proven(node)
 		node = strip(node)
-		local is_whole = circles == 0 and not from_where_untested
-		if is_whole and found_before[node] ~= nil then
-			return found_before[node] or nil
-		end
-		local list = prove(node)
-		if is_whole then
-			found_before[node] = list or false
-		end
-		return list
+		return c.ask(node, function() return prove(node) end)
 	end
 	function prove(node)
 		node = strip(node)
@@ -837,25 +822,23 @@ return function(c)
 	function c.proven_item(node)
 		return field_of(node, false)
 	end
-	function from_where(node)
+	function from_where(node, is_untested)
 		local kind = node.type
 		if kind == "Name" then
 			local id = declarations[node]
 			if type(id) ~= "table" then
 				return nil
 			end
-			local is_there = not from_where_untested and was_tested(node)
+			local is_there = not is_untested and was_tested(node)
 			if is_there then
-				from_where_untested = true
-				local list = from_where(node)
-				from_where_untested = false
+				local list = from_where(node, true)
 				return list and (is_there == "nil" and without_nil(list) or part(list, true))
 			end
 			local stated = facts.stated(id) or said[id]
 			if stated then
 				return of_type(stated)
 			elseif values_of[id] then
-				return together(id, values_of[id])
+				return together(values_of[id])
 			elseif handed[id] then
 				local one, type = handed[id], nil
 				if one.call and c.called_name(one.call) == "table.sort" then
@@ -863,6 +846,9 @@ return function(c)
 					for _, list in ipairs(c.proven(one.call.args[1]) or { NIL }) do
 						list = list.bound or list
 						local items = list.kind == "table" and list.index and of_type(list.index.value.get or list.index.value.set)
+						if is_vague(items) and made_here[list] then
+							items = better(items, items_of(list))
+						end
 						if not items then
 							return nil
 						end
@@ -896,8 +882,8 @@ return function(c)
 					local entry = table_type.kind == "table" and table_type.index and (one.index == 1 and table_type.index.key or table_type.index.value)
 					local found = entry and of_type(entry.get or entry.set)
 					-- There is nothing in {}, so nothing comes from there.
-					if not found and made_here[table_type] then
-						found = one.index == 2 and items_of(table_type) or nil
+					if one.index == 2 and is_vague(found) and made_here[table_type] then
+						found = better(found, items_of(table_type))
 					end
 					if not found and table_type.kind ~= "nil" then
 						return nil

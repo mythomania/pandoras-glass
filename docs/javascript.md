@@ -179,7 +179,11 @@ empty table is meant to be. [T] Compiling eleven modules takes 0.9 s, checking a
 | Function with its object | `this`, or a parameter | `function C:f()` or `function C.f(self)` | `is_method`: a call with `:` needs the first, and any other use the second |
 | Function that makes an object | `new C()` | a `setmetatable` at its end | `maker_at`; as a value it's refused |
 
-`check/javascript/tests/forms.lua` has every kind of value, every way that it can take, and every use of it. Of the 3,000 programs that come out of that, the compiler refuses half, and the others say the same in LuaJIT and in Node. [T]
+`check/javascript/tests/forms.lua` has every kind of value, every way that it can take, and every use of it. Of the 3,000 programs that come out of that, the compiler refuses half, and the others say the same in LuaJIT and in Node. It also makes random programs where a value takes two or three ways in a row; `tests/all` runs 1,600 with other seeds each time, if `SEED` says so. [T]
+
+If all that's known of a table is what a use wants of it, its form isn't known, and the use is refused, even if everything else that can be there has the same form. [T]
+
+**What a value can be goes in circles:** a list holds what a function gives, which gives what is in that list. `circles.lua` goes through such a circle again until nothing in it changes. Following each path to its end took minutes for some files of 100 functions. [T]
 
 **Where inference hurts, and doesn't:**
 
@@ -219,7 +223,7 @@ What the UI is handed are things with functions, as now. On the desktop these ar
 |---|---|---|
 | **reading** | at once | at once what is here. If it isn't, that is a value: `waiting`. Being asked is the time to get it; when it's here, `changes` says so and the part runs again |
 | **asking** | answered as soon as the key press is dealt with | answered when it comes |
-| **changing** | done; no result | shown at once, sent, confirmed or taken back |
+| **changing** | done; how it ended is told before the call returns | sent; how it ended is told when the answer comes. *Not built:* shown at once, and taken back if it's refused |
 
 **Reading.** The type has the case, so the checker insists that it's handled in both:
 
@@ -227,7 +231,7 @@ What the UI is handed are things with functions, as now. On the desktop these ar
 --: Got = OneOf({ is = "here", song = Song }, { is = "waiting" }, { is = "gone" })
 ```
 
-`waiting` never comes on the desktop, but whoever writes a view can't leave it out. That's no `nil`, which would mean "gone". *Not built.* `Source.key_at` already has this case today, as nil.
+`waiting` never comes on the desktop, but whoever writes a view can't leave it out. That's no `nil`, which would mean "gone". What is handed to a page is refused by the build if a reading lacks the case. [T] `Source.key_at` already has this case today, as nil.
 
 **Asking** is needed where a decision depends on what isn't here: End, Page Down, Shift with a range, Ctrl+A, typing a name, undo. The function that goes on is called after the event, on both sides:
 
@@ -242,7 +246,19 @@ o.asked.step(from, by, function(key) … end)
 - **An event has to carry its own time.** Type-ahead asks how long ago the last letter was, and a letter that waited must not count as late. [C]
 - If the line breaks while something is asked, the question is dropped, what waited too, and it's said so.
 
-**Changing.** The page runs the same function on its copy, shows it, and sends it with a number. When the computer answers, the page takes the computer's state and does its unanswered
+**Changing** has an end, which whoever changes something can hear:
+
+```lua
+--: Ended = OneOf({ is = "done" }, { is = "refused", why = String }, { is = "unknown" })
+--: rename = Function({ String, String, Function({ Ended }, {}) }, {})
+```
+
+- **It's told exactly once for each change,** also over a new connection. `refused` has a reason for people to read. `unknown`: nobody knows whether it was done, see below. [T]
+- **The order is another one.** On the desktop the end comes before `rename` returns, in the page after it. What relies on the first works in a window and breaks in a page.
+- **What takes long** has ended once it's begun, such as an installation or writing to a slow disk. How far it is, whether it worked and how to stop it is something to read. A thing that hasn't told the end when its function returns is a mistake: the page hears `refused`, and the program's log says which function it was. [T]
+- **A change may leave the function out,** such as `kept.save`. Then the thing has no way to say no. If it fails all the same, or nobody knows, the page itself says so. It can't go unnoticed.
+
+*Not built,* and what works without it, a trip later: guessing. The page runs the same function on its copy, shows it, and sends it with a number. When the computer answers, the page takes the computer's state and does its unanswered
 changes again on top. A refused one is then gone, with the reason. This is known from games and from Replicache. [M] Tried with rename and delete, two devices, broken lines and
 refusals that only the computer knows: after 3,000 random runs, both pages always had what the computer had. [T] What it showed:
 
@@ -260,7 +276,9 @@ refusals that only the computer knows: after 3,000 random runs, both pages alway
 
 ### The messages
 
-What crosses the line, for whoever builds one of its two sides. The computer's side is built: `lua/web/line.lua` for the messages, `values.lua` for the arguments, `json.lua`, `frames.lua` and `server.lua` below them. The page's side is *not built.* All of it is [C] unless marked.
+What crosses the line, for whoever builds one of its two sides. The computer's side is built: `lua/web/line.lua` for the messages, `values.lua` for the arguments, `json.lua`, `frames.lua` and `server.lua` below them. The page's side too: `page/line.js` for the messages, `values.js` for the values, `live.js` for the WebSocket and the clock. What belongs to a program's things, on both sides, is made from their type. *Not built:* the guesses, the answers that come with the first page, and an example whose things are really shared.
+
+**Both sides against each other** [T]: `line.js` in Node and `line.lua` in LuaJIT, with random delays, broken lines, times without a network and programs that are started again, with or without what they had saved. In the end the page shows what the computer has, each change has ended once, what is `done` was done once, and what is `refused` wasn't.
 
 **A message is a text frame of a WebSocket with a list of entries in JSON,** and each entry a list that begins with its kind. All entries of a message belong together: whoever gets it deals with all of them, in order, and only then
 shows something. `[]` says only that somebody is there.
@@ -296,10 +314,10 @@ page      ["known",1]
 |---|---|---|
 | asking | takes a function last, which takes one value | none |
 | reading | takes none | one value that has the case `{ is = "waiting" }` |
-| changing | takes none | none, or exactly `OneOf({ is = "done" }, { is = "refused", why = String })` |
+| changing | takes none, or last one that takes exactly `OneOf({ is = "done" }, { is = "refused", why = String }, { is = "unknown" })` | none |
 
 Every other function on a thing that is handed out is refused when the page is built, with the reason. So a reading whose type forgets `waiting` can't be taken for something else. Refused, too, is one that takes or gives something that can't cross (below).
-What is handed out is a record of functions, `songs.get(id)`, not an object with methods, so nothing crosses that nobody named. *A change says no by what it returns.* An error is a mistake
+What is handed out is a record of functions, `songs.get(id)`, not an object with methods, so nothing crosses that nobody named. An error is a mistake
 in the program: the page is told `["refused", n, ""]` and says "it failed" in its own words.
 
 **Values** are written and read by their type:
@@ -342,7 +360,7 @@ and waits before it sends more. A change counts until the page has said `known`,
 1. The computer closes the connection when it has heard nothing for 45 s, and the page after 35 s. Whoever has sent nothing for 15 s sends `[]`. The page also sends it in answer to one, as browsers slow down the timers of pages in the background.
 2. All readings and questions of the connection are forgotten on both sides. What waits for an answer in the page is dropped, and it says so.
 3. The page keeps its changes without an answer. New ones are refused at once, by the page, as long as there is no line.
-4. It tries again at once, then after 1, 2, 4, … up to 30 s, each a bit more or less by chance, and at once when the browser says that there is a network again or the page is looked at.
+4. It tries again at once if the line lasted for 10 s, then after 1, 2, 4, … up to 30 s, each a bit more or less by chance, and at once when the browser says that there is a network again or the page is looked at.
 5. It says `hello` with the same `page`, `known` and `sent`, then all it reads now. The computer answers with `last` and again with each `done` and `refused` after `known`.
 6. The page sends those of its changes again that are after `last`, with their old numbers. Those up to `last` get their answer without that.
 
@@ -387,7 +405,7 @@ done before the end stays done. The same goes for one page whose connection ends
 | 4003 | another `stamp` | loads itself again, once. If it's still another one, says so |
 | 1001 | the program ends | tries again as after a break |
 
-**`kept`** needs no message of its own. It's a thing that is handed out, `kept.save(saved)`, a change; what was saved comes with the page. While there is no line it isn't refused but sent later, only the last one.
+**`kept`** needs no message of its own. It's a thing that is handed out, `kept.save(saved)`, a change; what was saved comes with the page. While there is no line it isn't refused but sent later, only the last one; the program names such changes (`latest` of `live.js`).
 
 **With the first page** come the answers to what it reads, in the form of these messages, so that it can be shown and taken over without a trip. They are read again when the line is there, about 10 KB for a screen of songs. That is simpler than saying what one has.
 
@@ -414,7 +432,7 @@ end }
 - **Nothing describes the types a second time** while the program runs. A wrong name or type in this module is found by the checker.
 - **The `stamp`** is a hash of all files of the page and of this module. It's written beside the module and into the page.
 
-*The module is written by hand so far,* for the tests: `things_of` in `tests/web_test.lua`. The build doesn't make it yet.
+`page/build DIR handed=FILE:TYPE` makes it from the type of what is handed out: `handed.lua` and `stamp` beside the directory, `handed.js` and `stamp.js` in it. The module goes through the checker each time. A function or a value that can't cross is refused with the way to it and the reason. [T]
 
 **Not part of this:** pictures and sounds, which have an address of their own; and numbers that move by themselves (`web.md`, section 5), which come when something needs them.
 
@@ -432,7 +450,7 @@ This is how Cap'n Web and CapTP hand out objects. [M] *Not built.*
 
 ## 6. How we know that both do the same
 
-`check/javascript/tests/all` runs 1 and 3 to 11 and skips what isn't installed.
+`check/javascript/tests/all` runs 1, 3 to 11 and the first two of 12, and skips what isn't installed.
 
 1. **Tests are Lua too, and are compiled as well.** `tests/page/steps.lua` plays list, select and menu, with emoji, Japanese, "" as a key and things that vanish; `arranged.lua` arranges; `basics.lua` tries what is written by hand in `page/`. Their text is compared. [T]
 2. **It notices.** `mistakes.mjs` plants random mistakes in the compiler, such as `and` for `or`. Of the last 240, 190 were noticed, 2 made it run without end and 48 were not. Many of those change nothing or only how it looks; for some there is no test. [T]
@@ -445,6 +463,7 @@ This is how Cap'n Web and CapTP hand out objects. [M] *Not built.*
 9. **Source maps:** each name in the JavaScript has to lead to the same name in the Lua. [T]
 10. **Alone or together:** each file gives the same. [T]
 11. **Every kind of value by every way to every use:** `forms.lua`, see section 3. It found what 3 didn't, as those functions stay in one file and use few kinds. [T]
+12. **The line:** `tests/page/line_cases.mjs` has the page's side against a program that says exactly what a case needs, and `line_random.mjs` against the real other side; `tests/shared_test.lua` has two real browsers with one program, which is stopped, started again and changed meanwhile. [T]
 
 Speed: 2,000,000 steps took LuaJIT 26 s and Node 10.5 s, with the prototype. [T] Mostly joining text, so it says only that it isn't slower.
 
@@ -494,7 +513,7 @@ After 2, one knows whether the output pleases; after 4, whether the page does.
 - **Asking is a function in a function.** Two in a row are still readable, five wouldn't be. `list` has at most two.
 - **Things have to be designed for the line.** One that has twenty small questions takes twenty trips.
 - **The first page is made by one engine and taken over by another.** Section 6 has to hold.
-- **An old page and a new program** can meet. Page and things carry the same stamp, and a page with another one loads itself again, with `kept` saved. *Not built.*
+- **An old page and a new program** can meet. Page and things carry the same stamp, and a page with another one loads itself again, once. [T] That `kept` is saved before is *not built.*
 - **Without script, a page can be read, and not used.**
 
 **Not tried:** any of it with real elements, a real network, real fields or a phone; Safari; the reader and writer made from types; `kept` and the song view with the compiler, as they need modules that stay on the computer.

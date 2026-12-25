@@ -1,6 +1,8 @@
 #!/bin/sh
-# build <directory> [file.lua]...: writes what is in page/ into the directory, and as JavaScript the files, what the
+# build <directory> [handed=file.lua:Type] [file.lua]...: writes what is in page/ into the directory, and as JavaScript the files, what the
 # JavaScript in page/ imports, and all that those require. Needs nothing but what is in the repository.
+# handed: the type of what a program hands to the page. Then handed.js in the directory has the stand-ins, and beside the
+# directory, handed.lua is what the program gives the line, and `stamp` tells which page belongs to it, as stamp.js does there.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 case $1 in /*) out=$1 ;; *) out=$PWD/$1 ;; esac
@@ -24,3 +26,8 @@ find page -name '*.js' | while read -r file; do
 	mkdir -p "$out/$(dirname "${file#page/}")"
 	cp "$file" "$out/${file#page/}"
 done
+case " $* " in *" handed="*)
+	stamp=$({ cd "$out" && find . -name '*.js' ! -path ./stamp.js | LC_ALL=C sort | xargs cat ../handed.lua; } | sha256sum | cut -c1-32)
+	echo "$stamp" > "$out/../stamp"
+	echo "export default \"$stamp\";" > "$out/stamp.js" ;;
+esac

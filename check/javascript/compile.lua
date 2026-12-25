@@ -1,15 +1,18 @@
 -- Files of Lua as modules of JavaScript, by docs/javascript.md.
 --
--- compile(options) -> outputs, problems, needed_by
+-- compile(options) -> outputs, problems, needed_by, module
 --   options: paths: what the page starts with; all that those require is compiled as well
 --     known: a list of all Lua files. replaced: { [path] = true }: files for which there is JavaScript by hand, which has
 --       its own types; TypeScript checks them where the compiled files use it. repository: that of repository.lua
+--     handed?: { path, name }: the type of what the page is handed, see handed.lua. Then there is a "handed.js", and module
+--       is the source of the Lua for the other side of the line
 --     read(path): the source. new_check(): a new checker of checker.lua, with facts
 --   outputs: { name, text }[], sorted: "ui/list.js", "ui/list.js.map", and "ui/list.d.ts" for a file that isn't compiled but
 --     of which others name types
 --   problems: those of the checker; or else what can't be compiled, in the same form
 --   needed_by: { [path] = path }: why a file is compiled
 local declare = require("javascript.declare")
+local hand_out = require("javascript.handed")
 local lower = require("javascript.lower")
 local paths = require("javascript.paths")
 local print_js = require("javascript.print")
@@ -76,6 +79,9 @@ return function(options)
 	for _, path in ipairs(options.paths) do
 		check(path)
 	end
+	if options.handed then
+		check(options.handed.path)
+	end
 	if #check.errors() > 0 then
 		return outputs, check.errors(), needed_by
 	end
@@ -100,6 +106,24 @@ return function(options)
 		types[path] = types[path] or {}
 		for name in pairs(wanted) do
 			types[path][name] = true
+		end
+	end
+	local module
+	if options.handed then
+		local made = safely(options.handed.path, function()
+			local sources, wrong = hand_out(check.facts, options.handed.path, options.handed.name)
+			return sources or { wrong = wrong }
+		end)
+		problems[#problems + 1] = made.failed
+		for _, problem in ipairs(made.wrong or {}) do
+			problems[#problems + 1] = problem
+		end
+		if made.js then
+			outputs[#outputs + 1] = { name = "handed.js", text = made.js }
+			module = made.lua
+		end
+		for path, wanted in pairs(made.needs or {}) do
+			add_types(path, wanted)
 		end
 	end
 	while #waiting > 0 do
@@ -159,5 +183,5 @@ return function(options)
 		end
 	end
 	table.sort(outputs, function(a, b) return a.name < b.name end)
-	return outputs, problems, needed_by
+	return outputs, problems, needed_by, module
 end

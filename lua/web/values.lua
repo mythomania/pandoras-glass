@@ -6,10 +6,11 @@ local M = {}
 
 --: local Json = json.Json
 
-local function wrong(what)
+function M.wrong(what)
 	--: is(what, String)
 	error("not what was expected: " .. what, 0)
 end
+local wrong = M.wrong
 
 -- That there are exactly n arguments; one that is nil comes as null.
 function M.count(arguments, n)
@@ -45,6 +46,12 @@ function M.is_nil(value)
 	return value == nil or type(value) == "table" and value.is == "null"
 end
 --: is_function(M.is_nil, { Optional(Json) }, { Boolean })
+
+function M.is_list(value)
+	--: is(value, Optional(Json))
+	return type(value) == "table" and value.is == "list"
+end
+--: is_function(M.is_list, { Optional(Json) }, { Boolean })
 
 -- Of a list. A null in it is still there, as it would be the end of a list in Lua.
 function M.items(value)

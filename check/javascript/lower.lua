@@ -8,6 +8,7 @@
 -- known.lua, stale.lua, items.lua, expressions.lua, functions.lua, statements.lua and classes.lua each do a part of it. They share the
 -- state c, and each puts its functions there:
 --   facts, plan, plan_of(path), writer: of facts.lua, plan.lua and types.lua. comments: of comments.lua
+--   ask: of circles.lua, for all files together
 --   refuse(node, name, ...): adds a problem, a message of refusals.lua; gives a node to go on with
 --   scope: that of the place where something is being made. module_scope: of the file. inside(run): in a new one
 --   binding_of: { [Id] = binding of names.lua; or { is_this }, { field = name of a field of `this` }, or { plus_one = binding } }
@@ -18,6 +19,7 @@
 --   before: statements that have to run before the one that is being made, or nil where there is no place for them
 --   root: all of what is being made for that statement. is_maybe: the part being made may not run
 -- The mode of a call is "one" value, "all" as an array, "none", or "test": whether it holds.
+local new_circles = require("javascript.circles")
 local names = require("javascript.names")
 local new_comments = require("javascript.comments")
 local new_plan = require("javascript.plan")
@@ -231,7 +233,7 @@ local add_known = require("javascript.known")
 return function(facts_of, path)
 	local facts = facts_of(path)
 	local problems, imports, helpers, plans = {}, {}, {}, {}
-	local c = { facts = facts, problems = problems, module_scope = names.scope(), binding_of = {}, exports = {},
+	local c = { facts = facts, problems = problems, ask = new_circles(), module_scope = names.scope(), binding_of = {}, exports = {},
 		shifted = {}, counts = {}, chained = {}, named = {}, is_maybe = false }
 	c.scope = c.module_scope
 	function c.refuse(node, name, ...)
@@ -248,7 +250,7 @@ return function(facts_of, path)
 	local others = { [path] = c }
 	function c.proof_of(other)
 		if not others[other] and facts_of(other) then
-			others[other] = { facts = facts_of(other), proof_of = c.proof_of }
+			others[other] = { facts = facts_of(other), proof_of = c.proof_of, ask = c.ask }
 			add_known(others[other])
 		end
 		return others[other]
