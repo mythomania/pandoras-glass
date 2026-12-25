@@ -1,0 +1,385 @@
+# Sound and film
+
+A design. Nothing of it is built. It uses the words of `types.md` and `c.md`.
+
+How each statement is known: **[T]** tried, **[R]** read in the source named, **[C]** concluded, **[M]** from memory and
+not looked up. Tried on a Ryzen 9 9900X with FFmpeg 9.1, built for musl, while other work kept the machine at a load of 28
+to 50. So times are too long rather than too short. No sound was played, and the user's sound server was never asked:
+the sound servers in the trials ran in a sandbox without devices or network. Section 9 has the trials.
+
+## The short version
+
+- **FFmpeg runs in a second process of ours, with direct bindings, and may do nothing but calculate.** The file is
+  opened before and handed over. Asking the process costs 0.005 ms. A picture of 1920×1080 costs 0.3 ms more for being
+  copied, and opening a file takes 70 to 100 ms, of which FFmpeg itself needs 60. [T]
+- **For whoever uses it, almost nothing changes**, and two things get better: a file that crashes FFmpeg is an error value
+  and not the end of the program, and so is one that never ends. What does change is in section 2.
+- **Sound needs no C library.** Our own process speaks the protocol of PulseAudio in Lua, which PipeWire understands as
+  well. A trial of 90 lines played on both. With 100 ms in the server's hands, pauses of 35 ms made no gap. [T]
+- **Sound is the clock, the picture follows**, as in mpv. The garbage collector can cost a picture then, never a gap in the
+  sound.
+- **Decoding on the graphics card waits** for the GPU process. Until then the processor does it: 4K with 60 pictures a
+  second took at most 9 ms per picture with eight threads for 95% of them in two of three formats. [T]
+- **Without GPL**, FFmpeg is 13.5 MB with the formats that people have. What needs GPL is writing H.264 and H.265 on the
+  processor. That's a question for the user, with three others, in section 7.
+
+## 1. What a program asks for
+
+Things, not FFmpeg's functions. Names are first tries.
+
+```lua
+local film, why = media.open(file)          -- a file that is open already, or nil and what's wrong with it
+film.pictures                               -- { width, height, rate, count, length, turned, colors }, or nil
+film.sounds                                 -- a list: { rate, channels, language, title, length }
+film.texts, film.chapters, film.about       -- subtitles; { at, title }; title, artist, cover ...
+
+local picture = film:picture(at)            -- exactly what is seen at that time
+local picture = film:picture_number(1200)   -- or by its number
+local sound = film:sound(1, from, count)    -- samples of the first sound, exactly these
+
+local player = media.player(film, { sound = output })
+player:play() player:pause() player:go(at) player:step(1) player:step(-1) player.speed = 0.5
+player:now()                                -- the picture for the next frame of the window, and the time in the film
+
+media.write(file, { pictures = ..., sounds = ..., as = "webm" }, progress)
+media.convert(film, file, { as = "webm", from = 10, to = 20 }, progress)
+```
+
+- **A time is a whole number of ticks, and how many ticks a second has.** Films have 24000/1001 pictures a second, and
+  as a decimal number that's always a bit wrong. FFmpeg and all formats count like this. A Number holds whole ticks up to
+  2⁵³, which at a billionth of a second is 104 days. A program may still say `10`, for ten seconds.
+- **A picture is what the UI shows already**: `draw.list` has pictures. It has a size, its time, how long it's
+  seen, and `close()`, as it occupies memory that both processes see. The garbage collector closes it as well, but later.
+- **Sound is a memory of floats**, one after the other for each channel, always from -1 to 1. A program can calculate with it.
+- **What can take long doesn't block.** `media.write` goes on by itself and says how far it is. For a window, `player:now()`
+  never waits: it gives the newest picture that is there.
+- **What is in a file is known without decoding it**, but often without its exact length, see below. Everything
+  that a file says is text or a number that somebody else wrote.
+
+**Broken files.** A picture that can't be decoded is missing, the film goes on, and `film.problems` says what was wrong where.
+Only if nothing can be read at all does `media.open` give nil.
+
+### What editing needs that playing doesn't
+
+| | Playing | Editing |
+|---|---|---|
+| a time | "about there" is enough | exactly this picture and this sample |
+| pictures | one after the other | any, backwards, several films at once |
+| late | leave it out | wait for it |
+| colors | what the screen can | what the file has: 10 bits stay 10 bits |
+| result | the screen | a file, with all pictures |
+
+So an edit is **plain data**, like everything a history stores: which film, from where to where, when it's seen, what is done
+with it. A checked Lua function makes the picture of a time from it, with `film:picture` and the drawing we have. Playing
+asks it for the next time, writing for all times. FFmpeg's own filters (`libavfilter`) aren't needed for this, and
+aren't built: they'd be a second language for what Lua says here, and many of them are GPL ([LICENSE.md](https://github.com/FFmpeg/FFmpeg/blob/master/LICENSE.md)) [R].
+
+**Cutting without encoding again** only works at key frames, of which there is one every few seconds, as all other pictures need those before them. The interface
+has to say so: `film:cuts()` gives these places, and `media.convert` with `keep = true` refuses others. [C]
+
+### Exactly there
+
+A file can only be entered at a key frame. From there everything is decoded and thrown away up to the picture that is wanted.
+That's how mpv does it ([`--hr-seek`](https://mpv.io/manual/master/#options-hr-seek)) [R].
+
+| One minute, 1920×1080, 24 key frames, 12 jumps, four threads [T] | |
+|---|---|
+| time until the exact picture | 166 to 205 ms, at most 852 |
+| pictures decoded for it | 35, at most 214 |
+
+- **While somebody drags,** the key frame before is shown at once, and the exact picture as soon as the hand rests.
+- **Backwards** a whole stretch between two key frames is decoded and kept. mpv calls its own way of playing backwards
+  ["extremely fragile"](https://mpv.io/manual/master/#options-play-direction) [R]. We only promise single steps and stretches that
+  fit into memory: 250 pictures of 1920×1080 are 780 MB, so they are kept at half the size, except for the one that's seen. [C]
+- **mpv warns that some formats enter after the place that was asked for**, and has an option to aim earlier [R]. We look at the
+  time of what comes, and if it's too late, enter one key frame earlier.
+- **Numbers of pictures need an index.** An MP4 brings it: all 1,439 pictures were known after opening. The same film in a
+  Matroska file had one entry. There, the whole file has to be read once, without decoding: 35 ms for 61 MB from memory. [T] From a
+  disk that's as fast as the disk. So the index is made when a program first asks for a number, in the background, and can be kept
+  by the program. FFMS2, which exists for exact access, does it for every file before anything else, and says that this makes it unfit for
+  playing ([its documentation](https://github.com/FFMS/ffms2/blob/master/doc/ffms2-api.md)) [R].
+
+**Very long files** need nothing special, as nothing is read as a whole: places in files are Numbers, the index has about 30 bytes for a
+picture, so 20 MB for eight hours at 24 pictures a second, and what is decoded has a fixed amount of memory. [C]
+
+## 2. The process that decodes
+
+**Does it hold that a broken file can't reach anything else?** Yes, with what the kernel offers everybody, except for what stays in
+the last part of this section. FFmpeg is C that reads what strangers wrote. Chromium's rule for that: of
+untrusted input, an unsafe language and high privilege,
+[at most two](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/security/rule-of-2.md) [R]. Our claims make sure
+that *we* call FFmpeg correctly. They can't make it correct inside.
+
+```
+ program ──"picture at 10 s"──▶ media process ──▶ FFmpeg
+ (Lua, checked)                 (Lua, checked, locked down, one per open file)
+    ▲  │   ◀──"it's in place 3"──   │
+    │  └── sound ──▶ PipeWire       │ writes
+    └── reads ── shared memory ◀────┘
+```
+
+- **It's our LuaJIT, started anew, with our bindings**, not a copy of the running program: a copy would have everything in its memory that
+  the program has. It gets three descriptors: the film, opened for reading; the shared memory; and a
+  socket to us. All others are closed.
+- **It locks itself before it reads the first byte.** After that no way leads back, also not for code that a file has smuggled in.
+- **One process per open file.** So a file can't reach what another one shows either, and closing or killing
+  is simple.
+- **FFmpeg reads through callbacks of ours**, not by name. A film that names other files or addresses finds nothing.
+
+### What it may still do
+
+Tried on Linux 7.3 with `seccomp` and Landlock, both without any rights from the system. The process decoded, with four threads, and opening
+a file, a socket, or signaling us failed. [T]
+
+| | |
+|---|---|
+| allowed | read the film; write the places in the shared memory; talk to us; memory of its own; threads; the clock; chance |
+| not allowed | open anything; network; start programs; other processes; everything that isn't listed |
+
+- **`seccomp`** has a list of about 35 system calls, and all others fail. It's the wall that everything rests on, and is in all kernels since
+  3.17 [M]. It looks at numbers, not at paths, which is enough here, as nothing has to be opened.
+- **Landlock** says the same a second time for files, network and signals, by what is meant and not by call. Kernels
+  have it since 5.13, more of it in later ones, and one asks which ([documentation](https://docs.kernel.org/userspace-api/landlock.html)) [R].
+  Alone, it refused opening a file and signaling us, but not making a socket. [T] Where it's missing, `seccomp` stays.
+- **`clone` is only allowed for threads**, so it can't start processes. My trial allowed all of it.
+- **If `seccomp` isn't there** (switched off, or forbidden by a container), `media.open` is an error that says so. Going on without it would be
+  a guess about what matters to the user.
+- **The compiler of LuaJIT is switched off there.** Then no memory has to become executable after locking, which takes away the usual next
+  step of an attack. It costs nothing that could be measured: Lua only hands things on. [T] The callbacks need their few
+  bytes of machine code, which are made before. My trial still allowed `mprotect` as such; it has to be refused for executable memory.
+
+### What the program trusts it with
+
+- **Messages** have a fixed size, and each number is checked: is the place one of ours, do the size and format fit in it.
+- **The shared memory is made by us and sealed at its size** (`F_SEAL_SHRINK`). Otherwise the other side could cut it off, and we would die
+  while reading. It's filled with pixels and samples, where any bits are fine. Floats need a look, though: some NaNs are dangerous in
+  LuaJIT (`c.md`, section 6), and `lua/bind` has the check.
+- **We read with `pread`**, which can be called already. That copies once more, 0.3 ms at 1920×1080. [C] Later the
+  compositor may get the shared memory itself, for a film that is shown as it is.
+- **Whoever takes too long is killed.** Each question has a time by which there must be an answer or a sign of life. After killing, we
+  noticed it within 7 to 10 ms. [T] The film can then be opened again at the same place. If it happens there again, that place is skipped.
+- **Memory:** `max_pixels` and `av_max_alloc` of FFmpeg, and `RLIMIT_AS` around everything.
+
+### What it costs
+
+| [T], median | |
+|---|---|
+| a question and its answer | 0.004 to 0.005 ms |
+| a picture beyond decoding and copying | 0.02 to 0.06 ms |
+| copying 1920×1080 into the shared memory | 0.3 ms |
+| the same as red, green and blue | 0.6 to 0.7 ms, and then nobody else has to convert it |
+| copying 3840×2160, 8 and 10 bits | 1 to 2, 2.4 to 5 ms |
+| from starting to the first question, with opening the film | 71 to 102 ms, 60 of them in FFmpeg |
+| memory of its own, one and four threads | 29 and 50 MB, and the places for pictures |
+
+The process of the trial was a copy and not started anew, which takes somewhat longer.
+
+**Without that copy it doesn't work from Lua**: FFmpeg would decode directly into the shared memory if we gave it a function for that
+(`get_buffer2`), but it calls it from its threads ([`avcodec.h`](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/avcodec.h)) [R], and Lua runs in one.
+
+**What changes for whoever uses it:**
+
+- A film is opened by something that can be handed over: a file, or bytes. A name alone means that our side opens it.
+- Pictures have to be closed soon, as there are only so many places.
+- FFmpeg can't be called from a program directly. Who wants a function that isn't offered here has to add it to the
+  media process. This is the real price: the bindings are direct, but on the other side of the wall.
+- It shows up as further processes in lists of what runs.
+
+### What stays
+
+- **The kernel**: whoever has taken over the process can look for holes in the 35 calls that are left. Browsers have the same limit.
+- **The film itself**: such code can show something else than what's in the film, and knows what's in it. It can't tell anybody.
+- **Work**: it can keep a few threads busy as long as the film is open.
+- **Writing**: `media.write` has the same process, which can write to the one new file. What reads a broken film and what writes the
+  result are two processes, so a broken one can spoil what is written, but not take over more.
+
+### What others do
+
+| | Where strangers' files are decoded | Why |
+|---|---|---|
+| **Firefox** | in a process for it (RDD), locked down; and it carries its own small FFmpeg, with little more than VP8, VP9, AV1, MP3, FLAC, Vorbis, Opus and PCM ([README](https://github.com/mozilla-firefox/firefox/blob/main/media/ffvpx/README_MOZILLA), [processes](https://firefox-source-docs.mozilla.org/dom/ipc/process_model.html)) [R] | "to run untrusted code in a maximally secure sandbox" is where they say it's going |
+| **Chromium** | on the processor by FFmpeg and others in the locked-down process of the web page [M]; on the graphics card in one with the rules of its GPU process ([`sandbox.mojom`](https://chromium.googlesource.com/chromium/src/+/HEAD/sandbox/policy/mojom/sandbox.mojom)) [R]. Sound goes through a separate process, which on Linux isn't locked down ([README](https://chromium.googlesource.com/chromium/src/+/HEAD/services/audio/README.md)) [R] | the rule of two, above |
+| **mpv, GStreamer** | in the program itself [M] | they are used on the user's own files, and are libraries that others build on |
+
+We do as the browsers do, as we can't know whose files somebody opens. Our side is simpler than theirs: sound never enters the
+locked process, and our own process needs no wall against Lua.
+
+## 3. How sound gets out
+
+| | How | From checked Lua | Works |
+|---|---|---|---|
+| **PulseAudio's protocol** | a socket, messages of numbers and texts | yes, as with Wayland and D-Bus today: no C library, no claims | with PulseAudio 17 and PipeWire 1.6.11 [T] |
+| PipeWire's own | shared memory, and an answer in each round, by default 21 ms or less [M], from a thread that never waits | only with their library (5.6 MB, with its modules), or by a second description of its insides | on PipeWire only |
+| ALSA | `ioctl` on `/dev/snd` | possible without their library | only if no sound server has the device, and then for one program alone [M] |
+
+**Recommendation: PulseAudio's protocol, and nothing else at first.** PipeWire brings a server for it, and desktops ship it with that [M].
+mpv prefers PipeWire's own way, then PulseAudio, then ALSA ([`ao.c`](https://github.com/mpv-player/mpv/blob/master/audio/out/ao.c)) [R].
+PipeWire's own would bring us shorter delays and exact control, which films don't need. ALSA comes when somebody has a machine
+without a server.
+
+Trial: a tone for 6 seconds, while the same thread made garbage, and in two rows also stopped for 35 ms again and again. [T]
+
+| Wanted in the server | Pauses | Gaps, PulseAudio | Gaps, PipeWire | Delay to the speaker (PipeWire) |
+|---|---|---|---|---|
+| 200 ms | 2 ms | 0 | 0 | 120 ms |
+| 100 ms | 36 ms | 0 | 0 | 70 ms |
+| 50 ms | 36 ms | 2 | 31 | 27 ms |
+| 30 ms | 2 ms | 0 | 0 | 23 ms |
+| 10 ms | 2 ms | 0 | 0 | 16 ms |
+
+The speaker was a pretended one, so real devices add their own delay.
+
+**What LuaJIT may do near a deadline.** Its collector works in steps, but some of them can't be divided. In our UI, the longest frames took 33
+ms (`ui.md`). So:
+
+- **Playing: 200 ms in the server**, as in mpv ([`--audio-buffer`](https://mpv.io/manual/master/#options-audio-buffer), 0.2 s) [R]. Then the
+  collector would have to stop everything for more than 100 ms. Pausing, going elsewhere and volume don't wait for that: the server can
+  throw away what it has, and has its own volume. [M]
+- **A UI that clicks, a game: 50 ms** and what is played is ready before. A gap is possible in the worst frame.
+- **An instrument, below 20 ms: not in the process of the UI.** A second Lua process that makes nearly no garbage could do it; the last
+  two rows had no gap with a small heap. Whether that holds for hours is open. Not part of this design.
+- **No Lua ever runs in a real-time thread of somebody else.** `c.md` forbids it, and PipeWire says that nothing there may wait
+  ([`stream.h`](https://gitlab.freedesktop.org/pipewire/pipewire/-/blob/master/src/pipewire/stream.h)) [R].
+
+**If the server goes away**, for example when it's updated, the player connects again and goes on. If there's none, the film plays without sound, and the
+player says why.
+
+Recording from a microphone uses the same protocol. It's left out until somebody wants it, as it needs a decision on who is asked.
+
+## 4. Picture and sound in step
+
+**The clock is the sound that is heard.** The server says how much it has played and how much is still on its way. An ear hears a gap
+of a few milliseconds, but nobody sees a picture that comes 8 ms later. mpv does it like this by default and calls it
+["the most robust mode"](https://mpv.io/manual/master/#options-video-sync) [R]. GStreamer lets every part offer a clock, a sound device for instance,
+and picks one for all ([its design](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/main/subprojects/gst-docs/markdown/additional/design/clocks.md)) [R]. In
+Chromium the picture asks the sound for the time ([README](https://chromium.googlesource.com/chromium/src/+/HEAD/media/README.md)) [R].
+
+- **What the server says comes in steps**, up to 40 ms with PipeWire. [T] So the time is our own clock, corrected slowly toward the server's. It jumps
+  only after going elsewhere or after a gap.
+- **For each frame of the window**, the player gives the picture whose time is nearest to when the frame will be seen. If
+  it isn't ready, the last one stays. Those that are too late are thrown away without being shown.
+- **Without sound** the clock is our own.
+- **24 pictures on a screen with 60** stand for two or three frames in turn, which some people see. mpv can change the speed a little and stretch
+  the sound to match (`display-resample`) [R]. Later, if at all: it needs a steady screen and a resampler in the path of the sound.
+- **Another speed** without another pitch needs a calculation on the sound, some 100 lines of Lua. FFmpeg has it only among its filters. [M]
+
+**Decoding ahead:** eight pictures, 25 MB at 1920×1080. If the UI stops for 33 ms, one or two pictures are left out at 60 a second, none is late for good, and
+the sound goes on.
+
+**Colors.** Nearly all films have brightness and color separately, with a quarter of the color, by one of several rules. FFmpeg's `libswscale`
+converts it in the media process. Which rule applies is in the file, or missing; then it's guessed by size, as everybody does [M], and `film.pictures.colors` says
+that it was. Films with more brightness than the screen has (HDR) need a decision about how they should look, and are left for later.
+
+## 5. The graphics card
+
+| | Where | When |
+|---|---|---|
+| showing: converting colors, scaling, effects | the GPU process of `screens.md` | when it continues. Until then `libswscale` and `raster.lua` |
+| decoding by Vulkan | the GPU process, with FFmpeg's reader before it or our own | the same. FFmpeg has it for AV1 and others [R] |
+| decoding by VA-API | needs the driver of the machine, made for glibc, and `/dev/dri` | the same wall as for the GPU process, so also there |
+
+**All of this waits for the GPU process**, for one reason: the driver can't be in our musl process, and the process that reads strangers' files shouldn't
+get the graphics card as well. Chromium gives its decoding process the same rules as its GPU process [R]. mpv leaves it off by default "to keep the
+out-of-the-box configuration as reliable as possible" ([`--hwdec`](https://mpv.io/manual/master/#options-hwdec)) [R].
+
+**Is the processor enough until then?** 3840×2160 with 60 pictures a second leaves 16.7 ms for each. Decoded and copied, in ms, median and 95% [T]:
+
+| Threads | H.264, 40 Mbit/s | H.265, 10 bits, 25 Mbit/s | AV1, 10 bits, 20 Mbit/s |
+|---|---|---|---|
+| 1 | 8.7, 12 | 19, 22 | 7.2, 49 |
+| 4 | 2.8, 6 | 6.1, 14 | 5.6, 27 |
+| 8 | 2.3, 4 | 5.4, 9 | 5.5, 22 |
+
+Yes on this machine, with a few pictures ahead, on films of five seconds that I made, with noise in them. It costs power, and on a weak laptop 4K won't do. Not measured.
+
+## 6. What is built of FFmpeg
+
+| For x86_64, stripped | Size |
+|---|---|
+| **what the table below has, to read**: `libavcodec` 7.4 MB, `libswscale` 2.3, `libavutil` 1.1, `libavformat` 0.7, `libswresample` 0.2 | 11.7 MB [T] |
+| and `libdav1d` for AV1, as FFmpeg's own decoder only works with a graphics card [R] | 1.8 MB [T] |
+| everything that FFmpeg has, as Alpine ships it, with filters | 33 MB [T], and the libraries that it needs |
+| for writing: Opus 0.5, SVT-AV1 7.7, libvpx 3.3 | 11.5 MB [T] |
+| for writing with GPL: x264 2.3, x265 20 | 22 MB [T] |
+
+What is in `native/` today is 5.9 MB for each architecture.
+
+- **Read:** H.264, H.265, VP8, VP9, AV1, Theora, MPEG-1, 2 and 4, Motion JPEG; AAC, MP3, MP2, FLAC, Vorbis, Opus, ALAC, AC-3 and E-AC-3, PCM; MP4 and QuickTime,
+  Matroska and WebM, Ogg, MPEG-TS and PS, AVI, WAV; subtitles in SRT, ASS, WebVTT and MP4.
+- **Not built:** filters, devices, network, FFmpeg's programs. Everything that isn't there can't have holes. A program that wants a film from the network
+  hands over the bytes.
+- **Rare formats** are one word each when somebody has such a file.
+
+### The license
+
+| | What applies |
+|---|---|
+| FFmpeg as above | LGPL 2.1 or later. Built without `--enable-gpl` and `--enable-nonfree`, as separate libraries, with the source offered ([their checklist](https://ffmpeg.org/legal.html)) [R]. `native/` does that already in this form for others: pinned sources, and the script that builds them |
+| dav1d, Opus, SVT-AV1, libvpx | BSD, or nearly |
+| **with x264 or x265** | **GPL for all of FFmpeg** ("the GPL applies to all of FFmpeg") [R]. Whether that reaches our Lua code, which runs in the same process, or even the program on the other side of the socket, is a question for a lawyer. The media process is ours, so I'd assume at least that one |
+| `--enable-nonfree` | can't be passed on at all [M]. Never |
+
+**Patents** are another matter than the license. FFmpeg says that it doesn't know which ones apply, and that those who earned money with it were asked for
+fees [R]. AV1, VP9, Opus, FLAC and Vorbis were made to be free of them [M].
+
+**So writing H.264** has these ways: x264, with GPL; Cisco's OpenH264, BSD, simpler and larger files [M]; the graphics card, later; or not at all, and AV1 or VP9 in WebM instead, which
+all browsers play [M].
+
+### What `lua/bind` has to learn
+
+It read the headers as they are: 582 functions, 35 more only in the header. None is callable without claims, and 3,571 facts are missing. [T]
+The process above needs about 55 of them. What `c.md` has no word for yet, or hasn't built:
+
+- **An order**: a decoder has to be opened before it's used. `needs_order` and `is_ready_after` are understood and not built.
+- **Fields of objects that FFmpeg made**, such as the width of a picture: reading them as long as the object is there, and writing the few that a user may set.
+- **Lists inside an object**, whose length is in another field, such as the streams of a file.
+- **Functions that end what an address leads to and empty it** (`av_frame_free(AVFrame **)`).
+- **Memory of a picture**: up to eight addresses, each with its own length of a row, which may be negative. I'd not offer them. `av_image_copy_to_buffer` copies all of them
+  into a memory of ours, whose size it checks, and only needs the claim that the addresses, size and format are of the same picture.
+- **Callbacks by whose thread**: that's built. FFmpeg calls the ones for reading in the thread that asked. [C]
+
+FFmpeg writes most of what is needed as comments, "guaranteed to be valid until", but not in a fixed form. So these are looked up by hand, as with
+Box2D. Because of the wall, a false claim there harms the media process and nothing else.
+
+## 7. What the user decides
+
+| | Recommendation | Why it's yours |
+|---|---|---|
+| **1. Should films be written as H.264 or H.265?** | not at first: AV1 and VP9 with Opus, which need no GPL | everybody's phone and program takes H.264. With x264, the GPL applies at least to the part that uses it, and you haven't said which license `everything` has |
+| **2. Which files should open?** | the list in section 6, 13.5 MB for each architecture | more formats are more size and more holes. All of them would be about 33 MB |
+| **3. What comes first: playing, or editing?** | exact access first, as playing only adds the clock and the sound to it | if you only want to watch and listen, the index and going backwards can wait |
+| **4. Is it fine that FFmpeg's functions can't be called from a program?** | yes, things are asked for instead, and a missing one is added on the other side | you asked for direct bindings. They are direct, but behind a wall. Without the wall, each broken file could reach everything the program can |
+
+## 8. The order of building
+
+| | | Lines, estimated |
+|---|---|---|
+| 1 | sound by itself: the protocol, a memory of samples to the speaker | 400 |
+| 2 | starting and locking the process, messages, shared memory | 500 |
+| 3 | what `lua/bind` lacks, and the claims for 55 functions | 700, and as many claims |
+| 4 | opening, what is in a file, exact pictures and sounds, the index | 600 |
+| 5 | the player | 400 |
+| 6 | writing and converting | 500 |
+
+1 and 2 don't depend on each other. **It's done when** ten thousand damaged files end in an error or a film and never in anything else; a film of two hours is in step to 20 ms at its
+end; and the picture for a number is the same whether one came to it from the front, from behind or by jumping.
+
+## 9. What I didn't find out, and the trials
+
+- **A real speaker, and a real desktop's sound server.** The delay that a server reports was never compared with what is heard.
+- **Whether films stay in step for hours**, and how steady the server's clock is on real devices.
+- **Real films.** Mine were made by FFmpeg itself, and are easier or harder than what a camera makes.
+- **Damaged files.** None was tried. That the process was killed and we noticed is all I know about crashes.
+- **aarch64**: the list of system calls has other numbers there. Nothing was built for it.
+- **The compositor taking brightness and color as they are**, which would save converting. Wayland has it as an option for shared memory [M].
+- **Termux**, which has no Wayland by itself and gets its sound from PulseAudio [M]. The protocol would be the same.
+- **HDR, films with transparency, and films whose pictures come at uneven times.** The design has a place for the last two, and nothing was tried.
+
+In `/tmp/claude-1000/s/208316410056/scratchpad/mine/ff/`. The scratchpad can be cleared, so copy what should stay.
+
+| | |
+|---|---|
+| `b.sh` | how FFmpeg was built |
+| `trial/media.lua` | both processes, the locks, the times, exact jumps |
+| `trial/pulse.lua`, `snd.sh`, `pw.sh` | the protocol in Lua, and the two servers in a sandbox |
+| `trial/index.lua`, `headers.lua` | reading a file without decoding, and what `lua/bind` says about the headers |
