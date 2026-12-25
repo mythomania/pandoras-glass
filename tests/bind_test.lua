@@ -931,10 +931,11 @@ int f(const unsigned char *a, unsigned n, const row_t *r, int k);
 	expect("the claims allow different numbers for `k`", nil, "f: takes_any(k)")
 end
 
-T["claims: when a union holds what"] = function()
+T["claims: when a union holds what, and how much there is"] = function()
 	local HEADER = [=[
 typedef struct { int kind; union { int number; const char *text; struct { int count; int *list; } many; }; } inner_t;
-typedef struct { int kind; long long wide; union { short low; int number; const char *text; inner_t inner; } u; struct { int kind; } side; } outer_t;
+typedef struct { int kind; long long wide; union { short low; int number; const char *text; inner_t inner; } u; struct { int kind; } side;
+	unsigned char *bytes[2]; int line[2]; } outer_t;
 void f(outer_t *o);
 void g(const char *const *text);
 int h(outer_t *o);
@@ -949,7 +950,7 @@ int h(outer_t *o);
 			end
 		end
 		lines[#lines + 1] = "--: function c.f(o)\n--:   from(\"x 1\", \"x\")\n--:   is_handle(o, outer_t)\n--: end"
-		for _, set in ipairs({ "set_kind", "u.set_low", "u.set_number", "u.inner.set_kind", "side.set_kind" }) do
+		for _, set in ipairs({ "set_kind", "u.set_low", "u.set_number", "u.inner.set_kind", "side.set_kind", "line.set_0", "line.set_1" }) do
 			lines[#lines + 1] = "--: function c.outer_t." .. set .. "(o, value)\n--:   from(\"x 1\", \"x\")\n--:   takes_any(value)\n--: end"
 		end
 		local files = { ["x.h"] = HEADER, ["x.claims"] = table.concat(lines, "\n") .. "\n" }
@@ -997,6 +998,20 @@ int h(outer_t *o);
 	expect("decides what else is in the struct", "u.inner.set_kind", "is_only_for(outer_t.u.inner, outer_t.kind, 3)", INNER[2])
 	expect("decides what else is in the struct", "u.set_low", "is_only_for(outer_t.u.low, outer_t.kind, 3)",
 		"is_only_for(outer_t.u.text, outer_t.u.number, 3)")
+	-- One element of an array of addresses, and what is multiplied for its length.
+	local BYTES = "has_length_times(outer_t.bytes.0, outer_t.line.0, outer_t.kind, 0)"
+	expect("nothing says what", "bytes.0")
+	expect("", "bytes.0", BYTES)
+	expect("nothing says what", "bytes.1", BYTES)
+	expect("nothing says what", "bytes", BYTES)
+	expect("", "bytes.1", "has_length(outer_t.bytes.1, 16)")
+	expect("nothing says what", "bytes.0", "has_length(outer_t.bytes.1, 16)")
+	expect("strange: has_length", "bytes.1", "has_length(outer_t.bytes.2, 16)")
+	expect("isn't a number that says", "bytes.0", "has_length_times(outer_t.bytes.0, outer_t.wide, outer_t.kind, 0)")
+	expect("", "line.set_0")
+	expect("`line.0` is a length", "line.set_0", BYTES)
+	expect("", "line.set_1", BYTES)
+	expect("`kind` is a length", "set_kind", BYTES)
 end
 
 T["claims: a list of numbers of an object in a larger type"] = function()
@@ -1041,6 +1056,12 @@ T["headers that no compiler would like"] = function()
 		lines[#lines + 1] = ("#define A%d A%d A%d"):format(index, index - 1, index - 1)
 	end
 	eq(question(table.concat(lines, "\n") .. "\nint x[A30];\n", "x"), "its macros stand for too much")
+end
+
+-- tests/bind/mistakes takes long and seldom runs, so a changed line would be noticed late.
+T["each planted mistake still has its place"] = function()
+	local mistakes = assert(support.compile(support.read(support.root .. "/tests/bind/mistakes.lua"), "=mistakes.lua"))
+	mistakes({ arguments = { "check", support.root .. "/lua/bind" }, read = support.read })
 end
 
 T["claims: all of the shipped ones are about something that is there"] = function()

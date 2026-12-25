@@ -24,16 +24,18 @@ local expressions = require("bind.expressions")
 --   A field by its path from a struct. key: the tag of the struct
 --: Only = { level = Number, path = String, claim = Claim }
 --   Something is only there while the field at `path` has one of some values. level: from which of the structs
---: Said = { leads = String, level = Number, length = String, only = List(Only) }
---   leads: "one" struct, a "string", as many elements as the field `length` of that level says: "list", or ""
+--: Said = { leads = String, level = Number, length = String, times = String, less = Number, count = Number, only = List(Only) }
+--   leads: "one" struct, a "string", as many elements as the field `length` of that level says: "list", as many as its fields
+--     `length` and `times` multiplied, each less `less`: "product", always `count` elements: "fixed", or ""
 --: Condition = { access = String, claim = Claim }
---: Within = { record = Record, offset = Number }
+--: Within = { record = Record, offset = Number, path = String }
 --: Field = { record = Record, type = Type, access = String, indexes = List(Index), is_set = Boolean, is_optional = Boolean,
---:     length = String, keys = List(String), at = Number, conditions = List(Condition), is_shared = Boolean, within = List(Within) }
+--:     length = String, times = String, less = Number, count = Number, keys = List(String), at = Number, conditions = List(Condition), is_shared = Boolean, within = List(Within) }
 --   record: of the object. type: at the end. is_optional: an address on the way can be NULL. length: the access that gives
---     the number of elements that the address at the end leads to, or "". keys: under which claims about the last field are
+--     the number of elements that the address at the end leads to, or "". times: that of a second number, with which it's multiplied
+--     after each lost `less`, or "". count: how many there always are, or 0. keys: under which claims about the last field are
 --     conditions: what a claim says has to be there for it, the first ones first. An access can lead through what
---     those before it are about. within: the structs around the field, and how far it is from where each begins. is_shared: it's in a union, and nothing says when it's what the union holds
+--     those before it are about. within: the structs around the field, how far it is from where each begins, and its path there. is_shared: it's in a union, and nothing says when it's what the union holds
 --: About = Function({ List(Level) }, { Said })
 --: Found = { type = Type, offset = Number, at = Number, is_bits = Boolean, is_shared = Boolean }
 --: Base = { key = String, path = String, record = Record, access = String, offset = Number }
@@ -109,11 +111,20 @@ function fields.inner(record, path)
 	local own, offset, found = record, 0, nil
 	--: is(own, Optional(Record)); is(found, Optional(Found))
 	for _, name in ipairs(parts_of(path)) do
-		found = own and field_of(own, name)
-		if not found or found.is_bits then
-			return nil
+		local index, array = tonumber(name), found and resolve(found.type)
+		local to = array and array.kind == "array" and array.to or nil
+		if index and found and array and to then
+			if index >= (array.count or 0) or size_of(to) == 0 then
+				return nil
+			end
+			offset, found.type = offset + index * size_of(to), to
+		else
+			found = own and field_of(own, name)
+			if not found or found.is_bits then
+				return nil
+			end
+			offset = offset + found.offset
 		end
-		offset = offset + found.offset
 		local type = resolve(found.type)
 		own = type.kind == "record" and type.record or nil
 	end
@@ -127,7 +138,7 @@ end
 local function walk(start, parts, about, is_address)
 	--: is(start, Record); is(parts, List(String)); is(about, About); is(is_address, Boolean)
 	local found = { record = start, type = { kind = "void", size = 0, unsigned = false, variadic = false, const = false }, access = "",
-		indexes = {}, is_set = false, is_optional = false, length = "", keys = {}, at = 0, conditions = {}, is_shared = false, within = {} }
+		indexes = {}, is_set = false, is_optional = false, length = "", times = "", less = 0, count = 0, keys = {}, at = 0, conditions = {}, is_shared = false, within = {} }
 	--: is(found, Field)
 	-- The structs around the place that one has reached, up to the last address. shared: from how many of them each union was
 	-- entered of which nothing says yet that it holds this.
@@ -164,25 +175,35 @@ local function walk(start, parts, about, is_address)
 			levels[index] = { key = base.key, path = base.path }
 			found.keys[index] = base.key .. "/" .. base.path
 			-- Of a field in an object itself, which is all that can be written.
-			local around = { record = base.record, offset = offset - base.offset }
+			local around = { record = base.record, offset = offset - base.offset, path = base.path }
 			--: is(around, Within)
 			found.within[index] = around
 		end
-		local said = about(levels)
-		for _, only in ipairs(said.only) do
-			local base = bases[only.level]
-			local decides = base and fields.inner(base.record, only.path)
-			local number = decides and fields.value_type(decides.type) or ""
-			if not base or not decides or not number:find("int") or resolve(decides.type).size > 4 then
-				return nil, claims.show(only.claim) .. " isn't about a number that Lua can compare, in the same struct"
-			end
-			found.conditions[#found.conditions + 1] = { access = number .. " " .. base.access .. "+" .. base.offset + decides.offset, claim = only.claim }
-			-- It says nothing about unions that the struct itself is in.
-			for at_ = #shared, 1, -1 do
-				if (shared[at_] or 0) >= only.level then
-					table.remove(shared, at_)
+		-- What has to be asked before this is there, or why that can't be asked.
+		local function add_conditions(list)
+			--: is(list, List(Only))
+			for _, only in ipairs(list) do
+				local base = bases[only.level]
+				local decides = base and fields.inner(base.record, only.path)
+				local number = decides and fields.value_type(decides.type) or ""
+				if not base or not decides or not number:find("int") or resolve(decides.type).size > 4 then
+					return claims.show(only.claim) .. " isn't about a number that Lua can compare, in the same struct"
+				end
+				found.conditions[#found.conditions + 1] = { access = number .. " " .. base.access .. "+" .. base.offset + decides.offset, claim = only.claim }
+				-- It says nothing about unions that the struct itself is in.
+				for at_ = #shared, 1, -1 do
+					if (shared[at_] or 0) >= only.level then
+						table.remove(shared, at_)
+					end
 				end
 			end
+			return nil
+		end
+		--: is_function(add_conditions, { List(Only) }, { Optional(String) })
+		local said = about(levels)
+		local trouble = add_conditions(said.only)
+		if trouble then
+			return nil, trouble
 		end
 		local type = field.type
 		at = at + 1
@@ -198,6 +219,19 @@ local function walk(start, parts, about, is_address)
 					return nil, "`" .. name .. "` has " .. count .. " elements"
 				end
 				offset, at = offset + index * size_of(to), at + 1
+				for _, around in ipairs(found.within) do
+					around.path = around.path .. "." .. index
+				end
+				-- What is said about this one element.
+				for _, level in ipairs(levels) do
+					level.path = level.path .. "." .. index
+				end
+				local own_said = about(levels)
+				trouble = add_conditions(own_said.only)
+				if trouble then
+					return nil, trouble
+				end
+				said = own_said.leads ~= "" and own_said or said
 			else
 				if is_indexed then
 					return nil, "an array of arrays isn't built"
@@ -231,7 +265,26 @@ local function walk(start, parts, about, is_address)
 				end
 				length = number .. " " .. counted_from.access .. "+" .. counted_from.offset + counter.offset .. step
 			end
-			local is_list = length ~= "" and pointed ~= nil and (pointed.kind == "pointer" or pointed.kind == "record")
+			if what == "product" and counted_from then
+				local accesses = {}
+				--: is(accesses, List(String))
+				for index, factor in ipairs({ said.length, said.times }) do
+					local counter = fields.inner(counted_from.record, factor)
+					local number = counter and fields.value_type(counter.type) or ""
+					if not counter or not number:find("int") or resolve(counter.type).size > 4 or is_indexed then
+						return nil, "`" .. factor .. "` isn't a number that says how many elements `" .. name .. "` has"
+					end
+					accesses[index] = number .. " " .. counted_from.access .. "+" .. counted_from.offset + counter.offset
+				end
+				found.times, found.less = accesses[2] or "", said.less
+				length = accesses[1] or ""
+			elseif what == "fixed" then
+				found.count = said.count
+			end
+			if (what == "product" or what == "fixed") and at <= #parts then
+				return nil, "`" .. name .. "` leads to numbers, and not to a struct"
+			end
+			local is_list = what == "list" and length ~= "" and pointed ~= nil and (pointed.kind == "pointer" or pointed.kind == "record")
 			local is_last = at > #parts
 			if to and pointed and is_list then
 				if is_indexed or #found.indexes > 0 then
@@ -321,6 +374,18 @@ function fields.names(record, about, is_left_out)
 				levels[index] = { key = level.key, path = level.path .. (name and (level.path ~= "" and "." or "") .. name or "") }
 			end
 			local is_claimed = is_pointer and name ~= nil and about(levels).leads ~= ""
+			-- One element of an array of addresses can have claims of its own.
+			local array = resolve(field.type)
+			for index = 0, is_pointer and not is_claimed and array.kind == "array" and (array.count or 0) - 1 or -1 do
+				local of_one = {}
+				--: is(of_one, List(Level))
+				for at, level in ipairs(levels) do
+					of_one[at] = { key = level.key, path = level.path .. "." .. index }
+				end
+				if name and about(of_one).leads ~= "" then
+					names[#names + 1] = prefix .. name .. "." .. index
+				end
+			end
 			while is_claimed and target.kind == "pointer" and target.to do
 				target = resolve(target.to)
 			end

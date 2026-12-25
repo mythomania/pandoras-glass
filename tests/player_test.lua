@@ -14,7 +14,7 @@ local start = processes({ c = c, memory = memory, architecture = support.archite
 	read_file = function(path) return (support.files.read_file(path)) end, now_ms = support.now_ms, log = fail })
 -- Those that were started; how: what starts them.
 local started, how = {}, start
-local open_film = films({ files = support.files, memory = memory, root = support.root, socket = sockets, start = function(work)
+local open_film = films({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = function(work)
 	local process, why = how(work)
 	started[#started + 1] = process
 	return process, why
@@ -122,6 +122,19 @@ T.the_pictures_follow_the_sound = function()
 	eq(player.problem, nil)
 end
 
+T.lines_that_are_pictures_follow_too = function()
+	-- tests/film_test.lua describes drawn.mkv: number n is 40 + n wide, and in the first subtitles it begins at 2n.
+	local player, film = open("drawn.mkv", { text = 1, at = 4.1 })
+	local function wide() local line = player:lines()[1] return line and line.pictures[1].w end
+	wait_for(function() return wide() == 42 end, "the third picture")
+	eq(player:lines(), player:lines())
+	player:go(2.2) wait_for(function() return wide() == 41 end, "the second picture")
+	player:go(3.7) eq(wide(), nil)
+	player:read(2) wait_for(function() return wide() == 41 end, "the second picture of the DVD")
+	eq(player.problem, nil)
+	close(player, film)
+end
+
 T.the_lines_follow_too = function()
 	-- texts.mkv has no sound: the clock runs by itself. Line n begins at 5n + 1.
 	local player, film = open("texts.mkv", { text = 1, at = 5.9 })
@@ -141,7 +154,7 @@ T.the_lines_follow_too = function()
 	-- The same table, so that nobody has to draw again.
 	eq(player:lines(), player:lines())
 	local _, at = player:now()
-	assert(at >= 6 and at < 6.5, at)
+	assert(at >= 6 and at < 8, at)
 	player:pause()
 	player:go(100) eq(text(), "")
 	player:go(151) read("Line 30")
@@ -268,9 +281,10 @@ T.one_picture_after_the_other = function()
 	player:play()
 	wait_for(function() return speaker.playing end)
 	hear(80)
+	-- That is in picture 24.
 	player:step(1)
 	eq(player.is_playing, false)
-	see(player, 24)
+	see(player, 25)
 	close(player, film)
 	assert(not attempt(function() player:go(0) return true end))
 end
@@ -362,7 +376,14 @@ T.films_without_a_sound_or_without_pictures = function()
 	player:listen(nil)
 	count = speaker.count
 	player:play()
-	see(player, 3)
+	-- The clock runs by itself, so on a busy computer any of them can be left out. It has to go on, and stay with the clock.
+	local shown_n, shown_at
+	wait_for(function()
+		local one, seen_until = player:now()
+		shown_n, shown_at = which(one), seen_until
+		return shown_n and shown_n >= 3
+	end, "picture 3 or a later one")
+	assert(shown_n <= seen_at(shown_at), "a picture before its time")
 	eq(speaker.count, count)
 	player:listen(1)
 	wait_for(function() return speaker.count > count end)

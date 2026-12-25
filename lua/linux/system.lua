@@ -288,7 +288,7 @@ return function(opts)
 		replace_file = file.replace_file,
 		open_store = open_store,
 		sound = output,
-		open_film = films({ files = file, memory = memory, root = opts.root, socket = socket, start = start }),
+		open_film = films({ files = file, memory = memory, root = opts.root, socket = socket, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,
 		read_picture = picture.read,
 		play_film = players({ memory = memory, sound = output, wake = socket.wake, now_ms = process.now_ms }),

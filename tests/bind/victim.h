@@ -196,10 +196,12 @@ int v_film_state(v_film_t *film);
    is there as a number, whatever it is. */
 typedef struct { short kind; union { const char *text; v_maker_t *maker; }; } v_slip_t;
 typedef struct { int kind; union { long long number; const char *text; v_picture_t *picture; }; } v_tag_t;
+/* `bytes`: the first has `lines` times `line[0]`, and the second always 16. */
+typedef struct { int lines; short line[2]; unsigned char *bytes[2]; } v_stamp_t;
 typedef struct {
 	unsigned mark; int kind;
 	union { int number; unsigned loose; const char *text; v_maker_t *maker; struct { unsigned count; v_slip_t *slips; } list; void *unsaid; } holds;
-	v_tag_t tag; unsigned count; v_slip_t **others;
+	v_tag_t tag; unsigned count; v_slip_t **others; v_stamp_t stamp;
 } v_parcel_t;
 v_parcel_t *v_parcel_new(void);
 void v_parcel_end(v_parcel_t *parcel);

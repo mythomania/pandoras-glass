@@ -71,7 +71,7 @@ media.convert(film, file, { as = "webm", from = 10, to = 20 }, progress)
 Only if nothing can be read at all is there no film. If FFmpeg dies or never ends, that's an error for what was asked, and the next question gets a new
 process.
 
-**What isn't built:** subtitles that are pictures (DVD, Blu-ray, DVB) and those inside the picture stream (CEA-608), colors with more than 8 bits for editing, and removing the comb of interlaced films. Some
+**What isn't built:** subtitles inside the picture stream (CEA-608), and colors with more than 8 bits for editing. Some
 raw formats are only known by the ending of the file's name, which FFmpeg doesn't get (G.722, SBC).
 
 ### Subtitles
@@ -88,6 +88,19 @@ FFmpeg makes events of ASS, the richest of the formats, of all that are text. `l
   same for Matroska, with [an option](https://mpv.io/manual/master/#options-demuxer-mkv-subtitle-preroll) for how much [R].
 - **The next lines after a jump take** 11 to 42 ms on average, 121 at most: 40 jumps in each of four films of an hour (Matroska by FFmpeg and by mkvmerge, MP4, and one without sound).
   All lines were right. [T]
+
+**Subtitles that are pictures**, as on DVD and Blu-ray, in television (DVB) and in old AVI files (XSUB), come from the same `film:lines`:
+
+- **A line has `pictures` then, and no text**: each with its pixels, as `draw.list` takes them, and with its place and size as shares of the film's picture. So the program
+  draws them over the film at any size, and nothing has to know how many pixels the film has. Nobody reads the letters out of them.
+- **What is seen is replaced by the next**, also by one with nothing in it, which is how Blu-ray ends a line. So a line ends when its file says so or when the next one comes, whichever is first.
+  After a jump, one that began more than 10 seconds before can be missing, as with text.
+- **They were made for a picture of a certain size**, which Blu-ray and DVB say and DVD mostly does. If it isn't said, it's that of the film. If the film has the same width and is less high, somebody cut off
+  its black edges, as many above as below [C], and then a line can lie beyond the picture. `examples/film.lua` draws it there. A `.sub` file of a DVD alone says no size, so it has an error. Its `.idx`
+  file has it, but would need two files at once, which isn't built.
+- **More is kept than of text, but not all**: 64 MB of pictures, with a byte for a pixel, and then those before the time that is asked for are forgotten and read again after a jump back. More than that at once is an error.
+- **What was tried** [T]: files of all four kinds made by FFmpeg, and Blu-ray ones by a program of my own; and from FFmpeg's samples one from a Japanese Blu-ray and one of the BBC's. 40 jumps in a file of 33 minutes with large pictures
+  gave the right lines, in at most 0.1 s, and in at most 0.35 s if the subtitles are a file of their own.
 
 ### Pictures
 
@@ -146,9 +159,11 @@ What it costs, with times that contain starting the process [T]:
 | 20,000×20,000 as 300×300: JPEG, progressive JPEG, PNG (*) | 1.3, 2.3, 2.5 s | 183, 1325, 1300 MB |
 | 1920×1080 out of 20,000×20,000: JPEG, PNG (*) | 2.0, 2.2 s, then 30 ms for another part of the PNG | 749, 1264 MB |
 
-- **(*) FFmpeg refuses these.** For a size without a known format it takes 8 bytes for a pixel and allows 2^31 in all, so at most some 268 million pixels, or 16,256×16,256
-  (`av_image_check_size2` in `libavutil/imgutils.c`). The measurements are from a private build with 4 instead of 8 in one line, which allows some 23,000×23,000. That goes
-  into `native/` with the next build of FFmpeg, for the interlaced films: each build stays in the history with 40 MB.
+- **(*) FFmpeg itself refuses these.** For a size without a known format it takes 8 bytes for a pixel and allows 2^31 in all, so at most some 268 million pixels, or 16,256×16,256
+  (`av_image_check_size2` in `libavutil/imgutils.c`). Our `tools/ffmpeg.patch` makes that 4 bytes for JPEG and PNG alone, so some 23,000×23,000.
+  - **Not for the others**, as one of them relies on the limit: `libavcodec/pnmdec.c` calculates `width * height * 6` in 32 bits, which is too much from 358 million pixels on. A file could have used that.
+  - A build that stops at any calculation beyond its 32 bits and any access beyond its memory read 9 PNGs and 15 JPEGs just below the new limit, of all the kinds that differ in how they are read
+    (progressive, interlaced, lossless, 16 bits, CMYK, 3,000,000×50 and others), and stopped at none. Those just above it were refused. [T]
 - **Only JPEG can be decoded smaller**, by 2, 4 or 8. All others are decoded whole for a small version, also for a part, as FFmpeg has no way to skip the rest.
 - **Starting the process is most of it** for small files, some 25 ms. One process for a whole list would save it, but strangers' files would share it. Whoever shows a list again
   and again should keep the small versions, which is something for the store.
@@ -179,7 +194,7 @@ What it costs, with times that contain starting the process [T]:
 So an edit is **plain data**, like everything a history stores: which film, from where to where, when it's seen, what is done
 with it. A checked Lua function makes the picture of a time from it, with `film:picture` and the drawing we have. Playing
 asks it for the next time, writing for all times. FFmpeg's own filters (`libavfilter`) aren't needed for this, and
-aren't built: they'd be a second language for what Lua says here, and many of them are GPL ([LICENSE.md](https://github.com/FFmpeg/FFmpeg/blob/master/LICENSE.md)) [R].
+aren't built, but for the one that interlaced films need: they'd be a second language for what Lua says here, and many of them are GPL ([LICENSE.md](https://github.com/FFmpeg/FFmpeg/blob/master/LICENSE.md)) [R].
 
 **Cutting without encoding again** only works at key frames, of which there is one every few seconds, as all other pictures need those before them. The interface
 has to say so: `film:cuts()` gives these places, and `media.convert` with `keep = true` refuses others. [C]
@@ -212,6 +227,22 @@ That's how mpv does it ([`--hr-seek`](https://mpv.io/manual/master/#options-hr-s
   Matroska file had one entry. There, the whole file has to be read once, without decoding: 35 ms for 61 MB from memory. [T] From a
   disk that's as fast as the disk. So the index is made when a program first asks for a number, by a process of its own. FFMS2, which exists for exact access, does it for every file before anything else, and says that this makes it unfit for
   playing ([its documentation](https://github.com/FFMS/ffms2/blob/master/doc/ffms2-api.md)) [R].
+
+### Interlaced films
+
+Television and camcorders made pictures of two halves: the even lines are of one moment and the odd ones of the next. Shown together, everything that moves has a comb at its edges.
+
+- **A picture says itself that it's interlaced**, and then the program gets the half that is seen first, with the lines between calculated from those around them, also from the picture before
+  and the one after. Everything else stays as it is, also in a film that has both kinds. Nobody has to turn anything on.
+- **One picture for each in the file**, so that numbers, times and `picture_after` mean the same as in every other film. The second half is another moment, half a picture later, and isn't shown. So 25
+  pictures a second stay 25, where a television showed 50 moments, and fast movement is less smooth than there. The function in the library can give the second one, too.
+- **It's still the same picture whichever way one comes to it.** So the one before is decoded, too, which can mean jumping to an earlier key frame. Only `key_picture`, which has to be there
+  at once, does without: its new lines can be a little different.
+- **The calculation is FFmpeg's bwdif** (LGPL), which mpv and others use for it [M]. FFmpeg has it as a filter. But writing to a filter that isn't connected
+  yet, or that is no source, reads from any address, and nothing checks it. So only the calculation of the lines is in our library, behind one function of our own, `comb_remove`
+  in `tools/comb.c`: three pictures in, a new one out, and nothing is kept in between.
+- **What it can't do:** a picture that says that it's interlaced and isn't loses some sharpness where it moves. One that is and doesn't say so keeps its comb. A film from cinema that was made
+  into 30 pictures by repeating halves isn't put back together. Raw formats whose colors aren't in planes of their own (UYVY) keep the comb.
 
 **Very long files** need nothing special, as nothing is read as a whole: places in files are Numbers, the index has 8 bytes for a
 picture, so 5.5 MB for eight hours at 24 pictures a second, and what is decoded has a fixed amount of memory. [C]
@@ -487,7 +518,9 @@ The other libraries in `native/` are 5.9 MB for each architecture.
 - **Read:** everything that FFmpeg can by itself. In a locked process a rare decoder costs size and little else, and so nobody has to ask for a format
   first. zlib is for PNG and compressed tracks in Matroska. It's the version that `native/` has already, linked in.
 - **One library**, made of FFmpeg's and the two others, that shows FFmpeg's public functions and nothing else. It needs the C library only.
-- **Not built:** encoders, filters, devices, network, FFmpeg's programs. Everything that isn't there can't have holes. A program that wants a film from the network
+- **What we change in it** is in `tools/ffmpeg.patch`, the limit for JPEG and PNG (section 1), **and what we add** in `tools/comb.c`, for interlaced films. That makes it 24 KB larger. The LGPL
+  wants both to be said and given along.
+- **Not built:** encoders, all filters but bwdif, which only our function can reach, devices, network, FFmpeg's programs. Everything that isn't there can't have holes. A program that wants a film from the network
   hands over the bytes.
 
 
@@ -543,7 +576,7 @@ Nothing before step 8 depends on it.
 | 3 | FFmpeg, what `lua/bind` lacked, and the claims | built: 700, and 960 of claims |
 | 4 | opening, what is in a file, exact pictures and sounds, the index | built: 1664 |
 | 5 | the player | built: 720 |
-| 6 | the text of subtitles | built: 600 |
+| 6 | subtitles, as text and as pictures | built: 800 |
 | 7 | pictures | built: 1300 |
 | 8 | writing and converting | 500 |
 
@@ -568,6 +601,10 @@ end; and the picture for a number is the same whether one came to it from the fr
     an error. No process died, and none took longer than 1.7 seconds for all questions together.
   - 900 others went to the player: 99 were no film, 800 were played to their end, 12 of these with an error on the way, and one, which the damage had made 98 seconds
     long, was still playing when the trial stopped looking.
+  - 8,000 more, of 13 files that are interlaced or have subtitles as pictures: 763 were no film, 5,148 answered everything, 1,263 did and said what they couldn't read, and 826 answered some
+    questions with an error, most of them because a `.sub` file alone doesn't say its size. No process crashed. The first tries found that after such an error the next question about subtitles
+    failed, too, which is repaired. One process, of some 30,000, ended with 1 while it was opening a film, which is how Lua ends if it can't start. The same film opened every time afterwards, and
+    6,000 other starts went well, so I don't know why. The computer had a load of about 100 at that time.
   - They were changed at random. Somebody who knows a hole in FFmpeg finds more than this.
 - **Damaged pictures.** 27 small ones in 14 formats were damaged in 15,000 ways, as the films were. Each was opened and read whole, small and in part. No process died, and none
   took longer than 6.7 seconds for all of it together. [T] Of the last 6,000, with what is built now: 2,389 were no picture, 2,874 showed one, 725 showed one and said that a part may be broken,
@@ -578,7 +615,7 @@ end; and the picture for a number is the same whether one came to it from the fr
   [FFmpeg's samples](https://fate-suite.ffmpeg.org/), for which I found no license. None of them is in our tree. In 13, no color is farther than 4 of 255.
   The other two: one of Nokia's has transparent pictures on each other (above). And in one from a Sony camera, the bytes say that black is 0, and the file says that it's 16. We go by
   the file, as the standard wants it. libheif's result has still more contrast, and I don't know why. [T]
-  - The largest has 200 million pixels, and takes 16 s: 1.5 to open, the rest for its profile and turning it.
+  - The largest has 200 million pixels, and takes 2.2 to 2.6 s to read whole. 1.4 to 1.9 s of that are FFmpeg's, the rest is its profile (Display P3), whose colors are remembered now, as most come many times.
   - 6,000 damaged ones, of 12 files: no process died, and the slowest took 1.8 s.
   - FFmpeg 9.1 reads places below 0 of pictures that lie on each other as if they were above 32,767. We correct that. And of the color where nothing lies, it takes the
     lower 8 of 16 bits instead of the upper ones, which we can't see: white and black are right, and others only if both halves are the same.

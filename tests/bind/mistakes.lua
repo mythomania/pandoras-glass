@@ -1,6 +1,7 @@
 -- Mistakes to put into lua/bind/, to see whether the tests notice each. tests/bind/mistakes runs them.
 --
 --   luajit tests/bind/run.lua mistakes                  prints how many there are
+--   luajit tests/bind/run.lua mistakes check <directory>  whether each can still be made there: tests/bind_test.lua does it, too
 --   luajit tests/bind/run.lua mistakes <n> <directory>  makes the nth in the lua/bind/ that is there, and prints how it has to
 --                                                       be noticed ("random" or "any") and what it is
 local outside = ...
@@ -10,7 +11,7 @@ local outside = ...
 -- stands there instead.
 local HOLES = {
 	{ "1: what a callback was shown outlives what it needs", "cells", "\t\t\t\tlink(cell, one)\n", "" },
-	{ "2: the memory inside of a struct isn't kept", "derive", "if not keeps or keeps.word ~= \"keeps_nothing\" then", "if not keeps then" },
+	{ "2: the memory inside of a struct isn't kept", "derive", "if not (keeps or one.is_free) or keeps and keeps.word ~= \"keeps_nothing\" then", "if not (keeps or one.is_free) then" },
 	{ "3: a claim about an older version vanishes", "derive", "if not order or order.word == \"needs_order\" and not ready then",
 		"if order and order.word == \"needs_order\" and not ready then" },
 	{ "3: a claim about an older version counts", "derive", "claim, version)\n", "claim, version)\n\tif true then return true end\n" },
@@ -64,11 +65,11 @@ local OTHERS = {
 	{ "a window of what is only shown stays", "core", "if owner.is_shown then", "if false then" },
 	{ "memory may be shorter than C needs", "core", "elseif value.length < least then", "elseif false then" },
 	{ "memories may overlap", "core", "and (one.is_written or two.is_written) and", "and false and" },
-	{ "large numbers of C are rounded", "raw", "if not (result <= EXACT and result >= -EXACT) then", "if false then" },
+	{ "large numbers of C are rounded", "raw", "if not (result <= EXACT and result >= -EXACT) and", "if false and" },
 	{ "a text may fill its field", "core", "local most = is_text and count - 1 or count", "local most = count" },
 	{ "a text in a field needs no end", "core", "if not raw.string_of(raw.place(memory, index, offset), count):find(\"%z\") then", "if false then" },
 	{ "what isn't set in a struct is given to C", "core", "elseif link.nullable then", "elseif true then" },
-	{ "lengths in structs are one too large", "core", "local size, carrier = value.length * link.scale,", "local size, carrier = value.length * link.scale + 1," },
+	{ "lengths in structs are one too large", "core", "local size, carrier = value.length * link.scale / link.per,", "local size, carrier = value.length * link.scale / link.per + 1," },
 	{ "closed handles in structs are passed", "core", "cells.handle(label .. \".\" .. path, kind_of(library, link.kind), handle)", "" },
 	{ "errors in callbacks get lost", "core", "error(call.message, 0)", "local _ = call" },
 	{ "a callback goes on after an error", "core", "\t\tif call.failed then", "\t\tif false then" },
@@ -142,6 +143,11 @@ local OTHERS = {
 	{ "what isn't in a union for some value is there for it", "wrappers", "(ask.is_not and \"not \" or \"\") .. \"(\" .. test_ .. \"), \"", "\"(\" .. (ask.is_not and \"true\" or test_) .. \"), \"" },
 	{ "the length of a list is read before anybody knows that it's one", "derive", "if condition.access:find(\"#\", 1, true) then", "if true then" },
 	{ "an element is read before its index is compared", "derive", "if condition.access:find(\"#\", 1, true) then", "if false then" },
+	{ "a length of two numbers takes only the first", "wrappers", "result.factor_call ~= \"\" and (\"core.product(%s(%s), %s(%s), %s)\"):format(", "false and (\"core.product(%s(%s), %s(%s), %s)\"):format(" },
+	{ "a length of two numbers below 0 is one", "core", "rows < less or columns < less then", "false then" },
+	{ "a length of two numbers loses nothing", "core", "return (rows - less) * (columns - less)", "return rows * columns" },
+	{ "what is said of one element counts for the next", "fields", "level.path = level.path .. \".\" .. index", "level.path = level.path .. \".\" .. 1 - index" },
+	{ "a length can be written", "derive", "if tag and not is_old and COUNTERS[claim.name] then", "if false then" },
 	{ "what decides about a union can be written", "derive", "if found and other and around.offset", "if false and other and around.offset" },
 	{ "a number can be written over an address", "fields", "elseif found.is_shared then", "elseif false then" },
 	{ "a list in a larger type has zeros", "raw", "copy[index] = numbers[index]", "copy[index] = 0" },
@@ -158,15 +164,41 @@ if not first then
 	outside.print(#HOLES + #OTHERS)
 	return
 end
+-- The files of lua/bind/ with this mistake, by their paths, or nil and why it can't be put there.
+local function with(mistake)
+	local files = {}
+	for index = 2, #mistake, 3 do
+		local path, old = outside.arguments[2] .. "/" .. mistake[index] .. ".lua", mistake[index + 1]
+		local source = files[path] or outside.read(path)
+		local from, to = source:find(old, 1, true)
+		if not from or source:find(old, to + 1, true) then
+			return nil, "not once in " .. mistake[index] .. ".lua: " .. old
+		end
+		files[path] = source:sub(1, from - 1) .. mistake[index + 2] .. source:sub(to + 1)
+	end
+	return files, nil
+end
+if first == "check" then
+	local wrong = {}
+	for number = 1, #HOLES + #OTHERS do
+		local mistake = HOLES[number] or OTHERS[number - #HOLES]
+		local files, why = with(mistake)
+		if not files then
+			wrong[#wrong + 1] = number .. ", " .. mistake[1] .. ": " .. why
+		end
+	end
+	if #wrong > 0 then
+		error(table.concat(wrong, "\n"), 0)
+	end
+	return
+end
 local number = tonumber(first)
 local mistake = HOLES[number] or OTHERS[number - #HOLES]
-for index = 2, #mistake, 3 do
-	local path, old = outside.arguments[2] .. "/" .. mistake[index] .. ".lua", mistake[index + 1]
-	local source = outside.read(path)
-	local from, to = source:find(old, 1, true)
-	if not from or source:find(old, to + 1, true) then
-		error("not once in " .. mistake[index] .. ".lua: " .. old)
-	end
-	outside.write(path, source:sub(1, from - 1) .. mistake[index + 2] .. source:sub(to + 1))
+local files, why = with(mistake)
+if not files then
+	error(why, 0)
+end
+for path, source in pairs(files) do
+	outside.write(path, source)
 end
 outside.print((HOLES[number] and "random " or "any ") .. mistake[1])

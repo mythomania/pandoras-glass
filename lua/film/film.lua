@@ -3,7 +3,7 @@
 -- one of those dies or takes too long, that's an error here. docs/media.md has the
 -- reasons.
 --
---   films(opts) -> open; opts: { files, memory, root, socket, start }: as linux.system
+--   films(opts) -> open; opts: { files, memory, root, socket, start, now_ms }: as linux.system
 --     has them; files: linux.files; start: locked.process'
 --   open(from, done): from: { path } or { bytes }. done(film, why) gets the Film, or
 --     nil and why. Whoever has one closes it: it has processes and an open file
@@ -22,7 +22,7 @@
 --     sounds: a list of { rate, channels, language, title, codec, length, is_measured }.
 --       channels: 1, 2, 6 or 8, as sound.output takes them. length: seconds, or nil.
 --       is_measured: the length isn't what the file says, but where the samples ended
---     texts: a list of the subtitles, { language, title, codec, is_text }. is_text: they are text that lines() can read, and not
+--     texts: a list of the subtitles, { language, title, codec, is_text }. is_text: they are text, and not
 --       pictures of it, as on DVD and Blu-ray
 --     chapters: a list of { at, title }
 --     about: what the file says of itself, by lower-case names such as "title" and "artist"
@@ -41,10 +41,12 @@
 --     sound(n, from, count, done): samples of the n-th of sounds, as
 --       bind.memory's Floats, those of one moment beside each other, from -1 to 1.
 --       Sample 0 is where the film begins. Where the sound has none, there's silence
---     lines(n, from, to, done): those of the n-th of texts that are seen at some moment from one time to before the
+--     lines(n, from, to, done): those of the n-th of texts, also if they are pictures, that are seen at some moment from one time to before the
 --       other: a list of Lines, in their order. One that began more than 10 seconds before `from` can be missing, as no file says that it's there
 --     close()
---   Line: { at, length } and film.styled's { text, parts, place, event }. length: nil if the file doesn't say and no other
+--   Line: { at, length, pictures } and film.styled's { text, parts, place, event }. pictures: if it isn't text, which is "" then: a list of
+--     { px, w, h, left, top, width, height }: px, w, h as draw.list's image takes them; and where that is on the film's picture, whose
+--     left and upper edges are 0 and whose right and lower ones are 1. It can be beyond them, if a film's black edges were cut off. length: nil if the file doesn't say and no other
 --     line comes soon after `to`: then it's seen beyond that
 --   Picture: { px, w, h }, as draw.list's image takes them, and { at, length }:
 --     when it is seen and for how long, or nil
@@ -70,6 +72,8 @@ local LIMITS = { memory = 3 * 2 ^ 30, file = 2 ^ 28 }
 --: is(LIMITS, lock.Limits)
 -- The most bytes that all texts of a film may have, and the most problems that are kept.
 local MOST_TEXT, MOST_PROBLEMS = 2 ^ 24, 100
+-- How many colors a picture of the subtitles has. For how long this side makes their pixels until the program can do something else (ms).
+local COLORS, SLICE = 256, 4
 
 local floor, max = math.floor, math.max
 
@@ -80,14 +84,16 @@ local function new_request() return setmetatable({ is_cancelled = false }, Reque
 function Request:cancel() self.is_cancelled = true end
 
 --: Start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) })
---: Options = { files = files.M, memory = memories.Memory, root = String, socket = sockets.M, start = Start }
+--: Options = { files = files.M, memory = memories.Memory, root = String, socket = sockets.M, start = Start, now_ms = Function({}, { Number }) }
 --: From = { path = Optional(String), bytes = Optional(String) }
 --: extends(From, source.From)
 --: Size = { width = Number, height = Number }
 --: Pictures = { width = Number, height = Number, rate = Optional(Number), turned = Number, codec = String, count = Optional(Number) }
 --: Sound = { rate = Number, channels = Number, language = String, title = String, codec = String, length = Optional(Number), is_measured = Boolean }
 --: Text = { language = String, title = String, codec = String, is_text = Boolean }
---: Line = { at = Number, length = Optional(Number), text = String, parts = List(styled.Part), place = Number, event = String }
+--: Drawn = { px = memories.UInt32s, w = Number, h = Number, left = Number, top = Number, width = Number, height = Number }
+--: extends(Drawn, raster.Image)
+--: Line = { at = Number, length = Optional(Number), text = String, parts = List(styled.Part), place = Number, event = String, pictures = List(Drawn) }
 --: Chapter = { at = Number, title = String }
 --: Problem = { at = Optional(Number), why = String }
 -- tick: `at` in the unit of the file.
@@ -429,30 +435,86 @@ end
 
 --: Told = Function({ Optional(List(Line)), Optional(String) }, {})
 
--- What "between" of film.work wrote, from the tick `start` on.
-local function read_lines(all, start, worker)
-	--: is(all, String)
+--: Unpainted = { drawn = Drawn, from = Number }
+--   A picture whose pixels are still to be made. from: where its bytes begin
+
+-- What "between" of film.work wrote, from the tick `start` on. room: all of it, whose text ends before `texts`.
+-- nothing: some memory, which its pictures have until paint() has made their own.
+local function read_lines(room, texts, start, worker, nothing)
+	--: is(nothing, memories.UInt32s)
+	--: is(room, memories.Bytes)
+	--: is(texts, Number)
 	--: is(start, Number)
 	--: is(worker, Worker)
-	local list = {}
+	local list, unpainted, all = {}, {}, room:text(0, texts)
+	local pixels_at = texts
 	--: is(list, List(Line))
+	--: is(unpainted, List(Unpainted))
 	local head, at = all:match("^(%Z*)%z()")
 	local styles = styled.styles(head or "")
 	while at and at <= #all do
-		local from, length, event, after = all:match("^(%-?%d+)%z(%-?%d+)%z(%Z*)%z()", at)
-		local tick, ticks = tonumber(from), tonumber(length)
-		if not tick or not ticks or not event then return nil end
-		local one = styled.styled(event, styles)
+		local from, length, event, count, after = all:match("^(%-?%d+)%z(%-?%d+)%z(%Z*)%z(%d+)%z()", at)
+		local tick, ticks, how_many = tonumber(from), tonumber(length), tonumber(count)
+		if not tick or not ticks or not event or not how_many then return nil end
+		local one = how_many == 0 and styled.styled(event, styles) or { text = "", parts = {}, place = 2, event = "" }
+		--: is(one, styled.Styled)
 		local line = { at = tick * worker.num / worker.den - start, length = ticks >= 0 and ticks * worker.num / worker.den or nil,
-			text = one.text, parts = one.parts, place = one.place, event = event }
+			text = one.text, parts = one.parts, place = one.place, event = event, pictures = {} }
 		--: is(line, Line)
+		for _ = 1, how_many do
+			local left, top, width, height, w, h, next_at = all:match("^(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%d+)%z(%d+)%z()", after)
+			local wide, high = tonumber(w), tonumber(h)
+			if not wide or not high or wide < 1 or high < 1 or pixels_at + wide * high + COLORS * 4 > room:size() then return nil end
+			local drawn = { px = nothing, w = wide, h = high, left = tonumber(left) or 0, top = tonumber(top) or 0, width = tonumber(width) or 0,
+				height = tonumber(height) or 0 }
+			--: is(drawn, Drawn)
+			local later = { drawn = drawn, from = pixels_at }
+			--: is(later, Unpainted)
+			line.pictures[#line.pictures + 1], unpainted[#unpainted + 1] = drawn, later
+			pixels_at, after = pixels_at + wide * high + COLORS * 4, next_at
+		end
 		-- Those that only draw something have no text.
-		if line.text ~= "" then list[#list + 1] = line end
+		if line.text ~= "" or how_many > 0 then list[#list + 1] = line end
 		at = after
 	end
-	return at and list or nil
+	return at and list or nil, unpainted
 end
---: is_function(read_lines, { String, Number, Worker }, { Optional(List(Line)) })
+--: is_function(read_lines, { memories.Bytes, Number, Number, Worker, memories.UInt32s }, { Optional(List(Line)), Optional(List(Unpainted)) })
+
+-- Makes the pixels of all pictures in the list, a few rows at a time.
+local function paint(self, room, list, request, done)
+	--: is(self, Film)
+	--: is(room, memories.Bytes)
+	--: is(list, List(Unpainted))
+	--: is(request, Request)
+	--: is(done, Function({}, {}))
+	local opts, number, y = self.opts, 1, 0
+	local colors = opts.memory.UInt32s(COLORS)
+	local function some()
+		if request.is_cancelled or self.is_closed then return end
+		local until_ = opts.now_ms() + SLICE
+		while true do
+			local one = list[number]
+			if not one then return done() end
+			local drawn = one.drawn
+			local w, h, from = drawn.w, drawn.h, one.from
+			if y == 0 then
+				drawn.px = opts.memory.UInt32s(w * h)
+				colors:bytes():copy(0, room, from + w * h, COLORS * 4)
+				multiply(colors, COLORS)
+			end
+			local px = drawn.px
+			while y < h do
+				local at = y * w
+				for i = at, at + w - 1 do px:set(i, colors:get(room:get(from + i))) end
+				y = y + 1
+				if y % 16 == 0 and y < h and opts.now_ms() >= until_ then return opts.socket.wake(some, 0) end
+			end
+			number, y = number + 1, 0
+		end
+	end
+	some()
+end
 
 function Film:lines(n, from, to, done)
 	--: is(n, Number)
@@ -471,17 +533,18 @@ function Film:lines(n, from, to, done)
 	ask(self, worker, request, "between", { tick(from), tick(to) + 1 }, MOST_MS, function(answer, why)
 		local process = worker.process
 		if not answer or not process then return done(nil, why) end
-		local size = answer.numbers[2] or -1
-		local is_right = size >= 0 and size <= LIMITS.file
+		local size, texts = answer.numbers[2] or -1, answer.numbers[3] or -1
+		local is_right = texts >= 0 and size >= texts and size <= LIMITS.file and size % 1 == 0 and texts % 1 == 0
 		local room = self.opts.memory.Bytes(is_right and size or 0)
-		local all = is_right and process:read(0, room) and read_lines(room:text(0, size), self.start, worker)
+		local all, unpainted = nil, nil
+		if is_right and process:read(0, room) then all, unpainted = read_lines(room, texts, self.start, worker, self.opts.memory.UInt32s(0)) end
 		if not all then return done(nil, "the subtitles aren't there") end
 		local list = {}
 		--: is(list, List(Line))
 		for _, line in ipairs(all) do
 			if line.at < to and (not line.length or line.at + line.length > from) then list[#list + 1] = line end
 		end
-		done(list)
+		paint(self, room, unpainted or {}, request, function() done(list) end)
 	end)
 	return request
 end

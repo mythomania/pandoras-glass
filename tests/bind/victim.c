@@ -791,6 +791,9 @@ static void empty_parcel(v_parcel_t *parcel)
 		free(parcel->holds.list.slips);
 	}
 	parcel->holds.unsaid = 0;
+	free(parcel->stamp.bytes[0]);
+	free(parcel->stamp.bytes[1]);
+	parcel->stamp = (v_stamp_t) { 0 };
 }
 v_parcel_t *v_parcel_new(void)
 {
@@ -826,5 +829,11 @@ void v_parcel_fill(v_parcel_t *parcel, int kind)
 	}
 	/* The first of its list is missing sometimes, and still counted. */
 	if (kind == 4) { parcel->kind = 3; parcel->holds.list.count = 3; parcel->holds.list.slips = 0; }
+	if (kind) {
+		int lines = kind == 4 ? -2 : kind, line = kind == 4 ? -5 : 5;
+		parcel->stamp = (v_stamp_t) { lines, { line, 0 }, { malloc(5 * kind), malloc(16) } };
+		for (int i = 0; i < 5 * kind; i++) parcel->stamp.bytes[0][i] = 0xab;
+		for (int i = 0; i < 16; i++) parcel->stamp.bytes[1][i] = 0xcd;
+	}
 }
 int v_film_long(const long long lengths[2]) { return lengths[0] * 2 + lengths[1]; }

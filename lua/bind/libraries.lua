@@ -30,7 +30,7 @@ return function(root)
 			builds = { x86_64 = { ["8c7d66a0914c8ee0"] = "box2d 3.2.0" }, aarch64 = { ["58239a2c61d76bf9"] = "box2d 3.2.0" } } },
 		ffmpeg = { name = "ffmpeg", version = "ffmpeg 9.1", headers = { "libavformat/avformat.h", "libavcodec/avcodec.h", "libavutil/imgutils.h",
 				"libavutil/pixdesc.h", "libavutil/channel_layout.h", "libavutil/mem.h", "libavutil/log.h", "libavutil/display.h",
-				"libswscale/swscale.h", "libswresample/swresample.h" },
+				"libswscale/swscale.h", "libswresample/swresample.h", "comb.h" },
 			directories = { c .. "ffmpeg/", c .. "libc/ARCH/", c .. "libc/" }, defines = {},
 			claims = { c .. "claims/ffmpeg/looked-up.claims" },
 			root = root, kept = c .. "kept/ffmpeg.ARCH", builds = {} },

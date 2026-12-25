@@ -10,7 +10,11 @@
 --   half.mov: 32x16, half transparent. turned.mp4: 48x32, with pixels 4:3 as wide as high, to be turned. odd.mov: says
 --   that its colors are number 13 of ITU-T H.273, which is reserved. A damaged ProRes film said so, and FFmpeg 9.1 ended the process when it converted the
 --   picture. texts.mkv: 200 seconds of nothing; its first subtitles are lines 0 to 39, line n from 5n + 1 for 2 seconds, or for
---   8 if it ends with 0; its second ones have styles. texts.mp4: the same without the second ones; there, no two lines overlap. when.ivf: its second picture has a time of 2^60 and more, which no Number holds exactly.
+--   8 if it ends with 0; its second ones have styles. texts.mp4: the same without the second ones; there, no two lines overlap.
+--   comb.mkv: 12 interlaced pictures of 96x48, 25 a second, the even lines first: a bright bar 16 wide, whose left edge is at 4 + 3k in half k.
+--   drawn.mkv: 20 seconds of gray, 720x400, whose black edges were cut off, as its subtitles are for 720x576: number n of 0 to 3 has 40 + n by 20 pixels,
+--   red with an edge of half transparent white, at 100 + 10n, 476; the last one has a second picture at 300, 50. The first subtitles are Blu-ray's, from 2n for
+--   1.5 seconds, the others DVD's, from 2n + 1 for 2 seconds; that has one picture for both of the last. when.ivf: its second picture has a time of 2^60 and more, which no Number holds exactly.
 local films = require("film.film")
 local processes = require("locked.process")
 local styled = require("film.styled")
@@ -25,7 +29,7 @@ local start = processes({ c = c, memory = memory, architecture = support.archite
 	read_file = read_file, now_ms = support.now_ms, log = fail })
 -- Those that were started, for tests that do something to them.
 local started = {}
-local open_film = films({ files = support.files, memory = memory, root = support.root, socket = sockets, start = function(work)
+local open_film = films({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = function(work)
 	local process, why = start(work)
 	started[#started + 1] = process
 	return process, why
@@ -278,6 +282,127 @@ T.subtitles_in_a_file_of_their_own = function()
 	eq(found[1].text, "A } \195\164") eq(found[2].text, "two\nlines")
 	eq(found[2].parts[1].bold, true) eq(found[2].parts[2].bold, false)
 	film:close()
+end
+
+T.interlaced_films_have_no_comb = function()
+	local film = open("comb.mkv")
+	local function light(shown, x, y) return shown.px:get(y * shown.w + x) % 256 end
+	local all, shown = {}, picture(film, 0)
+	while shown do
+		all[#all + 1] = shown
+		shown = after(film, shown)
+	end
+	eq(#all, 12)
+	for n, one in ipairs(all) do
+		assert(near(one.at, (n - 1) / 25, 0.0011))
+		local left = 4 + 6 * (n - 1)
+		for y = 0, 47 do
+			-- The even lines are as they were. In the others, the bar was 3 pixels further.
+			local most = y % 2 == 0 and 1 or 12
+			for _, x in ipairs({ left - 2, left + 1, left + 14, left + 17 }) do
+				local is_bar = x >= left and x < left + 16
+				local wanted = is_bar and 214 or 28
+				assert(near(light(one, x, y), wanted, most), ("picture %d at %d, %d: %d"):format(n - 1, x, y, light(one, x, y)))
+			end
+		end
+	end
+	-- The same whichever way one comes to it.
+	local function same(got, n)
+		eq(got.at, all[n].at)
+		for i = 0, got.w * got.h - 1 do
+			if got.px:get(i) ~= all[n].px:get(i) then error("picture " .. n .. " differs at " .. i) end
+		end
+	end
+	for _, n in ipairs({ 12, 1, 7, 6, 11, 2 }) do same(picture(film, all[n].at), n) end
+	shown = picture(film, all[12].at)
+	for n = 11, 1, -1 do
+		shown = before(film, shown)
+		same(shown, n)
+	end
+	film:close()
+end
+
+-- A file of Blu-ray subtitles (libavformat/supdec.c, libavcodec/pgssubdec.c): count pictures of one color, each w by h, one every 2 seconds from 0 on.
+local function blu_ray(count, w, h)
+	local function two(n) return string.char(math.floor(n / 256), n % 256) end
+	local parts = {}
+	local function segment(seconds, kind, data) parts[#parts + 1] = "PG\0" .. string.char(math.floor(seconds * 90000 / 65536)) .. two(seconds * 90000 % 65536) .. "\0\0\0\0" .. string.char(kind) .. two(#data) .. data end
+	local row = "\0" .. string.char(192 + math.floor(w / 256), w % 256, 1) .. "\0\0"
+	local pixels = row:rep(h)
+	for n = 0, count - 1 do
+		segment(2 * n, 0x16, two(w) .. two(h) .. "\16" .. two(n) .. "\128\0\0\1\0\0\0\0\0\0\0\0")
+		segment(2 * n, 0x14, "\0\0\1\81\240\90\255")
+		segment(2 * n, 0x15, "\0\0\0\192\0" .. two(#pixels + 4) .. two(w) .. two(h) .. pixels)
+		segment(2 * n, 0x80, "")
+	end
+	return table.concat(parts)
+end
+
+T.subtitles_that_are_pictures = function()
+	local film = open("drawn.mkv")
+	eq(film.texts[1].codec, "hdmv_pgs_subtitle") eq(film.texts[1].is_text, false)
+	eq(film.texts[2].codec, "dvd_subtitle") eq(film.texts[2].is_text, false)
+	local white = { 0x80808080, 0x88888888 }
+	for track, edge in ipairs(white) do
+		local found = assert(lines(film, track, 0, 20))
+		eq(#found, 4)
+		for i, line in ipairs(found) do
+			local n = i - 1
+			assert(near(line.at, 2 * n + track - 1, 0.0011))
+			eq(line.text, "") eq(#line.parts, 0)
+			local one = line.pictures[1]
+			if n < 3 or track == 1 then
+				eq(one.w, 40 + n) eq(one.h, 20) eq(#line.pictures, n == 3 and 2 or 1)
+				assert(near(line.length, track == 1 and 1.5 or 2, 0.0011))
+				assert(near(one.left, (100 + 10 * n) / 720, 1e-6) and near(one.width, (40 + n) / 720, 1e-6))
+				-- 88 lines are missing above.
+				assert(near(one.top, (476 - 88) / 400, 1e-6) and near(one.height, 20 / 400, 1e-6))
+				eq(one.px:size(), one.w * one.h)
+				eq(one.px:get(0), edge) eq(one.px:get(one.w * 19 + 7), edge) eq(one.px:get(one.w * 2 - 1), edge)
+				local red = one.px:get(one.w * 5 + 5)
+				eq(math.floor(red / 65536), 0xffff - (track == 1 and 1 or 0)) eq(red % 65536, 0)
+			end
+		end
+		local second = found[4].pictures[2]
+		if track == 1 then
+			assert(near(second.left, 300 / 720, 1e-6) and near(second.top, (50 - 88) / 400, 1e-6))
+		end
+	end
+	-- Only those that are seen then, also after others were asked for.
+	local function at(from, to)
+		local names = {}
+		for i, line in ipairs(assert(lines(film, 1, from, to))) do names[i] = line.pictures[1].w - 40 end
+		return table.concat(names, " ")
+	end
+	eq(at(6.1, 7), "3") eq(at(1.6, 1.9), "") eq(at(1.4, 2.1), "0 1") eq(at(7.6, 20), "") eq(at(0, 0.1), "0")
+	-- The next request, while the pixels are made.
+	local first = film:lines(1, 0, 20, function() error("it was canceled") end)
+	first:cancel()
+	eq(at(0, 20), "0 1 2 3")
+	film:close()
+	-- Too much to keep: an error, and the next question has its answer. A subtitle that says so many pixels has them all after decoding.
+	local large = blu_ray(12, 4000, 2000)
+	film = assert(wait(function(done) open_film({ bytes = large }, done) end))
+	for _ = 1, 2 do
+		local found, why = lines(film, 1, 0, 100)
+		eq(found, nil) eq(why, "the subtitles are too large")
+		local some = assert(lines(film, 1, 10, 13))
+		eq(#some, 2) eq(some[1].at, 10) eq(some[2].at, 12) eq(some[1].pictures[1].w, 4000) eq(some[1].length, 2)
+	end
+	film:close()
+	-- Its data are damaged: what can be read is there, and the film goes on.
+	local bytes = read_file(support.root .. "/tests/film/drawn.mkv")
+	for seed = 1, 6 do
+		local place = math.floor(#bytes * (0.3 + 0.1 * seed))
+		film = wait(function(done) open_film({ bytes = bytes:sub(1, place) .. ("\255"):rep(40) .. bytes:sub(place + 41) }, done) end)
+		if film then
+			for track = 1, #film.texts do
+				local found, why = lines(film, track, 0, 20)
+				assert(found or type(why) == "string")
+			end
+			film:close()
+		end
+	end
 end
 
 T.subtitles_that_cant_be_read = function()

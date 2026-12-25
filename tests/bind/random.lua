@@ -492,6 +492,24 @@ local function write_box(name)
 		if count == 1 then
 			lines[1] = "int references;"
 		end
+		-- Bytes whose length two numbers say, or that are always as many. The last of them is a "z". `kept`: what C goes by.
+		if chance(50) then
+			local less, other = random(3), random(2)
+			lines[#lines + 1] = ("%s line[2]; %s rows; int kept; unsigned char *data[2];"):format(({ "int", "short", "unsigned char" })[random(3) + 1],
+				({ "int", "signed char", "unsigned" })[random(3) + 1])
+			say(("has_length_times(%s.data.%d, %s.line.%d, %s.rows, %d)"):format(own, other, own, other, own, less))
+			say(("has_length(%s.data.%d, 16)"):format(own, 1 - other))
+			-- Below 0, it's still an address with bytes, and it would be more of them.
+			fill[#fill + 1] = ("t->line[%d] = rnd(6) + %d - (rnd(8) == 0 ? 90 : 0); t->line[%d] = 77; t->rows = rnd(6) + %d - (rnd(8) == 0 ? 90 : 0);")
+				:format(other, less, 1 - other, less)
+			fill[#fill + 1] = ("t->kept = (t->line[%d] - %d) * ((int)t->rows - %d); if (t->line[%d] < %d || (int)t->rows < %d) t->kept = 0; t->data[%d] = rnd(6) ? bytes_(t->kept) : 0; t->data[%d] = rnd(6) ? bytes_(16) : 0;")
+				:format(other, less, less, other, less, less, other, 1 - other)
+			drop[#drop + 1] = ("wipe(t->data[%d], t->kept); wipe(t->data[%d], 16);"):format(other, 1 - other)
+			a_path("data." .. other, "bytes")
+			a_path("data." .. 1 - other, "bytes")
+			a_path("line." .. other, "any", true)
+			a_path("rows", "any", true)
+		end
 		for part = 1, count == 1 and 2 or 1 do
 			local tag, group = "tag" .. part, chance(50) and "u" .. part or ""
 			local before = group ~= "" and group .. "." or ""
@@ -609,6 +627,7 @@ end
 local BOXES = [[
 static int rnd(int n) { static unsigned state = 1; state = state * 1103515245 + 12345; return (state >> 16) % n; }
 static char *strcpy_(char *to, const char *from) { memcpy(to, from, 5); return to; }
+static unsigned char *bytes_(unsigned long n) { unsigned char *p = malloc(n); memset(p, 'm', n); if (n) p[n - 1] = 'z'; return p; }
 /* So that nobody can take it for what was there. */
 static void wipe(void *p, unsigned long n) { if (p) { memset(p, 0x41, n); free(p); } }
 ]]
@@ -958,7 +977,13 @@ local function call(one)
 		local results = try(one.name, one.call, unpack(arguments, 1, count))
 		if results[1] then
 			local group = near_to({ plan = one.plan, from = one.from }, arguments)
-			if one.wanted and one.wanted ~= "any" and results[2] ~= nil and tostring(results[2]) ~= one.wanted then
+			if one.wanted == "bytes" and results[2] ~= nil then
+				local memory = results[2]
+				local size = memory:size()
+				if size > 0 and memory:text(0, size) ~= ("m"):rep(size - 1) .. "z" then
+					error(one.name .. ": the wrong bytes are there, " .. size .. " of them", 0)
+				end
+			elseif one.wanted and one.wanted ~= "any" and results[2] ~= nil and tostring(results[2]) ~= one.wanted then
 				error(one.name .. ": the wrong thing is there: " .. tostring(results[2]):sub(1, 40), 0)
 			end
 			for index = 1, count do

@@ -118,7 +118,7 @@ local function run(sys, fonts, path, log)
 	--: is(texts, List({ film = films.Film, n = Number }))
 	--: is(others, List(films.Film))
 	for i, text in ipairs(film.texts) do
-		if text.is_text then texts[#texts + 1] = { film = film, n = i } end
+		texts[#texts + 1] = { film = film, n = i }
 	end
 	for _, ending in ipairs(BESIDE) do
 		local beside = path:match("^(.*)%.[^./]*$")
@@ -177,7 +177,20 @@ local function run(sys, fonts, path, log)
 		local size = math.max(SMALLEST, math.min(LARGEST, h * SHARE))
 		local rows = { {}, {}, {} }
 		--: is(rows, List(List({ block = layout.Layout, line = films.Line })))
+		-- Those that are pictures go where they belong on the film's.
+		local seen = image
+		for _, line in ipairs(seen and lines or {}) do
+			for _, one in ipairs(line.pictures) do
+				if seen then
+					local left, upper = math.floor((room_w - seen.w) / 2), top + math.floor((room_h - seen.h) / 2)
+					local x_at, y_at = (left + one.left * seen.w) / win.scale, (upper + one.top * seen.h) / win.scale
+					local w_at, h_at = one.width * seen.w / win.scale, one.height * seen.h / win.scale
+					list:shape({ x = x_at, y = y_at, w = w_at, h = h_at }, { kind = "picture", image = one, x = x_at, y = y_at, w = w_at, h = h_at })
+				end
+			end
+		end
 		for _, line in ipairs(lines) do
+			if line.text == "" then continue end
 			local column = (line.place - 1) % 3
 			local own = { fonts = fonts, size = size, align = column == 0 and "left" or column == 1 and "center" or "right" }
 			--: is(own, layout.Wanted)

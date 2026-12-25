@@ -54,7 +54,7 @@
 --   In a callback, it's how C's argument becomes Lua's. is_new: the callback may use the object. wide: as in a Result
 --: Result = { how = String, from = Number, type = String, memory = String, kind = String, nullable = Boolean,
 --:     length = Number, times = Number, size_field = String, release = String, owners = List(Number), needs = List(Number),
---:     count = Number, is_new = Boolean, except = Number, wide = Boolean, is_own = Boolean, length_call = String,
+--:     count = Number, is_new = Boolean, except = Number, wide = Boolean, is_own = Boolean, length_call = String, factor_call = String, less = Number,
 --:     is_sealed = Boolean, freed = String }
 --   freed: of a text that C made for us: the C function that ends it once it's copied, or ""
 --   how: "number", "boolean", "done" (true, as failure is the only other), "string", "handle"; "copy": the elements,
@@ -62,7 +62,8 @@
 --     them, as two Numbers; "handed": a Number that C was given in place of an address
 --   from: the index of the parameter whose place it is in, or 0 for C's result
 --   length: the index of the parameter with the count, or 0: then `times` elements. length_call: the function that says the
---     count for that parameter, or "", or an access of fields.lua. is_sealed: as in a Param. size_field: of a struct whose size is
+--     count for that parameter, or "", or an access of fields.lua. factor_call: another access, or "". Then the count is the product of
+--     both, with `less` taken off each. is_sealed: as in a Param. size_field: of a struct whose size is
 --     in it. release: the C function that ends our reference to the object, or "" if there is none. owners: indexes of the
 --     parameters that it lies in. needs: of those that it keeps. count: of values in a place. is_new: the call made it,
 --     unless the parameter `except` has it, or 0.
@@ -133,7 +134,7 @@ function plan.result(how, from)
 	--: is(how, String); is(from, Number)
 	return { how = how, from = from, type = "", memory = "", kind = "", nullable = false, length = 0, times = 1,
 		size_field = "", release = "", owners = {}, needs = {}, count = 1, is_new = false, except = 0, wide = false, is_own = false,
-		length_call = "", is_sealed = false, freed = "" }
+		length_call = "", factor_call = "", less = 0, is_sealed = false, freed = "" }
 end
 --: is_function(plan.result, { String, Number }, { Result })
 

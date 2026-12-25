@@ -291,6 +291,9 @@ local function follow(type, path)
 					end
 				end
 			end
+		elseif now and now.kind == "array" and (tonumber(part) or math.huge) < (now.count or 0) then
+			-- One of its elements.
+			one = now.to
 		end
 	end
 	return one
@@ -786,19 +789,30 @@ end
 -- Fields of objects ---------------------------------------------------------------------------------------------------
 
 -- What claims say that an address in a field leads to, for lua/bind/fields.lua.
+local LEADS = { is_one = "one", is_string = "string", is_length_of = "list", has_length_times = "product", has_length = "fixed" }
+--: is(LEADS, Map(String, String))
+-- Which arguments of a claim are the numbers that say a length.
+local COUNTERS = { is_length_of = { 1 }, is_size_of = { 1 }, is_count_of = { 1 }, has_length_times = { 2, 3 } }
+--: is(COUNTERS, Map(String, List(Number)))
 function Deriver:about_fields()
 	local function about(levels)
 		--: is(levels, List(Level))
-		local said = { leads = "", level = 0, length = "", only = {} }
+		local said = { leads = "", level = 0, length = "", times = "", less = 0, count = 0, only = {} }
 		--: is(said, Said)
 		for index, level in ipairs(levels) do
 			for _, claim in ipairs(self.by_type[level.key .. "/" .. level.path] or {}) do
 				local path = (claim.arguments[claim.name == "is_length_of" and 1 or 2] or NO_ARGUMENT).text:match("^[^.]+%.(.+)$") or ""
-				local leads = claim.name == "is_one" and "one" or claim.name == "is_string" and "string" or claim.name == "is_length_of" and "list"
+				local leads = LEADS[claim.name]
 				if claim.name == "is_only_for" or claim.name == "is_never_for" then
 					said.only[#said.only + 1] = { level = index, path = path, claim = claim }
 				elseif leads and said.leads == "" then
 					said.leads, said.level, said.length = leads, index, path
+					if leads == "product" then
+						said.times = (claim.arguments[3] or NO_ARGUMENT).text:match("^[^.]+%.(.+)$") or ""
+						said.less = self:value_of(claim.arguments[4] or NO_ARGUMENT, "")
+					elseif leads == "fixed" then
+						said.count = self:value_of(claim.arguments[2] or NO_ARGUMENT, "")
+					end
 				end
 			end
 		end
@@ -829,6 +843,9 @@ function Deriver:field(name, is_address)
 				and other.offset < around.offset + resolve(found.type).size then
 				return nil, "`" .. decider .. "` decides what else is in the struct, so only the library can write it"
 			end
+		end
+		if self.counters[around.record.tag .. "/" .. around.path] then
+			return nil, "`" .. around.path .. "` is a length, so only the library can write it"
 		end
 	end
 	return found, why
@@ -2508,9 +2525,10 @@ function Deriver:returned_pointer(type, params, failure)
 		self:unsupported("Lua would have to end memory that C gave, which isn't built", subject)
 	end
 	local own = self.own_field
-	if own and own.length ~= "" and to then
+	if own and (own.length ~= "" or own.count > 0) and to then
 		-- Copied before anything else can happen, so it doesn't matter how long it's there.
-		result.how, result.length, result.length_call, result.nullable = "copy", 1, own.length, true
+		result.how, result.length_call, result.nullable = "copy", own.length, true
+		result.factor_call, result.less, result.times = own.times, own.less, own.count
 		result.memory = self:memory_at(to, subject)
 		local layout = self.library.layouts[result.memory]
 		if layout and layout.has_addresses then
@@ -3520,6 +3538,11 @@ function Deriver:sort_claims(list)
 					deciders[#deciders + 1] = other
 					self.deciders[tag] = deciders
 				end
+				if tag and not is_old and COUNTERS[claim.name] then
+					for _, at in ipairs(COUNTERS[claim.name] or {}) do
+						self.counters[tag .. "/" .. ((claim.arguments[at] or NO_ARGUMENT).text:match("^[^.]+%.(.+)$") or "")] = true
+					end
+				end
 				if claim.name == "is_length_of" or claim.name == "is_size_of" or claim.name == "is_count_of" then
 					local length = (claim.arguments[1] or NO_ARGUMENT).text:match("^[^.]+%.(.+)$")
 					self.lengths[(tag or "") .. "/" .. (length or "")] = true
@@ -3551,7 +3574,7 @@ return function(input)
 	local library = { declarations = {}, layouts = {}, calls = {}, kinds = {}, releases = {}, empties = {}, ids = {} }
 	--: is(library, Library)
 	local self = setmetatable({ header = input.header, library = library, version = input.version, missing = {}, strange = {},
-		architecture = input.architecture, remembered = {}, enders = {}, orders = {}, deciders = {}, field_types = {}, starts_threads = false,
+		architecture = input.architecture, remembered = {}, enders = {}, orders = {}, deciders = {}, counters = {}, field_types = {}, starts_threads = false,
 		constants = {}, strings = {}, texts = {}, signatures = {}, declared = {}, shapes = {}, objects = {}, lengths = {},
 		by_subject = {}, by_type = {}, old_by_subject = {}, old_by_type = {}, wrong_by_type = {},
 		name = "", is_whole = true, from = 0, to = 0, params = {}, labels = {}, facts = {}, old_facts = {}, old = {},

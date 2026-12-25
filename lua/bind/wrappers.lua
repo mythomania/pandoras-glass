@@ -1161,7 +1161,9 @@ local function write_call(call, library)
 				or "core.read_float" .. size * 8 .. "(" .. place .. ", " .. at * size .. ")"
 			-- The length of what a field leads to is found with the same indexes.
 			local about = call.access ~= "" and table.concat(values, ", ") or values[result.length] or ""
-			local count = result.length_call ~= "" and "tonumber(" .. add_asked(head, asked, result.length_call) .. "(" .. about .. "))" or result.length > 0 and "tonumber(" .. (names[result.length] or "") .. "_place[0])" or number(result.times)
+			local count = result.factor_call ~= "" and ("core.product(%s(%s), %s(%s), %s)"):format(add_asked(head, asked, result.length_call), about,
+				add_asked(head, asked, result.factor_call), about, number(result.less))
+				or result.length_call ~= "" and "tonumber(" .. add_asked(head, asked, result.length_call) .. "(" .. about .. "))" or result.length > 0 and "tonumber(" .. (names[result.length] or "") .. "_place[0])" or number(result.times)
 			local value = value_of(result, source, count, cells, cell_of)
 			out[#out + 1] = own
 			if result.nullable and result.how ~= "string" and result.how ~= "id" then

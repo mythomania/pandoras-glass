@@ -1,13 +1,14 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version ffmpeg 9.1
-entry ffmpeg ffmpeg 9.1 x86_64 libavformat/avformat.h libavcodec/avcodec.h libavutil/imgutils.h libavutil/pixdesc.h libavutil/channel_layout.h libavutil/mem.h libavutil/log.h libavutil/display.h libswscale/swscale.h libswresample/swresample.h ; data/c/ffmpeg/ data/c/libc/ARCH/ data/c/libc/ ; data/c/claims/ffmpeg/looked-up.claims ; ;
-file ab7e0e6275cb7411
-input c8ee9f6837f5151f data/c/claims/ffmpeg/looked-up.claims
+entry ffmpeg ffmpeg 9.1 x86_64 libavformat/avformat.h libavcodec/avcodec.h libavutil/imgutils.h libavutil/pixdesc.h libavutil/channel_layout.h libavutil/mem.h libavutil/log.h libavutil/display.h libswscale/swscale.h libswresample/swresample.h comb.h ; data/c/ffmpeg/ data/c/libc/ARCH/ data/c/libc/ ; data/c/claims/ffmpeg/looked-up.claims ; ;
+file e34d183c1045720a
+input 4175f3c05a17131d data/c/claims/ffmpeg/looked-up.claims
 input - data/c/ffmpeg/alloca.h
 input - data/c/ffmpeg/bits/alltypes.h
 input - data/c/ffmpeg/bits/errno.h
 input - data/c/ffmpeg/bits/limits.h
 input - data/c/ffmpeg/bits/stdint.h
+input d13d643cac456c0f data/c/ffmpeg/comb.h
 input - data/c/ffmpeg/errno.h
 input - data/c/ffmpeg/features.h
 input - data/c/ffmpeg/inttypes.h
@@ -132,23 +133,23 @@ input 9da1a241dde6bb00 lua/bind/cells.lua
 input 37216ace9c4e2f3f lua/bind/checks.lua
 input 3216aebfdd6122e0 lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
-input 58165d7de3d06008 lua/bind/core.lua
+input cfb3d8cc448eda22 lua/bind/core.lua
 input 63b8016c20bfcc20 lua/bind/declarations.lua
-input 9abcd047b55d901c lua/bind/derive.lua
+input 9527987dd55ec7e5 lua/bind/derive.lua
 input a3ccc8998c9f2663 lua/bind/deriving.lua
 input d021fd7ffc9a9f5a lua/bind/expressions.lua
-input 2d2e1481dd5d7f32 lua/bind/fields.lua
+input b30c4eff3d4271e2 lua/bind/fields.lua
 input a89ce1a74fec04b3 lua/bind/ids.lua
 input 59ac98365de6e43c lua/bind/integers.lua
 input 110e7b2b44ca53d1 lua/bind/kept.lua
 input 60f1d0d5b8178683 lua/bind/library.lua
 input d5f127d58db6a1f6 lua/bind/passing.lua
-input 79368ec44e9723fb lua/bind/plan.lua
+input effe131cea756357 lua/bind/plan.lua
 input bb770ef781b66f55 lua/bind/preprocess.lua
 input 62572244df17c0ee lua/bind/raw.lua
 input 22266a8a33757514 lua/bind/records.lua
 input 09b0ffd515bc94ba lua/bind/tokens.lua
-input 9394e554765dc171 lua/bind/wrappers.lua
+input 428c07a766569168 lua/bind/wrappers.lua
 input 574ba70f1c3d9e5b tools/claims/keep.lua
 needs AVChapter.end	kind AVChapter;
 needs AVChapter.id	kind AVChapter;
@@ -521,6 +522,8 @@ needs AVSubtitle.format	kind AVSubtitle;
 needs AVSubtitle.num_rects	kind AVSubtitle;
 needs AVSubtitle.pts	kind AVSubtitle;
 needs AVSubtitle.rects.ass	kind AVSubtitle;
+needs AVSubtitle.rects.data.0	kind AVSubtitle;
+needs AVSubtitle.rects.data.1	kind AVSubtitle;
 needs AVSubtitle.rects.flags	kind AVSubtitle;
 needs AVSubtitle.rects.h	kind AVSubtitle;
 needs AVSubtitle.rects.linesize	kind AVSubtitle;
@@ -608,6 +611,7 @@ needs avformat_find_stream_info	declare avformat_find_stream_info;kind AVFormatC
 needs avformat_open_input	declare release_avformat_close_input;declare avformat_open_input;kind AVFormatContext;release avformat_close_input;
 needs avformat_seek_file	declare avformat_seek_file;kind AVFormatContext;
 needs avsubtitle_free	declare avsubtitle_free;kind AVSubtitle;
+needs comb_remove	declare release_av_frame_free;declare comb_remove;kind AVFrame;release av_frame_free;
 needs swr_alloc	declare release_swr_free;declare swr_alloc;kind SwrContext;release swr_free;
 needs swr_convert_frame	declare swr_convert_frame;kind AVFrame;kind SwrContext;
 needs swr_free	declare swr_free;kind SwrContext;
@@ -985,90 +989,93 @@ call AVSubtitle.format	179761 416
 call AVSubtitle.num_rects	180178 425
 call AVSubtitle.pts	180604 414
 call AVSubtitle.rects.ass	181019 735
-call AVSubtitle.rects.flags	181755 774
-call AVSubtitle.rects.h	182530 758
-call AVSubtitle.rects.linesize	183289 871
-call AVSubtitle.rects.nb_colors	184161 790
-call AVSubtitle.rects.text	184952 739
-call AVSubtitle.rects.type	185692 771
-call AVSubtitle.rects.w	186464 757
-call AVSubtitle.rects.x	187222 755
-call AVSubtitle.rects.y	187978 757
-call AVSubtitle.start_display_time	188736 442
-call SwsContext.alpha_blend	189179 429
-call SwsContext.backends	189609 424
-call SwsContext.dither	190034 419
-call SwsContext.dst_format	190454 426
-call SwsContext.dst_h	190881 416
-call SwsContext.dst_h_chr_pos	191298 433
-call SwsContext.dst_range	191732 424
-call SwsContext.dst_v_chr_pos	192157 432
-call SwsContext.dst_w	192590 416
-call SwsContext.flags	193007 417
-call SwsContext.gamma_flag	193425 426
-call SwsContext.intent	193852 419
-call SwsContext.scaler	194272 420
-call SwsContext.scaler_params	194693 507
-call SwsContext.scaler_sub	195201 428
-call SwsContext.set_flags	195630 609
-call SwsContext.set_threads	196240 446
-call SwsContext.src_format	196687 426
-call SwsContext.src_h	197114 416
-call SwsContext.src_h_chr_pos	197531 432
-call SwsContext.src_range	197964 424
-call SwsContext.src_v_chr_pos	198389 432
-call SwsContext.src_w	198822 416
-call SwsContext.threads	199239 420
-call av_channel_layout_default	199660 778
-call av_dict_get_string	200439 1046
-call av_dict_get_string.AVChapter	201486 1155
-call av_dict_get_string.AVFormatContext	202642 1194
-call av_dict_get_string.AVStream	203837 1149
-call av_find_best_stream	204987 986
-call av_frame_alloc	205974 441
-call av_frame_apply_cropping	206416 625
-call av_frame_clone	207042 550
-call av_frame_copy	207593 998
-call av_frame_copy_props	208592 871
-call av_frame_free	209464 468
-call av_frame_get_buffer	209933 800
-call av_frame_unref	210734 352
-call av_get_pix_fmt_name	211087 441
-call av_image_copy_to_buffer	211529 1614
-call av_image_fill_color	213144 1409
-call av_image_get_buffer_size	214554 902
-call av_log_set_level	215457 406
-call av_max_alloc	215864 292
-call av_packet_alloc	216157 445
-call av_packet_free	216603 466
-call av_packet_unref	217070 344
-call av_pix_fmt_desc_get	217415 520
-call av_read_frame	217936 835
-call av_strerror	218772 614
-call av_version_info	219387 294
-call avcodec_alloc_context3	219682 600
-call avcodec_decode_subtitle2	220283 1392
-call avcodec_descriptor_get	221676 507
-call avcodec_find_decoder	222184 491
-call avcodec_flush_buffers	222676 618
-call avcodec_free_context	223295 510
-call avcodec_get_name	223806 355
-call avcodec_is_open	224162 408
-call avcodec_open2	224571 686
-call avcodec_parameters_to_context	225258 1011
-call avcodec_receive_frame	226270 720
-call avcodec_send_packet	226991 774
-call avformat_close_input	227766 495
-call avformat_find_stream_info	228262 506
-call avformat_open_input	228769 696
-call avformat_seek_file	229466 1033
-call avsubtitle_free	230500 460
-call swr_alloc	230961 429
-call swr_convert_frame	231391 1267
-call swr_free	232659 430
-call sws_alloc_context	233090 453
-call sws_free_context	233544 478
-call sws_scale_frame	234023 4799
+call AVSubtitle.rects.data.0	181755 1058
+call AVSubtitle.rects.data.1	182814 809
+call AVSubtitle.rects.flags	183624 774
+call AVSubtitle.rects.h	184399 758
+call AVSubtitle.rects.linesize	185158 871
+call AVSubtitle.rects.nb_colors	186030 790
+call AVSubtitle.rects.text	186821 739
+call AVSubtitle.rects.type	187561 771
+call AVSubtitle.rects.w	188333 757
+call AVSubtitle.rects.x	189091 755
+call AVSubtitle.rects.y	189847 757
+call AVSubtitle.start_display_time	190605 442
+call SwsContext.alpha_blend	191048 429
+call SwsContext.backends	191478 424
+call SwsContext.dither	191903 419
+call SwsContext.dst_format	192323 426
+call SwsContext.dst_h	192750 416
+call SwsContext.dst_h_chr_pos	193167 433
+call SwsContext.dst_range	193601 424
+call SwsContext.dst_v_chr_pos	194026 432
+call SwsContext.dst_w	194459 416
+call SwsContext.flags	194876 417
+call SwsContext.gamma_flag	195294 426
+call SwsContext.intent	195721 419
+call SwsContext.scaler	196141 420
+call SwsContext.scaler_params	196562 507
+call SwsContext.scaler_sub	197070 428
+call SwsContext.set_flags	197499 609
+call SwsContext.set_threads	198109 446
+call SwsContext.src_format	198556 426
+call SwsContext.src_h	198983 416
+call SwsContext.src_h_chr_pos	199400 432
+call SwsContext.src_range	199833 424
+call SwsContext.src_v_chr_pos	200258 432
+call SwsContext.src_w	200691 416
+call SwsContext.threads	201108 420
+call av_channel_layout_default	201529 778
+call av_dict_get_string	202308 1046
+call av_dict_get_string.AVChapter	203355 1155
+call av_dict_get_string.AVFormatContext	204511 1194
+call av_dict_get_string.AVStream	205706 1149
+call av_find_best_stream	206856 986
+call av_frame_alloc	207843 441
+call av_frame_apply_cropping	208285 625
+call av_frame_clone	208911 550
+call av_frame_copy	209462 998
+call av_frame_copy_props	210461 871
+call av_frame_free	211333 468
+call av_frame_get_buffer	211802 800
+call av_frame_unref	212603 352
+call av_get_pix_fmt_name	212956 441
+call av_image_copy_to_buffer	213398 1614
+call av_image_fill_color	215013 1409
+call av_image_get_buffer_size	216423 902
+call av_log_set_level	217326 406
+call av_max_alloc	217733 292
+call av_packet_alloc	218026 445
+call av_packet_free	218472 466
+call av_packet_unref	218939 344
+call av_pix_fmt_desc_get	219284 520
+call av_read_frame	219805 835
+call av_strerror	220641 614
+call av_version_info	221256 294
+call avcodec_alloc_context3	221551 600
+call avcodec_decode_subtitle2	222152 1392
+call avcodec_descriptor_get	223545 507
+call avcodec_find_decoder	224053 491
+call avcodec_flush_buffers	224545 618
+call avcodec_free_context	225164 510
+call avcodec_get_name	225675 355
+call avcodec_is_open	226031 408
+call avcodec_open2	226440 686
+call avcodec_parameters_to_context	227127 1011
+call avcodec_receive_frame	228139 720
+call avcodec_send_packet	228860 774
+call avformat_close_input	229635 495
+call avformat_find_stream_info	230131 506
+call avformat_open_input	230638 696
+call avformat_seek_file	231335 1033
+call avsubtitle_free	232369 460
+call comb_remove	232830 896
+call swr_alloc	233727 429
+call swr_convert_frame	234157 1267
+call swr_free	235425 430
+call sws_alloc_context	235856 453
+call sws_free_context	236310 478
+call sws_scale_frame	236789 4799
 declare ask_avcodec_is_open	int32_t @ask_avcodec_is_open(void *) __asm__("avcodec_is_open");
 declare av_channel_layout_default	void @av_channel_layout_default(void *, int32_t) __asm__("av_channel_layout_default");
 declare av_dict_get_string	int32_t @av_dict_get_string(void *, void *, int8_t, int8_t) __asm__("av_dict_get_string");
@@ -1114,6 +1121,7 @@ declare avformat_find_stream_info	int32_t @avformat_find_stream_info(void *, voi
 declare avformat_open_input	int32_t @avformat_open_input(void *, const char *, void *, void *) __asm__("avformat_open_input");
 declare avformat_seek_file	int32_t @avformat_seek_file(void *, int32_t, int64_t, int64_t, int64_t, int32_t) __asm__("avformat_seek_file");
 declare avsubtitle_free	void @avsubtitle_free(void *) __asm__("avsubtitle_free");
+declare comb_remove	void * @comb_remove(void *, void *, void *, int32_t) __asm__("comb_remove");
 declare release_av_frame_free	void @release_av_frame_free(void *) __asm__("av_frame_free");
 declare release_av_free	void @release_av_free(void *) __asm__("av_free");
 declare release_av_packet_free	void @release_av_packet_free(void *) __asm__("av_packet_free");
@@ -1152,7 +1160,7 @@ release avformat_close_input	*release_avformat_close_input
 release avsubtitle_free	release_avsubtitle_free
 release swr_free	*release_swr_free
 release sws_free_context	*release_sws_free_context
-values 238823
+values 241589
 
 -- AVChapter.end
 local core, library = ...
@@ -6623,6 +6631,50 @@ return function(object, index)
 	return o1
 end
 
+-- AVSubtitle.rects.data.0
+local core, library = ...
+local C = core.reader("void * +16>#8>+24")
+local read_uint32_t__12 = core.reader("uint32_t +12")
+local read_int32_t__16px8p_56 = core.reader("int32_t +16>#8>+56")
+local read_int32_t__16px8p_12 = core.reader("int32_t +16>#8>+12")
+
+return function(object, index)
+	core.handle("AVSubtitle.rects.data.0, object", library.kinds.AVSubtitle, object)
+	core.whole("AVSubtitle.rects.data.0, index", index, 0, 2147483647)
+	do
+		local answer = read_uint32_t__12(object.cell.pointer)
+		core.right(answer == nil or index < answer, "AVSubtitle.rects.data.0, index", "there aren't so many")
+	end
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer, index)
+	local o1 = nil
+	if result ~= nil then o1 = core.copied(library.layouts.Bytes, result, core.product(read_int32_t__16px8p_56(object.cell.pointer, index), read_int32_t__16px8p_12(object.cell.pointer, index), 0)) end
+	core.raise()
+	return o1
+end
+
+-- AVSubtitle.rects.data.1
+local core, library = ...
+local C = core.reader("void * +16>#8>+32")
+local read_uint32_t__12 = core.reader("uint32_t +12")
+
+return function(object, index)
+	core.handle("AVSubtitle.rects.data.1, object", library.kinds.AVSubtitle, object)
+	core.whole("AVSubtitle.rects.data.1, index", index, 0, 2147483647)
+	do
+		local answer = read_uint32_t__12(object.cell.pointer)
+		core.right(answer == nil or index < answer, "AVSubtitle.rects.data.1, index", "there aren't so many")
+	end
+	local call = C
+	if library.callback_count > 0 or object.cell.leads_back then call = core.calling(library, C, core.list(object)) end
+	local result = call(object.cell.pointer, index)
+	local o1 = nil
+	if result ~= nil then o1 = core.copied(library.layouts.Bytes, result, 1024) end
+	core.raise()
+	return o1
+end
+
 -- AVSubtitle.rects.flags
 local core, library = ...
 local C = core.reader("int32_t +16>#8>+72")
@@ -8060,6 +8112,28 @@ return function(sub)
 	call(cell.pointer)
 	core.drop(cell)
 	core.raise()
+end
+
+-- comb_remove
+local core, library = ...
+local C = library.find("comb_remove")
+
+return function(before, picture, after, is_second)
+	core.sweep()
+	core.handle("comb_remove, before", library.kinds.AVFrame, before)
+	core.handle("comb_remove, picture", library.kinds.AVFrame, picture)
+	core.handle("comb_remove, after", library.kinds.AVFrame, after)
+	core.whole("comb_remove, is_second", is_second, 0, 1)
+	local call = C
+	if library.callback_count > 0 or before.cell.leads_back or picture.cell.leads_back or after.cell.leads_back then call = core.calling(library, C, core.list(before, picture, after)) end
+	local result = call(before.cell.pointer, picture.cell.pointer, after.cell.pointer, is_second)
+	if result == nil then
+		core.raise()
+		return nil
+	end
+	local o1 = core.object(library.kinds.AVFrame, result, library.endings.av_frame_free, true, core.none, core.none)
+	core.raise()
+	return o1
 end
 
 -- swr_alloc

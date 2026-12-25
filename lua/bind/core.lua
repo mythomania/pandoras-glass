@@ -252,6 +252,16 @@ return function(outside)
 		return memory
 	end
 
+	-- How many elements there are if two numbers of C's say it. Two that are below 0 would look like a length.
+	function tools.product(one, other, less)
+		--: is(less, Number)
+		local rows, columns = tonumber(one), tonumber(other)
+		if not rows or not columns or rows < less or columns < less then
+			error("C gave a length of " .. tostring(one) .. " times " .. tostring(other), 3)
+		end
+		return (rows - less) * (columns - less)
+	end
+
 	-- A copy of what C shows us.
 	function tools.copied(layout, address, size)
 		--: is(layout, Layout); is(address, Address); is(size, Number)

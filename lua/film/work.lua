@@ -11,7 +11,7 @@
 --   "pictures" track, "sound" track: what this process is for from now on
 --   "at", "after", "key" tick, width, height -> tick, length, has_alpha, is_none; see film.pictures. Written: the picture
 --   "samples" from, count -> ends_at; see film.samples. Written: the samples
---   "lines" track: this process is for its subtitles; "between" from, to -> size; see film.lines. Written: the lines
+--   "lines" track: this process is for its subtitles; "between" from, to -> size, how much of it is text; see film.lines. Written: the lines
 --   "index" track -> count. Written: when each picture is seen, in ticks, as doubles, in their order
 local ffmpeg = require("c.ffmpeg")
 local lines = require("film.lines")
@@ -313,7 +313,12 @@ return function(sys)
 			local start = start_of(opened())
 			local times = { packet_times = open_track.packet_times, time_of = open_track.time_of }
 			--: is(times, lines.Times)
-			reader = lines.new(sys, begin(numbers[1], clock), unit, start / f.AV_TIME_BASE, write, times)
+			local number = first_of(f.AVMEDIA_TYPE_VIDEO)
+			local stream = number and f.AVFormatContext_streams(opened(), number)
+			local shown = stream and f.AVStream_codecpar(stream)
+			local stored = { width = shown and f.AVCodecParameters_width(shown) or 0, height = shown and f.AVCodecParameters_height(shown) or 0 }
+			--: is(stored, lines.Stored)
+			reader = lines.new(sys, begin(numbers[1], clock), unit, start / f.AV_TIME_BASE, write, times, stored)
 			return {}
 		end
 		local function look_between(numbers)
@@ -321,8 +326,8 @@ return function(sys)
 			local it = assert(reader, "no subtitles were chosen")
 			it:want(numbers[1] or 0, numbers[2] or 0)
 			go = function(is_late)
-				local size = it:go_on(is_late)
-				return size and { size }
+				local size, texts = it:go_on(is_late)
+				return size and { size, texts or 0 }
 			end
 			return nil
 		end

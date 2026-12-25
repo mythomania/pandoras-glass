@@ -33,7 +33,7 @@ end
 local EXPECTED = { "is closed", "this is ended by", "the same length in both", "Keep a copy", "the same object twice", "one argument needs the other", "in use by a call", "can only be read", "^index ", "elements from", "nothing says",
 	"overlap", "on purpose", "smaller memory", "as many as", "can't have a size", "too many calls", "too many callbacks",
 	"at least", "is too large", "keeps it may change it", "what it needs itself", "only a callback was shown",
-	"only shown to a callback", "a String of at most", "a whole number from", "a whole number of 32", "a number from", "only the flags", "one of the values", "there aren't so many", "has to give", "mustn't give", "has to be ", "mustn't be " }
+	"only shown to a callback", "a String of at most", "a whole number from", "a whole number of 32", "a number from", "only the flags", "one of the values", "there aren't so many", "has to give", "mustn't give", "has to be ", "mustn't be ", "C gave a length of" }
 local function is_expected(why)
 	for _, text in ipairs(EXPECTED) do
 		if tostring(why):gsub("^[^:]*:%d+: ", ""):find(text) then
@@ -271,6 +271,13 @@ local actions = {
 			sum = sum + (try(v.v_parcel_t_holds_loose, parcel) or 0)
 		end
 		return sum
+	end,
+	function()
+		local parcel = any("parcels")
+		local bytes, colors = try(v.v_parcel_t_stamp_bytes_0, parcel), try(v.v_parcel_t_stamp_bytes_1, parcel)
+		if bytes and (bytes:size() < 5 or bytes:text(0, bytes:size()):find("[^\xab]")) or colors and colors:text(0, 16):find("[^\xcd]") then
+			wrong("a stamp")
+		end
 	end,
 
 	-- Often enough to be compiled.

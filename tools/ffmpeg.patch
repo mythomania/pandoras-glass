@@ -1,0 +1,96 @@
+--- a/libavcodec/avcodec.c
++++ b/libavcodec/avcodec.c
+@@ -240,8 +240,8 @@
+     }
+ 
+     if ((avctx->coded_width || avctx->coded_height || avctx->width || avctx->height)
+-        && (  av_image_check_size2(avctx->coded_width, avctx->coded_height, avctx->max_pixels, AV_PIX_FMT_NONE, 0, avctx) < 0
+-           || av_image_check_size2(avctx->width,       avctx->height,       avctx->max_pixels, AV_PIX_FMT_NONE, 0, avctx) < 0)) {
++        && (  av_image_check_size2(avctx->coded_width, avctx->coded_height, avctx->max_pixels, ff_size_format(avctx), 0, avctx) < 0
++           || av_image_check_size2(avctx->width,       avctx->height,       avctx->max_pixels, ff_size_format(avctx), 0, avctx) < 0)) {
+         av_log(avctx, AV_LOG_WARNING, "Ignoring invalid width/height values\n");
+         ff_set_dimensions(avctx, 0, 0);
+     }
+--- a/libavcodec/decode.c
++++ b/libavcodec/decode.c
+@@ -1821,7 +1821,7 @@
+ 
+     if (avctx->codec_type == AVMEDIA_TYPE_VIDEO) {
+         if ((unsigned)avctx->width > INT_MAX - STRIDE_ALIGN ||
+-            (ret = av_image_check_size2(FFALIGN(avctx->width, STRIDE_ALIGN), avctx->height, avctx->max_pixels, AV_PIX_FMT_NONE, 0, avctx)) < 0 || avctx->pix_fmt<0) {
++            (ret = av_image_check_size2(FFALIGN(avctx->width, STRIDE_ALIGN), avctx->height, avctx->max_pixels, ff_size_format(avctx), 0, avctx)) < 0 || avctx->pix_fmt<0) {
+             av_log(avctx, AV_LOG_ERROR, "video_get_buffer: image parameters invalid\n");
+             ret = AVERROR(EINVAL);
+             goto fail;
+--- a/libavcodec/internal.h
++++ b/libavcodec/internal.h
+@@ -193,4 +193,14 @@
+  */
+ int64_t ff_guess_coded_bitrate(AVCodecContext *avctx);
+ 
++/**
++ * What a pixel takes at most, for av_image_check_size2(): 4 bytes for JPEG and PNG, whose calculations were read for that.
++ * All others keep the 8 bytes of AV_PIX_FMT_NONE, as some overflow with more pixels (pnmdec.c: width * height * 6).
++ */
++static inline enum AVPixelFormat ff_size_format(const AVCodecContext *avctx)
++{
++    return avctx->codec_id == AV_CODEC_ID_MJPEG || avctx->codec_id == AV_CODEC_ID_PNG ?
++           AV_PIX_FMT_BGRA : AV_PIX_FMT_NONE;
++}
++
+ #endif /* AVCODEC_INTERNAL_H */
+--- a/libavcodec/mjpegdec.c
++++ b/libavcodec/mjpegdec.c
+@@ -354,7 +354,7 @@
+         height = s->height;
+ 
+     av_log(s->avctx, AV_LOG_DEBUG, "sof0: picture: %dx%d\n", width, height);
+-    if (av_image_check_size(width, height, 0, s->avctx) < 0)
++    if (av_image_check_size2(width, height, s->avctx->max_pixels, ff_size_format(s->avctx), 0, s->avctx) < 0)
+         return AVERROR_INVALIDDATA;
+ 
+     if (!s->progressive && !s->ls) {
+--- a/libavcodec/pngdec.c
++++ b/libavcodec/pngdec.c
+@@ -41,6 +41,7 @@
+ #include "codec_internal.h"
+ #include "decode.h"
+ #include "exif_internal.h"
++#include "internal.h"
+ #include "apng.h"
+ #include "png.h"
+ #include "pngdsp.h"
+@@ -698,7 +699,7 @@
+ 
+     s->width  = s->cur_w = bytestream2_get_be32(gb);
+     s->height = s->cur_h = bytestream2_get_be32(gb);
+-    if (av_image_check_size(s->width, s->height, 0, avctx)) {
++    if (av_image_check_size2(s->width, s->height, avctx->max_pixels, ff_size_format(avctx), 0, avctx)) {
+         s->cur_w = s->cur_h = s->width = s->height = 0;
+         av_log(avctx, AV_LOG_ERROR, "Invalid image size\n");
+         return AVERROR_INVALIDDATA;
+--- a/libavcodec/utils.c
++++ b/libavcodec/utils.c
+@@ -90,7 +90,7 @@
+ 
+ int ff_set_dimensions(AVCodecContext *s, int width, int height)
+ {
+-    int ret = av_image_check_size2(width, height, s->max_pixels, AV_PIX_FMT_NONE, 0, s);
++    int ret = av_image_check_size2(width, height, s->max_pixels, ff_size_format(s), 0, s);
+ 
+     if (ret < 0)
+         width = height = 0;
+--- a/libswscale/utils.c
++++ b/libswscale/utils.c
+@@ -1266,9 +1266,9 @@
+         return AVERROR(EINVAL);
+     }
+ 
+-    ret = av_image_check_size2(srcW, srcH, INT64_MAX, AV_PIX_FMT_NONE, 0, c);
++    ret = av_image_check_size2(srcW, srcH, INT64_MAX, AV_PIX_FMT_BGRA, 0, c);
+     if (ret >= 0)
+-        ret = av_image_check_size2(dstW, dstH, INT64_MAX, AV_PIX_FMT_NONE, 0, c);
++        ret = av_image_check_size2(dstW, dstH, INT64_MAX, AV_PIX_FMT_BGRA, 0, c);
+     if (ret < 0)
+         return ret;
+ 

@@ -11,7 +11,7 @@
 #     Built on the other architecture, they are cross-compiled with clang
 #     against an Alpine sysroot that apk installs into the work directory.
 #     Needs: build-base, curl; for a cross build also clang, lld,
-#     llvm. ffmpeg also needs meson, nasm and pkgconf.
+#     llvm. ffmpeg also needs meson, nasm, patch and pkgconf.
 #
 # JOBS: how many programs make starts at once, for ffmpeg.
 set -eu
@@ -112,9 +112,10 @@ build_box3d() {
 }
 
 # FFmpeg with dav1d and zlib in it, as one library: its own ones need each other, and only the public functions of all of
-# them are exported. What reads and decodes is all there, but no filters, devices, network, or anything that writes, and
-# it can open nothing by a name: descriptor 0 is the only file for it (fd_open in libavformat/file.c). Without
-# --enable-gpl and --enable-nonfree, so the LGPL applies.
+# them are exported. What reads and decodes is all there, but no devices, network, or anything that writes, and it can open
+# nothing by a name: descriptor 0 is the only file for it (fd_open in libavformat/file.c). Of the filters, only the
+# calculation of bwdif is there, for comb.c. ffmpeg.patch says itself what it changes. Without --enable-gpl and
+# --enable-nonfree, so the LGPL applies.
 build_ffmpeg() {
 	arch=${target#linux-}
 	for name in zlib dav1d ffmpeg; do eval "$name=\$(fetch $name \"\$work\")"; done
@@ -141,18 +142,21 @@ build_ffmpeg() {
 		-Denable_tools=false -Denable_tests=false ${cross:+--cross-file="$work/cross"} >&2
 	ninja -j "$jobs" -C build install >&2
 	cd "$ffmpeg"
+	patch -p1 <"$here/ffmpeg.patch" >&2
 	PKG_CONFIG_LIBDIR=$prefix/lib/pkgconfig ./configure --cc="$cc" --ar=$ar --arch="$arch" $cross \
 		--pkg-config=pkg-config --extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib" \
 		--disable-autodetect --disable-programs --disable-doc --disable-debug --enable-pic \
-		--disable-avdevice --disable-avfilter --disable-network --disable-encoders --disable-muxers --disable-hwaccels \
+		--disable-avdevice --disable-filters --enable-filter=bwdif --disable-network --disable-encoders --disable-muxers --disable-hwaccels \
 		--disable-protocols --enable-protocol=fd --enable-libdav1d --enable-zlib >&2
 	make -j "$jobs" >&2
 	echo "{ global: av_*; avcodec_*; avformat_*; avio_*; avsubtitle_*; avutil_*; sws_*; swscale_*; swr_*; swresample_*;
+		comb_*;
 		local: *; };" >"$work/public"
 	# -s: the names of what isn't exported are 2 MB.
 	shared libffmpeg.so -Wl,-s -Wl,-Bsymbolic -Wl,-z,defs -Wl,--version-script="$work/public" -Wl,--gc-sections \
+		-I. -I"$here/../data/c/ffmpeg" "$here/comb.c" \
 		-Wl,--whole-archive libavformat/libavformat.a libavcodec/libavcodec.a libswscale/libswscale.a \
-		libswresample/libswresample.a libavutil/libavutil.a -Wl,--no-whole-archive \
+		libswresample/libswresample.a libavutil/libavutil.a -Wl,--no-whole-archive libavfilter/libavfilter.a \
 		"$prefix/lib/libdav1d.a" "$prefix/lib/libz.a" -lm
 }
 

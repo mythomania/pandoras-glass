@@ -651,9 +651,6 @@ function Player:read(n, from)
 	if n and not text then error("this film has no subtitles " .. n) end
 	forget_lines(self)
 	self.text, self.text_film, self.known_lines, self.lines_from, self.lines_to = n, film, {}, 0, 0
-	if text and not text.is_text then
-		self.text, self.problem = nil, text.codec .. " can't be read as text"
-	end
 	want_lines(self)
 	run_in(self, 0)
 end

@@ -153,6 +153,12 @@ address, so:
 | Writing a number into a union | needs the claim, else it could end up in an address |
 | Writing the field that decides, or anything that shares bytes with it | never possible, as another kind of address would be taken for the one that is there. Only the library changes it |
 
+**One element of an array of addresses** is a field of its own, `AVSubtitleRect.data.0`, as each can point to something else. Claims about it count for that element alone.
+
+**How much memory an address leads to** is said as for parameters: `has_length(AVSubtitleRect.data.1, 1024)`, or
+`has_length_times(AVSubtitleRect.data.0, AVSubtitleRect.linesize.0, AVSubtitleRect.h, 0)` for the product of two fields, minus the last number each. Both are read just before the
+memory is given out, and a number below 0 is an error. **Lua can't write a field that says a length**, as a larger number would lead beyond the memory.
+
 A claim can be about any struct around the field, as those in unions often have no name: `AVStreamGroup.params.tile_grid` goes through an unnamed union. The
 number that decides is in the struct that the claim begins with, and has at most 32 bits.
 
@@ -933,9 +939,9 @@ variadic functions, `struct cmsghdr`, descriptors of the kernel, threads, functi
 the right types, so it doesn't test the checker. And it shares my understanding of the words: if section 3 gives one a
 meaning that people who write claims don't have in mind, both are wrong together.
 
-`tests/bind/mistakes` puts 114 mistakes into `lua/bind/`, one at a time, and each is
+`tests/bind/mistakes` puts 119 mistakes into `lua/bind/`, one at a time, and each is
 noticed by one of the tests. 17 of them are the holes that the attack found, and only the random libraries count for
-those.
+those. Code that changes can lose the line that a mistake belongs to. So the quick tests ask whether each can still be put in.
 
 ### The sources so far
 

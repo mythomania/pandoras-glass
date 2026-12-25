@@ -44,7 +44,9 @@ local function finish(from, alpha, count, change, to, at, right, is_stored)
 		local a = alpha and alpha:get(i) or floor(v / 2 ^ 24)
 		if is_stored then
 			if alpha then v = v % 2 ^ 24 + a * 2 ^ 24 end
-		elseif change or alpha or a < 255 then
+		elseif a == 255 and not alpha then
+			if change then v = 255 * 2 ^ 24 + colors.of(change, v % 2 ^ 24) end
+		else
 			local r, g, b = floor(v / 65536) % 256, floor(v / 256) % 256, v % 256
 			if change then r, g, b = colors.apply(change, r, g, b) end
 			if a < 255 then r, g, b = floor(r * a / 255 + 0.5), floor(g * a / 255 + 0.5), floor(b * a / 255 + 0.5) end

@@ -18,6 +18,10 @@
 -- played up to it. What comes out of the decoder after a jump counts from the
 -- key frame on: those that are seen before it but come after it can need
 -- pictures from before the jump.
+--
+-- Of an interlaced picture, the half that is seen first is shown, and the lines between are calculated, also from the
+-- picture before and the one after (docs/media.md, "Interlaced films"). So the one before has to be decoded, too, but not
+-- for "key".
 local ffmpeg = require("c.ffmpeg")
 local memories = require("bind.memory")
 local tracks = require("film.track")
@@ -80,12 +84,29 @@ local function take(self, frame, goal)
 	--: is(one, Kept)
 	kept[#kept + 1] = one
 	local size = f.av_image_get_buffer_size(frame, 1) or KEPT
-	local most = goal.mode == "after" and 3 or math.max(2, math.floor(KEPT / math.max(size, 1)))
+	local most = goal.mode == "after" and 3 or math.max(3, math.floor(KEPT / math.max(size, 1)))
 	while #kept > most do
 		local second = kept[2]
 		if not second or second.at > goal.tick then break end
 		forget(self, 1)
 	end
+end
+
+-- Which one of those that are kept is the answer.
+local function answer_in(kept, goal)
+	--: is(kept, List(Kept))
+	--: is(goal, Goal)
+	local found = 0
+	for i, one in ipairs(kept) do
+		if one.at <= goal.tick then found = i end
+	end
+	return (goal.mode == "after" or found == 0) and found + 1 or found
+end
+
+local function is_interlaced(f, frame)
+	--: is(f, ffmpeg.Library)
+	--: is(frame, ffmpeg.AVFrame)
+	return f.AVFrame_flags(frame) % (2 * f.AV_FRAME_FLAG_INTERLACED) >= f.AV_FRAME_FLAG_INTERLACED
 end
 
 -- Decodes or jumps, a small step. Returns whether what is kept has the answer.
@@ -109,6 +130,12 @@ local function step(self, goal)
 		enter(self, goal)
 		return false
 	elseif beyond and beyond.at > goal.tick or track.is_over or goal.mode == "key" and goal.tries > 0 then
+		local at = answer_in(kept, goal)
+		local answer = kept[at]
+		if at == 1 and answer and not self.has_first and goal.mode ~= "key" and is_interlaced(self.f, answer.frame) then
+			enter(self, goal)
+			return false
+		end
 		return true
 	elseif goal.tries == 0 and goal.tick - last.at > NEAR * track.den / track.num then
 		enter(self, goal)
@@ -117,6 +144,20 @@ local function step(self, goal)
 	local frame = track:step()
 	if frame then take(self, frame, goal) end
 	return false
+end
+
+-- What is shown of it: a frame of its own, whose fields can be changed.
+local function taken(self, at)
+	--: is(self, Pictures)
+	--: is(at, Number)
+	local f, kept = self.f, self.kept
+	local before, one, after = kept[at - 1], kept[at], kept[at + 1]
+	if not one then error("there is no such picture", 0) end
+	local frame = one.frame
+	local out = is_interlaced(f, frame) and f.comb_remove(before and before.frame or frame, frame, after and after.frame or frame, 0)
+		or f.av_frame_clone(frame)
+	if not out then error("there isn't enough memory", 0) end
+	return out
 end
 
 -- Writes the picture as blue, green, red and alpha.
@@ -130,8 +171,7 @@ local function show(self, frame, goal)
 	if f.AVFrame_colorspace(frame) == f.AVCOL_SPC_UNSPECIFIED and (f.AVFrame_width(frame) >= 1280 or f.AVFrame_height(frame) > 576) then
 		f.AVFrame_set_colorspace(frame, f.AVCOL_SPC_BT709)
 	end
-	-- A picture of two half ones, made one after the other, is shown as it is. FFmpeg would convert each half by itself, which
-	-- it can't at all heights.
+	-- One that is still interlaced is shown as it is. FFmpeg would convert each half by itself, which it can't at all heights.
 	f.AVFrame_set_flags(frame, 0)
 	-- FFmpeg 9.1 ends the process at these numbers, which nobody has given a meaning yet.
 	local primaries = f.AVFrame_color_primaries(frame)
@@ -178,15 +218,12 @@ function Pictures:go_on(is_late)
 	while not step(self, goal) do
 		if is_late() then return nil end
 	end
-	-- How many begin then or before.
-	local found = 0
-	for i, one in ipairs(kept) do
-		if one.at <= goal.tick then found = i end
-	end
-	if goal.mode == "after" or found == 0 then found = found + 1 end
+	local found = answer_in(kept, goal)
 	local one = kept[found]
 	if not one then return { tick = 0, length = 0, has_alpha = false, is_none = true } end
-	local has_alpha = show(self, one.frame, goal)
+	local frame = taken(self, found)
+	local has_alpha = show(self, frame, goal)
+	self.f.av_frame_free(frame)
 	local after, duration = kept[found + 1], self.track:length_of(one.frame)
 	return { tick = one.at, length = after and after.at - one.at or duration > 0 and duration or -1, has_alpha = has_alpha, is_none = false }
 end

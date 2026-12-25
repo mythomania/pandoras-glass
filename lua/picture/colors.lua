@@ -1,16 +1,22 @@
 -- What the colors of a picture are on a screen of sRGB, by the ICC profile that says what they are in the picture.
 --
 --   colors(profile, memory) -> Change, or nil and why: "it's sRGB already" is nil without a reason
---   Change: { curves, matrix, out, is_gray }: from 0 to 255 to light, by a curve for each color; the light by the matrix to that of sRGB; and
+--   Change: { curves, matrix, out, is_gray, known }: from 0 to 255 to light, by a curve for each color; the light by the matrix to that of sRGB; and
 --     this back by `out`, whose index is the light from 0 to STEPS
---   Change.apply is colors.apply(map, r, g, b) -> r, g, b: whole numbers from 0 to 255
+--   apply(change, r, g, b) -> r, g, b: whole numbers from 0 to 255
+--   of(change, color) -> color: the same for 0xRRGGBB, and faster for photos. known: two numbers for each color that it remembers: 1 more
+--     than the color, and what it becomes
 --
 -- Profiles with a matrix and curves, as those of cameras, phones and screens, and for gray. Those with tables (printers, some scanners)
 -- and for CMYK aren't. What sRGB can't show is cut off. The format: ICC.1:2022 (https://www.color.org/specification/ICC.1-2022-05.pdf),
 -- 7.2 (header), 9.2 (tags), 10.6 (curv), 10.18 (para), 10.31 (XYZ).
+local bit = require("bit")
 local memories = require("bind.memory")
 
 local floor, max, min = math.floor, math.max, math.min
+local band, bxor, rshift = bit.band, bit.bxor, bit.rshift
+-- How many colors a Change remembers: a power of 2.
+local KEPT = 2 ^ 15
 
 local STEPS = 4095
 -- From XYZ, as profiles have it (for a white of D50), to the light of sRGB: the inverse of the colorants of sRGB adapted to D50 by Bradford's
@@ -18,7 +24,7 @@ local STEPS = 4095
 local TO_SRGB = { 3.13406, -1.61729, -0.49070, -0.97877, 1.91628, 0.03345, 0.07195, -0.22897, 1.40526 }
 
 --: Curve = Function({ Number }, { Number })
---: Change = { curves = List(memories.Doubles), matrix = List(Number), out = memories.Bytes, is_gray = Boolean }
+--: Change = { curves = List(memories.Doubles), matrix = List(Number), out = memories.Bytes, is_gray = Boolean, known = memories.UInt32s }
 
 local function u16(s, at)
 	--: is(s, String)
@@ -103,6 +109,21 @@ local function apply(map, r, g, b)
 end
 --: is_function(apply, { Change, Number, Number, Number }, { Number, Number, Number })
 
+-- The same for 0xRRGGBB. Photos have the same colors again and again, near each other, so the last ones are kept.
+local function of(map, color)
+	--: is(map, Change)
+	--: is(color, Number)
+	local slot = band(bxor(color, rshift(color, 9)), KEPT - 1)
+	local known = map.known
+	if known:get(slot * 2) == color + 1 then return known:get(slot * 2 + 1) end
+	local r, g, b = apply(map, rshift(color, 16), band(rshift(color, 8), 255), band(color, 255))
+	local new = r * 65536 + g * 256 + b
+	known:set(slot * 2, color + 1)
+	known:set(slot * 2 + 1, new)
+	return new
+end
+--: is_function(of, { Change, Number }, { Number })
+
 -- Whether nobody sees a difference.
 local function changes_nothing(map)
 	--: is(map, Change)
@@ -157,7 +178,7 @@ local function read(profile, memory)
 			end
 		end
 	end
-	return { curves = curves, matrix = matrix, out = out, is_gray = is_gray }
+	return { curves = curves, matrix = matrix, out = out, is_gray = is_gray, known = memory.UInt32s(KEPT * 2) }
 end
 --: is_function(read, { String, memories.Memory }, { Change })
 
@@ -171,4 +192,4 @@ local function colors(profile, memory)
 end
 --: is_function(colors, { String, memories.Memory }, { Optional(Change), Optional(String) })
 
-return { colors = colors, apply = apply }
+return { colors = colors, apply = apply, of = of }

@@ -123,6 +123,25 @@
 --:   is_string(AVSubtitleRect.ass)
 --:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2097")
 --      0 terminated ASS/SSA compatible event line.
+-- As the decoders for DVD, Blu-ray, DVB and XSUB make them. There is nothing in the others.
+--:   has_length_times(AVSubtitleRect.data.0, AVSubtitleRect.linesize.0, AVSubtitleRect.h, 0)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/dvdsubdec.c:381")
+--      bitmap = sub_header->rects[0]->data[0] = av_malloc(w * h);
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/pgssubdec.c:170")
+--      rect->data[0] = av_malloc_array(rect->w, rect->h);
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/dvbsubdec.c:835")
+--      rect->data[0] = av_memdup(region->pbuf, region->buf_size);
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/xsubdec.c:120")
+--      rect->data[0] = av_malloc(w * h);
+--:   has_length(AVSubtitleRect.data.1, 1024)
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/dvdsubdec.c:390")
+--      sub_header->rects[0]->data[1] = av_mallocz(AVPALETTE_SIZE);
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/pgssubdec.c:551")
+--      rect->data[1]   = av_mallocz(AVPALETTE_SIZE);
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/dvbsubdec.c:828")
+--      rect->data[1] = av_mallocz(AVPALETTE_SIZE);
+--:     seen_in_code("ffmpeg 9.1", "libavcodec/xsubdec.c:122")
+--      rect->data[1] = av_mallocz(AVPALETTE_SIZE);
 --:   is_string(AVSubtitleRect.text)
 --:     documented("ffmpeg 9.1", "libavcodec/avcodec.h:2094")
 --      char *text;                     ///< 0 terminated plain UTF-8 text
@@ -816,6 +835,42 @@
 --      #define SWR_CH_MAX 64
 --: end
 
+-- It compares the size and the format of the three. What isn't interlaced, also what has nothing in it, it only refers to once more.
+--: function c.comb_remove(before, picture, after, is_second)
+--:   is_handle(before, AVFrame)
+--:     documented("ffmpeg 9.1", "data/c/ffmpeg/comb.h:12")
+--      @param before the picture before it, or picture itself if there is none
+--:   keeps_nothing(before)
+--:     seen_in_code("ffmpeg 9.1", "tools/comb.c:85")
+--      return av_frame_clone(picture);
+--:   is_handle(picture, AVFrame)
+--:     documented("ffmpeg 9.1", "data/c/ffmpeg/comb.h:8")
+--      An interlaced picture has two halves of different moments, one in the even and one in the odd lines. This gives one of
+--:   keeps_nothing(picture)
+--:     seen_in_code("ffmpeg 9.1", "tools/comb.c:85")
+--      return av_frame_clone(picture);
+--:   is_handle(after, AVFrame)
+--:     documented("ffmpeg 9.1", "data/c/ffmpeg/comb.h:13")
+--      @param after the picture after it, or picture itself if there is none
+--:   keeps_nothing(after)
+--:     seen_in_code("ffmpeg 9.1", "tools/comb.c:85")
+--      return av_frame_clone(picture);
+--:   is_between(is_second, 0, 1)
+--:     documented("ffmpeg 9.1", "data/c/ffmpeg/comb.h:14")
+--      @param is_second 0 for the half that is seen first, 1 for the other one
+--:   is_handle(result, AVFrame)
+--:     documented("ffmpeg 9.1", "data/c/ffmpeg/comb.h:15")
+--      @return a new frame, to be freed with av_frame_free(). If picture isn't interlaced, it has the same bytes. NULL if there
+--:   is_new(result)
+--:     documented("ffmpeg 9.1", "data/c/ffmpeg/comb.h:15")
+--      @return a new frame, to be freed with av_frame_free(). If picture isn't interlaced, it has the same bytes. NULL if there
+--:   is_released_by(result, av_frame_free)
+--:     documented("ffmpeg 9.1", "data/c/ffmpeg/comb.h:15")
+--      @return a new frame, to be freed with av_frame_free(). If picture isn't interlaced, it has the same bytes. NULL if there
+--:   is_failure(NULL)
+--:     documented("ffmpeg 9.1", "data/c/ffmpeg/comb.h:15")
+--      @return a new frame, to be freed with av_frame_free(). If picture isn't interlaced, it has the same bytes. NULL if there
+--: end
 -- Only while it's empty: "undefined behavior can occur in certain cases" otherwise.
 --: function c.av_frame_get_buffer(frame, align)
 --:   is_handle(frame, AVFrame)
