@@ -102,7 +102,10 @@ function outside.victim_names()
 		"v_film_t.set_width", "v_film_t.set_state", "v_film_t.rate.set_num", "v_film_t.pictures", "v_film_t.width", "v_film_t.state",
 		"v_film_t.start", "v_film_t.speed", "v_film_t.rate.den", "v_film_t.rate.num", "v_film_t.sizes", "v_film_t.rows",
 		"v_film_t.maker.name", "v_film_t.maker.year", "v_film_t.count", "v_film_t.pictures.title", "v_picture_t.width",
-		"v_picture_t.share", "v_picture_t.title", "v_picture_t.rate.num" }
+		"v_picture_t.share", "v_picture_t.title", "v_picture_t.rate.num", "v_parcel_t.kind", "v_parcel_t.holds.number", "v_parcel_t.holds.set_number",
+		"v_parcel_t.holds.loose", "v_parcel_t.holds.text", "v_parcel_t.holds.maker.name", "v_parcel_t.holds.maker.year", "v_parcel_t.holds.list.count",
+		"v_parcel_t.holds.list.slips.kind", "v_parcel_t.holds.list.slips.text", "v_parcel_t.holds.list.slips.maker.name", "v_parcel_t.others.text",
+		"v_parcel_t.others.maker.year", "v_parcel_t.tag.picture.width" }
 	for name in read(root .. "/tests/bind/victim.h"):gmatch("(v_[%w_]+)%(") do
 		-- What never returns, what `new` calls, and what only others call.
 		names[#names + 1] = not (name == "v_stop" or name == "v_text_free" or name:find("^v_default_")) and name or nil

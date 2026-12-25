@@ -117,6 +117,8 @@ sys.read_picture(from, { fit = ... }, done) -- opens, reads once, closes: for a 
 | | FFmpeg | here |
 |---|---|---|
 | Turning (EXIF; `irot` and `imir` of AVIF and HEIC) | only says how | turned. All 8 ways are as ImageMagick has them [T] |
+| Tiles: HEIC from phones, large AVIF | gives each tile alone, and says where it goes | put together, `lua/picture/work.lua` |
+| What HEIC and AVIF say of a picture beside its bytes: colors, cut (`clap`), and in which order it's cut, turned and mirrored | loses the first two for pictures made of tiles, goes by the colors in the bytes instead, and forgets the order | `lua/picture/heif.lua` reads it itself. The standard wants the colors beside the bytes to count |
 | ICC profiles | only hands them over | those with a matrix and curves, and gray: `lua/picture/colors.lua`. 11 profiles, 17,129 pixels each: at most one step of 255 beside lcms2 [T] |
 | Profiles with tables, and for CMYK (printing) | nothing | not used, and `picture.problem` says so. FFmpeg makes RGB of CMYK by a simple rule |
 | Colors that are only named (Display P3, BT.2020, PQ, HLG, linear) | converts them to sRGB if told to | told to. What names nothing is sRGB, but numbers with a point are light |
@@ -134,6 +136,8 @@ What it costs, with times that contain starting the process [T]:
 | | Open and read | Memory of the process |
 |---|---|---|
 | 1600×1200: JPEG, PNG, WebP, AVIF | 50 to 140 ms | 30 to 50 MB |
+| 4032×3024, HEIC from an iPhone, 48 tiles | 0.45 s, of which 0.3 are its profile | 91 MB |
+| 8000×6000, HEIC | 0.8 s | 162 MB |
 | what named colors like those of Display P3 add for each reading, for FFmpeg's table | 0.2 s | |
 | 200 JPEGs of 4000×3000 as 256×192, first and all | 53 ms, 2.4 s | 4 processes |
 | 200 JPEGs of 1600×1200, the same | 38 ms, 1.8 s, so a thousand 9 s | |
@@ -153,7 +157,9 @@ What it costs, with times that contain starting the process [T]:
 
 | | Now | What it takes |
 |---|---|---|
-| HEIC from iPhones, and large AVIF | an error: they're made of tiles, and FFmpeg gives each alone. HEIC in one piece works | no library: where the tiles go is in a union, which `lua/bind` can't read yet, and then putting them together |
+| HEIC whose pictures lie on each other and are transparent themselves | shown as if they weren't, and `picture.problem` says so | drawing them on each other in `lua/picture/work.lua`. The only one I have is a test file |
+| The gain map in HEIC from phones, which makes parts of it brighter on a screen that can | left out, so it looks as on an ordinary screen | screens with more brightness first, see above |
+| The other pictures in a HEIC: depth, the second eye, a burst | left out | a way to ask for them |
 | JPEG XL | an error: FFmpeg only knows its name | libjxl, 5.9 MB as Nix builds it with the encoder, and the libraries that it needs; and FFmpeg built with it |
 | SVG | an error | librsvg, 7.6 MB, and Cairo and Pango [M] besides. Or our own reader: `draw.list` has shapes, gradients and groups already |
 | TGA | not recognized, as it has no mark at its beginning | handing over the ending of its name |
@@ -567,7 +573,16 @@ end; and the picture for a number is the same whether one came to it from the fr
   took longer than 6.7 seconds for all of it together. [T] Of the last 6,000, with what is built now: 2,389 were no picture, 2,874 showed one, 725 showed one and said that a part may be broken,
   and 12 were opened and then had an error, all of them the AVIF whose alpha is a second picture, when that one was broken. 500 others were compared with ImageMagick 7.1.2: 229 were read by both, and 184 of these looked the same. The other 45 are
   JPEGs, where the missing part is green here and gray there, and what comes after the damage can differ. 83 were read only here, 8 only by ImageMagick, 180 by neither.
-- **Pictures from cameras and phones.** Mine were made by ImageMagick, avifenc, heif-enc and FFmpeg. The raw formats of cameras weren't tried.
+- **HEIC with tiles.** 15 files, read with their stored colors and compared with libheif 1.23.7 (`heif-dec`): 2 from iPhones (8 Plus and 13 Pro), another of Apple's with a picture for each eye, 1 from a Xiaomi,
+  2 from Sony cameras and 1 other, from the tests of [pillow_heif](https://github.com/bigcat88/pillow_heif) (BSD-3-Clause), and those of Nokia and FFmpeg from
+  [FFmpeg's samples](https://fate-suite.ffmpeg.org/), for which I found no license. None of them is in our tree. In 13, no color is farther than 4 of 255.
+  The other two: one of Nokia's has transparent pictures on each other (above). And in one from a Sony camera, the bytes say that black is 0, and the file says that it's 16. We go by
+  the file, as the standard wants it. libheif's result has still more contrast, and I don't know why. [T]
+  - The largest has 200 million pixels, and takes 16 s: 1.5 to open, the rest for its profile and turning it.
+  - 6,000 damaged ones, of 12 files: no process died, and the slowest took 1.8 s.
+  - FFmpeg 9.1 reads places below 0 of pictures that lie on each other as if they were above 32,767. We correct that. And of the color where nothing lies, it takes the
+    lower 8 of 16 bits instead of the upper ones, which we can't see: white and black are right, and others only if both halves are the same.
+- **Pictures from cameras** otherwise: mine were made by ImageMagick, avifenc, heif-enc and FFmpeg. The raw formats weren't tried.
 - **aarch64**: the list of system calls is made from the headers of each architecture, and all of them exist there. But the lock never ran:
   what I have for aarch64 is an emulator that has no `seccomp`. It says so and the process doesn't start, as it should.
 - **The compositor taking brightness and color as they are**, which would save converting. Wayland has it as an option for shared memory [M].

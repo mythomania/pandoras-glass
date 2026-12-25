@@ -183,9 +183,25 @@ void v_film_end(v_film_t **film);
 int v_film_add(v_film_t *film, int width);
 /* 0, or the length of the rows as it was not expected. */
 int v_film_size(unsigned char *const rows[2], const int lengths[2], int width);
+/* The same lengths, in a larger type. */
+int v_film_long(const long long lengths[2]);
 /* A copy of its title, which has to be given back. Stops the program if there's none. */
 int v_film_tell(const v_maker_t *maker, char **text);
 int v_film_tell_not(const v_film_t *film);
 void v_text_free(void *text);
 void v_film_turn(v_film_t *film, int length);
 int v_film_state(v_film_t *film);
+
+/* What a slip and a parcel hold depends on `kind`: 0 nothing but the number, 1 the text, 2 the maker, 3 the list. `loose` is what
+   is there as a number, whatever it is. */
+typedef struct { short kind; union { const char *text; v_maker_t *maker; }; } v_slip_t;
+typedef struct { int kind; union { long long number; const char *text; v_picture_t *picture; }; } v_tag_t;
+typedef struct {
+	unsigned mark; int kind;
+	union { int number; unsigned loose; const char *text; v_maker_t *maker; struct { unsigned count; v_slip_t *slips; } list; void *unsaid; } holds;
+	v_tag_t tag; unsigned count; v_slip_t **others;
+} v_parcel_t;
+v_parcel_t *v_parcel_new(void);
+void v_parcel_end(v_parcel_t *parcel);
+/* Frees what was in it. */
+void v_parcel_fill(v_parcel_t *parcel, int kind);

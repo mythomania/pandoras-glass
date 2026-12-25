@@ -30,7 +30,7 @@ end
 
 local COMMON = [[
 void *malloc(unsigned long); void *calloc(unsigned long, unsigned long); void free(void *);
-void *memcpy(void *, const void *, unsigned long); unsigned long strlen(const char *);
+void *memcpy(void *, const void *, unsigned long); void *memset(void *, int, unsigned long); unsigned long strlen(const char *);
 int dprintf(int, const char *, ...); void abort(void);
 static void die(const char *why) { dprintf(2, "C: %s\n", why); abort(); }
 static volatile unsigned long seen;
@@ -464,6 +464,155 @@ local function write_claims(library, is_false)
 	return table.concat(lines, "\n") .. "\n"
 end
 
+-- An object whose fields can be read, with unions in unions, lists and other structs. What of each union is there depends on
+-- a tag beside it. C fills all of it anew: numbers with 4242, texts with "good", and what no tag stands for with an address that
+-- leads nowhere.
+--   returns its declarations, its code, its claims, and lines "field <name> <what is there, or any>"
+local function write_box(name)
+	local head, code, claims, names = {}, {}, {}, {}
+	local count = 0
+	local function say(claim)
+		-- Without some, or with a word that nobody knows. What is left is true.
+		local lost = random(25)
+		if lost ~= 0 then
+			claims[#claims + 1] = "--: " .. (lost == 1 and claim:gsub("^%w+", "%0x") or claim)
+			claims[#claims + 1] = ("--:   documented(%q, %q)"):format(name .. " 1", "h")
+		end
+		return lost > 1
+	end
+	-- One struct: how it's declared, what fills and empties one at `t`, and its fields by path.
+	local function a_struct(depth)
+		count = count + 1
+		local own = name .. "_box" .. (count > 1 and count or "") .. "_t"
+		-- `was`: what C goes by, as Lua may write a tag that no claim is about.
+		local lines, fill, drop, paths = {}, {}, {}, {}
+		local function a_path(path, what, is_ours)
+			paths[#paths + 1] = { path = path, what = what, is_ours = is_ours }
+		end
+		if count == 1 then
+			lines[1] = "int references;"
+		end
+		for part = 1, count == 1 and 2 or 1 do
+			local tag, group = "tag" .. part, chance(50) and "u" .. part or ""
+			local before = group ~= "" and group .. "." or ""
+			lines[#lines + 1] = ("%s %s; int was%d; union {"):format(({ "int", "short", "unsigned char", "unsigned" })[random(4) + 1], tag, part)
+			fill[#fill + 1] = ("t->%s = t->was%d = rnd(6); switch (t->was%d) {"):format(tag, part, part)
+			drop[#drop + 1] = ("switch (t->was%d) {"):format(part)
+			a_path(tag, "any", true)
+			-- So that something wrong is there for all other tags.
+			lines[#lines + 1] = ("unsigned long wild%d[4];"):format(part)
+			local values = { 0, 1, 2, 3, 4, 5 }
+			for member = 1, 2 + random(3) do
+				local mine, others = {}, {}
+				for _ = 1, 1 + (member == 1 and random(2) or 0) do
+					mine[#mine + 1] = table.remove(values, random(#values) + 1)
+				end
+				for value = 0, 5 do
+					if value ~= mine[1] and value ~= mine[2] then
+						others[#others + 1] = value
+					end
+				end
+				local field_name = ("m%d%d"):format(part, member)
+				local path, at = before .. field_name, "t->" .. before .. field_name
+				-- What a claim can name: the member, or an address inside of it.
+				local function only(what)
+					return say(chance(60) and ("is_only_for(%s.%s, %s.%s, %s)"):format(own, what, own, tag, table.concat(mine, ", "))
+						or ("is_never_for(%s.%s, %s.%s, %s)"):format(own, what, own, tag, table.concat(others, ", ")))
+				end
+				local kind = random(depth > 0 and 5 or 2)
+				local filled, dropped = "", ""
+				if kind == 0 then
+					lines[#lines + 1] = ("int %s;"):format(field_name)
+					local is_said, is_set = only(path), count == 1 and chance(40)
+					a_path(path, is_said and not is_set and "4242" or "any", is_set)
+					filled = at .. " = 4242;"
+				elseif kind == 1 then
+					lines[#lines + 1] = ("const char *%s;"):format(field_name)
+					only(path)
+					say(("is_string(%s.%s)"):format(own, path))
+					a_path(path, "good")
+					filled = ('%s = rnd(5) ? strcpy_(malloc(5), "good") : 0;'):format(at)
+					dropped = ("wipe((void *)%s, 5);"):format(at)
+				else
+					local inner = a_struct(depth - 1)
+					local is_known = true
+					if kind == 2 then
+						lines[#lines + 1] = ("%s *%s;"):format(inner.own, field_name)
+						only(path)
+						say(("is_one(%s.%s)"):format(own, path))
+						filled = ("%s = rnd(5) ? calloc(1, sizeof *%s) : 0; if (%s) fill_%s(%s);"):format(at, at, at, inner.own, at)
+						dropped = ("if (%s) drop_%s(%s); wipe(%s, sizeof *%s);"):format(at, inner.own, at, at, at)
+					elseif kind == 3 then
+						lines[#lines + 1] = ("struct { unsigned char n; %s *list; } %s;"):format(inner.own, field_name)
+						only(path .. (chance(50) and ".list" or ""))
+						say(("is_length_of(%s.%s.n, %s.%s.list)"):format(own, path, own, path))
+						a_path(path .. ".n", "any")
+						path = path .. ".list"
+						filled = ("%s.n = rnd(4); %s.list = rnd(5) ? calloc(4, sizeof *%s.list) : 0; for (int i = 0; %s.list && i < %s.n; i++) fill_%s(&%s.list[i]);")
+							:format(at, at, at, at, at, inner.own, at)
+						dropped = ("for (int i = 0; %s.list && i < %s.n; i++) drop_%s(&%s.list[i]); wipe(%s.list, 4 * sizeof *%s.list);")
+							:format(at, at, inner.own, at, at, at)
+					else
+						lines[#lines + 1] = ("%s %s;"):format(inner.own, field_name)
+						-- Without that claim, a number in it is still one, but nobody knows which.
+						is_known = only(path)
+						filled = ("fill_%s(&%s);"):format(inner.own, at)
+						dropped = ("drop_%s(&%s);"):format(inner.own, at)
+					end
+					for _, one in ipairs(inner.paths) do
+						a_path(path .. "." .. one.path, is_known and one.what or "any", kind == 4 and one.is_ours)
+					end
+				end
+				for _, value in ipairs(mine) do
+					fill[#fill + 1] = ("case %d: %s break;"):format(value, filled)
+					drop[#drop + 1] = ("case %d: %s break;"):format(value, dropped)
+				end
+			end
+			lines[#lines + 1] = ("} %s;"):format(group)
+			fill[#fill + 1] = "}"
+			drop[#drop + 1] = ("} for (int i = 0; i < 4; i++) t->%swild%d[i] = 0x4141414141414141;"):format(before, part)
+		end
+		head[#head + 1] = ("typedef struct { %s } %s;"):format(table.concat(lines, " "), own)
+		code[#code + 1] = ("static void drop_%s(%s *t) { %s }"):format(own, own, table.concat(drop, " "))
+		code[#code + 1] = ("static void fill_%s(%s *t) { memset(t, 0x41, sizeof *t); %s }"):format(own, own, table.concat(fill, " "))
+		return { own = own, paths = paths }
+	end
+	local box = a_struct(2)
+	claims[#claims + 1] = ("--: takes_any_order(%s)\n--:   documented(%q, \"h\")"):format(box.own, name .. " 1")
+	local own, lines = name .. "_box", {}
+	head[#head + 1] = ("%s *%s_new(void);\nvoid %s_fill(%s *t_);\nvoid %s_drop(%s *t_);"):format(box.own, own, own, box.own, own, box.own)
+	code[#code + 1] = ([[
+%s *%s_new(void) { %s *t = calloc(1, sizeof *t); fill_%s(t); t->references = 1; alive++; return t; }
+static void look_box(%s *t) { if (t->references != 1) die("a box that ended"); }
+void %s_fill(%s *t) { look_box(t); drop_%s(t); fill_%s(t); t->references = 1; }
+void %s_drop(%s *t) { look_box(t); drop_%s(t); t->references = 0; free(t); alive--; }]]):format(box.own, own, box.own, box.own, box.own, own,
+		box.own, box.own, box.own, own, box.own, box.own)
+	for _, one in ipairs({ { "new()", "is_handle(result, " .. box.own .. ")", "is_new(result)", ("is_released_by(result, %s_drop)"):format(own),
+		"never_fails()" }, { "fill(t_)", "keeps_nothing(t_)" }, { "drop(t_)", "releases(t_)" } }) do
+		claims[#claims + 1] = ("--: function c.%s_%s\n--:   from(%q, \"c\")"):format(own, one[1], name .. " 1")
+		for index = 2, #one do
+			claims[#claims + 1] = "--:   " .. one[index]
+		end
+		claims[#claims + 1] = "--: end"
+	end
+	for _, one in ipairs(box.paths) do
+		lines[#lines + 1] = ("field %s.%s %s"):format(box.own, one.path, one.what)
+		if one.is_ours then
+			local setter = one.path:gsub("[^.]+$", "set_%0")
+			lines[#lines + 1] = ("field %s.%s any"):format(box.own, setter)
+			claims[#claims + 1] = ("--: function c.%s.%s(t_, value)\n--:   from(%q, \"c\")\n--:   takes_any(value)\n--: end")
+				:format(box.own, setter, name .. " 1")
+		end
+	end
+	return table.concat(head, "\n") .. "\n", table.concat(code, "\n") .. "\n", table.concat(claims, "\n") .. "\n", table.concat(lines, "\n") .. "\n"
+end
+local BOXES = [[
+static int rnd(int n) { static unsigned state = 1; state = state * 1103515245 + 12345; return (state >> 16) % n; }
+static char *strcpy_(char *to, const char *from) { memcpy(to, from, 5); return to; }
+/* So that nobody can take it for what was there. */
+static void wipe(void *p, unsigned long n) { if (p) { memset(p, 0x41, n); free(p); } }
+]]
+
 local function write_all(name)
 	local library = write_library(name)
 	local head, code = { HEADER }, { ('#include "%s.h"\n'):format(name) .. COMMON .. IDS }
@@ -473,6 +622,8 @@ local function write_all(name)
 	for _, line in ipairs(library.head) do
 		head[#head + 1] = line
 	end
+	local box_head, box_code, box_claims, box_fields = write_box(name)
+	head[#head + 1] = box_head
 	for _, fn in ipairs(library.functions) do
 		head[#head + 1] = header_of(fn) .. ";"
 	end
@@ -482,6 +633,8 @@ local function write_all(name)
 			.. " static unsigned char *held_%s(struct %s_s *), *deep_%s(struct %s_s *, int);"):format(T.name, T.name, T.name, T.name, T.name, T.name, T.name, T.name, T.name, T.name, T.name, T.name, T.name)
 	end
 	code[#code + 1] = library.forward or ""
+	code[#code + 1] = BOXES .. box_code
+	outside.write(directory .. "/" .. name .. ".fields", box_fields)
 	code[#code + 1] = library.global or ""
 	for _, T in ipairs(library.types) do
 		code[#code + 1] = ("struct %s_s { int references; %s };"):format(T.name, table.concat(T.fields, " "))
@@ -516,7 +669,7 @@ local function write_all(name)
 	end
 	code[#code + 1] = ("unsigned %s_alive(void) { return alive; }"):format(name)
 	outside.write(directory .. "/" .. name .. ".c", table.concat(code, "\n") .. "\n")
-	outside.write(directory .. "/" .. name .. ".claims", write_claims(library, false))
+	outside.write(directory .. "/" .. name .. ".claims", write_claims(library, false) .. box_claims)
 end
 
 if mode == "write" then
@@ -563,6 +716,11 @@ for _, name in ipairs({ "one", "two" }) do
 			names[#names + 1] = fn
 		end
 	end
+	-- What has to be in each field, if it can be read.
+	local wanted = {}
+	for field, what in outside.read(path .. ".fields"):gmatch("field (%S+) (%S+)\n") do
+		names[#names + 1], wanted[field] = field, what
+	end
 	local derived = library:derive(names, name .. " 1")
 	for _, one in ipairs(derived.missing) do
 		missing[one.name] = true
@@ -587,7 +745,7 @@ for _, name in ipairs({ "one", "two" }) do
 		for _, plan in ipairs(derived.calls[one].params) do
 			takes[name .. " " .. plan.kind] = true
 		end
-		callables[#callables + 1] = { name = one, call = functions[one], plan = derived.calls[one], from = name, takes = takes }
+		callables[#callables + 1] = { name = one, call = functions[(one:gsub("%.", "_"))], wanted = wanted[one], plan = derived.calls[one], from = name, takes = takes }
 		for _, ending in ipairs({ "_set", "_append", "_reset", "_replace", "_stir" }) do
 			if one:sub(-#ending) == ending then
 				moving[#moving + 1] = callables[#callables]
@@ -800,6 +958,9 @@ local function call(one)
 		local results = try(one.name, one.call, unpack(arguments, 1, count))
 		if results[1] then
 			local group = near_to({ plan = one.plan, from = one.from }, arguments)
+			if one.wanted and one.wanted ~= "any" and results[2] ~= nil and tostring(results[2]) ~= one.wanted then
+				error(one.name .. ": the wrong thing is there: " .. tostring(results[2]):sub(1, 40), 0)
+			end
 			for index = 1, count do
 				local value = arguments[index]
 				if type(value) == "table" and #group > 1 then

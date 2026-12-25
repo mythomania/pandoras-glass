@@ -931,6 +931,102 @@ int f(const unsigned char *a, unsigned n, const row_t *r, int k);
 	expect("the claims allow different numbers for `k`", nil, "f: takes_any(k)")
 end
 
+T["claims: when a union holds what"] = function()
+	local HEADER = [=[
+typedef struct { int kind; union { int number; const char *text; struct { int count; int *list; } many; }; } inner_t;
+typedef struct { int kind; long long wide; union { short low; int number; const char *text; inner_t inner; } u; struct { int kind; } side; } outer_t;
+void f(outer_t *o);
+void g(const char *const *text);
+int h(outer_t *o);
+]=]
+	local OWN = { "needs_no_start()", "takes_any_order(outer_t)" }
+	-- Why the field can't be used, or "".
+	local function why(field, ...)
+		local lines = {}
+		for _, list in ipairs({ OWN, { ... } }) do
+			for _, claim in ipairs(list) do
+				lines[#lines + 1] = "--: " .. claim .. "\n--:   documented(\"x 1\", \"x\")"
+			end
+		end
+		lines[#lines + 1] = "--: function c.f(o)\n--:   from(\"x 1\", \"x\")\n--:   is_handle(o, outer_t)\n--: end"
+		for _, set in ipairs({ "set_kind", "u.set_low", "u.set_number", "u.inner.set_kind", "side.set_kind" }) do
+			lines[#lines + 1] = "--: function c.outer_t." .. set .. "(o, value)\n--:   from(\"x 1\", \"x\")\n--:   takes_any(value)\n--: end"
+		end
+		local files = { ["x.h"] = HEADER, ["x.claims"] = table.concat(lines, "\n") .. "\n" }
+		local library, trouble = support.library("bind.library")({ name = "x", version = "x 1", headers = { "x.h" }, directories = { "" },
+			defines = {}, claims = { "x.claims" }, root = "", kept = "", builds = {} }, function(path) return files[path] end, "x86_64")
+		if not library then
+			return trouble.message
+		end
+		local derived = library:derive({ "outer_t." .. field })
+		local questions = {}
+		for _, one in ipairs(derived.missing) do questions[#questions + 1] = one.question end
+		for _, claim in ipairs(derived.strange) do questions[#questions + 1] = "strange: " .. claim.name end
+		return table.concat(questions, "; ")
+	end
+	local function expect(text, ...)
+		local got = why(...)
+		if text == "" and got ~= "" or not got:find(text, 1, true) then
+			error((...) .. ": expected " .. text .. ", got " .. got, 2)
+		end
+	end
+	local TEXT, WHEN = "is_string(outer_t.u.text)", "is_only_for(outer_t.u.text, outer_t.kind, 1)"
+	-- A number is one, whatever it is. An address isn't.
+	expect("", "u.number")
+	expect("nothing says when `text`", "u.text")
+	expect("nothing says when `text`", "u.text", TEXT)
+	expect("", "u.text", TEXT, WHEN)
+	expect("", "u.text", TEXT, "is_never_for(outer_t.u.text, outer_t.kind, 0, 2)")
+	expect("", "u.text", TEXT, "is_only_for(outer_t.u.text, outer_t.side.kind, 1)")
+	expect("isn't about a number", "u.text", TEXT, "is_only_for(outer_t.u.text, outer_t.wide, 1)")
+	expect("isn't about a number", "u.text", TEXT, "is_only_for(outer_t.u.text, outer_t.u.inner, 1)")
+	expect("strange: is_only_for", "u.text", TEXT, "is_only_for(outer_t.u.text, inner_t.kind, 1)")
+	expect("strange: is_only_for", "u.text", TEXT, "is_only_for(outer_t.u.text, outer_t.nothing, 1)")
+	-- What the inner struct says of itself doesn't say that it's there.
+	local INNER = { "is_string(inner_t.text)", "is_only_for(inner_t.text, inner_t.kind, 1)" }
+	expect("nothing says when `text`", "u.inner.text", INNER[1], INNER[2])
+	expect("nothing says when `text`", "u.inner.text", INNER[1], "is_only_for(outer_t.u.inner, outer_t.kind, 3)")
+	expect("", "u.inner.text", INNER[1], INNER[2], "is_only_for(outer_t.u.inner, outer_t.kind, 3)")
+	expect("", "u.inner.text", INNER[1], "is_only_for(outer_t.u.inner.text, outer_t.kind, 3)")
+	-- Writing: not over what may be an address, and not what decides.
+	expect("nothing says when `number`", "u.set_number")
+	expect("", "u.set_number", "is_only_for(outer_t.u.number, outer_t.kind, 0)")
+	expect("", "set_kind")
+	expect("decides what else is in the struct", "set_kind", WHEN)
+	expect("", "side.set_kind", WHEN)
+	expect("decides what else is in the struct", "u.inner.set_kind", "is_only_for(outer_t.u.inner, outer_t.kind, 3)", INNER[2])
+	expect("decides what else is in the struct", "u.set_low", "is_only_for(outer_t.u.low, outer_t.kind, 3)",
+		"is_only_for(outer_t.u.text, outer_t.u.number, 3)")
+end
+
+T["claims: a list of numbers of an object in a larger type"] = function()
+	local files = { ["x.h"] = [=[
+typedef struct { int n[2]; unsigned u[2]; float f[2]; } nums_t;
+int same(const int *it); int wide(const long long *it); int unsigned_wide(const long long *it); int narrow(const short *it);
+int lost_sign(const unsigned long long *it); int written(long long *it); int floats(const double *it);
+void ends(nums_t *o);
+]=] }
+	local lines = { "--: needs_no_start()\n--:   documented(\"x 1\", \"x\")\n--: takes_any_order(nums_t)\n--:   documented(\"x 1\", \"x\")\n"
+		.. "--: function c.ends(o)\n--:   from(\"x 1\", \"x\")\n--:   is_handle(o, nums_t)\n--: end" }
+	local fields = { same = "n", wide = "n", unsigned_wide = "u", narrow = "n", lost_sign = "n", written = "n", floats = "f" }
+	for name, field in pairs(fields) do
+		lines[#lines + 1] = ("--: function c.%s(it)\n--:   from(\"x 1\", \"x\")\n--:   is_field_of(it, nums_t.%s)\n--:   keeps_nothing(it)\n--:   never_null(it)\n--:   never_fails()\n--: end")
+			:format(name, field)
+	end
+	files["x.claims"] = table.concat(lines, "\n") .. "\n"
+	local library, trouble = support.library("bind.library")({ name = "x", version = "x 1", headers = { "x.h" }, directories = { "" },
+		defines = {}, claims = { "x.claims" }, root = "", kept = "", builds = {} }, function(path) return files[path] end, "x86_64")
+	assert(library, trouble and trouble.message)
+	for name in pairs(fields) do
+		local missing = library:derive({ name }).missing
+		local is_right = name == "same" or name == "wide" or name == "unsigned_wide"
+		local why = missing[1] and missing[1].question or ""
+		if is_right ~= (#missing == 0) or not is_right and not why:find("isn't about a field with the type", 1, true) then
+			error(name .. ": " .. (why ~= "" and why or "it can be called"), 0)
+		end
+	end
+end
+
 T["headers that no compiler would like"] = function()
 	local function question(header, name)
 		local library, trouble = support.library("bind.library")({ name = "x", version = "x 1", headers = { "x.h" }, directories = { "" },

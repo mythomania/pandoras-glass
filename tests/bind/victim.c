@@ -768,3 +768,63 @@ void v_film_turn(v_film_t *film, int length)
 	if (!length) { free(film->rows[0]); film->rows[0] = 0; }
 }
 int v_film_state(v_film_t *film) { return check_film(film)->state; }
+
+enum { PARCEL = 0x9a4ce1 };
+static v_parcel_t *check_parcel(v_parcel_t *parcel)
+{
+	if (!parcel || parcel->mark != PARCEL) fail("no parcel, or one that was freed");
+	return parcel;
+}
+static void fill_slip(v_slip_t *slip, int kind)
+{
+	slip->kind = kind;
+	slip->maker = malloc(sizeof *slip->maker);
+	*slip->maker = (v_maker_t) { "a slip", 1999 };
+	if (kind == 1) { free(slip->maker); slip->text = "a text"; }
+}
+static void empty_slip(v_slip_t *slip) { if (slip->kind != 1) free(slip->maker); }
+static void empty_parcel(v_parcel_t *parcel)
+{
+	if (parcel->kind == 2) free(parcel->holds.maker);
+	if (parcel->kind == 3 && parcel->holds.list.slips) {
+		for (unsigned i = 0; i < parcel->holds.list.count; i++) empty_slip(&parcel->holds.list.slips[i]);
+		free(parcel->holds.list.slips);
+	}
+	parcel->holds.unsaid = 0;
+}
+v_parcel_t *v_parcel_new(void)
+{
+	v_parcel_t *parcel = malloc(sizeof *parcel);
+	*parcel = (v_parcel_t) { PARCEL, 0, { 7 }, { 0, { 0x41 } }, 2, malloc(2 * sizeof *parcel->others) };
+	for (int i = 0; i < 2; i++) fill_slip(parcel->others[i] = malloc(sizeof **parcel->others), i + 1);
+	alive++;
+	return parcel;
+}
+void v_parcel_end(v_parcel_t *parcel)
+{
+	empty_parcel(check_parcel(parcel));
+	for (int i = 0; i < 2; i++) { empty_slip(parcel->others[i]); free(parcel->others[i]); }
+	free(parcel->others);
+	parcel->mark = DEAD;
+	alive--;
+#ifdef REUSE
+	free(parcel);
+#endif
+}
+void v_parcel_fill(v_parcel_t *parcel, int kind)
+{
+	empty_parcel(check_parcel(parcel));
+	parcel->kind = kind;
+	/* An address that nobody may follow. */
+	parcel->holds.unsaid = (void *) 0x4141414141;
+	if (kind == 1) parcel->holds.text = "in the parcel";
+	if (kind == 2) *(parcel->holds.maker = malloc(sizeof *parcel->holds.maker)) = (v_maker_t) { "its maker", 2001 };
+	if (kind == 3) {
+		parcel->holds.list.count = 3;
+		parcel->holds.list.slips = malloc(3 * sizeof *parcel->holds.list.slips);
+		for (int i = 0; i < 3; i++) fill_slip(&parcel->holds.list.slips[i], i);
+	}
+	/* The first of its list is missing sometimes, and still counted. */
+	if (kind == 4) { parcel->kind = 3; parcel->holds.list.count = 3; parcel->holds.list.slips = 0; }
+}
+int v_film_long(const long long lengths[2]) { return lengths[0] * 2 + lengths[1]; }

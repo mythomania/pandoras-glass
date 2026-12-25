@@ -259,12 +259,25 @@ return function(outside)
 			return at
 		end
 	end
-	-- access -> read(address of the object, indexes...) -> what the field holds, or where it is if the access has no type
+	-- access -> read(address of the object, indexes...) -> what the field holds, or where it is if the access has no type.
+	-- "int32_t*8=int64_t +64": these 8 numbers, in a list of the larger type
 	function tools.reader(access)
 		local type, path = access:match("^(.*) (.*)$")
 		local find = place_at(path)
 		if type == "" then
 			return find
+		end
+		local from, count, to = type:match("^(.-)%*(%d+)=(.*)$")
+		if from then
+			-- A list of its own for each call, as another one can begin inside of a callback.
+			local source, room = ffi.typeof(from .. " *"), ffi.typeof(to .. "[" .. count .. "]")
+			return function(object)
+				local numbers, copy = cast(source, find(object)), room()
+				for index = 0, tonumber(count) - 1 do
+					copy[index] = numbers[index]
+				end
+				return copy
+			end
 		end
 		local pointer = ffi.typeof(type .. " *")
 		local read = type == "float" and tools.read_float32 or type == "double" and tools.read_float64

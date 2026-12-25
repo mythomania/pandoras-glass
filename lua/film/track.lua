@@ -75,6 +75,25 @@ function M.new(sys)
 	end
 	--: is_function(open, { Optional(Boolean) }, { ffmpeg.AVFormatContext })
 
+	-- Some bytes of the file itself, or fewer if it ends.
+	local function read(at, count)
+		--: is(at, Number)
+		--: is(count, Number)
+		local parts, bytes = {}, sys.memory.Bytes(math.min(count, 2 ^ 16))
+		--: is(parts, List(String))
+		while count > 0 and at >= 0 and at < 2 ^ 53 do
+			local got, reason = c.pread(film_file, bytes:part(0, math.min(count, bytes:size())), at)
+			if not got and reason ~= c.EINTR then error("the file can't be read", 0) end
+			if got == 0 then break end
+			if got then
+				parts[#parts + 1] = bytes:text(0, got)
+				at, count = at + got, count - got
+			end
+		end
+		return table.concat(parts)
+	end
+	--: is_function(read, { Number, Number }, { String })
+
 	-- What read() reads of an object of FFmpeg, or `otherwise` if it's larger than any number of a message: a broken file can say so, and
 	-- reading more than 2^53 is an error.
 	local function sane(read, otherwise)
@@ -288,7 +307,7 @@ function M.new(sys)
 	end
 	--: is_function(track, { ffmpeg.AVFormatContext, Number, Optional(Number) }, { Track })
 
-	return { open = open, check = check, track = track, time_of = time_of, packet_times = packet_times, sane = sane, words = words }
+	return { open = open, read = read, check = check, track = track, time_of = time_of, packet_times = packet_times, sane = sane, words = words }
 end
 
 return M

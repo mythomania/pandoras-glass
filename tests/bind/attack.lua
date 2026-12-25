@@ -33,7 +33,7 @@ end
 local EXPECTED = { "is closed", "this is ended by", "the same length in both", "Keep a copy", "the same object twice", "one argument needs the other", "in use by a call", "can only be read", "^index ", "elements from", "nothing says",
 	"overlap", "on purpose", "smaller memory", "as many as", "can't have a size", "too many calls", "too many callbacks",
 	"at least", "is too large", "keeps it may change it", "what it needs itself", "only a callback was shown",
-	"only shown to a callback", "a String of at most", "a whole number from", "a whole number of 32", "a number from", "only the flags", "one of the values", "there aren't so many", "has to give", "mustn't give" }
+	"only shown to a callback", "a String of at most", "a whole number from", "a whole number of 32", "a number from", "only the flags", "one of the values", "there aren't so many", "has to give", "mustn't give", "has to be ", "mustn't be " }
 local function is_expected(why)
 	for _, text in ipairs(EXPECTED) do
 		if tostring(why):gsub("^[^:]*:%d+: ", ""):find(text) then
@@ -57,7 +57,7 @@ local function try(f, ...)
 end
 
 local WORDS = { "a", "hello", ("x"):rep(100), ("long "):rep(400), "" }
-local pools = { bytes = {}, views = {}, boxes = {}, groups = {}, hooks = {}, items = {}, floats = {}, slices = {}, films = {}, pictures = {} }
+local pools = { bytes = {}, views = {}, boxes = {}, groups = {}, hooks = {}, items = {}, floats = {}, slices = {}, films = {}, pictures = {}, parcels = {} }
 local LIMIT = 12
 local function put(pool, value)
 	if value ~= nil then
@@ -205,6 +205,7 @@ local actions = {
 	function() try(v.v_film_add, any("films"), random(20)) end,
 	function() try(v.v_film_turn, any("films"), random(6) - 1) end,
 	function() try(v.v_film_size, any("films")) end,
+	function() try(v.v_film_long, any("films")) end,
 	function() if random(3) == 0 then try(v.v_film_end, any("films")) end end,
 	function()
 		local done, text = try(v.v_film_tell, any("films"))
@@ -239,6 +240,39 @@ local actions = {
 		end
 	end,
 
+	function() put("parcels", v.v_parcel_new()) end,
+	function() try(v.v_parcel_fill, any("parcels"), odd()) end,
+	function() try(v.v_parcel_fill, any("parcels"), random(5)) end,
+	function() if random(4) == 0 then try(v.v_parcel_end, any("parcels")) end end,
+	function() try(v.v_parcel_t_holds_set_number, any("parcels"), odd()) end,
+	function() try(v.v_parcel_t_tag_picture_width, any("parcels")) end,
+	function()
+		local text = try(v.v_parcel_t_holds_text, any("parcels"))
+		if text and text ~= "in the parcel" then
+			wrong("the text of a parcel")
+		end
+	end,
+	function()
+		local parcel = any("parcels")
+		local name = try(v.v_parcel_t_holds_maker_name, parcel)
+		if name and (name ~= "its maker" or v.v_parcel_t_holds_maker_year(parcel) ~= 2001) then
+			wrong("the maker of a parcel")
+		end
+	end,
+	function()
+		local parcel, sum = any("parcels"), 0
+		for index = 0, random(100) do
+			local text = try(v.v_parcel_t_holds_list_slips_text, parcel, index % 4)
+			local name = try(v.v_parcel_t_holds_list_slips_maker_name, parcel, index % 4)
+			local other = try(v.v_parcel_t_others_text, parcel, index % 3)
+			if text and text ~= "a text" or name and name ~= "a slip" or other and other ~= "a text" then
+				wrong("a slip")
+			end
+			sum = sum + (try(v.v_parcel_t_holds_loose, parcel) or 0)
+		end
+		return sum
+	end,
+
 	-- Often enough to be compiled.
 	function()
 		local film, sum = any("films"), 0
@@ -263,7 +297,7 @@ local actions = {
 		end
 	end,
 
-	function() pools[({ "bytes", "views", "boxes", "groups", "hooks", "items", "slices", "films", "pictures" })[random(9) + 1]][random(LIMIT) + 1] = nil end,
+	function() pools[({ "bytes", "views", "boxes", "groups", "hooks", "items", "slices", "films", "pictures", "parcels" })[random(10) + 1]][random(LIMIT) + 1] = nil end,
 	function() pools.boxes[random(LIMIT) + 1] = nil end,
 	function() pools.groups[random(LIMIT) + 1] = nil end,
 	function() collectgarbage("step", random(200)) end,
@@ -281,6 +315,7 @@ local makers = {
 	{ pool = "floats", make = function() return new.Floats(3) end },
 	{ pool = "slices", make = function() return new.v_slice_t(1) end },
 	{ pool = "films", make = v.v_film_new },
+	{ pool = "parcels", make = v.v_parcel_new },
 	{ pool = "pictures", make = function()
 		local film = v.v_film_new()
 		v.v_film_add(film, 1)

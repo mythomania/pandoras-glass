@@ -11,8 +11,9 @@
 --   through: a function that is asked first, and `call` is asked about what that gives, or "". type: of the struct that
 --     `call` takes as a value, or "". how:
 --     "checked": `call` says yes for the place. "only": it gives one of `values`, or NULL if there are
---       none; with is_not, anything else. "below": the place is less than what it
---       gives for `other`. "belongs": it gives the id `other`
+--       none; with is_not, anything else. "holds": the same for a field that decides what is in a union, or NULL is on
+--       the way. "below": the place is less than what it gives for `other`. "index": the same for a list in an object, or
+--       NULL is on the way. "belongs": it gives the id `other`
 --     "after": `call` was never called for the id. "finished": see is_unfinished_until in derive.lua
 --     "another": the ids aren't the same. "most": the number isn't larger than `other`. "between": it's from `value` to
 --       `high`. "truth": it's true if `value` is 1, and else false

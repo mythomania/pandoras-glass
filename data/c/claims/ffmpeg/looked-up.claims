@@ -57,9 +57,27 @@
 --:   is_length_of(AVFormatContext.nb_stream_groups, AVFormatContext.stream_groups)
 --:     documented("ffmpeg 9.1", "libavformat/avformat.h:1474")
 --      Number of elements in AVFormatContext.stream_groups.
---:   is_length_of(AVStreamGroup.nb_streams, AVStreamGroup.streams)
---:     seen_in_code("ffmpeg 9.1", "libavformat/options.c:624")
---      stg->nb_streams = 0;
+--:   is_length_of(AVStreamGroup.nb_entries, AVStreamGroup.entries)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:1283")
+--      Number of elements in AVStreamGroup.entries.
+--:   is_only_for(AVStreamGroupEntry.stream, AVStreamGroupEntry.type, AV_STREAM_GROUP_ENTRY_STREAM)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/options.c:574")
+--      stg->entries[stg->nb_entries]->type = AV_STREAM_GROUP_ENTRY_STREAM;
+--:   is_only_for(AVStreamGroupEntry.stream_group, AVStreamGroupEntry.type, AV_STREAM_GROUP_ENTRY_STREAM_GROUP)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/options.c:620")
+--      stg->entries[stg->nb_entries]->type = AV_STREAM_GROUP_ENTRY_STREAM_GROUP;
+--:   is_length_of(AVStreamGroup.nb_coded_side_data, AVStreamGroup.coded_side_data)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:1312")
+--      Amount of entries in @ref coded_side_data.
+--:   is_one(AVStreamGroup.params.tile_grid)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/options.c:507")
+--      stg->params.tile_grid = av_mallocz(sizeof(*stg->params.tile_grid));
+--:   is_only_for(AVStreamGroup.params.tile_grid, AVStreamGroup.type, AV_STREAM_GROUP_PARAMS_TILE_GRID)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/options.c:507")
+--      stg->params.tile_grid = av_mallocz(sizeof(*stg->params.tile_grid));
+--:   is_length_of(AVStreamGroupTileGrid.nb_tiles, AVStreamGroupTileGrid.offsets)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:1001")
+--      An @ref nb_tiles sized array of offsets in pixels from the topleft edge
 --:   is_length_of(AVFormatContext.nb_chapters, AVFormatContext.chapters)
 --:     documented("ffmpeg 9.1", "libavformat/avformat.h:1494")
 --      Number of chapters in AVChapter array.
@@ -306,13 +324,21 @@
 --:     documented("ffmpeg 9.1", "libavformat/avformat.h:1489")
 --      Freed by libavformat in avformat_free_context().
 --: end
---: function c.AVStreamGroup.streams(group, index)
+--: function c.AVStreamGroup.entries.stream(group, index)
 --:   is_handle(result, AVStream)
---:     seen_in_code("ffmpeg 9.1", "libavformat/options.c:555")
---      AVStream **streams = av_realloc_array(stg->streams, stg->nb_streams + 1,
+--:     seen_in_code("ffmpeg 9.1", "libavformat/options.c:575")
+--      stg->entries[stg->nb_entries++]->stream = st;
 --:   points_into(result, group)
 --:     seen_in_code("ffmpeg 9.1", "libavformat/avformat.c:140")
 --      av_assert0(s->streams[ s->nb_streams - 1 ] == st);
+--: end
+--: function c.AVStreamGroup.entries.stream_group(group, index)
+--:   is_handle(result, AVStreamGroup)
+--:     seen_in_code("ffmpeg 9.1", "libavformat/options.c:621")
+--      stg->entries[stg->nb_entries++]->stream_group = group;
+--:   points_into(result, group)
+--:     documented("ffmpeg 9.1", "libavformat/avformat.h:1489")
+--      Freed by libavformat in avformat_free_context().
 --: end
 --: function c.AVFormatContext.chapters(context, index)
 --:   is_handle(result, AVChapter)
@@ -734,7 +760,7 @@
 --: end
 -- As a number without a format, sws_scale_frame ends the program.
 --: function c.AVFrame.set_format(frame, value)
---:   is_one_of(value, AV_PIX_FMT_RGBA, AV_PIX_FMT_BGRA, AV_PIX_FMT_RGB0, AV_PIX_FMT_BGR0, AV_PIX_FMT_RGB24, AV_PIX_FMT_GRAY8, AV_PIX_FMT_YUV420P, AV_PIX_FMT_NV12, AV_PIX_FMT_RGBA64LE, AV_SAMPLE_FMT_S16, AV_SAMPLE_FMT_FLT, AV_SAMPLE_FMT_FLTP)
+--:   is_one_of(value, AV_PIX_FMT_RGBA, AV_PIX_FMT_BGRA, AV_PIX_FMT_RGB0, AV_PIX_FMT_BGR0, AV_PIX_FMT_RGB24, AV_PIX_FMT_GRAY8, AV_PIX_FMT_YUV420P, AV_PIX_FMT_NV12, AV_PIX_FMT_RGBA64LE, AV_PIX_FMT_YUVJ420P, AV_PIX_FMT_YUV422P, AV_PIX_FMT_YUV444P, AV_PIX_FMT_YUV420P10LE, AV_PIX_FMT_YUV422P10LE, AV_PIX_FMT_YUV444P10LE, AV_PIX_FMT_YUV420P12LE, AV_PIX_FMT_YUV422P12LE, AV_PIX_FMT_YUV444P12LE, AV_PIX_FMT_GRAY10LE, AV_PIX_FMT_GRAY12LE, AV_PIX_FMT_GBRP, AV_PIX_FMT_GBRP10LE, AV_PIX_FMT_GBRP12LE, AV_SAMPLE_FMT_S16, AV_SAMPLE_FMT_FLT, AV_SAMPLE_FMT_FLTP)
 --:     documented("ffmpeg 9.1", "libavutil/frame.h:562")
 --      format of the frame, -1 if unknown or unset
 --:   is_only_for(frame, AVFrame.data.0, NULL)
@@ -748,19 +774,24 @@
 --      Frame flags, a combination of @ref lavu_frame_flags
 --: end
 --: function c.AVFrame.set_colorspace(frame, value)
---:   is_one_of(value, AVCOL_SPC_UNSPECIFIED, AVCOL_SPC_BT709, AVCOL_SPC_SMPTE170M)
+--:   is_one_of(value, AVCOL_SPC_UNSPECIFIED, AVCOL_SPC_BT709, AVCOL_SPC_SMPTE170M, AVCOL_SPC_RGB, AVCOL_SPC_FCC, AVCOL_SPC_BT470BG, AVCOL_SPC_SMPTE240M, AVCOL_SPC_YCGCO, AVCOL_SPC_BT2020_NCL)
 --:     documented("ffmpeg 9.1", "libavutil/frame.h:737")
 --      YUV colorspace type.
 --: end
 --: function c.AVFrame.set_color_primaries(frame, value)
---:   is_one_of(value, AVCOL_PRI_UNSPECIFIED, AVCOL_PRI_BT709)
+--:   is_one_of(value, AVCOL_PRI_UNSPECIFIED, AVCOL_PRI_BT709, AVCOL_PRI_BT470M, AVCOL_PRI_BT470BG, AVCOL_PRI_SMPTE170M, AVCOL_PRI_SMPTE240M, AVCOL_PRI_FILM, AVCOL_PRI_BT2020, AVCOL_PRI_SMPTE428, AVCOL_PRI_SMPTE431, AVCOL_PRI_SMPTE432)
 --:     seen_in_code("ffmpeg 9.1", "libavutil/frame.h:732")
 --      enum AVColorPrimaries color_primaries;
 --: end
 --: function c.AVFrame.set_color_trc(frame, value)
---:   is_one_of(value, AVCOL_TRC_UNSPECIFIED, AVCOL_TRC_LINEAR, AVCOL_TRC_IEC61966_2_1)
+--:   is_one_of(value, AVCOL_TRC_UNSPECIFIED, AVCOL_TRC_LINEAR, AVCOL_TRC_IEC61966_2_1, AVCOL_TRC_BT709, AVCOL_TRC_GAMMA22, AVCOL_TRC_GAMMA28, AVCOL_TRC_SMPTE170M, AVCOL_TRC_SMPTE240M, AVCOL_TRC_LOG, AVCOL_TRC_LOG_SQRT, AVCOL_TRC_IEC61966_2_4, AVCOL_TRC_BT1361_ECG, AVCOL_TRC_BT2020_10, AVCOL_TRC_BT2020_12, AVCOL_TRC_SMPTE2084, AVCOL_TRC_SMPTE428, AVCOL_TRC_ARIB_STD_B67)
 --:     seen_in_code("ffmpeg 9.1", "libavutil/frame.h:734")
 --      enum AVColorTransferCharacteristic color_trc;
+--: end
+--: function c.AVFrame.set_color_range(frame, value)
+--:   is_one_of(value, AVCOL_RANGE_UNSPECIFIED, AVCOL_RANGE_MPEG, AVCOL_RANGE_JPEG)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:726")
+--      MPEG vs JPEG YUV range.
 --: end
 --: function c.AVFrame.set_sample_rate(frame, value)
 --:   is_between(value, 1, 2147483647)
@@ -783,6 +814,123 @@
 --:   is_between(nb_channels, 1, 64)
 --:     seen_in_code("ffmpeg 9.1", "libswresample/swresample_internal.h:28")
 --      #define SWR_CH_MAX 64
+--: end
+
+-- Only while it's empty: "undefined behavior can occur in certain cases" otherwise.
+--: function c.av_frame_get_buffer(frame, align)
+--:   is_handle(frame, AVFrame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:928")
+--      @param frame frame in which to store the new buffers.
+--:   keeps_nothing(frame)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/frame.c:215")
+--      return ff_frame_get_video_buffer(frame, align, NULL, NULL);
+--:   is_only_for(frame, AVFrame.data.0, NULL)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:924")
+--      @warning: if frame already has been allocated, calling this function will
+--:   is_one_of(align, 0)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:931")
+--      It is highly recommended to pass 0 here unless you know what
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:934")
+--      @return 0 on success, a negative AVERROR on error.
+--:   is_zero_on_success(result)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:934")
+--      @return 0 on success, a negative AVERROR on error.
+--: end
+-- Only what doesn't affect the bytes. With side data, which it shares.
+--: function c.av_frame_copy_props(dst, src)
+--:   is_handle(dst, AVFrame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:980")
+--      Copy only "metadata" fields from src to dst.
+--:   keeps_nothing(dst)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:980")
+--      Copy only "metadata" fields from src to dst.
+--:   is_only_for(dst, AVFrame.data.0, NULL)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:982")
+--      Metadata for the purpose of this function are those fields that do not affect
+--:   is_handle(src, AVFrame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:980")
+--      Copy only "metadata" fields from src to dst.
+--:   keeps_nothing(src)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/frame.c:266")
+--      AVBufferRef *ref = av_buffer_ref(sd_src->buf);
+--:   is_failure_below(0)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/frame.c:262")
+--      return AVERROR(ENOMEM);
+--:   is_zero_on_success(result)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/frame.c:278")
+--      return av_buffer_replace(&dst->opaque_ref, src->opaque_ref);
+--: end
+-- It compares the formats, and that dst is at least as large.
+--: function c.av_frame_copy(dst, src)
+--:   is_handle(dst, AVFrame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:967")
+--      Copy the frame data from src to dst.
+--:   keeps_nothing(dst)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:972")
+--      This function only copies the frame data (i.e. the contents of the data /
+--:   is_never_for(dst, AVFrame.data.0, NULL)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:969")
+--      This function does not allocate anything, dst must be already initialized and
+--:   is_handle(src, AVFrame)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:967")
+--      Copy the frame data from src to dst.
+--:   keeps_nothing(src)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:972")
+--      This function only copies the frame data (i.e. the contents of the data /
+--:   is_never_for(src, AVFrame.data.0, NULL)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:972")
+--      This function only copies the frame data (i.e. the contents of the data /
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavutil/frame.h:975")
+--      @return >= 0 on success, a negative AVERROR on error.
+--:   is_zero_on_success(result)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/frame.c:691")
+--      return 0;
+--: end
+--: function c.av_image_fill_color(dst_data, dst_linesize, pix_fmt, color, width, height, flags)
+--:   is_field_of(dst_data, AVFrame.data)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:359")
+--      @param dst_data      data pointers to destination image
+--:   keeps_nothing(dst_data)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/imgutils.c:647")
+--      uint8_t *data = dst_data[plane];
+--:   is_never_for(dst_data, AVFrame.data.0, NULL)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/imgutils.c:647")
+--      uint8_t *data = dst_data[plane];
+--:   is_field_of(dst_linesize, AVFrame.linesize)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:360")
+--      @param dst_linesize  linesizes for the destination image
+--:   keeps_nothing(dst_linesize)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/imgutils.c:653")
+--      data += dst_linesize[plane];
+--:   is_field_of(pix_fmt, AVFrame.format)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:361")
+--      @param pix_fmt       the pixel format of the image
+--:   has_length(color, 4)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:369")
+--      enum AVPixelFormat pix_fmt, const uint32_t color[4],
+--:   keeps_nothing(color)
+--:     seen_in_code("ffmpeg 9.1", "libavutil/imgutils.c:628")
+--      src_array[x] = color[c];
+--:   takes_any(color)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:362")
+--      @param color         the color components to be used for the fill
+--:   is_field_of(width, AVFrame.width)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:363")
+--      @param width         the width of the image in pixels
+--:   is_field_of(height, AVFrame.height)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:364")
+--      @param height        the height of the image in pixels
+--:   is_one_of(flags, 0)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:365")
+--      @param flags         currently unused
+--:   is_failure_below(0)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:366")
+--      @return 0 if the image data was filled, a negative AVERROR code otherwise
+--:   is_zero_on_success(result)
+--:     documented("ffmpeg 9.1", "libavutil/imgutils.h:366")
+--      @return 0 if the image data was filled, a negative AVERROR code otherwise
 --: end
 
 --: function c.av_image_get_buffer_size(pix_fmt, width, height, align)

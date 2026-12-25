@@ -907,7 +907,29 @@ local function write_call(call, library)
 		local one, other = text_of(ask.place), text_of(ask.other)
 		local call_ = ask.call ~= "" and ask.how ~= "after" and add_asked(head, asked, ask.call) or ""
 		local test = ""
-		if ask.how == "checked" then
+		if ask.how == "holds" then
+			-- With the indexes. If an address on the way is NULL, so is the result.
+			local tests = {}
+			for at, value in ipairs(ask.values) do
+				tests[at] = "answer == " .. number(value)
+			end
+			local objects = { one }
+			for index = 2, #call.params - (call.is_set and 1 or 0) do
+				objects[index] = values[index] or ""
+			end
+			local test_ = table.concat(tests, " or ")
+			body:open("do")
+			body:add("local answer = " .. call_ .. "(" .. table.concat(objects, ", ") .. ")")
+			body:add("core.right(answer == nil or " .. (ask.is_not and "not " or "") .. "(" .. test_ .. "), " .. label .. ", " .. quoted(ask.message) .. ")")
+			body:close("end")
+			continue
+		elseif ask.how == "index" then
+			body:open("do")
+			body:add("local answer = " .. call_ .. "(" .. other .. ")")
+			body:add("core.right(answer == nil or " .. one .. " < answer, " .. label .. ", " .. quoted(ask.message) .. ")")
+			body:close("end")
+			continue
+		elseif ask.how == "checked" then
 			test = "core.has_worked(" .. call_ .. "(" .. (ask.place.path ~= "" and loaded(head, asked, ask.type, one) or one) .. "))"
 		elseif ask.how == "only" then
 			local about = ask.through ~= "" and add_asked(head, asked, ask.through) .. "(" .. one .. ")" or one

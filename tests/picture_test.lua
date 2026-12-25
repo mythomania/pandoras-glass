@@ -99,7 +99,214 @@ end
 local function with_profile(bytes) return with_segment("\226", "ICC_PROFILE\0\1\1" .. bytes) end
 local LINEAR = "curv\0\0\0\0" .. big(0, 4)
 
+-- A box of ISO/IEC 14496-12. version: with that and flags of 0.
+local function box(kind, content, version)
+	return big(#content + (version and 12 or 8), 4) .. kind .. (version and string.char(version, 0, 0, 0) or "") .. content
+end
+-- Files as phones make them: of several pictures, all of them the one in alpha.avif, or its alpha. Each item:
+--   { kind = "av01", "alpha", "broken", "grid" or "iovl", has = names of properties in their order, of = items, about = its data,
+--     is_alpha_of = item }
+-- The first item is the picture of the file. more: other properties by name.
+local function made_of(items, more)
+	local source = assert(read_file(path_of("alpha.avif")))
+	local first = assert(source:find("av1C", 1, true))
+	local second = assert(source:find("av1C", first + 4, true))
+	local properties = { size = box("ispe", big(48, 4) .. big(32, 4), 0), color = source:sub(first - 4, first + 7), gray = source:sub(second - 4, second + 7),
+		alpha = box("auxC", "urn:mpeg:mpegB:cicp:systems:auxiliary:alpha\0", 0), one = box("pixi", "\1\8", 0), three = box("pixi", "\3\8\8\8", 0) }
+	for name, bytes in pairs(more or {}) do properties[name] = bytes end
+	local numbers, all = {}, {}
+	for name, bytes in pairs(properties) do
+		all[#all + 1] = bytes
+		numbers[name] = #all
+	end
+	local infos, references, associations, idat, data, places = {}, {}, {}, "", "", {}
+	for id, item in ipairs(items) do
+		local bytes = item.kind == "alpha" and source:sub(431, 456) or item.kind == "broken" and ("\0"):rep(76) or source:sub(457, 532)
+		local is_derived = item.about ~= nil
+		if is_derived then
+			places[id] = { 1, #idat, #item.about }
+			idat = idat .. item.about
+			references[#references + 1] = box("dimg", big(id, 2) .. big(#item.of, 2) .. table.concat((function()
+				local list = {}
+				for i, one in ipairs(item.of) do list[i] = big(one, 2) end
+				return list
+			end)()))
+		else
+			places[id] = { 0, #data, #bytes }
+			data = data .. bytes
+		end
+		if item.is_alpha_of then references[#references + 1] = box("auxl", big(id, 2) .. big(1, 2) .. big(item.is_alpha_of, 2)) end
+		infos[id] = box("infe", big(id, 2) .. big(0, 2) .. (is_derived and item.kind or "av01") .. "\0", 2)
+		local list = {}
+		for i, name in ipairs(item.has) do list[i] = string.char(numbers[name]) end
+		associations[id] = big(id, 2) .. string.char(#list) .. table.concat(list)
+	end
+	local head = box("ftyp", "avif\0\0\0\0avifmif1miaf")
+	local function meta(from)
+		local iloc = {}
+		for id, place in ipairs(places) do
+			iloc[id] = big(id, 2) .. big(place[1], 2) .. big(0, 2) .. big(1, 2) .. big(place[1] == 1 and place[2] or from + place[2], 4) .. big(place[3], 4)
+		end
+		return box("meta", box("hdlr", big(0, 4) .. "pict" .. ("\0"):rep(13), 0) .. box("pitm", big(1, 2), 0)
+			.. box("iloc", "\68\0" .. big(#iloc, 2) .. table.concat(iloc), 1) .. box("iinf", big(#infos, 2) .. table.concat(infos), 0)
+			.. box("iref", table.concat(references), 0) .. box("idat", idat)
+			.. box("iprp", box("ipco", table.concat(all)) .. box("ipma", big(#associations, 4) .. table.concat(associations), 0)), 0)
+	end
+	return head .. meta(#head + #meta(0) + 8) .. box("mdat", data)
+end
+local function grid(columns, lines, w, h) return string.char(0, 0, lines - 1, columns - 1) .. big(w, 2) .. big(h, 2) end
+local TILE = { kind = "av01", has = { "size", "color", "three" } }
+-- By how many quarters against the clock, and across which axis. clap: size, and how far its middle is from that of the picture (half pixels).
+local function irot(quarters) return box("irot", string.char(quarters)) end
+local function imir(axis) return box("imir", string.char(axis)) end
+local function clap(w, h, x, y)
+	return box("clap", big(w, 4) .. big(1, 4) .. big(h, 4) .. big(1, 4) .. big(x % 2 ^ 32, 4) .. big(2, 4) .. big(y % 2 ^ 32, 4) .. big(2, 4))
+end
+
 local T = {}
+
+function T.a_picture_made_of_tiles()
+	local all = read(open("grid.avif"))
+	eq(all.w, 256)
+	eq(all.h, 256)
+	-- Two beside each other, and four pixels less at the right and two at the bottom than they have together.
+	local picture = open({ bytes = made_of({ { kind = "grid", about = grid(2, 1, 92, 30), of = { 2, 3 }, has = { "whole", "three" } }, TILE, TILE },
+		{ whole = box("ispe", big(92, 4) .. big(30, 4), 0) }) })
+	eq(picture.width, 92)
+	eq(picture.height, 30)
+	eq(picture.problem, nil)
+	eq(picture.has_alpha, false)
+	local image = read(picture)
+	for i, x in ipairs({ 12, 36, 60, 84 }) do
+		is_near(at(image, x, 8), COLORS[i % 2 == 1 and "R" or "G"], 3, "above, " .. x)
+		is_near(at(image, x, 24), COLORS[i % 2 == 1 and "B" or "W"], 3, "below, " .. x)
+	end
+	-- Across the seam.
+	local some = read(picture, { part = { x = 40, y = 3, width = 17, height = 5 } })
+	for y = 0, 4 do
+		for x = 0, 16 do is_near(at(some, x, y), at(image, x + 40, y + 3), 0, "a part at " .. x .. " " .. y) end
+	end
+	picture:close()
+end
+
+function T.pictures_that_lie_on_each_other()
+	-- 60x40, blue green (0 128 128) where nothing is. The same picture is there twice, the first time 10 to the left and 5 above.
+	local about = "\0\0" .. "\0\0\128\128\128\128\255\255" .. big(60, 2) .. big(40, 2) .. big(2 ^ 16 - 10, 2) .. big(2 ^ 16 - 5, 2) .. big(30, 2) .. big(20, 2)
+	local image = read(open({ bytes = made_of({ { kind = "iovl", about = about, of = { 2, 3 }, has = { "whole", "three" } }, TILE, TILE },
+		{ whole = box("ispe", big(60, 4) .. big(40, 4), 0) }) }))
+	is_near(at(image, 5, 5), COLORS.R, 3, "the first")
+	is_near(at(image, 25, 5), COLORS.G, 3, "the first, right")
+	is_near(at(image, 5, 20), COLORS.B, 3, "the first, below")
+	is_near(at(image, 34, 23), COLORS.R, 3, "the second is above it")
+	is_near(at(image, 57, 28), COLORS.G, 3, "the second, right")
+	is_near(at(image, 50, 5), { 255, 0, 128, 128 }, 3, "nothing")
+	is_near(at(image, 10, 35), { 255, 0, 128, 128 }, 3, "nothing below")
+end
+
+function T.tiles_that_are_cut_turned_and_mirrored()
+	-- Of 96x32, 40x20 are shown, whose middle is 24 to the left and 2 below: from 4 to 44 and from 8 to 28.
+	local more = { whole = box("ispe", big(96, 4) .. big(32, 4), 0), cut = clap(40, 20, -48, 4), left = irot(1), across = imir(1), down = imir(0) }
+	local function shown(...)
+		local has_ = { "whole", "three" }
+		for i = 1, select("#", ...) do has_[i + 2] = (select(i, ...)) end
+		return open({ bytes = made_of({ { kind = "grid", about = grid(2, 1, 96, 32), of = { 2, 3 }, has = has_ }, TILE, TILE }, more) })
+	end
+	local function is_shown(wanted, w, h, ...)
+		local picture = shown(...)
+		local what = table.concat({ ... }, " ")
+		eq(picture.width, w)
+		eq(picture.height, h)
+		local image = read(picture)
+		eq(image.w, w)
+		-- In the corners, as the colors don't meet in the middle.
+		for i, place in ipairs({ { 2, 2 }, { w - 3, 2 }, { 2, h - 3 }, { w - 3, h - 3 } }) do
+			is_near(at(image, place[1], place[2]), COLORS[wanted:sub(i, i)], 4, what .. ", corner " .. i)
+		end
+		picture:close()
+	end
+	is_shown("RGBW", 40, 20, "cut")
+	is_shown("GWRB", 20, 40, "cut", "left")
+	-- One after the other: the order matters.
+	is_shown("WGBR", 20, 40, "cut", "left", "across")
+	is_shown("RBGW", 20, 40, "cut", "across", "left")
+	is_shown("RBGW", 20, 40, "cut", "left", "down")
+	is_shown("BWRG", 40, 20, "cut", "down")
+	-- A single picture, too: 20x10 around the middle of 48x32.
+	local picture = open({ bytes = made_of({ { kind = "av01", has = { "size", "color", "three", "cut" } } }, { cut = clap(20, 10, 0, 0) }) })
+	eq(picture.width, 20)
+	eq(picture.height, 10)
+	has(read(picture), "RGBW", "a single one")
+end
+
+function T.tiles_with_an_alpha_of_tiles()
+	local whole = box("ispe", big(96, 4) .. big(32, 4), 0)
+	local ALPHA = { kind = "alpha", has = { "size", "gray", "one" } }
+	local picture = open({ bytes = made_of({ { kind = "grid", about = grid(2, 1, 96, 32), of = { 3, 4 }, has = { "whole", "three" } },
+		{ kind = "grid", about = grid(2, 1, 96, 32), of = { 5, 6 }, has = { "whole", "one", "alpha" }, is_alpha_of = 1 }, TILE, TILE, ALPHA, ALPHA },
+		{ whole = whole }) })
+	eq(picture.has_alpha, true)
+	local image = read(picture)
+	for _, x in ipairs({ 0, 48 }) do
+		is_near(at(image, x + 12, 8), COLORS.R, 3, "red")
+		is_near(at(image, x + 36, 8), { 128, 15, 90, 30 }, 3, "green, half")
+		is_near(at(image, x + 12, 24), { 0, 0, 0, 0 }, 3, "blue, not at all")
+	end
+end
+
+function T.a_broken_tile_leaves_the_others()
+	local whole = box("ispe", big(96, 4) .. big(32, 4), 0)
+	local picture = open({ bytes = made_of({ { kind = "grid", about = grid(2, 1, 96, 32), of = { 2, 3 }, has = { "whole", "three" } }, TILE,
+		{ kind = "broken", has = TILE.has } }, { whole = whole }) })
+	eq(picture.problem, "a part of it may be broken")
+	local image = read(picture)
+	is_near(at(image, 12, 8), COLORS.R, 3, "what is there")
+	is_near(at(image, 60, 8), { 255, 0, 0, 0 }, 3, "what isn't")
+	local none, why = wait(function(done)
+		its.open({ bytes = made_of({ { kind = "grid", about = grid(1, 1, 48, 32), of = { 2 }, has = { "size", "three" } }, { kind = "broken", has = TILE.has } }) }, done)
+	end)
+	eq(none, nil)
+	assert(why:find("a tile can't be decoded", 1, true), why)
+end
+
+function T.what_a_file_says_of_a_picture()
+	local heif = support.library("picture.heif")
+	local function about(bytes, id)
+		local properties_of = heif(function(from, count) return bytes:sub(from + 1, from + count) end)
+		return properties_of and properties_of(id or 1)
+	end
+	local function of(...)
+		local more, names = {}, {}
+		for i = 1, select("#", ...) do
+			names[i] = "own" .. i
+			more[names[i]] = (select(i, ...))
+		end
+		return made_of({ { kind = "av01", has = names } }, more)
+	end
+	local size = box("ispe", big(48, 4) .. big(32, 4), 0)
+	local one = about(of(size, box("colr", "nclx" .. big(9, 2) .. big(16, 2) .. big(5, 2) .. "\128")))
+	eq(one.colors.primaries, 9)
+	eq(one.colors.trc, 16)
+	eq(one.colors.matrix, 5)
+	eq(one.colors.is_full, true)
+	eq(about(of(size, box("colr", "nclx" .. big(1, 2) .. big(13, 2) .. big(5, 2) .. "\0"))).colors.is_full, false)
+	eq(about(of(size, box("colr", "prof what isn't one"))).colors, nil)
+	-- Cut after it was turned: 32x48 then, and what is cut at the left was at the top.
+	one = about(of(size, irot(1), clap(20, 48, -4, 0)))
+	eq(("%d %d %d %d %d"):format(one.left, one.top, one.right, one.bottom, one.way), "0 4 0 8 8")
+	-- More than there is.
+	one = about(of(size, clap(60, 32, 0, 0)))
+	eq(one.left + one.top + one.right + one.bottom, 0)
+	one = about(of(size, clap(20, 20, 200, 0)))
+	eq(one.left + one.right, 0)
+	eq(about(of(size), 2), nil)
+	-- Any part of such a file, and with any byte changed: no error, and it ends.
+	local whole = of(size, irot(1), clap(20, 48, -4, 0))
+	for length = 0, #whole do about(whole:sub(1, length)) end
+	for place = 1, #whole do
+		for _, byte in ipairs({ "\0", "\1", "\127", "\255" }) do about(whole:sub(1, place - 1) .. byte .. whole:sub(place + 1)) end
+	end
+	eq(about(whole .. box("moov", "")) == nil, true)
+end
 
 function T.each_way_that_a_picture_can_be_turned()
 	-- How the four colors stand if one turns or mirrors them by hand: Exif 2.32, 4.6.4, Orientation.
@@ -245,7 +452,6 @@ function T.what_cant_be_read()
 		eq(picture, nil)
 		assert(why:find(wanted, 1, true), why)
 	end
-	refused({ path = path_of("grid.avif") }, "it's made of tiles, which can't be put together yet")
 	refused({ path = path_of("nothing.png") }, "nothing.png")
 	refused({ bytes = "" }, "there is nothing in it")
 	refused({ bytes = ("no picture at all, "):rep(1000) }, "this isn't a file that can be read")

@@ -43,6 +43,7 @@ local make = require("bind.plan")
 --: local Check = make.Check
 --: local Library = make.Library
 --: local Field_ = fields.Field
+--: local Said = fields.Said
 --: Fact = { word = String, question = String, subject = String, rest = List(Argument), claim = Claim, tier = Number }
 --   subject: "p1" for the first parameter in C, "p1.x" for the parameter x of a callback or the field x of a struct,
 --     "result", or "". In rest, the names are likewise. tier: 1 for a claim about this function, 2 for one about the
@@ -57,7 +58,7 @@ local make = require("bind.plan")
 --: Word = { question = String, shape = String }
 --: Shape = { layout = Layout, trouble = String, inside = List(Inside), record = Record, is_open = Boolean }
 --   What is known of a struct. trouble: why it can't be used at all, or "". is_open: it ends in an array without a length
---: Level = { key = String, path = String }
+--: local Level = fields.Level
 --   A field, seen from one of the structs that it is in: under which key claims about that are, and the path in it
 --: Inside = { path = String, memory = String, is_handle = Boolean, is_free = Boolean }
 --   An address in it that C follows, or a handle. memory: the layout that it leads to.
@@ -321,6 +322,12 @@ function Deriver:wrong_with(claim, place)
 			end
 		elseif want == "e" and not self:field(text, true) then
 			return "there's no field " .. text .. " in an object"
+		elseif want == "f" and claim.subject == "" and text:find(".", 1, true) then
+			local own = (claim.arguments[1] or NO_ARGUMENT).text
+			local why = own:match("^[^.]+") ~= text:match("^[^.]+") and text .. " isn't in the same struct as " .. own or place(text)
+			if why then
+				return why
+			end
 		elseif want == "f" and not self.header.functions[text] and not self:field(text, false)
 			or want == "c" and argument.kind == "call" and not self.header.functions[text] then
 			return "the header has no function " .. text
@@ -752,7 +759,7 @@ function Deriver:asked(name, record, subject)
 	local fn = self.header.functions[name]
 	local field = not fn and self:field(name, false) or nil
 	if field then
-		if field.record ~= record or field.is_set or #field.indexes > 0 then
+		if field.record ~= record or field.is_set or #field.indexes > 0 or #field.conditions > 0 or field.is_shared then
 			self:unsupported("`" .. name .. "` isn't one field of `" .. self:show(subject) .. "`", subject)
 		end
 		return field.access, ""
@@ -780,18 +787,22 @@ end
 
 -- What claims say that an address in a field leads to, for lua/bind/fields.lua.
 function Deriver:about_fields()
-	local function about(record, field)
-		--: is(record, Record); is(field, String)
-		for _, claim in ipairs(self.by_type[record.tag .. "/" .. field] or {}) do
-			if claim.name == "is_one" then
-				return "one"
-			elseif claim.name == "is_string" then
-				return "string"
-			elseif claim.name == "is_length_of" then
-				return ((claim.arguments[1] or NO_ARGUMENT).text:match("^[^.]+%.(.+)$"))
+	local function about(levels)
+		--: is(levels, List(Level))
+		local said = { leads = "", level = 0, length = "", only = {} }
+		--: is(said, Said)
+		for index, level in ipairs(levels) do
+			for _, claim in ipairs(self.by_type[level.key .. "/" .. level.path] or {}) do
+				local path = (claim.arguments[claim.name == "is_length_of" and 1 or 2] or NO_ARGUMENT).text:match("^[^.]+%.(.+)$") or ""
+				local leads = claim.name == "is_one" and "one" or claim.name == "is_string" and "string" or claim.name == "is_length_of" and "list"
+				if claim.name == "is_only_for" or claim.name == "is_never_for" then
+					said.only[#said.only + 1] = { level = index, path = path, claim = claim }
+				elseif leads and said.leads == "" then
+					said.leads, said.level, said.length = leads, index, path
+				end
 			end
 		end
-		return nil
+		return said
 	end
 	return about
 end
@@ -809,6 +820,16 @@ function Deriver:field(name, is_address)
 	local found, why = fields.find(object, path, self:about_fields(), is_address)
 	if found and not self.objects[found.record] then
 		return nil, "nothing calls what it is in an object: is_handle(..., " .. (struct or "") .. ")"
+	end
+	for _, around in ipairs(found and found.is_set and found.within or {}) do
+		for _, decider in ipairs(self.deciders[around.record.tag] or {}) do
+			-- An address that's there would be taken for something else, or something else for an address.
+			local other = fields.inner(around.record, decider)
+			if found and other and around.offset < other.offset + resolve(other.type).size
+				and other.offset < around.offset + resolve(found.type).size then
+				return nil, "`" .. decider .. "` decides what else is in the struct, so only the library can write it"
+			end
+		end
 	end
 	return found, why
 end
@@ -876,10 +897,18 @@ function Deriver:part(index, param, fact)
 	elseif not theirs then
 		fits = is_number(param.type) and is_number(field.type) and target.size == own.size and (target.kind == "float") == (own.kind == "float")
 	end
-	if not fits or #field.indexes > 0 or field.is_optional or field.is_set then
+	-- The same whole numbers in a larger type: C gets a list of its own for the call, as long as the one in the object.
+	local number, larger = theirs and fields.value_type(theirs) or "", to and fields.value_type(to) or ""
+	local is_copy = not fits and own.kind == "array" and to ~= nil and (to.const or resolve(to).const) and theirs ~= nil
+		and number:find("^u?int%d+_t$") ~= nil and larger:find("^u?int%d+_t$") ~= nil and resolve(to).size > resolve(theirs).size
+		and (number:sub(1, 1) == "u" or larger:sub(1, 1) == "i")
+	if is_copy then
+		fits, plan.part = true, ("%s*%d=%s%s"):format(number, own.count or 0, larger, field.access)
+	end
+	if not fits or #field.indexes > 0 or field.is_optional or field.is_set or #field.conditions > 0 or field.is_shared then
 		self:unsupported(claims.show(fact.claim) .. " isn't about a field with the type of the parameter, in the object itself", subject)
 	end
-	plan.part, plan.type = field.access, "void *"
+	plan.part, plan.type = is_copy and plan.part or field.access, "void *"
 	local first = self.part_plans[1]
 	local known = self.part_record
 	if not first then
@@ -1216,6 +1245,8 @@ function Deriver:add_field(shape, struct_name, path, type, offset, in_union, lev
 		end)
 	end
 	-- Asked elsewhere: `is_fixed`, Deriver:shape_of.
+	-- A number is one whatever its union holds. For what isn't, see below.
+	local only = get("only")
 	get("set")
 	get("most")
 	get("starts")
@@ -1386,6 +1417,9 @@ function Deriver:add_field(shape, struct_name, path, type, offset, in_union, lev
 		field.length_path = length and length.text:match("^[^.]+%.(.+)$") or ""
 	else
 		why = "nothing is known about the address `" .. full .. "`"
+	end
+	if only and not is_number(type) then
+		is_added, why = false, "that `" .. full .. "` is only there for some values of another field isn't built for memory of Lua's"
 	end
 	for _, fact in ipairs(facts) do
 		-- The structs of a memory are checked as those of any other.
@@ -2996,10 +3030,32 @@ function Deriver:asks(plans, call)
 	end
 	for index, one in ipairs(self.own_field and self.own_field.indexes or {}) do
 		if one.length ~= "" then
-			local ask = { how = "below", call = one.length, through = "", place = { of = index + 1, path = "", kind = "" }, other = { of = 1, path = "",
+			local ask = { how = "index", call = one.length, through = "", place = { of = index + 1, path = "", kind = "" }, other = { of = 1, path = "",
 				kind = "" }, value = 0, high = 0, type = "", fields = {}, values = {}, message = "there aren't so many" }
 			--: is(ask, Ask)
 			call.asks[#call.asks + 1] = ask
+		end
+	end
+	-- What says whether the list itself is there comes before its length, and what is in an element after.
+	local first = 0
+	for _, condition in ipairs(self.own_field and self.own_field.conditions or {}) do
+		local claim = condition.claim
+		local ask = { how = "holds", call = condition.access, through = "", place = { of = 1, path = "", kind = "" }, other = nothing, value = 0,
+			high = 0, type = "", fields = {}, values = {}, message = "" }
+		--: is(ask, Ask)
+		local names = {}
+		--: is(names, List(String))
+		for at = 3, #claim.arguments do
+			local value = claim.arguments[at] or NO_ARGUMENT
+			names[at - 2], ask.values[at - 2] = value.text, self:value_of(value, "p1")
+		end
+		ask.is_not = claim.name == "is_never_for" or nil
+		ask.message = (claim.arguments[2] or NO_ARGUMENT).text .. (ask.is_not and " mustn't be " or " has to be ") .. table.concat(names, " or ")
+		if condition.access:find("#", 1, true) then
+			call.asks[#call.asks + 1] = ask
+		else
+			first = first + 1
+			table.insert(call.asks, first, ask)
 		end
 	end
 	for _, fact in ipairs(self.facts) do
@@ -3459,6 +3515,11 @@ function Deriver:sort_claims(list)
 				elseif claim.name == "starts_threads" and not is_old then
 					self.starts_threads = true
 				end
+				if tag and other and (claim.name == "is_only_for" or claim.name == "is_never_for") then
+					local deciders = self.deciders[tag] or {}
+					deciders[#deciders + 1] = other
+					self.deciders[tag] = deciders
+				end
 				if claim.name == "is_length_of" or claim.name == "is_size_of" or claim.name == "is_count_of" then
 					local length = (claim.arguments[1] or NO_ARGUMENT).text:match("^[^.]+%.(.+)$")
 					self.lengths[(tag or "") .. "/" .. (length or "")] = true
@@ -3490,7 +3551,7 @@ return function(input)
 	local library = { declarations = {}, layouts = {}, calls = {}, kinds = {}, releases = {}, empties = {}, ids = {} }
 	--: is(library, Library)
 	local self = setmetatable({ header = input.header, library = library, version = input.version, missing = {}, strange = {},
-		architecture = input.architecture, remembered = {}, enders = {}, orders = {}, field_types = {}, starts_threads = false,
+		architecture = input.architecture, remembered = {}, enders = {}, orders = {}, deciders = {}, field_types = {}, starts_threads = false,
 		constants = {}, strings = {}, texts = {}, signatures = {}, declared = {}, shapes = {}, objects = {}, lengths = {},
 		by_subject = {}, by_type = {}, old_by_subject = {}, old_by_type = {}, wrong_by_type = {},
 		name = "", is_whole = true, from = 0, to = 0, params = {}, labels = {}, facts = {}, old_facts = {}, old = {},

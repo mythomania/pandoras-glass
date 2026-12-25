@@ -140,8 +140,26 @@ have the handle. Reading is always possible, writing only with a claim in a bloc
 says `is_only_for` as for any function, and here it can name fields, too: `is_only_for(frame, AVFrame.data.0, NULL)` for writing the width, as a larger one
 would lie about a picture that is there. `is_never_for` is the opposite.
 
+**What a union holds**, another field of the same struct says. The same two words say which, only that they are said of a field instead of a call:
+`is_only_for(AVStreamGroup.params.tile_grid, AVStreamGroup.type, AV_STREAM_GROUP_PARAMS_TILE_GRID)`. Reading through a wrong member takes a number for an
+address, so:
+
+| | Enforced |
+|---|---|
+| An address in a union, or in anything that is in one | without such a claim, the function is missing, and the error says so. With it, the other field is compared just before each read. That is refused if it has another value |
+| A number in a union | can be read without a claim, as a number is a number. A claim about it is enforced likewise |
+| Unions in structs in unions | each needs its own claim. They are compared from the outside to the inside, so that no address is followed before what says that it's one. In a list, an index is compared with the length in between |
+| NULL on the way | the result is `nil`, as without a union |
+| Writing a number into a union | needs the claim, else it could end up in an address |
+| Writing the field that decides, or anything that shares bytes with it | never possible, as another kind of address would be taken for the one that is there. Only the library changes it |
+
+A claim can be about any struct around the field, as those in unions often have no name: `AVStreamGroup.params.tile_grid` goes through an unnamed union. The
+number that decides is in the struct that the claim begins with, and has at most 32 bits.
+
 **A function that takes several fields of one object** gets the object: `is_field_of(src_data, AVFrame.data)`, `is_field_of(width, AVFrame.width)` and so on. The
 first of these parameters is the object in Lua, and the others are none. So the addresses, the lengths of the rows and the format always belong together.
+If C wants the same whole numbers in a larger type, as `av_image_fill_color` does with `linesize`, it gets a list of its own with all of them. Only if it just reads them, and none can
+change by it.
 This may also make a case: `c.av_dict_get_string.AVStream`.
 
 ### Callbacks
@@ -911,12 +929,11 @@ object that C was just ending was counted twice. The test for words in section 1
 of thing could answer a question.
 
 **What it can't generate** is what I didn't think of as a building block: `errno`, failure objects, flags, cases of
-variadic functions, `struct cmsghdr`, descriptors of the kernel, threads, objects in unions, structs that lead to
-structs, places for several numbers, and memory whose length is in another object. Its programs are made of calls with
+variadic functions, `struct cmsghdr`, descriptors of the kernel, threads, functions that take unions, places for several numbers, and memory whose length is in another object. Its programs are made of calls with
 the right types, so it doesn't test the checker. And it shares my understanding of the words: if section 3 gives one a
 meaning that people who write claims don't have in mind, both are wrong together.
 
-`tests/bind/mistakes` puts 96 mistakes into `lua/bind/`, one at a time, and each is
+`tests/bind/mistakes` puts 114 mistakes into `lua/bind/`, one at a time, and each is
 noticed by one of the tests. 17 of them are the holes that the attack found, and only the random libraries count for
 those.
 
