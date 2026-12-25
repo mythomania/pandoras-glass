@@ -2437,6 +2437,7 @@ end
 -- How many there are.
 local function count() return total end
 
+-- What others get.
 return { add = add, count = count, LIMIT = LIMIT, of = function(name)
 	--: is(name, String)
 	return cached[name]
@@ -2457,6 +2458,8 @@ function add(name) {
 function count() {
 	return total;
 }
+
+// What others get.
 
 /** @param {string} name */
 export function of(name) {

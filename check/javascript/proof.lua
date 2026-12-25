@@ -640,17 +640,13 @@ return function(c)
 	end
 
 	local function called(node)
-		local type = facts.called(node)
-		local list = of_type(type)
-		if list and list[1] and c.is_demanded[list[1]] then
-			list = nil
-		end
-		if not list and node.type == "MethodCall" then
+		local list
+		if node.type == "MethodCall" then
 			for _, one in ipairs(c.proven(node.object) or {}) do
 				local entry = one.kind == "table" and (one.fields[node.method.value] or one.class and one.class.fields[node.method.value])
 				list = list or entry and of_type(entry.value or entry.get)
 			end
-		elseif not list then
+		else
 			list = c.proven(node.callee)
 		end
 		-- Calling nil raises an error in both languages.

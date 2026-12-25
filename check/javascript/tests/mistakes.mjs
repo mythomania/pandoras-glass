@@ -1,6 +1,6 @@
 // mistakes.mjs <seed> <count>: plants random mistakes in a copy of the compiler, one at a time, and prints those that the
 // tests don't notice, and those with which they take five times as long as without. Some of them change nothing that comes
-// out; that has to be judged by reading.
+// out; that has to be judged by reading. unnoticed.txt has those for which that was done.
 import { spawn } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -63,7 +63,7 @@ async function work(id) {
 			if (result === "good") missed++;
 			else late++;
 			const was = one.source.slice(one.from, one.to).trim();
-			console.log(`${result === "good" ? "" : "too long: "}${one.name}:${one.line}: '${was}' -> '${one.text.trim()}'\n\t${one.source.split("\n")[one.line - 1].trim()}`);
+			console.log(`${result === "good" ? "" : "too long: "}${one.name}:${one.line}:${one.from - one.source.lastIndexOf("\n", one.from - 1)}: '${was}' -> '${one.text.trim()}'\n\t${one.source.split("\n")[one.line - 1].trim()}`);
 		}
 	}
 }

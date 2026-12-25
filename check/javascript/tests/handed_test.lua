@@ -5,6 +5,8 @@ local checker = require("checker")
 local compile = require("javascript.compile")
 local repository = require("repository")
 
+local in_lua = require("javascript.tests.in_lua")
+
 local WAITS = '{ is = "waiting" }'
 -- { type of songs.f, what the message has to contain, other types before it, is_checker }; no message: it can be handed out.
 -- is_checker: such a type is refused anywhere
@@ -36,17 +38,32 @@ local CASES = {
 	{ "String", "neither a function nor a record" },
 }
 
-local failures = {}
-for _, case in ipairs(CASES) do
-	local type, wanted, more = case[1], case[2], case[3]
-	local source = "local M = {}\n" .. (more and more ~= "" and "--: " .. more .. "\n" or "") .. "--: Songs = { f = " .. type .. " }\n--: Handed = { songs = Songs }\nreturn M\n"
+-- What the computer's side takes from a page, which can send anything: { type of f's parameter, taken, refused }, as JSON.
+local READ = {
+	{ 'OneOf("a", "b")', { '"a"', '"b"' }, { '"c"', '""', "1", "true", "null" } },
+	{ 'OneOf("a", Number)', { '"a"', "1" }, { '"b"', "true" } },
+	{ "List(String)", { "[]", '["a","b"]' }, { '"a"', "[1]", '{"x":"a"}', "[null]" } },
+	{ "Map(String, Number)", { "[]", '[["a",1]]' }, { '["a",1]', '[["a","1"]]', '[["a"]]', '{"a":1}' } },
+	{ "Set(Number)", { "[]", "[1,2]" }, { '["1"]', "1" } },
+	{ "Optional(Boolean)", { "true", "false", "null" }, { "1", '"true"' } },
+	{ 'OneOf({ is = "x", n = Number }, { is = "y" })', { '{"is":"x","n":1}', '{"is":"y"}' }, { '{"is":"x"}', '{"is":"y","n":1}', '{"is":"z"}', '"x"', "{}" } },
+}
+
+local failures, count = {}, #CASES
+-- source: of the file lua/one.lua, with the type Handed
+local function compiled(source)
 	local function read(path)
 		return path == "lua/one.lua" and source or nil
 	end
-	local outputs, problems = compile({ paths = {}, known = { "lua/one.lua" }, replaced = {}, repository = repository, read = read,
+	return compile({ paths = {}, known = { "lua/one.lua" }, replaced = {}, repository = repository, read = read,
 		handed = { path = "lua/one.lua", name = "Handed" }, new_check = function()
 			return checker(repository, outside.names, { "lua/one.lua" }, read, true)
 		end })
+end
+for _, case in ipairs(CASES) do
+	local type, wanted, more = case[1], case[2], case[3]
+	local source = "local M = {}\n" .. (more and more ~= "" and "--: " .. more .. "\n" or "") .. "--: Songs = { f = " .. type .. " }\n--: Handed = { songs = Songs }\nreturn M\n"
+	local outputs, problems = compiled(source)
 	local said = {}
 	for index, problem in ipairs(problems) do
 		said[index] = problem.message .. (problem.help and " / " .. problem.help or "")
@@ -63,8 +80,50 @@ for _, case in ipairs(CASES) do
 		failures[#failures + 1] = type .. ": there is no handed.js"
 	end
 end
+-- The computer's side for things, with f in it.
+local json
+local function made_of(source, f)
+	local _, problems, _, module = compiled(source)
+	if #problems > 0 or not module then
+		error(problems[1] and problems[1].message or "nothing was made", 0)
+	end
+	local load = in_lua(outside, function(path)
+		if path == "lua/handed.lua" then
+			return module
+		elseif path == "lua/one.lua" then
+			return source
+		end
+		local source_there = attempt(function() return outside.read(path) end)
+		return source_there
+	end)
+	json = load("web.json")
+	return load("handed")({ songs = { f = f } }).songs.f
+end
+for _, case in ipairs(READ) do
+	local got, was_called
+	local made = made_of("local M = {}\n--: Taken = " .. case[1] .. "\n--: Songs = { f = Function({ Taken }, {}) }\n--: Handed = { songs = Songs }\nreturn M\n",
+		function(value) got, was_called = value, true end)
+	for list = 2, 3 do
+		for _, text in ipairs(case[list]) do
+			local value = json.read(text)
+			count, got, was_called = count + 1, nil, false
+			attempt(function() made.prepare({ value })() end)
+			if was_called ~= (list == 2) or was_called and type(value) ~= "table" and got ~= value then
+				failures[#failures + 1] = ("%s: %s is %s"):format(case[1], text, was_called and "taken" or "refused")
+			end
+		end
+	end
+end
+-- Keys in order, as the computer sends a value only if its text is another one.
+count = count + 1
+local counted = made_of("local M = {}\n--: Got = OneOf({ is = \"here\", by = Map(String, List(Number)), all = Set(Number) }, " .. WAITS .. ")\n--: Songs = { f = Function({}, { Got }) }\n--: Handed = { songs = Songs }\nreturn M\n",
+	function() return { is = "here", by = { b = { 1, 2 }, a = {}, c = { 3 } }, all = { [3] = true, [1] = true, [2] = true } } end)
+local text = counted.prepare({})()
+if text ~= '{"all":[1,2,3],"by":[["a",[]],["b",[1,2]],["c",[3]]],"is":"here"}' then
+	failures[#failures + 1] = "written as " .. tostring(text)
+end
 for _, failure in ipairs(failures) do
 	outside.print_error(failure)
 end
-outside.print(("%d of %d good"):format(#CASES - #failures, #CASES))
+outside.print(("%d of %d good"):format(count - #failures, count))
 return #failures == 0

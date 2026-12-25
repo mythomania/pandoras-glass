@@ -207,6 +207,22 @@ function M.f(n)
 end
 return M
 ]], "return odd(n - 1)", fixed = [=[while n > 1 do n = n - 2 end return n == 0]=] },
+	{ "endless", [[
+local M = {}
+function M.even(n)
+	--: is(n, Number)
+	if n == 0 then return true end
+	return M.odd(n - 1)
+end
+--: is_function(M.even, { Number }, { Boolean })
+function M.odd(n)
+	--: is(n, Number)
+	if n == 0 then return false end
+	return M.even(n - 1)
+end
+--: is_function(M.odd, { Number }, { Boolean })
+return M
+]], "return M.even(n - 1)", fixed = [=[while n > 1 do n = n - 2 end return n == 0]=] },
 	{ "class_inside", "local C = {} C.__index = C return setmetatable({ n = n }, C)", "{}", fixed = in_class("function M.f(n) --: is(n, Number)\nreturn M.new(n) end") },
 	{ "class_field", in_class("C.limit = 3"), "C.limit = 3", fixed = in_class("local limit = 3\nfunction C:fits() return self.n < limit end") },
 	{ "only_nil", [[

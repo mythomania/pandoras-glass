@@ -495,7 +495,6 @@ check/walk.lua: left out: came_from(paths.of(name), env[paths.of(name)], value)
 check/walk.lua: left out: class.level = table.level
 check/walk.lua: left out: following, literals, visible, returns = nil, {}, own_visible, nil
 check/walk.lua: left out: in_all = in_all and other.types[declaration] ~= nil
-check/walk.lua: left out: keep("called", node, func)
 check/walk.lua: left out: keep("types", node, type)
 check/walk.lua: left out: keep_held(id, env[id])
 check/walk.lua: left out: one.types[declaration] = nil

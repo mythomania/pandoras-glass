@@ -258,6 +258,30 @@ local s = 1 for i = 1, 3 do s = s + 99999999999999 end call(s .. "") s = 1 for i
 	{ [=[
 local n = 1e17 local m = n + 7 call("" .. m % 7) call("" .. (n * 3) % 1000) n = 5 call("" .. -n % 3 .. n % 0 .. (n + 4) % 3)]=] },
 	{ [=[
+for _, o in ipairs({ two.a_(), two.b_() }) do call((o:get()) .. "") end call(two.c_)]=], [=[
+local A_, B_, n_ = {}, {}, 5 A_.__index = A_ B_.__index = B_ function M.a_() return setmetatable({ n = 1 }, A_) end
+function M.b_() return setmetatable({ n = 2 }, B_) end function A_:get() return self.n end function B_:get() return self.n * n_ end
+M.A__ = A_ M.B__ = B_ M.c_ = "c" .. n_]=] },
+	{ [=[
+local a = 99999999 call(a * a .. "") call(a * 2 .. " " .. a - a * a)]=] },
+	{ [=[
+local l, n = {}, 0 if #l then call("y") end if -n then call("z") end if not #l then call("no") end if not -n then call("no") end call(tostring(not not n))]=] },
+	{ [=[
+local n = 0 repeat n = n + 1 local t = n call(t .. "") until (two.g_(t) or "none") == "x" n = 0 while (two.g_(n) or "none") ~= "q" do n = n + 1 call(n .. "") end]=], [=[
+function M.g_(t) --: is(t, Number)
+if t == 1 then return false elseif t == 2 then return nil elseif t == 3 then return "q" end return "x" end]=] },
+	{ [=[
+local t = { a = 1, b = 2 } local keys = {} for name in pairs(t) do keys[#keys + 1] = name end table.sort(keys) call(table.concat(keys))]=] },
+	{ [=[
+local a, b = two.mk_() call(a({ "x", "y" }) .. "" .. b({ k = 1 }))]=], [=[
+function M.mk_() return function(l) return #l end, function(m) local n = 0 for _ in pairs(m) do n = n + 1 end return n end end
+--: is_function(M.mk_, {}, { Function({ List(String) }, { Number }), Function({ Map(String, Number) }, { Number }) })]=] },
+	{ [=[
+local a = two.new_() call(a:twice() .. "")]=], [=[
+local C_ = {} C_.__index = C_ local function up(self, by) --: is(self, C_) is(by, Number)
+if by > 3 then return up(self, by - 1) end self.n = self.n + by return self.n end
+function M.new_() return setmetatable({ n = 1 }, C_) end function C_:twice() up(self, 1) return up(self, 5) end M.C__ = C_]=] },
+	{ [=[
 local n = 0.1 call("v" .. n + 0.2 .. tostring(n / 3) .. ("%s!"):format(n * 7)) call(table.concat({ 0.5, 1e15, 3 }, ",") .. table.concat({ "a", 1.5 }, ";"))]=] },
 	{ [=[
 call(two.f_(1.5) .. two.f_("x") .. two.g_(true, "s") .. two.g_(false, "s") .. two.h_(nil) .. two.h_("s") .. two.i_(nil) .. two.i_(0.5))]=], [=[

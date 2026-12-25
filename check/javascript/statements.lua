@@ -967,10 +967,18 @@ return function(c)
 					list[#list + 1] = { k = "declare", keyword = "const", target = other.binding, value = value, at = node.from, lead = why }
 				end
 				local returned = c.scope ~= c.module_scope and c.returned(statements, index)
-				local class = node.type == "Local" and plan.classes[node.names[1]] and node.names[1]
+				local classes = {}
+				for _, id in ipairs(node.type == "Local" and node.names or {}) do
+					classes[#classes + 1] = plan.classes[id] and id or nil
+				end
 				local has_lead
-				if class then
-					c.make_class(list, class, lead, node.from)
+				if #classes > 0 then
+					for at, id in ipairs(classes) do
+						c.make_class(list, id, at == 1 and lead or {}, node.from)
+					end
+					if #classes < #node.names then
+						statement_of.Local(list, node, {})
+					end
 					has_lead = true
 				elseif returned then
 					local js = c.value_in(list, node.values[1])

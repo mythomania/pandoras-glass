@@ -454,7 +454,7 @@ This is how Cap'n Web and CapTP hand out objects. [M] *Not built.*
 `check/javascript/tests/all` runs 1, 3 to 11 and the first two of 12, and skips what isn't installed.
 
 1. **Tests are Lua too, and are compiled as well.** `tests/page/steps.lua` plays list, select and menu, with emoji, Japanese, "" as a key and things that vanish; `arranged.lua` arranges; `basics.lua` tries what is written by hand in `page/`. Their text is compared. [T]
-2. **It notices.** `mistakes.mjs` plants random mistakes in the compiler, such as `and` for `or`. Of the last 240, 190 were noticed, 2 made it run without end and 48 were not. Many of those change nothing or only how it looks; for some there is no test. [T]
+2. **It notices.** `mistakes.mjs` plants random mistakes in the compiler, such as `and` for `or`. Of the last 240, 187 were noticed and 53 were not. Those were tried with about 230 small programs written for such places: 4 changed what a program does, or what is sent, and have a test now. For the other 49, and for others from before, no program was found that gives another result; `unnoticed.txt` beside it lists them. That isn't a proof. [T]
 3. **Random functions** made of 0, "", nil, `%`, lists, maps, texts and loops, 40 in each file. No difference. [T] They test the compiler where our code is tame.
 4. **`pairs` goes in random order** in LuaJIT in all of these, to find code that depends on it. [T]
 5. **TypeScript under strictest** over each output, together with what is written by hand and what the compiled files use of it. [T]

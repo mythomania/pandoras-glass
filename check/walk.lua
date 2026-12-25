@@ -939,7 +939,6 @@ return function(state, types, annotations, library)
 					func = at_site(where, types.read, of, name, { call = true }, where, where) or var()
 				end
 				if func then
-					keep("called", node, func)
 					func = function_of(func, node, 1)
 					local args = arguments(func, node.args, name, object, node.object)
 					table.insert(args, 1, object)
@@ -979,7 +978,6 @@ return function(state, types, annotations, library)
 				return results, true
 			end
 			local name = text(node.callee)
-			keep("called", node, func)
 			func = function_of(func, node, 0)
 			local args = arguments(func, node.args, name)
 			return call_with(func, args, node, node.callee, name), only_library(func, args)

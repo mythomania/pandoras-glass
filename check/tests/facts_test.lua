@@ -75,7 +75,7 @@ expect("held by a function, too", #facts.held(ids.shared) >= 1, true)
 
 local calls, tables, says, functions = {}, {}, {}, {}
 local children = require("syntax").children
-local untyped, methods = 0, 0
+local untyped = 0
 local function visit(node)
 	if node.type == "Call" then
 		calls[#calls + 1] = node
@@ -85,8 +85,6 @@ local function visit(node)
 		functions[#functions + 1] = node
 	elseif node.type == "Index" then
 		untyped = untyped + (facts.type(node.object) and 0 or 1)
-	elseif node.type == "MethodCall" then
-		methods = methods + (facts.called(node) and facts.called(node).kind == "function" and 1 or 0)
 	elseif node.type == "Annotation" then
 		for _, statement in ipairs(node.statements) do
 			says[#says + 1] = facts.says(statement)
@@ -108,13 +106,11 @@ visit(body)
 expect("says", #says, 3)
 -- Those of things.Song in the annotations, which is a type
 expect("objects of fields without a type", untyped, 2)
-expect("methods that are called", methods, 1)
 for _, call in ipairs(calls) do
 	local name = call.callee.name
 	if name == "two" then
 		expect("results", #facts.results(call), 2)
 		expect("the second result", facts.results(call)[2].lower[1].name, "Number")
-		expect("called", facts.called(call) ~= nil, true)
 	end
 end
 local wanted = 0

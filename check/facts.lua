@@ -6,7 +6,6 @@
 --   modules: { [Id] = path }: the locals that are a required file
 --   type(expression) -> its type at that place
 --   results(call) -> the types of all its results: a pack, see types.lua
---   called(call) -> the type of the function that is called, or nil
 --   function_type(func) -> the type of a Function, with params and results
 --   wanted(table) -> the type that the place of a Table wants of it, or nil
 --   held(id) -> a list of the types that a local has at some time, but for a parameter only of those assigned to it
@@ -20,7 +19,7 @@
 return {
 	-- What walk.lua keeps, by the node or local that it is about
 	new = function()
-		return { types = {}, results = {}, called = {}, functions = {}, wanted = {}, held = {}, tables = {}, modules = {},
+		return { types = {}, results = {}, functions = {}, wanted = {}, held = {}, tables = {}, modules = {},
 			says = {} }
 	end,
 
@@ -43,7 +42,6 @@ return {
 			modules = kept.modules,
 			type = function(node) return kept.types[node] or kept.results[node] and kept.results[node][1] end,
 			results = function(node) return kept.results[node] end,
-			called = function(node) return kept.called[node] end,
 			function_type = function(node) return kept.functions[node] end,
 			wanted = function(node) return kept.wanted[node] end,
 			held = function(id) return kept.held[id] or {} end,
