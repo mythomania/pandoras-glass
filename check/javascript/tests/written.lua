@@ -62,9 +62,10 @@ M.refused = {
 	{ "count_of_gsub", "local new, count = text:gsub(\"a\", \"b\") call(new) return count", "text:gsub(\"a\", \"b\")", fixed = [=[local new = (text:gsub("a", "b")) call(new)]=] },
 	{ "format", "return (\"%5.2f\"):format(n)", "(\"%5.2f\"):format(n)", fixed = [=[return ("%d"):format(n)]=] },
 	{ "format", "return (\"%02d\"):format(n)", "n", fixed = [=[return ("%d"):format(n)]=] },
-	{ "format_number", "return (\"%s\"):format(n)", "n", fixed = [=[return ("%d"):format(n)]=] },
-	{ "number_in_text", "return text .. n", "n", fixed = [=[return text .. ("%d"):format(n)]=] },
-	{ "to_text", "return tostring(n)", "tostring(n)", fixed = [=[return ("%d"):format(n)]=] },
+	{ "format", "return (\"%x\"):format(n)", "(\"%x\"):format(n)", fixed = [=[return ("%d"):format(n)]=] },
+	{ "format", "return (\"%5s\"):format(text)", "(\"%5s\"):format(text)", fixed = [=[return ("%s"):format(text)]=] },
+	{ "to_text", "return tostring(call)", "tostring(call)", fixed = [=[call("") return "call"]=] },
+	{ "to_text", "return (\"%s\"):format(words)", "words", fixed = [=[return ("%s%s%s"):format(maybe, n, on)]=] },
 	{ "unknown_order", "table.sort(list, function(a, b) return a < b end) local function less(a, b) return a < b end return less", "a < b", fixed = [=[local function less(a, b) --: is(a, String) is(b, String)
 return a < b end return less]=] },
 	{ "begun_filled", "local M = { name = \"two\" }\nreturn M\n", "{ name = \"two\" }", fixed = "local M = {}\nM.name = \"two\"\nreturn M\n" },
@@ -80,11 +81,7 @@ return t[k] end return at]=] },
 	{ "two_tables", "local t = {} t[1] = 3 t.x = 4 return t.x", "{}", fixed = [=[local t, x = {}, 4 t[1] = 3 return x + #t]=] },
 	{ "without_key", "local m = { 5 } --: is(m, Map(Number, Number))\nreturn m", "5", fixed = [=[local m = { [1] = 5 } --: is(m, Map(Number, Number))
 return m]=] },
-	{ "number_in_text", "local function dotted(a) return a .. \".\" end return dotted", "a", fixed = [=[local function dotted(a) --: is(a, String)
-return a .. "." end return dotted]=] },
 	{ "two_tables", "local t = { 1, 2, size = 3 } return t.size", "size = 3", fixed = [=[local t, size = { 1, 2 }, 3 return size + #t]=] },
-	{ "to_text", "return tostring(maybe)", "tostring(maybe)", fixed = [=[return maybe or "nil"]=] },
-	{ "to_text", "return tostring(maybe_n)", "tostring(maybe_n)", fixed = [=[return maybe_n and ("%d"):format(maybe_n) or "nil"]=] },
 	{ "to_text", "return tostring(words)", "tostring(words)", fixed = [=[return table.concat(words, " ")]=] },
 	{ "the checker", [=[
 local M = {}
@@ -181,8 +178,6 @@ local one = get() while one > 0 do items[#items + 1] = one one = get() end for _
 	{ "library", "return math.log(n, 2)", "math.log(n, 2)", fixed = [=[return math.log(n) / math.log(2)]=] },
 	{ "library_value", "local lower = { f = math.floor } return lower", "math.floor", fixed = [=[local lower = { f = function(x) --: is(x, Number)
 return math.floor(x) end } return lower]=] },
-	{ "concat", "return table.concat(list, \",\")", "table.concat(list, \",\")", fixed = [=[local texts_of = {} --: is(texts_of, List(String))
-for index, one in ipairs(list) do texts_of[index] = ("%d"):format(one) end return table.concat(texts_of, ",")]=] },
 	{ "error_level", "error(\"no\")", "error(\"no\")", fixed = [=[error("no", 0)]=] },
 	{ "assert_message", "local function why() return text end assert(on, why())", "why()", fixed = [=[local function why() return text end if not on then error(why(), 0) end]=] },
 	{ "syntax", "return function(...) return ... end", "function(...) return ... end", fixed = [=[return function(all) --: is(all, List(Number))

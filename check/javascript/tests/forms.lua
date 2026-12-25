@@ -240,6 +240,33 @@ local o = { a = { b = { c = "deep" } } } local p = o.a.b p.c = p.c .. "er" call(
 local l = { "a", "b" } --: is(l, List(String))
 for i, x in ipairs(l) do if i < 3 then l[#l + 1] = x .. x end end call(table.concat(l, ","))]=] },
 	{ [=[
+local a, b = string.match("k=v", "(%a)=(%a)") call((a or "-") .. (b or "-")) for x, y in string.gmatch("a=b,c=d", "(%a)=(%a)") do call(x .. y) end]=] },
+	{ [=[
+local function f(n) --: is(n, Number)
+if n > 0 then call(("%d"):format(n)) return f(n - 1) end call("end") end
+--: is_function(f, { Number }, {})
+f(3)]=] },
+	{ [=[
+call(two.f_(30000))]=], [=[
+M.f_ = function(n) --: is(n, Number)
+if n > 0 then return M.f_(n - 1) end return "end" end]=] },
+	{ [=[
+local n, l = 0, {} call("v" .. -n) call(tostring(-n)) call("v" .. -#l) call(-0 .. "") for i = 0, 2 do call("v" .. -i) end for i = 1, 3 do n = n - 1 end call("v" .. n + 3)]=] },
+	{ [=[
+local n = 99999999999999 call("v" .. n + 1) local m = n + n call("v" .. m) for i = 99999999999999, 100000000000001 do call("v" .. i) end for _ = 1, 60 do n = n + n end call(tostring(n))
+local s = 1 for i = 1, 3 do s = s + 99999999999999 end call(s .. "") s = 1 for i = 1, 3 do s = s * 1000000 end call(s .. "")]=] },
+	{ [=[
+local n = 1e17 local m = n + 7 call("" .. m % 7) call("" .. (n * 3) % 1000) n = 5 call("" .. -n % 3 .. n % 0 .. (n + 4) % 3)]=] },
+	{ [=[
+local n = 0.1 call("v" .. n + 0.2 .. tostring(n / 3) .. ("%s!"):format(n * 7)) call(table.concat({ 0.5, 1e15, 3 }, ",") .. table.concat({ "a", 1.5 }, ";"))]=] },
+	{ [=[
+call(two.f_(1.5) .. two.f_("x") .. two.g_(true, "s") .. two.g_(false, "s") .. two.h_(nil) .. two.h_("s") .. two.i_(nil) .. two.i_(0.5))]=], [=[
+function M.f_(a) return a .. "." end function M.g_(on, s) --: is(on, Boolean)
+--: is(s, String)
+return tostring(on and s) end function M.h_(s) --: is(s, Optional(String))
+return ("%s;"):format(s) end function M.i_(n) --: is(n, Optional(Number))
+return tostring(n) end]=] },
+	{ [=[
 local x = math.floor(7 / 2) call(("%d"):format(x)) call(("%d"):format(math.max(1, 5, 3) - math.min(4, 2))) call(tostring(math.abs(-3) == 3)) call(tostring(math.huge > 1))]=] },
 	{ [=[
 local a, b = two.new_(1), two.new_(2) call(tostring(a:is(two.new_(1)))) call(tostring(a:is(b)))]=], [=[

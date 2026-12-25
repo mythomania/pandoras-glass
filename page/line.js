@@ -27,14 +27,15 @@ import { items, number, text, wrong } from "./values.js";
  * @property {() => number} random from 0 up to 1
  * @property {() => boolean} reload loads the page again, unless it was just loaded for that: then false
  * @property {(problem: Problem) => void} say
+ * @property {(message: string) => void} log for who looks after the program
  * @property {string[]} [latest] changes, as "kept.save", of which only the newest counts: without a line it waits
  */
 /** @typedef {ReturnType<typeof line>} Line */
 
 const MOST_READINGS = 4096, MOST_CHANGES = 64, MOST_QUESTIONS = 32;
 // ms: who has sent nothing for so long says that it's still there; who has said nothing for so long is gone; a reading that
-// nobody needs is kept for so long.
-const STILL_THERE = 15_000, SILENT = 35_000, KEPT = 5_000;
+// nobody needs is kept for so long. TICK, HURRY: how often that is looked at, and while there are too many.
+const STILL_THERE = 15_000, SILENT = 35_000, KEPT = 5_000, TICK = 1000, HURRY = 100;
 // A line that lasted for so long was a good one, so the next is tried at once.
 const LASTED = 10_000, LONGEST_WAIT = 30_000;
 // In letters. The program takes 4 MB in a message.
@@ -46,7 +47,7 @@ const WAITING = { is: "waiting" };
 const NO_LINE = "There is no connection right now.", TOO_MUCH = "That is too much at once.", FAILED = "It failed. The program's log says why.";
 
 /** @param {Options} o */
-export function line({ connect, stamp, new_id, now, later, soon, random, reload, say, latest = [] }) {
+export function line({ connect, stamp, new_id, now, later, soon, random, reload, say, log, latest = [] }) {
 	const changes = new Changes();
 	/**
 	 * r: its number in this connection, 0 before it is sent. unused: since when nobody reads it.
@@ -63,10 +64,12 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 	let to_ask = [];
 	/** @type {Map<number, Question>} */
 	let asked = new Map();
-	/** Without an answer yet, in order. @type {Map<number, { what: Json[], ended: ((how: Ended) => void) | undefined }>} */
+	/** Without an answer yet, in order. @type {Map<number, { name: string, what: Json[], ended: ((how: Ended) => void) | undefined }>} */
 	let unanswered = new Map();
-	/** @type {Map<string, Json[]>} */
+	/** Of `latest`: the newest that isn't sent. @type {Map<string, Json[]>} */
 	const waiting = new Map();
+	// is_full: some readings aren't sent, as the program wouldn't take that many.
+	let is_full = false, hurried = 0, has_logged = false, has_said_lost = false;
 	// The numbers of changes: the newest, up to which all are sent in this connection and in any, are answered, and up to
 	// which the program was told so.
 	let page = new_id(), newest = 0, sent = 0, ever_sent = 0, known = 0, told = 0;
@@ -140,8 +143,19 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		const entries = [];
 		if (dropped.length > 0) entries.push(["drop", dropped]);
 		dropped = [];
+		const was_full = is_full;
+		is_full = false;
 		for (const reading of readings.values()) {
 			if (reading.r > 0) continue;
+			if (by_number.size >= MOST_READINGS) {
+				is_full = true;
+				if (!was_full) {
+					hurried = 0;
+					take_back?.();
+					take_back = later(HURRY, tick);
+				}
+				break;
+			}
 			reading.r = next_r++;
 			by_number.set(reading.r, reading);
 			entries.push(["read", reading.r, ...reading.what]);
@@ -166,8 +180,9 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		if (entries.length > 0) send(entries);
 	}
 
-	/** Those that nobody has read for so long. @param {number} kept_for */
+	/** Lets go of those that nobody has read for so long, and gives how many. @param {number} kept_for */
 	function sweep(kept_for) {
+		const before = readings.size;
 		for (const [key, reading] of readings) {
 			if (changes.readers.has(key)) reading.unused = undefined;
 			else if (reading.unused === undefined) reading.unused = now();
@@ -181,14 +196,22 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 			}
 		}
 		if (dropped.length > 0) flush_soon();
+		return before - readings.size;
 	}
 	function tick() {
 		take_back = undefined;
 		if (!wire) return;
 		if (now() - last_heard >= SILENT) return broke();
-		sweep(KEPT);
+		const gone = sweep(is_full ? 0 : KEPT);
+		hurried = is_full && gone === 0 ? hurried + 1 : 0;
+		// The first time only finds out which nobody reads.
+		const is_stuck = hurried > 2;
+		if (is_stuck && !has_logged) {
+			has_logged = true;
+			log(`more than ${MOST_READINGS} readings are in use at once, so some of them stay without a value`);
+		}
 		if (is_open && now() - last_sent >= STILL_THERE) send([]);
-		take_back = later(1000, tick);
+		take_back = later(is_full && !is_stuck ? HURRY : TICK, tick);
 	}
 
 	function start() {
@@ -211,7 +234,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 			},
 		});
 		last_heard = last_sent = now();
-		take_back = later(1000, tick);
+		take_back = later(TICK, tick);
 	}
 	/** What belongs to one connection only. */
 	function leave() {
@@ -237,19 +260,34 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		attempts++;
 		take_back = later(wait, start);
 	}
-	/** Whether the changes without an answer were done, nobody knows. */
+	/** Whether the changes without an answer were done, nobody knows. Only the newest of `latest` can be done again. */
 	function forget() {
-		const lost = [...unanswered.values()];
+		/** @type {{ ended: ((how: Ended) => void) | undefined }[]} */
+		const lost = [];
+		/** @type {Map<string, Json[]>} */
+		const again = new Map();
+		for (const change of unanswered.values()) {
+			if (change.ended || !latest.includes(change.name)) lost.push(change);
+			else again.set(change.name, change.what);
+		}
+		for (const [name, what] of again) if (!waiting.has(name)) waiting.set(name, what);
 		unanswered = new Map();
 		page = new_id();
 		newest = sent = ever_sent = known = told = 0;
 		return lost.map(({ ended }) => end(ended, { is: "unknown" }));
+	}
+	/** The newest won't get there any more, nor will later ones: that is said once. */
+	function lose() {
+		waiting.clear();
+		if (!has_said_lost) say({ is: "refused", why: NO_LINE });
+		has_said_lost = true;
 	}
 	/** @param {"wrong" | "not let in" | "other stamp"} why */
 	function stop(why) {
 		leave();
 		become({ is: "stopped", why });
 		run(forget());
+		if (waiting.size > 0) lose();
 	}
 
 	/** @param {string} message */
@@ -313,6 +351,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		const is_latest = latest.includes(name);
 		/** @type {string | undefined} */
 		let why;
+		if (state.is === "stopped" && is_latest && !ended) return lose();
 		if (JSON.stringify(what).length > MOST_AT_ONCE) why = TOO_MUCH;
 		else if (state.is === "stopped" || state.is === "broken" && !is_latest) why = NO_LINE;
 		if (why !== undefined) return run([end(ended, { is: "refused", why })]);
@@ -320,7 +359,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 			waiting.set(name, what);
 			return;
 		}
-		unanswered.set(++newest, { what, ended });
+		unanswered.set(++newest, { name, what, ended });
 		flush_soon();
 	}
 
@@ -343,7 +382,6 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 				const there = readings.get(key);
 				if (there) there.unused = undefined;
 				else {
-					if (readings.size >= MOST_READINGS) sweep(0);
 					readings.set(key, {
 						what, r: 0, unused: undefined,
 						take(value) {

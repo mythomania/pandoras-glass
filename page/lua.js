@@ -24,6 +24,29 @@ export function fail(why) {
 }
 
 /**
+ * What `..` and tostring make of it. LuaJIT writes a number with 14 digits, and rounds a half to the even digit.
+ * @param {string | number | boolean | undefined} value
+ */
+export function text(value) {
+	if (value === undefined) return "nil";
+	if (typeof value !== "number") return String(value);
+	if (value !== value) return "nan";
+	if (value === 0) return Object.is(value, 0) ? "0" : "-0";
+	if (Math.abs(value) === Infinity) return value > 0 ? "inf" : "-inf";
+	if (Number.isInteger(value) && Math.abs(value) < 1e14) return String(value);
+	// No number is so close to a half without being one that 100 digits don't show it.
+	const half = /^(-?\d\.\d{12}[02468])50*(e.*)$/.exec(value.toExponential(99));
+	const rounded = half ? `${half[1]}${half[2]}` : value.toExponential(13);
+	const at = rounded.indexOf("e"), power = Number(rounded.slice(at + 1));
+	if (power >= -4 && power < 14) return without_zeros(Number(rounded).toFixed(13 - power));
+	return `${without_zeros(rounded.slice(0, at))}e${power < 0 ? "-" : "+"}${String(Math.abs(power)).padStart(2, "0")}`;
+}
+/** @param {string} digits */
+function without_zeros(digits) {
+	return digits.includes(".") ? digits.replace(/\.?0+$/, "") : digits;
+}
+
+/**
  * The remainder with the sign of b, where % has that of a. Computed as LuaJIT does it, so that it's off by the same.
  * @param {number} a
  * @param {number} b

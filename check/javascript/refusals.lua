@@ -40,15 +40,8 @@ end
 function refusals.format(what)
 	return "the format '" .. what .. "'", "%d, %02d and %s work"
 end
-function refusals.format_number()
-	return "'%s' with a number, which Lua and JavaScript write differently", "use %d for a whole number"
-end
-function refusals.number_in_text()
-	return "Lua and JavaScript write this number differently if it isn't whole", "for a whole number: (\"%d\"):format(n)"
-end
 function refusals.to_text()
-	return "'tostring' of something that can be more than a text, a whole number or a boolean",
-		"for a whole number: (\"%d\"):format(n)"
+	return "this can be a table or a function, or it isn't known what it is", "write what is meant, or its type: --: is(name, String)"
 end
 
 function refusals.unknown_order()
@@ -178,9 +171,6 @@ function refusals.library(name)
 end
 function refusals.library_value(name)
 	return "'" .. name .. "' as a value", "write a function around it"
-end
-function refusals.concat()
-	return "'table.concat' of something else than texts", "write numbers into the list with (\"%d\"):format(n)"
 end
 
 function refusals.syntax(what)

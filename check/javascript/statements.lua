@@ -397,7 +397,10 @@ return function(c)
 		local targets, values = node.targets, node.values
 		if c.scope == c.module_scope and #targets == 1 and strip(targets[1]).type == "Index" and c.id_of(targets[1].object) == plan.module then
 			local name = targets[1].key.value
-			local js, early = c.whole(node.values, function() return c.value(values[1]) end)
+			local js, early = c.whole(node.values, function()
+				local value = strip(values[1])
+				return value.type == "Function" and c.arrow(value, { key = name }) or c.value(value)
+			end)
 			add(list, early)
 			local docs
 			if node.stated then
@@ -642,10 +645,10 @@ return function(c)
 		local parts, early = c.whole({ from = node.from, node.start, node.limit }, function()
 			local result = { limit_first = node.limit }
 			local start = strip(node.start)
-			local from_zero = c.is_whole(start, true) and not (start.type == "Number" and start.value < 1) and by % 1 == 0 and c.only_positions(id, node.body)
+			local from_zero = c.is_whole(start) and not (start.type == "Number" and start.value < 1) and by % 1 == 0 and c.only_positions(id, node.body)
 			result.start = from_zero and c.position(node.start) or c.value(node.start)
 			local limit = strip(node.limit)
-			if from_zero and by > 0 and c.is_whole(limit, true) then
+			if from_zero and by > 0 and c.is_whole(limit) then
 				result.limit, result.op = c.value(limit), "<"
 			else
 				result.limit, result.op = from_zero and c.position(limit) or c.value(limit), by > 0 and "<=" or ">="

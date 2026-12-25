@@ -7,7 +7,7 @@ const directory = process.argv[2];
 const word = /^[A-Za-z_$][\w$]*/;
 // What has another name in Lua, or none. A name that already means something in JavaScript has a _ or a number behind it.
 const other = new Set("const let function if else for while do return throw new true false undefined typeof this of null class static export break continue String Math Map Set Error".split(" "));
-const helpers = new Set(["constructor", "mod", "compare", "take_out", "by", "fail", "attempt"]);
+const helpers = new Set(["constructor", "mod", "compare", "take_out", "by", "fail", "attempt", "text"]);
 let names = 0, places = 0;
 
 // What another name for the same stands for, see stale.lua: the last one declared before that line.

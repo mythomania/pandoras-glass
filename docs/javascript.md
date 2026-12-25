@@ -118,7 +118,7 @@ How often: `lua/ui`, `lua/things`, `lua/example`, `examples`. [T] Conditions: 2,
 | `%` | 5, 0, 4, 2 | sign of the right side in Lua, of the left in JavaScript: `mod`. Left as `%` where both are known not to be negative |
 | `/`, `^` | 53+2, 1, 4, 17 | the same: both only have doubles |
 | `bit` | none | refused until somebody needs it. The results are signed 32 bits on both sides [M] |
-| number into text | 7, 1, 3, 1 with `..` | the same only for whole numbers (Lua rounds to 14 digits). Provably whole ones: `${n}`; others refused: write `("%d"):format(n)` |
+| number into text | 7, 1, 3, 1 with `..` | Lua rounds to 14 digits, and writes `1e+15`, `-0`, `inf` and `nan`. Those that are surely whole and below 10^14: `${n}`; others `${text(n)}`, which writes them as LuaJIT does. The same for `tostring`, `%s` and `table.concat`. [T] |
 | `table.sort` | 3, 2, 0, 1 | ours is stable, as is JavaScript's. `a.x < b.x` becomes `a.x - b.x` |
 | `return f(x)` | 136, 7, 13, 21 | an ordinary call. A function that calls itself that way becomes a loop. Several that call each other in a circle would run out of stack, so they are refused; through fields and parameters that isn't seen |
 | patterns | 19, 7, 1, 1 calls, some for plain text | written as text in the call: a regular expression with the same classes, ASCII only. With `find` for whether it's there, `match`, `gmatch` and `gsub` with a text. `%b`, `%f`, back references, `()` and patterns that are computed: refused |
@@ -143,7 +143,7 @@ Lua counts bytes, JavaScript units of 16 bits. A position in a text is a differe
 
 Page code uses little of it: `type_ahead` and `kept` had to be changed, in about 8 lines. [T] The many byte operations are in `plain`, `sorted`, `history` and `songs`, which stay on the computer.
 
-**Known and not refused,** as no type tells it: the last digit of `math.sin` and `^` can differ between engines; `%d` of what isn't finite or is beyond 2^53; -0; adding to a map while going
+**Known and not refused,** as no type tells it: the last digit of `math.sin` and `^` can differ between engines; `%d` of what isn't finite or is beyond 2^53; `math.max` and `math.min` of `nan`, and of 0 and -0, where in LuaJIT the order counts; the last of 14 digits below 1e-23 and from 1e53, which LuaJIT rounds wrongly for one of 30,000 random numbers [T]; adding to a map while going
 through it; an index beyond the end of a list plus one, where Lua makes a gap that the checker doesn't see. The random tests leave these out.
 
 ## 3. What the checker has to give
@@ -174,7 +174,7 @@ empty table is meant to be. [T] Compiling eleven modules takes 0.9 s, checking a
 | What is in a list, map or field | – | – | `proven_item`, `proven_field`: what is written into it here, by `table.insert` too, and what other files put there |
 | `nil` and `false` | `undefined` and `false`; `or` is `??` or `||` | – | `kinds_of`: which of them it can be |
 | Text or number | `+` adds or joins, `tostring`, the order in `table.sort` | – | `kinds_of`; both at once are refused where it matters |
-| Number | in a text, one that isn't whole looks different | – | `is_whole` |
+| Number | in a text, one that isn't whole, is -0 or is large looks different | – | `size_of`: how large it can be, if it's surely none of those |
 | Results of a function | a value, or an array for several | the function: whether any `return` has several | the proven type of what is called; it's refused if functions with one and with several can arrive there, and where the number of values isn't fixed |
 | Function with its object | `this`, or a parameter | `function C:f()` or `function C.f(self)` | `is_method`: a call with `:` needs the first, and any other use the second |
 | Function that makes an object | `new C()` | a `setmetatable` at its end | `maker_at`; as a value it's refused |
@@ -346,14 +346,15 @@ This is how it fits, *not built:*
 
 **What a function gives depends on its arguments and on the things alone,** never on what this page asked before. So a search text is an argument, not something one sets first. Then a page that comes back has only to read again.
 
-**Reading.** The computer runs the function inside `changes.reading`. When something it read there is written, it runs again, and if the result is another one, it is sent. So no thing has to know of the line, and what the page doesn't show costs nothing.
+**Reading.** The computer runs the function inside `changes.reading`. When something it read there is written, it runs again, and if the result is another one, it is sent. So no thing has to know of the line, and what the page doesn't show costs nothing. But what depends on the time has to write when it changes, as time passing writes nothing: otherwise whoever has read it already keeps the old answer.
 `waiting` never crosses: it's what the page's stand-in gives until the first `value` is there. If the thing on the computer gives it, because it doesn't have it yet either, nothing is sent until it does. The page asks for all that a part reads in one message, when the part has run; it drops what no part has read for a few seconds, so scrolling back is quick.
 
 **One message is one state.** The computer sends once after it has dealt with all that came and with its own window. Then a message has *all* values that are different by now, and every `done`, `refused` and `answer` that is due. A `done` never comes before
 what it changed. The page then, in this order: takes the values, throws away its guesses, takes out what was answered, does the rest of its changes again on top, and shows that.
 
-**On a slow line** nothing piles up: as long as more than 64 KB wait to be sent, the computer only notes which values are different, and sends the newest of each when there is room again. A page has at most 64 changes and 32 questions without an answer,
+**On a slow line** nothing piles up: as long as more than 64 KB wait to be sent, the computer only notes which values are different, and sends the newest of each when there is room again. A page has at most 4,096 readings, and 64 changes and 32 questions without an answer,
 and waits before it sends more. A change counts until the page has said `known`, so that comes before the next changes in a message.
+What is read beyond 4,096, as when somebody scrolls quickly, is `waiting` until the readings that nobody needs any more are dropped, which then happens after 0.1 to 0.2 s instead of 5 s. If more than that are really in use, the rest stays `waiting`, and the browser's log says so. [T]
 
 **When the line breaks:**
 
@@ -405,7 +406,7 @@ done before the end stays done. The same goes for one page whose connection ends
 | 4003 | another `stamp` | loads itself again, once. If it's still another one, says so |
 | 1001 | the program ends | tries again as after a break |
 
-**`kept`** needs no message of its own. It's a thing that is handed out, `kept.save(saved)`, a change; what was saved comes with the page. While there is no line it isn't refused but sent later, only the last one; the program names such changes (`latest` of `live.js`).
+**`kept`** needs no message of its own. It's a thing that is handed out, `kept.save(saved)`, a change; what was saved comes with the page. While there is no line it isn't refused but sent later, only the last one; the program names such changes (`latest` of `live.js`). If the line ends for good before that, the page says once that it's refused, and nothing more for later ones. [T]
 
 **With the first page** come the answers to what it reads, in the form of these messages, so that it can be shown and taken over without a trip. They are read again when the line is there, about 10 KB for a screen of songs. That is simpler than saying what one has.
 

@@ -12,7 +12,7 @@ function world({ latest = ["kept.save"], reloads = false, random = 0.5 } = {}) {
 	let now = 0, ids = 0, order = 0, queue = [];
 	const at = (ms, f) => { const e = { at: now + ms, order: order++, f }; queue.push(e); return () => { queue = queue.filter((one) => one !== e); }; };
 	const w = {
-		wires: [], problems: [], reported: [], reloaded: 0,
+		wires: [], problems: [], reported: [], logged: [], reloaded: 0,
 		run(ms = 0) {
 			const until = now + ms;
 			for (;;) {
@@ -35,7 +35,7 @@ function world({ latest = ["kept.save"], reloads = false, random = 0.5 } = {}) {
 	globalThis.reportError = (e) => w.reported.push(e);
 	w.line = line({
 		stamp: "s1", now: () => now, later: at, soon: (f) => at(0, f), random: () => random, latest,
-		new_id: () => String(++ids).repeat(32).slice(0, 32), say: (p) => w.problems.push(p), reload: () => { w.reloaded++; return reloads; },
+		new_id: () => String(++ids).repeat(32).slice(0, 32), say: (p) => w.problems.push(p), log: (text) => w.logged.push(text), reload: () => { w.reloaded++; return reloads; },
 		connect(on) { const one = { on, sent: [], closed: false, at: now }; w.wires.push(one); return { send: (t) => { assert(!one.closed, "sent after the end"); one.sent.push(t); }, close: () => { one.closed = true; } }; },
 	});
 	return w;
@@ -179,18 +179,102 @@ const cases = {
 		w.tell(["value", 3, "B2"]);
 		same(look("a", "b"), ["A", "B2"]);
 	},
-	"no more than 4,096 readings if some can go"() {
-		const w = world(), get = w.line.reading("t", "get", text);
+	"more readings at once than the program takes: the rest waits until what nobody reads is gone"() {
+		const w = world(), get = w.line.reading("t", "get", text), part = new_reader(() => {});
 		w.here();
-		for (let i = 0; i < 4096; i++) get([i]);
-		w.run(1000);
-		w.said();
-		get(["one more"]);
+		const sent = [];
+		/** As the program counts them. */
+		function count() {
+			for (const entry of w.said()) {
+				if (entry[0] === "read") sent.push(entry[1]);
+				if (entry[0] === "drop") for (const r of entry[1]) sent.splice(sent.indexOf(r), 1);
+				assert(sent.length <= 4096, `${sent.length} readings`);
+			}
+		}
+		for (let i = 0; i < 5000; i++) reading(part, () => [get([i])]);
+		reading(part, () => [get(["last"])]);
 		w.run();
+		count();
+		w.run(500);
+		count();
+		same(sent.length, 1);
+		w.tell(["value", sent[0], "x"]);
+		same(get(["last"]), "x");
+		same([w.line.state().is, w.logged], ["here", []]);
+	},
+	"more readings in use than the program takes: the page lives on, and says so once in its log"() {
+		const w = world(), get = w.line.reading("t", "get", text), part = new_reader(() => {});
+		w.here();
+		reading(part, () => Array.from({ length: 4100 }, (_, i) => get([i])));
+		w.run(20000);
+		same(w.said().filter((entry) => entry[0] === "read").length, 4096);
+		same([w.line.state().is, w.logged.length, w.problems], ["here", 1, []]);
+		reading(part, () => [get([0]), get([4099])]);
+		w.run(3000);
 		const said = w.said();
-		same(said[0][0], "drop");
-		same(said[0][1].length, 4096);
-		same(said[1], ["read", 4097, "t", "get", ["one more"]]);
+		same(said.filter((entry) => entry[0] === "read").map((entry) => entry[4]), [[4099]]);
+	},
+	"scrolling on and on through too many never sends too many, nor keeps the rest from its turn"() {
+		const w = world(), get = w.line.reading("t", "get", text), part = new_reader(() => {});
+		w.here();
+		let there = 0, most = 0, last = 0;
+		for (let i = 0; i < 300; i++) {
+			reading(part, () => Array.from({ length: 150 }, (_, n) => get([i * 150 + n])));
+			w.run(16);
+			for (const entry of w.said()) {
+				if (entry[0] === "read") {
+					there++;
+					last = i;
+				}
+				if (entry[0] === "drop") there -= entry[1].length;
+				most = Math.max(most, there);
+			}
+		}
+		assert(most <= 4096 && last > 280, `${most} at once, the last ones at step ${last}`);
+		same([w.line.state().is, w.logged], ["here", []]);
+	},
+	"what waits as the newest isn't lost without a word, and one is enough"() {
+		const w = world();
+		w.here();
+		w.wire.on.closed(1006);
+		w.line.change("kept", "save", [1]);
+		w.run();
+		w.wire.on.closed(4001);
+		same(w.problems.map((one) => one.is), ["refused"]);
+		for (const i of [2, 3, 4]) w.line.change("kept", "save", [i]);
+		same(w.problems.length, 1);
+		w.line.change("t", "set", [1]);
+		same(w.problems.length, 2);
+
+		const later = world();
+		later.here();
+		later.wire.on.closed(4001);
+		same(later.problems, []);
+		for (const i of [2, 3, 4]) later.line.change("kept", "save", [i]);
+		same(later.problems.map((one) => one.is), ["refused"]);
+
+		const on_its_way = world();
+		on_its_way.here();
+		for (const i of [2, 3, 4]) on_its_way.line.change("kept", "save", [i]);
+		on_its_way.run();
+		on_its_way.wire.on.closed(4001);
+		same(on_its_way.problems.length, 1);
+	},
+	"the newest is sent again to a program that does not know this page any more"() {
+		const w = world();
+		w.here();
+		w.line.change("kept", "save", [1]);
+		w.line.change("kept", "save", [2]);
+		w.run();
+		w.wire.on.closed(1006);
+		w.run();
+		w.wire.on.open();
+		w.tell(["hello", null]);
+		w.wire.on.open();
+		w.run();
+		w.said();
+		w.tell(["hello", 0]);
+		same([w.said(), w.problems], [[["change", 1, "kept", "save", [2]]], []]);
 	},
 	"it says that it is there after 15 s, and in answer to that"() {
 		const w = world();

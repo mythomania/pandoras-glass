@@ -281,10 +281,10 @@ return function(c)
 		return js
 	end
 
-	-- A function as a value.
-	function c.arrow(func)
+	-- A function as a value. name: see c.is_itself
+	function c.arrow(func, name)
 		return c.in_function(func, 0, function(params)
-			local body = c.function_body(func, 0)
+			local body = c.function_body(func, 0, name)
 			-- What isn't used at the end needn't be there.
 			while #params > 0 and params[#params].is_unused do
 				params[#params] = nil
@@ -331,9 +331,12 @@ return function(c)
 			elseif node.type == "FunctionDecl" and node.target.type == "Index" and c.id_of(node.target.object) == plan.module and not node.method then
 				add("." .. tostring(node.target.key.value), node.func, node.target.key.value)
 			elseif (node.type == "Assign" or node.type == "Local") and #node.values == 1 and strip(node.values[1]).type == "Function" then
-				local id = node.type == "Local" and node.names[1] or c.id_of(node.targets[1])
+				local target = node.type == "Assign" and strip(node.targets[1])
+				local id = node.type == "Local" and node.names[1] or c.id_of(target)
 				if id then
 					add(id, strip(node.values[1]), id.name)
+				elseif target and target.type == "Index" and c.id_of(target.object) == plan.module then
+					add("." .. tostring(target.key.value), strip(node.values[1]), target.key.value)
 				end
 			end
 		end)

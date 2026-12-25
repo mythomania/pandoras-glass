@@ -155,12 +155,16 @@ return function(roll, count)
 			function() return "(" .. maybe_text(d - 1) .. " or " .. text(d - 1) .. ")" end,
 			function() return "(" .. truth(d - 1) .. " and " .. text(d - 1) .. " or " .. text(d - 1) .. ")" end,
 			function() return '("%d"):format(' .. num(d - 1) .. ")" end,
+			-- As -0 + 0 is 0. Which of 0 and -0 math.max gives isn't the same.
+			function() return "((" .. num(d - 1) .. ") / " .. pick("1", "3", "8", "1e9", "1e-9") .. ' + 0 .. "")' end,
+			function() return "tostring(" .. num(d - 1) .. " + 0)" end,
+			function() return "tostring(" .. pick(maybe_text(d - 1), truth(d - 1)) .. ")" end,
 			function() return '("%s-%02d"):format(' .. text(0) .. ", " .. num(0) .. " % 60)" end,
 			function() return "texts.fold(" .. text(d - 1) .. ")" end,
 			function() return "(" .. text(0) .. '):gsub("[ab]+", ' .. pick('"<%0>"', '"$"', '""') .. ")" end,
 			function() return "table.concat(" .. of("w") .. ", " .. pick('""', '","') .. ")" end,
 			function() return "shown(" .. pick('{ kind = "circle", r = ' .. num(0) .. " }", '{ kind = "text", s = ' .. text(0) .. " }", '{ kind = "nothing" }') .. ")" end,
-		})[roll(9)]()
+		})[roll(12)]()
 	end
 	function maybe_text(d)
 		return ({

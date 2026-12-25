@@ -98,7 +98,7 @@ async function run(seed) {
 	}
 	const the_line = line({
 		stamp: "s1", now: () => now, later: at, soon: (act) => at(0, act), random, reload: () => false,
-		say: (problem) => problems.push(problem.is),
+		say: (problem) => problems.push(problem.is), log: (message) => errors.push(new Error(message)),
 		new_id: () => Array.from({ length: 32 }, () => "0123456789abcdef"[pick(16)]).join(""),
 		connect(on) {
 			const wire = { name: `${++count}`, on, up: now, down: now, is_cut: !has_network, is_left: false };

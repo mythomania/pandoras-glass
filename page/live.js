@@ -9,6 +9,7 @@ const LOADED_FOR = "loaded for another stamp than";
 export function live({ stamp, say, latest = [] }) {
 	const the_line = line({
 		stamp, say, latest,
+		log: (message) => console.warn(message),
 		connect(on) {
 			const at = new URL("line", location.href);
 			at.protocol = at.protocol === "https:" ? "wss:" : "ws:";

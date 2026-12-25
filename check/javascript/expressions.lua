@@ -514,6 +514,14 @@ return function(c)
 		return { k = shape == "list" and "array" or "object", items = full, at = node.from }
 	end
 
+	-- For a place where JavaScript makes a text of it by itself, such as a template.
+	function c.text(node)
+		local kinds = c.kinds_of(node)
+		if kinds["nil"] or kinds.number and not c.size_of(node) then
+			return { k = "call", f = c.helper("text"), args = { c.value(node) }, at = node.from }
+		end
+		return c.value(node)
+	end
 	local function concatenation(node)
 		local parts, has_literal, has_number, has_template = {}, false, false, false
 		local function add(one)
@@ -526,12 +534,12 @@ return function(c)
 			local kinds = c.kinds_of(one)
 			if one.type == "String" then
 				has_literal = true
-			elseif kinds.any or kinds.number and (kinds.string or not c.is_whole(one)) then
-				c.refuse(one, "number_in_text")
+			elseif kinds.any then
+				c.refuse(one, "to_text")
 			elseif kinds.number then
 				has_number = true
 			end
-			parts[#parts + 1] = c.value(one)
+			parts[#parts + 1] = c.text(one)
 			has_template = has_template or parts[#parts].k == "template"
 		end
 		add(node)
@@ -691,7 +699,7 @@ return function(c)
 			return field(c.value(node.operand), "length", node.from)
 		elseif node.op ~= "-" then
 			return c.refuse(node, "syntax", "'" .. node.op .. "'")
-		elseif strip(node.operand).type == "Number" then
+		elseif strip(node.operand).type == "Number" and strip(node.operand).value ~= 0 then
 			return number(-strip(node.operand).value)
 		end
 		return { k = "unary", op = "-", value = c.value(node.operand), at = node.from }
@@ -705,7 +713,7 @@ return function(c)
 		elseif c.is_read_late(left, right) then
 			return c.refuse(left, "read_late", left.name)
 		elseif op == "%" then
-			if c.is_whole(left) and c.is_positive(left) and c.is_whole(right) and c.is_positive(right) then
+			if c.size_of(left) and c.is_positive(left) and c.size_of(right) and c.is_positive(right) then
 				return binary("%", c.value(left), c.value(right), node.from)
 			end
 			return { k = "call", f = c.helper("mod"), args = { c.value(left), c.value(right) }, at = node.from }

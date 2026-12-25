@@ -126,9 +126,9 @@ return function(c)
 				at = at + 1
 				if kind == "d" and (flags == "" or flags:find("^0[1-9]$")) then
 					local written = strip(argument)
-					local is_text = flags == "" and written.type == "Number" and c.is_whole(written)
+					local is_text = flags == "" and written.type == "Number" and c.size_of(written)
 					local number = is_text and ("%d"):format(written.value) or value(argument)
-					if not is_text and not c.is_whole(argument, true) then
+					if not is_text and not c.is_whole(argument) then
 						number = { k = "call", f = { k = "member", object = { k = "global", name = "Math" }, name = "trunc" }, args = { number } }
 					end
 					if flags ~= "" then
@@ -141,12 +141,10 @@ return function(c)
 					parts[#parts + 1] = number
 				elseif kind == "s" and flags == "" then
 					local kinds = c.kinds_of(argument)
-					if kinds.number then
-						return refuse(argument, "format_number")
-					elseif not kinds.string or kinds["nil"] or kinds.table or kinds["true"] or kinds["false"] then
+					if kinds.any or kinds.table or kinds["function"] then
 						return refuse(argument, "to_text")
 					end
-					parts[#parts + 1] = value(argument)
+					parts[#parts + 1] = c.text(argument)
 				else
 					return refuse(node, "format", "%" .. flags .. kind)
 				end
@@ -163,8 +161,8 @@ return function(c)
 		end
 	end
 
-	-- What is in a list: "string" or "number"; nil if it's both, something else or not proven.
-	local function item_of(node)
+	-- What is in a list: { [kind] = true }. any: that isn't proven.
+	local function items_in(node)
 		local found = {}
 		for _, one in ipairs(c.proven_item(node) or { { kind = "top" } }) do
 			for kind in pairs(shapes.kinds(one)) do
@@ -172,14 +170,26 @@ return function(c)
 			end
 		end
 		found["nil"] = nil
+		return found
+	end
+	-- "string" or "number"; nil if it's both or something else.
+	local function item_of(node)
+		local found = items_in(node)
 		local kind = next(found)
 		return next(found, kind) == nil and (kind == "string" or kind == "number") and kind or nil
 	end
 	calls["table.concat"] = function(node, args)
-		if item_of(args[1]) ~= "string" then
-			return refuse(node, "concat")
+		local kinds = items_in(args[1])
+		for kind in pairs(kinds) do
+			if kind ~= "string" and kind ~= "number" then
+				return refuse(node, "to_text")
+			end
 		end
-		return method(list_of(args[1]), "join", args[2] and value(args[2]) or string_of(""))
+		local list = list_of(args[1])
+		if kinds.number then
+			list = method(list, "map", c.helper("text"))
+		end
+		return method(list, "join", args[2] and value(args[2]) or string_of(""))
 	end
 	calls["table.insert"] = function(_, args)
 		local item = args[3] or args[2]
@@ -255,10 +265,12 @@ return function(c)
 	end
 	calls.tostring = function(node, args)
 		local kinds = c.kinds_of(args[1])
-		if kinds.any or kinds["nil"] or kinds.table or kinds["function"] or kinds.number and not c.is_whole(args[1]) then
+		if kinds.any or kinds.table or kinds["function"] then
 			return refuse(node, "to_text")
-		elseif kinds.string and not (kinds.number or kinds["true"] or kinds["false"]) then
+		elseif kinds.string and not (kinds["nil"] or kinds.number or kinds["true"] or kinds["false"]) then
 			return value(args[1])
+		elseif kinds["nil"] or kinds.number and not c.size_of(args[1]) then
+			return c.text(args[1])
 		end
 		return { k = "call", f = { k = "global", name = "String" }, args = { value(args[1]) } }
 	end
