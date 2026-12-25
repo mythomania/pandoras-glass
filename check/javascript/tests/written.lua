@@ -67,6 +67,9 @@ M.refused = {
 	{ "to_text", "return tostring(n)", "tostring(n)", fixed = [=[return ("%d"):format(n)]=] },
 	{ "unknown_order", "table.sort(list, function(a, b) return a < b end) local function less(a, b) return a < b end return less", "a < b", fixed = [=[local function less(a, b) --: is(a, String) is(b, String)
 return a < b end return less]=] },
+	{ "begun_filled", "local M = { name = \"two\" }\nreturn M\n", "{ name = \"two\" }", fixed = "local M = {}\nM.name = \"two\"\nreturn M\n" },
+	{ "class_function", "local two = require(\"two\")\nlocal M = {}\nfunction M.f() return two.new().make(\"x\") end\nreturn M\n", "two.new().make", "local M = {}\nlocal C = {}\nC.__index = C\nfunction M.new() return setmetatable({ n = 1 }, C) end\nfunction C.make(x) --: is(x, String)\nreturn x end\nM.C = C\nreturn M\n", fixed = "local two = require(\"two\")\nlocal M = {}\nfunction M.f() return two.C.make(\"x\") end\nreturn M\n" },
+	{ "method_call", "local o = {} o.f = function(a, b) return b or \"none\" end call(o:f(\"x\"))", "o:f(\"x\")", fixed = [=[local o = {} o.f = function(a, b) return b or "none" end call(o.f(nil, "x"))]=] },
 	{ "unknown_table", "local function f(m) --: is(m, Number)\nif m > 1 then return { m } end return {} end return #f(n)", "{}", fixed = [=[local function f(m) --: is(m, Number)
 if m > 1 then return { m } end return {} end
 --: is_function(f, { Number }, { List(Number) })
@@ -209,7 +212,7 @@ function M.f(n)
 end
 return M
 ]], "return odd(n - 1)", fixed = [=[while n > 1 do n = n - 2 end return n == 0]=] },
-	{ "class_inside", "local C = {} C.__index = C return setmetatable({ n = n }, C)", "setmetatable({ n = n }, C)", fixed = in_class("function M.f(n) --: is(n, Number)\nreturn M.new(n) end") },
+	{ "class_inside", "local C = {} C.__index = C return setmetatable({ n = n }, C)", "{}", fixed = in_class("function M.f(n) --: is(n, Number)\nreturn M.new(n) end") },
 	{ "class_field", in_class("C.limit = 3"), "C.limit = 3", fixed = in_class("local limit = 3\nfunction C:fits() return self.n < limit end") },
 	{ "only_nil", [[
 local M = {}
@@ -265,7 +268,8 @@ return M
 	{ "constructor_value", in_class("function M.maker() return M.new end"), "M.new", fixed = in_class("function M.maker() return function(n) --: is(n, Number)\nreturn M.new(n) end end") },
 	{ "module_value", in_class("function M.all() return M end"), "M", fixed = in_class("function M.all() return M.new(1) end") },
 	{ "module_field", in_class("M.count = 0\nfunction M.set() M.count = 1 end"), "M.count", fixed = in_class("local count = 0\nfunction M.set() count = 1 return count end") },
-	{ "module_result", "local M = 1\nreturn M + 1\n", "M + 1", fixed = [=[local M = { one = 1 }
+	{ "module_result", "local M = 1\nreturn M + 1\n", "M + 1", fixed = [=[local M = {}
+M.one = 1
 return M
 ]=] },
 }

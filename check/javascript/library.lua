@@ -163,12 +163,20 @@ return function(c)
 		end
 	end
 
-	calls["table.concat"] = function(node, args)
-		local item
-		for _, one in ipairs(shapes.members(c.type_of(args[1]))) do
-			item = one.index and shapes.kinds(one.index.value.get) or item
+	-- What is in a list: "string" or "number"; nil if it's both, something else or not proven.
+	local function item_of(node)
+		local found = {}
+		for _, one in ipairs(c.proven_item(node) or { { kind = "top" } }) do
+			for kind in pairs(shapes.kinds(one)) do
+				found[kind] = true
+			end
 		end
-		if not item or not item.string or item.number or item.any then
+		found["nil"] = nil
+		local kind = next(found)
+		return next(found, kind) == nil and (kind == "string" or kind == "number") and kind or nil
+	end
+	calls["table.concat"] = function(node, args)
+		if item_of(args[1]) ~= "string" then
 			return refuse(node, "concat")
 		end
 		return method(list_of(args[1]), "join", args[2] and value(args[2]) or string_of(""))
@@ -194,13 +202,10 @@ return function(c)
 	calls["table.sort"] = function(node, args)
 		local list = list_of(args[1])
 		if not args[2] then
-			local item
-			for _, one in ipairs(shapes.members(c.type_of(args[1]))) do
-				item = one.index and shapes.kinds(one.index.value.get) or item
-			end
-			if item and item.string and not item.number then
+			local item = item_of(args[1])
+			if item == "string" then
 				return method(list, "sort", c.helper("compare"))
-			elseif item and item.number and not item.string then
+			elseif item == "number" then
 				return method(list, "sort", c.by_number())
 			end
 			return refuse(node, "unknown_order")

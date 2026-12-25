@@ -64,6 +64,21 @@ part() {
 			rm -r "$tmp/one"
 		done
 		echo "the same alone as together" ;;
+	forms)
+		dir=$tmp/forms.$2
+		mkdir "$dir"
+		check/run javascript/tests/forms_test.lua "$2" "$3" > "$dir/all" 2> "$dir/errors" || {
+			cat "$dir/errors"
+			return 1
+		}
+		unpack "$dir/all" "$dir"
+		cp -r page/lua.js page/unicode check/javascript/tests/package.json "$dir/"
+		node check/javascript/tests/run.mjs "$dir" forms.js > "$dir/js.txt"
+		cmp "$dir/expected.txt" "$dir/js.txt" || {
+			echo "to look at: check/run javascript/tests/forms_test.lua $2 $3"
+			return 1
+		}
+		cat "$dir/errors" ;;
 	random)
 		same=0
 		skipped=0
@@ -123,6 +138,8 @@ quarter=$(((${COUNT:-40} + 3) / 4))
 	echo alone
 	if command -v node > /dev/null; then
 		for part in 0 1 2 3; do
+			echo "forms $part 8"
+			echo "forms $((part + 4)) 8"
 			echo "random $((seed + part * quarter)) $((seed + part * quarter + quarter - 1))"
 		done
 		echo maps

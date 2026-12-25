@@ -163,6 +163,24 @@ empty table is meant to be. [T] Compiling eleven modules takes 0.9 s, checking a
 
 **Nothing is concluded from not having seen something.** The checker's types also say what was seen to arrive somewhere, and that can be less than what does: it isn't needed for checking, so it gets lost in places. That gave wrong results without a message. So `proof.lua` finds out what a value can be from what is certain: a type that somebody wrote, one without variables, what is demanded (the checker lets nothing else arrive), and all assignments, calls and returns that lead there. What isn't proven is compiled in the form that is right for all values, or refused. In the page's files that costs three lines and one annotation. [T]
 
+**Everything that has more than one form in JavaScript,** what decides it, and what proves it where it's used. Where one place decided and another only assumed, results were wrong without a message, so each use asks the same proof. [T]
+
+| What | Its forms | Decided by | At a use |
+|---|---|---|---|
+| Table | array, `Map`, `Set`, object, object of a class | its `{…}` and the type wanted there (`made_shape`) | `shape_of`: every table that can arrive there was made in the same form, also in another file, or it's refused |
+| Empty table | the same | what is put into it, or the type written for it | the same; refused if neither says it |
+| Whether it's empty | `length` or `size` | the form of the table | `count_of`, the only place that writes either |
+| Module, class | what the file exports, `class` | `local M = {}`, and each field assigned once at the top of the file | anything else is refused, also `{ name = 1 }` to begin with |
+| What is in a list, map or field | – | – | `proven_item`, `proven_field`: what is written into it here, by `table.insert` too, and what other files put there |
+| `nil` and `false` | `undefined` and `false`; `or` is `??` or `||` | – | `kinds_of`: which of them it can be |
+| Text or number | `+` adds or joins, `tostring`, the order in `table.sort` | – | `kinds_of`; both at once are refused where it matters |
+| Number | in a text, one that isn't whole looks different | – | `is_whole` |
+| Results of a function | a value, or an array for several | the function: whether any `return` has several | the proven type of what is called; it's refused if functions with one and with several can arrive there, and where the number of values isn't fixed |
+| Function with its object | `this`, or a parameter | `function C:f()` or `function C.f(self)` | `is_method`: a call with `:` needs the first, and any other use the second |
+| Function that makes an object | `new C()` | a `setmetatable` at its end | `maker_at`; as a value it's refused |
+
+`check/javascript/tests/forms.lua` has every kind of value, every way that it can take, and every use of it. Of the 3,000 programs that come out of that, the compiler refuses half, and the others say the same in LuaJIT and in Node. [T]
+
 **Where inference hurts, and doesn't:**
 
 - *A place has several types* when a helper without annotations is used in several ways. All we need is how the values are represented, and that was one thing nearly everywhere. The rest is refused with "write down its type". For a generic function the simplified type of the paper is
@@ -414,7 +432,7 @@ This is how Cap'n Web and CapTP hand out objects. [M] *Not built.*
 
 ## 6. How we know that both do the same
 
-`check/javascript/tests/all` runs 1 and 3 to 10 in 10 to 15 s and skips what isn't installed.
+`check/javascript/tests/all` runs 1 and 3 to 11 and skips what isn't installed.
 
 1. **Tests are Lua too, and are compiled as well.** `tests/page/steps.lua` plays list, select and menu, with emoji, Japanese, "" as a key and things that vanish; `arranged.lua` arranges; `basics.lua` tries what is written by hand in `page/`. Their text is compared. [T]
 2. **It notices.** `mistakes.mjs` plants random mistakes in the compiler, such as `and` for `or`. Of the last 240, 190 were noticed, 2 made it run without end and 48 were not. Many of those change nothing or only how it looks; for some there is no test. [T]
@@ -422,10 +440,11 @@ This is how Cap'n Web and CapTP hand out objects. [M] *Not built.*
 4. **`pairs` goes in random order** in LuaJIT in all of these, to find code that depends on it. [T]
 5. **TypeScript under strictest** over each output, together with what is written by hand and what the compiled files use of it. [T]
 6. **With delays:** the same steps, with answers late, refused, and lost. In part [T].
-7. **In browsers,** Chromium and Firefox. [T] Safari isn't here; it has a JavaScript engine that can be run alone. *Not tried.* With real keys and presses, `tests/used_test.lua` does the same steps in a window and in a page, written and random ones, and compares what one sees after each. [T]
+7. **In browsers,** Chromium and Firefox. [T] Safari isn't here; it has a JavaScript engine that can be run alone. *Not tried.* `tests/used_test.lua` also starts the songs as a person does, opens the printed link, searches, renames and reloads. [T] With real keys and presses it does the same steps in a window and in a page, written and random ones, and compares what one sees after each. [T]
 8. **What is refused:** each message has an example that has to give it, at the right place, and one that does what its help says and has to compile. And there are pieces of Lua with the JavaScript that somebody has looked at. [T]
 9. **Source maps:** each name in the JavaScript has to lead to the same name in the Lua. [T]
 10. **Alone or together:** each file gives the same. [T]
+11. **Every kind of value by every way to every use:** `forms.lua`, see section 3. It found what 3 didn't, as those functions stay in one file and use few kinds. [T]
 
 Speed: 2,000,000 steps took LuaJIT 26 s and Node 10.5 s, with the prototype. [T] Mostly joining text, so it says only that it isn't slower.
 

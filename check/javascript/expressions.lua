@@ -188,6 +188,9 @@ return function(c)
 			return c.refuse(node, "unknown_results")
 		end
 		if node.type == "MethodCall" then
+			if not c.is_method(node.object, node.method.value) then
+				return c.refuse(node, "method_call", node.method.value)
+			end
 			js = { k = "call", f = field(c.value(node.object), node.method.value, node.method.from),
 				args = c.argument_list(node.args, func and not func.params.rest and #func.params - 1), at = node.from }
 		else
@@ -239,7 +242,7 @@ return function(c)
 			if name == "string.find" or name == "string.match" then
 				return (c.call(node, "test"))
 			elseif name == "next" and not node.args[2] then
-				return binary(">", field(c.value(node.args[1]), "size"), number(0))
+				return binary(">", c.count_of(node.args[1]), number(0))
 			end
 		elseif node.type == "Index" and not c.library_name(node) and c.shape_of(node.object) == "set" then
 			return { k = "call", f = field(c.value(node.object), "has"), args = { c.value(node.key) }, at = node.from }
@@ -419,27 +422,21 @@ return function(c)
 		return choose(both(differs(one, UNDEFINED), differs(one, FALSE)), c.maybe(c.value, right), other, node.from)
 	end
 
-	local function table_literal(node)
-		local wanted = facts.wanted(node) or facts.type(node) or { kind = "top" }
-		local shape, of = c.is_list[node] and "list" or nil, nil
-		for _, one in ipairs(shapes.members(wanted)) do
-			local found = shapes.shape(one)
-			if found and shape and (found == "list" or shape == "list") and found ~= shape and #node.items > 0 then
-				found = node.items[1].key and (found ~= "list" and found or shape) or "list"
-				shape = found
-			end
-			shape, of = shape or found, of or one
+	-- How much is in a list, map or set.
+	function c.count_of(node)
+		local shape, why = c.shape_of(node)
+		if not shape or shape == "record" then
+			return c.refuse(node, why or "unknown_table")
 		end
-		if not shape and #node.items > 0 then
-			shape = node.items[1].key and "record" or "list"
-		elseif not shape then
-			local own = facts.type(node)
-			shape = own and own.kind == "table" and shapes.shape(own)
-			if not shape and not (own and own.instances) then
-				-- What makes use of it may know more, but that's another place.
-				c.refuse(node, "unknown_table")
-				return UNDEFINED
-			end
+		return field(c.value(node), shape == "list" and "length" or "size")
+	end
+
+	local function table_literal(node)
+		local shape, of = c.made_shape(node)
+		if not shape then
+			-- What makes use of it may know more, but that's another place.
+			c.refuse(node, (facts.type(node) or {}).instances and "class_inside" or "unknown_table")
+			return UNDEFINED
 		end
 		if #node.items == 0 and of and of.kind == "table" and not of.index and not of.class then
 			local fields = (of.bound or of).fields
@@ -486,6 +483,14 @@ return function(c)
 				elseif index == #node.items and c.called_name(item.value) == "unpack" and #item.value.args == 1 then
 					list[index] = { k = "spread", value = c.value(item.value.args[1]) }
 				elseif index == #node.items and c.result_count(item.value) > 1 and item.value.type ~= "Paren" then
+					for at = 1, c.result_count(item.value) do
+						for _, one in ipairs(c.proven_result(strip(item.value), at) or { { kind = "nil" } }) do
+							if one.kind == "nil" then
+								c.refuse(item.value, "maybe_gap")
+								break
+							end
+						end
+					end
 					list[index] = { k = "spread", value = (c.call(strip(item.value), "all")) }
 				elseif c.kinds_of(item.value)["nil"] then
 					c.refuse(item.value, "maybe_gap")
@@ -651,7 +656,13 @@ return function(c)
 			end
 		end
 		local shape, why = c.shape_of(node.object)
-		if key.type == "String" and shape ~= "map" and shape ~= "set" then
+		if key.type == "String" and shape == "record" then
+			local kinds = c.kinds_of(node)
+			if (kinds["function"] or kinds.any) and c.is_method(node.object, key.value) ~= false then
+				return c.refuse(node, "method_value", key.value)
+			elseif c.is_of_class(node.object, key.value) then
+				return c.refuse(node, "class_function", key.value)
+			end
 			return field(c.value(node.object), key.value, node.from)
 		elseif shape == "set" then
 			local has = { k = "call", f = field(c.value(node.object), "has"), args = { c.value(key) }, at = node.from }
@@ -677,11 +688,6 @@ return function(c)
 			elseif c.shape_of(node.operand) ~= "list" then
 				return c.refuse(node, "unknown_table")
 			end
-			local last = strip(node.operand)
-			while last.type == "Binary" and last.op == "or" do
-				last = strip(last.right)
-			end
-			c.is_list[last] = true
 			return field(c.value(node.operand), "length", node.from)
 		elseif node.op ~= "-" then
 			return c.refuse(node, "syntax", "'" .. node.op .. "'")
@@ -718,7 +724,7 @@ return function(c)
 				local found = c.test(left)
 				return op == "==" and negate(found) or found
 			elseif left.type == "Call" and c.library_name(left.callee) == "next" and right.type == "Nil" then
-				return binary(op == "==" and "===" or ">", field(c.value(left.args[1]), "size"), number(0), node.from)
+				return binary(op == "==" and "===" or ">", c.count_of(left.args[1]), number(0), node.from)
 			elseif right.type == "True" and left.type == "Index" and not c.library_name(left) and c.shape_of(left.object) == "set" then
 				return op == "==" and c.test(left) or negate(c.test(left))
 			end

@@ -1723,15 +1723,13 @@ const l = ["a", "b", "c"];
 for (let i = 0, count = l.length; i < count; i++) {
 	if (l[i] === "b") l[i] = "x";
 }
-const value = l[1];
-call(value !== undefined && value !== false ? value : "none");
+call(l[1] ?? "none");
 == Lua
 local l = { "a" } for i = 1, 3 do l[i] = "x" end call(l[3] or "none")
 == JavaScript
 const l = ["a"];
 for (let i = 0; i < 3; i++) l[i] = "x";
-const value = l[2];
-call(value !== undefined && value !== false ? value : "none");
+call(l[2] ?? "none");
 == Lua
 local last for _, v in ipairs({ "a", "b" }) do last = v end call(last or "none")
 == JavaScript
@@ -1754,8 +1752,7 @@ local l = {} for i, v in ipairs({ "a", "b" }) do l[i] = v end call(l[2] or "none
 /** @type {string[]} */
 const l = [];
 for (const [i, v] of ["a", "b"].entries()) l[i] = v;
-const value = l[1];
-call(value !== undefined && value !== false ? value : "none");
+call(l[1] ?? "none");
 == Lua
 local list = {} local function add(v) list[#list + 1] = v end add("a") add(false) local n = 0 for _, v in ipairs(list) do n = n + (v and 1 or 10) end call(n == 11 and "11" or "other")
 == JavaScript
@@ -2382,8 +2379,7 @@ push("a");
 push(undefined);
 push("b");
 call(String(q.length));
-const value = q[1];
-call(value !== undefined && value !== false ? value : "none");
+call(q[1] ?? "none");
 == Lua
 local r = nil for _, v in ipairs({ "a", "b" }) do if r == nil then r = v end end call(r or "none")
 == JavaScript
@@ -3181,3 +3177,26 @@ return sizes;
 return (text:gsub("\n", " "):gsub("[\r\v]", ""):gsub("%z", "0"))
 == JavaScript
 return text.replace(/\n/gsu, " ").replace(/[\r\x0b]/gsu, "").replace(/[\x00]/gsu, "0");
+== Module
+local M = {}
+--: Either = OneOf(List(String), { a = Number })
+function M.list() return { "a" } end
+--: is_function(M.list, {}, { Either })
+--: Other = OneOf({ a = Number }, List(String))
+function M.record() return { a = 1 } end
+--: is_function(M.record, {}, { Other })
+return M
+== JavaScript
+/** @typedef {string[] | { a: number }} Either */
+
+/** @returns {Either} */
+export function list() {
+	return ["a"];
+}
+
+/** @typedef {{ a: number } | string[]} Other */
+
+/** @returns {Other} */
+export function record() {
+	return { a: 1 };
+}

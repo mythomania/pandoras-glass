@@ -15,7 +15,6 @@
 --   shifted, counts: { [Id] = true }: numbers of loops that count from 0 in JavaScript; those that `ipairs` counts
 --   chained: { [Name or Index] = node }: what stands before the `?.` that is being made, for the x in `x and x.y`
 --   named: { [name] = true }: modules of which a type is written somewhere
---   is_list: { [Table] = true }: `{}` after `or` where the length is wanted
 --   before: statements that have to run before the one that is being made, or nil where there is no place for them
 --   root: all of what is being made for that statement. is_maybe: the part being made may not run
 -- The mode of a call is "one" value, "all" as an array, "none", or "test": whether it holds.
@@ -233,7 +232,7 @@ return function(facts_of, path)
 	local facts = facts_of(path)
 	local problems, imports, helpers, plans = {}, {}, {}, {}
 	local c = { facts = facts, problems = problems, module_scope = names.scope(), binding_of = {}, exports = {},
-		shifted = {}, counts = {}, is_list = {}, chained = {}, named = {}, is_maybe = false }
+		shifted = {}, counts = {}, chained = {}, named = {}, is_maybe = false }
 	c.scope = c.module_scope
 	function c.refuse(node, name, ...)
 		local message, help = refusals[name](...)

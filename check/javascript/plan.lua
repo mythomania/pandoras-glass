@@ -86,6 +86,16 @@ return function(facts, refuse)
 		end
 	end)
 
+	-- Their fields are what is assigned to them, so they have to begin empty.
+	for _, node in ipairs(body) do
+		for index, id in ipairs(node.type == "Local" and node.names or {}) do
+			local value = (id == plan.module or plan.classes[id]) and node.values[index]
+			if value and not (strip(value).type == "Table" and #strip(value).items == 0) then
+				refuse(value, "begun_filled", id.name)
+			end
+		end
+	end
+
 	-- A returned class is the module and the class.
 	local returned = plan.classes[plan.module]
 	for _, node in ipairs(body) do

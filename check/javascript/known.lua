@@ -62,6 +62,27 @@ return function(c)
 		return kinds
 	end
 
+	-- What a Table is made as: "list", "map", "set", "record" or "class"; nil if nothing says it, or two things different ones.
+	-- And the type that says it.
+	function c.made_shape(node)
+		local first = node.items[1]
+		local shape, of
+		local fitting, others = {}, {}
+		for _, one in ipairs(shapes.members(facts.wanted(node) or facts.type(node) or { kind = "top" })) do
+			-- { "a" } and { name = "a" } tell themselves which case of a OneOf they are.
+			local found = shapes.shape(one)
+			local list = first and (found == "list") == (first.key ~= nil) and others or fitting
+			list[#list + 1] = found and { shape = found, type = one } or nil
+		end
+		for _, one in ipairs(#fitting > 0 and fitting or others) do
+			if shape and shape ~= one.shape then
+				return nil
+			end
+			shape, of = one.shape, of or one.type
+		end
+		return shape, of
+	end
+
 	-- "list", "map", "set" or "record"; or nil, and the message why not.
 	function c.shape_of(node)
 		local found
@@ -70,6 +91,12 @@ return function(c)
 		for _, one in ipairs(list) do
 			local shape = (not c.is_demanded[one] or one.shape) and shapes.shape(one) or nil
 			shape = shape == "class" and "record" or shape
+			-- What it's used as is known of a copy, but it is what it was made as.
+			local home = one.file and one.file ~= facts.path and c.proof_of(one.file) or c
+			local made = home.made_by(one)
+			if shape and made and home.made_shape(made) ~= shape then
+				return nil, "unknown_table"
+			end
 			if shape and found and shape ~= found then
 				return nil, "unknown_table"
 			end
@@ -602,21 +629,14 @@ return function(c)
 		end
 		local left, right = strip(node.left), strip(node.right)
 		if left.type == "Index" and right.type == "String" and strip(left.key).type == "String" and not c.library_name(left) then
-			local list, any = shapes.members(c.type_of(left.object))
+			local list = c.proven(left.object) or {}
 			for _, one in ipairs(list) do
 				local entry = one.kind == "table" and one.fields[strip(left.key).value]
 				if not entry or entry.tag ~= right.value then
 					return false
 				end
 			end
-			return #list > 0 and not any
-		elseif left.type == "Call" and c.library_name(left.callee) == "type" and right.type == "String" then
-			local kinds, count = c.kinds_of(left.args[1]), 0
-			for kind in pairs(kinds) do
-				kind = (kind == "true" or kind == "false") and "boolean" or kind
-				count = count + (kind ~= right.value and 1 or 0)
-			end
-			return count == 0
+			return #list > 0
 		end
 		return false
 	end

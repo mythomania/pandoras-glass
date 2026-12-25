@@ -52,7 +52,10 @@ return function(c)
 			local shape, why = c.shape_of(target.object)
 			local key = strip(target.key)
 			local kinds = node and c.kinds_of(node) or {}
-			if key.type == "String" and shape ~= "map" and shape ~= "set" then
+			if key.value == "__index" then
+				c.refuse(target, "class_inside")
+				return
+			elseif key.type == "String" and shape == "record" then
 				made = field(c.value(target.object), key.value, target.from)
 			elseif shape == "list" then
 				local object = c.value(target.object)
@@ -409,6 +412,10 @@ return function(c)
 		end
 		for _, target in ipairs(targets) do
 			target = strip(target)
+			if target.type == "Index" and c.is_module(target.object) then
+				c.refuse(target, "module_field")
+				return
+			end
 			for _, one in ipairs(target.type == "Index" and { strip(target.object), strip(target.key) } or {}) do
 				if c.is_read_late(one, values) then
 					c.refuse(one, "read_late", one.name)

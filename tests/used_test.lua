@@ -1,6 +1,7 @@
 -- Whether the controls do in a page what they do in a window (tests/page/controls.mjs), and whether the song program takes over
 -- the HTML as it is, also when the person was faster (tests/page/late.mjs), and does the same in a page as in a window: the steps of tests/page/used.txt, in a window
 -- (ui.trial) and in browsers, with real keys and presses (tests/page/used.mjs), and what one sees after each of them.
+-- And whether examples/run.lua hands them out so that a browser can use them (tests/page/command.mjs).
 --
 -- And random steps: STEPS of them (150) from SEED (1).
 -- CHROMIUM and FIREFOX say where the browsers are, if not in PATH, and are skipped if they are nowhere. KEEP=1 keeps the
@@ -253,16 +254,23 @@ local function in_window(steps)
 	return said
 end
 
--- Writes the page into a directory of its own and hands over that, and what runs a script of tests/page with the browser.
---: InPage = Function({ Directory, Function({ String }, { String }) }, {})
-local function with_page(kind, use)
+local function programs(kind)
 	--: is(kind, String)
-	--: is(use, InPage)
 	local bun = support.program("BUN", "bun", "", "") or ""
 	if bun == "" then support.skip("there is no bun, which drives the browsers (BUN says where it is)") end
 	local browser = kind == "firefox" and support.program("FIREFOX", "firefox", "firefox-esr", "")
 		or kind == "chromium" and support.program("CHROMIUM", "chromium", "chromium-browser", "google-chrome") or ""
 	if browser == "" then support.skip(("there is no %s in PATH (%s says where it is)"):format(kind, kind:upper())) end
+	return bun, browser
+end
+--: is_function(programs, { String }, { String, String })
+
+-- Writes the page into a directory of its own and hands over that, and what runs a script of tests/page with the browser.
+--: InPage = Function({ Directory, Function({ String }, { String }) }, {})
+local function with_page(kind, use)
+	--: is(kind, String)
+	--: is(use, InPage)
+	local bun, browser = programs(kind)
 	local directory = support.directory()
 	local done, why = attempt(function()
 		directory.write("base.css", pages.BASE)
@@ -328,6 +336,13 @@ end
 for _, kind in ipairs({ "chromium", "firefox" }) do
 	M["the_same_steps_in_" .. kind] = function() check(kind, support.read(support.root .. "/tests/page/used.txt")) end
 	M["random_steps_in_" .. kind] = function() check(kind, random_steps()) end
+	M["through_the_command_in_" .. kind] = function()
+		local bun, browser = programs(kind)
+		local directory = support.directory()
+		local ok, printed = support.run(170, bun, support.root .. "/tests/page/command.mjs", kind, browser, directory.path)
+		directory.remove()
+		if not ok or printed:find("%S") then error(printed, 0) end
+	end
 	for name, script in pairs({ a_late_script_takes_over_in_ = "late.mjs", controls_in_ = "controls.mjs" }) do
 		M[name .. kind] = function()
 			with_page(kind, function(_, run)

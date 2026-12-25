@@ -7,11 +7,14 @@
 --
 -- proof(c) adds to c, the state of lower.lua:
 --   proven(node) -> a list of types, each nil, a prim, literal, function or table; or nil if it could be anything
+--   proven_item(node) -> what is found in it with any key
 --   proven_result(call, index) -> the same for one of the results of a call
 --   proven_type(type) -> the same for a type; and whether at least nil can't be there
 --   is_demanded[type]: it only says what somebody wants of it: some of its fields, or some of its results
+--   made_by(table_type) -> the Table of this file that makes it, or nil
 --   proven_field(table_type, name) -> all that is ever put into a field of a table that is made in this file
 --   returned_by(function_type, index) -> what stands behind the returns of a function of this file
+--   is_method(object, name) -> whether object.name is a function that has its object as `this`; nil if that isn't proven
 --   called_type(call) -> the function type that is called, or nil if that isn't proven
 --   given_to(parameter), said[parameter], is_only_called(id): of functions of this file, see there
 local shapes = require("javascript.shapes")
@@ -52,6 +55,17 @@ return function(c)
 	end })
 	-- The types of the tables that are made here, and what is written into tables with a key that isn't a name.
 	local made_here, writes, nodes_of = {}, {}, {}
+	-- Calls that could be table.insert.
+	local inserts = {}
+	-- The Table that made a type here. What a function gives is another copy of its type at each call, and knows of more.
+	function c.made_by(type)
+		while type do
+			if made_here[type] then
+				return made_here[type]
+			end
+			type = type.copy_of
+		end
+	end
 	each(facts.chunk.body, function(node)
 		if node.type == "Table" and facts.type(node) then
 			made_here[facts.type(node)] = node
@@ -61,9 +75,12 @@ return function(c)
 			for index, target in ipairs(node.targets) do
 				target = strip(target)
 				if target.type == "Index" and strip(target.key).type ~= "String" then
-					writes[#writes + 1] = target
+					local at = math.min(index, #node.values)
+					writes[#writes + 1] = { object = target.object, value = node.values[at], index = index - at + 1 }
 				end
 			end
+		elseif node.type == "Call" and #node.args > 1 then
+			inserts[#inserts + 1] = node
 		end
 	end)
 
@@ -309,21 +326,50 @@ return function(c)
 			end)
 			return found
 		end
+		-- That a function has this type; it may have a `self` that isn't among its parameters. The same goes for what it returns.
+		local function has_type(func, type, has_more)
+			local wanted
+			for _, one in ipairs(type and shapes.members(type) or {}) do
+				wanted = one.kind == "function" and one or wanted
+			end
+			if not wanted then
+				return
+			end
+			for index, id in ipairs(func.params) do
+				said[id] = locals[id].count == 0 and wanted.params[index + (has_more and 1 or 0)] or nil
+			end
+			each(func.body, function(node)
+				for index, value in ipairs(node.type == "Return" and node.values or {}) do
+					if strip(value).type == "Function" then
+						has_type(strip(value), wanted.results[index])
+					end
+				end
+				return node.type ~= "Function"
+			end)
+		end
 		each(facts.chunk.body, function(node)
 			if node.type == "LocalFunction" then
 				made[node.name] = node.func
 			elseif node.type == "FunctionDecl" then
 				made[name_of_place(node.target) or false] = node.func
 				has_self[node.func] = node.method
+				-- A method is only ever called on what it belongs to: as a value it's refused.
+				local id = node.method and strip(node.target.object).type == "Name" and declarations[strip(node.target.object)]
+				-- The Id of its `self` is the function's node.
+				said[node] = type(id) == "table" and facts.class(id) or nil
+			end
+			-- What is put into a local gets what the type of that local says.
+			for index, target in ipairs(node.type == "Assign" and node.targets or {}) do
+				local id, value = strip(target).type == "Name" and declarations[strip(target)], strip(node.values[index] or target)
+				if type(id) == "table" and value.type == "Function" then
+					has_type(value, facts.stated(id))
+				end
 			end
 			for _, statement in ipairs(node.type == "Annotation" and node.statements or {}) do
 				local about, type = facts.says(statement)
 				local func = about and made[name_of_place(about) or false]
 				if func and type.kind == "function" and not calls_itself(about, func) then
-					local more = has_self[func] and 1 or 0
-					for index, id in ipairs(func.params) do
-						said[id] = locals[id].count == 0 and type.params[index + more] or nil
-					end
+					has_type(func, type, has_self[func])
 				end
 			end
 		end)
@@ -424,28 +470,56 @@ return function(c)
 		return by_table[type][key]
 	end
 
+	-- list: what this file puts there. type: that of the place; it also has what other files and functions put there, but
+	-- not what a parameter brings.
+	local function with_arrived(list, type)
+		if list and type then
+			local all = {}
+			add(all, list)
+			for _, one in ipairs((shapes.members(type))) do
+				local is_new = PLAIN[one.kind] and not c.is_demanded[one]
+				-- A copy of a function that is in the list says less than itself.
+				for _, other in ipairs(one.kind == "function" and list or {}) do
+					is_new = is_new and not (other.kind == "function" and other.site and other.site == one.site)
+				end
+				add(all, is_new and { one } or {})
+			end
+			return all
+		end
+		return list
+	end
+
 	-- What is in a table without a stated type, by keys that aren't names.
-	local function items_of(type)
+	local function items_of(table_type)
 		local list = {}
-		for _, item in ipairs(made_here[type].items) do
+		for _, item in ipairs(made_here[table_type].items) do
 			if not item.key then
 				list[#list + 1] = { value = item.value, index = 1 }
 			elseif strip(item.key).type ~= "String" then
 				return nil
 			end
 		end
-		for _, target in ipairs(writes) do
-			for _, one in ipairs(c.proven(target.object) or { type }) do
-				if one == type then
-					return nil
-				end
+		for _, node in ipairs(inserts) do
+			if c.called_name(node) == "table.insert" then
+				writes[#writes + 1] = { object = node.args[1], value = node.args[3] or node.args[2], index = 1 }
 			end
 		end
-		return together(type, list)
+		inserts = {}
+		for _, write in ipairs(writes) do
+			for _, one in ipairs(c.proven(write.object) or { table_type }) do
+				list[#list + 1] = one == table_type and write or nil
+			end
+		end
+		local all = with_arrived(together(table_type, list), table_type.index and table_type.index.value.get)
+		for key, entry in pairs(table_type.fields) do
+			all = type(key) == "number" and with_arrived(all, entry.value or entry.get) or all
+		end
+		return all
 	end
 
 	function c.proven_field(type, key)
-		return fields[key] and together(put_into(type, key), put_into(type, key)) or nil
+		local entry = type.fields[key] or type.class and type.class.fields[key]
+		return fields[key] and with_arrived(together(put_into(type, key), put_into(type, key)), entry and (entry.value or entry.get)) or nil
 	end
 
 	-- { from, to }[] by Id: where a local was tested before, so that it's neither nil nor false there. Only for those that
@@ -597,6 +671,55 @@ return function(c)
 	end
 	c.called_type = called
 
+	-- { [class] = { [name] = whether it is written with ":" } }: the functions of the classes of this file
+	local written
+	function c.written_in(class)
+		if not written then
+			written = {}
+			each(facts.chunk.body, function(node)
+				local target = node.type == "FunctionDecl" and strip(node.target)
+				local id = target and target.type == "Index" and strip(target.object).type == "Name" and declarations[strip(target.object)]
+				local instances = type(id) == "table" and facts.class(id)
+				if instances then
+					written[instances.class] = written[instances.class] or {}
+					written[instances.class][strip(target.key).value] = node.method and true or false
+				end
+			end)
+		end
+		return written[class] or {}
+	end
+	-- Whether object can be an instance whose class has a function of that name, which isn't there in JavaScript.
+	function c.is_of_class(object, name)
+		for _, one in ipairs(c.proven(object) or {}) do
+			one = one.bound or one
+			local class = one.kind == "table" and not one.fields[name] and one.class
+			local home = class and class.file and class.file ~= facts.path and c.proof_of(class.file) or c
+			if class and home.written_in(class)[name] == false then
+				return true
+			end
+		end
+		return false
+	end
+	-- Whether object.name is a function that has its object as `this`. All others are plain, as a method is refused as a value.
+	function c.is_method(object, name)
+		local found
+		for _, one in ipairs(without_nil(c.proven(object) or {})) do
+			one = one.bound or one
+			local entry = one.kind == "table" and (one.fields[name] or one.class and one.class.fields[name])
+			if not entry or c.is_demanded[one] then
+				return nil
+			end
+			local class = one.class or one.instances and one
+			local home = class and class.file and class.file ~= facts.path and c.proof_of(class.file) or c
+			local is_it = entry.is_method or class and home.written_in(class)[name] or false
+			if found ~= nil and found ~= is_it then
+				return nil
+			end
+			found = is_it
+		end
+		return found
+	end
+
 	local result_of
 	function c.proven_result(node, index)
 		local results = facts.results(node)
@@ -678,6 +801,42 @@ return function(c)
 		local is_all = is_ground(facts.type(node)) and not (kind == "Name" and looped[declarations[node]])
 		return is_vague(list) and not is_all and better(list, from_where(node)) or list
 	end
+	-- What is found in it. key: a text or a number that is written there, or false.
+	local function field_of(object, key)
+		local all, objects = {}, c.proven(object)
+		-- There is no field of nil: that raises an error in both languages.
+		for _, one in ipairs(objects and part(objects, true) or { NIL }) do
+			one = one.bound or one
+			-- Of a list, no item is known to be another one than the others: what is put in later has a number that isn't.
+			local is_item = type(key) == "number" and one.kind == "table" and not one.declared
+			local entry = one.kind == "table" and not is_item and not c.is_demanded[one] and (one.fields[key] or one.class and one.class.fields[key])
+			local found = entry and of_type(entry.value or entry.get)
+			if not entry and one.kind == "table" and one.shape and one.index then
+				-- What is read with any key may be missing.
+				found = one.shape == "set" and { BOOLEAN } or of_type(one.index.value.get)
+				found = found and { NIL, unpack(found) }
+			elseif not entry and one.kind == "table" and one.declared and key then
+				found = { NIL }
+			end
+			if is_vague(found) and made_here[one] and type(key) ~= "string" then
+				local items = items_of(one)
+				found = better(found, items and { NIL, unpack(items) })
+			end
+			if entry and is_vague(found) and not (one.declared and found) then
+				local home = one.file and one.file ~= facts.path and c.proof_of(one.file) or c
+				found = better(found, home.proven_field(one, key))
+			end
+			if not found then
+				return nil
+			end
+			add(all, found)
+		end
+		return all
+	end
+	-- What can be in a list, a map or a set, with nil.
+	function c.proven_item(node)
+		return field_of(node, false)
+	end
 	function from_where(node)
 		local kind = node.type
 		if kind == "Name" then
@@ -743,40 +902,14 @@ return function(c)
 					if not found and table_type.kind ~= "nil" then
 						return nil
 					end
-					add(all, part(found or {}, true))
+					add(all, without_nil(found or {}))
 				end
 				return all
 			end
 		elseif kind == "Index" then
 			-- { Number, String } has the fields 1 and 2.
-			local all, key = {}, (strip(node.key).type == "String" or strip(node.key).type == "Number") and strip(node.key).value or false
-			local objects = c.proven(node.object)
-			-- There is no field of nil: that raises an error in both languages.
-			for _, one in ipairs(objects and part(objects, true) or { NIL }) do
-				one = one.bound or one
-				local entry = one.kind == "table" and not c.is_demanded[one] and (one.fields[key] or one.class and one.class.fields[key])
-				local found = entry and of_type(entry.value or entry.get)
-				if not entry and one.kind == "table" and one.shape and one.index then
-					-- What is read with any key may be missing.
-					found = one.shape == "set" and { BOOLEAN } or of_type(one.index.value.get)
-					found = found and { NIL, unpack(found) }
-				elseif not entry and one.kind == "table" and one.declared and key then
-					found = { NIL }
-				end
-				if is_vague(found) and made_here[one] and type(key) ~= "string" then
-					local items = items_of(one)
-					found = better(found, items and { NIL, unpack(items) })
-				end
-				if entry and is_vague(found) and not (one.declared and found) then
-					local home = one.file and one.file ~= facts.path and c.proof_of(one.file) or c
-					found = better(found, home.proven_field(one, key))
-				end
-				if not found then
-					return nil
-				end
-				add(all, found)
-			end
-			return all
+			local key = strip(node.key)
+			return field_of(node.object, (key.type == "String" or key.type == "Number") and key.value or false)
 		elseif kind == "Binary" then
 			-- Whatever a is, a and b or c gives b, if b is something, or c.
 			local first = strip(node.left)

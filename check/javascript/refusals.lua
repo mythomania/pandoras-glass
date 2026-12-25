@@ -125,11 +125,20 @@ end
 function refusals.constructor_value()
 	return "a function that makes objects, as a value", "write a function around it"
 end
+function refusals.class_function(name)
+	return "'" .. name .. "' of the class, read from an object of it", "write the class itself: Class." .. name
+end
+function refusals.method_call(name)
+	return "'" .. name .. "' is called with ':', and isn't surely a function that is written so", "write it as object." .. name .. "(object, ...)"
+end
 function refusals.module_value()
 	return "a module as a value", "use its fields: module.name"
 end
 function refusals.module_field()
 	return "a field of a module that is set anywhere but at the top of its file, once", "use a local of the file"
+end
+function refusals.begun_filled(name)
+	return "a module or class that doesn't begin as {}", "begin with 'local " .. name .. " = {}' and assign each field after it"
 end
 function refusals.module_result()
 	return "a file that returns something else than a table, a class or a function", "end the file with: return M"
