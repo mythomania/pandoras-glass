@@ -203,6 +203,29 @@ return function(c, memory)
 		return dir
 	end
 
+	-- Waits until the disk has what was written to fd. EINTR: a signal came first.
+	local function sync(fd)
+		--: is(fd, Descriptor)
+		while true do
+			local ok, reason = c.fsync(fd)
+			if ok or reason ~= c.EINTR then return ok, reason end
+		end
+	end
+	--: is_function(sync, { Descriptor }, { Optional(Boolean), Optional(Number) })
+
+	-- Waits until the disk has the names in a directory, which is stored apart from the files.
+	local function sync_dir(p)
+		--: is(p, String)
+		local fd, reason = c.open(p, c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
+		if not fd then return nil, message("cannot be sure of the names in", p, reason) end
+		local ok, why = sync(fd)
+		c.close(fd)
+		-- EINVAL: a file system that can't do this for directories (fsync(2)).
+		if ok or why == c.EINVAL then return true end
+		return nil, message("cannot be sure of the names in", p, why)
+	end
+	--: is_function(sync_dir, { String }, { Optional(Boolean), Optional(String) })
+
 	local function make_dirs(p)
 		if M.kind(p) == "dir" then return true end
 		local up = path.dirname(p)
@@ -211,7 +234,8 @@ return function(c, memory)
 			if not ok then return nil, err end
 		end
 		local ok, reason = c.mkdir(p, 511) -- 0777, less the umask
-		if ok or M.kind(p) == "dir" then return true end
+		if ok then return sync_dir(up) end
+		if M.kind(p) == "dir" then return true end
 		return nil, message("cannot create directory", p, reason)
 	end
 	--: is_function(make_dirs, { String }, { Optional(Boolean), Optional(String) })
@@ -244,8 +268,8 @@ return function(c, memory)
 	end
 	--: is_function(M.in_memory, { String, String }, { Optional(File), Optional(String) })
 
-	-- Writes p in one step (a reader sees the old contents or the new), making
-	-- its directory.
+	-- Writes p in one step, making its directory. A reader sees the old contents or the new, and so does who starts the
+	-- computer after a power cut. When it returns true, those are the new ones.
 	function M.replace_file(p, bytes)
 		--: is(p, String)
 		local ok, err = make_dirs(path.dirname(p))
@@ -256,6 +280,11 @@ return function(c, memory)
 		local fd, reason = c.open_O_CREAT(tmp, c.O_WRONLY + c.O_CREAT + c.O_EXCL + c.O_CLOEXEC, 420) -- 0644
 		if not fd then return nil, message("cannot create", tmp, reason) end
 		local written, why = write_all(fd, memory.view(bytes))
+		if written then
+			-- Else some file systems store the new name before the bytes, and a power cut leaves an empty file.
+			local kept, cause = sync(fd)
+			written, why = kept == true, cause
+		end
 		c.close(fd)
 		if not written then
 			c.unlink(tmp)
@@ -266,7 +295,7 @@ return function(c, memory)
 			c.unlink(tmp)
 			return nil, message("cannot replace", p, cause)
 		end
-		return true
+		return sync_dir(path.dirname(p))
 	end
 
 	return M

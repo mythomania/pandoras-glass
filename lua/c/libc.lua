@@ -173,6 +173,7 @@ local memory = require("bind.memory")
 --: 	fcntl_F_GETSIG = Function({ Descriptor }, { Optional(Number), Optional(Number) }),
 --: 	fcntl_F_GET_SEALS = Function({ Descriptor }, { Optional(Number), Optional(Number) }),
 --: 	fcntl_F_SETFL = Function({ Descriptor, Number }, { Optional(Number), Optional(Number) }),
+--: 	fsync = Function({ Descriptor }, { Boolean, Optional(Number) }),
 --: 	ftruncate = Function({ Descriptor, Number }, { Boolean, Optional(Number) }),
 --: 	getcwd = Function({ Bytes }, { Optional(String), Optional(Number) }),
 --: 	getegid = Function({}, { Number }),

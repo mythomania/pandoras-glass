@@ -189,6 +189,44 @@ function T.files()
 	eq(files.kind(dir), nil)
 end
 
+-- What a power cut leaves can't be tried here, only the order that rules an empty file out: the bytes are on the disk before
+-- the name leads to them, and the names before it says that all went well.
+function T.a_file_is_stored_before_it_has_its_name()
+	local c, done, fails = support.libc, {}, nil
+	local dir = "/tmp/system_test." .. tostring({}):match("0x(%x+)")
+	local paths = {}
+	local watched = setmetatable({
+		open = function(p, flags)
+			local fd, reason = c.open(p, flags)
+			if fd then paths[fd] = p end
+			return fd, reason
+		end,
+		open_O_CREAT = function(p, flags, mode)
+			local fd, reason = c.open_O_CREAT(p, flags, mode)
+			if fd then paths[fd] = "new" end
+			return fd, reason
+		end,
+		write = function(fd, bytes) done[#done + 1] = "write" return c.write(fd, bytes) end,
+		mkdir = function(p, mode) done[#done + 1] = "make " .. p return c.mkdir(p, mode) end,
+		rename = function(from, to) done[#done + 1] = "rename" return c.rename(from, to) end,
+		fsync = function(fd)
+			done[#done + 1] = "sync " .. paths[fd]
+			if fails == paths[fd] then return nil, c.EIO end
+			return c.fsync(fd)
+		end,
+	}, { __index = c })
+	local stored = require("linux.files")(watched, support.memory)
+	assert(stored.replace_file(dir .. "/a", "first"))
+	eq(table.concat(done, ", "), "make " .. dir .. ", sync /tmp, write, sync new, rename, sync " .. dir)
+	-- A disk that couldn't store the new contents leaves the old ones.
+	fails = "new"
+	eq(stored.replace_file(dir .. "/a", "second"), nil)
+	eq(files.read_file(dir .. "/a"), "first") eq(#files.list(dir), 1, "nothing else is left")
+	fails = dir
+	eq((select(2, stored.replace_file(dir .. "/a", "third"))), "cannot be sure of the names in " .. dir .. ": " .. c.strerror(c.EIO))
+	support.remove(dir .. "/a", dir)
+end
+
 -- As a program without a window has it: its clock, its random bytes, and a device that comes in while it waits.
 function T.things_are_handed_out_without_a_window()
 	local said = {}

@@ -23,6 +23,7 @@
 --       width, height, min_width, min_height } (logical pixels), and touch, as
 --       window.window takes it. What
 --       arrives for one window ends the wait of another's poll
+--     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
@@ -270,6 +271,7 @@ return function(opts)
 		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
 		decode_png = images.decode,
 		open_window = open_window,
+		replace_file = file.replace_file,
 		sound = output,
 		open_film = films({ files = file, memory = memory, root = opts.root, socket = socket, start = start }),
 		play_film = players({ memory = memory, sound = output, wake = socket.wake, now_ms = process.now_ms }),

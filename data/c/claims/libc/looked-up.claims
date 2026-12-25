@@ -1015,6 +1015,19 @@
 --      and allows using new-line characters.
 --: end
 
+--: function c.fsync(fd)
+--:   never_writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/fsync.2:46-50")
+--      transfers ("flushes") all modified in-core data of ... the file referred to by the file descriptor fd to the disk device
+--:   is_zero_on_success(result)
+--:     documented("man-pages 6d4c5b67b948", "man2/fsync.2:96")
+--      On success, these system calls return zero.
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "fs/sync.c:206")
+--      CLASS(fd, f)(fd);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
 --: function c.rename(old, new)
 --:   takes_any(old)
 --:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")

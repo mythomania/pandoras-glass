@@ -53,15 +53,8 @@ local function state(options, name)
 	return saved, function(value)
 		local text = plain.write(value)
 		if not path or text == written then return end
-		os.execute("mkdir -p '" .. path:match("^(.*)/[^/]*$"):gsub("'", "'\\''") .. "'")
-		-- All of it or nothing: a reader never finds half a file.
-		local new, error = io.open(path .. ".new", "wb")
-		if new then
-			new:write(text)
-			new:close()
-			new, error = os.rename(path .. ".new", path)
-		end
-		if new then written = text else log("what was done can't be kept: " .. error) end
+		local ok, error = sys.replace_file(path, text)
+		if ok then written = text else log("what was done can't be kept: " .. error) end
 	end
 end
 
