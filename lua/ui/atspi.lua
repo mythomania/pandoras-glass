@@ -11,12 +11,14 @@
 local bars = require("ui.bar")
 local changes = require("things.changes")
 local dbus = require("input.dbus")
+local edits = require("text.edit")
 local editor = require("text.editor")
-local elements = require("ui.elements")
+local controls = require("ui.control")
 local fields = require("ui.field")
 local meanings = require("ui.meaning")
 local segment = require("unicode.segment")
 local tree = require("ui.tree")
+local typing = require("ui.typing")
 local utf8 = require("unicode.utf8")
 local v = require("input.dbus_value")
 
@@ -109,8 +111,8 @@ end
 --: is_function(reference, { Reader, Optional(String) }, { v.Items })
 
 local function role_of(is)
-	--: is(is, elements.Is)
-	if is.edit and is.edit.editor.password then return ROLES.password or UNKNOWN end
+	--: is(is, controls.Is)
+	if is.edit and is.edit.on.password then return ROLES.password or UNKNOWN end
 	return ROLES[is.role] or UNKNOWN
 end
 
@@ -122,17 +124,17 @@ end
 
 -- What a list is made of.
 local function is_item(is)
-	--: is(is, elements.Is)
+	--: is(is, controls.Is)
 	return is.role == "option" or is.role == "row"
 end
 
 local function is_table(is)
-	--: is(is, elements.Is)
+	--: is(is, controls.Is)
 	return is.role == "grid" or is.role == "table"
 end
 
 local function is_cell(is)
-	--: is(is, elements.Is)
+	--: is(is, controls.Is)
 	return is.role == "gridcell" or is.role == "cell"
 end
 
@@ -153,7 +155,7 @@ local function states_of(object)
 	if is.popup then states[HAS_POPUP] = true end
 	if is.modal then states[MODAL] = true end
 	if is.edit then
-		states[EDITABLE], states[SELECTABLE_TEXT], states[is.edit.editor.multiline and MULTI_LINE or SINGLE_LINE] = true, true, true
+		states[EDITABLE], states[SELECTABLE_TEXT], states[is.edit.on.multiline and MULTI_LINE or SINGLE_LINE] = true, true, true
 	end
 	if about.many then states[MANAGES] = true end
 	if is.choice and is.choice.many then states[MULTISELECTABLE] = true end
@@ -165,15 +167,16 @@ end
 -- Text ----------------------------------------------------------------------------------------
 
 -- What a field shows, as code points; starts: the byte offset of each. AT-SPI counts in code points.
---: Shown = { on = editor.Editor, field = fields.Field, points = List(Number), starts = List(Number), text = String }
+--: Shown = { on = edits.Text, ed = editor.Editor, field = fields.Field, points = List(Number), starts = List(Number), text = String }
 
 local function shown_of(object)
 	--: is(object, Object)
 	local field = object.about.is.edit
 	if not field then return nil end
-	local on = field.editor
+	local ed = typing.of(field)
+	local on = ed.on
 	local points, starts = utf8.decode(on.text)
-	return { on = on, field = field, points = points, starts = starts, text = on.text }
+	return { on = on, ed = ed, field = field, points = points, starts = starts, text = on.text }
 end
 --: is_function(shown_of, { Object }, { Optional(Shown) })
 
@@ -242,8 +245,8 @@ local function unit_at(shown, at, unit)
 	if unit == "char" then return at, min(count, at + 1) end
 	if shown.on.password then return 0, count end
 	if unit == "line" then
-		local line = shown.on.layout:line_of(byte_of(shown, at), "down")
-		local after = shown.on.layout.lines[line.index + 1]
+		local line = shown.ed.layout:line_of(byte_of(shown, at), "down")
+		local after = shown.ed.layout.lines[line.index + 1]
 		return point_of(shown, line.start), after and point_of(shown, after.start) or count
 	end
 	local first, last = at, at
@@ -488,8 +491,8 @@ local function range_box(o, shown, first, last)
 	--: is(last, Number)
 	local node = o.window.ui.hub.by_path[o.id]
 	if not node or not o.about.box then return { 0, 0, 0, 0 } end
-	local x0, y0, _, h0 = shown.on.tl:caret_rect(byte_of(shown, first), "down")
-	local x1, y1, _, h1 = shown.on.tl:caret_rect(byte_of(shown, last), "up")
+	local x0, y0, _, h0 = shown.ed.tl:caret_rect(byte_of(shown, first), "down")
+	local x1, y1, _, h1 = shown.ed.tl:caret_rect(byte_of(shown, last), "up")
 	if y1 ~= y0 then x0, x1 = 0, node.w end
 	return { node.sx - tree.slide_of(node) + min(x0, x1), node.sy + y0, math.abs(x1 - x0), y1 + h1 - y0 }
 end
@@ -539,7 +542,7 @@ local TEXT = {
 	GetOffsetAtPoint = function(o, s, args)
 		local node = o.window.ui.hub.by_path[o.id]
 		if not node then return numbers("i", { -1 }) end
-		return numbers("i", { point_of(s, (s.on:position_at(number_at(args, 1) - node.sx + tree.slide_of(node), number_at(args, 2) - node.sy))) })
+		return numbers("i", { point_of(s, (s.ed:position_at(number_at(args, 1) - node.sx + tree.slide_of(node), number_at(args, 2) - node.sy))) })
 	end,
 	ScrollSubstringTo = function(o) return flag(o.window.meaning:show(o.id)) end,
 }
@@ -563,7 +566,7 @@ local EDITABLE_TEXT = {
 	end,
 	DeleteText = function(_, s, args)
 		select(s, number_at(args, 1), number_at(args, 2))
-		if s.on.anchor ~= s.on.caret then s.on:delete(-1, "char") end
+		if s.on.anchor ~= s.on.caret then s.ed:delete(-1, "char") end
 		return edited(s)
 	end,
 }

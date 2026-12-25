@@ -3,28 +3,37 @@
 -- for the field, "list" for what is around the view of the songs.
 --
 --   song_view.new(options) -> view
---   view:search(), view:title(id) -> field; title: of a song that is being renamed. They can be given a style, for looks that
---     don't give the field one themselves (field:wear).
+--   view:search(), view:title(id) -> field; title: of a song that is being renamed
+--   view:looks_for() -> what is searched for; view.source: the songs that have it in their title
 --   view:close(id, how): the renaming is over, as ui.behaviors' edit says
 --   view:undo(redo): the songs that changed are chosen afterwards and in sight, even if a search had left them out
 --   view:form() -> "list" or "tiles"; view:show_as(form): the same view, in another form
 local changes = require("things.changes")
-local choices = require("ui.choice")
-local elements = require("ui.elements")
+local controls = require("ui.control")
 local fields = require("ui.field")
 local keeping = require("ui.kept")
-local layouts = require("text.layout")
 local lists = require("ui.list")
 local songs_of = require("example.songs")
 local sorted = require("things.sorted")
 
 local M = {}
 
--- style: for fields until a look gives them its own. kept: of this window alone. again(): opens another window. form: how it is shown at first.
---: Options = { songs = songs_of.Songs, style = layouts.Wanted, kept = keeping.Kept, now_ms = Function({}, { Number }), form = String, again = Function({}, {}) }
+-- kept: of this window alone. again(): opens another window. form: how it is shown at first.
+--: Options = { songs = songs_of.Songs, kept = keeping.Kept, now_ms = Function({}, { Number }), form = String, again = Function({}, {}) }
 
 local View = {}
 View.__index = View
+
+-- Whoever shows it asks for it anew each time, as another form of the view may have been shown in between.
+local function search_field(kept, now_ms, noted)
+	--: is(kept, keeping.Kept)
+	--: is(now_ms, Function({}, { Number }))
+	--: is(noted, changes.Changes)
+	local options = { now_ms = now_ms, changed = function() noted:wrote("search") end }
+	--: is(options, fields.Options)
+	return kept:field("search", options)
+end
+--: is_function(search_field, { keeping.Kept, Function({}, { Number }), changes.Changes }, { fields.Field })
 
 function M.new(o)
 	--: is(o, Options)
@@ -33,26 +42,32 @@ function M.new(o)
 		local song = songs:get(id)
 		return song and song.title
 	end)
+	local view_changes = changes.new()
+	local search = search_field(o.kept, o.now_ms, view_changes)
+	local function wanted()
+		view_changes:read("search")
+		return search.on.text
+	end
 	local source = {
-		count = function() return shown:count() end,
-		key_at = function(i) return shown:key_at(i) end,
-		index_of = function(id) return shown:index_of(id) end,
+		count = function() return shown:count(wanted()) end,
+		key_at = function(i) return shown:key_at(wanted(), i) end,
+		index_of = function(id) return shown:index_of(wanted(), id) end,
 		name = function(id)
 			local song = songs:get(id)
 			return song and song.title .. ", " .. song.artist or ""
 		end,
 	}
-	--: is(source, elements.Source)
+	--: is(source, controls.Source)
 	local choice = o.kept:choice("songs")
 	-- Set below, as the list is part of the view that its keys act on.
 	local open, key = nil, nil
 	--: is(open, Optional(Function({ List(String) }, {})))
-	--: is(key, Optional(Function({ elements.Key }, { Boolean })))
+	--: is(key, Optional(Function({ controls.Key }, { Boolean })))
 	local list = lists.new({ name = "Songs", source = source, asked = o.kept:asking():of(source), choice = choice,
 		open = function(ids) if open then open(ids) end end, key = function(e) return key ~= nil and key(e) end })
-	local view = setmetatable({ songs = songs, kept = o.kept, shown = shown, source = source, choice = choice,
-		renames = o.kept:choice("renames"), list = list, style = o.style, again = o.again, now_ms = o.now_ms, as = o.form,
-		changes = changes.new() }, View)
+	local view = setmetatable({ songs = songs, kept = o.kept, source = source, choice = choice,
+		renames = o.kept:choice("renames"), list = list, again = o.again, now_ms = o.now_ms, as = o.form,
+		changes = view_changes }, View)
 	open = function(ids) view:open(ids) end
 	key = function(e)
 		if e.key == "f2" then view:open(list:chosen())
@@ -60,23 +75,21 @@ function M.new(o)
 		else return false end
 		return true
 	end
-	shown:find(view:search(o.style).editor.text)
 	return view
 end
 
-function View:search(style)
-	--: is(style, Optional(layouts.Wanted))
-	local shown = self.shown
-	local options = { style = style or self.style, now_ms = self.now_ms, changed = function(text) shown:find(text) end }
-	--: is(options, fields.Options)
-	return self.kept:field("search", options)
+function View:search() return search_field(self.kept, self.now_ms, self.changes) end
+
+-- The text that is searched for, "" for none.
+function View:looks_for()
+	self.changes:read("search")
+	return self:search().on.text
 end
 
-function View:title(id, style)
+function View:title(id)
 	--: is(id, String)
-	--: is(style, Optional(layouts.Wanted))
 	local song = self.songs:get(id)
-	local options = { style = style or self.style, now_ms = self.now_ms, text = song and song.title or "" }
+	local options = { now_ms = self.now_ms, text = song and song.title or "" }
 	--: is(options, fields.Options)
 	return self.kept:field("rename/" .. id, options)
 end
@@ -86,8 +99,8 @@ function View:open(ids)
 	--: is(ids, List(String))
 	local id = ids[1]
 	if not id or #ids > 1 or self.renames.keys[id] or not self.songs:get(id) then return end
-	local field = self:title(id, self.style)
-	field.editor:select_all()
+	local field = self:title(id)
+	field.on:select_all()
 	field:ask()
 	self.renames:set(id, true)
 	self.choice:activate(id)
@@ -96,7 +109,7 @@ end
 function View:close(id, how)
 	--: is(id, String)
 	--: is(how, String)
-	local text = self:title(id, self.style).editor.text
+	local text = self:title(id).on.text
 	self.renames:set(id, false)
 	self.kept:forget("rename/" .. id)
 	if how ~= "escape" and text:find("%S") then self.songs:rename(id, text) end
@@ -105,11 +118,11 @@ end
 function View:undo(redo)
 	--: is(redo, Boolean)
 	local ids = self.songs:undo(redo)
-	local first, search = ids[1], self:search(self.style)
+	local first, search = ids[1], self:search()
 	if not first then return end
-	local _, there = self.shown:index_of(first)
+	local _, there = self.source.index_of(first)
 	if not there and self.songs:get(first) then
-		search.editor:set_text("")
+		search.on:set_text("")
 		search:touched()
 	end
 	self.choice:only(ids)

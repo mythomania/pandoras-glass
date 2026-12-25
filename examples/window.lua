@@ -3,6 +3,7 @@
 -- examples/run.lua, which calls what this returns with linux.lua's sys, the fonts
 -- for its text, and where to report what goes wrong.
 local display_list = require("draw.list")
+local edits = require("text.edit")
 local editor = require("text.editor")
 local layout = require("text.layout")
 local images = require("text.glyphs")
@@ -43,7 +44,7 @@ local function run(sys, fonts, log)
 		"Emoji: 😀 👩‍👩‍👧 🇯🇵 ❤️",
 	}, "\n"), style)
 
-	local field = editor.new({ style = style, multiline = true, now_ms = sys.now_ms })
+	local field = editor.new(edits.new({ multiline = true, now_ms = sys.now_ms }), style)
 	local box = { x = 0, y = 0, w = 0, h = 0 } -- the text field's text, logical pixels
 	local scroll, focused, pointer_x, pointer_y = 0, false, 0, 0
 	local last_press, presses = { at = -1000, x = 0, y = 0, held = false }, 0
@@ -174,7 +175,7 @@ local function run(sys, fonts, log)
 
 	local function copy(which)
 		--: is(which, String)
-		local text = field:selected_text()
+		local text = field.on:selected_text()
 		if text then win:set_clipboard(which, text) end
 	end
 
@@ -182,7 +183,7 @@ local function run(sys, fonts, log)
 		--: is(which, String)
 		win:get_clipboard(which, function(text)
 			if not text then return end
-			field:paste(text)
+			field.on:paste(text)
 			edited()
 		end)
 	end
@@ -221,20 +222,20 @@ local function run(sys, fonts, log)
 		elseif e.key == "backspace" or e.key == "delete" then
 			field:delete(e.key == "delete" and 1 or -1, e.ctrl and "word" or "char")
 		elseif e.key == "enter" then
-			field:paste("\n")
+			field.on:paste("\n")
 		elseif e.ctrl and e.key == "a" then
-			field:select_all()
+			field.on:select_all()
 		elseif e.ctrl and e.key == "c" then
 			copy("clipboard")
 		elseif e.ctrl and e.key == "x" then
 			copy("clipboard")
-			if field:selected_text() then field:delete(-1, "char") end
+			if field.on:selected_text() then field:delete(-1, "char") end
 		elseif e.ctrl and e.key == "v" then
 			paste("clipboard")
 		elseif e.ctrl and e.key == "z" then
-			if e.shift then field:redo() else field:undo() end
+			if e.shift then field.on:redo() else field.on:undo() end
 		elseif e.text and not e.ctrl and not e.alt and not e.super then
-			field:type(e.text)
+			field.on:type(e.text)
 		else
 			return
 		end

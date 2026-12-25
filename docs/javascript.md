@@ -180,7 +180,7 @@ empty table is meant to be. [T] Compiling eleven modules takes 0.9 s, checking a
 **That something exists on one side only is impossible,** as there is one description, and what isn't compiled is refused before the program is built. A replaced module has
 types of its own in JavaScript. TypeScript checks every place where the compiled files use them, so what is missing or different is found there. [T]
 
-The types of elements mention the editor, fonts and HarfBuzz today, 9 further files only for types. [T] `ui.elements` has to come apart from drawing, which `web.md` wants anyway.
+`ui.control` has the types of what a control does, without fonts or drawing. `ui.elements`, with both, is only for windows.
 
 **First the page comes as HTML,** made on the computer in LuaJIT, so it's there after one trip. Then the script takes over the elements that exist, with the data that the page was made of. Known as hydration. Its usual trouble, that the two versions differ,
 is what section 6 is for. *Not built.*
@@ -236,7 +236,7 @@ refusals that only the computer knows: after 3,000 random runs, both pages alway
 
 ### The messages
 
-*Not built.* What crosses the line, for whoever builds one of its two sides. All of it is [C] unless marked.
+What crosses the line, for whoever builds one of its two sides. The computer's side is built: `lua/web/line.lua` for the messages, `shape.lua` for values by type, `json.lua`, `frames.lua` and `server.lua` below them. The page's side is *not built.* All of it is [C] unless marked.
 
 **A message is a text frame of a WebSocket with a list of entries in JSON,** and each entry a list that begins with its kind. All entries of a message belong together: whoever gets it deals with all of them, in order, and only then
 shows something. `[]` says only that somebody is there.
@@ -304,13 +304,13 @@ This is how it fits, *not built:*
 **What a function gives depends on its arguments and on the things alone,** never on what this page asked before. So a search text is an argument, not something one sets first. Then a page that comes back has only to read again.
 
 **Reading.** The computer runs the function inside `changes.reading`. When something it read there is written, it runs again, and if the result is another one, it is sent. So no thing has to know of the line, and what the page doesn't show costs nothing.
-`waiting` never crosses: it's what the page's stand-in gives until the first `value` is there. The page asks for all that a part reads in one message, when the part has run; it drops what no part has read for a few seconds, so scrolling back is quick.
+`waiting` never crosses: it's what the page's stand-in gives until the first `value` is there. If the thing on the computer gives it, because it doesn't have it yet either, nothing is sent until it does. The page asks for all that a part reads in one message, when the part has run; it drops what no part has read for a few seconds, so scrolling back is quick.
 
 **One message is one state.** The computer sends once after it has dealt with all that came and with its own window. Then a message has *all* values that are different by now, and every `done`, `refused` and `answer` that is due. A `done` never comes before
 what it changed. The page then, in this order: takes the values, throws away its guesses, takes out what was answered, does the rest of its changes again on top, and shows that.
 
 **On a slow line** nothing piles up: as long as more than 64 KB wait to be sent, the computer only notes which values are different, and sends the newest of each when there is room again. A page has at most 64 changes and 32 questions without an answer,
-and waits before it sends more.
+and waits before it sends more. A change counts until the page has said `known`, so that comes before the next changes in a message.
 
 **When the line breaks:**
 
@@ -323,11 +323,11 @@ and waits before it sends more.
 
 | who remembers what | until |
 |---|---|
-| the computer: for each page the last number, and the answers after `known` | the device is ended. At most 16 pages for each device; the one not seen for the longest time goes first |
+| the computer: for each page the last number, and the answers after `known` | the device is ended. At most 16 pages for each device; the one that said `hello` the longest time ago goes first, and if it's still connected, that ends with 4000 |
 | the program: the same, saved together with what was changed, in one file | as above. If it doesn't, `last` is `null` after a new start |
 | the page: its changes without an answer | it is closed |
 
-**If `last` is `null`,** nobody knows whether the unanswered changes were done. The page doesn't send them again. It shows what there is now, says that these may not have been done, takes a new `page` and begins at 1. Guessing would do things twice.
+**If `last` is `null`,** also because the page knows of later answers than the computer, which then lost them, nobody knows whether the unanswered changes were done. The page doesn't send them again. It shows what there is now, says that these may not have been done, takes a new `page` and begins at 1. Guessing would do things twice.
 
 **Asking changes nothing,** so dropping a question is harmless. Undo is a change that the page doesn't guess. **Changes that make something new** get its id from the page, as they have no result.
 
@@ -425,7 +425,7 @@ So: our own, on our own checker. TypeScript, esbuild and Node are tools for buil
 ## 8. What changes elsewhere
 
 - **`check/`:** the points 2 and 4 of section 3.
-- **`lua/ui/`:** `list`, `select`, `menu` ask instead of searching (about 60 lines); `type_ahead` and `kept` use `unicode/texts`; events carry their time; `ui.elements` without fonts and drawing; `kept` without `text.editor`.
+- **`lua/ui/`:** `list`, `select`, `menu` ask instead of searching (about 60 lines); `type_ahead` and `kept` use `unicode/texts`; events carry their time.
 - **`lua/things/`:** things are written down as types, with what is read, asked and changed. A song's changes as functions of its state.
 - **`docs/web.md`:** *short version:* the program's things run where they are, its UI where it's shown. *3:* the small language for looks is a part of what this compiler takes; the limit on loops stays, as looks can come from strangers.
   *4:* the grid's lines and what they do come from the view in the page. *5:* its first two paragraphs, "Down", "Up", the table for slow lines, and "typed before the field is there", which goes away, as F2 is dealt with in the page. Numbers that move: "the page has it" is now ordinary code. Physics can run in the page if a program wants it, once there is a library there.

@@ -1,7 +1,7 @@
 -- What there is to see of examples/controls.lua: one of each control. How it looks is in example.controls_look.
 --
 --   controls_page.new(model) -> page(look), for ui.shown and ui.page
-local elements = require("ui.elements")
+local controls = require("ui.control")
 local fields = require("ui.field")
 local looks = require("ui.looks")
 local things = require("ui.things")
@@ -12,7 +12,7 @@ local M = {}
 --: Values = { wrap = Boolean, size = String, number = String, naming = Boolean }
 -- did(what): it was done; what is said at the top. set(what): the same, after values have been changed. read(name): of "last"
 -- and "values", so that the page is described again when they change.
---: Model = { values = Values, last = Function({}, { String }), did = Function({ String }, {}), set = Function({ String }, {}), read = Function({ String }, {}), name = fields.Field, text = fields.Field, sizes = elements.Source, numbers = elements.Source }
+--: Model = { values = Values, last = Function({}, { String }), did = Function({ String }, {}), set = Function({ String }, {}), read = Function({ String }, {}), name = fields.Field, text = fields.Field, sizes = controls.Source, numbers = controls.Source }
 
 function M.new(model)
 	--: is(model, Model)
@@ -77,7 +77,7 @@ function M.new(model)
 					{ kind = "button", key = "cancel", text = "Cancel", closes = "naming", press = function() naming(false) end },
 					{ kind = "button", key = "rename", text = "Rename", closes = "naming", press = function()
 						values.naming = false
-						model.set("It is called “" .. model.name.editor.text .. "”")
+						model.set("It is called “" .. model.name.on.text .. "”")
 					end },
 				} },
 			} },

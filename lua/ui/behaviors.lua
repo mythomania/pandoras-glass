@@ -3,9 +3,7 @@
 -- Where the keys come from: ARIA Authoring Practices for buttons, checkboxes and lists; for text fields what GTK, Qt and
 -- browsers do alike on Linux.
 local bars = require("ui.bar")
-local editor = require("text.editor")
-local elements = require("ui.elements")
-local field = require("ui.field")
+local controls = require("ui.control")
 
 local M = {}
 
@@ -27,7 +25,7 @@ function M.button(o)
 		end,
 	}
 end
---: is_function(M.button, { ButtonOptions }, { elements.Is })
+--: is_function(M.button, { ButtonOptions }, { controls.Is })
 
 -- go(): it was followed.
 --: LinkOptions = { name = String, go = Function({}, {}) }
@@ -44,7 +42,7 @@ function M.link(o)
 		end,
 	}
 end
---: is_function(M.link, { LinkOptions }, { elements.Is })
+--: is_function(M.link, { LinkOptions }, { controls.Is })
 
 -- A button that shows or hides what stands below it. set(open): what it is to be.
 --: UnfoldOptions = { name = String, open = Boolean, set = Function({ Boolean }, {}) }
@@ -55,7 +53,7 @@ function M.unfold(o)
 	is.expanded = o.open
 	return is
 end
---: is_function(M.unfold, { UnfoldOptions }, { elements.Is })
+--: is_function(M.unfold, { UnfoldOptions }, { controls.Is })
 
 -- checked: "true", "false", or "mixed" when it stands for several that differ; set is given what it is to be.
 --: CheckboxOptions = { name = String, checked = String, set = Function({ Boolean }, {}), disabled = Optional(Boolean) }
@@ -73,7 +71,7 @@ function M.checkbox(o)
 		end,
 	}
 end
---: is_function(M.checkbox, { CheckboxOptions }, { elements.Is })
+--: is_function(M.checkbox, { CheckboxOptions }, { controls.Is })
 
 -- A dialog that has to be answered before anything else can be used. Its first control gets the focus unless another one
 -- asks for it. close(): Escape.
@@ -87,23 +85,7 @@ function M.dialog(o)
 		return true
 	end }
 end
---: is_function(M.dialog, { DialogOptions }, { elements.Is })
-
---: Move = Function({ editor.Editor, Boolean }, {})
-local PLAIN = {
-	left = function(on, extend) on:move_left(extend) end,
-	right = function(on, extend) on:move_right(extend) end,
-	home = function(on, extend) on:move_line_start(extend) end,
-	["end"] = function(on, extend) on:move_line_end(extend) end,
-}
---: is(PLAIN, Map(String, Move))
-local WORDS = {
-	left = function(on, extend) on:move_word_left(extend) end,
-	right = function(on, extend) on:move_word_right(extend) end,
-	home = function(on, extend) on:move_start(extend) end,
-	["end"] = function(on, extend) on:move_end(extend) end,
-}
---: is(WORDS, Map(String, Move))
+--: is_function(M.dialog, { DialogOptions }, { controls.Is })
 
 -- bar: the one that the view was given. least: how small the thumb gets, as it is drawn (bar.thumb). track(from, before):
 -- the track was pressed beside the thumb. from: where the view would begin with the thumb's middle there; before: whether
@@ -133,74 +115,6 @@ function M.scroll_bar(o)
 		end,
 	}
 end
---: is_function(M.scroll_bar, { BarOptions }, { elements.Is })
-
--- A text field, of one line or several, as its editor is. done(how): "enter" (only of one line), "escape", or "left" when the focus goes elsewhere; only the first of them.
--- Without it, those keys go to whoever is around the field.
---: FieldOptions = { name = String, field = field.Field, done = Optional(Function({ String }, {})) }
-
-local function edit_key(on, e)
-	--: is(on, editor.Editor)
-	--: is(e, elements.Key)
-	local move = (e.ctrl and WORDS or PLAIN)[e.key or ""]
-	if move then move(on, e.shift)
-	elseif e.by and on.multiline and not e.ctrl then on:move_lines(e.by, e.shift)
-	elseif e.key == "enter" and on.multiline and not e.ctrl then on:type("\n")
-	elseif e.key == "backspace" then on:delete(-1, e.ctrl and "word" or "char")
-	elseif e.key == "delete" then on:delete(1, e.ctrl and "word" or "char")
-	elseif e.ctrl and e.key == "a" then on:select_all()
-	elseif e.text and e.key ~= "enter" and e.key ~= "tab" and e.key ~= "escape" and not e.ctrl and not e.alt and not e.super then
-		on:type(e.text)
-	else return false end
-	return true
-end
---: is_function(edit_key, { editor.Editor, elements.Key }, { Boolean })
-
-function M.edit(o)
-	--: is(o, FieldOptions)
-	local of, done = o.field, o.done
-	local on, over = of.editor, false
-	of:shown()
-	local function finish(how)
-		--: is(how, String)
-		if done and not over then
-			over = true
-			done(how)
-		end
-	end
-	return {
-		role = "textbox", name = o.name, value = on.password and "" or on.text, focusable = true, edit = of, asks = of.asks,
-		focused = function(got)
-			of.asks = false
-			if not got then
-				on:drop_preedit()
-				finish("left")
-			end
-			of:touched()
-		end,
-		key = function(e)
-			if done and e.key == "enter" and not on.multiline and not e.again then finish("enter")
-			elseif done and e.key == "escape" then finish("escape")
-			elseif e.ctrl and not e.alt and not e.super and (e.key == "z" or e.key == "y") then
-				if e.shift or e.key == "y" then on:redo() else on:undo() end
-			elseif not edit_key(on, e) then return false end
-			of:touched()
-			return true
-		end,
-		copy = function(cut)
-			local text = on:selected_text()
-			if text and cut then
-				on:delete(-1, "char")
-				of:touched()
-			end
-			return text
-		end,
-		paste = function(text)
-			on:paste(text)
-			of:touched()
-		end,
-	}
-end
---: is_function(M.edit, { FieldOptions }, { elements.Is })
+--: is_function(M.scroll_bar, { BarOptions }, { controls.Is })
 
 return M

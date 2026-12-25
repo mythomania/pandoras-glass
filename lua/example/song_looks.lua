@@ -18,7 +18,7 @@ local list = {
 		{ hovered = true, fill = over }, { pressed = true, fill = held }, { off = true, fill = paper, color = pale }, { active = true, ring = accent },
 	} },
 	menu = { fill = white, line = line, round = 0.375, down = 0.3125 },
-	item = { across = 0.875, down = 0.375, size = 0.875, when = { { active = true, fill = soft }, { off = true, color = pale } } },
+	item = { across = 0.875, down = 0.375, size = 0.875, when = { { open = true, fill = soft }, { active = true, fill = soft }, { off = true, color = pale } } },
 	songs = { across = 1 },
 	song = {
 		lay = { kind = "places", gap = 0.75, columns = { { kind = "share", of = 1 }, { kind = "fixed", size = 7 }, { kind = "fixed", size = 3 } },
@@ -48,7 +48,7 @@ local tiles = {
 		{ hovered = true, fill = dark }, { pressed = true, fill = brown }, { off = true, color = gray }, { active = true, ring = light },
 	} },
 	menu = { fill = dark, line = gray },
-	item = { across = 0.75, down = 0.5, when = { { active = true, fill = brown }, { off = true, color = gray } } },
+	item = { across = 0.75, down = 0.5, when = { { open = true, fill = brown }, { active = true, fill = brown }, { off = true, color = gray } } },
 	songs = { lay = { kind = "tiles", gap = 0.25, least = 11 }, across = 0.5 },
 	song = { fill = dark, lay = { kind = "places", gap = 0.125, columns = { { kind = "share", of = 1 }, { kind = "fixed", size = 3 } },
 		lines = { { "title", "title" }, { "artist", "time" } } }, across = 0.5, down = 0.5,

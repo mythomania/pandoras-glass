@@ -1,4 +1,5 @@
 -- Arrangements: ordinary functions. Whoever needs another one writes it; nothing else has to know.
+local controls = require("ui.control")
 local elements = require("ui.elements")
 
 local M = {}
@@ -311,7 +312,7 @@ end
 -- Below, or above if there is only room there; at least as wide as what it belongs to.
 function M.below(child, around, room)
 	--: is(child, elements.Child)
-	--: is(around, elements.Box)
+	--: is(around, controls.Box)
 	--: is(room, elements.Room)
 	local w, h = size(child, around.w, room)
 	local y, high = around.y + around.h, room.h or 0
@@ -322,7 +323,7 @@ end
 -- After it, in the direction of reading, or before it if there is only room there: for submenus.
 function M.beside(child, around, room)
 	--: is(child, elements.Child)
-	--: is(around, elements.Box)
+	--: is(around, controls.Box)
 	--: is(room, elements.Room)
 	local w, h = size(child, 0, room)
 	local left, right = around.x - w, around.x + around.w
@@ -340,7 +341,7 @@ function M.at(x, y)
 		put_at(child, w, h, around.x + x - (room.rtl and w or 0), around.y + y, room)
 	end
 end
---: is_function(M.at, { Number, Number }, { Function({ elements.Child, elements.Box, elements.Room }, {}) })
+--: is_function(M.at, { Number, Number }, { Function({ elements.Child, controls.Box, elements.Room }, {}) })
 
 function M.middle(child, _, room)
 	--: is(child, elements.Child)

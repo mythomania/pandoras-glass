@@ -1,9 +1,9 @@
 -- What a screen reader is told (ui.meaning, ui.atspi), over a connection (input.dbus) whose sender is its own receiver.
 local arrange = require("ui.arrange")
 local atspi = require("ui.atspi")
-local behaviors = require("ui.behaviors")
 local choices = require("ui.choice")
 local dbus = require("input.dbus")
+local controls = require("ui.control")
 local elements = require("ui.elements")
 local fields = require("ui.field")
 local images = require("text.glyphs")
@@ -14,6 +14,7 @@ local meanings = require("ui.meaning")
 local memory = require("bind.memory")
 local sockets = require("linux.sockets")
 local trials = require("ui.trial")
+local typing = require("ui.typing")
 local v = require("input.dbus_value")
 
 --: Support = { style = Function({ Number }, { layouts.Wanted }), socket_pair = Function({}, { sockets.Socket, sockets.Socket }), glyphs = Function({}, { images.M }), memory = memory.Memory }
@@ -80,12 +81,12 @@ local function start(listening, password, as_table)
 		end,
 		name = function(key) return key .. " Lind" end,
 	}
-	--: is(source, elements.Source)
+	--: is(source, controls.Source)
 	local clock = { now = 0 }
 	--: is(clock, trials.Clock)
 	local list = lists.new({ name = "People", source = source, asked = kept:asking():of(source), choice = choice,
 		open = function() end })
-	local field = kept:field("find", { style = style, password = password, now_ms = function() return clock.now end })
+	local field = kept:field("find", { password = password, now_ms = function() return clock.now end })
 	local function button(name, disabled)
 		--: is(name, String)
 		--: is(disabled, Boolean)
@@ -104,9 +105,9 @@ local function start(listening, password, as_table)
 		local is = as_table and list:grid() or list:is()
 		if as_table then is.columns = { "First name" } end
 		local children = {
-			{ kind = "text", key = "field", text = field.editor.text, style = style, color = 0xff000000, editor = field.editor,
+			{ kind = "text", key = "field", text = field.on.text, style = style, color = 0xff000000, editor = typing.wear(field, style),
 				stamp = field:shown(), selection = 0xff8888ff, caret = 0xffff0000,
-				is = behaviors.edit({ name = "Find", field = field, done = nil }) },
+				is = typing.edit({ name = "Find", field = field, done = nil }) },
 			button("Go", false), button("Stop", true),
 			{ kind = "view", key = "people", fill = arrange.lines, source = source, item = item, is = is },
 		}
@@ -322,7 +323,7 @@ function T.text_by_characters_words_and_lines()
 	eq(call(shown, FIELD, "Text.SetSelection", { 0, 0, 4 }), "true")
 	eq(call(shown, FIELD, "Text.GetSelection", { 0 }), "0 4")
 	eq(call(shown, FIELD, "EditableText.DeleteText", { 0, 4 }), "true")
-	eq(shown.field.editor.text, "läuft weg")
+	eq(shown.field.on.text, "läuft weg")
 end
 
 function T.a_password_is_not_told()

@@ -12,7 +12,7 @@
 --   closes that of another one. A submenu that the pointer opened has no active item until one is pointed at.
 local asking = require("ui.asking")
 local changes = require("things.changes")
-local elements = require("ui.elements")
+local controls = require("ui.control")
 local timers = require("ui.timer")
 local type_ahead = require("ui.type_ahead")
 
@@ -147,9 +147,9 @@ end
 -- Whether whoever goes from one place to the other is on the way to a box beside it: in the triangle between the first place
 -- and the near edge.
 local function goes_to(from, to, box)
-	--: is(from, elements.Pointer)
-	--: is(to, elements.Pointer)
-	--: is(box, elements.Box)
+	--: is(from, controls.Pointer)
+	--: is(to, controls.Pointer)
+	--: is(box, controls.Box)
 	local edge = nil
 	--: is(edge, Optional(Number))
 	if box.x >= from.x then edge = box.x elseif box.x + box.w <= from.x then edge = box.x + box.w end
@@ -158,7 +158,7 @@ local function goes_to(from, to, box)
 	if part <= 0 or part > 1 then return false end
 	return to.y >= from.y + (box.y - from.y) * part and to.y <= from.y + (box.y + box.h - from.y) * part
 end
---: is_function(goes_to, { elements.Pointer, elements.Pointer, elements.Box }, { Boolean })
+--: is_function(goes_to, { controls.Pointer, controls.Pointer, controls.Box }, { Boolean })
 
 -- After it has rested on an item: that one is active, and its submenu open.
 local function rest(self, item)
@@ -187,7 +187,7 @@ end
 local function pointed(self, item, at)
 	--: is(self, Menu)
 	--: is(item, Item)
-	--: is(at, elements.Pointer)
+	--: is(at, controls.Pointer)
 	local key, from, opened, on_way = item.key, self.from, nil, false
 	--: is(opened, Optional(String))
 	stop_above(self)
@@ -226,7 +226,7 @@ end
 
 local function key_down(self, e)
 	--: is(self, Menu)
-	--: is(e, elements.Key)
+	--: is(e, controls.Key)
 	local items = self.items()
 	local at, count, key, typed = index_of(items, self.active), #items, e.key, type_ahead.typed(e)
 	local item = items[at]
@@ -260,7 +260,7 @@ local function key_down(self, e)
 				local found = items[index_of(items, one)]
 				return found and found.name or ""
 			end }
-		--: is(source, elements.Source)
+		--: is(source, controls.Source)
 		local text, later = self.ahead:add(typed, e.time)
 		self.o.asking:of(source).next(text, self.active, later, function(found)
 			if found and self.open then go(self, found) end
@@ -268,7 +268,7 @@ local function key_down(self, e)
 	end
 	return true
 end
---: is_function(key_down, { Menu, elements.Key }, { Boolean })
+--: is_function(key_down, { Menu, controls.Key }, { Boolean })
 
 function Menu:button()
 	local open = self:opened()
@@ -282,12 +282,12 @@ function Menu:button()
 		end,
 	}
 end
---: is_function(Menu.button, { Menu }, { elements.Is })
+--: is_function(Menu.button, { Menu }, { controls.Is })
 
 function Menu:is()
 	return { role = "menu", name = self.o.name, key = function(e) return key_down(self, e) end }
 end
---: is_function(Menu.is, { Menu }, { elements.Is })
+--: is_function(Menu.is, { Menu }, { controls.Is })
 
 function Menu:item(item)
 	--: is(item, Item)
@@ -313,7 +313,7 @@ function Menu:item(item)
 		press = function(p) choose(self, item, false, p.device) end,
 	}
 end
---: is_function(Menu.item, { Menu, Item }, { elements.Is })
+--: is_function(Menu.item, { Menu, Item }, { controls.Is })
 
 M.Menu = Menu
 

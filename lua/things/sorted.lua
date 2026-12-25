@@ -4,11 +4,10 @@
 --   sorted.new(from, keys, words) -> sorted
 --     from: things.changes, which says when words or keys give something else
 --     keys() -> all keys there are; words(key) -> what the key is found and sorted by, or nil if it is gone
---   sorted:find(text): shows only what contains text; upper and lower case are the same (only of ASCII letters)
---   sorted:looks_for() -> that text, "" for all
---   sorted:count(); sorted:key_at(index)
---   sorted:index_of(key) -> index, there. If the key isn't there, the index of the one that took its place: it can be one
---     more than there are.
+--   sorted:count(text), sorted:key_at(text, index): of those whose words contain text, "" for all. Upper and lower case are
+--     the same (only of ASCII letters). Any number of views can each ask for another text; those asked for last are quick.
+--   sorted:index_of(text, key) -> index, there. If the key isn't there, the index of the one that took its place: it can be
+--     one more than there are.
 --   sorted.changes: "order" is written when something moves, comes or goes
 local changes = require("things.changes")
 
@@ -19,19 +18,25 @@ local floor = math.floor
 -- With so many changes or fewer, each is moved for itself.
 local FEW = 32
 
--- filed: under what each key is sorted at the moment, its words and then itself. gone: for those that were shown and
--- aren't any more, the same as it was then. all: every key in that order; shown: those that match.
+-- So many texts are remembered with what contains them.
+local SEARCHES = 8
+
+-- filed: under what each key is sorted at the moment, its words and then itself. gone: the same as it was, for those that
+-- aren't there any more. all: every key in that order.
 --: Filed = Map(String, String)
+-- What contains a text. shown: in order. left: for keys that were shown and don't contain it any more, what they were filed
+-- under then. stale: shown has to be made anew. used: larger for those asked for later.
+--: Search = { wanted = String, shown = List(String), left = Filed, stale = Boolean, used = Number }
 
 local Sorted = {}
 Sorted.__index = Sorted
 
-local function matches(self, key, text)
-	--: is(self, Sorted)
+local function matches(wanted, key, text)
+	--: is(wanted, String)
 	--: is(key, String)
 	--: is(text, String)
-	if self.wanted == "" then return true end
-	local _, last = text:find(self.wanted, 1, true)
+	if wanted == "" then return true end
+	local _, last = text:find(wanted, 1, true)
 	return last ~= nil and last < #text - #key
 end
 
@@ -73,11 +78,21 @@ local function file(self, key)
 	local before, words = self.filed[key], self.words(key)
 	local after = words and words:lower() .. "\0" .. key
 	self.filed[key] = after
-	if after and matches(self, key, after) then self.gone[key] = nil
-	elseif before and (not after or matches(self, key, before)) then self.gone[key] = before end
+	if after then self.gone[key] = nil elseif before then self.gone[key] = before end
+	for _, search in pairs(self.searches) do
+		if after and matches(search.wanted, key, after) then search.left[key] = nil
+		elseif before and matches(search.wanted, key, before) then search.left[key] = before end
+	end
 	return before, after
 end
 --: is_function(file, { Sorted, String }, { Optional(String), Optional(String) })
+
+-- Whether its list has to be kept up to date by itself: all need no list of their own.
+local function is_own(self, search)
+	--: is(self, Sorted)
+	--: is(search, Search)
+	return not search.stale and search.shown ~= self.all
+end
 
 local function move(self, key)
 	--: is(self, Sorted)
@@ -87,25 +102,31 @@ local function move(self, key)
 	if before and words and words:lower() .. "\0" .. key == before then return end
 	if before then
 		take(self.filed, self.all, key, before)
-		take(self.filed, self.shown, key, before)
+		for _, search in pairs(self.searches) do
+			if is_own(self, search) then take(self.filed, search.shown, key, before) end
+		end
 	end
 	local _, after = file(self, key)
 	if after then
 		put(self.filed, self.all, key, after)
-		if matches(self, key, after) then put(self.filed, self.shown, key, after) end
+		for _, search in pairs(self.searches) do
+			if is_own(self, search) and matches(search.wanted, key, after) then put(self.filed, search.shown, key, after) end
+		end
 	end
 end
 
-local function filter(self, among)
+local function filter(self, wanted, among)
 	--: is(self, Sorted)
+	--: is(wanted, String)
 	--: is(among, List(String))
 	local shown, filed = {}, self.filed
 	--: is(shown, List(String))
 	for _, key in ipairs(among) do
-		if matches(self, key, filed[key] or "") then shown[#shown + 1] = key end
+		if matches(wanted, key, filed[key] or "") then shown[#shown + 1] = key end
 	end
-	self.shown = shown
+	return shown
 end
+--: is_function(filter, { Sorted, String, List(String) }, { List(String) })
 
 -- Takes keys out and puts those that there are back in, all in one go.
 local function move_many(self, keys)
@@ -137,7 +158,7 @@ local function move_many(self, keys)
 	end
 	for i = next_fresh, #fresh do all[#all + 1] = fresh[i] end
 	self.all = all
-	filter(self, all)
+	for _, search in pairs(self.searches) do search.stale = true end
 end
 
 -- From here on, any change makes the order one that has to be looked at again, when somebody next asks.
@@ -154,13 +175,13 @@ function M.new(from, keys, words)
 	--: is(from, changes.Changes)
 	--: is(keys, Function({}, { List(String) }))
 	--: is(words, Function({ String }, { Optional(String) }))
-	local filed, gone, all, shown, noted = {}, {}, {}, {}, changes.new()
+	local filed, gone, all, searches, noted = {}, {}, {}, {}, changes.new()
 	--: is(filed, Filed)
 	--: is(gone, Filed)
 	--: is(all, List(String))
-	--: is(shown, List(String))
-	local self = setmetatable({ from = from, keys = keys, words = words, filed = filed, gone = gone, all = all, shown = shown,
-		wanted = "", version = 0, changes = noted, reader = changes.reader(function() noted:wrote("order") end) }, Sorted)
+	--: is(searches, Map(String, Search))
+	local self = setmetatable({ from = from, keys = keys, words = words, filed = filed, gone = gone, all = all, searches = searches,
+		uses = 0, version = 0, changes = noted, reader = changes.reader(function() noted:wrote("order") end) }, Sorted)
 	move_many(self, keys())
 	listen(self)
 	return self
@@ -184,48 +205,61 @@ local function catch_up(self)
 	end
 end
 
-function Sorted:find(text)
+-- What contains text, as it is now. It isn't kept up to date for whoever holds it.
+local function search_for(self, text)
+	--: is(self, Sorted)
 	--: is(text, String)
-	text = text:lower()
-	if text == self.wanted then return end
+	self.changes:read("order")
 	catch_up(self)
-	-- Going on typing only looks through what was found before.
-	local among = self.wanted ~= "" and text:sub(1, #self.wanted) == self.wanted and self.shown or self.all
-	self.wanted = text
-	filter(self, among)
-	-- Those that are there but were left out by the last search were shown in another list than this one.
-	for key in pairs(self.gone) do
-		if self.filed[key] then self.gone[key] = nil end
+	local wanted = text:lower()
+	self.uses = self.uses + 1
+	local known = self.searches[wanted]
+	if known and not known.stale then
+		known.used = self.uses
+		return known
 	end
-	self.changes:wrote("order")
+	-- What contains it is among what contains a part of it, so going on typing only looks through what was found before.
+	local among, count, oldest, used = self.all, 0, nil, self.uses
+	--: is(oldest, Optional(String))
+	for name, search in pairs(self.searches) do
+		count = count + 1
+		if search.used < used then oldest, used = name, search.used end
+		if not search.stale and #search.shown < #among and wanted:find(search.wanted, 1, true) then among = search.shown end
+	end
+	local shown = wanted == "" and self.all or filter(self, wanted, among)
+	if known then
+		known.shown, known.stale, known.used = shown, false, self.uses
+		return known
+	end
+	if count >= SEARCHES and oldest then self.searches[oldest] = nil end
+	local left = {}
+	--: is(left, Filed)
+	local fresh = { wanted = wanted, shown = shown, left = left, stale = false, used = self.uses }
+	--: is(fresh, Search)
+	self.searches[wanted] = fresh
+	return fresh
+end
+--: is_function(search_for, { Sorted, String }, { Search })
+
+function Sorted:count(text)
+	--: is(text, String)
+	return #search_for(self, text).shown
 end
 
-function Sorted:looks_for()
-	self.changes:read("order")
-	return self.wanted
-end
-
-function Sorted:count()
-	self.changes:read("order")
-	catch_up(self)
-	return #self.shown
-end
-
-function Sorted:key_at(index)
+function Sorted:key_at(text, index)
+	--: is(text, String)
 	--: is(index, Number)
-	self.changes:read("order")
-	catch_up(self)
-	return self.shown[index]
+	return search_for(self, text).shown[index]
 end
 
-function Sorted:index_of(key)
+function Sorted:index_of(text, key)
+	--: is(text, String)
 	--: is(key, String)
-	self.changes:read("order")
-	catch_up(self)
-	local text = self.gone[key] or self.filed[key]
-	if not text then return 1, false end
-	local at = place(self.filed, self.shown, text)
-	return at, self.shown[at] == key
+	local search = search_for(self, text)
+	local filed = search.left[key] or self.gone[key] or self.filed[key]
+	if not filed then return 1, false end
+	local at = place(self.filed, search.shown, filed)
+	return at, search.shown[at] == key
 end
 
 M.Sorted = Sorted

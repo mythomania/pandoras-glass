@@ -10,6 +10,7 @@
 --   meaning:at(x, y) -> the id of the innermost there
 --   meaning:press(id), meaning:show(id), meaning:take_focus(id) -> whether that was possible
 local changes = require("things.changes")
+local controls = require("ui.control")
 local elements = require("ui.elements")
 local tree = require("ui.tree")
 
@@ -20,7 +21,7 @@ local huge = math.huge
 -- In logical pixels of the UI.
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 -- box: nil if it isn't on the screen. count: of children; many: they are items of a view, of which most aren't made.
---: About = { is = elements.Is, focused = Boolean, box = Optional(Box), count = Number, many = Boolean }
+--: About = { is = controls.Is, focused = Boolean, box = Optional(Box), count = Number, many = Boolean }
 
 -- What these are called says all there is in them (ARIA's "children presentational", and menu items).
 local WHOLE = { button = true, checkbox = true, radio = true, option = true, menuitem = true, menuitemcheckbox = true,
@@ -87,7 +88,7 @@ local function is_in(el)
 	end
 	return nil
 end
---: is_function(is_in, { elements.Element }, { Optional(elements.Is) })
+--: is_function(is_in, { elements.Element }, { Optional(controls.Is) })
 
 -- An item that isn't made: the view and its key.
 local function unmade(self, id)
@@ -149,7 +150,7 @@ function Meaning:about(id)
 		if not view or not key then return nil end
 		local is = changes.aside(function()
 			local said = is_in(view.item(key)) or { role = view.is and view.is.role == "grid" and "row" or "option", name = view.source.name(key) }
-			--: is(said, elements.Is)
+			--: is(said, controls.Is)
 			return said
 		end)
 		local about = { is = is, focused = focused, box = nil, count = 0, many = false }
@@ -158,14 +159,14 @@ function Meaning:about(id)
 	end
 	if id == "" then
 		local is = { role = "window" }
-		--: is(is, elements.Is)
+		--: is(is, controls.Is)
 		return { is = is, focused = false, box = { x = 0, y = 0, w = self.ui.w, h = self.ui.h }, count = #below(node), many = false }
 	end
 	local said = node
 	if is_item(node) then said = tree.speaker(node) or node end
 	local el, view = said.el, view_of(said)
 	local is = el.is or { role = "text", name = el.kind == "text" and el.text or nil }
-	--: is(is, elements.Is)
+	--: is(is, controls.Is)
 	return { is = is, focused = focused, box = box_of(node), many = view ~= nil,
 		count = view and changes.aside(function() return view.source.count() end) or #below(said) }
 end

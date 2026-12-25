@@ -16,6 +16,7 @@
 local changes = require("things.changes")
 local display = require("draw.list")
 local editor = require("text.editor")
+local controls = require("ui.control")
 local elements = require("ui.elements")
 local harfbuzz = require("text.harfbuzz")
 local keeping = require("ui.kept")
@@ -459,7 +460,7 @@ local function settle_text(node, el, old)
 	local other = el.text ~= old.text or el.style ~= old.style or el.editor ~= old.editor
 	if other or el.color ~= old.color or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection then
 		node.list = nil
-		if el.editor and el.editor.multiline then unfit(node) end
+		if el.editor and el.editor.on.multiline then unfit(node) end
 	end
 	if not other then return end
 	node.layout = nil
@@ -574,7 +575,7 @@ end
 local function long_editor(el)
 	--: is(el, elements.Element)
 	local on = editor_of(el)
-	if on and on.multiline then return on end
+	if on and on.on.multiline then return on end
 	return nil
 end
 --: is_function(long_editor, { elements.Element }, { Optional(editor.Editor) })
@@ -1150,7 +1151,7 @@ local function box_of(node)
 	end
 	return { x = x, y = y, w = node.w, h = node.h }
 end
---: is_function(box_of, { Node }, { Optional(elements.Box) })
+--: is_function(box_of, { Node }, { Optional(controls.Box) })
 
 local function place_tops(self)
 	--: is(self, UI)
@@ -1324,7 +1325,7 @@ local function draw_text(list, node, el)
 		if #layout.lines > 0 then list:text(layout, 0, 0, el.color) end
 		return
 	end
-	if on.multiline then return draw_lines(list, node, el, on) end
+	if on.on.multiline then return draw_lines(list, node, el, on) end
 	local x, y, h = on:caret_rect()
 	local room, typing = max(0, node.w - CARET), typing_of(node)
 	local slide = typing.slide
@@ -1682,8 +1683,8 @@ end
 -- For tests --------------------------------------------------------------------------------
 
 local function is_differs(a, b)
-	--: is(a, Optional(elements.Is))
-	--: is(b, Optional(elements.Is))
+	--: is(a, Optional(controls.Is))
+	--: is(b, Optional(controls.Is))
 	if not a or not b then return a ~= b end
 	return a.role ~= b.role or a.name ~= b.name or a.value ~= b.value or a.selected ~= b.selected or a.checked ~= b.checked
 		or a.disabled ~= b.disabled or a.active ~= b.active or a.asked ~= b.asked or a.focusable ~= b.focusable
@@ -1868,17 +1869,32 @@ local function in_cut(whole, x, y)
 end
 --: is_function(in_cut, { Node, Number, Number }, { Boolean })
 
--- Those in node that are drawn as one picture, but not in one that is itself in such.
-local function wholes_in(node, found)
+local function add_wholes(node, found, last)
 	--: is(node, Node)
 	--: is(found, List(Node))
+	--: is(last, List(Node))
 	for _, child in ipairs(node.nodes) do
-		if child.sx ~= -huge and child.y ~= -huge and not above_of(child.el) then
-			if as_of(child.el) then found[#found + 1] = child else wholes_in(child, found) end
+		local el = child.el
+		if child.sx ~= -huge and child.y ~= -huge and not above_of(el) then
+			if not as_of(el) then add_wholes(child, found, last)
+			elseif el.kind == "group" and el.last then last[#last + 1] = child
+			else found[#found + 1] = child end
 		end
 	end
 end
---: is_function(wholes_in, { Node, List(Node) }, {})
+--: is_function(add_wholes, { Node, List(Node), List(Node) }, {})
+
+-- Those in node that are drawn as one picture, but not in one that is itself in such, in the order in which they are drawn.
+local function wholes_in(node)
+	--: is(node, Node)
+	local found, last = {}, {}
+	--: is(found, List(Node))
+	--: is(last, List(Node))
+	add_wholes(node, found, last)
+	for _, one in ipairs(last) do found[#found + 1] = one end
+	return found
+end
+--: is_function(wholes_in, { Node }, { List(Node) })
 
 M.as_of = as_of
 M.inward = inward

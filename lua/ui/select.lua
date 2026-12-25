@@ -9,7 +9,7 @@
 --   select:is_active(key): whether the keys act on it
 local asking = require("ui.asking")
 local changes = require("things.changes")
-local elements = require("ui.elements")
+local controls = require("ui.control")
 local type_ahead = require("ui.type_ahead")
 
 local M = {}
@@ -17,7 +17,7 @@ local M = {}
 local huge = math.huge
 
 -- asked: ui.asking about source. value() -> the key of what is chosen; set(key): something else is. disabled(): it does nothing at the moment.
---: Options = { disabled = Optional(Function({}, { Boolean })), name = String, source = elements.Source, asked = asking.Asked, value = Function({}, { Optional(String) }), set = Function({ String }, {}) }
+--: Options = { disabled = Optional(Function({}, { Boolean })), name = String, source = controls.Source, asked = asking.Asked, value = Function({}, { Optional(String) }), set = Function({ String }, {}) }
 
 local Select = {}
 Select.__index = Select
@@ -70,7 +70,7 @@ end
 -- What Home, End and letters do, whether it was open or not.
 local function jump(self, e)
 	--: is(self, Select)
-	--: is(e, elements.Key)
+	--: is(e, controls.Key)
 	local asked, key, typed = self.o.asked, e.key, type_ahead.typed(e)
 	if typed == " " and not self.ahead:going(e.time) then typed = nil end
 	if key ~= "home" and key ~= "end" and not typed then return false end
@@ -85,7 +85,7 @@ local function jump(self, e)
 	end
 	return true
 end
---: is_function(jump, { Select, elements.Key }, { Boolean })
+--: is_function(jump, { Select, controls.Key }, { Boolean })
 
 function Select:is()
 	local open, value, disabled = self:opened(), self.o.value(), self.o.disabled
@@ -103,7 +103,7 @@ function Select:is()
 		end,
 	}
 end
---: is_function(Select.is, { Select }, { elements.Is })
+--: is_function(Select.is, { Select }, { controls.Is })
 
 function Select:list()
 	self.changes:read("active")
@@ -133,7 +133,7 @@ function Select:list()
 		end,
 	}
 end
---: is_function(Select.list, { Select }, { elements.Is })
+--: is_function(Select.list, { Select }, { controls.Is })
 
 function Select:option(key)
 	--: is(key, String)
@@ -148,7 +148,7 @@ function Select:option(key)
 		end,
 	}
 end
---: is_function(Select.option, { Select, String }, { elements.Is })
+--: is_function(Select.option, { Select, String }, { controls.Is })
 
 M.Select = Select
 

@@ -14,7 +14,7 @@
 --     or nil. text: with small letters, as texts.fold makes them. later: `from` itself comes last.
 --   If one of the keys is gone, the item that took its place counts. Answers come in the order of the questions, and those to
 --   questions that were asked in an answer after all others.
-local elements = require("ui.elements")
+local controls = require("ui.control")
 local texts = require("unicode.texts")
 
 local M = {}
@@ -41,7 +41,7 @@ function Asking:answer()
 end
 
 function Asking:of(source)
-	--: is(source, elements.Source)
+	--: is(source, controls.Source)
 	local function later(work)
 		--: is(work, Function({}, {}))
 		self.due[#self.due + 1] = work
@@ -91,7 +91,7 @@ function Asking:of(source)
 	--: is(asked, Asked)
 	return asked
 end
---: is_function(Asking.of, { Asking, elements.Source }, { Asked })
+--: is_function(Asking.of, { Asking, controls.Source }, { Asked })
 
 M.Asking = Asking
 

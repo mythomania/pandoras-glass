@@ -2,7 +2,7 @@
 -- page, where it has to say the same.
 local asking = require("ui.asking")
 local choices = require("ui.choice")
-local elements = require("ui.elements")
+local controls = require("ui.control")
 local lists = require("ui.list")
 local menus = require("ui.menu")
 local selects = require("ui.select")
@@ -26,7 +26,7 @@ local function dice(seed)
 end
 
 local function text_of(is)
-	--: is(is, elements.Is)
+	--: is(is, controls.Is)
 	return is.role .. "/" .. (is.name or "-") .. "/" .. (is.value or "-") .. "/" .. (is.active or "-") .. "/" .. (is.selected and "yes" or "no")
 end
 
@@ -63,7 +63,7 @@ function M.run(seed, count, line)
 		end,
 		name = function(id) return name_of[id] or "" end,
 	}
-	--: is(source, elements.Source)
+	--: is(source, controls.Source)
 	local now = 0
 	local said, asks = "-", asking.new()
 	local choice, asked = choices.new(nil), asks:of(source)
@@ -98,7 +98,7 @@ function M.run(seed, count, line)
 		if key == "down" then by = 1 elseif key == "up" then by = -1 elseif roll(12) == 1 then by = roll(9) - 5 end
 		local e = { by = by, key = key, text = text, shift = roll(4) == 1, ctrl = roll(5) == 1, alt = roll(12) == 1, super = false,
 			again = roll(8) == 1, time = now }
-		--: is(e, elements.Key)
+		--: is(e, controls.Key)
 		local one = ids[roll(20)] or "nothing"
 		if what <= 4 then
 			local is = list:is()

@@ -124,7 +124,7 @@ A look is data. What it can say is in three layers, and only the first one is a 
 
 Pictures are named and handed over by the program. A look never holds an address, so a look from somebody else can't tell its author who uses it.
 
-**The conditions:** `hovered`, `pressed`, `chosen`, `active`, `off`; any *state of the program's own*, such as `playing`; the same of a named thing around
+**The conditions:** `hovered`, `pressed`, `chosen`, `active`, `open` (the menu, submenu or list that it opens is there, or it's unfolded), `off`; any *state of the program's own*, such as `playing`; the same of a named thing around
 it (`within = "card", hovered = true`); room below or above a width, any number of them; dark; less movement wished; no pointer that hovers. They stand in a list,
 and *a later one wins*. In CSS, a selector with `:hover` would win over a later one for the width. Where two conditions
 say different things about the same word, the translator therefore writes `:where(:hover)`, which has no weight. [T]
@@ -795,7 +795,7 @@ browser, as an interpreter or compiled.
 **When the computer can't be reached,** its UI can't be used. On a phone the program can instead run on the phone itself, in Termux, with the page in the phone's own
 browser. For the page nothing is different: the line is just short. What it needs:
 
-- **The program has to run without a window,** and so without fonts, HarfBuzz or a GPU. Today a field needs a text style with fonts, as text and its layout are one thing in `text.editor`. They have to come apart.
+- **The program has to run without a window,** and so without fonts, HarfBuzz or a GPU. *Done:* a page of the songs loads 0.27 MB of Lua and nothing of these. A field is a text with its selection and undo (`text.edit`); only a window lays it out (`ui.typing`). A test keeps it so.
 - **It can end at any moment.** Android ends processes in the background, by a limit of 32 for all apps together or for using much processor time; since Android 14 a switch in the developer settings turns that off. [R] So `ui.kept` saves
   after a change, not at the end, the program starts no helpers, and does nothing while nothing happens.
 - **The page can be thrown away as well.** Loaded again, it's where it was. Its connection comes back by itself.
@@ -913,7 +913,9 @@ words, and they come afterwards.
 **Nothing knows who holds a link,** the person themselves or somebody else. So there's no such distinction. Whoever has the key can do what is in that description, until it's taken back. By default there is nothing to connect to: no port is open. Somebody says at the
 computer "show this on another device". Then:
 
-1. The window shows a link and the same as a picture to scan. In it is a random word that works once and for a few minutes. It stands after the `#`, so it isn't sent
+*Built, without the window that shows it:* `lua/web/server.lua` and `devices.lua`, handed to a program as `sys.web`. Tried with Chromium and Firefox. [T]
+
+1. The window shows a link and the same as a picture to scan. *The picture isn't built.* In it is a random word that works once and for a few minutes. It stands after the `#`, so it isn't sent
    along or written down anywhere on the way.
 2. The device opens it and gets a key of its own: a cookie of 32 random bytes that scripts can't read and other pages can't use. The program keeps only its hash.
 3. The computer shows who is connected and since when, and can end it for each one.
@@ -1228,8 +1230,6 @@ It's left out of the random ones where browsers don't agree with each other, or 
 
 **Where what a control does, how it's drawn, and the things themselves still touch,** which matters for running a part of this in the page:
 
-- `ui.elements` still needs fonts and drawing, for its types.
-- `text.editor` holds the layout of its text and moves the caret by it.
 - How far a key goes in a list comes from the arrangement (`by`).
 - `song_view:undo` changes the songs, the search and what is chosen in one go.
 - In the description, `press`, `done` and `row` are functions that reach into all three.

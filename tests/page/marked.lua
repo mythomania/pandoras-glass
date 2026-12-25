@@ -1,6 +1,6 @@
 -- The elements of random descriptions, as text. check/javascript/tests runs it in LuaJIT and in a page, where it has to say
 -- the same. Fields aren't in it: a page has one of its own.
-local elements = require("ui.elements")
+local controls = require("ui.control")
 local looks = require("ui.looks")
 local markup = require("ui.markup")
 local things = require("ui.things")
@@ -103,7 +103,7 @@ function M.run(seed, count, line)
 		for i = 1, roll(4) - 1 do keys[i] = name() end
 		return { count = function() return #keys end, key_at = function(i) return keys[i] end, index_of = function() return 1, false end, name = function(key) return key .. "!" end }
 	end
-	--: is_function(source, {}, { elements.Source })
+	--: is_function(source, {}, { controls.Source })
 
 	local function thing(deep)
 		--: is(deep, Number)

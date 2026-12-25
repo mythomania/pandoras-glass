@@ -1,7 +1,7 @@
 -- What a UI is described with, whether it is shown in a window (ui.shown) or as a page (ui.page): what there is and what can
 -- be done with it. Not where it is nor what it looks like; `look` only says which rule holds. Each kind is one that HTML
 -- has, too.
-local elements = require("ui.elements")
+local controls = require("ui.control")
 local fields = require("ui.field")
 local lists = require("ui.list")
 local looks = require("ui.looks")
@@ -34,7 +34,7 @@ local M = {}
 --: Check = { kind = "check", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, checked = String, set = Function({ Boolean }, {}), off = Optional(Boolean) }
 -- One of those in source. A list that opens, or if its rule has `spread`, all of them beside a button each, which then look
 -- like checks whose box is in the state "one".
---: Choose = { kind = "one_of", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, source = elements.Source, value = Optional(String), set = Function({ String }, {}), off = Optional(Boolean) }
+--: Choose = { kind = "one_of", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, source = controls.Source, value = Optional(String), set = Function({ String }, {}), off = Optional(Boolean) }
 -- Its text is always there; what is inside only while it is open.
 --: Unfold = { kind = "unfold", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, open = Boolean, set = Function({ Boolean }, {}), inside = Thing }
 -- menu: what can be done there; it can have the focus then, so that keys can ask for the menu, too.
@@ -49,7 +49,7 @@ local M = {}
 -- shows: what it shows at the moment, if that isn't always the same; where one has scrolled to is kept for each.
 -- list: which are chosen, and what the keys do; without it, nothing can be chosen. keys: those that it has a use for beyond
 -- those of every list. menu(): what can be done with what is chosen.
---: Table = { kind = "table", key = String, look = Optional(looks.Rule), states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = elements.Source, shows = Optional(String), row = Function({ String }, { List(Cell) }), row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })) }
+--: Table = { kind = "table", key = String, look = Optional(looks.Rule), states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = controls.Source, shows = Optional(String), row = Function({ String }, { List(Cell) }), row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })) }
 --: Thing = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Unfold, Group, Table)
 
 -- Something that has to be answered before anything else can be used. close(): Escape.

@@ -13,6 +13,7 @@
 --   dresser.text(words, ink, key, is) -> element
 local bars = require("ui.bar")
 local display = require("draw.list")
+local controls = require("ui.control")
 local elements = require("ui.elements")
 local lays = require("ui.lays")
 local layouts = require("text.layout")
@@ -34,7 +35,7 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 --: Ink = { size = Number, color = looks.Color, weight = Number, align = String }
 -- What conditions ask about a thing, and about those around it. name: of the rule that it names itself. path: its name for
 -- ui.state.
---: Near = { kind = String, name = Optional(String), path = String, chosen = Boolean, off = Boolean, states = Optional(List(String)), above = Optional(Near) }
+--: Near = { kind = String, name = Optional(String), path = String, chosen = Boolean, open = Boolean, off = Boolean, states = Optional(List(String)), above = Optional(Near) }
 
 -- A condition of a rule. fluid: it is only about the pointer and the focus and changes no size, so that the drawing can
 -- see to it by itself, and nothing is described anew when the pointer moves.
@@ -58,12 +59,12 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 -- its height. start: what is in it stays as high as it is where there is more room. least: how narrow it can be made, if that isn't as its rule says. ring: it can have the focus itself, though
 -- its kind usually doesn't. full: something in it would hide a ring that it has. names: of the rules of the children, for arrangements that go by them; none: only the first
 -- child counts.
---: Dressed = { key = Optional(String), is = Optional(elements.Is), names = List(String), children = List(elements.Element), middle = Optional(Boolean), start = Optional(Boolean), one = Optional(Boolean), own = Optional(List(Number)), mark = Optional(Number), least = Optional(Number), above = Optional(elements.Above), ring = Optional(Boolean), full = Optional(Boolean), last = Optional(Boolean), alone = Optional(Boolean), behind = Optional(elements.Under) }
+--: Dressed = { key = Optional(String), is = Optional(controls.Is), names = List(String), children = List(elements.Element), middle = Optional(Boolean), start = Optional(Boolean), one = Optional(Boolean), own = Optional(List(Number)), mark = Optional(Number), least = Optional(Number), above = Optional(elements.Above), ring = Optional(Boolean), full = Optional(Boolean), last = Optional(Boolean), alone = Optional(Boolean), behind = Optional(elements.Under) }
 -- alone: what blends in it sees nothing of what is behind it, as in a page, but for `behind` if its rule has no fill.
 -- view: what scrolls; its rule's room around is seen to: at the sides by this, above and below by what is in it.
 -- most: how high it gets if the rule doesn't say it, logical pixels. sides: whether there is room at the sides.
 -- high: how high it is if nobody says it. within: whether it is never wider than the room, whatever its rule says. over: what is open there, above everything else.
---: Scrolled = { key = Optional(String), is = Optional(elements.Is), view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)), most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean), above = Optional(elements.Above), ring = Optional(Boolean), alone = Optional(Boolean) }
+--: Scrolled = { key = Optional(String), is = Optional(controls.Is), view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)), most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean), above = Optional(elements.Above), ring = Optional(Boolean), alone = Optional(Boolean) }
 
 -- How wide the scroll bar of a window is.
 M.BAR = 14
@@ -786,7 +787,7 @@ function M.new(o)
 		--: is(w, looks.When)
 		--: is(on, Near)
 		--: is(pointer, Boolean)
-		if w.chosen and not on.chosen or w.off and not on.off or w.state and not has(on.states, w.state) then return false end
+		if w.chosen and not on.chosen or w.open and not on.open or w.off and not on.off or w.state and not has(on.states, w.state) then return false end
 		if not pointer then return true end
 		if w.hovered and not state:hovered(on.path) or w.pressed and not state:pressed(on.path) then return false end
 		if not w.active then return true end
@@ -921,7 +922,7 @@ function M.new(o)
 	--: is(SHARP, List(Number))
 	-- key, is: as for elements; w, h: its size in logical pixels; draw: draws it; its args: the radii of its corners across and
 	-- down, as draw.shape has them, if they are round.
-	--: Pictured = { key = String, is = Optional(elements.Is), w = Number, h = Number, draw = elements.Draw }
+	--: Pictured = { key = String, is = Optional(controls.Is), w = Number, h = Number, draw = elements.Draw }
 	local function pictured(worn, mask, may, ink, d)
 		--: is(worn, Worn)
 		--: is(mask, Number)
@@ -997,10 +998,10 @@ function M.new(o)
 		--: is(words, String)
 		--: is(ink, Ink)
 		--: is(key, Optional(String))
-		--: is(is, Optional(elements.Is))
+		--: is(is, Optional(controls.Is))
 		return { kind = "text", key = key, is = is, text = words, style = style_of(ink), color = ink.color.value, wide = true }
 	end
-	--: is_function(text_in, { String, Ink, Optional(String), Optional(elements.Is) }, { elements.Element })
+	--: is_function(text_in, { String, Ink, Optional(String), Optional(controls.Is) }, { elements.Element })
 
 	return { em = em, of = dress_of, wear = wear, met = met, rule = rule_of, box = box, scrolls = scrolls, ink = ink_of, inked = ink_in, style = style_of,
 		text = text_in, picture = pictures, pictured = pictured, square = square, around_main = around_main, main = main, drawings = drawings }

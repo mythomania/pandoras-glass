@@ -5,6 +5,7 @@ local keeping = require("ui.kept")
 local layouts = require("text.layout")
 local meanings = require("ui.meaning")
 local memory = require("bind.memory")
+local tree = require("ui.tree")
 local trials = require("ui.trial")
 
 --: Program = { root = Function({ String }, { elements.Element }), kept = keeping.Kept, out = Function({}, { Saved }) }
@@ -151,6 +152,38 @@ function T.a_submenu_opens_by_resting()
 	-- By a click it opens at once.
 	t:press("menuitem", "Share") eq(t:find("menu", "Share") ~= nil, true)
 	t:key("down") eq(t:find("menu", "Share"), nil, "another item is active")
+end
+
+-- The conditions of the rules that are met, as a number: 0 for none.
+local function met(t, role, name)
+	--: is(t, trials.Trial)
+	--: is(role, String)
+	--: is(name, String)
+	local function drawn(node)
+		--: is(node, tree.Node)
+		local el = node.el
+		if el.kind == "drawing" then return el.args[1] or 0 end
+		for _, one in ipairs(node.nodes) do
+			local mask = drawn(one)
+			if mask then return mask end
+		end
+		return nil
+	end
+	--: is_function(drawn, { tree.Node }, { Optional(Number) })
+	return drawn(t:need(role, name)) or 0
+end
+--: is_function(met, { trials.Trial, String, String }, { Number })
+
+-- In the look of the example, { open = true } is the first condition of an item.
+function T.what_opens_something_shows_that_it_is_open()
+	local t = start().trial
+	t:press("button", "File")
+	local before = met(t, "menuitem", "Share") % 2
+	t:press("menuitem", "Share")
+	eq(before, 0) eq(met(t, "menuitem", "Share") % 2, 1) eq(met(t, "menuitem", "New") % 2, 0)
+	t:key("right") eq(focus(t), "menuitem As text") eq(met(t, "menuitem", "Share") % 2, 1, "also with the keys in its submenu")
+	eq(met(t, "menuitem", "As text") % 2, 0)
+	t:key("escape") eq(met(t, "menuitem", "Share") % 2, 0)
 end
 
 function T.resting_on_another_item_closes_a_submenu()

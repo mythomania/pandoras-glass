@@ -101,7 +101,7 @@ function Kept:let_go(name)
 	if place and place:at_start() then self.store.places[name] = nil end
 end
 
--- options.text counts only if there is none kept. Whoever asks last says its style and who hears of changes, so a field
+-- options.text counts only if there is none kept. Whoever asks last says who hears of changes, so a field
 -- goes on in another form of the same UI.
 function Kept:field(name, options)
 	--: is(name, String)

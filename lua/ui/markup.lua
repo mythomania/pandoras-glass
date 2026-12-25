@@ -7,7 +7,6 @@
 --   An element says what it was made `from`, for who passes on events.
 --   Links, menus of buttons, dialogs, what unfolds, and fields and checks work by themselves. Menus that belong to a place
 --   are there, but nothing opens them without a script; nor is a check seen to be partly on by those who can't see.
-local elements = require("ui.elements")
 local looks = require("ui.looks")
 local things = require("ui.things")
 

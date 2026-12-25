@@ -3,6 +3,7 @@ local arrange = require("ui.arrange")
 local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
 local changes = require("things.changes")
+local controls = require("ui.control")
 local elements = require("ui.elements")
 local fields = require("ui.field")
 local images = require("text.glyphs")
@@ -12,6 +13,7 @@ local layouts = require("text.layout")
 local lists = require("ui.list")
 local memory = require("bind.memory")
 local tree = require("ui.tree")
+local typing = require("ui.typing")
 local trials = require("ui.trial")
 
 --: Support = { style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory }
@@ -71,18 +73,18 @@ end
 
 local function control(key, is)
 	--: is(key, String)
-	--: is(is, elements.Is)
+	--: is(is, controls.Is)
 	return { kind = "drawing", key = key, draw = box, args = {}, w = 80, h = 20, is = is }
 end
---: is_function(control, { String, elements.Is }, { elements.Element })
+--: is_function(control, { String, controls.Is }, { elements.Element })
 
 local function field_element(key, field, done)
 	--: is(key, String)
 	--: is(field, fields.Field)
 	--: is(done, Optional(Function({ String }, {})))
-	return { kind = "text", key = key, text = field.editor.text, style = body, color = INK, editor = field.editor,
+	return { kind = "text", key = key, text = field.on.text, style = body, color = INK, editor = typing.wear(field, body),
 		stamp = field:shown(), selection = 0xff8888ff, caret = 0xffff0000,
-		is = behaviors.edit({ name = key, field = field, done = done }) }
+		is = typing.edit({ name = key, field = field, done = done }) }
 end
 --: is_function(field_element, { String, fields.Field, Optional(Function({ String }, {})) }, { elements.Element })
 
@@ -102,7 +104,7 @@ local function boxes(count, kept, place)
 		index_of = function(key) return tonumber(key:sub(2)) or 1, true end,
 		name = function(key) return key end,
 	}
-	--: is(source, elements.Source)
+	--: is(source, controls.Source)
 	local function item(key)
 		noted:read(key)
 		if heights[key] == -1 then error("broken", 0) end
@@ -169,7 +171,7 @@ end
 
 function T.tab_goes_through_what_can_be_used()
 	local kept = keeping.new(nil)
-	local field = kept:field("f", { style = body, now_ms = zero })
+	local field = kept:field("f", { now_ms = zero })
 	local function none() end
 	local t = start(function()
 		return column({
@@ -195,22 +197,22 @@ end
 function T.a_text_field()
 	local kept, saved = keeping.new(nil), {}
 	--: is(saved, List(String))
-	local field = kept:field("f", { style = body, text = "one", now_ms = zero,
+	local field = kept:field("f", { text = "one", now_ms = zero,
 		changed = function(text) saved[#saved + 1] = text end })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
 	t:key("tab") t:type(" two")
-	eq(field.editor.text, "one two") eq(saved[#saved], "one two") eq(#saved, 4)
+	eq(field.on.text, "one two") eq(saved[#saved], "one two") eq(#saved, 4)
 	t:key("left", "ctrl shift") t:key("c", "ctrl") eq(t.copied.clipboard, "two")
-	t:key("x", "ctrl") eq(field.editor.text, "one ")
-	t:key("v", "ctrl") t:key("v", "ctrl") eq(field.editor.text, "one twotwo")
-	t:key("z", "ctrl") eq(field.editor.text, "one two")
-	t:key("z", "ctrl shift") eq(field.editor.text, "one twotwo")
-	t:double("textbox", "f") eq(field.editor:selected_text(), "twotwo", "a word") eq(t.copied.primary, "twotwo")
+	t:key("x", "ctrl") eq(field.on.text, "one ")
+	t:key("v", "ctrl") t:key("v", "ctrl") eq(field.on.text, "one twotwo")
+	t:key("z", "ctrl") eq(field.on.text, "one two")
+	t:key("z", "ctrl shift") eq(field.on.text, "one twotwo")
+	t:double("textbox", "f") eq(field.on:selected_text(), "twotwo", "a word") eq(t.copied.primary, "twotwo")
 end
 
 function T.selecting_with_the_mouse_is_shown()
 	local kept = keeping.new(nil)
-	local field = kept:field("f", { style = body, text = "some words", now_ms = zero })
+	local field = kept:field("f", { text = "some words", now_ms = zero })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
 	local mouse = { device = "mouse", shift = false, ctrl = false, time = 0 }
 	--: is(mouse, inputs.How)
@@ -220,35 +222,35 @@ function T.selecting_with_the_mouse_is_shown()
 	assert(field.stamp > stamp, "told that it is another")
 	t:settle()
 	t.input:up(60, 10) t:settle()
-	assert((field.editor:selected_text() or ""):find("^some"))
+	assert((field.on:selected_text() or ""):find("^some"))
 	-- The middle button puts it where one presses.
-	field.editor:move_end(false)
+	typing.of(field):move_end(false)
 	t.input:down(290, 10, "middle", mouse) t:settle()
-	eq(field.editor.text, "some words" .. (t.copied.primary or "nothing"))
+	eq(field.on.text, "some words" .. (t.copied.primary or "nothing"))
 end
 
 -- The caret is seen at the end of a text longer than the field, and a press there hits what one sees.
 function T.a_long_text_slides()
 	for _, rtl in ipairs({ false, true }) do
 		local kept = keeping.new(nil)
-		local field = kept:field("f", { style = body, text = ("long "):rep(30), now_ms = zero })
+		local field = kept:field("f", { text = ("long "):rep(30), now_ms = zero })
 		local t = start(function() return column({ field_element("f", field) }) end, kept, 200, 60, rtl)
 		t:key("tab")
-		local node, x = t:need("textbox", "f"), field.editor:caret_rect()
+		local node, x = t:need("textbox", "f"), typing.of(field):caret_rect()
 		assert(x and x - tree.slide_of(node) <= 200 and x - tree.slide_of(node) >= 0, "the caret is seen")
 		assert(tree.slide_of(node) > 100)
 		t:press_at(node.sx + 198, node.sy + 8)
-		assert(field.editor.caret > 140, "caret " .. field.editor.caret)
+		assert(field.on.caret > 140, "caret " .. field.on.caret)
 		t:key("home") eq(tree.slide_of(node), 0, "back to the start")
 	end
 end
 
 function T.a_password_is_kept_from_everybody()
 	local kept = keeping.new(nil)
-	local field = kept:field("f", { style = body, password = true, now_ms = zero })
+	local field = kept:field("f", { password = true, now_ms = zero })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
 	t:key("tab") t:type("secret") t:key("a", "ctrl") t:key("c", "ctrl")
-	eq(field.editor.text, "secret") eq(t.copied.clipboard, "")
+	eq(field.on.text, "secret") eq(t.copied.clipboard, "")
 	local is = t:need("textbox", "f").el.is
 	eq(is and is.value, "")
 	eq(kept:out().fields.f, nil)
@@ -257,10 +259,10 @@ end
 -- A text of several lines in a view: the caret stays in sight, keys move by lines, and what isn't seen isn't drawn.
 function T.a_text_of_several_lines()
 	local kept = keeping.new(nil)
-	local field = kept:field("f", { style = body, text = ("a line\n"):rep(5000), multiline = true, now_ms = zero })
+	local field = kept:field("f", { text = ("a line\n"):rep(5000), multiline = true, now_ms = zero })
 	local source = { count = function() return 1 end, key_at = function() return "text" end,
 		index_of = function() return 1, true end, name = function() return "" end }
-	--: is(source, elements.Source)
+	--: is(source, controls.Source)
 	local bar = bars.new()
 	local function item() return field_element("f", field) end
 	--: is_function(item, { String }, { elements.Element })
@@ -272,22 +274,22 @@ function T.a_text_of_several_lines()
 	eq(bar.to, 1, "the caret is at the end, and seen")
 	assert(node.list and #node.list.ops < 100, "drawn: " .. (node.list and #node.list.ops or 0))
 	t:key("page_up") t:key("page_up")
-	local _, y = field.editor:caret_rect()
+	local _, y = typing.of(field):caret_rect()
 	assert(y and node.sy + y >= 0 and node.sy + y < 400, "it is seen")
 	assert(bar.to < 1)
 	t:wheel(100, 100, -1e6) eq(bar.from, 0, "a wheel leaves the caret behind")
 	t:type("x") assert(bar.from > 0.9, "typing goes back to it")
 	t:key("home", "ctrl") eq(bar.from, 0)
-	t:key("enter") eq(field.editor.text:sub(1, 2), "\na") t:key("up") eq(field.editor.caret, 0)
+	t:key("enter") eq(field.on.text:sub(1, 2), "\na") t:key("up") eq(field.on.caret, 0)
 	-- Down to the last line, seen all the way.
 	for _ = 1, 40 do
 		t:key("down")
-		_, y = field.editor:caret_rect()
+		_, y = typing.of(field):caret_rect()
 		assert(y and node.sy + y >= 0 and node.sy + y <= 400 - 16)
 	end
 	-- With less text than room, a press below it still goes to it.
-	field.editor:set_text("short") field:touched() t:settle()
-	t:press_at(100, 390) eq(field.editor.caret, 5)
+	field.on:set_text("short") field:touched() t:settle()
+	t:press_at(100, 390) eq(field.on.caret, 5)
 end
 
 -- Items that come later: something stands for them, and nothing seen moves when they come.
@@ -300,7 +302,7 @@ function T.items_that_are_not_here_yet()
 		asked[i] = true
 		return nil
 	end, index_of = function(key) return tonumber(key:sub(2)) or 1, true end, name = function(key) return key end }
-	--: is(source, elements.Source)
+	--: is(source, controls.Source)
 	local function item() return { kind = "drawing", draw = box, args = {}, w = 0, h = 40 } end
 	--: is_function(item, { String }, { elements.Element })
 	local function waiting(index) return words("item " .. index .. " is on its way") end
@@ -395,7 +397,7 @@ function T.what_is_chosen_shared_or_not()
 	local kept = keeping.new(nil)
 	local source = { count = function() return 5 end, key_at = function(i) return "k" .. i end,
 		index_of = function(key) return tonumber(key:sub(2)) or 1, true end, name = function(key) return key end }
-	--: is(source, elements.Source)
+	--: is(source, controls.Source)
 	local function ui(in_kept, name)
 		--: is(in_kept, keeping.Kept)
 		--: is(name, String)
@@ -427,7 +429,7 @@ end
 function T.beside_a_view_as_high_as_its_items()
 	local source = { count = function() return 2 end, key_at = function(i) return ({ "a", "b" })[i] end, index_of = function(key) return key == "b" and 2 or 1, true end,
 		name = function(key) return key end }
-	--: is(source, elements.Source)
+	--: is(source, controls.Source)
 	local high, told = 20, changes.new()
 	local function item() return words("item") end
 	--: is_function(item, { String }, { elements.Element })

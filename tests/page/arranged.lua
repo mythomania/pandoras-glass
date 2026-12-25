@@ -2,6 +2,7 @@
 -- where it has to say the same.
 local arrange = require("ui.arrange")
 local bars = require("ui.bar")
+local controls = require("ui.control")
 local elements = require("ui.elements")
 local places = require("ui.place")
 
@@ -99,7 +100,7 @@ function M.run(seed, count, line)
 			said[#said + 1] = far and shown(far) or "stays"
 		end
 		local box = { x = roll(200), y = roll(200), w = roll(90), h = roll(20) }
-		--: is(box, elements.Box)
+		--: is(box, controls.Box)
 		local one = child(roll(100), roll(200), roll(150), "group")
 		arrange.below(one, box, room)
 		arrange.beside(one, box, room)

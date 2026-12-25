@@ -6,6 +6,7 @@
 -- failed, and what was seen in the window as N.want beside N.out. A failure says the seed.
 local changes = require("things.changes")
 local choices = require("ui.choice")
+local controls = require("ui.control")
 local elements = require("ui.elements")
 local images = require("text.glyphs")
 local keeping = require("ui.kept")
@@ -424,13 +425,24 @@ local function contents(seen, from)
 end
 --: is_function(contents, { List(Seen), Number }, { String })
 
+local function texts_of(seen)
+	--: is(seen, List(Seen))
+	local out = {}
+	--: is(out, List(Seen))
+	for _, one in ipairs(seen) do
+		if one.kind == "text" then out[#out + 1] = one end
+	end
+	return out
+end
+--: is_function(texts_of, { List(Seen) }, { List(Seen) })
+
 -- Whether all that differs is that Firefox keeps a piece of a broken word on a line that is too narrow for it: it measures the
 -- piece within the word, where the letter after it can stand closer. The window measures it as it's drawn. What comes after it
--- is somewhere else then, but has to be the same. A mark for the direction, which nobody sees, it keeps with the next letter.
+-- is somewhere else then, but has to be the same. near: nil if nobody knows where things are. A mark for the direction, which nobody sees, it keeps with the next letter.
 local function keeps_too_wide(want, got, near)
 	--: is(want, List(Seen))
 	--: is(got, List(Seen))
-	--: is(near, Number)
+	--: is(near, Optional(Number))
 	for i, one in ipairs(want) do
 		local other = got[i]
 		if other and one.kind == "text" and other.kind == "text" and other.name ~= one.name then
@@ -439,16 +451,16 @@ local function keeps_too_wide(want, got, near)
 			local alone = layouts.new(other.name, { fonts = fonts, size = other.numbers[4] or 0 }).width
 			if alone <= room or one.name ~= MARK and alone > room + CLOSER * (other.numbers[4] or 0) then return false end
 			-- Up to there, boxes around it are higher or lower by now, but nothing else is.
-			for n = 1, i - 1 do
+			for n = 1, near and i - 1 or 0 do
 				local a, b = want[n], got[n]
-				if a and b and a.kind == "text" and compare({ a }, { b }, near, CUT) then return false end
+				if a and b and a.kind == "text" and compare({ a }, { b }, near or 0, CUT) then return false end
 			end
 			return contents(want, 1) == contents(got, 1)
 		end
 	end
 	return false
 end
---: is_function(keeps_too_wide, { List(Seen), List(Seen), Number }, { Boolean })
+--: is_function(keeps_too_wide, { List(Seen), List(Seen), Optional(Number) }, { Boolean })
 
 -- Seconds for all pages of a test.
 local LONGEST = 170
@@ -635,16 +647,18 @@ local function check(kind, cases, scale)
 			local different = compare(want, got, near, kind == "firefox" and CUT or 0)
 			local surface = drawn_by[name]
 			if surface then tight = false end
+			-- Of what is painted in a group of its own, nothing says where it is; so there only what is written counts.
+			local wanted, there = surface and texts_of(want) or want, surface and texts_of(got) or got
 			-- A word that just doesn't fit in the window can just fit there.
-			for i, one in ipairs(want) do
-				local other = got[i]
+			for i, one in ipairs(wanted) do
+				local other = there[i]
 				if other and one.kind == "text" and other.name ~= one.name then
 					local room = one.room
 					tight = tight or room ~= nil and other.name:sub(1, #one.name) == one.name and math.abs((other.numbers[3] or 0) - room) < NEAR
 					break
 				end
 			end
-			if different and kind == "firefox" and keeps_too_wide(want, got, near) then tight = true end
+			if different and kind == "firefox" and keeps_too_wide(wanted, there, not surface and near or nil) then tight = true end
 			if job:find("\tsaid$") then different, tight = compare_said(kind, directory.read(i .. ".ask"), directory.read(i .. ".said")), false end
 			-- Nothing says where the boxes of what is painted are, but it can be seen.
 			if surface then different = compare_pixels(surface, directory.read(i .. ".png"), allowed[name] or SOME) end
@@ -696,10 +710,10 @@ local function count_source(names)
 			end
 			return 1, false
 		end, name = function(key) return key end }
-	--: is(source, elements.Source)
+	--: is(source, controls.Source)
 	return source
 end
---: is_function(count_source, { List(String) }, { elements.Source })
+--: is_function(count_source, { List(String) }, { controls.Source })
 
 local function nothing() end
 
@@ -712,7 +726,7 @@ local function sample(sheet, kept)
 	local list = lists.new({ name = "Rows", source = source, asked = kept:asking():of(source), choice = choice, open = nothing })
 	local first, second = looks.over(sheet.first, nil), looks.over(sheet.second, nil)
 	first.name, second.name = "first", "second"
-	local field = kept:field("name", { style = support.style(16), text = "Some words", now_ms = function() return 0 end })
+	local field = kept:field("name", { text = "Some words", now_ms = function() return 0 end })
 	return { title = "Sample", look = sheet, top = {
 		{ kind = "heading", key = "heading", text = "What there is" },
 		{ kind = "text", key = "text", look = sheet.words, text = "A text of several words, which needs more than one line on a small screen, and a mountain" },
@@ -748,7 +762,7 @@ local function others(sheet, kept)
 	cell.name, last.name = "first", "second"
 	local spread = looks.over(sheet.beside, nil)
 	spread.name, spread.spread = "beside", true
-	local long = kept:field("long", { style = support.style(16), text = "Some words\nand more", now_ms = function() return 0 end, multiline = true })
+	local long = kept:field("long", { text = "Some words\nand more", now_ms = function() return 0 end, multiline = true })
 	local function items()
 		return { { key = "new", text = "New", press = nothing }, { key = "off", text = "Not now", off = true, press = nothing },
 			{ key = "on", text = "Wrap lines", checked = "true", press = nothing, line = true }, { key = "of", text = "Numbers", checked = "false", press = nothing },
@@ -981,6 +995,13 @@ local OTHER_CONDITIONS = {
 	{ name = "active item", on = "item", when = { active = true }, act = PRESSED_MENU, met = 1 },
 	{ name = "chosen item", on = "item", when = { chosen = true }, act = PRESSED_MENU, met = 1 },
 	{ name = "item that is off", on = "item", when = { off = true }, act = PRESSED_MENU, met = 1 },
+	{ name = "button whose menu is open", on = "button", when = { open = true }, act = PRESSED_MENU, met = 1 },
+	{ name = "button whose menu isn't open", on = "button", when = { open = true }, met = 0 },
+	{ name = "button whose dialog is open", on = "button", when = { open = true }, act = PRESSED_ASK, met = 0 },
+	{ name = "items without a menu of their own", on = "item", when = { open = true }, act = PRESSED_MENU, met = 0 },
+	{ name = "list that isn't open", on = "pick", when = { open = true }, met = 0 },
+	{ name = "open unfold", on = "more", when = { open = true }, met = 1 }, { name = "open summary", on = "summary", when = { open = true }, met = 1 },
+	{ name = "within an open unfold", on = "summary", when = { within = "more", open = true }, met = 1 },
 	{ name = "active dialog", on = "ask", when = { active = true }, act = PRESSED_ASK, met = 1 },
 }
 --: is(OTHER_CONDITIONS, List(Asked))
@@ -1033,7 +1054,7 @@ local function condition_cases(kind, all)
 			if not asked.only or asked.only == kind then
 				local when = looks.words({ fill = color(MET), down = large and 0.5 or nil, size = large and 1.25 or nil })
 				local w = asked.when
-				when.hovered, when.pressed, when.chosen, when.active, when.off, when.state = w.hovered, w.pressed, w.chosen, w.active, w.off, w.state
+				when.hovered, when.pressed, when.chosen, when.active, when.open, when.off, when.state = w.hovered, w.pressed, w.chosen, w.active, w.open, w.off, w.state
 				when.within, when.below, when.above, when.dark, when.still, when.no_hover = w.within, w.below, w.above, w.dark, w.still, w.no_hover
 				local sheet = all == CONDITIONS and plain() or plain_others()
 				sheet[asked.on] = looks.over(sheet[asked.on], { when = { when } })
@@ -1158,10 +1179,10 @@ end
 local function any_condition(w, around)
 	--: is(w, looks.When)
 	--: is(around, List(String))
-	local which = random(8)
+	local which = random(9)
 	if which == 1 then w.hovered = true elseif which == 2 then w.pressed = true elseif which == 3 then w.chosen = true
 	elseif which == 4 then w.active = true elseif which == 5 then w.off = true elseif which == 6 then w.state = "warm"
-	elseif which == 7 then w.below = random(24, 56) else w.above = random(24, 56) end
+	elseif which == 7 then w.below = random(24, 56) elseif which == 8 then w.open = true else w.above = random(24, 56) end
 	if #around > 0 and which ~= 5 and maybe(0.25) then w.within = around[random(#around)] end
 	if maybe(0.15) then w.below = random(30, 60) end
 end
@@ -1280,7 +1301,7 @@ local function any_thing(made, path, around, deep)
 		made.targets[#made.targets + 1] = { does = what, path = path .. "/" .. key .. "/field", id = key }
 	end
 	return { kind = "field", key = key, look = rule, states = states, label = key,
-		field = made.kept:field(key, { style = support.style(16), text = "abc", now_ms = function() return 0 end }) }
+		field = made.kept:field(key, { text = "abc", now_ms = function() return 0 end }) }
 end
 --: is_function(any_thing, { Made, String, List(String), Number }, { things.Thing })
 
@@ -1334,7 +1355,7 @@ function any_other(made, path, around, deep)
 		if deep < 3 then like_a_field(rule) end
 		targets(path .. "/all/all/field")
 		return { kind = "field", key = key, look = rule, states = states, label = key,
-			field = made.kept:field(key, { style = support.style(16), text = "abc\ndef", now_ms = function() return 0 end, multiline = true }) }
+			field = made.kept:field(key, { text = "abc\ndef", now_ms = function() return 0 end, multiline = true }) }
 	elseif kind == "unfold" then
 		local inner = { key, "unfold" }
 		--: is(inner, List(String))

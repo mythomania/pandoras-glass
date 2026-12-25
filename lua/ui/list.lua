@@ -9,7 +9,7 @@
 --   What is done is done to the chosen items, never to one that is only active. list:chosen() -> the keys of the chosen items that are in the list as it is now, in its order
 local asking = require("ui.asking")
 local choices = require("ui.choice")
-local elements = require("ui.elements")
+local controls = require("ui.control")
 local type_ahead = require("ui.type_ahead")
 
 local M = {}
@@ -18,7 +18,7 @@ local huge = math.huge
 
 -- asked: ui.asking about source. open(keys): Enter, with the chosen items, if there are any; or a double press, with the one under it. key(e): a key that a
 -- list has no use for; whether it was taken.
---: Options = { name = String, source = elements.Source, asked = asking.Asked, choice = choices.Choice, open = Function({ List(String) }, {}), key = Optional(Function({ elements.Key }, { Boolean })) }
+--: Options = { name = String, source = controls.Source, asked = asking.Asked, choice = choices.Choice, open = Function({ List(String) }, {}), key = Optional(Function({ controls.Key }, { Boolean })) }
 
 local ListBox = {}
 ListBox.__index = ListBox
@@ -50,7 +50,7 @@ end
 
 local function go(self, e, from, by)
 	--: is(self, ListBox)
-	--: is(e, elements.Key)
+	--: is(e, controls.Key)
 	--: is(from, Optional(String))
 	--: is(by, Number)
 	local choice = self.o.choice
@@ -79,7 +79,7 @@ end
 
 local function key_down(self, e)
 	--: is(self, ListBox)
-	--: is(e, elements.Key)
+	--: is(e, controls.Key)
 	local o = self.o
 	local choice, active, by, other, typed = o.choice, active_now(self), e.by, o.key, type_ahead.typed(e)
 	if by == 0 then return true
@@ -120,7 +120,7 @@ function ListBox:is()
 		key = function(e) return key_down(self, e) end,
 	}
 end
---: is_function(ListBox.is, { ListBox }, { elements.Is })
+--: is_function(ListBox.is, { ListBox }, { controls.Is })
 
 function ListBox:option(key)
 	--: is(key, String)
@@ -136,14 +136,14 @@ function ListBox:option(key)
 		end,
 	}
 end
---: is_function(ListBox.option, { ListBox, String }, { elements.Is })
+--: is_function(ListBox.option, { ListBox, String }, { controls.Is })
 
 function ListBox:grid()
 	local is = self:is()
 	is.role = "grid"
 	return is
 end
---: is_function(ListBox.grid, { ListBox }, { elements.Is })
+--: is_function(ListBox.grid, { ListBox }, { controls.Is })
 
 function ListBox:row(key)
 	--: is(key, String)
@@ -151,7 +151,7 @@ function ListBox:row(key)
 	is.role = "row"
 	return is
 end
---: is_function(ListBox.row, { ListBox, String }, { elements.Is })
+--: is_function(ListBox.row, { ListBox, String }, { controls.Is })
 
 M.ListBox = ListBox
 

@@ -62,7 +62,7 @@ return function(view)
 	local function page(look)
 		--: is(look, Look)
 		local back, forth = songs:says()
-		local text, other = view.shown:looks_for(), view:form() == "list" and "tiles" or "list"
+		local text, other = view:looks_for(), view:form() == "list" and "tiles" or "list"
 		return { title = "Songs", look = sheet_of(look), top = {
 			{ kind = "heading", key = "count", text = ("%d songs"):format((view.source.count())) },
 			{ kind = "field", key = "search", label = "Search", field = view:search(), search = true },

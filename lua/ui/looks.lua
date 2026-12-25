@@ -65,6 +65,8 @@ local M = {}
 --   hovered, pressed, chosen: also if that is something inside of it. chosen: also that a check is on. active: the keys go
 --   there; for what is pressed that is only shown if they came there by Tab, as in browsers, and for a group, table,
 --   cell or check if they go to anything in it.
+--   open: what it opens is open: the menu of a button, the submenu of an item, what can be chosen of a one_of, what unfolds.
+--   That of a dialog isn't asked, as nothing else can be used then.
 --   off: it does nothing at the moment. state: one of the program's own words, which the thing has in `states`; a check that
 --   is partly on has "mixed".
 --   within: something around it that has the rule of that name, or is of that kind, is so, instead of itself.
@@ -72,7 +74,7 @@ local M = {}
 --   colors, or less movement; there is no pointer that can be over something without pressing.
 --   What the pointer and the keys do can't be asked of page and top, which are always there.
 -- usual: not said by the look, but by M.focus.
---: When = { hovered = Optional(Boolean), pressed = Optional(Boolean), chosen = Optional(Boolean), active = Optional(Boolean), off = Optional(Boolean), state = Optional(String), within = Optional(String), below = Optional(Number), above = Optional(Number), dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean), usual = Optional(Boolean), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), most_h = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color), behind = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(Cut) }
+--: When = { hovered = Optional(Boolean), pressed = Optional(Boolean), chosen = Optional(Boolean), active = Optional(Boolean), open = Optional(Boolean), off = Optional(Boolean), state = Optional(String), within = Optional(String), below = Optional(Number), above = Optional(Number), dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean), usual = Optional(Boolean), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), most_h = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color), behind = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(Cut) }
 
 -- All rules of a look by name. Those named like a kind of ui.things (page, top, heading, text, link, button, field, check,
 -- one_of, picture, unfold, group, table, row, cell, dialog) hold for everything of that kind, and so do those for the
@@ -167,7 +169,7 @@ end
 local function shows(rule)
 	--: is(rule, Optional(Rule))
 	for _, w in ipairs(rule and rule.when or {}) do
-		if w.active and not (w.within or w.hovered or w.pressed or w.chosen or w.off or w.state or w.below or w.above or w.dark or w.still or w.no_hover) then
+		if w.active and not (w.within or w.hovered or w.pressed or w.chosen or w.open or w.off or w.state or w.below or w.above or w.dark or w.still or w.no_hover) then
 			if says(w) then return true end
 		end
 	end

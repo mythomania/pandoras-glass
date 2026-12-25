@@ -67,7 +67,6 @@ function T.sorted_is_the_same_as_sorting_all_of_it()
 		end
 		if random(3) == 1 then
 			wanted = ({ "", "word 1", "word 12", "7" })[random(4)] or ""
-			index:find(wanted)
 		end
 		local all = keys()
 		table.sort(all, function(a, b)
@@ -79,40 +78,42 @@ function T.sorted_is_the_same_as_sorting_all_of_it()
 		for _, key in ipairs(all) do
 			if (words[key] or ""):lower():find(wanted, 1, true) then
 				n = n + 1
-				eq(index:key_at(n), key, "step " .. step .. ", place " .. n)
-				eq(index:index_of(key), n, "index")
+				eq(index:key_at(wanted, n), key, "step " .. step .. ", place " .. n)
+				eq(index:index_of(wanted, key), n, "index")
 			end
 		end
-		eq(index:count(), n, "count")
+		eq(index:count(wanted), n, "count")
 	end
 end
 
 function T.what_is_gone_has_the_place_where_it_was()
 	local words, noted = { a = "a", b = "b", c = "c", d = "d" }, changes.new()
 	--: is(words, Map(String, String))
+	local wanted = ""
 	local index = sorted.new(noted, function() return { "a", "b", "c", "d" } end, function(key) return words[key] end)
 	local function place(key)
 		--: is(key, String)
-		local at, there = index:index_of(key)
+		local at, there = index:index_of(wanted, key)
 		return at .. (there and "" or " gone")
 	end
 	words.b = nil
 	noted:wrote("b")
-	eq(place("b"), "2 gone") eq(index:key_at(2), "c")
+	eq(place("b"), "2 gone") eq(index:key_at(wanted, 2), "c")
 	words.d = nil
 	noted:wrote("d")
-	eq(place("d"), "3 gone") eq(index:count(), 2)
+	eq(place("d"), "3 gone") eq(index:count(wanted), 2)
 	words.b = "b"
 	noted:wrote("b")
 	eq(place("b"), "2") eq(place("d"), "4 gone")
 	-- What a search leaves out after it was changed was where it was, not where it would be now.
 	words.a, words.b, words.c = "x a", "x b", "x c"
 	noted:wrote("a") noted:wrote("b") noted:wrote("c")
-	index:find("x")
+	wanted = "x"
+	eq(index:count(wanted), 3)
 	words.b = "z"
 	noted:wrote("b")
-	eq(place("b"), "2 gone") eq(index:count(), 2)
-	index:find("") eq(place("b"), "3")
+	eq(place("b"), "2 gone") eq(index:count(wanted), 2)
+	wanted = "" eq(place("b"), "3")
 end
 
 function T.plain_data_as_text_and_back()

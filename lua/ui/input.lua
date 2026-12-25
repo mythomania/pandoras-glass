@@ -10,9 +10,10 @@
 --   input:wheel(x, y, dy) -> whether something scrolled; input:key(e) -> whether somebody took it
 --   input:hover(): after drawing, as another element may lie under the pointer now; -> whether one does
 --   input:field() -> the field that has the focus, and where its text starts on the screen; or nil
-local elements = require("ui.elements")
+local controls = require("ui.control")
 local fields = require("ui.field")
 local tree = require("ui.tree")
+local typing = require("ui.typing")
 
 local abs, floor, max, huge = math.abs, math.floor, math.max, math.huge
 
@@ -81,36 +82,42 @@ local function hits_beside(node, x, y, found)
 end
 --: is_function(hits_beside, { tree.Node, Number, Number, List(tree.Node) }, {})
 
--- Those that are drawn over what is beside them come first.
+-- What is drawn as one picture in node, which lies over all that is beside it in there, the last over the others.
+local function hits_over(node, x, y, found)
+	--: is(node, tree.Node)
+	--: is(x, Number)
+	--: is(y, Number)
+	--: is(found, List(tree.Node))
+	if node.hub.wholes == 0 then return end
+	local wholes = tree.wholes_in(node)
+	for i = #wholes, 1, -1 do
+		local whole = wholes[i]
+		local around, seen = whole and whole.parent, true
+		while around and around ~= node.parent do
+			if around.el.kind == "view" and not lies_in(around, x, y) then seen = false end
+			around = around.parent
+		end
+		if whole and seen then
+			hits_whole(whole, x, y, found)
+			around = whole.parent
+			while #found > 0 and around and around ~= node do
+				add(around, found)
+				around = around.parent
+			end
+			if #found > 0 then return end
+		end
+	end
+end
+--: is_function(hits_over, { tree.Node, Number, Number, List(tree.Node) }, {})
+
 local function hits(node, x, y, found)
 	--: is(node, tree.Node)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(found, List(tree.Node))
 	if tree.as_of(node.el) then return hits_whole(node, x, y, found) end
-	if node.hub.wholes > 0 then
-		local wholes = {}
-		--: is(wholes, List(tree.Node))
-		tree.wholes_in(node, wholes)
-		for i = #wholes, 1, -1 do
-			local whole = wholes[i]
-			local around, seen = whole and whole.parent, true
-			while around and around ~= node.parent do
-				if around.el.kind == "view" and not lies_in(around, x, y) then seen = false end
-				around = around.parent
-			end
-			if whole and seen then
-				hits_whole(whole, x, y, found)
-				around = whole.parent
-				while #found > 0 and around and around ~= node.parent do
-					add(around, found)
-					around = around.parent
-				end
-				if #found > 0 then return end
-			end
-		end
-	end
-	hits_beside(node, x, y, found)
+	hits_over(node, x, y, found)
+	if #found > 0 then add(node, found) else hits_beside(node, x, y, found) end
 end
 --: is_function(hits, { tree.Node, Number, Number, List(tree.Node) }, {})
 
@@ -121,11 +128,10 @@ function hits_whole(node, x, y, found)
 	--: is(found, List(tree.Node))
 	x, y = tree.inward(node, x, y)
 	if not tree.in_cut(node, x, y) then return end
+	hits_over(node, x, y, found)
 	for i = #node.nodes, 1, -1 do
 		local child = node.nodes[i]
-		if child and #found == 0 and not tree.above_of(child.el) then
-			if tree.as_of(child.el) then hits_whole(child, x, y, found) else hits(child, x, y, found) end
-		end
+		if child and #found == 0 and not tree.above_of(child.el) and not tree.as_of(child.el) then hits_beside(child, x, y, found) end
 	end
 	if x >= 0 and y >= 0 and x < node.w and y < node.h then add(node, found) end
 end
@@ -168,7 +174,7 @@ local function is_of(node)
 	--: is(node, Optional(tree.Node))
 	return node and node.el.is
 end
---: is_function(is_of, { Optional(tree.Node) }, { Optional(elements.Is) })
+--: is_function(is_of, { Optional(tree.Node) }, { Optional(controls.Is) })
 
 -- The first of paths that says what happens to a press there.
 local function pressable(self, paths)
@@ -180,7 +186,7 @@ local function pressable(self, paths)
 	end
 	return nil, nil
 end
---: is_function(pressable, { Input, List(String) }, { Optional(String), Optional(elements.Is) })
+--: is_function(pressable, { Input, List(String) }, { Optional(String), Optional(controls.Is) })
 
 function Input:hover()
 	local gesture, hub = self.gesture, self.ui.hub
@@ -231,7 +237,7 @@ local function press_field(node, field, x, y, count, extend)
 	--: is(count, Number)
 	--: is(extend, Boolean)
 	x, y = tree.place_in(node, x, y)
-	field.editor:press(x - node.sx + tree.slide_of(node), y - node.sy, count == 2 and "word" or count > 2 and "paragraph" or "char", extend)
+	typing.of(field):press(x - node.sx + tree.slide_of(node), y - node.sy, count == 2 and "word" or count > 2 and "paragraph" or "char", extend)
 	field:touched()
 end
 
@@ -365,7 +371,7 @@ function Input:move(x, y)
 		local entered = is and is.entered
 		if entered then
 			local above = {}
-			--: is(above, List(elements.Box))
+			--: is(above, List(controls.Box))
 			for i, node in ipairs(self.ui.hub.tops) do
 				local left, top, w, h = tree.box_of(node)
 				above[i] = { x = left, y = top, w = w, h = h }
@@ -392,7 +398,7 @@ function Input:move(x, y)
 		self.ui:scroll(scrolling, gesture.last_y - y)
 	elseif node and field then
 		local at_x, at_y = tree.place_in(node, x, y)
-		field.editor:drag(at_x - node.sx + tree.slide_of(node), at_y - node.sy)
+		typing.of(field):drag(at_x - node.sx + tree.slide_of(node), at_y - node.sy)
 		field:touched()
 	elseif gesture.selecting then
 		gesture.over = true
@@ -484,7 +490,7 @@ end
 -- Ctrl with C, X or V, and the older keys for the same.
 local function common_key(self, e)
 	--: is(self, Input)
-	--: is(e, elements.Key)
+	--: is(e, controls.Key)
 	local ctrl, shift, key = e.ctrl and not e.alt and not e.super, e.shift, e.key
 	local cut = ctrl and key == "x" or shift and key == "delete"
 	local copy = ctrl and (key == "c" or key == "insert")
@@ -509,7 +515,7 @@ local function common_key(self, e)
 	end
 	return false
 end
---: is_function(common_key, { Input, elements.Key }, { Boolean })
+--: is_function(common_key, { Input, controls.Key }, { Boolean })
 
 -- How many items further key goes, if node is a view and its arrangement knows that key.
 local function steps(node, key, rtl)
@@ -517,9 +523,9 @@ local function steps(node, key, rtl)
 	--: is(key, Optional(String))
 	--: is(rtl, Boolean)
 	local el, seen, is = node.el, node.seen, node.el.is
-	local on = is and is.edit and is.edit.editor
-	if on and on.multiline then
-		local line, view = on.layout.lines[1], node.parent
+	local field = is and is.edit
+	if field and field.on.multiline then
+		local line, view = typing.of(field).layout.lines[1], node.parent
 		while view and not view.seen do view = view.parent end
 		local page = view and line and max(1, floor(view.h / line.height) - 1) or 1
 		return key == "up" and -1 or key == "down" and 1 or key == "page_up" and -page or key == "page_down" and page or nil
@@ -550,7 +556,7 @@ local SCROLLS = { up = -40, down = 40, page_up = -1, page_down = 1 }
 -- page is.
 local function hand_on(self, e)
 	--: is(self, Input)
-	--: is(e, elements.Key)
+	--: is(e, controls.Key)
 	catch_up(self)
 	if common_key(self, e) then return true end
 	local top, node = self.ui:blocking(), node_of(self, self.ui.hub.focus)
@@ -582,10 +588,10 @@ local function hand_on(self, e)
 	end
 	return false
 end
---: is_function(hand_on, { Input, elements.Key }, { Boolean })
+--: is_function(hand_on, { Input, controls.Key }, { Boolean })
 
 function Input:key(e)
-	--: is(e, elements.Key)
+	--: is(e, controls.Key)
 	local taken = hand_on(self, e)
 	self.ui:answer()
 	return taken

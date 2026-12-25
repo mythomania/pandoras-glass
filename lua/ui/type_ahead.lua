@@ -5,7 +5,7 @@
 --     comes last, as one letter again and again goes from one to the next. Both are for `next` of ui.asking.
 --   ahead:going(time) -> whether somebody is typing a name, so that a space belongs to it
 --   time: when the key was pressed, as events say it
-local elements = require("ui.elements")
+local controls = require("ui.control")
 local texts = require("unicode.texts")
 
 local M = {}
@@ -38,12 +38,12 @@ end
 
 -- What a key types, if anything.
 function M.typed(e)
-	--: is(e, elements.Key)
+	--: is(e, controls.Key)
 	local text = e.text
 	if not text or not text:find("^[^%c]") or e.ctrl or e.alt or e.super then return nil end
 	return text
 end
---: is_function(M.typed, { elements.Key }, { Optional(String) })
+--: is_function(M.typed, { controls.Key }, { Optional(String) })
 
 M.Ahead = Ahead
 

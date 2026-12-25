@@ -7,6 +7,7 @@
 local changes = require("things.changes")
 local controls_look = require("example.controls_look")
 local controls_page = require("example.controls_page")
+local controls = require("ui.control")
 local elements = require("ui.elements")
 local keeping = require("ui.kept")
 local shown = require("ui.shown")
@@ -47,7 +48,7 @@ local function source_of(keys)
 		return 1, false
 	end, name = function(key) return key end }
 end
---: is_function(source_of, { List(String) }, { elements.Source })
+--: is_function(source_of, { List(String) }, { controls.Source })
 
 return function(o)
 	--: is(o, Options)
@@ -60,13 +61,12 @@ return function(o)
 		last = what
 		noted:wrote("last")
 	end
-	local style = person.style(16)
 	local describe = controls_page.new({ values = values, last = function() return last end, did = did, set = function(what)
 		noted:wrote("values")
 		did(what)
 	end, read = function(name) noted:read(name) end, sizes = source_of(SIZES), numbers = source_of(NUMBERS),
-		name = kept:field("name", { style = style, now_ms = o.now_ms, text = "Untitled" }),
-		text = kept:field("text", { style = style, now_ms = o.now_ms, multiline = true, text = ("A text of several lines. It breaks where the window ends.\n"):rep(40) }) })
+		name = kept:field("name", { now_ms = o.now_ms, text = "Untitled" }),
+		text = kept:field("text", { now_ms = o.now_ms, multiline = true, text = ("A text of several lines. It breaks where the window ends.\n"):rep(40) }) })
 	local function page() return describe(controls_look) end
 	--: is_function(page, {}, { things.Page })
 	return { root = shown.new({ person = person, kept = kept, page = page }), kept = kept, page = page,

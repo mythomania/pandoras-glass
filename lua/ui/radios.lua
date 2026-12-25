@@ -4,11 +4,11 @@
 --   radios.new() -> radios; make one for each UI, outside its parts
 --   radios:is(o): for the group; radios:radio(o, key): for each of them
 local changes = require("things.changes")
-local elements = require("ui.elements")
+local controls = require("ui.control")
 
 local M = {}
 
---: Options = { name = String, source = elements.Source, value = Optional(String), set = Function({ String }, {}), disabled = Optional(Boolean), rtl = Boolean }
+--: Options = { name = String, source = controls.Source, value = Optional(String), set = Function({ String }, {}), disabled = Optional(Boolean), rtl = Boolean }
 
 local Radios = {}
 Radios.__index = Radios
@@ -23,7 +23,7 @@ function Radios:is(o)
 	--: is(o, Options)
 	return { role = "radiogroup", name = o.name, disabled = o.disabled }
 end
---: is_function(Radios.is, { Radios, Options }, { elements.Is })
+--: is_function(Radios.is, { Radios, Options }, { controls.Is })
 
 function Radios:radio(o, key)
 	--: is(o, Options)
@@ -57,7 +57,7 @@ function Radios:radio(o, key)
 		end,
 	}
 end
---: is_function(Radios.radio, { Radios, Options, String }, { elements.Is })
+--: is_function(Radios.radio, { Radios, Options, String }, { controls.Is })
 
 M.Radios = Radios
 

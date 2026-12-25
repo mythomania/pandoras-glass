@@ -142,9 +142,9 @@ each look in a file of its own. The look as a list is about 170 lines. Two of it
 local function title(id)
 	local song = songs:get(id)
 	if view.renames:has(id) then
-		local field = view:title(id, body)
-		return { kind = "text", key = "rename", text = field.editor.text, style = body, color = INK, editor = field.editor,
-			stamp = field:shown(), selection = SOFT, caret = CARET, is = behaviors.edit({ name = "Title", field = field,
+		local field = view:title(id)
+		return { kind = "text", key = "rename", text = field.on.text, style = body, color = INK, editor = typing.wear(field, body),
+			stamp = field:shown(), selection = SOFT, caret = CARET, is = typing.edit({ name = "Title", field = field,
 			done = function(how) view:close(id, how) end }) }
 	end
 	return { kind = "text", text = song and song.title or "", style = body, color = INK }
@@ -218,7 +218,7 @@ The same piece, abridged: a row's title that can turn into a text field.
 ```lua
 -- A and B: an ordinary `if`. (B: this function is a part, so it runs alone.)
 local field = renames:has(id) and drafts[id]
-if field then return { kind = "text", editor = field.editor, ... } end
+if field then return { kind = "text", editor = typing.wear(field, body), ... } end
 return { kind = "text", text = song.title, style = body, color = look.INK }
 
 -- C: the choice is an element of its own, and everything that can change is wrapped in a function.
@@ -928,13 +928,15 @@ What there is that supposes that the person sits at the machine where the progra
 
 | | |
 |---|---|
-| `lua/ui/elements.lua` | the types: what a UI is described with |
+| `lua/ui/elements.lua` | the types: what a window is described with |
+| `lua/ui/control.lua` | the types: what a control does, also without a window |
 | `lua/ui/arrange.lua` | column, row, one behind the other, lines and tiles of a view, places above the others |
 | `lua/ui/tree.lua` | from one description to the next, sizes, drawing, scrolling |
 | `lua/ui/input.lua` | who gets a press, a key, the wheel |
 | `lua/ui/behaviors.lua`, `list.lua`, `menu.lua`, `select.lua`, `radios.lua`, `type_ahead.lua`, `asking.lua`, `timer.lua` | what controls do, what they ask about items that may not be here, and what happens after some time |
 | `lua/ui/bar.lua` | between a view and its scroll bar |
 | `lua/ui/kept.lua`, `choice.lua`, `field.lua`, `place.lua` | what belongs only to the UI |
+| `lua/text/edit.lua`; `lua/ui/typing.lua`, `lua/text/editor.lua` | a text that is edited, its selection and undo; only for windows, how it's laid out and what the keys do in it |
 | `lua/ui/meaning.lua`, `atspi.lua` | what a UI says apart from its looks, and the same for screen readers |
 | `lua/ui/window.lua`, `person.lua` | UIs in windows; what the person asked for |
 | `lua/ui/trial.lua` | a UI without a window, for tests |

@@ -54,7 +54,7 @@ return function(o)
 		--: is(form, String)
 		--: is(again, Function({}, {}))
 		local its_own = kept:under(name)
-		local view = song_view.new({ songs = songs, kept = its_own, now_ms = o.now_ms, form = form, style = person.style(16),
+		local view = song_view.new({ songs = songs, kept = its_own, now_ms = o.now_ms, form = form,
 			again = again })
 		local page = song_page(view)
 		local root = shown.new({ person = person, kept = its_own, page = function()

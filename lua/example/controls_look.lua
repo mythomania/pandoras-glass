@@ -20,7 +20,7 @@ return looks.sheet({
 	field = { fill = white, line = line, round = 0.5, across = 0.625, down = 0.375, when = { { active = true, ring = accent } } },
 	place = { fill = ground, round = 0.5, across = 0.5, down = 0.375, when = { { active = true, ring = accent } } },
 	menu = { fill = white, line = line, down = 0.3125 },
-	item = { across = 0.875, down = 0.375, when = { { active = true, fill = soft }, { off = true, color = pale } } },
+	item = { across = 0.875, down = 0.375, when = { { open = true, fill = soft }, { active = true, fill = soft }, { off = true, color = pale } } },
 	separator = { fill = line, least_h = 0.0625 },
 	dialog = { fill = white, line = line, round = 0.5, across = 1.25, down = 1, lay = { kind = "down", gap = 0.75 } },
 	answers = { lay = { kind = "across", gap = 0.75 } },

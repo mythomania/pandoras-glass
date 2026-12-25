@@ -12,6 +12,7 @@ local inputs = require("ui.input")
 local keeping = require("ui.kept")
 local text_input = require("window.text_input")
 local tree = require("ui.tree")
+local typing = require("ui.typing")
 local windows = require("window.window")
 
 
@@ -147,7 +148,7 @@ local function open_one(system, o)
 		elseif e.type == "ime" then
 			local field = input:field()
 			if field then
-				field.editor:ime(update_of(e))
+				typing.of(field):ime(update_of(e))
 				field:touched()
 			end
 		else
@@ -168,7 +169,7 @@ local function open_one(system, o)
 		end
 		for _, message in ipairs(ui:take_errors()) do o.log(message) end
 		local field, x, y = input:field()
-		win:set_text_input(field and field_of(field.editor:text_input(x * win.scale, y * win.scale, win.scale)) or nil)
+		win:set_text_input(field and field_of(typing.of(field):text_input(x * win.scale, y * win.scale, win.scale)) or nil)
 	end
 	local shown = { ui = ui, win = win, show = show, closed = o.closed,
 		handle = function(events)

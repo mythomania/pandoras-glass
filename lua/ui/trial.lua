@@ -10,6 +10,7 @@
 --   trial:point(x, y): moves the mouse there; trial:wait(ms)
 --   trial:settle(): after anything that was done past the trial
 --   trial.now: the clock (ms), which only the test moves. trial.clipboard, trial.primary: what was copied
+local controls = require("ui.control")
 local elements = require("ui.elements")
 local images = require("text.glyphs")
 local inputs = require("ui.input")
@@ -159,7 +160,7 @@ local function send(self, key, text, shift, ctrl)
 	--: is(shift, Boolean)
 	--: is(ctrl, Boolean)
 	local e = { key = key, text = text, shift = shift, ctrl = ctrl, alt = false, super = false, again = false, time = self.clock.now }
-	--: is(e, elements.Key)
+	--: is(e, controls.Key)
 	local took = self.input:key(e)
 	self:settle()
 	return took

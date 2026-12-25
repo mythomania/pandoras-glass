@@ -4,7 +4,6 @@
 --   styles.css(page, pictures) -> the style sheet of the look of that page, for what is in it. pictures(name): of the
 --     pictures that the look names
 --   styles.BASE: what is the same for all pages, to be loaded before that
-local elements = require("ui.elements")
 local lays = require("ui.lays")
 local looks = require("ui.looks")
 local marks = require("ui.marks")
@@ -242,7 +241,7 @@ end
 local function condition_of(w)
 	--: is(w, looks.When)
 	local count = 0
-	for _, one in ipairs({ w.hovered or false, w.pressed or false, w.chosen or false, w.active or false, w.off or false, w.state ~= nil }) do
+	for _, one in ipairs({ w.hovered or false, w.pressed or false, w.chosen or false, w.active or false, w.open or false, w.off or false, w.state ~= nil }) do
 		if one and not w.within then count = count + 1 end
 	end
 
@@ -273,6 +272,11 @@ local CHOSEN = { item = '[aria-checked="true"]', check = ":has(:checked)", box =
 --: is(CHOSEN, Map(String, String))
 local OFF = { item = '[aria-disabled="true"]', check = ":has(:disabled)" }
 --: is(OFF, Map(String, String))
+-- What a button or an item opens stands right behind it.
+local OPEN = { button = ":has(+ :popover-open)", item = ":has(+ :popover-open)", one_of = ":open", unfold = "[open]", summary = ":is([open] > *)" }
+--: is(OPEN, Map(String, String))
+-- What opens nothing is never open.
+local NEVER = ":not(*)"
 -- One of several, seen beside the others.
 local ONE = { check = ':has([type="radio"])', box = '[type="radio"]' }
 --: is(ONE, Map(String, String))
@@ -282,7 +286,7 @@ local function state_of(w, kind)
 	--: is(kind, String)
 	local state = w.state
 	return (state and (state == "one" and ONE[kind] or "." .. state) or "") .. (w.off and (OFF[kind] or ":disabled") or "")
-		.. (w.chosen and (CHOSEN[kind] or '[aria-selected="true"]') or "") .. (w.hovered and ":hover" or "") .. (w.pressed and ":active" or "")
+		.. (w.open and (OPEN[kind] or NEVER) or "") .. (w.chosen and (CHOSEN[kind] or '[aria-selected="true"]') or "") .. (w.hovered and ":hover" or "") .. (w.pressed and ":active" or "")
 		.. (w.active and (AROUND[kind] and ":focus-within" or ALWAYS[kind] and ":focus" or kind == "check" and ":has(:focus-visible)" or ":focus-visible") or "")
 end
 
@@ -813,7 +817,7 @@ local function uses_of(page)
 			end
 		elseif el.kind == "unfold" then walk(el.inside)
 		elseif el.kind == "button" then has.menus = has.menus or el.menu ~= nil
-		elseif el.kind == "field" then has.lines = has.lines or el.field.editor.multiline
+		elseif el.kind == "field" then has.lines = has.lines or el.field.on.multiline
 		else has.checks = has.checks or spread or el.kind == "check" end
 	end
 	--: is_function(walk, { things.Thing }, {})
