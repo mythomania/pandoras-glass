@@ -230,8 +230,9 @@ local function apart(f, seconds)
 	local status = ffi.new("int[1]")
 	C.guard_waitpid(child, status, 0)
 	local signal = status[0] % 128
+	-- 1: an error of Lua, which was printed.
 	return status[0] == 0, ffi.string(doing) .. (signal == 14 and " took too long" or signal ~= 0 and " crashed"
-		or " was the last")
+		or " was the last"), status[0] == 256
 end
 
 -- Random calls ------------------------------------------------------------------------------------------------------------
@@ -239,8 +240,8 @@ end
 local TEXTS = { "", "a", "wght=700", "latn", "en-us", "kern=0", ("x"):rep(300), "\208\176\209\143", "ot,fallback" }
 
 -- Calls everything that a library has claims for. names: what to call; more, steady: arguments that chance wouldn't find,
--- by the name of the memory and of the kind
-local function random_calls(bind, functions, new, names, more, steady, seed, count)
+-- by the name of the memory and of the kind. often: names for every other call, or nil
+local function random_calls(bind, functions, new, names, more, steady, seed, count, often)
 	local state = seed
 	local function random(limit)
 		-- Park and Miller's, which a Number can calculate exactly.
@@ -324,12 +325,19 @@ local function random_calls(bind, functions, new, names, more, steady, seed, cou
 						value = select(at, ...)
 					end
 					if own.how == "handle" and value and random(2) == 0 then
-						pools[own.kind] = pools[own.kind] or {}
-						table.insert(pools[own.kind], value)
+						-- Those of earlier callbacks may only have been there during them.
+						local pool = { value }
+						for _, one in ipairs(pools[own.kind] or {}) do
+							pool[#pool + 1] = one:is_open() and one or nil
+						end
+						pools[own.kind] = pool
 						-- Some kinds are only seen here.
 						if depth < 3 then
 							depth = depth + 1
 							act(one_of(takers[own.kind] or names))
+							if often then
+								act(often[1])
+							end
 							depth = depth - 1
 						end
 					end
@@ -393,7 +401,7 @@ local function random_calls(bind, functions, new, names, more, steady, seed, cou
 		end
 	end
 	for _ = 1, count do
-		act(one_of(names))
+		act(one_of(often and random(2) == 0 and often or names))
 	end
 	local kinds = 0
 	for _ in pairs(seen) do
@@ -404,6 +412,23 @@ end
 
 local function read_text(path)
 	return assert(given.read(outside.root .. path))
+end
+
+-- A font with nothing but a table COLR, in which glyph 0 has 40 layers of one color: the fonts in tests/ have none.
+local function layered_font()
+	local function two(number)
+		return string.char(math.floor(number / 256), number % 256)
+	end
+	local function four(number)
+		return two(math.floor(number / 65536)) .. two(number % 65536)
+	end
+	local records = {}
+	for index = 1, 40 do
+		records[index] = two(index) .. two(0)
+	end
+	-- Version 0, one glyph, where its record is, where those of the layers are, and how many; and glyph 0 has all of them.
+	local colors = two(0) .. two(1) .. four(14) .. four(20) .. two(40) .. two(0) .. two(0) .. two(40) .. table.concat(records)
+	return four(0x10000) .. two(1) .. two(16) .. two(0) .. two(0) .. "COLR" .. four(0) .. four(28) .. four(#colors) .. colors
 end
 
 -- All of HarfBuzz that has claims.
@@ -433,12 +458,13 @@ local function open_harfbuzz(path)
 	if not functions then
 		error(new[1].message)
 	end
-	local more = { Bytes = { bind.memory.view("some text"), bind.memory.view("\208\176\209\143 \227\130\162") } }
+	local more = { Bytes = { bind.memory.view("some text"), bind.memory.view("\208\176\209\143 \227\130\162"), bind.memory.view("ar") } }
 	local steady = { hb_face_t = {}, hb_font_t = {}, hb_buffer_t = {} }
-	for index, font in ipairs({ "/data/fonts/MPLUS1p-Regular.ttf", "/tests/fonts/colrv1.ttf", "/tests/fonts/var.ttf" }) do
-		more.Bytes[index + 2] = bind.memory.view(read_text(font))
+	for index, font in ipairs({ read_text("/data/fonts/MPLUS1p-Regular.ttf"), read_text("/tests/fonts/colrv1.ttf"),
+		read_text("/tests/fonts/var.ttf"), layered_font() }) do
+		more.Bytes[index + 3] = bind.memory.view(font)
 		steady.hb_face_t[index] = functions.hb_face_create(functions.hb_blob_create_HB_MEMORY_MODE_READONLY(
-			more.Bytes[index + 2]), 0)
+			more.Bytes[index + 3]), 0)
 		steady.hb_font_t[index] = functions.hb_font_create(steady.hb_face_t[index])
 	end
 	steady.hb_buffer_t[1] = functions.hb_buffer_create()
@@ -448,10 +474,11 @@ local function open_harfbuzz(path)
 	return bind, functions, new, names, more, steady
 end
 
-local function random_harfbuzz(path, seed, count, is_quiet)
+-- often: see random_calls; with it, nothing is printed.
+local function random_harfbuzz(path, seed, count, often)
 	local bind, functions, new, names, more, steady = open_harfbuzz(path)
-	local worked, kinds, seen, refused = random_calls(bind, functions, new, names, more, steady, seed, count)
-	if is_quiet then
+	local worked, kinds, seen, refused = random_calls(bind, functions, new, names, more, steady, seed, count, often)
+	if often then
 		return
 	end
 	outside.print(("seed %d: %d calls of %d of %d functions, %d calls of C, %d copies"):format(seed, worked, kinds, #names,
@@ -496,6 +523,11 @@ local function false_claims(calls)
 	end
 	return list
 end
+
+-- What has to be called for what a function takes, where chance finds it too rarely.
+local NEEDS = { hb_color_line_get_color_stops = { "hb_paint_funcs_set_linear_gradient_func", "hb_font_paint_glyph_or_fail" } }
+-- What no call can show, and why.
+local HIDDEN = { ["hb_direction_from_string, twice as long (len)"] = "HarfBuzz only looks at the first letter" }
 
 local what = table.remove(outside.arguments, 1)
 if what == "attack" or what == "cases" then
@@ -542,27 +574,32 @@ else
 	for _, name in ipairs(names) do
 		calls[name] = plans_of["@" .. name:gsub("%.", "_")]
 	end
-	local noticed, list = 0, false_claims(calls)
+	local noticed, hidden, list = 0, 0, false_claims(calls)
 	for number, one in ipairs(list) do
 		if not outside.arguments[3] or tonumber(outside.arguments[3]) == number then
-			local ok, last = true, ""
+			local ok, last, is_error = true, "", false
 			for seed = 1, 3 do
 				if ok then
-					ok, last = apart(function()
+					ok, last, is_error = apart(function()
 						plans_of = {}
 						change = function(call)
 							if call.name == one.name then
 								one.change(call)
 							end
 						end
-						random_harfbuzz(outside.arguments[1], seed, tonumber(outside.arguments[2]), true)
+						random_harfbuzz(outside.arguments[1], seed, tonumber(outside.arguments[2]),
+							{ one.name, unpack(NEEDS[one.name] or {}) })
 					end, 60)
 				end
 			end
-			noticed = noticed + (ok and 0 or 1)
-			outside.print(("%-9s %d: %s, %s%s"):format(ok and "unnoticed" or "noticed", number, one.name, one.what,
-				ok and "" or ": " .. last))
+			-- That would be a mistake here, and not a claim that is noticed.
+			assert(not is_error, last)
+			local why = HIDDEN[one.name .. ", " .. one.what]
+			noticed, hidden = noticed + (ok and 0 or 1), hidden + (ok and why and 1 or 0)
+			outside.print(("%-9s %d: %s, %s: %s"):format(ok and "unnoticed" or "noticed", number, one.name, one.what,
+				not ok and last or why or "nobody has said why"))
 		end
 	end
-	outside.print(noticed .. " of " .. #list .. " noticed")
+	outside.print(("%d of %d noticed, and %d that no call can show"):format(noticed, #list, hidden))
+	outside.exit(outside.arguments[3] ~= nil or noticed + hidden == #list)
 end

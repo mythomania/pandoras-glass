@@ -448,10 +448,11 @@ local function draw_bent(s, op, place, glyphs, depth)
 	end
 end
 
+-- place: the same as the origin and the scale, if it is there already.
 local function draw_op(s, op, place, ox, oy, scale, glyphs, depth)
 	--: is(s, raster.Surface)
 	--: is(op, Op)
-	--: is(place, shapes.Place)
+	--: is(place, Optional(shapes.Place))
 	--: is(glyphs, Glyphs)
 	if op.kind == "fill" then
 		local x0, y0, x1, y1 = device_rect(ox + op.x, oy + op.y, op.w, op.h, scale)
@@ -468,9 +469,20 @@ local function draw_op(s, op, place, ox, oy, scale, glyphs, depth)
 	elseif op.kind == "image" then
 		raster.image(s, op.image.px, op.image.w, op.image.h, round((ox + op.x) * scale), round((oy + op.y) * scale))
 	elseif op.kind == "shape" then
-		shapes.draw(s, op.shape, op.paint, place)
+		shapes.draw(s, op.shape, op.paint, place or shapes.place(ox, oy, scale))
 	else
-		draw_group(s, op, place, glyphs, depth)
+		draw_group(s, op, place or shapes.place(ox, oy, scale), glyphs, depth)
+	end
+end
+
+local function draw_ops(s, ops, place, ox, oy, scale, glyphs, depth)
+	--: is(s, raster.Surface)
+	--: is(ops, List(Op))
+	--: is(place, Optional(shapes.Place))
+	--: is(glyphs, Glyphs)
+	for _, op in ipairs(ops) do
+		local x0, y0, x1, y1 = device_box(op.x0, op.y0, op.x1, op.y1, ox, oy, scale)
+		if x0 < s.x1 and x1 > s.x0 and y0 < s.y1 and y1 > s.y0 then draw_op(s, op, place, ox, oy, scale, glyphs, depth) end
 	end
 end
 
@@ -481,16 +493,10 @@ function draw.ops(s, ops, place, glyphs, depth)
 	--: is(place, shapes.Place)
 	--: is(glyphs, Glyphs)
 	local snap = place.snap
+	if snap then return draw_ops(s, ops, place, snap.ox, snap.oy, snap.scale, glyphs, depth) end
 	for _, op in ipairs(ops) do
-		if snap then
-			local x0, y0, x1, y1 = device_box(op.x0, op.y0, op.x1, op.y1, snap.ox, snap.oy, snap.scale)
-			if x0 < s.x1 and x1 > s.x0 and y0 < s.y1 and y1 > s.y0 then
-				draw_op(s, op, place, snap.ox, snap.oy, snap.scale, glyphs, depth)
-			end
-		else
-			local x0, y0, x1, y1 = box_at(place, op.x0, op.y0, op.x1, op.y1)
-			if x0 < s.x1 and x1 > s.x0 and y0 < s.y1 and y1 > s.y0 then draw_bent(s, op, place, glyphs, depth) end
-		end
+		local x0, y0, x1, y1 = box_at(place, op.x0, op.y0, op.x1, op.y1)
+		if x0 < s.x1 and x1 > s.x0 and y0 < s.y1 and y1 > s.y0 then draw_bent(s, op, place, glyphs, depth) end
 	end
 end
 
@@ -500,7 +506,8 @@ end
 function DisplayList:replay(s, ox, oy, scale, glyphs)
 	--: is(s, raster.Surface)
 	--: is(glyphs, Glyphs)
-	draw.ops(s, self.ops, shapes.place(ox, oy, scale), glyphs, 1)
+	-- Most lists have nothing that needs a place, and in a frame all are replayed.
+	draw_ops(s, self.ops, nil, ox, oy, scale, glyphs, 1)
 end
 
 return M

@@ -21,7 +21,7 @@ local HARMLESS = { may_be_null = true, takes_reference = true, is_flags = true, 
 -- What takes less than its type allows, or gives less than it seems. Nothing in a header hints at that, so nobody asks for it
 -- when it's missing: tools/claims/checks.lua reads these in source code that checks its arguments, and tests/bind/any.lua finds
 -- by trying what is still missing.
-for word in ([[are_apart are_apart_in_turn are_below are_together_between belongs_to changes_limits has_unknown_limits is_another is_at_most
+for word in ([[are_apart are_apart_in_turn are_below are_together_between belongs_to changes_limits is_another is_at_most
 	is_between is_bits is_called_on_other_threads is_false is_finished is_id is_never_after is_only_for is_only_through
 	is_sealed is_set_by_library is_true is_unfinished_until is_unit may_change starts_threads]]):gmatch("%S+") do
 	HARMLESS[word] = true
@@ -30,7 +30,6 @@ end
 local EXPECTED = {
 	-- These two are refused until something is built, so without them nothing stands in the way.
 	["b2Replay_GetWorldId may_change"] = true, ["b3RecPlayer_GetWorldId may_change"] = true,
-	["b3CreateCone has_unknown_limits"] = true,
 	["b2SetLengthUnitsPerMeter changes_limits"] = true, ["b3SetLengthUnitsPerMeter changes_limits"] = true,
 	-- A language lives forever, so nobody has to keep it.
 	["hb_buffer_set_language is_kept_by"] = true,

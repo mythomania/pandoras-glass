@@ -38,7 +38,7 @@ developed, agents and people may also look facts up, in the source code or in pr
 ship with it, each with the place that shows it.
 
 **What it gives today.** All that the library uses can be called: 38 functions of the C library and 76 of HarfBuzz. Of
-Box2D 487 of 506 functions can be, and of Box3D 532 of 578. The
+Box2D 487 of 506 functions can be, and of Box3D 533 of 578. The
 numbers here and in section 7 are from before it moved, when it used 126 C functions, needed 114 of them from C, and 7 more that name the
 objects by which HarfBuzz reports failure. With what programs read, 12 of these 121 are callable. With claims that were
 looked up, it's 118. The other three aren't needed (section 7). Neither number counts two questions that are answered
@@ -906,7 +906,7 @@ relies on it for every C library it compiles for, musl included.
 | Kind | Lines |
 |---|---|
 | LuaJIT, the kernel, and each library do what they do when used as claimed | |
-| each claim is true, and means what section 3 says. For the C library and HarfBuzz, 511 were looked up, and 264 of them only rest on code; for Box2D and Box3D it's 1,266 and 310 | |
+| each claim is true, and means what section 3 says. For the C library and HarfBuzz, 511 were looked up, and 264 of them only rest on code; for Box2D and Box3D it's 1,268 and 312 | |
 | **the type checker**, `check/`. The core trusts the types of its callers: a program that isn't checked, or a mistake in the checker, can pass a table that looks like memory | about 8,300 |
 | **the sandbox**, `lua/sandbox.lua`, which keeps `ffi`, `debug` and the rest away from checked code | 150 |
 | what touches C's values, `lua/bind/raw.lua`: the only file that uses `ffi`. No type checker sees it, see below | 730 |
@@ -1042,11 +1042,11 @@ unchanged sources, and nothing in `lua/bind/` mentions either. `tests/box_test.l
 | | Box2D | Box3D |
 |---|---|---|
 | functions in the library | 506 | 578 |
-| callable, and called by `new`, for the first values of a struct | 487 and 4 | 532 and 4 |
+| callable, and called by `new`, for the first values of a struct | 487 and 4 | 533 and 4 |
 | only in the header, as `static inline`: arithmetic with vectors, mostly | 91 | 119 |
 | claims that `checks.lua` read from the code | 687 | 756 |
-| claims that were looked up, for how many functions and callbacks | 503, 137 | 763, 175 |
-| of the entries that say where a looked-up claim is from: documentation, and only code | 389 and 114 | 567 and 196 |
+| claims that were looked up, for how many functions and callbacks | 503, 137 | 765, 175 |
+| of the entries that say where a looked-up claim is from: documentation, and only code | 389 and 114 | 567 and 198 |
 
 **Why so much had to be looked up**: no source says in a form that a program can read what an address leads to, whether C
 keeps it, for how long a result is there, and when a callback is called. Neither library has a notation for it, although
@@ -1058,13 +1058,13 @@ What isn't callable:
 |---|---|
 | `b2DestroyTreeProxy`, `b3DynamicTree_MoveProxy` and others that take a proxy | a number that only means something in one tree, and only until it's destroyed. There's no word for that yet. Trees can be filled and searched |
 | `b3CollideSpheres` and eight others that compare two shapes outside of a world | the room for points is in a struct, and its length in another argument |
-| `b3CreateCone` | stops the program for ordinary sizes, such as a radius of 1.7 m and a height of 5 cm |
 | `b3Shape_GetHull`, `b3GetCompoundHull`, `b2Replay_GetWorldId` and others | what they give is there until something else changes, which isn't built (`may_change`), or takes an index and nothing says how many there are |
 | `b2CreateRecordingFromFile`, `b3LoadHeightField` and others that read files | nothing says that a file may contain anything, and the code trusts it |
 | `b2SetLengthUnitsPerMeter`, and the one of Box3D | changes the limits of all others |
 | `b2SetAllocator`, `b2SetAssertCallback`, `b2SetLogCallback`, and those of Box3D | called by any thread, and until the process ends |
 
-What the claims take away because the library has a mistake there, or stops the program:
+What the claims take away because the library has a mistake there, or stops the program. `tests/bind/box_mistakes.c` has
+the calls that show the mistakes, and how to run them. Nobody has reported them yet.
 
 - `b2Body_SetAwake` and `b3Body_SetAwake` only wake a body. Putting one to sleep writes to the wrong place if the body was
   disabled, got another type, or was restored from a snapshot since the last step.
@@ -1072,7 +1072,10 @@ What the claims take away because the library has a mistake there, or stops the 
   callback without looking whether there is one.
 - In Box3D, meshes, height fields and compounds are only for static bodies, which don't change their type, and give no
   sensor events. `b3Body_SetType` leaves the world locked for the last two.
-- Shapes are from 0.01 to 100,000 m large, positions up to 10⁸ m from the origin, and steps from 0.1 ms to 1 s long.
+- In Box3D, a recording is only read after `b3World_StopRecording`; `b3RecPlayer_Create` crashes otherwise. A kinematic body
+  can't be disabled, as that stops the program if it has a joint. Cones have a height and radii of 0.1 to 3 m: if one is 50 times another, it stops the
+  program. 600,000 random ones within these limits were fine.
+- Other shapes are from 0.01 to 100,000 m large, positions up to 10⁸ m from the origin, and steps from 0.1 ms to 1 s long.
 
 **The same steps give the same bits** in both, and both promise it, in their sources: Box2D in `docs/questions.md` and
 `docs/simulation.md`, Box3D in `docs/faq.md` and `docs/simulation.md`. Compared: 12 scenes with Box2D and 9 with Box3D, among them the ones that upstream tests this with; with one
@@ -1360,7 +1363,7 @@ vulkan.lua:3:15: libvulkan.so.1 needs libc.so.6, and this LuaJIT is built for mu
 ### What isn't built
 
 - **Words that are understood, but make a function uncallable**: `is_list_of_strings`, `changes_limits`: what is safe for
-  others depends on this call; `has_unknown_limits`: it fails for values that nothing describes;
+  others depends on this call;
   `is_kept_forever`, `releases_on_success`, `is_failure_below`, `is_failure_if`, `has_reason`, `is_written_on_failure`,
   `may_change`, `may_be_used_during`, `is_ready_after`,
   `is_started_by`. Also structs with addresses that C keeps.

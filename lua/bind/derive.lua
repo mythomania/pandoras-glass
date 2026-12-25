@@ -96,7 +96,7 @@ for word, question, shape in ([[
 	needs_no_start:start: is_started_by:start:f
 	is_id:id:s is_checked_by:checked:sf is_only_for:only:sfv* is_only_through:only:sffv is_never_after:after:sf is_unfinished_until:unfinished:sfp is_finished:finished:s is_true:truth:s is_false:truth:s is_unit:unit:sv are_apart_in_turn:turn:sv is_below:below:sfp belongs_to:belongs:sfp is_another:another:sp
 	is_at_most:most:sp are_apart:apart:spv is_finite:number:s is_bits:number:s is_only_handed_back:handed:s starts_as:starts:sf
-	is_set_by_library:set:s starts_threads:threads:sv is_sealed:sealed:s is_from:origin:sf changes_limits:limits: has_unknown_limits:limits:
+	is_set_by_library:set:s starts_threads:threads:sv is_sealed:sealed:s is_from:origin:sf changes_limits:limits:
 	]]):gmatch("([%w_]+):(%w+):([%l*]*)") do
 	WORDS[word] = { question = question or "", shape = shape or "" }
 end
@@ -107,8 +107,7 @@ local UNBUILT = { is_list_of_strings = "lists of strings",
 	is_failure_below = "a failure that is also its reason", is_failure_if = "asking a function whether something failed",
 	has_reason = "asking a function for the reason of a failure", is_written_on_failure = "results of a call that failed",
 	may_change = "changing what C keeps", may_be_used_during = "using something that a running call uses",
-	is_ready_after = "an object that another function has to prepare", changes_limits = "changing what is safe for other functions",
-	has_unknown_limits = "a limit that no source states" }
+	is_ready_after = "an object that another function has to prepare", changes_limits = "changing what is safe for other functions" }
 
 -- What a claim about a parameter or result can be about, and then what its second argument can be, by letters:
 --   N a number that goes in, or comes back   O an object   M memory   T a text   P a place for numbers

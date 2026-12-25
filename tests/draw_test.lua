@@ -142,4 +142,22 @@ function T.bounds_hold_what_is_drawn()
 	end
 end
 
+-- In a frame every list is replayed once for each rectangle that changed, mostly to draw nothing.
+function T.replaying_leaves_nothing_behind()
+	local l, s, glyphs = list.new(), surface(20, 20), support.glyphs()
+	l:fill(1, 1, 5, 5, WHITE)
+	l:round_rect(8, 8, 9, 9, 3, WHITE, 1, BLACK)
+	local function replay(count)
+		for _ = 1, count do l:replay(s, 1, 1, 1, glyphs) end
+	end
+	replay(200)
+	support.collectgarbage()
+	support.collectgarbage("stop")
+	local before = support.collectgarbage("count")
+	replay(1000)
+	local each = support.collectgarbage("count") - before
+	support.collectgarbage("restart")
+	assert(each < 100, ("%.0f bytes"):format(each * 1.024))
+end
+
 return T

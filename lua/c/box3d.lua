@@ -2251,6 +2251,7 @@ local memory = require("bind.memory")
 --: 	b3CreateCapsuleShape = Function({ b3BodyId, b3ShapeDef, b3Capsule }, { Optional(b3ShapeId) }),
 --: 	b3CreateCompound = Function({ b3CompoundDef }, { Optional(b3CompoundData) }),
 --: 	b3CreateCompoundShape = Function({ b3BodyId, b3ShapeDef, b3CompoundData }, { Optional(b3ShapeId) }),
+--: 	b3CreateCone = Function({ Number, Number, Number, Number }, { Optional(b3HullData) }),
 --: 	b3CreateCylinder = Function({ Number, Number, Number, Number }, { Optional(b3HullData) }),
 --: 	b3CreateDistanceJoint = Function({ b3WorldId, b3DistanceJointDef }, { Optional(b3JointId) }),
 --: 	b3CreateFilterJoint = Function({ b3WorldId, b3FilterJointDef }, { Optional(b3JointId) }),
