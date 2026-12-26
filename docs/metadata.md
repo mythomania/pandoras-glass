@@ -83,22 +83,27 @@ Cropping destroys stealth metadata, so its text is stored as PNG text with the s
 
 - An image from a camera set to Adobe RGB may say so only in EXIF. The app doesn't use that, and other programs may show the copy with slightly different colors.
 
-## Finding (not built)
+## Finding
 
-Metadata fits finding.md without changes to it: a file's metadata becomes properties of the file, and conditions work on them.
+Metadata fits finding.md without changes to it: it becomes properties of the file, and the same conditions work on them. The command palette finds images by it. The search in a shared folder, in the browser, doesn't, because its results would tell others what is in the metadata.
 
-| Property | Kind | Example |
+| Property | Kind | Typed as |
 |---|---|---|
-| date taken | time | between June and August 2024 |
-| camera, lens | text | camera has "X100" |
-| latitude, longitude | number | ranges |
-| prompt, negative prompt, model | unread text | prompt has "lighthouse" |
-| description, keywords, author | text | |
+| `taken_at` | time | `taken:2024`, `taken:2024-07`, `taken:2024-07-04`, `taken:2024-06..2024-08`, `taken:2024..` |
+| `camera`, `lens` | text | `camera:x100` |
+| `prompt`, `model` | text | `prompt:"golden hour"` |
+| `description` (also the title), `keywords`, `author`, `software` | text | `keywords:sea` |
 
-- `lua/files/finding.lua` would get a `ReadProperties` beside `ReadText`: a function from a file to its properties, `nil` if there are none. It would use the containers and readers above.
-- Reading has to go through the index (`finding.indexed`), as it means opening every image. Its version is the size and time of the file, as for texts.
-- The containers currently need the whole file. For an index they should get a function that reads parts, because metadata is usually in the first 64 KB, or at a known offset.
-- Stealth metadata shouldn't be read for the index by default, since each image would have to be decoded.
+- **Words without a name** are searched in all of these, as in names and texts. `camera:` alone finds everything that has a camera.
+- **`lua/everything/typed_search.lua`** turns what was typed into conditions.
+- **`ReadProperties`** (`lua/files/finding.lua`) is a function from a file to its properties, beside `ReadText`, with a version. `reading.properties` implements it for images.
+- **Only parts of a file are read** (`in_parts.lua`): usually its first 64 KB, and for PNG the last 64 KB as well. TIFF, HEIC, AVIF and GIF are read whole, up to 32 MB.
+- **With an index,** a file is only read again if its size or time changed, or the version of `ReadProperties`. The palette doesn't use an index yet, so each search reads the images in the opened folders whose names don't match.
+- **Metadata hidden in the pixels isn't searched,** because every image would have to be decoded.
+- **Negative prompts aren't searched.** They say what isn't in the picture, and many contain the same words.
+- **The date taken is the camera's clock,** without a time zone, as most cameras don't store one.
+
+Not built: conditions for the location, character cards, and these conditions in the filter of a folder's window, which only knows what the folder's listing says.
 
 ## Questions for the user, with the default that is built
 

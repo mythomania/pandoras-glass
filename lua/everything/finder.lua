@@ -64,7 +64,7 @@ function M.open(o)
 		end }
 	end
 	--: is_function(item_of, { Known, Boolean }, { palettes.Item })
-	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = wants_folder and "Choose a folder" or "Search files and actions", help = (wants_folder and "Folder name" or "File name, text or action") .. (o.complete and ", or a path such as ~/Documents" or ""), look = function() return o.seen().palette end, blank = o.blank, close = function()
+	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = wants_folder and "Choose a folder" or "Search files and actions", help = (wants_folder and "Folder name" or (o.complete and "File name, text, action, camera:, taken: or prompt:" or "File name, text or action")) .. (o.complete and ", or a path such as ~/Documents" or ""), look = function() return o.seen().palette end, blank = o.blank, close = function()
 		-- `picked` or `open` has been called already.
 		is_over = true
 		local window = opened
