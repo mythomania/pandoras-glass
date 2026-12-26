@@ -13,6 +13,7 @@
 --     own.place(told): told(place) where it is, by window.placed; nil: it can't be read, or it fills the screen
 --     own.prepare(place): reads the monitors and workspaces, before the window is shown, so that it's not seen elsewhere first. own.put(done, told): puts it to that place, once it is shown.
 --       done(): it's there. told(workspace): the one that it's on, if that isn't visible. The visible workspaces stay as they are
+--     own.reshape(within, cannot): as window.window's. It isn't animated until rest(), as it follows the wheel
 --     own.go_to(): the workspace of the window becomes visible, and the window gets the keyboard
 --
 -- It's only asked for windows, monitors and workspaces, and only told what to do with those of this program; its settings stay as they are. What isn't understood is said in the log once, and then nothing happens.
@@ -22,8 +23,9 @@
 local json = require("web.json")
 local placed = require("window.placed")
 local values = require("web.values")
+local windows = require("window.window")
 
-local M = {}
+local M = { NAME = "hyprland" }
 
 local abs, floor, max = math.abs, math.floor, math.max
 
@@ -39,7 +41,7 @@ local abs, floor, max = math.abs, math.floor, math.max
 --: Shape = { shape = Number, least_w = Number, least_h = Number }
 -- Cursor position, and the window's position once its animation has ended.
 --: Glance = { x = Number, y = Number, left = Number, top = Number, workspace = String, floats = Boolean }
---: Own = { carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), go_to = Function({}, {}) }
+--: Own = { carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}) }
 -- on: the names of the workspaces, as Hyprland is told them, with the name of the monitor that each is on.
 -- seen: those that are shown on a monitor.
 --: Layout = { screens = List(Screen), by_id = Map(Number, Screen), on = Map(String, String), seen = Set(String) }
@@ -459,7 +461,7 @@ function M.new(o)
 			local on = found and now.by_id[values.number(f.monitor)]
 			-- While it fills the screen, its position isn't its own. This was a boolean before 0.42.
 			if not found or not on or f.fullscreen ~= 0 and f.fullscreen ~= false then return nil end
-			return placed.of(found, now.screens, on, { workspace = named(values.fields(f.workspace)), floats = found.floats, is_sticky = values.boolean(f.pinned) })
+			return placed.of(found, now.screens, on, { desktop = M.NAME, workspace = named(values.fields(f.workspace)), floats = found.floats, is_sticky = values.boolean(f.pinned) })
 		end))
 	end
 	--: is_function(place_in, { Json, String, Layout }, { Optional(Place) })
@@ -534,6 +536,23 @@ function M.new(o)
 	end
 	--: is_function(put, { String, Place, Layout, Function({}, {}), Function({ Optional(String) }, {}) }, {})
 
+	local function reshape(tag, is_still, now, within, cannot)
+		--: is(tag, String); is(is_still, Boolean); is(now, Layout); is(within, windows.Within); is(cannot, Function({}, {}))
+		find(tag, function(found)
+			if not found or not found.floats then return cannot() end
+			local x, y, on = found.x + found.w / 2, found.y + found.h / 2, now.screens[1]
+			for _, s in ipairs(now.screens) do if x >= s.x and y >= s.y and x < s.x + s.w and y < s.y + s.h then on = s end end
+			if not on then return cannot() end
+			local work = on.work
+			local box = within({ x = work.x - found.x, y = work.y - found.y, w = work.w, h = work.h })
+			if not box then return end
+			local function go() place(found, found.x + box.x, found.y + box.y, box.w, box.h, nothing) end
+			--: is_function(go, {}, {})
+			if is_still then go() else set(found, "no_anim", "1", "noanim", go) end
+		end)
+	end
+	--: is_function(reshape, { String, Boolean, Layout, windows.Within, Function({}, {}) }, {})
+
 	local function go_to(tag)
 		--: is(tag, String)
 		find(tag, function(found)
@@ -547,7 +566,21 @@ function M.new(o)
 		-- What prepare() has read; waiting: put() goes on once it's there.
 		local wanted, now, is_reading, waiting = nil, nil, false, nil
 		--: is(wanted, Optional(Place)); is(now, Optional(Layout)); is(waiting, Optional(Function({}, {})))
-		return { place = function(told)
+		-- For as long as somebody zooms: the monitors, and that it isn't animated.
+		local around = nil --: is(around, Optional(Layout))
+		return { reshape = function(within, cannot)
+			local known = around
+			if known then return reshape(tag, true, known, within, cannot) end
+			layout(function(there)
+				if not there then return cannot() end
+				around = there
+				reshape(tag, false, there, within, cannot)
+			end)
+		end, rest = function()
+			if not around then return end
+			around = nil
+			find(tag, function(found) if found then set(found, "no_anim", "unset", "noanim", nothing) end end)
+		end, place = function(told)
 			layout(function(there) if there then place_of(tag, there, told) else told(nil) end end)
 		end, prepare = function(to)
 			wanted, is_reading = to, true

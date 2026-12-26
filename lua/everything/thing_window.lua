@@ -34,6 +34,7 @@ local everything_looks = require("everything.look")
 local lists = require("draw.list")
 local markings = require("ui.marking")
 local nears = require("ui.near")
+local planes = require("ui.plane")
 local palettes = require("ui.palette")
 local pendings = require("actions.pending")
 local popups = require("window.popup")
@@ -55,6 +56,7 @@ local values = require("web.values")
 local way = require("everything.way")
 local windows = require("window.window")
 
+--: extends(planes.Within, windows.Within)
 local M = {}
 
 --: local Json = json.Json
@@ -1233,7 +1235,11 @@ function M.open(program, first, saved, told)
 			end)
 		end
 		--: is_function(read_again, { results.Told(String) }, {})
-		by.open({ thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = edit, copy = function(offered) if opened then opened.copy(offered) end end,
+		local frame = { reshape = function(within, cannot)
+			local one = opened
+			if one then one.reshape(within, cannot) else cannot() end
+		end, after = function(ms, f) kept:timers():after(ms, f) end } --: is(frame, planes.Frame)
+		by.open({ frame = frame, thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = edit, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, replace = function(bytes, hear)
 				local at = exact_at
 				if not at then return hear(results.failed("The file hasn't been loaded.")) end

@@ -85,6 +85,7 @@ return function(o)
 				local solid_number = 0
 				local plane = kept:plane("picture")
 				if plane.fits == "whole" then plane:fit("all") end
+				plane:grows_with(around.frame)
 				local function is_cropped() return part.width ~= whole.width or part.height ~= whole.height end
 				--: is_function(is_cropped, {}, { Boolean })
 				local function look_at(new)
@@ -260,6 +261,8 @@ return function(o)
 						return is_cropping and (before_crop.width ~= whole.width or before_crop.height ~= whole.height) or not is_cropping and is_cropped()
 					end, shape = function()
 						noted:read("")
+						-- With only a part of it in view, the window can have any shape.
+						if plane:is_part() then return nil end
 						return part.width / part.height
 					end, given = function()
 						if not is_cropped() then return nil end

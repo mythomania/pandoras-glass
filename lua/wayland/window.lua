@@ -14,6 +14,7 @@
 --       read_keymap(text) -> keyboard, or nil and why (input.keyboard)
 --       cursor_image(shape, scale) -> image or nil (wayland.cursor_theme)
 --       hyprland: wayland.hyprland, or nil if that isn't who has the windows
+--       desktop: another one that says and sets where windows are, by wayland.placing; or nil
 --       input_method(callbacks) -> an input method (input.input_method)
 --         for a compositor without text-input-v3
 --       app_id: the program's id, which also names the shared memory in /proc/<pid>/fd
@@ -33,6 +34,7 @@ local layers = require("wayland.layer")
 local libc = require("c.libc")
 local memory = require("bind.memory")
 local placed = require("window.placed")
+local placing = require("wayland.placing")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
 local popups = require("wayland.popup")
@@ -76,7 +78,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local Keyboard = keyboards.Kb
 --: local InputMethod = input_methods.IM
 
---: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), reads_tags = Optional(Function({}, { Boolean })), conn = Connection, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.M, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
+--: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), desktop = Optional(placing.Desktop), reads_tags = Optional(Function({}, { Boolean })), conn = Connection, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.M, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
 --: local Options = windows.Options
 --: local Icon = windows.Icon
 --: local Event = windows.Event
@@ -221,7 +223,11 @@ local function setup(conn, system, opts, where)
 		w = opts.width, h = opts.height, scale = 1, csd = true, configured = false, opened = false, constrained = false, maximized = false, can_blur = false, blurred = nil,
 		-- own: what Hyprland does for it. carrying: it goes with the pointer. pressed_beside: the button that is held was pressed on a popup.
 		-- place: where it is, as far as the program knows. place_at: when to look again. to_place: it's still to be put there, and until then where it is doesn't count.
+		-- shaped_at: when nobody has zoomed it for a while.
+		shaped_at = nil,
 		place = opts.session and opts.session.place, place_at = nil, to_place = false,
+		-- placer: who can say and set where it is; mark: what is at the end of its title until that has found it.
+		placer = nil, mark = nil,
 		own = nil, own_edges = false, carrying = nil, pressed_beside = false, 
 		-- taking: where it takes the pointer, nil: everywhere. through: it's let through just now, and looked for again at through_at. holds: how many buttons are held.
 		taking = nil, through = nil, through_at = 0, holds = 0, is_edgeless = false, keeps_shape = false, is_shown = false,
@@ -420,17 +426,17 @@ end
 
 -- Where the compositor doesn't remember it but says where windows are. No compositor tells of every move, so this is asked after whatever comes with one: the pointer or the keyboard comes or goes, or the size changes.
 function Window:may_have_moved()
-	if self.own and self.opts.session and not self.remembered and not self.to_place then self.place_at = self.system.now_ms() + PLACE_MS end
+	if self.placer and self.opts.session and not self.remembered and not self.to_place then self.place_at = self.system.now_ms() + PLACE_MS end
 end
 
 -- told(): it's known now.
 function Window:look_at_place(told)
 	--: is(told, Function({}, {}))
-	local own, session = self.own, self.opts.session
+	local own, session = self.placer, self.opts.session
 	self.place_at = nil
 	if not own or not session or self.remembered or self.to_place or not self.is_shown then return told() end
 	own.place(function(now)
-		if now and own == self.own and not self.to_place and not placed.is_same(now, self.place) then
+		if now and own == self.placer and not self.to_place and not placed.is_same(now, self.place) then
 			self.place = now
 			session.moved(now)
 		end
@@ -451,7 +457,7 @@ end
 
 -- After its first frame. The compositor has to have seen that before it can find the window.
 function Window:put_back()
-	local own, conn = self.own, self.conn
+	local own, conn = self.placer, self.conn
 	if not own or not self.to_place then return end
 	conn:roundtrip()
 	own.put(function()
@@ -471,8 +477,23 @@ function Window:put_back()
 end
 
 function Window:go_to()
-	local own = self.own
+	local own = self.placer
 	if own then own.go_to() end
+end
+
+function Window:reshape(within, cannot)
+	--: is(within, windows.Within); is(cannot, Function({}, {}))
+	local own = self.placer
+	if self.where.is ~= "ordinary" or self.maximized then return cannot() end
+	if own then
+		self.shaped_at = self.system.now_ms() + PLACE_MS
+		return own.reshape(within, cannot)
+	end
+	if self.constrained then return cannot() end
+	local surface = self.surface
+	local w, h = self:room()
+	local box = within({ x = 0, y = 0, w = w or surface.logical_w, h = h or surface.logical_h })
+	if box then self:shown_as(box.w, box.h) end
 end
 
 function Window:own_size() return self.free.w, self.free.h end
@@ -489,7 +510,7 @@ function Window:be_toplevel(where)
 	conn:send(toplevel, 2, wire.string(self.title)) -- set_title
 	conn:send(toplevel, 3, wire.string(self.system.app_id)) -- set_app_id
 	-- What tells it from the other windows of this program.
-	local tags, desktop = conn:global("xdg_toplevel_tag_manager_v1"), self.system.hyprland
+	local tags, desktop, other = conn:global("xdg_toplevel_tag_manager_v1"), self.system.hyprland, self.system.desktop
 	if tags and desktop and not where then
 		count = count + 1
 		local tag = ("%s window %d"):format(self.system.app_id, count)
@@ -497,11 +518,29 @@ function Window:be_toplevel(where)
 		conn:send(manager, 1, u32(toplevel) .. wire.string(tag)) -- set_toplevel_tag
 		conn:destroy(manager, 0)
 		local own, place = desktop.window(tag), self.place
-		self.own = own
+		self.own, self.placer = own, own
 		self.own_edges = true
 		if place and not self.remembered then
 			self.to_place = true
-			own.prepare(place)
+			own.prepare(placed.on_desktop(place, hyprland.NAME))
+		end
+	elseif other and not where then
+		local place, mark = self.place, self.mark
+		if not mark then
+			count = count + 1
+			mark = placing.mark(count)
+		end
+		self.mark = mark
+		conn:send(toplevel, 2, wire.string(self.title .. mark)) -- set_title
+		local placer = placing.window(other, mark, function()
+			if not self.mark then return end
+			self.mark = nil
+			self:set_title(self.title)
+		end)
+		self.placer = placer
+		if place and not self.remembered then
+			self.to_place = true
+			placer.prepare(place)
 		end
 	end
 	if not where then self:remember(toplevel) end
@@ -796,7 +835,7 @@ function Window:set_title(title)
 	--: is(title, String)
 	self.title = title
 	local toplevel = self.toplevel
-	if toplevel then self.conn:send(toplevel, 2, wire.string(title)) end
+	if toplevel then self.conn:send(toplevel, 2, wire.string(title .. (self.mark or ""))) end
 end
 
 -- xdg_activation_v1. activator: nil until it's asked for.
@@ -1357,6 +1396,8 @@ function Window:deadline()
 	if self.through then at = math.min(at or self.through_at, self.through_at) end
 	local place_at = self.place_at
 	if place_at then at = math.min(at or place_at, place_at) end
+	local shaped_at = self.shaped_at
+	if shaped_at then at = math.min(at or shaped_at, shaped_at) end
 	return at and im and math.min(at, im) or at or im
 end
 
@@ -1366,6 +1407,12 @@ function Window:run_timers()
 	if self.im then self.im:tick(now) end
 	local place_at = self.place_at
 	if place_at and now >= place_at then self:look_at_place(nobody) end
+	local shaped_at, own = self.shaped_at, self.placer
+	if shaped_at and now >= shaped_at then
+		self.shaped_at = nil
+		if own then own.rest() end
+		self:may_have_moved()
+	end
 	local through = self.through
 	if through and now >= self.through_at then
 		self.through_at = now + THROUGH_MS

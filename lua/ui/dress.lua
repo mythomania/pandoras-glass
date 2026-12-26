@@ -65,7 +65,8 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 -- across: it can also be scrolled from side to side; thumb: of the bar for that; size: how large all of it is in so much room.
 -- high: how high it is if nobody says it. within: whether it is never wider than the room, whatever its rule says. over: what is open there, above everything else.
 --: Size = Function({ Number, Number }, { Number, Number })
---: Across = { thumb = elements.Element, size = Size }
+-- lies_over: the bars are drawn over what is seen instead of beside it, so that its room is always the same.
+--: Across = { thumb = elements.Element, size = Size, lies_over = Optional(Boolean) }
 --: Scrolled = { across = Optional(Across), key = Optional(String), is = Optional(controls.Is), view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)), most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean), above = Optional(elements.Above), ring = Optional(Boolean), alone = Optional(Boolean) }
 
 -- How wide the scroll bar of a window is.
@@ -353,7 +354,7 @@ local function around_both(rule, o, d, size)
 	--: is(d, Scrolled)
 	--: is(size, Function({ Number, Number }, { Number, Number }))
 	local first, own, natural, s = o.plate and 1 or 0, o.own, d.high, sizes_of(rule, o.em, o.own)
-	local border = s.border
+	local border, lies_over = s.border, d.across ~= nil and d.across.lies_over == true
 	local arrangement = {
 		widths = function()
 			-- What a plane would like to have is said without its border there.
@@ -366,14 +367,22 @@ local function around_both(rule, o, d, size)
 			local inside, inner = w - 2 * border, high - 2 * border
 			-- A bar takes up room, so that the other one can be needed, too.
 			local beside, below = 0, 0
-			for _ = 1, 2 do
+			if lies_over then
+				local wide, tall = size(inside, inner)
+				beside, below = tall > inner + 0.5 and inside > BAR and BAR or 0, wide > inside + 0.5 and inner > BAR and BAR or 0
+			else for _ = 1, 2 do
 				local _, tall = size(max(0, inside - beside), max(0, inner - below))
 				if tall > inner - below + 0.01 and inside > BAR then beside = BAR end
 				local wide = size(max(0, inside - beside), max(0, inner - below))
 				if wide > inside - beside + 0.01 and inner > BAR then below = BAR end
+			end end
+			if lies_over then
+				view:measure(inside, inner)
+				view:put(border, border)
+			else
+				view:measure(inside - beside, inner - below)
+				view:put(border + (o.rtl and beside or 0), border)
 			end
-			view:measure(inside - beside, inner - below)
-			view:put(border + (o.rtl and beside or 0), border)
 			if beside > 0 then
 				down:measure(BAR, inner - below)
 				down:put(o.rtl and border or w - border - BAR, border)

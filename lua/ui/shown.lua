@@ -838,7 +838,7 @@ function M.new(o)
 		local em_of = dresser.style(ink).size
 		return dresser.scrolls(worn, mask, may, ink, { key = el.key, one = true, ring = true, sides = false, bar = bar, high = not fills_page and LINES * em_of or nil,
 			own = { 0, TABLE * em }, view = view, thumb = thumb_of(el.label, bar, ink, path),
-			across = { size = kept.size, thumb = thumb_of(el.label, kept.across, ink, path, true) } })
+			across = { lies_over = el.plane.frame ~= nil, size = kept.size, thumb = thumb_of(el.label, kept.across, ink, path, true) } })
 	end
 	--: is_function(plane_of, { Dress, Around, things.Plane, Boolean }, { elements.Element })
 
