@@ -74,21 +74,37 @@ picks the impls. What only one system has is a field that's missing on the other
 
 **Hidden files.** What has Windows' attribute "hidden" (`desktop.ini`, `AppData`) is treated as names with a dot in front are.
 
-**Colors of code** (`tools/colors.c`) run in the process that reads pictures, so the grammars are loaded before it shuts its last door. What isn't there on Windows: POSIX' regular expressions, for which musl's are built in; and loading a library from memory, so grammars are plain .dll files.
+**Colors of code** (`tools/colors.c`) run in the process that reads pictures, so the grammars are loaded before it shuts its last door. What isn't there on Windows: POSIX' regular expressions, for which musl's are built in; and loading a library from memory, so grammars have to be .dll files on the disk.
 Where nobody has looked at a grammar, as with a person's own, it isn't loaded: on Linux it's shut in further before that, and here that isn't built.
-`colors.dll` has 0.3 MB. The 103 grammars have 151 MB, or 12.7 MB packed one by one with gzip as they are for Linux, or 6.7 MB all in one .tar.xz. **They aren't in the repository**, and without them texts are plain: `sh tools/native.sh native/windows-x86_64 windows-x86_64 colors languages` builds them in about 3 minutes.
-Packed ones would have to be unpacked into the cache when a language is first used. *Not built.*
+**The 103 grammars aren't in the repository, only in the download** (below). They have 151 MB, or 12.7 MB packed one by one. `sh tools/native.sh native/windows-x86_64 windows-x86_64 languages` builds them, packed, in about 3 minutes; without them texts are plain.
+Each is unpacked into `%LOCALAPPDATA%\everything\cache\languages` when a text first needs it (`lua/writing/unpacking.lua`), by a process of its own. Its SHA-256 has to be the one in `languages/checksums.txt`. That's also looked at once in each run of the program for one that was already there. Those of an older version are removed.
 
 **The trash** is Windows' own, by `IFileOperation`. Its **files are the thing that was listed**: a handle that lets nobody rename or remove it (`hold`), and NTFS' number, which counts up when it's used again. Two names can't be exchanged in one step there.
 
+**The lens over all windows** (docs/screens.md, "Lenses"): `EnumWindows` says where all windows are, from front to back (`lua/windows/standing.lua`), and `UpdateLayeredWindow` moves the lens and shows its new picture at once. Each message of the pointer comes with where the lens was at that time.
+It needs the same density on all screens; otherwise the lens stays inside of one window. Other programs' windows stay clear in it, as on Linux.
+
+## The download
+
+`bin/luajit tools/windows/package.lua LANGUAGES OUT.zip` makes it, on Linux: one folder with the programs, the libraries, `lua`, `data`, `tools`, the licenses, the grammars, `README.txt` and `checksums.txt` with the SHA-256 of each file. Beside it lies the SHA-256 of the whole. It has 33 MB, and 75 MB unpacked. LANGUAGES is the folder of the packed grammars.
+It takes what git has, so what isn't added yet is missing. The same commit gives the same file.
+
+- **It isn't signed.** Windows shows "Unknown publisher" the first time, and the person has to choose "Run". A signature needs a certificate, which costs money each year.
+- **Whoever publishes it** has to put the sources of FFmpeg beside it (`tools/sources.txt`), as the LGPL wants. Nothing has been published.
+- There's no installer, and no entry in the Start menu.
+- **The icon** (`tools/windows/everything.ico`) is a placeholder: the six dots of the handle beside a window, drawn by `tools/windows/icon.lua`. `tools/luajit.sh` puts whatever is in that file into `everything.exe`.
+
 ## What was seen
+
+The download was unpacked with Explorer on Windows 11, with the mark of a file from the internet, and started by a double click, by an account that had no settings of the program.
+
 
 | | On Windows 11 | Only in Wine | Nowhere |
 |---|---|---|---|
-| The program | start without a console, folders, texts, data files, saving, looks, the settings, the magnifier, dark and light while it runs, quitting and coming back with all windows, also after being killed; files on the command line; "Open with" and its removal | | |
+| The program | start without a console, folders, texts, data files, saving, looks, the settings, the magnifier over several windows, colors from packed grammars, the icon, dark and light while it runs, quitting and coming back with all windows, also after being killed; files on the command line; "Open with" and its removal | | |
 | Files | reading, writing, renaming, new folders, the trash and back, holding | links, second names, alternate data streams, hearing of changes, drives | that links need "developer mode"; names over 260 characters; what is on the disk after a power cut; network shares |
 | Shut in | both kinds, see below; what a crash left is cleared away; 200 MB at once are refused where 100 are allowed | that it's refused where there's no AppContainer | |
-| Pictures, films | pictures, small ones in folders, films (the same pixels and samples as on Linux) | | |
+| Pictures, films | pictures; small ones in folders, also of films; pictures and sound of a film by `film/film.lua` (the program has no player yet, on Linux neither) | | |
 | Sound | that time goes on without a speaker | a tone, whole and without a gap | a real speaker, how late it is, choosing another one |
 | Network | | names, connections, listening, TLS with Windows' certificates | |
 | Windows | half and wholly transparent, moving, resizing with a kept shape, clicks through what is empty in pictures and folders, coming back to their places and virtual desktops | pinned to an edge, popups in popups, density 1.5 | a graphics card; other densities while it runs; a screen that goes; coming back to a second screen |
@@ -98,8 +114,7 @@ Packed ones would have to be unpacked into the cache when a language is first us
 On Windows 11 a program in a container was refused: reading or writing the person's files, making some in their folders or in `Public`, writing what was given for reading, reading this program's memory or ending it, the clipboard, seeing any window, 127.0.0.1 (also with a network), and changing what starts with Windows.
 
 What surprises there:
-- **Defender looks at every file that is new to it.** The first start after installing took 10 to 15 s, and the first picture after that, or after the computer was started, up to 30 s. Later a picture takes 0.1 s. So a process that hasn't started yet has 5 minutes, and only one that has started is given up on after 30 s in which it did nothing. What takes longer than 0.6 s to open says "Opening …" (nobody saw that yet on Windows). A new `everything.exe` is held back before it runs at all, for 18 s once: nothing of ours can say anything then.
-- Windows shows a blank icon for the program, as it has none.
+- **Defender looks at every file that is new to it.** The first start after installing took 10 to 25 s, the first colors half a minute, and the first picture after that, or after the computer was started, up to 30 s. Later a picture takes 0.1 s. So a process that hasn't started yet has 5 minutes, and only one that has started is given up on after 30 s in which it did nothing. What takes longer than 0.6 s to open says "Opening …" (nobody saw that yet on Windows). A new `everything.exe` is held back before it runs at all, for 18 s once: nothing of ours can say anything then.
 - A window that another program starts out of the blue doesn't get the keyboard: Windows only lets it blink in the taskbar.
 
 ## Whether shutting in holds on a computer
@@ -117,7 +132,7 @@ Run it again after a large update of Windows.
 
 | | Would use | |
 |---|---|---|
-| The magnifier over windows of other programs | the pointer's place on the screen is known; `UpdateLayeredWindow` moves and paints at once | `stands()` gives nothing yet |
+| The lens over screens of different densities | a window of the lens for each, as now | how logical pixels go on from one screen to the next has to be decided |
 | Recording sound | WASAPI, too | Windows asks nobody for such programs, so it needs `sounds/own_recordings.lua` |
 | Blur | a second window below, or DirectComposition | above |
 | Terminals | ConPTY (`CreatePseudoConsole`) | fits `terminals/starting.lua` |
