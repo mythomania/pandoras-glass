@@ -220,7 +220,7 @@ local ways = {
 	require("everything.ways.folder")({ blank = blank, tools = { now_ms = sys.now_ms, wake = sys.wake } }),
 	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }) }),
 	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of }),
-	require("everything.ways.data")(coloring, function() return "tree" end),
+	require("everything.ways.data")(coloring, look.view),
 	require("everything.ways.text")(coloring),
 	require("everything.ways.unknown")(),
 }

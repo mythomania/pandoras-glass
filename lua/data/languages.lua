@@ -1,6 +1,7 @@
 -- Which language a file with data is in, by its name, and what is pasted from another one.
 --
---   languages.of(name) -> a Language (data.language), or nil if nothing here can read such a file
+--   languages.of(name) -> the Format of such a file, or nil if nothing here can read it. languages.formats: all of them
+--     Format: id; label: what people call it; language: a Language (data.language); most_bytes: up to there a change in the tree takes at most about a quarter of a second
 local language = require("data.language")
 local new_ini = require("data.ini")
 local new_json = require("data.json")
@@ -68,30 +69,36 @@ local function open_to_others(own, inline)
 end
 --: is_function(open_to_others, { Language, Inline }, { Language })
 
+--: Format = { id = String, label = String, language = Language, most_bytes = Number }
+local formats = {} --: is(formats, List(Format))
 local by_ending, by_name = {}, {}
---: is(by_ending, Map(String, Language)); is(by_name, Map(String, Language))
-local function add(own, endings, names)
-	--: is(own, Language); is(endings, String); is(names, String)
+--: is(by_ending, Map(String, Format)); is(by_name, Map(String, Format))
+local function add(id, label, most_bytes, language_, endings, names)
+	--: is(id, String); is(label, String); is(most_bytes, Number); is(language_, Language); is(endings, String); is(names, String)
+	local own = { id = id, label = label, language = language_, most_bytes = most_bytes } --: is(own, Format)
+	formats[#formats + 1] = own
 	for one in endings:gmatch("%S+") do by_ending[one] = own end
 	for one in names:gmatch("%S+") do by_name[one] = own end
+	return own
 end
+-- Measured with lists of small records on a Ryzen 9 9900X, reading, changing one value and reading again. JSON is only read where it's looked at, but mistakes are looked for in all of it.
+local JSON, YAML, TOML, INI = 1e6, 4.5e5, 3.5e5, 7.5e5
 
-add(open_to_others(new_json({ has_lines = false, is_loose = false }), json_inline), "json geojson topojson jsonld webmanifest ipynb har gltf webapp avsc", "flake.lock")
+add("json", "JSON", JSON, open_to_others(new_json({ has_lines = false, is_loose = false }), json_inline), "json geojson topojson jsonld webmanifest ipynb har gltf webapp avsc", "flake.lock")
 -- JSON Lines: https://jsonlines.org
-add(open_to_others(new_json({ has_lines = true, is_loose = false }), json_inline), "jsonl ndjson", "")
-add(open_to_others(new_json({ has_lines = false, is_loose = true }), json_inline), "jsonc code-workspace", "")
-add(open_to_others(yaml.language, yaml.inline), "yaml yml", ".clang-format .clang-tidy")
-add(open_to_others(toml.language, toml.inline), "toml", "cargo.lock poetry.lock uv.lock pdm.lock")
+add("jsonl", "JSON Lines", JSON, open_to_others(new_json({ has_lines = true, is_loose = false }), json_inline), "jsonl ndjson", "")
+add("jsonc", "JSON with comments", JSON, open_to_others(new_json({ has_lines = false, is_loose = true }), json_inline), "jsonc code-workspace", "")
+add("yaml", "YAML", YAML, open_to_others(yaml.language, yaml.inline), "yaml yml", ".clang-format .clang-tidy")
+add("toml", "TOML", TOML, open_to_others(toml.language, toml.inline), "toml", "cargo.lock poetry.lock uv.lock pdm.lock")
 
 local ini = new_ini({ comments = "#;", sections = true, equals = " = ", separators = "=:", is_shell = false, continues = false, is_indented = true })
-add(ini, "ini cfg", ".editorconfig .gitmodules .gitconfig .npmrc")
+add("ini", "INI", INI, ini, "ini cfg", ".editorconfig .gitmodules .gitconfig .npmrc")
 -- https://specifications.freedesktop.org/desktop-entry-spec/latest/
-add(new_ini({ comments = "#", sections = true, equals = "=", separators = "=", is_shell = false, continues = false, is_indented = false }), "desktop directory theme", "")
+add("desktop", "Desktop entry", INI, new_ini({ comments = "#", sections = true, equals = "=", separators = "=", is_shell = false, continues = false, is_indented = false }), "desktop directory theme", "")
 -- systemd.syntax(7)
-add(new_ini({ comments = "#;", sections = true, equals = "=", separators = "=", is_shell = false, continues = true, is_indented = false }), "service socket timer mount automount swap target path slice scope network netdev link nspawn", "")
-add(new_ini({ comments = "#!", sections = false, equals = "=", separators = "=:", is_shell = false, continues = true, is_indented = false }), "properties", "")
-local env = new_ini({ comments = "#", sections = false, equals = "=", separators = "=", is_shell = true, continues = false, is_indented = false })
-add(env, "env", "")
+add("unit", "systemd unit", INI, new_ini({ comments = "#;", sections = true, equals = "=", separators = "=", is_shell = false, continues = true, is_indented = false }), "service socket timer mount automount swap target path slice scope network netdev link nspawn", "")
+add("properties", "Properties", INI, new_ini({ comments = "#!", sections = false, equals = "=", separators = "=:", is_shell = false, continues = true, is_indented = false }), "properties", "")
+local env = add("env", ".env", INI, new_ini({ comments = "#", sections = false, equals = "=", separators = "=", is_shell = true, continues = false, is_indented = false }), "env", "")
 
 function M.of(name)
 	--: is(name, String)
@@ -101,6 +108,8 @@ function M.of(name)
 	-- .env.local, .env.production
 	return name:find("^%.env%.") and env or nil
 end
---: is_function(M.of, { String }, { Optional(Language) })
+--: is_function(M.of, { String }, { Optional(Format) })
+
+M.formats = formats
 
 return M

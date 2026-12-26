@@ -1,6 +1,7 @@
 -- What can be in look.json, with what is said of each setting (data.description).
 --
 --   look_described(ids) -> its type. ids: those of the Ways, each of which can look its own way
+local languages = require("data.languages")
 local types = require("net.types")
 
 --: local Type = types.Type
@@ -53,6 +54,8 @@ return function(ids)
 	})
 	local of_types = {} --: is(of_types, List(types.Field))
 	for i, id in ipairs(ids) do of_types[i] = field(id, partial, nil) end
+	local views = {} --: is(views, List(types.Field))
+	for i, one in ipairs(languages.formats) do views[i] = field(one.id, { is = "text", choices = { "tree", "text" } }, one.label .. " files. Not set: as a tree, or as text if the file is so large that the tree is slow.") end
 	return record({
 		field("as", { is = "text", choices = { "dark", "light" } }, "Theme. Not set: as the system."),
 		field("all", partial, "Everywhere."),
@@ -60,5 +63,6 @@ return function(ids)
 		field("dark", partial, "Only with the dark theme."),
 		field("types", { is = "record", fields = of_types, others = partial }, "By type of file."),
 		field("things", { is = "record", fields = {}, others = partial }, "By file or folder, with its path as the name."),
+		field("views", record(views), "How data files open, by format."),
 	})
 end
