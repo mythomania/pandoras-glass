@@ -58,4 +58,18 @@ tests.what_waits_for_a_restart = neighbors.each(support, { it = function(world) 
 	eq(table.concat(waits, ", "), "the kernel, the kernel's modules, what starts first")
 end }).it_it
 
+-- Where OpenTofu's plans are kept: another user can't get at it, though everybody could read the file itself.
+function tests.a_file_in_memory_is_private()
+	local eq = support.eq
+	local file = assert(require("declared.memory_file")(support.libc, support.memory)("private"))
+	assert(support.run(60, "sh", "-c", 'echo secret > "$1"', "sh", file.path))
+	local ok, printed = support.run(60, "cat", file.path)
+	eq(printed, "secret")
+	ok, printed = support.run(60, "runuser", "-u", "nobody", "--", "cat", file.path)
+	eq(ok, false)
+	assert(printed:find("Permission denied", 1, true), printed)
+	file.close()
+	eq((support.run(60, "cat", file.path)), false)
+end
+
 return tests

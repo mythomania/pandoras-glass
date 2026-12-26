@@ -4,8 +4,9 @@ local results = require("results")
 local watching = require("watching")
 
 --: Plan_carry_out = { does = "plan.Plan.carry_out", on = plan.Plan, result = Optional(results.Result(results.Nothing)) }
+--: Plan_give_up = { does = "plan.Plan.give_up", on = plan.Plan, result = Optional(results.Result(results.Nothing)) }
 --: Earlier_plan_return = { does = "plan.Earlier.plan_return", on = plan.Earlier, result = Optional(results.Result(plan.Plan)) }
---: Call = OneOf(Plan_carry_out, Earlier_plan_return)
+--: Call = OneOf(Plan_carry_out, Plan_give_up, Earlier_plan_return)
 --: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
 --: Visitor = { Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Earlier }, {})) }
 
@@ -51,6 +52,7 @@ function kinds.Plan(watcher)
 	local function wrap(value)
 		--: is(value, plan.Plan)
 		local own_carry_out = value.carry_out
+		local own_give_up = value.give_up
 		local kept = {} --: is(kept, List(plan.Plan))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -62,6 +64,10 @@ function kinds.Plan(watcher)
 				local call = { does = "plan.Plan.carry_out", on = on(), result = result } --: is(call, Plan_carry_out)
 				return call
 			end),
+			give_up = own_give_up and watching.called(own_give_up, watching.nothing, watcher.began, function(result)
+				local call = { does = "plan.Plan.give_up", on = on(), result = result } --: is(call, Plan_give_up)
+				return call
+			end) or nil,
 		} --: is(wrapped, plan.Plan)
 		kept[1] = wrapped
 		Plan_originals[wrapped] = value
@@ -134,6 +140,8 @@ function M.visit(call, visitor)
 	--: is(visitor, Visitor)
 	if call.does == "plan.Plan.carry_out" then
 		walks.Plan(call.on, visitor)
+	elseif call.does == "plan.Plan.give_up" then
+		walks.Plan(call.on, visitor)
 	else
 		walks.Earlier(call.on, visitor)
 		watching.walk_result(walks.Plan)(call.result, visitor)
@@ -144,6 +152,8 @@ function M.to_text(call)
 	--: is(call, Call)
 	if call.does == "plan.Plan.carry_out" then
 		return texts.Plan(call.on) .. ": carry_out()" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "plan.Plan.give_up" then
+		return texts.Plan(call.on) .. ": give_up()" .. watching.result_text(watching.nothing_text)(call.result)
 	else
 		return texts.Earlier(call.on) .. ": plan_return()" .. watching.result_text(texts.Plan)(call.result)
 	end

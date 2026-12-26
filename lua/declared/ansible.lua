@@ -1,7 +1,11 @@
--- ansible({ tools, program, place, environment, playbook, inventory, connection }) -> a declared.declared.Declared: what a playbook says about some computers.
+-- ansible({ tools, program, place, environment, folder, playbook, inventory, connection }) -> a declared.declared.Declared: what a playbook says about some computers.
 --   program: ansible-playbook, as linux.commands opens it. place: the directory that it's run in. environment: what it needs, such as "HOME=..." and "PATH=..."
---     Its modules are put below ~/.ansible/tmp of the account that it logs in as, whatever HOME says; ANSIBLE_REMOTE_TMP is another place for them
+--   folder: the path of one that only this user can read, for all that Ansible keeps for itself. By itself it would take the home of the account, whatever HOME says
 --   playbook: its path below place. inventory: a file with the computers, or their names with a comma after each: "localhost,". connection: such as "local"; nil for what the inventory says
+--
+-- What is run on this computer, which is all with a "local" connection, finds its files in the folder as well. On others they are below the home of the account that it logs in to, as always. Which it is, is known from
+-- `connection`, from the inventory and for "localhost", but not if a play says `connection: local` itself: `connection` has to be "local" for such a playbook, or Ansible writes to ~/.ansible after all.
+-- The variables ansible_remote_tmp and ansible_async_dir of an inventory don't count therefore.
 --
 -- The plan is what `--check` tells. Modules that can't say beforehand what they would do, such as commands, are in unknowns, and what later tasks make of the results of those is missing. Before a plan is carried
 -- out it's made again, and if it's another one, nothing is done. Nothing is kept of how it was, so there is no list_earlier.
@@ -17,7 +21,7 @@ local running = require("repositories.running")
 local schema = require("net.schema")
 local whole_run = require("programs.whole_run")
 
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), playbook = String, inventory = String, connection = Optional(String) }
+--: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), folder = String, playbook = String, inventory = String, connection = Optional(String) }
 --: Found = { changes = List(plans.Change), losses = List(plans.Lost), unknowns = List(String), problems = List(String), printed = String }
 
 local NONE = {} --: is(NONE, schema.Fields)
@@ -38,11 +42,22 @@ end
 
 return function(options)
 	--: is(options, Options)
-	local tools = options.tools
-	local environment = { "ANSIBLE_STDOUT_CALLBACK=json", "ANSIBLE_RETRY_FILES_ENABLED=false", "ANSIBLE_NOCOLOR=1" } --: is(environment, List(String))
+	local tools, folder = options.tools, options.folder
+	local environment = { "ANSIBLE_STDOUT_CALLBACK=json", "ANSIBLE_RETRY_FILES_ENABLED=false", "ANSIBLE_NOCOLOR=1", "ANSIBLE_HOME=" .. folder, "ANSIBLE_LOCAL_TEMP=" .. folder .. "/local" } --: is(environment, List(String))
 	for _, one in ipairs(options.environment) do environment[#environment + 1] = one end
 	local runner = running.new({ tools = tools, program = options.program, place = options.place, environment = environment, is_busy = function() return false end })
-	local general = { ansible.diff(), ansible.inventory_file(options.inventory) } --: is(general, List(ansible_made.OfAnsiblePlaybook))
+	-- Variables, as only they can differ from computer to computer. The names and places are those of Ansible's shell plugin "sh".
+	local function here_or(name, elsewhere)
+		--: is(name, String)
+		--: is(elsewhere, String)
+		local function quoted(text)
+			--: is(text, String)
+			return "'" .. text:gsub("[\\']", "\\%0") .. "'"
+		end
+		return ("{{ %s if ansible_connection | default(%s) == 'local' else %s }}"):format(quoted(folder .. "/" .. name), quoted(options.connection or "ssh"), quoted(elsewhere))
+	end
+	local own_places = { is = "object", fields = { ansible_remote_tmp = here_or("remote", "~/.ansible/tmp"), ansible_async_dir = here_or("async", "~/.ansible_async") } } --: is(own_places, json.Json)
+	local general = { ansible.extra_vars(json.write(own_places)), ansible.diff(), ansible.inventory_file(options.inventory) } --: is(general, List(ansible_made.OfAnsiblePlaybook))
 	if options.connection then general[#general + 1] = ansible.connection(options.connection) end
 
 	local function add_one(found, where, result)

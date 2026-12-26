@@ -30,13 +30,41 @@ function texts.Phase(value)
 	return watching.quoted(value)
 end
 
+function kinds.Counted(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Counted, { Watcher }, { watching.Kind(service.Counted, service.Counted) })
+function texts.Counted(value)
+	--: is(value, service.Counted)
+	return "Counted { count = " .. watching.number_text(value.count) .. " }"
+end
+
+function kinds.Uncounted(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Uncounted, { Watcher }, { watching.Kind(service.Uncounted, service.Uncounted) })
+function texts.Uncounted(_)
+	--: is(_, service.Uncounted)
+	return "Uncounted"
+end
+
+function kinds.Failures(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Failures, { Watcher }, { watching.Kind(service.Failures, service.Failures) })
+function texts.Failures(value)
+	--: is(value, service.Failures)
+		if value.is == "counted" then return texts.Counted(value)
+		else return texts.Uncounted(value) end
+end
+
 function kinds.ServiceState(_)
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
 --: is_function(kinds.ServiceState, { Watcher }, { watching.Kind(service.ServiceState, service.ServiceState) })
 function texts.ServiceState(value)
 	--: is(value, service.ServiceState)
-	return "ServiceState { is_now = " .. texts.Phase(value.is_now) .. ", why = " .. watching.optional_text(watching.quoted)(value.why) .. ", since_unix_seconds = " .. watching.optional_text(watching.number_text)(value.since_unix_seconds) .. ", failures = " .. watching.optional_text(watching.number_text)(value.failures) .. " }"
+	return "ServiceState { is_now = " .. texts.Phase(value.is_now) .. ", why = " .. watching.optional_text(watching.quoted)(value.why) .. ", since_unix_seconds = " .. watching.optional_text(watching.number_text)(value.since_unix_seconds) .. ", failures = " .. texts.Failures(value.failures) .. " }"
 end
 
 function kinds.AtStart(watcher)

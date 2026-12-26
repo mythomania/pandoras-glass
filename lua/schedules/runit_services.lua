@@ -1,7 +1,8 @@
 -- runit_services({ tools, program, place, folder }) -> the schedules.service.Services that a runsvdir of runit looks after. program: sv, as linux.commands opens it. place: the folder
 -- that runsvdir looks at, and folder: the same as a folder.Folder. Services that are links to elsewhere aren't told
 --
--- runit starts whatever ends anew a second later, for ever: nothing ever is "failed", and nobody counts how often it ended or says why. at_start is a file `down` in the
+-- runit starts whatever ends anew a second later, for ever: nothing ever is "failed", and one that breaks all the time is "running" or "waits to try again". Nobody counts how often it ended or says why,
+-- and a state says so. runsv(8) hands both to a program `finish` in the folder of the service, if there is one: whoever wants to know has it write them down. at_start is a file `down` in the
 -- folder of the service. A service whose runsv doesn't run, or that isn't there yet, can't be asked.
 local commands = require("linux.commands")
 local folders = require("folders.folder")
@@ -63,7 +64,7 @@ return function(options)
 			elseif what == "finish" then now = "ending"
 			elseif own:find("want up", 1, true) then now = "waits to try again"
 			elseif what ~= "down" then return fail(results.failed(text)) end
-			next_({ is_now = now, why = nil, since_unix_seconds = seconds and tools.unix_time() - (tonumber(seconds) or 0), failures = nil })
+			next_({ is_now = now, why = now == "waits to try again" and "it ended, and runit doesn't say why" or nil, since_unix_seconds = seconds and tools.unix_time() - (tonumber(seconds) or 0), failures = { is = "nobody counts" } })
 		end)
 	end
 	--: is_function(look, { results.Steps, String, Function({ results.Trouble }, {}), Function({ schedules.ServiceState }, {}) }, {})

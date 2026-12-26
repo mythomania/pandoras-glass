@@ -20,8 +20,8 @@ local WHY = { ["oom-kill"] = "the computer had no memory left", ["start-limit-hi
 local function state_of(both)
 	--: is(both, systemd_units.Both)
 	local unit, service = both.unit, both.service
-	local result, restarts, now = service.Result, service.NRestarts or 0, PHASES[unit.ActiveState or ""] or "stopped"
-	--: is(now, schedules.Phase)
+	local result, restarts, now = service.Result, service.NRestarts, PHASES[unit.ActiveState or ""]
+	if not now then return nil, "systemd says that it's " .. (unit.ActiveState or "nothing") end
 	if (unit.SubState or ""):find("^auto%-restart") then now = "waits to try again" end
 	local why = nil --: is(why, Optional(String))
 	if result and result ~= "success" then
@@ -29,9 +29,9 @@ local function state_of(both)
 		if result == "exit-code" then why = ("it ended with %d"):format(service.ExecMainStatus or 0) end
 	elseif unit.LoadState and unit.LoadState ~= "loaded" then why = unit.LoadState == "masked" and "it was forbidden" or unit.LoadError and unit.LoadError.item2 or unit.LoadState end
 	-- One that isn't started again isn't counted by systemd.
-	return { is_now = now, why = why, since_unix_seconds = systemd_units.seconds(unit.StateChangeTimestamp), failures = restarts + (now == "failed" and 1 or 0) }
+	return { is_now = now, why = why, since_unix_seconds = systemd_units.seconds(unit.StateChangeTimestamp), failures = restarts and { is = "counted", count = restarts + (now == "failed" and 1 or 0) } or { is = "nobody counts" } }
 end
---: is_function(state_of, { systemd_units.Both }, { schedules.ServiceState })
+--: is_function(state_of, { systemd_units.Both }, { Optional(schedules.ServiceState), Optional(String) })
 
 return function(tools, service)
 	--: is(tools, results.Tools)
@@ -49,7 +49,10 @@ return function(tools, service)
 				units.run_job(steps, how, name, function(trouble)
 					if trouble.is ~= "failed" then return told(trouble) end
 					-- The job only knows that it didn't work.
-					units.look_service(steps, name, function() told(trouble) end, function(both) told(results.failed(state_of(both).why or trouble.why)) end)
+					units.look_service(steps, name, function() told(trouble) end, function(both)
+						local state = state_of(both)
+						told(results.failed(state and state.why or trouble.why))
+					end)
 				end, function() told(results.nothing) end)
 				return steps.running
 			end
@@ -57,7 +60,10 @@ return function(tools, service)
 		--: is_function(doing, { systemd_units.JobKind }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 		local own = { name = name:gsub("%.service$", ""), about = listed.about, find_state = function(told)
 			local steps = results.steps()
-			units.look_service(steps, name, told, function(both) told(results.done(state_of(both))) end)
+			units.look_service(steps, name, told, function(both)
+				local state, why = state_of(both)
+				if state then told(results.done(state)) else told(results.failed(why or "nobody knows its state")) end
+			end)
 			return steps.running
 		end, start = doing("start"), stop = doing("stop"), restart = doing("restart"), at_start = chosen ~= nil and { find_whether = function(told)
 			local steps = results.steps()
@@ -80,11 +86,15 @@ return function(tools, service)
 					last = nil
 					return steady.interrupted(why or "it's gone")
 				end
-				local state = state_of(both)
+				local state, unknown = state_of(both)
+				if not state then
+					last = nil
+					return steady.interrupted(unknown or "nobody knows its state")
+				end
 				steady.started({ can_have_missed_some = not is_first })
 				is_first = false
 				-- Most of what changes about a unit isn't in its state.
-				local text = ("%s %s %s"):format(state.is_now, state.failures or 0, state.why or "")
+				local text = ("%s %s %s"):format(state.is_now, state.failures.is == "counted" and state.failures.count or 0, state.why or "")
 				if text ~= last then
 					last = text
 					steady.heard(state)

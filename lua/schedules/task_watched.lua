@@ -6,7 +6,7 @@ local watching = require("watching")
 --: Holding_hold = { does = "task.Holding.hold", on = task.Holding, result = Optional(results.Result(results.Nothing)) }
 --: Holding_let_go = { does = "task.Holding.let_go", on = task.Holding, result = Optional(results.Result(results.Nothing)) }
 --: Task_list_due = { does = "task.Task.list_due", on = task.Task, given = task.Span, result = Optional(results.Result(List(Number))) }
---: Task_list_runs = { does = "task.Task.list_runs", on = task.Task, result = Optional(results.Result(List(task.Run))) }
+--: Task_list_runs = { does = "task.Task.list_runs", on = task.Task, result = Optional(results.Result(task.History)) }
 --: Task_run_now = { does = "task.Task.run_now", on = task.Task, result = Optional(results.Result(results.Nothing)) }
 --: Tasks_list = { does = "task.Tasks.list", on = task.Tasks, result = Optional(results.Result(List(task.Task))) }
 --: Call = OneOf(Holding_hold, Holding_let_go, Task_list_due, Task_list_runs, Task_run_now, Tasks_list)
@@ -35,6 +35,15 @@ end
 function texts.Run(value)
 	--: is(value, task.Run)
 	return "Run { began_at_unix_seconds = " .. watching.number_text(value.began_at_unix_seconds) .. ", ended_at_unix_seconds = " .. watching.optional_text(watching.number_text)(value.ended_at_unix_seconds) .. ", became = " .. texts.Outcome(value.became) .. ", why = " .. watching.optional_text(watching.quoted)(value.why) .. " }"
+end
+
+function kinds.History(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.History, { Watcher }, { watching.Kind(task.History, task.History) })
+function texts.History(value)
+	--: is(value, task.History)
+	return "History { runs = " .. watching.list_text(texts.Run)(value.runs) .. ", known_since_unix_seconds = " .. watching.optional_text(watching.number_text)(value.known_since_unix_seconds) .. " }"
 end
 
 function kinds.Span(_)
@@ -115,7 +124,7 @@ function kinds.Task(watcher)
 				return call
 			end)(told)
 		end,
-			list_runs = own_list_runs and watching.called(own_list_runs, watching.list(kinds.Run(watcher)), watcher.began, function(result)
+			list_runs = own_list_runs and watching.called(own_list_runs, kinds.History(watcher), watcher.began, function(result)
 				local call = { does = "task.Task.list_runs", on = on(), result = result } --: is(call, Task_list_runs)
 				return call
 			end) or nil,
@@ -182,6 +191,82 @@ function walks.Tasks(value, visitor)
 	if take then take(value) end
 end
 
+function kinds.WentWell(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.WentWell, { Watcher }, { watching.Kind(task.WentWell, task.WentWell) })
+function texts.WentWell(value)
+	--: is(value, task.WentWell)
+	return "WentWell { last = " .. texts.Run(value.last) .. " }"
+end
+
+function kinds.Failed(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Failed, { Watcher }, { watching.Kind(task.Failed, task.Failed) })
+function texts.Failed(value)
+	--: is(value, task.Failed)
+	return "Failed { failures = " .. watching.list_text(texts.Run)(value.failures) .. ", unknown = " .. watching.list_text(texts.Run)(value.unknown) .. " }"
+end
+
+function kinds.Unknown(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Unknown, { Watcher }, { watching.Kind(task.Unknown, task.Unknown) })
+function texts.Unknown(value)
+	--: is(value, task.Unknown)
+	return "Unknown { runs = " .. watching.list_text(texts.Run)(value.runs) .. " }"
+end
+
+function kinds.Verdict(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Verdict, { Watcher }, { watching.Kind(task.Verdict, task.Verdict) })
+function texts.Verdict(value)
+	--: is(value, task.Verdict)
+		if value.is == "went well" then return texts.WentWell(value)
+		elseif value.is == "failed" then return texts.Failed(value)
+		else return texts.Unknown(value) end
+end
+
+function kinds.NoneMissed(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.NoneMissed, { Watcher }, { watching.Kind(task.NoneMissed, task.NoneMissed) })
+function texts.NoneMissed(value)
+	--: is(value, task.NoneMissed)
+	return "NoneMissed { count_due = " .. watching.number_text(value.count_due) .. " }"
+end
+
+function kinds.SomeMissed(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.SomeMissed, { Watcher }, { watching.Kind(task.SomeMissed, task.SomeMissed) })
+function texts.SomeMissed(value)
+	--: is(value, task.SomeMissed)
+	return "SomeMissed { due = " .. watching.list_text(watching.number_text)(value.due) .. ", unknown = " .. watching.list_text(watching.number_text)(value.unknown) .. " }"
+end
+
+function kinds.MissedUnknown(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.MissedUnknown, { Watcher }, { watching.Kind(task.MissedUnknown, task.MissedUnknown) })
+function texts.MissedUnknown(value)
+	--: is(value, task.MissedUnknown)
+	return "MissedUnknown { due = " .. watching.list_text(watching.number_text)(value.due) .. " }"
+end
+
+function kinds.Missed(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Missed, { Watcher }, { watching.Kind(task.Missed, task.Missed) })
+function texts.Missed(value)
+	--: is(value, task.Missed)
+		if value.is == "none missed" then return texts.NoneMissed(value)
+		elseif value.is == "missed" then return texts.SomeMissed(value)
+		else return texts.MissedUnknown(value) end
+end
+
 function M.Tasks(value, watcher)
 	--: is(value, task.Tasks)
 	--: is(watcher, Watcher)
@@ -217,7 +302,7 @@ function M.to_text(call)
 	elseif call.does == "task.Task.list_due" then
 		return texts.Task(call.on) .. ": list_due(" .. texts.Span(call.given) .. ")" .. watching.result_text(watching.list_text(watching.number_text))(call.result)
 	elseif call.does == "task.Task.list_runs" then
-		return texts.Task(call.on) .. ": list_runs()" .. watching.result_text(watching.list_text(texts.Run))(call.result)
+		return texts.Task(call.on) .. ": list_runs()" .. watching.result_text(texts.History)(call.result)
 	elseif call.does == "task.Task.run_now" then
 		return texts.Task(call.on) .. ": run_now()" .. watching.result_text(watching.nothing_text)(call.result)
 	else
