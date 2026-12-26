@@ -114,6 +114,7 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
 - Drawing tools as in their screenshot editor: "not necessarily all, whatever makes sense imo". Controls that only appear when hovering the window: "yeah thats probably fine".
 - Cropping: "why crop start inset?", "should crop not have no outline and instead darken areas outside it?". Reference for editing an image: `~/git/qti/app/screenshot-editor/` ("check ... maybe").
 - JPEG crop edges snapping to the JPEG's blocks, so that nothing is encoded again: "probably not". Open questions go to `docs/questions.md` instead of waiting for the user: "feel free to bypass for now, and instead put the questions in a backlog or something so i can revisit later".
+- Mouse wheel and click on a film: "scrubber, play/pause? /hj". So the wheel moves through the film and a click plays or pauses.
 - A window about another thing shouldn't cover it: "ctrl+i on the image itself... brings up the info on top of the image itself".
 - Controls beside a window stay while a menu from them is open: "'sort by' menu being open should keep extra ui open right?"
 - Fonts: "do we support font fallbacks and font customization", and the system's default fallback order should stay in effect ("what about system default fallback order (?) if there is one").

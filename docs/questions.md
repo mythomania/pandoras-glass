@@ -18,7 +18,6 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **Line and column show only on hover.** Taken: yes, with a setting for always.
 
 ## Films and models
-- **Mouse wheel and click on a film** have no default. Taken: none.
 - **Dragging turns a 3D model,** Shift+drag and the middle button pan. Taken: yes.
 
 ## Fonts and look
