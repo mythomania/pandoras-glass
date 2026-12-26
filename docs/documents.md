@@ -574,6 +574,44 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 6. **The page.**
 7. **Folding.** What comparing needs of it comes with that.
 
+### Comparing, and previewing edits
+
+**Proposed, not built.**
+
+**One model for both.** A comparison is a base text and a list of entries that change it. Comparing two versions makes the entries by a diff; replacing in files, renaming, a patch, a helper or a person proposes them. Everything after that (view, list, applying, undo) is the same.
+
+```lua
+--: EditedText = { address = String, content = String }           -- the text the entries were made for
+--: EditPart = { text = Number, from_byte = Number, to_byte = Number, replacement = String }   -- text: index in texts
+--: EditEntry = { label = Optional(String), parts = List(EditPart) }
+--: EditSet = { title = String, texts = List(EditedText), entries = List(EditEntry) }
+```
+
+A part names its text, and not the other way around, so that one entry can move something from one file to another. An entry is applied as a whole or not at all. Entries don't overlap. JSON, YAML and settings give the label, such as `services.web.image`; without one the list shows the changed line.
+
+**Diff** (`text.difference`). Lines are compared by number, not by content. Equal ends are cut off; lines that occur once in both texts are anchors (patience diff); between anchors runs Myers' algorithm in linear space, with a limit on the number of steps, beyond which the region counts as replaced. So time is O(n log n) plus the limit times n, and memory is linear. Within a changed region the same runs over the words of `documents.comparing.pieces`, unless it is longer than 64 KB. It runs in slices between frames; until it is done, the text is shown without marks. After an edit only the region between the nearest unchanged anchors is compared again. `documents.comparing` can use it in place of its own, which stores a table for each step.
+
+**View.** The current text stays the usual field: editable, colored, with undo.
+
+- **Inline:** removed lines are shown between the lines, read-only. **Side by side:** two fields that scroll together, with gaps so that equal lines are level.
+- Changed lines have a background, changed words a stronger one, and the gutter shows + and −, so nothing depends on color alone.
+- Unchanged parts are folded to one row, such as "124 unchanged lines", which expands when clicked. Three lines around each change stay.
+
+All of this needs one addition to `text.long`: a row of a given height that stands for the paragraphs from a to b. With an empty range it is a removed block or a gap; otherwise it is a fold. Folding (step 7) uses the same.
+
+**Applying.** Each entry has Apply (a proposal) or Revert (a difference to an earlier version), and there is Apply All. Each is one edit in the history of the text. The other direction is offered if the other text can be changed too.
+
+**Many files.** The list of entries is grouped by file, each with a checkbox that is on at first; selecting one shows its text. Applying changes the texts, not the files; files that aren't open count as unsaved, as with renaming. It is one undo step: undoing it takes back every text, and is refused with the names of the files if a later edit touches the same place.
+
+**A text that has changed since.** The base is compared with the current text. Entries in unchanged places move along; the others are shown as "Text has changed" and can't be applied.
+
+**Commands:** `compare` (needs another thing or version), `compare_saved` (the file, while there are unsaved changes), `next_change`, `previous_change`, `apply_change`, `revert_change`, `apply_all_changes`. `compare` asks a table of comparers by kind of thing, so pictures, tables and folders can have their own; texts are the first.
+
+**Depends on the user:**
+
+1. Inline or side by side at first? Suggested: side by side if the window has room for two texts of 80 characters, otherwise inline.
+2. Do differences only in whitespace count? Suggested: yes, with a setting to hide them.
+
 ### What is decided
 
 By the coordinator, for as long as the user says nothing else: renaming is in the texts until all is saved; a server starts on "Edit", or when something is asked of it; the list to complete comes by itself; no bracket closes by itself; code begins with
