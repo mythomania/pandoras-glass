@@ -1,4 +1,4 @@
--- Plays sounds, several at once, on a sound server. A program is handed it
+-- The sounds.sound_output of a sound server that speaks PulseAudio's protocol, as PipeWire does, too. A program is handed it
 -- (linux.system's `sound`) and calls nothing regularly: while the program
 -- waits for something else, the server is told what it asks for.
 --
@@ -41,13 +41,13 @@ local libc = require("c.libc")
 local memories = require("bind.memory")
 local pulse = require("sound.pulse")
 local sockets = require("linux.sockets")
+local sound_outputs = require("sounds.sound_output")
 
 local floor, min, max = math.floor, math.min, math.max
 
 --: local Floats = memories.Floats
--- count: nil for a sound without an end. read(from, count).
---: Sound = { rate = Number, channels = Number, count = Optional(Number), read = Function({ Number, Number }, { Optional(Floats) }) }
---: Wanted = { volume = Optional(Number), from = Optional(Number) }
+--: local Sound = sound_outputs.Sound
+--: local Wanted = sound_outputs.Wanted
 --: Options = { connect = Function({}, { Optional(sockets.Socket), Optional(String) }), key = Function({}, { Optional(String) }), watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), memory = memories.Memory, log = Function({ String }, {}), name = String, id = String }
 
 -- What the server has of a long sound, and of a short one, which it has as a
@@ -444,6 +444,9 @@ function Output:close()
 	if self.conn then self.conn:close() end
 	self.conn = nil
 end
+
+--: extends(Playing, sound_outputs.Playing)
+--: extends(Output, sound_outputs.SoundOutput)
 
 function M.output(opts)
 	--: is(opts, Options)

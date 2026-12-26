@@ -7,6 +7,7 @@ local display_list = require("draw.list")
 local images = require("text.glyphs")
 local memories = require("bind.memory")
 local outputs = require("sound.output")
+local sound_outputs = require("sounds.sound_output")
 local raster = require("draw.raster")
 local windows = require("window.window")
 
@@ -25,7 +26,7 @@ local QUIET, LOUD = 0.7, 14
 local RATE = 48000
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number) }
---: System = { now_ms = Function({}, { Number }), glyphs = images.M, memory = memories.Memory, sound = outputs.Output, open_window = Function({ Wanted }, { Optional(windows.Window), Optional(String) }) }
+--: System = { now_ms = Function({}, { Number }), glyphs = images.M, memory = memories.Memory, sound = sound_outputs.SoundOutput, open_window = Function({ Wanted }, { Optional(windows.Window), Optional(String) }) }
 --: Ball = { body = box2d.b2BodyId, radius = Number, color = Number }
 
 -- A struck bar: a tone and two higher ones that end sooner.
@@ -53,7 +54,7 @@ local function run(sys, b2, log)
 	--: is(win, windows.Window)
 
 	local tones = {}
-	--: is(tones, Map(Number, outputs.Sound))
+	--: is(tones, Map(Number, sound_outputs.Sound))
 	for i, size in ipairs(SIZES) do tones[i] = struck(sys.memory, size[3]) end
 
 	local def = b2.new.b2WorldDef(1)
