@@ -29,6 +29,7 @@ M.people = {
 	sort = { label = "Sort", words = "order arrange by", is_here = true },
 	find_in_files = { label = "Find and replace in files…", words = "search text folder grep substitute", is_here = true },
 	apply_changes = { label = "Replace matches", words = "apply", is_here = true },
+	delete_matches = { label = "Delete matches…", words = "remove found text", is_here = true },
 	close_search = { label = "Close search", is_here = true },
 	save_all = { label = "Save all", words = "write unsaved files", is_here = true },
 	filter = { label = "Filter", words = "show only search in folder hide type", is_here = true },
@@ -80,6 +81,9 @@ M.people = {
 	entry_down = { label = "Move down", is_here = true },
 	make_text = { label = "Change to text", is_here = true },
 	make_number = { label = "Change to number", is_here = true },
+	copy_value = { label = "Copy value", is_here = true },
+	save_without_metadata = { label = "Save a copy without metadata", is_here = true },
+	show_metadata = { label = "Show metadata" },
 	copy_entry_path = { label = "Copy path to entry", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
@@ -151,6 +155,9 @@ local WORDS = {
 	entry_down = "entry down",
 	make_text = "make the value a text",
 	make_number = "make the value a number",
+	copy_value = "copy text without quotes",
+	save_without_metadata = "remove strip clean exif location camera prompt privacy",
+	show_metadata = "exif xmp iptc properties information camera location prompt generation parameters workflow character card",
 	copy_entry_path = "copy where the entry is",
 	choose_schema = "json schema description validate",
 	show_unset = "possible optional properties defaults schema",
@@ -221,6 +228,7 @@ M.bindings = {
 	{ id = "carry", scope = "thing", pointer = { "name:drag", "thing:drag" } },
 	{ id = "move window", scope = "thing", pointer = { "handle:drag" } },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, pointer = { "copy:click" }, in_text = true },
+	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" } },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
 	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
@@ -261,6 +269,7 @@ M.slots = {
 	thing = { "copy_path", "rename", "close", "open", "put", "remove", "undo", "find" },
 	folder = { "copy_path", "rename", "add_folder", "close", "put", "remove", "undo", "find" },
 	data = { "copy_path", "change_name", "add_entry", "as_text", "edit", "remove_entry", "undo", "find" },
+	metadata = { "copy_path", "copy_value", "reload", "close", "find_entry", "copy_entry_path", "as_text", "find" },
 	table = { "copy_path", "filter_by", "filter_none", "copy_cells", "edit", "filter_same", "as_text", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 }
@@ -285,9 +294,6 @@ picture.behind = "nothing"
 all.through, picture.through = false, true
 M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
 --: is(M.look, looks.Layers)
-
--- Whether things can be shared with other devices. Off until disconnecting a device works and the page is built automatically.
-M.shares = false
 
 -- What is around a thing, by the name of one of everything.around: nothing.
 M.around = "nothing"

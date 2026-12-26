@@ -128,6 +128,7 @@ local staying = require("files.staying")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
 local thumbnails = require("picture.thumbnails")
+local endings = require("linux.ending")
 local trash = require("linux.trash")
 local zones = require("times.zones")
 local desktop_shade = require("ui.desktop_shade")
@@ -499,6 +500,8 @@ return function(opts)
 		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, unix_time = process.unix_time, read_file = function(path) return (file.read_file(path)) end, random = random, decoder = unpacker.decoder, tls = opts.tls }),
 		files = on_disk,
 		own_directory = own_directory,
+		-- While it's held, a request to end the program waits.
+		hold_ending = endings(opts.c).hold,
 		own_path = own_path,
 		home = home,
 		trash = function(at)

@@ -477,6 +477,49 @@ function T.folds_change_no_edit()
 	assert(changed > 100, "edits: " .. changed)
 end
 
+-- The same for code that is folded.
+function T.code_folds_change_no_edit()
+	local kept, count, changed = keeping.new(nil), 0, 0
+	local text = "if a then\n\tb()\n\tif c then\n\t\td(1)\n\tend\nend\n\nfor i do\n\te()\nend\nf()\n"
+	local function run(command, at, is_wide, is_folded)
+		--: is(command, text_commands.Command); is(at, List(Number)); is(is_wide, Boolean); is(is_folded, Boolean)
+		count = count + 1
+		local one = kept:field("c" .. count, { text = text, multiline = true, now_ms = zero })
+		one:write_as({ line = "--", around = nil, indent = nil })
+		local folding = one.folding or error("it's code")
+		if is_folded then folding:fold_all() end
+		local all = {} --: is(all, List(texts.Selection))
+		for i, caret in ipairs(at) do all[i] = { anchor = is_wide and caret - 3 or caret, caret = caret, affinity = "down", goal = nil } end
+		one.on:select_several(all)
+		local ed = typing.wear(one, body)
+		ed:set_width(400) ed:show(0, 3000)
+		command.run(ed, one, nil)
+		ed:show(0, 3000)
+		return one, ed
+	end
+	--: is_function(run, { text_commands.Command, List(Number), Boolean, Boolean }, { fields.Field, editors.Editor })
+	local first, last = (text:find("then", 1, true) or 0) + 3, (text:find("do", 1, true) or 0) + 1
+	for _, command in ipairs(text_commands.list) do
+		if command.changes and not command.compares then
+			for _, at in ipairs({ { first }, { last }, { first, last }, { (text:find("\nend", 1, true) or 0) + 4 }, { (text:find("for", 1, true) or 0) + 2, #text - 1 }, { #text } }) do
+				for _, is_wide in ipairs({ false, true }) do
+					local what = command.id .. " at " .. table.concat(at, ",") .. (is_wide and " with a selection" or "")
+					local plain = run(command, at, is_wide, false)
+					local folded, shown = run(command, at, is_wide, true)
+					local now, from = folded.on:text(), 0
+					eq(now, plain.on:text(), what) eq(folded.on.caret, plain.on.caret, what)
+					if now ~= text then
+						changed = changed + 1
+						while now:byte(from + 1) == text:byte(from + 1) do from = from + 1 end
+						assert(shown.parts and not shown.parts:is_hidden(math.min(from, #now)), "hidden: " .. what)
+					end
+				end
+			end
+		end
+	end
+	assert(changed > 100, "edits: " .. changed)
+end
+
 -- The base is beside the text where there is room, and can be selected and copied.
 function T.copying_from_the_base()
 	local kept = keeping.new(nil)
