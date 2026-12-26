@@ -36,6 +36,7 @@ local M = {}
 -- A Writing before it's known what it tells at the end
 --: Raw = { write = Function({ String, results.Told(Nothing) }, { Running }), finish = Function({ Function({ results.Trouble }, {}), Function({}, {}) }, { Running }), give_up = Function({ results.Told(Nothing) }, { Running }) }
 -- What is there by its clean path. places: how many items are the file with this id
+--: Latest = { version = Number }
 --: State = { file = files.File, listing = Listing, found = Map(String, Item), is_folder = Set(String), names = Map(String, List(String)), places = Map(String, List(String)), problems = List(String) }
 
 -- Bytes that are read or written at once.
@@ -449,22 +450,25 @@ local function look_inside(options, archive_file, listing)
 		return { path = path, is = "file", leads_to = nil, same_as = nil, is_program = item ~= nil and item.is_program == true, size_bytes = content and #content or size_bytes, content = content }
 	end
 	--: is_function(new_file, { String, Optional(Item), Optional(String), Optional(Number) }, { New })
-	local function without(path)
+	local function without(path, latest)
 		--: is(path, String)
-		local version = came_at[path] or 0
+		--: is(latest, Latest)
 		return function()
-			local there, why = still(path, version)
+			local there, why = still(path, latest.version)
 			if not there then return nil, why end
 			return all_kept(path), nil
 		end
 	end
-	--: is_function(without, { String }, { Function({}, { Optional(List(Kept)), Optional(String) }) })
+	--: is_function(without, { String, Latest }, { Function({}, { Optional(List(Kept)), Optional(String) }) })
 
-	function own.file(path, item)
+	-- latest: what the PlacedFile goes by, which has to know what was made of its file here.
+	function own.file(path, item, latest)
 		--: is(path, String)
 		--: is(item, Item)
+		--: is(latest, Latest)
 		-- What it's read with belongs to the file as it was then.
-		local state, content, version, kept_without = now, codec.content(now.file, item), came_at[path] or 0, without(path)
+		local state, content, version = now, codec.content(now.file, item), latest.version
+		local kept_without = without(path, { version = version })
 		local function read_part(range, told)
 			--: is(range, files.Range)
 			--: is(told, results.Told(String))
@@ -477,7 +481,10 @@ local function look_inside(options, archive_file, listing)
 		end
 		--: is_function(read_part, { files.Range, results.Told(String) }, { Running })
 		local count = count_places(item)
-		local function changed() return placed_there(path).file end
+		local function changed()
+			latest.version = came_at[path] or 0
+			return own.file(path, assert((now.found[path])), latest)
+		end
 		local file = { is_same_as = places_of.never, size_bytes = item.size_bytes, changed_at_unix_seconds = item.changed_at_unix_seconds, is_program = item.is_program, unpacks_before_bytes = content.unpacks_before_bytes,
 			loses_if_changed = loses, read_part = read_part, read = function() error("it's set below") end } --: is(file, files.File)
 		file.read = function(told)
@@ -510,12 +517,13 @@ local function look_inside(options, archive_file, listing)
 		end
 		return places.file(path, file)
 	end
-	--: is_function(own.file, { String, Item }, { files.File })
+	--: is_function(own.file, { String, Item, Latest }, { files.File })
 
-	local function removing(path)
+	local function removing(path, latest)
 		--: is(path, String)
+		--: is(latest, Latest)
 		if not can_change then return nil end
-		local kept_without = without(path)
+		local kept_without = without(path, latest)
 		return function(told)
 			return change(function()
 				local kept, why = kept_without()
@@ -526,7 +534,7 @@ local function look_inside(options, archive_file, listing)
 			end)
 		end
 	end
-	--: is_function(removing, { String }, { Optional(Function({ results.Told(Nothing) }, { Running })) })
+	--: is_function(removing, { String, Latest }, { Optional(Function({ results.Told(Nothing) }, { Running })) })
 
 	-- version: nil for a folder, which goes with all that is in it
 	local function rename(path, version, to_folder, to_name, told, next_)
@@ -562,11 +570,12 @@ local function look_inside(options, archive_file, listing)
 	function own.placed(path, item)
 		--: is(path, String)
 		--: is(item, Item)
-		local file, count, version, kept_without = own.file(path, item), count_places(item), came_at[path] or 0, without(path)
-		local placed = { is = "file", name = name_of(path), file = file, is_same_place = places_of.never, count_places = count, remove = removing(path) } --: is(placed, folders.PlacedFile)
+		local latest = { version = came_at[path] or 0 } --: is(latest, Latest)
+		local file, count, kept_without = own.file(path, item, latest), count_places(item), without(path, latest)
+		local placed = { is = "file", name = name_of(path), file = file, is_same_place = places_of.never, count_places = count, remove = removing(path, latest) } --: is(placed, folders.PlacedFile)
 		if can_change then
-			placed.rename = function(to, told) return rename(path, version, above(path), to, told, function(there) told(results.done(placed_there(there))) end) end
-			placed.move_to = function(place, told) return rename(path, version, places.path_of(place.folder), place.name, told, function(there) told(results.done(placed_there(there))) end) end
+			placed.rename = function(to, told) return rename(path, latest.version, above(path), to, told, function(there) told(results.done(placed_there(there))) end) end
+			placed.move_to = function(place, told) return rename(path, latest.version, places.path_of(place.folder), place.name, told, function(there) told(results.done(placed_there(there))) end) end
 			if count > 1 then
 				placed.make_separate = function(told)
 					local steps = results.steps_with_progress()
@@ -613,7 +622,7 @@ local function look_inside(options, archive_file, listing)
 	local function link(path, item)
 		--: is(path, String)
 		--: is(item, Item)
-		return { is = "link", name = name_of(path), leads_to = item.leads_to or "", remove = removing(path) }
+		return { is = "link", name = name_of(path), leads_to = item.leads_to or "", remove = removing(path, { version = came_at[path] or 0 }) }
 	end
 	--: is_function(link, { String, Item }, { folders.Link })
 
@@ -639,7 +648,7 @@ local function look_inside(options, archive_file, listing)
 						if not item then entries[#entries + 1] = own.subfolder(one)
 						elseif item.is == "file" then entries[#entries + 1] = own.placed(one, item)
 						elseif item.is == "link" then entries[#entries + 1] = link(one, item)
-						else entries[#entries + 1] = { is = "other", name = name, remove = removing(one) } end
+						else entries[#entries + 1] = { is = "other", name = name, remove = removing(one, { version = came_at[one] or 0 }) } end
 					end
 					told(results.part(entries, nil))
 				end))

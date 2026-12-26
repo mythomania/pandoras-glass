@@ -360,6 +360,15 @@ function M.parse(format, text)
 				if is_more then at = at + 1 end
 			until not is_more
 			has_some = true
+			-- "TYPE=home;TYPE=fax" is "TYPE=home,fax" (RFC 2426, section 4).
+			local before = parameters[key:upper()]
+			if before ~= nil then
+				local all = {}
+				--: is(all, List(Json))
+				for _, one in ipairs(schema.items(before) or { before }) do all[#all + 1] = one end
+				for _, one in ipairs(values) do all[#all + 1] = one end
+				values = all
+			end
 			local first = values[1]
 			if #values == 1 and first ~= nil then parameters[key:upper()] = first else parameters[key:upper()] = { is = "list", items = values } end
 		end

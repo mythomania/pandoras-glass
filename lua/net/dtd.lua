@@ -40,11 +40,13 @@ function M.reader()
 	end
 	--: is_function(split, { String, String }, { String, String })
 
-	local function read(text, space)
+	local function read(text, around)
 		--: is(text, String)
-		--: is(space, String)
-		for what, name, rest, mark in text:gmatch("<!(%u+)%s+(%S+)%s+([^>]*)>([^\n]*)") do
-			--: is(what, String); is(name, String); is(rest, String); is(mark, String)
+		--: is(around, String)
+
+		for what, called, rest, mark in text:gmatch("<!(%u+)%s+(%S+)%s+([^>]*)>([^\n]*)") do
+			--: is(what, String); is(called, String); is(rest, String); is(mark, String)
+			local space, name = split(called, around)
 			local key = M.name(space, name)
 			if what == "ELEMENT" then
 				if not elements[key] then order[#order + 1] = key end

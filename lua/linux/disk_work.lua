@@ -11,8 +11,8 @@
 --     add_name(from, status, to): a second name for the file -> Status
 --     rename(from, status, to): status NONE: of a folder -> Status
 --     set_is_program(path, status, whether) -> Status
---     details(path, status): Items of Fields: name, text, as files.named_texts has them. change_details(path, status, how, name, text): how: "set", "add another" or "remove"; a
---       detail with this name and text
+--     properties(path, status): Items of Fields: name, text, as files.named_texts has them. change_properties(path, status, how, name, text): how: "set", "add another" or "remove"; a
+--       property with this name and text
 local apart_values = require("apart.values")
 local files = require("linux.files")
 local hash = require("web.hash")
@@ -253,7 +253,7 @@ local function work(disk, memory, random)
 		return kept(path, nil)
 	end
 
-	function does.details(given)
+	function does.properties(given)
 		local path, before = text(given[1]), to_status(given[2])
 		if not before or not is_still(path, before) then return changed(path) end
 		local known, why = disk.attributes(path)
@@ -263,15 +263,15 @@ local function work(disk, memory, random)
 		for i, one in ipairs(known) do items[i] = { kind = "fields", fields = { name = one.name, text = one.text } } end
 		return { { kind = "items", items = items } }, nil
 	end
-	function does.change_details(given)
+	function does.change_properties(given)
 		local path, before, how = text(given[1]), to_status(given[2]), text(given[3])
-		local detail = { is = "text", name = text(given[4]), text = text(given[5]) } --: is(detail, property.Text)
+		local this_property = { is = "text", name = text(given[4]), text = text(given[5]) } --: is(this_property, property.Text)
 		if not before or not is_still(path, before) then return changed(path) end
 		local known, why = disk.attributes(path)
 		if not known then return nil, why end
 		local all = {} --: is(all, List(named_texts.NamedText))
 		for i, one in ipairs(known) do all[i] = { name = one.name, text = one.text } end
-		local change, problem = named_texts.change(all, how == "set" and "set" or how == "remove" and "remove" or "add another", detail)
+		local change, problem = named_texts.change(all, how == "set" and "set" or how == "remove" and "remove" or "add another", this_property)
 		if not change then return nil, problem end
 		for _, one in ipairs(change.put) do
 			local ok, trouble = disk.set_attribute(path, one.name, one.text)
