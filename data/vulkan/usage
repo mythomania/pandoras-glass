@@ -1255,6 +1255,16 @@ VUID-VkPipelineColorBlendStateCreateInfo-pNext-pNext	Each pNext member of any st
 VUID-VkPipelineColorBlendStateCreateInfo-rasterizationOrderColorAttachmentAccess-06465	If the rasterizationOrderColorAttachmentAccess feature is not enabled, flags must not include VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT
 VUID-VkPipelineColorBlendStateCreateInfo-sType-sType	sType must be VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO
 VUID-VkPipelineColorBlendStateCreateInfo-sType-unique	The sType value of each structure in the pNext chain must be unique
+VUID-VkPipelineDepthStencilStateCreateInfo-back-parameter	back must be a valid VkStencilOpState structure
+VUID-VkPipelineDepthStencilStateCreateInfo-depthBoundsTestEnable-00598	If the depthBounds feature is not enabled, depthBoundsTestEnable must be VK_FALSE
+VUID-VkPipelineDepthStencilStateCreateInfo-depthCompareOp-parameter	depthCompareOp must be a valid VkCompareOp value
+VUID-VkPipelineDepthStencilStateCreateInfo-flags-parameter	If flags is not 0, flags must be a valid combination of VkPipelineDepthStencilStateCreateFlagBits values
+VUID-VkPipelineDepthStencilStateCreateInfo-front-parameter	front must be a valid VkStencilOpState structure
+VUID-VkPipelineDepthStencilStateCreateInfo-pNext-pNext	pNext must be NULL
+VUID-VkPipelineDepthStencilStateCreateInfo-rasterizationOrderDepthAttachmentAccess-06463	If the rasterizationOrderDepthAttachmentAccess feature is not enabled, flags must not include VK_PIPELINE_DEPTH_STENCIL_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_DEPTH_ACCESS_BIT_EXT
+VUID-VkPipelineDepthStencilStateCreateInfo-rasterizationOrderStencilAttachmentAccess-06464	If the rasterizationOrderStencilAttachmentAccess feature is not enabled, flags must not include VK_PIPELINE_DEPTH_STENCIL_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_STENCIL_ACCESS_BIT_EXT
+VUID-VkPipelineDepthStencilStateCreateInfo-sType-sType	sType must be VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO
+VUID-VkPipelineDepthStencilStateCreateInfo-separateStencilMaskRef-04453	If the VK_KHR_portability_subset extension is enabled, and VkPhysicalDevicePortabilitySubsetFeaturesKHR::separateStencilMaskRef is VK_FALSE, and the value of VkPipelineDepthStencilStateCreateInfo::stencilTestEnable is VK_TRUE, and the value of VkPipelineRasterizationStateCreateInfo::cullMode is VK_CULL_MODE_NONE, the value of reference in each of the VkStencilOpState structs in front and back must be the same
 VUID-VkPipelineDynamicStateCreateInfo-flags-zerobitmask	flags must be 0
 VUID-VkPipelineDynamicStateCreateInfo-pDynamicStates-01442	Each element of pDynamicStates must be unique
 VUID-VkPipelineDynamicStateCreateInfo-pDynamicStates-parameter	If dynamicStateCount is not 0, pDynamicStates must be a valid pointer to an array of dynamicStateCount valid VkDynamicState values
@@ -1511,6 +1521,10 @@ VUID-VkShaderModuleCreateInfo-pCode-08741	If pCode is a pointer to SPIR-V code, 
 VUID-VkShaderModuleCreateInfo-pCode-08742	If pCode is a pointer to SPIR-V code, and pCode declares any of the SPIR-V extensions listed in the SPIR-V Environment appendix, one of the corresponding requirements must be satisfied
 VUID-VkShaderModuleCreateInfo-pCode-parameter	pCode must be a valid pointer to an array of \\(\\textrm{codeSize} \\over 4\\) uint32_t values
 VUID-VkShaderModuleCreateInfo-sType-sType	sType must be VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO
+VUID-VkStencilOpState-compareOp-parameter	compareOp must be a valid VkCompareOp value
+VUID-VkStencilOpState-depthFailOp-parameter	depthFailOp must be a valid VkStencilOp value
+VUID-VkStencilOpState-failOp-parameter	failOp must be a valid VkStencilOp value
+VUID-VkStencilOpState-passOp-parameter	passOp must be a valid VkStencilOp value
 VUID-VkSubmitInfo-commonparent	Each of the elements of pCommandBuffers, the elements of pSignalSemaphores, and the elements of pWaitSemaphores that are valid handles of non-ignored parameters must have been created, allocated, or retrieved from the same VkDevice
 VUID-VkSubmitInfo-pCommandBufferInfos-09942	If at least one VkCommandBufferSubmitInfo structure in pCommandBufferInfos references a commandBuffer allocated from a pool that was created with a VkDataGraphProcessingEngineCreateInfoARM structure in the pNext chain of VkCommandPoolCreateInfo that included a foreign data graph processing engine in its pProcessingEngines member, then pWaitSemaphoreInfos and pSignalSemaphoreInfos must only reference semaphore objects that were created from external handle types reported as supported in a VkQueueFamilyDataGraphProcessingEnginePropertiesARM::foreignSemaphoreHandleTypes structure via vkGetPhysicalDeviceQueueFamilyDataGraphProcessingEnginePropertiesARM with a queueFamilyIndex matching the one the command pool was created for, for all the foreign data graph processing engines that were part of the VkDataGraphProcessingEngineCreateInfoARM used to create the command pool
 VUID-VkSubmitInfo-pCommandBuffers-00075	Each element of pCommandBuffers must not have been allocated with VK_COMMAND_BUFFER_LEVEL_SECONDARY

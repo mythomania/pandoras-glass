@@ -42,6 +42,8 @@ for tag, body in xml:gmatch('<type(%s[^>]*category="struct"[^>/]*)>(.-)</type>\n
 	-- Its members have <type>, too, but none ends a line.
 	structs[attribute(tag, "name")] = { tag = tag, body = body }
 end
+-- An alias ends in its own tag, so that what follows it would be taken for its body.
+xml = xml:gsub('<type%s[^>]*category="bitmask"[^>]*/>', "")
 local bits_of, base = {}, { uint32_t = true, int32_t = true, uint64_t = true, float = true, char = true, uint8_t = true, void = true, size_t = true, int = true, int64_t = true }
 for tag, body in xml:gmatch('<type(%s[^>]*category="bitmask"[^>]*)>(.-)</type>\n') do
 	local name = body:match("<name>(.-)</name>")
