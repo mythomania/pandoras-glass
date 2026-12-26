@@ -562,6 +562,8 @@ end
 
 -- For how long the desktop may take to give a new window the focus. If it never does, the keys go where they went before.
 local HEIR_MS = 1000
+-- How long after a window was closed its memory is given back once more.
+local CLOSED_MS = 2000
 
 local Windows = {}
 Windows.__index = Windows
@@ -677,7 +679,8 @@ function Windows:is_open() return #self.all > 0 end
 --: is_function(Windows.is_open, { Windows }, { Boolean })
 
 function Windows:run()
-	local has_closed = false
+	-- again_ms: memory is given back a second time then, as what a closed window has begun only ends at its next turn, and keeps what it needs until then.
+	local has_closed, again_ms = false, nil --: is(again_ms, Optional(Number))
 	while #self.all > 0 do
 		local nexts, time = {}, self.system.now_ms()
 		--: is(nexts, Map(Number, Number))
@@ -698,8 +701,16 @@ function Windows:run()
 		end
 		local before_waiting = self.system.before_waiting
 		if wait ~= 0 and before_waiting then
-			before_waiting(has_closed)
+			local again = again_ms
+			if again and now >= again then again_ms = nil end
+			before_waiting(has_closed or again ~= nil and now >= again)
+			if has_closed then again_ms = now + CLOSED_MS end
 			has_closed = false
+			again = again_ms
+			if again then
+				local left = max(1, ceil(again - now))
+				wait = wait < 0 and left or min(wait, left)
+			end
 		end
 		-- ipairs also comes to those that are opened meanwhile.
 		local left = {}
