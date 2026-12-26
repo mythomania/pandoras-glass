@@ -1,8 +1,7 @@
--- Where a desktop has the windows of this program, asked of a JavaScript of ours that runs inside of it: data/kwin/placing.js in KWin, and the extension data/gnome in GNOME Shell. Both speak the same JSON; how it gets there and back
--- is somebody else's.
+-- Reads and sets window positions through our own JavaScript inside the desktop: data/kwin/placing.js in KWin, or the extension in data/gnome in GNOME Shell. Both use the same JSON format; the transport is provided by the caller.
 --
---   scripted.new({ name, keeps_press, popups_above, ask, log }) -> placing.Desktop. ask(request, told): both are JSON; told(answer) comes once, nil and why: there was none
--- A request: { "do": "look" }, { "do": "put", "id", "to" } or { "do": "focus", "id" }. to: placing.To, where `on` is the name of the screen. The answer to "look" is placing.Seen, where `visible` is a list; to the others {}, or
+--   scripted.new({ name, keeps_press, popups_above, ask, log }) -> placing.Desktop. ask(request, told): both are JSON. told(answer) is called once; told(nil, why) if there was none
+-- Requests: { "do": "look" }, { "do": "put", "id", "to" } or { "do": "focus", "id" }. to: placing.To, where `on` is the name of the screen. The answer to "look" is placing.Seen, where `visible` is a list. The others return {}. In case of an error, the answer is
 -- { "problem" }
 local json = require("web.json")
 local placed = require("window.placed")
@@ -54,7 +53,7 @@ function M.new(o)
 			--: is(answer, Optional(String)); is(why, Optional(String))
 			local read = answer and json.is_utf8(answer) and json.read(answer) or nil
 			local problem = read == nil and (why or "no answer") or type(read) == "table" and read.is == "object" and text_or_nil(read.fields.problem) or nil
-			-- Once for each reason: it's asked again and again.
+			-- Log each reason only once, because requests are frequent.
 			if problem and not complained[problem] then
 				complained[problem] = true
 				o.log(o.name .. ": " .. problem)

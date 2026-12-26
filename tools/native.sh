@@ -34,8 +34,8 @@ esac
 target=${1:-$host}
 [ $# -gt 0 ] && shift
 case "$target" in
-	# Its colors and languages only if they are asked for: docs/windows.md
-	windows-*) all="win shut harfbuzz ffmpeg rows tls" ;;
+	# Its languages only if they are asked for, as they aren't in the repository: docs/windows.md
+	windows-*) all="win shut harfbuzz ffmpeg rows tls colors" ;;
 	*) all="zlib harfbuzz box2d box3d ffmpeg ffmpeg_small rows tls colors languages" ;;
 esac
 libs=${*:-$all}
@@ -314,9 +314,9 @@ build_language() {
 	[ ! -f "$dir/scanner.c" ] || set -- "$@" "$dir/scanner.c"
 	[ ! -f "$dir/../scanner.c" ] || set -- "$@" "$dir/../scanner.c"
 	case "$target" in windows-*)
-		# Windows loads no library from memory, so they aren't packed.
 		shared "languages/$language.so" -std=gnu11 -I"$dir" -I"$dir/.." -I"$dir/../include" -I"$dir/tree_sitter" -ffile-prefix-map="$work=." -Wl,--no-insert-timestamp "$dir/parser.c" "$@"
 		$strip -s "$out/languages/$language.dll"
+		(cd "$out/languages" && sha256sum "$language.dll" >>checksums.txt && gzip -9n "$language.dll")
 		return
 		;;
 	esac
@@ -327,6 +327,8 @@ build_language() {
 }
 build_languages() {
 	mkdir -p "$out/languages"
+	# Windows loads no library from memory, so there they're unpacked first, and compared with this: lua/writing/unpacking.lua
+	rm -f "$out/languages/checksums.txt"
 	for each in $(sed -n 's/^arborium-\([^ ]*\) .*/\1/p' "$here/sources.txt"); do
 		src=$(fetch "arborium-$each" "$work")
 		build_language "$each" "$src/grammar/src"

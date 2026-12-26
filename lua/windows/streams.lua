@@ -58,6 +58,8 @@ return function(c, memory, turns)
 		self.own = nil
 		if own then c.win_stream_close(own) end
 	end
+	-- What the system has taken already still arrives.
+	function Stream:drop() self:close() end
 	--: extends(Stream, net_streams.Stream)
 
 	return function(own)

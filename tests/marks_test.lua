@@ -20,7 +20,7 @@ local function kinds(world, games)
 		{ name = "page", note = told_of(world, function(thing) return thing.address end), find = function(note, told) return async(world, { address = note })(told) end },
 		{ name = "game", note = told_of(world, function(thing) return thing.launch and thing.title end), find = function(note, told)
 			for _, one in ipairs(games) do if one.title == note then return async(world, one)(told) end end
-			return async(world, results.failed("it's gone"))(told)
+			return async(world, results.failed("it no longer exists"))(told)
 		end },
 	})
 end
@@ -97,7 +97,7 @@ function CHECKS.what_cannot_be_read_is_told(world, own)
 	eq(#found.items, 1)
 	local lost = {}
 	for i, one in ipairs(found.losses) do lost[i] = one.what .. ": " .. one.why end
-	eq(table.concat(lost, ", "), own.file_name == "bookmarks.html" and "a bookmark: it has no address" or "line 1: it isn't a mark, something about what is in line 4: it isn't a property")
+	eq(table.concat(lost, ", "), own.file_name == "bookmarks.html" and "a bookmark: it has no address" or "line 1: it isn't a valid mark, a property in line 4: it isn't a property")
 	world.value(found.items[1].take_out)
 	assert(own.own.read(own.file_name):find(own.file_name == "bookmarks.html" and "Broken" or "nonsense", 1, true))
 end

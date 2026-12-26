@@ -1,17 +1,17 @@
--- A grid (ui.grid) as it's drawn in a window, as ui.shown takes a document: what it looks like, and the pointer.
+-- Displays a grid (ui.grid) in a window, as a document for ui.shown: drawing, and the pointer.
 --
---   shown.new(grid, { person, kept, colors, name }) -> Shown. colors(): as they are now. name: what it's called
---     size: of its letters; nil: the usual one
---     small: for a small look, of a Grid that is one. Nothing in it can be pressed or scrolled then
---   shown:element(key, grows), shown.bar, shown.searched: as ui.shown has them. grows: it's as high as its rows, up to the room there is
---   shown.menu(): what a menu that was asked for on the grid is about: grid.active; whoever wants one sets it. nil: none
---   shown:resize(size): how large its letters are, in logical pixels. shown:natural() -> w, h: how large all of it would be, as far as it's known
---   shown:offered(cut) -> what is selected, for the clipboard, or nil
---   shown:end_typing() -> whether nothing is being typed any more: what was typed is in the table now, unless it can't be there
---   shown:point_at(x, y): makes the cell there active, unless it's selected, as a right click does
---   Colors: ink; ground: 0 if one sees what is behind; halo: around letters, where there isn't enough contrast otherwise; solid: like the ground, but one sees nothing through it; accent: what is chosen
+--   shown.new(grid, { person, kept, colors, name }) -> Shown. colors(): the current colors. name: its label
+--     size: the text size; nil: the default
+--     small: for a preview; the Grid has to be a small one. It doesn't react to the pointer or the keyboard
+--   shown:element(key, grows), shown.bar, shown.searched: as in ui.shown. grows: it's as high as its rows, up to the available height
+--   shown.menu(): the cell that a context menu applies to: grid.active. Set by the code that provides menus; nil: no menu
+--   shown:resize(size): sets the text size, in logical pixels. shown:natural() -> w, h: the size of the whole table, as far as it's known
+--   shown:offered(cut) -> the selection for the clipboard, or nil. cut: pasting it in a grid moves the cells; until then they are shown dimmed
+--   shown:end_typing() -> whether no cell is being edited any more: the entered value was accepted, or there was none. false if it isn't valid
+--   shown:point_at(x, y): makes the cell there active, unless it's selected, as for a right click
+--   Colors: ink; ground: 0 if it's transparent; halo: around text, if the contrast is too low otherwise; solid: an opaque version of the ground; accent: for the selection
 --
--- Letters that a file gives a color keep their hue, but are made lighter or darker until they can be read on what is behind them.
+-- Text colors from the file keep their hue, but are made lighter or darker until they're readable on their background.
 local arranges = require("ui.arrange")
 local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
@@ -23,6 +23,7 @@ local dresses = require("ui.dress")
 local elements = require("ui.elements")
 local fields = require("ui.field")
 local grids = require("ui.grid")
+local highlights = require("ui.highlight")
 local keeping = require("ui.kept")
 local layouts = require("text.layout")
 local property = require("finding.property")
@@ -38,30 +39,35 @@ local M = {}
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 local abs = math.abs
 
---: Colors = { ink = Number, ground = Number, solid = Number, accent = Number, halo = Optional(display.Halo) }
+-- chosen: for selected cells where nobody knows what is behind them; nil: the accent, seen through.
+--: Colors = { chosen = Optional(highlights.Highlight), ink = Number, ground = Number, solid = Number, accent = Number, halo = Optional(display.Halo) }
 -- size: of its letters. high: of all of it, round: its corners; logical pixels
 --: Small = { size = Number, high = Number, round = Number }
 --: Options = { person = elements.Person, kept = keeping.Kept, colors = Function({}, { Colors }), name = String, small = Optional(Small), size = Optional(Number) }
--- What is drawn as one: some of the columns by some of the rows. what: "names", "numbers", "corner" or "cells". dx, dy: where its room begins in that of the grid, from the first letter and below the names
+-- A part of the grid that is drawn at once: some of the columns and rows. what: "names", "numbers", "corner" or "cells". dx, dy: the position of its content in the grid's scrolling area, from the first column and below the names
 --: Region = { what = String, x = Number, y = Number, w = Number, h = Number, columns = List(grids.SeenColumn), rows = List(grids.SeenRow), dx = Number, dy = Number }
 --: extends(layouts.Layout, display.Layout)
--- letter: how wide a digit is, line: how high a row, pad: how much of that is above a text, head: how high the names are, base: how far below the middle of it what letters stand on is
--- again: so far beside it a bold text is drawn a second time, where there are no fonts for that
+-- letter: the width of a digit, line: the height of a row, pad: the space above the text in it, head: the height of the column names, base: the distance from its middle down to the baseline
+-- again: the offset at which text is drawn a second time as a substitute for a missing bold font
 --: Measures = { style = layouts.Wanted, bold = layouts.Wanted, again = Number, letter = Number, base = Number, line = Number, head = Number, gap = Number, pad = Number }
--- Letters that were set already, by how and what.
+-- Cached text layouts, by style and text.
 --: Box = { x = Number, y = Number, w = Number, h = Number, wanted = Number, most = Number }
 --: Laid = { by = Map(String, layouts.Layout), count = Number }
 
 local SIZE, THUMB = 14, 28
--- How near to the edge of a column's name one has it, and how often a grid scrolls while something is dragged beyond its edge.
+-- The distance from the edge of a column's name at which it can be dragged, and the interval for scrolling while dragging beyond the grid's edge.
 local NEAR, DRAG_MS = 5, 50
--- Letters without a color of their own on something that has one.
+-- The opacity of cells that were cut and not pasted yet.
+local DIMMED = 0.4
+-- The width of the arrow in a column header that sorts by the column.
+local ARROW = 8
+-- Text colors for cells that have a background color but no text color.
 local DARK, LIGHT = 0xff1c1c1e, 0xfff4f4f5
--- Texts whose letters are kept.
+-- The maximum number of cached layouts.
 local MOST_LAID = 4000
 
 local WHOLE, PADDED, SIDE_BY_SIDE = arranges.behind(0, 0), arranges.behind(8, 3), arranges.row(6)
--- As wide as it wants to be, in the middle at the bottom.
+-- As wide as its content prefers, centered at the bottom.
 local AT_BOTTOM = { widths = function() return 0, 0 end, place = function(children, room)
 	local child = children.at(1)
 	local _, wish = child:widths()
@@ -69,20 +75,6 @@ local AT_BOTTOM = { widths = function() return 0, 0 end, place = function(childr
 	child:put(math.floor((room.w - w) / 2), math.max(0, (room.h or h) - h - 2 * dresses.BAR))
 	return room.w, room.h or h
 end } --: is(AT_BOTTOM, elements.Arrange)
--- What is behind, what is above, and the cells in the rest of the room.
-local BELOW = {
-	widths = function(children) return children.at(3):widths() end,
-	place = function(children, room)
-		local above, cells = children.at(2), children.at(3)
-		local _, high = above:measure(room.w, nil)
-		local w, h = cells:measure(room.w, room.h and max(0, room.h - high) or nil)
-		above:put(0, 0)
-		cells:put(0, high)
-		children.at(1):measure(w, high + h)
-		children.at(1):put(0, 0)
-		return w, high + h
-	end,
-} --: is(BELOW, elements.Arrange)
 
 local Shown = {}
 Shown.__index = Shown
@@ -98,7 +90,7 @@ local function linear(one)
 	return one <= 0.04045 and one / 12.92 or ((one + 0.055) / 1.055) ^ 2.4
 end
 --: is_function(linear, { Number }, { Number })
--- WCAG 2.2: relative luminance, and contrast.
+-- WCAG 2.2: relative luminance and contrast ratio.
 local function light_of(color)
 	--: is(color, Number)
 	local r, g, b = parts_of(color)
@@ -129,7 +121,7 @@ local function readable(ink, ground)
 end
 --: is_function(readable, { Number, Number }, { Number })
 
--- Letters ---------------------------------------------------------------------------------------------------------------------------
+-- Text ------------------------------------------------------------------------------------------------------------------------------
 
 local function base_of(layout)
 	--: is(layout, layouts.Layout)
@@ -147,7 +139,7 @@ local function measures(person, size, is_small)
 end
 --: is_function(measures, { elements.Person, Number, Boolean }, { Measures })
 
--- One line of a text, cut off with a sign for that if it is wider than so many pixels. nil: any
+-- The layout of a text on one line, shortened with an ellipsis if it's wider than this many pixels. nil: no limit
 local function laid_in(known, m, text, is_bold, most)
 	--: is(known, Laid); is(m, Measures); is(text, String); is(is_bold, Boolean); is(most, Optional(Number))
 	local style = is_bold and m.bold or m.style
@@ -164,7 +156,7 @@ local function laid_in(known, m, text, is_bold, most)
 	if not cut then
 		local at = layout:hit_test(max(0, most - m.letter), 0)
 		cut = layouts.new(text:sub(1, at):gsub("%s+$", "") .. "…", style)
-		-- What was hit is the nearest edge of a letter, which can be the further one.
+		-- hit_test returns the nearest edge of a letter, which can be the one after it.
 		while cut.width > most and at > 0 do
 			at = layout:move_logical(at, -1)
 			cut = layouts.new(text:sub(1, at) .. "…", style)
@@ -175,7 +167,7 @@ local function laid_in(known, m, text, is_bold, most)
 end
 --: is_function(laid_in, { Laid, Measures, String, Boolean, Optional(Number) }, { layouts.Layout })
 
--- A text in as many lines as it needs in this width.
+-- The layout of a text that is wrapped to this width.
 local function wrapped_in(known, m, text, is_bold, side, width)
 	--: is(known, Laid); is(m, Measures); is(text, String); is(is_bold, Boolean); is(side, String); is(width, Number)
 	width = max(1, floor(width))
@@ -198,7 +190,7 @@ local function wrappable(text)
 end
 --: is_function(wrappable, { String }, { String })
 
--- One line: what is behind a line end is only seen where there is room for it.
+-- The text on one line, with a sign for each line end.
 local function one_line(text)
 	--: is(text, String)
 	if #text > 2000 then text = text:sub(1, 2000):gsub("[\192-\255][\128-\191]*$", "") end
@@ -207,14 +199,14 @@ local function one_line(text)
 end
 --: is_function(one_line, { String }, { String })
 
--- The value itself, or what a formula has made.
+-- The value itself, or the result of a formula.
 local function result_of(value)
 	--: is(value, Optional(tables.Value))
 	if type(value) == "table" then if value.is == "formula" then return value.result else return value end end
 	return value
 end
 --: is_function(result_of, { Optional(tables.Value) }, { Optional(tables.Value) })
--- Whether a part of it would be read as another value: numbers and dates.
+-- Whether a shortened version would look like a different value: numbers and dates.
 local function is_measured(value, column)
 	--: is(value, Optional(tables.Value)); is(column, tables.Column)
 	local own = result_of(value)
@@ -235,7 +227,7 @@ end
 
 local function draw_text(list, layout, x, y, color, is_slanted, again, halo)
 	--: is(list, display.DisplayList); is(layout, layouts.Layout); is(x, Number); is(y, Number); is(color, Number); is(is_slanted, Boolean); is(again, Number); is(halo, Optional(display.Halo))
-	-- The second one goes last, as its halo would cover the first.
+	-- The original goes last, because its halo would cover the copy.
 	if not is_slanted then
 		list:text(layout, x, y, color, nil, halo)
 		if again > 0 then list:text(layout, x + again, y, color) end
@@ -248,7 +240,7 @@ local function draw_text(list, layout, x, y, color, is_slanted, again, halo)
 end
 --: is_function(draw_text, { display.DisplayList, layouts.Layout, Number, Number, Number, Boolean, Number, Optional(display.Halo) }, {})
 
--- What stands for a number or a date that is wider than its cell, as in spreadsheets: fewer digits behind the point if the file doesn't say how it's written, or "####".
+-- The layout of a number or date. If it's wider than its cell, it has fewer decimals if the file doesn't specify a format, or else it's "####", as in spreadsheets.
 local function fitted(known, m, value, look, text, is_bold, most)
 	--: is(known, Laid); is(m, Measures); is(value, Optional(tables.Value)); is(look, Optional(tables.Look)); is(text, String); is(is_bold, Boolean); is(most, Number)
 	local whole, own = laid_in(known, m, text, is_bold, nil), result_of(value)
@@ -267,13 +259,12 @@ local function fitted(known, m, value, look, text, is_bold, most)
 end
 --: is_function(fitted, { Laid, Measures, Optional(tables.Value), Optional(tables.Look), String, Boolean, Number }, { layouts.Layout })
 
--- What is in a cell of w by h.
--- How far below the upper edge of a cell a text of a height begins.
+-- The distance from the top of a cell to a text with this height.
 local function down_in(m, look, h, high)
 	--: is(m, Measures); is(look, Optional(tables.Look)); is(h, Number); is(high, Number)
 	if h <= m.line then return (h - high) / 2 end
 	local upright = look and look.upright
-	-- What doesn't fit is seen from its beginning.
+	-- If it doesn't fit, show its beginning.
 	return high > h - m.pad and m.pad or upright == "top" and m.pad or upright == "middle" and (h - high) / 2 or h - high - m.pad
 end
 --: is_function(down_in, { Measures, Optional(tables.Look), Number, Number }, { Number })
@@ -289,7 +280,7 @@ local function draw_value(list, known, m, colors, value, look, column, text, x, 
 	if not color then color = fill and (light_of(fill) > 0.18 and DARK or LIGHT) or colors.ink else color = readable(color, behind) end
 	local at = side == "end" and x + w - m.gap - layout.width or side == "middle" and x + (w - layout.width) / 2 or x + m.gap
 	if type(value) == "table" then
-		-- Its source, as nobody knows what comes out.
+		-- A formula without a known result shows its source.
 		if value.is == "formula" then if value.result == nil then color = thin(color, 0.55) end elseif value.is == "null" or value.is == "nested" then color = thin(color, 0.6) else at = at end
 	end
 	local is_old = look ~= nil and look.is_old == true
@@ -307,7 +298,7 @@ local function draw_value(list, known, m, colors, value, look, column, text, x, 
 end
 --: is_function(draw_value, { display.DisplayList, Laid, Measures, Colors, Optional(tables.Value), Optional(tables.Look), tables.Column, String, Number, Number, Number, Number, Number }, {})
 
--- A little hook up or down: which way a column is ordered.
+-- An arrow that shows how a column is sorted.
 local function draw_order(list, x, y, size, is_descending, color)
 	--: is(list, display.DisplayList); is(x, Number); is(y, Number); is(size, Number); is(is_descending, Boolean); is(color, Number)
 	local a, b = is_descending and y or y + size / 2, is_descending and y + size / 2 or y
@@ -315,13 +306,13 @@ local function draw_order(list, x, y, size, is_descending, color)
 end
 --: is_function(draw_order, { display.DisplayList, Number, Number, Number, Boolean, Number }, {})
 
--- What stands in the corner of a cell that is another one than in the file.
+-- The mark in the corner of a cell with an unsaved change.
 local function draw_corner(list, x, y, size, color)
 	--: is(list, display.DisplayList); is(x, Number); is(y, Number); is(size, Number); is(color, Number)
 	for i = 0, size - 1 do list:fill(x + i, y + i, size - i, 1, color) end
 end
 --: is_function(draw_corner, { display.DisplayList, Number, Number, Number, Number }, {})
--- Something isn't as it was when it was changed here.
+-- The value in the file has changed since it was edited here.
 local WARNS = 0xffe0702a
 local function mark_of(row, colors)
 	--: is(row, tables.Row); is(colors, Colors)
@@ -354,6 +345,22 @@ local function place_of(self, one, region)
 end
 --: is_function(place_of, { Shown, grids.SeenColumn, Region }, { Number, Number })
 
+-- Which sides of a selected cell have none beside it.
+--: Sides = { above = Boolean, below = Boolean, left = Boolean, right = Boolean }
+local EVERYWHERE = { above = true, below = true, left = true, right = true } --: is(EVERYWHERE, Sides)
+
+local function fill_chosen(list, colors, x, y, w, h, sides)
+	--: is(list, display.DisplayList); is(colors, Colors); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(sides, Sides)
+	local chosen = colors.chosen
+	if not chosen then return list:fill(x, y, w, h, thin(colors.accent, 0.16)) end
+	list:fill(x, y, w, h, chosen.fill)
+	if sides.above then list:fill(x, y, w, 1, chosen.edge) end
+	if sides.below then list:fill(x, y + h - 1, w, 1, chosen.edge) end
+	if sides.left then list:fill(x, y, 1, h, chosen.edge) end
+	if sides.right then list:fill(x + w - 1, y, 1, h, chosen.edge) end
+end
+--: is_function(fill_chosen, { display.DisplayList, Colors, Number, Number, Number, Number, Sides }, {})
+
 local function draw_names(self, list, region)
 	--: is(self, Shown); is(list, display.DisplayList); is(region, Region)
 	local m, colors, h = self.measures, self.colors, region.h
@@ -361,12 +368,15 @@ local function draw_names(self, list, region)
 	for _, one in ipairs(region.columns) do
 		local x, w = place_of(self, one, region)
 		if self.is_rtl then x = region.w - x - w end
-		if one.is_chosen then list:fill(x, 0, w, h, thin(colors.accent, 0.16)) end
+		if one.is_chosen then fill_chosen(list, colors, x, 0, w, h, EVERYWHERE) end
 		local name, letter = one.column.name, one.column.letter
 		local room = w - 2 * m.gap
-		if one.order then
-			draw_order(list, x + w - m.gap - 8, h / 2 - 2, 8, one.order.is_descending, colors.accent)
-			room = room - 11
+		if one.order or self.sorts == one.index then
+			-- Brighter when pressing it sorts. Without an order yet, it shows the one it would give.
+			local is_at = self.sorts == one.index
+			if is_at then list:round_rect(x + w - m.gap - ARROW - 4, 2, ARROW + 8, h - 5, 4, thin(colors.ink, 0.12)) end
+			draw_order(list, x + w - m.gap - ARROW, h / 2 - 2, ARROW, one.order ~= nil and one.order.is_descending, one.order and colors.accent or thin(colors.ink, 0.6))
+			room = room - ARROW - 3
 		end
 		if name ~= "" then
 			local layout = laid_in(self.laid, m, one_line(name), true, max(0, room))
@@ -391,7 +401,7 @@ local function draw_numbers(self, list, region)
 	for _, one in ipairs(region.rows) do
 		local y, number = one.y * m.line - region.dy, one.line.row.number
 		local high = one.h * m.line
-		if grid:is_row_chosen(one.line) then list:fill(0, y, region.w, high, thin(colors.accent, 0.16)) end
+		if grid:is_row_chosen(one.line) then fill_chosen(list, colors, 0, y, region.w, high, EVERYWHERE) end
 		if number and high >= m.line * 0.6 then
 			local layout = laid_in(self.laid, m, ("%d"):format(number), false, nil)
 			list:text(layout, self.is_rtl and m.gap or region.w - m.gap - layout.width, y + high / 2 + m.base - base_of(layout), thin(colors.ink, colors.halo and 0.8 or 0.5), nil, colors.halo)
@@ -404,7 +414,7 @@ local function draw_numbers(self, list, region)
 end
 --: is_function(draw_numbers, { Shown, display.DisplayList, Region }, {})
 
--- Which cells are only a part of a larger one, and which stand for it, by "row column".
+-- Which visible cells are covered by a merged cell, and which one represents it, by "row column".
 --: Areas = { parts = Set(String), at = Map(String, tables.Merged) }
 local function merged_in(region, merged)
 	--: is(region, Region); is(merged, List(tables.Merged))
@@ -416,7 +426,7 @@ local function merged_in(region, merged)
 	for _, one in ipairs(merged) do
 		if one.from_number <= to and one.to_number >= from and one.from_column <= right.index and one.to_column >= left.index then
 			for row = max(from, one.from_number), min(to, one.to_number) do for column = max(left.index, one.from_column), min(right.index, one.to_column) do out.parts[row .. " " .. column] = true end end
-			-- Of what is only seen in part the first cell that is seen stands for all.
+			-- If only a part of a merged cell is visible, its first visible cell represents it.
 			out.at[max(from, one.from_number) .. " " .. max(left.index, one.from_column)] = one
 		end
 	end
@@ -433,7 +443,36 @@ local function draw_cells(self, list, region, is_focused)
 	--: is_function(place, { Number, Number }, { Number })
 	local active, box = seen.active, nil
 	--: is(box, Optional(Function({}, {})))
-	for _, row in ipairs(region.rows) do
+	local function sides_of(k, i)
+		--: is(k, Number); is(i, Number)
+		local row, one = region.rows[k], region.columns[i]
+		if not row or not one then return nil end
+		local above, below, before, after = region.rows[k - 1], region.rows[k + 1], region.columns[i - 1], region.columns[i + 1]
+		local x, w = place_of(self, one, region)
+		local y = row.y * m.line - region.dy
+		-- Without a neighbor it's the first or the last of all, or nobody knows here whether the selection goes on beyond what is seen.
+		local function ends(neighbor, is_outermost)
+			--: is(neighbor, Optional(Boolean)); is(is_outermost, Boolean)
+			if neighbor == nil then return is_outermost end
+			return not neighbor
+		end
+		--: is_function(ends, { Optional(Boolean), Boolean }, { Boolean })
+		local is_first, is_last = ends(before and grid:is_chosen(row.line, before.index), one.x == 0), ends(after and grid:is_chosen(row.line, after.index), x + w < region.w)
+		return { above = ends(above and grid:is_chosen(above.line, one.index), row.y == 0), below = ends(below and grid:is_chosen(below.line, one.index), y + row.h * m.line < region.h),
+			left = self.is_rtl and is_last or not self.is_rtl and is_first, right = self.is_rtl and is_first or not self.is_rtl and is_last }
+	end
+	--: is_function(sides_of, { Number, Number }, { Optional(Sides) })
+	-- What is opaque goes first, as a text can go on over the empty cells behind it.
+	if colors.chosen then
+		for k, row in ipairs(region.rows) do
+			for i, one in ipairs(region.columns) do
+				local sides = grid:is_chosen(row.line, one.index) and sides_of(k, i)
+				local x, w = place_of(self, one, region)
+				if sides then fill_chosen(list, colors, place(x, w), row.y * m.line - region.dy, w, row.h * m.line, sides) end
+			end
+		end
+	end
+	for k, row in ipairs(region.rows) do
 		local y, line, high = row.y * m.line - region.dy, row.line, row.h * m.line
 		local open = {}
 		--: is(open, Set(Number))
@@ -454,8 +493,10 @@ local function draw_cells(self, list, region, is_focused)
 			end
 			local value, look, text = value_at(from, index)
 			local own_fill = look and look.fill
-			if own_fill then list:fill(place(x, w), top, w, h, own_fill) end
-			if grid:is_chosen(line, one.index) then list:fill(place(x, w), top, w, h, thin(colors.accent, 0.16)) end
+			local is_chosen = grid:is_chosen(line, one.index)
+			if own_fill and not (is_chosen and colors.chosen) then list:fill(place(x, w), top, w, h, own_fill) end
+			-- The others are filled already.
+			if is_chosen and (area or not colors.chosen) then fill_chosen(list, colors, place(x, w), top, w, h, EVERYWHERE) end
 			-- A text goes on over the empty cells behind it.
 			local room = w
 			if text ~= "" and area == nil and side_of(value, look, one.column) == "start" and not is_measured(value, one.column) and not (look and look.is_wrapped) then
@@ -471,9 +512,15 @@ local function draw_cells(self, list, region, is_focused)
 			end
 			if not open[i] then list:fill(self.is_rtl and place(x, w) or x + w - 1, top, 1, h, rule) end
 			list:fill(place(x, w), top + h - 1, w, 1, rule)
+
 			if text ~= "" then
 				local at = self.is_rtl and region.w - x - room or x
-				draw_value(list, self.laid, m, colors, value, look, one.column, text, at, top, self.is_rtl and room or w, h, room)
+				local wide = self.is_rtl and room or w
+				if grid:is_cut(line, one.index) then
+					local own = display.new()
+					draw_value(own, self.laid, m, colors, value, look, one.column, text, at, top, wide, h, room)
+					list:group(own, { solid = DIMMED })
+				else draw_value(list, self.laid, m, colors, value, look, one.column, text, at, top, wide, h, room) end
 			end
 			local unsaved = from.row.unsaved
 			if unsaved then
@@ -487,7 +534,7 @@ local function draw_cells(self, list, region, is_focused)
 				box = function()
 					local wide, high = w, h
 					if is_cut then
-						-- All that is in it, over what is around it.
+						-- The whole text, above the neighboring cells.
 						local layout = layouts.new(#whole > 4000 and whole:sub(1, 4000):gsub("[\192-\255][\128-\191]*$", "") .. "…" or whole, m.style)
 						layout:set_width(max(w, min(region.w * 0.7, 60 * m.letter)) - 2 * m.gap)
 						wide, high = max(w, layout.width + 2 * m.gap), max(h, min(layout.height + m.line * 0.35, region.h))
@@ -505,7 +552,7 @@ local function draw_cells(self, list, region, is_focused)
 		local mark, unsaved = mark_of(line.row, colors), line.row.unsaved
 		if unsaved and mark then
 			if unsaved.is == "removed" then list:fill(0, y + floor(high / 2), region.w, 1, thin(colors.ink, 0.6)) end
-			-- Where rows have no numbers, it's said at the edge.
+			-- Without row numbers, the mark is at the edge.
 			if self.gutter == 0 and region.dx == 0 then list:fill(self.is_rtl and region.w - 3 or 0, y, 3, high - 1, mark) end
 		end
 		if line.is_after_hidden then list:fill(0, y - 1, region.w, 1, thin(colors.ink, 0.3)) end
@@ -535,9 +582,9 @@ local function draw_region(self, number)
 end
 --: is_function(draw_region, { Shown, Number }, { elements.Draw })
 
--- Its element -----------------------------------------------------------------------------------------------------------------------
+-- Element ---------------------------------------------------------------------------------------------------------------------------
 
--- As the file says, or as what is wrapped in it needs. In whole pixels, so that lines between rows look the same.
+-- The height of a row: as specified by the file, or as wrapped text requires. In whole pixels, so that lines between rows look the same.
 local function high_of(self, line)
 	--: is(self, Shown); is(line, grids.Line)
 	local row, m, grid = line.row, self.measures, self.grid
@@ -546,7 +593,7 @@ local function high_of(self, line)
 		for i, look in ipairs(looks) do
 			local index = line.first + i - 1
 			local w, text = (grid.offsets[index + 1] or 0) - (grid.offsets[index] or 0), look.is_wrapped and grids.text_of(row, index, line.first) or ""
-			-- A short text without line ends is in one line anyway.
+			-- A short text without line ends fits on one line, so it doesn't need to be measured.
 			if text ~= "" and w > 0 and (#text > w * 0.6 or text:find("\n", 1, true)) and not is_measured(row.values[i], grid.table.columns[index] or { id = "", name = "" }) then
 				local is_merged, number = false, row.number or 0
 				for _, one in ipairs(areas) do is_merged = is_merged or number >= one.from_number and number <= one.to_number and index >= one.from_column and index <= one.to_column end
@@ -564,7 +611,7 @@ function M.new(grid, options)
 	--: is(laid, Laid)
 	local bar, across = bars.new(), bars.new()
 	local self = setmetatable({ grid = grid, options = options, measures = own, colors = options.colors(), is_rtl = options.person.rtl, bar = bar, across = across, is_still = options.small ~= nil, searched = not options.small and grid:search() or nil, regions = {}, draws = {}, seen = nil, places = "", laid = laid, w = 0, h = 0, new_w = 0, new_h = 0, gutter = 0, grows = false, is = nil, make = nil, arrange = nil,
-		menu = nil, resizing = nil, is_dragged = false, dragging = nil, pointer_x = 0, pointer_y = 0, is_near_edge = false, finger = nil, has_moved = false, sizing = nil, typed = nil, field = nil, typed_at = nil, named = nil, typed_place = "", typed_arrange = nil, padded = arranges.behind(own.gap, floor(own.pad + 0.5)) }, Shown)
+		menu = nil, resizing = nil, is_dragged = false, dragging = nil, pointer_x = 0, pointer_y = 0, is_near_edge = false, sorts = nil, finger = nil, has_moved = false, sizing = nil, typed = nil, field = nil, typed_at = nil, named = nil, typed_place = "", typed_arrange = nil, padded = arranges.behind(own.gap, floor(own.pad + 0.5)) }, Shown)
 	--: is(self.typed, Optional(grids.Typed)); is(self.field, Optional(fields.Field)); is(self.typed_at, Optional(Box)); is(self.named, Optional(List(tables.Column))); is(self.typed_arrange, Optional(elements.Arrange))
 	--: is(self.regions, List(Region)); is(self.draws, List(elements.Draw)); is(self.seen, Optional(grids.Seen)); is(self.laid, Laid); is(self.is, Optional(controls.Is)); is(self.make, Optional(Function({ String }, { elements.Element }))); is(self.arrange, Optional(elements.Arrange)); is(self.menu, Optional(Function({ controls.Press }, {})))
 	--: is(self.resizing, Optional(Number)); is(self.dragging, Optional(timers.Timer)); is(self.finger, Optional(controls.Pointing)); is(self.sizing, Optional(timers.Timer)); is(self.searched, Optional(searching.Searched)); is(self.is_still, Optional(Boolean))
@@ -573,7 +620,7 @@ function M.new(grid, options)
 	return self
 end
 
--- How many pixels of the room the cells have. The last row isn't to lie under the bar from side to side.
+-- The space for cells, in pixels. The horizontal scroll bar must not cover the last row.
 local function room_of(self)
 	--: is(self, Shown)
 	local from, to = self.grid:shows_across()
@@ -595,7 +642,7 @@ local function lay_out(self)
 	local gutter = seen.digits > 0 and not self.options.small and ceil(seen.digits * m.letter + 2 * m.gap) or 0
 	self.gutter = gutter
 	if self.options.small then
-		-- What formulas call the columns is of no use there.
+		-- In a preview, the letters that formulas use for columns aren't useful.
 		local has_names = false
 		for _, one in ipairs(seen.columns) do has_names = has_names or one.column.name ~= "" end
 		m.head = has_names and m.line or 0
@@ -632,7 +679,7 @@ local function has_room(self, w, h)
 	--: is(self, Shown); is(w, Number); is(h, Number)
 	if w == self.new_w and h == self.new_h then return end
 	self.new_w, self.new_h = w, h
-	-- What follows from it is done after the UI has been arranged.
+	-- Updating immediately would interfere with the current layout pass.
 	if self.sizing then return end
 	self.sizing = self.options.kept:timers():after(0, function()
 		self.sizing, self.w, self.h = nil, self.new_w, self.new_h
@@ -642,7 +689,7 @@ local function has_room(self, w, h)
 end
 --: is_function(has_room, { Shown, Number, Number }, {})
 
--- Each child has the place of its region; the last is the bar from side to side.
+-- Places each child at its region; the last one is the horizontal scroll bar.
 local function arranged(self)
 	--: is(self, Shown)
 	return {
@@ -675,7 +722,7 @@ local function arranged(self)
 end
 --: is_function(arranged, { Shown }, { elements.Arrange })
 
--- What one types, over its cell and as wide as it needs, and why it can't be there.
+-- The field for editing, above its cell and as wide as needed, and the reason why a value isn't valid.
 local function over_cell(self, box)
 	--: is(self, Shown); is(box, Box)
 	return { widths = function() return 0, 0 end, place = function(children, room)
@@ -708,7 +755,7 @@ end
 local function draw_problem(list, w, h, args) list:round_rect(0, 0, w, h, 4, args[1] or 0) end
 --: is(draw_problem, elements.Draw)
 
--- What is typed at the moment, or nil if its cell isn't in sight.
+-- The field for editing, or nil if there is none or its cell isn't visible.
 local function typed_of(self)
 	--: is(self, Shown)
 	local grid, m, colors, seen = self.grid, self.measures, self.colors, self.seen
@@ -761,7 +808,7 @@ local function typed_of(self)
 			return true
 		end
 		if key and key(e) then return true end
-		-- Taking back is about what is typed, until it's in the table.
+		-- While a cell is edited, undo and redo apply to its text.
 		return e.ctrl and (e.key == "z" or e.key == "y")
 	end
 	local text = { kind = "text", key = "field", text = on:text(), style = m.style, color = colors.ink, editor = ed, stamp = field:shown(), colored = field:colored(), selection = thin(colors.accent, 0.35), caret = colors.ink, is = is }
@@ -791,9 +838,9 @@ local function draw_across(list, w, h, args, status)
 end
 --: is(draw_across, elements.Draw)
 
--- The pointer -----------------------------------------------------------------------------------------------------------------------
+-- Pointer ---------------------------------------------------------------------------------------------------------------------------
 
--- The row and the column there, as Grid.press takes them, and the column whose right edge that is, if it is in the names.
+-- The row and column at a point, as for Grid.press, and the column whose right edge is there, if the point is in the names.
 local function under(self, x, y)
 	--: is(self, Shown); is(x, Number); is(y, Number)
 	if self.is_rtl then x = self.w - x end
@@ -810,6 +857,21 @@ local function under(self, x, y)
 	return row, column, edge
 end
 --: is_function(under, { Shown, Number, Number }, { Number, Number, Optional(Number) })
+
+-- The column whose header is there, and whether it's where the arrow is.
+local function header_at(self, x, y)
+	--: is(self, Shown); is(x, Number); is(y, Number)
+	local m, seen = self.measures, self.seen
+	if self.is_rtl then x = self.w - x end
+	if y < 0 or y >= m.head or x < self.gutter or not seen or self.options.small then return nil, false end
+	for _, one in ipairs(seen.columns) do
+		local right = self.gutter + (one.x + one.w) * m.letter
+		-- Frozen columns come first, and are above the others.
+		if x < right and x >= self.gutter + one.x * m.letter then return one.index, one.w * m.letter > 4 * ARROW and x >= right - m.gap - ARROW - 4 and x < right - NEAR end
+	end
+	return nil, false
+end
+--: is_function(header_at, { Shown, Number, Number }, { Optional(Number), Boolean })
 
 local function stop_drag(self)
 	--: is(self, Shown)
@@ -870,6 +932,12 @@ local function point(self, p)
 			if p.count == 2 then grid:wide(edge, nil) else self.resizing = edge end
 			return true
 		end
+		local header, is_arrow = header_at(self, p.x, p.y)
+		if header and is_arrow then
+			local first, own = grid.order[1], grid.table.columns[header]
+			grid:sort(header, first and own and first.column == own.id and not first.is_descending and "down" or "up")
+			return true
+		end
 		if row > #grid.lines or row == 0 and column == 0 and p.count > 1 then return true end
 		local open = grid.o.open
 		if p.count == 2 and row > 0 and column > 0 and grid.can_change then
@@ -901,12 +969,17 @@ local function point(self, p)
 			self.is_near_edge = edge ~= nil
 			grid.changes:wrote("")
 		end
+		local header = header_at(self, p.x, p.y)
+		if header ~= self.sorts then
+			self.sorts = header
+			grid.changes:wrote("")
+		end
 	end
 	return true
 end
 --: is_function(point, { Shown, controls.Pointing }, { Boolean })
 
--- What it says of its cells to those who can't see them (controls.Cells).
+-- Describes its cells for screen readers (controls.Cells).
 local function cells_of(self)
 	--: is(self, Shown)
 	local grid = self.grid
@@ -955,27 +1028,43 @@ local function cells_of(self)
 end
 --: is_function(cells_of, { Shown }, { controls.Cells })
 
--- What is copied, in all formats. It's read only once, and right away, as the cells can be others by the time somebody pastes them.
+-- The selection in all clipboard formats. It's read once and immediately, because the cells can have changed when it's pasted.
+-- The cells that were cut last. There is only one clipboard.
+local cut_last, cuts = nil, 0 --: is(cut_last, Optional({ id = String, grid = grids.Grid }))
 local function offered_of(self, cut)
 	--: is(self, Shown); is(cut, Boolean)
-	local grid, values, waiting = self.grid, nil, {}
+	local grid, values, waiting, id, is_read = self.grid, nil, {}, nil, false
+	--: is(id, Optional(String))
 	--: is(values, Optional(results.Result(List(List(tables.Value))))); is(waiting, List(Function({}, {})))
 	if #grid.areas == 0 then return nil end
+	local before = cut_last
+	if before then before.grid:end_cut(before.id) end
+	cut_last = nil
+	if cut then
+		cuts = cuts + 1
+		-- Another instance of this program, or an earlier run, doesn't use the same one.
+		local new = grid.o.tools.now_ms() .. " " .. cuts
+		if grid:begin_cut(new) then id, cut_last = new, { id = new, grid = grid } end
+	end
 	grid:values(function(read)
 		values = read
-		if read.is == "done" then if cut then grid:empty("cutting") end
-		elseif read.is == "failed" then grid:tell_hint(read.why) else grid:tell_hint("Not copied.") end
+		if read.is == "done" then is_read = true elseif read.is == "failed" then grid:tell_hint(read.why) else grid:tell_hint("Not copied.") end
+		if not is_read then grid:end_cut(id) end
 		for _, go_on in ipairs(waiting) do go_on() end
 	end)
 	local types = { copied.OWN, "text/html" }
 	--: is(types, List(String))
 	local text = selections.text("")
 	for _, one in ipairs(text.types) do types[#types + 1] = one end
-	return { types = types, write = function(type_, give)
+	return { types = types, ended = id and function()
+		grid:end_cut(id)
+		local now = cut_last
+		if now and now.id == id then cut_last = nil end
+	end or nil, write = function(type_, give)
 		local function go_on()
 			local read = values
 			if not read or read.is ~= "done" then return give(nil) end
-			if type_ == copied.OWN then return give(copied.write(read.value)) elseif type_ == "text/html" then return give(copied.html(read.value)) end
+			if type_ == copied.OWN then return give(copied.write(read.value, id)) elseif type_ == "text/html" then return give(copied.html(read.value)) end
 			selections.text(grids.text_of_values(read.value)).write(type_, give)
 		end
 		if values then return go_on() end
@@ -990,7 +1079,7 @@ function Shown:offered(cut)
 end
 --: is_function(Shown.offered, { Shown, Boolean }, { Optional(selections.Offered) })
 
--- Whichever says most about the cells.
+-- Pastes the format that preserves the most about the cells.
 function Shown:take(given)
 	--: is(given, selections.Given)
 	local grid = self.grid
@@ -998,8 +1087,11 @@ function Shown:take(given)
 	--: is_function(as_text, {}, {})
 	if given.types[copied.OWN] then
 		return given.read(copied.OWN, function(text)
-			local rows = text and copied.read(text)
-			if rows then grid:paste_values(rows, nil) else as_text() end
+			local rows, id = nil, nil --: is(rows, Optional(List(List(tables.Value)))); is(id, Optional(String))
+			if text then rows, id = copied.read(text) end
+			local cut = cut_last
+			if rows and cut and cut.id == id and cut.grid.cut then grid:move_here(rows, cut.grid)
+			elseif rows then grid:paste_values(rows, nil) else as_text() end
 		end)
 	end
 	if not given.types["text/html"] then return as_text() end
@@ -1050,7 +1142,7 @@ local function is_of(self)
 		return self.grid:key(e)
 	end, point = function(p) return point(self, p) end, copy = function(cut)
 		local text = self.grid:copied()
-		-- Nothing goes that isn't on the clipboard.
+		-- Only delete cells that were copied to the clipboard.
 		if cut and (text or not self.grid.can_change) then self.grid:empty("cut") end
 		return text
 	end, paste = function(text) self.grid:paste(text) end, offers = function(cut) return offered_of(self, cut) end, takes = function(given)
@@ -1075,7 +1167,7 @@ local function make(self)
 	if down then grid:go(down) end
 	if right then grid:go_across(self.is_rtl and 1 - right - (across.to - across.from) or right) end
 	lay_out(self)
-	-- The numbers beside the rows may have become wider.
+	-- The row numbers may have become wider.
 	if self.w > 0 then tell_room(self) end
 	local from, to = grid:shows()
 	bar:set("grid", self.options.small and 0 or from, self.options.small and 1 or to)
@@ -1086,7 +1178,7 @@ local function make(self)
 	--: is(children, List(elements.Element))
 	for i, _ in ipairs(self.regions) do
 		-- A drawing right in a group isn't cut off by it.
-		local inner = { kind = "group", arrange = WHOLE, children = { { kind = "drawing", w = 0, h = 0, draw = draw_region(self, i), args = { grid.changes.version, colors.ink, colors.solid, colors.accent, m.letter } } } }
+		local inner = { kind = "group", arrange = WHOLE, children = { { kind = "drawing", w = 0, h = 0, draw = draw_region(self, i), args = { grid.changes.version, colors.ink, colors.solid, colors.accent, colors.chosen and colors.chosen.fill or 0, m.letter } } } }
 		--: is(inner, elements.Element)
 		children[i] = { kind = "group", arrange = WHOLE, clip = { border = 0, round = 0 }, children = { inner } }
 	end
@@ -1099,7 +1191,7 @@ local function make(self)
 		across:go(at)
 		return true
 	end }) or nil }
-	-- An arrangement is only asked again if it's another one.
+	-- The layout is only computed again if the arrangement is a different table.
 	local places = {}
 	--: is(places, List(String))
 	for i, one in ipairs(self.regions) do places[i] = ("%g %g %g %g"):format(one.x, one.y, one.w, one.h) end
@@ -1134,21 +1226,7 @@ local function make(self)
 	end
 	local cells = { kind = "group", key = "grid", is = not self.options.small and is or nil, arrange = WHOLE, clip = { border = 0, round = self.options.small and self.options.small.round or 0 }, children = inner }
 	--: is(cells, elements.Element)
-	if #grid.conditions == 0 then return { kind = "group", key = "table", arrange = WHOLE, children = { back, cells } } end
-	local chips = {}
-	--: is(chips, List(elements.Element))
-	for i, one in ipairs(grid.conditions) do
-		local text = grid:say(one)
-		chips[i] = { kind = "group", key = "condition " .. text, arrange = PADDED, clip = { border = 0, round = 0 }, is = behaviors.button({ name = "Remove filter: " .. text, press = function()
-			local rest = {}
-			--: is(rest, List(property.Condition))
-			for _, other in ipairs(grid.conditions) do if other ~= one then rest[#rest + 1] = other end end
-			grid:only(rest)
-		end }), children = { { kind = "drawing", w = 0, h = 0, draw = draw_chip, args = { colors.ink } }, { kind = "text", text = text .. "  ×", style = m.style, color = colors.ink } } }
-	end
-	local above = { kind = "group", key = "conditions", arrange = PADDED, clip = { border = 0, round = 0 }, children = { { kind = "group", arrange = SIDE_BY_SIDE, children = chips } } }
-	--: is(above, elements.Element)
-	return { kind = "group", key = "table", arrange = BELOW, children = { back, above, cells } }
+	return { kind = "group", key = "table", arrange = WHOLE, children = { back, cells } }
 end
 --: is_function(make, { Shown }, { elements.Element })
 

@@ -1,50 +1,45 @@
--- Finding and doing, by typing: the palette over what can be done with the thing that somebody comes from, over what was open, and over all that is in the places that they have opened. It's a
--- window of its own above the others, and goes away when something is picked.
+-- The command palette: searches the actions of the current thing, recently opened things, and the files in recently opened folders. It's shown above the windows, and closes when
+-- something is picked.
 --
 --   finder.open(options) -> Finder, or nil and why. options:
---     words: what is typed there already. quit(): ends the program
---     wants: "all"; or "folder": one is to be picked, and nothing else is there. actions(): what can be done, of the thing it was called from. recent(): what was open, the last first
---     look: as everything.looking has it. complete(path, told): what begins with that path. home: the path of one's own folder. at_home: its address
---     open(at, name), new_text(name). picked(at): only for "folder"; nil: none
---     take(given, is_read): it's to go away once that was read, as it's given to this window. small(at): how something looks. closed(lost)
+--     show: everything.presentation's open_palette. words: the initial text. quit(): ends the program; nil: that can't be done here
+--     wants: "all"; or "folder": only for choosing a folder. actions(): the actions of the thing it was opened from. recent(): recently opened things, the latest first
+--     look: as in everything.looking. complete(path, told): the paths that begin with this one; nil: files have no paths here. home: the folder to begin with, such as the user's home folder
+--     open(at, name). new_text(name): creates a text file; nil: that can't be done here. picked(at): only for "folder"; nil: canceled
+--     take(given, is_read): something was pasted into this window. It closes once is_read is called. small(at): the preview of a thing. closed(lost)
 --   Finder: close()
 local bindings = require("ui.bindings")
-local controls = require("ui.control")
-local edged = require("ui.edged")
-local elements = require("ui.elements")
 local keeping = require("ui.kept")
 local looking = require("everything.looking")
 local seens = require("everything.seen")
 local paints = require("draw.paint")
+local presentations = require("everything.presentation")
 local palettes = require("ui.palette")
 local results = require("results")
 local selections = require("window.selections")
-local shown = require("ui.shown")
-local ui_windows = require("ui.window")
+local texts = require("unicode.texts")
 
 local M = {}
 
 --: Known = { at = String, name = String, is_folder = Boolean, note = String }
---: Options = { wants = String, words = String, quit = Function({}, {}), actions = Function({}, { List(palettes.Item) }), recent = Function({}, { List(Known) }), look = looking.Look, complete = Function({ String, Function({ List(Known) }, {}) }, {}), at_home = String, open = Function({ String, String }, {}), new_text = Function({ String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
---:   seen = Function({}, { seens.Seen }), blurs = Function({ Boolean }, {}), blank = paints.Image, bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Function({}, {}) }, {}), closed = Function({ Optional(String) }, {}) }
+--: Options = { wants = String, words = String, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), actions = Function({}, { List(palettes.Item) }), recent = Function({}, { List(Known) }), look = looking.Look, complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), home = Known, open = Function({ String, String }, {}), new_text = Optional(Function({ String }, {})), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
+--:   seen = Function({}, { seens.Seen }), blank = paints.Image, now_ms = Function({}, { Number }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Function({}, {}) }, {}), closed = Function({ Optional(String) }, {}) }
 --: Finder = { words = Function({}, { Optional(String) }), close = Function({}, {}) }
 
-local WIDE, HIGH = 620, 440
-
--- Of what can be done only the beginnings of words count, so that “move” isn't “Remove”.
+-- Actions are only matched from the start of their words, so that “move” doesn't find “Remove”.
 local function begins(text, words)
 	--: is(text, String)
 	--: is(words, String)
-	text = " " .. text:lower()
-	for word in words:lower():gmatch("%S+") do if not text:find(" " .. word, 1, true) then return false end end
+	text = " " .. texts.fold(text)
+	for word in texts.fold(words):gmatch("%S+") do if not text:find(" " .. word, 1, true) then return false end end
 	return true
 end
 --: is_function(begins, { String, String }, { Boolean })
 local function matches(text, words)
 	--: is(text, String)
 	--: is(words, String)
-	text = text:lower()
-	for word in words:lower():gmatch("%S+") do if not text:find(word, 1, true) then return false end end
+	text = texts.fold(text)
+	for word in texts.fold(words):gmatch("%S+") do if not text:find(word, 1, true) then return false end end
 	return true
 end
 --: is_function(matches, { String, String }, { Boolean })
@@ -52,7 +47,7 @@ end
 function M.open(o)
 	--: is(o, Options)
 	local kept, opened, is_over, wants_folder = keeping.new(nil), nil, false, o.wants == "folder"
-	--: is(opened, Optional(ui_windows.Opened))
+	--: is(opened, Optional(presentations.PaletteWindow))
 	local function finish(at)
 		--: is(at, Optional(String))
 		if is_over then return end
@@ -69,8 +64,8 @@ function M.open(o)
 		end }
 	end
 	--: is_function(item_of, { Known, Boolean }, { palettes.Item })
-	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = wants_folder and "Choose a folder" or "Search files and actions", help = wants_folder and "Folder name, or a path such as ~/Documents" or "File name, text, action, or a path such as ~/Documents", look = function() return o.seen().palette end, blank = o.blank, close = function()
-		-- What was picked says so itself.
+	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = wants_folder and "Choose a folder" or "Search files and actions", help = (wants_folder and "Folder name" or "File name, text or action") .. (o.complete and ", or a path such as ~/Documents" or ""), look = function() return o.seen().palette end, blank = o.blank, close = function()
+		-- `picked` or `open` has been called already.
 		is_over = true
 		local window = opened
 		if window then
@@ -78,8 +73,9 @@ function M.open(o)
 			window.close()
 		end
 	end, nothing = function(words) return words == "" and "No recent items" or "No results for “" .. words .. "”" end, ask = function(words, add)
-		if words:find("^[~/]") then
-			o.complete(words, function(all)
+		local complete = o.complete
+		if complete and words:find("^[~/]") then
+			complete(words, function(all)
 				local out = {} --: is(out, List(palettes.Item))
 				for _, one in ipairs(all) do if one.is_folder or not wants_folder then out[#out + 1] = item_of(one, true) end end
 				add(out)
@@ -96,7 +92,7 @@ function M.open(o)
 			end
 		end end end
 		for _, one in ipairs(o.recent()) do if matches(one.name, words) and (one.is_folder or not wants_folder) then out[#out + 1] = item_of(one, true) end end
-		if begins("Home folder", words) then out[#out + 1] = item_of({ at = o.at_home, name = "Home folder", is_folder = true, note = "" }, true) end
+		if begins(o.home.name, words) then out[#out + 1] = item_of(o.home, true) end
 		for _, one in ipairs(last) do out[#out + 1] = one end
 		add(out)
 		if not words:find("%S") then return nil end
@@ -109,47 +105,29 @@ function M.open(o)
 			end
 			add(more)
 		end, function()
-			if wants_folder then return end
+			local new_text = o.new_text
+			if wants_folder or not new_text then return end
 			local name = words:match("^%s*(.-)%s*$") or words
-			add({ { key = "new text", label = "New text file “" .. name .. "”", note = "", hint = nil, small = nil, run = function() o.new_text(name) end } })
+			add({ { key = "new text", label = "New text file “" .. name .. "”", note = "", hint = nil, small = nil, run = function() new_text(name) end } })
 		end)
 		return running
 	end })
 	if o.words ~= "" then palette.set_text(o.words) end
 	local commands = palette.commands()
-	commands.quit = bindings.does(o.quit)
+	local quit = o.quit
+	if quit then commands.quit = bindings.does(quit) end
 	commands["palette close"] = bindings.does(function() finish(nil) end)
-	local window, why = o.windows:open({ title = wants_folder and "Choose a folder" or "Search files and actions", person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 240, min_h = 160,
-		edge = edged(function()
-			local seen = o.seen()
-			return seen.line, seen.round.window
-		end), behind = function(can, is_free)
-			o.blurs(can)
-			if not o.seen().blurs.finder then return nil end
-			return is_free and o.seen().round.window or 0
-		end, frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = palette.page, pictures = palette.pictures }),
-		passing = { lifted = function() return nil, nil end, copied = function() return nil end, takes = function(given) return o.takes(given) end, over = function() end, take = function(given)
-			o.take(given, function() finish(nil) end)
-		end },
-		with = function(inside)
-			commands["put beside"] = { run = function()
-				local given = inside.win:given("clipboard")
-				if not given or wants_folder or selections.text_type(given.types) or not o.takes(given) then return false end
-				o.take(given, function() finish(nil) end)
-				return true
-			end }
-			return { event = function(e)
-				if e.type ~= "key" then return false end
-				local name = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time })
-				return name ~= nil and bindings.run(o.bindings, commands, "palette", name, true, { x = nil, y = nil, is_held = false, on = nil })
-			end, after = function() end, show = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
-		end, closed = function(lost)
-			palette.stop()
-			-- It was closed from outside.
-			if not is_over and wants_folder then o.picked(nil) end
-			is_over = true
-			o.closed(lost)
-		end })
+	local window, why = o.show({ title = wants_folder and "Choose a folder" or "Search files and actions", kept = kept, page = palette.page, pictures = palette.pictures, commands = commands, seen = o.seen, takes = function(given)
+		return not wants_folder and o.takes(given) or nil
+	end, take = function(given)
+		o.take(given, function() finish(nil) end)
+	end, closed = function(lost)
+		palette.stop()
+		-- It was closed from outside.
+		if not is_over and wants_folder then o.picked(nil) end
+		is_over = true
+		o.closed(lost)
+	end })
 	if not window then return nil, why end
 	opened = window
 	return { close = function() finish(nil) end, words = function()

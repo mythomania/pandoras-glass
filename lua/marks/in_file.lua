@@ -47,7 +47,7 @@ local function in_file(options)
 			for _, one in ipairs(entries) do
 				if text:sub(one.from_byte, one.to_byte) == before then return text:sub(1, one.from_byte - 1) .. new .. text:sub(one.to_byte + 1), nil end
 			end
-			return nil, "it was changed since"
+			return nil, "it has changed since it was loaded"
 		end, told)
 	end
 	--: is_function(replace, { String, String, results.Told(String) }, { Running })
@@ -90,7 +90,7 @@ local function in_file(options)
 		local text, why = form.write(note, properties)
 		if not text then return results.later(tools, told, results.failed(why or "it can't be written")) end
 		return file.change(function(before)
-			if read(before).by_note[note] then return nil, "it's there already" end
+			if read(before).by_note[note] then return nil, "it already exists" end
 			return form.add(before, text), nil
 		end, function(result) if result.is == "done" then told(results.done(make(note, properties, text))) else told(result) end end)
 	end, list_marks_of = function(thing, told)

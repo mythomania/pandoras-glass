@@ -1,7 +1,7 @@
--- What a window shows around a thing: a presentation of the same actions as the marking menu and the palette, which the thing, its Way and the actions know nothing of. Another one, with a
--- toolbar, a menu bar, tabs or a way back, is one more function here, and its name in shipped.around.
+-- The layout around a thing. It presents the same actions as the marking menu and the command palette, independently of the thing and its Way. To add a toolbar, menu bar or tabs, add a function here and set its
+-- name in shipped.around.
 --
---   Layout(page, commands) -> the page with what is around it. commands: what can be done with the thing now, as the palette has it
+--   Layout(page, commands) -> the page with the layout around it. commands: the available actions, as for the command palette
 local palettes = require("ui.palette")
 local things = require("ui.things")
 

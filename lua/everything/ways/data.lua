@@ -1,12 +1,14 @@
--- A file with data is what is in it: a tree of entries, a table for a list of records in it (data.records), or its text, which are views of one open text (everything.open_text), so that all have one undo and one Save.
+-- Shows files with structured data, such as JSON, as a tree, as a table for a list of records (data.records), or as text. All of them are views of one open text (everything.open_text), so they share undo and saving.
 --
---   data(tools, coloring, view_of, schemas) -> a Way. coloring: as open_text.open has it. view_of(format): whether the person wants files of that format as a "tree" or as "text"; nil: as a tree, unless it's too large to be changed quickly there. What was chosen for
---     a file is remembered with its window
+--   data(tools, coloring, view_of, schemas) -> a Way. coloring: as for open_text.open. view_of(format): "tree" or "text", as set by the user for files of that format; nil: as a tree, unless the file is too large to edit quickly that way. The view
+--     that was selected for a file is stored with its window
 local changes = require("things.changes")
+local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local descriptions = require("data.description")
 local fields = require("ui.field")
 local grid_actions = require("everything.grid_actions")
+local grid_choosers = require("everything.grid_choosers")
 local grid_shown = require("ui.grid_shown")
 local grids = require("ui.grid")
 local invoking = require("actions.invoking")
@@ -28,17 +30,17 @@ local way = require("everything.way")
 
 --: local Entry = language.Entry
 --: extends(grid_shown.Shown, shown.Shown)
--- known: data.schemas'. path_of(at): where the file is on the disk, or nil. choose(path, address) and allow(host): in the settings; address nil: none is chosen any more. is_chosen(path): whether one is. follow(f) -> stop: f() once the settings have changed.
+-- known: data.schemas'. path_of(at): the path of the file on disk, or nil. These change the settings: choose(path, address): selects a schema for a file; address nil: removes that selection. allow(host): allows downloads from there. is_chosen(path): whether one is selected. follow(f) -> stop: calls f() after the settings have changed.
 --: Schemas = { known = schemas.Schemas, path_of = Function({ String }, { Optional(String) }), choose = Function({ String, Optional(String) }, { Optional(String) }), is_chosen = Function({ String }, { Boolean }), allow = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }) }
--- The list that is seen as a table.
---: Seen = { key = String, records = records.Records, grid = grids.Grid, shown = grid_shown.Shown }
+-- The list that is shown as a table.
+--: Seen = { key = String, records = records.Records, grid = grids.Grid, shown = grid_shown.Shown, choosers = Function({}, { List(choosers.Chooser) }) }
 
 -- Logical pixels.
 local WIDE, LEAST_HIGH, MOST_HIGH, AROUND, LETTERS, MOST_WIDE = 640, 120, 640, 72, 14, 1000
--- Heights of the text: how much further in a level is, what is before the name of the first one, and how wide the mark before that is.
+-- In text heights: the indentation per level, the space before the names at the first level, and the width of the expand arrow before them.
 local LEVEL, BEFORE, MARK = 1.125, 0.5, 1
 local NONE = {} --: is(NONE, looks.Rule)
--- So many entries of the file's record are looked at for a list of records.
+-- How many entries of the file's top-level record are searched for a list of records.
 local NEAR = 100
 
 local SAID = { name = "said" } --: is(SAID, looks.Rule)
@@ -56,7 +58,7 @@ end
 --: is_function(swatch_of, { Number, looks.Rule }, { looks.Rule })
 
 local MARKED = { name = "mark" } --: is(MARKED, looks.Rule)
--- A rule in the place of another one. Each is made once, as another table is another rule.
+-- Copies of rules with a different name. They're cached, because a new table counts as a new rule.
 local placed = {} --: is(placed, Map(looks.Rule, looks.Rule))
 local function seen_as(name, rule)
 	--: is(name, String); is(rule, looks.Rule)
@@ -68,7 +70,7 @@ local function seen_as(name, rule)
 end
 --: is_function(seen_as, { String, looks.Rule }, { looks.Rule })
 
--- Rules that are the same at each level but for how far in they are.
+-- Rules that only differ in the indentation of each level.
 local by_level = {} --: is(by_level, Map(String, looks.Rule))
 local function at_level(name, level, color)
 	--: is(name, String); is(level, Number); is(color, Optional(looks.Color))
@@ -118,8 +120,8 @@ return function(tools, coloring, view_of, schemas_)
 				for _, one in ipairs(values.items(kept_open)) do if type(one) == "string" then all[#all + 1] = one end end
 				opened = all
 			end
-			local function hint() around.say("View only. " .. (around.key("edit") or around.label("edit")) .. ": edit") end
-			local structure = structures.new({ field = text.field, language = spoken, description = around.applied and around.applied.description, choice = around.kept:choice("all"), asking = around.kept:asking(), name = around.thing.name, now_ms = around.now_ms, wake = tools.wake, say = around.say, key = around.key, opened = opened, only_looked = hint })
+			local function hint() around.say(around.is_derived and "View only" or "View only. " .. (around.key("edit") or around.label("edit")) .. ": edit") end
+			local structure = structures.new({ field = text.field, language = spoken, description = around.applied and around.applied.description, choice = around.kept:choice("all"), asking = around.kept:asking(), name = around.thing.name, now_ms = around.now_ms, wake = tools.wake, say = around.say, key = around.key, opened = opened, only_looked = hint, is_derived = around.is_derived })
 			local list = structure.list
 			local searched = nil --: is(searched, Optional(fields.Field))
 
@@ -135,7 +137,7 @@ return function(tools, coloring, view_of, schemas_)
 			--: is_function(field_cell, { structures.Typing, looks.Rule }, { things.Cell })
 
 			local sources = {} --: is(sources, Map(String, controls.Source))
-			-- other: what holds now, if it's none of them.
+			-- other: the current value, if it isn't one of them.
 			local function options_of(all, other)
 				--: is(all, List(String)); is(other, Optional(String))
 				local texts = { unpack(all) } --: is(texts, List(String))
@@ -151,7 +153,7 @@ return function(tools, coloring, view_of, schemas_)
 				return new
 			end
 			--: is_function(options_of, { List(String), Optional(String) }, { controls.Source })
-			-- A color beside how it's written.
+			-- Shows a color next to its text.
 			local function color_cell(said, look)
 				--: is(said, String); is(look, looks.Rule)
 				local digits = said:match("^#(%x%x%x%x%x%x)$")
@@ -169,7 +171,7 @@ return function(tools, coloring, view_of, schemas_)
 				local one, level, unset, options = line.entry, line.level, line.unset, structure.can_change() and descriptions.choices(line.type) or nil
 				if one.kind == "comment" then return { { look = at_level("comment", level + 1, rule("comment").color), text = structure.shown(one) } } end
 				local typed = now and now.key == key and now or nil
-				-- The name, or where it is in a list.
+				-- The name, or the position in a list.
 				local name_look, holds = at_level("name", level, nil), one.kind == "record" or one.kind == "list"
 				if typed and typed.what == "name" then out[1] = field_cell(typed, name_look)
 				else
@@ -209,7 +211,7 @@ return function(tools, coloring, view_of, schemas_)
 				return out
 			end
 			--: is_function(row, { String }, { List(things.Cell) })
-			-- A press on the mark opens and closes.
+			-- Clicking the arrow expands or collapses the entry.
 			list.o.pressed = function(key, p)
 				local line = structure.line(key)
 				if not line or line.is_open == nil or line.entry.count == 0 and not line.unset or p.shift or p.ctrl then return false end
@@ -234,7 +236,7 @@ return function(tools, coloring, view_of, schemas_)
 			-- The schema ------------------------------------------------------------------------------
 			local found, is_getting, is_put_off, wants_more, shows_unset = nil, false, saved.no_schema == true, false, saved.unset == true --: is(found, Optional(schemas.Found))
 			local tried = {} --: is(tried, Set(String))
-			local function here() return schemas_.path_of(around.at()) end
+			local function here() return not around.is_derived and schemas_.path_of(around.at()) or nil end
 			--: is_function(here, {}, { Optional(String) })
 			local function told_schema() end
 			local function get(all, said)
@@ -251,7 +253,7 @@ return function(tools, coloring, view_of, schemas_)
 			--: is_function(get, { List(String), Optional(String) }, {})
 			-- Which schema it goes by now. Only the tree has a use for it.
 			function told_schema()
-				if is_text or around.applied then return end
+				if is_text or around.applied or around.is_derived then return end
 				local doc, named = structure.doc(), nil --: is(named, Optional(String))
 				local whole = doc.inside(language.WHOLE, "")
 				local top = whole.entry(1)
@@ -312,7 +314,7 @@ return function(tools, coloring, view_of, schemas_)
 						elseif how == "escape" then end_search() end
 					end }
 				end
-				top[#top + 1] = { kind = "text", key = "path", look = sheet.path, text = path == "" and "Whole file" or path }
+				if path ~= "" or not around.is_derived then top[#top + 1] = { kind = "text", key = "path", look = sheet.path, text = path == "" and "Whole file" or path } end
 				for _, one in ipairs(schema_things(sheet)) do top[#top + 1] = one end
 				local about = structure.about()
 				if about then top[#top + 1] = { kind = "text", key = "about", look = sheet.path, text = about } end
@@ -347,11 +349,11 @@ return function(tools, coloring, view_of, schemas_)
 			end } --: is(cells, way.Tool)
 			local tree_tools, table_tools = { tool }, { cells } --: is(tree_tools, List(way.Tool)); is(table_tools, List(way.Tool))
 			local function tools_now()
-				if is_text then return nil end
+				if is_text or around.is_derived then return nil end
 				return seen and table_tools or tree_tools
 			end
 			--: is_function(tools_now, {}, { Optional(List(way.Tool)) })
-			-- The list of records that one is in or at, or the only one of the file; nil: none.
+			-- The list of records that contains the active entry or is the active entry, or else the only one in the file; nil: none.
 			local function list_here()
 				local doc, one = structure.doc(), structure.active()
 				local key = one and one.key or ""
@@ -364,7 +366,7 @@ return function(tools, coloring, view_of, schemas_)
 				local top = whole.entry(1)
 				if whole.count == 1 and top and top.kind == "list" and records.is_table(doc, doc.inside(top.value_from, top.key)) then return top.key end
 				if records.is_table(doc, whole) then return "" end
-				-- The only one that is in the file's record.
+				-- The only one in the file's top-level record.
 				local found, inside = nil, whole.count == 1 and top and top.kind == "record" and doc.inside(top.value_from, top.key) or nil --: is(found, Optional(String))
 				for i = 1, math.min(NEAR, inside and inside.count or 0) do
 					local each = inside and inside.entry(i)
@@ -380,7 +382,7 @@ return function(tools, coloring, view_of, schemas_)
 			local view = nil --: is(view, Optional(way.View))
 			local show
 			local is_ours = false
-			-- key: of the list. grid: what was saved of it.
+			-- key: that of the list. grid: the grid's saved state.
 			local function open_list(key, grid_was)
 				--: is(key, String); is(grid_was, Optional(json.Json))
 				local grid = nil --: is(grid, Optional(grids.Grid))
@@ -392,7 +394,7 @@ return function(tools, coloring, view_of, schemas_)
 				if not own.is_there() then return false end
 				local edit = around.key("edit")
 				local new = grids.new({ tools = tools, table = own.table(), writes = own.writes, saved = grid_was, say = around.say, view_only = "View only. " .. (edit and "Press " .. edit .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit."), open = function(row, column)
-					-- What a cell can't show is seen in the tree.
+					-- Records and lists in a cell are shown in the tree.
 					local one = own.entry(row, column)
 					if not one or one.kind ~= "record" and one.kind ~= "list" or one.key == row then return end
 					structure.go_to(one.key)
@@ -401,7 +403,7 @@ return function(tools, coloring, view_of, schemas_)
 				grid = new
 				new:let_change(structure.can_change())
 				new.asks = true
-				seen = { key = key, records = own, grid = new, shown = grid_shown.new(new, { person = around.person, kept = around.kept, name = around.thing.name, size = LETTERS * scale, colors = function() return around.seen("table", around.thing).cells end }) }
+				seen = { key = key, records = own, grid = new, choosers = grid_choosers.new(new, around), shown = grid_shown.new(new, { person = around.person, kept = around.kept, name = around.thing.name, size = LETTERS * scale, colors = function() return around.seen("table", around.thing).cells end }) }
 				new:start()
 				return true
 			end
@@ -411,6 +413,7 @@ return function(tools, coloring, view_of, schemas_)
 				--: is(as, String)
 				local now, was = view, seen
 				if was and not was.shown:end_typing() then return end
+				if was then was.grid:end_cut(nil) end
 				local key = as == "table" and list_here() or nil
 				if as == "table" and not key then return end
 				if as ~= "tree" or was then around.edited(false) end
@@ -435,7 +438,7 @@ return function(tools, coloring, view_of, schemas_)
 				noted:wrote("page")
 				around.keep()
 			end
-			-- The text was changed by undoing, or by another program.
+			-- The text was changed by undo, or by another program.
 			local is_coming, is_others = false, false
 			text.field.on:follow(function()
 				if is_coming then return end
@@ -459,7 +462,7 @@ return function(tools, coloring, view_of, schemas_)
 				local on = text.field.on
 				local all = is_forth and on.undone or on.done
 				local last = all[#all]
-				-- What is typed is of kinds of one word; all else says what was done.
+				-- Kinds of typing are single words; other kinds are descriptions.
 				history.text = last and last.kind:find(" ", 1, true) and last.kind or last and last.kind == "pasting" and "paste" or "typing"
 				return true
 			end
@@ -514,13 +517,19 @@ return function(tools, coloring, view_of, schemas_)
 				return WIDE, math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, high)))
 			end, close = function(tell)
 				local now = seen
-				if now then now.shown:end_typing() end
+				if now then
+					now.shown:end_typing()
+					now.grid:end_cut(nil)
+				end
 				stop_following()
 				text.close(tell)
-			end, closing = text.closing, unsaved = text.unsaved, out = function()
+			end, closing = text.closing, unsaved = text.unsaved, text = function()
+				if not is_text then structure.to_text() end
+				return text.field
+			end, out = function()
 				if not is_text then structure.to_text() end
 				local open_now = {} --: is(open_now, List(json.Json))
-				-- As text it isn't read, only to say this.
+				-- In the text view, the text isn't parsed just for this.
 				for i, key in ipairs(is_text and opened or structure.out()) do open_now[i] = key end
 				local fields_, now = { scale = scale, as = chosen, open = { is = "list", items = open_now } }, seen --: is(fields_, Map(String, json.Json))
 				if now then fields_.list, fields_.grid = now.key, now.grid:out() end
@@ -538,7 +547,7 @@ return function(tools, coloring, view_of, schemas_)
 				end
 				local now = seen
 				if now then
-					-- What is still being typed belongs to it, such as when it's saved.
+					-- End typing in a cell first, so that its value is included, for example when saving.
 					for _, one in ipairs(out) do
 						local run = one.run
 						one.run = function(given, context)
@@ -585,6 +594,10 @@ return function(tools, coloring, view_of, schemas_)
 						if why then around.say(why) end
 					end) end
 				end
+				if one and one.kind ~= "comment" then add("copy_value", function()
+					around.copy(selections.text(structure.value_of(one)))
+					around.say("Copied: " .. structure.title(one))
+				end) end
 				if one then add("copy_entry_path", function()
 					around.copy(selections.text(structure.path()))
 					around.say("Copied: " .. structure.path())
@@ -602,6 +615,9 @@ return function(tools, coloring, view_of, schemas_)
 				add("entry_up", function() structure.move(-1) end)
 				add("entry_down", function() structure.move(1) end)
 				return out
+			end, choosers = function()
+				noted:read("page")
+				return seen and seen.choosers() or {}
 			end, label = function(id)
 				local now = seen
 				if now then return grid_actions.label(id, now.grid) end

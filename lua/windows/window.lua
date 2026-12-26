@@ -125,7 +125,8 @@ function M.open(sys, opts, where)
 	local above = popups_of(sys, fingers, function(what, popup) hear(what, popup) end, later)
 	local self = setmetatable({ sys = sys, opts = opts, queue = queue, later = later, fingers = fingers, shapes = shapes_of(sys.c), where = there, title = opts.title, pane = nil, popups = above,
 		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, own_edges = false, constrained = false, can_blur = false, maximized = false, place = opts.session and opts.session.place, to_desktop = nil, look_at_place = nil, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
-		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, taking = nil, is_sized = false, keeps_shape = false, is_closed = false }, Window)
+		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, taking = nil, is_sized = false, keeps_shape = false, is_closed = false, tag = nil, shifting = nil, origin = nil }, Window)
+	--: is(self.tag, Optional(String)); is(self.shifting, Optional(windows.Origin)); is(self.origin, Optional(windows.Origin))
 	--: is(self.pane, Optional(Pane)); is(self.keyboard_on, Optional(Number)); is(self.field, Optional(Field)); is(self.icon, Optional(Pane)); is(self.dead, Optional(String))
 	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen)); is(self.place, Optional(placed.Place)); is(self.to_desktop, Optional(String)); is(self.look_at_place, Optional(Function({}, {}))); is(self.taking, Optional(List(popups.Rect)))
 	local function tell(what, popup)
@@ -168,6 +169,7 @@ function Window:take_place()
 	local pane, why = panes(sys, looks, nil, self.title)
 	if not pane then return why or "no window" end
 	self.pane, self.popups.root, self.screen_then = pane, pane, nil
+	self.tag = where.is == "ordinary" and tostring(pane.number) or nil
 	sys.desk.own(pane.number, function(event) self:happened(event, pane, nil) end)
 	c.win_window_pointer(pane.window, self.shape)
 	if where.is == "ordinary" then
@@ -300,9 +302,38 @@ function Window:go_to()
 	local pane = self.pane
 	if pane then self.sys.c.win_window_take_keyboard(pane.window) end
 end
-function Window:shift() end
---: is_function(Window.shift, { Window, Number, Number }, {})
-function Window:popups_shown() return {} end
+function Window:shift(left, top)
+	--: is(left, Number); is(top, Number)
+	local to = { left = left, top = top } --: is(to, windows.Origin)
+	self.shifting = to
+end
+
+-- Before the picture is presented, which takes it there.
+function Window:shift_now()
+	local to, where, pane = self.shifting, self.where, self.pane
+	self.shifting = nil
+	if not to or not pane or where.is == "ordinary" then return end
+	local screen, old = self:screen_for(where), where.gaps
+	if not screen or old and old.left == to.left and old.top == to.top then return end
+	-- Then it stays there, too, when screens or bars change.
+	self.where = { is = "pinned", level = where.level, edges = where.edges, gaps = { top = to.top, right = old and old.right or 0, bottom = old and old.bottom or 0, left = to.left }, width = where.width,
+		height = where.height, room = where.room, screen = where.screen, keyboard = where.keyboard }
+	local area = where.room.is == "ignores" and screen.all or screen.free
+	self.sys.c.win_window_shift(pane.window, math.floor(area.x + to.left * screen.scale + 0.5), math.floor(area.y + to.top * screen.scale + 0.5))
+end
+
+function Window:popups_shown()
+	local all, scale = {}, self.scale --: is(all, List(windows.PopupShown))
+	for _, popup in ipairs(self.popups.list) do
+		local list, m = popup.pane.shown, popup.margin
+		if list then
+			local x, y = popup:position()
+			all[#all + 1] = { grab = popup.grab, list = list, x = x / scale, y = y / scale,
+				box = { x = (x + m.left) / scale, y = (y + m.top) / scale, w = (popup.w - m.left - m.right) / scale, h = (popup.h - m.top - m.bottom) / scale } }
+		end
+	end
+	return all
+end
 --: is_function(Window.popups_shown, { Window }, { List(windows.PopupShown) })
 
 function Window:own_size() return self.logical_w, self.logical_h end
@@ -403,7 +434,7 @@ function Window:leave_place()
 	self.keyboard_on, self.is_composing = nil, false
 	self:settle()
 	push(self.queue, { type = "pointer_leave" })
-	self.pane, self.popups.root = nil, nil
+	self.pane, self.popups.root, self.tag = nil, nil, nil
 	if pane then pane:close() end
 end
 
@@ -556,12 +587,30 @@ end
 
 -- What happened ---------------------------------------------------------------------
 
+-- For what is pinned: its gaps when the pointer was there, if they are others than before.
+function Window:new_origin(n)
+	--: is(n, List(Number))
+	local where, screen, old = self.where, self.last_on, self.origin
+	if where.is == "ordinary" or not screen then return nil end
+	local area = where.room.is == "ignores" and screen.all or screen.free
+	local new = { left = ((n[5] or 0) - area.x) / screen.scale, top = ((n[6] or 0) - area.y) / screen.scale } --: is(new, windows.Origin)
+	if old and old.left == new.left and old.top == new.top then return nil end
+	self.origin = new
+	return new
+end
+--: is_function(Window.new_origin, { Window, List(Number) }, { Optional(windows.Origin) })
+
 function Window:happened(event, pane, popup)
 	--: is(event, Heard); is(pane, Pane); is(popup, Optional(Popup))
 	local c, queue, kind, n, time = self.sys.c, self.queue, event.kind, event.numbers, event.time
 	local x, y = n[1] or 0, n[2] or 0
 	local shift, ctrl, alt, super = event.shift, event.ctrl, event.alt, event.super
-	if kind == c.WIN_MOVED then push(queue, { type = "pointer_move", x = x, y = y, time = time, popup = popup })
+	if not popup and (kind == c.WIN_MOVED or kind == c.WIN_BUTTON or kind == c.WIN_WHEEL) then
+		local new = self:new_origin(n)
+		-- It lies elsewhere since the pointer moved.
+		if new and kind ~= c.WIN_MOVED then push(queue, { type = "pointer_move", x = x, y = y, time = time, origin = new }) end
+	end
+	if kind == c.WIN_MOVED then push(queue, { type = "pointer_move", x = x, y = y, time = time, popup = popup, origin = not popup and self.origin or nil })
 	elseif kind == c.WIN_LEFT then push(queue, { type = "pointer_leave", popup = popup })
 	elseif kind == c.WIN_BUTTON then
 		push(queue, { type = "pointer_button", button = n[3] or 1, down = n[4] == 1, x = x, y = y, time = time, shift = shift, ctrl = ctrl, alt = alt, super = super, popup = popup })
@@ -751,7 +800,9 @@ end
 function Window:show(list, changed)
 	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
 	local pane = self.pane
-	if pane then pane:show(list, changed) end
+	if not pane then return end
+	self:shift_now()
+	pane:show(list, changed)
 end
 
 function Window:poll(timeout_ms)

@@ -131,8 +131,8 @@ function M.folded(properties)
 	--: is(properties, List(Property))
 	local all = {}
 	--: is(all, List(Property))
-	for i, one in ipairs(properties) do
-		if one.is == "text" then all[i] = { is = "text", name = one.name, text = fold(one.text) } else all[i] = one end
+	for _, one in ipairs(properties) do
+		if one.is == "text" then all[#all + 1] = { is = "text", name = one.name, text = fold(one.text) } else all[#all + 1] = one end
 	end
 	return all
 end
@@ -141,14 +141,17 @@ function M.folded_conditions(conditions)
 	--: is(conditions, List(Condition))
 	local all = {}
 	--: is(all, List(Condition))
-	for i, one in ipairs(conditions) do
-		if one.is == "text has" then all[i] = { is = "text has", name = one.name, text = fold(one.text) }
-		elseif one.is == "text is" then all[i] = { is = "text is", name = one.name, text = fold(one.text) }
+	for _, one in ipairs(conditions) do
+		if one.is == "text has" then all[#all + 1] = { is = "text has", name = one.name, text = fold(one.text) }
+		elseif one.is == "text is" then all[#all + 1] = { is = "text is", name = one.name, text = fold(one.text) }
 		elseif one.is == "not" then
-			local inner = M.folded_conditions({ one.condition })[1]
-			if inner then all[i] = { is = "not", condition = inner } end
-		elseif one.is == "any of" then all[i] = { is = "any of", conditions = M.folded_conditions(one.conditions) }
-		else all[i] = one end
+			local only = {} --: is(only, List(Condition))
+			local inner_one = one.condition --: is(inner_one, Optional(Condition))
+			if inner_one then only[1] = inner_one end
+			local inner = M.folded_conditions(only)[1]
+			if inner then all[#all + 1] = { is = "not", condition = inner } end
+		elseif one.is == "any of" then all[#all + 1] = { is = "any of", conditions = M.folded_conditions(one.conditions) }
+		else all[#all + 1] = one end
 	end
 	return all
 end

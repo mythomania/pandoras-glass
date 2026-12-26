@@ -88,7 +88,7 @@ return function(options)
 			if happening.what == "NICK" then nick = first
 			elseif happening.what == "PART" and first:lower() == channel:lower() then away("it has left the channel") end
 		elseif happening.what == "KICK" and first:lower() == channel:lower() and schema.text(given[2]) == nick then
-			away("somebody has removed it from the channel")
+			away("it was removed from the channel")
 			tools.wake(function() if next(followers) then join(results.steps(), function() end, function() end) end end, tools.now_ms() + AGAIN_MS)
 		end
 	end

@@ -1,41 +1,46 @@
--- A text that is being edited, and who has to know that it changed. Get one from ui.kept. How it's drawn is said in ui.typing.
+-- An editable text and its state. Get one from ui.kept. It's drawn by ui.typing.
 --
---   field.on: the text, as text.edit has it; whoever does something to it calls field:touched() afterwards
---   field:adopt(options): takes over changed, and can_change if that says something
---   field:can_change(), field:let_change(so): whether a person can type in it. If not, it can still be read, selected and copied, the caret goes
---     through it, and keys that would change it are left to whoever is around it
---   field:color(colored): from a writing.colorer, which was opened with the text that is in it now; it ends the one before. nil: none any more. field.coloring: what is known by now (writing.coloring), or nil
---   field:colored() -> a number that is another after each change of its colors alone
---   field:compare(base, how, colored): shows what differs from another Version of its text, and goes on doing so while it is edited. how: text.difference's, exact if nothing is said. colored: the colors of the base, from a writing.colorer. nil: ends that.
+--   field.on: the text (text.edit). Call field:touched() after changing it directly
+--   field:adopt(options): takes over changed, and can_change if it's set
+--   field:can_change(), field:let_change(so): whether the user can edit it. If not, it can still be read, selected and copied, the caret can be moved, and
+--     keys that would change the text are passed to the elements around it
+--   field:color(colored): sets syntax highlighting, from a writing.colorer that was opened with the current text. The previous one is closed. nil: removes it. field.coloring: the colors known so far (writing.coloring), or nil
+--   field:colored() -> a number that changes when only the colors have changed
+--   field:compare(base, how, colored): shows the differences from another Version of the text, also while it's edited. how: text.difference's, exact by default. colored: the colors of the base, from a writing.colorer. nil: ends the comparison
 --     field.comparison: the text.comparison, or nil
---   field:write_as(code): it is code, with what that brings: Tab indents, a new line is indented like the one before, brackets that belong together are shown, and lines can be made comments. nil: it isn't.
---     field.code: what was said last
---   field:shown() -> a number that is another after each change; a part that asks for it is made again then
---   field:ask(): it wants the focus; field.asks: until it has it
---   field:select(anchor, caret) -> whether there are such places in the text; nothing is selected otherwise. field:selection() -> anchor, caret. In bytes, also in a page
---   field:replace_with(text): another text, by replacing only what differs, so that the caret stays where it is in the rest
---   field:can_step(is_forth), field:step(is_forth): takes back what was done last, or does it again
---   field:version() -> its text as it is now, to compare with (Version); fields.version(text) -> that of another text. field:is_at(version): whether its text is the same. field:go_to_change(): the caret goes to the first difference of its comparison
---   field:text(); field:has_lines(): whether it can have several
+--   field:write_as(code): turns on code editing: Tab indents, new lines keep the indentation, matching brackets are highlighted, and lines can be commented out. nil: turns it off. field.code: the current value
+--     field.folding: which lines are folded (text.folding); nil if it isn't code
+--   field:shown() -> a number that changes with each edit; parts that read it are described again
+--   field:ask(): requests the focus; field.asks: true until it has it
+--   field:select(anchor, caret) -> whether these positions exist; if not, nothing changes. field:selection() -> anchor, caret. In bytes, also in web pages
+--   field:replace_with(text): sets a new text by replacing only the differences, so that the caret keeps its place in the rest
+--   field:can_step(is_forth), field:step(is_forth): undo and redo
+--   field:version() -> a snapshot of the text for comparisons (Version); fields.version(text) -> the same for another text. field:is_at(version): whether the text is equal to it. field:go_to_change(): moves the caret to the first difference
+--   field:text(); field:has_lines(): whether it can have several lines
 local changes = require("things.changes")
 local colorers = require("writing.colorer")
 local colorings = require("writing.coloring")
 local comparisons = require("text.comparison")
 local difference = require("text.difference")
 local edits = require("text.edit")
+local foldings = require("text.folding")
 local pieces = require("text.pieces")
 
 local M = {}
 
--- What a text was at some time, in pieces that it shares with the text itself as far as possible, so that comparing the two is cheap. To whoever uses fields it is nothing else.
+-- LONG: replacements of more bytes than this are compared line by line. MANY: how many lines are compared per step. MOST_PARTS: with more differences than this, it's a single replacement.
+local LONG, MANY, MOST_PARTS = 4096, 100000, 10000
+local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
+
+-- A snapshot of a text. It shares its pieces with the text where possible, so comparing them is fast. Opaque for users of this module.
 --: local Version = pieces.Pieces
 
--- What is kept of it for the next start. As text.edit has it.
+-- The saved state, as in text.edit.
 --: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
--- changed(text): told of another text, but not of the one that the field begins with. text() -> it, which is expensive for a long one.
+-- changed(text): called after each change, but not for the initial text. text() -> the text, which is slow for long ones.
 --: Options = { text = Optional(String), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ Function({}, { String }) }, {})) }
 
--- line: what makes the rest of a line a comment; around: what a comment is between (as writing.languages has them). indent: one step of indentation if the text itself has none yet, a tab if nothing is said.
+-- line: the marker for line comments. around: the markers for block comments (as in writing.languages). indent: one level of indentation if the text has none yet; a tab by default.
 --: Code = { line = Optional(String), around = Optional(List(String)), indent = Optional(String) }
 
 local Field = {}
@@ -56,13 +61,15 @@ function M.new(o, saved)
 	--: is(code, Optional(Code))
 	local comparison = nil
 	--: is(comparison, Optional(comparisons.Comparison))
+	local folding = nil
+	--: is(folding, Optional(foldings.Folding))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
-	return setmetatable({ on = on, comparison = comparison, code = code, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
+	return setmetatable({ on = on, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false }, Field)
 end
 
--- nil for a password: that is never given out.
+-- nil for a password, which must never be exposed.
 function Field:out()
 	local saved = self.on:out()
 	return saved and { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone } or nil
@@ -91,6 +98,18 @@ end
 function Field:selection() return self.on.anchor, self.on.caret end
 --: is_function(Field.selection, { Field }, { Number, Number })
 
+-- What differs within a long part: whoever has changed two lines far from each other hasn't changed all between them, which would be kept for undoing and written down. nil: it's no less.
+local function by_lines(from, old, new)
+	--: is(from, Number); is(old, String); is(new, String)
+	local work = difference.new(pieces.of(old), pieces.of(new), EXACT)
+	while not work:step(MANY) do end
+	if #work.regions > MOST_PARTS then return nil end
+	local out = {} --: is(out, List(edits.Part))
+	for i, one in ipairs(work.regions) do out[i] = { pos = from + one.from_before, removed = old:sub(one.from_before + 1, one.to_before), inserted = new:sub(one.from_after + 1, one.to_after) } end
+	return out
+end
+--: is_function(by_lines, { Number, String, String }, { Optional(List(edits.Part)) })
+
 function Field:replace_with(text)
 	--: is(text, String)
 	local on = self.on
@@ -102,13 +121,20 @@ function Field:replace_with(text)
 	local after = 0
 	while after < most - from and old:byte(#old - after) == text:byte(#text - after) do after = after + 1 end
 	while after > 0 and is_middle(old, #old - after) do after = after - 1 end
-	local to, by = #old - after, #text - #old
+	local removed, inserted = old:sub(from + 1, #old - after), text:sub(from + 1, #text - after)
+	local parts = #removed > LONG and #inserted > LONG and by_lines(from, removed, inserted) or { { pos = from, removed = removed, inserted = inserted } }
+	--: is(parts, List(edits.Part))
 	local function moved(at)
 		--: is(at, Number)
-		if at <= from then return at end
-		return at >= to and at + by or from
+		local by = 0
+		for _, one in ipairs(parts) do
+			if at <= one.pos then break end
+			if at < one.pos + #one.removed then return one.pos + by end
+			by = by + #one.inserted - #one.removed
+		end
+		return at + by
 	end
-	on:replace(from, to, text:sub(from + 1, #text - after), "set", moved(on.anchor), moved(on.caret))
+	on:change(parts, "set", { { anchor = moved(on.anchor), caret = moved(on.caret) } })
 	self:touched()
 end
 
@@ -181,6 +207,13 @@ end
 function Field:write_as(code)
 	--: is(code, Optional(Code))
 	self.code = code
+	local folding = self.folding
+	if code and not folding then
+		self.folding = foldings.new(self.on, function() self:touched() end)
+	elseif folding and not code then
+		folding:close()
+		self.folding = nil
+	end
 	self:touched()
 end
 

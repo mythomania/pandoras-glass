@@ -13,6 +13,7 @@
 -- TODO: one reader for both. What html.read makes has all that the rough one has, but as another tree.
 local build = require("pages.html_tree")
 local charsets = require("pages.charsets")
+local encodings = require("unicode.encodings")
 local rough = require("pages.html_rough")
 local tokens = require("pages.html_tokens")
 local tree = require("pages.tree")
@@ -108,6 +109,8 @@ local function from_single(bytes, letters)
 end
 --: is_function(from_single, { String, String }, { String })
 
+local TWO_BYTES = { shift_jis = true, ["euc-jp"] = true, gb18030 = true, big5 = true, ["euc-kr"] = true } --: is(TWO_BYTES, Set(String))
+
 local function charset_of(label)
 	--: is(label, String)
 	return charsets.labels[(label:gsub("^[\t\n\f\r ]+", ""):gsub("[\t\n\f\r ]+$", "")):lower()]
@@ -172,6 +175,8 @@ function M.decoded(bytes, said)
 	if charset == "utf-16le" or charset == "utf-16be" then return from_utf16(bytes, charset == "utf-16be") end
 	local letters = charsets.bytes[charset or ""]
 	if letters then return from_single(bytes, letters) end
+	if charset == "gbk" then charset = "gb18030" end
+	if charset and TWO_BYTES[charset] then return (encodings.decoded(bytes, charset):gsub("\239[\158\159][\128-\191]", REPLACEMENT)) end
 	return nil, "The character encoding " .. (charset or "") .. " isn't supported yet."
 end
 --: is_function(M.decoded, { String, Optional(String) }, { Optional(String), Optional(String) })

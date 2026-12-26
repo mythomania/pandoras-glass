@@ -59,7 +59,7 @@ local function text_there(read, at, text, to_byte)
 end
 --: is_function(text_there, { keepings.Read, Number, String, Number }, { Optional(documents.TextBlock) })
 
-local CHANGED, GONE = "it was changed since", "it isn't there any more"
+local CHANGED, GONE = "it has changed since it was loaded", "it no longer exists"
 -- So often something is written down again if somebody else has just written there.
 local TIMES = 4
 
@@ -258,7 +258,7 @@ return function(options)
 						stays[#stays + 1] = (one.key or "") .. ": " .. results.why(result)
 						go_on()
 					end)
-				elseif #stays > 0 then fail({ is = "unclear", why = results.why(trouble) .. ". What was changed until then couldn't be taken back: " .. table.concat(stays, "; ") })
+				elseif #stays > 0 then fail({ is = "unclear", why = results.why(trouble) .. ". The changes made before that couldn't be undone: " .. table.concat(stays, "; ") })
 				elseif trouble.is == "unclear" then fail(trouble)
 				else clear(function() fail(trouble) end) end
 			end
@@ -517,7 +517,7 @@ return function(options)
 				if one.before and key and now and now.key ~= "" then moved(key, now.key) end
 			end
 			-- It's there, whatever becomes of looking at it.
-			load(steps, function(trouble) fail({ is = "unclear", why = "it was written, but then: " .. results.why(trouble) }) end, function(index) next_(index, done) end)
+			load(steps, function(trouble) fail({ is = "unclear", why = "it was written, but then an error occurred: " .. results.why(trouble) }) end, function(index) next_(index, done) end)
 		end)
 	end
 	--: is_function(perform, { results.Steps, List(Write), Function({ results.Trouble }, {}), Function({ Index, List(keepings.Wrote) }, {}) }, {})
@@ -542,7 +542,7 @@ return function(options)
 			end
 			if #more == 0 then return next_(index, done) end
 			perform(steps, more, function(trouble)
-				write_all(steps, reversed(writes, done), function(other) fail({ is = "unclear", why = "the notes are there, but not the links between them: " .. results.why(trouble) .. "; " .. results.why(other) }) end, function() fail(trouble) end)
+				write_all(steps, reversed(writes, done), function(other) fail({ is = "unclear", why = "the notes were saved, but not the links between them: " .. results.why(trouble) .. "; " .. results.why(other) }) end, function() fail(trouble) end)
 			end, function(last, wrote)
 				for i, number in ipairs(whose) do
 					local own, change = wrote[i], more[i]
@@ -590,7 +590,7 @@ return function(options)
 			local content, why = notation.do_task(head.content, found, doing)
 			local again = content and notation.read(head.key, content)
 			if not content or not again then return told(results.failed(why or "it can't be done here")) end
-			if doing.is == "remove" and #again.tasks >= #head.read.tasks or doing.is ~= "remove" and #again.tasks ~= #head.read.tasks then return told(results.failed("it wouldn't mean that here")) end
+			if doing.is == "remove" and #again.tasks >= #head.read.tasks or doing.is ~= "remove" and #again.tasks ~= #head.read.tasks then return told(results.failed("it would have a different meaning here")) end
 			perform(steps, { { key = head.key, before = head.content, after = content } }, told, function(now)
 				local there = now.by_key[head.key]
 				local page = there and make_page(now, there)
@@ -690,7 +690,7 @@ return function(options)
 				if head.content ~= known.content then return nil, CHANGED end
 				local own = item_of(head)
 				if own.is_gone then return nil, "it's removed by another of these edits" end
-				if is_as_told and own.content ~= known.content then return nil, "another of these edits changes the same note first" end
+				if is_as_told and own.content ~= known.content then return nil, "an earlier one of these edits changes the same note" end
 				own.is_goal = true
 				return own, nil
 			end
@@ -699,7 +699,7 @@ return function(options)
 				--: is(item, Item); is(placed, Optional(keepings.Placed)); is(why, Optional(String))
 				if not placed then return why or "it can't be done here" end
 				local read, trouble = notation.read(placed.key or item.key or "", placed.content)
-				if not read then return trouble or "it couldn't be read any more" end
+				if not read then return trouble or "the result couldn't be read" end
 				if current and table.concat(notation.names_of(item.key or "", item.read), "\0") ~= table.concat(notation.names_of(placed.key or item.key or "", read), "\0") then current = nil end
 				item.key, item.content, item.read = placed.key or item.key, placed.content, read
 				return nil
@@ -734,7 +734,7 @@ return function(options)
 				for i, one in ipairs(documents.texts(blocks)) do if one == edit.block then number = i end end
 				if number then block = text_there(read, number, edit.block.text, edit.to_byte) end
 				local place = block and read.reading.texts[block]
-				if not block or not place then return "another of these edits changes the same text first" end
+				if not block or not place then return "an earlier one of these edits changes the same text" end
 				local problem = documents.problem_of_span(block, edit.from_byte, edit.to_byte)
 				if problem then return problem end
 				local meaning, to = nil, edit.to
@@ -758,11 +758,11 @@ return function(options)
 						if goal.content == goal_content then other = twin(goal_blocks, goal.read.document.blocks, wanted) end
 						for i, one in ipairs(documents.texts(goal_blocks)) do if one == wanted_text then at = i end end
 						if wanted_text then other = text_there(goal.read, at, wanted_text.text, #wanted_text.text) or other end
-						if not other then return "another of these edits changes the same note first" end
+						if not other then return "an earlier one of these edits changes the same note" end
 						local content, name, no = nil, nil, nil
 						--: is(content, Optional(String)); is(name, Optional(String)); is(no, Optional(String))
 						name, content, no = notation.name_part(goal.content, goal.read, other)
-						if not name then return no or "nothing can lead there" end
+						if not name then return no or "links can't point there" end
 						part = name
 						if content and content ~= goal.content then
 							local bad = put(goal, { key = goal.key, content = content }, nil)
@@ -771,7 +771,7 @@ return function(options)
 								-- Its places are others now.
 								read, block = goal.read, text_there(goal.read, number or 0, edit.block.text, edit.to_byte)
 								place = block and read.reading.texts[block]
-								if not block or not place then return "it can't lead there" end
+								if not block or not place then return "the link can't point there" end
 							end
 						end
 					end
@@ -797,7 +797,7 @@ return function(options)
 					from = source.where(place, edit.from_byte) or place.empty_at
 					till = from
 				end
-				if not from or not till then return "nothing can be put there" end
+				if not from or not till then return "nothing can be inserted there" end
 				-- There "|" ends the cell.
 				if place.kind == "cell" then link = link:gsub("\\?|", "\\|") end
 				local count_before, text_before = #read.links, block.text
@@ -806,9 +806,9 @@ return function(options)
 				if #item.read.links ~= count_before + 1 then return "it wouldn't be read as a link there" end
 				for _, one in ipairs(item.read.links) do
 					if one.from_source == from then
-						if not same_meaning(notation.meaning(index, key, one.address), meaning) then return "it would lead somewhere else" end
+						if not same_meaning(notation.meaning(index, key, one.address), meaning) then return "it would point somewhere else" end
 						local own = one.block
-						if is_there and not edit.is_embedded and own and own.text ~= text_before then return "something else is marked there" end
+						if is_there and not edit.is_embedded and own and own.text ~= text_before then return "it would change the text there" end
 						return nil
 					end
 				end
@@ -843,7 +843,7 @@ return function(options)
 					if why and to_note and is_to_part then
 						-- To the note, then, if not to that part of it.
 						back()
-						lose("to which part a link leads", why, text)
+						lose("the part that a link points to", why, text)
 						why = put_link(item, note.blocks, { block = one.block, from_byte = one.from_byte, to_byte = one.to_byte, is_embedded = one.is_embedded, to = { is = "new note", note = to_note, block = nil } })
 					end
 					if why then
@@ -875,7 +875,7 @@ return function(options)
 					if edit.joins and known and head and head.content ~= known.content and not by_key[head.key] then
 						local both, conflicts = joining.join(known.content, edit.document.content, head.content)
 						local first = conflicts[1]
-						if not both then return next_("somebody else has changed the same place: " .. (first and (first.theirs ~= "" and first.theirs or first.was) or "")) end
+						if not both then return next_("the same text was also changed elsewhere: " .. (first and (first.theirs ~= "" and first.theirs or first.was) or "")) end
 						local own = item_of(head)
 						own.is_goal = true
 						return next_(put(own, { key = own.key, content = both }, nil))
@@ -906,7 +906,7 @@ return function(options)
 					local item, why = find(notes_told[edit.page.note], true)
 					if not item then return next_(why) end
 					local block = twin(edit.page.document.blocks, item.read.document.blocks, edit.block)
-					if not block then return next_("this block isn't of this page") end
+					if not block then return next_("this block isn't on this page") end
 					local content, no = notation.say(item.content, item.read, block, edit.taken, edit.put)
 					return next_(put(item, content and { key = item.key, content = content }, no))
 				else
@@ -988,7 +988,7 @@ return function(options)
 							if #own.read.links ~= count_links then return "a link couldn't be changed in " .. read.title end
 							for i, meant in pairs(wanted) do
 								local link = own.read.links[i]
-								if not link or not same_meaning(notation.meaning(now, key, link.address), meant) then return "a link would lead somewhere else, in " .. read.title end
+								if not link or not same_meaning(notation.meaning(now, key, link.address), meant) then return "a link would point somewhere else, in " .. read.title end
 							end
 						end
 					end
@@ -1091,7 +1091,7 @@ return function(options)
 				end, function(now, done)
 					local first = done[1]
 					local head = now.by_key[first and first.key or ""]
-					if head then told(results.done(make_note(head))) else told({ is = "unclear", why = "it was written, and then it was gone" }) end
+					if head then told(results.done(make_note(head))) else told({ is = "unclear", why = "it was written, but no longer exists" }) end
 				end)
 			end)
 		end

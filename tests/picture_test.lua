@@ -453,8 +453,8 @@ function T.what_cant_be_read()
 		assert(why:find(wanted, 1, true), why)
 	end
 	refused({ path = path_of("nothing.png") }, "nothing.png")
-	refused({ bytes = "" }, "there is nothing in it")
-	refused({ bytes = ("no picture at all, "):rep(1000) }, "this isn't a file that can be read")
+	refused({ bytes = "" }, "it's empty")
+	refused({ bytes = ("no picture at all, "):rep(1000) }, "this file can't be read")
 	refused({ path = support.root .. "/tests/film/long.ogg" }, "it contains no picture")
 end
 

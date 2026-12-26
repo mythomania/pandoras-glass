@@ -1,19 +1,19 @@
--- What goes from program to program: the clipboard, the primary selection (what middle click pastes), and what is dragged. All three are
--- the same: somebody offers something in several types, and somebody else reads one of them, through pipes that go on while the
+-- Data exchange between programs: the clipboard, the primary selection (pasted with a middle click), and drag and drop. All work the
+-- same way: one program offers something in several types, and another reads one of them, through pipes that are served while the
 -- window's connection waits.
 --
 --   selections(conn, seat, pipes, later) -> selections
 --     conn: wayland.connection; seat: its wl_seat
 --     pipes: linux.descriptors' pipe, close, read_all and write_all
 --     later(fn): runs fn from within the window's poll
---   selections:offer(which, offered, serial): as "clipboard" or "primary", until another program takes it; nil gives it up. serial: of
+--   selections:offer(which, offered, serial): as "clipboard" or "primary", until another program replaces it; nil withdraws it. serial: of
 --     the input event that caused it
---   selections:is_owner() -> whether something offered here is still a selection: until then, the connection has to answer
---   selections:given(which) -> what is there now, also from here, or nil
---   selections:set(which, text, serial), selections:get(which, fn): the same with a text. fn(text or nil), from within poll
---   selections:drag(offered, serial, from, icon) -> whether it begins: from: the wl_surface that was pressed; icon: one that goes along
---     with the pointer, or nil. offered.ended is told
---   selections:hear(on_drag): on_drag(what, given, on, x, y) is told what is dragged over here, from anywhere. what: "enter",
+--   selections:is_owner() -> whether something offered here is still a selection. The connection has to stay open that long
+--   selections:given(which) -> the current content, including our own, or nil
+--   selections:set(which, text, serial), selections:get(which, fn): the same for text. fn(text or nil), from within poll
+--   selections:drag(offered, serial, from, icon) -> whether it started. from: the wl_surface that was pressed; icon: a wl_surface to show
+--     at the pointer, or nil. Calls offered.ended at the end
+--   selections:hear(on_drag): on_drag(what, given, on, x, y) is called when something is dragged over our surfaces, by any program. what: "enter",
 --     "move", "leave", "drop"; on: the wl_surface; x, y: in it. After "drop", given.done() has to be called once
 local descriptors = require("linux.descriptors")
 local latin1 = require("window.latin1")
@@ -32,10 +32,10 @@ local u32, read_u32, read_fixed, read_string = wire.u32, wire.read_u32, wire.rea
 
 
 --: Kind = { global = String, version = Number, set_selection = Number, receive = Number, offer_destroy = Number, ev_send = Number, ev_cancelled = Number, ev_selection = Number, ev_enter = Optional(Number) }
--- offers: the mime types of each. offer: the one that is the selection now.
--- source, ours: while we have the selection. version: of the manager
+-- offers: the MIME types of each. offer: the current selection.
+-- source, ours: set while we own the selection. version: of the manager
 --: Selection = { kind = Kind, manager = Number, version = Number, device = Number, offers = Map(Number, Map(String, Boolean)), offer = Optional(Number), source = Optional(Number), ours = Optional(Offered) }
--- serial: of its "enter". taken: whether a type was accepted. action: the one that the compositor chose, 0 for none
+-- serial: of its "enter". taken: whether a type was accepted. action: chosen by the compositor, 0 for none
 --: Over = { offer = Number, serial = Number, on = Number, x = Number, y = Number, given = Given, taken = Boolean, action = Number }
 
 local M = {}
@@ -43,7 +43,7 @@ local Selections = {}
 Selections.__index = Selections
 
 -- Opcodes of the two selection protocols: wl_data_device_manager (the
--- clipboard, and what is dragged) and
+-- clipboard, and drag and drop) and
 -- zwp_primary_selection_device_manager_v1.
 local KINDS = {
 	clipboard = { global = "wl_data_device_manager", version = 3, set_selection = 1, receive = 1, offer_destroy = 2,
@@ -52,7 +52,7 @@ local KINDS = {
 		offer_destroy = 1, ev_send = 0, ev_cancelled = 1, ev_selection = 1, ev_enter = nil },
 }
 --: is(KINDS, Map(String, Kind))
--- Of wl_data_device_manager.dnd_action, the only one that this side does: nobody who drags something away loses it here.
+-- The only wl_data_device_manager.dnd_action that we use, so that dragging something out of here never deletes it.
 local COPY = 1
 
 local function nothing() end
@@ -89,7 +89,7 @@ function Selections:over_here(what)
 	if over then self.on_drag(what, over.given, over.on, over.x, over.y) end
 end
 
--- What is dragged came over a surface of ours.
+-- Something is being dragged over one of our surfaces.
 local function entered(self, sel, payload)
 	--: is(self, Selections)
 	--: is(sel, Selection)
@@ -108,7 +108,7 @@ local function entered(self, sel, payload)
 			if sel.version >= 3 then conn:send(id, 4, u32(mime and COPY or 0) .. u32(mime and COPY or 0)) end -- set_actions
 		end, done = function()
 			local now = over
-			-- finish, which is an error for what wasn't taken.
+			-- finish, which is a protocol error if nothing was accepted.
 			if now and sel.offers[id] and now.taken and now.action ~= 0 and sel.version >= 3 then conn:send(id, 3, "") end
 			self:drop_offer(sel, id)
 		end }
@@ -161,7 +161,7 @@ function Selections:drop_offer(sel, id)
 	end
 end
 
--- An object that hands out offered. ended(): nobody wants it any more. event(opcode, payload): the others.
+-- Creates a data source for offered. ended(): it isn't needed any more. event(opcode, payload): receives all other events.
 local function source_of(self, sel, offered, ended, event)
 	--: is(self, Selections)
 	--: is(sel, Selection)
@@ -199,14 +199,19 @@ function Selections:offer(which, offered, serial)
 	local had = sel.source
 	if had then
 		conn:destroy(had, 1)
+		local tell = sel.ours and sel.ours.ended
 		sel.source, sel.ours = nil, nil
+		if tell then tell(false) end
 	end
 	if not offered then
 		if had then conn:send(sel.device, k.set_selection, u32(0) .. u32(serial)) end
 		return
 	end
 	local source = source_of(self, sel, offered, function(gone)
-		if sel.source == gone then sel.source, sel.ours = nil, nil end
+		if sel.source ~= gone then return end
+		sel.source, sel.ours = nil, nil
+		local tell = offered.ended
+		if tell then tell(false) end
 	end, nothing)
 	conn:send(sel.device, k.set_selection, u32(source) .. u32(serial))
 	sel.source, sel.ours = source, offered

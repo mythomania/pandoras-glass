@@ -126,7 +126,7 @@ function M.open(options)
 			is_there = false
 		end
 		if not is_there then
-			if not database:change(function() if has:one({}) and has:number(1) == 0 then database:run(TABLES .. by_value.TABLES .. "insert into about values ('version', " .. VERSION .. ")") end end) then error("somebody else is making it", 0) end
+			if not database:change(function() if has:one({}) and has:number(1) == 0 then database:run(TABLES .. by_value.TABLES .. "insert into about values ('version', " .. VERSION .. ")") end end) then error("another process is creating it", 0) end
 		end
 		database:run(OPENING)
 		-- Waiting for another writer is fine, because this process has nothing else to do.
@@ -161,7 +161,7 @@ end
 
 function File:change(f)
 	--: is(f, Function({}, {}))
-	if not self.database:change(f) then error("somebody else is writing there", 0) end
+	if not self.database:change(f) then error("another process is writing to it", 0) end
 end
 --: is_function(File.change, { File, Function({}, {}) }, {})
 

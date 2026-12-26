@@ -117,7 +117,7 @@ local function step(self, goal)
 	-- The one after the answer too, as it says how long the answer is seen.
 	local beyond = goal.mode == "after" and kept[#kept - 1] or last
 	if not first or not last then
-		if track.is_over and self.is_at_start then error("there is no picture that can be decoded", 0) end
+		if track.is_over and self.is_at_start then error("none of its pictures can be decoded", 0) end
 		local is_too_late = track.key_at and track.key_at > goal.tick or track.has_no_time
 		if not self.is_at_start and (is_too_late or track.is_over) then
 			-- Then jumping never helps.

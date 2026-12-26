@@ -156,7 +156,7 @@ function CHECKS.somebody_else_was_faster(world, own, eq)
 	local other = own.other()
 	local mine, theirs = row_with(rows_of(world, table_of(world, own)), "Pear"), row_with(rows_of(world, table_of(world, { tables = other, name = own.name })), "Pear")
 	change(world, other, { of(own.name, { changed = { to(own, theirs, { "Pear", 4, "ripe" }) } }) })
-	eq(world.ask(function(told) return own.tables.change({ of(own.name, { changed = { to(own, mine, { "Pear", 5, "ripe" }) } }) }, told) end).is, "failed", "it was changed since")
+	eq(world.ask(function(told) return own.tables.change({ of(own.name, { changed = { to(own, mine, { "Pear", 5, "ripe" }) } }) }, told) end).is, "failed", "it has changed since it was loaded")
 	if own.removes then
 		local all = { key = mine.key, cells = {} }
 		for i, value in ipairs(mine.values) do all.cells[i] = { column = i, was = value, value = NOTHING } end
@@ -699,6 +699,7 @@ tests.cells_from_a_page = with_world(function(_, eq)
 		"nu:1234.5|te:007|~te:2026-01-05|nu:0.5|no:")
 	eq(said('<style><!--td{a:b} .xl65 {mso-number-format:"\\@";}--></style><table><!--StartFragment--><tr><td class=xl65>007</td><td>7</td></tr><!--EndFragment--></table>'), "te:007|~te:7")
 	eq(said("<meta charset=utf-8><table><thead><tr><th rowspan=2>A &amp; B<th colspan=2>  C\n d </tr></thead><tr><td>=WEBSERVICE(1)</td><td>x<br>y<script>z</script><img src=http://x.test></td></tr></table>"), "~te:A & B|~te:C d|no:/no:|te:=WEBSERVICE(1)|~te:x\ny")
+	eq(said('<table><tr><td sdval="46024" sdnum="1033;0;M/D/YYYY">1/2/2026</td><td sdval="46024.5" sdnum="1031;0;TT. MMM JJ HH:MM">02. Jan 26 12:00</td><td sdval="0.5" sdnum="1033;0;HH:MM">12:00</td><td sdval="1" sdnum="1033;0;BOOLEAN">TRUE</td></tr></table>'), "~te:2026-01-02|~te:2026-01-02 12:00:00|~te:12:00|~te:TRUE", "dates of LibreOffice")
 	eq(said("<p>See</p><table><tr><td>1</table>") .. said("<b>x</b>") .. said(""), "no cellsno cellsno cells", "text")
 	eq(said("<table><tr><td rowspan=99999 colspan=99999>1</table>"), "no cells", "too wide")
 end)

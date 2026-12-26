@@ -1,18 +1,19 @@
--- Looks for things in all places that somebody has opened, by what they're called and by what is written in them (docs/finding.md). There is no index: each search reads everything again, but it
--- tells what it finds as it comes.
+-- Searches all folders that the user has opened, by name and text content (docs/finding.md). There's no index: each search reads all files again, and reports results as it finds them.
 --
---   looking.new({ tools, reach, types, roots }) -> find(words, add, ended) -> a Running. ended(): that was all, or as much as anybody reads. roots(): the folders: at: the address, name: what it's called, folder: itself. add(things): some more
---     Found: thing; places: the names of the folders in which it is, from the outside in; line: the line in it that has the words, if they aren't in the name
+--   looking.new({ tools, reach, types, roots }) -> find(words, add, ended) -> a Running
+--     roots(): the folders. at: the address. name: its display name. folder: the folder itself
+--     add(things): more results. ended(): the search is complete, or has found MOST results
+--     Found: thing; places: the names of its parent folders, outermost first; line: the matching line, if the name doesn't match
 local described = require("web.described")
 local files = require("files.file")
 local file_finding = require("files.finding")
 local finding = require("finding.finding")
 local folder_finding = require("folders.finding")
 local folders = require("folders.folder")
-local json = require("web.json")
 local property = require("finding.property")
 local reaching = require("everything.reach")
 local results = require("results")
+local text_files = require("everything.text_files")
 local thing = require("everything.thing")
 local words_of = require("everything.words")
 
@@ -23,12 +24,12 @@ local M = {}
 --: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }) }
 --: Look = Function({ String, Function({ List(Found) }, {}), Function({}, {}) }, { results.Running })
 
--- What is larger isn't something that somebody has written. So much shows whether it's a text at all.
+-- MOST_BYTES: larger files are assumed not to be written by people. BEGINS: how much is read to check whether a file is text.
 local MOST_BYTES, BEGINS = 4 * 2 ^ 20, 4096
--- Nobody reads more than this; whoever has so many types another word.
+-- The maximum number of results. With this many, the user has to refine the search.
 local MOST = 300
 
--- Without what is hidden or begins with a dot, as that is for programs, in no depth.
+-- Skips hidden entries, at any depth: those that the system marks as hidden, and names that begin with a dot.
 local seen = nil --: is(seen, Optional(Function({ folders.Folder }, { folders.Folder })))
 local function without(told)
 	--: is(told, results.Told(results.Part(folders.Entry)))
@@ -85,12 +86,14 @@ function M.new(o)
 			local steps = results.steps()
 			steps.now(file.read_part({ from_byte = 0, count_bytes = BEGINS }, function(begun)
 				if begun.is ~= "done" then return told(begun) end
-				local begins = begun.value
-				if begins:find("%z") or not json.is_utf8((begins:gsub("[\192-\255][\128-\191]*$", ""))) then return told(results.done(nil)) end
+				local id = text_files.recognized(begun.value, nil, BEGINS)
+				if not id then return told(results.done(nil)) end
 				steps.now(file.read(function(read)
 					if read.is ~= "done" then return told(read) end
-					lines[file] = line_with(read.value, words)
-					told(results.done(read.value))
+					-- What comes later in it can say more.
+					local text = text_files.decoded(read.value, text_files.recognized(read.value, nil, nil) or id)
+					lines[file] = line_with(text, words)
+					told(results.done(text))
 				end))
 			end))
 			return steps.running

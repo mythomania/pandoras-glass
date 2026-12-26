@@ -97,7 +97,7 @@ end
 local function word(s, pos)
 	--: is(s, String)
 	local a, b, c, d = s:byte(pos, pos + 3)
-	if not (a and b and c and d) then error("a message ends too early") end
+	if not (a and b and c and d) then error("a message is incomplete") end
 	return a * 16777216 + b * 65536 + c * 256 + d
 end
 
@@ -127,7 +127,7 @@ function Reader:text()
 		return nil
 	end
 	local last = s:find("\0", pos, true)
-	if not last then error("a message ends too early") end
+	if not last then error("a message is incomplete") end
 	pos = self:take("t", last - pos)
 	return s:sub(pos, last - 1)
 end

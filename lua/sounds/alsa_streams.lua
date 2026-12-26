@@ -222,7 +222,7 @@ return function(options)
 				return told(result)
 			end
 			open[state] = true
-			local line = line_of(options, state, hearer, alsa_library.fields_of(result.value[1]), channels, function() forget(state) end, function() finish(state, "somebody ended the recording") end)
+			local line = line_of(options, state, hearer, alsa_library.fields_of(result.value[1]), channels, function() forget(state) end, function() finish(state, "the recording was ended") end)
 			if is_stopped then
 				line.close()
 				return told({ is = "stopped" })

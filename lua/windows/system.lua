@@ -42,6 +42,8 @@ local players = require("film.player")
 local png = require("draw.png")
 local servers = require("web.server")
 local sound_lines = require("windows.sound_lines")
+local standing = require("windows.standing")
+local stands = require("window.stands")
 local system_fonts = require("text.system_fonts")
 local texts = require("windows.texts")
 local indexed = require("finding.indexed")
@@ -50,6 +52,7 @@ local thumbnails = require("picture.thumbnails")
 local trash = require("windows.trash")
 local tree_colors = require("writing.tree_colors")
 local turns_of = require("windows.turns")
+local unpacking = require("writing.unpacking")
 local waiting = require("waiting")
 local watching = require("windows.watching")
 local places = require("window.places")
@@ -188,6 +191,18 @@ return function(opts)
 		return window.open(shown, o, where)
 	end
 	--: is_function(open_window, { windows.Options, Optional(places.Where) }, { Optional(windows.Window), Optional(String) })
+	local unpack_languages = unpacking({ start = start, files = disk, log = log, folder = function()
+		local own, why = own_directory("cache")
+		local folder = own and path.join(own, "languages")
+		if not folder then return nil, why end
+		local ok, trouble = disk.make_private(folder)
+		if not ok then return nil, trouble end
+		-- Processes that are shut in load them.
+		local is_let, code = c.win_let_ours_read(folder)
+		return is_let and folder or nil, why_of(code)
+	end })
+	local function standing_of() return standing({ c = c, memory = memory, desk = desk, windows = all }) end
+	--: is_function(standing_of, {}, { Optional(stands.Stands) })
 	local function problem_with_window(where)
 		--: is(where, places.Where)
 		return window.problem_with(shown, where)
@@ -208,16 +223,18 @@ return function(opts)
 	end
 	--: is(place_of, indexed.PlaceOf)
 
+	local locale = files.about(c.WIN_LANGUAGE) or "C"
 	return {
 		now_ms = now_ms,
 		unix_time = unix_time,
 		memory = memory,
-		fonts = fonts({ hb = hb, files = { open = open_font }, locale = files.about(c.WIN_LANGUAGE) or "C", system = fonts_of_system }),
+		fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system }),
 		glyphs = images_of_glyphs,
+		locale = locale,
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,
-		stands = function() return nil end,
+		stands = standing_of,
 		replace_file = disk.replace_file,
 		open_store = open_store,
 		open_index = index.open,
@@ -233,10 +250,10 @@ return function(opts)
 		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms }),
 		-- There is only the full FFmpeg here, and it comes with the program.
 		problem_with_films = function() return nil end,
-		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll"),
+		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll.gz"),
 		colorer = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
-			return tree_colors({ files = disk, memory = memory, root = opts.root, start = start_locked, wake = turns.wake, now_ms = now_ms, languages = list, log = log })
+			return tree_colors({ files = disk, memory = memory, root = opts.root, start = start_locked, wake = turns.wake, now_ms = now_ms, languages = list, log = log, places = unpack_languages })
 		end,
 		open_picture = picture.open,
 		read_picture = picture.read,
@@ -244,6 +261,8 @@ return function(opts)
 		listen = network.listen,
 		wait = turns.wait,
 		wake = turns.wake,
+		-- Nothing can listen there so far.
+		addresses = function() return {} end,
 		web = servers.new({ listen = network.listen, wake = turns.wake, memory = memory, now_ms = now_ms, unix_time = unix_time, random = random, log = log }),
 		network = network,
 		files = disk,
