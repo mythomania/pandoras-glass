@@ -35,6 +35,8 @@ M.people = {
 	stay = { label = "Keep running when all windows are closed", words = "background launcher stay tray", is_here = true },
 	notes_here = { label = "Search this folder as notes", words = "notebook vault obsidian markdown", is_here = true },
 	no_notes_here = { label = "Stop searching this folder as notes", words = "notebook vault obsidian markdown", is_here = true },
+	drops = { label = "Accept drops on the desktop", words = "drag empty space background wallpaper", is_here = true },
+	no_drops = { label = "Stop accepting drops on the desktop", words = "drag empty space background wallpaper", is_here = true },
 	no_stay = { label = "Stop running when all windows are closed", words = "background launcher stay tray", is_here = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
