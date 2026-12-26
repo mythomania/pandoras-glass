@@ -33,8 +33,9 @@ local values = require("apart.values")
 --: local Message = values.Message
 -- What the library may reach besides itself and the system's libraries. paths: files and directories with all in them; sockets: their files.
 --   network: any computer. events: what the kernel tells everybody of devices. environment: variables it gets
+--   semaphores: those of System V, which all programs of the person share, as JACK needs them
 --   may_be_open: also where the kernel can't limit files. For systems without Landlock, and never for files of strangers
---: May = { read = List(String), write = List(String), sockets = List(String), network = Boolean, events = Boolean, environment = Map(String, String), may_be_open = Boolean }
+--: May = { read = List(String), write = List(String), sockets = List(String), network = Boolean, events = Boolean, semaphores = Boolean, environment = Map(String, String), may_be_open = Boolean }
 -- how: "gir" with a typelib, "headers" with C's headers, or "alsa" (sounds.alsa_library). name, version: as in "Vips", "8.0". path: of the typelib, or for "headers" of the library. directories: where typelibs
 --   are, or headers. library: a file by which the right C library is found, or "" for the usual. more: what only one of them needs
 --: What = { how = String, name = String, version = String, path = String, directories = List(String), library = String, may = May, more = Map(String, List(String)) }
@@ -57,7 +58,7 @@ local LEAVE_MS = 500
 local SWEEP = 256
 
 function M.nothing()
-	local may = { read = {}, write = {}, sockets = {}, network = false, events = false, environment = {}, may_be_open = false }
+	local may = { read = {}, write = {}, sockets = {}, network = false, events = false, semaphores = false, environment = {}, may_be_open = false }
 	--: is(may, May)
 	return may
 end
@@ -103,7 +104,8 @@ local function limits(c, architecture, root, may, library)
 		c.SYS_io_uring_setup, c.SYS_io_uring_enter, c.SYS_io_uring_register, c.SYS_add_key, c.SYS_request_key, c.SYS_keyctl, c.SYS_mount, c.SYS_umount2, c.SYS_move_mount, c.SYS_fsopen, c.SYS_fsmount,
 		c.SYS_open_tree, c.SYS_mount_setattr, c.SYS_pivot_root, c.SYS_chroot, c.SYS_setns, c.SYS_unshare, c.SYS_execve, c.SYS_execveat, c.SYS_init_module, c.SYS_finit_module, c.SYS_delete_module,
 		c.SYS_kexec_load, c.SYS_kexec_file_load, c.SYS_reboot, c.SYS_swapon, c.SYS_swapoff, c.SYS_quotactl, c.SYS_acct, c.SYS_settimeofday, c.SYS_clock_settime, c.SYS_adjtimex, c.SYS_name_to_handle_at,
-		c.SYS_open_by_handle_at, c.SYS_personality, c.SYS_syslog, c.SYS_shmget, c.SYS_shmat, c.SYS_msgget, c.SYS_semget, c.SYS_mq_open, c.SYS_setxattr, c.SYS_prlimit64 }
+		c.SYS_open_by_handle_at, c.SYS_personality, c.SYS_syslog, c.SYS_shmget, c.SYS_shmat, c.SYS_msgget, c.SYS_mq_open, c.SYS_setxattr, c.SYS_prlimit64 }
+	if not may.semaphores then refused[#refused + 1] = c.SYS_semget end
 	local domains = {}
 	--: is(domains, List(Number))
 	if #may.sockets > 0 then domains[#domains + 1] = c.AF_UNIX end
