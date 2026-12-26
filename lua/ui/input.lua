@@ -599,6 +599,18 @@ function Input:leave()
 	self:hover()
 end
 
+-- Whether what is there is zoomed by the wheel with Ctrl by itself.
+function Input:zooms(x, y)
+	--: is(x, Number); is(y, Number)
+	catch_up(self)
+	for _, node in ipairs(self:at(x, y)) do
+		local is = node.el.is
+		if is and is.zoom then return true end
+	end
+	return false
+end
+--: is_function(Input.zooms, { Input, Number, Number }, { Boolean })
+
 -- A wheel or two fingers. The innermost view that can still go there gets it, and keeps it until there was a pause: at
 -- its end, what surrounds it doesn't take off. dx: to the right. ctrl: what can be shown larger is.
 function Input:wheel(x, y, dy, dx, ctrl)

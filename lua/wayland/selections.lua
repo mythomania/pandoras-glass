@@ -8,6 +8,7 @@
 --     later(fn): runs fn from within the window's poll
 --   selections:offer(which, offered, serial): as "clipboard" or "primary", until another program takes it; nil gives it up. serial: of
 --     the input event that caused it
+--   selections:is_owner() -> whether something offered here is still a selection: until then, the connection has to answer
 --   selections:given(which) -> what is there now, also from here, or nil
 --   selections:set(which, text, serial), selections:get(which, fn): the same with a text. fn(text or nil), from within poll
 --   selections:drag(offered, serial, from, icon) -> whether it begins: from: the wl_surface that was pressed; icon: one that goes along
@@ -210,6 +211,12 @@ function Selections:offer(which, offered, serial)
 	conn:send(sel.device, k.set_selection, u32(source) .. u32(serial))
 	sel.source, sel.ours = source, offered
 end
+
+function Selections:is_owner()
+	for _, sel in pairs(self.selections) do if sel.source then return true end end
+	return false
+end
+--: is_function(Selections.is_owner, { Selections }, { Boolean })
 
 function Selections:drag(offered, serial, from, icon)
 	--: is(offered, Offered)

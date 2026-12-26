@@ -2,7 +2,7 @@
 --
 --   text_files.is_text(bytes): UTF-8 without control characters that no text has. text_files.whole_letters(begins, most): the first `most` bytes of a file, or all if it has fewer, without a
 --     character that is cut off at the end
---   text_files.read(bytes) -> its text with "\n" at the ends of lines, and its Form. text_files.write(text, form) -> bytes
+--   text_files.read(bytes) -> its text with "\n" at the ends of lines, and its Form. text_files.read_as(bytes, form) -> its text, if it's known already how it's written. text_files.write(text, form) -> bytes
 --     Form: mark: the byte order mark, or "". ends: "\r\n" if all lines end so, else "\n"
 --   text_files.digest(text) -> a hash, to know the same text again
 local hash = require("web.hash")
@@ -35,6 +35,14 @@ function M.read(bytes)
 	return text, form
 end
 --: is_function(M.read, { String }, { String, Form })
+
+function M.read_as(bytes, form)
+	--: is(bytes, String); is(form, Form)
+	local text = bytes:sub(1, 3) == MARK and bytes:sub(#MARK + 1) or bytes
+	if form.ends == "\r\n" then text = text:gsub("\r\n", "\n") end
+	return text
+end
+--: is_function(M.read_as, { String, Form }, { String })
 
 function M.write(text, form)
 	--: is(text, String); is(form, Form)

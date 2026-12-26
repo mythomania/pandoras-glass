@@ -339,6 +339,9 @@ local function open_one(system, o, where)
 			if not left then return end
 			e = left
 		end
+		-- Several events can come between two frames. Who has the focus is what the one before has led to, and not what was drawn last.
+		local is_typed = e.type == "key" or e.type == "ime"
+		if is_typed then ui:update() end
 		if e.type == "pointer_button" then
 			if e.down and not e.popup then input:by_pointer() end
 		else
@@ -521,6 +524,12 @@ function Windows:open(o, where)
 	end, copy = function(offered) shown.win:offer("clipboard", offered) end }, nil
 end
 --: is_function(Windows.open, { Windows, Options, Optional(places.Where) }, { Optional(Opened), Optional(String) })
+
+-- What comes forward now, before anything else is waited for, does so in the name of whoever got this token from the desktop, such as the program that started this one, and not in that of the window used last.
+function Windows:in_name_of(token)
+	--: is(token, String)
+	self.passed = token
+end
 
 function Windows:copy(text)
 	--: is(text, String)

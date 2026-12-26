@@ -30,6 +30,15 @@ export function read(bytes) {
 }
 
 /**
+ * @param {string} bytes
+ * @param {Form} form
+ */
+export function read_as(bytes, form) {
+	const text = bytes.startsWith(MARK) ? bytes.slice(MARK.length) : bytes;
+	return form.ends === "\n" ? text : text.replaceAll(form.ends, "\n");
+}
+
+/**
  * @param {string} text
  * @param {Form} form
  */

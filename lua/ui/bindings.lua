@@ -7,6 +7,8 @@
 --   Event: where the pointer is in the window, in logical pixels, and whether its button is still down; nil for both: it was a key. on: which control it was
 --
 --   bindings.of_key(key) -> how that key is written here, or nil
+--   bindings.of_text(key) -> how it's written by the character that it types, without Shift, if that is another one: "ctrl++" for Ctrl+Shift+1 where that types +. Or nil. For letters there is none, as
+--     Shift is a part of what is bound there. It is looked up after what of_key gives
 --   bindings.bind(list, own) -> bound, in which a press is looked up. own: a person's, by id: the keys that hold instead
 --   bindings.run(bound, commands, scope, press, is_in_text, event) -> whether a command took it. press: a key as written, or a word for the pointer
 --   bindings.has(bound, id, scope, press): whether that press is one of that command's
@@ -47,6 +49,14 @@ function M.of_press(p)
 	return p.device .. (p.count == 2 and ":double" or ":click")
 end
 --: is_function(M.of_press, { controls.Press }, { String })
+
+function M.of_text(e)
+	--: is(e, controls.Key)
+	local text = e.text
+	if not text or text == "" or text == e.key or texts.first(text, 1) ~= text or text:find("^[%a%c ]$") then return nil end
+	return (e.ctrl and "ctrl+" or "") .. (e.alt and "alt+" or "") .. (e.super and "super+" or "") .. text
+end
+--: is_function(M.of_text, { controls.Key }, { Optional(String) })
 
 function M.bind(list, own)
 	--: is(list, List(Binding))
@@ -104,7 +114,11 @@ function M.shown(bound, id)
 	local key, parts = bound.by_id[id], {}
 	--: is(parts, List(String))
 	if not key then return nil end
-	for part in key:gmatch("[^+]+") do parts[#parts + 1] = NAMES[part] or texts.capital(part) end
+	-- The key itself can be +.
+	local before, last = key:match("^(.*%+)(.+)$")
+	for part in (before or ""):gmatch("[^+]+") do parts[#parts + 1] = NAMES[part] or texts.capital(part) end
+	last = last or key
+	parts[#parts + 1] = NAMES[last] or texts.capital(last)
 	return table.concat(parts, "+")
 end
 --: is_function(M.shown, { Bound, String }, { Optional(String) })

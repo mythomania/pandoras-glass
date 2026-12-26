@@ -491,6 +491,7 @@ function M.open(program, first, saved, told)
 		if zoom then
 			add("larger", now(function() zoom(1.25) end))
 			add("smaller", now(function() zoom(0.8) end))
+			add("reset_zoom", now(function() zoom(nil) end))
 		end
 		return out
 	end
@@ -568,10 +569,10 @@ function M.open(program, first, saved, told)
 		--: is(event, bindings.Event)
 		--: is(id, Optional(String))
 		local x, y, now_open = event.x, event.y, opened
-		if event.on then return { mine } end
+		local person = id and people[id]
+		if event.on or person and person.is_here then return { mine } end
 		if x and y and now_open then return what_at(now_open.at(x, y)) end
-		local all, person = chosen(), id and people[id]
-		if person and person.is_here then return { mine } end
+		local all = chosen()
 		if #all > 0 then return all end
 		if view and view.things and person and person.only_chosen then return {} end
 		return { mine }
@@ -914,7 +915,7 @@ function M.open(program, first, saved, told)
 			end, note = function() if own then program.kept_at_once(own) end end, key = function(id) return bindings.shown(program.bindings, id) end, label = function(id)
 				local one = people[id]
 				return one and one.label or id
-			end, key = function(id) return bindings.shown(program.bindings, id) end, at = function() return mine.at end, follow = function(folder_at, hear) stops[#stops + 1] = program.follow(folder_at, nil, function() hear() end) end, add = function(name, bytes) program.add(name, bytes, (thing.place_of(mine.at)), own) end,
+			end, at = function() return mine.at end, follow = function(folder_at, hear) stops[#stops + 1] = program.follow(folder_at, nil, function() hear() end) end, add = function(name, bytes) program.add(name, bytes, (thing.place_of(mine.at)), own) end,
 			put_in_trash = function(bytes, hear) program.doing.put_in_trash(mine.at, bytes, function(why) hear(why) end) end,
 			small = program.small, small_again = program.small_again, run = function(id, what) run(id, what, { via = "key", at = nil }, nil) end, begins = function(hear)
 				reach.call(part.at, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)

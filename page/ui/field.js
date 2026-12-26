@@ -3,6 +3,9 @@
 import { Changes } from "../things/changes.js";
 
 /** @typedef {{ anchor: number, caret: number }} Selection */
+/** @param {string} text */
+export const version = (text) => text;
+
 /** Of lua/text/edit.lua. @typedef {{ kind: string, parts: { pos: number, removed: string, inserted: string }[], before: Selection[], after: Selection[], at: number }} Edit */
 /**
  * As the window keeps it. Taking back is the browser's, so there is nothing of it here, and what a window has there isn't used.
@@ -151,8 +154,21 @@ export class Field {
 		this.touched();
 	}
 
-	/** Syntax highlighting is only drawn in windows so far. @param {unknown} _colored */
+	/** Syntax highlighting, differences and indenting are only there in windows so far. @param {unknown} _colored */
 	color(_colored) {}
+	/** @param {unknown} _base */
+	compare(_base) {}
+	go_to_change() {}
+	/** @param {unknown} _code */
+	write_as(_code) {}
+
+	version() {
+		return this.on.text;
+	}
+	/** @param {string} version */
+	is_at(version) {
+		return this.on.text === version;
+	}
 
 	/** Whoever does something to `on` calls it afterwards. */
 	touched() {

@@ -164,6 +164,8 @@ Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done ed
 
 **Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
+**A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `views` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`everything/drafted.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. *Not built:* files that aren't UTF-8, in either view, and as text those above 4 MB.
+
 What is copied and pasted in the same table stays the kind that it was. Between two windows, our own form (`tables/copied.lua`) keeps the types; a program that only takes HTML is told which cells are text, so "007" stays text there, too. *Not built:* pasting HTML, so from other programs what looks like a number is one.
 
 **Not there while editing:** cells beyond the last column, and dragging a corner to go on with a row of numbers. More than 100,000 cells at once are refused.
@@ -339,7 +341,7 @@ its name. *Not tried.*
 
 1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. Built: `data/json.lua`, `data/structure.lua`, `everything/ways/data.lua`, and `everything/open_text.lua`, which has what a text does with its file. Tried in a private compositor: all of the keys above, a file with five mistakes,
    3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Where it's more than half a megabyte, mistakes are only looked for when asked (0.5 s for 2.6 MB), else after each change. Comments
-   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. Which view comes first is a function of the file's name and size, handed to `ways/data.lua`; it says the tree for all. *Missing:* the setting for it.
+   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. A file opens as a tree, and as text if it's so large that a change in the tree takes more than about a quarter of a second (`data/languages.lua` has the sizes: 1 MB of JSON, 450 KB of YAML, 350 KB of TOML, 750 KB of INI). Then that is said, with "Show as tree". `views` in the settings says it for each format.
 2. **The look as settings.** Built: all that is said above, tried in a private compositor, also with the program killed before it had written, and with a link to a file that can't be written. What isn't set stands after what is, in the order of the description.
 3. **YAML and TOML,** the three readers as one, then INI and its like. Built. A value over several lines in INI, and a comment, are changed as text. 2.3 MB of YAML, 210,000 lines, take about 1 s to read and 1.5 s for each change [T], so large ones wait for the step below.
 4. **Descriptions** for any file, in structure and text. **Lists as tables,** once the grid edits.
@@ -355,7 +357,7 @@ The first and the third are answered: as built, and by hand.
 
 1. **When is `look.json` written?** Only on Ctrl+S, as every other file; until then what was changed holds, also after a new start, and it's said that it isn't in the file. Or by itself once the settings are closed, and for an action like "More see-through"
    when the program ends?
-2. **From what size on does a data file open as text?** It opens as structure, which they agreed to, "or depends on size". Now it never opens as text by itself.
+2. **From what size on does a data file open as text?** Answered: as structure, or by size, as text means that one can break the syntax. Built as said at the first step.
 3. **Is their `look.json` made by Home Manager?** Then the lines to put in could be Nix as well. JSON until they say.
 4. **May SchemaStore's list ship with the program?** It says which description belongs to which name of a file, so `package.json` has one without being told. The descriptions themselves would still only be fetched after a yes. It doesn't ship until they say so.
 5. **What else is "etc"?** After these three: `.env`, INI and `.desktop`. Or XML or others first?
@@ -575,7 +577,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 1. **Colors,** on the text as it is now, up to 4 MB, and with them languages within others. Built.
 2. **Long texts:** the tree of pieces, layout of the viewport alone, hanging indents, and bold and italic. Built.
 3. **Several selections, and line commands:** commenting, moving, indenting, matching brackets, line numbers. All as actions. Built.
-4. **Comparing, and seeing edits before they're made.** To be designed before it's built. What the user was told of it:
+4. **Comparing, and seeing edits before they're made.** Begun: see below. What the user was told of it:
    - Comparing is one action on two things, or on a thing and an earlier one of itself: from a repository, from the program's history, or the file while something isn't saved. For texts: in one text or beside each other, by words within
      changed lines, with what is the same folded, and what differs taken over one by one in either direction, as ordinary edits that can be undone. It must not take the square of the text's length. What belongs to texts stays apart from the
      action, as pictures, tables and folders get their own way of being compared by it.
@@ -589,7 +591,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 
 ### Comparing, and previewing edits
 
-**Proposed, not built.**
+**Built:** the diff, the inline view of one text (`field:compare(base)`) with folding, `next_change`, `previous_change` and `revert_change`, and the edit sets (`text.edit_set`). **Not built:** side by side, the list over many files, comparing things of other kinds, syntax colors in removed lines. Screen readers don't get removed lines or folds yet.
 
 **One model for both.** A comparison is a base text and a list of entries that change it. Comparing two versions makes the entries by a diff; replacing in files, renaming, a patch, a helper or a person proposes them. Everything after that (view, list, applying, undo) is the same.
 
@@ -597,12 +599,12 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 --: EditedText = { address = String, content = String }           -- the text the entries were made for
 --: EditPart = { text = Number, from_byte = Number, to_byte = Number, replacement = String }   -- text: index in texts
 --: EditEntry = { label = Optional(String), parts = List(EditPart) }
---: EditSet = { title = String, texts = List(EditedText), entries = List(EditEntry) }
+--: EditSet = { title = String, texts = List(EditedText), entries = List(EditEntry), check = Optional(Function({ Number, String }, { Optional(String) })) }
 ```
 
-A part names its text, and not the other way around, so that one entry can move something from one file to another. An entry is applied as a whole or not at all. Entries don't overlap. JSON, YAML and settings give the label, such as `services.web.image`; without one the list shows the changed line.
+A part names its text, and not the other way around, so that one entry can move something from one file to another. An entry is applied as a whole or not at all. Entries don't overlap; those that insert at the same byte are applied in the order of the list. `check` sees the final text before it is applied, so that a data file can refuse a result with another meaning. JSON, YAML and settings give the label, such as `services.web.image`; without one the list shows the changed line.
 
-**Diff** (`text.difference`). Lines are compared by number, not by content. Equal ends are cut off; lines that occur once in both texts are anchors (patience diff); between anchors runs Myers' algorithm in linear space, with a limit on the number of steps, beyond which the region counts as replaced. So time is O(n log n) plus the limit times n, and memory is linear. Within a changed region the same runs over the words of `documents.comparing.pieces`, unless it is longer than 64 KB. It runs in slices between frames; until it is done, the text is shown without marks. After an edit only the region between the nearest unchanged anchors is compared again. `documents.comparing` can use it in place of its own, which stores a table for each step.
+**Diff** (`text.difference`). Lines are compared by number, not by content. Equal ends are cut off; lines that occur once in both texts are anchors (patience diff); between anchors runs Myers' algorithm in linear space, with a limit on the number of steps, beyond which the region counts as replaced. So time is O(n log n) plus the limit times n, and memory is linear. Within a changed region the same runs over the words of `documents.comparing.pieces`, unless it is longer than 64 KB. It can run in slices, but doesn't need to so far: comparing two texts of 60,000 lines takes 50 ms, and 30,000 lines with nothing but repetitions 70 ms [T]. After an edit only the region between the nearest unchanged anchors is compared again. `documents.comparing` can use it in place of its own, which stores a table for each step.
 
 **View.** The current text stays the usual field: editable, colored, with undo.
 
@@ -620,10 +622,7 @@ All of this needs one addition to `text.long`: a row of a given height that stan
 
 **Commands:** `compare` (needs another thing or version), `compare_saved` (the file, while there are unsaved changes), `next_change`, `previous_change`, `apply_change`, `revert_change`, `apply_all_changes`. `compare` asks a table of comparers by kind of thing, so pictures, tables and folders can have their own; texts are the first.
 
-**Depends on the user:**
-
-1. Inline or side by side at first? Suggested: side by side if the window has room for two texts of 80 characters, otherwise inline.
-2. Do differences only in whitespace count? Suggested: yes, with a setting to hide them.
+**Chosen by the coordinator until the user says otherwise:** side by side if the window has room for two texts of 80 characters, otherwise inline. Differences only in whitespace count, with a setting to hide them.
 
 ### What is decided
 

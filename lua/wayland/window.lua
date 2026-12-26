@@ -619,7 +619,6 @@ end
 -- A surface keeps the role that it has, so another one needs a new surface. Nothing comes for the old one any more.
 function Window:leave_place(w, h)
 	--: is(w, Number); is(h, Number)
-	local conn, layer, old = self.conn, self.layer, self.surface
 	self.popups:close(true)
 	if self.blurred then self.blurred:leave() end
 	if self:pointed() then push(self.queue, { type = "pointer_leave" }) end
@@ -628,12 +627,7 @@ function Window:leave_place(w, h)
 	self.keyboard_on = nil
 	if self.focused then self:keyboard_focus(false) end
 	self:leave_session()
-	if self.decoration then conn:destroy(self.decoration, 0) end
-	if self.toplevel then conn:destroy(self.toplevel, 0) end
-	if self.xdg_surface then conn:destroy(self.xdg_surface, 0) end
-	if layer then layer:close() end
-	old:close()
-	self.decoration, self.toplevel, self.xdg_surface, self.layer, self.tagged, self.held_size, self.pending = nil, nil, nil, nil, nil, nil, nil
+	self:drop_surface()
 	self.configured, self.constrained, self.maximized, self.is_waiting = false, false, false, false
 	if self.seat and self.seat.text_input then self.seat.text_input:leave() end
 	local surface = surfaces(self.shared, w, h, self.scale, self.opts.bare or false)
@@ -641,6 +635,17 @@ function Window:leave_place(w, h)
 	self.surface, self.here.surface = surface, surface
 	self:hear_surface()
 	self.w, self.h = surface.w, surface.h
+end
+
+-- Destroys the surface and its role.
+function Window:drop_surface()
+	local conn, layer, old = self.conn, self.layer, self.surface
+	if self.decoration then conn:destroy(self.decoration, 0) end
+	if self.toplevel then conn:destroy(self.toplevel, 0) end
+	if self.xdg_surface then conn:destroy(self.xdg_surface, 0) end
+	if layer then layer:close() end
+	old:close()
+	self.decoration, self.toplevel, self.xdg_surface, self.layer, self.tagged, self.held_size, self.pending = nil, nil, nil, nil, nil, nil, nil
 end
 
 -- What is pinned was closed: with its screen, or because the person wants it gone. A compositor takes the screen away in the same go, so that is known once it has answered.
@@ -1468,10 +1473,18 @@ function Window:close()
 	self.im = nil
 	self.popups:close()
 	if self.icon then self.icon:close() end
-	self.surface.pool:close()
+	local conn, seat = self.conn, self.seat
+	local chosen = seat and seat.selections
+	-- A selection belongs to a client, which here is the connection of one window.
+	local stays = chosen and chosen:is_owner() and not conn.dead
+	if stays then
+		if self.blurred then self.blurred:leave() end
+		self:leave_session()
+		self:drop_surface()
+	else self.surface.pool:close() end
 	local dmabuf = self.surface.shared.dmabuf
 	if dmabuf then dmabuf:close() end
-	self.conn:close()
+	if stays and chosen then conn:stay(function() return chosen:is_owner() end) else conn:close() end
 end
 --: extends(Window, windows.Window)
 

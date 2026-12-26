@@ -271,7 +271,7 @@ local function open_window(o, options)
 			--: is(e, windows.Key)
 			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time }
 			--: is(key, controls.Key)
-			local name = bindings.of_key(key)
+			local name, by_text = bindings.of_key(key), bindings.of_text(key)
 			local event = { x = nil, y = nil, is_held = false, on = nil } --: is(event, bindings.Event)
 			if marks:is_open() then
 				if name then bindings.run(o.bindings, marks:commands(), "menu", name, false, event) end
@@ -285,9 +285,31 @@ local function open_window(o, options)
 			if not given.input:field() and given.input:uses(key) then return false end
 			-- Who types wants to see what is typed.
 			if key.text and not key.ctrl then shown_now:hide() end
-			return name ~= nil and options.press(name, given.input:field() ~= nil, event)
+			local is_in_text = given.input:field() ~= nil
+			return name ~= nil and options.press(name, is_in_text, event) or by_text ~= nil and options.press(by_text, is_in_text, event)
 		end
 		--: is_function(key_event, { windows.Key }, { Boolean })
+		-- A wheel with a modifier is pressed once for each step, which a touchpad comes to in many small ones (logical pixels).
+		local WHEEL_STEP, turned = 60, 0
+		local function wheel_event(e)
+			--: is(e, windows.Scroll)
+			local shift, ctrl, alt, super = win:modifiers()
+			local x, y, steps = e.x / win.scale, e.y / win.scale, e.steps_y
+			if not (ctrl or alt or super) or given.input:zooms(x, y) then
+				turned = 0
+				return false
+			end
+			turned = turned + (steps or e.dy / win.scale / WHEEL_STEP)
+			local name = bindings.of_key({ key = turned < 0 and "wheel:up" or "wheel:down", text = nil, shift = shift, ctrl = ctrl, alt = alt, super = super, again = false, time = 0 })
+			if not name or #(o.bindings.by_press["thing " .. name] or {}) == 0 then return false end
+			local event = { x = x, y = y, is_held = false, on = nil } --: is(event, bindings.Event)
+			while math.abs(turned) >= 1 do
+				turned = turned - (turned < 0 and -1 or 1)
+				options.press(name, given.input:field() ~= nil, event)
+			end
+			return true
+		end
+		--: is_function(wheel_event, { windows.Scroll }, { Boolean })
 		return { event = function(e)
 			if e.type == "resize" and not e.popup then
 				local now = ("%d %d"):format(e.w, e.h)
@@ -298,6 +320,7 @@ local function open_window(o, options)
 				end
 				return false
 			elseif e.type == "key" then return key_event(e)
+			elseif e.type == "scroll" and not e.popup and not marks:is_open() then return wheel_event(e)
 			elseif e.type == "focus" then
 				if e.focused then
 					options.came_forward()

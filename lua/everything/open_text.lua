@@ -4,8 +4,10 @@
 --   open_text.open(around, coloring, join, told): told(text), or told(nil) if it isn't a text, or is too long. coloring: which languages (writing.languages) can be highlighted, and what does that
 --     join(base, mine, theirs) -> what both did to base; or nil if it isn't to be done without a person, and what to say then
 --   text.field: what is typed (ui.field); begun: what the file had when it was opened; saved: what the Way's out() had besides, by name
---     page(sheet) -> the page with the text itself, in a fixed-width font if it's code
+--     page(sheet, more) -> the page with `more` above and the text itself, in a fixed-width font if it's code
 --     top(sheet) -> what is to be said and asked above it, as things of a page. is_troubled(): whether there is any of it
+--     bytes(), file_bytes(): what the file would have if this were saved, and what it has. now(file, mine): these two, as bytes, are what the file has and what is here now, such as after another view changed them.
+--       is_settled(): nothing is being written, and nobody else has changed the file
 --     out(own) -> own with what this has to have again. closing(), unsaved(), close(told), actions(), history, looked(), reload(told): as those of a View
 local changes = require("things.changes")
 local colorers = require("writing.colorer")
@@ -17,13 +19,14 @@ local looks = require("ui.looks")
 local results = require("results")
 local text_files = require("everything.text_files")
 local things = require("ui.things")
+local typing = require("ui.typing")
 local way = require("everything.way")
 
 local M = {}
 
 --: Join = Function({ String, String, String }, { Optional(String), Optional(String) })
 --: Coloring = { languages = List(languages.Language), colorer = colorers.Colorer }
---: Text = { field = fields.Field, begun = String, page = Function({ looks.Sheet }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
+--: Text = { field = fields.Field, begun = String, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
 -- More than anybody has written by hand, and than can be broken into lines at each letter that is typed.
 local MOST_BYTES = 4 * 2 ^ 20
@@ -53,6 +56,16 @@ local function open(around, coloring, join, told)
 		local applying = nil --: is(applying, Optional(way.Applying))
 		local function typed() return field and field:text() or given end
 		--: is_function(typed, {}, { String })
+		-- given in pieces, which it shares with what is typed as far as possible, so that comparing the two is cheap.
+		local in_file, is_comparing = fields.version(given), false --: is(is_comparing, Boolean)
+		local function now_given(text, content)
+			--: is(text, String); is(content, Optional(fields.Version))
+			given, in_file = text, content or fields.version(text)
+			if is_comparing and field then field:compare(in_file) end
+		end
+		--: is_function(now_given, { String, Optional(fields.Version) }, {})
+		local function is_changed() return field ~= nil and not field:is_at(in_file) end
+		--: is_function(is_changed, {}, { Boolean })
 		local function wrong(why)
 			--: is(why, Optional(String))
 			trouble = why
@@ -81,7 +94,7 @@ local function open(around, coloring, join, told)
 			if applying then
 				local ok, why = applying.save(text_files.write(text, form))
 				if not ok then return wrong(why) end
-				given = text
+				now_given(text, field and field:version())
 				wrong(nil)
 				around.note()
 				around.say("Saved")
@@ -89,13 +102,14 @@ local function open(around, coloring, join, told)
 				return
 			end
 			coming = text
+			local content = field and field:version()
 			-- If this ends in the middle, the file is as it was, or as it is said here, and both were this program.
 			around.note()
 			around.replace(text_files.write(text, form), function(result)
 				coming = nil
 				-- Perhaps because it isn't any more what it was: then it depends on what is in it now.
 				if result.is ~= "done" then return look_again(results.why(result), is_once_more) end
-				given = text
+				now_given(text, content)
 				wrong(nil)
 				around.note()
 				if not told_closed then around.say("Saved") end
@@ -132,14 +146,16 @@ local function open(around, coloring, join, told)
 					local mine, on = typed(), field
 					if text == mine or mine == given then
 						-- Nothing is here that isn't in the file.
-						given, form, theirs = text, new_form, nil
+						form, theirs = new_form, nil
 						wrong(nil)
-						if on then on:replace_with(text) end
+						if on and mine ~= text then on:replace_with(text) end
+						now_given(text, on and on:version())
 					elseif text ~= given then
 						local both, said = nil, nil --: is(both, Optional(String)); is(said, Optional(String))
 						if join then both, said = join(given, mine, text) end
 						if both and on then
-							given, form, theirs = text, new_form, nil
+							form, theirs = new_form, nil
+							now_given(text, nil)
 							wrong(nil)
 							on:replace_with(both)
 							around.say("Merged with changes made by another program")
@@ -180,8 +196,26 @@ local function open(around, coloring, join, told)
 		local language, outer = languages.of(coloring.languages, around.thing.name, on:text())
 		if language then on:color(coloring.colorer.open(language.name, function() return on:text() end, outer and outer.name)) end
 		local is_code = language ~= nil and not PROSE[language.name]
+		if language and is_code then
+			local code = { line = language.line, around = language.around, indent = nil } --: is(code, fields.Code)
+			on:write_as(code)
+		end
 		local anchor, caret = own.anchor, own.caret
 		if not (type(anchor) == "number" and type(caret) == "number" and on:select(anchor, caret)) and own.given == nil then on:select(0, 0) end
+		-- What differs from the file, shown in the text itself.
+		local function compare(so)
+			--: is(so, Boolean)
+			is_comparing = so
+			on:compare(so and in_file or nil)
+			-- What has the caret is never folded.
+			if so then on:go_to_change() end
+			noted:wrote("unsaved")
+		end
+		--: is_function(compare, { Boolean }, {})
+		if own.compares == true and is_changed() then
+			is_comparing = true
+			on:compare(in_file)
+		end
 		local applied = around.applied
 		if applied then
 			local now = applied.open({ text = typed, set = function(text) on:replace_with(text) end })
@@ -204,13 +238,26 @@ local function open(around, coloring, join, told)
 			return out
 		end
 		--: is_function(top, { looks.Sheet }, { List(things.Thing) })
-		told({ field = on, begun = given, saved = own, top = top, page = function(sheet)
-			return { title = around.thing.name, look = sheet, top = top(sheet), main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil } }
+		told({ field = on, begun = given, saved = own, top = top, page = function(sheet, more)
+			--: is(sheet, looks.Sheet); is(more, List(things.Thing))
+			local above = top(sheet)
+			for _, one in ipairs(more) do above[#above + 1] = one end
+			return { title = around.thing.name, look = sheet, top = above, main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, hangs = is_code, numbers = is_code } }
 		end, is_troubled = function()
 			noted:read("trouble")
 			return trouble ~= nil
-		end, closing = function()
-			if applying and applying.close(theirs == nil) then given = typed() end
+		end, bytes = function() return text_files.write(typed(), form) end, file_bytes = function() return text_files.write(given, form) end, now = function(file, mine)
+			--: is(file, String); is(mine, String)
+			theirs = nil
+			local in_it, new_form = text_files.read(file)
+			form = new_form
+			now_given(in_it, nil)
+			local text = text_files.read_as(mine, form)
+			wrong(nil)
+			if text ~= typed() then on:replace_with(text) end
+			noted:wrote("unsaved")
+		end, is_settled = function() return theirs == nil and coming == nil end, closing = function()
+			if applying and applying.close(theirs == nil) then now_given(typed(), on:version()) end
 			applying = nil
 		end, close = function(tell)
 			told_closed = tell
@@ -219,16 +266,18 @@ local function open(around, coloring, join, told)
 		end, unsaved = function()
 			noted:read("unsaved")
 			noted:read("trouble")
-			return typed() ~= given
+			return is_changed()
 		end, out = function(out)
 			--: is(out, Map(String, json.Json))
 			out.given = text_files.digest(given)
 			out.anchor, out.caret = on:selection()
+			if is_comparing then out.compares = true end
 			local now = coming
 			if now then out.coming = text_files.digest(now) end
 			return { is = "object", fields = out }
 		end, actions = function()
-			local text, out = theirs, {}
+			noted:read("unsaved")
+			local text, out, is_unsaved = theirs, {}, is_changed()
 			--: is(out, List(invoking.Action))
 			local function add(id, run)
 				--: is(id, String); is(run, Function({}, {}))
@@ -242,8 +291,9 @@ local function open(around, coloring, join, told)
 				local function choose(is_mine)
 					--: is(is_mine, Boolean)
 					local mine = typed()
-					given, theirs = text, nil
+					theirs = nil
 					on.on:set_text(text)
+					now_given(text, on:version())
 					if is_mine then on.on:set_text(mine) end
 					on:touched()
 					wrong(nil)
@@ -252,14 +302,17 @@ local function open(around, coloring, join, told)
 				end
 				add("keep_mine", function() choose(true) end)
 				add("take_theirs", function() choose(false) end)
-			elseif typed() ~= given then
+			elseif is_unsaved then
 				add("save", function() write(false) end)
 				add("discard", function()
 					on:replace_with(given)
 					around.note()
 				end)
 			end
-			if applied and typed() ~= given and applied.problem() then
+			if is_comparing then add("hide_changes", function() compare(false) end)
+			elseif is_unsaved then add("show_changes", function() compare(true) end) end
+			for _, one in ipairs(typing.actions(on)) do add(one.id, one.run) end
+			if applied and is_unsaved and applied.problem() then
 				add("copy_changes", function()
 					local offered, gone = applied.copied(given, typed())
 					if not offered then return around.say("Can't copy the changes: the text has an error.") end
@@ -267,7 +320,7 @@ local function open(around, coloring, join, told)
 					around.say(#gone == 0 and "Copied the changes" or "Copied the changes. Also delete there: " .. table.concat(gone, ", "))
 				end)
 			end
-			if typed() ~= given then add("save_copy", function() around.add(around.thing.name, text_files.write(typed(), form)) end) end
+			if is_unsaved then add("save_copy", function() around.add(around.thing.name, text_files.write(typed(), form)) end) end
 			return out
 		end, history = { text = "typing", can = function(is_forth)
 			return on:can_step(is_forth)
@@ -279,6 +332,6 @@ local function open(around, coloring, join, told)
 end
 --: is_function(open, { way.Around, Coloring, Optional(Join), Function({ Optional(Text) }, {}) }, {})
 
-M.open = open
+M.open, M.MOST_BYTES = open, MOST_BYTES
 
 return M
