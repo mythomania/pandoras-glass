@@ -69,5 +69,6 @@ return {
 		["lua/apart/lock.lua"] = "takes the FFI, in the process of a library",
 		["lua/apart/gir.lua"] = "calls C, whose values have no types, in the process of a library",
 		["lua/apart/headers.lua"] = "calls C, whose values have no types, in the process of a library",
+		["lua/apart/alsa.lua"] = "calls C, whose values have no types, in the process of a library",
 	},
 }

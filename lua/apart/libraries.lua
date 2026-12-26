@@ -35,7 +35,7 @@ local values = require("apart.values")
 --   network: any computer. events: what the kernel tells everybody of devices. environment: variables it gets
 --   may_be_open: also where the kernel can't limit files. For systems without Landlock, and never for files of strangers
 --: May = { read = List(String), write = List(String), sockets = List(String), network = Boolean, events = Boolean, environment = Map(String, String), may_be_open = Boolean }
--- how: "gir" with a typelib, or "headers" with C's headers. name, version: as in "Vips", "8.0". path: of the typelib, or for "headers" of the library. directories: where typelibs
+-- how: "gir" with a typelib, "headers" with C's headers, or "alsa" (sounds.alsa_library). name, version: as in "Vips", "8.0". path: of the typelib, or for "headers" of the library. directories: where typelibs
 --   are, or headers. library: a file by which the right C library is found, or "" for the usual. more: what only one of them needs
 --: What = { how = String, name = String, version = String, path = String, directories = List(String), library = String, may = May, more = Map(String, List(String)) }
 --: Trouble = { kind = String, text = String, domain = String, code = Number }
