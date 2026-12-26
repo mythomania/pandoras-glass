@@ -25,6 +25,8 @@
 # pict * 2048 + wordlike * 4096, gcb an index into GCB, wb into WB, incb
 # into INCB (all 0-based), pict 1 for Extended_Pictographic, wordlike 1 for
 # General_Category L* or N*.
+# width_data.lua (cells of a terminal): value = width + joins * 4, width 0, 1 or 2 cells, joins 1 for
+# what can belong to the character before it.
 # script_data.lua: value = index into the list of ISO 15924 tags (1-based).
 # presentation_data.lua (font fallback): value = emoji_presentation +
 # ignorable * 2: Emoji_Presentation, Default_Ignorable_Code_Point.
@@ -239,6 +241,28 @@ def segment(ucd, out_dir, ver, gc, pict):
           ranges(value))
 
 
+def width(ucd, out_dir, ver, gc, pict):
+    # UAX #11 for what is wide. What only changes others takes no room: marks, and what can't be seen, but not the soft hyphen, which
+    # terminals show. The second and third part of a Hangul syllable are in the room of the first. Two regional indicators are one flag.
+    ea = read(os.path.join(ucd, "EastAsianWidth.txt"), "N")
+    gcb = read(os.path.join(ucd, "GraphemeBreakProperty.txt"), "Other")
+    ignorable = read(os.path.join(ucd, "DerivedCoreProperties.txt"), "N", "Default_Ignorable_Code_Point")
+    incb = read(os.path.join(ucd, "DerivedCoreProperties.txt"), "None", "InCB")
+
+    def value(cp):
+        if gc[cp] in ("Mn", "Me") or 0x1160 <= cp <= 0x11FF or 0xD7B0 <= cp <= 0xD7FF or (ignorable[cp] != "N" and cp != 0xAD):
+            cells = 0
+        elif ea[cp] in ("W", "F") or gcb[cp] == "Regional_Indicator":
+            cells = 2
+        else:
+            cells = 1
+        joins = gcb[cp] not in ("Other", "Control", "CR", "LF", "Prepend") or pict[cp] or incb[cp] == "Consonant"
+        return cells + (4 if joins else 0)
+
+    write(out_dir, "width_data.lua", ver,
+          "-- Ranges of code points that take the same number of cells in a terminal; see tools/unicode.py.\n", [], ranges(value))
+
+
 def script(ucd, out_dir, ver):
     names = aliases(ucd, "sc")
     sc = read(os.path.join(ucd, "Scripts.txt"), "Unknown")
@@ -338,6 +362,7 @@ def main():
     bidi(ucd, out, ver)
     brackets(ucd, out, ver)
     segment(ucd, out, ver, gc, pict)
+    width(ucd, out, ver, gc, pict)
     script(ucd, out, ver)
     presentation(ucd, out, ver)
     folding(ucd, out, ver)
