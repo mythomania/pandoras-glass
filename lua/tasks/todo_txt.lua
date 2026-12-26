@@ -95,10 +95,10 @@ local function apply(own, changes)
 	--: is(own, Line)
 	--: is(changes, tasks.TaskChanges)
 	local title, notes, due, priority, labels = changes.title, changes.notes, changes.due, changes.priority, changes.labels
-	if notes and notes ~= "" then return "a todo.txt has no notes" end
+	if notes and notes ~= "" then return "tasks in a todo.txt can't have notes" end
 	local before, words = labels_in(own.text)
 	if title then
-		if title:find("[\r\n]") then return "a task in a todo.txt is one line" end
+		if title:find("[\r\n]") then return "a task in a todo.txt has to be a single line" end
 		if title:find("^%s*$") then return "a task in a todo.txt needs a title" end
 		local text = " " .. title .. " "
 		if text:find(" [@+]%S") or text:find(" due:%d") or title:find("^x ") or title:find("^%(%u%) ") or title:find("^%d%d%d%d%-%d%d%-%d%d ") then return "in a todo.txt, this would mean something else" end
@@ -111,7 +111,7 @@ local function apply(own, changes)
 			if sign and label then known[label] = sign end
 		end
 		for i, one in ipairs(labels or before) do
-			if one == "" or one:find("%s") then return "a label in a todo.txt has no blanks" end
+			if one == "" or one:find("%s") then return "labels in a todo.txt can't contain spaces" end
 			all[i] = (known[one] or "@") .. one
 		end
 		own.text = (title or words) .. (#all > 0 and " " .. table.concat(all, " ") or "")
@@ -120,7 +120,7 @@ local function apply(own, changes)
 	if priority and priority ~= priority_of(own.letter) then own.letter = priority == "high" and "A" or priority == "normal" and "B" or "C" end
 	if changes.is_without_due then own.due = nil end
 	if due then
-		if due.is ~= "day" then return "a todo.txt only has days, no times" end
+		if due.is ~= "day" then return "a todo.txt only supports days, not times" end
 		if not days.is_real(due.day) then return "there is no such day" end
 		own.due = written(due.day)
 	end
@@ -148,7 +148,7 @@ local function todo_txt(options)
 		--: is(told, results.Told(String))
 		return file.change(function(text)
 			local before, after = ("\n" .. text .. "\n"):find("\n" .. line:gsub("%p", "%%%0") .. "\r?\n")
-			if not before or not after then return nil, "it was changed since" end
+			if not before or not after then return nil, "it has changed since it was loaded" end
 			-- In the text itself, which has no line break in front.
 			local head, tail = text:sub(1, before - 1), text:sub(after)
 			return head .. (new and new .. text:sub(before + #line, after - 1) or "") .. tail, nil
@@ -216,7 +216,7 @@ local function todo_txt(options)
 		end)
 	end, add_task = function(task, told)
 		local own = { is_done = false, done_on = nil, letter = nil, made_on = today(), text = "", due = nil } --: is(own, Line)
-		if task.comes_back_after then return no(told, "nothing comes back in a todo.txt") end
+		if task.comes_back_after then return no(told, "tasks in a todo.txt can't repeat") end
 		local why = apply(own, { title = task.title, notes = task.notes, due = task.due, priority = task.priority, labels = task.labels })
 		if why then return no(told, why) end
 		local line = write(own)

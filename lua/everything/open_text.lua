@@ -62,7 +62,12 @@ local function open(around, coloring, join, told)
 		-- The colors of an earlier version of the text; nil: it has none.
 		local colors_of = nil --: is(colors_of, Optional(Function({ String }, { Optional(colorers.Colored) })))
 		local function show_difference()
-			if field then field:compare(in_file, nil, colors_of and colors_of(given) or nil) end
+			local on = field
+			if not on then return end
+			-- Until the person has decided, theirs is what the file has.
+			local text, content = given, in_file
+			if theirs then text, content = theirs, fields.version(theirs) end
+			on:compare(content, nil, colors_of and colors_of(text) or nil)
 		end
 		local function now_given(text, content)
 			--: is(text, String); is(content, Optional(pieces.Pieces))
@@ -88,6 +93,7 @@ local function open(around, coloring, join, told)
 			--: is(text, String); is(said, Optional(String))
 			theirs = text
 			wrong(said or "Another program changed this file. Your changes aren't saved.")
+			if is_comparing then show_difference() end
 		end
 		--: is_function(conflict, { String, Optional(String) }, {})
 		local look_again
@@ -175,6 +181,7 @@ local function open(around, coloring, join, told)
 					else
 						theirs = nil
 						wrong(nil)
+						if is_comparing then show_difference() end
 					end
 				end
 				settled()

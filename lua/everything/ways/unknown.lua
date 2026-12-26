@@ -1,4 +1,4 @@
--- What nobody has a Way for: it's there, and what it's called, so that it can be taken, put somewhere and given to another program.
+-- For things that no other Way supports: shows the name, so that they can still be moved, copied and dragged to other programs.
 local way = require("everything.way")
 
 return function()

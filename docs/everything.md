@@ -104,6 +104,9 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
 - "should preserve aspect ratio *unless* a modifier is held maybe?"
 - Anything replaceable is a function, and the default can be changed globally, per type, per item or per place: views, sort orders ("its just a type of
   sort"), image interpolation ("what about changing default/current interpolation mode"), file associations, the font for code ("not necessarily" fixed-width).
+- Sorting and filtering: "sort controls when", "also what about filter". "should they be outside window on hover too bc funny": the controls are beside the window on hover, like the six-dot handle.
+- Image metadata: "what about image metadata", pointing to ~/git/silliest/src/slices/image-gen-tools (sd-webui, ComfyUI, NovelAI, stealth bits) and chatbot-tools (character cards in PNG).
+- Private, invisible Hyprlands may run on the user's 7900 XTX: "sure". Drawing with our own GPU renderer on a real card is a separate question and still unanswered.
 - Don't target a single machine or version: "we should support this for all versions of hyprland, + the new wayland version right". The versions in current Debian
   stable and Ubuntu LTS are the minimum that has to work, not a cutoff, and workarounds stay when a newer protocol replaces them: "cant, we should support old versions".
 - "ideally we work on any hardware someone could grab a hold of this thing". Don't rely on a GPU, a recent CPU or a lot of memory. Running it on old and ARM hardware "shall have to wait".

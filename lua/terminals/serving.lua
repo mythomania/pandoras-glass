@@ -183,7 +183,7 @@ return function(options)
 			if what == "lines" and history then return history.list_lines(lines(id)) end
 			local forget = history and history.forget
 			if what == "forget" and forget then return forget(plain(id)) end
-			error("nobody knows what " .. what .. " is", 0)
+			error("unknown request: " .. what, 0)
 		end
 		--: is_function(with, { Number, String, wire.From, Terminal }, { results.Running })
 
@@ -218,7 +218,7 @@ return function(options)
 						return
 					end
 				end
-				refuse(id, "this terminal isn't there any more")
+				refuse(id, "this terminal no longer exists")
 			end
 		end
 

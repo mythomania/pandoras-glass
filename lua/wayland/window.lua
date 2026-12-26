@@ -1,11 +1,11 @@
--- A window on a Wayland compositor (xdg-shell, or wlr-layer-shell where it is
--- pinned to the screen), spoken to over the wire protocol directly.
+-- A window on a Wayland compositor (xdg-shell, or wlr-layer-shell if it's
+-- pinned to the screen), using the wire protocol directly.
 --
---   window.problem_with(socket, close_fd, where) -> why no window can be there, or nil;
---     socket: a new connection to the compositor, which it closes
+--   window.problem_with(socket, close_fd, where) -> why there can't be a window there, or nil;
+--     socket: a new connection to the compositor, which this function closes
 --   window.open(system, opts, where) -> window, or nil and why
---     where: window.places' Where; nil: an ordinary one
---     system, what the window uses of the system:
+--     where: window.places' Where; nil: an ordinary window
+--     system:
 --       socket: a connection to the compositor (linux.sockets)
 --       descriptors: linux.descriptors
 --       memory: bind.memory
@@ -13,14 +13,14 @@
 --       log(message)
 --       read_keymap(text) -> keyboard, or nil and why (input.keyboard)
 --       cursor_image(shape, scale) -> image or nil (wayland.cursor_theme)
---       hyprland: wayland.hyprland, or nil if that isn't who has the windows
---       desktop: another one that says and sets where windows are, by wayland.placing; or nil
+--       hyprland: wayland.hyprland, or nil on other compositors
+--       desktop: for other desktops that provide window positions (wayland.placing); or nil
 --       input_method(callbacks) -> an input method (input.input_method)
 --         for a compositor without text-input-v3
 --       app_id: the program's id, which also names the shared memory in /proc/<pid>/fd
---     opts: window.window's Options. "floats" isn't in xdg-shell, but tiling
---       compositors take it from a window that can't be resized
--- The window is window.window's, and so are its events. Times are the compositor's. Popups can be moved if it has version 3 of xdg_wm_base.
+--     opts: window.window's Options. xdg-shell doesn't support "floats", but tiling
+--       compositors float windows that can't be resized
+-- The window and its events are described in window.window. Times are the compositor's. Moving popups requires version 3 of xdg_wm_base.
 local blurs = require("wayland.blur")
 local cards = require("linux.card")
 local connection = require("wayland.connection")
@@ -67,7 +67,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local Connection = connection.Connection
 --: local Surface = surfaces.Surface
 --: local Field = windows.Field
--- In logical pixels from the window's top-left; scale: device pixels in one.
+-- In logical pixels from the window's top left corner; scale: device pixels per logical pixel.
 --: LogicalField = { text = String, cursor = Number, anchor = Number, rect = input_methods.Rect, scale = Number, multiline = Optional(Boolean), purpose = Optional(String) }
 --: extends(LogicalField, window_text_input.State)
 --: extends(LogicalField, input_methods.Field)
@@ -83,32 +83,32 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local Icon = windows.Icon
 --: local Event = windows.Event
 
--- What poll has to return and to run.
+-- What the next poll has to return and to run.
 --: Queue = { events = List(Event), callbacks = List(Function({}, {})) }
 --: Seat = { id = Number, version = Number, selections = selections.Selections, text_input = Optional(text_input.TextInput) }
--- A state of the keyboard, as wl_keyboard.modifiers gives it.
+-- A state of the keyboard, as in wl_keyboard.modifiers.
 --: Modifiers = { depressed = Number, latched = Number, locked = Number, group = Number }
--- The key held: when it repeats next, in now_ms' time, and how much later it is
--- in the compositor's.
+-- The key being held: when it repeats next, in now_ms' time, and the offset
+-- from that to the compositor's time.
 --: Held = { code = Number, at = Number, ahead = Number }
--- Where the compositor remembers it (xdg-session-management-v1, of wayland-protocols 1.50). Each window has a session of its own, as each has a connection of its own and a session belongs to one.
+-- For compositors that restore positions (xdg-session-management-v1, wayland-protocols 1.50). A session belongs to one connection, and each window has its own connection, so each window also has its own session.
 -- of_window: its xdg_toplevel_session_v1.
 --: Remembered = { manager = Number, id = Optional(Number), of_window = Optional(Number), name = Optional(String), is_restored = Boolean }
--- The size that the compositor asks for in the next configure.
+-- The size that the compositor requests in the next configure.
 --: Pending = { w = Number, h = Number, constrained = Boolean, maximized = Boolean }
 -- Scrolling since the last wl_pointer frame, in logical pixels.
 --: Scrolling = { any = Boolean, x = Number, y = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number) }
 --: Size = { w = Number, h = Number }
--- The surface that the window has now, for what was made with the first.
+-- The window's current surface, for objects that were created with an earlier one.
 --: Here = { surface = Surface }
 -- What the pointer is on; popup: nil for the window.
 --: Target = { surface = Surface, popup = Optional(Popup) }
 
--- How long after something that can mean that the window was moved it's asked where it is (ms), and how long tell_place() waits for that at most.
+-- The delay between events that can mean that the window was moved and requesting its position (ms), and the maximum time that tell_place() waits for the answer.
 local PLACE_MS, TELL_MS = 400, 250
--- How often the pointer is looked for while something behind the window has it (ms).
+-- How often the position of the pointer is checked while it's passed to a window behind this one (ms).
 local THROUGH_MS = 32
--- How many windows there have been.
+-- The number of windows opened so far.
 local count = 0
 
 local M = {}
@@ -142,9 +142,9 @@ local function no_scrolling()
 end
 --: is_function(no_scrolling, {}, { Scrolling })
 
--- Makes the window's objects in conn. An object's request has to be sent
--- before the next object's id is taken, see Connection:new_id; so what
--- handles their events is set when all are there.
+-- Creates the window's objects in conn. The request that creates an object has to be sent
+-- before the next id is created (see Connection:new_id), so their event handlers
+-- are only set once all of them exist.
 local function setup(conn, system, opts, where)
 	--: is(conn, connection.Connection)
 	--: is(system, System)
@@ -155,7 +155,7 @@ local function setup(conn, system, opts, where)
 	end
 	local compositor, compositor_version = conn:bind(required("wl_compositor"), 6)
 	local shm = conn:bind(required("wl_shm"), 1)
-	-- Version 2 tells a tiled window so, 3 moves popups, 4 says how much room there is.
+	-- Version 2 reports tiling, 3 can move popups, 4 reports the available space.
 	local wm_base, wm_version = conn:bind(required("xdg_wm_base"), 4)
 
 	local queue = { events = {}, callbacks = {} }
@@ -209,33 +209,33 @@ local function setup(conn, system, opts, where)
 
 	local self = setmetatable({ conn = conn, system = system, opts = opts, queue = queue, shared = shared, icon = nil, cursor = pointer_image,
 		seat = seat, surface = surface, here = here, outputs = outputs, popups = above, wm_base = wm_base,
-		-- What makes it a window or pinned: either xdg_surface and toplevel, with tagged if it's pinned, or layer, or neither while it waits for a screen.
+		-- The role of the surface: xdg_surface and toplevel (and tagged if it's pinned that way), or layer. None while it waits for a screen.
 		where = where, title = opts.title, decoration_manager = decoration_manager, layer_shell = layer_shell, layer_manager = nil, tag_manager = nil,
 		xdg_surface = nil, toplevel = nil, decoration = nil, layer = nil, tagged = nil, is_waiting = false,
-		-- extents: zxdg_output_manager_v1, which has the size of screens in logical pixels. bounds: how large a window can be, if the compositor says so.
+		-- extents: zxdg_output_manager_v1, which reports the logical size of screens. bounds: the maximum size of a window, if the compositor reports it.
 		extents = nil, activator = nil, bounds = nil,
-		-- free: how large it was when the compositor last let it choose, logical pixels.
+		-- free: its size when the compositor last let it choose, logical pixels.
 		free = { w = opts.width, h = opts.height }, remembered = nil,
-		-- held_size: what it can't be smaller than once it is shown; nil: said already. window_size: how large it is as an ordinary one, while it is pinned.
+		-- held_size: the minimum size to set once it's shown; nil: already set. window_size: its size as an ordinary window, while it's pinned.
 		held_size = nil, window_size = nil,
 		-- constrained: whether the compositor determines the size; pending:
-		-- until a configure; opened: whether the first is done with.
+		-- until a configure; opened: whether the first configure was processed.
 		w = opts.width, h = opts.height, scale = 1, csd = true, configured = false, opened = false, constrained = false, maximized = false, can_blur = false, blurred = nil,
-		-- own: what Hyprland does for it. carrying: it goes with the pointer. pressed_beside: the button that is held was pressed on a popup.
-		-- place: where it is, as far as the program knows. place_at: when to look again. to_place: it's still to be put there, and until then where it is doesn't count.
-		-- shaped_at: when nobody has zoomed it for a while.
+		-- own: Hyprland's functions for it. carrying: it's being moved with the pointer. pressed_beside: the button that is held was pressed on a popup.
+		-- place: the last known position. place_at: when to check it again. to_place: it hasn't been moved to its saved position yet, so the current one is ignored.
+		-- shaped_at: when to end a zoom if there are no further steps.
 		shaped_at = nil,
 		place = opts.session and opts.session.place, place_at = nil, to_place = false,
-		-- shifting: the gaps to have from the next frame on. committed: those of the last one. origin: those that positions of the pointer count from.
+		-- shifting: the gaps for the next frame. committed: those of the last one. origin: those that pointer positions are relative to.
 		tag = nil, shifting = nil, committed = nil, origin = nil,
-		-- placer: who can say and set where it is; mark: what is at the end of its title until that has found it.
+		-- placer: reads and sets its position; mark: appended to its title until the placer has found it.
 		placer = nil, mark = nil,
 		own = nil, own_edges = false, carrying = nil, pressed_beside = false, 
-		-- taking: where it takes the pointer, nil: everywhere. through: it's let through just now, and looked for again at through_at. holds: how many buttons are held.
+		-- taking: the area that receives the pointer, nil: everywhere. through: the pointer is currently passed to the window behind; checked again at through_at. holds: the number of pressed buttons.
 		taking = nil, through = nil, through_at = 0, holds = 0, is_edgeless = false, keeps_shape = false, is_shown = false,
 		pending = nil, dead = nil,
-		-- Devices, made by the seat's. on: what the pointer is on; keyboard_on:
-		-- the id of the surface that has the keyboard; field: that of the
+		-- The seat's devices. on: what the pointer is on; keyboard_on:
+		-- the id of the surface that has the keyboard focus; field: the text field for the
 		-- input method.
 		wants_touch = opts.touch or false, touch = nil, fingers = nil, on = nil, keyboard_on = nil, field = nil,
 		pointer = nil, pointer_x = 0, pointer_y = 0, scrolling = no_scrolling(), input_serial = 0, button_serial = nil, key_time = 0,
@@ -269,7 +269,7 @@ local function setup(conn, system, opts, where)
 	local extents = conn:global("zxdg_output_manager_v1")
 	self.extents = extents and conn:bind(extents, 2) or nil
 	conn:each_global("wl_output", function(g) self:add_output(g) end, function(g) self:remove_output(g) end)
-	-- What the screens are called, and how large they are.
+	-- The names and sizes of the screens.
 	local size = opts.size
 	if places.screen(where) or size then conn:roundtrip() end
 	if size then surface:resize(size(self:room())) end
@@ -282,7 +282,7 @@ local function setup(conn, system, opts, where)
 	return self
 end
 
--- reads_tags(): whether the desktop pins by tags; nil: it doesn't.
+-- reads_tags(): whether the desktop pins windows by their tag; nil: it doesn't.
 local function problem_on(conn, reads_tags, where)
 	--: is(conn, Connection)
 	--: is(reads_tags, Optional(Function({}, { Boolean })))
@@ -334,7 +334,7 @@ function M.open(system, opts, where)
 	return nil, conn.dead or why
 end
 
--- Where it is -------------------------------------------------------------------
+-- Position ----------------------------------------------------------------------
 
 function Window:hear_surface()
 	local surface = self.surface
@@ -349,7 +349,7 @@ function Window:hear_surface()
 		elseif what == "moved" then
 			self:may_have_moved()
 		elseif what == "showing" then
-			-- Said above.
+			-- Already handled above.
 		elseif what == "shown" then
 			self.is_shown = true
 			self:know_origin()
@@ -370,7 +370,7 @@ function Window:decorated(csd)
 	if self.opened then push(self.queue, { type = "decoration", csd = csd }) end
 end
 
--- The compositor has said how large it is, which it does before anything can be shown.
+-- The compositor has sent its size, which is required before anything can be shown.
 function Window:shown_as(w, h)
 	--: is(w, Optional(Number)); is(h, Optional(Number))
 	local is_first = not self.configured
@@ -384,7 +384,7 @@ function Window:remembers(remembered)
 	self.remembered = remembered
 end
 
--- Before the first commit of a window: the compositor has it again where it was, and goes on remembering that.
+-- Call it before the first commit of a window: the compositor restores its position, and remembers later ones.
 function Window:remember(toplevel)
 	--: is(toplevel, Number)
 	local remembered, conn, session = self.remembered, self.conn, self.opts.session
@@ -409,7 +409,7 @@ function Window:remember(toplevel)
 end
 --: is_function(Window.remember, { Window, Number }, {})
 
--- What the compositor knows of it stays, for the next time.
+-- The compositor keeps the saved position for the next run.
 function Window:leave_session()
 	local remembered = self.remembered
 	--: is(remembered, Optional(Remembered))
@@ -430,12 +430,12 @@ function Window:forget()
 	remembered.of_window, remembered.id = nil, nil
 end
 
--- Where the compositor doesn't remember it but says where windows are. No compositor tells of every move, so this is asked after whatever comes with one: the pointer or the keyboard comes or goes, or the size changes.
+-- For compositors that don't remember positions but can report them. None of them reports every move, so it's requested after events that a move causes: the pointer or the keyboard focus enters or leaves, or the size changes.
 function Window:may_have_moved()
 	if self.placer and self.opts.session and not self.remembered and not self.to_place then self.place_at = self.system.now_ms() + PLACE_MS end
 end
 
--- told(): it's known now.
+-- told(): the position is up to date now.
 function Window:look_at_place(told)
 	--: is(told, Function({}, {}))
 	local own, session = self.placer, self.opts.session
@@ -445,6 +445,8 @@ function Window:look_at_place(told)
 		if now and own == self.placer and not self.to_place and not placed.is_same(now, self.place) then
 			self.place = now
 			session.moved(now)
+			-- It may still be moving: KWin doesn't report the end of a move.
+			self:may_have_moved()
 		end
 		told()
 	end)
@@ -461,7 +463,7 @@ function Window:tell_place()
 	end
 end
 
--- After its first frame. The compositor has to have seen that before it can find the window.
+-- Called after its first frame, which the compositor must have processed before it can find the window.
 function Window:put_back()
 	local own, conn = self.placer, self.conn
 	if not own or not self.to_place then return end
@@ -473,7 +475,7 @@ function Window:put_back()
 		local session = self.opts.session
 		if session then session.restored(workspace) end
 	end)
-	-- Waited for, or it would be seen elsewhere for as long as the program needs to open its other windows.
+	-- Wait for it, otherwise the window would be visible elsewhere while the program opens its other windows.
 	local stop = self.system.now_ms() + TELL_MS
 	while self.to_place and not conn.dead do
 		local left = stop - self.system.now_ms()
@@ -505,7 +507,7 @@ end
 function Window:own_size() return self.free.w, self.free.h end
 --: is_function(Window.own_size, { Window }, { Number, Number })
 
--- where: nil if it's an ordinary one
+-- where: nil for an ordinary window
 function Window:be_toplevel(where)
 	--: is(where, Optional(places.Pinned))
 	local conn, opts, surface = self.conn, self.opts, self.surface
@@ -515,7 +517,7 @@ function Window:be_toplevel(where)
 	conn:send(xdg_surface, 1, u32(toplevel)) -- get_toplevel
 	conn:send(toplevel, 2, wire.string(self.title)) -- set_title
 	conn:send(toplevel, 3, wire.string(self.system.app_id)) -- set_app_id
-	-- What tells it from the other windows of this program.
+	-- A tag to distinguish it from the program's other windows.
 	local tags, desktop, other = conn:global("xdg_toplevel_tag_manager_v1"), self.system.hyprland, self.system.desktop
 	if tags and not where then
 		count = count + 1
@@ -560,7 +562,7 @@ function Window:be_toplevel(where)
 		if global and not manager then manager = (conn:bind(global, 1)) end
 		self.tag_manager = manager
 		if manager then self.tagged = tagged.new({ conn = conn, manager = manager, toplevel = toplevel }, where, where.width or surface.logical_w, where.height or surface.logical_h) end
-	-- The compositor puts one that it knows where it was, floating or not.
+	-- If the compositor restores the position, it also restores whether it floats.
 	elseif opts.floats and not (remembered and remembered.is_restored) then
 		local size = u32(max(1, ceil(surface.logical_w))) .. u32(max(1, ceil(surface.logical_h)))
 		conn:send(toplevel, 7, size) -- set_max_size
@@ -589,7 +591,7 @@ function Window:be_toplevel(where)
 	surface:commit()
 end
 
--- Whether the screen that it's for is there, and which it is, nil if the compositor chooses.
+-- Whether its screen exists, and which it is, or nil if the compositor chooses.
 function Window:screen_for(name)
 	--: is(name, Optional(String))
 	for id, output in pairs(self.outputs) do
@@ -624,7 +626,7 @@ function Window:take_place()
 	if where.is == "ordinary" then self:be_toplevel(nil) else self:be_pinned(where) end
 end
 
--- A surface keeps the role that it has, so another one needs a new surface. Nothing comes for the old one any more.
+-- The role of a surface can't change, so a different one needs a new surface. There are no further events for the old one.
 function Window:leave_place(w, h)
 	--: is(w, Number); is(h, Number)
 	self.popups:close(true)
@@ -656,7 +658,7 @@ function Window:drop_surface()
 	self.decoration, self.toplevel, self.xdg_surface, self.layer, self.tagged, self.held_size, self.pending = nil, nil, nil, nil, nil, nil, nil
 end
 
--- What is pinned was closed: with its screen, or because the person wants it gone. A compositor takes the screen away in the same go, so that is known once it has answered.
+-- The compositor closed a pinned surface, either because its screen was removed or because the user wants it closed. If the screen was removed, the compositor also reports that, so it's known after a round trip.
 function Window:lost_screen()
 	local was_on = self.surface.last_on
 	self:leave_place(self.surface.logical_w, self.surface.logical_h)
@@ -664,7 +666,7 @@ function Window:lost_screen()
 	self.conn:after_all(function()
 		local is_there, has_any = false, false
 		for _, output in pairs(self.outputs) do is_there, has_any = is_there or output == was_on, true end
-		-- One that never came to a screen, though there are some, would only be closed again.
+		-- If it was never shown although there are screens, the compositor would only close it again.
 		if is_there or has_any and not was_on then push(self.queue, { type = "close" }) else self:look_for_screen() end
 	end)
 end
@@ -711,7 +713,7 @@ function Window:shift(left, top)
 	self.shifting = { left = left, top = top }
 end
 
--- Before the commit of a frame, which takes the gaps along.
+-- Called before the commit of a frame, so that the gaps change together with it.
 function Window:shift_now()
 	local to, where, layer, surface = self.shifting, self.where, self.layer, self.surface
 	self.shifting = nil
@@ -725,7 +727,7 @@ function Window:shift_now()
 	self.where = new
 end
 
--- What the compositor sends before it has handled that commit counts from the gaps before.
+-- Until the compositor has processed that commit, its events are relative to the previous gaps.
 function Window:know_origin()
 	local where = self.where
 	local gaps = where.is == "pinned" and where.gaps or nil
@@ -754,12 +756,12 @@ end
 
 function Window:toplevel_event(opcode, m)
 	if opcode == 0 then
-		-- States that bind the window to the configured size: maximized (1),
+		-- States in which the configured size is mandatory: maximized (1),
 		-- fullscreen (2), tiled left, right, top, bottom (5-8).
 		local constrained, maximized = false, false
 		for k = 0, read_u32(m, 8) / 4 - 1 do
 			local state = read_u32(m, 12 + 4 * k)
-			-- Hyprland says it of every window, so that none draws a frame of its own.
+			-- Hyprland sets it for every window, so that they don't draw their own frames.
 			maximized = maximized or state == 1 and not self.own
 			if state == 1 or state == 2 or (state >= 5 and state <= 8) then constrained = true end
 		end
@@ -811,7 +813,7 @@ function Window:add_output(global)
 	end)
 end
 
--- The part of a screen that a window has, where nobody says how much there is beside panels.
+-- The assumed usable part of a screen, if the compositor doesn't report the size without panels.
 local MOST = 0.9
 
 function Window:room()
@@ -819,7 +821,7 @@ function Window:room()
 	if bounds then return bounds.w, bounds.h end
 	local on = self.surface.last_on
 	local extent = on and on.extent
-	-- Before it's anywhere: it can come to the smallest.
+	-- It isn't on a screen yet, so use the smallest one.
 	if not extent then for _, output in pairs(self.outputs) do
 		local one = output.extent
 		if one and (not extent or one.w * one.h < extent.w * extent.h) then extent = one end
@@ -835,7 +837,7 @@ function Window:remove_output(global)
 			self.outputs[id], self.surface.entered[id] = nil, nil
 			for _, popup in ipairs(self.popups.list) do popup.surface.entered[id] = nil end
 			if output.version >= 3 then self.conn:destroy(id, 0) else self.conn:forget(id) end
-			-- With layer-shell, the compositor says so.
+			-- With layer-shell, the compositor reports this itself.
 			local screen = places.screen(self.where)
 			if self.tagged and screen and not self:screen_for(screen) then
 				self:leave_place(self.surface.logical_w, self.surface.logical_h)
@@ -851,14 +853,14 @@ function Window:update_scales()
 	for _, popup in ipairs(self.popups.list) do popup.surface:update_scale() end
 end
 
--- In xdg-shell the size a configure gives binds the window only while it
--- is maximized, fullscreen or tiled; otherwise the client picks its size
--- and commits a buffer of it.
+-- In xdg-shell, the size in a configure is only mandatory while the window
+-- is maximized, fullscreen or tiled. Otherwise the client chooses its size
+-- by committing a buffer.
 function Window:resize(w, h)
 	--: is(w, Number); is(h, Number)
 	local where, layer, tag = self.where, self.layer, self.tagged
 	if where.is == "pinned" then
-		-- It comes with a "resize", and it's how large it is as an ordinary window again, too.
+		-- Sends a "resize". This is also its size when it becomes an ordinary window again.
 		self.window_size = { w = w, h = h }
 		if layer then
 			layer:change(where, where.width or w, where.height or h)
@@ -872,7 +874,7 @@ function Window:resize(w, h)
 	return true
 end
 
--- The surface of a wl_surface of ours, and its popup.
+-- Finds our surface with this wl_surface id, and its popup.
 function Window:find(id)
 	if id == self.surface.id then return self.surface, nil end
 	local popup = self.popups:find(id)
@@ -884,7 +886,7 @@ function Window:open_popup(place) return self.popups:open(nil, place) end
 
 local function grab(self, opcode, payload)
 	--: is(self, Window)
-	-- Without the pointer, the press was somewhere else, and its serial here is an old one.
+	-- If the pointer isn't on the window, the press was somewhere else, and this serial is outdated.
 	local seat, serial = self.seat, self:pointed() and self.button_serial
 	local toplevel = self.toplevel
 	if seat and serial and toplevel then self.conn:send(toplevel, opcode, u32(seat.id) .. u32(serial) .. payload) end
@@ -897,7 +899,7 @@ function Window:set_title(title)
 	if toplevel then self.conn:send(toplevel, 2, wire.string(title .. (self.mark or ""))) end
 end
 
--- xdg_activation_v1. activator: nil until it's asked for.
+-- xdg_activation_v1. activator: nil until it's needed.
 local function activator_of(self)
 	--: is(self, Window)
 	local known = self.activator
@@ -940,7 +942,7 @@ end
 --: is_function(Window.blur, { Window, Optional(Number), Number, Number }, { Boolean })
 
 function Window:takes(rects)
-	-- Its input region would have nobody get the pointer there.
+	-- On Hyprland, an input region would keep the pointer from every window there (see let_through in wayland.hyprland).
 	if self.own then
 		self.taking = rects
 		return
@@ -959,7 +961,7 @@ function Window:takes(rects)
 end
 --: is_function(Window.takes, { Window, Optional(List(window_popups.Rect)) }, {})
 
--- Whether something at that place of it, in logical pixels, is for it.
+-- Whether the window receives the pointer at this point, in logical pixels.
 local function is_had(self, x, y)
 	--: is(self, Window); is(x, Number); is(y, Number)
 	local taking, surface = self.taking, self.surface
@@ -998,7 +1000,7 @@ end
 function Window:edgeless(whether)
 	--: is(whether, Boolean)
 	local own = self.own
-	-- Before the first frame was shown, nobody has such a window.
+	-- Hyprland doesn't know the window before its first frame.
 	if not own or self.is_edgeless == whether or not self.is_shown or not self.surface:ready() then return end
 	self.is_edgeless = whether
 	own.bare(whether)
@@ -1042,8 +1044,8 @@ function Window:modifiers()
 	return false, false, false, false
 end
 
--- Devices come and go; a wl_pointer, wl_keyboard or wl_touch is released when the
--- seat loses the capability and made anew when it regains it.
+-- Devices can be added and removed. A wl_pointer, wl_keyboard or wl_touch is released when the
+-- seat loses the capability, and created again when it regains it.
 function Window:seat_capabilities(seat, caps)
 	--: is(seat, Seat)
 	local conn = self.conn
@@ -1094,20 +1096,20 @@ function Window:seat_capabilities(seat, caps)
 	end
 end
 
--- What the pointer is on; nil if it's none, or a popup that is closed.
+-- What the pointer is on; nil if there is nothing, or if it's a popup that was closed.
 function Window:pointed()
 	local on = self.on
 	if on and on.popup and on.popup.closed then return nil end
 	return on
 end
 
--- Where the pointer is on what it is on, in its device pixels.
+-- The pointer's position on that surface, in its device pixels.
 function Window:pointer_position(on)
 	--: is(on, Target)
 	return self.pointer_x * on.surface.scale, self.pointer_y * on.surface.scale
 end
 
--- time: nil if the compositor gives none
+-- time: nil if the compositor sends none
 function Window:pointer_moved(m, o, time)
 	--: is(time, Optional(Number))
 	self.pointer_x, self.pointer_y = read_fixed(m, o), read_fixed(m, o + 4)
@@ -1125,14 +1127,14 @@ function Window:pointer_event(seat, opcode, m)
 	local scrolling = self.scrolling
 	if opcode == 0 then -- enter
 		local surface, popup = self:find(read_u32(m, 4))
-		-- One that was just closed isn't found.
+		-- A surface that was just closed isn't found.
 		self.on = nil
 		if surface then
 			local on = { surface = surface, popup = popup }
 			--: is(on, Target)
 			self.on = on
 		end
-		-- Buttons keep the pointer where they were pressed, so with an enter none is held. Dragging something out of the window takes it away while one is, and nobody tells of the release.
+		-- While a button is pressed, the pointer stays on the same surface, so none is pressed at an enter. This has to be reset because the release at the end of drag and drop isn't reported.
 		self.holds = 0
 		self:may_have_moved()
 		self.cursor:entered(read_u32(m, 0))
@@ -1219,7 +1221,7 @@ function Window:keyboard_event(opcode, m, fd)
 		self.held = nil
 		if not fd then return end
 		local text = self.system.descriptors.take(fd, read_u32(m, 4))
-		-- Format 0, no keymap: a keyboard that has none, or not yet.
+		-- Format 0 means that there is no keymap, possibly only for now.
 		if read_u32(m, 0) ~= 1 then return end
 		if not text then return self.system.log("cannot read the compositor's keymap: its file is too short") end
 		local kb, err = self.system.read_keymap((text:gsub("%z+$", "")))
@@ -1231,7 +1233,7 @@ function Window:keyboard_event(opcode, m, fd)
 		self:keyboard_focus(true)
 		self:tell_input_method()
 	elseif opcode == 2 then -- leave
-		-- It may only go from the window to a popup of it, or back: see settle.
+		-- The focus may only move between the window and one of its popups: see settle.
 		self.keyboard_on, self.held = nil, nil
 	elseif opcode == 3 then
 		self.input_serial = read_u32(m, 0)
@@ -1268,9 +1270,9 @@ function Window:keyboard_focus(focused)
 	push(self.queue, { type = "focus", focused = focused })
 end
 
--- Reads all that has arrived, and says whether other connections were served
--- meanwhile. The keyboard is taken from one surface and given to the next in
--- one go, so whoever has it only then has it.
+-- Processes everything that has arrived, and returns whether other connections were served
+-- meanwhile. When the focus moves between surfaces, the leave and the enter arrive together,
+-- so only the focus at the end counts.
 function Window:drain()
 	local conn, served = self.conn, false
 	while not conn.dead do
@@ -1282,9 +1284,9 @@ function Window:drain()
 	return served
 end
 
--- A key press or release, through the input method while there is one here.
--- The key is read with the modifiers held when it was pressed, even when
--- the input method answers after they changed.
+-- A key press or release, which goes through the input method if there is one.
+-- The key is interpreted with the modifiers at the time of the press, even if
+-- they have changed when the input method answers.
 function Window:route_key(code, time, pressed, is_repeat)
 	local kb = self.kb
 	self.key_time = time
@@ -1315,8 +1317,8 @@ function Window:push_key(e, time, is_repeat)
 		super = e.super, ["repeat"] = is_repeat or nil })
 end
 
--- Repeats the held key for every interval that has passed, dropping those
--- the program was too late for.
+-- Repeats the held key for every interval that has passed, but skips repeats that
+-- are long overdue.
 function Window:run_repeat(now)
 	local held = self.held
 	while held and now >= held.at do
@@ -1364,8 +1366,8 @@ function Window:set_text_input(state)
 	self:tell_input_method()
 end
 
--- An input method of its own takes places from the top-left of what has the
--- keyboard.
+-- Our own input method expects positions relative to the surface that has the
+-- keyboard focus.
 function Window:tell_input_method()
 	local im, field = self.im, self.field
 	if not im then return end
@@ -1438,7 +1440,7 @@ function Window:show(list, changed)
 	if self.configured then self.surface:show(list, changed) end
 end
 
--- After the first frame: the size that it was held to is let go.
+-- Called after the first frame: removes the size limits that made it float.
 function Window:let_grow()
 	local held, toplevel = self.held_size, self.toplevel
 	if not held or not toplevel then return end
@@ -1448,7 +1450,7 @@ function Window:let_grow()
 	self.surface:commit()
 end
 
--- When poll must stop waiting for the next key repeat or input method
+-- The time when poll must return for the next key repeat or input method
 -- timeout, or nil.
 function Window:deadline()
 	local at = self.held and self.held.at
@@ -1507,7 +1509,7 @@ function Window:poll(timeout_ms)
 	return events
 end
 
--- After the connection has ended: closes the window and returns the events the program still has to get, so that it knows that focus, pointer and popups are gone.
+-- Called after the connection has ended: closes the window and returns the final events, which report that the focus, the pointer and the popups are gone.
 function Window:lose()
 	self.popups:close(true)
 	if self:pointed() then push(self.queue, { type = "pointer_leave" }) end
@@ -1529,7 +1531,7 @@ function Window:close()
 	if self.icon then self.icon:close() end
 	local conn, seat = self.conn, self.seat
 	local chosen = seat and seat.selections
-	-- A selection belongs to a client, which here is the connection of one window.
+	-- A selection belongs to a client, which here is the connection of this window, so that has to stay open.
 	local stays = chosen and chosen:is_owner() and not conn.dead
 	if stays then
 		if self.blurred then self.blurred:leave() end

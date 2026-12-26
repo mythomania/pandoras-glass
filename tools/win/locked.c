@@ -25,7 +25,7 @@ static bool find_ours(unsigned char *room)
 	return found;
 }
 
-GIVEN win_container *win_shut_tight(const char *name)
+GIVEN win_container *win_shut_tight(const char *name, const char *notes)
 {
 	win_container *container = calloc(1, sizeof *container);
 	if (!container)
@@ -35,7 +35,7 @@ GIVEN win_container *win_shut_tight(const char *name)
 		container->count = 1;
 	}
 	container->name = own_wide(name, -1);
-	return own_new_container(container);
+	return own_new_container(container, notes);
 }
 
 GIVEN int win_let_ours_read(const char *path)

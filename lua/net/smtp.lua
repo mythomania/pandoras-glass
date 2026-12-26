@@ -78,7 +78,7 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 		--: is(why, String)
 		if was_sent then finish({ is = "unclear", why = why }) else finish({ is = "not now", why = why, after_ms = nil }) end
 	end
-	function give_up() fail("the server says nothing") end
+	function give_up() fail("the server doesn't respond") end
 	local function say(text, next_)
 		--: is(text, String)
 		--: is(next_, Function({ Reply }, {}))

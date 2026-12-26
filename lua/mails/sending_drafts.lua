@@ -22,9 +22,9 @@ local function send_draft(given, told)
 				told(results.with_losses(sent, losses))
 			end
 			local function clear()
-				if not remove then return over({ { what = "that the draft is gone", why = "the server can't remove it" } }) end
+				if not remove then return over({ { what = "the removal of the draft", why = "the server can't remove it" } }) end
 				remove(function(removed)
-					over(removed.is ~= "done" and { { what = "that the draft is gone", why = results.why(removed) } } or {})
+					over(removed.is ~= "done" and { { what = "the removal of the draft", why = results.why(removed) } } or {})
 				end)
 			end
 			if not copies then return clear() end
@@ -32,9 +32,9 @@ local function send_draft(given, told)
 			local add = copies.add_sent_mail
 			local function fail(why)
 				--: is(why, String)
-				over({ { what = "a copy of what was sent", why = why }, { what = "that the draft is gone", why = "it's the only copy" } })
+				over({ { what = "the copy of the sent mail", why = why }, { what = "the removal of the draft", why = "it's the only copy" } })
 			end
-			if not add then return fail(copies.name .. " isn't for mails that were sent") end
+			if not add then return fail(copies.name .. " can't store sent mails") end
 			add({ mail = given.mail, sent = sent }, function(added)
 				if added.is == "done" then clear() else fail(results.why(added)) end
 			end)

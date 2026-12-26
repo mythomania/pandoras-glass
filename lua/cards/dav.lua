@@ -57,7 +57,7 @@ function M.cards(options)
 		--: is(told, results.Told(Card))
 		local steps = results.steps()
 		steps.now(dav.put(connection, { href = href(path), content = text, ["content-type"] = media, ["if-match"] = before, ["if-none-match"] = not before and "*" or nil }, function(answer, outcome)
-			if outcome.is == "refused" and outcome.code == "412" then return told(results.failed(before and "it was changed since" or "there is one already")) end
+			if outcome.is == "refused" and outcome.code == "412" then return told(results.failed(before and "it has changed since it was loaded" or "it already exists")) end
 			if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, true)) end
 			local tag = answer and answer.etag
 			if tag then return told(results.done(make(path, text, tag))) end
@@ -79,7 +79,7 @@ function M.cards(options)
 		return { key = path, text = text, replace = function(new, told) return put(path, new, tag, told) end, remove = function(told)
 			return dav.delete(connection, { href = href(path), ["if-match"] = tag }, function(_, outcome)
 				if outcome.is == "answer" then return told(results.nothing) end
-				if outcome.is == "refused" and (outcome.code == "412" or outcome.code == "404") then return told(results.failed("it was changed since")) end
+				if outcome.is == "refused" and (outcome.code == "412" or outcome.code == "404") then return told(results.failed("it has changed since it was loaded")) end
 				told(outcomes.trouble(outcome, true))
 			end)
 		end }

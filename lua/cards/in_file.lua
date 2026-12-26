@@ -171,7 +171,7 @@ function M.of(options)
 		return file.change(function(text)
 			local whole = split(text, kind)
 			if not whole then return nil, not_whole(kind) end
-			if cards_in(whole, kind)[uid] ~= before then return nil, before and "it was changed since" or "there is one already" end
+			if cards_in(whole, kind)[uid] ~= before then return nil, before and "it has changed since it was loaded" or "it already exists" end
 			return with(whole, uid, new, kind), nil
 		end, told)
 	end

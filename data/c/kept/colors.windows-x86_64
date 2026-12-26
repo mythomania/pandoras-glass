@@ -1,0 +1,329 @@
+Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
+version colors 2
+entry colors colors 2 windows-x86_64 colors.h ; data/c/colors/ data/c/LIBC/ ; data/c/claims/colors/looked-up.claims ; ;
+file 6efa98c3a00f245c
+input a3c0c0a25a54b211 data/c/claims/colors/looked-up.claims
+input 35f5be7c14805baa data/c/colors/colors.h
+input - data/c/colors/stddef.h
+input - data/c/colors/stdint.h
+input 72faca084c790765 data/c/windows/stddef.h
+input 19a52a0c37395b17 data/c/windows/stdint.h
+input 2b657d6f515dce36 lua/bind/cells.lua
+input b4d1db01a8e158aa lua/bind/checks.lua
+input 0f60301b575fa9bc lua/bind/claims.lua
+input 029f2c68b1063028 lua/bind/comments.lua
+input fbd8d1b4bc57344b lua/bind/core.lua
+input 7b203e1f35790653 lua/bind/declarations.lua
+input 58aaae9a5306468e lua/bind/derive.lua
+input 877cde0703faa24d lua/bind/deriving.lua
+input 45c308858b4c1198 lua/bind/expressions.lua
+input faf66ffabb3d71a4 lua/bind/fields.lua
+input cf3a659c92096446 lua/bind/ids.lua
+input d3c02bd645ba1295 lua/bind/integers.lua
+input 04a813a6f325891a lua/bind/kept.lua
+input 47a07837e7ffcf68 lua/bind/library.lua
+input 63ed7a5e17b559ca lua/bind/passing.lua
+input f237474832e480e4 lua/bind/plan.lua
+input 4f43af0af314b3a7 lua/bind/platforms.lua
+input c7aabb73b92174f4 lua/bind/preprocess.lua
+input 5ecbbb8cbcf69488 lua/bind/raw.lua
+input 80c2e8f9335e35cd lua/bind/raw_linux.lua
+input f0be7ebc5b12331c lua/bind/raw_windows.lua
+input d968475cf77694c1 lua/bind/records.lua
+input f0d10ed89497a2af lua/bind/tokens.lua
+input f40547e798b0fdee lua/bind/wrappers.lua
+input a07382fa84daafac tools/claims/keep.lua
+needs Bytes	
+needs Doubles	
+needs Floats	
+needs Int16s	
+needs Int32s	
+needs Int64s	
+needs UInt16s	
+needs UInt32s	
+needs UInt64s	
+needs colors_edit	declare colors_edit;kind colors;
+needs colors_find	declare colors_find;kind colors;
+needs colors_free	declare colors_free;kind colors;
+needs colors_language	declare colors_language;kind colors;
+needs colors_missing	declare colors_missing;kind colors;
+needs colors_names	declare colors_names;kind colors;
+needs colors_new	declare release_colors_free;declare colors_new;kind colors;release colors_free;
+needs colors_query	declare colors_query;kind colors;
+needs colors_read	declare colors_read;kind colors;
+needs colors_shut	declare colors_shut;
+needs colors_text	declare colors_text;kind colors;
+needs colors_version	declare colors_version;
+call colors_edit	0 821
+call colors_find	822 878
+call colors_free	1701 436
+call colors_language	2138 647
+call colors_missing	2786 772
+call colors_names	3559 798
+call colors_new	4358 430
+call colors_query	4789 1051
+call colors_read	5841 440
+call colors_shut	6282 390
+call colors_text	6673 834
+call colors_version	7508 292
+declare colors_edit	int32_t @colors_edit(void *, uint32_t, void *, uint64_t) __asm__("colors_edit");
+declare colors_find	int32_t @colors_find(void *, uint32_t, uint32_t, void *, uint64_t) __asm__("colors_find");
+declare colors_free	void @colors_free(void *) __asm__("colors_free");
+declare colors_language	int32_t @colors_language(void *, const char *, const char *, const char *) __asm__("colors_language");
+declare colors_missing	int32_t @colors_missing(void *, void *, uint64_t) __asm__("colors_missing");
+declare colors_names	int32_t @colors_names(void *, int32_t, void *, uint64_t) __asm__("colors_names");
+declare colors_new	void * @colors_new(void) __asm__("colors_new");
+declare colors_query	int32_t @colors_query(void *, int32_t, int32_t, int32_t, void *, uint64_t) __asm__("colors_query");
+declare colors_read	int32_t @colors_read(void *) __asm__("colors_read");
+declare colors_shut	int32_t @colors_shut(const char *) __asm__("colors_shut");
+declare colors_text	int32_t @colors_text(void *, int32_t, void *, uint64_t) __asm__("colors_text");
+declare colors_version	const char * @colors_version(void) __asm__("colors_version");
+declare release_colors_free	void @release_colors_free(void *) __asm__("colors_free");
+kind colors	address
+release colors_free	release_colors_free
+values 7801
+
+-- colors_edit
+local core, library = ...
+local C = library.find("colors_edit")
+
+return function(all, count, edits)
+	core.handle("colors_edit, all", library.kinds.colors, all)
+	core.whole("colors_edit, count", count, 0, 4294967295)
+	core.memory("colors_edit, edits", library.layouts.Bytes, edits, 0)
+	core.apart("colors_edit, all and edits", all.cell, edits.store, true, false)
+	local length_size = edits.length
+	core.whole("colors_edit, length", length_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or all.cell.leads_back or edits.store.leads_back then call = core.calling(library, C, core.list(all, edits)) end
+	local result = call(all.cell.pointer, count, edits.p, length_size)
+	if result == -1 then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- colors_find
+local core, library = ...
+local C = library.find("colors_find")
+
+return function(all, from, to, room)
+	core.handle("colors_find, all", library.kinds.colors, all)
+	core.whole("colors_find, from", from, 0, 4294967295)
+	core.whole("colors_find, to", to, 0, 4294967295)
+	core.memory("colors_find, room", library.layouts.Bytes, room, 0)
+	core.writable(room)
+	core.apart("colors_find, all and room", all.cell, room.store, true, true)
+	local size_size = room.length
+	core.whole("colors_find, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or all.cell.leads_back or room.store.leads_back then call = core.calling(library, C, core.list(all, room)) end
+	local result = call(all.cell.pointer, from, to, room.p, size_size)
+	if result == -1 then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- colors_free
+local core, library = ...
+local C = library.find("colors_free")
+
+return function(all)
+	core.handle("colors_free, all", library.kinds.colors, all)
+	local cell = core.ending("colors_free", all, "colors_free", true)
+	if not cell then return end
+	local call = C
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
+	call(cell.pointer)
+	core.drop(cell)
+	core.raise()
+end
+
+-- colors_language
+local core, library = ...
+local C = library.find("colors_language")
+
+return function(all, path, symbol, names)
+	core.handle("colors_language, all", library.kinds.colors, all)
+	core.text("colors_language, path", path)
+	core.text("colors_language, symbol", symbol)
+	core.text("colors_language, names", names)
+	local call = C
+	if library.callback_count > 0 or all.cell.leads_back then call = core.calling(library, C, core.list(all, path, symbol, names)) end
+	local result = call(all.cell.pointer, path, symbol, names)
+	if result == -1 then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- colors_missing
+local core, library = ...
+local C = library.find("colors_missing")
+
+return function(all, room)
+	core.handle("colors_missing, all", library.kinds.colors, all)
+	core.memory("colors_missing, room", library.layouts.Bytes, room, 0)
+	core.writable(room)
+	core.apart("colors_missing, all and room", all.cell, room.store, true, true)
+	local size_size = room.length
+	core.whole("colors_missing, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or all.cell.leads_back or room.store.leads_back then call = core.calling(library, C, core.list(all, room)) end
+	local result = call(all.cell.pointer, room.p, size_size)
+	if result == -1 then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- colors_names
+local core, library = ...
+local C = library.find("colors_names")
+
+return function(all, language, room)
+	core.handle("colors_names, all", library.kinds.colors, all)
+	core.whole("colors_names, language", language, -2147483648, 2147483647)
+	core.memory("colors_names, room", library.layouts.Bytes, room, 0)
+	core.writable(room)
+	core.apart("colors_names, all and room", all.cell, room.store, true, true)
+	local size_size = room.length
+	core.whole("colors_names, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or all.cell.leads_back or room.store.leads_back then call = core.calling(library, C, core.list(all, room)) end
+	local result = call(all.cell.pointer, language, room.p, size_size)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- colors_new
+local core, library = ...
+local C = library.find("colors_new")
+
+return function()
+	core.sweep()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	if result == nil then
+		core.raise()
+		return nil
+	end
+	local o1 = core.object(library.kinds.colors, result, library.endings.colors_free, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- colors_query
+local core, library = ...
+local C = library.find("colors_query")
+
+return function(all, language, is_inner, first_wins, text)
+	core.handle("colors_query, all", library.kinds.colors, all)
+	core.whole("colors_query, language", language, -2147483648, 2147483647)
+	core.whole("colors_query, is_inner", is_inner, -2147483648, 2147483647)
+	core.whole("colors_query, first_wins", first_wins, -2147483648, 2147483647)
+	core.memory("colors_query, text", library.layouts.Bytes, text, 0)
+	core.apart("colors_query, all and text", all.cell, text.store, true, false)
+	local length_size = text.length
+	core.whole("colors_query, length", length_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or all.cell.leads_back or text.store.leads_back then call = core.calling(library, C, core.list(all, text)) end
+	local result = call(all.cell.pointer, language, is_inner, first_wins, text.p, length_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- colors_read
+local core, library = ...
+local C = library.find("colors_read")
+
+return function(all)
+	core.handle("colors_read, all", library.kinds.colors, all)
+	local call = C
+	if library.callback_count > 0 or all.cell.leads_back then call = core.calling(library, C, core.list(all)) end
+	local result = call(all.cell.pointer)
+	if result == -1 then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- colors_shut
+local core, library = ...
+local C = library.find("colors_shut")
+
+return function(files)
+	core.text("colors_shut, files", files)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(files)) end
+	local result = call(files)
+	if result == -1 then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- colors_text
+local core, library = ...
+local C = library.find("colors_text")
+
+return function(all, language, text)
+	core.handle("colors_text, all", library.kinds.colors, all)
+	core.whole("colors_text, language", language, -2147483648, 2147483647)
+	core.memory("colors_text, text", library.layouts.Bytes, text, 0)
+	core.apart("colors_text, all and text", all.cell, text.store, true, false)
+	local length_size = text.length
+	core.whole("colors_text, length", length_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or all.cell.leads_back or text.store.leads_back then call = core.calling(library, C, core.list(all, text)) end
+	local result = call(all.cell.pointer, language, text.p, length_size)
+	if result == -1 then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- colors_version
+local core, library = ...
+local C = library.find("colors_version")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = core.string_at(result)
+	core.raise()
+	return o1
+end
+
+
+constant COLORS_MISSING	1024

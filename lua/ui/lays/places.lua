@@ -7,7 +7,7 @@ local types = require("ui.lays.types")
 
 local huge, max, min = math.huge, math.max, math.min
 
--- to_end: height that is left over goes above the first line instead of being shared by all.
+-- to_end: if there is more height than needed, it goes above the first line instead of being distributed among all lines.
 --: Places = { kind = "places", to_end = Optional(Boolean), gap = Optional(Number), columns = List(types.Size), lines = List(List(String)) }
 -- The columns and rows that a name covers.
 --: Span = { from = Number, to = Number, top = Number, bottom = Number }

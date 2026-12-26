@@ -2,7 +2,8 @@
 -- nothing else here gives any.
 --
 --   system(opts) -> sys, as linux.system describes both; opts: { c, hb, rows, tls, memory, root, app_id, name, log }; c: c.win; root: as lua/path.lua has paths
--- What isn't there yet: recording sound; the colors of code; a bus of programs (bus is nil) and screen
+-- open_with(endings) -> what offers this program in "Open with" for files with these endings, or nil: is_on(), set(is_on) -> whether that worked, and why not. Only this system has it.
+-- What isn't there yet: recording sound; a bus of programs (bus is nil) and screen
 -- readers. What would do it says docs/windows.md.
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
@@ -47,6 +48,7 @@ local indexed = require("finding.indexed")
 local staying = require("files.staying")
 local thumbnails = require("picture.thumbnails")
 local trash = require("windows.trash")
+local tree_colors = require("writing.tree_colors")
 local turns_of = require("windows.turns")
 local waiting = require("waiting")
 local watching = require("windows.watching")
@@ -57,6 +59,8 @@ local windows = require("window.window")
 
 -- Bytes of glyph images kept, as on Linux.
 local GLYPH_BYTES = 32 * 1024 * 1024
+-- ERROR_SHARING_VIOLATION
+local IN_USE = 32
 
 --: Which = OneOf("state", "cache", "data", "settings")
 --: Options = { c = win.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
@@ -149,13 +153,23 @@ return function(opts)
 	local network = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, unix_time = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random = random, decoder = unpacker.decoder, tls = opts.tls, log = log })
 	local socket = { wake = turns.wake, wait = turns.wait } --: is(socket, waiting.Waiting)
 	local output = mixed_output({ lines = sound_lines({ c = c, memory = memory, turns = turns, now_ms = now_ms }), tools = { now_ms = now_ms, wake = turns.wake }, memory = memory, log = log, channels = 2, delay_ms = 50 })
-	local start_locked = locked({ start = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random = random, now_ms = now_ms, log = log }), wake = turns.wake, now_ms = now_ms, log = log })
+	local why_of = texts(c, memory).why
+	-- What shut programs in and wasn't taken away, as this program ended before that. Those of another one that runs are left alone.
+	local state, notes = opts.name and own_directory("state"), ""
+	if state then
+		local ok, why = disk.make_private(path.join(state, "containers"))
+		if ok then notes = path.join(state, "containers") else log("what shuts programs in can't be written down: " .. tostring(why)) end
+		for _, one in ipairs(ok and disk.list(notes) or {}) do
+			local is_clear, code = c.win_clear_shut(path.join(notes, one.name))
+			if not is_clear and math.abs(code or 0) ~= IN_USE then log("the container " .. one.name .. " is still there: " .. why_of(code)) end
+		end
+	end
+	local start_locked = locked({ start = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random = random, notes = notes, now_ms = now_ms, log = log }), wake = turns.wake, now_ms = now_ms, log = log })
 	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms })
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = start, memory = memory, library = rows, wake = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
 	local index = indexes({ start = start, wake = turns.wake, now_ms = now_ms, log = log })
-	local why_of = texts(c, memory).why
 
 	local passing_of, desk = passings(c, memory, log), desks(c, memory, turns, log)
 	local all = {}
@@ -219,8 +233,11 @@ return function(opts)
 		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms }),
 		-- There is only the full FFmpeg here, and it comes with the program.
 		problem_with_films = function() return nil end,
-		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages"),
-		colorer = function(_) return { open = function(_, _, _) return nil end } end,
+		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll"),
+		colorer = function(list)
+			--: is(list, Function({}, { List(languages.Language) }))
+			return tree_colors({ files = disk, memory = memory, root = opts.root, start = start_locked, wake = turns.wake, now_ms = now_ms, languages = list, log = log })
+		end,
 		open_picture = picture.open,
 		read_picture = picture.read,
 		play_film = players({ memory = memory, sound = output, wake = turns.wake, now_ms = now_ms }),
@@ -239,6 +256,8 @@ return function(opts)
 			--: is(at, Function({ String }, { folder.Folder }))
 			return trash({ at = at, c = c, memory = memory, turns = turns, files = disk })
 		end,
+		-- TODO: SPI_GETCLIENTAREAANIMATION
+		hear_stillness = function() return function() end end,
 		hear_shade = function(told)
 			--: is(told, Function({ Boolean }, {}))
 			local known = nil --: is(known, Optional(Number))
@@ -257,7 +276,18 @@ return function(opts)
 		end,
 		disk_folders = function() return folders({ start = start, wake = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) }) end,
 		random = random,
-		launch_token = function() return nil end,
+		open_with = function(endings)
+			--: is(endings, String)
+			local program = opts.root .. "/bin/everything.exe"
+			if not opts.name or disk.kind(program) ~= "file" then return nil end
+			return { is_on = function() return c.win_is_open_with(program) ~= 0 end, set = function(is_on)
+				--: is(is_on, Boolean)
+				local ok, code = c.win_open_with(program, "Everything", endings, is_on and 1 or 0)
+				return ok ~= nil, not ok and why_of(code) or nil
+			end }
+		end,
+		-- Whoever was started just now lets the one that runs come to the front (win_only_one): windows.window's TOKEN
+		launch_token = function() return "windows" end,
 		only_one = function(name, asked)
 			--: is(name, String); is(asked, Function({}, {}))
 			local is_first, code = c.win_only_one(name)

@@ -7,7 +7,7 @@ local tree_colors = require("writing.tree_colors")
 local support = ...
 local eq = support.eq
 
-local shipped = languages.shipped(support.root .. "/data/languages", support.root .. "/native/linux-" .. support.architecture .. "/languages")
+local shipped = languages.shipped(support.root .. "/data/languages", support.root .. "/native/linux-" .. support.architecture .. "/languages", ".so.gz")
 local function fail(why) error(why, 0) end
 local sockets, _, pair = support.connections(fail)
 local idle, other_end = pair()

@@ -57,7 +57,7 @@ return function(tools, service, program_name)
 			end
 			local function lost(problem)
 				--: is(problem, Optional(problems.Problem))
-				finish({ is = "unclear", why = problem and problem.text or "nobody says what became of it" })
+				finish({ is = "unclear", why = problem and problem.text or "the outcome is unknown" })
 			end
 			-- It can be chosen or closed before the answer with its number is here.
 			local function once_known(f)

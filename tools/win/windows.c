@@ -468,7 +468,7 @@ static LRESULT CALLBACK window_procedure(HWND hwnd, UINT message, WPARAM wparam,
 		window->wants_frame = true;
 		if (!window->is_shown) {
 			window->is_shown = true;
-			bool is_quiet = window->looks & (WIN_POPUP | WIN_THROUGH | WIN_NO_KEYBOARD);
+			bool is_quiet = window->is_hidden || (window->looks & (WIN_POPUP | WIN_THROUGH | WIN_NO_KEYBOARD));
 			if (window->looks & WIN_CLEAR)
 				paint(window);
 			ShowWindow(hwnd, is_quiet ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
@@ -983,6 +983,26 @@ GIVEN int win_window_take_keyboard(win_window *window)
 	return own_there(take_keyboard_there, window);
 }
 
+static int hide_there(void *with)
+{
+	asked *a = with;
+	BOOL is_hidden = a->z != 0;
+	HRESULT result = DwmSetWindowAttribute(a->window->hwnd, DWMWA_CLOAK, &is_hidden, sizeof is_hidden);
+	if (is_hidden && FAILED(result))
+		return -(int)ERROR_NOT_SUPPORTED;
+	a->window->is_hidden = is_hidden;
+	return 0;
+}
+
+GIVEN int win_window_hide(win_window *window, int is_hidden)
+{
+	asked a = { .window = window, .z = is_hidden };
+	int result = own_there(hide_there, &a);
+	if (result >= 0 && !is_hidden && window->is_shown && win_window_is_on_desktop(window))
+		own_there(take_keyboard_there, window);
+	return result;
+}
+
 static int grab_there(void *with)
 {
 	asked *a = with;
@@ -1142,5 +1162,9 @@ GIVEN int win_screen(int index, double *about, unsigned char *room, size_t size)
 	double numbers[WIN_SCREEN] = { all.left, all.top, all.right - all.left, all.bottom - all.top, work.left, work.top, work.right - work.left, work.bottom - work.top, wanted.scale,
 		(wanted.about.dwFlags & MONITORINFOF_PRIMARY) != 0 };
 	memcpy(about, numbers, sizeof numbers);
-	return own_give(own_text(wanted.about.szDevice, -1), room, size);
+	DISPLAY_DEVICEW monitor = { .cb = sizeof monitor };
+	wchar_t both[200];
+	bool is_known = EnumDisplayDevicesW(wanted.about.szDevice, 0, &monitor, EDD_GET_DEVICE_INTERFACE_NAME);
+	swprintf(both, 200, L"%ls\n%ls", wanted.about.szDevice, is_known ? monitor.DeviceID : L"");
+	return own_give(own_text(both, -1), room, size);
 }

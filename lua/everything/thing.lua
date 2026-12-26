@@ -1,15 +1,18 @@
--- A thing at an address, as whatever shows it or does something to it has it: what web.carried's JSON says of it.
+-- A thing at an address, read from web.carried's JSON.
 --
---   Thing: at: its address without the hash, so that it's what is there by then. seen: the address that also says which one it was when that was told, or `at` if nobody has said: whatever
---     changes it is asked for there, so that nothing happens to another one that has come to its place. type: by its whole name. name: what a person calls it, or "". value: its fields. can: which functions it has
+--   Thing:
+--     at: its address without the version hash, which refers to whatever is there now
+--     seen: the address with the hash of the version that was read, or `at` if there is none. Use it for changes, so that they fail if something else is there by then
+--     type: its full type name. name: its display name, or "". value: its fields. can: the available functions
 --
---   thing.read(types, name, json) -> a Thing of that type, or of the one of its cases that it says it is; nil if it isn't one
---   thing.part(types, thing, wanted) -> the Thing in it, or itself, that can be given for that type, or nil: a file at a place is one of a folder, and has a file
---   thing.place(address) -> that without the hash. thing.told_by(thing) -> what tells it from another one in its place, or nil
---   thing.record(types, thing) -> what its type is, or nil
---   thing.place_of(at) -> the address of the folder that it's in, and its name there, or nil: an address says how something was reached
---   thing.list(reach, types, folder_at, told): told(all that is in it, as it is now), or told(nil, why)
---   thing.in_folder(reach, folder_at, name) -> the address of what is called that there
+--   thing.read(types, name, json) -> a Thing of that type, or of the case that it specifies; nil if it isn't one
+--   thing.part(types, thing, wanted) -> the thing itself, or the part of it, that has this type; nil if there is none. For example, an entry of a folder contains a file
+--   thing.place(address) -> the address without the hash. thing.told_by(thing) -> what identifies its version, or nil
+--   thing.record(types, thing) -> its type's definition, or nil
+--   thing.place_of(at) -> the address of its folder and its name there, or nil
+--   thing.list(reach, types, folder_at, told): told(all current entries), or told(nil, why)
+--   thing.in_folder(reach, folder_at, name) -> the address of the entry with this name
+local texts = require("unicode.texts")
 local described = require("web.described")
 local percent = require("web.percent")
 local json = require("web.json")
@@ -45,14 +48,14 @@ local function record_of(types, name, value)
 end
 --: is_function(record_of, { described.Types, String, Map(String, Json) }, { Optional(described.Record), Optional(String) })
 
--- An address without what says which one it was.
+-- The address without the version hash.
 function M.place(at)
 	--: is(at, String)
 	return at:match("^[^#]*") or ""
 end
 --: is_function(M.place, { String }, { String })
 
--- folders.folder's told_by; nil: nothing is known. Of a folder it's the same as long as it's the same one, of a file it says its content, too.
+-- folders.folder's told_by; nil: unknown. For a folder, it only identifies the folder; for a file, also its content.
 function M.told_by(thing)
 	--: is(thing, Thing)
 	local own = thing.value.told_by
@@ -121,7 +124,7 @@ function M.in_folder(reach, folder_at, name)
 end
 --: is_function(M.in_folder, { reaching.Reach, String, String }, { String })
 
--- All parts of a list as one, as it is now.
+-- All pages of the list, combined.
 function M.list(reach, types, folder_at, told)
 	--: is(reach, reaching.Reach)
 	--: is(types, described.Types)
@@ -147,5 +150,12 @@ function M.list(reach, types, folder_at, told)
 	ask(folder_at, "list")
 end
 --: is_function(M.list, { reaching.Reach, described.Types, String, Function({ Optional(List(Thing)), String }, {}) }, {})
+
+-- Whether file managers hide it by default: its name begins with a dot, or the system marks it as hidden.
+function M.is_hidden(one)
+	--: is(one, Thing)
+	return texts.starts(one.name, ".") or one.value.is_hidden == true
+end
+--: is_function(M.is_hidden, { Thing }, { Boolean })
 
 return M

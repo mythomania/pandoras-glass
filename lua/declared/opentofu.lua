@@ -112,7 +112,7 @@ return function(options)
 		return running.queued(runner, function(steps, told_plan)
 			if kept then forget(kept) end
 			local made_file, trouble = options.make_memory_file("plan")
-			if not made_file then return told_plan(results.failed("a plan has secrets in it, and can't be kept in memory here: " .. (trouble or "nobody knows why"))) end
+			if not made_file then return told_plan(results.failed("a plan contains secrets, and can't be kept in memory here: " .. (trouble or "unknown error"))) end
 			local file = made_file
 			kept = file
 			local function told_(result)
@@ -145,7 +145,7 @@ return function(options)
 						if does.create and does.delete then kind = "replaces" elseif does.create then kind = "adds" elseif does.delete then kind = "removes" end
 						if does.forget then to = "no longer looked after" end
 						changes[#changes + 1] = { is = kind, what = what, from = from, to = to, waits_for_restart = false }
-						if is_resource and does.delete then losses[#losses + 1] = { what = what, why = does.create and "it's deleted and made anew" or "it's deleted" } end
+						if is_resource and does.delete then losses[#losses + 1] = { what = what, why = does.create and "it's deleted and created again" or "it's deleted" } end
 					end
 					--: is_function(add, { String, schema.Fields, Boolean }, {})
 					for _, one in ipairs(schema.items(top.resource_changes) or {}) do

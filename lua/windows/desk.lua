@@ -14,8 +14,8 @@ local win = require("c.win")
 -- kind and numbers: as win.h has them for win_next_event; shift and so on: what was held then
 --: Event = { kind = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, numbers = List(Number), text = String }
 --: Heard = Function({ Event }, {})
--- free: without what bars keep for themselves
---: Screen = { name = String, all = Rect, free = Rect, scale = Number }
+-- about: which monitor it is; "": nobody knows. free: without what bars keep for themselves
+--: Screen = { name = String, about = String, all = Rect, free = Rect, scale = Number }
 --: Desk = { own = Function({ Number, Optional(Heard) }, {}), screens = Function({}, { List(Screen) }), screen_at = Function({ Number, Number }, { Optional(Screen) }) }
 
 return function(c, memory, turns, log)
@@ -64,14 +64,15 @@ return function(c, memory, turns, log)
 		local list, about, index = {}, memory.Doubles(c.WIN_SCREEN), 0
 		--: is(list, List(Screen))
 		while true do
-			local name = take(function(into)
+			local called = take(function(into)
 				local length = c.win_screen(index, about, into)
 				return length > 0 and length or nil, nil
 			end)
-			if not name then return list end
+			if not called then return list end
+			local name, about_it = called:match("^([^\n]*)\n?(.*)$")
 			local function rect(at) return { x = about:get(at), y = about:get(at + 1), w = about:get(at + 2), h = about:get(at + 3) } end
 			--: is_function(rect, { Number }, { Rect })
-			local one = { name = name, all = rect(0), free = rect(4), scale = about:get(8) }
+			local one = { name = name or called, about = about_it or "", all = rect(0), free = rect(4), scale = about:get(8) }
 			--: is(one, Screen)
 			table.insert(list, about:get(9) == 1 and 1 or #list + 1, one)
 			index = index + 1

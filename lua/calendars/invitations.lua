@@ -134,7 +134,7 @@ function M.of(options, sender)
 				--: is(result, results.Result(card.Card))
 				if result.is ~= "done" then return told(result) end
 				local there = own.event_of(result.value, nil)
-				if not there then return told({ is = "unclear", why = "it was written, but can't be understood" }) end
+				if not there then return told({ is = "unclear", why = "it was written, but can't be read back" }) end
 				if not organizer then return told(results.done(there)) end
 				-- Only what one says oneself (RFC 5546, section 3.2.3).
 				local reply = fields.copy(new)
@@ -201,7 +201,7 @@ function M.of(options, sender)
 				steps.now(replace(text_of(whole), function(result)
 					if result.is ~= "done" then return told(result) end
 					local event = own.event_of(result.value, nil)
-					if event then told(results.done(event)) else told({ is = "unclear", why = "it was written, but can't be understood" }) end
+					if event then told(results.done(event)) else told({ is = "unclear", why = "it was written, but can't be read back" }) end
 				end))
 			end)
 			return steps.running

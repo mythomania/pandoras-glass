@@ -5,6 +5,7 @@
 --   dns.answer(message, id) -> a list of addresses, each of 4 or 16 bytes; nil and why: it says that there are none. nil, nil: not an answer to
 --     the question with this id
 --   dns.address(text) -> the bytes of an address that is written out, or nil
+--   dns.is_public(address): whether these 4 or 16 bytes are an address in the internet, and not of this computer, a local network, or for something else
 --   dns.servers(resolv_conf) -> the addresses of the name servers in resolv.conf(5)
 --   dns.hosts(hosts, host) -> the addresses that hosts(5) has for it
 local M = {}
@@ -12,6 +13,37 @@ local M = {}
 local byte, char = string.byte, string.char
 
 local A, AAAA, IN = 1, 28, 1
+
+-- The IANA's lists of special addresses (RFC 6890): each the first and the last 3 bytes of what isn't public in IPv4.
+local SPECIAL = { { "\0\0\0", "\0\255\255" }, { "\10\0\0", "\10\255\255" }, { "\100\64\0", "\100\127\255" }, { "\127\0\0", "\127\255\255" }, { "\169\254\0", "\169\254\255" }, { "\172\16\0", "\172\31\255" }, { "\192\0\0", "\192\0\0" },
+	{ "\192\0\2", "\192\0\2" }, { "\192\88\99", "\192\88\99" }, { "\192\168\0", "\192\168\255" }, { "\198\18\0", "\198\19\255" }, { "\198\51\100", "\198\51\100" }, { "\203\0\113", "\203\0\113" }, { "\224\0\0", "\255\255\255" } }
+
+-- Compared byte by byte, as `<` goes by the language of the system.
+local function is_before(a, b)
+	--: is(a, String); is(b, String)
+	for i = 1, 3 do
+		local x, y = byte(a, i) or 0, byte(b, i) or 0
+		if x ~= y then return x < y end
+	end
+	return false
+end
+--: is_function(is_before, { String, String }, { Boolean })
+function M.is_public(address)
+	--: is(address, String)
+	if #address == 4 then
+		for _, one in ipairs(SPECIAL) do if not is_before(address, one[1]) and not is_before(one[2], address) then return false end end
+		return true
+	end
+	if #address ~= 16 then return false end
+	-- An address of IPv4 within: as such (RFC 4291), and by NAT64 (RFC 6052).
+	if address:sub(1, 12) == ("\0"):rep(10) .. "\255\255" or address:sub(1, 12) == "\0\100\255\155" .. ("\0"):rep(8) then return M.is_public(address:sub(13)) end
+	-- 2000::/3 is all that is given out, without 2001::/23 (for protocols), 2001:db8::/32 (for examples) and 2002::/16 (6to4, which leads to one of IPv4).
+	local first, second, third = byte(address, 1, 3)
+	if not first or not second or not third or first < 32 or first > 63 then return false end
+	if first == 32 and second == 1 and third < 2 or address:sub(1, 4) == "\32\1\13\184" or first == 32 and second == 2 then return false end
+	return true
+end
+--: is_function(M.is_public, { String }, { Boolean })
 
 function M.question(id, host, is_six)
 	--: is(id, Number)

@@ -245,10 +245,10 @@ function M.draft(bytes, mail)
 	--: is(losses, List(results.Loss))
 	local function lose(what)
 		--: is(what, String)
-		losses[#losses + 1] = { what = what, why = "a new mail doesn't have that here" }
+		losses[#losses + 1] = { what = what, why = "new mails don't support that here" }
 	end
-	if content.html and content.html:lower():find("[\"'(]%s*cid:") then lose("where the pictures in the text belong") end
-	if headers["reply-to"] then lose("that answers go to " .. M.words(headers["reply-to"])) end
+	if content.html and content.html:lower():find("[\"'(]%s*cid:") then lose("the position of pictures in the text") end
+	if headers["reply-to"] then lose("that replies go to " .. M.words(headers["reply-to"])) end
 	local answered, earlier = ids(headers["in-reply-to"] or ""), {}
 	--: is(earlier, List(String))
 	local last = answered[#answered]

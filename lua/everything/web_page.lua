@@ -1,10 +1,10 @@
--- The program as a web page: the browser runs the same views, and gets from here only what they ask for.
+-- Serves the program as a web page: the browser runs the same views and only requests the data they need. It's off until the user turns it on.
 --
 --   web_page.serve({ web, port, places, bases, devices, keep, begin, tiles, script, look }) -> web.server's Handing, or nil and why
---     web: linux.system's. port, places: as for web.server. bases: the addresses that it's reached by, those of links first. devices, keep: as for web.server
---     begin(gives) -> what a device begins with, by what web.devices has of it, or nil and why there's nothing. Beginning: { folder, name, shows }; name: of the folder; shows: the address in it, after its own, that
---       is seen first, or nil: the folder itself. The device reaches what can be got from there, and can only read it
---     tiles: picture.tiles'. script: page/everything/start.js with all that it imports (page/build). look() -> the person's look.json, or nil
+--     web: linux.system's. port, places, devices, keep: as for web.server. bases: the public addresses, the one for links first
+--     begin(gives) -> the Beginning of a device, or nil and why there is none. gives: what web.devices stores for the device. The device can reach everything from there, but only read it
+--     Beginning: { folder, name, shows }. name: the folder's display name. shows: the address below the folder of what is shown first; nil: the folder itself
+--     tiles: picture.tiles'. script: page/everything/start.js with all its imports (page/build). look() -> the user's look.json, or nil
 local carried = require("web.carried")
 local devices_of = require("web.devices")
 local files_of = require("web.files")
@@ -24,7 +24,7 @@ local M = {}
 
 local AT = "shared"
 
--- The look without what it says of single things: these are paths, also of what the device can't reach.
+-- Removes the settings for single things, because these contain paths, also of things that the device can't access.
 local function look_for_page(text)
 	--: is(text, String)
 	local value = json.read(text)

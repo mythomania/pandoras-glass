@@ -111,6 +111,9 @@ local function desktops(o)
 		end, ended = function() told(nil) end })
 	end }) or nil
 
+	-- Whoever wants to know this asks up to 60 times a second, which is too much for desktops where each question is a script.
+	local other_stands = other and placing.stands(other) or nil
+
 	-- "Desktop Entry Specification", OnlyShowIn: names separated by colons.
 	local names = ":" .. (env("XDG_CURRENT_DESKTOP") or "") .. ":"
 	if not other and names:find(":KDE:", 1, true) and runtime_directory then
@@ -119,7 +122,6 @@ local function desktops(o)
 			other = scripted.new({ name = "KWin", keeps_press = false, popups_above = false, log = o.log, ask = kwin_desktop({ bus = o.bus(), script = script, files = o.files, directory = runtime_directory, pid = c.getpid(), wake = socket.wake, now_ms = o.now_ms }) })
 		else o.log(why or "") end
 	end
-	local other_stands = other and placing.stands(other) or nil
 
 	return { hyprland = function(again)
 		-- The environment still names the instance from before. A new one has its lock file before it answers on Wayland.

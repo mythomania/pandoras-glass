@@ -333,8 +333,8 @@ local function all_of(on, children, before)
 end
 --: is_function(all_of, { Writing, List(things.Thing), String }, { List(Piece) })
 
--- A checkbox or radio button with its text. name: of the radio group; value: of the radio button in it.
-local function check_of(all, states, text, checked, off, name, value, from)
+-- A checkbox or radio button with its text. name: of the radio group; value: of the radio button in it. label: its name if it isn't the text.
+local function check_of(all, states, text, checked, off, name, value, from, label)
 	--: is(all, Attributes)
 	--: is(states, Optional(List(String)))
 	--: is(text, String)
@@ -342,11 +342,11 @@ local function check_of(all, states, text, checked, off, name, value, from)
 	--: is(off, Optional(Boolean))
 	--: is(name, Optional(String))
 	--: is(value, Optional(String))
-	--: is(from, From)
-	return element("label", all.list, { element("input", attributes():add("class", class(nil, states)):add("type", name and "radio" or "checkbox"):add("name", name)
+	--: is(from, From); is(label, Optional(String))
+	return element("label", all.list, { element("input", attributes():add("aria-label", label):add("class", class(nil, states)):add("type", name and "radio" or "checkbox"):add("name", name)
 		:add("value", value):on("checked", checked):on("disabled", off).list, {}, from), element("span", {}, { words(text) }) })
 end
---: is_function(check_of, { Attributes, Optional(List(String)), String, Boolean, Optional(Boolean), Optional(String), Optional(String), From }, { Piece })
+--: is_function(check_of, { Attributes, Optional(List(String)), String, Boolean, Optional(Boolean), Optional(String), Optional(String), From, Optional(String) }, { Piece })
 
 local function choose_of(on, el, id)
 	--: is(on, Writing)
@@ -357,7 +357,7 @@ local function choose_of(on, el, id)
 	if things.is_spread(el, on.look) then
 		for i = 1, source.count() do
 			local key = source.key_at(i)
-			if key then children[#children + 1] = check_of(attributes(), nil, source.name(key), key == el.value, el.off, id, key, { is = "one", of = el, key = key }) end
+			if key then children[#children + 1] = check_of(attributes(), nil, source.name(key), key == el.value, el.off, id, key, { is = "one", of = el, key = key }, nil) end
 		end
 		return element("fieldset", all:add("role", "radiogroup"):add("aria-label", el.label):on("disabled", el.off).list, children, { is = "thing", thing = el, before = on.before })
 	end
@@ -405,7 +405,7 @@ local function thing(on, el)
 		--: is(states, List(String))
 		if el.checked == "mixed" then states[1] = "mixed" end
 		for _, state in ipairs(el.states or {}) do states[#states + 1] = state end
-		return { check_of(attributes():add("id", id):add("class", class(el.look, states)), states, el.text, el.checked == "true", el.off, nil, nil, from) }
+		return { check_of(attributes():add("id", id):add("class", class(el.look, states)), states, el.text, el.checked == "true", el.off, nil, nil, from, el.label) }
 	elseif el.kind == "one_of" then return { choose_of(on, el, id) }
 	elseif el.kind == "unfold" then
 		local children = { element("summary", {}, { element("span", {}, { words(el.text) }) }) }
