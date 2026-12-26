@@ -1,0 +1,177 @@
+-- Buffers for the compositor that lie in the graphics card's memory, so that
+-- nothing has to be read back from it (linux-dmabuf-v1). What the compositor
+-- says it can show is tried once with a small picture before it's relied on.
+--
+--   dmabuf(conn, take, close) -> a Dmabuf, or nil if the compositor has no such
+--     buffers. conn: wayland.connection; take, close: linux.descriptors'
+--   prepare(card): tells the card (linux.card) which one the compositor draws
+--     with, and tries whether it can have its pictures. To be called whenever
+--     something is about to be drawn; nothing waits for the answer
+--   works(card, w, h): whether pictures of that size can be handed over
+--   modifiers: how they lie in memory then, for card:export
+--   buffer(export, w, h, translucent, on_release) -> a wl_buffer; closes the
+--     export's descriptor
+--   close(): before the connection is
+local cards = require("linux.card")
+local connection = require("wayland.connection")
+local libc = require("c.libc")
+local wire = require("wayland.wire")
+
+local floor = math.floor
+local u32, read_u32 = wire.u32, wire.read_u32
+
+--: local Descriptor = libc.Descriptor
+--: local Modifier = cards.Modifier
+--: Trial = { card = cards.Card, id = Number }
+
+-- DRM_FORMAT_ARGB8888 and DRM_FORMAT_XRGB8888 (drm_fourcc.h): "AR24", "XR24".
+local TRANSLUCENT, OPAQUE = 0x34325241, 0x34325258
+-- As large as a small window: a driver may have other ways for tiny ones.
+local TRIED = 256
+
+local Dmabuf = {}
+Dmabuf.__index = Dmabuf
+
+local function key(high, low) return ("%x:%x"):format(high, low) end
+
+-- What the compositor offers is kept by the format, and what both formats have is what counts.
+function Dmabuf:offer(format, high, low)
+	--: is(format, Number); is(high, Number); is(low, Number)
+	local offered = self.offered[format]
+	local modifier = { high = high, low = low }
+	--: is(modifier, Modifier)
+	if offered then offered[key(high, low)] = modifier end
+end
+
+function Dmabuf:feedback(opcode, m, fd)
+	--: is(opcode, Number); is(m, String); is(fd, Optional(Descriptor))
+	if opcode == 0 then -- done
+		self.is_known = true
+	elseif opcode == 1 and fd then -- format_table: of each format, 4 bytes for it, 4 unused, and 8 for the modifier
+		self.formats = self.take(fd, read_u32(m, 0)) or ""
+	elseif opcode == 2 then -- main_device: a dev_t, as makedev(3) makes it
+		local low, high = read_u32(m, 4), read_u32(m, 8)
+		self.major, self.minor = floor(low / 256) % 4096 + floor(high / 4096) * 4096, low % 256 + floor(low / 2 ^ 20) * 256 + high % 4096 * 2 ^ 20
+	elseif opcode == 5 then -- tranche_formats: places in the table, of 2 bytes each
+		for at = 5, 4 + read_u32(m, 0), 2 do
+			local a, b = m:byte(at, at + 1)
+			local place = ((a or 0) + (b or 0) * 256) * 16
+			if place + 16 <= #self.formats then self:offer(read_u32(self.formats, place), read_u32(self.formats, place + 12), read_u32(self.formats, place + 8)) end
+		end
+	end
+end
+
+function Dmabuf:prepare(card)
+	--: is(card, cards.Card)
+	if not self.is_known then return end
+	local major, minor = self.major, self.minor
+	if not self.is_told and major and minor then card:prefer(major, minor) end
+	self.is_told = true
+	if self.state ~= "untried" or not card:shares(major, minor) then return end
+	local both, others = {}, self.offered[OPAQUE] or {}
+	--: is(both, List(Modifier))
+	for name, one in pairs(self.offered[TRANSLUCENT] or {}) do
+		if others[name] then both[#both + 1] = one end
+	end
+	self.state = "failed"
+	if #both == 0 then return end
+	self.state = "trying"
+	local id = card:new_id()
+	local trial = { card = card, id = id }
+	--: is(trial, Trial)
+	self.trial = trial
+	card:export(id, TRIED, TRIED, both, function(export)
+		if not export then
+			if self.trial then card:give_id(id) end
+			self.trial, self.state = nil, "untried"
+			return
+		end
+		if not self.trial then return self.close_fd(export.fd) end
+		local conn, modifier, most_w, most_h = self.conn, export.modifier, export.most_w, export.most_h
+		local params = self:params(export)
+		local function finish(state)
+			--: is(state, String)
+			conn:destroy(params, 0)
+			self:close()
+			self.state, self.modifiers, self.most_w, self.most_h = state, { modifier }, most_w, most_h
+		end
+		conn:adopt(params, function(opcode, m)
+			if opcode == 0 then -- created
+				conn:destroy(read_u32(m, 0), 0)
+				finish("works")
+			else -- failed
+				finish("failed")
+			end
+		end)
+		conn:send(params, 2, u32(TRIED) .. u32(TRIED) .. u32(TRANSLUCENT) .. u32(0)) -- create
+	end)
+end
+
+function Dmabuf:works(card, w, h)
+	--: is(card, cards.Card); is(w, Number); is(h, Number)
+	return self.state == "works" and w <= self.most_w and h <= self.most_h and card:shares(self.major, self.minor)
+end
+
+function Dmabuf:close()
+	local trial = self.trial
+	if not trial then return end
+	self.trial = nil
+	trial.card:gone(trial.id)
+	trial.card:give_id(trial.id)
+end
+
+function Dmabuf:params(export)
+	--: is(export, cards.Export)
+	local conn, modifier = self.conn, export.modifier
+	local params = conn:new_id()
+	conn:send(self.id, 1, u32(params)) -- create_params
+	conn:send(params, 1, u32(0) .. u32(export.offset) .. u32(export.pitch) .. u32(modifier.high) .. u32(modifier.low), { export.fd }) -- add
+	self.close_fd(export.fd)
+	return params
+end
+
+function Dmabuf:buffer(export, w, h, translucent, on_release)
+	--: is(export, cards.Export)
+	--: is(w, Number); is(h, Number); is(translucent, Boolean)
+	--: is(on_release, Function({}, {}))
+	local conn = self.conn
+	local params = self:params(export)
+	local id = conn:new_id(function(opcode)
+		if opcode == 0 then on_release() end
+	end)
+	-- The compositor said yes to one like it, so this isn't waited for. If it says no all the same, the next pictures are read back.
+	conn:adopt(params, function(opcode)
+		if opcode == 1 then self.state = "failed" end
+	end)
+	conn:send(params, 3, u32(id) .. u32(w) .. u32(h) .. u32(translucent and TRANSLUCENT or OPAQUE) .. u32(0)) -- create_immed
+	conn:send(params, 0) -- destroy
+	return id
+end
+
+return function(conn, take, close)
+	--: is(conn, connection.Connection)
+	--: is(take, Function({ Descriptor, Number }, { Optional(String) }))
+	--: is(close, Function({ Descriptor }, {}))
+	local global = conn:global("zwp_linux_dmabuf_v1")
+	-- Modifiers came with version 3.
+	if not global or global.version < 3 then return nil end
+	local id, version = conn:bind(global, 4)
+	-- state: "untried", "trying", "works" or "failed". is_known: whether the compositor has said all it can
+	local self = setmetatable({ conn = conn, id = id, take = take, close_fd = close, trial = nil, offered = {}, formats = "", major = nil, minor = nil, is_known = version < 4, is_told = false,
+		state = "untried", modifiers = {}, most_w = 0, most_h = 0 }, Dmabuf)
+	--: is(self.offered, Map(Number, Map(String, Modifier)))
+	--: is(self.trial, Optional(Trial))
+	--: is(self.major, Optional(Number)); is(self.minor, Optional(Number))
+	--: is(self.modifiers, List(Modifier))
+	self.offered = { [TRANSLUCENT] = {}, [OPAQUE] = {} }
+	if version >= 4 then
+		local feedback = conn:new_id(nil, { [1] = true })
+		conn:adopt(feedback, function(opcode, m, fd) self:feedback(opcode, m, fd) end)
+		conn:send(id, 2, u32(feedback)) -- get_default_feedback
+	else
+		conn:adopt(id, function(opcode, m)
+			if opcode == 1 then self:offer(read_u32(m, 0), read_u32(m, 4), read_u32(m, 8)) end -- modifier
+		end)
+	end
+	return self
+end

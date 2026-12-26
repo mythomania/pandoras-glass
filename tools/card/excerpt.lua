@@ -42,7 +42,7 @@ for tag, body in xml:gmatch('<type(%s[^>]*category="struct"[^>/]*)>(.-)</type>\n
 	-- Its members have <type>, too, but none ends a line.
 	structs[attribute(tag, "name")] = { tag = tag, body = body }
 end
-local bits_of, base = {}, { uint32_t = true, int32_t = true, uint64_t = true, float = true, char = true, uint8_t = true, void = true, size_t = true }
+local bits_of, base = {}, { uint32_t = true, int32_t = true, uint64_t = true, float = true, char = true, uint8_t = true, void = true, size_t = true, int = true, int64_t = true }
 for tag, body in xml:gmatch('<type(%s[^>]*category="bitmask"[^>]*)>(.-)</type>\n') do
 	local name = body:match("<name>(.-)</name>")
 	if name then bits_of[name] = attribute(tag, "requires") or attribute(tag, "bitvalues") or "" end
@@ -67,6 +67,7 @@ local function use_struct(name)
 	-- Those of what is left out aren't needed.
 	local own = chosen.structs[name] or {}
 	local words = " " .. ((own.given or "") .. " " .. (own.inner or "")):gsub(">0", ""):gsub("%s+", " ") .. " "
+	for next in (own.next or ""):gmatch("%S+") do use(next) end
 	for _, member in ipairs(members) do
 		if words:find(" " .. member.name .. " ", 1, true) or member.stars == 0 then use(member.type) end
 	end
@@ -111,7 +112,8 @@ for tag, body in xml:gmatch("<enums(%s[^>]*)>(.-)</enums>") do
 	local group = attribute(tag, "name")
 	for one in body:gmatch("<enum(%s[^>]*)/>") do
 		local name, value, place = attribute(one, "name"), attribute(one, "value"), attribute(one, "bitpos")
-		if value == "(~0U)" then value = 2 ^ 32 - 1 elseif value == "(~0ULL)" then value = "whole" end
+		local without = (value or ""):match("^%(~(%d+)U%)$")
+		if without then value = 2 ^ 32 - 1 - without elseif value == "(~0ULL)" then value = "whole" end
 		value = place and 2 ^ tonumber(place) or value ~= "whole" and tonumber(value) or value
 		if value and not value_of[name] then value_of[name], owner[name] = value, group end
 	end
@@ -121,6 +123,20 @@ for one in xml:gmatch("<enum(%s[^>]*)/>") do
 	local name, group, place = attribute(one, "name"), attribute(one, "extends"), attribute(one, "bitpos")
 	if group and place and not value_of[name] then value_of[name], owner[name] = 2 ^ tonumber(place), group end
 end
+-- The values that extensions add to an enum: https://registry.khronos.org/vulkan/specs/latest/styleguide.html#_assigning_extension_token_values
+local function added(body, number)
+	for one in body:gmatch("<enum(%s[^>]*)/>") do
+		local name, group, offset = attribute(one, "name"), attribute(one, "extends"), attribute(one, "offset")
+		local own = tonumber(attribute(one, "extnumber") or number)
+		if group and offset and own and not value_of[name] then
+			value_of[name], owner[name] = (1e9 + (own - 1) * 1000 + offset) * (attribute(one, "dir") and -1 or 1), group
+		end
+	end
+end
+for tag, body in xml:gmatch("<feature(%s[^>]*)>(.-)</feature>") do
+	if not is_other(tag) then added(body) end
+end
+for tag, body in xml:gmatch("<extension(%s[^>]*)>(.-)</extension>") do added(body, attribute(tag, "number")) end
 local wanted = {}
 for group, names in pairs(chosen.values) do
 	for name in names:gmatch("%S+") do

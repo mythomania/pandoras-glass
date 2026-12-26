@@ -33,6 +33,7 @@ local memory = require("bind.memory")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
 local popups = require("wayland.popup")
+local dmabufs = require("wayland.dmabuf")
 local images = require("text.glyphs")
 local lists = require("draw.list")
 local region = require("draw.region")
@@ -153,7 +154,8 @@ local function setup(conn, system, opts, where)
 	local outputs = {}
 	--: is(outputs, Map(Number, surfaces.Output))
 	local shared = { conn = conn, compositor = compositor, compositor_version = compositor_version, shm = shm,
-		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory, glyphs = system.glyphs, card = system.card }
+		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory, glyphs = system.glyphs, card = system.card,
+		dmabuf = system.card and dmabufs(conn, system.descriptors.take, system.descriptors.close) }
 	--: is(shared, surfaces.Shared)
 	local surface = surfaces(shared, opts.width, opts.height, 1, opts.bare or false)
 	surface.pool:begin_later()
@@ -1203,6 +1205,8 @@ function Window:close()
 	self.popups:close()
 	if self.icon then self.icon:close() end
 	self.surface.pool:close()
+	local dmabuf = self.surface.shared.dmabuf
+	if dmabuf then dmabuf:close() end
 	self.conn:close()
 end
 --: extends(Window, windows.Window)

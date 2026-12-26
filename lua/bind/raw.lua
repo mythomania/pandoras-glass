@@ -367,6 +367,10 @@ return function(outside)
 		ffi.fill(place, struct.size * count)
 		return cast(struct.pointer, place)
 	end
+	-- An address in such a struct, as that of one or more others.
+	function tools.structs(struct, address)
+		return cast(struct.pointer, address)
+	end
 	function tools.scratch_text(text)
 		local place = room_for(#text + 1)
 		copy(place, text, #text + 1)

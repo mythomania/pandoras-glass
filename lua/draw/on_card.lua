@@ -11,6 +11,8 @@
 --     picture, which is w wide. The part is cleared and drawn anew
 --   cards:read(id, x, y, w, h, at): asks for these pixels of it. at: as
 --     gpu.orders has it
+--   cards:copy(id, into, x, y, w, h): puts these pixels of it into another
+--     picture, at the same place
 --   cards:finish() -> the order for gpu.orders, as Bytes
 --
 -- Masks and pictures that were used lately stay on the card. So does what lies
@@ -55,7 +57,7 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 local M = {}
 
 -- The numbers that callers may give their pictures are below this.
-M.FIRST = 256
+M.FIRST = 4096
 local PAGE, SMALL = 1024, 128
 -- How many pages of one kind there are at most before all are given up, and how
 -- many orders a large picture stays that isn't used.
@@ -277,6 +279,13 @@ function Cards:read(id, x, y, w, h, at)
 	for _, target in ipairs(self.draws) do target:close() end
 	self.draws = {}
 	orders.code.read(self.steps, id, x, y, w, h, at)
+end
+
+function Cards:copy(id, into, x, y, w, h)
+	--: is(id, Number); is(into, Number); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	for _, target in ipairs(self.draws) do target:close() end
+	self.draws = {}
+	orders.code.copy(self.steps, id, into, x, y, w, h, x, y)
 end
 
 function Cards:finish()

@@ -7,6 +7,8 @@ local memory = require("bind.memory")
 
 --: local Bytes = memory.Bytes
 --: local View = memory.View
+-- How a picture lies in memory, in the two halves of 64 bits.
+--: Modifier = { high = Number, low = Number }
 --: VkBuffer = { is_open = Method({}, { Boolean }) }
 --: VkCommandBuffer = { is_open = Method({}, { Boolean }) }
 --: VkCommandPool = { is_open = Method({}, { Boolean }) }
@@ -43,30 +45,49 @@ local memory = require("bind.memory")
 --: VkDescriptorSetAllocateInfo = { descriptorPool = VkDescriptorPool, pSetLayouts = List(VkDescriptorSetLayout) }
 --: VkDescriptorSetLayoutBinding = { binding = Number, descriptorType = Number, stageFlags = Number }
 --: VkDescriptorSetLayoutCreateInfo = { pBindings = List(VkDescriptorSetLayoutBinding) }
---: VkDeviceCreateInfo = { pQueueCreateInfos = List(VkDeviceQueueCreateInfo), pEnabledFeatures = VkPhysicalDeviceFeatures }
+--: VkDeviceCreateInfo = { pQueueCreateInfos = List(VkDeviceQueueCreateInfo), pEnabledFeatures = VkPhysicalDeviceFeatures, ppEnabledExtensionNames = List(String) }
 --: VkDeviceQueueCreateInfo = { queueFamilyIndex = Number, pQueuePriorities = List(Number) }
+--: VkDrmFormatModifierPropertiesEXT = { drmFormatModifier = Modifier, drmFormatModifierPlaneCount = Number, drmFormatModifierTilingFeatures = Number }
+--: VkDrmFormatModifierPropertiesListEXT = { pDrmFormatModifierProperties = List(VkDrmFormatModifierPropertiesEXT) }
+--: VkExportMemoryAllocateInfo = {}
+--: VkExtensionProperties = { extensionName = String }
 --: VkExtent2D = { width = Number, height = Number }
 --: VkExtent3D = { width = Number, height = Number }
+--: VkExternalImageFormatProperties = { externalMemoryProperties = VkExternalMemoryProperties }
+--: VkExternalMemoryImageCreateInfo = {}
+--: VkExternalMemoryProperties = { externalMemoryFeatures = Number }
 --: VkFenceCreateInfo = {}
 --: VkFormatProperties = { optimalTilingFeatures = Number }
+--: VkFormatProperties2 = { VkDrmFormatModifierPropertiesListEXT = VkDrmFormatModifierPropertiesListEXT }
 --: VkFramebufferCreateInfo = { renderPass = VkRenderPass, pAttachments = List(VkImageView), width = Number, height = Number }
 --: VkGraphicsPipelineCreateInfo = { pStages = List(VkPipelineShaderStageCreateInfo), pVertexInputState = VkPipelineVertexInputStateCreateInfo, pInputAssemblyState = VkPipelineInputAssemblyStateCreateInfo, pViewportState = VkPipelineViewportStateCreateInfo, pRasterizationState = VkPipelineRasterizationStateCreateInfo, pMultisampleState = VkPipelineMultisampleStateCreateInfo, pColorBlendState = VkPipelineColorBlendStateCreateInfo, pDynamicState = VkPipelineDynamicStateCreateInfo, layout = VkPipelineLayout, renderPass = VkRenderPass }
 --: VkImageCopy = { srcOffset = VkOffset3D, dstOffset = VkOffset3D, extent = VkExtent3D }
---: VkImageCreateInfo = { format = Number, extent = VkExtent3D, usage = Number }
+--: VkImageCreateInfo = { format = Number, extent = VkExtent3D, usage = Number, tiling = Number, VkExternalMemoryImageCreateInfo = Optional(VkExternalMemoryImageCreateInfo), VkImageDrmFormatModifierListCreateInfoEXT = Optional(VkImageDrmFormatModifierListCreateInfoEXT) }
+--: VkImageDrmFormatModifierListCreateInfoEXT = { pDrmFormatModifiers = List(Modifier) }
+--: VkImageDrmFormatModifierPropertiesEXT = { drmFormatModifier = Modifier }
 --: VkImageFormatProperties = { maxExtent = VkExtent3D }
---: VkImageMemoryBarrier = { srcAccessMask = Number, dstAccessMask = Number, oldLayout = Number, newLayout = Number, image = VkImage }
+--: VkImageFormatProperties2 = { imageFormatProperties = VkImageFormatProperties, VkExternalImageFormatProperties = VkExternalImageFormatProperties }
+--: VkImageMemoryBarrier = { srcAccessMask = Number, dstAccessMask = Number, oldLayout = Number, newLayout = Number, srcQueueFamilyIndex = Number, dstQueueFamilyIndex = Number, image = VkImage }
+--: VkImageSubresource = {}
 --: VkImageViewCreateInfo = { image = VkImage, format = Number }
 --: VkInstanceCreateInfo = { pApplicationInfo = VkApplicationInfo }
---: VkMemoryAllocateInfo = { allocationSize = Number, memoryTypeIndex = Number }
+--: VkMemoryAllocateInfo = { allocationSize = Number, memoryTypeIndex = Number, VkMemoryDedicatedAllocateInfo = Optional(VkMemoryDedicatedAllocateInfo), VkExportMemoryAllocateInfo = Optional(VkExportMemoryAllocateInfo) }
+--: VkMemoryDedicatedAllocateInfo = { image = VkImage }
+--: VkMemoryGetFdInfoKHR = { memory = VkDeviceMemory }
 --: VkMemoryHeap = { size = Number }
 --: VkMemoryRequirements = { size = Number, alignment = Number, memoryTypeBits = Number }
 --: VkMemoryType = { propertyFlags = Number, heapIndex = Number }
 --: VkOffset2D = { x = Number, y = Number }
 --: VkOffset3D = { x = Number, y = Number }
+--: VkPhysicalDeviceDrmPropertiesEXT = { hasPrimary = Boolean, hasRender = Boolean, primaryMajor = Number, primaryMinor = Number, renderMajor = Number, renderMinor = Number }
+--: VkPhysicalDeviceExternalImageFormatInfo = {}
 --: VkPhysicalDeviceFeatures = {}
+--: VkPhysicalDeviceImageDrmFormatModifierInfoEXT = { drmFormatModifier = Modifier }
+--: VkPhysicalDeviceImageFormatInfo2 = { format = Number, usage = Number, VkPhysicalDeviceExternalImageFormatInfo = Optional(VkPhysicalDeviceExternalImageFormatInfo), VkPhysicalDeviceImageDrmFormatModifierInfoEXT = Optional(VkPhysicalDeviceImageDrmFormatModifierInfoEXT) }
 --: VkPhysicalDeviceLimits = { maxImageDimension2D = Number, maxStorageBufferRange = Number, maxMemoryAllocationCount = Number, maxFramebufferWidth = Number, maxFramebufferHeight = Number }
 --: VkPhysicalDeviceMemoryProperties = { memoryTypes = List(VkMemoryType), memoryHeaps = List(VkMemoryHeap) }
 --: VkPhysicalDeviceProperties = { apiVersion = Number, driverVersion = Number, vendorID = Number, deviceID = Number, deviceType = Number, deviceName = String, limits = VkPhysicalDeviceLimits }
+--: VkPhysicalDeviceProperties2 = { VkPhysicalDeviceDrmPropertiesEXT = VkPhysicalDeviceDrmPropertiesEXT }
 --: VkPipelineColorBlendAttachmentState = { blendEnable = Boolean }
 --: VkPipelineColorBlendStateCreateInfo = { pAttachments = List(VkPipelineColorBlendAttachmentState) }
 --: VkPipelineDynamicStateCreateInfo = { pDynamicStates = List(Number) }
@@ -85,6 +106,7 @@ local memory = require("bind.memory")
 --: VkShaderModuleCreateInfo = { pCode = View }
 --: VkSubmitInfo = { pCommandBuffers = List(VkCommandBuffer) }
 --: VkSubpassDescription = { pColorAttachments = List(VkAttachmentReference) }
+--: VkSubresourceLayout = { offset = Number, rowPitch = Number }
 --: VkViewport = { width = Number, height = Number }
 --: VkWriteDescriptorSet = { dstSet = VkDescriptorSet, dstBinding = Number, descriptorType = Number, pBufferInfo = Optional(List(VkDescriptorBufferInfo)), pImageInfo = Optional(List(VkDescriptorImageInfo)) }
 --: Library = { vkAllocateCommandBuffers = Function({ VkDevice, VkCommandBufferAllocateInfo }, { Optional(VkCommandBuffer), Optional(Number) }),
@@ -134,16 +156,23 @@ local memory = require("bind.memory")
 --: 	vkDestroyRenderPass = Function({ VkRenderPass }, {}),
 --: 	vkDestroyShaderModule = Function({ VkShaderModule }, {}),
 --: 	vkEndCommandBuffer = Function({ VkCommandBuffer }, { Number }),
+--: 	vkEnumerateDeviceExtensionProperties = Function({ VkPhysicalDevice }, { Optional(List(VkExtensionProperties)), Optional(Number) }),
 --: 	vkEnumeratePhysicalDevices = Function({ VkInstance }, { Optional(List(VkPhysicalDevice)), Optional(Number) }),
 --: 	vkFreeCommandBuffers = Function({ VkCommandBuffer }, {}),
 --: 	vkFreeMemory = Function({ VkDeviceMemory }, {}),
 --: 	vkGetBufferMemoryRequirements = Function({ VkDevice, VkBuffer }, { VkMemoryRequirements }),
 --: 	vkGetDeviceQueue = Function({ VkDevice, Number }, { VkQueue }),
+--: 	vkGetImageDrmFormatModifierPropertiesEXT = Function({ VkDevice, VkImage }, { Optional(VkImageDrmFormatModifierPropertiesEXT), Optional(Number) }),
 --: 	vkGetImageMemoryRequirements = Function({ VkDevice, VkImage }, { VkMemoryRequirements }),
+--: 	vkGetImageSubresourceLayout = Function({ VkDevice, VkImage, VkImageSubresource }, { VkSubresourceLayout }),
+--: 	vkGetMemoryFdKHR = Function({ VkDevice, VkMemoryGetFdInfoKHR }, { Optional(Number), Optional(Number) }),
 --: 	vkGetPhysicalDeviceFormatProperties = Function({ VkPhysicalDevice, Number }, { VkFormatProperties }),
+--: 	vkGetPhysicalDeviceFormatProperties2 = Function({ VkPhysicalDevice, Number }, { VkFormatProperties2 }),
 --: 	vkGetPhysicalDeviceImageFormatProperties = Function({ VkPhysicalDevice, Number, Number }, { Optional(VkImageFormatProperties), Optional(Number) }),
+--: 	vkGetPhysicalDeviceImageFormatProperties2 = Function({ VkPhysicalDevice, VkPhysicalDeviceImageFormatInfo2 }, { Optional(VkImageFormatProperties2), Optional(Number) }),
 --: 	vkGetPhysicalDeviceMemoryProperties = Function({ VkPhysicalDevice }, { VkPhysicalDeviceMemoryProperties }),
 --: 	vkGetPhysicalDeviceProperties = Function({ VkPhysicalDevice }, { VkPhysicalDeviceProperties }),
+--: 	vkGetPhysicalDeviceProperties2 = Function({ VkPhysicalDevice }, { VkPhysicalDeviceProperties2 }),
 --: 	vkGetPhysicalDeviceQueueFamilyProperties = Function({ VkPhysicalDevice }, { List(VkQueueFamilyProperties) }),
 --: 	vkMapMemory = Function({ VkDevice, VkDeviceMemory, Number }, { Optional(Bytes), Optional(Number) }),
 --: 	vkQueueSubmit = Function({ VkQueue, List(VkSubmitInfo), VkFence }, { Number }),
@@ -168,6 +197,7 @@ local memory = require("bind.memory")
 --: 	VK_ERROR_FORMAT_NOT_SUPPORTED = Number,
 --: 	VK_ERROR_OUT_OF_DEVICE_MEMORY = Number,
 --: 	VK_ERROR_OUT_OF_HOST_MEMORY = Number,
+--: 	VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT = Number,
 --: 	VK_FORMAT_B8G8R8A8_UNORM = Number,
 --: 	VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT = Number,
 --: 	VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT = Number,
@@ -176,10 +206,13 @@ local memory = require("bind.memory")
 --: 	VK_FORMAT_FEATURE_TRANSFER_SRC_BIT = Number,
 --: 	VK_FORMAT_R8_UNORM = Number,
 --: 	VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL = Number,
+--: 	VK_IMAGE_LAYOUT_GENERAL = Number,
 --: 	VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL = Number,
 --: 	VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL = Number,
 --: 	VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL = Number,
 --: 	VK_IMAGE_LAYOUT_UNDEFINED = Number,
+--: 	VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT = Number,
+--: 	VK_IMAGE_TILING_OPTIMAL = Number,
 --: 	VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT = Number,
 --: 	VK_IMAGE_USAGE_SAMPLED_BIT = Number,
 --: 	VK_IMAGE_USAGE_TRANSFER_DST_BIT = Number,
@@ -191,12 +224,15 @@ local memory = require("bind.memory")
 --: 	VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT = Number,
 --: 	VK_NOT_READY = Number,
 --: 	VK_PHYSICAL_DEVICE_TYPE_CPU = Number,
+--: 	VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT = Number,
 --: 	VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT = Number,
 --: 	VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT = Number,
 --: 	VK_PIPELINE_STAGE_HOST_BIT = Number,
 --: 	VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT = Number,
 --: 	VK_PIPELINE_STAGE_TRANSFER_BIT = Number,
 --: 	VK_PIPELINE_STAGE_VERTEX_SHADER_BIT = Number,
+--: 	VK_QUEUE_FAMILY_FOREIGN_EXT = Number,
+--: 	VK_QUEUE_FAMILY_IGNORED = Number,
 --: 	VK_QUEUE_GRAPHICS_BIT = Number,
 --: 	VK_SHADER_STAGE_FRAGMENT_BIT = Number,
 --: 	VK_SHADER_STAGE_VERTEX_BIT = Number,
