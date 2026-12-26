@@ -9,7 +9,9 @@ local graphql = require("net.graphql")
 local imap = require("net.imap")
 local ipp = require("net.ipp")
 local json = require("web.json")
+local modules = require("net.modules")
 local routes = require("net.routes")
+local schema = require("net.schema")
 local services = require("net.service")
 local sftp = require("net.sftp")
 local sigv4 = require("net.sigv4")
@@ -33,6 +35,30 @@ return {
 		local found
 		for _, header in ipairs(signed.headers) do if header[1] == "Authorization" then found = header[2] end end
 		eq(found:match("Signature=(%x+)"), "f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41")
+	end,
+
+	a_module_with_types = function()
+		support.bind()
+		local own = assert(graphql.parse("type Query { user(id: ID!, order: Order): User } enum Order { UP DOWN } type User { name: String! end: Int old: [String!] }"))
+		local written = modules.write(own.about, nil, "From a test.")
+		assert(written:find('User_takes = { id = Json, order = Optional(OneOf("UP", "DOWN"))', 1, true), written)
+		assert(written:find('User = { name = Optional(String), ["end"] = Optional(Number), old = Optional(List(String)) }', 1, true), written)
+		local made = assert(support.compile("local require = ... " .. written, "made"))(function(name) return ({ ["web.json"] = json, ["net.schema"] = schema, ["net.service"] = services })[name] end)
+		local answer, asked = value('{"name":"Ann","old":["An"]}'), nil
+		local connection = { about = own.about, call = function(name, arguments, hearing)
+			asked = name .. json.write({ is = "object", fields = arguments })
+			hearing.ended({ is = "answer", value = answer, notes = {} })
+		end }
+		made.user(connection, { id = "7", order = "UP" }, function(got)
+			eq(got.name .. got.old[1], "AnnAn")
+			eq(got["end"], nil)
+		end)
+		eq(asked, 'user{"id":"7","order":"UP"}')
+		answer = value('{"name":7}')
+		made.user(connection, { id = "7" }, function(got, outcome)
+			eq(got, nil)
+			eq(outcome.is, "answer")
+		end)
 	end,
 
 	graphql_selects_what_is_there = function()
