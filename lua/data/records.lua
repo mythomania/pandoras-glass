@@ -339,6 +339,18 @@ function M.new(o)
 	end
 	--: is_function(index_of, { String }, { Optional(Number) })
 
+	-- Why a change in this one can't be made in a table: what it would change, too, isn't seen there. nil: it can.
+	local function shared(doc, at, key)
+		--: is(doc, Doc); is(at, Number); is(key, String)
+		if at < 0 or not doc.whole():find("&", 1, true) then return nil end
+		for _, one in ipairs(doc.around(at)) do
+			local is_around = one.key == key or key:sub(1, #one.key + 1) == one.key .. "/"
+			if is_around and one.uses then return "Also used in " .. one.uses .. (one.uses == 1 and " other place" or " other places") .. ", which would change too. Edit it in the tree." end
+		end
+		return nil
+	end
+	--: is_function(shared, { Doc, Number, String }, { Optional(String) })
+
 	--: Change = { index = Number, column = Number, value = tables.Value, text = Optional(String) }
 	-- What is new in records, then other values, then what goes, each in one edit.
 	local function all_at_once(at, key, all, is_new)
@@ -405,6 +417,8 @@ function M.new(o)
 		if not list then return nil, parts.FAILED end
 		local at, key, count = list.at, list.key, list.count
 		if #added > 0 then
+			local no = shared(structure.doc(), at, key)
+			if no then return nil, no end
 			local new, why = news(added, list.entry(count))
 			if not new then return nil, why end
 			steps[1] = function(doc) return doc.add(at, key, count, new) end
@@ -413,9 +427,15 @@ function M.new(o)
 		-- From the last record on, and in each first what is new, which comes last in it.
 		local is_new = {} --: is(is_new, Map(Change, Boolean))
 		local doc_now = structure.doc()
+		local can_share = doc_now.whole():find("&", 1, true) ~= nil
 		for _, one in ipairs(all) do
 			local record = record_at(doc_now, at, key, one.index)
-			is_new[one] = record ~= nil and named(doc_now.inside(record.value_from, record.key), names[one.column] or "") == nil
+			local there = record and named(doc_now.inside(record.value_from, record.key), names[one.column] or "") or nil
+			is_new[one] = record ~= nil and not there
+			if can_share and names[one.column] == "<<" then return nil, "<< takes values over from another record. Edit it as text." end
+			local meant = there or record
+			local why = can_share and meant and shared(doc_now, meant.value_from, meant.key) or nil
+			if why then return nil, why end
 		end
 		table.sort(all, function(a, b)
 			if a.index ~= b.index then return a.index > b.index end
@@ -457,6 +477,8 @@ function M.new(o)
 		if not list then return nil, parts.FAILED end
 		local at, key = list.at, list.key
 		local after = before and (index_of(before.key) or 1) - 1 or list.count
+		local shares = shared(structure.doc(), at, key)
+		if shares then return nil, shares end
 		local new, why = news(rows, list.entry(math.max(1, after)))
 		if not new then return nil, why end
 		local is_done, no = run({ function(doc) return doc.add(at, key, after, new) end }, what, function(i) return i > after and i + #rows or i end)
