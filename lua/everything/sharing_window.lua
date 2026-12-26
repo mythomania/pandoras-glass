@@ -109,7 +109,7 @@ function M.open(o, path)
 			{ kind = "button", key = "settings", look = look.button, text = "Settings file", press = o.open_settings },
 		} }
 		say("about on", settings.is_on and "Sharing stays on until you turn it off: the app keeps running without windows, and sharing is on again when the app is restarted." or "Sharing is off, so nobody can connect.")
-		if sharing.is_preparing() then children[#children + 1] = { kind = "text", key = "preparing", text = "Preparing the web page. The first time after an update, this takes about half a minute.", live = "status" } end
+		if sharing.is_preparing() then children[#children + 1] = { kind = "text", key = "preparing", text = "Preparing the web page. The first time after an update, this takes up to a minute.", live = "status" } end
 		local own = view_now(bases)
 		if own then
 			children[#children + 1] = { kind = "text", key = "can", text = "What the next device can do:" }
@@ -119,7 +119,7 @@ function M.open(o, path)
 			end }
 			if #bases > 1 or can_change then
 				local kinds = {} --: is(kinds, Names)
-				for _, one in ipairs(bases) do kinds[one] = one .. (one:sub(1, 6) == "https:" and " (encrypted)" or sharings.is_private(one) and " (only this computer, or a tunnel such as SSH)" or " (not encrypted)") end
+				for _, one in ipairs(bases) do kinds[one] = one .. (one:sub(1, 6) == "https:" and " (encrypted)" or sharings.is_private(one) and " (this computer only)" or " (not encrypted)") end
 				children[#children + 1] = { kind = "text", key = "which", text = "Address in the link:" }
 				children[#children + 1] = { kind = "one_of", key = "base", label = "Address in the link", look = look.choice, source = source(bases, kinds), value = base, set = function(to)
 					base = to
