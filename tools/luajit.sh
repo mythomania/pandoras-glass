@@ -24,7 +24,8 @@
 #     (ld.lld), LLVM_AR and LLVM_STRIP and LLVM_READELF name.
 #     bin/luajit-gnu-bin was built with clang 21.1.8 and lld 22.0.0; clang
 #     21.1.2 gives a few other bytes.
-#   windows-x86_64: writes luajit.exe, which needs nothing but what Windows has.
+#   windows-x86_64: writes luajit.exe, which needs nothing but what Windows has, and
+#     everything.exe, which starts the program without a console window.
 #     Its manifest (tools/windows) makes paths UTF-8 and long, and has each
 #     screen's density told.
 #     Needs, on any system: a C compiler for programs that run there (cc, or
@@ -115,6 +116,8 @@ case "$target" in
 		make -C "$src/src" -j"$jobs" amalg BUILDMODE=static HOST_CC="${HOST_CC:-cc}" CROSS="$cross" TARGET_SYS=Windows TARGET_LDFLAGS=-nodefaultlibs \
 			TARGET_XLIBS="$work/manifest.o -Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -Wl,--end-group"
 		cp "$src/src/luajit.exe" "$out/luajit.exe"
+		"${cross}gcc" -O2 -Wall -s -mwindows -nodefaultlibs -I"$src/src" -o "$out/everything.exe" "$here/windows/everything.c" "$work/manifest.o" "$src/src/libluajit.a" \
+			-Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -luser32 -lshell32 -Wl,--end-group
 		;;
 	*)
 		echo "luajit.sh: unsupported target $target" >&2

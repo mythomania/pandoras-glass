@@ -23,7 +23,7 @@ struct rows_query {
 };
 
 const char *rows_version(void) {
-	return "rows-3";
+	return "rows-4";
 }
 
 static int start_pairs(void *context, const char **arguments, int count, Fts5Tokenizer **made) {
@@ -275,4 +275,17 @@ int rows_next(rows_query *query, unsigned char *room, size_t size) {
 			return result;
 	}
 	return (int)(to - room);
+}
+
+rows_db *rows_open_to_read(const char *uri) {
+	rows_db *db = calloc(1, sizeof *db);
+	if (!db)
+		return NULL;
+	if (sqlite3_open_v2(uri, &db->sqlite, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_EXRESCODE, NULL)) {
+		sqlite3_close(db->sqlite);
+		free(db);
+		return NULL;
+	}
+	sqlite3_db_config(db->sqlite, SQLITE_DBCONFIG_DEFENSIVE, 1, NULL);
+	return db;
 }

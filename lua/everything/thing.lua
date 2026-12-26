@@ -1,9 +1,11 @@
 -- A thing at an address, as whatever shows it or does something to it has it: what web.carried's JSON says of it.
 --
---   Thing: at: its address without the hash, so that it's what is there by then. type: by its whole name. name: what a person calls it, or "". value: its fields. can: which functions it has
+--   Thing: at: its address without the hash, so that it's what is there by then. seen: the address that also says which one it was when that was told, or `at` if nobody has said: whatever
+--     changes it is asked for there, so that nothing happens to another one that has come to its place. type: by its whole name. name: what a person calls it, or "". value: its fields. can: which functions it has
 --
 --   thing.read(types, name, json) -> a Thing of that type, or of the one of its cases that it says it is; nil if it isn't one
 --   thing.part(types, thing, wanted) -> the Thing in it, or itself, that can be given for that type, or nil: a file at a place is one of a folder, and has a file
+--   thing.place(address) -> that without the hash. thing.told_by(thing) -> what tells it from another one in its place, or nil
 --   thing.record(types, thing) -> what its type is, or nil
 --   thing.place_of(at) -> the address of the folder that it's in, and its name there, or nil: an address says how something was reached
 --   thing.list(reach, types, folder_at, told): told(all that is in it, as it is now), or told(nil, why)
@@ -18,7 +20,7 @@ local values = require("web.values")
 local M = {}
 
 --: local Json = json.Json
---: Thing = { at = String, type = String, name = String, value = Map(String, Json), can = Set(String) }
+--: Thing = { at = String, seen = String, type = String, name = String, value = Map(String, Json), can = Set(String) }
 
 local function record_of(types, name, value)
 	--: is(types, described.Types)
@@ -43,6 +45,21 @@ local function record_of(types, name, value)
 end
 --: is_function(record_of, { described.Types, String, Map(String, Json) }, { Optional(described.Record), Optional(String) })
 
+-- An address without what says which one it was.
+function M.place(at)
+	--: is(at, String)
+	return at:match("^[^#]*") or ""
+end
+--: is_function(M.place, { String }, { String })
+
+-- folders.folder's told_by; nil: nothing is known. Of a folder it's the same as long as it's the same one, of a file it says its content, too.
+function M.told_by(thing)
+	--: is(thing, Thing)
+	local own = thing.value.told_by
+	return type(own) == "string" and own ~= "" and own or nil
+end
+--: is_function(M.told_by, { Thing }, { Optional(String) })
+
 function M.read(types, name, value)
 	--: is(types, described.Types)
 	--: is(name, String)
@@ -54,7 +71,7 @@ function M.read(types, name, value)
 	--: is(can, Set(String))
 	if not record or not type_ or type(at) ~= "string" then return nil end
 	for _, one in ipairs(values.is_list(fields.can) and values.items(fields.can) or {}) do if type(one) == "string" then can[one] = true end end
-	return { at = at:match("^[^#]*") or "", type = type_, name = type(called) == "string" and called or "", value = fields, can = can }
+	return { at = M.place(at), seen = at, type = type_, name = type(called) == "string" and called or "", value = fields, can = can }
 end
 --: is_function(M.read, { described.Types, String, Json }, { Optional(Thing) })
 

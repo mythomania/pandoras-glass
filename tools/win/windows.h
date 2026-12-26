@@ -11,6 +11,7 @@ struct win_window {
 	HWND hwnd;
 	int number, looks, w, h, least_w, least_h;
 	RECT margin;
+	double shape;
 	HCURSOR pointer;
 	// The picture that is shown. Lua's thread writes it, so both hold the lock for it.
 	CRITICAL_SECTION lock;

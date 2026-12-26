@@ -48,6 +48,7 @@ local own = {
 	["folders.folder.PlacedFile"] = { is = "record",
 		fields = {
 			{ name = "is", kind = { is = "just", text = "file" } },
+			{ name = "told_by", kind = { is = "text", holds = "nothing private" } },
 			{ name = "name", kind = { is = "text", holds = "nothing private" } },
 			{ name = "file", kind = { is = "type", name = "files.file.File" } },
 			{ name = "count_places", kind = { is = "optional", of = { is = "number" } } },
@@ -75,6 +76,7 @@ local own = {
 	["folders.folder.Subfolder"] = { is = "record",
 		fields = {
 			{ name = "is", kind = { is = "just", text = "folder" } },
+			{ name = "told_by", kind = { is = "text", holds = "nothing private" } },
 			{ name = "name", kind = { is = "text", holds = "nothing private" } },
 		},
 		functions = {
@@ -94,6 +96,7 @@ local own = {
 	["folders.folder.Link"] = { is = "record",
 		fields = {
 			{ name = "is", kind = { is = "just", text = "link" } },
+			{ name = "told_by", kind = { is = "text", holds = "nothing private" } },
 			{ name = "name", kind = { is = "text", holds = "nothing private" } },
 			{ name = "leads_to", kind = { is = "text", holds = "nothing private" } },
 		},
@@ -104,6 +107,7 @@ local own = {
 	["folders.folder.Other"] = { is = "record",
 		fields = {
 			{ name = "is", kind = { is = "just", text = "other" } },
+			{ name = "told_by", kind = { is = "text", holds = "nothing private" } },
 			{ name = "name", kind = { is = "text", holds = "nothing private" } },
 		},
 		functions = {
@@ -112,7 +116,9 @@ local own = {
 		key = "name", counts_as = {  } },
 	["folders.folder.Entry"] = { is = "cases", field = "is", of = { "folders.folder.PlacedFile", "folders.folder.Subfolder", "folders.folder.Link", "folders.folder.Other" } },
 	["folders.folder.InAnother"] = { is = "record",
-		fields = {},
+		fields = {
+			{ name = "told_by", kind = { is = "text", holds = "nothing private" } },
+		},
 		functions = {
 			{ name = "remove_if_empty", does = "can repeat", destroys = false, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = true },
 			{ name = "rename", does = "changes", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "type", name = "folders.folder.Subfolder" }, is_optional = true },

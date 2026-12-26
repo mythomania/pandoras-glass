@@ -249,6 +249,7 @@ function kinds.PlacedFile(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			is = "file",
+			told_by = value.told_by,
 			name = value.name,
 			file = kind_file_File(watcher).wrap(value.file),
 			is_same_place = watching.compared(value.is_same_place, kinds.PlacedFile(watcher)),
@@ -286,7 +287,7 @@ end
 --: is_function(kinds.PlacedFile, { Watcher }, { watching.Kind(folder.PlacedFile, folder.PlacedFile) })
 function texts.PlacedFile(value)
 	--: is(value, folder.PlacedFile)
-	return watching.fields("PlacedFile", watching.field("name", watching.quoted(value.name)) .. watching.field("file", file_watched.texts.File(value.file)) .. watching.field("count_places", watching.optional_text(watching.number_text)(value.count_places)))
+	return watching.fields("PlacedFile", watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("file", file_watched.texts.File(value.file)) .. watching.field("count_places", watching.optional_text(watching.number_text)(value.count_places)))
 end
 function walks.PlacedFile(value, visitor)
 	--: is(value, folder.PlacedFile)
@@ -410,6 +411,7 @@ function kinds.Subfolder(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			is = "folder",
+			told_by = value.told_by,
 			name = value.name,
 			is_same_as = watching.compared(value.is_same_as, kinds.Subfolder(watcher)),
 			is_same_place = watching.compared(value.is_same_place, kinds.Subfolder(watcher)),
@@ -493,7 +495,7 @@ end
 --: is_function(kinds.Subfolder, { Watcher }, { watching.Kind(folder.Subfolder, folder.Subfolder) })
 function texts.Subfolder(value)
 	--: is(value, folder.Subfolder)
-	return watching.fields("Subfolder", watching.field("name", watching.quoted(value.name)))
+	return watching.fields("Subfolder", watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)))
 end
 function walks.Subfolder(value, visitor)
 	--: is(value, folder.Subfolder)
@@ -516,6 +518,7 @@ function kinds.Link(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			is = "link",
+			told_by = value.told_by,
 			name = value.name,
 			leads_to = value.leads_to,
 			remove = own_remove and watching.called(own_remove, watching.nothing, watcher.began, function(result)
@@ -533,7 +536,7 @@ end
 --: is_function(kinds.Link, { Watcher }, { watching.Kind(folder.Link, folder.Link) })
 function texts.Link(value)
 	--: is(value, folder.Link)
-	return watching.fields("Link", watching.field("name", watching.quoted(value.name)) .. watching.field("leads_to", watching.quoted(value.leads_to)))
+	return watching.fields("Link", watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("leads_to", watching.quoted(value.leads_to)))
 end
 function walks.Link(value, visitor)
 	--: is(value, folder.Link)
@@ -556,6 +559,7 @@ function kinds.Other(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			is = "other",
+			told_by = value.told_by,
 			name = value.name,
 			remove = own_remove and watching.called(own_remove, watching.nothing, watcher.began, function(result)
 				local call = { does = "folder.Other.remove", on = on(), result = result } --: is(call, Other_remove)
@@ -572,7 +576,7 @@ end
 --: is_function(kinds.Other, { Watcher }, { watching.Kind(folder.Other, folder.Other) })
 function texts.Other(value)
 	--: is(value, folder.Other)
-	return watching.fields("Other", watching.field("name", watching.quoted(value.name)))
+	return watching.fields("Other", watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)))
 end
 function walks.Other(value, visitor)
 	--: is(value, folder.Other)
@@ -631,6 +635,7 @@ function kinds.InAnother(watcher)
 		local kept = {} --: is(kept, List(folder.InAnother))
 		local function on() return kept[1] or value end
 		local wrapped = {
+			told_by = value.told_by,
 			is_same_as = watching.compared(value.is_same_as, kinds.Subfolder(watcher)),
 			is_same_place = watching.compared(value.is_same_place, kinds.Subfolder(watcher)),
 			remove_if_empty = own_remove_if_empty and watching.called(own_remove_if_empty, watching.nothing, watcher.began, function(result)
@@ -660,9 +665,9 @@ function kinds.InAnother(watcher)
 	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
 --: is_function(kinds.InAnother, { Watcher }, { watching.Kind(folder.InAnother, folder.InAnother) })
-function texts.InAnother(_)
-	--: is(_, folder.InAnother)
-	return "InAnother"
+function texts.InAnother(value)
+	--: is(value, folder.InAnother)
+	return watching.fields("InAnother", watching.field("told_by", watching.quoted(value.told_by)))
 end
 function walks.InAnother(value, visitor)
 	--: is(value, folder.InAnother)

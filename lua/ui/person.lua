@@ -17,7 +17,7 @@ function M.new(list, scale, rtl, weighted, lettered)
 	local styles, by_letters = {}, {}
 	--: is(by_letters, Map(String, Map(Number, layouts.Wanted)))
 	--: is(styles, Map(Number, Map(Number, layouts.Wanted)))
-	return { rtl = rtl, lettered = lettered and function(size, letters)
+	return { rtl = rtl, has_weights = weighted ~= nil, lettered = lettered and function(size, letters)
 		--: is(size, Number)
 		--: is(letters, String)
 		local by = by_letters[letters] or {}

@@ -101,7 +101,8 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
 - "should preserve aspect ratio *unless* a modifier is held maybe?"
 - Anything replaceable is a function, and the default can be changed globally, per type, per item or per place: views, sort orders ("its just a type of
   sort"), image interpolation ("what about changing default/current interpolation mode"), file associations, the font for code ("not necessarily" fixed-width).
-- Don't target a single machine or version: "we should support this for all versions of hyprland, + the new wayland version right".
+- Don't target a single machine or version: "we should support this for all versions of hyprland, + the new wayland version right". The versions in current Debian
+  stable and Ubuntu LTS are the minimum that has to work, not a cutoff, and workarounds stay when a newer protocol replaces them: "cant, we should support old versions".
 - Data files (JSON, YAML, TOML) open as a tree: "yes OR depends on size BUT text means you can break syntax". The default view is chosen by a
   function of the file, including its size.
 - "super careful about repo size", and "it's kinda fair that we can't fit EVERYTHING in a git repo. just almost everything". Git keeps every version of a binary forever, so only

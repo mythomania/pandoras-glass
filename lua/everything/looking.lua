@@ -40,7 +40,7 @@ local function without(told)
 		for _, one in ipairs(listed.value.items) do
 			if one.name:sub(1, 1) == "." then continue end
 			if one.is == "folder" and seen then
-				out[#out + 1] = folders.subfolder(one.name, seen(one), { is_same_as = one.is_same_as, is_same_place = one.is_same_place })
+				out[#out + 1] = folders.subfolder(one.name, seen(one), { told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
 			else out[#out + 1] = one end
 		end
 		local list_more = nil --: is(list_more, Optional(Function({ results.Told(results.Part(folders.Entry)) }, { results.Running })))
@@ -116,7 +116,8 @@ function M.new(o)
 					for _, name in ipairs(one.thing.folder_names) do at, places[#places + 1] = thing.in_folder(reach, at, name), name end
 					local type_ = entry.is == "folder" and "folders.folder.Subfolder" or entry.is == "file" and "folders.folder.PlacedFile" or nil
 					if type_ then
-						local own = { at = thing.in_folder(reach, at, entry.name), type = type_, name = entry.name, value = {}, can = {} } --: is(own, thing.Thing)
+						local there = thing.in_folder(reach, at, entry.name)
+						local own = { at = there, seen = there, type = type_, name = entry.name, value = {}, can = {} } --: is(own, thing.Thing)
 						out[#out + 1] = { thing = own, places = places, line = entry.is == "file" and lines[entry.file] or nil }
 					end
 				else continue end
