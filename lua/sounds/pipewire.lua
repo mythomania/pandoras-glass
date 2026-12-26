@@ -17,7 +17,6 @@ local wpctl = require("commands.made.wpctl")
 
 --: local Steps = results.Steps
 --: local Fields = schema.Fields
---: Fail = Function({ results.Trouble }, {})
 --: Options = { wpctl = running.Runner, cli = running.Runner, dump = running.Runner, metadata = running.Runner }
 --: Levels = { find_level = Function({ results.Told(sound_devices.Level) }, { results.Running }), change_volume = Function({ Number, results.Told(results.Nothing) }, { results.Running }), change_is_muted = Function({ Boolean, results.Told(results.Nothing) }, { results.Running }) }
 -- serial: which one it is, for good. number: how the programs call it for now.
@@ -36,7 +35,7 @@ return function(options)
 	local tools = options.wpctl.tools
 	local function look(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ State }, {}))
 		running.look(options.dump, steps, pw_dump.itself.call({ pw_dump.itself.no_colors() }), fail, function(output)
 			local read, why = json.read(output, DEEPEST)
@@ -62,18 +61,18 @@ return function(options)
 			next_(state)
 		end)
 	end
-	--: is_function(look, { Steps, Fail, Function({ State }, {}) }, {})
+	--: is_function(look, { Steps, Function({ results.Trouble }, {}), Function({ State }, {}) }, {})
 	local function again(steps, serial, fail, next_)
 		--: is(steps, Steps)
 		--: is(serial, Number)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Node }, {}))
 		look(steps, fail, function(state)
 			for _, node in ipairs(state.nodes) do if node.serial == serial then return next_(node) end end
 			fail(results.failed("it isn't there any more"))
 		end)
 	end
-	--: is_function(again, { Steps, Number, Fail, Function({ Node }, {}) }, {})
+	--: is_function(again, { Steps, Number, Function({ results.Trouble }, {}), Function({ Node }, {}) }, {})
 	-- command(its number for now)
 	local function doing(serial, command)
 		--: is(serial, Number)

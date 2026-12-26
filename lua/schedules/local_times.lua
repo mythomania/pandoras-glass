@@ -13,7 +13,6 @@ local http = require("net.http")
 --: Moment = { year = Number, month = Number, day = Number, hour = Number, minute = Number, second = Number }
 --: extends(Date, Moment)
 --: Zone = { offset_seconds = Function({ Number }, { Number }), date = Function({ Number }, { Date }), seconds = Function({ Moment }, { Number, Boolean }) }
---: Offset = Function({ Number }, { Number })
 --: Change = { at = Number, offset = Number }
 
 local DAY = 86400
@@ -57,7 +56,6 @@ local function clock(text, at)
 end
 --: is_function(clock, { String, Number }, { Optional(Number), Number })
 
---: Rule = Function({ Number }, { Number })
 -- When in a year it changes, in seconds since 1970 by the clocks before the change.
 local function rule_of(text)
 	--: is(text, String)
@@ -88,7 +86,7 @@ local function rule_of(text)
 		return (first + count) * DAY + after
 	end
 end
---: is_function(rule_of, { String }, { Optional(Rule) })
+--: is_function(rule_of, { String }, { Optional(Function({ Number }, { Number })) })
 
 -- For all times after the last that is listed: a TZ as POSIX has it, "CET-1CEST,M3.5.0,M10.5.0/3"
 local function forever(text)
@@ -119,7 +117,7 @@ local function forever(text)
 		return is_summer and summer or standard
 	end
 end
---: is_function(forever, { String }, { Optional(Offset) })
+--: is_function(forever, { String }, { Optional(Function({ Number }, { Number })) })
 
 return function(bytes)
 	--: is(bytes, String)

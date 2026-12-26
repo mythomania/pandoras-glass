@@ -13,7 +13,6 @@ local sv = require("commands.made.sv")
 --: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
 --: extends(Tools, results.Tools)
 --: Options = { tools = Tools, program = commands.Program, place = places.Place, folder = folders.Folder }
---: Fail = Function({ results.Trouble }, {})
 
 local DOWN = "down"
 -- How long sv waits for what it was asked to do before it says how things are.
@@ -31,7 +30,7 @@ return function(options)
 		--: is(what, String)
 		--: is(name, String)
 		--: is(is_change, Boolean)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
 		local said = {} --: is(said, List(String))
 		local function hear(bytes) said[#said + 1] = bytes end
@@ -48,13 +47,13 @@ return function(options)
 		if not own then return fail(results.failed(why or "sv can't be started")) end
 		steps.now({ stop = function() own:stop() end })
 	end
-	--: is_function(say, { results.Steps, String, String, Boolean, Fail, Function({ String }, {}) }, {})
+	--: is_function(say, { results.Steps, String, String, Boolean, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 
 	-- "run: NAME: (pid 5) 7s, normally down, got TERM", "down: NAME: 7s, normally up, want up", "finish: NAME: ..."; with a log service, that comes after ";".
 	local function look(steps, name, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(name, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ schedules.ServiceState }, {}))
 		say(steps, "status", name, false, fail, function(text)
 			local own = text:match("^[^;]*") or ""
@@ -67,7 +66,7 @@ return function(options)
 			next_({ is_now = now, why = nil, since_unix_seconds = seconds and tools.unix_time() - (tonumber(seconds) or 0), failures = nil })
 		end)
 	end
-	--: is_function(look, { results.Steps, String, Fail, Function({ schedules.ServiceState }, {}) }, {})
+	--: is_function(look, { results.Steps, String, Function({ results.Trouble }, {}), Function({ schedules.ServiceState }, {}) }, {})
 
 	local function service_of(name, own_folder)
 		--: is(name, String)
@@ -108,7 +107,7 @@ return function(options)
 		--: is_function(change, { String, schedules.Phase, results.Told(results.Nothing) }, { results.Running })
 		local function find_down(steps, fail, next_)
 			--: is(steps, results.Steps)
-			--: is(fail, Fail)
+			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ Optional(folders.Entry) }, {}))
 			steps.now(results.list_all(own_folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
@@ -117,7 +116,7 @@ return function(options)
 				next_(nil)
 			end))
 		end
-		--: is_function(find_down, { results.Steps, Fail, Function({ Optional(folders.Entry) }, {}) }, {})
+		--: is_function(find_down, { results.Steps, Function({ results.Trouble }, {}), Function({ Optional(folders.Entry) }, {}) }, {})
 		local own = { name = name, about = nil, find_state = function(told)
 			local steps = results.steps()
 			look(steps, name, told, function(state) told(results.done(state)) end)

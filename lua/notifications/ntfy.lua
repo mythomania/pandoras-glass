@@ -21,7 +21,6 @@ local M = {}
 --: extends(Tools, results.Tools)
 --: extends(Tools, http.Tools)
 --: Topic = { path = String, name = String, token = Optional(String) }
---: Fail = Function({ results.Trouble }, {})
 
 local PRIORITIES = { low = 2, normal = 3, critical = 5 }
 --: is(PRIORITIES, Map(String, Number))
@@ -60,7 +59,7 @@ local function send(tools, reach, topic, steps, method, target, body, fail, next
 	--: is(method, String)
 	--: is(target, String)
 	--: is(body, String)
-	--: is(fail, Fail)
+	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ schema.Fields }, {}))
 	local status, pieces, is_over = 0, {}, false
 	--: is(pieces, List(String))

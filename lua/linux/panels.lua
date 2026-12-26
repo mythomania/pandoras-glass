@@ -11,7 +11,6 @@ local results = require("results")
 local M = {}
 
 --: Machine = { devices = Function({ String }, { List(String) }), look = Function({ String }, { Map(String, machines.Reading) }) }
---: Events = Function({ Function({ String, String, Map(String, String) }, {}) }, { Optional(Function({}, {})), Optional(String) })
 --: Entry = { name = String, kind = String }
 --: Files = { read_link = Function({ String }, { Optional(String), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(Entry)), Optional(String) }) }
 
@@ -29,7 +28,7 @@ function M.lights(tools, machine, files, events)
 	--: is(tools, results.Tools)
 	--: is(machine, Machine)
 	--: is(files, Files)
-	--: is(events, Events)
+	--: is(events, Function({ Function({ String, String, Map(String, String) }, {}) }, { Optional(Function({}, {})), Optional(String) }))
 	return { look = function(told)
 		--: is(told, results.Told(List(panel_lights.Panel)))
 		local all = {} --: is(all, List(panel_lights.Panel))
@@ -47,7 +46,7 @@ function M.lights(tools, machine, files, events)
 		return events(function(action, _, facts) if action == "lost" or facts.SUBSYSTEM == "backlight" then changed() end end) or function() end
 	end }
 end
---: is_function(M.lights, { results.Tools, Machine, Files, Events }, { { look = panel_lights.Look, listen = panel_lights.Listen } })
+--: is_function(M.lights, { results.Tools, Machine, Files, Function({ Function({ String, String, Map(String, String) }, {}) }, { Optional(Function({}, {})), Optional(String) }) }, { { look = Function({ results.Told(List(panel_lights.Panel)) }, { results.Running }), listen = Function({ Function({}, {}) }, { Function({}, {}) }) } })
 
 -- The name in a screen's own description (EDID 1.4, 3.10.3.4), nil if it has none.
 local function name_in(edid)
@@ -83,6 +82,6 @@ function M.cables(tools, machine, files)
 		return results.later(tools, told, results.done(all))
 	end
 end
---: is_function(M.cables, { results.Tools, Machine, Files }, { cable_lights.Look })
+--: is_function(M.cables, { results.Tools, Machine, Files }, { Function({ results.Told(List(cable_lights.Cable)) }, { results.Running }) })
 
 return M

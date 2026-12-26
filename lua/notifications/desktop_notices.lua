@@ -125,6 +125,7 @@ return function(tools, connection)
 			end
 			call.refuse("org.freedesktop.DBus.Error.UnknownMethod", "there is no " .. (member or "such thing"))
 		end
+		--: is(serve, connections.Serve)
 
 		local try = function() end
 		try = function()

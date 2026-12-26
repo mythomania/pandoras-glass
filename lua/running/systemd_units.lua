@@ -26,7 +26,6 @@ local M = {}
 
 --: Listed = { name = String, about = Optional(String), is_active = Boolean, file_state = Optional(String) }
 --: Both = { unit = unit_made.Properties, service = service_made.Properties }
---: Fail = Function({ results.Trouble }, {})
 --: JobKind = OneOf("start", "stop", "restart")
 
 local PATH = "/org/freedesktop/systemd1"
@@ -56,7 +55,7 @@ end
 function M.once(steps, follow, fail, next_)
 	--: is(steps, results.Steps)
 	--: is(follow, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { live.Live }))
-	--: is(fail, Fail)
+	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ T }, {}))
 	bus_outcomes.ask(steps, false, function(done)
 		local stop, is_told = function() end, false
@@ -70,7 +69,7 @@ function M.once(steps, follow, fail, next_)
 		return own.stop
 	end, fail, next_)
 end
---: is_function(M.once, { results.Steps, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { live.Live }), Fail, Function({ T }, {}) }, {})
+--: is_function(M.once, { results.Steps, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { live.Live }), Function({ results.Trouble }, {}), Function({ T }, {}) }, {})
 
 function M.new(tools, service)
 	--: is(tools, results.Tools)
@@ -83,7 +82,7 @@ function M.new(tools, service)
 	function own.list(steps, pattern, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(pattern, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Listed) }, {}))
 		bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitsByPatterns(object, {}, { pattern }, OPTIONS, done) end, fail, function(loaded)
 			bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitFilesByPatterns(object, {}, { pattern }, OPTIONS, done) end, fail, function(files)
@@ -110,7 +109,7 @@ function M.new(tools, service)
 	function own.list_loaded(steps, patterns, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(patterns, List(String))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(manager.Struct_ssssssouso) }, {}))
 		bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitsByPatterns(object, {}, patterns, OPTIONS, done) end, fail, function(loaded) next_(loaded.units) end)
 	end
@@ -119,35 +118,35 @@ function M.new(tools, service)
 	local function find(steps, name, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(name, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ services.Object }, {}))
 		bus_outcomes.ask(steps, false, function(done) return manager.call.LoadUnit(object, name, OPTIONS, done) end, fail, function(answer) next_(service.object(answer.unit)) end)
 	end
 	function own.look(steps, name, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(name, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ unit_made.Properties }, {}))
 		find(steps, name, fail, function(unit) M.once(steps, function(tell) return unit_made.follow(unit, OPTIONS, tell) end, fail, next_) end)
 	end
 	function own.look_scope(steps, name, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(name, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ scope_made.Properties }, {}))
 		find(steps, name, fail, function(unit) M.once(steps, function(tell) return scope_made.follow(unit, OPTIONS, tell) end, fail, next_) end)
 	end
 	function own.look_timer(steps, name, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(name, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ timer_made.Properties }, {}))
 		find(steps, name, fail, function(unit) M.once(steps, function(tell) return timer_made.follow(unit, OPTIONS, tell) end, fail, next_) end)
 	end
 	function own.look_service(steps, name, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(name, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Both }, {}))
 		find(steps, name, fail, function(unit)
 			M.once(steps, function(tell) return service_made.follow(unit, OPTIONS, tell) end, fail, function(about)
@@ -158,19 +157,19 @@ function M.new(tools, service)
 
 	function own.call(steps, start, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(start, Function({ services.Object, services.Options, bus_outcomes.Done(T) }, { Function({}, {}) }))
-		--: is(fail, Fail)
+		--: is(start, Function({ services.Object, services.Options, Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ T }, {}))
 		bus_outcomes.ask(steps, true, function(done) return start(object, OPTIONS, done) end, fail, next_)
 	end
-	--: is_function(own.call, { results.Steps, Function({ services.Object, services.Options, bus_outcomes.Done(T) }, { Function({}, {}) }), Fail, Function({ T }, {}) }, {})
+	--: is_function(own.call, { results.Steps, Function({ services.Object, services.Options, Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }), Function({ results.Trouble }, {}), Function({ T }, {}) }, {})
 
 	-- begun(): once it's under way.
 	function own.run_job(steps, how, name, fail, next_, begun)
 		--: is(steps, results.Steps)
 		--: is(how, JobKind)
 		--: is(name, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		--: is(begun, Optional(Function({}, {})))
 		-- It can end before the answer that says which it is.
@@ -211,7 +210,7 @@ function M.new(tools, service)
 		elseif how == "stop" then own.call(steps, function(to, options, done) return manager.call.StopUnit(to, name, "replace", options, done) end, lost, function(answer) took(answer.job) end)
 		else own.call(steps, function(to, options, done) return manager.call.RestartUnit(to, name, "replace", options, done) end, lost, function(answer) took(answer.job) end) end
 	end
-	--: is_function(own.run_job, { results.Steps, JobKind, String, Fail, Function({}, {}), Optional(Function({}, {})) }, {})
+	--: is_function(own.run_job, { results.Steps, JobKind, String, Function({ results.Trouble }, {}), Function({}, {}), Optional(Function({}, {})) }, {})
 
 	function own.follow(name, tell)
 		--: is(name, String)

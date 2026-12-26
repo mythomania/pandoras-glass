@@ -17,9 +17,7 @@ local M = {}
 
 --: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), directory = Optional(places.Place) }
 --: Raw = { first = Map(String, String), fields = List(logs.Field) }
---: Fail = Function({ results.Trouble }, {})
---: Read = Function({ results.Steps, List(journalctl.OfJournalctl), Fail, Function({ List(Raw) }, {}) }, {})
---: Journal = { log = logs.Log, read = Read }
+--: Journal = { log = logs.Log, read = Function({ results.Steps, List(journalctl.OfJournalctl), Function({ results.Trouble }, {}), Function({ List(Raw) }, {}) }, {}) }
 
 local own_words = journalctl.itself
 local PAGE, AGAIN_MS = 200, 1000
@@ -130,12 +128,12 @@ function M.new(options)
 	local function read(steps, arguments, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(arguments, List(journalctl.OfJournalctl))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Raw) }, {}))
 		local all = {} --: is(all, List(Raw))
 		steps.now(run(arguments, function(raw) all[#all + 1] = raw end, function(trouble) if trouble then fail(trouble) else next_(all) end end))
 	end
-	--: is_function(read, { results.Steps, List(journalctl.OfJournalctl), Fail, Function({ List(Raw) }, {}) }, {})
+	--: is_function(read, { results.Steps, List(journalctl.OfJournalctl), Function({ results.Trouble }, {}), Function({ List(Raw) }, {}) }, {})
 
 	local function find(query, told)
 		--: is(query, logs.Query)

@@ -27,6 +27,7 @@ local shown = require("ui.shown")
 local song_looks = require("example.song_looks")
 local song_page = require("example.song_page")
 local song_view = require("example.song_view")
+local styles = require("ui.styles")
 local things = require("ui.things")
 local tree = require("ui.tree")
 local trials = require("ui.trial")
@@ -121,7 +122,7 @@ local function bmp_of(px, w, h, stride)
 	return table.concat(out)
 end
 local function cat() return { address = "cat.bmp", w = CAT.w, h = CAT.h } end
---: is_function(cat, { String }, { Optional(markup.Picture) })
+--: is(cat, styles.Pictures)
 
 -- In the window ----------------------------------------------------------------------------------
 

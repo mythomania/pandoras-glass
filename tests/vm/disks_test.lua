@@ -99,7 +99,7 @@ function CHECKS.with_a_password(world, disks, eq)
 	world.value(disk.volumes[1].close)
 	disk = with(world, look, function(one) return not one.volumes[1].close end)
 	eq(disk.volumes[1].format, "crypto_LUKS")
-	for _, line in ipairs(world.log) do assert(not line:find("made up password", 1, true), line) end
+	assert(not world.texts_in_log():find("made up password", 1, true))
 	divide(world, disk, {})
 end
 

@@ -21,7 +21,6 @@ local values = require("dbus.values")
 local wireless_made = require("dbus.made.org_freedesktop_NetworkManager_Device_Wireless")
 
 --: local Nothing = results.Nothing
---: Fail = Function({ results.Trouble }, {})
 --: Settings = Map(String, Map(String, values.Variant))
 --: Profile = { path = String, name = String, type_name = String, ssid = Optional(String), settings = Settings }
 --: Active = { path = String, state = Number }
@@ -246,7 +245,7 @@ return function(tools, bus)
 	local function read_profiles(steps, objects, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(objects, bus_objects.Objects)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Profile) }, {}))
 		local left, all = bus_objects.each(objects, connection_made.NAME), {}
 		--: is(all, List(Profile))

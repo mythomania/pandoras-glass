@@ -21,7 +21,6 @@ local words = require("commands.words")
 local nix_env = nix_env_made.itself
 
 --: Options = { tools = results.Tools, nix = commands.Program, nix_env = commands.Program, open = Function({ String }, { Optional(commands.Program), Optional(String) }), find_real_path = Function({ String }, { Optional(String) }), place = places.Place, environment = List(String), installable = String, profile = String, current = String, booted = String }
---: Fail = Function({ results.Trouble }, {})
 
 -- What only the start of the computer takes from a system.
 local AT_START = { { "kernel", "the kernel" }, { "kernel-modules", "the kernel's modules" }, { "initrd", "what starts first" } }
@@ -58,7 +57,7 @@ return function(options)
 		--: is(steps, results.Steps)
 		--: is(system, String)
 		--: is(set, List(nix_env_made.OfNixEnv))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ plans.Plan }, {}))
 		local current, kept = options.find_real_path(options.current), options.find_real_path(profile)
 		if not current then return fail(results.failed("this isn't NixOS: there is no " .. options.current)) end
@@ -116,7 +115,7 @@ return function(options)
 			end)
 		end)
 	end
-	--: is_function(plan_to, { results.Steps, String, List(nix_env_made.OfNixEnv), Fail, Function({ plans.Plan }, {}) }, {})
+	--: is_function(plan_to, { results.Steps, String, List(nix_env_made.OfNixEnv), Function({ results.Trouble }, {}), Function({ plans.Plan }, {}) }, {})
 
 	local all = { plan = function(told)
 		--: is(told, results.Told(plans.Plan))

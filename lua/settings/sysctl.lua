@@ -23,7 +23,6 @@ local tee = require("commands.made.tee").itself
 --: Options = { tools = results.Tools, kernel = knobs.Tree, tee = commands.Program, kernel_place = places.Place, prefix = String, places = List(Directory), own_file = String }
 --: Line = { pattern = String, is_exact = Boolean, content = String }
 --: Read = { name = String, file = Optional(folders.File), directory = Directory, text = String, lines = List(Line) }
---: Fail = Function({ results.Trouble }, {})
 
 local RESTART = "after the next start of the computer"
 
@@ -93,16 +92,16 @@ return function(options)
 		--: is(steps, results.Steps)
 		--: is(below, String)
 		--: is(text, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String, String }, {}))
 		running.ask(runner, steps, tee.call({ tee.raw("./" .. below) }), { is_change = true, input = text .. "\n" }, fail, next_)
 	end
-	--: is_function(tell_kernel, { results.Steps, String, String, Fail, Function({ String, String }, {}) }, {})
+	--: is_function(tell_kernel, { results.Steps, String, String, Function({ results.Trouble }, {}), Function({ String, String }, {}) }, {})
 
 	-- All files that count, the one that counts most first.
 	local function read(steps, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Read) }, {}))
 		local found, by_name, at = {}, {}, 0
 		--: is(found, List(Read)); is(by_name, Set(String))
@@ -143,7 +142,7 @@ return function(options)
 		--: is_function(next_directory, {}, {})
 		next_directory()
 	end
-	--: is_function(read, { results.Steps, Fail, Function({ List(Read) }, {}) }, {})
+	--: is_function(read, { results.Steps, Function({ results.Trouble }, {}), Function({ List(Read) }, {}) }, {})
 
 	-- What a file says about it; the last line counts.
 	local function said_in(own, path, is_exact)
@@ -166,7 +165,7 @@ return function(options)
 		--: is(name, String)
 		--: is(path, String)
 		--: is(content, Optional(String))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		local directory, own = options.places[1], nil
 		--: is(own, Optional(Read))
@@ -183,12 +182,12 @@ return function(options)
 			--: is(result, results.Result(folders.File))
 			if result.is == "done" then next_() else fail(result) end
 		end
-		--: is_function(hear, { results.Result(folders.File) }, {})
+		--: is(hear, results.Told(folders.File))
 		local file = own and own.file
 		if own and not file then return fail(results.failed(options.own_file .. " is a link: something else looks after it")) end
 		if file then steps.now(file.replace(text, hear)) else steps.now(directory.folder.add_file({ name = options.own_file, content = text }, hear)) end
 	end
-	--: is_function(write, { results.Steps, List(Read), String, String, Optional(String), Fail, Function({}, {}) }, {})
+	--: is_function(write, { results.Steps, List(Read), String, String, Optional(String), Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	local function setting_of(below)
 		--: is(below, String)

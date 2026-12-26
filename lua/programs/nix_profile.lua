@@ -19,7 +19,6 @@ local sources = require("programs.program_source")
 local words = require("commands.words")
 
 --: Options = { tools = results.Tools, nix = commands.Program, nix_env = commands.Program, place = places.Place, environment = List(String), profile = String, flakes = List(String) }
---: Fail = Function({ results.Trouble }, {})
 --: Element = { name = String, path = String, original = Optional(String), attribute = Optional(String) }
 --: Look = { path = String, download_bytes = Optional(Number) }
 
@@ -62,7 +61,7 @@ return function(options)
 	local function read(steps, path, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(path, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Element) }, {}))
 		running.look(runner, steps, made.profile_list.call({ made.profile_list.json(), made.profile_list.raw("--profile"), made.profile_list.raw(path) }), fail, function(output)
 			local value = json.read(output)
@@ -80,7 +79,7 @@ return function(options)
 			next_(all)
 		end)
 	end
-	--: is_function(read, { results.Steps, String, Fail, Function({ List(Element) }, {}) }, {})
+	--: is_function(read, { results.Steps, String, Function({ results.Trouble }, {}), Function({ List(Element) }, {}) }, {})
 
 	local function snapshot(elements)
 		--: is(elements, List(Element))
@@ -100,7 +99,7 @@ return function(options)
 	local function look_at(steps, installable, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(installable, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Look }, {}))
 		local build = made.build
 		running.ask(runner, steps, build.call({ build.dry_run(), build.json(), build.no_link(), build.text(installable) }), { is_change = false, network = true }, fail, function(output, said)
@@ -120,14 +119,14 @@ return function(options)
 			next_({ path = path, download_bytes = bytes })
 		end)
 	end
-	--: is_function(look_at, { results.Steps, String, Fail, Function({ Look }, {}) }, {})
+	--: is_function(look_at, { results.Steps, String, Function({ results.Trouble }, {}), Function({ Look }, {}) }, {})
 
 	-- A plan that calls Nix once, if the profile is still as it was and `again` finds nothing else than before.
 	local function plan_of(changes, download_bytes, before, again, call)
 		--: is(changes, List(plans.Change))
 		--: is(download_bytes, Optional(Number))
 		--: is(before, List(Element))
-		--: is(again, Function({ results.Steps, Fail, Function({ Boolean }, {}) }, {}))
+		--: is(again, Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Boolean }, {}) }, {}))
 		--: is(call, words.Call)
 		local plan = { changes = changes, losses = {}, unknowns = {}, download_bytes = download_bytes, carry_out = plans.once(tools, function(told)
 			--: is(told, results.Told(results.Nothing))
@@ -144,12 +143,12 @@ return function(options)
 		end) } --: is(plan, plans.Plan)
 		return plan
 	end
-	--: is_function(plan_of, { List(plans.Change), Optional(Number), List(Element), Function({ results.Steps, Fail, Function({ Boolean }, {}) }, {}), words.Call }, { plans.Plan })
+	--: is_function(plan_of, { List(plans.Change), Optional(Number), List(Element), Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Boolean }, {}) }, {}), words.Call }, { plans.Plan })
 	local function nothing_more(_, _, next_)
 		--: is(next_, Function({ Boolean }, {}))
 		next_(true)
 	end
-	--: is_function(nothing_more, { results.Steps, Fail, Function({ Boolean }, {}) }, {})
+	--: is_function(nothing_more, { results.Steps, Function({ results.Trouble }, {}), Function({ Boolean }, {}) }, {})
 
 	local function removal(name)
 		--: is(name, String)
@@ -178,7 +177,7 @@ return function(options)
 				read(steps, profile, told_, function(now)
 					local function find_new(own_steps, fail, next_)
 						--: is(own_steps, results.Steps)
-						--: is(fail, Fail)
+						--: is(fail, Function({ results.Trouble }, {}))
 						--: is(next_, Function({ List(plans.Change), Optional(Number), List(String), String }, {}))
 						local changes, names, found, bytes, at = {}, {}, {}, 0, 0
 						--: is(changes, List(plans.Change)); is(names, List(String)); is(found, List(String)); is(bytes, Optional(Number))
@@ -206,7 +205,7 @@ return function(options)
 						--: is_function(next_one, {}, {})
 						next_one()
 					end
-					--: is_function(find_new, { results.Steps, Fail, Function({ List(plans.Change), Optional(Number), List(String), String }, {}) }, {})
+					--: is_function(find_new, { results.Steps, Function({ results.Trouble }, {}), Function({ List(plans.Change), Optional(Number), List(String), String }, {}) }, {})
 					find_new(steps, told_, function(changes, bytes, names, found)
 						local upgrade = made.profile_upgrade
 						local call = { upgrade.raw("--profile"), upgrade.raw(profile) } --: is(call, List(made.OfNixProfileUpgrade))

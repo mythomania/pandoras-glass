@@ -23,7 +23,6 @@ local table_made = require("dbus.made.org_freedesktop_UDisks2_PartitionTable")
 local values = require("dbus.values")
 
 --: local Nothing = results.Nothing
---: Fail = Function({ results.Trouble }, {})
 --: Variants = Map(String, values.Variant)
 --: Room = { size = Number, free = Number, available = Number }
 --: Options = { tools = results.Tools, bus = services.Bus, folder_at = Function({ String }, { folders.Folder }), room_at = Function({ String }, { Optional(Room), Optional(String) }) }
@@ -94,7 +93,7 @@ return function(options)
 		--: is(steps, results.Steps)
 		--: is(paths, List(String))
 		--: is(crypts, List(String))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		local at = 0
 		local function next_one()

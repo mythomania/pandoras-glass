@@ -8,6 +8,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 
 if command -v nix > /dev/null; then eval "$("$here/servers")"; fi
 printed=$TESTS_APART/printed
+: > "$printed"
 {
 	for test in "$here"/*_test.lua; do
 		name=$(basename "$test" _test.lua)

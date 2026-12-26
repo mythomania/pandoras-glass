@@ -1,153 +1,220 @@
 -- From lua/notifications/notifier.lua. Made by tools/watched/write.lua: don't change it here.
 local notifier = require("notifications.notifier")
+local results = require("results")
 local watching = require("watching")
 
---: local Watcher = watching.Watcher
+--: Place = OneOf("Notification.text", "Notification.title")
+--: Notification = { title = watching.Content, text = watching.Content, urgency = notifier.Urgency, answers = List(String), shown_ms = Optional(Number) }
+--: HandedOn_take_back = { does = "notifier.HandedOn.take_back", on = notifier.HandedOn, result = Optional(results.Result(results.Nothing)) }
+--: Notifier_find_abilities = { does = "notifier.Notifier.find_abilities", on = notifier.Notifier, result = Optional(results.Result(notifier.Abilities)) }
+--: Notifier_show = { does = "notifier.Notifier.show", on = notifier.Notifier, given = Notification, result = Optional(results.Result(notifier.Reaction)) }
+--: Call = OneOf(HandedOn_take_back, Notifier_find_abilities, Notifier_show)
+--: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { HandedOn = Optional(Function({ notifier.HandedOn }, {})), Notifier = Optional(Function({ notifier.Notifier }, {})) }
+
+local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
-local kinds, M = {}, {}
 local HandedOn_originals = weak_map() --: is(HandedOn_originals, Map(notifier.HandedOn, notifier.HandedOn))
 local Notifier_originals = weak_map() --: is(Notifier_originals, Map(notifier.Notifier, notifier.Notifier))
 
-function kinds.Urgency(watcher)
+local function keeps(watcher, place)
 	--: is(watcher, Watcher)
-	return { describe = function(value)
-		--: is(value, notifier.Urgency)
-		return ('%q'):format(value)
-	end, wrap = function(value)
-		--: is(value, notifier.Urgency)
-		return value
-	end, unwrap = function(value)
-		--: is(value, notifier.Urgency)
-		return value
-	end }
+	--: is(place, Place)
+	local keeps_content = watcher.keeps_content
+	return keeps_content ~= nil and keeps_content(place)
 end
---: is_function(kinds.Urgency, { Watcher }, { watching.Kind(notifier.Urgency) })
+
+function kinds.Urgency(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Urgency, { Watcher }, { watching.Kind(notifier.Urgency, notifier.Urgency) })
+function texts.Urgency(value)
+	--: is(value, notifier.Urgency)
+	return watching.quoted(value)
+end
 
 function kinds.Notification(watcher)
 	--: is(watcher, Watcher)
-	local function describe(value)
+	local function note(value)
 		--: is(value, notifier.Notification)
-		return "Notification { title = " .. watching.text(watcher, "Notification.title").describe(value.title) .. ", text = " .. watching.text(watcher, "Notification.text").describe(value.text) .. ", urgency = " .. kinds.Urgency(watcher).describe(value.urgency) .. ", answers = " .. watching.list(watching.text(watcher, "Notification.answers")).describe(value.answers) .. ", shown_ms = " .. watching.optional(watching.number).describe(value.shown_ms) .. " }"
+		local own = { title = watching.content(keeps(watcher, "Notification.title")).note(value.title), text = watching.content(keeps(watcher, "Notification.text")).note(value.text), urgency = value.urgency, answers = value.answers, shown_ms = value.shown_ms } --: is(own, Notification)
+		return own
 	end
-	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+	--: is_function(note, { notifier.Notification }, { Notification })
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Notification, { Watcher }, { watching.Kind(notifier.Notification) })
+--: is_function(kinds.Notification, { Watcher }, { watching.Kind(notifier.Notification, Notification) })
+function texts.Notification(value)
+	--: is(value, Notification)
+	return "Notification { title = " .. watching.content_text(value.title) .. ", text = " .. watching.content_text(value.text) .. ", urgency = " .. texts.Urgency(value.urgency) .. ", answers = " .. watching.list_text(watching.quoted)(value.answers) .. ", shown_ms = " .. watching.optional_text(watching.number_text)(value.shown_ms) .. " }"
+end
 
-function kinds.Chosen(watcher)
-	--: is(watcher, Watcher)
-	local function describe(value)
-		--: is(value, notifier.Chosen)
-		return "Chosen { answer = " .. watching.number.describe(value.answer) .. " }"
-	end
-	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+function kinds.Chosen(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Chosen, { Watcher }, { watching.Kind(notifier.Chosen) })
+--: is_function(kinds.Chosen, { Watcher }, { watching.Kind(notifier.Chosen, notifier.Chosen) })
+function texts.Chosen(value)
+	--: is(value, notifier.Chosen)
+	return "Chosen { answer = " .. watching.number_text(value.answer) .. " }"
+end
 
-function kinds.Opened(watcher)
-	--: is(watcher, Watcher)
-	local function describe()
-		return "Opened"
-	end
-	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+function kinds.Opened(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Opened, { Watcher }, { watching.Kind(notifier.Opened) })
+--: is_function(kinds.Opened, { Watcher }, { watching.Kind(notifier.Opened, notifier.Opened) })
+function texts.Opened(_)
+	--: is(_, notifier.Opened)
+	return "Opened"
+end
 
-function kinds.Dismissed(watcher)
-	--: is(watcher, Watcher)
-	local function describe()
-		return "Dismissed"
-	end
-	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+function kinds.Dismissed(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Dismissed, { Watcher }, { watching.Kind(notifier.Dismissed) })
+--: is_function(kinds.Dismissed, { Watcher }, { watching.Kind(notifier.Dismissed, notifier.Dismissed) })
+function texts.Dismissed(_)
+	--: is(_, notifier.Dismissed)
+	return "Dismissed"
+end
 
-function kinds.Expired(watcher)
-	--: is(watcher, Watcher)
-	local function describe()
-		return "Expired"
-	end
-	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+function kinds.Expired(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Expired, { Watcher }, { watching.Kind(notifier.Expired) })
+--: is_function(kinds.Expired, { Watcher }, { watching.Kind(notifier.Expired, notifier.Expired) })
+function texts.Expired(_)
+	--: is(_, notifier.Expired)
+	return "Expired"
+end
 
 function kinds.HandedOn(watcher)
 	--: is(watcher, Watcher)
-	local function describe()
-		return "HandedOn"
-	end
-	return { describe = describe, unwrap = function(value)
+	local function unwrap(value)
 		--: is(value, notifier.HandedOn)
 		return HandedOn_originals[value] or value
-	end, wrap = function(value)
+	end
+	--: is_function(unwrap, { notifier.HandedOn }, { notifier.HandedOn })
+	local function wrap(value)
 		--: is(value, notifier.HandedOn)
-		local function on() return describe() end
+		local own_take_back = value.take_back
+		local kept = {} --: is(kept, List(notifier.HandedOn))
+		local function on() return kept[1] or value end
 		local wrapped = {
 			is = "handed on",
-			take_back = watching.called(watcher, on, "take_back", value.take_back, watching.nothing),
+			take_back = watching.called(own_take_back, watching.nothing, watcher.began, function(result)
+				local call = { does = "notifier.HandedOn.take_back", on = on(), result = result } --: is(call, HandedOn_take_back)
+				return call
+			end),
 		} --: is(wrapped, notifier.HandedOn)
+		kept[1] = wrapped
 		HandedOn_originals[wrapped] = value
 		return wrapped
-	end }
+	end
+	--: is_function(wrap, { notifier.HandedOn }, { notifier.HandedOn })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.HandedOn, { Watcher }, { watching.Kind(notifier.HandedOn) })
+--: is_function(kinds.HandedOn, { Watcher }, { watching.Kind(notifier.HandedOn, notifier.HandedOn) })
+function texts.HandedOn(_)
+	--: is(_, notifier.HandedOn)
+	return "HandedOn"
+end
+function walks.HandedOn(value, visitor)
+	--: is(value, notifier.HandedOn)
+	--: is(visitor, Visitor)
+	local take = visitor.HandedOn
+	if take then take(value) end
+end
 
 function kinds.Reaction(watcher)
 	--: is(watcher, Watcher)
-	return { describe = function(value)
-		--: is(value, notifier.Reaction)
-		if value.is == "chosen" then return kinds.Chosen(watcher).describe(value)
-		elseif value.is == "opened" then return kinds.Opened(watcher).describe(value)
-		elseif value.is == "dismissed" then return kinds.Dismissed(watcher).describe(value)
-		elseif value.is == "expired" then return kinds.Expired(watcher).describe(value)
-		else return kinds.HandedOn(watcher).describe(value) end
-	end, wrap = function(value)
-		--: is(value, notifier.Reaction)
-		if value.is == "chosen" then return kinds.Chosen(watcher).wrap(value)
-		elseif value.is == "opened" then return kinds.Opened(watcher).wrap(value)
-		elseif value.is == "dismissed" then return kinds.Dismissed(watcher).wrap(value)
-		elseif value.is == "expired" then return kinds.Expired(watcher).wrap(value)
-		else return kinds.HandedOn(watcher).wrap(value) end
-	end, unwrap = function(value)
+	local function unwrap(value)
 		--: is(value, notifier.Reaction)
 		if value.is == "chosen" then return kinds.Chosen(watcher).unwrap(value)
 		elseif value.is == "opened" then return kinds.Opened(watcher).unwrap(value)
 		elseif value.is == "dismissed" then return kinds.Dismissed(watcher).unwrap(value)
 		elseif value.is == "expired" then return kinds.Expired(watcher).unwrap(value)
 		else return kinds.HandedOn(watcher).unwrap(value) end
-	end }
-end
---: is_function(kinds.Reaction, { Watcher }, { watching.Kind(notifier.Reaction) })
-
-function kinds.Abilities(watcher)
-	--: is(watcher, Watcher)
-	local function describe(value)
-		--: is(value, notifier.Abilities)
-		return "Abilities { has_answers = " .. watching.boolean.describe(value.has_answers) .. ", says_what_became_of_it = " .. watching.boolean.describe(value.says_what_became_of_it) .. " }"
 	end
-	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+	local function wrap(value)
+		--: is(value, notifier.Reaction)
+		if value.is == "chosen" then return kinds.Chosen(watcher).wrap(value)
+		elseif value.is == "opened" then return kinds.Opened(watcher).wrap(value)
+		elseif value.is == "dismissed" then return kinds.Dismissed(watcher).wrap(value)
+		elseif value.is == "expired" then return kinds.Expired(watcher).wrap(value)
+		else return kinds.HandedOn(watcher).wrap(value) end
+	end
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Abilities, { Watcher }, { watching.Kind(notifier.Abilities) })
+--: is_function(kinds.Reaction, { Watcher }, { watching.Kind(notifier.Reaction, notifier.Reaction) })
+function texts.Reaction(value)
+	--: is(value, notifier.Reaction)
+		if value.is == "chosen" then return texts.Chosen(value)
+		elseif value.is == "opened" then return texts.Opened(value)
+		elseif value.is == "dismissed" then return texts.Dismissed(value)
+		elseif value.is == "expired" then return texts.Expired(value)
+		else return texts.HandedOn(value) end
+end
+function walks.Reaction(value, visitor)
+	--: is(value, notifier.Reaction)
+	--: is(visitor, Visitor)
+		if value.is == "chosen" then return
+		elseif value.is == "opened" then return
+		elseif value.is == "dismissed" then return
+		elseif value.is == "expired" then return
+		else walks.HandedOn(value, visitor) end
+end
+
+function kinds.Abilities(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Abilities, { Watcher }, { watching.Kind(notifier.Abilities, notifier.Abilities) })
+function texts.Abilities(value)
+	--: is(value, notifier.Abilities)
+	return "Abilities { has_answers = " .. watching.boolean_text(value.has_answers) .. ", says_what_became_of_it = " .. watching.boolean_text(value.says_what_became_of_it) .. " }"
+end
 
 function kinds.Notifier(watcher)
 	--: is(watcher, Watcher)
-	local function describe()
-		return "Notifier"
-	end
-	return { describe = describe, unwrap = function(value)
+	local function unwrap(value)
 		--: is(value, notifier.Notifier)
 		return Notifier_originals[value] or value
-	end, wrap = function(value)
+	end
+	--: is_function(unwrap, { notifier.Notifier }, { notifier.Notifier })
+	local function wrap(value)
 		--: is(value, notifier.Notifier)
-		local function on() return describe() end
+		local own_find_abilities = value.find_abilities
+		local own_show = value.show
+		local kept = {} --: is(kept, List(notifier.Notifier))
+		local function on() return kept[1] or value end
 		local wrapped = {
-			find_abilities = watching.called(watcher, on, "find_abilities", value.find_abilities, kinds.Abilities(watcher)),
-			show = watching.called_with(watcher, on, "show", value.show, kinds.Notification(watcher), kinds.Reaction(watcher)),
+			find_abilities = watching.called(own_find_abilities, kinds.Abilities(watcher), watcher.began, function(result)
+				local call = { does = "notifier.Notifier.find_abilities", on = on(), result = result } --: is(call, Notifier_find_abilities)
+				return call
+			end),
+			show = function(given, told)
+			local given_noted = kinds.Notification(watcher).note(given)
+			return watching.called(function(own_told) return own_show(kinds.Notification(watcher).unwrap(given), own_told) end, kinds.Reaction(watcher), watcher.began, function(result)
+				local call = { does = "notifier.Notifier.show", on = on(), given = given_noted, result = result } --: is(call, Notifier_show)
+				return call
+			end)(told)
+		end,
 		} --: is(wrapped, notifier.Notifier)
+		kept[1] = wrapped
 		Notifier_originals[wrapped] = value
 		return wrapped
-	end }
+	end
+	--: is_function(wrap, { notifier.Notifier }, { notifier.Notifier })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Notifier, { Watcher }, { watching.Kind(notifier.Notifier) })
+--: is_function(kinds.Notifier, { Watcher }, { watching.Kind(notifier.Notifier, notifier.Notifier) })
+function texts.Notifier(_)
+	--: is(_, notifier.Notifier)
+	return "Notifier"
+end
+function walks.Notifier(value, visitor)
+	--: is(value, notifier.Notifier)
+	--: is(visitor, Visitor)
+	local take = visitor.Notifier
+	if take then take(value) end
+end
 
 function M.Notifier(value, watcher)
 	--: is(value, notifier.Notifier)
@@ -156,7 +223,31 @@ function M.Notifier(value, watcher)
 end
 --: is_function(M.Notifier, { notifier.Notifier, Watcher }, { notifier.Notifier })
 
--- For the wrappers of interfaces that have these types in them.
-M.kinds = kinds
+function M.visit(call, visitor)
+	--: is(call, Call)
+	--: is(visitor, Visitor)
+	if call.does == "notifier.HandedOn.take_back" then
+		walks.HandedOn(call.on, visitor)
+	elseif call.does == "notifier.Notifier.find_abilities" then
+		walks.Notifier(call.on, visitor)
+	else
+		walks.Notifier(call.on, visitor)
+		watching.walk_result(walks.Reaction)(call.result, visitor)
+	end
+end
 
+function M.to_text(call)
+	--: is(call, Call)
+	if call.does == "notifier.HandedOn.take_back" then
+		return texts.HandedOn(call.on) .. ": take_back()" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "notifier.Notifier.find_abilities" then
+		return texts.Notifier(call.on) .. ": find_abilities()" .. watching.result_text(texts.Abilities)(call.result)
+	else
+		return texts.Notifier(call.on) .. ": show(" .. texts.Notification(call.given) .. ")" .. watching.result_text(texts.Reaction)(call.result)
+	end
+end
+--: is_function(M.to_text, { Call }, { String })
+
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

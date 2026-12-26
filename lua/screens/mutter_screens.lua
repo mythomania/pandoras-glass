@@ -21,7 +21,6 @@ local KEPT = { "color-mode", "rgb-range" }
 -- Refreshes per second that differ by less are the same: they are fractions.
 local SAME = 0.01
 
---: Fail = Function({ results.Trouble }, {})
 --: local State = made.GetCurrentStateAnswer
 --: local Area = made.Struct_iidubaSssaDsvEE
 
@@ -87,11 +86,11 @@ return function(tools, service)
 	--: is_function(told_of, { State }, { List(screens.Screen) })
 	local function look(steps, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ State }, {}))
 		bus_outcomes.ask(steps, false, function(done) return made.call.GetCurrentState(object, OPTIONS, done) end, fail, next_)
 	end
-	--: is_function(look, { results.Steps, Fail, Function({ State }, {}) }, {})
+	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ State }, {}) }, {})
 
 	local function configure(placements, method, told)
 		--: is(placements, List(screens.Placement))

@@ -1,124 +1,235 @@
 -- From lua/disks/disk.lua. Made by tools/watched/write.lua: don't change it here.
 local disk = require("disks.disk")
+local folders = require("folders.folder")
 local folders_watched = require("folders.folder_watched")
+local plans = require("plans.plan")
 local plans_watched = require("plans.plan_watched")
+local results = require("results")
 local watching = require("watching")
 
---: local Watcher = watching.Watcher
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "Writing.write")
+--: NeedsPassword_go_on = { does = "disk.NeedsPassword.go_on", on = disk.NeedsPassword, given = watching.SeenLogin, result = Optional(results.Result(disk.Opened)) }
+--: Volume_find_space = { does = "disk.Volume.find_space", on = disk.Volume, result = Optional(results.Result(disk.Space)) }
+--: Volume_open = { does = "disk.Volume.open", on = disk.Volume, result = Optional(results.Result(disk.Opened)) }
+--: Volume_close = { does = "disk.Volume.close", on = disk.Volume, result = Optional(results.Result(results.Nothing)) }
+--: Disk_plan_division = { does = "disk.Disk.plan_division", on = disk.Disk, given = List(disk.Wanted), result = Optional(results.Result(plans.Plan)) }
+--: Disk_take_out = { does = "disk.Disk.take_out", on = disk.Disk, result = Optional(results.Result(results.Nothing)) }
+--: Disks_list = { does = "disk.Disks.list", on = disk.Disks, result = Optional(results.Result(List(disk.Disk))) }
+--: Disks_follow = { does = "disk.Disks.follow", on = disk.Disks, heard = Optional(watching.Heard(List(disk.Disk))) }
+--: Call = OneOf(NeedsPassword_go_on, Volume_find_space, Volume_open, Volume_close, Disk_plan_division, Disk_take_out, Disks_list, Disks_follow, folders_watched.Call, plans_watched.Call)
+--: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { NeedsPassword = Optional(Function({ disk.NeedsPassword }, {})), Volume = Optional(Function({ disk.Volume }, {})), Disk = Optional(Function({ disk.Disk }, {})), Disks = Optional(Function({ disk.Disks }, {})), folders = Optional(folders_watched.Visitor), plans = Optional(plans_watched.Visitor) }
+
+local kinds, texts, walks, M = {}, {}, {}, {}
+function walks.folders_Folder(value, visitor)
+	--: is(value, folders.Folder)
+	--: is(visitor, Visitor)
+	local its = visitor.folders
+	if its then folders_watched.walks.Folder(value, its) end
+end
+function walks.plans_Plan(value, visitor)
+	--: is(value, plans.Plan)
+	--: is(visitor, Visitor)
+	local its = visitor.plans
+	if its then plans_watched.walks.Plan(value, its) end
+end
 -- What each wrapped one was, for when it's given back.
-local kinds, M = {}, {}
 local NeedsPassword_originals = weak_map() --: is(NeedsPassword_originals, Map(disk.NeedsPassword, disk.NeedsPassword))
 local Volume_originals = weak_map() --: is(Volume_originals, Map(disk.Volume, disk.Volume))
 local Disk_originals = weak_map() --: is(Disk_originals, Map(disk.Disk, disk.Disk))
 local Disks_originals = weak_map() --: is(Disks_originals, Map(disk.Disks, disk.Disks))
 
-function kinds.Space(watcher)
+local function keeps(watcher, place)
 	--: is(watcher, Watcher)
-	local function describe(value)
-		--: is(value, disk.Space)
-		return "Space { total_bytes = " .. watching.number.describe(value.total_bytes) .. ", free_bytes = " .. watching.number.describe(value.free_bytes) .. " }"
-	end
-	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+	--: is(place, Place)
+	local keeps_content = watcher.keeps_content
+	return keeps_content ~= nil and keeps_content(place)
 end
---: is_function(kinds.Space, { Watcher }, { watching.Kind(disk.Space) })
+
+local function watcher_of_folders(watcher)
+	--: is(watcher, Watcher)
+	return { began = function(call)
+		local went_on = watcher.began(call)
+		return function(now) went_on(now) end
+	end, keeps_content = function(place) return keeps(watcher, place) end }
+end
+--: is_function(watcher_of_folders, { Watcher }, { folders_watched.Watcher })
+
+local function watcher_of_plans(watcher)
+	--: is(watcher, Watcher)
+	return { began = function(call)
+		local went_on = watcher.began(call)
+		return function(now) went_on(now) end
+	end }
+end
+--: is_function(watcher_of_plans, { Watcher }, { plans_watched.Watcher })
+
+function kinds.Space(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Space, { Watcher }, { watching.Kind(disk.Space, disk.Space) })
+function texts.Space(value)
+	--: is(value, disk.Space)
+	return "Space { total_bytes = " .. watching.number_text(value.total_bytes) .. ", free_bytes = " .. watching.number_text(value.free_bytes) .. " }"
+end
 
 function kinds.IsOpen(watcher)
 	--: is(watcher, Watcher)
-	local function describe(value)
+	local function unwrap(value)
 		--: is(value, disk.IsOpen)
-		return "IsOpen { folder = " .. folders_watched.kinds.Folder(watcher).describe(value.folder) .. " }"
+		return { is = "open", folder = folders_watched.kinds.Folder(watcher_of_folders(watcher)).unwrap(value.folder) }
 	end
-	return { describe = describe, unwrap = function(value)
-		--: is(value, disk.IsOpen)
-		return { is = "open", folder = folders_watched.kinds.Folder(watcher).unwrap(value.folder) }
-	end, wrap = function(value)
+	--: is_function(unwrap, { disk.IsOpen }, { disk.IsOpen })
+	local function wrap(value)
 		--: is(value, disk.IsOpen)
 		return {
 			is = "open",
-			folder = folders_watched.kinds.Folder(watcher).wrap(value.folder),
+			folder = folders_watched.kinds.Folder(watcher_of_folders(watcher)).wrap(value.folder),
 		}
-	end }
+	end
+	--: is_function(wrap, { disk.IsOpen }, { disk.IsOpen })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.IsOpen, { Watcher }, { watching.Kind(disk.IsOpen) })
+--: is_function(kinds.IsOpen, { Watcher }, { watching.Kind(disk.IsOpen, disk.IsOpen) })
+function texts.IsOpen(value)
+	--: is(value, disk.IsOpen)
+	return "IsOpen { folder = " .. folders_watched.texts.Folder(value.folder) .. " }"
+end
+function walks.IsOpen(value, visitor)
+	--: is(value, disk.IsOpen)
+	--: is(visitor, Visitor)
+	walks.folders_Folder(value.folder, visitor)
+end
 
 function kinds.NeedsPassword(watcher)
 	--: is(watcher, Watcher)
-	local function describe(value)
-		--: is(value, disk.NeedsPassword)
-		return "NeedsPassword { is_first = " .. watching.boolean.describe(value.is_first) .. " }"
-	end
-	return { describe = describe, unwrap = function(value)
+	local function unwrap(value)
 		--: is(value, disk.NeedsPassword)
 		return NeedsPassword_originals[value] or value
-	end, wrap = function(value)
+	end
+	--: is_function(unwrap, { disk.NeedsPassword }, { disk.NeedsPassword })
+	local function wrap(value)
 		--: is(value, disk.NeedsPassword)
-		local function on() return describe(value) end
+		local own_go_on = value.go_on
+		local kept = {} --: is(kept, List(disk.NeedsPassword))
+		local function on() return kept[1] or value end
 		local wrapped = {
 			is = "needs password",
 			is_first = value.is_first,
-			go_on = watching.called_with(watcher, on, "go_on", value.go_on, watching.login(watcher), kinds.Opened(watcher)),
+			go_on = function(given, told)
+			local given_noted = watching.login.note(given)
+			return watching.called(function(own_told) return own_go_on(watching.login.unwrap(given), own_told) end, kinds.Opened(watcher), watcher.began, function(result)
+				local call = { does = "disk.NeedsPassword.go_on", on = on(), given = given_noted, result = result } --: is(call, NeedsPassword_go_on)
+				return call
+			end)(told)
+		end,
 		} --: is(wrapped, disk.NeedsPassword)
+		kept[1] = wrapped
 		NeedsPassword_originals[wrapped] = value
 		return wrapped
-	end }
+	end
+	--: is_function(wrap, { disk.NeedsPassword }, { disk.NeedsPassword })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.NeedsPassword, { Watcher }, { watching.Kind(disk.NeedsPassword) })
+--: is_function(kinds.NeedsPassword, { Watcher }, { watching.Kind(disk.NeedsPassword, disk.NeedsPassword) })
+function texts.NeedsPassword(value)
+	--: is(value, disk.NeedsPassword)
+	return "NeedsPassword { is_first = " .. watching.boolean_text(value.is_first) .. " }"
+end
+function walks.NeedsPassword(value, visitor)
+	--: is(value, disk.NeedsPassword)
+	--: is(visitor, Visitor)
+	local take = visitor.NeedsPassword
+	if take then take(value) end
+end
 
 function kinds.Opened(watcher)
 	--: is(watcher, Watcher)
-	return { describe = function(value)
-		--: is(value, disk.Opened)
-		if value.is == "open" then return kinds.IsOpen(watcher).describe(value)
-		else return kinds.NeedsPassword(watcher).describe(value) end
-	end, wrap = function(value)
-		--: is(value, disk.Opened)
-		if value.is == "open" then return kinds.IsOpen(watcher).wrap(value)
-		else return kinds.NeedsPassword(watcher).wrap(value) end
-	end, unwrap = function(value)
+	local function unwrap(value)
 		--: is(value, disk.Opened)
 		if value.is == "open" then return kinds.IsOpen(watcher).unwrap(value)
 		else return kinds.NeedsPassword(watcher).unwrap(value) end
-	end }
+	end
+	local function wrap(value)
+		--: is(value, disk.Opened)
+		if value.is == "open" then return kinds.IsOpen(watcher).wrap(value)
+		else return kinds.NeedsPassword(watcher).wrap(value) end
+	end
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Opened, { Watcher }, { watching.Kind(disk.Opened) })
+--: is_function(kinds.Opened, { Watcher }, { watching.Kind(disk.Opened, disk.Opened) })
+function texts.Opened(value)
+	--: is(value, disk.Opened)
+		if value.is == "open" then return texts.IsOpen(value)
+		else return texts.NeedsPassword(value) end
+end
+function walks.Opened(value, visitor)
+	--: is(value, disk.Opened)
+	--: is(visitor, Visitor)
+		if value.is == "open" then walks.IsOpen(value, visitor)
+		else walks.NeedsPassword(value, visitor) end
+end
 
 function kinds.Volume(watcher)
 	--: is(watcher, Watcher)
-	local function describe(value)
-		--: is(value, disk.Volume)
-		return "Volume { label = " .. watching.optional(watching.text(watcher, "Volume.label")).describe(value.label) .. ", format = " .. watching.optional(watching.text(watcher, "Volume.format")).describe(value.format) .. ", size_bytes = " .. watching.number.describe(value.size_bytes) .. ", folder = " .. watching.optional(folders_watched.kinds.Folder(watcher)).describe(value.folder) .. " }"
-	end
-	return { describe = describe, unwrap = function(value)
+	local function unwrap(value)
 		--: is(value, disk.Volume)
 		return Volume_originals[value] or value
-	end, wrap = function(value)
+	end
+	--: is_function(unwrap, { disk.Volume }, { disk.Volume })
+	local function wrap(value)
 		--: is(value, disk.Volume)
-		local function on() return describe(value) end
+		local own_find_space = value.find_space
+		local own_open = value.open
+		local own_close = value.close
+		local kept = {} --: is(kept, List(disk.Volume))
+		local function on() return kept[1] or value end
 		local wrapped = {
 			label = value.label,
 			format = value.format,
 			size_bytes = value.size_bytes,
-			folder = watching.optional(folders_watched.kinds.Folder(watcher)).wrap(value.folder),
-			find_space = value.find_space and watching.called(watcher, on, "find_space", value.find_space, kinds.Space(watcher)) or nil,
-			open = value.open and watching.called(watcher, on, "open", value.open, kinds.Opened(watcher)) or nil,
-			close = value.close and watching.called(watcher, on, "close", value.close, watching.nothing) or nil,
+			folder = watching.optional(folders_watched.kinds.Folder(watcher_of_folders(watcher))).wrap(value.folder),
+			find_space = own_find_space and watching.called(own_find_space, kinds.Space(watcher), watcher.began, function(result)
+				local call = { does = "disk.Volume.find_space", on = on(), result = result } --: is(call, Volume_find_space)
+				return call
+			end) or nil,
+			open = own_open and watching.called(own_open, kinds.Opened(watcher), watcher.began, function(result)
+				local call = { does = "disk.Volume.open", on = on(), result = result } --: is(call, Volume_open)
+				return call
+			end) or nil,
+			close = own_close and watching.called(own_close, watching.nothing, watcher.began, function(result)
+				local call = { does = "disk.Volume.close", on = on(), result = result } --: is(call, Volume_close)
+				return call
+			end) or nil,
 		} --: is(wrapped, disk.Volume)
+		kept[1] = wrapped
 		Volume_originals[wrapped] = value
 		return wrapped
-	end }
+	end
+	--: is_function(wrap, { disk.Volume }, { disk.Volume })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Volume, { Watcher }, { watching.Kind(disk.Volume) })
+--: is_function(kinds.Volume, { Watcher }, { watching.Kind(disk.Volume, disk.Volume) })
+function texts.Volume(value)
+	--: is(value, disk.Volume)
+	return "Volume { label = " .. watching.optional_text(watching.quoted)(value.label) .. ", format = " .. watching.optional_text(watching.quoted)(value.format) .. ", size_bytes = " .. watching.number_text(value.size_bytes) .. ", folder = " .. watching.optional_text(folders_watched.texts.Folder)(value.folder) .. " }"
+end
+function walks.Volume(value, visitor)
+	--: is(value, disk.Volume)
+	--: is(visitor, Visitor)
+	local take = visitor.Volume
+	if take then take(value) end
+	watching.walk_optional(walks.folders_Folder)(value.folder, visitor)
+end
 
 function kinds.Wanted(watcher)
 	--: is(watcher, Watcher)
-	local function describe(value)
-		--: is(value, disk.Wanted)
-		return "Wanted { size_bytes = " .. watching.optional(watching.number).describe(value.size_bytes) .. ", label = " .. watching.optional(watching.text(watcher, "Wanted.label")).describe(value.label) .. ", format = " .. watching.optional(watching.text(watcher, "Wanted.format")).describe(value.format) .. ", keeps = " .. watching.optional(kinds.Volume(watcher)).describe(value.keeps) .. " }"
-	end
-	return { describe = describe, unwrap = function(value)
+	local function unwrap(value)
 		--: is(value, disk.Wanted)
 		return { size_bytes = value.size_bytes, label = value.label, format = value.format, keeps = watching.optional(kinds.Volume(watcher)).unwrap(value.keeps) }
-	end, wrap = function(value)
+	end
+	--: is_function(unwrap, { disk.Wanted }, { disk.Wanted })
+	local function wrap(value)
 		--: is(value, disk.Wanted)
 		return {
 			size_bytes = value.size_bytes,
@@ -126,56 +237,112 @@ function kinds.Wanted(watcher)
 			format = value.format,
 			keeps = watching.optional(kinds.Volume(watcher)).wrap(value.keeps),
 		}
-	end }
+	end
+	--: is_function(wrap, { disk.Wanted }, { disk.Wanted })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Wanted, { Watcher }, { watching.Kind(disk.Wanted) })
+--: is_function(kinds.Wanted, { Watcher }, { watching.Kind(disk.Wanted, disk.Wanted) })
+function texts.Wanted(value)
+	--: is(value, disk.Wanted)
+	return "Wanted { size_bytes = " .. watching.optional_text(watching.number_text)(value.size_bytes) .. ", label = " .. watching.optional_text(watching.quoted)(value.label) .. ", format = " .. watching.optional_text(watching.quoted)(value.format) .. ", keeps = " .. watching.optional_text(texts.Volume)(value.keeps) .. " }"
+end
+function walks.Wanted(value, visitor)
+	--: is(value, disk.Wanted)
+	--: is(visitor, Visitor)
+	watching.walk_optional(walks.Volume)(value.keeps, visitor)
+end
 
 function kinds.Disk(watcher)
 	--: is(watcher, Watcher)
-	local function describe(value)
-		--: is(value, disk.Disk)
-		return "Disk { name = " .. watching.text(watcher, "Disk.name").describe(value.name) .. ", size_bytes = " .. watching.number.describe(value.size_bytes) .. ", is_removable = " .. watching.boolean.describe(value.is_removable) .. ", volumes = " .. watching.list(kinds.Volume(watcher)).describe(value.volumes) .. " }"
-	end
-	return { describe = describe, unwrap = function(value)
+	local function unwrap(value)
 		--: is(value, disk.Disk)
 		return Disk_originals[value] or value
-	end, wrap = function(value)
+	end
+	--: is_function(unwrap, { disk.Disk }, { disk.Disk })
+	local function wrap(value)
 		--: is(value, disk.Disk)
-		local function on() return describe(value) end
+		local own_plan_division = value.plan_division
+		local own_take_out = value.take_out
+		local kept = {} --: is(kept, List(disk.Disk))
+		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
 			size_bytes = value.size_bytes,
 			is_removable = value.is_removable,
 			volumes = watching.list(kinds.Volume(watcher)).wrap(value.volumes),
-			plan_division = value.plan_division and watching.called_with(watcher, on, "plan_division", value.plan_division, watching.list(kinds.Wanted(watcher)), plans_watched.kinds.Plan(watcher)) or nil,
-			take_out = value.take_out and watching.called(watcher, on, "take_out", value.take_out, watching.nothing) or nil,
+			plan_division = own_plan_division and function(given, told)
+			local given_noted = watching.list(kinds.Wanted(watcher)).note(given)
+			return watching.called(function(own_told) return own_plan_division(watching.list(kinds.Wanted(watcher)).unwrap(given), own_told) end, plans_watched.kinds.Plan(watcher_of_plans(watcher)), watcher.began, function(result)
+				local call = { does = "disk.Disk.plan_division", on = on(), given = given_noted, result = result } --: is(call, Disk_plan_division)
+				return call
+			end)(told)
+		end or nil,
+			take_out = own_take_out and watching.called(own_take_out, watching.nothing, watcher.began, function(result)
+				local call = { does = "disk.Disk.take_out", on = on(), result = result } --: is(call, Disk_take_out)
+				return call
+			end) or nil,
 		} --: is(wrapped, disk.Disk)
+		kept[1] = wrapped
 		Disk_originals[wrapped] = value
 		return wrapped
-	end }
+	end
+	--: is_function(wrap, { disk.Disk }, { disk.Disk })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Disk, { Watcher }, { watching.Kind(disk.Disk) })
+--: is_function(kinds.Disk, { Watcher }, { watching.Kind(disk.Disk, disk.Disk) })
+function texts.Disk(value)
+	--: is(value, disk.Disk)
+	return "Disk { name = " .. watching.quoted(value.name) .. ", size_bytes = " .. watching.number_text(value.size_bytes) .. ", is_removable = " .. watching.boolean_text(value.is_removable) .. ", volumes = " .. watching.list_text(texts.Volume)(value.volumes) .. " }"
+end
+function walks.Disk(value, visitor)
+	--: is(value, disk.Disk)
+	--: is(visitor, Visitor)
+	local take = visitor.Disk
+	if take then take(value) end
+	watching.walk_list(walks.Volume)(value.volumes, visitor)
+end
 
 function kinds.Disks(watcher)
 	--: is(watcher, Watcher)
-	local function describe()
-		return "Disks"
-	end
-	return { describe = describe, unwrap = function(value)
+	local function unwrap(value)
 		--: is(value, disk.Disks)
 		return Disks_originals[value] or value
-	end, wrap = function(value)
+	end
+	--: is_function(unwrap, { disk.Disks }, { disk.Disks })
+	local function wrap(value)
 		--: is(value, disk.Disks)
-		local function on() return describe() end
+		local own_list = value.list
+		local own_follow = value.follow
+		local kept = {} --: is(kept, List(disk.Disks))
+		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.called(watcher, on, "list", value.list, watching.list(kinds.Disk(watcher))),
-			follow = value.follow and watching.following(watcher, on, "follow", value.follow, watching.list(kinds.Disk(watcher))) or nil,
+			list = watching.called(own_list, watching.list(kinds.Disk(watcher)), watcher.began, function(result)
+				local call = { does = "disk.Disks.list", on = on(), result = result } --: is(call, Disks_list)
+				return call
+			end),
+			follow = own_follow and watching.followed(own_follow, watching.list(kinds.Disk(watcher)), watcher.began, function(heard)
+				local call = { does = "disk.Disks.follow", on = on(), heard = heard } --: is(call, Disks_follow)
+				return call
+			end) or nil,
 		} --: is(wrapped, disk.Disks)
+		kept[1] = wrapped
 		Disks_originals[wrapped] = value
 		return wrapped
-	end }
+	end
+	--: is_function(wrap, { disk.Disks }, { disk.Disks })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Disks, { Watcher }, { watching.Kind(disk.Disks) })
+--: is_function(kinds.Disks, { Watcher }, { watching.Kind(disk.Disks, disk.Disks) })
+function texts.Disks(_)
+	--: is(_, disk.Disks)
+	return "Disks"
+end
+function walks.Disks(value, visitor)
+	--: is(value, disk.Disks)
+	--: is(visitor, Visitor)
+	local take = visitor.Disks
+	if take then take(value) end
+end
 
 function M.Disks(value, watcher)
 	--: is(value, disk.Disks)
@@ -184,7 +351,66 @@ function M.Disks(value, watcher)
 end
 --: is_function(M.Disks, { disk.Disks, Watcher }, { disk.Disks })
 
--- For the wrappers of interfaces that have these types in them.
-M.kinds = kinds
+function M.visit(call, visitor)
+	--: is(call, Call)
+	--: is(visitor, Visitor)
+	if call.does == "disk.NeedsPassword.go_on" then
+		walks.NeedsPassword(call.on, visitor)
+		watching.walk_result(walks.Opened)(call.result, visitor)
+	elseif call.does == "disk.Volume.find_space" then
+		walks.Volume(call.on, visitor)
+	elseif call.does == "disk.Volume.open" then
+		walks.Volume(call.on, visitor)
+		watching.walk_result(walks.Opened)(call.result, visitor)
+	elseif call.does == "disk.Volume.close" then
+		walks.Volume(call.on, visitor)
+	elseif call.does == "disk.Disk.plan_division" then
+		walks.Disk(call.on, visitor)
+		watching.walk_list(walks.Wanted)(call.given, visitor)
+		watching.walk_result(walks.plans_Plan)(call.result, visitor)
+	elseif call.does == "disk.Disk.take_out" then
+		walks.Disk(call.on, visitor)
+	elseif call.does == "disk.Disks.list" then
+		walks.Disks(call.on, visitor)
+		watching.walk_result(watching.walk_list(walks.Disk))(call.result, visitor)
+	elseif call.does == "disk.Disks.follow" then
+		walks.Disks(call.on, visitor)
+		watching.walk_heard(watching.walk_list(walks.Disk))(call.heard, visitor)
+	elseif call.does == "folder.Writing.write" or call.does == "folder.Writing.finish" or call.does == "folder.Writing.give_up" or call.does == "folder.File.read" or call.does == "folder.File.read_part" or call.does == "folder.File.replace" or call.does == "folder.File.remove" or call.does == "folder.File.replace_in_pieces" or call.does == "folder.File.rename" or call.does == "folder.File.move_to" or call.does == "folder.File.set_is_program" or call.does == "folder.Folder.list" or call.does == "folder.Folder.add_file" or call.does == "folder.Folder.add_folder" or call.does == "folder.Folder.add_file_in_pieces" or call.does == "folder.Folder.add_link" or call.does == "folder.Folder.follow_changes" or call.does == "folder.Subfolder.list" or call.does == "folder.Subfolder.add_file" or call.does == "folder.Subfolder.add_folder" or call.does == "folder.Subfolder.add_file_in_pieces" or call.does == "folder.Subfolder.add_link" or call.does == "folder.Subfolder.follow_changes" or call.does == "folder.Subfolder.remove_if_empty" or call.does == "folder.Subfolder.rename" or call.does == "folder.Subfolder.move_to" or call.does == "folder.Link.remove" or call.does == "folder.Other.remove" then
+		local its = visitor.folders
+		if its then folders_watched.visit(call, its) end
+	else
+		local its = visitor.plans
+		if its then plans_watched.visit(call, its) end
+	end
+end
 
+function M.to_text(call)
+	--: is(call, Call)
+	if call.does == "disk.NeedsPassword.go_on" then
+		return texts.NeedsPassword(call.on) .. ": go_on(" .. watching.login_text(call.given) .. ")" .. watching.result_text(texts.Opened)(call.result)
+	elseif call.does == "disk.Volume.find_space" then
+		return texts.Volume(call.on) .. ": find_space()" .. watching.result_text(texts.Space)(call.result)
+	elseif call.does == "disk.Volume.open" then
+		return texts.Volume(call.on) .. ": open()" .. watching.result_text(texts.Opened)(call.result)
+	elseif call.does == "disk.Volume.close" then
+		return texts.Volume(call.on) .. ": close()" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "disk.Disk.plan_division" then
+		return texts.Disk(call.on) .. ": plan_division(" .. watching.list_text(texts.Wanted)(call.given) .. ")" .. watching.result_text(plans_watched.texts.Plan)(call.result)
+	elseif call.does == "disk.Disk.take_out" then
+		return texts.Disk(call.on) .. ": take_out()" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "disk.Disks.list" then
+		return texts.Disks(call.on) .. ": list()" .. watching.result_text(watching.list_text(texts.Disk))(call.result)
+	elseif call.does == "disk.Disks.follow" then
+		return texts.Disks(call.on) .. ": follow()" .. watching.heard_text(watching.list_text(texts.Disk))(call.heard)
+	elseif call.does == "folder.Writing.write" or call.does == "folder.Writing.finish" or call.does == "folder.Writing.give_up" or call.does == "folder.File.read" or call.does == "folder.File.read_part" or call.does == "folder.File.replace" or call.does == "folder.File.remove" or call.does == "folder.File.replace_in_pieces" or call.does == "folder.File.rename" or call.does == "folder.File.move_to" or call.does == "folder.File.set_is_program" or call.does == "folder.Folder.list" or call.does == "folder.Folder.add_file" or call.does == "folder.Folder.add_folder" or call.does == "folder.Folder.add_file_in_pieces" or call.does == "folder.Folder.add_link" or call.does == "folder.Folder.follow_changes" or call.does == "folder.Subfolder.list" or call.does == "folder.Subfolder.add_file" or call.does == "folder.Subfolder.add_folder" or call.does == "folder.Subfolder.add_file_in_pieces" or call.does == "folder.Subfolder.add_link" or call.does == "folder.Subfolder.follow_changes" or call.does == "folder.Subfolder.remove_if_empty" or call.does == "folder.Subfolder.rename" or call.does == "folder.Subfolder.move_to" or call.does == "folder.Link.remove" or call.does == "folder.Other.remove" then
+		return folders_watched.to_text(call)
+	else
+		return plans_watched.to_text(call)
+	end
+end
+--: is_function(M.to_text, { Call }, { String })
+
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

@@ -7,7 +7,6 @@ local results = require("results")
 local streams = require("net.streams")
 
 --: Answer = List({ key = String, content = String })
---: Fail = Function({ results.Trouble }, {})
 local PHASES = { play = "playing", pause = "paused", stop = "stopped" }
 --: is(PHASES, Map(String, players.Phase))
 local PATIENCE_MS = 10000
@@ -29,7 +28,7 @@ return function(tools, reach, name)
 		--: is(commands, List(String))
 		--: is(is_change, Boolean)
 		--: is(began, Optional(Function({}, {})))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Answer }, {}))
 		local is_over, was_said, close = false, false, function() end
 		local expire = function() end
@@ -84,11 +83,11 @@ return function(tools, reach, name)
 			if is_change and was_said then fail({ is = "unclear", why = "it was stopped on the way" }) else fail({ is = "stopped" }) end
 		end })
 	end
-	--: is_function(say, { results.Steps, List(String), Boolean, Optional(Function({}, {})), Fail, Function({ Answer }, {}) }, {})
+	--: is_function(say, { results.Steps, List(String), Boolean, Optional(Function({}, {})), Function({ results.Trouble }, {}), Function({ Answer }, {}) }, {})
 
 	local function look(steps, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ players.Playing, Boolean }, {}))
 		say(steps, { "status", "currentsong" }, false, nil, fail, function(answer)
 			local all, artists = {}, {}
@@ -102,7 +101,7 @@ return function(tools, reach, name)
 				at_seconds = tonumber(all.elapsed or ""), volume = volume and volume >= 0 and volume / 100 or nil }, (tonumber(all.playlistlength or "") or 0) > 0)
 		end)
 	end
-	--: is_function(look, { results.Steps, Fail, Function({ players.Playing, Boolean }, {}) }, {})
+	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ players.Playing, Boolean }, {}) }, {})
 
 	local function doing(command)
 		--: is(command, String)

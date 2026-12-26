@@ -19,7 +19,6 @@ local services = require("dbus.service")
 local station_made = require("dbus.made.net_connman_iwd_Station")
 
 --: local Nothing = results.Nothing
---: Fail = Function({ results.Trouble }, {})
 local NAME, AGENT, AGENT_PATH = "net.connman.iwd", "net.connman.iwd.Agent", "/agent"
 local OPTIONS = bus_objects.OPTIONS
 -- To join can take several tries, by themselves.
@@ -169,7 +168,7 @@ return function(tools, bus)
 	local function for_each(steps, interface, fail, f, finish)
 		--: is(steps, results.Steps)
 		--: is(interface, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(f, Function({ services.Object, bus_objects.Properties, Function({}, {}) }, {}))
 		--: is(finish, Function({}, {}))
 		bus_objects.find(steps, root, fail, function(objects)

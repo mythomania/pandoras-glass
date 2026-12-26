@@ -19,7 +19,6 @@ local HEARD_OF_CONFIGURATION = { [0] = "succeeded", "failed", "cancelled" }
 local PATIENCE_MS, AGAIN_MS = 10000, 2000
 local MM_UNKNOWN = 0
 
---: Fail = Function({ results.Trouble }, {})
 --: Mode = { id = Number, width = Number, height = Number, refresh = Number }
 --: Head = { id = Number, name = String, make = String, model = String, width_mm = Number, height_mm = Number, modes = List(Mode), is_on = Boolean, mode_id = Optional(Number), x = Number, y = Number, turn = Number, scale = Number }
 -- close(): nothing is heard after it. new(heard) -> the number of a new object. say(object, number, content)
@@ -206,7 +205,7 @@ return function(tools, reach)
 
 	-- One connection for one thing. use(connection, serial): once all is known. commits: whether it is to change something from then on, which can't be stopped
 	local function once(told, use)
-		--: is(told, Fail)
+		--: is(told, Function({ results.Trouble }, {}))
 		--: is(use, Function({ Connection, Number, Function({}, {}), Function({}, {}) }, {}))
 		local is_over, is_committed, is_used = false, false, false
 		local connection = nil
@@ -245,7 +244,7 @@ return function(tools, reach)
 			told({ is = "stopped" })
 		end }
 	end
-	--: is_function(once, { Fail, Function({ Connection, Number, Function({}, {}), Function({}, {}) }, {}) }, { results.Running })
+	--: is_function(once, { Function({ results.Trouble }, {}), Function({ Connection, Number, Function({}, {}), Function({}, {}) }, {}) }, { results.Running })
 
 	local function configure(placements, is_change, told)
 		--: is(placements, List(screens.Placement))

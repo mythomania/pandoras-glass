@@ -30,6 +30,9 @@ return function(options)
 	--: is(options, Options)
 	local tools, connection, bucket = options.tools, options.connection, options.bucket
 	local M = {}
+	-- Where each is that was given out.
+	local files = weak_map() --: is(files, Map(folders.File, String))
+	local places = weak_map() --: is(places, Map(folders.Subfolder, String))
 
 	local function there(name)
 		--: is(name, String)
@@ -154,8 +157,8 @@ return function(options)
 	function M.file(key, found)
 		--: is(key, String)
 		--: is(found, Found)
-		return {
-			is = "file", name = found.name, size_bytes = found.size, changed_at_unix_seconds = found.changed_at,
+		local own = {
+			is = "file", name = found.name, is_same_as = function(other) return files[other] == key end, size_bytes = found.size, changed_at_unix_seconds = found.changed_at,
 			read = function(told)
 				return s3.GetObject(connection, { Bucket = bucket, Key = key }, outcomes.expect(false, told, function(answer)
 					--: is(answer, s3.GetObject_gives)
@@ -186,14 +189,16 @@ return function(options)
 					if answer then told(results.nothing) else told(trouble(outcome, results.failed(found.name .. " was changed since"))) end
 				end)
 			end,
-		}
+		} --: is(own, folders.File)
+		files[own] = key
+		return own
 	end
 	--: is_function(M.file, { String, Found }, { folders.File })
 
 	function M.subfolder(path, name)
 		--: is(path, String)
 		--: is(name, String)
-		return folders.subfolder(name, M.folder(path), function(told)
+		local own = folders.subfolder(name, M.folder(path), function(other) return places[other] == path end, function(told)
 			local steps = results.steps()
 			is_any_below(steps, path, path, told, function(is_any)
 				if is_any then return told(results.failed(name .. " isn't empty")) end
@@ -201,6 +206,8 @@ return function(options)
 			end)
 			return steps.running
 		end, nil, nil)
+		places[own] = path
+		return own
 	end
 	--: is_function(M.subfolder, { String, String }, { folders.Subfolder })
 

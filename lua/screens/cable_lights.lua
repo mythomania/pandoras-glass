@@ -9,22 +9,20 @@ local results = require("results")
 local running = require("repositories.running")
 
 --: Cable = { plug_name = String, screen_name = String, bus = Number }
---: Look = Function({ results.Told(List(Cable)) }, { results.Running })
 --: Level = { now = Number, most = Number }
---: Fail = Function({ results.Trouble }, {})
 
 -- MCCS 2.2, "Luminance" and "Contrast".
 local BRIGHTNESS, CONTRAST = "10", "12"
 
 return function(runner, look)
 	--: is(runner, running.Runner)
-	--: is(look, Look)
+	--: is(look, Function({ results.Told(List(Cable)) }, { results.Running }))
 	-- next(levels): those that the monitor has.
 	local function read(steps, cable, codes, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(cable, Cable)
 		--: is(codes, List(String))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Map(String, Level) }, {}))
 		local arguments = { ddcutil.itself.terse(), ddcutil.itself.bus(tostring(cable.bus)), ddcutil.itself.raw("getvcp") }
 		--: is(arguments, List(ddcutil.OfDdcutil))
@@ -38,7 +36,7 @@ return function(runner, look)
 			next_(levels)
 		end)
 	end
-	--: is_function(read, { results.Steps, Cable, List(String), Fail, Function({ Map(String, Level) }, {}) }, {})
+	--: is_function(read, { results.Steps, Cable, List(String), Function({ results.Trouble }, {}), Function({ Map(String, Level) }, {}) }, {})
 	local function knob(cable, code, most)
 		--: is(cable, Cable)
 		--: is(code, String)

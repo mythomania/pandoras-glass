@@ -20,7 +20,6 @@ local tasks = require("schedules.task")
 local timer_made = require("dbus.made.org_freedesktop_systemd1_Timer")
 
 --: Options = { tools = results.Tools, service = services.Service, analyze = commands.Program, place = places.Place, journal = Optional(journals.Journal) }
---: Fail = Function({ results.Trouble }, {})
 
 -- systemd's catalog of messages: what a unit does. FINISHED: that it was started, which for a oneshot is that it did its work
 local FINISHED, SUCCEEDED, FAILED = "39f53479d3a045ac8e11786248231fbf", "7ad2d189f7e94e70a38c781354912448", "d9b373ed55a64feb8242e02dbe79a49c"

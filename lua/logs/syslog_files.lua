@@ -12,13 +12,9 @@ local times = require("services.times")
 
 --: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
 --: extends(Tools, results.Tools)
---: Decompress = Function({ String }, { Optional(String), Optional(String) })
---: Options = { tools = Tools, folder = folders.Folder, name = String, zone = local_times.Zone, decompress = Optional(Decompress) }
---: Fail = Function({ results.Trouble }, {})
+--: Options = { tools = Tools, folder = folders.Folder, name = String, zone = local_times.Zone, decompress = Optional(Function({ String }, { Optional(String), Optional(String) })) }
 -- One of the files. read(steps, from, to, fail, next): the bytes after `from` up to `to`
---: Read = Function({ results.Steps, Number, Number, Fail, Function({ String }, {}) }, {})
---: Source = { size = Number, read = Read }
---: Open = Function({ results.Steps, Fail, Function({ Source }, {}) }, {})
+--: Source = { size = Number, read = Function({ results.Steps, Number, Number, Function({ results.Trouble }, {}), Function({ String }, {}) }, {}) }
 -- Where in it: `at` bytes after its beginning. head: how it begins, by which it's found again under another name
 --: Position = { head = String, at = Number }
 
@@ -120,8 +116,8 @@ return function(options)
 	-- The current one first, then the older ones.
 	local function open_all(steps, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(fail, Fail)
-		--: is(next_, Function({ List(Open) }, {}))
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({ List(Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Source }, {}) }, {})) }, {}))
 		steps.now(results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return fail(listed) end
@@ -138,7 +134,7 @@ return function(options)
 				else end
 			end
 			table.sort(found, function(a, b) return a.age < b.age end)
-			local all = {} --: is(all, List(Open))
+			local all = {} --: is(all, List(Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Source }, {}) }, {})))
 			for _, one in ipairs(found) do
 				local file = one.file
 				if one.is_gz then
@@ -165,14 +161,14 @@ return function(options)
 			next_(all)
 		end))
 	end
-	--: is_function(open_all, { results.Steps, Fail, Function({ List(Open) }, {}) }, {})
+	--: is_function(open_all, { results.Steps, Function({ results.Trouble }, {}), Function({ List(Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Source }, {}) }, {})) }, {}) }, {})
 
 	-- next(which of all, the Source, the head). Without a position the current one. next(nil) if it's gone
 	local function locate(steps, all, position, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(all, List(Open))
+		--: is(all, List(Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Source }, {}) }, {})))
 		--: is(position, Optional(Position))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(Number), Optional(Source), String }, {}))
 		local function try(i)
 			--: is(i, Number)
@@ -188,13 +184,13 @@ return function(options)
 		--: is_function(try, { Number }, {})
 		try(1)
 	end
-	--: is_function(locate, { results.Steps, List(Open), Optional(Position), Fail, Function({ Optional(Number), Optional(Source), String }, {}) }, {})
+	--: is_function(locate, { results.Steps, List(Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Source }, {}) }, {})), Optional(Position), Function({ results.Trouble }, {}), Function({ Optional(Number), Optional(Source), String }, {}) }, {})
 
 	-- Files that are written to all the time change between two steps.
 	local function persistent(steps, attempt, fail)
 		--: is(steps, results.Steps)
-		--: is(attempt, Function({ Fail }, {}))
-		--: is(fail, Fail)
+		--: is(attempt, Function({ Function({ results.Trouble }, {}) }, {}))
+		--: is(fail, Function({ results.Trouble }, {}))
 		local tries = 0
 		local function again()
 			tries = tries + 1
@@ -207,7 +203,7 @@ return function(options)
 		--: is_function(again, {}, {})
 		again()
 	end
-	--: is_function(persistent, { results.Steps, Function({ Fail }, {}), Fail }, {})
+	--: is_function(persistent, { results.Steps, Function({ Function({ results.Trouble }, {}) }, {}), Function({ results.Trouble }, {}) }, {})
 
 	local function find(query, told)
 		--: is(query, logs.Query)

@@ -16,9 +16,7 @@ local results = require("results")
 local tasks = require("schedules.task")
 local words = require("commands.words")
 
---: ZoneNamed = Function({ String }, { Optional(local_times.Zone) })
---: Options = { tools = results.Tools, folder = folders.Folder, name = String, user_name = String, has_users = Boolean, zone = local_times.Zone, zone_named = Optional(ZoneNamed), shell = commands.Program, place = places.Place, log = Optional(logs.Log) }
---: Fail = Function({ results.Trouble }, {})
+--: Options = { tools = results.Tools, folder = folders.Folder, name = String, user_name = String, has_users = Boolean, zone = local_times.Zone, zone_named = Optional(Function({ String }, { Optional(local_times.Zone) })), shell = commands.Program, place = places.Place, log = Optional(logs.Log) }
 -- index: which of the lines that are alike
 --: Line = { text = String, index = Number }
 
@@ -30,7 +28,7 @@ return function(options)
 
 	local function read(steps, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ folders.File, String }, {}))
 		steps.now(folders.find(options.folder, options.name, function(found)
 			if found.is ~= "done" then return fail(found) end
@@ -39,7 +37,7 @@ return function(options)
 			steps.now(file.read(function(content) if content.is == "done" then next_(file, content.value) else fail(content) end end))
 		end))
 	end
-	--: is_function(read, { results.Steps, Fail, Function({ folders.File, String }, {}) }, {})
+	--: is_function(read, { results.Steps, Function({ results.Trouble }, {}), Function({ folders.File, String }, {}) }, {})
 
 	-- command: with what comes after "%". environment: "NAME=value", what the crontab says before this line
 	local function task_of(line, about, times, times_text, user, command, environment)

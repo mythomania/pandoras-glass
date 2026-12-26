@@ -76,7 +76,7 @@ function CHECKS.keeping(world, own, eq)
 	eq(world.ask(secret.read_secret).is, "failed")
 	eq(world.ask(secret.remove).is, "failed")
 	-- Whoever watches sees that there is a password, and not which.
-	local log = table.concat(world.log, "\n")
+	local log = world.texts_in_log()
 	assert(not log:find("se cret", 1, true) and not log:find("another", 1, true) and not log:find(MASTER, 1, true), log)
 end
 function CHECKS.locking(world, own, eq)

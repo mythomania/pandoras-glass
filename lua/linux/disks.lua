@@ -18,8 +18,7 @@ local IDLE_MS, LEAVE_MS = 10000, 2000
 --: local Value = apart_values.Value
 --: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }) }
 --: extends(connections.Connection, streams.Stream)
---: Done = Function({ Optional(List(Value)), Optional(String) }, {})
---: Disk = { ask = Function({ String, List(Value), Done }, {}), hold = Function({}, {}), let_go = Function({}, {}), close = Function({}, {}) }
+--: Disk = { ask = Function({ String, List(Value), Function({ Optional(List(Value)), Optional(String) }, {}) }, {}), hold = Function({}, {}), let_go = Function({}, {}), close = Function({}, {}) }
 
 return function(opts)
 	--: is(opts, Options)
@@ -31,7 +30,7 @@ return function(opts)
 		local link, pid, last, held = nil, nil, 0, 0
 		--: is(link, Optional(streams.Link)); is(pid, Optional(Number))
 		local waiting, count = {}, 0
-		--: is(waiting, Map(Number, Done))
+		--: is(waiting, Map(Number, Function({ Optional(List(Value)), Optional(String) }, {})))
 		local function finish()
 			local own, id = link, pid
 			link, pid = nil, nil
@@ -77,7 +76,7 @@ return function(opts)
 		local disk = { ask = function(name, given, done)
 			--: is(name, String)
 			--: is(given, List(Value))
-			--: is(done, Done)
+			--: is(done, Function({ Optional(List(Value)), Optional(String) }, {}))
 			local own, why = link, nil
 			if not own then own, why = start() end
 			if not own then

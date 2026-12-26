@@ -15,7 +15,7 @@ function M.ask(runner, steps, call, source, login, fail, next_)
 	--: is(call, words.Call)
 	--: is(source, repositories.NewSource)
 	--: is(login, Optional(results.Login))
-	--: is(fail, running.Fail)
+	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Optional(String) }, {}))
 	local environment = {}
 	--: is(environment, List(String))
@@ -32,6 +32,6 @@ function M.ask(runner, steps, call, source, login, fail, next_)
 		if for_what then next_(for_what) else fail(trouble) end
 	end, function() next_(nil) end)
 end
---: is_function(M.ask, { running.Runner, results.Steps, words.Call, repositories.NewSource, Optional(results.Login), running.Fail, Function({ Optional(String) }, {}) }, {})
+--: is_function(M.ask, { running.Runner, results.Steps, words.Call, repositories.NewSource, Optional(results.Login), Function({ results.Trouble }, {}), Function({ Optional(String) }, {}) }, {})
 
 return M

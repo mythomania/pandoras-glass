@@ -18,7 +18,6 @@ local schema = require("net.schema")
 local whole_run = require("programs.whole_run")
 
 --: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), playbook = String, inventory = String, connection = Optional(String) }
---: Fail = Function({ results.Trouble }, {})
 --: Found = { changes = List(plans.Change), losses = List(plans.Lost), unknowns = List(String), problems = List(String), printed = String }
 
 local NONE = {} --: is(NONE, schema.Fields)
@@ -89,7 +88,7 @@ return function(options)
 	local function run(steps, is_check, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(is_check, Boolean)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Found }, {}))
 		local call = {} --: is(call, List(ansible_made.OfAnsiblePlaybook))
 		for i, one in ipairs(general) do call[i] = one end
@@ -133,7 +132,7 @@ return function(options)
 			next_(found)
 		end)
 	end
-	--: is_function(run, { results.Steps, Boolean, Fail, Function({ Found }, {}) }, {})
+	--: is_function(run, { results.Steps, Boolean, Function({ results.Trouble }, {}), Function({ Found }, {}) }, {})
 
 	local all = { list_earlier = nil, plan = function(told)
 		--: is(told, results.Told(plans.Plan))

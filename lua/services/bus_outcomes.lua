@@ -14,9 +14,6 @@ local M = {}
 -- Longer than programs take, and shorter than somebody waits. What needs longer, such as a mount that asks for a password, has its own.
 M.WITHIN_MS = 30000
 
---: Fail = Function({ results.Trouble }, {})
---: function Done(T) return Function({ Optional(T), Optional(problems.Problem) }, {}) end
---: function Start(T) return Function({ Done(T) }, { Function({}, {}) }) end
 
 function M.trouble(problem, is_change)
 	--: is(problem, Optional(problems.Problem))
@@ -32,7 +29,7 @@ end
 function M.ask(steps, is_change, start, fail, next_)
 	--: is(steps, results.Steps)
 	--: is(is_change, Boolean)
-	--: is(fail, Fail)
+	--: is(fail, Function({ results.Trouble }, {}))
 	local is_over = false
 	local stop = start(function(answer, problem)
 		if is_over then return end
@@ -47,7 +44,7 @@ function M.ask(steps, is_change, start, fail, next_)
 		if is_change then fail({ is = "unclear", why = "it was stopped on the way" }) else fail({ is = "stopped" }) end
 	end })
 end
---: is_function(M.ask, { results.Steps, Boolean, Start(T), Fail, Function({ T }, {}) }, {})
+--: is_function(M.ask, { results.Steps, Boolean, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }), Function({ results.Trouble }, {}), Function({ T }, {}) }, {})
 
 function M.tell(is_change, start, told)
 	--: is(is_change, Boolean)
@@ -56,7 +53,7 @@ function M.tell(is_change, start, told)
 	M.ask(steps, is_change, start, told, function(answer) told(results.done(answer)) end)
 	return steps.running
 end
---: is_function(M.tell, { Boolean, Start(T), results.Told(T) }, { results.Running })
+--: is_function(M.tell, { Boolean, Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }), results.Told(T) }, { results.Running })
 
 function M.tell_done(start, told)
 	--: is(told, results.Told(results.Nothing))
@@ -64,6 +61,6 @@ function M.tell_done(start, told)
 	M.ask(steps, true, start, told, function() told(results.nothing) end)
 	return steps.running
 end
---: is_function(M.tell_done, { Start(T), results.Told(results.Nothing) }, { results.Running })
+--: is_function(M.tell_done, { Function({ Function({ Optional(T), Optional(problems.Problem) }, {}) }, { Function({}, {}) }), results.Told(results.Nothing) }, { results.Running })
 
 return M

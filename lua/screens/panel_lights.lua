@@ -13,15 +13,12 @@ local M = {}
 
 -- plug_name: nil if the kernel doesn't say what it belongs to. level: of `most`
 --: Panel = { name = String, plug_name = Optional(String), level = Number, most = Number }
---: Look = Function({ results.Told(List(Panel)) }, { results.Running })
---: Listen = Function({ Function({}, {}) }, { Function({}, {}) })
---: Change = Function({ String, Number, results.Told(results.Nothing) }, { results.Running })
 
 function M.lights(tools, look, listen, change)
 	--: is(tools, results.Tools)
-	--: is(look, Look)
-	--: is(listen, Listen)
-	--: is(change, Change)
+	--: is(look, Function({ results.Told(List(Panel)) }, { results.Running }))
+	--: is(listen, Function({ Function({}, {}) }, { Function({}, {}) }))
+	--: is(change, Function({ String, Number, results.Told(results.Nothing) }, { results.Running }))
 	local function light_of(panel)
 		--: is(panel, Panel)
 		local function find(told)
@@ -56,7 +53,7 @@ function M.lights(tools, look, listen, change)
 		end)
 	end }
 end
---: is_function(M.lights, { results.Tools, Look, Listen, Change }, { lights.ScreenLights })
+--: is_function(M.lights, { results.Tools, Function({ results.Told(List(Panel)) }, { results.Running }), Function({ Function({}, {}) }, { Function({}, {}) }), Function({ String, Number, results.Told(results.Nothing) }, { results.Running }) }, { lights.ScreenLights })
 
 function M.by_logind(session)
 	--: is(session, services.Object)
@@ -67,6 +64,6 @@ function M.by_logind(session)
 		return bus_outcomes.tell_done(function(done) return logind_session.call.SetBrightness(session, "backlight", name, level, { within = bus_outcomes.WITHIN_MS }, done) end, told)
 	end
 end
---: is_function(M.by_logind, { services.Object }, { Change })
+--: is_function(M.by_logind, { services.Object }, { Function({ String, Number, results.Told(results.Nothing) }, { results.Running }) })
 
 return M

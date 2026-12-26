@@ -17,7 +17,6 @@ local whole_run = require("programs.whole_run")
 local words = require("commands.words")
 
 --: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), root = String, arch = Optional(String), repositories = List(String), allows_unsigned = Boolean, settings = folders.Folder }
---: Fail = Function({ results.Trouble }, {})
 --: Package = { name = String, version = String, about = Optional(String), installed_bytes = Number, file_bytes = Number, needed_by = List(String) }
 --: Planned = { changes = List(plans.Change), printed = String, asked_for = List(String), download_bytes = Number }
 
@@ -65,7 +64,7 @@ return function(options)
 	local function read_packages(steps, chosen, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(chosen, List(apk.OfApkQuery))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Package) }, {}))
 		local query = apk.query
 		local call = { query.format("json"), query.fields("name,version,description,installed-size,file-size,reverse-depends") } --: is(call, List(apk.OfApkQuery))
@@ -89,12 +88,12 @@ return function(options)
 			next_(all)
 		end)
 	end
-	--: is_function(read_packages, { results.Steps, List(apk.OfApkQuery), Fail, Function({ List(Package) }, {}) }, {})
+	--: is_function(read_packages, { results.Steps, List(apk.OfApkQuery), Function({ results.Trouble }, {}), Function({ List(Package) }, {}) }, {})
 
 	-- The names in apk-world(5), without versions and repositories.
 	local function read_asked_for(steps, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(String) }, {}))
 		steps.now(results.list_all(options.settings.list, function(result)
 			--: is(result, results.Result(List(folders.Entry)))
@@ -115,14 +114,14 @@ return function(options)
 			next_({})
 		end))
 	end
-	--: is_function(read_asked_for, { results.Steps, Fail, Function({ List(String) }, {}) }, {})
+	--: is_function(read_asked_for, { results.Steps, Function({ results.Trouble }, {}), Function({ List(String) }, {}) }, {})
 
 	-- asks: a name that is asked for from now on, or no longer
 	local function look(steps, own, asks, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(own, words.Call)
 		--: is(asks, Optional(String))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Planned }, {}))
 		read_asked_for(steps, fail, function(asked_for)
 			whole_run.expect(runner, steps, call_of(own, true), { is_change = false, network = true }, fail, function(whole)
@@ -160,7 +159,7 @@ return function(options)
 			end)
 		end)
 	end
-	--: is_function(look, { results.Steps, words.Call, Optional(String), Fail, Function({ Planned }, {}) }, {})
+	--: is_function(look, { results.Steps, words.Call, Optional(String), Function({ results.Trouble }, {}), Function({ Planned }, {}) }, {})
 
 	local function planner(own, asks)
 		--: is(own, words.Call)

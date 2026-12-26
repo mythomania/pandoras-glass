@@ -9,7 +9,6 @@ local results = require("results")
 local running = require("running.running_program")
 local schema = require("net.schema")
 
---: Fail = Function({ results.Trouble }, {})
 -- qapi/run-state.json, RunState. All others stand still.
 local RUNS = { running = true, suspended = true, ["finish-migrate"] = true }
 --: is(RUNS, Set(String))
@@ -24,7 +23,7 @@ return function(tools, conversation, own_process)
 
 	local function look(steps, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ running.State }, {}))
 		conversation.ask(steps, "query-status", {}, false, fail, function(answer)
 			local fields = schema.fields(answer)
@@ -32,7 +31,7 @@ return function(tools, conversation, own_process)
 			next_(ENDED[status] and "ended" or RUNS[status] and "running" or "paused")
 		end)
 	end
-	--: is_function(look, { results.Steps, Fail, Function({ running.State }, {}) }, {})
+	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ running.State }, {}) }, {})
 
 	local function machine(name, number)
 		--: is(name, String)
@@ -40,7 +39,7 @@ return function(tools, conversation, own_process)
 		-- Only while it's surely the same one. An unreachable one has ended.
 		local function same(steps, fail, next_)
 			--: is(steps, results.Steps)
-			--: is(fail, Fail)
+			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ running.State }, {}))
 			look(steps, function(trouble)
 				--: is(trouble, results.Trouble)
@@ -51,7 +50,7 @@ return function(tools, conversation, own_process)
 				next_(state)
 			end)
 		end
-		--: is_function(same, { results.Steps, Fail, Function({ running.State }, {}) }, {})
+		--: is_function(same, { results.Steps, Function({ results.Trouble }, {}), Function({ running.State }, {}) }, {})
 		local function doing(command)
 			--: is(command, String)
 			return function(told)

@@ -52,20 +52,20 @@ local M = {}
 
 --: local Running = results.Running
 --: local Nothing = results.Nothing
---: Line = { text = String, author_name = String, saved_at_unix_seconds = Number, description = String }
---: FileThen = { path = String, read = Function({ results.Told(String) }, { Running }), list_lines = Optional(Function({ results.Told(List(Line)) }, { Running })) }
+--: Line = { text = results.Content(String), author_name = String, saved_at_unix_seconds = Number, description = results.Content(String) }
+--: FileThen = { path = String, read = Function({ results.Told(results.Content(String)) }, { Running }), list_lines = Optional(Function({ results.Told(List(Line)) }, { Running })) }
 --: Change = { path = String, before = Optional(FileThen), after = Optional(FileThen) }
---: Version = { description = String, author_name = String, saved_at_unix_seconds = Number, bring_back = Function({ String, results.Told(Version) }, { Running }), list_files = Function({ results.Told(results.Part(FileThen)) }, { Running }), list_changes_since = Function({ Version, results.Told(List(Change)) }, { Running }), add_name = Optional(Function({ String, results.Told(Nothing) }, { Running })) }
+--: Version = { description = results.Content(String), author_name = String, saved_at_unix_seconds = Number, bring_back = Function({ results.Content(String), results.Told(Version) }, { Running }), list_files = Function({ results.Told(results.Part(FileThen)) }, { Running }), list_changes_since = Function({ Version, results.Told(List(Change)) }, { Running }), add_name = Optional(Function({ String, results.Told(Nothing) }, { Running })) }
 --: NamedVersion = { name = String, version = Version, remove = Function({ results.Told(Nothing) }, { Running }) }
---: SomeToSave = { description = String, changes = List(Change) }
---: PartToSave = { change = Change, content = Optional(String) }
---: PartsToSave = { description = String, parts = List(PartToSave) }
---: Conflict = { path = String, before = Optional(FileThen), ours = Optional(FileThen), theirs = Optional(FileThen), settle = Function({ String, results.Told(Nothing) }, { Running }), settle_by_removing = Function({ results.Told(Nothing) }, { Running }) }
---: Conflicted = { is = "conflicted", conflicts = List(Conflict), finish = Function({ String, results.Told(Version) }, { Running }), give_up = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: SomeToSave = { description = results.Content(String), changes = List(Change) }
+--: PartToSave = { change = Change, content = Optional(results.Content(String)) }
+--: PartsToSave = { description = results.Content(String), parts = List(PartToSave) }
+--: Conflict = { path = String, before = Optional(FileThen), ours = Optional(FileThen), theirs = Optional(FileThen), settle = Function({ results.Content(String), results.Told(Nothing) }, { Running }), settle_by_removing = Function({ results.Told(Nothing) }, { Running }) }
+--: Conflicted = { is = "conflicted", conflicts = List(Conflict), finish = Function({ results.Content(String), results.Told(Version) }, { Running }), give_up = Optional(Function({ results.Told(Nothing) }, { Running })) }
 --: MergedVersion = { is = "merged", version = Version }
 --: NothingNew = { is = "nothing new" }
 --: Merged = OneOf(MergedVersion, NothingNew, Conflicted)
---: Branch = { name = String, is_current = Boolean, list_versions = Function({ results.Told(results.Part(Version)) }, { Running }), merge = Function({ String, results.Told(Merged) }, { Running }), switch_to = Optional(Function({ results.Told(Nothing) }, { Running })), remove = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: Branch = { name = String, is_current = Boolean, list_versions = Function({ results.Told(results.Part(Version)) }, { Running }), merge = Function({ results.Content(String), results.Told(Merged) }, { Running }), switch_to = Optional(Function({ results.Told(Nothing) }, { Running })), remove = Optional(Function({ results.Told(Nothing) }, { Running })) }
 --: Branches = { list = Function({ results.Told(List(Branch)) }, { Running }), add = Function({ String, results.Told(Branch) }, { Running }) }
 --: GotAll = { is = "done" }
 --: NeedsLogin = { is = "needs login", for_what = String, go_on = Function({ results.Login, results.Told(Got) }, { Running }) }
@@ -73,6 +73,6 @@ local M = {}
 --: Source = { name = String, address = String, get_versions = Function({ results.Told(Got) }, { Running }), send_versions = Function({ results.Told(Got) }, { Running }), remove = Optional(Function({ results.Told(Nothing) }, { Running })) }
 --: NewSource = { name = String, address = String }
 --: Sources = { list = Function({ results.Told(List(Source)) }, { Running }), add = Optional(Function({ NewSource, results.Told(Source) }, { Running })) }
---: Repository = { is_seen_by_others = Boolean, list_versions = Function({ results.Told(results.Part(Version)) }, { Running }), list_unsaved = Function({ results.Told(List(Change)) }, { Running }), list_open_merges = Function({ results.Told(List(Conflicted)) }, { Running }), save_version = Function({ String, results.Told(Version) }, { Running }), save_some = Function({ SomeToSave, results.Told(Version) }, { Running }), save_parts = Optional(Function({ PartsToSave, results.Told(Version) }, { Running })), take_in_what_others_saved = Optional(Function({ results.Told(Merged) }, { Running })), undo_last = Optional(Function({ results.Told(Nothing) }, { Running })), list_names = Optional(Function({ results.Told(List(NamedVersion)) }, { Running })), branches = Optional(Branches), sources = Optional(Sources) }
+--: Repository = { is_seen_by_others = Boolean, list_versions = Function({ results.Told(results.Part(Version)) }, { Running }), list_unsaved = Function({ results.Told(List(Change)) }, { Running }), list_open_merges = Function({ results.Told(List(Conflicted)) }, { Running }), save_version = Function({ results.Content(String), results.Told(Version) }, { Running }), save_some = Function({ SomeToSave, results.Told(Version) }, { Running }), save_parts = Optional(Function({ PartsToSave, results.Told(Version) }, { Running })), take_in_what_others_saved = Optional(Function({ results.Told(Merged) }, { Running })), undo_last = Optional(Function({ results.Told(Nothing) }, { Running })), list_names = Optional(Function({ results.Told(List(NamedVersion)) }, { Running })), branches = Optional(Branches), sources = Optional(Sources) }
 
 return M

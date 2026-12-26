@@ -11,7 +11,7 @@ local results = require("results")
 
 --: local Running = results.Running
 --: Urgency = OneOf("low", "normal", "critical")
---: Notification = { title = String, text = String, urgency = Urgency, answers = List(String), shown_ms = Optional(Number) }
+--: Notification = { title = results.Content(String), text = results.Content(String), urgency = Urgency, answers = List(String), shown_ms = Optional(Number) }
 --: Chosen = { is = "chosen", answer = Number }
 --: Opened = { is = "opened" }
 --: Dismissed = { is = "dismissed" }

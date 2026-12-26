@@ -7,12 +7,11 @@ local results = require("results")
 
 --: local Supply = kernel_supply.Supply
 --: Machine = { devices = Function({ String }, { List(String) }), look = Function({ String }, { Map(String, machines.Reading) }) }
---: Events = Function({ Function({ String, String, Map(String, String) }, {}) }, { Optional(Function({}, {})), Optional(String) })
 
 return function(tools, machine, events)
 	--: is(tools, results.Tools)
 	--: is(machine, Machine)
-	--: is(events, Events)
+	--: is(events, Function({ Function({ String, String, Map(String, String) }, {}) }, { Optional(Function({}, {})), Optional(String) }))
 	local function look(told)
 		--: is(told, results.Told(List(Supply)))
 		local all = {} --: is(all, List(Supply))

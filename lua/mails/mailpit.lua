@@ -112,13 +112,15 @@ function M.mailbox(options)
 	end
 	--: is_function(changed, { String, mailpit.MessageSummary, Boolean, List(String) }, { Function({ results.Told(Mail) }, { results.Running }) })
 
+	-- Which each is that was given out.
+	local known = weak_map() --: is(known, Map(Mail, String))
 	mail = function(id, about, is_read, labels)
 		--: is(id, String)
 		--: is(about, mailpit.MessageSummary)
 		--: is(is_read, Boolean)
 		--: is(labels, List(String))
 		local message_id = about.MessageID or ""
-		return { sender = about.From and person(about.From), recipients = persons(about.To), copy_recipients = persons(about.Cc), hidden_recipients = persons(about.Bcc), subject = about.Subject or "",
+		local made = { is_same_as = function(other) return known[other] == id end, sender = about.From and person(about.From), recipients = persons(about.To), copy_recipients = persons(about.Cc), hidden_recipients = persons(about.Bcc), subject = about.Subject or "",
 			message_id = message_id ~= "" and "<" .. message_id .. ">" or "", arrived_at_unix_seconds = times.seconds(about.Created or "") or 0, is_read = is_read,
 			labels = labels, set_labels = function(wanted, told) return set_labels(id, about, is_read, wanted, told) end,
 			read = function(told)
@@ -133,7 +135,9 @@ function M.mailbox(options)
 				return mailpit.DeleteMessagesParams(connection, { body = { IDs = only(id) } }, function(_, outcome)
 					if outcome.is == "answer" then told(results.nothing) else told(outcomes.trouble(outcome, true)) end
 				end)
-			end }
+			end } --: is(made, Mail)
+		known[made] = id
+		return made
 	end
 	--: is_function(mail, { String, mailpit.MessageSummary, Boolean, List(String) }, { Mail })
 	local function told_mail(about)

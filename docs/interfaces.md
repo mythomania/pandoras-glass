@@ -52,6 +52,8 @@ mails can be flagged and in the next they can't. Functions that are only there t
 **What differs is only which values are possible: then they are told as values** to choose from, such as the paper that a printer has. A
 choice that isn't among them fails, and nothing is done.
 
+What all have in some way, but not in the same way everywhere, is a plain field: `repository.is_seen_by_others`.
+
 What needs one of the optional functions says so by taking it: `Function({ String, Told(File) }, { Running })` instead of a File. Nothing
 pretends. A file is moved by copying with `folder.move_by_copying`, whose name says that it can stop halfway.
 
@@ -63,8 +65,23 @@ Whoever wants to log puts a wrapper around an interface: `folder_watched.Folder(
 watcher, and so do those of all that it gives out, such as the files in it. One wrapper serves every impl. What isn't there in the impl isn't
 there in the wrapper. A thing that is given back, as in `file.move_to`, is unwrapped before the impl gets it.
 
-Whoever makes the watcher decides which texts are shown: `show(where, text)` is asked for each, with "File.name" or "Chat.send_text". Without that, a
-log has only their lengths. Why something failed is always shown, and can name a file. A password is never shown to a watcher.
+**A watcher is told what really happened, not a text about it**: which function, on which thing, with what, and the Result as it is. Each function has
+a type for that, and a log of folders has entries of any of them:
+
+    File_replace = { does = "folder.File.replace", on = folder.File, given = watching.Content, result = Optional(results.Result(folder.File)) }
+
+`does` tells the types apart, so after `if call.does == "folder.File.replace"` the typechecker knows the rest. One log for several interfaces takes
+`OneOf(folder_watched.Call, chat_watched.Call)`, and nothing of that is lost. Text is made by whoever shows an entry, with `folder_watched.to_text(call)`
+or in another way.
+
+- **Rights are the things themselves.** `on` is the File, so whoever can read the entry can do all that a File can. Whoever hands in the log decides
+  what gets into it, and can hand on something narrower, such as only texts.
+- **Content is left out by what it is.** Where an interface says `results.Content(String)`, the watcher gets only how long it is, unless its
+  `keeps_content(where)` says otherwise for that place, such as "Message.text". So Message is there once more in `chat_watched`, with that field
+  changed and the same functions. Names, addresses and why something failed aren't content. `results.Password(String)` is never there.
+  This is about what is in an entry: a File in it can still be read, as that is a right.
+- **All that was done with one thing** is found with `visit(call, { File = function(file) … end })`, which hands over the files in a call, and
+  `file.is_same_as(other)`. That is about the place, so a file with a new name is another one. `lua/folders/file_log.lua` follows a file through its names.
 
 A wrapper for all interfaces can't be a function that the typechecker accepts: it would have to replace functions with any
 parameters in tables with any fields, and there is no `any`. What it does with one function it can: `lua/watching.lua` has that once, for any
@@ -85,7 +102,7 @@ A disk is reached through a process of its own, so that a slow one doesn't stop 
 sending are often two servers, and a script that sends a report needs no mailbox. Reading a mail doesn't mark it as read. `remove_for_good`
 says what it does, and `move_to_trash` is only there where there is a trash. `send_mail` tells whom it won't go to, as a server can refuse some and take the others.
 
-**Chat** (IRC; Matrix). What was said before is optional, as IRC gives it to nobody; `remembered(chat)` is a chat that has it, from then on. Those who
+**Chat** (IRC; Matrix). What was said before is optional, as IRC gives it to nobody. Those who
 follow hear what was said, edited, removed and reacted to. A text that is too long, or has lines where there are none, fails: several messages are
 something else than one, and `chat.send_in_several` does that.
 

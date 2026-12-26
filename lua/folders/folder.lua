@@ -9,6 +9,7 @@
 --     follow_changes(follower): the name of what was added, changed or went directly in it. What it is now, list says. A change that is made in several
 --       steps can be told several times. What is told as added can be a name that a Writing has until it's finished
 --   What is in it is an Entry, by `is`. Each is as it was when it was told, and isn't changed by what happens later:
+--     "file" and "folder": is_same_as(other): whether both are at the same place here, one of them perhaps as it was before. What was renamed is at another
 --     "file": size_bytes. changed_at_unix_seconds: nil if nobody knows. is_program: whether it can be run; nil: files here don't have that
 --       read(told): the whole content, as it is now
 --       read_part(range, told): fewer bytes only if the file ends before. Fails if somebody else has changed the file since this one was told, so all
@@ -35,7 +36,7 @@
 --   folder.remove_with_contents(subfolder, told): removes one after the other, and stops at the first that it can't. Those before are gone then
 -- For impls:
 --   folder.problem_of_name(name) -> why nothing can be called that, or nil
---   folder.subfolder(name, folder, remove_if_empty, rename, move_to) -> a Subfolder
+--   folder.subfolder(name, folder, is_same_as, remove_if_empty, rename, move_to) -> a Subfolder
 --   folder.write_whole(begin, content, piece_bytes, told): begin(told): tells a Writing
 local results = require("results")
 
@@ -43,14 +44,14 @@ local M = {}
 
 --: local Running = results.Running
 --: local Nothing = results.Nothing
---: NewFile = { name = String, content = String }
+--: NewFile = { name = String, content = results.Content(String) }
 --: NewLink = { name = String, leads_to = String }
 --: Range = { from_byte = Number, count_bytes = Number }
 --: NewPlace = { folder = Folder, name = String }
---: Writing = { write = Function({ String, results.Told(Nothing) }, { Running }), finish = Function({ results.Told(File) }, { Running }), give_up = Function({ results.Told(Nothing) }, { Running }) }
---: File = { is = "file", name = String, size_bytes = Number, changed_at_unix_seconds = Optional(Number), is_program = Optional(Boolean), read = Function({ results.Told(String) }, { Running }), read_part = Function({ Range, results.Told(String) }, { Running }), replace = Function({ String, results.Told(File) }, { Running }), remove = Function({ results.Told(Nothing) }, { Running }), replace_in_pieces = Optional(Function({ results.Told(Writing) }, { Running })), rename = Optional(Function({ String, results.Told(File) }, { Running })), move_to = Optional(Function({ NewPlace, results.Told(File) }, { Running })), set_is_program = Optional(Function({ Boolean, results.Told(File) }, { Running })) }
+--: Writing = { write = Function({ results.Content(String), results.Told(Nothing) }, { Running }), finish = Function({ results.Told(File) }, { Running }), give_up = Function({ results.Told(Nothing) }, { Running }) }
+--: File = { is = "file", name = String, is_same_as = Function({ File }, { Boolean }), size_bytes = Number, changed_at_unix_seconds = Optional(Number), is_program = Optional(Boolean), read = Function({ results.Told(results.Content(String)) }, { Running }), read_part = Function({ Range, results.Told(results.Content(String)) }, { Running }), replace = Function({ results.Content(String), results.Told(File) }, { Running }), remove = Function({ results.Told(Nothing) }, { Running }), replace_in_pieces = Optional(Function({ results.Told(Writing) }, { Running })), rename = Optional(Function({ String, results.Told(File) }, { Running })), move_to = Optional(Function({ NewPlace, results.Told(File) }, { Running })), set_is_program = Optional(Function({ Boolean, results.Told(File) }, { Running })) }
 --: Folder = { list = Function({ results.Told(results.Part(Entry)) }, { Running }), add_file = Function({ NewFile, results.Told(File) }, { Running }), add_folder = Function({ String, results.Told(Subfolder) }, { Running }), add_file_in_pieces = Optional(Function({ String, results.Told(Writing) }, { Running })), add_link = Optional(Function({ NewLink, results.Told(Link) }, { Running })), follow_changes = Optional(Function({ results.Follower(String) }, { Running })) }
---: Subfolder = { is = "folder", name = String, list = Function({ results.Told(results.Part(Entry)) }, { Running }), add_file = Function({ NewFile, results.Told(File) }, { Running }), add_folder = Function({ String, results.Told(Subfolder) }, { Running }), add_file_in_pieces = Optional(Function({ String, results.Told(Writing) }, { Running })), add_link = Optional(Function({ NewLink, results.Told(Link) }, { Running })), follow_changes = Optional(Function({ results.Follower(String) }, { Running })), remove_if_empty = Function({ results.Told(Nothing) }, { Running }), rename = Optional(Function({ String, results.Told(Subfolder) }, { Running })), move_to = Optional(Function({ NewPlace, results.Told(Subfolder) }, { Running })) }
+--: Subfolder = { is = "folder", name = String, is_same_as = Function({ Subfolder }, { Boolean }), list = Function({ results.Told(results.Part(Entry)) }, { Running }), add_file = Function({ NewFile, results.Told(File) }, { Running }), add_folder = Function({ String, results.Told(Subfolder) }, { Running }), add_file_in_pieces = Optional(Function({ String, results.Told(Writing) }, { Running })), add_link = Optional(Function({ NewLink, results.Told(Link) }, { Running })), follow_changes = Optional(Function({ results.Follower(String) }, { Running })), remove_if_empty = Function({ results.Told(Nothing) }, { Running }), rename = Optional(Function({ String, results.Told(Subfolder) }, { Running })), move_to = Optional(Function({ NewPlace, results.Told(Subfolder) }, { Running })) }
 --: extends(Subfolder, Folder)
 --: Link = { is = "link", name = String, leads_to = String, remove = Function({ results.Told(Nothing) }, { Running }) }
 --: Other = { is = "other", name = String, remove = Function({ results.Told(Nothing) }, { Running }) }
@@ -67,15 +68,15 @@ end
 --: is_function(M.problem_of_name, { String }, { Optional(String) })
 
 -- A folder with what only one that is in another has. For impls.
-function M.subfolder(name, folder, remove_if_empty, rename, move_to)
+function M.subfolder(name, folder, is_same_as, remove_if_empty, rename, move_to)
 	--: is(name, String)
 	--: is(folder, Folder)
 	--: is(rename, Optional(Function({ String, results.Told(Subfolder) }, { Running })))
 	--: is(move_to, Optional(Function({ NewPlace, results.Told(Subfolder) }, { Running })))
-	return { is = "folder", name = name, list = folder.list, add_file = folder.add_file, add_folder = folder.add_folder, add_file_in_pieces = folder.add_file_in_pieces, add_link = folder.add_link,
+	return { is = "folder", name = name, is_same_as = is_same_as, list = folder.list, add_file = folder.add_file, add_folder = folder.add_folder, add_file_in_pieces = folder.add_file_in_pieces, add_link = folder.add_link,
 		follow_changes = folder.follow_changes, remove_if_empty = remove_if_empty, rename = rename, move_to = move_to }
 end
---: is_function(M.subfolder, { String, Folder, Function({ results.Told(Nothing) }, { Running }), Optional(Function({ String, results.Told(Subfolder) }, { Running })), Optional(Function({ NewPlace, results.Told(Subfolder) }, { Running })) }, { Subfolder })
+--: is_function(M.subfolder, { String, Folder, Function({ Subfolder }, { Boolean }), Function({ results.Told(Nothing) }, { Running }), Optional(Function({ String, results.Told(Subfolder) }, { Running })), Optional(Function({ NewPlace, results.Told(Subfolder) }, { Running })) }, { Subfolder })
 
 local function finish(steps, writing, told)
 	--: is(steps, results.ProgressingSteps)
@@ -164,7 +165,7 @@ function M.copy_file(file, place, told)
 		if file.is_program then losses[1] = { what = "that it's a program", why = "files there don't have that" } end
 		told(results.with_losses(copy, losses))
 	end
-	--: is_function(there, { results.Result(File) }, {})
+	--: is(there, results.Told(File))
 	local in_pieces = folder.add_file_in_pieces
 	if not in_pieces or file.size_bytes <= PIECE then
 		steps.now(file.read(function(content)
@@ -304,7 +305,7 @@ function M.remove_with_contents(subfolder, told)
 			elseif entry.is == "link" then steps.now(entry.remove(remove_next))
 			else steps.now(entry.remove(remove_next)) end
 		end
-		--: is_function(remove_next, { results.Result(Nothing) }, {})
+		--: is(remove_next, results.Told(Nothing))
 		remove_next(results.nothing)
 	end))
 	return steps.running

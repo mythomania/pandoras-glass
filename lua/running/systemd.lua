@@ -11,7 +11,6 @@ local systemd_units = require("running.systemd_units")
 local unit_made = require("dbus.made.org_freedesktop_systemd1_Unit")
 local wire = require("dbus.wire")
 
---: Fail = Function({ results.Trouble }, {})
 --: Known = { name = String, invocation = String }
 -- signal(7)
 local KILL = 9
@@ -41,7 +40,7 @@ return function(tools, service)
 		-- next(nil) if it isn't there any more
 		local function look(steps, fail, next_)
 			--: is(steps, results.Steps)
-			--: is(fail, Fail)
+			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ Optional(unit_made.Properties) }, {}))
 			units.look(steps, name, fail, function(now)
 				if now.InvocationID ~= invocation or now.ActiveState == "inactive" or now.ActiveState == "failed" then return next_(nil) end

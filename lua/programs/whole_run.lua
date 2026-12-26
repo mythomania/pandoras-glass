@@ -12,7 +12,6 @@ local M = {}
 
 --: How = { is_change = Boolean, network = Optional(Boolean) }
 --: Whole = { code = Number, output = String, said = String }
---: Fail = Function({ results.Trouble }, {})
 
 function M.plain(text)
 	--: is(text, String)
@@ -25,7 +24,7 @@ function M.run(runner, steps, call, how, fail, next_)
 	--: is(steps, results.Steps)
 	--: is(call, words.Call)
 	--: is(how, How)
-	--: is(fail, Fail)
+	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Whole }, {}))
 	local output, said = {}, {}
 	--: is(output, List(String)); is(said, List(String))
@@ -46,14 +45,14 @@ function M.run(runner, steps, call, how, fail, next_)
 		if refusal == "not_now" then fail({ is = "not now", why = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
 	end, runner.tools.now_ms())
 end
---: is_function(M.run, { running.Runner, results.Steps, words.Call, How, Fail, Function({ Whole }, {}) }, {})
+--: is_function(M.run, { running.Runner, results.Steps, words.Call, How, Function({ results.Trouble }, {}), Function({ Whole }, {}) }, {})
 
 function M.expect(runner, steps, call, how, fail, next_)
 	--: is(runner, running.Runner)
 	--: is(steps, results.Steps)
 	--: is(call, words.Call)
 	--: is(how, How)
-	--: is(fail, Fail)
+	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Whole }, {}))
 	M.run(runner, steps, call, how, fail, function(whole)
 		if whole.code == 0 then return next_(whole) end
@@ -62,6 +61,6 @@ function M.expect(runner, steps, call, how, fail, next_)
 		fail(results.failed(text ~= "" and text or ("%s ended with %d"):format(runner.program.name, whole.code)))
 	end)
 end
---: is_function(M.expect, { running.Runner, results.Steps, words.Call, How, Fail, Function({ Whole }, {}) }, {})
+--: is_function(M.expect, { running.Runner, results.Steps, words.Call, How, Function({ results.Trouble }, {}), Function({ Whole }, {}) }, {})
 
 return M

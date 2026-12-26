@@ -10,13 +10,12 @@ local results = require("results")
 local M = {}
 
 --: local Steps = results.Steps
---: Fail = Function({ results.Trouble }, {})
 
 local function in_folder(steps, at, name, fail, next_)
 	--: is(steps, Steps)
 	--: is(at, folders.Folder)
 	--: is(name, String)
-	--: is(fail, Fail)
+	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Optional(folders.Entry) }, {}))
 	steps.now(results.list_all(at.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
@@ -30,7 +29,7 @@ function M.find(steps, folder, path, fail, next_)
 	--: is(steps, Steps)
 	--: is(folder, folders.Folder)
 	--: is(path, String)
-	--: is(fail, Fail)
+	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Optional(folders.Entry) }, {}))
 	local first, rest = path:match("^([^/]+)/(.+)$")
 	in_folder(steps, folder, first or path, fail, function(entry)
@@ -38,13 +37,13 @@ function M.find(steps, folder, path, fail, next_)
 		if entry.is == "folder" then M.find(steps, entry, rest, fail, next_) else next_(nil) end
 	end)
 end
---: is_function(M.find, { Steps, folders.Folder, String, Fail, Function({ Optional(folders.Entry) }, {}) }, {})
+--: is_function(M.find, { Steps, folders.Folder, String, Function({ results.Trouble }, {}), Function({ Optional(folders.Entry) }, {}) }, {})
 
 function M.read(steps, folder, path, fail, next_)
 	--: is(steps, Steps)
 	--: is(folder, folders.Folder)
 	--: is(path, String)
-	--: is(fail, Fail)
+	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ String }, {}))
 	M.find(steps, folder, path, fail, function(entry)
 		if not entry then return fail(results.failed("there is no " .. path .. " any more")) end
@@ -55,14 +54,14 @@ function M.read(steps, folder, path, fail, next_)
 		end))
 	end)
 end
---: is_function(M.read, { Steps, folders.Folder, String, Fail, Function({ String }, {}) }, {})
+--: is_function(M.read, { Steps, folders.Folder, String, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 
 function M.set(steps, at, path, content, fail, next_)
 	--: is(steps, Steps)
 	--: is(at, folders.Folder)
 	--: is(path, String)
 	--: is(content, Optional(String))
-	--: is(fail, Fail)
+	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({}, {}))
 	local first, rest = path:match("^([^/]+)/(.+)$")
 	local name = first or path
@@ -70,10 +69,12 @@ function M.set(steps, at, path, content, fail, next_)
 		--: is(result, results.Result(folders.File))
 		if result.is == "done" then next_() else fail(result) end
 	end
+	--: is(heard, results.Told(folders.File))
 	local function gone(result)
 		--: is(result, results.Result(results.Nothing))
 		if result.is == "done" then next_() else fail(result) end
 	end
+	--: is(gone, results.Told(results.Nothing))
 	in_folder(steps, at, name, fail, function(entry)
 		if rest then
 			local function inside(folder_there)
@@ -104,6 +105,6 @@ function M.set(steps, at, path, content, fail, next_)
 		if content then steps.now(entry.replace(content, heard)) else steps.now(entry.remove(gone)) end
 	end)
 end
---: is_function(M.set, { Steps, folders.Folder, String, Optional(String), Fail, Function({}, {}) }, {})
+--: is_function(M.set, { Steps, folders.Folder, String, Optional(String), Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 return M

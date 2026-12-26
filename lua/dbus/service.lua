@@ -36,23 +36,21 @@ local PROPERTIES = BUS .. ".Properties"
 
 --: local Problem = problems.Problem
 --: local Got = messages.Got
---: local Write = connections.Write
---: Stop = Function({}, {})
---: Done = Function({ Optional(Got), Optional(Problem) }, {})
+--: local Done = connections.Done
 --: Rule = { path = Optional(String), below = Optional(String), interface = Optional(String), member = Optional(String), use = Optional(String) }
 --: Options = { within = Optional(Number), no_start = Optional(Boolean), may_ask = Optional(Boolean) }
---: Ask = { interface = String, member = String, signature = String, write = Write, within = Optional(Number), no_start = Optional(Boolean), may_ask = Optional(Boolean), silent = Optional(Boolean) }
+--: Ask = { interface = String, member = String, signature = String, write = Function({ wire.Writer }, {}), within = Optional(Number), no_start = Optional(Boolean), may_ask = Optional(Boolean), silent = Optional(Boolean) }
 --: extends(Ask, Options)
---: Object = { service = String, path = String, call = Function({ Ask, Done }, { Stop }),
---:     read = Function({ String, String, Options, Done }, { Stop }), read_all = Function({ String, Options, Done }, { Stop }),
---:     write = Function({ String, String, String, Write, Options, Done }, { Stop }),
---:     hear = Function({ String, Optional(String), Done }, { Stop }), hear_changes = Function({ String, Done }, { Stop }),
---:     hear_below = Function({ String, String, Done }, { Stop }), there = Function({ Function({ Boolean, Optional(Problem) }, {}) }, { Stop }),
---:     describe = Function({ Options, Function({ Optional(descriptions.Description), Optional(Problem) }, {}) }, { Stop }), at = Function({ String }, { Object }) }
---: Service = { name = String, object = Function({ String }, { Object }), there = Function({ Function({ Boolean, Optional(Problem) }, {}) }, { Stop }), only = Function({ List(Rule) }, { Service }) }
+--: Object = { service = String, path = String, call = Function({ Ask, Done }, { Function({}, {}) }),
+--:     read = Function({ String, String, Options, Done }, { Function({}, {}) }), read_all = Function({ String, Options, Done }, { Function({}, {}) }),
+--:     write = Function({ String, String, String, Function({ wire.Writer }, {}), Options, Done }, { Function({}, {}) }),
+--:     hear = Function({ String, Optional(String), Done }, { Function({}, {}) }), hear_changes = Function({ String, Done }, { Function({}, {}) }),
+--:     hear_below = Function({ String, String, Done }, { Function({}, {}) }), there = Function({ Function({ Boolean, Optional(Problem) }, {}) }, { Function({}, {}) }),
+--:     describe = Function({ Options, Function({ Optional(descriptions.Description), Optional(Problem) }, {}) }, { Function({}, {}) }), at = Function({ String }, { Object }) }
+--: Service = { name = String, object = Function({ String }, { Object }), there = Function({ Function({ Boolean, Optional(Problem) }, {}) }, { Function({}, {}) }), only = Function({ List(Rule) }, { Service }) }
 --: Name = { name = String, is_there = Boolean, can_start = Boolean }
 --: Bus = { service = Function({ String }, { Service }), names = Function({ Function({ Optional(List(Name)), Optional(Problem) }, {}) }, {}),
---:     offer = Function({ String, connections.Serve, Function({ Optional(Problem) }, {}) }, { Stop }), answer = Function({ connections.Serve }, {}), state = Function({ connections.Tell }, { Stop }), close = Function({}, {}) }
+--:     offer = Function({ String, connections.Serve, Function({ Optional(Problem) }, {}) }, { Function({}, {}) }), answer = Function({ connections.Serve }, {}), state = Function({ Function({ String, Optional(String) }, {}) }, { Function({}, {}) }), close = Function({}, {}) }
 -- Each of what `only` was given, one after the other.
 --: Limits = List(List(Rule))
 
@@ -169,7 +167,7 @@ return function(connection, notes)
 				--: is(interface, String)
 				--: is(property, Optional(String))
 				--: is(signature, String)
-				--: is(write, Write)
+				--: is(write, Function({ wire.Writer }, {}))
 				--: is(options, Options)
 				--: is(done, Done)
 				if not allows(limits, use, path, interface, property, false) then return refuse(interface .. "." .. (property or "*"), done) end
@@ -216,7 +214,7 @@ return function(connection, notes)
 					--: is(interface, String)
 					--: is(property, String)
 					--: is(signature, String)
-					--: is(write, Write)
+					--: is(write, Function({ wire.Writer }, {}))
 					--: is(options, Options)
 					--: is(done, Done)
 					return of_properties("write", "Set", interface, property, "ssv", function(to)
@@ -277,7 +275,7 @@ return function(connection, notes)
 	local function ask_bus(member, signature, write, done)
 		--: is(member, String)
 		--: is(signature, String)
-		--: is(write, Write)
+		--: is(write, Function({ wire.Writer }, {}))
 		--: is(done, Done)
 		local request = { to = BUS, path = BUS_PATH, interface = BUS, member = member, signature = signature, write = write }
 		--: is(request, connections.Request)
@@ -341,7 +339,7 @@ return function(connection, notes)
 			connection:answer(serve)
 		end,
 		state = function(tell)
-			--: is(tell, connections.Tell)
+			--: is(tell, Function({ String, Optional(String) }, {}))
 			return connection:state(tell)
 		end,
 		close = function() connection:close() end }

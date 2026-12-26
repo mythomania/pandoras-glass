@@ -1,119 +1,186 @@
 -- From lua/schedules/task.lua. Made by tools/watched/write.lua: don't change it here.
 local task = require("schedules.task")
+local results = require("results")
 local watching = require("watching")
 
---: local Watcher = watching.Watcher
+--: Holding_hold = { does = "task.Holding.hold", on = task.Holding, result = Optional(results.Result(results.Nothing)) }
+--: Holding_let_go = { does = "task.Holding.let_go", on = task.Holding, result = Optional(results.Result(results.Nothing)) }
+--: Task_list_due = { does = "task.Task.list_due", on = task.Task, given = task.Span, result = Optional(results.Result(List(Number))) }
+--: Task_list_runs = { does = "task.Task.list_runs", on = task.Task, result = Optional(results.Result(List(task.Run))) }
+--: Task_run_now = { does = "task.Task.run_now", on = task.Task, result = Optional(results.Result(results.Nothing)) }
+--: Tasks_list = { does = "task.Tasks.list", on = task.Tasks, result = Optional(results.Result(List(task.Task))) }
+--: Call = OneOf(Holding_hold, Holding_let_go, Task_list_due, Task_list_runs, Task_run_now, Tasks_list)
+--: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Visitor = { Holding = Optional(Function({ task.Holding }, {})), Task = Optional(Function({ task.Task }, {})), Tasks = Optional(Function({ task.Tasks }, {})) }
+
+local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
-local kinds, M = {}, {}
 local Holding_originals = weak_map() --: is(Holding_originals, Map(task.Holding, task.Holding))
 local Task_originals = weak_map() --: is(Task_originals, Map(task.Task, task.Task))
 local Tasks_originals = weak_map() --: is(Tasks_originals, Map(task.Tasks, task.Tasks))
 
-function kinds.Outcome(watcher)
-	--: is(watcher, Watcher)
-	return { describe = function(value)
-		--: is(value, task.Outcome)
-		return ('%q'):format(value)
-	end, wrap = function(value)
-		--: is(value, task.Outcome)
-		return value
-	end, unwrap = function(value)
-		--: is(value, task.Outcome)
-		return value
-	end }
+function kinds.Outcome(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Outcome, { Watcher }, { watching.Kind(task.Outcome) })
+--: is_function(kinds.Outcome, { Watcher }, { watching.Kind(task.Outcome, task.Outcome) })
+function texts.Outcome(value)
+	--: is(value, task.Outcome)
+	return watching.quoted(value)
+end
 
-function kinds.Run(watcher)
-	--: is(watcher, Watcher)
-	local function describe(value)
-		--: is(value, task.Run)
-		return "Run { began_at_unix_seconds = " .. watching.number.describe(value.began_at_unix_seconds) .. ", ended_at_unix_seconds = " .. watching.optional(watching.number).describe(value.ended_at_unix_seconds) .. ", became = " .. kinds.Outcome(watcher).describe(value.became) .. ", why = " .. watching.optional(watching.text(watcher, "Run.why")).describe(value.why) .. " }"
-	end
-	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+function kinds.Run(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Run, { Watcher }, { watching.Kind(task.Run) })
+--: is_function(kinds.Run, { Watcher }, { watching.Kind(task.Run, task.Run) })
+function texts.Run(value)
+	--: is(value, task.Run)
+	return "Run { began_at_unix_seconds = " .. watching.number_text(value.began_at_unix_seconds) .. ", ended_at_unix_seconds = " .. watching.optional_text(watching.number_text)(value.ended_at_unix_seconds) .. ", became = " .. texts.Outcome(value.became) .. ", why = " .. watching.optional_text(watching.quoted)(value.why) .. " }"
+end
 
-function kinds.Span(watcher)
-	--: is(watcher, Watcher)
-	local function describe(value)
-		--: is(value, task.Span)
-		return "Span { from_unix_seconds = " .. watching.number.describe(value.from_unix_seconds) .. ", to_unix_seconds = " .. watching.number.describe(value.to_unix_seconds) .. " }"
-	end
-	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+function kinds.Span(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Span, { Watcher }, { watching.Kind(task.Span) })
+--: is_function(kinds.Span, { Watcher }, { watching.Kind(task.Span, task.Span) })
+function texts.Span(value)
+	--: is(value, task.Span)
+	return "Span { from_unix_seconds = " .. watching.number_text(value.from_unix_seconds) .. ", to_unix_seconds = " .. watching.number_text(value.to_unix_seconds) .. " }"
+end
 
 function kinds.Holding(watcher)
 	--: is(watcher, Watcher)
-	local function describe(value)
-		--: is(value, task.Holding)
-		return "Holding { is_held = " .. watching.boolean.describe(value.is_held) .. " }"
-	end
-	return { describe = describe, unwrap = function(value)
+	local function unwrap(value)
 		--: is(value, task.Holding)
 		return Holding_originals[value] or value
-	end, wrap = function(value)
+	end
+	--: is_function(unwrap, { task.Holding }, { task.Holding })
+	local function wrap(value)
 		--: is(value, task.Holding)
-		local function on() return describe(value) end
+		local own_hold = value.hold
+		local own_let_go = value.let_go
+		local kept = {} --: is(kept, List(task.Holding))
+		local function on() return kept[1] or value end
 		local wrapped = {
 			is_held = value.is_held,
-			hold = watching.called(watcher, on, "hold", value.hold, watching.nothing),
-			let_go = watching.called(watcher, on, "let_go", value.let_go, watching.nothing),
+			hold = watching.called(own_hold, watching.nothing, watcher.began, function(result)
+				local call = { does = "task.Holding.hold", on = on(), result = result } --: is(call, Holding_hold)
+				return call
+			end),
+			let_go = watching.called(own_let_go, watching.nothing, watcher.began, function(result)
+				local call = { does = "task.Holding.let_go", on = on(), result = result } --: is(call, Holding_let_go)
+				return call
+			end),
 		} --: is(wrapped, task.Holding)
+		kept[1] = wrapped
 		Holding_originals[wrapped] = value
 		return wrapped
-	end }
+	end
+	--: is_function(wrap, { task.Holding }, { task.Holding })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Holding, { Watcher }, { watching.Kind(task.Holding) })
+--: is_function(kinds.Holding, { Watcher }, { watching.Kind(task.Holding, task.Holding) })
+function texts.Holding(value)
+	--: is(value, task.Holding)
+	return "Holding { is_held = " .. watching.boolean_text(value.is_held) .. " }"
+end
+function walks.Holding(value, visitor)
+	--: is(value, task.Holding)
+	--: is(visitor, Visitor)
+	local take = visitor.Holding
+	if take then take(value) end
+end
 
 function kinds.Task(watcher)
 	--: is(watcher, Watcher)
-	local function describe(value)
-		--: is(value, task.Task)
-		return "Task { name = " .. watching.text(watcher, "Task.name").describe(value.name) .. ", about = " .. watching.optional(watching.text(watcher, "Task.about")).describe(value.about) .. ", times = " .. watching.text(watcher, "Task.times").describe(value.times) .. ", makes_up_for_missed = " .. watching.boolean.describe(value.makes_up_for_missed) .. ", holding = " .. watching.optional(kinds.Holding(watcher)).describe(value.holding) .. " }"
-	end
-	return { describe = describe, unwrap = function(value)
+	local function unwrap(value)
 		--: is(value, task.Task)
 		return Task_originals[value] or value
-	end, wrap = function(value)
+	end
+	--: is_function(unwrap, { task.Task }, { task.Task })
+	local function wrap(value)
 		--: is(value, task.Task)
-		local function on() return describe(value) end
+		local own_list_due = value.list_due
+		local own_list_runs = value.list_runs
+		local own_run_now = value.run_now
+		local kept = {} --: is(kept, List(task.Task))
+		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
 			about = value.about,
 			times = value.times,
 			makes_up_for_missed = value.makes_up_for_missed,
-			list_due = watching.called_with(watcher, on, "list_due", value.list_due, kinds.Span(watcher), watching.list(watching.number)),
-			list_runs = value.list_runs and watching.called(watcher, on, "list_runs", value.list_runs, watching.list(kinds.Run(watcher))) or nil,
-			run_now = watching.called(watcher, on, "run_now", value.run_now, watching.nothing),
+			list_due = function(given, told)
+			local given_noted = kinds.Span(watcher).note(given)
+			return watching.called(function(own_told) return own_list_due(kinds.Span(watcher).unwrap(given), own_told) end, watching.list(watching.number), watcher.began, function(result)
+				local call = { does = "task.Task.list_due", on = on(), given = given_noted, result = result } --: is(call, Task_list_due)
+				return call
+			end)(told)
+		end,
+			list_runs = own_list_runs and watching.called(own_list_runs, watching.list(kinds.Run(watcher)), watcher.began, function(result)
+				local call = { does = "task.Task.list_runs", on = on(), result = result } --: is(call, Task_list_runs)
+				return call
+			end) or nil,
+			run_now = watching.called(own_run_now, watching.nothing, watcher.began, function(result)
+				local call = { does = "task.Task.run_now", on = on(), result = result } --: is(call, Task_run_now)
+				return call
+			end),
 			holding = watching.optional(kinds.Holding(watcher)).wrap(value.holding),
 		} --: is(wrapped, task.Task)
+		kept[1] = wrapped
 		Task_originals[wrapped] = value
 		return wrapped
-	end }
+	end
+	--: is_function(wrap, { task.Task }, { task.Task })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Task, { Watcher }, { watching.Kind(task.Task) })
+--: is_function(kinds.Task, { Watcher }, { watching.Kind(task.Task, task.Task) })
+function texts.Task(value)
+	--: is(value, task.Task)
+	return "Task { name = " .. watching.quoted(value.name) .. ", about = " .. watching.optional_text(watching.quoted)(value.about) .. ", times = " .. watching.quoted(value.times) .. ", makes_up_for_missed = " .. watching.boolean_text(value.makes_up_for_missed) .. ", holding = " .. watching.optional_text(texts.Holding)(value.holding) .. " }"
+end
+function walks.Task(value, visitor)
+	--: is(value, task.Task)
+	--: is(visitor, Visitor)
+	local take = visitor.Task
+	if take then take(value) end
+	watching.walk_optional(walks.Holding)(value.holding, visitor)
+end
 
 function kinds.Tasks(watcher)
 	--: is(watcher, Watcher)
-	local function describe()
-		return "Tasks"
-	end
-	return { describe = describe, unwrap = function(value)
+	local function unwrap(value)
 		--: is(value, task.Tasks)
 		return Tasks_originals[value] or value
-	end, wrap = function(value)
+	end
+	--: is_function(unwrap, { task.Tasks }, { task.Tasks })
+	local function wrap(value)
 		--: is(value, task.Tasks)
-		local function on() return describe() end
+		local own_list = value.list
+		local kept = {} --: is(kept, List(task.Tasks))
+		local function on() return kept[1] or value end
 		local wrapped = {
-			list = watching.called(watcher, on, "list", value.list, watching.list(kinds.Task(watcher))),
+			list = watching.called(own_list, watching.list(kinds.Task(watcher)), watcher.began, function(result)
+				local call = { does = "task.Tasks.list", on = on(), result = result } --: is(call, Tasks_list)
+				return call
+			end),
 		} --: is(wrapped, task.Tasks)
+		kept[1] = wrapped
 		Tasks_originals[wrapped] = value
 		return wrapped
-	end }
+	end
+	--: is_function(wrap, { task.Tasks }, { task.Tasks })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
 end
---: is_function(kinds.Tasks, { Watcher }, { watching.Kind(task.Tasks) })
+--: is_function(kinds.Tasks, { Watcher }, { watching.Kind(task.Tasks, task.Tasks) })
+function texts.Tasks(_)
+	--: is(_, task.Tasks)
+	return "Tasks"
+end
+function walks.Tasks(value, visitor)
+	--: is(value, task.Tasks)
+	--: is(visitor, Visitor)
+	local take = visitor.Tasks
+	if take then take(value) end
+end
 
 function M.Tasks(value, watcher)
 	--: is(value, task.Tasks)
@@ -122,7 +189,43 @@ function M.Tasks(value, watcher)
 end
 --: is_function(M.Tasks, { task.Tasks, Watcher }, { task.Tasks })
 
--- For the wrappers of interfaces that have these types in them.
-M.kinds = kinds
+function M.visit(call, visitor)
+	--: is(call, Call)
+	--: is(visitor, Visitor)
+	if call.does == "task.Holding.hold" then
+		walks.Holding(call.on, visitor)
+	elseif call.does == "task.Holding.let_go" then
+		walks.Holding(call.on, visitor)
+	elseif call.does == "task.Task.list_due" then
+		walks.Task(call.on, visitor)
+	elseif call.does == "task.Task.list_runs" then
+		walks.Task(call.on, visitor)
+	elseif call.does == "task.Task.run_now" then
+		walks.Task(call.on, visitor)
+	else
+		walks.Tasks(call.on, visitor)
+		watching.walk_result(watching.walk_list(walks.Task))(call.result, visitor)
+	end
+end
 
+function M.to_text(call)
+	--: is(call, Call)
+	if call.does == "task.Holding.hold" then
+		return texts.Holding(call.on) .. ": hold()" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "task.Holding.let_go" then
+		return texts.Holding(call.on) .. ": let_go()" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "task.Task.list_due" then
+		return texts.Task(call.on) .. ": list_due(" .. texts.Span(call.given) .. ")" .. watching.result_text(watching.list_text(watching.number_text))(call.result)
+	elseif call.does == "task.Task.list_runs" then
+		return texts.Task(call.on) .. ": list_runs()" .. watching.result_text(watching.list_text(texts.Run))(call.result)
+	elseif call.does == "task.Task.run_now" then
+		return texts.Task(call.on) .. ": run_now()" .. watching.result_text(watching.nothing_text)(call.result)
+	else
+		return texts.Tasks(call.on) .. ": list()" .. watching.result_text(watching.list_text(texts.Task))(call.result)
+	end
+end
+--: is_function(M.to_text, { Call }, { String })
+
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

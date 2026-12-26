@@ -59,7 +59,7 @@ function CHECKS.with_a_password(world, own, eq)
 		local one = find(world, own, "Made up")
 		return not one or not one.is_joined and not one.is_known
 	end)
-	for _, line in ipairs(world.log) do assert(not line:find("made up password", 1, true), line) end
+	assert(not world.texts_in_log():find("made up password", 1, true))
 end
 
 function CHECKS.without_one(world, own, eq)

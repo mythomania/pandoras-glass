@@ -24,8 +24,6 @@ local gsettings, dconf = gsettings_made.itself, dconf_made.itself
 
 --: Database = { name = String, environment = List(String), is_own = Boolean }
 --: Options = { tools = results.Tools, gsettings = commands.Program, dconf = commands.Program, place = places.Place, environment = List(String), schema = String, databases = List(Database), writer = Optional(services.Service) }
---: Fail = Function({ results.Trouble }, {})
---: Next = Function({ String }, {})
 
 -- What dconf-service calls the database of a person ("user-db:user" in dconf(7)).
 local WRITER = "/ca/desrt/dconf/Writer/user"
@@ -83,11 +81,11 @@ return function(options)
 		--: is(steps, results.Steps)
 		--: is(words, List(gsettings_made.OfGsettings))
 		--: is(is_change, Boolean)
-		--: is(fail, Fail)
-		--: is(next_, Next)
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({ String }, {}))
 		running.ask(runner, steps, gsettings.call(words), { is_change = is_change }, fail, function(output) next_((output:gsub("\n$", ""))) end)
 	end
-	--: is_function(ask, { running.Runner, results.Steps, List(gsettings_made.OfGsettings), Boolean, Fail, Next }, {})
+	--: is_function(ask, { running.Runner, results.Steps, List(gsettings_made.OfGsettings), Boolean, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 	local function about(what, name) return { gsettings.text(what), gsettings.text(schema), gsettings.text(name) } end
 	--: is_function(about, { String, String }, { List(gsettings_made.OfGsettings) })
 
@@ -99,7 +97,7 @@ return function(options)
 		-- What is in each database, and whether one of them locks it.
 		local function look(steps, fail, next_)
 			--: is(steps, results.Steps)
-			--: is(fail, Fail)
+			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ List(String), Boolean }, {}))
 			local found, at = {}, 0
 			--: is(found, List(String))
@@ -119,7 +117,7 @@ return function(options)
 			--: is_function(next_one, {}, {})
 			next_one()
 		end
-		--: is_function(look, { results.Steps, Fail, Function({ List(String), Boolean }, {}) }, {})
+		--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ List(String), Boolean }, {}) }, {})
 		local function forget(told)
 			--: is(told, results.Told(settings.Changed))
 			return running.queued(of_gsettings, function(steps, told_)

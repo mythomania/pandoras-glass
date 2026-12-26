@@ -13,7 +13,6 @@ local schema = require("net.schema")
 local times = require("services.times")
 
 --: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String) }
---: Fail = Function({ results.Trouble }, {})
 --: Known = { id = String, started = String }
 
 local STATES = { running = "running", stopping = "running", paused = "paused" }
@@ -35,7 +34,7 @@ return function(options)
 		--: is(started, String)
 		local function look(steps, fail, next_)
 			--: is(steps, results.Steps)
-			--: is(fail, Fail)
+			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ running.State }, {}))
 			runs.look(runner, steps, podman.inspect.call({ podman.inspect.type("container"), podman.inspect.format(HOW), podman.inspect.text(id) }), function(trouble)
 				--: is(trouble, results.Trouble)
@@ -48,7 +47,7 @@ return function(options)
 				next_(since == started and STATES[status] or "ended")
 			end)
 		end
-		--: is_function(look, { results.Steps, Fail, Function({ running.State }, {}) }, {})
+		--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ running.State }, {}) }, {})
 		-- wanted: how it has to be for that. In any other state there is nothing to do.
 		local function changing(wanted, change)
 			--: is(wanted, running.State)
@@ -67,7 +66,7 @@ return function(options)
 		--: is_function(changing, { running.State, Function({ results.Steps, results.Told(results.Nothing) }, {}) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 		local function ending(told, end_it)
 			--: is(told, results.Told(results.Nothing))
-			--: is(end_it, Function({ results.Steps, Fail, Function({ String }, {}) }, {}))
+			--: is(end_it, Function({ results.Steps, Function({ results.Trouble }, {}), Function({ String }, {}) }, {}))
 			local steps, was_asked = results.steps(), false
 			look(steps, told, function(state)
 				if state == "ended" then return told(results.nothing) end
@@ -83,7 +82,7 @@ return function(options)
 			end)
 			return steps.running
 		end
-		--: is_function(ending, { results.Told(results.Nothing), Function({ results.Steps, Fail, Function({ String }, {}) }, {}) }, { results.Running })
+		--: is_function(ending, { results.Told(results.Nothing), Function({ results.Steps, Function({ results.Trouble }, {}), Function({ String }, {}) }, {}) }, { results.Running })
 
 		local program = { name = name, command = command, started_at_unix_seconds = times.seconds(started), find_state = function(told)
 			local steps = results.steps()

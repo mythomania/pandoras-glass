@@ -12,12 +12,9 @@ local schema = require("net.schema")
 local streams = require("net.streams")
 
 --: local Fields = schema.Fields
---: Fail = Function({ results.Trouble }, {})
---: Event = Function({ String, Fields }, {})
 --: Waiting = { answered = Function({ Optional(json.Json), Optional(String) }, {}), lost = Function({ String }, {}) }
---: Following = { heard = Event, lost = Function({ String }, {}) }
---: Ask = Function({ results.Steps, String, Fields, Boolean, Fail, Function({ json.Json }, {}) }, {})
---: Conversation = { ask = Ask, follow = Function({ Event, Function({ String }, {}) }, { Function({}, {}) }), number = Function({}, { Number }), close = Function({}, {}) }
+--: Following = { heard = Function({ String, Fields }, {}), lost = Function({ String }, {}) }
+--: Conversation = { ask = Function({ results.Steps, String, Fields, Boolean, Function({ results.Trouble }, {}), Function({ json.Json }, {}) }, {}), follow = Function({ Function({ String, Fields }, {}), Function({ String }, {}) }, { Function({}, {}) }), number = Function({}, { Number }), close = Function({}, {}) }
 
 local PATIENCE_MS = 10000
 
@@ -100,7 +97,7 @@ return function(tools, reach)
 		--: is(command, String)
 		--: is(arguments, Fields)
 		--: is(is_change, Boolean)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ json.Json }, {}))
 		last = last + 1
 		local id, is_over = ("%d"):format(last), false

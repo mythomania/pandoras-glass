@@ -15,7 +15,6 @@ local running = require("repositories.running")
 local schema = require("net.schema")
 
 --: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), plan_name = String }
---: Fail = Function({ results.Trouble }, {})
 
 local NONE = {} --: is(NONE, schema.Fields)
 local function fields_of(value)
@@ -99,11 +98,11 @@ return function(options)
 
 	local function show(steps, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
 		running.look(runner, steps, tofu.show.call({ tofu.show.json(), tofu.show.no_color(), tofu.show.text(name) }), fail, function(output) next_(output) end)
 	end
-	--: is_function(show, { results.Steps, Fail, Function({ String }, {}) }, {})
+	--: is_function(show, { results.Steps, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 
 	local all = { list_earlier = nil, plan = function(told)
 		--: is(told, results.Told(plans.Plan))

@@ -12,7 +12,6 @@ local running = require("repositories.running")
 local secrets = require("secrets.secrets")
 
 --: Options = { tools = results.Tools, program = commands.Program, place = places.Place, database = places.Place }
---: Fail = Function({ results.Trouble }, {})
 
 local NOTES = { "UserName", "URL", "Notes" }
 local BIN = "Recycle Bin/"
@@ -32,7 +31,7 @@ return function(options)
 			--: is(steps, results.Steps)
 			--: is(more, String)
 			--: is(is_change, Boolean)
-			--: is(fail, Fail)
+			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ String }, {}))
 			if is_locked then return tools.wake(function() fail(results.failed("it was locked")) end, tools.now_ms()) end
 			running.ask(runner, steps, call, { is_change = is_change, input = password .. "\n" .. more, environment = nil, network = false }, function(trouble)
@@ -64,7 +63,7 @@ return function(options)
 			end, read_secret = function(told)
 				local steps = results.steps()
 				run(steps, keepass.show.call({ keepass.show.attributes("Password"), keepass.show.path(database), keepass.show.text("/" .. name) }), false, "", told, function(output)
-					local content = { password = (output:gsub("\n$", "")) } --: is(content, secrets.Content)
+					local content = { password = (output:gsub("\n$", "")) } --: is(content, secrets.KeptSecret)
 					told(results.done(content))
 				end)
 				return steps.running
@@ -114,7 +113,7 @@ return function(options)
 	local function ask(is_first)
 		--: is(is_first, Boolean)
 		return { is = "needs password", is_first = is_first, go_on = function(given, told)
-			--: is(given, secrets.Content)
+			--: is(given, secrets.KeptSecret)
 			--: is(told, results.Told(secrets.Opening))
 			local own = secrets_with(given.password)
 			return own.list(function(result)

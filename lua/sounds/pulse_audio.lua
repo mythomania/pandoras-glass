@@ -13,7 +13,6 @@ local words = require("commands.words")
 
 --: local Steps = results.Steps
 --: local Fields = schema.Fields
---: Fail = Function({ results.Trouble }, {})
 -- What pactl calls one kind of thing, in a list and in what is done with one.
 --: Levels = { find_level = Function({ results.Told(sound_devices.Level) }, { results.Running }), change_volume = Function({ Number, results.Told(results.Nothing) }, { results.Running }), change_is_muted = Function({ Boolean, results.Told(results.Nothing) }, { results.Running }) }
 --: Words = { list = String, one = String }
@@ -48,7 +47,7 @@ return function(runner)
 	local function ask(steps, what, fail, next_)
 		--: is(steps, Steps)
 		--: is(what, List(String))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ json.Json }, {}))
 		local arguments = { pactl.itself.format("json") } --: is(arguments, List(pactl.OfPactl))
 		for _, one in ipairs(what) do arguments[#arguments + 1] = pactl.itself.raw(one) end
@@ -58,11 +57,11 @@ return function(runner)
 			next_(read)
 		end)
 	end
-	--: is_function(ask, { Steps, List(String), Fail, Function({ json.Json }, {}) }, {})
+	--: is_function(ask, { Steps, List(String), Function({ results.Trouble }, {}), Function({ json.Json }, {}) }, {})
 	local function list(steps, of, fail, next_)
 		--: is(steps, Steps)
 		--: is(of, Words)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Fields) }, {}))
 		ask(steps, { "list", of.list }, fail, function(read)
 			local all = {} --: is(all, List(Fields))
@@ -70,7 +69,7 @@ return function(runner)
 			next_(all)
 		end)
 	end
-	--: is_function(list, { Steps, Words, Fail, Function({ List(Fields) }, {}) }, {})
+	--: is_function(list, { Steps, Words, Function({ results.Trouble }, {}), Function({ List(Fields) }, {}) }, {})
 
 	-- Of each channel, in their order.
 	local function volumes(fields)
@@ -91,14 +90,14 @@ return function(runner)
 		--: is(number, Number)
 		local function look(steps, fail, next_)
 			--: is(steps, Steps)
-			--: is(fail, Fail)
+			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ Fields }, {}))
 			list(steps, of, fail, function(all)
 				for _, one in ipairs(all) do if schema.number(one.index) == number then return next_(one) end end
 				fail(results.failed("it isn't there any more"))
 			end)
 		end
-		--: is_function(look, { Steps, Fail, Function({ Fields }, {}) }, {})
+		--: is_function(look, { Steps, Function({ results.Trouble }, {}), Function({ Fields }, {}) }, {})
 		local own = { find_level = function(told)
 			--: is(told, results.Told(sound_devices.Level))
 			local steps = results.steps()

@@ -10,64 +10,115 @@ function M.wrappers_are_what_the_interfaces_say()
 	local module, syntax = support.made(support.root .. "/tools/watched/module.lua"), support.made(support.root .. "/check/syntax.lua")
 	local ok, paths = support.run(support.LONGEST, "sh", "-c", 'cd "$1/lua" && ls */*_watched.lua', "sh", support.root)
 	assert(ok, paths)
+	local function find(name) return support.read(support.root .. "/lua/" .. name:gsub("%.", "/") .. ".lua") end
 	for path in paths:gmatch("[^\n]+") do
 		local name = path:gsub("_watched%.lua$", "")
-		eq(module.write(syntax.parse, name:gsub("/", "."), support.read(support.root .. "/lua/" .. name .. ".lua")) == support.read(support.root .. "/lua/" .. path), true,
+		eq((module.write(syntax.parse, name:gsub("/", "."), (find(name:gsub("/", "."))), find)) == support.read(support.root .. "/lua/" .. path), true,
 			"run bin/luajit tools/watched/write.lua, as an interface or lua/watching.lua changed: " .. path)
 	end
 	-- What is given back is what it was, also as what it extends. What isn't there isn't there in the wrapper, and what something contains is wrapped, too.
-	local text = module.write(syntax.parse, "a.b", "--: Thing = { do_it = Optional(Function({ results.Told(String) }, { results.Running })), password = String }\n--: Other = { list = List(Thing) }\n")
-	assert(text:find("do_it = value.do_it and watching.called(", 1, true) and text:find("watching.secret.describe(value.password)", 1, true) and text:find("list = watching.list(kinds.Thing(watcher)).unwrap(value.list)", 1, true), text)
+	local text = module.write(syntax.parse, "a.b", "--: Thing = { do_it = Optional(Function({ results.Told(String) }, { results.Running })), word = results.Password(String) }\n--: Other = { list = List(Thing) }\n")
+	assert(text:find("do_it = own_do_it and watching.called(", 1, true) and text:find("--: Thing = { do_it = ", 1, true) and not text:find("--: Thing = [^\n]*word") and text:find("list = watching.list(kinds.Thing(watcher)).unwrap(value.list)", 1, true), text)
+	-- Types of another interface are wrapped where they are.
+	local both = module.write(syntax.parse, "c.d", "local b = require(\"a.b\")\n--: Own = { find = Function({ results.Told(b.Thing) }, { results.Running }) }\n", function(name)
+		eq(name, "a.b")
+		return "--: Thing = { do_it = Function({ results.Told(String) }, { results.Running }) }\n"
+	end)
+	assert(both:find("b_watched.kinds.Thing(watcher)", 1, true) and both:find("--: Call = OneOf(Own_find, b_watched.Call)", 1, true) and both:find("b = Optional(b_watched.Visitor)", 1, true), both)
 	local ok_, why = pcall(module.write, syntax.parse, "a.b", "--: Thing = { do_it = Function({ String }, {}) }\n")
 	eq(ok_, false)
 	assert(why:find("can't be watched yet", 1, true), why)
 end
 
--- With the texts in it.
-local function showing(world) return watching.log(world.tools, function(line) world.log[#world.log + 1] = line end, watching.beginnings(60)) end
+local folder_watched, chat_watched = require("folders.folder_watched"), require("chats.chat_watched")
+-- Each entry as a line, without its times.
+local function lines(log, to_text)
+	local all = {}
+	for i, one in ipairs(log) do all[i] = one.number .. " " .. to_text(one.call):gsub("changed_at_unix_seconds = [%d.]+", "changed_at_unix_seconds = then") end
+	return table.concat(all, "\n")
+end
+local function with_all(world) return { began = world.watcher.began, keeps_content = function() return true end } end
 
 function M.a_log_of_a_folder()
 	local world = neighbors.new(support)
-	local folder = require("folders.folder_watched").Folder(world.folder(world.directory().path), showing(world))
+	local folder = folder_watched.Folder(world.folder(world.directory().path), with_all(world))
 	local inside = world.value(function(told) return folder.add_folder("d", told) end)
 	local file = world.value(function(told) return inside.add_file({ name = "a", content = ("x\n"):rep(40) }, told) end)
-	file = world.value(function(told) return file.replace("new", told) end)
+	local new = world.value(function(told) return file.replace("new", told) end)
 	eq(world.ask(function(told) return inside.remove_if_empty(told) end).is, "failed")
 	eq(#world.value(function(told) return results.list_all(inside.list, told) end), 1)
-	world.value(file.remove)
-	-- What is told to nobody is still written down.
+	world.value(new.remove)
+	-- What is told to nobody is still seen.
 	folder.list(function() end).stop()
 	world.run(function() return world.log[14] end)
-	local text = table.concat(world.log, "\n"):gsub("after %d+ ms", "after some ms"):gsub("changed_at_unix_seconds = [%d.]+", "changed_at_unix_seconds = then")
-	local expected = [[
-1 Folder: add_folder("d")
-1 done after some ms: Subfolder { name = "d" }
-2 Subfolder { name = "d" }: add_file(NewFile { name = "a", content = "]] .. ("x\\n"):rep(30) .. [["... (80 bytes) })
-2 done after some ms: File { name = "a", size_bytes = 80, changed_at_unix_seconds = then, is_program = false }
-3 File { name = "a", size_bytes = 80, changed_at_unix_seconds = then, is_program = false }: replace("new")
-3 done after some ms: File { name = "a", size_bytes = 3, changed_at_unix_seconds = then, is_program = false }
-4 Subfolder { name = "d" }: remove_if_empty()
-4 failed after some ms: WHY
-5 Subfolder { name = "d" }: list()
-5 done after some ms: { File { name = "a", size_bytes = 3, changed_at_unix_seconds = then, is_program = false } }
-6 File { name = "a", size_bytes = 3, changed_at_unix_seconds = then, is_program = false }: remove()
-6 done after some ms
-7 Folder: list()
-7 stopped after some ms: it was stopped]]
-	eq((text:gsub("(4 failed after some ms: )[^\n]+", "%1WHY")), expected)
+	local log, first, last = world.log, 'File { name = "a", size_bytes = 80, changed_at_unix_seconds = then, is_program = false }', 'File { name = "a", size_bytes = 3, changed_at_unix_seconds = then, is_program = false }'
+	eq((lines(log, folder_watched.to_text):gsub("(failed: )[^\n]+", "%1WHY")), table.concat({ '1 Folder: add_folder("d")', '1 Folder: add_folder("d") -> done: Subfolder { name = "d" }',
+		'2 Subfolder { name = "d" }: add_file(NewFile { name = "a", content = "' .. ("x\\n"):rep(30) .. '"... (80 bytes) })',
+		'2 Subfolder { name = "d" }: add_file(NewFile { name = "a", content = "' .. ("x\\n"):rep(30) .. '"... (80 bytes) }) -> done: ' .. first,
+		"3 " .. first .. ': replace("new")', "3 " .. first .. ': replace("new") -> done: ' .. last, '4 Subfolder { name = "d" }: remove_if_empty()', '4 Subfolder { name = "d" }: remove_if_empty() -> failed: WHY',
+		'5 Subfolder { name = "d" }: list(part 1)', '5 Subfolder { name = "d" }: list(part 1) -> done: { ' .. last .. " }", "6 " .. last .. ": remove()", "6 " .. last .. ": remove() -> done",
+		"7 Folder: list(part 1)", "7 Folder: list(part 1) -> stopped: it was stopped" }, "\n"))
+	-- What was called, on which thing, with what, and what came of it, are what they were.
+	local call = log[6].call
+	eq(call.does, "folder.File.replace")
+	eq(call.on, file)
+	eq(call.given.text, "new")
+	eq(call.result.value, new)
+	assert(log[6].began_at_ms <= log[6].now_ms)
+	world.close()
+end
+
+-- Only what failed; and the same once more, from what the log has.
+function M.a_log_can_be_searched_and_done_again()
+	local world = neighbors.new(support)
+	local folder = folder_watched.Folder(world.folder(world.directory().path), with_all(world))
+	local function add(name) return world.ask(function(told) return folder.add_file({ name = name, content = "1" }, told) end) end
+	local file = add("a").value
+	eq(add("a").is, "failed")
+	local failed = {}
+	for _, one in ipairs(world.log) do if one.call.result and one.call.result.is ~= "done" then failed[#failed + 1] = one.call end end
+	eq(#failed, 1)
+	world.value(file.remove)
+	eq(world.ask(function(told) return failed[1].on.add_file({ name = failed[1].given.name, content = failed[1].given.content.text }, told) end).is, "done")
+	world.close()
+end
+
+function M.all_that_was_done_with_one_file()
+	local world = neighbors.new(support)
+	local folder = folder_watched.Folder(world.folder(world.directory().path), world.watcher)
+	local function do_it(start) return world.value(start) end
+	local function find(name) return do_it(function(told) return require("folders.folder").find(folder, name, told) end) end
+	local inner = do_it(function(told) return folder.add_folder("inner", told) end)
+	do_it(function(told) return folder.add_file({ name = "a", content = "1" }, told) end)
+	local other = do_it(function(told) return folder.add_file({ name = "b", content = "1" }, told) end)
+	do_it(find("a").read)
+	do_it(other.read)
+	local moved = do_it(function(told) return find("a").move_to({ folder = inner, name = "c" }, told) end)
+	do_it(other.remove)
+	do_it(function(told) return moved.replace("2", told) end)
+	-- A log of several interfaces: those of a chat are in it, too.
+	local chat = chat_watched.Chat({ can_have_lines = false, send_text = function(_, told) return results.later(world.tools, told, results.failed("no")) end, list_people = function() end, follow_messages = function() end }, world.watcher)
+	world.ask(function(told) return chat.send_text("hi", told) end)
+	local calls = {}
+	for _, one in ipairs(world.log) do if one.call.does:find("^folder") and one.call.result then calls[#calls + 1] = one.call end end
+	-- By where it is now, or by where it was.
+	for _, file in ipairs({ moved, find("inner") and calls[2].result.value }) do
+		local is_about, found = require("folders.file_log").about(file, calls), {}
+		for _, call in ipairs(calls) do if is_about(call) then found[#found + 1] = call.does end end
+		eq(table.concat(found, ", "), "folder.Folder.add_file, folder.File.read, folder.File.move_to, folder.File.replace")
+	end
 	world.close()
 end
 
 -- A follower is one call, that hears until it's stopped. And a list goes on where it is.
 function M.followers_and_parts()
 	local world, heard, follower = neighbors.new(support), {}, nil
-	local watcher = showing(world)
 	local message
 	message = { sender_name = "bob", text = "hi", said_at_unix_seconds = 1, is_mine = false, is_same_as = function(other) return other == message end }
 	local function rest(told) return results.later(world.tools, told, results.part({ message }, nil)) end
 	local function no() error("not asked for") end
-	local chat = require("chats.chat_watched").Chat({ can_have_lines = false, send_text = no, list_people = no, follow_messages = function(own) follower = own return { stop = function() heard[#heard + 1] = "stop" end } end,
-		list_messages = function(told) return results.later(world.tools, told, results.part({ message, message }, rest)) end }, watcher)
+	local chat = chat_watched.Chat({ can_have_lines = false, send_text = no, list_people = no, follow_messages = function(own) follower = own return { stop = function() heard[#heard + 1] = "stop" end } end,
+		list_messages = function(told) return results.later(world.tools, told, results.part({ message, message }, rest)) end }, with_all(world))
 	eq(chat.send_file, nil)
 	local running = chat.follow_messages({ started = function() heard[#heard + 1] = "started" end, heard = function(own) heard[#heard + 1] = own.is .. " " .. own.message.text end, interrupted = function(why) heard[#heard + 1] = why end })
 	follower.started({ can_have_missed_some = true })
@@ -81,27 +132,50 @@ function M.followers_and_parts()
 	eq(all[1].is_same_as(all[3]), true)
 	local shown = 'Message { sender_name = "bob", text = "hi", said_at_unix_seconds = 1, is_mine = false, answers = nil, file = nil }'
 	local on = "Chat { can_have_lines = false }"
-	eq((table.concat(world.log, "\n"):gsub("after %d+ ms", "after some ms")), table.concat({ "1 " .. on .. ": follow_messages()", "1 heard started, and can have missed some", "1 heard Said { message = " .. shown .. " }", "1 heard interrupted: gone", "1 stopped after some ms",
-		"2 " .. on .. ": list_messages()", "2 done after some ms: { " .. shown .. ", " .. shown .. " } and more", "3 " .. on .. ": list_messages's list_more()", "3 done after some ms: { " .. shown .. " }" }, "\n"))
+	local follows, lists = "1 " .. on .. ": follow_messages()", on .. ": list_messages(part "
+	eq(lines(world.log, chat_watched.to_text), table.concat({ follows, follows .. " -> started, and can have missed some", follows .. " -> heard Said { message = " .. shown .. " }", follows .. " -> interrupted: gone", follows .. " -> stopped",
+		"2 " .. lists .. "1)", "2 " .. lists .. "1) -> done: { " .. shown .. ", " .. shown .. " } and more", "3 " .. lists .. "2)", "3 " .. lists .. "2) -> done: { " .. shown .. " }" }, "\n"))
+	-- The message can be opened again from its entry, by who was given all of it.
+	local opened = nil
+	chat_watched.visit(world.log[7].call, { Message = function(one) opened = chat_watched.whole_Message(one) end })
+	eq(opened.text, "hi")
+	eq(opened.is_same_as(message), true)
 	world.close()
 end
 
--- Unless somebody wants it otherwise, nothing private is in a log.
-function M.texts_are_only_shown_if_somebody_wants_that()
+-- Unless somebody wants it otherwise, no content is in a log, whatever has it. A password never is.
+function M.content_is_only_there_if_somebody_wants_that()
 	local world = neighbors.new(support)
-	local folder = require("folders.folder_watched").Folder(world.folder(world.directory().path), world.watcher)
-	local file = world.value(function(told) return folder.add_file({ name = "private name", content = "private" }, told) end)
-	eq(world.value(file.read), "private")
-	local text = table.concat(world.log, "\n")
-	eq(text:find("private", 1, true), nil, text)
-	assert(text:find("NewFile { name = (12 bytes), content = (7 bytes) }", 1, true), text)
+	local message
+	message = { sender_name = "bob", text = "private", said_at_unix_seconds = 1, is_mine = false, is_same_as = function(other) return other == message end, remove = function(told) return results.later(world.tools, told, results.nothing) end }
+	local plain = world.folder(world.directory().path)
+	local chat = { can_have_lines = false, send_text = function(_, told) return results.later(world.tools, told, results.done(message)) end, list_people = function() end, follow_messages = function() end }
+	local function all(watcher)
+		world.log = {}
+		watcher = { began = require("watching").entries(world.tools, function(entry) world.log[#world.log + 1] = entry end), keeps_content = watcher }
+		local folder = folder_watched.Folder(plain, watcher)
+		local file = world.value(function(told) return folder.add_file({ name = "a", content = "private" }, told) end)
+		eq(world.value(file.read), "private")
+		world.value(file.remove)
+		local sent = world.value(function(told) return chat_watched.Chat(chat, watcher).send_text("private", told) end)
+		eq(sent.text, "private")
+		return world.log
+	end
+	local log = all(nil)
+	-- The world's own function looks at its list, which is this one now.
+	eq(world.texts_in_log():find("private", 1, true), nil)
+	eq(log[1].call.given.content.is, "left out")
+	eq(log[1].call.given.content.size_bytes, 7)
+	local seen = log[8].call.result.value
+	eq(chat_watched.whole_Message(seen), nil)
+	-- What it is about can still be done.
+	world.value(seen.remove)
+	log = all(function(where) return where == "File.read" end)
+	eq(log[1].call.given.content.is, "left out")
+	eq(log[4].call.result.value.text, "private")
+	eq(log[8].call.result.value.text.is, "left out")
+	eq(watching.login.note({ user_name = "ann", password = "made up" }).password, nil)
 	world.close()
-	local asked = {}
-	local watcher = watching.log(world.tools, function() end, function(where, own) asked[#asked + 1] = where return own end)
-	eq(watching.login(watcher).describe({ user_name = "ann", password = "made up" }), "Login { user_name = ann, password = (secret) }")
-	eq(table.concat(asked, " "), "Login.user_name")
-	eq(watching.beginnings(60)("", "a\n\"b\""), '"a\\n\\"b\\""')
-	eq(watching.beginnings(60)("", ("ä"):rep(100)):match("%(.*"), "(200 bytes)")
 end
 
 return M

@@ -9,14 +9,13 @@ local calls = require("dbus.calls")
 local computers = require("power.computer")
 local libc = require("c.libc")
 local manager = require("dbus.made.org_freedesktop_login1_Manager")
+local problems = require("dbus.problems")
 local results = require("results")
 local services = require("dbus.service")
 
 local M = {}
 
 --: Options = { tools = results.Tools, service = services.Service, close = Function({ libc.Descriptor }, {}), name = String, uptime_ms = Function({}, { Number }) }
---: Fail = Function({ results.Trouble }, {})
---: Start = Function({ bus_outcomes.Done(calls.Nothing) }, { Function({}, {}) })
 
 local PATH = "/org/freedesktop/login1"
 local OPTIONS = { within = bus_outcomes.WITHIN_MS }
@@ -36,7 +35,7 @@ function M.find(options, told)
 	local function unless_kept(steps, what, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(what, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		bus_outcomes.ask(steps, false, function(done) return manager.call.ListInhibitors(object, OPTIONS, done) end, fail, function(answer)
 			local who = {} --: is(who, List(String))
@@ -47,10 +46,10 @@ function M.find(options, told)
 			next_()
 		end)
 	end
-	--: is_function(unless_kept, { results.Steps, String, Fail, Function({}, {}) }, {})
+	--: is_function(unless_kept, { results.Steps, String, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	local function ending(start)
-		--: is(start, Start)
+		--: is(start, Function({ Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
 		return function(hear)
 			--: is(hear, results.Told(results.Nothing))
 			local steps = results.steps()
@@ -58,10 +57,10 @@ function M.find(options, told)
 			return steps.running
 		end
 	end
-	--: is_function(ending, { Start }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
+	--: is_function(ending, { Function({ Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}) }, { Function({}, {}) }) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 	local function sleeping(start)
-		--: is(start, Start)
+		--: is(start, Function({ Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}) }, { Function({}, {}) }))
 		return function(hear)
 			--: is(hear, results.Told(results.Nothing))
 			local steps, is_over = results.steps(), false
@@ -93,7 +92,7 @@ function M.find(options, told)
 			return steps.running
 		end
 	end
-	--: is_function(sleeping, { Start }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
+	--: is_function(sleeping, { Function({ Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}) }, { Function({}, {}) }) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 	local function keep_awake(why, hear)
 		--: is(why, String)

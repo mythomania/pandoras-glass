@@ -33,9 +33,9 @@ local M = {}
 --: local Running = results.Running
 --: YesOrNoValue = { is = "yes or no", yes = Boolean }
 --: NumberValue = { is = "number", number = Number }
---: TextValue = { is = "text", text = String }
---: TextsValue = { is = "texts", texts = List(String) }
---: OtherValue = { is = "other", written = String }
+--: TextValue = { is = "text", text = results.Content(String) }
+--: TextsValue = { is = "texts", texts = List(results.Content(String)) }
+--: OtherValue = { is = "other", written = results.Content(String) }
 --: Value = OneOf(YesOrNoValue, NumberValue, TextValue, TextsValue, OtherValue)
 --: AllowedYesOrNo = { is = "yes or no" }
 --: AllowedNumber = { is = "number", least = Optional(Number), most = Optional(Number), is_whole = Boolean }

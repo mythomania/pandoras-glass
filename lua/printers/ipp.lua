@@ -11,7 +11,6 @@ local services = require("net.service")
 
 --: local Fields = schema.Fields
 --: local Steps = results.Steps
---: Fail = Function({ results.Trouble }, {})
 
 local ASK_AGAIN_MS, GIVEN_UP_MS = 1000, 120000
 -- job-name is a name(MAX), which is 255 bytes (RFC 8011, 5.1.3).
@@ -91,7 +90,7 @@ return function(tools, connection)
 	-- What can be chosen, and how the printer calls it.
 	local function find(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Known }, {}))
 		ask(steps, "Get-Printer-Attributes", { ["requested-attributes"] = text_list({ "copies-supported", "sides-supported", "media-supported", "media-ready", "media-source-supported", "page-ranges-supported" }) }, "printer-attributes", false,
 			function(outcome) fail(outcomes.trouble(outcome, false)) end, function(about)

@@ -9,6 +9,7 @@
 --   "key": { whole }: the Index that it is the key of. "field" and "index" have it too
 --   The others demand nothing themselves: "value", "missing", "changed", "capture", "function", "use": { is_captured },
 --     "literal": { instances, entry }: the field that some instances lack, if that is what it is about
+local new_reasons = require("reasons")
 local messages = require("messages")
 local source_file = require("source_file")
 local label = messages.label
@@ -66,9 +67,17 @@ local function show(type, depth)
 		local text = #names > 1 and "OneOf(" .. table.concat(names, ", ") .. ")" or names[1] or "nil"
 		return has_nil and "Optional(" .. text .. ")" or text
 	elseif kind == "function" then
-		return "Function"
+		return type.declared and type.name or type.made_for and show(type.made_for, depth) or "Function"
 	elseif kind == "table" then
-		if type.name or type.bound then
+		if type.name == "record" and type.declared then
+			-- One that is written out in another type.
+			local fields = {}
+			for index = 1, depth > 1 and math.min(#type.order, 4) or 0 do
+				local key = type.order[index]
+				fields[index] = index == 4 and "..." or messages.entry(key, show(type.fields[key].get, depth - 1))
+			end
+			return "{ " .. (fields[1] and table.concat(fields, ", ") or "...") .. " }"
+		elseif type.name or type.bound then
 			return type.name or show(type.bound, depth)
 		elseif type.index then
 			local entry = type.index
@@ -176,12 +185,14 @@ local function names_in(type)
 	return list
 end
 
--- errors(source_of) -> fail(site, inside, is_inner, kind, lhs, rhs, from, to, key) -> an error
+-- errors(source_of, types) -> fail(site, inside, is_inner, kind, lhs, rhs, from, to, key) -> an error
 --   source_of(file) -> its bytes
 --   kind: what is wrong, one of those that types.lua hands to state.fail. inside?: { key, owner, is_absent, outer }: the
 --     field in which it was found, when a table was compared with a declared type
 --   is_inner: it is about something in what the site demands, or that comes out of it
-local function errors(source_of)
+local function errors(source_of, types)
+	local reason_of = new_reasons(types, show)
+
 	-- The source of a place, if it is short.
 	local function text_of(node, file)
 		local text = source_of(file):sub(node.from, node.to)
@@ -230,36 +241,92 @@ local function errors(source_of)
 		end
 	end
 
-	-- How to say in this file that the one type is also the other, if it has all of the fields; or nil.
-	local function extension(lhs, rhs, file)
-		if not (lhs.name and rhs.name and lhs.file and rhs.file and rhs.declared) or lhs.kind ~= "table"
-			or lhs.args and lhs.constructor == rhs.constructor then
-			return nil
-		end
-		for _, key in ipairs(rhs.order) do
-			if not (lhs.fields[key] or lhs.class and lhs.class.fields[key]) then
-				return nil
+	-- The declared type that something would have to be: rhs, or the only one among its cases; or nil.
+	local function needed_of(rhs)
+		local found
+		for _, member in ipairs(rhs and (rhs.members or { rhs }) or {}) do
+			if member.declared then
+				if found then
+					return nil
+				end
+				found = member
 			end
+		end
+		return found
+	end
+
+	-- A type as this file has to write it. args?: as text
+	local function written(type, file, args)
+		local module = type.file ~= file and type.file:match("([^/]+)%.lua$")
+		if module then
+			for name, path in source_of(file):gmatch("local ([%a_][%w_]*) = require%(\"([%w_.]+)\"%)") do
+				if ("/" .. type.file):sub(-#path - 5) == "/" .. path:gsub("%.", "/") .. ".lua" then
+					module = name
+				end
+			end
+		end
+		return (module and module .. "." or "") .. type.name
+			.. (args and "(" .. table.concat(args, ", ") .. ")" or "")
+	end
+
+	-- Whether it is a function without a name for its type, where one with a name is needed.
+	local function is_undeclared(lhs, rhs)
+		local needed = lhs.kind == "function" and not lhs.declared and not lhs.made_for and needed_of(rhs)
+		return needed and needed.kind == "function" and needed or nil
+	end
+
+	-- What is wrong of a function where `wanted` is needed: "takes" or "returns", or nil if it isn't about a part of one.
+	local function part_in(wanted, lhs, rhs)
+		local function has(list, type)
+			for _, one in ipairs(list) do
+				for _, member in ipairs(one.members or { one }) do
+					if one == type or member == type then
+						return true
+					end
+				end
+			end
+			return false
+		end
+		for _, one in ipairs(wanted.kind == "var" and { wanted.lower[1], wanted.upper[1] } or wanted.members or { wanted }) do
+			if one.kind == "function" and rhs ~= one and has(one.params, lhs) then
+				return "takes"
+			elseif one.kind == "function" and has(one.results, rhs) then
+				return "returns"
+			end
+		end
+	end
+
+	-- What only is missing for lhs to be an rhs in this file, if it is a declaration; or nil. what?: the value, if `is` can
+	-- name it
+	local function declaration_of(lhs, rhs, file, what)
+		local reason = rhs and reason_of(lhs, rhs)
+		if lhs.is_library and rhs and rhs.kind == "function" then
+			return what and messages.library_function(what, #rhs.params) or nil
+		elseif not reason or reason.missing or reason.difference or reason.is_parent or not rhs.file then
+			return rhs and lhs.file and name_of(lhs) and rhs.name == "record" and lhs.name ~= "record" and lhs.kind == "table"
+				and messages.unnamed_type(show(lhs)) or nil
 		end
 		-- One with parameters extends the other for all types, if that has the same.
 		local letters = {}
 		for index, arg in ipairs(lhs.args or {}) do
 			letters[arg] = lhs.constructor.params[index].name
 		end
-		local function written(type)
-			local name, args = (type.file ~= file and type.file:match("([^/]+)%.lua$") .. "." or "") .. type.name, {}
+		local function with_letters(type)
+			local args = type.args and {}
 			for index, arg in ipairs(type.args or {}) do
 				args[index] = lhs.args and letters[arg] or not lhs.args and show(arg)
 				if not args[index] then
 					return nil
 				end
 			end
-			return name .. (type.args and "(" .. table.concat(args, ", ") .. ")" or "")
+			return written(type, file, args)
 		end
-		if not written(rhs) then
+		if not lhs.name or lhs.name == "record" then
+			return what and messages.declare_it(what, with_letters(rhs) or show(rhs)) or nil
+		elseif not lhs.file or not with_letters(rhs) then
 			return nil
 		end
-		return messages.extend(written(lhs), written(rhs))
+		return messages.extend(with_letters(lhs), with_letters(rhs), reason.fits, lhs.kind == "function")
 	end
 
 	-- The type of the list or map whose item is wrong, or nil.
@@ -283,7 +350,8 @@ local function errors(source_of)
 			return "takes"
 		end
 		return is_inner and "returns" or (from.kind == "argument" and from ~= site
-			or site.wanted and lhs.kind ~= "function" and rhs.kind ~= "function") and "takes" or nil
+			or site.wanted and (lhs.kind ~= "function" and rhs.kind ~= "function" or part_in(site.wanted, lhs, rhs) == "takes")) and "takes"
+			or nil
 	end
 
 	-- The first line, and how to fix it. value?: of the field that is wrong, in a table that is written out. from: the site
@@ -299,13 +367,29 @@ local function errors(source_of)
 		got, wanted = own or got, other or wanted
 		local position = site.position and site.position - (site.is_method and 1 or 0)
 		local is_nil = lhs.kind == "nil"
+		-- The usual sentence. of?: the value, if that isn't `what`. who?: what needs it, if it isn't that of the site
+		local function needs(who, of, wants)
+			local who_needs = messages.who
+			who = who or site.kind == "argument" and who_needs.callee(site.callee) or site.kind == "operand" and who_needs.operator(site.op)
+				or site.kind == "set" and site.target and who_needs.target(site.target)
+				or site.kind == "key" and who_needs.key(text_of(site.whole.object, site.file)) or nil
+			local needed = needed_of(rhs)
+			local reason = needed and reason_of(lhs, needed)
+			local text = needed and ((needed == rhs or other) and (wants or wanted) or show(needed))
+			of, wants = of or site.node.type ~= "Table" and site.node.type ~= "Function" and what or nil, wants or wanted
+			if site.kind == "is" and not who then
+				return messages.is_not(of, wants, got, reason, text, got == "Function")
+			end
+			return messages.needs(who, wants, of, got, reason, text, got == "Function")
+		end
 		local whole_type = is_inner and whole_of(site, to, rhs)
 		if site.extended then
 			local field, is_method = site.extended.fields[site.key], site.extended.fields[site.key].is_method
 			local extended, own_type = from.instances or lhs, what
 			if kind == "no field" or kind == "unset" and not lhs.fields[key] or is_nil and extended.literals and is_never_set(extended, site.key) then
 				return messages.missing_extended(site.key, own_type, show(site.extended), is_method)
-			elseif kind == "kind" and (is_nil and not is_method or rhs == site.wanted) then
+			elseif kind == "kind" and (is_nil and not is_method and ((extended.fields or {})[site.key] or field).get.kind ~= "function"
+				or rhs == site.wanted) then
 				return messages.wrong_extended(site.key, own_type, show(site.extended), show(field.get), got)
 			end
 			what = what .. (is_method and ":" or ".") .. site.key
@@ -323,9 +407,7 @@ local function errors(source_of)
 			end
 			return messages.any_use(what, lhs.name, site.wants or wanted)
 		elseif kind == "count" then
-			local is_argument = site.kind == "argument"
-			return messages.count_returned(is_argument and position, site.callee,
-				(site.extended or is_place(site.node)) and what or nil, key.given, key.wanted, key.can_be_nil, key.is_path)
+			return messages.count_returned((site.extended or is_place(site.node)) and what or nil, key.given, key.wanted, key.can_be_nil, key.is_path)
 		elseif kind == "counts" then
 			return messages.counts_returned(site.callee or what, key.given, key.wanted)
 		elseif kind == "untyped" and lhs.file ~= site.file then
@@ -415,43 +497,63 @@ local function errors(source_of)
 		elseif inside then
 			what = value and text_of(value, site.file)
 			local wants = other or show(inside.owner.fields[inside.key].get)
-			if is_nil then
-				return messages.field_nil(inside.key, show(inside.owner), wants)
+			local is_literal = value and (value.type == "Table" or value.type == "Function")
+			local who = messages.who.field(inside.key, show(inside.owner))
+			local part = part_in(inside.owner.fields[inside.key].get, lhs, rhs)
+			if part then
+				return messages[part](who, not is_literal and what or nil, wanted, part == "takes" and is_undeclared(lhs, rhs) and "any function" or got),
+					part == "takes" and is_undeclared(lhs, rhs) and messages.name_it(written(is_undeclared(lhs, rhs), site.file)) or false
 			end
-			return messages.cannot_use(what, got, wants, messages.place.field(inside.key, show(inside.owner)))
+			if value and value.type == "Table" and lhs.kind ~= "table" and lhs.kind ~= "nil" then
+				local index = inside.owner.fields[inside.key].get.index
+				local is_key = index and rhs == (index.key.get or index.key.set) and rhs ~= (index.value.get or index.value.set)
+				return messages[is_key and "contains_key" or "contains"](who, nil, wants, got)
+			elseif is_literal or not what then
+				return messages.needs(who, wants, nil, got)
+			end
+			return needs(who, what, wants)
 		elseif whole_type and (kind == "kind" or kind == "untyped") then
 			local entry, keys = whole_type.index.value, whole_type.index.key
-			if kind == "kind" and rhs == (keys.get or keys.set) and rhs ~= (entry.get or entry.set) then
-				return messages.contains_key(position and position > 0 and position or nil, site.callee, what, wanted, got)
-			end
+			local callee = site.kind == "argument" and position > 0 and messages.who.callee(site.callee) or nil
+			what = is_place(site.node) and what or nil
 			shows_literals = whole_type.shape == "set"
-			local items = show(entry.get or entry.set)
+			local items, whole = show(entry.get or entry.set), show(whole_type)
 			shows_literals = false
-			items = other or (items == "..." or rhs.kind == "ordered") and wanted or items
+			if kind == "kind" and rhs == (keys.get or keys.set) and rhs ~= (entry.get or entry.set) then
+				return messages.contains_key(callee, what, whole, got)
+			end
+			if other or items == "..." or rhs.kind == "ordered" then
+				-- What it holds is only known from what is wrong with it.
+				items = other or wanted
+				whole = "List(" .. items .. ")"
+			end
 			local help
 			if kind == "kind" and lhs == (entry.get or entry.set) and lhs.name and (rhs.base or rhs).name then
 				-- What is in it would do, but not for what can be put in.
 				items, got, help = got, show(rhs.base or rhs), messages.same_items(got)
+				whole = "List(" .. items .. ")"
 			end
-			if kind == "untyped" then
-				return messages.contains_untyped(what, items, is_place(site.node) and show(whole_type))
-			elseif site.kind == "argument" and position > 0 then
-				return messages.argument_contains(position, site.callee, items, got), help
+			if kind == "untyped" or is_undeclared(lhs, rhs) then
+				local message, how = messages.contains_untyped(what, items, kind == "untyped" and what and show(whole_type), kind ~= "untyped")
+				return message, how or false
 			end
-			return messages.contains(what, items, got), help
+			return messages.contains(callee, what, whole, got), help
 		elseif kind == "kind" and part_of_function(site, is_inner, from, to, lhs, rhs) then
-			return messages[part_of_function(site, is_inner, from, to, lhs, rhs)](position, site.callee, what, wanted, got)
+			local part = part_of_function(site, is_inner, from, to, lhs, rhs)
+			return messages[part](not site.extended and position and messages.who.callee(site.callee) or nil,
+				(site.extended or is_place(site.node)) and what or nil, wanted, part == "takes" and is_undeclared(lhs, rhs) and "any function" or got),
+				is_undeclared(lhs, rhs) and (part == "takes" and messages.name_it(written(is_undeclared(lhs, rhs), site.file)) or false) or nil
 		elseif is_nil and site.is_missing then
 			return messages.no_argument(position, site.callee, wanted)
 		elseif is_nil and (site.node.type ~= "Nil" or site.kind ~= "argument" and site.kind ~= "operand" or position == 0) then
 			if site.kind == "call" and site.is_method and from.instances and is_never_set(from.instances, what) then
 				return messages.no_field(what, from.instances.name, similar(what, names_in(from.instances)), true)
 			elseif site.kind == "argument" and position > 0 then
-				return messages.argument_nil(position, site.callee, wanted, what)
+				return needs()
 			elseif site.op == "[]" or site.kind == "key" then
 				return messages.key_nil(what)
 			elseif site.kind == "is" or site.kind == "set" then
-				return messages.as_nil(what, wanted)
+				return needs()
 			elseif from.kind == "changed" then
 				if from.node.type == "Function" then
 					return messages.nil_later(what)
@@ -487,33 +589,26 @@ local function errors(source_of)
 			return messages.no_case(what, wanted, tag_of(rhs))
 		elseif lhs.kind == "table" and lhs.class_name then
 			return messages.class_as_instance(lhs.class_name, wanted)
-		elseif site.kind == "argument" and position == 0 then
-			return messages.receiver(site.callee, what, wanted, got)
-		elseif site.kind == "argument" then
-			return messages.argument(position, site.callee, wanted, got)
-		elseif site.kind == "operand" then
-			if rhs.kind == "ordered" and rhs.base then
-				return messages.compare(wanted, got)
-			end
-			return messages.operand(site.op, what, site.wants or wanted, got)
-		elseif site.kind == "key" then
-			return messages.wrong_key(what, got, wanted, text_of(site.whole.object, site.file))
+		elseif site.node.type == "Function" and site.kind ~= "argument" and is_undeclared(lhs, rhs) then
+			return messages.no_function_type(written(is_undeclared(lhs, rhs), site.file))
+		elseif site.kind == "operand" and rhs.kind == "ordered" and rhs.base then
+			return messages.compare(wanted, got)
 		end
-		return messages.cannot_use(what, got, wanted, site.kind == "set" and messages.place.set(site.target) or nil)
+		return needs(nil, nil, site.kind == "operand" and site.wants or nil)
 	end
 
 	return function(site, inside, is_inner, kind, lhs, rhs, from, to, key)
 		-- What a field is set in isn't a table: that is about the object, and not about the value.
-		if site.kind == "set" and to == site and kind == "kind" and not is_inner and rhs.kind == "table" and not rhs.declared
-			and not rhs.shape and site.target_node.object then
+		if to.kind == "set" and kind == "kind" and not is_inner and rhs.kind == "table" and not rhs.declared
+			and not rhs.shape and to.target_node.object then
 			local key, index, object = next(rhs.fields), rhs.index, nil
 			if key and rhs.fields[key].set then
-				object = { kind = "field", file = site.file, node = site.target_node.object, key = key }
+				object = { kind = "field", file = to.file, node = to.target_node.object, key = key }
 			elseif index and index.value.set then
-				object = { kind = "index", file = site.file, node = site.target_node.object, whole = site.target_node }
+				object = { kind = "index", file = to.file, node = to.target_node.object, whole = to.target_node }
 			end
 			if object then
-				site, from, to = object, from == site and object or from, object
+				site, from, to = site == to and object or site, from == to and object or from, object
 			end
 		end
 		if kind == "unhandled" then
@@ -546,10 +641,11 @@ local function errors(source_of)
 		else
 			message, help = message_of(at, inside, kind, lhs, rhs, key, is_inner, wrong, from, to, name)
 		end
-		help = help or kind == "kind" and key == "same" and messages.same_parameters(rhs.name)
+		local has_none = help == false
+		help = help or not has_none and (kind == "kind" and key == "same" and messages.same_parameters(rhs.name)
 			or kind == "kind" and rhs.kind == "param" and lhs.kind ~= "param" and messages.only_known(rhs.name)
-			or kind == "kind" and rhs and extension(lhs, rhs.kind == "union" and #rhs.members == 2
-			and rhs.members[1] or rhs, at.file) or nil
+			or kind == "kind" and declaration_of(lhs, needed_of(rhs), at.file, (wrong or not inside) and is_place(wrong or at.node)
+			and (wrong and text_of(wrong, at.file) or not wrong and name))) or nil
 		if lhs.kind == "nil" and kind == "kind" and not at.is_missing and not (inside and inside.is_absent)
 			and not at.extended and not part_of_function(at, is_inner, from, to, lhs, rhs) then
 			local value = wrong or at.node
@@ -611,6 +707,7 @@ local function errors(source_of)
 			or is_field and (name_of(lhs) or tostring(lhs)) .. " " .. tostring(key)
 			or kind == "early" and to
 			or kind == "closed" and (of and (of.key == nil and of.table or of) or rhs)
+			or kind == "kind" and is_undeclared(lhs, rhs) and (lhs.site and lhs.site.node or lhs)
 			or kind == "made" and (lhs.returned_by and lhs.file .. " " .. lhs.returned_by or at.node) or nil
 		return { file = at.file, from = node.from, to = node.to, message = message, help = help, places = places,
 			origin = origin }

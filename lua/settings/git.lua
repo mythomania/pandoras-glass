@@ -12,7 +12,6 @@ local settings = require("settings.setting")
 
 --: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), is_repository = Boolean }
 --: Entry = { scope = String, name = String, content = String }
---: Fail = Function({ results.Trouble }, {})
 --: Level = { scope = String, name = String, option = Function({}, { git.OfGitConfig }) }
 
 return function(options)
@@ -31,7 +30,7 @@ return function(options)
 
 	local function read(steps, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Entry) }, {}))
 		running.look(runner, steps, git.config.call({ git.config.list(), git.config.show_scope(), git.config.null() }), fail, function(output)
 			local all, scope = {}, nil
@@ -48,7 +47,7 @@ return function(options)
 			next_(all)
 		end)
 	end
-	--: is_function(read, { results.Steps, Fail, Function({ List(Entry) }, {}) }, {})
+	--: is_function(read, { results.Steps, Function({ results.Trouble }, {}), Function({ List(Entry) }, {}) }, {})
 
 	-- The section and the last part of a name are the same in capitals or not.
 	local function known_as(name)
