@@ -71,7 +71,7 @@
 --     keys() -> keys.keys' Keys: keys that the desktop lets this program have from anywhere, by its portal. Where there is none, following them is interrupted
 --     hear_stillness(told) -> stop. told(is_still): whether the desktop is set to show fewer animations, after each change; false before the first call
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
---     staying(path) -> files.staying's Staying: which disks stay, as the person says, kept in that file
+--     staying(path, saving) -> files.staying's Staying: which disks stay, as the person says, kept in that file
 --     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above. most_bytes(): so much of what this program made stays
 --     power() -> power.power_supply's PowerSupply. room(path) -> how many bytes this user can still write there, or nil. most_followed() -> how many folders all programs of this user together can follow, or nil. Each nil where the system doesn't say it
 --     disk_folders(is_low) -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
@@ -488,13 +488,7 @@ return function(opts)
 				end
 			end,
 		},
-		staying = function(path)
-			--: is(path, String)
-			return staying.new({ read = function() return (file.read_file(path)) end, replace = function(text)
-				local ok, why = file.replace_file(path, text)
-				return not ok and (why or "it can't be written") or nil
-			end })
-		end,
+		staying = staying.new,
 		sound = output,
 		open_film = media.open_film,
 		problem_with_films = media.problem_with_films,
