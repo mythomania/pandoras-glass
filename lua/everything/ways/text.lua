@@ -10,6 +10,8 @@ local way = require("everything.way")
 -- Logical pixels, and about how many letters are in a line of that width.
 local WIDE, LEAST_HIGH, MOST_HIGH, LETTERS, AROUND = 520, 96, 640, 62, 40
 local SMALL_LETTERS = 220
+-- What its size is estimated from, in bytes.
+local BEGINS = 65536
 -- How much higher it is while it says what is wrong.
 local TROUBLE = 96
 
@@ -33,7 +35,7 @@ return function(coloring)
 			local kept_scale = text.saved.scale
 			if type(kept_scale) == "number" then scale = kept_scale end
 			local lines = 0
-			for line in (text.begun .. "\n"):gmatch("(.-)\n") do
+			for line in (field.on:between(0, BEGINS) .. "\n"):gmatch("(.-)\n") do
 				lines = lines + math.max(1, math.ceil(texts.size(line) / LETTERS))
 				if lines > 40 then break end
 			end

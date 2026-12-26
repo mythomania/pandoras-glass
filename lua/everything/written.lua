@@ -22,6 +22,8 @@ local M = {}
 --: local Json = json.Json
 --: extends(edits.Saved, fields.Saved)
 --: Entry = { texts = Map(String, Number), how = Optional(Json), is_unsaved = Boolean, seen = Number }
+-- One that is long takes some time until it's written down. steps: what was done meanwhile. before: the number of what it takes the place of. failed(): it can't be written, so the next edit begins again.
+--: Begun = { number = Number, go_on = journals.GoOn, before = Optional(Number), steps = List(journals.Step), failed = Function({}, {}) }
 -- A text that was typed in since the program started. waiting: what isn't written down yet of its last step. since: when that began.
 --: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(OneOf(journals.New, journals.More)), since = Number }
 --: Options = { journal = journals.Journal, saved = Optional(Json), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), changed = Function({}, {}), trouble = Function({ String }, {}) }
@@ -30,6 +32,8 @@ local M = {}
 local DAYS = 60
 -- What is lost at most when the program or the computer ends by itself (ms).
 local LATEST_MS = 1000
+-- For how long a long text is written without a pause.
+local AT_ONCE_MS = 8
 
 local function object(fields_)
 	--: is(fields_, Map(String, Json))
@@ -39,8 +43,8 @@ end
 
 function M.new(o)
 	--: is(o, Options)
-	local journal, all, live, is_failing = o.journal, {}, {}, false
-	--: is(all, Map(String, Entry)); is(live, Map(String, Live)); is(is_failing, Boolean)
+	local journal, all, live, begun, is_failing = o.journal, {}, {}, {}, false
+	--: is(all, Map(String, Entry)); is(live, Map(String, Live)); is(begun, List(Begun)); is(is_failing, Boolean)
 	local function entry_of(key)
 		--: is(key, String)
 		local one = all[key] or { texts = {}, how = nil, is_unsaved = false, seen = o.unix_time() }
@@ -85,14 +89,61 @@ function M.new(o)
 		if not ok and not is_failing then o.trouble(why or "") end
 		is_failing = not ok
 	end
+	local function begun_as(number)
+		--: is(number, Optional(Number))
+		for i, one in ipairs(begun) do if one.number == number then return one, i end end
+		return nil, 0
+	end
+	--: is_function(begun_as, { Optional(Number) }, { Optional(Begun), Number })
+	-- The next part of a long one.
+	local function go_on(now)
+		--: is(now, Begun)
+		local ok, why, is_all = now.go_on()
+		check(ok, why)
+		if ok and not is_all then return end
+		local _, i = begun_as(now.number)
+		table.remove(begun, i)
+		if not ok then return now.failed() end
+		for _, step in ipairs(now.steps) do check(journal:add(now.number, step)) end
+		local before = now.before
+		if before then journal:forget(before) end
+		o.changed()
+	end
+	--: is_function(go_on, { Begun }, {})
+	local function finish(number)
+		--: is(number, Optional(Number))
+		local now = begun_as(number)
+		while now do
+			go_on(now)
+			now = begun_as(number)
+		end
+	end
+	--: is_function(finish, { Optional(Number) }, {})
+	local function begin_more()
+		local now = begun[1]
+		if not now then return end
+		local until_ms = o.now_ms() + AT_ONCE_MS
+		repeat go_on(now) until begun[1] ~= now or o.now_ms() >= until_ms
+		if #begun > 0 then o.wake(begin_more, o.now_ms() + 1) end
+	end
 	local function begin(one, saved)
 		--: is(one, Live); is(saved, edits.Saved)
-		local number, why = journal:begin(one.key, one.name, saved)
+		local entry = entry_of(one.key)
+		finish(entry.texts[one.name])
+		local number, why, rest = journal:begin(one.key, one.name, saved)
 		check(number ~= nil, why)
 		if not number then return end
-		local entry = entry_of(one.key)
 		local before = entry.texts[one.name]
 		one.number, entry.texts[one.name], entry.is_unsaved = number, number, true
+		if rest then
+			begun[#begun + 1] = { number = number, go_on = rest, before = before, steps = {}, failed = function()
+				journal:forget(number)
+				entry.texts[one.name] = before
+				if one.number == number then one.number = nil end
+			end }
+			if #begun == 1 then o.wake(begin_more, o.now_ms() + 1) end
+			return
+		end
 		if before then journal:forget(before) end
 		o.changed()
 	end
@@ -100,7 +151,10 @@ function M.new(o)
 	local function write(one, step)
 		--: is(one, Live); is(step, journals.Step)
 		local number = one.number
-		if number then check(journal:add(number, step)) end
+		local now = begun_as(number)
+		if now then
+			now.steps[#now.steps + 1] = step
+		elseif number then check(journal:add(number, step)) end
 	end
 	--: is_function(write, { Live, journals.Step }, {})
 	local function settle_one(one)
@@ -137,6 +191,7 @@ function M.new(o)
 			if entry then
 				entry.seen = o.unix_time()
 				for name, number in pairs(entry.texts) do
+					finish(number)
 					local one = journal:text(number)
 					if one then found[name] = one.saved end
 				end
@@ -201,7 +256,10 @@ function M.new(o)
 			entry.how, entry.is_unsaved, entry.seen = how, is_unsaved, o.unix_time()
 			o.changed()
 		end,
-		settle = function() for _, one in pairs(live) do settle_one(one) end end,
+		settle = function()
+			for _, one in pairs(live) do settle_one(one) end
+			while begun[1] do go_on(begun[1]) end
+		end,
 		moved = function(after)
 			local new = {} --: is(new, Map(String, Entry))
 			for key, one in pairs(all) do new[after(key) or key] = one end
@@ -218,7 +276,11 @@ function M.new(o)
 			local by_key = {} --: is(by_key, Map(String, Json))
 			for key, one in pairs(all) do
 				local texts = {} --: is(texts, Map(String, Json))
-				for name, number in pairs(one.texts) do texts[name] = number end
+				for name, number in pairs(one.texts) do
+					-- Until all of it is there, the one before holds.
+					local now = begun_as(number)
+					if now then texts[name] = now.before else texts[name] = number end
+				end
 				by_key[key] = object({ texts = object(texts), how = one.how, is_unsaved = one.is_unsaved, seen = one.seen })
 			end
 			return object(by_key)

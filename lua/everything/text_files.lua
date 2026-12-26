@@ -8,12 +8,16 @@
 --     character that is cut off at the end
 --   text_files.read(bytes) -> its text with "\n" at the ends of lines, and its Form. text_files.read_as(bytes, form) -> its text, if it's known already how it's written. text_files.write(text, form) -> bytes
 --     Form: mark: the byte order mark, or "". ends: "\r\n" if all lines end so, else "\n"
---   text_files.digest(text) -> a hash, to know the same text again
+--   text_files.digest(text) -> a hash, to know the same text again. text_files.is_digest_of(said, text): whether it was made of this text, also by an earlier version
+local bit = require("bit")
 local encodings = require("unicode.encodings")
 local hash = require("web.hash")
 local json = require("web.json")
 
 local M = {}
+
+local band, bor, bxor, rol, tobit, tohex = bit.band, bit.bor, bit.bxor, bit.rol, bit.tobit, bit.tohex
+local byte = string.byte
 
 --: Form = { mark = String, ends = String }
 
@@ -25,10 +29,32 @@ M.unwritten = encodings.new
 
 local MARK = "\239\187\191"
 
+-- In a single pass, 8 bytes at a time where they are ASCII: 100 MB take 0.1 s.
 local function is_text(bytes)
 	--: is(bytes, String)
-	return json.is_utf8(bytes) and not bytes:find("[%z\1-\8\14-\26\28-\31]")
+	local i, n = 1, #bytes
+	while i <= n do
+		local a, b, c, d, e, f, g, h = byte(bytes, i, i + 7)
+		a = a or 0
+		if b and c and d and e and f and g and h and band(bor(a, b, c, d, e, f, g, h), 0x80) == 0 and a >= 32 and b >= 32 and c >= 32 and d >= 32 and e >= 32 and f >= 32 and g >= 32 and h >= 32 then i = i + 8
+		elseif a < 0x80 then
+			if a < 32 and (a < 9 or a > 13) and a ~= 27 then return false end
+			i = i + 1
+		else
+			-- As in json.is_utf8.
+			local more, low, high = 0, 0x80, 0xBF
+			if a >= 0xC2 and a <= 0xDF then more = 1
+			elseif a >= 0xE0 and a <= 0xEF then more, low, high = 2, a == 0xE0 and 0xA0 or 0x80, a == 0xED and 0x9F or 0xBF
+			elseif a >= 0xF0 and a <= 0xF4 then more, low, high = 3, a == 0xF0 and 0x90 or 0x80, a == 0xF4 and 0x8F or 0xBF
+			else return false end
+			if not b or b < low or b > high then return false end
+			if more > 1 and (not c or c < 0x80 or c > 0xBF) or more > 2 and (not d or d < 0x80 or d > 0xBF) then return false end
+			i = i + more + 1
+		end
+	end
+	return true
 end
+--: is_function(is_text, { String }, { Boolean })
 M.is_text = is_text
 function M.whole_letters(begins, most)
 	--: is(begins, String); is(most, Number)
@@ -54,7 +80,7 @@ end
 
 function M.decoded(bytes, id)
 	--: is(bytes, String); is(id, String)
-	if id == "utf-8" and json.is_utf8(bytes) then return bytes, encodings.new(id) end
+	if id == "utf-8" and (is_text(bytes) or json.is_utf8(bytes)) then return bytes, encodings.new(id) end
 	return encodings.decoded(bytes, id)
 end
 --: is_function(M.decoded, { String, String }, { String, Written })
@@ -89,6 +115,7 @@ function M.read(bytes)
 	--: is(bytes, String)
 	local mark = bytes:sub(1, 3) == MARK and MARK or ""
 	local text = bytes:sub(#mark + 1)
+	if not text:find("\r", 1, true) then return text, { mark = mark, ends = "\n" } end
 	local _, crlf = text:gsub("\r\n", "")
 	local _, lf = text:gsub("\n", "")
 	local form = { mark = mark, ends = crlf > 0 and crlf == lf and "\r\n" or "\n" } --: is(form, Form)
@@ -111,6 +138,28 @@ function M.write(text, form)
 end
 --: is_function(M.write, { String, Form }, { String })
 
+-- 128 bits, of which any change of a single word changes at least one. It's no cryptographic hash: 100 MB take 0.06 s, which would be 2.3 s with SHA-256 in Lua.
+local function hashed(text)
+	--: is(text, String)
+	local x, y, z, w = tobit(#text), 0x1E3779B1, 0x7F4A7C15, 0x2545F491
+	local rest = #text % 16
+	local function add(s, last)
+		--: is(s, String); is(last, Number)
+		for i = 1, last, 16 do
+			local a, b, c, d, e, f, g, h = byte(s, i, i + 7)
+			local i_, j, k, l, m, n, o, p = byte(s, i + 8, i + 15)
+			x = tobit(rol(bxor(x, (a or 0) + (b or 0) * 0x100 + (c or 0) * 0x10000 + (d or 0) * 0x1000000), 13) * 5 + w)
+			y = tobit(rol(bxor(y, (e or 0) + (f or 0) * 0x100 + (g or 0) * 0x10000 + (h or 0) * 0x1000000), 15) * 5 + x)
+			z = tobit(rol(bxor(z, (i_ or 0) + (j or 0) * 0x100 + (k or 0) * 0x10000 + (l or 0) * 0x1000000), 17) * 5 + y)
+			w = tobit(rol(bxor(w, (m or 0) + (n or 0) * 0x100 + (o or 0) * 0x10000 + (p or 0) * 0x1000000), 19) * 5 + z)
+		end
+	end
+	add(text, #text - rest)
+	if rest > 0 then add(text:sub(-rest) .. ("\0"):rep(16 - rest), 16) end
+	return tohex(x) .. tohex(y) .. tohex(z) .. tohex(w)
+end
+--: is_function(hashed, { String }, { String })
+
 local digested, digest_of_it = "", nil
 --: is(digest_of_it, Optional(String))
 -- The same text is asked for again and again.
@@ -118,10 +167,17 @@ function M.digest(text)
 	--: is(text, String)
 	local known = digest_of_it
 	if known and digested == text then return known end
-	local new = hash.hex(hash.sha256(text))
+	local new = hashed(text)
 	digested, digest_of_it = text, new
 	return new
 end
 --: is_function(M.digest, { String }, { String })
+
+function M.is_digest_of(said, text)
+	--: is(said, String); is(text, String)
+	-- Earlier versions had SHA-256.
+	return said == (#said == 64 and hash.hex(hash.sha256(text)) or M.digest(text))
+end
+--: is_function(M.is_digest_of, { String, String }, { Boolean })
 
 return M

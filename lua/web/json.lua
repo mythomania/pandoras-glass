@@ -208,14 +208,13 @@ function M.read(text, deepest) return read(text, deepest, false) end
 function M.read_any(text) return read(text, nil, true) end
 --: is_function(M.read_any, { String }, { Optional(Json), Optional(String) })
 
+local ESCAPED = { ['"'] = '\\"', ["\\"] = "\\\\" } --: is(ESCAPED, Map(String, String))
+for i = 0, 31 do ESCAPED[string.char(i)] = ("\\u%04x"):format(i) end
+
 function M.text(s)
 	--: is(s, String)
 	if not M.is_utf8(s) then error("a text that isn't valid UTF-8", 0) end
-	return '"' .. s:gsub('["\\%z\1-\31]', function(c)
-		--: is(c, String)
-		if c == '"' or c == "\\" then return "\\" .. c end
-		return ("\\u%04x"):format(byte(c) or 0)
-	end) .. '"'
+	return '"' .. s:gsub('["\\%z\1-\31]', ESCAPED) .. '"'
 end
 --: is_function(M.text, { String }, { String })
 

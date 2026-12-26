@@ -7,6 +7,7 @@
 --   journal:load() -> what was kept, as JSON; nil: nothing
 --   journal:keep(state): this from now on, as JSON with an object outside
 --   journal:begin(of, name, saved) -> number, or nil and why: writes down a text that is typed in: of which thing, and in which field of it
+--     And go_on, for a long one, of which only the beginning is written yet: go_on() writes the next part -> whether it could, and why not, and whether that was all. Nothing can be added before, and until then it's no text
 --   journal:add(number, step) -> whether it could, and why not: what was done to that text then
 --   journal:text(number) -> Written, or nil: a text with all that was done to it since. journal:forget(number): nobody needs it any more
 --   journal:others(known) -> the texts that aren't among the known, such as when the program ended just after it had begun one
@@ -29,7 +30,12 @@ local M = {}
 --: Written = { of = String, name = String, saved = edits.Saved }
 --: Other = { of = String, name = String, number = Number }
 
+-- One writes the next part of a long text.
+--: GoOn = Function({}, { Boolean, Optional(String), Boolean })
+
 local PREFIX = "written."
+-- How much of a text is written at once: takes about a millisecond.
+local PART = 131072
 
 local Journal = {}
 Journal.__index = Journal
@@ -91,22 +97,37 @@ end
 function Journal:begin(of, name, saved)
 	--: is(of, String); is(name, String); is(saved, edits.Saved)
 	local number = self.last + 1
+	-- A long text comes before the rest, in parts.
+	local long = #saved.text > PART and saved.text or nil
 	local text = attempt(function()
-		return json.write_any(object({ of = of, name = name, text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = kept_json.write_edits(saved.done), undone = kept_json.write_edits(saved.undone) })) .. "\n"
+		return json.write_any(object({ of = of, name = name, text = not long and saved.text or nil, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = kept_json.write_edits(saved.done), undone = kept_json.write_edits(saved.undone) })) .. "\n"
 	end)
 	if not text then return nil, "it can't be written as JSON" end
 	local writer, why = self.disk.begin(PREFIX .. number)
 	if not writer then return nil, why end
-	local ok, trouble = writer.add(text)
+	local ok, trouble = writer.add(long and '{"text":"' or text)
 	if not ok then
 		writer.close()
 		self.disk.remove(PREFIX .. number)
 		return nil, trouble
 	end
 	self.last, self.writers[number] = number, writer
-	return number, nil
+	if not long then return number, nil end
+	local at, rest = 1, text
+	return number, nil, function()
+		local last = math.min(#long, at + PART - 1)
+		-- Not within a character.
+		for _ = 1, 3 do
+			local next_byte = long:byte(last + 1) or 0
+			if next_byte >= 128 and next_byte < 192 then last = last - 1 end
+		end
+		local is_last = last == #long
+		local is_added, why_not = writer.add(json.any_text(long:sub(at, last)):sub(2, is_last and -1 or -2) .. (is_last and "," .. rest:sub(2) or ""))
+		at = last + 1
+		return is_added, why_not, is_last
+	end
 end
---: is_function(Journal.begin, { Journal, String, String, edits.Saved }, { Optional(Number), Optional(String) })
+--: is_function(Journal.begin, { Journal, String, String, edits.Saved }, { Optional(Number), Optional(String), Optional(GoOn) })
 
 function Journal:add(number, step)
 	--: is(number, Number); is(step, Step)
@@ -181,8 +202,12 @@ function Journal:others(known)
 	local out = {} --: is(out, List(Other))
 	for _, name in ipairs(self.disk.list()) do
 		local number = number_of(name)
-		local one = number and not known[number] and self:text(number) or nil
-		if number and one then out[#out + 1] = { of = one.of, name = one.name, number = number } end
+		if number and not known[number] then
+			local one = self:text(number)
+			if one then out[#out + 1] = { of = one.of, name = one.name, number = number }
+			-- The program ended while it was begun, and what it was to replace is still there.
+			elseif not (self.disk.read(name) or "\n"):find("\n", 1, true) then self.disk.remove(name) end
+		end
 	end
 	return out
 end

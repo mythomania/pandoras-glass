@@ -113,3 +113,6 @@ export function digest(text) {
 	if (last?.text !== text) last = { text, digest: sha256(text) };
 	return last.digest;
 }
+
+/** @param {string} said @param {string} text */
+export function is_digest_of(said, text) { return said === digest(text); }

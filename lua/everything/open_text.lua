@@ -32,8 +32,8 @@ local M = {}
 --: Coloring = { languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
 --: Text = { field = fields.Field, begun = String, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
--- More than anybody has written by hand, and than can be broken into lines at each letter that is typed.
-local MOST_BYTES = 4 * 2 ^ 20
+-- It is several times in memory while it's opened and compared, and takes about 2 s to open. Everything done to it after that takes as long as in a short one.
+local MOST_BYTES = 100 * 2 ^ 20
 -- Languages for prose, which keep the usual font. TAB: in spaces.
 local PROSE = { asciidoc = true, markdown = true, typst = true } --: is(PROSE, Map(String, Boolean))
 local TAB = 4
@@ -207,10 +207,12 @@ local function open(around, coloring, join, told, given_encoding)
 			end
 		end })
 		field = on
+		-- What the two share isn't compared.
+		if on:text() == given then in_file = on:version() end
 		-- Whether that was what the file had when it was here the last time: said as a hash, or in full by earlier versions.
 		local function was(said, text)
 			--: is(said, Optional(json.Json)); is(text, String)
-			return type(said) == "string" and (said == text or said == text_files.digest(text))
+			return type(said) == "string" and (said == text or text_files.is_digest_of(said, text))
 		end
 		--: is_function(was, { Optional(json.Json), String }, { Boolean })
 		if on:text() ~= given and not was(own.given, given) and not was(own.coming, given) then
@@ -328,10 +330,9 @@ local function open(around, coloring, join, told, given_encoding)
 					--: is(is_mine, Boolean)
 					local mine = typed()
 					theirs = nil
-					on.on:set_text(text)
+					on:replace_with(text)
 					now_given(text, on:version())
-					if is_mine then on.on:set_text(mine) end
-					on:touched()
+					if is_mine then on:replace_with(mine) end
 					wrong(nil)
 					around.note()
 					if is_mine then write(false) end

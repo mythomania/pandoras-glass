@@ -164,7 +164,7 @@ Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done ed
 
 **Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
-**A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `views` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`everything/drafted.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. *Not built:* as text those above 4 MB.
+**A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `views` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`everything/drafted.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. As text it can have up to 100 MB, like any other.
 
 **Files that aren't UTF-8** ("Texts in other encodings" below) are converted as a whole when they're opened, as the table needs UTF-8 and reads the file in parts. If the first such character is only found while the rows are counted, the table is opened again.
 
@@ -394,6 +394,16 @@ A keystroke takes as long in a file of 100 MB as in one of 1 KB. Measured with `
 | one line of 1 MB | 12 ms | 1.5 ms, at first up to 18 | 3 ms | 4 ms | 8 MB |
 
 Before, 3.9 MB took 2.2 s to open, 17.5 ms per keystroke and 1.3 GB.
+
+**A file opens as a text up to 100 MB** (`everything/open_text.lua`) [T]. What had set the limit at 4 MB before wasn't the control, but what happens to the whole text around it:
+
+- To know the same text again after a restart, its SHA-256 was calculated, in Lua: 2.3 s for 100 MB. A hash that isn't cryptographic takes 0.06 s, and checking for UTF-8 and control characters 0.1 s instead of 2.
+- At the first keystroke all of the text was written down for the next start, which took 3 s. Now that's done in parts of a few milliseconds, and what is typed meanwhile comes after them. If the program crashes in these seconds, what was typed since the first keystroke is lost; the file and what was written down before are not.
+- A step in which two lines far from each other changed, as after editing cells, kept all between them twice, for undoing. Such a step now has several places, by a comparison of lines.
+- The draft that a CSV table reads (`everything/drafted.lua`) was part of the saved session, which is written again at every change of a window. Now it's written down as typed text is.
+- What a change is given was written into an address that nobody used, as JSON, so saving took 6 s for 94 MB.
+
+A file of 94 MB opens in 2 s and is saved in 1, and the window doesn't react meanwhile. It costs memory: the program has 0.45 to 0.8 GB with such a file open, and 1 to 1.3 GB once it was changed and saved. Longer files aren't opened as text. *Not built:* searching in files still skips those above 4 MB.
 
 **The font is a choice, and nothing relies on a fixed width:** code uses the system's monospace font by default (`letters = "fixed"`), and even there Japanese, emoji and glyphs from fallback fonts are wider. So positions are
 measured, never counted. A tab goes to the next stop from the beginning of its line, also after wrapping; stops are 8 or `tab` spaces apart, as measured in the font, and one that is nearer than half a digit is skipped, as in CSS Text 3.
