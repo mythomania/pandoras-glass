@@ -14,7 +14,8 @@ while read -r package variables; do
 		eval "[ -n \"\${${one%%=*}:-}\" ]" || missing="$missing $one"
 	done
 	[ -n "$missing" ] || continue
-	path=$(nix --extra-experimental-features "nix-command flakes" build $how --no-link --print-out-paths "nixpkgs#$package^out" 2>/dev/null) || {
+	case $package in *^*) ;; *) package=$package^out ;; esac
+	path=$(nix --extra-experimental-features "nix-command flakes" build $how --no-link --print-out-paths "nixpkgs#$package" 2>/dev/null) || {
 		echo "tests/servers: there is no $package here" >&2
 		continue
 	}
@@ -34,4 +35,9 @@ pijul PIJUL=bin/pijul
 subversion SVN=bin/svn SVNADMIN=bin/svnadmin SVNSERVE=bin/svnserve
 zip ZIP_PROGRAM=bin/zip
 unzip UNZIP_PROGRAM=bin/unzip
+imagemagick MAGICK=bin/magick
+graphicsmagick GM=bin/gm
+ffmpeg^bin FFMPEG=bin/ffmpeg FFPROBE=bin/ffprobe
+vips VIPS_LIBRARY=lib/libvips.so
+librsvg RSVG_CONVERT=bin/rsvg-convert
 END
