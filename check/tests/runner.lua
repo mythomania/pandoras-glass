@@ -55,7 +55,7 @@ return function(outside)
 			end
 			outcome.crash = outcome.crash or not allowed and tostring(message) or nil
 		end
-		local loaded = {}
+		local loaded, attempts = {}, 0
 		local function load_file(name)
 			local found = outside.globals()
 			function found.__is(value, number)
@@ -66,6 +66,11 @@ return function(outside)
 				local ran, message = pcall(f)
 				if not ran then
 					look_at(message)
+				end
+				-- `limited` only gives an error, and going on after it at each of many levels would take forever.
+				attempts = attempts + 1
+				if attempts > 1e4 then
+					error("endless", 0)
 				end
 				return attempt(function()
 					if ran then

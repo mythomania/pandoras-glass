@@ -18,13 +18,11 @@ local memories = require("bind.memory")
 local results = require("results")
 local sockets = require("linux.sockets")
 
---: Watch = Function({ String, Function({ String, String }, {}) }, { Optional(Function({}, {})), Optional(String) })
---: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }), watch = Optional(Watch) }
+--: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }), watch = Optional(Function({ String, Function({ String, String }, {}) }, { Optional(Function({}, {})), Optional(String) })) }
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: local Value = apart_values.Value
 --: local Status = files.Status
---: Fail = Function({ results.Trouble }, {})
 
 -- Bytes of one message.
 local PIECE = 4 * 2 ^ 20
@@ -50,7 +48,7 @@ return function(options)
 			--: is(name, String)
 			--: is(given, List(Value))
 			--: is(is_change, Boolean)
-			--: is(fail, Fail)
+			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ List(Value) }, {}))
 			disk.ask(name, given, function(values, why)
 				if values then return next_(values) end
@@ -59,7 +57,7 @@ return function(options)
 				if is_change then fail({ is = "unclear", why = ended }) else fail({ is = "not now", why = ended, again_in_ms = nil }) end
 			end)
 		end
-		--: is_function(ask, { String, List(Value), Boolean, Fail, Function({ List(Value) }, {}) }, {})
+		--: is_function(ask, { String, List(Value), Boolean, Function({ results.Trouble }, {}), Function({ List(Value) }, {}) }, {})
 
 		-- What only looks can be stopped at any time, as nobody has to know how it ended.
 		local function looking(begin, told)
@@ -71,7 +69,7 @@ return function(options)
 				is_over = true
 				told(result)
 			end
-			--: is_function(tell, { results.Result(T) }, {})
+			--: is(tell, results.Told(T))
 			begin(tell)
 			return { stop = function() results.later(tools, tell, { is = "stopped" }) end }
 		end
@@ -130,7 +128,7 @@ return function(options)
 			--: is(full, String)
 			--: is(name, String)
 			--: is(before, Optional(Status))
-			--: is(fail, Fail)
+			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ folders.Writing }, {}))
 			local function begun(now)
 				--: is(now, List(Value))
@@ -183,7 +181,7 @@ return function(options)
 			-- So that nobody writes for hours what can't stay. What counts is looked at again at the end.
 			ask("status", { full }, false, fail, begun)
 		end
-		--: is_function(begin, { String, String, Optional(Status), Fail, Function({ folders.Writing }, {}) }, {})
+		--: is_function(begin, { String, String, Optional(Status), Function({ results.Trouble }, {}), Function({ folders.Writing }, {}) }, {})
 
 		local function beginning(full, name, before)
 			--: is(full, String)
@@ -208,7 +206,7 @@ return function(options)
 		-- fail for what can't be a name, and later.
 		local function checked(name, told, next_)
 			--: is(name, String)
-			--: is(told, Fail)
+			--: is(told, Function({ results.Trouble }, {}))
 			--: is(next_, Function({}, { Running }))
 			local problem = folders.problem_of_name(name)
 			if not problem then return next_() end
@@ -216,14 +214,14 @@ return function(options)
 			tools.wake(function() told(why) end, tools.now_ms())
 			return { stop = function() end }
 		end
-		--: is_function(checked, { String, Fail, Function({}, { Running }) }, { Running })
+		--: is_function(checked, { String, Function({ results.Trouble }, {}), Function({}, { Running }) }, { Running })
 
 		-- before: nil for a folder
 		local function rename(full, before, to, told, next_)
 			--: is(full, String)
 			--: is(before, Optional(Status))
 			--: is(to, String)
-			--: is(told, Fail)
+			--: is(told, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ Status }, {}))
 			ask("rename", { full, status_value(before), to }, true, told, function(values)
 				local status = disk_work.to_status(values[1])
@@ -231,12 +229,12 @@ return function(options)
 			end)
 			return { stop = function() end }
 		end
-		--: is_function(rename, { String, Optional(Status), String, Fail, Function({ Status }, {}) }, { Running })
+		--: is_function(rename, { String, Optional(Status), String, Function({ results.Trouble }, {}), Function({ Status }, {}) }, { Running })
 		local function move(full, before, place, told, next_)
 			--: is(full, String)
 			--: is(before, Optional(Status))
 			--: is(place, folders.NewPlace)
-			--: is(told, Fail)
+			--: is(told, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ String, Status }, {}))
 			return checked(place.name, told, function()
 				local below = places[place.folder]
@@ -248,7 +246,7 @@ return function(options)
 				return rename(full, before, to, told, function(status) next_(to, status) end)
 			end)
 		end
-		--: is_function(move, { String, Optional(Status), folders.NewPlace, Fail, Function({ String, Status }, {}) }, { Running })
+		--: is_function(move, { String, Optional(Status), folders.NewPlace, Function({ results.Trouble }, {}), Function({ String, Status }, {}) }, { Running })
 
 		function M.file(full, name, status)
 			--: is(full, String)

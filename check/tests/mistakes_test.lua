@@ -8,12 +8,12 @@
 local outside = ...
 local mistakes = require("tests.mistakes")
 
-local FILES = { "annotations", "assigned", "checker", "closing", "definitions", "generics", "library", "names", "parameters", "paths", "patterns", "scan",
+local FILES = { "annotations", "assigned", "checker", "closing", "definitions", "generics", "library", "names", "parameters", "paths", "patterns", "reasons", "scan",
 	"types", "walk" }
 -- The quick tests first, as the first that fails ends it.
 local TESTS = {
 	{ "known" }, { "attack" }, { "facts" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
-	{ "fields", 80 }, { "routes", 80 }, { "instances", 80 }, { "parameters", 80 }, { "order", 12 }, { "alone", 60 }, { "random", 2 }, { "growth" }, { "hostile" },
+	{ "fields", 80 }, { "routes", 80 }, { "instances", 80 }, { "parameters", 80 }, { "functions", 80 }, { "order", 12 }, { "alone", 60 }, { "random", 2 }, { "growth" }, { "hostile" },
 }
 local NAMES = { "names", outside.directory .. ".." }
 

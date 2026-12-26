@@ -29,7 +29,7 @@ return function(types)
 
 		local function fail(node, message, help)
 			report(node, message, help)
-			return types.var()
+			return types.wrong()
 		end
 
 		local function pack(node)
@@ -166,7 +166,7 @@ return function(types)
 				params_read[type] = true
 				params_read[#params_read + 1] = type
 			end
-			return type or types.var()
+			return type or types.wrong()
 		end
 
 		local examples = { Map = "(String, Number)", Function = "({ String }, { Number })", OneOf = "(String, Number)" }
@@ -197,7 +197,7 @@ return function(types)
 				elseif type then
 					fail(node.callee, messages.value_as_type(text(node.callee)))
 				end
-				return types.var()
+				return types.wrong()
 			elseif constructor[1] and #node.args ~= constructor[1] then
 				return wrong_arguments(node, node.callee.name)
 			end
@@ -213,6 +213,10 @@ return function(types)
 			end
 			types.adjust(type, 0)
 			types.finish_union(union, type)
+			if type.kind == "function" and not type.declared then
+				type.name, type.declared = name, true
+				begin(type)
+			end
 			return type.kind == "union" and union or type
 		end
 

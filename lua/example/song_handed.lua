@@ -44,7 +44,6 @@ M.AMOUNTS = { many = 1000 }
 --: Found = { id = String, index = Number }
 --: Took = { says = String, some = choices.Some, first = Optional(String), index = Number, there = Boolean, gone = Boolean, left = Optional(String) }
 --: Ended = OneOf({ is = "done" }, { is = "refused", why = String }, { is = "unknown" })
---: End = Function({ Ended }, {})
 --: Songs = { count = Function({ String }, { Count }), part = Function({ String, Number }, { Part }), where = Function({ String, String }, { Where }), get = Function({ String }, { Got }), says = Function({}, { Says }), which = Function({ String, String, Number }, { Which }), storing = Function({}, { Storing }), step = Function({ String, Optional(String), Number, Function({ Optional(Found) }, {}) }, {}), between = Function({ String, String, String, Function({ List(String) }, {}) }, {}), all = Function({ String, Function({ choices.Some }, {}) }, {}), next = Function({ String, String, Optional(String), Boolean, Function({ Optional(Found) }, {}) }, {}), among = Function({ String, List(String), Function({ List(String) }, {}) }, {}), took = Function({ String, Function({ Optional(Took) }, {}) }, {}), rename = Function({ String, String, Function({ Ended }, {}) }, {}), delete = Function({ String, choices.Some, Function({ Ended }, {}) }, {}), undo = Function({ Boolean, Function({ Ended }, {}) }, {}) }
 
 --: Saved = OneOf({ is = "here", form = String, open = Optional(keeping.Saved) }, { is = "waiting" })

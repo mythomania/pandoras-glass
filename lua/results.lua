@@ -36,8 +36,7 @@ local M = {}
 --: function Result(T) return OneOf(Done(T), Failed, NotNow, Unclear, Stopped) end
 --: function Told(T) return Function({ Result(T) }, {}) end
 --: Progress = { done = Number, total = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions") }
---: HearProgress = Function({ Progress }, {})
---: Running = { stop = Function({}, {}), follow_progress = Optional(Function({ HearProgress }, {})) }
+--: Running = { stop = Function({}, {}), follow_progress = Optional(Function({ Function({ Progress }, {}) }, {})) }
 --: Loss = { what = String, why = String }
 --: function WithLosses(T) return { value = T, losses = List(Loss) } end
 --: function Content(T) return T end
@@ -50,7 +49,7 @@ local M = {}
 --: Nothing = {}
 --: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: Steps = { now = Function({ Running }, {}), running = Running, is_stopped = Function({}, { Boolean }) }
---: ProgressingSteps = { now = Function({ Running }, {}), running = Running, is_stopped = Function({}, { Boolean }), tell_progress = HearProgress }
+--: ProgressingSteps = { now = Function({ Running }, {}), running = Running, is_stopped = Function({}, { Boolean }), tell_progress = Function({ Progress }, {}) }
 --: extends(ProgressingSteps, Steps)
 
 M.nothing = { is = "done", value = {} } --: is(M.nothing, Done(Nothing))
@@ -110,7 +109,7 @@ end
 
 function M.steps_with_progress()
 	local steps, hearing = M.steps(), {}
-	--: is(hearing, List(HearProgress))
+	--: is(hearing, List(Function({ Progress }, {})))
 	return { now = steps.now, is_stopped = steps.is_stopped, running = { stop = steps.running.stop, follow_progress = function(hear) hearing[#hearing + 1] = hear end },
 		tell_progress = function(progress) for _, hear in ipairs(hearing) do hear(progress) end end }
 end
@@ -126,7 +125,7 @@ function M.list_all(list, told)
 		local more = result.value.list_more
 		if more then steps.now(more(hear)) else told({ is = "done", value = all }) end
 	end
-	--: is_function(hear, { Result(Part(T)) }, {})
+	--: is(hear, Told(Part(T)))
 	steps.now(list(hear))
 	return steps.running
 end

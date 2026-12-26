@@ -13255,9 +13255,9 @@ hear(age)]] },
 local function hear(listener) --: is(listener, Listener(Dog))
 	listener({ name = "Rex", age = 3 })
 end
-local function name(animal) --: is(animal, Animal)
+local function name(animal)
 	local _ = animal.name:upper()
-end
+end --: is(name, Listener(Animal))
 hear(name)]] },
 { "91 through a parent, 6", "refused", [[
 --: Animal = { name = String }
@@ -14233,4 +14233,982 @@ return first(copy({ all = { "a" } }))]] },
 { "94 what isn't a declaration of a type with parameters, 5", "refused", "--: function A(T) if T then end end\nreturn 1" },
 { "94 what isn't a declaration of a type, 1", "refused", "--: Aa, Bb = { n = Number }\nreturn 1" },
 { "94 what isn't a declaration of a type, 2", "refused", "--: Aa = { n = Number }, { n = Number }\nreturn 1" },
+{ "92 named functions, 1", "passes", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+return use(function(i, n) return { n = i.n + n } end)]] },
+{ "92 named functions, 2", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local function edges(i, n)
+	i.n = n
+	return i
+end --: is(edges, Sharpen)
+return use(edges)]] },
+{ "92 named functions, 3", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local function edges(i, n)
+	i.n = n
+	return i
+end --: is_function(edges, { Image, Number }, { Image })
+return use(edges)]] },
+{ "92 named functions, 4", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local function edges(i) return i end
+return use(edges)]] },
+{ "92 named functions, 5", "passes", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local function edges(i, n)
+	i.n = n
+	return i
+end --: is(edges, Blur)
+return use(edges)]] },
+{ "92 named functions, 6", "passes", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+--: extends(Sharpen, Blur)
+local function edges(i, n)
+	i.n = n
+	return i
+end --: is(edges, Sharpen)
+return use(edges)]] },
+{ "92 named functions, 7", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+--: extends(Blur, Sharpen)
+local function edges(i, n)
+	i.n = n
+	return i
+end --: is(edges, Sharpen)
+return use(edges)]] },
+{ "92 named functions, 8", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+--: Text = Function({ Image, String }, { Image })
+--: extends(Text, Blur)
+return use]] },
+{ "92 named functions, 9", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+--: Text = Function({ Image, Number }, { String })
+--: extends(Text, Blur)
+return use]] },
+{ "92 named functions, 10", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+--: Text = Function({ Image, Number, String }, { Image })
+--: extends(Text, Blur)
+return use]] },
+{ "92 named functions, 11", "passes", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+--: Short = Function({ Image }, { Image })
+--: extends(Short, Blur)
+local function same(i) return i end --: is(same, Short)
+return use(same)]] },
+{ "92 named functions, 12", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+--: extends(Blur, Image)
+return use]] },
+{ "92 named functions, 13", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+--: extends(Image, Blur)
+return use]] },
+{ "92 named functions, 14", "passes", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local function plain(f) --: is(f, Function({ Image, Number }, { Image }))
+	return f({ n = 1 }, 2).n + 1
+end
+local function edges(i, n)
+	i.n = n
+	return i
+end --: is(edges, Blur)
+return plain(edges)]] },
+{ "92 named functions, 15", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local function plain(f) --: is(f, Function({ Image, Number }, { Image }))
+	return use(f)
+end
+return plain]] },
+{ "92 named functions, 16", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local function plain(f) --: is(f, Function({ Function({ Image, Number }, { Image }) }, { Number }))
+	return f(function(i) return i end)
+end
+return plain(use)]] },
+{ "92 named functions, 17", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local all = {} --: is(all, List(Blur))
+local function edges(i, n)
+	i.n = n
+	return i
+end --: is(edges, Sharpen)
+all[1] = edges
+return all]] },
+{ "92 named functions, 18", "passes", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local all = {} --: is(all, List(Blur))
+all[#all + 1] = function(i) return i end
+table.insert(all, function(i, n) i.n = n return i end)
+local s = 0
+for _, f in ipairs(all) do s = s + use(f) end
+return s]] },
+{ "92 named functions, 19", "passes", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local on = { f = nil } --: is(on, { f = Optional(Blur) })
+on.f = function(i) return i end
+if on.f then return use(on.f) end]] },
+{ "92 named functions, 20", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local on = { f = nil } --: is(on, { f = Optional(Blur) })
+local function edges(i, n)
+	i.n = n
+	return i
+end
+on.f = edges
+return on]] },
+{ "92 named functions, 21", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local on = { f = nil } --: is(on, { f = Optional(Blur) })
+return use(on.f)]] },
+{ "92 named functions, 22", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local function sharp(f) --: is(f, Sharpen)
+	return f
+end
+local function both(f) return use(f), sharp(f) end
+return both(function(i) return i end)]] },
+{ "92 named functions, 23", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+return use(function(i, n) return n end)]] },
+{ "92 named functions, 24", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+return use(function(i, n) return n:upper() end)]] },
+{ "92 named functions, 25", "passes", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local function id(x) return x end
+return use(id(function(i) return i end))]] },
+{ "92 named functions, 26", "passes", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local function make(k) return function(i, n) i.n = n + k return i end end --: is_function(make, { Number }, { Blur })
+return use(make(2))]] },
+{ "92 named functions, 27", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local function make(k) return function(i, n) i.n = n + k return i end end --: is_function(make, { Number }, { Sharpen })
+return use(make(2))]] },
+{ "92 named functions, 28", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+local M = {}
+function M.go(f) return use(f) end --: is_function(M.go, { Sharpen }, { Number })
+return M]] },
+{ "92 named functions, 29", "passes", [[
+--: Half = Function({ Number }, { Number })
+local function use(f) --: is(f, Half)
+	return f(3) + 1
+end
+return use(function(n) return math.floor(n) end)]] },
+{ "92 named functions, 30", "refused", [[
+--: Half = Function({ Number }, { Number })
+local function use(f) --: is(f, Half)
+	return f(3) + 1
+end
+return use(math.floor)]] },
+{ "92 named functions, 31", "passes", [[
+local C = {}
+C.__index = C
+--: Heard = Function({ Number }, {})
+function C.new() return setmetatable({ all = {} }, C) end
+function C:on(f) --: is(f, Heard)
+	self.last = f
+end
+local c = C.new()
+c:on(function(n) local _ = n + 1 end)
+if c.last then c.last(2) end]] },
+{ "92 named functions, 32", "passes", [[
+--: function Listener(T) return Function({ T }, {}) end
+--: function Other(T) return Function({ T }, {}) end
+local function tell(l) --: is(l, Listener(Number))
+	l(1)
+end
+tell(function(n) local _ = n + 1 end)]] },
+{ "92 named functions, 33", "refused", [[
+--: function Listener(T) return Function({ T }, {}) end
+--: function Other(T) return Function({ T }, {}) end
+local function tell(l) --: is(l, Listener(Number))
+	l(1)
+end
+local function hear(n) local _ = n + 1 end --: is(hear, Other(Number))
+tell(hear)]] },
+{ "92 named functions, 34", "refused", [[
+--: function Listener(T) return Function({ T }, {}) end
+--: function Other(T) return Function({ T }, {}) end
+local function tell(l) --: is(l, Listener(Number))
+	l(1)
+end
+local function hear(n) local _ = n:upper() end --: is(hear, Listener(String))
+tell(hear)]] },
+{ "92 named functions, 35", "passes", [[
+--: function Listener(T) return Function({ T }, {}) end
+--: function Other(T) return Function({ T }, {}) end
+local function tell(l) --: is(l, Listener(Number))
+	l(1)
+end
+--: extends(Other(T), Listener(T))
+local function hear(n) local _ = n + 1 end --: is(hear, Other(Number))
+tell(hear)]] },
+{ "92 named functions, 36", "refused", [[
+--: function Listener(T) return Function({ T }, {}) end
+--: function Other(T) return Function({ T }, {}) end
+local function tell(l) --: is(l, Listener(Number))
+	l(1)
+end
+--: extends(Other(T), Listener(T))
+local function hear(n) local _ = n:upper() end --: is(hear, Other(String))
+tell(hear)]] },
+{ "92 named functions, 37", "refused", [[
+--: function Get(T) return Function({}, { T }) end
+--: function Put(T) return Function({ T }, {}) end
+--: extends(Put(T), Get(T))]] },
+{ "92 named functions, 38", "passes", [[
+--: function Listener(T) return Function({ T }, {}) end
+--: function Other(T) return Function({ T }, {}) end
+local function tell(l) --: is(l, Listener(Number))
+	l(1)
+end
+--: Volume = Listener(Number)
+local function hear(n) local _ = n + 1 end --: is(hear, Volume)
+tell(hear)]] },
+{ "92 named functions, 39", "passes", [[
+--: function Convert(A, B) return Function({ A }, { B }) end
+local function same(x) return x end --: is(same, Convert(T, T))
+local function use(c) --: is(c, Convert(Number, Number))
+	return c(1) + 1
+end
+return use(same)]] },
+{ "92 named functions, 40", "refused", [[
+--: function Convert(A, B) return Function({ A }, { B }) end
+local function same(x) return x end --: is(same, Convert(T, T))
+local function use(c) --: is(c, Convert(Number, String))
+	return c(1):upper()
+end
+return use(same)]] },
+{ "92 named functions, 41", "refused", [[
+--: function Convert(A, B) return Function({ A }, { B }) end
+local function same(x) return x end --: is(same, Convert(T, U))
+return same]] },
+{ "92 named functions, 42", "refused", { main = [[
+local m = require("m")
+--: Blur = Function({ Number }, { Number })
+local function b(n) return n end --: is(b, Blur)
+return m.use(b)]], m = [[
+--: Blur = Function({ Number }, { Number })
+local m = {}
+function m.use(f) --: is(f, Blur)
+	return f(1)
+end
+return m]] } },
+{ "92 named functions, 43", "passes", { main = [[
+local m = require("m")
+local function b(n) return n end --: is(b, m.Blur)
+return m.use(b) + m.use(function(n) return n + 1 end)]], m = [[
+--: Blur = Function({ Number }, { Number })
+local m = {}
+function m.use(f) --: is(f, Blur)
+	return f(1)
+end
+return m]] } },
+{ "92 named functions, 44", "passes", [[
+--: Walk = Function({ Number }, { Optional(Walk) })
+local function walk(n) if n > 2 then return nil end return walk end --: is(walk, Walk)
+local at = walk(1)
+if at then at(3) end]] },
+{ "92 named functions, 45", "passes", [[
+--: A = Function({ Number }, { Optional(A) })
+--: B = Function({ Number }, { Optional(B) })
+--: extends(A, B)
+local function a(n) if n > 2 then return nil end return a end --: is(a, A)
+local function run(b) --: is(b, B)
+	return b(1)
+end
+return run(a)]] },
+{ "92 named functions, 46", "refused", [[
+--: A = Function({ Number }, { Optional(A) })
+--: B = Function({ Number }, { Optional(B) })
+local function a(n) if n > 2 then return nil end return a end --: is(a, A)
+local function run(b) --: is(b, B)
+	return b(1)
+end
+return run(a)]] },
+{ "92 named functions, 47", "refused", [[
+--: A = Function({ Number }, { Number })
+--: B = Function({ Number }, { Number })
+local kept = { f = nil } --: is(kept, { f = Optional(A) })
+local function put(f) kept.f = f end
+put(function(n) return n end)
+local function b(n) return n end --: is(b, B)
+put(b)]] },
+{ "93 why one isn't the other, 1", "refused", [[
+--: Image = { n = Number }
+--: Blurrer = { blur = Function({ Image }, { Image }), size = Number }
+--: Sharpener = { sharpen = Function({ Image }, { Image }), size = Number }
+--: Other = { blur = Function({ Image }, { Image }), size = Number, more = String }
+--: Wide = { blur = Function({ Image }, { Image }), size = String }
+--: Far = { blur = Function({ String }, { Image }), size = Number }
+--: Empty = {}
+--: Many = { a = Number, b = Number, c = Number, d = Number, e = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+--: Write = Function({ Image, String }, {})
+--: Ask = Function({ Image, Number }, { String })
+--: Three = Function({ Image, Number, String }, { Image })
+--: function Box(T) return { value = T } end
+--: function Signal(T) return { get = Function({}, { T }) } end
+--: function Listener(T) return Function({ T }, {}) end
+local function soften(image, blurrer) return blurrer.blur(image) end --: is_function(soften, { Image, Blurrer }, { Image })
+local function perhaps(blurrer) return blurrer ~= nil end --: is_function(perhaps, { Optional(Blurrer) }, { Boolean })
+local function many(x) return x end --: is_function(many, { Many }, { Many })
+local function use(image, blur) return blur(image, 1) end --: is_function(use, { Image, Blur }, { Image })
+local function box(b) return b.value end --: is_function(box, { Box(Number) }, { Number })
+local function listen(l) l(1) end --: is_function(listen, { Listener(Number) }, {})
+local function all(list) return #list end --: is_function(all, { List(Blurrer) }, { Number })
+local function test(i, sharpener, other, wide, far, empty, sharpen, write, ask, three, boxes, signal, words, list, maybe)
+	--: is(i, Image); is(sharpener, Sharpener); is(other, Other); is(wide, Wide); is(far, Far); is(empty, Empty)
+	--: is(sharpen, Sharpen); is(write, Write); is(ask, Ask); is(three, Three); is(boxes, List(Box(String))); is(signal, Signal(Number))
+	--: is(words, Listener(String)); is(list, List(Other)); is(maybe, Optional(Blurrer))
+	soften(i, sharpener)
+	soften(i, other)
+	soften(i, wide)
+	soften(i, far)
+	soften(i, empty)
+	soften(i, 5)
+	soften(i, "a text")
+	soften(i, maybe)
+	soften(i, nil)
+	soften(i)
+	soften(i, function(x) return x end)
+	soften(i, { blur = function(x) return x end, size = "a" })
+	soften(i, { size = 1 })
+	perhaps(other)
+	perhaps(sharpener)
+	many(empty)
+	use(i, sharpen)
+	use(i, write)
+	use(i, ask)
+	use(i, three)
+	use(i, 5)
+	use(i, function(x, n) return n end)
+	use(i, function(x, n) return x.m end)
+	for _, one in ipairs(boxes) do
+		box(one)
+	end
+	box(signal)
+	listen(words)
+	all(list)
+	all({ other })
+	local kept = nil --: is(kept, Optional(Blurrer))
+	kept = other
+	return 1 + sharpener, -"a", #5, ("x"):rep("y"), kept
+end
+local function made() return 5 end --: is_function(made, {}, { String })
+local function plain(image, by) return image end
+local function said(image, by) return image end --: is_function(said, { Image, Number }, { Image })
+local function badly(image, by) return by end --: is_function(badly, { Image, Number }, { Number })
+local i = { n = 1 } --: is(i, Image)
+use(i, plain)
+use(i, said)
+use(i, badly)
+use(i, print)
+local loose = { blur = said, size = 1 }
+soften(i, loose)
+local o = { n = "a" } --: is(o, Image)
+o.n = "b"
+local t = i --: is(t, Blurrer)
+return test, made, t
+]] },
+{ "93 why one isn't the other, 2", "refused", [[
+--: Image = { n = Number }
+--: Blur = Function({ Image }, { Image })
+--: Named = { name = String, blur = Blur, tags = List(String) }
+--: Mark = { kind = "mark", x = Number }
+--: Line = { kind = "line", x = Number }
+--: Shape = OneOf(Mark, Line)
+local function use(f) --: is(f, Blur)
+	return f
+end
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ go = function(i) return i end }, C) end
+function C:run() use(self.go) end
+local function named(n) --: is(n, Named)
+	return n.name
+end
+local function shape(s) --: is(s, Shape)
+	return s.x
+end
+local function pick(n) --: is(n, OneOf("a", "b"))
+	return n
+end
+local function inline(p) --: is(p, { x = Number, y = Number })
+	return p.x
+end
+local function rest(list, a, b) --: is(list, List(Number)); is(a, Boolean); is(b, Map(String, Number))
+	return #list
+end
+local m, i = { kind = "mark", x = 1 }, { n = 1 } --: is(m, Mark); is(i, Image)
+local l = { ["a b"] = 1 } --: is(l, Map(String, Number))
+named({ name = 5, blur = use, tags = { 1 } })
+shape(m)
+shape(i)
+shape(3)
+pick("c")
+pick(m)
+inline(m)
+inline(i)
+rest({ "a" }, "x", { 1 })
+rest(l, true, l)
+rest({ 1 }, not m, { a = "x" })
+local s = i --: is(s, String)
+local o = nil --: is(o, Optional(Number))
+o = "x"
+if o then named(o) end
+for k, v in pairs(l) do rest(k, v, l) end
+local fs = { use } --: is(fs, List(Blur))
+use(string.rep)
+m.x = i
+return { s, fs, i < m, i .. "x", C, m + 1, l[i] }
+]] },
+{ "93 why one isn't the other, 3", "refused", [[
+--: Tagged = { kind = "a", n = Number }
+--: Other = { kind = "b", n = Number }
+--: Plain = { kind = String, n = Number }
+--: Talks = { say = Method({ String }, { String }), n = Number }
+--: Shouts = { say = Method({ Number }, { String }), n = Number }
+--: Bare = { say = Function({ String }, { String }), n = Number }
+--: Two = Function({ Number }, { Number, Number })
+--: One = Function({ Number }, { Number })
+--: None = Function({ Number }, {})
+--: Many = Function({ Rest(Number) }, { Number })
+--: Words = Function({ Rest(String) }, { Number })
+--: Taker = Function({ One }, { Number })
+--: Any = Function({ Function({ Number }, { Number }) }, { Number })
+local function tagged(x) end --: is(x, Tagged)
+--: is_function(tagged, { Tagged }, {})
+local function plain(x) end --: is_function(plain, { Plain }, {})
+local function talks(x) end --: is_function(talks, { Talks }, {})
+local function two(x) end --: is_function(two, { Two }, {})
+local function one(x) end --: is_function(one, { One }, {})
+local function none(x) end --: is_function(none, { None }, {})
+local function many(x) end --: is_function(many, { Many }, {})
+local function any(x) end --: is_function(any, { Any }, {})
+local function taker(x) end --: is_function(taker, { Taker }, {})
+local C = {}
+C.__index = C
+function C.new() return setmetatable({ n = 1 }, C) end
+function C:say(t) --: is(t, String)
+	return t .. self.n
+end
+local function all(a, b, c, d, e, f, g, h, i, j, k, l)
+	--: is(a, Tagged); is(b, Other); is(c, Plain); is(d, Talks); is(e, Shouts); is(f, Bare)
+	--: is(g, Two); is(h, One); is(i, None); is(j, Many); is(k, Words); is(l, Any)
+	tagged(b) tagged(c) plain(a)
+	talks(e) talks(f) talks(a) talks(C.new()) tagged(C.new())
+	two(h) one(g) none(g) none(h) one(i)
+	many(h) many(k) one(j)
+	taker(l) any(h) taker(a) tagged(h)
+end
+local function late(l) --: is(l, Taker)
+	any(l)
+end
+return all, late]] },
+{ "93 why one isn't the other, 4", "refused", [[
+--: Animal = { name = String }
+--: Dog = { name = String, age = Number }
+--: extends(Dog, Animal)
+--: Cage = { inside = Animal, ask = Function({ Dog }, { Animal }) }
+--: Kennel = { inside = Dog, ask = Function({ Animal }, { Dog }) }
+--: Cat = { inside = Animal, ask = Function({ Animal }, { Dog }) }
+local function open(c) --: is(c, Cage)
+	return c.inside
+end
+local function all(a, b) --: is(a, Kennel); is(b, Cat)
+	open(a)
+	open(b)
+end
+return all]] },
+{ "93 a list in a field, 1", "refused", [[
+--: Named = { tags = List(String), by = Map(String, Number) }
+local function named(n) --: is(n, Named)
+	return n
+end
+named({ tags = { 1 }, by = {} })
+named({ tags = {}, by = { a = "x" } })
+named({ tags = 5, by = {} })
+named({ tags = nil, by = {} })]] },
+{ "93 a function as a case, 1", "passes", [[
+--: Blur = Function({ Number }, { Number })
+--: Mix = OneOf(Number, Blur)
+local function go(m) --: is(m, Mix)
+	if type(m) == "number" then return m end
+	return m(1)
+end
+local kept = { m = 1 } --: is(kept, { m = Mix })
+kept.m = function(n) return n + 1 end
+return go(function(n) return n + 1 end) + go(2) + go(kept.m)]] },
+{ "93 a function as a case, of another type, 1", "refused", [[
+--: Blur = Function({ Number }, { Number })
+--: Sharpen = Function({ Number }, { Number })
+--: Mix = OneOf(Number, Blur)
+local function go(m) --: is(m, Mix)
+	return m
+end
+local function sharp(n) return n end --: is(sharp, Sharpen)
+local function plain(n) return n end
+go(sharp)
+go(plain)
+local function both(f)
+	local function s(x) return x end --: is_function(s, { Sharpen }, { Sharpen })
+	s(f)
+	go(f)
+end
+both(function(n) return n end)]] },
+{ "93 is without a function, 1", "refused", [[
+--: Blur = Function({ T }, { T })
+local x = 1
+--: is(x, Function({ T }, { T }))
+--: is(y, Function({ T }, { T }))
+return x]] },
+{ "93 extends with something else, 1", "refused", [[
+--: Blur = Function({ Number }, { Number })
+local t = {}
+--: extends(Blur, t)
+--: extends(t, Blur)
+--: extends(Blur, Number)
+--: extends(Number, Blur)
+--: extends(Function({}, {}), Blur)
+--: extends(Blur, Function({ Number }, { Number }))
+return t]] },
+{ "93 extends after a child, 1", "passes", [[
+--: Animal = { name = String }
+--: Dog = { name = String, age = Number }
+--: extends(Dog, Animal)
+--: Feed = Function({ Animal }, { Dog })
+--: Walk = Function({ Dog }, { Animal })
+--: Run = Function({ Dog }, { Animal })
+--: extends(Feed, Walk); extends(Walk, Run)
+local function go(f) --: is(f, Run)
+	return f({ name = "a", age = 1 }).name
+end
+local rex = { name = "Rex", age = 3 } --: is(rex, Dog)
+local function feed(a) local _ = a.name:upper() return rex end --: is(feed, Feed)
+return go(feed):upper()]] },
+{ "94 another name for a type with parameters, 1", "passes", [[
+--: function Listener(T) return Function({ T }, {}) end
+--: function Hearer(T) return Listener(T) end
+--: Volume = Hearer(Number)
+local function tell(l) --: is(l, Listener(Number))
+	l(1)
+end
+local function hear(n) local _ = n + 1 end --: is(hear, Hearer(Number))
+local function loud(n) local _ = n + 1 end --: is(loud, Volume)
+tell(hear)
+tell(loud)]] },
+{ "94 another name for a type with parameters, 2", "refused", [[
+--: function Listener(T) return Function({ T }, {}) end
+--: function Hearer(T) return Listener(T) end
+--: Volume = Hearer(Number)
+local function tell(l) --: is(l, Listener(String))
+	l("a")
+end
+local function hear(n) local _ = n + 1 end --: is(hear, Hearer(Number))
+local function loud(n) local _ = n + 1 end --: is(loud, Volume)
+tell(hear)
+tell(loud)]] },
+{ "93 what a function that is handed on gives", "refused", [[
+--: Handler = Function({}, {})
+--: Sockets = { wake = Function({ Handler, Optional(Number) }, {}) }
+local function run(sockets) --: is(sockets, Sockets)
+	local function some()
+		return sockets.wake(some, 0)
+	end
+	some()
+	local function other()
+		return sockets.wake(other, "a")
+	end
+	other()
+end
+return run]] },
+{ "93 a parent of a parent, and a field that takes less", "refused", [[
+--: Cage = { ask = Function({ String }, { Number }) }
+--: Kennel = { ask = Function({ Optional(String) }, { Number }) }
+--: Hut = { ask = Function({ String, Number, String }, { Number }) }
+--: Bin = { ask = Method({ String }, { Number }) }
+--: Box = { ask = Method({ Number, String }, { Number }) }
+local function open(c) --: is(c, Cage)
+	return c
+end
+local function close(b) --: is(b, Bin)
+	return b
+end
+local function all(a, b, c, d) --: is(a, Kennel); is(b, Hut); is(c, Bin); is(d, Box)
+	open(a) open(b) open(c)
+	close(a) close(d)
+end
+return all]] },
+{ "93 a function as a case, of a method that isn't known yet", "passes", [[
+--: Blur = Function({ Number }, { Number })
+--: Mix = OneOf(Number, Blur)
+local C = {}
+C.__index = C
+function C.new(d) return setmetatable({ d = d }, C) end
+function C:run()
+	self.d:go(function(n) return n + 1 end)
+	self.d:maybe(function(n) return n + 1 end)
+end
+local D = {}
+D.__index = D
+function D.new() return setmetatable({}, D) end
+function D:go(m) --: is(m, Mix)
+	if type(m) == "number" then return m end
+	return m(1)
+end
+function D:maybe(m) --: is(m, Optional(Blur))
+	if m then return m(1) end
+	return 0
+end
+C.new(D.new()):run()]] },
+{ "93 a function that is used as two types, of methods that aren't known yet", "refused", [[
+--: Blur = Function({ Number }, { Number })
+--: Sharpen = Function({ Number }, { Number })
+local C = {}
+C.__index = C
+function C.new(d) return setmetatable({ d = d }, C) end
+function C:run()
+	local function both(f)
+		self.d:go(f)
+		self.d:maybe(f)
+	end
+	both(function(n) return n + 1 end)
+end
+local D = {}
+D.__index = D
+function D.new() return setmetatable({}, D) end
+function D:go(m) --: is(m, OneOf(Number, Blur))
+	return m
+end
+function D:maybe(m) --: is(m, OneOf(Number, Sharpen))
+	return m
+end
+C.new(D.new()):run()]] },
+{ "94 a parameter set to nil by the value for its field", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x) --: is(x, Optional(Box))
+	local function g() x = nil return 2 end
+	x?.f = g()
+end
+run({ f = 1, t = {} })]] },
+{ "94 the same in the key", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(t) --: is(t, Optional(Map(Number, Number)))
+	local function g() t = nil return 2 end
+	t?.[g()] = 1
+end
+run({})]] },
+{ "94 the same in a key that is read", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(t) --: is(t, Optional(Map(Number, Number)))
+	local function g() t = nil return 2 end
+	return t?.[g()]
+end
+run({})]] },
+{ "94 the same with +=", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x) --: is(x, Optional(Box))
+	local function g() x = nil return 2 end
+	x?.f += g()
+end
+run({ f = 1, t = {} })]] },
+{ "94 the same with a loop variable", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(l) --: is(l, List(Box))
+	for _, x in ipairs(l) do
+		local function g() x = nil return 2 end
+		if x then x.f = g() end
+	end
+end
+run({ { f = 1, t = {} } })]] },
+{ "94 the same through sort with a function from a parameter", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x, l) --: is(x, Optional(Box)); is(l, List(Number))
+	local cmp = function(a, b) x = nil return a < b end
+	local function pair() return l, cmp end
+	local function one() return 1 end
+	x?.f = one(table.sort(l, cmp))
+end
+run({ f = 1, t = {} }, { 2, 1 })]] },
+{ "94 the same through in_pieces", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x) --: is(x, Optional(Box))
+	local go = in_pieces(function(pause) pause() x = nil end)
+	go()
+	x?.f = go() and 1 or 2
+end
+run({ f = 1, t = {} })]] },
+{ "94 a local used by an earlier target, copied after a call", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x, o) --: is(x, Optional(Box)); is(o, Box)
+	local function g() x = nil return 2 end
+	if x then x.f, o.t[g()], x = 1, 1, o end
+end
+run({ f = 1, t = {} }, { f = 1, t = {} })]] },
+{ "94 a local used by an earlier target, copied before a call", "passes", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x, o) --: is(x, Optional(Box)); is(o, Box)
+	local function g() x = nil return 2 end
+	if x then x.f, x = g(), o end
+end
+run({ f = 1, t = {} }, { f = 1, t = {} })]] },
+{ "94 a call with arguments that set to nil what is called", "passes", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(f) --: is(f, Optional(Function({ Number }, { Number })))
+	local function g() f = nil return 2 end
+	f?.(g())
+end
+run(function(n) return n end)]] },
+{ "94 an operand of .. and the start of a loop, set to nil after", "passes", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(n) --: is(n, Optional(Number))
+	local function g() n = nil return 2 end
+	if n then local _ = n .. g() end
+	if n then for _ = n, g() do end end
+end
+run(1)]] },
+{ "94 a field of a field, set to nil by the value", "passes", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(o) --: is(o, Box)
+	local function g() o.next = nil return 2 end
+	o.next?.f = g()
+end
+run({ f = 1, t = {}, next = { f = 1, t = {} } })]] },
+{ "94 a value for a field from the library", "passes", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x) --: is(x, Optional(Box))
+	local function g() x = nil return 2 end
+	if x and x.f > 9 then g() end
+	x?.f = math.floor(1.5)
+end
+run({ f = 1, t = {} })]] },
+{ "94 a parameter that nothing assigns, with a call for its field", "passes", [[
+--: Box = { f = Number, g = Function({}, { Number }) }
+local function one() return 1 end
+local function run(x) --: is(x, Optional(Box))
+	x?.f = one()
+end
+run({ f = 1, g = one })]] },
+{ "94 a function that sets a parameter to nil, only made for its field", "passes", [[
+--: Box = { f = Number, g = Function({}, { Number }) }
+local function one() return 1 end
+local function run(x) --: is(x, Optional(Box))
+	local function g() x = nil return 2 end
+	x?.g = function() return g() end
+end
+run({ f = 1, g = one })]] },
+{ "94 a parameter tested again after the call", "passes", [[
+--: Box = { f = Number }
+local function run(x, other) --: is(x, Optional(Box)); is(other, Box)
+	local function g() x = other return 2 end
+	x?.f = g() + assert(x).f
+end
+run({ f = 1 }, { f = 2 })]] },
+{ "94 a parameter set to nil by the value for its field, with its type after the function", "refused", [[
+--: Box = { f = Number }
+local function run(x)
+	local function g() x = nil; return 2 end
+	x?.f = g()
+end
+--: is_function(run, { Optional(Box) }, {})
+run({ f = 1 })]] },
+{ "94 a field and a key set in what can be nil, with the types after the function", "refused", [[
+--: Box = { f = Number }
+local function run(x, t, k)
+	x.f = 1
+	t[k] = 2
+end
+--: is_function(run, { Optional(Box), Optional(Map(String, Number)), String }, {})
+run(nil, nil, "a")]] },
+{ "95 a function type extends another, both with a type that isn't declared", "refused", [[
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, f)
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+--: Short = Function({ Image }, { Image })
+--: extends(Short, Blur)
+local function same(i) return i end --: is(same, Short)
+return use(same)]] },
+{ "95 a type that isn't declared fits everything", "refused", [[
+--: Blur = Function({ Image }, { Image })
+--: Short = Function({ Image }, { String })
+--: extends(Short, Blur)
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }).n
+end
+local function s(i) return "a" end --: is(s, Short)
+return use(s)]] },
+{ "95 a function type extends another, both with a table of the file", "passes", [[
+local M = { n = 1 }
+--: Blur = Function({ M }, { M })
+--: Short = Function({ M }, { M })
+--: extends(Short, Blur)
+return M]] },
+{ "95 the same where the table doesn't fit", "refused", [[
+local M = { n = 1 }
+--: Blur = Function({ M }, { Number })
+--: Short = Function({ { n = String } }, { Number })
+--: extends(Short, Blur)
+return M]] },
+{ "95 the same where the table gets another field later", "refused", [[
+local M = { n = 1 }
+--: Blur = Function({ Number }, { { n = Number, k = Number } })
+--: Short = Function({ Number }, { M })
+--: extends(Short, Blur)
+M.k = "a"
+return M]] },
+{ "95 a type with parameters extends one, both with a type that isn't declared", "refused", [[
+--: function F(T) return Function({ T, Image }, { T }) end
+--: function G(T) return Function({ T, Image }, { String }) end
+--: extends(G(T), F(T))
+--: extends(G(T), F(String))
+return 1]] },
 }

@@ -7,6 +7,7 @@
 --     (tells = "never"); some don't although nothing says so. again() reads them once more
 --   live.objects(object, options, tell) -> the same for all objects at and under this one, which has to have org.freedesktop.DBus.ObjectManager:
 --     tell(objects, problem): a Map from paths to interfaces to properties. Tables of objects that didn't change are the same as before
+local connections = require("dbus.connection")
 local messages = require("dbus.messages")
 local problems = require("dbus.problems")
 local services = require("dbus.service")
@@ -74,13 +75,13 @@ end
 -- -> the stops of what listens.
 local function follow(object, ask, listen, tell)
 	--: is(object, Object)
-	--: is(ask, Function({ services.Done }, { services.Stop }))
-	--: is(listen, Function({ services.Done }, { List(services.Stop) }))
+	--: is(ask, Function({ connections.Done }, { Function({}, {}) }))
+	--: is(listen, Function({ connections.Done }, { List(Function({}, {})) }))
 	--: is(tell, Told)
 	local is_stopped, is_asking, is_there, wants_more = false, false, false, false
 	local stop_asking = function() end
 	local stops = {}
-	--: is(stops, List(services.Stop))
+	--: is(stops, List(Function({}, {})))
 	local function start()
 		if is_stopped then return end
 		if is_asking then
@@ -112,7 +113,7 @@ local function follow(object, ask, listen, tell)
 		for _, stop in ipairs(stops) do stop() end
 	end }
 end
---: is_function(follow, { Object, Function({ services.Done }, { services.Stop }), Function({ services.Done }, { List(services.Stop) }), Told }, { Live })
+--: is_function(follow, { Object, Function({ connections.Done }, { Function({}, {}) }), Function({ connections.Done }, { List(Function({}, {})) }), Told }, { Live })
 
 -- As M.properties, but of any table: none: that without any. read(old, reader) -> a new one with the a{sv} that comes next.
 function M.kept(object, interface, options, none, read_more, tell)

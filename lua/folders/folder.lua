@@ -165,7 +165,7 @@ function M.copy_file(file, place, told)
 		if file.is_program then losses[1] = { what = "that it's a program", why = "files there don't have that" } end
 		told(results.with_losses(copy, losses))
 	end
-	--: is_function(there, { results.Result(File) }, {})
+	--: is(there, results.Told(File))
 	local in_pieces = folder.add_file_in_pieces
 	if not in_pieces or file.size_bytes <= PIECE then
 		steps.now(file.read(function(content)
@@ -305,7 +305,7 @@ function M.remove_with_contents(subfolder, told)
 			elseif entry.is == "link" then steps.now(entry.remove(remove_next))
 			else steps.now(entry.remove(remove_next)) end
 		end
-		--: is_function(remove_next, { results.Result(Nothing) }, {})
+		--: is(remove_next, results.Told(Nothing))
 		remove_next(results.nothing)
 	end))
 	return steps.running

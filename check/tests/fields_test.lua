@@ -16,14 +16,18 @@ local function relink(n, to) --: is(n, Node); is(to, Node)
 	n.next = to
 	return true
 end
-function M.f(a, b, c, map, list, key, start) --: is(a, Node); is(b, Node); is(c, Node)
+function M.f(a, b, c, map, list, key, start, size, counts) --: is(a, Node); is(b, Node); is(c, Node)
 	--: is(map, Map(String, Node)); is(list, List(Node)); is(key, String); is(start, Optional(Node))
+	--: is(size, Optional(Number)); is(counts, Optional(Map(Number, Number)))
 	local shared = start
-	local function drop() shared = nil a.next = nil return true end
+	local function drop() shared = nil start = nil a.next = nil size = nil counts = nil return true end
 	local function fill() shared = b map[key] = c return true end
 	local function sink(text) --: is(text, String)
 		return #text > 0
 	end
+	local function text_after() drop() return "t" end
+	local function node_after() drop() return b end
+	local function number_after() drop() return 1 end
 ]]
 local TAIL = [[
 	return sink(a.name) and drop() and fill()
@@ -48,7 +52,7 @@ local function program(random)
 			return pick(tested)
 		end
 		local root = local_name()
-		return pick({ root .. ".next", root .. ".next", root .. ".other", "map[key]", "map.x", "list[1]", "shared",
+		return pick({ root .. ".next", root .. ".next", root .. ".other", "map[key]", "map.x", "list[1]", "shared", "start",
 			root .. ".next.next" })
 	end
 	local function use(of)
@@ -64,9 +68,20 @@ local function program(random)
 			"local text = tostring(key):gsub(\"x\", function() drop() return \"\" end)", "table.sort(list, function() return drop() end)",
 			"local size = math.max(1, #list)" })
 	end
+	-- Something is tested, and used after something else ran in the middle of the same statement.
+	local function between(of)
+		return pick({ of .. "?.name = text_after()", of .. "?.next = node_after()", of .. "?.name = text_after() .. " .. "\"a\"",
+			of .. "?.next?.name = text_after()", "if " .. of .. " then " .. of .. ".name = text_after() end",
+			"local _ = " .. of .. "?.name:sub(number_after())", "if " .. of .. " then local _ = " .. of .. ".name .. text_after() end",
+			"counts?.[number_after()] = 1", "counts?.[1] = number_after()", "counts?.[1] += number_after()", "local _ = counts?.[number_after()]",
+			"if counts then counts[number_after()] = 1 end", "if size then local _ = size + number_after() end",
+			"if size then local _ = number_after() + size end", "if size then local _ = { [size] = number_after() } end",
+			"if size then local _ = size .. text_after() end", "if size and size < number_after() then drop() end",
+			"if counts then counts[1], key = number_after(), \"x\" end", "if start then start.name, start = text_after(), " .. local_name() .. " end" })
+	end
 	local block
 	local function statement()
-		local kind, of = random(12), place()
+		local kind, of = random(14), place()
 		if kind <= 3 then
 			add("if " .. of .. pick({ "", "", " ~= nil", " and drop()", " and fill()", " and " .. use(of) }) .. " then")
 			tested[#tested + 1] = of
@@ -87,6 +102,8 @@ local function program(random)
 			add("local seen" .. #lines .. " = " .. of .. " and " .. use(of) .. " or " .. pick({ "drop()", "fill()", "false" }))
 		elseif kind <= 9 and #tested > 0 then
 			add("local got" .. #lines .. " = " .. use(pick(tested)))
+		elseif kind <= 11 then
+			add(between(of))
 		else
 			add(change())
 		end
@@ -124,7 +141,7 @@ do
 	local c = { name = "c" } --: is(c, Node)
 	a.next, b.next, c.next = %s, %s, %s
 	a.other, b.other = %s, %s
-	M.f(%s, %s, %s, { x = %s, y = %s }, { %s, %s }, "x", %s)
+	M.f(%s, %s, %s, { x = %s, y = %s }, { %s, %s }, "x", %s, 1, { 1 })
 end
 ]]):format(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
 	end

@@ -14,7 +14,6 @@ local min = math.min
 
 --: local Descriptor = libc.Descriptor
 --: local View = memories.View
---: Watch = Function({ Descriptor, Optional(Function({}, {})), Optional(String) }, {})
 --: Pipe = { read = Descriptor, write = Descriptor }
 
 local CHUNK = 65536
@@ -22,7 +21,7 @@ local CHUNK = 65536
 return function(c, memory, watch)
 	--: is(c, libc.Library)
 	--: is(memory, memories.Memory)
-	--: is(watch, Watch)
+	--: is(watch, Function({ Descriptor, Optional(Function({}, {})), Optional(String) }, {}))
 	local M = {}
 
 	function M.close(fd)

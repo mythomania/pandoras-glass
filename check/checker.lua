@@ -52,7 +52,8 @@ local function read_library(state, types, annotations)
 			type.results.sure, type.present_together = facts.gives or #type.results, facts.present_together
 			local iterator = type.results[1]
 			if iterator and iterator.kind == "function" then
-				iterator.is_library, iterator.present_together = true, #iterator.results
+				-- That of in_pieces runs what it was given.
+				iterator.is_library, iterator.present_together = path ~= "in_pieces", #iterator.results
 			end
 		end
 		return types.generalize({ type }, 0)[1]
@@ -124,7 +125,7 @@ return function(repository, inside, files, read, has_facts)
 		end
 		problems[#problems + 1] = problem
 	end
-	local describe_error = new_errors.errors(read)
+	local describe_error = new_errors.errors(read, types)
 	state.failed = 0
 	function state.fail(...)
 		state.failed = state.failed + 1
