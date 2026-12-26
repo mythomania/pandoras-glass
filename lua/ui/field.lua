@@ -10,6 +10,7 @@
 --     field.comparison: the text.comparison, or nil
 --   field:write_as(code): turns on code editing: Tab indents, new lines keep the indentation, matching brackets are highlighted, and lines can be commented out. nil: turns it off. field.code: the current value
 --     field.folding: which lines are folded (text.folding); nil if it isn't code
+--   field:help_with(help): from ui.field_help, for the same text: problems, suggestions and explanations. The previous one is closed. nil: none. field.help: the current one
 --   field:shown() -> a number that changes with each edit; parts that read it are described again
 --   field:ask(): requests the focus; field.asks: true until it has it
 --   field:select(anchor, caret) -> whether these positions exist; if not, nothing changes. field:selection() -> anchor, caret. In bytes, also in web pages
@@ -26,6 +27,7 @@ local comparisons = require("text.comparison")
 local difference = require("text.difference")
 local editors = require("text.editor")
 local edits = require("text.edit")
+local field_help = require("ui.field_help")
 local foldings = require("text.folding")
 local layouts = require("text.layout")
 local pieces = require("text.pieces")
@@ -75,7 +77,9 @@ function M.new(o, saved)
 	local worn = nil --: is(worn, Optional(Worn))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
-	return setmetatable({ on = on, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
+	local help = nil
+	--: is(help, Optional(field_help.Help))
+	return setmetatable({ on = on, help = help, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false, worn = worn }, Field)
 end
 
@@ -260,9 +264,19 @@ function Field:write_as(code)
 	self:touched()
 end
 
+function Field:help_with(help)
+	--: is(help, Optional(field_help.Help))
+	local before = self.help
+	if before then before:close() end
+	self.help = help
+	self:touched()
+end
+
 function Field:touched()
 	self.stamp = self.stamp + 1
 	self.changes:wrote("")
+	local help = self.help
+	if help then help:touched() end
 	local content, changed = self.on.content, self.changed
 	if content ~= self.before then
 		local is_other = not pieces.is_equal(content, self.before)

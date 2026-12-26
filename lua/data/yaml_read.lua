@@ -658,7 +658,7 @@ local function doubts_in(node, uses)
 		if other then entry.note = "Some programs read this as " .. other .. "." end
 	end
 	local many = node.anchor ~= "" and uses[node.anchor] or 0
-	if many > 0 then entry.note = "Also used in " .. many .. (many == 1 and " other place." or " other places.") end
+	if many > 0 then entry.uses, entry.note = many, "Also used in " .. many .. (many == 1 and " other place." or " other places.") end
 	for _, one in ipairs(node.items) do doubts_in(one, uses) end
 end
 --: is_function(doubts_in, { Node, Map(String, Number) }, {})

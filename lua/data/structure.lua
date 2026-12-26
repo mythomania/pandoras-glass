@@ -486,11 +486,12 @@ function M.new(o)
 		end
 		to_text()
 		if now_open then to_open = now_open end
-		field.on:change(edit.parts, kind, { { anchor = edit.after, caret = edit.after } })
+		local made, after = parts.with_line_ends(field.on.content, edit.parts, edit.after)
+		field.on:change(made, kind, { { anchor = after, caret = after } })
 		field:touched()
 		again()
 		if edit.key then
-			reveal(edit.after)
+			reveal(after)
 			choose(edit.key)
 		end
 		return true
@@ -951,7 +952,8 @@ function M.new(o)
 		return entry_of(key)
 	end, put = function(all, after, kind)
 		--: is(all, List(edits.Part)); is(after, Number); is(kind, String)
-		field.on:change(all, kind, { { anchor = after, caret = after } })
+		local made, place = parts.with_line_ends(field.on.content, all, after)
+		field.on:change(made, kind, { { anchor = place, caret = place } })
 		field:touched()
 		again()
 	end, go_to = function(key)
