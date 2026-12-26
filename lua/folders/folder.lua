@@ -33,6 +33,7 @@
 --   folder.move_by_copying(placed, place, told): copies, and then removes. It can stop between the two; then both are there, and it's "failed" or "unclear"
 --   folder.find(folder, name, told): as find_one, for who needs it: "failed" if there is none
 --   folder.remove_with_contents(subfolder, told): removes one after the other, and stops at the first that it can't. Those before are gone then
+--   folder.remove_at(folder, name, told): the same for whatever has that name there, a folder with all that is in it
 --   folder.leads_out(path, leads_to): whether a link in the folder `path` of something, "" or "a/b", leads out of it
 -- For impls:
 --   folder.problem_of_name(name) -> why nothing can be called that, or nil
@@ -347,5 +348,25 @@ function M.remove_with_contents(subfolder, told)
 	return steps.running
 end
 --: is_function(M.remove_with_contents, { Subfolder, results.Told(Nothing) }, { Running })
+
+function M.remove_at(folder, name, told)
+	--: is(folder, Folder)
+	--: is(name, String)
+	--: is(told, results.Told(Nothing))
+	local steps = results.steps()
+	steps.now(M.find(folder, name, function(found)
+		if found.is ~= "done" then return told(found) end
+		local entry, remove = found.value, nil
+		--: is(remove, Optional(Function({ results.Told(Nothing) }, { Running })))
+		if entry.is == "folder" then return steps.now(M.remove_with_contents(entry, told))
+		elseif entry.is == "file" then remove = entry.remove
+		elseif entry.is == "link" then remove = entry.remove
+		else remove = entry.remove end
+		if not remove then return told(results.failed("nothing can be removed there")) end
+		steps.now(remove(told))
+	end))
+	return steps.running
+end
+--: is_function(M.remove_at, { Folder, String, results.Told(Nothing) }, { Running })
 
 return M

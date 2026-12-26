@@ -12,6 +12,7 @@ local desks = require("windows.desk")
 local dbus = require("input.dbus")
 local files_of = require("windows.files")
 local films = require("film.film")
+local folder = require("folders.folder")
 local folders = require("folders.on_disk")
 local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
@@ -211,7 +212,10 @@ return function(opts)
 		own_directory = own_directory,
 		own_path = own_path,
 		home = files.about(c.WIN_HOME) or "/C:/",
-		trash = function(_) return trash({ c = c, memory = memory, turns = turns, files = disk }) end,
+		trash = function(at)
+			--: is(at, Function({ String }, { folder.Folder }))
+			return trash({ at = at, c = c, memory = memory, turns = turns, files = disk })
+		end,
 		hear_shade = function(told)
 			--: is(told, Function({ Boolean }, {}))
 			local known = nil --: is(known, Optional(Number))

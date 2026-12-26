@@ -153,6 +153,12 @@ local function trash(o)
 				told(results.why(added))
 			end)
 		end)
+	end, delete = function(path, told)
+		return folder.remove_at(o.at(paths.dirname(path)), name_of(path), function(gone)
+			if gone.is ~= "done" then return told(results.why(gone)) end
+			forget(path)
+			told(nil)
+		end)
 	end, is_in = is_in }
 end
 --: is_function(trash, { Options }, { trashes.Trash })

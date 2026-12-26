@@ -70,6 +70,8 @@ static IFileOperationProgressSinkVtbl calls = {
 
 static int code_of(HRESULT result)
 {
+	if (result == E_NOTIMPL)
+		return -(int)ERROR_CALL_NOT_IMPLEMENTED;
 	return -(int)(HRESULT_FACILITY(result) == FACILITY_WIN32 ? HRESULT_CODE(result) : ERROR_CANNOT_MAKE);
 }
 

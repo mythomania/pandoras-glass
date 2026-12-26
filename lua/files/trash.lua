@@ -3,11 +3,14 @@
 --   Trash: put(path, told): what is there goes to the trash. told(where it is now, ""), or told(nil, why). Fails where there is no trash, and then nothing is gone
 --     put_back(path, to, told): what is in the trash at that path is at `to` again, where nothing may be. told(nil), or told(why)
 --     add(path, content, told): this content, as if a file at that path had been removed with it. told(nil), or told(why)
+--     delete(path, told) -> a Running: what is in the trash at that path is gone for good. told(nil), or told(why). If it's stopped in a folder, a part of it is gone
 --     is_in(path): whether that is in the trash. What it's called there needn't be its name
 -- Paths: as files.on_disk has them.
 
+local results = require("results")
+
 --: Put = Function({ Optional(String), String }, {})
 --: Told = Function({ Optional(String) }, {})
---: Trash = { put = Function({ String, Put }, {}), put_back = Function({ String, String, Told }, {}), add = Function({ String, String, Told }, {}), is_in = Function({ String }, { Boolean }) }
+--: Trash = { put = Function({ String, Put }, {}), put_back = Function({ String, String, Told }, {}), add = Function({ String, String, Told }, {}), delete = Function({ String, Told }, { results.Running }), is_in = Function({ String }, { Boolean }) }
 
 return {}
