@@ -1,15 +1,15 @@
--- Reads files of claims: facts about functions that no header says, each with where it is from. docs/c.md, "Writing
--- claims" and "Claims", has what they mean. This file knows nothing about C.
+-- Parses claims: facts about C functions that headers don't state, each with its source. docs/c.md, "Writing
+-- claims" and "Claims", explains their meaning. This file knows nothing about C.
 --
---   --: function c.readlink(path, buf, bufsize)         the names that the claims use for the parameters
---   --:   from("man-pages 6d4c5b67b948", "man2/readlink.2")   where the claims up to the next `from` are from
+--   --: function c.readlink(path, buf, bufsize)         the parameter names that the claims use
+--   --:   from("man-pages 6d4c5b67b948", "man2/readlink.2")   the source of the claims up to the next `from`
 --   --:   is_length_of(bufsize, buf)
 --   --:   keeps_nothing(buf)
---   --:     seen_in_code("linux 7.3.5", "fs/stat.c:580")  or, after a claim, where that one is from
+--   --:     seen_in_code("linux 7.3.5", "fs/stat.c:580")  after a claim: the source of only that claim
 --   --: end
 --   --: is_flags(pollfd.events, POLLIN, POLLOUT)        outside of a function: about the field of a struct, or a type
 --
--- Only lines that begin with "--:" count. `c.open.O_CREAT` is a case of `open`, see docs/c.md, "Variadic functions".
+-- Only lines that begin with "--:" are read. `c.open.O_CREAT` is a case of `open`, see docs/c.md, "Variadic functions".
 --
 -- claims.read(path, text) -> a list of Claims, or nil and a Trouble
 local tokens = require("bind.tokens")
@@ -24,8 +24,8 @@ local tokens = require("bind.tokens")
 --     version: the last word
 --: Claim = { name = String, arguments = List(Argument), subject = String, params = List(String),
 --:     evidence = List(Evidence), file = String, from = Number, to = Number }
---   subject: the function, with ".CASE" for one of its cases, or "" for a claim outside of one. params: the names that it
---     uses for the parameters
+--   subject: the function, with ".CASE" for one of its cases, or "" for a claim outside of one. params: the parameter
+--     names that it uses
 --: Reading = { items = List(Token), at = Number, path = String, trouble = Optional(Trouble) }
 local claims = {}
 
@@ -62,7 +62,7 @@ local function expect(reading, text)
 	end
 end
 
--- A name with what follows it after dots.
+-- A name, including parts after dots.
 local function read_path(reading)
 	--: is(reading, Reading)
 	local token = reading.items[reading.at]
@@ -74,7 +74,7 @@ local function read_path(reading)
 	local path = token.text
 	while true do
 		local text = text_of(reading)
-		-- C reads the ".0" of `data.0` as one number, and of `data.0.x` all but the x, too.
+		-- C's tokenizer reads the ".0" of `data.0` as a number, and in `data.0.x` everything but the x.
 		if text:match("^%.%d[%d.]*$") then
 			path = path .. (text:gsub("%.$", ""))
 			reading.at = reading.at + 1
@@ -119,7 +119,7 @@ local function read_argument(reading)
 end
 --: is_function(read_argument, { Reading }, { Argument })
 
--- What stands in the brackets after a name.
+-- The arguments in parentheses after a name.
 local function read_arguments(reading)
 	--: is(reading, Reading)
 	local list = {}
@@ -135,7 +135,7 @@ local function read_arguments(reading)
 	return list
 end
 
--- The lines of annotations, with all others blank, so that places stay the same.
+-- Only the annotation lines. All others become blank, so that positions stay the same.
 local function only_annotations(text)
 	--: is(text, String)
 	local lines = {}
@@ -239,7 +239,7 @@ function claims.read(path, text)
 	return list, nil
 end
 
--- A claim as it is written.
+-- Formats a claim as it's written.
 function claims.show(claim)
 	--: is(claim, Claim)
 	local texts = {}

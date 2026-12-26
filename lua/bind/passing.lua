@@ -1,17 +1,17 @@
--- How C passes a struct as a value, in terms of numbers. LuaJIT passes structs to C, but can't give one to a callback, and
--- doesn't compile calls with one. From the three calling conventions that our programs run on:
+-- How C passes structs by value, expressed as numbers. LuaJIT can pass structs to C, but not to callbacks, and
+-- doesn't compile calls with them. Based on the three calling conventions of the supported platforms:
 --   x86_64: System V Application Binary Interface, AMD64 Architecture Processor Supplement, 3.2.3 "Parameter Passing"
 --   aarch64: Procedure Call Standard for the Arm 64-bit Architecture, 6.8.2 "Parameter passing rules"
 --   Windows, x86_64: https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention, "Parameter passing"
 --
--- passing.integer(record) -> the C type of a number that is passed just like this struct, on all of them, or nil. Only for structs
---   of 1, 2, 4 or 8 bytes without a float: one general register, whose other bits mean nothing
+-- passing.integer(record) -> the C type of a number that is passed exactly like this struct on all of them, or nil. Only for structs
+--   of 1, 2, 4 or 8 bytes without a float: one general register, whose other bits are ignored
 -- passing.pieces(platform) -> pieces, unused
 --   pieces(type) -> a list of plan.lua's Pieces for the next parameter of a function, or nil and why not, and then where a larger
---     struct is: "stack", or "copy", for one that the caller made, and whose address is a parameter. It counts registers, so it's
+--     struct is: "stack", or "copy": the caller made a copy and passes its address. It counts registers, so it must be
 --     called once for each parameter, in order, also for those that aren't structs
---   unused() -> after all of them, how many general registers no parameter has, or nil if some parameter is on the stack that
---     isn't a struct
+--   unused() -> after all parameters, the number of unused general registers, or nil if a parameter that isn't a struct is
+--     on the stack
 local make = require("bind.plan")
 local platforms = require("bind.platforms")
 local expressions = require("bind.expressions")
@@ -25,7 +25,7 @@ local resolve = expressions.resolve
 
 local passing = {}
 
--- The numbers and addresses that a type consists of. Returns whether all are known.
+-- Lists the numbers and addresses that a type consists of. Returns whether all are known.
 local function add_leaves(list, type, offset)
 	--: is(list, List(Leaf)); is(type, Type); is(offset, Number)
 	local target = resolve(type)
@@ -42,7 +42,7 @@ local function add_leaves(list, type, offset)
 		return true
 	elseif target.kind == "array" then
 		local count = target.count
-		-- A struct says its size in its declaration.
+		-- A struct's size is in its declaration.
 		local element = to and resolve(to)
 		local size = element and (element.record and element.record.size or element.size) or 0
 		if not to or not count or size == 0 then
@@ -142,7 +142,7 @@ function passing.pieces(platform_name)
 	local platform = platforms.find(platform_name)
 	local architecture, is_windows = platform.architecture, platform.system == "windows"
 	local general, floating = 0, 0
-	-- On Windows, the first four parameters have a register each, of whatever kind.
+	-- On Windows, each of the first four parameters uses up one register, of either kind.
 	local most = is_windows and 4 or architecture == "x86_64" and 6 or 8
 	return function(type)
 		--: is(type, Type)
@@ -175,8 +175,8 @@ function passing.pieces(platform_name)
 			--: is(list, List(Piece))
 			return list, "", ""
 		end
-		-- x86_64, 3.2.3: a larger one than 16 bytes has the class MEMORY, and is on the stack. aarch64, 6.8.2, B.4: it's "copied to
-		-- memory allocated by the caller", and its address is passed, unless it's a Homogeneous Floating-point Aggregate.
+		-- x86_64, 3.2.3: structs larger than 16 bytes have the class MEMORY, and are on the stack. aarch64, 6.8.2, B.4: they are "copied to
+		-- memory allocated by the caller", and the address is passed, unless it's a Homogeneous Floating-point Aggregate.
 		if record.size > 16 and architecture == "x86_64" then
 			local on_stack = in_words(record.size)
 			return on_stack, on_stack and "" or "a struct of " .. record.size .. " bytes for a callback isn't built", "stack"
@@ -201,7 +201,7 @@ function passing.pieces(platform_name)
 			end
 		end
 		if general > most or floating > 8 then
-			-- Then all of it is on the stack, and its pieces wouldn't be.
+			-- There aren't enough registers, so the whole struct is on the stack.
 			return nil, "a struct for a callback that isn't in registers isn't built", ""
 		end
 		return list, "", ""

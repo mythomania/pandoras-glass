@@ -1,9 +1,9 @@
--- Computes C's constant expressions, with C's types: what an #if asks, the length of an array, an enum's constants, and
--- the macros that stand for a constant.
+-- Evaluates C constant expressions with C's types: conditions of #if, array lengths, enum constants, and
+-- macros that stand for a constant.
 --
 -- expressions.evaluate(cursor, types) -> the Value of the expression at the cursor, or nil. Then cursor.trouble says why
--- cursor: { items, at, wide, platform, trouble? }: tokens after all expansion, and the index of the next
--- types: { read(cursor) -> the Type if one begins at the cursor, which is passed then, or nil; size(type) -> its size in
+-- cursor: { items, at, wide, platform, trouble? }: tokens after macro expansion, and the index of the next
+-- types: { read(cursor) -> the Type at the cursor, which advances, or nil if there is none; size(type) -> its size in
 --   bytes, or nil; align(type), likewise; constant(name) -> the Value of a name, or nil }
 local integers = require("bind.integers")
 local platforms = require("bind.platforms")
@@ -13,30 +13,30 @@ local tokens = require("bind.tokens")
 --: local Token = tokens.Token
 --: Value = { kind = String, hi = Number, lo = Number, bits = Number, unsigned = Boolean, number = Number, text = String }
 --   kind: "integer": hi and lo as in integers.lua, of `bits` 32 or 64; "float": number; "string": text, without quotes;
---   "pointer": hi and lo, an address that is a constant, as in ((void *) -1)
+--   "pointer": hi and lo, a constant address, as in ((void *) -1)
 --: Cursor = { items = List(Token), at = Number, wide = Boolean, platform = Platform,
 --:     trouble = Optional(String) }
 --   wide: all integers have 64 bits, as in an #if
---   platform: how long some types are, and whether char has a sign
+--   platform: determines the size of some types, and whether char is signed
 --: Type = { kind = String, size = Number, unsigned = Boolean, name = Optional(String), to = Optional(Type),
 --:     count = Optional(Number), record = Optional(Record), params = Optional(List(Param)), variadic = Boolean,
 --:     const = Boolean }
---   kind: "void", "boolean", "integer", "float", "pointer", "array", "function", "record", "enum", "name" (a typedef, to
---     what it stands for), or "other": something that Lua can't be given. size: of an integer, float or boolean.
---   to: what a pointer, array, or typedef leads to, and the result of a function. count: of an array, nil without one
+--   kind: "void", "boolean", "integer", "float", "pointer", "array", "function", "record", "enum", "name" (a typedef; `to`
+--     is its type), or "other": something that Lua can't represent. size: of an integer, float or boolean.
+--   to: the target of a pointer, array, or typedef, and the result of a function. count: of an array, nil if unspecified
 --: Param = { name = Optional(String), type = Type, count = Optional(Number), from = Number, to = Number }
---   count: the length that `int fd[2]` mentions. from, to: indexes of tokens
+--   count: the length in a declaration such as `int fd[2]`. from, to: indexes of tokens
 --: Field = { name = Optional(String), type = Type, bits = Optional(Number), offset = Number, at = Number }
 --: Record = { tag = String, is_union = Boolean, is_complete = Boolean, fields = List(Field), size = Number, align = Number,
 --:     pack = Number, is_packed = Boolean, demanded = Number, at = Number, is_enum = Boolean, constants = List(String), trouble = Optional(String) }
---   constants: the names of an enum's. is_packed, demanded: by an attribute; the alignment, or 0
+--   constants: the names of an enum's. is_packed, demanded: from attributes; the alignment, or 0
 --: Types = { read = Function({ Cursor }, { Optional(Type) }), size = Function({ Type }, { Optional(Number) }),
 --:     align = Function({ Type }, { Optional(Number) }), constant = Function({ String }, { Optional(Value) }) }
 local expressions = {}
 
 local SIGN, HALF = 2 ^ 31, 2 ^ 32
 
--- Which operators bind how tightly.
+-- Operator precedence.
 local LEVELS = { ["||"] = 1, ["&&"] = 2, ["|"] = 3, ["^"] = 4, ["&"] = 5, ["=="] = 6, ["!="] = 6, ["<"] = 7, [">"] = 7,
 	["<="] = 7, [">="] = 7, ["<<"] = 8, [">>"] = 8, ["+"] = 9, ["-"] = 9, ["*"] = 10, ["/"] = 10, ["%"] = 10 }
 
@@ -48,7 +48,7 @@ local function fail(cursor, message)
 	return nil
 end
 
--- An integer with the upper half that its type says.
+-- An integer, truncated or extended to its type.
 local function integer(hi, lo, bits, unsigned)
 	--: is(hi, Number); is(lo, Number); is(bits, Number); is(unsigned, Boolean)
 	if bits == 32 then
@@ -75,7 +75,7 @@ function expressions.integer(number)
 	return integer(hi, lo, 64, false)
 end
 
--- number: one that fits an int
+-- number: must fit an int
 function expressions.int(number)
 	--: is(number, Number)
 	local hi, lo = integers.from_number(number)
@@ -91,7 +91,7 @@ function expressions.is_true(value)
 end
 local is_true = expressions.is_true
 
--- The value as a Number, or nil if a Number can't tell it from its neighbors, or it is none.
+-- The value as a Number, or nil if a Number can't represent it exactly, or it isn't a number.
 function expressions.to_number(value)
 	--: is(value, Value)
 	if value.kind == "float" then
@@ -135,7 +135,7 @@ local function read_number(cursor, text)
 	end
 	suffix = suffix or ""
 	local unsigned = suffix:find("u") ~= nil
-	-- The first type that holds it. A decimal one without "u" never becomes unsigned.
+	-- The first type that can hold it. A decimal literal without "u" never becomes unsigned.
 	if hi == 0 and not cursor.wide and (not suffix:find("l") or cursor.platform.long == 4 and not suffix:find("ll")) then
 		if lo < SIGN or unsigned then
 			return integer(0, lo, 32, unsigned)
@@ -146,7 +146,7 @@ local function read_number(cursor, text)
 	return integer(hi, lo, 64, unsigned or hi >= SIGN)
 end
 
--- The bytes that a string or a character stands for.
+-- Decodes the escape sequences of a string or character literal.
 local function read_text(cursor, text)
 	--: is(cursor, Cursor); is(text, String)
 	local inner = text:match("^[\"'](.*)[\"']$")
@@ -186,7 +186,7 @@ local function text_of(cursor)
 	return token and token.text or ""
 end
 
--- Passes `text`, or it's trouble.
+-- Consumes the token `text`, or records an error.
 local function expect(cursor, text)
 	--: is(cursor, Cursor); is(text, String)
 	if text_of(cursor) ~= text then
@@ -196,7 +196,7 @@ local function expect(cursor, text)
 	cursor.at = cursor.at + 1
 end
 
--- The two values in the type that C computes in.
+-- Converts both operands to their common type.
 local function together(a, b)
 	--: is(a, Value); is(b, Value)
 	local bits = math.max(a.bits, b.bits)
@@ -249,7 +249,7 @@ local function binary(cursor, operator, left, right)
 	elseif left.kind == "float" or right.kind == "float" then
 		return binary_float(cursor, operator, as_float(left), as_float(right))
 	elseif operator == "<<" or operator == ">>" then
-		-- The left one alone decides the type.
+		-- For shifts, the type only depends on the left operand.
 		if right.hi ~= 0 or right.lo >= left.bits then
 			return fail(cursor, "a shift by more bits than there are")
 		elseif operator == "<<" then
@@ -304,7 +304,7 @@ local function binary(cursor, operator, left, right)
 	return integer(hi, lo, bits, unsigned)
 end
 
--- What a typedef stands for in the end.
+-- Resolves typedefs.
 function expressions.resolve(type)
 	--: is(type, Type)
 	local target = type.to
@@ -345,7 +345,7 @@ local function cast(cursor, value, type)
 	elseif wanted.size == 4 then
 		return integer(0, lo, 32, wanted.unsigned)
 	end
-	-- Smaller ones become an int as soon as something is computed with them.
+	-- Integer promotion: smaller types become int in any computation.
 	local range = 2 ^ (8 * wanted.size)
 	lo = lo % range
 	if not wanted.unsigned and lo >= range / 2 then
@@ -448,7 +448,7 @@ local function read_operand(cursor, types, depth)
 	return fail(cursor, "'" .. text .. "' isn't part of a constant")
 end
 
--- level: operators that bind less tightly aren't read
+-- level: operators with a lower precedence aren't consumed
 function expressions.read(cursor, types, level, depth)
 	--: is(cursor, Cursor); is(types, Types); is(level, Number); is(depth, Number)
 	local left = read_operand(cursor, types, depth)

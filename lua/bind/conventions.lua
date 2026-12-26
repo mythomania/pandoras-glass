@@ -1,12 +1,12 @@
--- Answers what nothing says about a library with what C libraries usually do: the last thing to ask, after its headers, its comments and what was looked
--- up. An answer can be wrong. So a function that is called because of one belongs in a process that may break (apart.libraries), and never in the
--- program's own: docs/c.md, "One principle", holds there without exception.
+-- Guesses missing facts about a library from common conventions of C libraries. The last resort, after headers, comments and looked-up claims.
+-- Guesses can be wrong, so functions that depend on them may only be called in a separate process that can fail safely (apart.libraries), never in
+-- the program itself. docs/c.md, "One principle", has no exceptions there.
 --
---   conventions(library, wanted) -> claims as text, for library.lua's `claims`. library: of library.lua, with the claims that are known. wanted: the functions that
---     they are for, or nil for all of the headers
+--   conventions(library, wanted) -> claims as text, for library.lua's `claims`. library: of library.lua, with the known claims. wanted: the functions that
+--     need claims, or nil for all in the headers
 --
--- It only answers what derive.lua asks, so a claim that was looked up wins by being there. Each answer names its convention, and one that is wrong for a
--- library is put right by a claim in that library's own file, with overrules("convention", ...) where it would contradict.
+-- It only answers questions that derive.lua asks, so looked-up claims take precedence. Each answer names its convention. A wrong one is corrected by a claim
+-- in the library's own file, with overrules("convention", ...) if it contradicts.
 local expressions = require("bind.expressions")
 local claims = require("bind.claims")
 local declarations = require("bind.declarations")
@@ -24,15 +24,15 @@ local derive = require("bind.derive")
 
 local resolve = expressions.resolve
 
--- What a function that ends an object is called, the most usual first: libraries that count references have both "free" and "unref" rarely.
+-- Names of functions that end an object, the most common first. Libraries with reference counting rarely have both "free" and "unref".
 local ENDINGS = { "free", "destroy", "unref", "delete", "release", "dispose", "close", "finish", "finalize", "deinit", "fini", "cleanup", "Free", "Destroy", "Unref", "Delete", "Release", "Close" }
--- Words in the name of a function that makes something new, and gives it away.
+-- Words in names of functions that create something and give it to the caller.
 local MAKING = { "new", "create", "alloc", "init", "open", "dup", "copy", "clone", "parse", "load", "lookup", "from", "make", "start", "New", "Create", "Open", "Alloc" }
--- Those of one that goes on using what it was given.
+-- Words in names of functions that continue to use their arguments.
 local KEEPING = { "open", "init", "set", "attach", "load", "input", "source", "use", "bind", "add", "Set", "Open" }
 local LENGTHS = { "size", "len", "length", "count", "n", "num", "cap", "max", "bytes", "nbytes", "Size", "Len", "Length", "Count" }
 
--- The name of a typedef on the way to what a pointer leads to: `cmsHPROFILE` is one for void *, and CURL in `CURL *` one for void.
+-- The name of the typedef behind a pointer: `cmsHPROFILE` is a typedef of void *, and CURL in `CURL *` one of void.
 local function named(type)
 	--: is(type, Type)
 	if type.kind == "name" and resolve(type).kind == "pointer" then
@@ -44,13 +44,13 @@ local function named(type)
 end
 --: is_function(named, { Type }, { Optional(String) })
 
--- Whether a function is called so: git_index_free, XML_ParserFree, xmlFreeDoc. Not sqlite3_db_release_memory.
+-- Matches git_index_free, XML_ParserFree and xmlFreeDoc, but not sqlite3_db_release_memory.
 local function ends_with(name, ending)
 	--: is(name, String); is(ending, String)
 	return name:sub(-#ending) == ending or ending:find("^%u") ~= nil and name:find("%l" .. ending .. "%u") ~= nil
 end
 
--- Whether one of the words is in the name: as a part between underscores, or as one that begins with a capital letter.
+-- Whether the name contains one of the words, separated by underscores or capitalization.
 local function has_word(name, words)
 	--: is(name, String); is(words, List(String))
 	for part in name:gmatch("[^_]+") do
@@ -98,7 +98,7 @@ local function is_const(type)
 	return to ~= nil and (to.const or resolve(to).const)
 end
 
--- Whether a type is all there, and has no address in it: then it can be copied.
+-- Whether a type is complete and contains no addresses, so that it can be copied.
 local function is_plain(type)
 	--: is(type, Type)
 	local target = resolve(type)
@@ -114,7 +114,7 @@ local function is_plain(type)
 end
 --: is_function(is_plain, { Type }, { Boolean })
 
--- What a type of objects is called: the struct, or for a `void *` with a name of its own, that name. nil for what is no object.
+-- The name of an object type: that of the struct, or of the typedef for `void *`. nil if it isn't an object.
 local function object_of(type)
 	--: is(type, Type)
 	local to = pointee(type)
@@ -125,8 +125,8 @@ local function object_of(type)
 end
 --: is_function(object_of, { Type }, { Optional(String) })
 
--- `typedef void CURL;` and `typedef void *cmsHPROFILE;` name objects as much as `struct x;` does. derive.lua only knows objects that are structs, so
--- each becomes one that nothing is known of. C sees an address either way.
+-- `typedef void CURL;` and `typedef void *cmsHPROFILE;` declare object types like `struct x;` does. derive.lua only supports structs, so
+-- each is converted to an incomplete struct. To C, both are just addresses.
 local function name_objects(header)
 	--: is(header, Header)
 	for name, type in pairs(header.typedefs) do
@@ -158,7 +158,7 @@ return function(library, wanted)
 	end
 	table.sort(names)
 
-	-- The functions that take one object and nothing else, by its type.
+	-- The functions whose only parameter is an object, by its type.
 	local alone = {}
 	--: is(alone, Map(String, List(String)))
 	for _, name in ipairs(names) do
@@ -173,7 +173,7 @@ return function(library, wanted)
 	end
 	if wanted then names = wanted end
 
-	-- Which function ends an object of that type. maker: what made it, or "": of several, the one is taken whose name begins most like that.
+	-- The function that ends an object of that type. maker: the function that creates it, or "": if there are several, the one with the longest common prefix is used.
 	local function releaser(type, maker)
 		--: is(type, Type); is(maker, Optional(String))
 		local object = object_of(type)
@@ -194,7 +194,7 @@ return function(library, wanted)
 	end
 	--: is_function(releaser, { Type, Optional(String) }, { Optional(String) })
 
-	-- What ends a text that the library made: its own function for any memory, or free.
+	-- The function that ends a text created by the library: the library's own for any memory, or free.
 	local function text_releaser()
 		for _, name in ipairs(names) do
 			local fn = functions[name]
@@ -205,8 +205,8 @@ return function(library, wanted)
 		return functions["free"] and "free" or nil
 	end
 
-	-- Whether a function ends its only object: some libraries have several for one type, such as archive_read_free and archive_free. One called
-	-- "close" doesn't, if there's one called "free".
+	-- Whether a function ends its only argument. Some libraries have several such functions for one type, such as archive_read_free and archive_free. One called
+	-- "close" doesn't end it if there is one called "free".
 	local function ends(fn)
 		--: is(fn, Function_)
 		local param = fn.params[1]
@@ -227,7 +227,7 @@ return function(library, wanted)
 		return nil
 	end
 
-	-- The parameter with the length of the one before it: the next one, or the one after that.
+	-- The index of the parameter with the length of the previous one.
 	local function length_of(fn, index)
 		--: is(fn, Function_); is(index, Number)
 		local next_ = fn.params[index + 1]
@@ -235,15 +235,15 @@ return function(library, wanted)
 		local own, its = fn.params[index], next_.name ?? ""
 		if own and is_text(own.type) and is_const(own.type) and ((own.name ?? ""):lower():find("name") or (own.name ?? ""):lower():find("path") or fn.name:lower():find("file")) or its:find("block") then return nil end
 		if own and is_text(own.type) and is_const(own.type) then
-			-- Most of these are texts, so it has to say that it is one.
+			-- Most of these are zero-terminated, so the name must show that it's a length.
 			return (has_word(its, LENGTHS) or its:find("^n%u") or its:find("[Ll]en$") or its:find("[Ss]ize$")) and index + 1 or nil
 		end
-		-- A size_t behind a pointer is one, whatever it's called.
+		-- A size_t after a pointer is a length, whatever its name.
 		local name = next_.name
 		return (not name or has_word(name, LENGTHS) or next_.type.name == "size_t" or name:find("len$") or name:find("size$") or name:find("^n")) and index + 1 or nil
 	end
 
-	-- What a place for an object, a result or an out parameter, holds.
+	-- Who owns the object in a result or an out parameter.
 	local function owner(fn, subject, type, index)
 		--: is(fn, Function_); is(subject, String); is(type, Type); is(index, Number)
 		local by = releaser(type, fn.name)
@@ -253,7 +253,7 @@ return function(library, wanted)
 		return "is_static(" .. subject .. ")", "what nobody can end stays"
 	end
 
-	-- The callback whose data a `void *` is: the one before it, or else the first.
+	-- The callback that a `void *` belongs to: the closest one before it, or the first after it.
 	local function called_with(fn, index)
 		--: is(fn, Function_); is(index, Number)
 		local param = fn.params[index]
@@ -268,7 +268,7 @@ return function(library, wanted)
 	end
 	--: is_function(called_with, { Function_, Number }, { Optional(Number) })
 
-	-- The types that the library itself ends are objects, also if the header shows what is in them.
+	-- Types that the library has a function to end are objects, even if the header declares their fields.
 	local function handle(subject, type)
 		--: is(subject, String); is(type, Type)
 		local name = object_of(type)
@@ -339,9 +339,9 @@ return function(library, wanted)
 		elseif question:find("keeps or ends", 1, true) or question:find("whether C keeps", 1, true) then
 			if ends(fn) then return "releases(" .. subject .. ")", "a function called free ends its object" end
 			local made = object_of(fn.result) and releaser(fn.result) and has_word(fn.name, MAKING)
-			-- A struct that shows what is in it, with addresses, is most often a list of settings, which is read at once.
+			-- A complete struct that contains addresses is usually a list of settings, which is read immediately.
 			local is_settings = to and to.record and to.record.is_complete and not is_plain(to) and not releaser(param.type)
-			-- `int *error` is a place for a number, and what is made has no use for it later.
+			-- `int *error` is an out parameter, which the created object doesn't keep.
 			local is_place = is_number(param.type) and not is_const(param.type)
 			if made and not is_text(param.type) and not is_settings and not is_place then return "is_kept_by(" .. subject .. ", result)", "what is made of something may go on using it" end
 			local object = first_object(fn, index)
@@ -353,7 +353,7 @@ return function(library, wanted)
 		elseif question:find("points to", 1, true) and to then
 			local own = handle(subject, param.type)
 			if own then return own, "what a library ends is an object" end
-			-- A place for an object, or for a text that the function makes; but behind a number of them it's a list of objects, which isn't built.
+			-- An out parameter for an object or a text. After a count, it's a list of objects, which isn't supported.
 			local before = fn.params[index - 1]
 			if to.kind == "pointer" and before and resolve(before.type).kind == "integer" and has_word(before.name ?? "", { "count", "n", "num", "len" }) then return nil end
 			local inside = to.kind == "pointer" and to.to and resolve(to.to) or nil
@@ -377,12 +377,12 @@ return function(library, wanted)
 	end
 	--: is_function(answer, { Function_, Missing, String, Number, String }, { Optional(String), Optional(String) })
 
-	-- What a question is about: "p2", "p2.name" or "result", and of the second the number and what is behind it.
+	-- Splits the subject of a question: "p2", "p2.name" or "result". For "p2.name", also returns the index and the part after it.
 	local function subject_of(fn, label)
 		--: is(fn, Function_); is(label, String)
 		if label == "result" or label == "" then return label, 0, "" end
 		local first, rest = label:match("^([^.]+)%.?(.*)$")
-		-- What the header has no name for, and what the claims from here call it afterwards.
+		-- Parameters without a name in the header, and their name in claims generated here.
 		local index = tonumber((first or ""):match("^parameter (%d+)$") or (first or ""):match("^p(%d+)$") or "")
 		for number, param in ipairs(fn.params) do
 			if not index and param.name == first then index = number end
@@ -407,10 +407,10 @@ return function(library, wanted)
 		if not read then error("a convention can't be read: " .. (trouble and trouble.message or ""), 0) end
 		for _, claim in ipairs(read) do library.claims[#library.claims + 1] = claim end
 	end
-	-- Nothing asks for this one, but most libraries have options that can be left out, and no header says which.
+	-- derive.lua doesn't ask for this, but in most libraries options can be NULL without the header saying so.
 	local looked_up = {}
 	--: is(looked_up, Set(String))
-	-- The objects that some function gives a pointer to.
+	-- The objects that some function returns a pointer to.
 	local given = {}
 	--: is(given, Set(String))
 	for _, fn in pairs(functions) do
@@ -435,14 +435,14 @@ return function(library, wanted)
 				own[#own + 1] = "--:   from(\"convention\", \"what comes after the object can be left out\")\n--:   may_be_null(p" .. index .. ")"
 				by_function[name] = own
 			end
-			-- main's arguments, which only programs have: `char ***argv`.
+			-- A program's arguments from main: `char ***argv`.
 			local second = to and to.kind == "pointer" and to.to and resolve(to.to) or nil
 			if fn and second and second.kind == "pointer" and second.to and resolve(second.to).size == 1 and not looked_up[name] then
 				local own = by_function[name] ?? {}
 				own[#own + 1] = "--:   from(\"convention\", \"a program's arguments can be left out\")\n--:   may_be_null(p" .. index .. ")\n--:   is_one_of(p" .. index .. ", NULL)"
 				by_function[name] = own
 			end
-			-- git_index_write_tree(git_oid *out, git_index *index): a place for a value comes first, or is called so.
+			-- git_index_write_tree(git_oid *out, git_index *index): an out parameter for a value is the first one, or has a typical name.
 			if fn and to and to.kind == "record" and is_plain(to) and not is_const(param.type) and not releaser(param.type) and not looked_up[name]
 				and (index == 1 and first_object(fn, 1) or has_word(param.name ?? "", { "out", "ret", "result" })) then
 				local own = by_function[name] ?? {}
@@ -450,7 +450,7 @@ return function(library, wanted)
 				by_function[name] = own
 			end
 		end
-		-- git_diff_to_buf(git_buf *out, git_diff *diff): an object in a struct of the caller's, which only is one where nothing gives a pointer to one.
+		-- git_diff_to_buf(git_buf *out, git_diff *diff): an object in a struct that the caller allocates. Only if no function returns a pointer to one.
 		local place = fn and fn.params[1]
 		local target = place and pointee(place.type)
 		local tag, by = place and object_of(place.type), place and releaser(place.type)
@@ -462,7 +462,7 @@ return function(library, wanted)
 		if own then learn({ block(name, own) }) end
 	end
 	local open = names
-	-- An answer can lead to further questions, never in circles: each can only be given once.
+	-- Answers can lead to new questions. Each answer is only given once, so this ends.
 	for _ = 1, 200 do
 		local fresh, asked = {}, {}
 		--: is(fresh, List(String)); is(asked, Set(String))
@@ -479,7 +479,7 @@ return function(library, wanted)
 				if claim and not said[key] then
 					said[key] = true
 					local line = "--:   from(\"convention\", \"" .. (why or "") .. "\")\n--:   " .. claim
-					-- Nobody else has it, so it can keep things.
+					-- A new object has no other owners, so it can keep things.
 					local place = fn.params[index]
 					local made = place and pointee(place.type) or subject == "result" and fn.result or nil
 					if claim:find("^is_released_by") and made and object_of(made) and inner == "" then line = line .. "\n--:   is_new(" .. (subject or "") .. ")" end
@@ -502,7 +502,7 @@ return function(library, wanted)
 		table.sort(rest)
 		open = rest
 	end
-	-- What is in objects whose structs the header shows can be read.
+	-- Makes the fields of objects readable if the header declares them.
 	local function type_of(name)
 		--: is(name, String)
 		local tag, path = name:match("^([%w_]+)%.([%w_]+)$")
