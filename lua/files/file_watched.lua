@@ -15,11 +15,11 @@ local property_watched = require("finding.property_watched")
 --: File_replace_in_pieces = { does = "file.File.replace_in_pieces", on = file.File, given = file.Coming, result = Optional(results.Result(file.Writing)) }
 --: File_set_is_program = { does = "file.File.set_is_program", on = file.File, given = Boolean, result = Optional(results.Result(file.File)) }
 --: File_delete_everywhere = { does = "file.File.delete_everywhere", on = file.File, result = Optional(results.Result(results.Nothing)) }
---: File_list_details = { does = "file.File.list_details", on = file.File, result = Optional(results.Result(List(property_watched.Property))) }
---: File_set_detail = { does = "file.File.set_detail", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
---: File_add_another_detail = { does = "file.File.add_another_detail", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
---: File_remove_detail = { does = "file.File.remove_detail", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
---: Call = OneOf(Writing_write, Writing_finish, Writing_give_up, File_read, File_read_part, File_replace, File_replace_in_pieces, File_set_is_program, File_delete_everywhere, File_list_details, File_set_detail, File_add_another_detail, File_remove_detail)
+--: File_list_properties = { does = "file.File.list_properties", on = file.File, result = Optional(results.Result(List(property_watched.Property))) }
+--: File_set_property = { does = "file.File.set_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
+--: File_add_another_property = { does = "file.File.add_another_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
+--: File_remove_property = { does = "file.File.remove_property", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
+--: Call = OneOf(Writing_write, Writing_finish, Writing_give_up, File_read, File_read_part, File_replace, File_replace_in_pieces, File_set_is_program, File_delete_everywhere, File_list_properties, File_set_property, File_add_another_property, File_remove_property)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
 
@@ -128,10 +128,10 @@ function kinds.File(watcher)
 		local own_replace_in_pieces = value.replace_in_pieces
 		local own_set_is_program = value.set_is_program
 		local own_delete_everywhere = value.delete_everywhere
-		local own_list_details = value.list_details
-		local own_set_detail = value.set_detail
-		local own_add_another_detail = value.add_another_detail
-		local own_remove_detail = value.remove_detail
+		local own_list_properties = value.list_properties
+		local own_set_property = value.set_property
+		local own_add_another_property = value.add_another_property
+		local own_remove_property = value.remove_property
 		local kept = {} --: is(kept, List(file.File))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -178,28 +178,28 @@ function kinds.File(watcher)
 				local call = { does = "file.File.delete_everywhere", on = on(), result = result } --: is(call, File_delete_everywhere)
 				return call
 			end) or nil,
-			list_details = own_list_details and watching.called(own_list_details, watching.list(kind_property_Property(watcher)), watcher.began, function(result)
-				local call = { does = "file.File.list_details", on = on(), result = result } --: is(call, File_list_details)
+			list_properties = own_list_properties and watching.called(own_list_properties, watching.list(kind_property_Property(watcher)), watcher.began, function(result)
+				local call = { does = "file.File.list_properties", on = on(), result = result } --: is(call, File_list_properties)
 				return call
 			end) or nil,
-			set_detail = own_set_detail and function(given, told)
+			set_property = own_set_property and function(given, told)
 			local given_noted = kind_property_Property(watcher).note(given)
-			return watching.called(function(own_told) return own_set_detail(kind_property_Property(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
-				local call = { does = "file.File.set_detail", on = on(), given = given_noted, result = result } --: is(call, File_set_detail)
+			return watching.called(function(own_told) return own_set_property(kind_property_Property(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+				local call = { does = "file.File.set_property", on = on(), given = given_noted, result = result } --: is(call, File_set_property)
 				return call
 			end)(told)
 		end or nil,
-			add_another_detail = own_add_another_detail and function(given, told)
+			add_another_property = own_add_another_property and function(given, told)
 			local given_noted = kind_property_Property(watcher).note(given)
-			return watching.called(function(own_told) return own_add_another_detail(kind_property_Property(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
-				local call = { does = "file.File.add_another_detail", on = on(), given = given_noted, result = result } --: is(call, File_add_another_detail)
+			return watching.called(function(own_told) return own_add_another_property(kind_property_Property(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+				local call = { does = "file.File.add_another_property", on = on(), given = given_noted, result = result } --: is(call, File_add_another_property)
 				return call
 			end)(told)
 		end or nil,
-			remove_detail = own_remove_detail and function(given, told)
+			remove_property = own_remove_property and function(given, told)
 			local given_noted = kind_property_Property(watcher).note(given)
-			return watching.called(function(own_told) return own_remove_detail(kind_property_Property(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
-				local call = { does = "file.File.remove_detail", on = on(), given = given_noted, result = result } --: is(call, File_remove_detail)
+			return watching.called(function(own_told) return own_remove_property(kind_property_Property(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+				local call = { does = "file.File.remove_property", on = on(), given = given_noted, result = result } --: is(call, File_remove_property)
 				return call
 			end)(told)
 		end or nil,
@@ -262,11 +262,11 @@ function M.visit(call, visitor)
 		watching.walk_result(walks.File)(call.result, visitor)
 	elseif call.does == "file.File.delete_everywhere" then
 		walks.File(call.on, visitor)
-	elseif call.does == "file.File.list_details" then
+	elseif call.does == "file.File.list_properties" then
 		walks.File(call.on, visitor)
-	elseif call.does == "file.File.set_detail" then
+	elseif call.does == "file.File.set_property" then
 		walks.File(call.on, visitor)
-	elseif call.does == "file.File.add_another_detail" then
+	elseif call.does == "file.File.add_another_property" then
 		walks.File(call.on, visitor)
 	else
 		walks.File(call.on, visitor)
@@ -293,14 +293,14 @@ function M.to_text(call)
 		return texts.File(call.on) .. ": set_is_program(" .. watching.boolean_text(call.given) .. ")" .. watching.result_text(texts.File)(call.result)
 	elseif call.does == "file.File.delete_everywhere" then
 		return texts.File(call.on) .. ": delete_everywhere()" .. watching.result_text(watching.nothing_text)(call.result)
-	elseif call.does == "file.File.list_details" then
-		return texts.File(call.on) .. ": list_details()" .. watching.result_text(watching.list_text(property_watched.texts.Property))(call.result)
-	elseif call.does == "file.File.set_detail" then
-		return texts.File(call.on) .. ": set_detail(" .. property_watched.texts.Property(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
-	elseif call.does == "file.File.add_another_detail" then
-		return texts.File(call.on) .. ": add_another_detail(" .. property_watched.texts.Property(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "file.File.list_properties" then
+		return texts.File(call.on) .. ": list_properties()" .. watching.result_text(watching.list_text(property_watched.texts.Property))(call.result)
+	elseif call.does == "file.File.set_property" then
+		return texts.File(call.on) .. ": set_property(" .. property_watched.texts.Property(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "file.File.add_another_property" then
+		return texts.File(call.on) .. ": add_another_property(" .. property_watched.texts.Property(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	else
-		return texts.File(call.on) .. ": remove_detail(" .. property_watched.texts.Property(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
+		return texts.File(call.on) .. ": remove_property(" .. property_watched.texts.Property(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	end
 end
 --: is_function(M.to_text, { Call }, { String })

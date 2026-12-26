@@ -1,0 +1,142 @@
+-- A question to a service that answers with server-sent events (https://html.spec.whatwg.org/multipage/server-sent-events.html) with JSON in each, for the impls here.
+--
+--   events.ask(options, body, understand, told) -> a Running: tells Pieces in parts. options: { tools, reach, path, headers, silent_ms }: net.http's
+--     understand(fields) -> a Heard: what an event says: { text, ending, trouble }, all nil if it's nothing of interest
+--   events.get(options, path, told): tells the fields of a JSON answer
+--   Both services say what is wrong as { error = { type, message } }.
+local http = require("net.http")
+local json = require("web.json")
+local model = require("language_models.model")
+local results = require("results")
+local schema = require("net.schema")
+local streams = require("net.streams")
+
+local M = {}
+
+--: local Running = results.Running
+--: local Fields = schema.Fields
+--: Options = { tools = http.Tools, reach = streams.Reach, path = String, headers = List(http.Header), silent_ms = Number }
+--: Heard = { text = Optional(String), ending = Optional(OneOf("finished", "too long", "refused")), trouble = Optional(results.Trouble) }
+--: Told = results.Told(results.Part(model.Piece))
+
+local function read(text)
+	--: is(text, String)
+	local value = attempt(function() return json.read(text) end)
+	return value ~= nil and schema.fields(value) or nil
+end
+--: is_function(read, { String }, { Optional(Fields) })
+
+function M.trouble(status, fields, headers)
+	--: is(status, Number)
+	--: is(fields, Optional(Fields))
+	--: is(headers, Map(String, String))
+	local problem = fields and schema.fields(fields.error)
+	local why = problem and schema.text(problem.message) or ("it answered %d"):format(status)
+	if status == 429 or status == 408 or status >= 500 then return { is = "not now", why = why, again_in_ms = http.after_ms(headers, 0) } end
+	return results.failed(why)
+end
+--: is_function(M.trouble, { Number, Optional(Fields), Map(String, String) }, { results.Trouble })
+
+function M.get(options, path, told)
+	--: is(options, Options)
+	--: is(path, String)
+	--: is(told, results.Told(Fields))
+	local steps, status, headers, parts = results.steps(), 0, {}, {}
+	--: is(headers, Map(String, String)); is(parts, List(String))
+	local stop = http.ask(options.tools, options.reach, { method = "GET", target = path, headers = options.headers, body = "", silent_ms = options.silent_ms }, { head = function(head) status, headers = head.status, head.headers end, body = function(piece) parts[#parts + 1] = piece end,
+		ended = function(ending)
+			if ending.is ~= "whole" then return told({ is = "not now", why = ending.why }) end
+			local fields = read(table.concat(parts))
+			if status ~= 200 then return told(M.trouble(status, fields, headers)) end
+			if fields then told(results.done(fields)) else told(results.failed("the answer can't be understood")) end
+		end })
+	steps.now({ stop = function()
+		stop()
+		options.tools.wake(function() told({ is = "stopped" }) end, options.tools.now_ms())
+	end })
+	return steps.running
+end
+--: is_function(M.get, { Options, String, results.Told(Fields) }, { Running })
+
+function M.ask(options, body, understand, told)
+	--: is(options, Options)
+	--: is(body, Fields)
+	--: is(understand, Function({ Fields }, { Heard }))
+	--: is(told, Told)
+	local tools = options.tools
+	-- Who waits for the next part, what came while nobody did, and how it ended.
+	local waiting, pieces, over, headers, status, buffer, is_done = told, {}, nil, {}, 0, "", false
+	--: is(waiting, Optional(Told)); is(pieces, List(model.Piece)); is(over, Optional(results.Trouble)); is(headers, Map(String, String))
+	local running = nil
+	--: is(running, Optional(Running))
+	local function tell()
+		local own, trouble = waiting, over
+		if not own then return end
+		if #pieces == 0 and not is_done and not trouble then return end
+		waiting = nil
+		if #pieces == 0 and trouble then return own(trouble) end
+		local some = pieces --: is(some, List(model.Piece))
+		pieces = {}
+		if is_done then return own(results.part(some, nil)) end
+		own(results.part(some, function(told_more)
+			waiting = told_more
+			tools.wake(tell, tools.now_ms())
+			return { stop = function()
+				local going = running
+				if going then going.stop() end
+			end }
+		end))
+	end
+	--: is_function(tell, {}, {})
+	local function hear(text)
+		--: is(text, String)
+		local fields = read(text)
+		if not fields or over or is_done then return end
+		local heard = understand(fields)
+		local more, ending = heard.text, heard.ending
+		if more and more ~= "" then
+			local last = pieces[#pieces]
+			-- What nobody has taken yet is one piece.
+			local own = { is = "text", text = more } --: is(own, model.Piece)
+			if last and last.is == "text" then last.text = last.text .. more else pieces[#pieces + 1] = own end
+		end
+		if heard.trouble then over = heard.trouble end
+		if ending then
+			local own = { is = "end", why = ending } --: is(own, model.Piece)
+			pieces[#pieces + 1] = own
+			is_done = true
+		end
+		tell()
+	end
+	--: is_function(hear, { String }, {})
+	local sent = { { "Content-Type", "application/json" }, { "Accept", "text/event-stream" } }
+	--: is(sent, List(http.Header))
+	for _, one in ipairs(options.headers) do sent[#sent + 1] = one end
+	local stop = http.ask(tools, options.reach, { method = "POST", target = options.path, headers = sent, body = json.write({ is = "object", fields = body }), silent_ms = options.silent_ms }, { head = function(head) status, headers = head.status, head.headers end, body = function(bytes)
+		buffer = buffer .. bytes
+		if status ~= 200 then return end
+		while true do
+			local line, rest = buffer:match("^([^\n]*)\n(.*)$")
+			if not line or not rest then break end
+			buffer = rest
+			-- Each has its JSON in one line.
+			local data = line:match("^data: ?(.-)\r?$")
+			if data then hear(data) end
+		end
+	end, ended = function(ending)
+		if is_done or over then return end
+		if status ~= 0 and status ~= 200 and ending.is == "whole" then over = M.trouble(status, read(buffer), headers) else over = { is = "not now", why = ending.why ~= "" and ending.why or "the answer broke off" } end
+		tell()
+	end })
+	local own = { stop = function()
+		if is_done or over then return end
+		stop()
+		over, pieces = { is = "stopped" }, {}
+		tools.wake(tell, tools.now_ms())
+	end } --: is(own, Running)
+	running = own
+	return own
+end
+--: is_function(M.ask, { Options, Fields, Function({ Fields }, { Heard }), Told }, { Running })
+
+return M

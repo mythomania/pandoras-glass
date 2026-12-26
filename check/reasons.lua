@@ -6,9 +6,9 @@
 --   { difference }: of two functions
 --   { is_parent }: rhs extends lhs
 --   { fits }: only the declaration is missing. true, or nil if parts of lhs aren't known
--- difference: { part, position?, got, wanted }. part: "is", or of a function "takes" or "returns", with the types as text, or
---   "takes count" or "returns count", with numbers, or "other". position: of the parameter, if there are several. is_any: a function without
---   a name for its type can arrive there
+-- difference: { part, position?, got, wanted }. part: "is", "fixed" if it can't be assigned, or of a function "takes" or
+--   "returns", with the types as text, or "takes count" or "returns count", with numbers, or "other". position: of the
+--   parameter, if there are several. is_any: a function without a name for its type can arrive there, whatever `wanted` is
 return function(types, show)
 	-- What a declared type or the instances of a class have under a key.
 	local function entry_of(type, key)
@@ -49,8 +49,11 @@ return function(types, show)
 	-- Of two fields that aren't of the same type.
 	local function field_difference(has, wanted)
 		local got, needed = has.get, wanted.get
-		if wanted.tag and has.tag ~= wanted.tag then
-			return { part = "is", got = has.tag and ("%q"):format(has.tag) or show(got), wanted = ("%q"):format(wanted.tag) }
+		if has.tag or wanted.tag then
+			return { part = "is", got = has.tag and ("%q"):format(has.tag) or show(got),
+				wanted = wanted.tag and ("%q"):format(wanted.tag) or show(needed) }
+		elseif wanted.set and not has.set and types.would_fit(got, needed) then
+			return { part = "fixed" }
 		elseif got.kind ~= "function" or needed.kind ~= "function" or needed.declared then
 			return { part = "is", got = show(got), wanted = show(needed) }
 		elseif not has.is_method ~= not wanted.is_method then
@@ -58,7 +61,9 @@ return function(types, show)
 		end
 		local skipped = wanted.is_method and 1 or 0
 		local difference = difference_of(got, needed, skipped)
-		if not difference then
+		if not difference and got.declared then
+			return { part = "is", got = show(got), is_any = true }
+		elseif not difference then
 			-- It would do, but what is put into the field might not.
 			difference = difference_of(needed, got, skipped) or { part = "other" }
 			difference.got, difference.wanted, difference.is_any = difference.wanted, difference.got, nil
@@ -73,7 +78,7 @@ return function(types, show)
 			return { is_parent = true }
 		elseif lhs.kind == "function" then
 			return function_reason(lhs, rhs)
-		elseif lhs.kind ~= "table" or not (lhs.declared or lhs.instances == nil and lhs.class) then
+		elseif not (lhs.declared or lhs.class) then
 			return nil
 		end
 		local missing, different, fits = {}, nil, true
@@ -81,13 +86,14 @@ return function(types, show)
 			local wanted, has = rhs.fields[key], entry_of(lhs, key)
 			if not has then
 				missing[#missing + 1] = key
-			elseif has.get and not has.definition then
+			elseif has.get then
 				local does_fit = types.would_fit(has.get, wanted.get)
 				if does_fit and wanted.set then
-					does_fit = has.set and types.would_fit(wanted.set, has.set)
+					-- What can't be assigned there never fits.
+					does_fit = has.set ~= nil and types.would_fit(wanted.set, has.set)
 				end
 				fits = fits and does_fit or nil
-				if not different and (does_fit == false or wanted.tag and has.tag ~= wanted.tag) then
+				if not different and does_fit == false then
 					different = { key = key, difference = field_difference(has, wanted) }
 				end
 			else

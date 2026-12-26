@@ -66,6 +66,8 @@ return function(tools, start)
 				if why then
 					close()
 					if is_stopped then return told({ is = "stopped" }) end
+					-- That says nothing about the file.
+					if why.kind == "gone" then return told({ is = "not now", why = "what unpacks it ended by itself: " .. why.text }) end
 					return told(results.failed(why.kind == "missing" and "there is no libarchive here: " .. why.text or "it's broken, or of a kind that can't be read here: " .. why.text))
 				end
 				-- What lies around unused has no reason to stay.

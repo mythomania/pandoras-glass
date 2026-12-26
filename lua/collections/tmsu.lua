@@ -2,11 +2,11 @@
 --
 --   tmsu({ tools, program, place, folder, name_new_file }) -> a collection.Collection
 --     program: tmsu, as linux.commands opens it. place: where to run it, with write access, and folder: the same as a folder.Folder. It has the database (.tmsu/db) in it already
---     name_new_file(details) -> what a new file is called in the folder; nil: none can be added
+--     name_new_file(properties) -> what a new file is called in the folder; nil: none can be added
 --
--- All files below the folder are in the collection, also those that TMSU doesn't know as they have no tags, but none in ".tmsu". What a tag implies is a detail as well; it
--- can't be removed as long as the other is there. A File from here has the tags as its details (files.named_texts: "red" is a tag, and what TMSU
--- writes as "year=2015" a detail with that name) and not what the folder itself says about it.
+-- All files below the folder are in the collection, also those that TMSU doesn't know as they have no tags, but none in ".tmsu". What a tag implies is a property as well; it
+-- can't be removed as long as the other is there. A File from here has the tags as its properties (files.named_texts: "red" is a tag, and what TMSU
+-- writes as "year=2015" a property with that name) and not what the folder itself says about it.
 -- A file that is in several places there is found by the tags of each, told once, and then has those of the place that it was found at.
 -- TMSU keeps texts without control characters, and any number of them for a name. Tags belong to a path: if a file is renamed past TMSU, they are lost until somebody runs
 -- `tmsu repair`, and what comes to that path has them. If a file is deleted here, its tags go, too.
@@ -251,15 +251,15 @@ return function(options)
 			end)
 		end
 		--: is_function(known, { results.Steps, Fail, Function({ List(named_texts.NamedText) }, {}) }, {})
-		-- What of these says the same as the detail, or what else has its name.
-		local function some_of(tags, detail, is_same)
+		-- What of these says the same as the property, or what else has its name.
+		local function some_of(tags, this_property, is_same)
 			--: is(tags, List(named_texts.NamedText))
-			--: is(detail, property.Property)
+			--: is(this_property, property.Property)
 			--: is(is_same, Boolean)
 			local some = {} --: is(some, List(named_texts.NamedText))
 			for _, one in ipairs(tags) do
 				local own = named_texts.read(one)
-				if own.name == detail.name and named_texts.is_same(own, detail) == is_same then some[#some + 1] = one end
+				if own.name == this_property.name and named_texts.is_same(own, this_property) == is_same then some[#some + 1] = one end
 			end
 			return some
 		end
@@ -276,21 +276,21 @@ return function(options)
 		end
 		--: is_function(untag, { results.Steps, List(named_texts.NamedText), Fail, Function({}, {}) }, {})
 		-- is_only: takes the others of this name away
-		local function add(detail, is_only, told)
-			--: is(detail, property.Property)
+		local function add(this_property, is_only, told)
+			--: is(this_property, property.Property)
 			--: is(is_only, Boolean)
 			--: is(told, results.Told(Nothing))
-			local new, why = named_texts.write(detail)
+			local new, why = named_texts.write(this_property)
 			if not new then return results.later(tools, told, results.failed(why or "")) end
 			return running.queued(runner, function(steps, tell)
 				known(steps, tell, function(tags)
 					local function take_others()
-						untag(steps, is_only and some_of(tags, detail, false) or {}, function(trouble)
-							tell({ is = "unclear", why = "it has " .. detail.name .. " now, but maybe also as it was before: " .. results.why(trouble) })
+						untag(steps, is_only and some_of(tags, this_property, false) or {}, function(trouble)
+							tell({ is = "unclear", why = "it has " .. this_property.name .. " now, but maybe also as it was before: " .. results.why(trouble) })
 						end, function() tell(results.nothing) end)
 					end
 					--: is_function(take_others, {}, {})
-					if #some_of(tags, detail, true) > 0 then return take_others() end
+					if #some_of(tags, this_property, true) > 0 then return take_others() end
 					change(steps, tmsu.tag.call({ tmsu.tag.raw("--"), tmsu.tag.raw("./" .. path), tmsu.tag.raw(written(new)) }), tell, take_others)
 				end)
 			end, told)
@@ -328,15 +328,15 @@ return function(options)
 					end))
 				end, told)
 			end,
-			list_details = function(told) return running.queued(runner, function(steps, tell) known(steps, tell, function(tags)
-				local details = {} --: is(details, List(property.Property))
-				for i, one in ipairs(tags) do details[i] = named_texts.read(one) end
-				tell(results.done(details))
+			list_properties = function(told) return running.queued(runner, function(steps, tell) known(steps, tell, function(tags)
+				local properties = {} --: is(properties, List(property.Property))
+				for i, one in ipairs(tags) do properties[i] = named_texts.read(one) end
+				tell(results.done(properties))
 			end) end, told) end,
-			set_detail = function(detail, told) return add(detail, true, told) end, add_another_detail = function(detail, told) return add(detail, false, told) end,
-			remove_detail = function(detail, told)
+			set_property = function(this_property, told) return add(this_property, true, told) end, add_another_property = function(this_property, told) return add(this_property, false, told) end,
+			remove_property = function(this_property, told)
 				return running.queued(runner, function(steps, tell)
-					known(steps, tell, function(tags) untag(steps, some_of(tags, detail, true), tell, function() tell(results.nothing) end) end)
+					known(steps, tell, function(tags) untag(steps, some_of(tags, this_property, true), tell, function() tell(results.nothing) end) end)
 				end, told)
 			end } --: is(own, files.File)
 		originals[own] = file
@@ -345,7 +345,7 @@ return function(options)
 	--: is_function(M.file, { String, files.File }, { files.File })
 
 	-- What the wanted finds, by path.
-	--: Described = { file = files.File, details = List(property.Property), is_shared = Boolean }
+	--: Described = { file = files.File, properties = List(property.Property), is_shared = Boolean }
 	local function find(steps, wanted, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(wanted, property.Wanted)
@@ -369,10 +369,10 @@ return function(options)
 				read_tags(steps, there, fail, function(tags)
 					local all = {} --: is(all, List(Described))
 					for path, placed in pairs(found) do
-						local details = {} --: is(details, List(property.Property))
-						for i, one in ipairs(tags[path] or {}) do details[i] = named_texts.read(one) end
-						if (is_tagged[path] or has_untagged) and property.fits(details, wanted) then
-							all[#all + 1] = { file = M.file(path, placed.file), details = details, is_shared = (placed.count_places or 1) > 1 }
+						local properties = {} --: is(properties, List(property.Property))
+						for i, one in ipairs(tags[path] or {}) do properties[i] = named_texts.read(one) end
+						if (is_tagged[path] or has_untagged) and property.fits(properties, wanted) then
+							all[#all + 1] = { file = M.file(path, placed.file), properties = properties, is_shared = (placed.count_places or 1) > 1 }
 						end
 					end
 					next_(all)
@@ -398,13 +398,13 @@ return function(options)
 				tell(results.part(found, nil))
 			end)
 		end, told)
-	end, list_detail_names = function(told)
+	end, list_property_names = function(told)
 		return running.queued(runner, function(steps, tell)
 			find(steps, property.anything, tell, function(all)
 				local names, seen = {}, {}
 				--: is(names, List(String)); is(seen, Set(String))
-				for _, one in ipairs(all) do for _, detail in ipairs(one.details) do
-					if not seen[detail.name] then names[#names + 1], seen[detail.name] = detail.name, true end
+				for _, one in ipairs(all) do for _, this_property in ipairs(one.properties) do
+					if not seen[this_property.name] then names[#names + 1], seen[this_property.name] = this_property.name, true end
 				end end
 				table.sort(names)
 				tell(results.done(names))
@@ -413,14 +413,14 @@ return function(options)
 	end } --: is(own, collections.Collection)
 	local name_new_file = options.name_new_file
 	if name_new_file then
-		own.add_file, own.add_file_in_pieces = placing.new({ tools = tools, folder = folder, name_new_file = name_new_file, describe = function(steps, placed, details, told)
+		own.add_file, own.add_file_in_pieces = placing.new({ tools = tools, folder = folder, name_new_file = name_new_file, describe = function(steps, placed, properties, told)
 			local file, at = M.file(placed.name, placed.file), 0
 			local function go_on()
 				at = at + 1
-				local detail = details[at]
-				local add = file.add_another_detail
-				if not detail or not add then return told(results.done(file)) end
-				steps.now(add(detail, function(done)
+				local this_property = properties[at]
+				local add = file.add_another_property
+				if not this_property or not add then return told(results.done(file)) end
+				steps.now(add(this_property, function(done)
 					if done.is ~= "done" then return told(done) end
 					go_on()
 				end))

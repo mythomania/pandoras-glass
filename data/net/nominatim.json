@@ -1,0 +1,169 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Nominatim",
+  "version": "by hand, from https://nominatim.org/release-docs/latest/api/Overview/, only what is used, with format=jsonv2"
+ },
+ "paths": {
+  "/search": {
+   "get": {
+    "operationId": "search",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "required": true
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "required": true
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "viewbox",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "accept-language",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": [
+           "lat",
+           "lon",
+           "display_name"
+          ],
+          "properties": {
+           "lat": {
+            "type": "string"
+           },
+           "lon": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "display_name": {
+            "type": "string"
+           },
+           "category": {
+            "type": "string"
+           },
+           "type": {
+            "type": "string"
+           },
+           "importance": {
+            "type": "number"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/reverse": {
+   "get": {
+    "operationId": "reverse",
+    "parameters": [
+     {
+      "name": "lat",
+      "in": "query",
+      "schema": {
+       "type": "number"
+      },
+      "required": true
+     },
+     {
+      "name": "lon",
+      "in": "query",
+      "schema": {
+       "type": "number"
+      },
+      "required": true
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "required": true
+     },
+     {
+      "name": "accept-language",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "error": {
+           "type": "string"
+          },
+          "lat": {
+           "type": "string"
+          },
+          "lon": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          },
+          "display_name": {
+           "type": "string"
+          },
+          "category": {
+           "type": "string"
+          },
+          "type": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

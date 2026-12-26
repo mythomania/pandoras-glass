@@ -1,11 +1,12 @@
 -- Keeps of the description of a service only some operations, with all that they need, and without what is written for people:
 --
 --   bin/luajit tools/net/keep.lua KIND FILE OPERATION ... > data/net/NAME.json
---     KIND: openapi (as JSON) or smithy. An OPERATION is called as the description does: its operationId, or its name
+--     KIND: openapi (as JSON), smithy or butlerd. An OPERATION is called as the description does: its operationId, or its name
 --
 -- S3's was 3 MB, and Matrix's is 2 MB. What came of it is read as the whole would be (net.openapi, net.smithy). Their licenses are in licenses/:
 --   data/net/s3.json       https://github.com/aws/api-models-aws, models/s3/service/2006-03-01
 --   data/net/matrix.json   https://spec.matrix.org, client-server API v1.11
+--   data/net/butlerd.json  https://github.com/itchio/butler, butlerd/generous/spec/butlerd.json
 --   data/net/mailpit.json  what Mailpit 1.33.1 answers at /api/v1/swagger.json
 local root = arg[0]:match("^(.*)tools/net/[^/]*$")
 local json = dofile(root .. "lua/sandbox.lua").modules(root .. "lua/").require("web.json")
@@ -140,6 +141,40 @@ function KEEP.openapi()
 	end
 end
 
-assert(KEEP[kind], "openapi or smithy?")()
+function KEEP.butlerd()
+	local by_name = {}
+	for _, list in ipairs({ "structTypes", "enumTypes" }) do for _, one in ipairs(document.fields[list].items) do by_name[one.fields.name] = { list = list, value = one } end end
+	local queue = {}
+	local function links(value, more)
+		each_text(value, function(key, text)
+			for name in key == "type" and text:gmatch("[%w]+") or function() end do if by_name[name] then more(name) end end
+		end)
+	end
+	for _, list in ipairs({ "requests", "notifications" }) do
+		local kept = {}
+		for _, one in ipairs(document.fields[list].items) do
+			if wanted[one.fields.method] ~= nil then
+				wanted[one.fields.method] = true
+				kept[#kept + 1] = one
+				links(one, function(name) queue[#queue + 1] = name end)
+			end
+		end
+		document.fields[list] = { is = "list", items = kept }
+	end
+	local kept = reach(queue, function(name) return by_name[name].value end, links)
+	for _, list in ipairs({ "structTypes", "enumTypes" }) do
+		local some = {}
+		for _, one in ipairs(document.fields[list].items) do if kept[one.fields.name] then some[#some + 1] = one end end
+		document.fields[list] = { is = "list", items = some }
+	end
+	local function strip(value)
+		if type(value) ~= "table" then return end
+		if value.fields then value.fields.doc = nil end
+		for _, one in pairs(value.fields or value.items or {}) do strip(one) end
+	end
+	strip(document)
+end
+
+assert(KEEP[kind], "openapi, smithy or butlerd?")()
 for name, is_there in pairs(wanted) do assert(is_there, "there is no operation " .. name) end
 io.write(json.write(document), "\n")
