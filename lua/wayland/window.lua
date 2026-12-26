@@ -1319,6 +1319,21 @@ function Window:poll(timeout_ms)
 	return events
 end
 
+-- After the connection has ended: closes the window and returns the events the program still has to get, so that it knows that focus, pointer and popups are gone.
+function Window:lose()
+	self.popups:close(true)
+	if self:pointed() then push(self.queue, { type = "pointer_leave" }) end
+	self.on = nil
+	if self.fingers then self.fingers:cancel() end
+	self.keyboard_on = nil
+	if self.focused then self:keyboard_focus(false) end
+	local events = self.queue.events
+	self.queue.events = {}
+	self:close()
+	return events
+end
+--: is_function(Window.lose, { Window }, { List(Event) })
+
 function Window:close()
 	if self.im then self.im:close() end
 	self.im = nil
