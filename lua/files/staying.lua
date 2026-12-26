@@ -1,60 +1,58 @@
 -- Removable disks that the user has declared permanent, such as a USB disk that is always connected. Data about their files may then be stored elsewhere, as for internal disks. Says nothing
 -- about encryption.
 --
---   staying.new({ read, replace }) -> a Staying. read() -> the last written text, or nil. replace(text) -> nil, or why it can't be written
+--   staying.new(path, saving) -> a Staying, kept in the file `path`. saving: a files.saving
 --   Staying: has(disk). disk: as in finding.indexed's Place, independent of where it's connected. list() -> a list of { disk, name }, including disks that aren't connected
---     set(disk, name): declares it permanent; name: for the user. take_back(disk): stored data about its files must then be removed; `changes` reports it, with the disk as the key.
---     Both return nil, or why it can't be written; then nothing has changed
+--     set(disk, name, done): declares it permanent; name: for the user. take_back(disk, done): stored data about its files must then be removed; `changes` reports it, with the disk as the key.
+--     Both apply at once. done(why): why is nil once it is saved. Otherwise it applies until the program ends, or until a later change is saved, which includes it
 local changes = require("things.changes")
+local savings = require("files.saving")
 
 local M = {}
 
 --: Known = { disk = String, name = String }
---: Options = { read = Function({}, { Optional(String) }), replace = Function({ String }, { Optional(String) }) }
---: Staying = { has = Function({ String }, { Boolean }), list = Function({}, { List(Known) }), set = Function({ String, String }, { Optional(String) }), take_back = Function({ String }, { Optional(String) }), changes = changes.Changes }
+--: Done = Function({ Optional(String) }, {})
+--: Staying = { has = Function({ String }, { Boolean }), list = Function({}, { List(Known) }), set = Function({ String, String, Done }, {}), take_back = Function({ String, Done }, {}), changes = changes.Changes }
 
-function M.new(o)
-	--: is(o, Options)
+function M.new(path, saving)
+	--: is(path, String); is(saving, savings.Saving)
 	local known, noted = {}, changes.new()
 	--: is(known, List(Known))
-	for disk, name in (o.read() or ""):gmatch("([^\t\n]+)\t([^\n]*)\n") do known[#known + 1] = { disk = disk, name = name } end
+	for disk, name in (saving.read(path) or ""):gmatch("([^\t\n]+)\t([^\n]*)\n") do known[#known + 1] = { disk = disk, name = name } end
 	-- one: the new entry for this disk, or nil to remove it.
-	local function write(disk, one)
-		--: is(disk, String)
+	local function write(disk, one, done)
+		--: is(disk, String); is(done, Done)
 		--: is(one, Optional(Known))
 		local new, lines = {}, {}
 		--: is(new, List(Known)); is(lines, List(String))
 		for _, each in ipairs(known) do if each.disk ~= disk then new[#new + 1] = each end end
 		new[#new + 1] = one
 		for i, each in ipairs(new) do lines[i] = each.disk .. "\t" .. each.name .. "\n" end
-		local why = o.replace(table.concat(lines))
-		if why then return why end
 		known = new
 		noted:wrote(disk)
-		return nil
+		saving.replace(path, table.concat(lines), function(ok, why) done(not ok and (why or "it can't be written") or nil) end)
 	end
-	--: is_function(write, { String, Optional(Known) }, { Optional(String) })
+	--: is_function(write, { String, Optional(Known), Done }, {})
 	local function has(disk)
 		--: is(disk, String)
 		noted:read(disk)
 		for _, each in ipairs(known) do if each.disk == disk then return true end end
 		return false
 	end
-	local function set(disk, name)
-		--: is(disk, String)
-		--: is(name, String)
-		if disk == "" or disk:find("[%c]") then return "the disk can't be identified" end
+	local function set(disk, name, done)
+		--: is(disk, String); is(name, String); is(done, Done)
+		if disk == "" or disk:find("[%c]") then return done("the disk can't be identified") end
 		local one = { disk = disk, name = (name:gsub("%c", " ")) } --: is(one, Known)
-		return write(disk, one)
+		write(disk, one, done)
 	end
 	return { has = has, list = function()
 		noted:read("*")
 		return known
-	end, set = set, take_back = function(disk)
-		--: is(disk, String)
-		return write(disk, nil)
+	end, set = set, take_back = function(disk, done)
+		--: is(disk, String); is(done, Done)
+		write(disk, nil, done)
 	end, changes = noted }
 end
---: is_function(M.new, { Options }, { Staying })
+--: is_function(M.new, { String, savings.Saving }, { Staying })
 
 return M

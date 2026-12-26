@@ -240,13 +240,7 @@ return function(opts)
 		open_store = open_store,
 		open_index = index.open,
 		place_of = place_of,
-		staying = function(at)
-			--: is(at, String)
-			return staying.new({ read = function() return (disk.read_file(at)) end, replace = function(text)
-				local ok, why = disk.replace_file(at, text)
-				return not ok and (why or "it can't be written") or nil
-			end })
-		end,
+		staying = staying.new,
 		sound = output,
 		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms }),
 		-- There is only the full FFmpeg here, and it comes with the program.
