@@ -4,7 +4,7 @@
 --
 -- Nothing is kept of how it was before, so there is no list_earlier. Settings that somebody changed stay when a package is removed. Packages can have scripts, of which apk says nothing beforehand.
 local apk = require("commands.made.apk")
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local folders = require("folders.folder")
 local json = require("web.json")
 local places = require("commands.places")

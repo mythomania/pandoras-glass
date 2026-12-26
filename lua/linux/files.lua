@@ -1,10 +1,11 @@
--- The file system. Functions that can fail return nil plus a message
--- naming the path.
+-- The files of this computer, as files.on_disk says, on Linux.
 --
 --   files(c, memory) -> the functions below; c: the C library (c.libc);
 --     memory: bind.memory
 local libc = require("c.libc")
 local memories = require("bind.memory")
+local on_disk = require("files.on_disk")
+local opened = require("linux.opened")
 local path = require("path")
 
 -- What is read at once from a file whose size isn't known.
@@ -14,8 +15,8 @@ local CHUNK = 65536
 --: local Descriptor = libc.Descriptor
 --: local Stat = path.Stat
 --: local Entry = path.Entry
---: Attribute = { name = String, text = String }
---: Status = { kind = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, device = Number, places = Number, size = Number, mtime = Number, mtime_ns = Number }
+--: local Attribute = on_disk.Attribute
+--: local Status = on_disk.Status
 
 -- What C is given for p. No file has a zero byte in its name, but a
 -- configuration file or a theme can name one that does: that is given as a
@@ -111,12 +112,21 @@ return function(c, memory)
 		self.fd = nil
 	end
 
+	local function opened_as(fd, p)
+		--: is(fd, Descriptor)
+		--: is(p, String)
+		local file = setmetatable({ fd = fd, path = p }, File)
+		opened.note(file, fd)
+		return file
+	end
+	--: is_function(opened_as, { Descriptor, String }, { File })
+
 	function M.open(p)
 		--: is(p, String)
 		-- O_NONBLOCK: a pipe with nobody at its other end would be waited for. Files don't mind.
 		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_CLOEXEC + c.O_NONBLOCK)
 		if not fd then return nil, message("cannot open", p, reason) end
-		return setmetatable({ fd = fd, path = p }, File)
+		return opened_as(fd, p)
 	end
 
 	function M.read_file(p)
@@ -281,7 +291,7 @@ return function(c, memory)
 		local fd, reason = c.memfd_create(name, c.MFD_CLOEXEC)
 		if not fd then return nil, message("cannot create", name, reason) end
 		local ok, why = write_all(fd, memory.view(bytes))
-		if ok then return setmetatable({ fd = fd, path = name }, File) end
+		if ok then return opened_as(fd, name) end
 		c.close(fd)
 		return nil, message("cannot write", name, why)
 	end
@@ -301,7 +311,7 @@ return function(c, memory)
 		--: is(p, String)
 		local fd, reason = c.open_O_CREAT(named(p), c.O_WRONLY + c.O_CREAT + c.O_EXCL + c.O_CLOEXEC, 384) -- 0600
 		if not fd then return nil, message("cannot create", p, reason) end
-		return setmetatable({ fd = fd, path = p }, File)
+		return opened_as(fd, p)
 	end
 	--: is_function(M.create, { String }, { Optional(File), Optional(String) })
 
@@ -434,6 +444,11 @@ return function(c, memory)
 	--: is_function(M.remove_attribute, { String, String }, { Optional(Boolean), Optional(String) })
 
 	-- rights: as status has them
+	function M.can_write(p)
+		--: is(p, String)
+		return (c.access(named(p), c.W_OK))
+	end
+	--: is_function(M.can_write, { String }, { Boolean })
 	function M.set_rights(p, rights)
 		--: is(p, String); is(rights, Number)
 		local ok, reason = c.chmod(named(p), rights)
@@ -497,6 +512,25 @@ return function(c, memory)
 		end
 		return sync_dir(path.dirname(p))
 	end
+
+	function M.shown(p) return p end
+	--: is_function(M.shown, { String }, { String })
+
+	function M.written(text)
+		--: is(text, String)
+		if text == "" then return nil end
+		if path.is_abs(text) then return path.normalize(text) end
+		local from = M.cwd()
+		return from and path.normalize(path.join(from, text)) or nil
+	end
+	--: is_function(M.written, { String }, { Optional(String) })
+
+	--: extends(File, on_disk.File)
+	-- These, as files.on_disk has them.
+	function M.on_disk()
+		return { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, list = M.list, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written }
+	end
+	--: is_function(M.on_disk, {}, { on_disk.Files })
 
 	return M
 end

@@ -5,7 +5,7 @@
 -- What a program is called here is its place in its flake, without the system: "ripgrep", "python3Packages.numpy". All that was in the profile stays in Nix's store until somebody collects garbage, so no plan has losses.
 -- How big a program is isn't told: Nix only knows it together with what others need too. If something has to be built and not only fetched, download_bytes is nil. A flake can change between the plan and
 -- its carrying out: that is noticed.
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local generations = require("plans.generations")
 local json = require("web.json")
 local made = require("commands.made.nix")

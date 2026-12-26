@@ -6,7 +6,7 @@
 -- What is on its volumes can't be reached: only the kernel or a program for each format could do that, so `open` is nil. A virtual computer that runs with the same file would lose its
 -- files, and nothing here can see that.
 local blkid = require("commands.made.blkid")
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local disks = require("disks.disk")
 local division = require("disks.division")
 local json = require("web.json")

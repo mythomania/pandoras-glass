@@ -11,7 +11,7 @@
 -- TMSU keeps texts without control characters, and any number of them for a name. Tags belong to a path: if a file is renamed past TMSU, they are lost until somebody runs
 -- `tmsu repair`, and what comes to that path has them. If a file is deleted here, its tags go, too.
 local collections = require("files.collection")
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local files = require("files.file")
 local folders = require("folders.folder")
 local named_texts = require("files.named_texts")

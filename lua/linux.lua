@@ -1,4 +1,4 @@
--- What the library needs of LuaJIT's outside, for Linux: the one file that
+-- What the library needs of LuaJIT's outside, for Linux (computer.lua loads it): the one file that
 -- takes the FFI, files and the environment from it. It hands the FFI and
 -- compiling to bind.bind, and the C libraries which that opens to
 -- linux.system, which makes everything else of them. It is outside

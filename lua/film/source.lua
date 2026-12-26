@@ -1,12 +1,12 @@
 -- The file of a film or picture that somebody wants to open, for a locked process to read.
 --
 --   source(files, from) -> an open file (linux.files), or nil and why; from: { path } or { bytes }
-local files = require("linux.files")
+local files = require("files.on_disk")
 
 --: From = { path = Optional(String), bytes = Optional(String) }
 
 local function source(its_files, from)
-	--: is(its_files, files.M)
+	--: is(its_files, files.Files)
 	--: is(from, From)
 	local path, bytes = from.path, from.bytes
 	if not path then
@@ -21,6 +21,6 @@ local function source(its_files, from)
 	file:close()
 	return nil, why or path .. " is empty"
 end
---: is_function(source, { files.M, From }, { Optional(files.File), Optional(String) })
+--: is_function(source, { files.Files, From }, { Optional(files.File), Optional(String) })
 
 return source

@@ -9,7 +9,7 @@
 local c_rows = require("c.rows")
 local contents = require("things.contents")
 local libc = require("c.libc")
-local linux_files = require("linux.files")
+local on_disk = require("files.on_disk")
 local memories = require("bind.memory")
 local messages = require("things.messages")
 local programs = require("linux.programs")
@@ -23,7 +23,7 @@ local TELL_MS = 20
 -- How long the other process has to end by itself.
 local LEAVE_MS = 2000
 
---: Options = { c = libc.Library, memory = memories.Memory, library = c_rows.Library, architecture = String, root = String, socket = sockets.M, files = linux_files.M,
+--: Options = { c = libc.Library, memory = memories.Memory, library = c_rows.Library, architecture = String, root = String, socket = sockets.M, files = on_disk.Files,
 --:     random = Function({ Number }, { String }), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 return function(opts)

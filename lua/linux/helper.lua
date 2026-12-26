@@ -37,7 +37,7 @@ return function(opts)
 	--: is_function(random, { Number }, { String })
 	local ok, why = attempt(function()
 		helping.serve({ library = opts.library, memory = opts.memory, path = opts.path, now_ms = process.now_ms, clock = process.unix_time, random = random,
-		contents = contents.open({ files = files(c, opts.memory), memory = opts.memory, directory = opts.path .. "-contents", random = random, clock = process.unix_time }),
+		contents = contents.open({ files = files(c, opts.memory).on_disk(), memory = opts.memory, directory = opts.path .. "-contents", random = random, clock = process.unix_time }),
 		wait = function(ms)
 			if not is_gone then socket.wait(ms) end
 			if is_gone then return nil end
