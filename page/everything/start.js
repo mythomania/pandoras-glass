@@ -319,9 +319,10 @@ function take(given, folder, from) {
 		pasted.add(`Text ${stamp}.txt`, text, folder_at, from, undefined, undefined, undefined);
 	});
 }
-/** @param {{ question: string, about?: string, yes: string, run: () => void }} asked */
+/** @param {Parameters<NonNullable<Program["confirm"]>>[0]} asked */
 function ask_first({ question, about, yes, run }) {
-	if (confirm([question, ...about ? [about] : [], `“OK” means “${yes}”.`].join("\n\n"))) run();
+	const text = typeof about === "string" ? about : about();
+	if (confirm([question, ...text ? [text] : [], `“OK” means “${yes}”.`].join("\n\n"))) run();
 }
 /** @type {Program} */
 const program = {
@@ -337,7 +338,7 @@ const program = {
 	},
 	texts: (at) => not_saved.find(at)?.texts ?? new Map(), adopt() {}, open_look() {}, open_as() {}, buttons: { signs: shipped.signs, most: shipped.most_buttons, changes: shipped.changes, offers: shipped.offers, groups: shipped.groups, keeps_more: true }, first_slots: shipped.slots, layout: arounds.nothing,
 	doing,
-	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person_of, now_ms, log: console.warn, save,
+	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ is_apart: (id) => people.get(id)?.is_apart === true, count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person_of, now_ms, log: console.warn, save,
 	open: ({ at }) => go(at), find: (from) => find(from),
 	go_to_symbol(from) {
 		const field = from.text(), list = field && symbols.listed(field, (place) => field.show_place(place));
@@ -488,12 +489,30 @@ function asked_of(source, words, copy, add, ended) {
 
 /** Those that are being opened. @type {Set<string>} */
 const coming = new Set();
+/** So many links are followed one after the other, as they can lead to each other. */
+const MOST_LINKS = 10;
+/**
+ * Where a link leads, or nothing if that isn't in what is shared: the computer doesn't say it then.
+ * @param {string} at of the link
+ * @param {string} leads_to
+ */
+function target_of(at, leads_to) {
+	let [to] = thing.place_of(at);
+	if (leads_to === "") return undefined;
+	for (const part of leads_to.split("/")) {
+		if (to === undefined) return undefined;
+		if (part === "..") [to] = thing.place_of(to);
+		else if (part !== "" && part !== ".") to = thing.in_folder(reach, to, part);
+	}
+	return to;
+}
 /**
  * Has the window of what is at that address in front, and makes it if there is none.
  * @param {string} at
  * @param {(own: Own | undefined, why: string) => void} [then]
+ * @param {number} [links] how many led here
  */
-function open(at, then = () => {}) {
+function open(at, then = () => {}, links = 0) {
 	const [known, there] = window_at(at);
 	if (known !== undefined) {
 		shown.activate(known);
@@ -517,6 +536,13 @@ function open(at, then = () => {}) {
 		if (found.is !== "done") return fail("why" in found ? found.why : "");
 		const one = thing.read(types, found.value.type, found.value.value);
 		if (!one) return fail("unsupported type.");
+		if (one.type === thing.LINK) {
+			const leads_to = one.value.get("leads_to"), to = typeof leads_to === "string" ? target_of(at, leads_to) : undefined;
+			if (to === undefined) return fail("this link leads to something that isn't shared with this device.");
+			if (links >= MOST_LINKS) return fail("this link leads to too many other links.");
+			coming.delete(at);
+			return open(to, then, links + 1);
+		}
 		const own_name = one.name || name, id = String(++count);
 		shown.name({ id, above: () => above(windows.get(id)?.thing.at ?? at), takes_files: first.can_arrange && thing.part(types, one, "folders.folder.Folder") !== undefined });
 		thing_windows.open(program, { at, seen: found.value.at, type: one.type, name: own_name, value: one.value, can: one.can }, kept.get(at) ?? not_saved.find(at)?.out, (own, why) => {

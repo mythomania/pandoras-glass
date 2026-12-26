@@ -11,6 +11,7 @@
 --     closed(key, how, is_unsaved, is_wanted): the window was closed. how: the view's state. is_wanted: keep that state even if there are no texts
 --     settle(): writes pending edits
 --     moved(after): after(key) -> the thing's new location, or nil if it hasn't moved
+--     forget(is_gone): is_gone(key): the thing there was permanently deleted, so its texts and undo steps are, too
 --     out() -> JSON
 local edits = require("text.edit")
 local fields = require("ui.field")
@@ -31,7 +32,7 @@ local M = {}
 -- A text that was edited since the program started. waiting: the part of its last step that isn't written yet. since: when that began.
 --: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(OneOf(journals.New, journals.More)), since = Number }
 --: Options = { journal = journals.Journal, saved = Optional(Json), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), changed = Function({}, {}), trouble = Function({ String }, {}) }
---: Written_ = { unsaved = Function({}, { List(String) }), is_unsaved = Function({ String }, { Boolean }), texts = Function({ String }, { Map(String, fields.Saved) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.Saved }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
+--: Written_ = { forget = Function({ Function({ String }, { Boolean }) }, {}), unsaved = Function({}, { List(String) }), is_unsaved = Function({ String }, { Boolean }), texts = Function({ String }, { Map(String, fields.Saved) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.Saved }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
 
 local DAYS = 60
 -- The most that can be lost if the program or computer crashes (ms).
@@ -293,6 +294,22 @@ function M.new(o)
 		settle = function()
 			for _, one in pairs(live) do settle_one(one) end
 			while begun[1] do go_on(begun[1]) end
+		end,
+		forget = function(is_gone)
+			--: is(is_gone, Function({ String }, { Boolean }))
+			for name, one in pairs(live) do if is_gone(one.key) then live[name] = nil end end
+			for key, entry in pairs(all) do if is_gone(key) then
+				for _, number in pairs(entry.texts) do
+					finish(number)
+					-- The one that it replaces is still there until this one is on the disk.
+					local before = fresh[number] and fresh[number].before
+					if before then journal:forget(before) end
+					fresh[number] = nil
+					journal:forget(number)
+				end
+				all[key] = nil
+			end end
+			o.changed()
 		end,
 		moved = function(after)
 			local new = {} --: is(new, Map(String, Entry))
