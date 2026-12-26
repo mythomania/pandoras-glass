@@ -1,0 +1,94 @@
+# Image metadata
+
+The user asked: "what about image metadata", pointing to `~/git/silliest/src/slices/image-gen-tools` (sd-webui, ComfyUI, NovelAI, stealth bits) and `chatbot-tools` (character cards in PNG). Everything else here was concluded by an LLM and may be wrong.
+
+There are four features: show it, copy a value of it, keep it when a cropped image is saved, and save a copy without it. Editing metadata isn't planned.
+
+## Reading
+
+`lua/picture/metadata/` works in two steps, each with a list that others can be added to:
+
+1. **Containers** (`containers.lua`) find metadata in a file and return it as **blocks**: EXIF, XMP, IPTC, color profile, text with a keyword, or something unknown with its name and size. There is one for each of PNG, JPEG, WebP, GIF, TIFF, and HEIC and AVIF.
+2. **Readers** (`readers.lua`) turn blocks into named values. Each gets all blocks and returns sections for those it recognizes: sd-webui, ComfyUI, NovelAI, character cards, then what cameras and editors write. Text that no reader recognizes is shown as it is.
+
+| Source | Where it's found |
+|---|---|
+| EXIF | JPEG APP1, PNG `eXIf`, WebP `EXIF`, TIFF tags, HEIC and AVIF items |
+| XMP | JPEG APP1 (also extended), PNG `iTXt`, WebP `XMP `, TIFF tag 700, GIF extension, HEIC and AVIF items |
+| IPTC | JPEG APP13, TIFF tag 33723 |
+| PNG text | `tEXt`, `zTXt`, `iTXt`, ImageMagick's "Raw profile type …", and `PNGC` in WebP |
+| Comments | JPEG COM, GIF |
+| sd-webui | PNG text `parameters`, EXIF UserComment, stealth |
+| ComfyUI | PNG text `prompt` and `workflow`, and EXIF tags that begin with these words, as in its WebP files |
+| NovelAI | PNG text, stealth |
+| Character cards | PNG text `chara` and `ccv3` |
+
+**Security.** Files come from strangers. The parsers are our own Lua code on strings, as for ZIP and tar (interfaces.md), so a malicious file can't corrupt memory and no sandboxed process is needed. Every read checks bounds, and there are limits for the number of blocks and tags, nesting, and the size of decompressed text (16 MB). An error affects only the block it's in, which is listed under "Not read" with the reason.
+
+**Stealth metadata** is in the lowest bits of the pixels, so the image has to be decoded, which happens in the sandboxed process of `picture.picture`, with `is_stored` for the exact values. It's only done when metadata is asked for and the format is lossless (PNG, lossless WebP, TIFF). First only the columns with the 15-byte signature are fetched, then only the columns with data.
+
+## Showing
+
+"Show metadata" in the menu and the command palette opens a window with the metadata as a tree, the same view that JSON files have. It's a window of its own, so that a prompt can be read beside its image. It's also available for images in a folder.
+
+- The tree shows JSON that is made from the metadata: first what people look for (prompt, camera, date taken, location, description), then everything that the file contains, by source.
+- Values are written for people: `1/250 s`, `f/2.8`, `Jul 4, 2024 18:30:05`.
+- Texts are shown whole and wrapped. Ctrl+C or "Copy value" copies the plain value.
+- It's view only, follows changes of the file, and comes back after a restart.
+- A ComfyUI workflow is shown as data. A graph view would need: a view with nodes and links on a plane that can be zoomed (`ui.plane` exists), node sizes and positions from the workflow, curves between slots, and wrapped text in nodes. The user's `ComfyuiGraph.vue` does this in 500 lines. The data for it is already read here.
+
+## Keeping
+
+Before this, cropping lost all metadata: "Save a copy" wrote a PNG without it. "Save" wasn't offered for a PNG with text, because it would have been lost.
+
+Now a cropped image keeps EXIF (`eXIf`), XMP, texts and IPTC. A color profile isn't kept, because the pixels are converted to sRGB. Changed or removed, because it's no longer true:
+
+- orientation (already applied), dimensions, and the subject area
+- the thumbnail, which would still show what was cropped off
+- in XMP: thumbnails, face regions and extended XMP (such as depth maps)
+- Content Credentials (C2PA), whose signature wouldn't match any more, and the modification time of a PNG
+
+Cropping destroys stealth metadata, so its text is stored as PNG text with the same names.
+
+EXIF is changed in place, so that all offsets stay valid, including those in the maker note, whose format is unknown. **A maker note can contain a preview of the whole image.** It's kept when cropping. "Save a copy without metadata" removes it.
+
+## Removing
+
+"Save a copy without metadata" writes a new file beside the original. The original isn't changed. The pixels aren't encoded again, except as noted below.
+
+| Format | Kept | Everything else is removed |
+|---|---|---|
+| PNG | pixels, animation, transparency, colors, pixel density | texts, EXIF, time, unknown chunks, data after the end |
+| JPEG | pixels, color profile, Adobe color marker | EXIF, XMP, IPTC, comments, thumbnails, other segments, data after the end (such as the video of a motion photo, or an HDR gain map) |
+| WebP | pixels, animation, color profile | EXIF, XMP, unknown chunks |
+| GIF | frames, repeat count, color profile | comments, XMP, other extensions |
+| TIFF | the tags that describe the pixels, color profile | all other tags. Their data is overwritten with zeros |
+| HEIC, AVIF | all images in it | EXIF and XMP are overwritten in place |
+
+- **Orientation** is kept: if it isn't the usual one, a new EXIF block with only the orientation is written.
+- **Stealth metadata:** if the signature is found, the pixels are decoded, the bits are cleared, and the result is written as a PNG. No color changes by more than 1 of 255. This doesn't work for animated images, which fail with that reason.
+- **Afterwards the new file is read again.** If any metadata is found in it, nothing is saved.
+- A message says what was removed, such as "Removed: location, camera, prompt".
+- **Not covered:** what can be seen in the image, watermarks in the pixels, and other ways of hiding data in them.
+
+## Finding (not built)
+
+Metadata fits finding.md without changes to it: a file's metadata becomes properties of the file, and conditions work on them.
+
+| Property | Kind | Example |
+|---|---|---|
+| date taken | time | between June and August 2024 |
+| camera, lens | text | camera has "X100" |
+| latitude, longitude | number | ranges |
+| prompt, negative prompt, model | unread text | prompt has "lighthouse" |
+| description, keywords, author | text | |
+
+- `lua/files/finding.lua` would get a `ReadProperties` beside `ReadText`: a function from a file to its properties, `nil` if there are none. It would use the containers and readers above.
+- Reading has to go through the index (`finding.indexed`), as it means opening every image. Its version is the size and time of the file, as for texts.
+- The containers currently need the whole file. For an index they should get a function that reads parts, because metadata is usually in the first 64 KB, or at a known offset.
+- Stealth metadata shouldn't be read for the index by default, since each image would have to be decoded.
+
+## Questions for the user, with the default that is built
+
+- Does metadata open in a window of its own or in the image's window? Default: its own.
+- Should saving a crop keep the location? Default: yes, it keeps everything that is still true.
