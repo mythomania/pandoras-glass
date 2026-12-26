@@ -40,7 +40,7 @@ function M.find(o)
 			if there and there.size == build.size then return "ffmpeg=" .. path end
 		end
 		if o.files.kind(native .. "ffmpeg.so") then return "ffmpeg" end
-		return nil, "Films need FFmpeg, which isn't installed. To build it, run " .. o.files.shown(o.root .. "/tools/films.sh") .. ". That takes a few minutes."
+		return nil, "Films need FFmpeg, which isn't installed. To build it, run " .. o.files.shown((o.files.realpath(o.root) or o.root) .. "/tools/films.sh") .. ". That takes a few minutes."
 	end
 	--: is_function(full, {}, { Optional(String), Optional(String) })
 	local small = native .. "ffmpeg_small.so"

@@ -15,6 +15,8 @@ import * as reaching from "./reach.js";
 import * as arounds from "./around.js";
 import * as handed from "./handed.js";
 import * as shipped from "./shipped.js";
+import * as finders from "./finder.js";
+import * as search_carried from "./search_carried.js";
 import * as slots from "../actions/slots.js";
 import * as thing_windows from "./thing_window.js";
 import * as usages from "../actions/usage.js";
@@ -34,6 +36,8 @@ import { presentation } from "./page_presentation.js";
 /** @import { Seen } from "./seen.js" */
 /** @import { Own, Program } from "./thing_window.js" */
 /** @import { Way } from "./way.js" */
+/** @import { Match, Search } from "./search.js" */
+/** @import { Part, Result } from "../results.js" */
 
 /** How large thumbnails are (device pixels), and how many windows there are at most where only one is seen at a time. */
 const SMALL = 320, MOST_HIDDEN = 8;
@@ -101,7 +105,7 @@ function seen(type, at) {
 // These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 const bound = bindings.bind(shipped.bindings, new Map(["larger", "smaller", "reset_zoom", "reload"].map((id) => [id, []])));
 // What isn't there in a page yet, or needs more than reading.
-const WITHOUT = ["quit", "find", "edit_look", "look_dark", "look_light", "look_desktop", "more_clear", "all_clear", "less_clear", "behind_nothing", "behind_color", "behind_checkerboard", "edit", "take", "put", "save_copy"];
+const WITHOUT = ["quit", "edit_look", "look_dark", "look_light", "look_desktop", "more_clear", "all_clear", "less_clear", "behind_nothing", "behind_color", "behind_checkerboard", "edit", "take", "put", "save_copy"];
 const people = new Map([...shipped.people].filter(([id, one]) => !one.of_interface && !WITHOUT.includes(id)));
 
 /** @param {string} at */
@@ -148,7 +152,7 @@ function above(at) {
 }
 
 const shown = presentation({
-	log: console.warn,
+	log: console.warn, bindings: bound,
 	activated(at) {
 		dress();
 		if (at === undefined) return go(first.begins);
@@ -182,7 +186,7 @@ const program = {
 	add() {}, kept_at_once() {}, edited() {}, texts: () => new Map(), adopt() {}, open_look() {}, first_slots: shipped.slots, layout: arounds.nothing,
 	doing: { actions_of: () => [], move: (_, _to, _verb, told) => told(undefined, cannot), copy: (_, _to, told) => told(undefined, cannot), remove: (_, told) => told(undefined, cannot), add: (_, _content, _to, told) => told(undefined, cannot, ""), put_in_trash: (_, _bytes, told) => told(cannot), again: () => undefined },
 	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person, now_ms, log: console.warn, save,
-	open: ({ at }) => go(at), find() {}, pick_folder: (_, got) => got(undefined), folders: () => 0, asked: undefined, offer: handed.offer, takes: () => undefined, take() {},
+	open: ({ at }) => go(at), find, pick_folder: (_, got) => got(undefined), folders: () => 0, asked: undefined, offer: handed.offer, takes: () => undefined, take() {},
 	gone(own, _, out) {
 		for (const [at, one] of windows) if (one === own) {
 			kept.set(at, out);
@@ -193,6 +197,46 @@ const program = {
 	},
 	quit() {}, left() {}, restored() {}, came_forward() {},
 };
+
+/** @type {Search | undefined} */
+let search;
+/** @type {ReturnType<typeof finders.open>[0]} */
+let finder;
+/** @param {Own | undefined} from */
+function find(from) {
+	finder?.close();
+	/** @param {string} at */
+	const known = (at) => ({ at, name: name_of(at), is_folder: windows.get(at)?.folder() !== undefined, note: above(at).map(({ name }) => name).join(" / ") });
+	const [mine, why] = finders.open({
+		show: shown.own.open_palette, wants: "all", words: "", actions: () => from?.actions() ?? [], recent: () => [...new Set([...kept.keys(), ...windows.keys()])].reverse().map(known),
+		look: (words, add, ended) => looked_for(words, add, ended), home: known(first.begins), open: go, picked() {},
+		small(at) {
+			const small = smalls.small_at(at);
+			return small && { picture: small.picture, text: small.text };
+		},
+		seen: () => seen(undefined, undefined), blank, now_ms, takes: () => undefined, take() {}, closed: () => { if (finder === mine) finder = undefined; },
+	});
+	if (!mine) console.warn(why);
+	finder = mine;
+}
+/**
+ * As everything.looking does on the computer.
+ * @type {Parameters<typeof finders.open>[0]["look"]}
+ */
+function looked_for(words, add, ended) {
+	let running = { stop() {} };
+	/** @param {Result<Part<Match>>} result */
+	function hear(result) {
+		if (result.is !== "done") return ended();
+		const { items, list_more } = result.value;
+		add(items.map(({ at, name, is_folder, places, line }) => ({ thing: { at, seen: at, type: is_folder ? "folders.folder.Subfolder" : "folders.folder.PlacedFile", name, value: new Map(), can: new Map() }, places, line })));
+		if (list_more) running = list_more(hear);
+		else ended();
+	}
+	if (search) running = search.find(words, hear);
+	else ended();
+	return { stop: () => running.stop() };
+}
 
 /** Those that are being opened. @type {Set<string>} */
 const coming = new Set();
@@ -244,6 +288,7 @@ function go(at) {
 }
 const follow_history = () => open(wanted());
 
+begin("search", search_carried.Search(carrying), (found) => { if (found.is === "done") search = found.value; });
 begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 	if (tiles.is !== "done") return void document.body.append("why" in tiles ? tiles.why : "");
 	ways.push(folder({ blank }), picture({

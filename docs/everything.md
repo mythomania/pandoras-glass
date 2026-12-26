@@ -159,7 +159,7 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
 ## Status, December 26, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files: folders, images and text files. Code colors, tables, JSON as a tree and
-the search index are merged into the branch together, but not into that program yet. Documents, audio, video, terminals and notes can be read by the code and have no view yet. The web
+the search index are merged into the branch together, but not into that program yet. Documents, terminals and notes can be read by the code and have no view yet. The web
 page can't show real data yet.
 examples/, lua/example and bin/loose are left over from the separate programs. General code has been moved out of them, and nothing new may
 use them. Whether to delete them is up to the user, and still open.

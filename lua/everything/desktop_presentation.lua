@@ -11,6 +11,7 @@ local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
+local desktop_palette = require("everything.desktop_palette")
 local edged = require("ui.edged")
 local elements = require("ui.elements")
 local filled = require("draw.filled")
@@ -74,6 +75,17 @@ end, place = function(children, room)
 	children.at(1):put(0, 0)
 	return room.w, h + 10
 end } --: is(PADDED, elements.Arrange)
+
+-- Longer notes are wrapped at this width (logical pixels).
+local NOTE = 440
+local WRAPPED = { widths = function(children)
+	local narrow, whole = children.at(1):widths()
+	return math.min(NOTE, narrow), math.min(NOTE, whole)
+end, place = function(children, room)
+	local w, h = children.at(1):measure(math.min(NOTE, room.w), nil)
+	children.at(1):put(0, 0)
+	return w, h
+end } --: is(WRAPPED, elements.Arrange)
 
 local function wide(least)
 	--: is(least, Number)
@@ -167,7 +179,7 @@ local function open_window(o, options)
 		local lines = { { kind = "text", text = now.label, style = person.style(14), color = colors.ink, halo = colors.halo, whole = true } } --: is(lines, List(elements.Element))
 		local function line(text)
 			--: is(text, String)
-			lines[#lines + 1] = { kind = "text", text = text, style = person.style(12), color = colors.pale, halo = colors.halo, whole = true }
+			lines[#lines + 1] = { kind = "group", arrange = WRAPPED, children = { { kind = "text", text = text, style = person.style(12), color = colors.pale, halo = colors.halo } } }
 		end
 		for _, text in ipairs(now.lines) do line(text) end
 		if (on == "name" or on == "copy_path") and now.more then line(now.more) end
@@ -666,5 +678,5 @@ end
 
 return function(o)
 	--: is(o, Options)
-	return { REMEMBERED = { "session", "place" }, open = function(options) return open_window(o, options) end }
+	return { REMEMBERED = { "session", "place" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options) end }
 end

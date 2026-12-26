@@ -333,6 +333,8 @@ In one of six runs with 1920×1080 at 90 pictures per second, the picture was 16
 - **Timeline:** pointing at it shows the time and the picture there. A second process decodes it, because the one that plays would lose its position. It returns a key frame in about 30 ms at 1920×1080 (at most 120 ms), and is stopped a few seconds after the pointer has left. While the timeline is dragged, the window itself shows the picture.
 - **Subtitles** in files beside the film with the same name, such as `Film.srt` or `Film.en.srt`, are offered with those in the film. A file beside it is shown from the start, as in mpv and VLC.
 - **Bounded work:** while the window isn't drawn, such as on another workspace, no pictures are decoded and the sound goes on. Ten seconds after a film was paused, its processes are stopped and only the visible picture is kept; playing starts them again in about 0.1 s. Each film has its own processes and its own stream on the sound server.
+- **Measured** in the whole app, drawn on the processor, with 1920×1080 at 12 Mbit/s, in a headless sway that draws on the same 4 cores (Ryzen 9 9900X, 2026-12): at 30 pictures per second, all 30 are shown, both at 1200×675 and at 1920×1080. At 60 per second, it's 59.8 at 1200×675, and 57 to 59 at 1920×1080; the others are left out. The limit is the
+  program's own thread, which takes 10 ms per picture at 1920×1080; the decoder takes 7 ms, in another process. The program uses about 110 to 180 MB while playing, the decoders 130 MB more. Paused for ten seconds, only the program is left, and uses no processor time.
 - **Errors:** a film that can't be opened still gets a window, which says why, such as that the full FFmpeg is missing and how to build it. Reload tries again.
 
 ## The FFmpeg builds

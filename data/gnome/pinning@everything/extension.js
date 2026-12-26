@@ -53,11 +53,35 @@ function shrink(area, monitor, rect, edge) {
 
 class Placing {
 	constructor() {
+		// By window that hasn't been shown yet, as on another workspace: where it goes then. Mutter chooses a place when it first shows a window, whatever it had before.
+		this.waiting = new Map();
 		this.object = Gio.DBusExportedObject.wrapJSObject(PLACING, this);
 		this.object.export(Gio.DBus.session, PLACING_PATH);
 	}
 
-	destroy() { this.object.unexport(); }
+	destroy() {
+		this.object.unexport();
+		for (const window of this.waiting.keys()) window.disconnectObject(this);
+		this.waiting.clear();
+	}
+
+	// Moves it now, and again once it's shown if it isn't yet.
+	move(window, box) {
+		window.move_resize_frame(false, box.x, box.y, box.w, box.h);
+		if (window.mapped) return;
+		if (!this.waiting.has(window)) {
+			const over = () => {
+				window.disconnectObject(this);
+				this.waiting.delete(window);
+			};
+			window.connectObject('shown', () => {
+				const {x, y, w, h} = this.waiting.get(window);
+				over();
+				window.move_resize_frame(false, x, y, w, h);
+			}, 'unmanaging', over, this);
+		}
+		this.waiting.set(window, box);
+	}
 
 	AskAsync([request], invocation) {
 		const answer = said => invocation.return_value(new GLib.Variant('(s)', [JSON.stringify(said)]));
@@ -97,7 +121,7 @@ class Placing {
 			visible: [String(now.index())],
 			windows: this.windows().map(window => {
 				const isOwn = window.get_pid() === pid, workspace = window.get_workspace(), isSticky = window.is_on_all_workspaces();
-				return {...box(window.get_frame_rect()), id: String(window.get_id()), title: isOwn ? window.get_title() ?? '' : '', tag: isOwn ? window.get_tag?.() ?? null : null, is_own: isOwn,
+				return {...(this.waiting.get(window) ?? box(window.get_frame_rect())), id: String(window.get_id()), title: isOwn ? window.get_title() ?? '' : '', tag: isOwn ? window.get_tag?.() ?? null : null, is_own: isOwn,
 					is_visible: !window.minimized && (isSticky || workspace === now), at: of(window.get_monitor()).name, workspace: isSticky || !workspace ? null : String(workspace.index()), floats: true, is_sticky: isSticky,
 					is_full: window.is_fullscreen() || window.maximized_horizontally || window.maximized_vertically};
 			})
@@ -114,17 +138,7 @@ class Placing {
 			for (let i = 0; i <= index; i++) Main.wm.keepWorkspaceAlive?.(manager.get_workspace_by_index(i), ALIVE_MS);
 			window.change_workspace(manager.get_workspace_by_index(index));
 		}
-		if (to.box) {
-			const move = () => window.move_resize_frame(false, to.box.x, to.box.y, to.box.w, to.box.h);
-			move();
-			// When a window is shown for the first time, Mutter chooses a place for it, whatever it had before.
-			if (!window.mapped) {
-				const shown = window.connect('shown', () => {
-					window.disconnect(shown);
-					move();
-				});
-			}
-		}
+		if (to.box) this.move(window, to.box);
 		return {};
 	}
 

@@ -99,4 +99,5 @@ Frequent operations should depend on the size of the result, not on the total nu
 - **TMSU** reads the tags of all tagged files if no condition names a tag or property.
 - **Mark files** are searched in memory in full, and read again when they change.
 - **Feeds** can only be requested whole, so finding in one requests it once for each part of the result.
+- **Find and replace in a folder** (`lua/everything/file_search.lua`) doesn't use the index yet either. It checks the text itself where it reads it, before anything is folded.
 - **The command palette** (`lua/everything/looking.lua`) doesn't use the index yet; each search reads everything in the opened places.

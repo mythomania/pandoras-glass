@@ -1,18 +1,21 @@
 -- Serves the program as a web page: the browser runs the same views and only requests the data they need. It's off until the user turns it on.
 --
---   web_page.serve({ web, port, places, bases, devices, keep, begin, tiles, script, look }) -> web.server's Handing, or nil and why
+--   web_page.serve({ web, port, places, bases, devices, keep, begin, search, tiles, script, look }) -> web.server's Handing, or nil and why
 --     web: linux.system's. port, places, devices, keep: as for web.server. bases: the public addresses, the one for links first
 --     begin(gives) -> the Beginning of a device, or nil and why there is none. gives: what web.devices stores for the device. The device can reach everything from there, but only read it
 --     Beginning: { folder, name, shows }. name: the folder's display name. shows: the address below the folder of what is shown first; nil: the folder itself
---     tiles: picture.tiles'. script: page/everything/start.js with all its imports (page/build). look() -> the user's look.json, or nil
+--     search(root): an everything.search for what is in everything.looking's Root. tiles: picture.tiles'. script: page/everything/start.js with all its imports (page/build). look() -> the user's look.json, or nil
 local carried = require("web.carried")
 local devices_of = require("web.devices")
 local files_of = require("web.files")
 local folder_carried = require("folders.folder_carried")
 local folders = require("folders.folder")
 local json = require("web.json")
+local looking = require("everything.looking")
 local pages = require("ui.page")
 local reaching = require("web.reaching")
+local search_carried = require("everything.search_carried")
+local searches = require("everything.search")
 local servers = require("web.server")
 local tiles_carried = require("picture.tiles_carried")
 local tiles_of = require("picture.tiles")
@@ -20,7 +23,7 @@ local tiles_of = require("picture.tiles")
 local M = {}
 
 --: Beginning = { folder = folders.Folder, name = String, shows = Optional(String) }
---: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String }, { Optional(Beginning), Optional(String) }), tiles = tiles_of.Tiles, script = String, look = Function({}, { Optional(String) }) }
+--: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root }, { searches.Search }), tiles = tiles_of.Tiles, script = String, look = Function({}, { Optional(String) }) }
 
 local AT = "shared"
 
@@ -70,7 +73,8 @@ function M.serve(o)
 	end, reached = function(device)
 		local one = begin(device)
 		if not one then return nil end
-		local begins = { [AT] = function(side) return folder_carried.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_carried.Tiles(side).write(o.tiles, "tiles") end } --: is(begins, reaching.Beginnings)
+		local search = o.search({ at = AT, name = one.name, folder = one.folder })
+		local begins = { search = function(side) return search_carried.Search(side).write(search, "search") end, [AT] = function(side) return folder_carried.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_carried.Tiles(side).write(o.tiles, "tiles") end } --: is(begins, reaching.Beginnings)
 		return begins
 	end, only_reads = function() return true end, things = function() return {} end, stamp = "" })
 	return handing, why
