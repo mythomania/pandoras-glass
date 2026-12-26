@@ -70,7 +70,7 @@ them can. "not" never leads. Each thing that fits is then fetched, and if it has
 **Following.** A source says for each thing what tells whether it's another one now, without reading it: size and time of a file, `ETag`, the version of a note, the key of a mail. How the text was read counts, too, so a better reader reads again.
 - While it's followed, only what changed is filed. `follow_changes` of a folder is about that folder alone, so it takes one for each folder.
 - After a new start, or after a gap, all is listed once and compared, and only what is another one is read. What isn't there any more is only taken out after a complete list.
-- Calendars, people, tasks and notebooks tell what was changed. Mailboxes and feeds only tell what is new, not what is gone. Games, bookings and sessions tell nothing, so they are listed again now and then.
+- Calendars, people, tasks and notebooks tell what was changed. But the first three find that out by fetching everything each time (`lua/cards/card.lua`), which has to change first. Mailboxes and feeds only tell what is new, not what is gone. Games, bookings and sessions tell nothing, so they are listed again now and then.
 
 **Before it's filled,** `find` tells what is filed that fits, and in the losses one line for each source: how many things weren't looked at yet, or that nobody knows how many. The same goes for texts that aren't read yet, as names and other small things are filed first, then the
 texts. It goes on after a new start where it was. It works in pieces and in another process, as our store's helper does, so nothing waits for it.
