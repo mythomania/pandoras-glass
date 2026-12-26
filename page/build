@@ -15,16 +15,10 @@ for file; do
 	shift
 	case $file in one=*) one=${file#one=} ;; *) set -- "$@" "$file" ;; esac
 done
-for file in $(find page -name '*.js'); do
-	for name in $(sed -n 's/^import .* from "\(\..*\)\.js";$/\1/p; s/^\/\*\* @import .* from "\(\..*\)\.js" \*\/$/\1/p' "$file"); do
-		path=$(realpath -m --relative-to=page "$(dirname "$file")/$name")
-		[ -e "page/$path.js" ] || set -- "$@" "lua/$path.lua"
-	done
-done
 all=$(mktemp)
 trap 'rm -f "$all"' EXIT
 find . -name .git -prune -o \( -name '*.lua' -o -path './page/*.js' \) -printf '%P\0' | LC_ALL=C sort -z |
-	check/run to_js.lua "$@" > "$all"
+	check/run to_js.lua --page "$@" > "$all"
 write_all() {
 	awk -v out="$out" '
 		/^=== / { if (file) close(file); file = out "/" substr($0, 5); dir = file; sub("/[^/]*$", "", dir); system("mkdir -p \"" dir "\""); next }

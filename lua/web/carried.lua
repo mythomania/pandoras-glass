@@ -110,7 +110,7 @@ end
 
 M.loss = { write = function(value)
 	local content, since = value.content, value.since_unix_seconds
-	return '{"what":' .. json.any_text(value.what) .. ',"why":' .. json.any_text(value.why) .. (content and ',"content":' .. write_content(content) or "") .. (since and (',"since_unix_seconds":%.0f'):format(since) or "") .. "}"
+	return '{"what":' .. json.any_text(value.what) .. ',"why":' .. json.any_text(value.why) .. (content and ',"content":' .. write_content(content) or "") .. (since and ',"since_unix_seconds":' .. json.number(since) or "") .. "}"
 end, read = function(value)
 	local f = values.fields(value)
 	local content = nil --: is(content, Optional(String))
