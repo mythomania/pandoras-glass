@@ -10,7 +10,8 @@
 --   level(card, is_recording, element) -> { volume, is_on }; set_volume(card, is_recording, element, volume); set_switch(card, is_recording, element, is_on); choose(card, element, item)
 --   hear(hearer): it gets all that is told, each with the number of the hearer that is meant before it. Those come from the other side's own count
 --   follow(hearer), unfollow(hearer): the hearer is told nothing but that something changed
---   open(card, device, is_recording, channels, delay in ms, hearer) -> { number, rate, most_samples, target_samples, subdevices }. A sample is one number for each channel
+--   open(name, definition, is_recording, channels, delay in ms, hearer) -> { number, rate, most_samples, target_samples, subdevices }. A sample is one number for each channel
+--     name: such as "plughw:CARD=PCH,DEV=0". definition: what ALSA's settings would say of it, for a stream of a sound server by one of ALSA's plugins (sounds/alsa_streams.lua); "" for a card
 --     The hearer is told, with `at` as CLOCK_MONOTONIC in ms: "room", samples, delay, at, how many were written until then; "samples", bytes, count, delay, at; "missed", samples or None;
 --     "over", why
 --   begin(number), rest(number): it only records in between. write(number, bytes); set_delay(number, ms) -> target_samples; close(number)
@@ -22,9 +23,10 @@ local FLOAT_LE, INTERLEAVED, NONBLOCK, EVENTS_ONLY = 14, 3, 1, 1
 local EAGAIN, EPIPE, ESTRPIPE = -11, -32, -86
 -- The first that the card has itself, as nothing here converts rates.
 local RATES = { 48000, 44100, 96000, 88200, 192000, 176400, 32000, 24000, 22050, 16000, 11025, 8000 }
--- "plughw" is the card itself, with its format and number of channels converted; no server and nothing else that could be set up in between.
-local DEVICE = "plughw:CARD=%s,DEV=%d"
--- The card's own memory is asked for with more than what is to be in it, so that the delay can be chosen later.
+-- A line whose samples aren't used for so long is over: JACK's plugin (alsa-plugins 1.2.12, jack/pcm_jack.c) isn't told that the server has ended, and only stands still.
+-- Only time that this process saw counts, at most SEEN_MS between two looks: it may have waited itself.
+local STUCK_MS, SEEN_MS = 2000, 200
+-- A card's own memory is asked for with more than what is to be in it, so that the delay can be chosen later.
 local LEAST_ROOM_MS = 500
 -- How often a line looks at its card: so many times in its delay, and not more often than each ms.
 local LOOKS = 4
@@ -57,7 +59,7 @@ int snd_mixer_open(AlsaMixer **, int); int snd_mixer_close(AlsaMixer *); int snd
 AlsaElement *snd_mixer_first_elem(AlsaMixer *); AlsaElement *snd_mixer_elem_next(AlsaElement *); const char *snd_mixer_selem_get_name(AlsaElement *); unsigned int snd_mixer_selem_get_index(AlsaElement *);
 int snd_mixer_selem_is_active(AlsaElement *); int snd_mixer_selem_is_enumerated(AlsaElement *); int snd_mixer_selem_is_enum_capture(AlsaElement *); int snd_mixer_selem_get_enum_items(AlsaElement *);
 int snd_mixer_selem_get_enum_item_name(AlsaElement *, unsigned int, size_t, char *); int snd_mixer_selem_get_enum_item(AlsaElement *, int, unsigned int *); int snd_mixer_selem_set_enum_item(AlsaElement *, int, unsigned int);
-int snd_config_update(void); int snd_config_search(AlsaSetting *, const char *, AlsaSetting **); int snd_config_get_integer(const AlsaSetting *, long *); extern AlsaSetting *snd_config;
+int snd_config_update(void); int snd_config_load_string(AlsaSetting **, const char *, size_t); int snd_config_delete(AlsaSetting *); int snd_pcm_open_lconf(AlsaPcm **, const char *, int, int, AlsaSetting *); int snd_config_search(AlsaSetting *, const char *, AlsaSetting **); int snd_config_get_integer(const AlsaSetting *, long *); extern AlsaSetting *snd_config;
 typedef struct { long seconds, nanoseconds; } AlsaTime; int alsa_time(int, AlsaTime *) __asm__("clock_gettime"); int alsa_inotify(int) __asm__("inotify_init1");
 int alsa_watch(int, const char *, uint32_t) __asm__("inotify_add_watch"); typedef struct { int32_t watch; uint32_t mask, cookie, size; char name[]; } AlsaNote;
 ]])
@@ -273,6 +275,8 @@ return function(outside)
 			-- It was stopped, as after the computer slept.
 			code = alsa.snd_pcm_recover(line.pcm, code, 1)
 			line.is_started = false
+			-- That it was begun anew isn't that it goes on.
+			line.is_new = true
 			if code >= 0 and line.is_recording then code = alsa.snd_pcm_start(line.pcm) end
 			if code >= 0 then
 				tell(line, "missed", NONE)
@@ -281,6 +285,17 @@ return function(outside)
 		end
 		if code < 0 then return over(line, code) end
 		return tonumber(avail[0]), math.max(tonumber(delay[0]), 0)
+	end
+	-- place: something that only stays the same while no sample is used. Whether that is so for too long, and then the line is over
+	local function is_stuck(line, place)
+		if line.is_new then line.is_new, line.place = false, place end
+		local time_now = now()
+		line.still_ms = place == line.place and line.still_ms + math.min(time_now - line.looked_at, SEEN_MS) or 0
+		line.place, line.looked_at = place, time_now
+		if line.still_ms < STUCK_MS then return false end
+		close(line)
+		tell(line, "over", "it doesn't go on: the sound server has ended, or the device is gone")
+		return true
 	end
 	-- Goes on where the card is by now.
 	local function skip(line, count)
@@ -292,7 +307,9 @@ return function(outside)
 	local function play_on(line)
 		local there, late = look(line)
 		if not there then return end
-		local room = line.target - math.max(line.buffer - there, 0)
+		local queued = math.max(line.buffer - there, 0)
+		if queued == 0 then line.still_ms = 0 elseif is_stuck(line, line.written - queued) then return end
+		local room = line.target - queued
 		if room >= quantum(line) then
 			-- The next look is after the next write: whoever has nothing to say isn't asked again.
 			line.at = nil
@@ -304,6 +321,7 @@ return function(outside)
 		line.at = now() + quantum(line) / line.rate * 1000
 		local there, age = look(line)
 		if not there then return end
+		if there > 0 then line.still_ms = 0 elseif is_stuck(line, line.place) then return end
 		if there > line.buffer then
 			-- What is about to be overwritten isn't read either.
 			skip(line, there - math.floor(line.buffer / 2))
@@ -407,16 +425,25 @@ return function(outside)
 			followers[hearer.id] = nil
 			if next(followers) == nil then hear_cards() end
 		end,
-		open = function(card, device, is_recording, channels, ms, hearer)
-			local name, place = DEVICE:format(card, device), ffi.new("AlsaPcm *[1]")
-			good(alsa.snd_pcm_open(place, name, is_recording and 1 or 0, NONBLOCK), name)
+		open = function(name, definition, is_recording, channels, ms, hearer)
+			local place, way, is_card = ffi.new("AlsaPcm *[1]"), is_recording and 1 or 0, definition == ""
+			if is_card then good(alsa.snd_pcm_open(place, name, way, NONBLOCK), name) else
+				local settings = ffi.new("AlsaSetting *[1]")
+				good(alsa.snd_config_load_string(settings, definition, #definition), "the definition of " .. name)
+				local code = alsa.snd_pcm_open_lconf(place, name, way, NONBLOCK, settings[0])
+				alsa.snd_config_delete(settings[0])
+				good(code, name)
+			end
 			last = last + 1
-			local line = { number = last, pcm = place[0], is_recording = is_recording, hearer = hearer.id, frame = 4 * channels, is_started = false, written = 0 }
+			local line = { number = last, pcm = place[0], is_recording = is_recording, hearer = hearer.id, frame = 4 * channels, is_started = false, written = 0, still_ms = 0, looked_at = now() }
 			lines[last] = line
 			local ok, why = pcall(function()
 				local code
 				for _, rate in ipairs(RATES) do
-					code = alsa.snd_pcm_set_params(line.pcm, FLOAT_LE, INTERLEAVED, channels, rate, 0, math.max(ms, LEAST_ROOM_MS) * 1000)
+					local function set(room_ms) return alsa.snd_pcm_set_params(line.pcm, FLOAT_LE, INTERLEAVED, channels, rate, 0, math.ceil(room_ms * 1000)) end
+					code = set(is_card and math.max(ms, LEAST_ROOM_MS) or ms)
+					-- JACK's plugin only has periods of a power of two, and ALSA looks for one that fits the buffer. The delay is at most what was asked for, so the next smaller one.
+					if code < 0 and not is_card then code = set(2 ^ math.floor(math.log(ms * rate / 1000) / math.log(2)) / rate * 1000) end
 					if code >= 0 then
 						line.rate = rate
 						break
@@ -426,7 +453,8 @@ return function(outside)
 				local buffer, period = ffi.new("unsigned long[1]"), ffi.new("unsigned long[1]")
 				good(alsa.snd_pcm_get_params(line.pcm, buffer, period), name)
 				line.buffer = tonumber(buffer[0])
-				line.target = target_of(line, ms)
+				-- A server takes as much at a time as it likes, and the plugin knows how much there has to be for that.
+				line.target = is_card and target_of(line, ms) or line.buffer
 				tune(line)
 				line.subdevices = with("AlsaInfo", alsa.snd_pcm_info_malloc, alsa.snd_pcm_info_free, function(info) return alsa.snd_pcm_info(line.pcm, info) >= 0 and tonumber(alsa.snd_pcm_info_get_subdevices_count(info)) or 1 end)
 				line.room_samples = math.ceil(line.rate / 10)
@@ -443,7 +471,7 @@ return function(outside)
 			local line = line_of(number)
 			if line.at then return end
 			good(alsa.snd_pcm_start(line.pcm), "recording")
-			line.at = now()
+			line.at, line.still_ms = now(), 0
 		end,
 		rest = function(number)
 			local line = lines[number]

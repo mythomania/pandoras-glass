@@ -1,5 +1,5 @@
 -- ALSA without a sound server: lines and devices (lua/sounds/alsa_lines.lua, alsa_devices.lua) on cards that the kernel makes up. What is played on one end of snd-aloop is recorded at the other;
--- snd-dummy has a mixer, and plays to nobody. ALSA's own programs are who else uses them.
+-- snd-dummy has a mixer, and plays to nobody. JACK's server has both ends of the first (lua/sounds/jack_lines.lua). ALSA's own programs are who else uses them.
 local neighbors = require("neighbors")
 local surroundings = require("surroundings")
 local support = ...
@@ -13,9 +13,9 @@ local function run(...)
 	return said
 end
 -- An Alsa in a process of its own.
-local function alsa(world)
+local function alsa(world, server)
 	local start = require("apart.libraries").libraries({ c = support.libc, memory = support.memory, architecture = support.architecture, root = ROOT, socket = world.sockets, now_ms = support.now_ms, log = function(text) error(text, 0) end })
-	local own = require("sounds.alsa_library").open({ start = start, path = assert(support.files.realpath(support.program("ALSA_LIBRARY", "libasound.so.2"))), files = support.files, tools = world.tools, home = world.home })
+	local own = require("sounds.alsa_library").open({ start = start, path = assert(support.files.realpath(support.program("ALSA_LIBRARY", "libasound.so.2"))), files = support.files, tools = world.tools, home = world.home, server = server })
 	world.also_close(own.close)
 	return own
 end
@@ -39,15 +39,50 @@ local LINES = {}
 function LINES.alsa(world)
 	local own, lines = alsa(world), require("sounds.alsa_lines")
 	local function at(device, is_recording) return lines({ alsa = own, card = "Loopback", device = device, is_recording = is_recording, tools = world.tools, memory = support.memory }) end
-	return { playing = at(0, false), recording = at(1, true), delay_ms = 40, end_it = (away(world, "snd_aloop")), is_told_when_slow = true, break_it = own.close }
+	local end_it, bring_it_back = away(world, "snd_aloop")
+	return { playing = at(0, false), recording = at(1, true), delay_ms = 40, end_it = end_it, bring_it_back = bring_it_back, is_when_away = "failed", is_told_when_slow = true, chooses_delay = true, break_it = own.close }
 end
-function LINES.alsa_watched(world)
-	local own, watched = LINES.alsa(world), require("sounds.sound_line_watched")
-	own.playing, own.recording, own.is_watched = watched.SoundLines(own.playing, world.watcher), watched.SoundLines(own.recording, world.watcher), true
-	return own
+local function watched(make)
+	return function(world)
+		local own, wrappers = make(world), require("sounds.sound_line_watched")
+		own.playing, own.recording, own.is_watched = wrappers.SoundLines(own.playing, world.watcher), wrappers.SoundLines(own.recording, world.watcher), true
+		return own
+	end
 end
-local LINE_CHECKS = {}
-for name, check in pairs(checks.CHECKS) do LINE_CHECKS[name] = function(world, own, eq) return check(world, own, eq, support) end end
+LINES.alsa_watched = watched(LINES.alsa)
+local JACKS = {}
+function JACKS.jack(world)
+	local jackd, plugins, lines = world.need("jackd", "JACKD"), assert(support.program("ALSA_PLUGINS")), require("sounds.jack_lines")
+	local user_id = require("linux.processes")(support.libc).uid()
+	-- The kernel of this computer can't limit sockets yet.
+	local reached, server = lines.server("made_up", user_id, plugins, true), nil
+	local function start()
+		server = surroundings.start(world, jackd, { "-n", "made_up", "-r", "-d", "alsa", "-P", "hw:Loopback,0", "-C", "hw:Loopback,1", "-r", "48000", "-p", "512", "-n", "3" }, { "JACK_NO_AUDIO_RESERVATION=1" },
+			nil)
+	end
+	local function made(way, is_recording)
+		return lines.lines({ alsa = alsa(world, reached), name = "Tests", ports = { "system:" .. way .. "_1", "system:" .. way .. "_2" }, is_recording = is_recording, tools = world.tools, memory = support.memory })
+	end
+	local playing = made("playback", false)
+	-- One that has ended can leave its socket, so only a line that opens says that the new one is there.
+	local function ready()
+		local last
+		start()
+		world.run(function()
+			local got = world.ask(function(told) return playing.open({ channels = 2, delay_ms = 100 }, told) end)
+			if got.is == "done" then got.value.close() end
+			last = got.why
+			return got.is == "done"
+		end, function() return tostring(last) .. "\n" .. server.said() end)
+	end
+	ready()
+	return { playing = playing, recording = made("capture", true), delay_ms = 80, is_told_when_slow = false, bring_it_back = ready, is_when_away = "not now", end_it = function() server.stop() end }
+end
+JACKS.jack_watched = watched(JACKS.jack)
+local LINE_CHECKS, SERVER_CHECKS = {}, {}
+for name, check in pairs(checks.CHECKS) do 	LINE_CHECKS[name] = function(world, own, eq) return check(world, own, eq, support) end
+	SERVER_CHECKS[name] = LINE_CHECKS[name]
+end
 
 -- What other programs hear of it, in a format that isn't ours. The cable takes only one format, so the card has to be converted for.
 function LINE_CHECKS.other_programs(world, own, eq)
@@ -250,5 +285,6 @@ function DEVICE_CHECKS.following(world, own, eq)
 end
 
 local tests = neighbors.each(support, LINES, LINE_CHECKS)
+for name, test in pairs(neighbors.each(support, JACKS, SERVER_CHECKS)) do tests[name] = test end
 for name, test in pairs(neighbors.each(support, DEVICES, DEVICE_CHECKS)) do tests[name] = test end
 return tests

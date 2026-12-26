@@ -1,10 +1,12 @@
--- ALSA's library in a process of its own (apart/alsa.lua), for sounds/alsa_lines.lua and sounds/alsa_devices.lua. Each of them gets one of its own, so that looking at a card can't hold up what plays.
+-- ALSA's library in a process of its own (apart/alsa.lua), for sounds/alsa_streams.lua and sounds/alsa_devices.lua. Each of them gets one of its own, so that looking at a card can't hold up what plays.
 --
 --   open(options) -> an Alsa. options:
 --     start: what apart.libraries gives. path: of libasound.so.2. files: linux.files. tools
 --     home: the person's, whose .asoundrc can say which card is the usual one; nil: nobody's
+--     server: nil for the kernel's cards; else what its plugin needs: { socket: the server's, which is there as long as the server is; read, write: other paths, as far as they are there; plugins: the directory where it is;
+--       environment; semaphores: as in apart.libraries' May; may_be_open: also where the kernel can't limit which sockets it reaches (Landlock, before the version that knows of them), so that it could speak to all programs of the person }
 --   Alsa: the process is started when something is asked, and again if it has ended
---     ask(name, values, is_change, told): what apart/alsa.lua has under this name. "not now" if the device is in use, "failed" if there is no card. is_change: if the process ends meanwhile, it's "unclear"
+--     ask(name, values, is_change, told): what apart/alsa.lua has under this name. "not now" if the device is in use or the server isn't there, "failed" if there is no card. is_change: if the process ends meanwhile, it's "unclear"
 --     hearer(f), forget(hearer): as those of a Library, but it can be handed to the next process, too
 --     has_cards(): whether there is any at all
 --     on_gone(f): f(why) each time that the process ends, with all lines in it
@@ -19,7 +21,8 @@ local values = require("apart.values")
 --: local Running = results.Running
 --: Entry = { name = String }
 --: Files = { stat = Function({ String }, { Optional(linux_files.Status), Optional(String) }), list = Function({ String }, { Optional(List(Entry)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
---: Options = { start = Function({ libraries.What }, { Optional(libraries.Library), Optional(String) }), path = String, files = Files, tools = results.Tools, home = Optional(String) }
+--: Server = { socket = String, read = List(String), write = List(String), plugins = String, environment = Map(String, String), semaphores = Boolean, may_be_open = Boolean }
+--: Options = { start = Function({ libraries.What }, { Optional(libraries.Library), Optional(String) }), path = String, files = Files, tools = results.Tools, home = Optional(String), server = Optional(Server) }
 --: Alsa = { ask = Function({ String, List(Value), Boolean, results.Told(List(Value)) }, { Running }), hearer = Function({ Function({ List(Value) }, {}) }, { values.Hearer }), forget = Function({ values.Hearer }, {}),
 --:     has_cards = Function({}, { Boolean }), on_gone = Function({ Function({ String }, {}) }, {}), close = Function({}, {}) }
 
@@ -44,7 +47,15 @@ function M.open(options)
 
 	local function start()
 		local may = libraries.nothing()
-		may.write[1] = CARDS
+		local server = options.server
+		if server then
+			may.sockets[1], may.semaphores, may.may_be_open = server.socket, server.semaphores, server.may_be_open
+			for i, path in ipairs(server.write) do may.write[i] = path end
+			may.read[1] = server.plugins
+			for _, path in ipairs(server.read) do if exists(path) then may.read[#may.read + 1] = path end end
+			for name, value in pairs(server.environment) do may.environment[name] = value end
+			may.environment.ALSA_PLUGIN_DIR = server.plugins
+		else may.write[1] = CARDS end
 		for _, path in ipairs(SETTINGS) do if exists(path) then may.read[#may.read + 1] = path end end
 		local home = options.home
 		if home then
@@ -75,7 +86,9 @@ function M.open(options)
 	--: is_function(start, {}, { Optional(libraries.Library), Optional(String) })
 
 	local function ask(name, list, is_change, told)
-		if not exists(CARDS) then return results.later(options.tools, told, results.failed("this computer has no sound card")) end
+		local server = options.server
+		if server and not exists(server.socket) then return results.later(options.tools, told, { is = "not now", why = "the sound server isn't there" }) end
+		if not server and not exists(CARDS) then return results.later(options.tools, told, results.failed("this computer has no sound card")) end
 		local own, why = library, nil
 		if not own then own, why = start() end
 		if not own then return results.later(options.tools, told, results.failed(why or "ALSA can't be started")) end

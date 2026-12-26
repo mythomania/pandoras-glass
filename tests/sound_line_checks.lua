@@ -1,6 +1,6 @@
 -- The same checks for each impl of lua/sounds/sound_line.lua. What is played has to come back: an impl's world has a playing and a recording end of one cable, whatever that is made of.
 --
---   own: { playing, recording: the SoundLines of both ends; delay_ms: how much the cable adds at most; end_it(): takes it away; is_told_when_slow: whether losses in recording are counted }
+--   own: { playing, recording: the SoundLines of both ends; delay_ms: how much the cable adds at most; end_it(): takes it away; bring_it_back(); is_when_away: what opening one is meanwhile;  is_told_when_slow: whether losses in recording are counted }
 local surroundings = require("surroundings")
 
 local M = { CHECKS = {} }
@@ -118,6 +118,7 @@ function CHECKS.the_delay(world, own, eq, support)
 	end
 	world.run(function() return played.written > rate / 2 or played.why end)
 	eq(played.why, nil)
+	eq(line.choose_delay ~= nil, own.chooses_delay == true)
 	look(300)
 	assert(most <= rate * (60 + own.delay_ms) / 1000 and most > rate * 20 / 1000, most .. " samples are on their way")
 	if line.choose_delay then
@@ -214,5 +215,12 @@ function CHECKS.what_goes_away(world, own, eq, support)
 	assert(world.ask(function(told) return own.playing.open({ channels = 2, delay_ms = 100 }, told) end).is ~= "done")
 	playing.close()
 	recording.close()
+	eq(world.ask(function(told) return own.playing.open({ channels = 2, delay_ms = 100 }, told) end).is, own.is_when_away)
+	own.bring_it_back()
+	local line = M.open(world, own.playing, 100)
+	local again = M.play(world, line, support.memory)
+	world.run(function() return again.written > 24000 or again.why end)
+	eq(again.why, nil)
+	line.close()
 end
 return M
