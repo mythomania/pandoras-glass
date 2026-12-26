@@ -121,5 +121,3 @@ export const is_of = (said, content) => said === content || said === digest(cont
 
 /** @param {string} said @param {string} text */
 export function is_digest_of(said, text) { return said === digest(text); }
-// Of what fields.version gives, which is the text itself here.
-export { digest as digest_of, is_digest_of as is_of };

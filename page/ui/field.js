@@ -5,8 +5,6 @@ import { Changes } from "../things/changes.js";
 /** @typedef {{ anchor: number, caret: number }} Selection */
 /** @param {string} text */
 export const version = (text) => text;
-/** @param {string} version */
-export const text_of = (version) => version;
 /** @param {string} one */
 export const text_of = (one) => one;
 /** @param {string} one @param {number} most */
