@@ -8,7 +8,7 @@ local text_of = function(name) return support.read(support.root .. "/data/net/" 
 
 local ANN, BOB = { name = "Ann \"the\" Ä, B.", address = "ann@example.org" }, { name = "", address = "bob@example.org" }
 
--- make(world) -> { mailbox: Bob's, sender: Ann's, put(bytes): a mail that comes to Bob from elsewhere, leave(): the server of the mailbox goes away }
+-- make(world) -> { account, mailbox: Bob's inbox, sender: Ann's, has: the names of what is Optional and there, blank: a label that it can't have, put(bytes): a mail that comes to Bob from elsewhere, leave(): the server of the mailbox goes away }
 local IMPLS, CHECKS = {}, {}
 
 local function call(world, connection, name, arguments)
@@ -22,7 +22,7 @@ local function smtp(world, port, keys)
 	return module.connect(world.tools, world.to(port), module.speaker(text_of("smtp.abnf") .. text_of("smtp.added.abnf")), { host = "[127.0.0.1]", keys = keys })
 end
 
-function IMPLS.with_imap_and_smtp(world)
+local function stalwart(world)
 	local own, ports = world.directory(), { smtp = world.port(), imap = world.port(), http = world.port() }
 	support.run(5, "mkdir", own.path .. "/data")
 	local lines = { '[server]\nhostname = "mail.example.org"' }
@@ -38,9 +38,30 @@ function IMPLS.with_imap_and_smtp(world)
 	local speech = imap.speaker(text_of("imap.abnf") .. text_of("imap.added.abnf"))
 	local function session() return imap.connect(world.tools, world.to(ports.imap), speech, { user = "bob", password = "made up" }) end
 	local other = session()
-	return { mailbox = require("mails.imap")({ tools = world.tools, connection = session(), name = "INBOX" }), server = server,
+	return { session = session, server = server, blank = "two words",
 		sender = require("mails.smtp")({ tools = world.tools, connection = smtp(world, ports.smtp, { user = "ann", password = "made up" }), from = ANN }),
 		put = function(bytes) call(world, other, "append", { mailbox = "INBOX", literal = bytes }) end }
+end
+
+-- The mailbox of an account that is for this, or nil.
+local function mailbox_for(world, account, purpose)
+	for _, one in ipairs(world.value(account.list_mailboxes)) do if one.is_for == purpose then return one end end
+	return nil
+end
+local ALL_OF_IMAP = "account.add_mailbox drafts.add_draft mail.mark_as_flagged mail.mark_as_unflagged mail.move_to mail.move_to_trash mail.remove_for_good mail.set_labels"
+local function imap_account(world, wrap)
+	local own = stalwart(world)
+	own.account = require("mails.imap").account({ tools = world.tools, connect = own.session, from = BOB })
+	if wrap then own.account, own.sender = wrap.MailAccount(own.account, world.watcher), wrap.MailSender(own.sender, world.watcher) end
+	own.mailbox, own.has = mailbox_for(world, own.account, "inbox"), ALL_OF_IMAP
+	return own
+end
+function IMPLS.with_imap_and_smtp(world) return imap_account(world, nil) end
+function IMPLS.with_imap_watched(world) return imap_account(world, require("mails.mail_watched")) end
+function IMPLS.with_one_mailbox_by_imap(world)
+	local own = stalwart(world)
+	own.mailbox, own.has = require("mails.imap").mailbox({ tools = world.tools, connection = own.session(), name = "INBOX" }), "mail.mark_as_flagged mail.mark_as_unflagged mail.remove_for_good mail.set_labels"
+	return own
 end
 
 local function mailpit(world, make_sender)
@@ -49,7 +70,8 @@ local function mailpit(world, make_sender)
 	local read = assert(require("net.openapi").read(assert(json.read(text_of("mailpit.json"), 100))))
 	local connection = require("net.routes").connect(world.tools, world.to(http), read.about, read.routes, { base = "", headers = {} })
 	local module, by_smtp = require("mails.mailpit"), smtp(world, port, nil)
-	return { mailbox = module.mailbox({ tools = world.tools, connection = connection, poll_ms = 100 }), server = server,
+	local account = module.account({ tools = world.tools, connection = connection, poll_ms = 100 })
+	return { account = account, mailbox = mailbox_for(world, account, "inbox"), server = server, blank = "a/b", has = "mail.remove_for_good mail.set_labels",
 		sender = make_sender and make_sender(by_smtp) or module.sender({ tools = world.tools, connection = connection, from = ANN }),
 		put = function(bytes) call(world, by_smtp, "send", { from = "x@example.org", to = json.read('["bob@example.org"]'), message = bytes }) end }
 end
@@ -59,7 +81,8 @@ IMPLS.with_mailpit_and_smtp = function(world) return mailpit(world, function(con
 end) end
 IMPLS.with_mailpit_watched = function(world)
 	local own, watched = mailpit(world, nil), require("mails.mail_watched")
-	own.mailbox, own.sender = watched.Mailbox(own.mailbox, world.watcher), watched.MailSender(own.sender, world.watcher)
+	own.account, own.sender = watched.MailAccount(own.account, world.watcher), watched.MailSender(own.sender, world.watcher)
+	own.mailbox = mailbox_for(world, own.account, "inbox")
 	return own
 end
 
@@ -149,13 +172,13 @@ function CHECKS.marking_and_removing(world, own, eq)
 	eq(tostring(now[1].is_read) .. tostring(now[2].is_read) .. tostring(now[3].is_read), "falsetruefalse")
 	eq(world.value(read.mark_as_unread).is_read, false)
 	eq(list(world, own)[2].is_read, false)
-	world.value(mails[2].remove)
+	world.value(mails[2].remove_for_good)
 	now = list(world, own)
 	eq(#now, 2)
 	eq(now[1].subject .. now[2].subject, "threeone")
 	eq(world.ask(mails[2].read).is, "failed")
 	eq(world.ask(mails[2].mark_as_read).is, "failed")
-	eq(world.ask(mails[2].remove).is, "done")
+	eq(world.ask(mails[2].remove_for_good).is, "done")
 	eq(#list(world, own), 2)
 end
 
@@ -165,9 +188,9 @@ function CHECKS.many(world, own, eq)
 	assert(first.list_more, "all at once")
 	-- What moves the others between two parts.
 	own.put(plain("later"))
-	world.value(first.items[1].remove)
-	world.value(first.items[2].remove)
-	world.value(first.items[#first.items].remove)
+	world.value(first.items[1].remove_for_good)
+	world.value(first.items[2].remove_for_good)
+	world.value(first.items[#first.items].remove_for_good)
 	local seen, count = {}, 0
 	local part = first
 	while true do
@@ -193,7 +216,7 @@ function CHECKS.hearing_of_new_ones(world, own, eq)
 	local function so_far() return table.concat(heard, ", ") end
 	world.run(function() return heard[3] end, so_far)
 	eq(so_far(), "started false, one, two")
-	world.value(list(world, own)[1].remove)
+	world.value(list(world, own)[1].remove_for_good)
 	own.server.stop()
 	world.run(function() return heard[4] end, so_far)
 	eq(world.ask(own.mailbox.list_mails).is, "not now")
@@ -208,6 +231,181 @@ function CHECKS.hearing_of_new_ones(world, own, eq)
 	own.put(plain("four"))
 	list(world, own)
 	eq(#heard, count)
+end
+
+-- So that nothing goes missing without anybody noticing, as the checks below only run where there is something to check.
+function CHECKS.what_can_be_done(world, own, eq)
+	own.put(plain("one"))
+	local mail, all = list(world, own)[1], {}
+	local function look(prefix, thing, names)
+		for _, name in ipairs(names) do if thing and thing[name] then all[#all + 1] = prefix .. "." .. name end end
+	end
+	look("account", own.account, { "add_mailbox" })
+	look("drafts", own.account and mailbox_for(world, own.account, "drafts"), { "add_draft", "remove_with_all_mails" })
+	look("inbox", own.mailbox, { "add_draft", "remove_with_all_mails" })
+	look("mail", mail, { "mark_as_flagged", "mark_as_unflagged", "move_to", "move_to_trash", "remove_for_good", "set_labels" })
+	eq(table.concat(all, " "), own.has)
+	if mail.mark_as_flagged then eq(mail.is_flagged, false) else eq(mail.is_flagged, nil) end
+	eq(own.mailbox.is_for, "inbox")
+	assert(own.mailbox.name ~= "")
+end
+
+function CHECKS.searching(world, own, eq)
+	own.put("From: Carla Rossi <carla@example.net>\r\nTo: Dan <dan@example.net>\r\nCc: Bob <bob@example.org>\r\nSubject: Holiday plans\r\nMessage-ID: <1@x>\r\n\r\nThe harbor at noon.\r\n")
+	own.put("From: Dan <dan@example.net>\r\nTo: Bob <bob@example.org>\r\nSubject: Invoice\r\nMessage-ID: <2@x>\r\n\r\nHoliday money, to:nobody and -5 \195\164\r\n")
+	own.put(plain("third"))
+	world.value(list(world, own)[1].mark_as_read)
+	local function found(search)
+		local all = {}
+		for i, mail in ipairs(world.value(function(told) return results.list_all(function(part) return own.mailbox.search(search, part) end, told) end)) do all[i] = mail.subject end
+		return table.concat(all, ", ")
+	end
+	local now = world.tools.unix_time()
+	eq(found({}), "third, Invoice, Holiday plans")
+	eq(found({ words = "holiday" }), "Invoice, Holiday plans")
+	eq(found({ words = "harbor" }), "Holiday plans")
+	eq(found({ words = "nothing like it" }), "")
+	eq(found({ sender = "carla" }), "Holiday plans")
+	eq(found({ sender = "dan@example.net" }), "Invoice")
+	eq(found({ recipient = "dan" }), "Holiday plans")
+	eq(found({ recipient = "bob" }), "third, Invoice, Holiday plans")
+	eq(found({ recipient = "bob", sender = "dan" }), "Invoice")
+	eq(found({ subject = "holiday" }), "Holiday plans")
+	eq(found({ is_read = true }), "third")
+	eq(found({ is_read = false, words = "holiday", subject = "invoice" }), "Invoice")
+	eq(found({ arrived_since_unix_seconds = now - 3600 }), "third, Invoice, Holiday plans")
+	eq(found({ arrived_since_unix_seconds = now + 3600 }), "")
+	eq(found({ arrived_before_unix_seconds = now - 3600 }), "")
+	eq(found({ arrived_since_unix_seconds = now - 3600, arrived_before_unix_seconds = now + 3600, sender = "dan" }), "Invoice")
+	-- What would be a search of its own in some.
+	eq(found({ words = "to:nobody" }), "Invoice")
+	eq(found({ words = "is:read" }), "")
+	for _, words in ipairs({ "", "  ", "a\r\nb" }) do eq(world.ask(function(told) return own.mailbox.search({ words = words }, told) end).is, "failed") end
+end
+
+function CHECKS.a_long_search(world, own, eq)
+	for i = 1, 60 do own.put(plain((i <= 55 and "many " or "few ") .. i)) end
+	local first = world.value(function(told) return own.mailbox.search({ subject = "many" }, told) end)
+	assert(first.list_more, "all at once")
+	local rest = world.value(first.list_more)
+	eq(#first.items + #rest.items, 55)
+	eq(rest.items[#rest.items].subject, "many 1")
+end
+
+function CHECKS.flags_and_labels(world, own, eq)
+	own.put(plain("one"))
+	own.put(plain("two"))
+	local mail = list(world, own)[2]
+	eq(#mail.labels, 0)
+	local mark = mail.mark_as_flagged
+	if mark then
+		local flagged = world.value(mark)
+		eq(flagged.is_flagged, true)
+		eq(flagged.is_read, false)
+		eq(list(world, own)[2].is_flagged, true)
+		eq(list(world, own)[1].is_flagged, false)
+		eq(world.value(flagged.mark_as_unflagged).is_flagged, false)
+	end
+	local set = mail.set_labels
+	if set then
+		local function labels(of) return table.concat(of.labels, " ") end
+		local function set_to(of, all) return world.value(function(told) return of.set_labels(all, told) end) end
+		local labeled = set_to(mail, { "work", "Later" })
+		eq(labels(labeled):lower(), "later work")
+		eq(labels(list(world, own)[2]):lower(), "later work")
+		eq(labels(list(world, own)[1]), "")
+		local read = world.value(labeled.mark_as_read)
+		eq(labels(read):lower(), "later work")
+		local result = world.value(function(told) return own.mailbox.search({ label = "work" }, told) end)
+		eq(#result.items, 1)
+		eq(result.items[1].subject, "one")
+		eq(labels(set_to(read, { "WORK", "home" })):lower(), "home work")
+		eq(world.ask(function(told) return read.set_labels({ "fine", own.blank }, told) end).is, "failed")
+		eq(labels(list(world, own)[2]):lower(), "home work")
+		eq(labels(set_to(list(world, own)[2], {})), "")
+		eq(labels(list(world, own)[2]), "")
+		eq(list(world, own)[2].is_read, true)
+	end
+end
+
+function CHECKS.moving(world, own, eq)
+	own.put(plain("one"))
+	own.put(plain("two"))
+	local mails = list(world, own)
+	local move = mails[1].move_to
+	if not move then return end
+	local function mails_in(mailbox) return world.value(mailbox.list_mails).items end
+	local archive = world.value(function(told) return own.account.add_mailbox("Old Ä & 日本 𝄞", told) end)
+	eq(archive.name, "Old Ä & 日本 𝄞")
+	eq(archive.is_for, "ordinary")
+	eq(#mails_in(archive), 0)
+	world.value(function(told) return move(archive, told) end)
+	eq(#list(world, own), 1)
+	local moved = mails_in(archive)[1]
+	eq(moved.subject, "two")
+	eq(world.value(moved.read).text, "Text of two\n")
+	eq(world.ask(function(told) return move(archive, told) end).is, "failed")
+	eq(world.ask(function(told) return moved.move_to(archive, told) end).is, "failed")
+	-- One of somebody else.
+	local foreign = {}
+	for name, value in pairs(archive) do foreign[name] = value end
+	eq(world.ask(function(told) return mails[2].move_to(foreign, told) end).is, "failed")
+	eq(#list(world, own), 1)
+	world.value(function(told) return moved.move_to(own.mailbox, told) end)
+	eq(#list(world, own), 2)
+	world.value(mails[2].move_to_trash)
+	eq(#list(world, own), 1)
+	local trash = mailbox_for(world, own.account, "trash")
+	eq(mails_in(trash)[1].subject, "one")
+	eq(mails_in(trash)[1].move_to_trash, nil)
+	world.value(mails_in(trash)[1].remove_for_good)
+	eq(#mails_in(trash), 0)
+
+	local function names()
+		local all = {}
+		for i, one in ipairs(world.value(own.account.list_mailboxes)) do all[i] = one.name end
+		return table.concat(all, "|")
+	end
+	assert(names():find("Old Ä & 日本 𝄞", 1, true), names())
+	eq(world.ask(function(told) return own.account.add_mailbox("Old Ä & 日本 𝄞", told) end).is, "failed")
+	eq(world.ask(function(told) return own.account.add_mailbox("", told) end).is, "failed")
+	world.value(archive.remove_with_all_mails)
+	assert(not names():find("Old", 1, true), names())
+end
+
+function CHECKS.drafts(world, own, eq)
+	local drafts = own.account and mailbox_for(world, own.account, "drafts")
+	if not drafts then return end
+	local draft = world.value(function(told) return drafts.add_draft(new_mail({ subject = "Not yet ä", text = "half a", hidden_recipients = { { name = "", address = "ann@example.org" } } }), told) end)
+	eq(draft.subject, "Not yet ä")
+	eq(draft.sender.address, "bob@example.org")
+	eq(draft.recipients[1].address, "bob@example.org")
+	eq(draft.hidden_recipients[1].address, "ann@example.org")
+	eq((world.value(draft.read).text:gsub("%s+$", "")), "half a")
+	eq(#world.value(drafts.list_mails).items, 1)
+	eq(#list(world, own), 0)
+	world.value(draft.remove_for_good)
+	eq(#world.value(drafts.list_mails).items, 0)
+end
+
+function CHECKS.progress_of_a_long_mail(world, own, eq)
+	local long = ("0123456789\r\n"):rep(200000)
+	own.put(plain("long") .. long)
+	local mail, content, heard = list(world, own)[1], nil, {}
+	local running = mail.read(function(result)
+		assert(result.is == "done", result.why)
+		content = result.value
+	end)
+	local follow = running.follow_progress
+	if follow then follow(function(progress) heard[#heard + 1] = progress end) end
+	world.run(function() return content end)
+	assert(#content.text > 2000000, #content.text)
+	if follow then
+		assert(#heard > 1, #heard)
+		local last = heard[#heard]
+		eq(last.unit, "bytes")
+		assert(last.done > 0 and last.done <= last.total and last.total >= #long, last.total)
+	end
 end
 
 local tests = neighbors.each(support, IMPLS, CHECKS)

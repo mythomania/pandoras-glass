@@ -12,5 +12,7 @@ mailbox-data    =/ "LSUB" SP mailbox-list
 resp-text       = ["[" resp-text-code "]" [SP]] [text]
 ; RFC 3501, section 6.4.1.
 command-select  =/ "CHECK"
+; RFC 6154, section 6.
+return-option   =/ "SPECIAL-USE"
 ; Instead of the literal of an "append" with a "~", which needs an extension.
 append-data     = literal

@@ -17,6 +17,7 @@ local M = {}
 --: MessagesSummary = { messages = Optional(List(MessageSummary)), messages_count = Optional(Number), messages_unread = Optional(Number), start = Optional(Number), tags = Optional(List(String)), total = Optional(Number), unread = Optional(Number) }
 --: SetReadStatusParams_body = { IDs = Optional(List(String)), Read = Optional(Boolean), Search = Optional(String) }
 --: SetReadStatusParams_takes = { body = Optional(SetReadStatusParams_body), tz = Optional(String) }
+--: SearchParams_takes = { query = String, start = Optional(String), limit = Optional(String), tz = Optional(String) }
 --: SendMessageParams_body_Attachments_item = { Content = String, ContentID = Optional(String), ContentType = Optional(String), Filename = String }
 --: SendMessageParams_body_Cc_item = { Email = String, Name = Optional(String) }
 --: SendMessageParams_body_From = { Email = String, Name = Optional(String) }
@@ -25,6 +26,9 @@ local M = {}
 --: SendMessageParams_body = { Attachments = Optional(List(SendMessageParams_body_Attachments_item)), Bcc = Optional(List(String)), Cc = Optional(List(SendMessageParams_body_Cc_item)), From = SendMessageParams_body_From, HTML = Optional(String), Headers = Optional(Map(String, String)), ReplyTo = Optional(List(SendMessageParams_body_ReplyTo_item)), Subject = Optional(String), Tags = Optional(List(String)), Text = Optional(String), To = Optional(List(SendMessageParams_body_To_item)) }
 --: SendMessageParams_takes = { body = Optional(SendMessageParams_body) }
 --: SendMessageParams_gives = { ID = Optional(String) }
+--: GetAllTags_takes = {  }
+--: SetTagsParams_body = { IDs = List(String), Tags = List(String) }
+--: SetTagsParams_takes = { body = Optional(SetTagsParams_body) }
 
 function M.is_something(value)
 	--: is(value, Optional(Json))
@@ -643,6 +647,27 @@ function M.read_SendMessageParams_gives(value)
 end
 --: is_function(M.read_SendMessageParams_gives, { Optional(Json) }, { Optional(SendMessageParams_gives) })
 
+function M.write_SetTagsParams_body(value)
+	--: is(value, SetTagsParams_body)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.IDs = M.write_List_of_text(value.IDs)
+	fields.Tags = M.write_List_of_text(value.Tags)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_SetTagsParams_body, { SetTagsParams_body }, { Json })
+function M.read_SetTagsParams_body(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_text(fields.IDs)
+	if v1 == nil then return nil end
+	local v2 = M.read_List_of_text(fields.Tags)
+	if v2 == nil then return nil end
+	return { IDs = v1, Tags = v2 }
+end
+--: is_function(M.read_SetTagsParams_body, { Optional(Json) }, { Optional(SetTagsParams_body) })
+
 function M.GetHeadersParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetHeadersParams_takes)
@@ -720,6 +745,26 @@ function M.SetReadStatusParams(connection, arguments, done, hearing)
 end
 --: is_function(M.SetReadStatusParams, { services.Connection, SetReadStatusParams_takes, Function({ Optional(String), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
+function M.SearchParams(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, SearchParams_takes)
+	--: is(done, Function({ Optional(MessagesSummary), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.query = M.write_text(arguments.query)
+	local v2 = arguments.start
+	if v2 ~= nil then own.start = M.write_text(v2) end
+	local v3 = arguments.limit
+	if v3 ~= nil then own.limit = M.write_text(v3) end
+	local v4 = arguments.tz
+	if v4 ~= nil then own.tz = M.write_text(v4) end
+	return connection.call("SearchParams", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_MessagesSummary(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.SearchParams, { services.Connection, SearchParams_takes, Function({ Optional(MessagesSummary), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
 function M.SendMessageParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SendMessageParams_takes)
@@ -734,5 +779,33 @@ function M.SendMessageParams(connection, arguments, done, hearing)
 	end })
 end
 --: is_function(M.SendMessageParams, { services.Connection, SendMessageParams_takes, Function({ Optional(SendMessageParams_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.GetAllTags(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, GetAllTags_takes)
+	--: is(done, Function({ Optional(List(String)), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	return connection.call("GetAllTags", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_List_of_text(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.GetAllTags, { services.Connection, GetAllTags_takes, Function({ Optional(List(String)), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.SetTagsParams(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, SetTagsParams_takes)
+	--: is(done, Function({ Optional(String), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	local v1 = arguments.body
+	if v1 ~= nil then own.body = M.write_SetTagsParams_body(v1) end
+	return connection.call("SetTagsParams", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.SetTagsParams, { services.Connection, SetTagsParams_takes, Function({ Optional(String), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 return M

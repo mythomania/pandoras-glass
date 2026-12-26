@@ -7,11 +7,25 @@ local M = {}
 
 --: local Json = json.Json
 --: Hearing = { part = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
---: Noop_takes = {  }
+--: Capability_takes = {  }
 --: Resp_text = { ["resp-text-code"] = Optional(Json), text = Optional(String) }
+--: Capability_gives = { said = Resp_text, data = List(Json) }
+--: Noop_takes = {  }
 --: Noop_gives = { said = Resp_text, data = List(Json) }
+--: Append_takes = { mailbox = Json, ["flag-list"] = Optional(List(String)), ["date-time"] = Optional(String), literal = String }
+--: Append_gives = { said = Resp_text, data = List(Json) }
+--: Create_takes = { mailbox = Json }
+--: Create_gives = { said = Resp_text, data = List(Json) }
+--: Delete_takes = { mailbox = Json }
+--: Delete_gives = { said = Resp_text, data = List(Json) }
+--: List_select_opts = { word = Optional(Json) }
+--: List_return_opts = { RETURN = List(Json) }
+--: List_takes = { ["list-select-opts"] = Optional(List_select_opts), mailbox = Json, ["mbox-or-pat"] = Json, ["list-return-opts"] = Optional(List_return_opts) }
+--: List_gives = { said = Resp_text, data = List(Json) }
 --: Select_takes = { mailbox = Json }
 --: Select_gives = { said = Resp_text, data = List(Json) }
+--: Uid_move_takes = { ["sequence-set"] = String, mailbox = Json }
+--: Uid_move_gives = { said = Resp_text, data = List(Json) }
 --: Uid_fetch_takes = { ["sequence-set"] = String, word = Json }
 --: Uid_fetch_gives = { said = Resp_text, data = List(Json) }
 --: Search_return_opts = { RETURN = List(Json) }
@@ -108,6 +122,27 @@ function M.read_List_of_any(value)
 end
 --: is_function(M.read_List_of_any, { Optional(Json) }, { Optional(List(Json)) })
 
+function M.write_Capability_gives(value)
+	--: is(value, Capability_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.said = M.write_Resp_text(value.said)
+	fields.data = M.write_List_of_any(value.data)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Capability_gives, { Capability_gives }, { Json })
+function M.read_Capability_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Resp_text(fields.said)
+	if v1 == nil then return nil end
+	local v2 = M.read_List_of_any(fields.data)
+	if v2 == nil then return nil end
+	return { said = v1, data = v2 }
+end
+--: is_function(M.read_Capability_gives, { Optional(Json) }, { Optional(Capability_gives) })
+
 function M.write_Noop_gives(value)
 	--: is(value, Noop_gives)
 	local fields = {}
@@ -129,6 +164,149 @@ function M.read_Noop_gives(value)
 end
 --: is_function(M.read_Noop_gives, { Optional(Json) }, { Optional(Noop_gives) })
 
+function M.write_List_of_text(value)
+	--: is(value, List(String))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_text(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_text, { List(String) }, { Json })
+function M.read_List_of_text(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(String))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_text(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_text, { Optional(Json) }, { Optional(List(String)) })
+
+function M.write_Append_gives(value)
+	--: is(value, Append_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.said = M.write_Resp_text(value.said)
+	fields.data = M.write_List_of_any(value.data)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Append_gives, { Append_gives }, { Json })
+function M.read_Append_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Resp_text(fields.said)
+	if v1 == nil then return nil end
+	local v2 = M.read_List_of_any(fields.data)
+	if v2 == nil then return nil end
+	return { said = v1, data = v2 }
+end
+--: is_function(M.read_Append_gives, { Optional(Json) }, { Optional(Append_gives) })
+
+function M.write_Create_gives(value)
+	--: is(value, Create_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.said = M.write_Resp_text(value.said)
+	fields.data = M.write_List_of_any(value.data)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Create_gives, { Create_gives }, { Json })
+function M.read_Create_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Resp_text(fields.said)
+	if v1 == nil then return nil end
+	local v2 = M.read_List_of_any(fields.data)
+	if v2 == nil then return nil end
+	return { said = v1, data = v2 }
+end
+--: is_function(M.read_Create_gives, { Optional(Json) }, { Optional(Create_gives) })
+
+function M.write_Delete_gives(value)
+	--: is(value, Delete_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.said = M.write_Resp_text(value.said)
+	fields.data = M.write_List_of_any(value.data)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Delete_gives, { Delete_gives }, { Json })
+function M.read_Delete_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Resp_text(fields.said)
+	if v1 == nil then return nil end
+	local v2 = M.read_List_of_any(fields.data)
+	if v2 == nil then return nil end
+	return { said = v1, data = v2 }
+end
+--: is_function(M.read_Delete_gives, { Optional(Json) }, { Optional(Delete_gives) })
+
+function M.write_List_select_opts(value)
+	--: is(value, List_select_opts)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.word
+	if v1 ~= nil then fields.word = M.write_any(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_List_select_opts, { List_select_opts }, { Json })
+function M.read_List_select_opts(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_any(fields.word)
+	if v1 == nil and M.is_something(fields.word) then return nil end
+	return { word = v1 }
+end
+--: is_function(M.read_List_select_opts, { Optional(Json) }, { Optional(List_select_opts) })
+
+function M.write_List_return_opts(value)
+	--: is(value, List_return_opts)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.RETURN = M.write_List_of_any(value.RETURN)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_List_return_opts, { List_return_opts }, { Json })
+function M.read_List_return_opts(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_any(fields.RETURN)
+	if v1 == nil then return nil end
+	return { RETURN = v1 }
+end
+--: is_function(M.read_List_return_opts, { Optional(Json) }, { Optional(List_return_opts) })
+
+function M.write_List_gives(value)
+	--: is(value, List_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.said = M.write_Resp_text(value.said)
+	fields.data = M.write_List_of_any(value.data)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_List_gives, { List_gives }, { Json })
+function M.read_List_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Resp_text(fields.said)
+	if v1 == nil then return nil end
+	local v2 = M.read_List_of_any(fields.data)
+	if v2 == nil then return nil end
+	return { said = v1, data = v2 }
+end
+--: is_function(M.read_List_gives, { Optional(Json) }, { Optional(List_gives) })
+
 function M.write_Select_gives(value)
 	--: is(value, Select_gives)
 	local fields = {}
@@ -149,6 +327,27 @@ function M.read_Select_gives(value)
 	return { said = v1, data = v2 }
 end
 --: is_function(M.read_Select_gives, { Optional(Json) }, { Optional(Select_gives) })
+
+function M.write_Uid_move_gives(value)
+	--: is(value, Uid_move_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.said = M.write_Resp_text(value.said)
+	fields.data = M.write_List_of_any(value.data)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Uid_move_gives, { Uid_move_gives }, { Json })
+function M.read_Uid_move_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Resp_text(fields.said)
+	if v1 == nil then return nil end
+	local v2 = M.read_List_of_any(fields.data)
+	if v2 == nil then return nil end
+	return { said = v1, data = v2 }
+end
+--: is_function(M.read_Uid_move_gives, { Optional(Json) }, { Optional(Uid_move_gives) })
 
 function M.write_Uid_fetch_gives(value)
 	--: is(value, Uid_fetch_gives)
@@ -318,6 +517,19 @@ function M.read_Uid_expunge_gives(value)
 end
 --: is_function(M.read_Uid_expunge_gives, { Optional(Json) }, { Optional(Uid_expunge_gives) })
 
+function M.capability(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Capability_takes)
+	--: is(done, Function({ Optional(Capability_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	return connection.call("capability", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_Capability_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.capability, { services.Connection, Capability_takes, Function({ Optional(Capability_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
 function M.noop(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Noop_takes)
@@ -330,6 +542,72 @@ function M.noop(connection, arguments, done, hearing)
 	end })
 end
 --: is_function(M.noop, { services.Connection, Noop_takes, Function({ Optional(Noop_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.append(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Append_takes)
+	--: is(done, Function({ Optional(Append_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.mailbox = M.write_any(arguments.mailbox)
+	local v2 = arguments["flag-list"]
+	if v2 ~= nil then own["flag-list"] = M.write_List_of_text(v2) end
+	local v3 = arguments["date-time"]
+	if v3 ~= nil then own["date-time"] = M.write_text(v3) end
+	own.literal = M.write_text(arguments.literal)
+	return connection.call("append", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_Append_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.append, { services.Connection, Append_takes, Function({ Optional(Append_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.create(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Create_takes)
+	--: is(done, Function({ Optional(Create_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.mailbox = M.write_any(arguments.mailbox)
+	return connection.call("create", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_Create_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.create, { services.Connection, Create_takes, Function({ Optional(Create_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.delete(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Delete_takes)
+	--: is(done, Function({ Optional(Delete_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.mailbox = M.write_any(arguments.mailbox)
+	return connection.call("delete", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_Delete_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.delete, { services.Connection, Delete_takes, Function({ Optional(Delete_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.list(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, List_takes)
+	--: is(done, Function({ Optional(List_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	local v1 = arguments["list-select-opts"]
+	if v1 ~= nil then own["list-select-opts"] = M.write_List_select_opts(v1) end
+	own.mailbox = M.write_any(arguments.mailbox)
+	own["mbox-or-pat"] = M.write_any(arguments["mbox-or-pat"])
+	local v4 = arguments["list-return-opts"]
+	if v4 ~= nil then own["list-return-opts"] = M.write_List_return_opts(v4) end
+	return connection.call("list", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_List_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.list, { services.Connection, List_takes, Function({ Optional(List_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.select(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
@@ -344,6 +622,21 @@ function M.select(connection, arguments, done, hearing)
 	end })
 end
 --: is_function(M.select, { services.Connection, Select_takes, Function({ Optional(Select_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.uid_move(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Uid_move_takes)
+	--: is(done, Function({ Optional(Uid_move_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own["sequence-set"] = M.write_text(arguments["sequence-set"])
+	own.mailbox = M.write_any(arguments.mailbox)
+	return connection.call("uid move", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_Uid_move_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.uid_move, { services.Connection, Uid_move_takes, Function({ Optional(Uid_move_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.uid_fetch(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)

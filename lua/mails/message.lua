@@ -4,7 +4,8 @@
 --   message.words(text) -> a header's value as UTF-8, whatever RFC 2047 has made of it
 --   message.one_line(text) -> a header's value with a blank for each line break and the like, as message.write has it
 --   message.write(mail, from, stamp) -> bytes. mail: a mail.NewMail; hidden recipients aren't named. from: a mail.Person
---     stamp: { unix_time, unique }: unique: letters and digits that no other mail has
+--     stamp: { unix_time, unique, shows_hidden }: unique: letters and digits that no other mail has. shows_hidden: names them after all, in a draft
+--   message.day(seconds) -> "1-Jan-2026", in UTC
 --
 -- Characters: UTF-8, ASCII, ISO 8859-1 and Windows-1252. In any other set, what isn't ASCII becomes U+FFFD.
 local hash = require("web.hash")
@@ -16,7 +17,7 @@ local utf8 = require("unicode.utf8")
 local M = {}
 
 --: Headers = Map(String, String)
---: Stamp = { unix_time = Number, unique = String }
+--: Stamp = { unix_time = Number, unique = String, shows_hidden = Optional(Boolean) }
 
 -- How deep parts may be in parts.
 local DEEPEST = 20
@@ -279,6 +280,13 @@ local function date(seconds)
 end
 --: is_function(date, { Number }, { String })
 
+-- "1-Jan-2026", as IMAP has it.
+function M.day(seconds)
+	--: is(seconds, Number)
+	return (date(seconds):gsub("^%a+, (%d+) (%a+) (%d+) .*$", "%1-%2-%3"))
+end
+--: is_function(M.day, { Number }, { String })
+
 function M.write(mail, from, stamp)
 	--: is(mail, mails.NewMail)
 	--: is(from, mails.Person)
@@ -291,6 +299,7 @@ function M.write(mail, from, stamp)
 	end
 	if #mail.recipients > 0 then add("To", persons(mail.recipients)) end
 	if #mail.copy_recipients > 0 then add("Cc", persons(mail.copy_recipients)) end
+	if stamp.shows_hidden and #mail.hidden_recipients > 0 then add("Bcc", persons(mail.hidden_recipients)) end
 	-- RFC 5322, section 3.6: a mail needs none of them.
 	add("Subject", encoded(mail.subject))
 	add("Message-ID", "<" .. stamp.unique .. "@" .. clean(from.address:match("@(.*)$") or "localhost") .. ">")

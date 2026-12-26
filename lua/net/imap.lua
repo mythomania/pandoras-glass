@@ -6,7 +6,8 @@
 --     { user, password }, or nil to do it by an operation. After a new session no mailbox is selected, which "there" tells
 --
 -- An operation gives { said, data }: said: the server's last word; data: all that it told before that, in the grammar's words. follow
--- tells those that nobody asked for, and waits for them (IDLE) while a mailbox is selected and nothing else is to be done.
+-- tells those that nobody asked for, and waits for them (IDLE) while a mailbox is selected and nothing else is to be done. progress: of the
+-- long text that is on its way now, such as a mail, in bytes.
 local abnf = require("net.abnf")
 local json = require("web.json")
 local keeping = require("net.keeping")
@@ -154,7 +155,7 @@ function M.command(speech, name, arguments)
 end
 --: is_function(M.command, { Speech, String, services.Arguments }, { Optional(String), Optional(String) })
 
---: Command = { text = String, ended = Function({ services.Outcome }, {}), hear = Optional(Function({ Json }, {})), is_idle = Boolean }
+--: Command = { text = String, ended = Function({ services.Outcome }, {}), hear = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})), is_idle = Boolean }
 --: Session = { send = Function({ Command }, {}), rest = Function({}, {}), close = Function({}, {}) }
 
 -- One session. It has one command at a time under way, as the answers of several could be mixed up.
@@ -353,7 +354,11 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 					local length = buffer:sub(at, to):match("{(%d+)}\r\n$")
 					if not length then stop = to break end
 					at = to + 1 + (tonumber(length) or 0)
-					if at > #buffer then return end
+					if at > #buffer then
+						local progress = current and current.progress
+						if progress then progress(#buffer, at - 1) end
+						return
+					end
 				end
 				if not stop then return end
 				local line = buffer:sub(1, stop)
@@ -412,7 +417,10 @@ function M.connect(tools, reach, speech, keys)
 				kept.with(function(session)
 					if is_over then return end
 					was_sent = true
-					local command = { text = own_text, ended = ended, is_idle = false, hear = function(value)
+					local command = { text = own_text, ended = ended, is_idle = false, progress = function(done, all)
+						local progress = hearing.progress
+						if progress and not is_over then progress(done, all) end
+					end, hear = function(value)
 						local part = hearing.part
 						if part and not is_over then part(value) end
 					end }
