@@ -16,13 +16,13 @@ return function(book, here)
 		--: is(period, calendars.Period)
 		--: is(told, results.Told(results.WithLosses(List(Event))))
 
-		return results.list_all(book.list_people, function(listed)
-			--: is(listed, results.Result(List(people.Person)))
+		return results.list_all_with_losses(book.list_people, function(listed)
+			--: is(listed, results.Result(results.WithLosses(List(people.Person))))
 			if listed.is ~= "done" then return told(listed) end
 			local first, last = days.parts(zones.clock(here, period.from_unix_seconds)), days.parts(zones.clock(here, period.before_unix_seconds - 1))
 			local all, starts = {}, {}
 			--: is(all, List(Event)); is(starts, Map(Event, Number))
-			for _, person in ipairs(listed.value) do
+			for _, person in ipairs(listed.value.value) do
 				local birthday = person.birthday
 				if birthday then
 					local born = birthday.year
@@ -42,7 +42,7 @@ return function(book, here)
 				end
 			end
 			table.sort(all, function(a, b) return (starts[a] or 0) < (starts[b] or 0) end)
-			told(results.with_losses(all, {}))
+			told(results.with_losses(all, listed.value.losses))
 		end)
 	end }
 end

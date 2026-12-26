@@ -1,7 +1,7 @@
 -- A shelf in a file, whose form says what is on it. Changes leave the rest of the file as it was, whoever wrote it.
 --
 --   in_file(options) -> a mark.Shelf. options: { tools, folder, file_name, name, kind, form }. kind: a mark.Kind
---   Form: read(text) -> each mark: note, properties, and from_byte and to_byte: where it is. write(note, properties) -> its text, or nil and why not.
+--   Form: read(text) -> each mark: note, properties, and from_byte and to_byte: where it is; and what is there, but can't be understood. write(note, properties) -> its text, or nil and why not.
 --     add(text, new) -> the text of the file with it
 -- marks.lines and marks.netscape are forms.
 local folders = require("folders.folder")
@@ -11,7 +11,7 @@ local results = require("results")
 local text_file = require("kept.text_file")
 
 --: Entry = { note = String, properties = List(property.Property), from_byte = Number, to_byte = Number }
---: Form = { read = Function({ String }, { List(Entry) }), write = Function({ String, List(property.Property) }, { Optional(String), Optional(String) }), add = Function({ String, String }, { String }) }
+--: Form = { read = Function({ String }, { List(Entry), List(results.Loss) }), write = Function({ String, List(property.Property) }, { Optional(String), Optional(String) }), add = Function({ String, String }, { String }) }
 --: function Options(T) return { tools = results.Tools, folder = folders.Folder, file_name = String, name = String, kind = marks.Kind(T), form = Form } end
 --: local Running = results.Running
 
@@ -25,7 +25,8 @@ local function in_file(options)
 		--: is(new, String)
 		--: is(told, results.Told(String))
 		return file.change(function(text)
-			for _, one in ipairs(form.read(text)) do
+			local entries = form.read(text)
+			for _, one in ipairs(entries) do
 				if text:sub(one.from_byte, one.to_byte) == before then return text:sub(1, one.from_byte - 1) .. new .. text:sub(one.to_byte + 1), nil end
 			end
 			return nil, "it was changed since"
@@ -51,16 +52,17 @@ local function in_file(options)
 	--: is_function(make, { String, List(property.Property), String }, { marks.Mark(T) })
 	local function list(fits, told)
 		--: is(fits, Function({ Entry }, { Boolean }))
-		--: is(told, results.Told(List(marks.Mark(T))))
+		--: is(told, results.Told(results.WithLosses(List(marks.Mark(T)))))
 		return file.read(function(result)
 			if result.is ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(marks.Mark(T)))
-			for _, one in ipairs(form.read(result.value)) do if fits(one) then all[#all + 1] = make(one.note, one.properties, result.value:sub(one.from_byte, one.to_byte)) end end
-			told(results.done(all))
+			local entries, losses = form.read(result.value)
+			for _, one in ipairs(entries) do if fits(one) then all[#all + 1] = make(one.note, one.properties, result.value:sub(one.from_byte, one.to_byte)) end end
+			told(results.with_losses(all, losses))
 		end)
 	end
-	--: is_function(list, { Function({ Entry }, { Boolean }), results.Told(List(marks.Mark(T))) }, { Running })
+	--: is_function(list, { Function({ Entry }, { Boolean }), results.Told(results.WithLosses(List(marks.Mark(T)))) }, { Running })
 	return { name = options.name, put_on = function(thing, properties, told)
 		--: is(thing, T)
 		--: is(properties, List(property.Property))
@@ -72,14 +74,15 @@ local function in_file(options)
 			local text, why = form.write(note, properties)
 			if not text then return told(results.failed(why or "it can't be written")) end
 			steps.now(file.change(function(before)
-				for _, one in ipairs(form.read(before)) do if one.note == note then return nil, "it's there already" end end
+				local entries = form.read(before)
+				for _, one in ipairs(entries) do if one.note == note then return nil, "it's there already" end end
 				return form.add(before, text), nil
 			end, function(result) if result.is == "done" then told(results.done(make(note, properties, text))) else told(result) end end))
 		end))
 		return steps.running
 	end, list_marks_of = function(thing, told)
 		--: is(thing, T)
-		--: is(told, results.Told(List(marks.Mark(T))))
+		--: is(told, results.Told(results.WithLosses(List(marks.Mark(T)))))
 		local steps = results.steps()
 		steps.now(kind.note(thing, function(noted)
 			if noted.is ~= "done" then return told(noted) end
@@ -89,7 +92,7 @@ local function in_file(options)
 	end, find = function(wanted, told)
 		--: is(wanted, property.Wanted)
 		--: is(told, results.Told(results.Part(marks.Mark(T))))
-		return list(function(one) return property.fits(one.properties, wanted) end, function(result) if result.is == "done" then told(results.part(result.value, nil)) else told(result) end end)
+		return list(function(one) return property.fits(one.properties, wanted) end, function(result) if result.is == "done" then told(results.part(result.value.value, nil, result.value.losses)) else told(result) end end)
 	end }
 end
 --: is_function(in_file, { Options(T) }, { marks.Shelf(T) })

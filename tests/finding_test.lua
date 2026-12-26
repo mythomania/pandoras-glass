@@ -5,7 +5,6 @@ local json = require("web.json")
 local kinds = require("marks.kinds")
 local made_up_site = require("made_up_site")
 local marks = require("marks.mark")
-local mails = require("mails.finding")
 local neighbors = require("neighbors")
 local property = require("finding.property")
 local results = require("results")
@@ -93,7 +92,7 @@ function tests.one_search_for_mails_games_and_tasks()
 	local function titled(findable, title_of) return finding.changed(findable, title_of) end
 	local games = require("games.game")
 	local all = finding.all(tools, {
-		{ name = "mails", findable = titled(mails.findable(mailbox(world)), function(mail) return mail.subject end) },
+		{ name = "mails", findable = titled(mailbox(world), function(mail) return mail.subject end) },
 		{ name = "games", findable = titled(games.findable(library(world)), function(entry) return entry.about.title end) },
 		{ name = "tasks", findable = titled(tasks.findable(list, here), function(task) return task.title end) },
 	})

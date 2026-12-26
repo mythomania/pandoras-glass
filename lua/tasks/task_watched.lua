@@ -18,7 +18,7 @@ local days_watched = require("times.days_watched")
 --: Task_change = { does = "task.Task.change", on = Task, given = TaskChanges, result = Optional(results.Result(Task)) }
 --: Task_add_part = { does = "task.Task.add_part", on = Task, given = NewTask, result = Optional(results.Result(Task)) }
 --: Task_remove = { does = "task.Task.remove", on = Task, result = Optional(results.Result(results.Nothing)) }
---: TaskList_list_tasks = { does = "task.TaskList.list_tasks", on = task.TaskList, result = Optional(results.Result(List(Task))) }
+--: TaskList_list_tasks = { does = "task.TaskList.list_tasks", on = task.TaskList, result = Optional(results.Result(watching.SeenWithLosses(List(Task)))) }
 --: TaskList_add_task = { does = "task.TaskList.add_task", on = task.TaskList, given = NewTask, result = Optional(results.Result(Task)) }
 --: TaskList_follow_changes = { does = "task.TaskList.follow_changes", on = task.TaskList, heard = Optional(watching.Heard(TaskHappening)) }
 --: TaskList_remove_with_all_tasks = { does = "task.TaskList.remove_with_all_tasks", on = task.TaskList, result = Optional(results.Result(results.Nothing)) }
@@ -375,7 +375,7 @@ function kinds.TaskList(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			list_tasks = watching.called(own_list_tasks, watching.list(kinds.Task(watcher)), watcher.began, function(result)
+			list_tasks = watching.called(own_list_tasks, watching.with_losses(watching.list(kinds.Task(watcher))), watcher.began, function(result)
 				local call = { does = "task.TaskList.list_tasks", on = on(), result = result } --: is(call, TaskList_list_tasks)
 				return call
 			end),
@@ -505,7 +505,7 @@ function M.visit(call, visitor)
 		walks.Task(call.on, visitor)
 	elseif call.does == "task.TaskList.list_tasks" then
 		walks.TaskList(call.on, visitor)
-		watching.walk_result(watching.walk_list(walks.Task))(call.result, visitor)
+		watching.walk_result(watching.walk_losses(watching.walk_list(walks.Task)))(call.result, visitor)
 	elseif call.does == "task.TaskList.add_task" then
 		walks.TaskList(call.on, visitor)
 		watching.walk_result(walks.Task)(call.result, visitor)
@@ -536,7 +536,7 @@ function M.to_text(call)
 	elseif call.does == "task.Task.remove" then
 		return texts.Task(call.on) .. ": remove()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "task.TaskList.list_tasks" then
-		return texts.TaskList(call.on) .. ": list_tasks()" .. watching.result_text(watching.list_text(texts.Task))(call.result)
+		return texts.TaskList(call.on) .. ": list_tasks()" .. watching.result_text(watching.losses_text(watching.list_text(texts.Task)))(call.result)
 	elseif call.does == "task.TaskList.add_task" then
 		return texts.TaskList(call.on) .. ": add_task(" .. texts.NewTask(call.given) .. ")" .. watching.result_text(texts.Task)(call.result)
 	elseif call.does == "task.TaskList.follow_changes" then

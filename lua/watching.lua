@@ -32,7 +32,7 @@ local M = {}
 --: LeftOut = { is = "left out", size_bytes = Number }
 --: Content = OneOf(Kept, LeftOut)
 --: SeenLogin = { user_name = String }
---: function SomeOf(T) return { items = List(T), has_more = Boolean } end
+--: function SomeOf(T) return { items = List(T), losses = List(SeenLoss), has_more = Boolean } end
 --: HeardStarted = { is = "started", can_have_missed_some = Boolean }
 --: function HeardOne(T) return { is = "heard", value = T } end
 --: HeardInterrupted = { is = "interrupted", why = String }
@@ -95,19 +95,22 @@ end
 --: SeenLoss = { what = String, content = Optional(Content), why = String }
 --: function SeenWithLosses(T) return { value = T, losses = List(SeenLoss) } end
 -- What was lost in somebody's words is content, which nobody can ask for, as losses have no place of their own in an interface.
+local function seen_losses(losses)
+	--: is(losses, List(results.Loss))
+	local all = {} --: is(all, List(SeenLoss))
+	for i, loss in ipairs(losses) do
+		local content = loss.content
+		local seen = nil --: is(seen, Optional(Content))
+		if content then seen = { is = "left out", size_bytes = #content } end
+		all[i] = { what = loss.what, content = seen, why = loss.why }
+	end
+	return all
+end
+--: is_function(seen_losses, { List(results.Loss) }, { List(SeenLoss) })
 function M.with_losses(kind)
 	--: is(kind, Kind(T, N))
 	return { wrap = function(value) return { value = kind.wrap(value.value), losses = value.losses } end, unwrap = function(value) return { value = kind.unwrap(value.value), losses = value.losses } end,
-		note = function(value)
-			local losses = {} --: is(losses, List(SeenLoss))
-			for i, loss in ipairs(value.losses) do
-				local content = loss.content
-				local seen = nil --: is(seen, Optional(Content))
-				if content then seen = { is = "left out", size_bytes = #content } end
-				losses[i] = { what = loss.what, content = seen, why = loss.why }
-			end
-			return { value = kind.note(value.value), losses = losses }
-		end }
+		note = function(value) return { value = kind.note(value.value), losses = seen_losses(value.losses) } end }
 end
 --: is_function(M.with_losses, { Kind(T, N) }, { Kind(results.WithLosses(T), SeenWithLosses(N)) })
 
@@ -143,8 +146,8 @@ function M.listed(call, kind, began, make, part)
 	local list = M.list(kind)
 	local parts = { unwrap = same, wrap = function(some)
 		local more = some.list_more
-		return { items = list.wrap(some.items), list_more = more and M.listed(more, kind, began, make, part + 1) or nil }
-	end, note = function(some) return { items = list.note(some.items), has_more = some.list_more ~= nil } end } --: is(parts, Kind(results.Part(T), SomeOf(N)))
+		return { items = list.wrap(some.items), losses = some.losses, list_more = more and M.listed(more, kind, began, make, part + 1) or nil }
+	end, note = function(some) return { items = list.note(some.items), losses = seen_losses(some.losses), has_more = some.list_more ~= nil } end } --: is(parts, Kind(results.Part(T), SomeOf(N)))
 	return M.called(call, parts, began, function(result) return make(part, result) end)
 end
 --: is_function(M.listed, { Function({ results.Told(results.Part(T)) }, { results.Running }), Kind(T, N), Began(C), Function({ Number, Optional(results.Result(SomeOf(N))) }, { C }), Number }, { Function({ results.Told(results.Part(T)) }, { results.Running }) })
@@ -268,16 +271,20 @@ function M.optional_text(to_text) return function(value)
 	return to_text(value)
 end end
 --: is_function(M.optional_text, { Function({ N }, { String }) }, { Function({ Optional(N) }, { String }) })
-function M.losses_text(to_text) return function(value)
-	local all = { to_text(value.value) } --: is(all, List(String))
-	for _, loss in ipairs(value.losses) do
+local function with_lost(text, losses)
+	--: is(text, String)
+	--: is(losses, List(SeenLoss))
+	local all = { text } --: is(all, List(String))
+	for _, loss in ipairs(losses) do
 		local content = loss.content
 		all[#all + 1] = "lost " .. loss.what .. (content and " (" .. M.content_text(content) .. ")" or "") .. ": " .. loss.why
 	end
 	return table.concat(all, "; ")
-end end
+end
+--: is_function(with_lost, { String, List(SeenLoss) }, { String })
+function M.losses_text(to_text) return function(value) return with_lost(to_text(value.value), value.losses) end end
 --: is_function(M.losses_text, { Function({ N }, { String }) }, { Function({ SeenWithLosses(N) }, { String }) })
-function M.some_text(to_text) return function(value) return M.list_text(to_text)(value.items) .. (value.has_more and " and more" or "") end end
+function M.some_text(to_text) return function(value) return with_lost(M.list_text(to_text)(value.items) .. (value.has_more and " and more" or ""), value.losses) end end
 --: is_function(M.some_text, { Function({ N }, { String }) }, { Function({ SomeOf(N) }, { String }) })
 function M.result_text(to_text) return function(value)
 	if value == nil then return "" end

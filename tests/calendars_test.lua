@@ -272,6 +272,28 @@ end
 neighbors.add_watched(IMPLS, "in_a_folder", require("calendars.calendar_watched").Calendar, "calendar")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
+-- Whoever looks for something has to know what couldn't be looked at.
+function tests.what_cannot_be_read_is_told()
+	local world = neighbors.new(support)
+	local own = IMPLS.in_a_folder(world)
+	add(world, own, calendars.new("Whole", at(MONDAY)))
+	own.put("broken", "nonsense\r\n")
+	local findable = calendars.findable(own.calendar, MARCH, function(clock) return clock end)
+	for _, words in ipairs({ "whole", "nothing like it" }) do
+		local found = world.value(function(told) return findable.find({ words = words, conditions = {} }, told) end)
+		eq(#found.items, words == "whole" and 1 or 0)
+		eq(#found.losses, 1)
+		assert(found.losses[1].what:find("broken", 1, true), found.losses[1].what)
+	end
+	-- In one file it can't be known what is missing, and to write it anew would take that away for good.
+	own = IMPLS.in_a_file(world)
+	add(world, own, calendars.new("Whole", at(MONDAY)))
+	own.own.write(own.file_name, own.own.read(own.file_name) .. "BEGIN:VCALENDAR\r\n")
+	eq(world.ask(function(told) return own.calendar.list_events(MARCH, told) end).is, "failed")
+	eq(world.ask(function(told) return own.calendar.add_event(calendars.new("B", at(MONDAY)), told) end).is, "failed")
+	world.close()
+end
+
 function tests.what_a_page_announces()
 	local world = neighbors.new(support)
 	local html, xml_names = require("pages.html"), support.read(support.root .. "/data/net/html-entities.txt")

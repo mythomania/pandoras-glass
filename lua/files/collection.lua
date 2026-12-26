@@ -67,7 +67,7 @@ function M.filter(list, wanted, told)
 			local own = list_more
 			more = function(more_told) return M.filter(own, wanted, more_told) end
 		end
-		look_at(steps, listed.value.items, function(file, properties) if property.fits(properties, wanted) then found[#found + 1] = file end end, told, function() told(results.part(found, more)) end)
+		look_at(steps, listed.value.items, function(file, properties) if property.fits(properties, wanted) then found[#found + 1] = file end end, told, function() told(results.part(found, more, listed.value.losses)) end)
 	end))
 	return steps.running
 end

@@ -1,7 +1,8 @@
--- Marks as lines of JSON, for marks.in_file: each with all that a property can be. Lines that aren't marks are left alone.
+-- Marks as lines of JSON, for marks.in_file: each with all that a property can be. Lines that aren't marks are left alone, and told as lost.
 local in_file = require("marks.in_file")
 local json = require("web.json")
 local property = require("finding.property")
+local results = require("results")
 local schema = require("net.schema")
 
 local function read_property(value)
@@ -22,23 +23,27 @@ local M = {}
 
 function M.read(text)
 	--: is(text, String)
-	local all = {}
-	--: is(all, List(in_file.Entry))
-	for from, line, stop in text:gmatch("()([^\r\n]+)\r?\n?()") do
+	local all, losses, number = {}, {}, 0
+	--: is(all, List(in_file.Entry)); is(losses, List(results.Loss))
+	for from, line, stop in text:gmatch("()([^\r\n]*)\r?\n?()") do
 		--: is(from, Number); is(line, String); is(stop, Number)
+		number = number + 1
 		local read = json.read(line)
 		local own = read and schema.fields(read)
 		local note = own and own.note
 		if own and type(note) == "string" then
 			local properties = {}
 			--: is(properties, List(property.Property))
-			for _, one in ipairs(schema.items(own.properties) or {}) do properties[#properties + 1] = read_property(one) end
+			for _, one in ipairs(schema.items(own.properties) or {}) do
+				local known = read_property(one)
+				if known then properties[#properties + 1] = known else losses[#losses + 1] = { what = "something about what is in line " .. number, why = "it isn't a property" } end
+			end
 			all[#all + 1] = { note = note, properties = properties, from_byte = from, to_byte = stop - 1 }
-		end
+		elseif line:find("%S") then losses[#losses + 1] = { what = "line " .. number, why = "it isn't a mark" } end
 	end
-	return all
+	return all, losses
 end
---: is_function(M.read, { String }, { List(in_file.Entry) })
+--: is_function(M.read, { String }, { List(in_file.Entry), List(results.Loss) })
 
 function M.write(note, properties)
 	--: is(note, String)

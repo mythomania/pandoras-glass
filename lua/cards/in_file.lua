@@ -3,7 +3,7 @@
 --   in_file.of({ folder, name, kind }) -> card.Cards. The file is made when the first card is added. kind: "calendar" or "contacts"
 --   in_file.only_read(read, kind) -> card.Cards that can't be changed. read(told): the text of all
 --
--- What is changed is the lines of that card alone: all others stay byte for byte.
+-- What is changed is the lines of that card alone: all others stay byte for byte. If the file isn't such a one, or ends too early, nothing in it is told or changed.
 local card = require("cards.card")
 local folders = require("folders.folder")
 local results = require("results")
@@ -24,7 +24,7 @@ local HEAD = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//everything//calendars/
 local function split(text, kind)
 	--: is(text, String)
 	--: is(kind, Kind)
-	local deepest = kind == "calendar" and 1 or 0
+	local deepest, has_begun = kind == "calendar" and 1 or 0, false
 	local head, foot, blocks, depth, current, name, uid, count = {}, {}, {}, 0, {}, "", nil, 0
 	--: is(head, List(String)); is(foot, List(String)); is(blocks, List(Block)); is(current, List(String)); is(uid, Optional(String))
 	for line, stop in (text .. ((text == "" or text:find("\n$")) and "" or "\r\n")):gmatch("([^\r\n]*)(\r?\n)") do
@@ -32,7 +32,7 @@ local function split(text, kind)
 		local begins, ends = line:match("^[Bb][Ee][Gg][Ii][Nn]:%s*([%w-]+)"), line:match("^[Ee][Nn][Dd]:%s*([%w-]+)")
 		if begins then
 			if depth == deepest then current, name, uid = {}, begins:upper(), nil end
-			depth = depth + 1
+			depth, has_begun = depth + 1, true
 		end
 		if depth > deepest then
 			current[#current + 1] = line .. stop
@@ -48,9 +48,15 @@ local function split(text, kind)
 			end
 		end
 	end
+	if depth ~= 0 or not has_begun and text:find("%S") then return nil end
 	return { head = table.concat(head), blocks = blocks, foot = table.concat(foot) }
 end
---: is_function(split, { String, Kind }, { Whole })
+--: is_function(split, { String, Kind }, { Optional(Whole) })
+local function not_whole(kind)
+	--: is(kind, Kind)
+	return kind == "calendar" and "the file isn't a whole calendar" or "the file isn't a whole list of contacts"
+end
+--: is_function(not_whole, { Kind }, { String })
 
 -- The cards by their keys, and the keys in order.
 local function cards_in(whole, kind)
@@ -84,7 +90,8 @@ local function with(whole, uid, new, kind)
 	for _, one in ipairs(whole.blocks) do if one.name == "VTIMEZONE" then zones[one.text:match("TZID:%s*([^\r\n]*)") or ""] = true end end
 	local own = {}
 	--: is(own, List(String))
-	for _, one in ipairs(new and split(new, kind).blocks or {}) do
+	local new_whole = new and split(new, kind)
+	for _, one in ipairs(new_whole and new_whole.blocks or {}) do
 		if one.name ~= "VTIMEZONE" then own[#own + 1] = one.text
 		elseif not zones[one.text:match("TZID:%s*([^\r\n]*)") or ""] then parts[#parts + 1] = one.text end
 	end
@@ -107,7 +114,9 @@ function M.only_read(read, kind)
 	return { list = function(_, told)
 		return read(function(result)
 			if result.is ~= "done" then return told(result) end
-			local texts, order = cards_in(split(result.value, kind), kind)
+			local whole = split(result.value, kind)
+			if not whole then return told(results.failed(not_whole(kind))) end
+			local texts, order = cards_in(whole, kind)
 			local all = {}
 			--: is(all, List(Card))
 			for i, uid in ipairs(order) do all[i] = { key = uid, text = texts[uid] or "" } end
@@ -129,6 +138,7 @@ function M.of(options)
 		--: is(told, results.Told(String))
 		return file.change(function(text)
 			local whole = split(text, kind)
+			if not whole then return nil, not_whole(kind) end
 			if cards_in(whole, kind)[uid] ~= before then return nil, before and "it was changed since" or "there is one already" end
 			return with(whole, uid, new, kind), nil
 		end, told)
@@ -141,7 +151,8 @@ function M.of(options)
 		return function(result)
 			--: is(result, results.Result(String))
 			if result.is ~= "done" then return told(result) end
-			told(results.done(make(uid, cards_in(split(result.value, kind), kind)[uid] or "")))
+			local whole = split(result.value, kind)
+			told(results.done(make(uid, whole and cards_in(whole, kind)[uid] or "")))
 		end
 	end
 	--: is_function(tell, { String, results.Told(Card) }, { results.Told(String) })
@@ -156,7 +167,9 @@ function M.of(options)
 	return { list = function(_, told)
 		return file.read(function(read)
 			if read.is ~= "done" then return told(read) end
-			local texts, order = cards_in(split(read.value, kind), kind)
+			local whole = split(read.value, kind)
+			if not whole then return told(results.failed(not_whole(kind))) end
+			local texts, order = cards_in(whole, kind)
 			local all = {}
 			--: is(all, List(Card))
 			for i, uid in ipairs(order) do all[i] = make(uid, texts[uid] or "") end

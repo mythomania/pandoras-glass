@@ -2,8 +2,8 @@
 --
 --   Shelf(T): the things and what is said about them. It can be used as a finding.Findable
 --     put_on(thing, properties, told): fails if the thing is there already
---     list_marks_of(thing, told): of exactly this thing: none, one, or several if others wrote them
---     find(wanted, told): as in finding.finding
+--     list_marks_of(thing, told): of exactly this thing: none, one, or several if others wrote them. Lost: as with find
+--     find(wanted, told): as in finding.finding. Lost is what is on the shelf, but can't be understood
 --   Mark(T): as it was when it was told
 --     open(told): the thing itself, as it is now. Fails if it's gone; the mark stays
 --     change(properties, told): all that is said then. take_out(told): the thing isn't on this shelf any more, and is wherever else it was
@@ -22,7 +22,7 @@ local M = {}
 
 --: local Running = results.Running
 --: function Mark(T) return { properties = List(property.Property), open = Function({ results.Told(T) }, { Running }), change = Function({ List(property.Property), results.Told(Mark(T)) }, { Running }), take_out = Function({ results.Told(results.Nothing) }, { Running }) } end
---: function Shelf(T) return { name = String, put_on = Function({ T, List(property.Property), results.Told(Mark(T)) }, { Running }), list_marks_of = Function({ T, results.Told(List(Mark(T))) }, { Running }), find = Function({ property.Wanted, results.Told(results.Part(Mark(T))) }, { Running }) } end
+--: function Shelf(T) return { name = String, put_on = Function({ T, List(property.Property), results.Told(Mark(T)) }, { Running }), list_marks_of = Function({ T, results.Told(results.WithLosses(List(Mark(T)))) }, { Running }), find = Function({ property.Wanted, results.Told(results.Part(Mark(T))) }, { Running }) } end
 --: extends(Shelf(T), finding.Findable(Mark(T)))
 --: function Kind(T) return { name = String, note = Function({ T, results.Told(String) }, { Running }), find = Function({ String, results.Told(T) }, { Running }) } end
 

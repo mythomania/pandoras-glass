@@ -2,7 +2,7 @@
 --
 --   TaskAccount: list_task_lists(told), add_task_list(name, told)
 --   TaskList:
---     list_tasks(told): also those that are done, in no particular order. What is part of another task is only in that one's `parts`
+--     list_tasks(told): also those that are done, in no particular order. Lost is what can't be understood. What is part of another task is only in that one's `parts`
 --     add_task(task, told). follow_changes(follower): from now on, wherever it was done
 --   Task: as it was when it was told
 --     due: until when, or nil. Due.is: "day": all of it is left; "time"
@@ -40,7 +40,7 @@ local M = {}
 --: TaskChanged = { is = "changed", task = Task }
 --: TaskRemoved = { is = "removed", task = Task }
 --: TaskHappening = OneOf(TaskAdded, TaskChanged, TaskRemoved)
---: TaskList = { name = String, list_tasks = Function({ results.Told(List(Task)) }, { Running }), add_task = Optional(Function({ NewTask, results.Told(Task) }, { Running })), follow_changes = Optional(Function({ results.Follower(TaskHappening) }, { Running })), remove_with_all_tasks = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: TaskList = { name = String, list_tasks = Function({ results.Told(results.WithLosses(List(Task))) }, { Running }), add_task = Optional(Function({ NewTask, results.Told(Task) }, { Running })), follow_changes = Optional(Function({ results.Follower(TaskHappening) }, { Running })), remove_with_all_tasks = Optional(Function({ results.Told(Nothing) }, { Running })) }
 --: TaskAccount = { list_task_lists = Function({ results.Told(List(TaskList)) }, { Running }), add_task_list = Optional(Function({ String, results.Told(TaskList) }, { Running })) }
 
 -- What only has a title.
@@ -84,8 +84,8 @@ function M.findable(list, unix_of)
 			if listed.is ~= "done" then return told(listed) end
 			local all = {}
 			--: is(all, List(Task))
-			add_with_parts(all, listed.value)
-			told(results.part(all, nil))
+			add_with_parts(all, listed.value.value)
+			told(results.part(all, nil, listed.value.losses))
 		end)
 	end, function(task)
 		--: is(task, Task)

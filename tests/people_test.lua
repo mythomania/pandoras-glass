@@ -108,6 +108,28 @@ end
 neighbors.add_watched(IMPLS, "in_a_folder", require("people.people_watched").AddressBook, "book")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
+-- Whoever looks for something has to know what couldn't be looked at.
+function tests.what_cannot_be_read_is_told()
+	local world = neighbors.new(support)
+	local own = IMPLS.in_a_folder(world)
+	add(world, own, people.new("Whole"))
+	own.put("broken", "nonsense\r\n")
+	local findable = people.findable(own.book)
+	for _, words in ipairs({ "whole", "nothing like it" }) do
+		local found = world.value(function(told) return findable.find({ words = words, conditions = {} }, told) end)
+		eq(#found.items, words == "whole" and 1 or 0)
+		eq(#found.losses, 1)
+		assert(found.losses[1].what:find("broken", 1, true), found.losses[1].what)
+	end
+	-- In one file it can't be known what is missing, and to write it anew would take that away for good.
+	own = IMPLS.in_a_file(world)
+	add(world, own, people.new("Whole"))
+	own.own.write(own.file_name, own.own.read(own.file_name) .. "BEGIN:VCARD\r\n")
+	eq(world.ask(own.book.list_people).is, "failed")
+	eq(world.ask(function(told) return own.book.add_person(people.new("B"), told) end).is, "failed")
+	world.close()
+end
+
 function tests.birthdays_are_a_calendar()
 	local world = neighbors.new(support)
 	local own = IMPLS.in_a_file(world)
@@ -137,7 +159,7 @@ function tests.whom_one_has_had_mails_with()
 		world.tools.wake(function() told({ is = "done", value = value }) end, world.tools.now_ms())
 		return { stop = function() end }
 	end end
-	local mailbox = { list_mails = later({ items = { mail(ann, me), mail(bob, me) }, list_more = later({ items = { mail(me, { name = "Bob B.", address = "BOB@example.org" }), mail(nil, { name = "x", address = "undisclosed" }) } }) }) }
+	local mailbox = { list_mails = later({ losses = {}, items = { mail(ann, me), mail(bob, me) }, list_more = later({ losses = {}, items = { mail(me, { name = "Bob B.", address = "BOB@example.org" }), mail(nil, { name = "x", address = "undisclosed" }) } }) }) }
 	local book = require("people.in_mails")({ mailboxes = { mailbox }, name = "Mails", my_addresses = { "ME@example.org" }, most_mails = 100 })
 	local all = list(world, { book = book })
 	eq(#all, 2)
