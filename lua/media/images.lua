@@ -6,7 +6,7 @@
 --
 --   images.new(memory, frame) -> an Image with nothing in it
 --   images.of_text(memory, frame, bytes) -> the Image, or nil if that isn't as many bytes as it needs. images.text(image): as the programs take it: the lower byte of
---     each value first
+--     each value first. images.text_of_8_bits(memory, image): one byte for each
 --   images.cut(memory, image, frame) -> the pixels in this frame; where the image has none, there's nothing. The same Image if it has that frame already
 --   images.filled(memory, frame, color)
 --   images.copied(memory, image, frame, from): each pixel is the one that from(x, y) -> x, y names. x, y count from the corners of the two
@@ -138,6 +138,17 @@ function M.difference(a, b)
 	return { largest = largest, mean = sum / max(1, width * height), at_x = at % max(1, width), at_y = floor(at / max(1, width)) }
 end
 --: is_function(M.difference, { Image, Image }, { Difference })
+
+-- With 8 bits for each number, for programs whose own rounding adds noise.
+function M.text_of_8_bits(memory, image)
+	--: is(memory, memories.Memory)
+	--: is(image, Image)
+	local count, values = image.frame.width_px * image.frame.height_px * 4, image.values
+	local bytes = memory.Bytes(max(1, count))
+	for i = 0, count - 1 do bytes:set(i, floor(values:get(i) / 257 + 0.5)) end
+	return bytes:text(0, count)
+end
+--: is_function(M.text_of_8_bits, { memories.Memory, Image }, { String })
 
 -- How bright each pixel is, from 0 to 1: numbers of sRGB, weighted as ITU-R BT.709 does, times the opacity.
 function M.brightness(memory, image)
