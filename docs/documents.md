@@ -4,13 +4,13 @@ What docs/interfaces.md says holds here, too. This is what is particular to them
 
 | Interface | What it is for | Impls |
 |---|---|---|
-| `documents.document`: Reader, Document, Writer | what a text says and how it's built, changing it, making a new one | Markdown, HTML, plain text, docx, epub (all ours); pandoc; pdftotext; Tesseract |
+| `documents.document`: Reader, Document, Writer | what a text says and how it's built, changing it, making a new one | Markdown, HTML, Org, plain text, docx, epub (all ours); pandoc; pdftotext; Tesseract |
 | `documents.converter`: Converter | from one format to another | pandoc, LibreOffice, any Reader with any Writer |
 | `documents.syntax`: SyntaxReader | how a program is built | tree-sitter, our own parser of Lua |
 | `writing.helper`: Helper | mistakes, completion, definitions, renaming | language servers, Hunspell |
 | `tables.table`: Table, Tables | rows and columns | CSV, SQLite, xlsx |
 
-Ordinary functions that work with any of them: `documents.comparing` (two versions), `documents.searching` (many files), `writing.in_documents` (mistakes in a document),
+Ordinary functions that work with any of them: `documents.comparing` (two versions), `documents.joining` (two texts that came from the same one), `documents.searching` (many files), `writing.in_documents` (mistakes in a document),
 `tables.find_rows`, `tables.group` and `tables.sort`.
 
 ## Documents
@@ -46,6 +46,7 @@ a word. So what was written is read again and compared: `comparing.lost` counts 
 **A parser is made of functions.** `documents/markdown.lua` takes a list of functions for blocks and one for what's in a text. Each gets the source and a place, and
 says what is there or nothing. The first that does wins, and since it's a list, the order is there to be read. There is no
 registry, and no function gets the parser: what it needs of it, such as reading what is inside, it's handed.
+The same with writing: `own` in these Parts says how marks are written that only this kind of Markdown has, such as links between notes (docs/notes.md).
 
 **Our Markdown** agrees with 596 of the 652 examples of CommonMark 0.31. What it reads in another way than the others: code with tabs right after the sign of a list
 or a quote, rare names of signs in HTML, titles of links over several lines, HTML that is interrupted by empty lines.

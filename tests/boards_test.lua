@@ -4,12 +4,12 @@ local support = ...
 local neighbors = require("neighbors")
 local json = require("web.json")
 
-local function reader_of(world, name)
-	return require("boards." .. name).reader({ now_ms = world.tools.now_ms, wake = world.tools.wake, random = world.tools.random, unix_time = function() return 1798243200 end })
+local function reader_of(world, module)
+	return module.reader({ now_ms = world.tools.now_ms, wake = world.tools.wake, random = world.tools.random, unix_time = function() return 1798243200 end })
 end
 local IMPLS = {}
-function IMPLS.canvas(world) return { reader = reader_of(world, "canvas"), is_markdown = true } end
-function IMPLS.excalidraw(world) return { reader = reader_of(world, "excalidraw"), is_markdown = false } end
+function IMPLS.canvas(world) return { reader = reader_of(world, require("boards.canvas")), is_markdown = true } end
+function IMPLS.excalidraw(world) return { reader = reader_of(world, require("boards.excalidraw")), is_markdown = false } end
 
 local function place(x, y, width, height) return { x = x, y = y, width = width, height = height, turned_radians = 0 } end
 local function card(own, text, at) return { is = "text", place = at, text = text, is_markdown = own.is_markdown } end
