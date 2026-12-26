@@ -1,7 +1,7 @@
--- A file with data is what is in it: a tree of entries, a table for a list of records in it (data.records), or its text, which are views of one open text (everything.open_text), so that all have one undo and one Save.
+-- Shows files with structured data, such as JSON, as a tree, as a table for a list of records (data.records), or as text. All of them are views of one open text (everything.open_text), so they share undo and saving.
 --
---   data(tools, coloring, view_of) -> a Way. coloring: as open_text.open has it. view_of(format): whether the person wants files of that format as a "tree" or as "text"; nil: as a tree, unless it's too large to be changed quickly there. What was chosen for
---     a file is remembered with its window
+--   data(tools, coloring, view_of) -> a Way. coloring: as for open_text.open. view_of(format): "tree" or "text", as set by the user for files of that format; nil: as a tree, unless the file is too large to edit quickly that way. The view
+--     that was selected for a file is stored with its window
 local changes = require("things.changes")
 local controls = require("ui.control")
 local descriptions = require("data.description")
@@ -27,15 +27,15 @@ local way = require("everything.way")
 
 --: local Entry = language.Entry
 --: extends(grid_shown.Shown, shown.Shown)
--- The list that is seen as a table.
+-- The list that is shown as a table.
 --: Seen = { key = String, records = records.Records, grid = grids.Grid, shown = grid_shown.Shown }
 
 -- Logical pixels.
 local WIDE, LEAST_HIGH, MOST_HIGH, AROUND, LETTERS, MOST_WIDE = 640, 120, 640, 72, 14, 1000
--- Heights of the text: how much further in a level is, what is before the name of the first one, and how wide the mark before that is.
+-- In text heights: the indentation per level, the space before the names at the first level, and the width of the expand arrow before them.
 local LEVEL, BEFORE, MARK = 1.125, 0.5, 1
 local NONE = {} --: is(NONE, looks.Rule)
--- So many entries of the file's record are looked at for a list of records.
+-- How many entries of the file's top-level record are searched for a list of records.
 local NEAR = 100
 
 local SAID = { name = "said" } --: is(SAID, looks.Rule)
@@ -53,7 +53,7 @@ end
 --: is_function(swatch_of, { Number, looks.Rule }, { looks.Rule })
 
 local MARKED = { name = "mark" } --: is(MARKED, looks.Rule)
--- A rule in the place of another one. Each is made once, as another table is another rule.
+-- Copies of rules with a different name. They're cached, because a new table counts as a new rule.
 local placed = {} --: is(placed, Map(looks.Rule, looks.Rule))
 local function seen_as(name, rule)
 	--: is(name, String); is(rule, looks.Rule)
@@ -65,7 +65,7 @@ local function seen_as(name, rule)
 end
 --: is_function(seen_as, { String, looks.Rule }, { looks.Rule })
 
--- Rules that are the same at each level but for how far in they are.
+-- Rules that only differ in the indentation of each level.
 local by_level = {} --: is(by_level, Map(String, looks.Rule))
 local function at_level(name, level, color)
 	--: is(name, String); is(level, Number); is(color, Optional(looks.Color))
@@ -128,7 +128,7 @@ return function(tools, coloring, view_of)
 			--: is_function(field_cell, { structures.Typing, looks.Rule }, { things.Cell })
 
 			local sources = {} --: is(sources, Map(String, controls.Source))
-			-- other: what holds now, if it's none of them.
+			-- other: the current value, if it isn't one of them.
 			local function options_of(all, other)
 				--: is(all, List(String)); is(other, Optional(String))
 				local texts = { unpack(all) } --: is(texts, List(String))
@@ -144,7 +144,7 @@ return function(tools, coloring, view_of)
 				return new
 			end
 			--: is_function(options_of, { List(String), Optional(String) }, { controls.Source })
-			-- A color beside how it's written.
+			-- Shows a color next to its text.
 			local function color_cell(said, look)
 				--: is(said, String); is(look, looks.Rule)
 				local digits = said:match("^#(%x%x%x%x%x%x)$")
@@ -162,7 +162,7 @@ return function(tools, coloring, view_of)
 				local one, level, unset, options = line.entry, line.level, line.unset, structure.can_change() and descriptions.choices(line.type) or nil
 				if one.kind == "comment" then return { { look = at_level("comment", level + 1, rule("comment").color), text = structure.shown(one) } } end
 				local typed = now and now.key == key and now or nil
-				-- The name, or where it is in a list.
+				-- The name, or the position in a list.
 				local name_look, holds = at_level("name", level, nil), one.kind == "record" or one.kind == "list"
 				if typed and typed.what == "name" then out[1] = field_cell(typed, name_look)
 				else
@@ -202,7 +202,7 @@ return function(tools, coloring, view_of)
 				return out
 			end
 			--: is_function(row, { String }, { List(things.Cell) })
-			-- A press on the mark opens and closes.
+			-- Clicking the arrow expands or collapses the entry.
 			list.o.pressed = function(key, p)
 				local line = structure.line(key)
 				if not line or line.entry.count == 0 or p.shift or p.ctrl then return false end
@@ -275,7 +275,7 @@ return function(tools, coloring, view_of)
 				return seen and table_tools or tree_tools
 			end
 			--: is_function(tools_now, {}, { Optional(List(way.Tool)) })
-			-- The list of records that one is in or at, or the only one of the file; nil: none.
+			-- The list of records that contains the active entry or is the active entry, or else the only one in the file; nil: none.
 			local function list_here()
 				local doc, one = structure.doc(), structure.active()
 				local key = one and one.key or ""
@@ -288,7 +288,7 @@ return function(tools, coloring, view_of)
 				local top = whole.entry(1)
 				if whole.count == 1 and top and top.kind == "list" and records.is_table(doc, doc.inside(top.value_from, top.key)) then return top.key end
 				if records.is_table(doc, whole) then return "" end
-				-- The only one that is in the file's record.
+				-- The only one in the file's top-level record.
 				local found, inside = nil, whole.count == 1 and top and top.kind == "record" and doc.inside(top.value_from, top.key) or nil --: is(found, Optional(String))
 				for i = 1, math.min(NEAR, inside and inside.count or 0) do
 					local each = inside and inside.entry(i)
@@ -304,7 +304,7 @@ return function(tools, coloring, view_of)
 			local view = nil --: is(view, Optional(way.View))
 			local show
 			local is_ours = false
-			-- key: of the list. grid: what was saved of it.
+			-- key: that of the list. grid: the grid's saved state.
 			local function open_list(key, grid_was)
 				--: is(key, String); is(grid_was, Optional(json.Json))
 				local grid = nil --: is(grid, Optional(grids.Grid))
@@ -316,7 +316,7 @@ return function(tools, coloring, view_of)
 				if not own.is_there() then return false end
 				local edit = around.key("edit")
 				local new = grids.new({ tools = tools, table = own.table(), writes = own.writes, saved = grid_was, say = around.say, view_only = "View only. " .. (edit and "Press " .. edit .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit."), open = function(row, column)
-					-- What a cell can't show is seen in the tree.
+					-- Records and lists in a cell are shown in the tree.
 					local one = own.entry(row, column)
 					if not one or one.kind ~= "record" and one.kind ~= "list" or one.key == row then return end
 					structure.go_to(one.key)
@@ -356,7 +356,7 @@ return function(tools, coloring, view_of)
 				noted:wrote("page")
 				around.keep()
 			end
-			-- The text was changed by undoing, or by another program.
+			-- The text was changed by undo, or by another program.
 			local is_coming = false
 			text.field.on:follow(function()
 				if is_ours or not seen or is_coming then return end
@@ -376,7 +376,7 @@ return function(tools, coloring, view_of)
 				local on = text.field.on
 				local all = is_forth and on.undone or on.done
 				local last = all[#all]
-				-- What is typed is of kinds of one word; all else says what was done.
+				-- Kinds of typing are single words; other kinds are descriptions.
 				history.text = last and last.kind:find(" ", 1, true) and last.kind or last and last.kind == "pasting" and "paste" or "typing"
 				return true
 			end
@@ -436,7 +436,7 @@ return function(tools, coloring, view_of)
 			end, closing = text.closing, unsaved = text.unsaved, out = function()
 				if not is_text then structure.to_text() end
 				local open_now = {} --: is(open_now, List(json.Json))
-				-- As text it isn't read, only to say this.
+				-- In the text view, the text isn't parsed just for this.
 				for i, key in ipairs(is_text and opened or structure.out()) do open_now[i] = key end
 				local fields_, now = { scale = scale, as = chosen, open = { is = "list", items = open_now } }, seen --: is(fields_, Map(String, json.Json))
 				if now then fields_.list, fields_.grid = now.key, now.grid:out() end
@@ -452,7 +452,7 @@ return function(tools, coloring, view_of)
 				end
 				local now = seen
 				if now then
-					-- What is still being typed belongs to it, such as when it's saved.
+					-- End typing in a cell first, so that its value is included, for example when saving.
 					for _, one in ipairs(out) do
 						local run = one.run
 						one.run = function(given, context)
