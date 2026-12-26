@@ -21,6 +21,7 @@
 --       number: which of its pictures, from 0
 --       part: { x, y, width, height }: only this part of it
 --       size: { width, height } of the image; or fit: { width, height }: as large as it fits in there, but not larger than the part is
+--       is_mean: true: where it gets smaller, each pixel is the mean of those that it covers, and nothing beside the part is needed for it
 --       is_stored: true for the colors as they are in the file, whatever they mean, and not multiplied by the alpha: for a program that
 --         changes the picture. An image like that isn't one to draw
 --     close(): what was asked for and isn't there yet never comes
@@ -28,14 +29,14 @@
 --
 -- An image has the colors of sRGB with 8 bits. More bits in the file are rounded.
 local colors = require("picture.colors")
-local files = require("linux.files")
+local files = require("files.on_disk")
 local finishing = require("picture.finish")
 local lock = require("locked.lock")
 local memories = require("bind.memory")
 local message = require("locked.message")
 local processes = require("locked.process")
 local raster = require("draw.raster")
-local sockets = require("linux.sockets")
+local waiting = require("waiting")
 local source = require("film.source")
 
 local floor, max, min = math.floor, math.max, math.min
@@ -53,10 +54,10 @@ local BAND, MOST = 2 ^ 22, 2 ^ 28
 local SLICE, LOOK = 4, 65536
 local MOST_TEXT = 2 ^ 25
 
---: Options = { files = files.M, memory = memories.Memory, root = String, socket = sockets.M, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }) }
+--: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }) }
 --: Size = { width = Number, height = Number }
 --: Part = { x = Number, y = Number, width = Number, height = Number }
---: Wanted = { number = Optional(Number), part = Optional(Part), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean) }
+--: Wanted = { number = Optional(Number), part = Optional(Part), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), is_mean = Optional(Boolean) }
 --: Image = { px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), width = Number, height = Number }
 --: extends(Image, raster.Image)
 
@@ -195,7 +196,7 @@ local function begin(self)
 		self.file = file
 	end
 	--: is(file, files.File)
-	local work = { directory = pool.opts.root .. "/lua/", module = "picture/work", libraries = { "ffmpeg" }, film = file.fd,
+	local work = { directory = pool.opts.root .. "/lua/", module = "picture/work", libraries = { "ffmpeg" }, film = file,
 		limits = LIMITS, start_ms = START_MS }
 	--: is(work, processes.Work)
 	local started
@@ -394,7 +395,7 @@ local function read_with(self, process, options, request, done)
 			end, ask_w, function() get(from + count) end)
 		end)
 	end
-	process:ask({ options.number or 0, min(x1, x2), min(y1, y2), part_w, part_h, ask_w, ask_h, options.is_stored and 1 or 0 }, "piece", STEP_MS,
+	process:ask({ options.number or 0, min(x1, x2), min(y1, y2), part_w, part_h, ask_w, ask_h, (options.is_stored and 1 or 0) + (options.is_mean and 2 or 0) }, "piece", STEP_MS,
 		function(answer, why)
 			if not answer then return done(nil, why) end
 			get(0)

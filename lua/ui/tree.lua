@@ -465,7 +465,8 @@ local function settle_text(node, el, old)
 	--: is(old, Optional(elements.Element))
 	if not old or old.kind ~= "text" then return end
 	local other = el.text ~= old.text or el.style ~= old.style or el.editor ~= old.editor
-	if other or el.color ~= old.color or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection then
+	if other or el.color ~= old.color or el.colored ~= old.colored or el.colors ~= old.colors then node.list = nil end
+	if other or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection then
 		node.list = nil
 		if el.editor and el.editor.on.multiline then unfit(node) end
 	end
@@ -1410,9 +1411,11 @@ local function draw_lines(list, node, el, on)
 	local layout, typing = on.layout, typing_of(node)
 	local shown = on:visible(max(0, typing.top), max(0, typing.bottom))
 	for _, r in ipairs(shown.selection) do list:fill(r.x, r.y, r.w, r.h, el.selection or el.color) end
+	local wanted = el.colors
+	local colors = wanted and on:colors(shown.first, shown.last, wanted) or nil
 	for i = shown.first, shown.last do
 		local line = layout.lines[i]
-		if line then list:text_line(layout, line, line.x, line.top, el.color) end
+		if line then list:text_line(layout, line, line.x, line.top, el.color, nil, colors and colors[i]) end
 	end
 	for _, r in ipairs(shown.underline) do list:fill(r.x, r.y + r.h - 2, r.w, 1, el.color) end
 	for _, r in ipairs(shown.highlight) do list:fill(r.x, r.y + r.h - 3, r.w, 2, el.color) end
@@ -1822,7 +1825,7 @@ local function differs(node, el)
 	if old.key ~= el.key then return path .. ": another key" end
 	if is_differs(old.is, el.is) then return path .. ": what it is" end
 	if old.kind == "text" and el.kind == "text" then
-		if old.text ~= el.text or old.color ~= el.color or old.stamp ~= el.stamp or old.style ~= el.style or old.editor ~= el.editor then
+		if old.text ~= el.text or old.color ~= el.color or old.stamp ~= el.stamp or old.colored ~= el.colored or old.colors ~= el.colors or old.style ~= el.style or old.editor ~= el.editor then
 			return path .. ": the text " .. el.text
 		end
 	elseif old.kind == "drawing" and el.kind == "drawing" then

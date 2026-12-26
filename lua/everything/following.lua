@@ -1,0 +1,89 @@
+-- Who shows something hears when it's changed by anybody: this program, another one, or a synchronized folder.
+--
+--   following.new({ reach, path_of, now_ms, wake }) -> follow. path_of: as everything.disk has it
+--   follow(folder_at, name, hear) -> stop(). hear(): what has that name there is another one, has changed, or is gone; name nil: any. It's told a moment after the change, once for all that
+--     came until then. Also told if some could have been missed. Without a folder that can be followed nothing is heard
+--
+-- Each folder is followed once, and a change goes to those that asked for its name without asking the others.
+local carried = require("web.carried")
+local json = require("web.json")
+local reaching = require("everything.reach")
+local results = require("results")
+
+local M = {}
+
+--: Hear = Function({}, {})
+--: Follow = Function({ String, Optional(String), Hear }, { Function({}, {}) })
+--: Options = { reach = reaching.Reach, path_of = Function({ String }, { Optional(String) }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+-- by_name: ANY: those that hear of all. names: what has changed since they were told last. count: of those that hear.
+--: Folder = { by_name = Map(String, Map(Number, Hear)), names = Set(String), is_due = Boolean, count = Number, running = Optional(results.Running) }
+
+-- A program that writes a file does so in several steps.
+local GATHER_MS = 120
+-- No name has it.
+local ANY = "/"
+
+function M.new(o)
+	--: is(o, Options)
+	local folders, last = {}, 0
+	--: is(folders, Map(String, Folder)); is(last, Number)
+	local function follow(folder_at, name, hear)
+		--: is(folder_at, String); is(name, Optional(String)); is(hear, Hear)
+		local key, wanted = o.path_of(folder_at) or folder_at, name or ANY
+		local folder = folders[key] or { by_name = {}, names = {}, is_due = false, count = 0, running = nil } --: is(folder, Folder)
+		local is_new = folders[key] == nil
+		folders[key] = folder
+		last = last + 1
+		local mine, by_number = last, folder.by_name[wanted] or {} --: is(by_number, Map(Number, Hear))
+		folder.by_name[wanted], by_number[mine], folder.count = by_number, hear, folder.count + 1
+		local function tell()
+			folder.is_due = false
+			local names, all = folder.names, {}
+			--: is(all, List(Hear))
+			folder.names = {}
+			local function add(one)
+				--: is(one, String)
+				for _, each in pairs(folder.by_name[one] or {}) do all[#all + 1] = each end
+			end
+			if names[ANY] then for one in pairs(folder.by_name) do add(one) end
+			else
+				for one in pairs(names) do add(one) end
+				add(ANY)
+			end
+			for _, each in ipairs(all) do each() end
+		end
+		local function changed(one)
+			--: is(one, String)
+			folder.names[one] = true
+			if folder.is_due then return end
+			folder.is_due = true
+			o.wake(tell, o.now_ms() + GATHER_MS)
+		end
+		if is_new then
+			folder.running = o.reach.follow(folder_at, "follow_changes", function(heard)
+				if heard.is == "started" then
+					if heard.can_have_missed_some then changed(ANY) end
+				elseif heard.is == "interrupted" then changed(ANY)
+				else
+					local one = json.read_any(heard.value)
+					changed(type(one) == "string" and one or ANY)
+				end
+			end)
+		end
+		local is_over = false
+		return function()
+			if is_over then return end
+			is_over, by_number[mine], folder.count = true, nil, folder.count - 1
+			if next(by_number) == nil then folder.by_name[wanted] = nil end
+			if folder.count > 0 then return end
+			local running = folder.running
+			if running then running.stop() end
+			folders[key] = nil
+		end
+	end
+	--: is(follow, Follow)
+	return follow
+end
+--: is_function(M.new, { Options }, { Follow })
+
+return M

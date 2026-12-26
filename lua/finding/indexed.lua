@@ -3,7 +3,7 @@
 --   indexed.new({ tools, filed, source, place, is_wanted, log }) -> { findable, look_again, take_out, give_up, close }, or nil and why
 --     place: what the things are on, a Place: is_encrypted, is_removable, needs_password: nil: nobody knows. If any of these is so or isn't known, there is only an index if the person has said that they want it for
 --       this source, is_wanted: with it, what is in the things can be read from this computer's own disk
---     filed: the file for this source (linux.indexes). source: a finding.sources Source(T). log(line): never what is in a thing
+--     filed: the file for this source (finding.indexes). source: a finding.sources Source(T). log(line): never what is in a thing
 --     findable: finds the same things as if each were looked at (finding.by_asking). Each that it tells was asked for again just now, and fits. Until all is filed, the losses say what isn't
 --     close(): nothing is filed any more. What was goes on being there for the next time
 --

@@ -9,10 +9,11 @@
 --   close()
 local libc = require("c.libc")
 local memories = require("bind.memory")
+local on_disk = require("files.on_disk")
 local sockets = require("linux.sockets")
 
 --: local Descriptor = libc.Descriptor
---: Heard = Function({ String, String }, {})
+--: local Heard = on_disk.Heard
 --: Watch = { heard = Heard }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M }
 

@@ -5,7 +5,7 @@
 -- All of its accounts, also those that say what money was for. Of a booking the categories are the other accounts that it's booked on.
 local accounts = require("money.accounts")
 local amounts = require("money.amount")
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local hledger = require("commands.made.hledger")
 local json = require("web.json")
 local places = require("commands.places")

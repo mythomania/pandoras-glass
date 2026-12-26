@@ -28,9 +28,9 @@ local M = {}
 --: Words = { kind = "words", text = String }
 --: Piece = OneOf(Element, Words)
 
--- pictures(name): what the program has under that name. documents(name): the address of a frame with it, on the same server (pages.framed). rows(table) -> the first and the last line of it to be there; it says
+-- pictures(name): what the program has under that name. is_stepped(name): that of a plane is there in tiles, which are put into a <picture> by whoever scrolls it. documents(name): the address of a frame with it, on the same server (pages.framed). rows(table) -> the first and the last line of it to be there; it says
 -- itself how many there are.
---: Options = { pictures = Optional(Function({ String }, { Optional(Picture) })), documents = Optional(Function({ String }, { String })), rows = Function({ things.Table }, { Number, Number }) }
+--: Options = { pictures = Optional(Function({ String }, { Optional(Picture) })), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), rows = Function({ things.Table }, { Number, Number }) }
 
 -- A key as a part of an id: another one for each key, and without spaces, which an id can't have. Most are as they are.
 -- A "\0" stays as it is; HTML has none.
@@ -130,6 +130,7 @@ local function field_of(on, el, id)
 	--: is(el, things.Field)
 	--: is(id, String)
 	local all, text = attributes():add("id", id):add("class", class(el.look, el.states)), el.field:text()
+	all:on("readonly", not el.field:can_change())
 	if el.field.asks then on.asks = all end
 	if el.field:has_lines() then return element("textarea", all:add("aria-label", el.label).list, { words(text) }, { is = "thing", thing = el, before = on.before }) end
 	local input = element("input", all:add("type", el.search and "search" or "text"):add("aria-label", el.label):add("value", text):add("autocomplete", "off").list, {}, { is = "thing", thing = el, before = on.before })
@@ -248,7 +249,8 @@ local function plane_of(on, el, all, from, id)
 	--: is(inside, List(Piece))
 	if el.plane.asks then on.asks = all end
 	local area = el.plane:area()
-	if name then inside[1] = picture_of(on, name, attributes(), "", nil) end
+	local is_stepped = on.options.is_stepped
+	if name and is_stepped and is_stepped(name) then inside[1] = element("picture", {}, {}) elseif name then inside[1] = picture_of(on, name, attributes(), "", nil) end
 	for _, mark in ipairs(el.marks or {}) do inside[#inside + 1] = mark_of(el, mark, id .. "/") end
 	if area then inside[#inside + 1] = element("b", attributes():add("style", place_on(el, area)).list, {}) end
 	return element("figure", all:add("role", "group"):add("aria-label", el.label):add("tabindex", "0"):add("style", M.plane_style(el)).list, { element("span", {}, inside) }, from)

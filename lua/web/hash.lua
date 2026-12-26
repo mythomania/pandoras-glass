@@ -1,9 +1,9 @@
 -- Hashes, for what a browser and a WebSocket need: SHA-1 (only for the handshake, RFC 6455, section 4.2.2) and SHA-256
--- (FIPS 180-4), of short texts.
+-- (FIPS 180-4), of short texts. MD5 (RFC 1321) only for names that others make with it too, as it protects nothing.
 --
 --   hash.sha256_in_pieces() -> { add(text), finish() -> the same as sha256 of all that was added }. finish is the last
 --
---   hash.sha1(s), hash.sha256(s) -> their bytes; hash.hex(s); hash.base64(s); hash.from_base64(s)
+--   hash.sha1(s), hash.sha256(s), hash.md5(s) -> their bytes; hash.hex(s); hash.base64(s); hash.from_base64(s)
 local bit = require("bit")
 
 local M = {}
@@ -51,6 +51,42 @@ function M.sha1(s)
 		h0, h1, h2, h3, h4 = tobit(h0 + a), tobit(h1 + b), tobit(h2 + c), tobit(h3 + d), tobit(h4 + e)
 	end
 	return be(h0) .. be(h1) .. be(h2) .. be(h3) .. be(h4)
+end
+
+-- RFC 1321, section 3.4: how far each step of a round turns, and the sines of 1 to 64.
+local TURNS, SINES = { { 7, 12, 17, 22 }, { 5, 9, 14, 20 }, { 4, 11, 16, 23 }, { 6, 10, 15, 21 } }, {}
+--: is(TURNS, List(List(Number)))
+--: is(SINES, List(Number))
+for i = 1, 64 do SINES[i] = tobit(floor(math.abs(math.sin(i)) * 2 ^ 32)) end
+
+function M.md5(s)
+	--: is(s, String)
+	-- Its words begin with the lowest byte, unlike those of the SHAs, and so does the count of bits at the end.
+	local count = #s
+	local text = s .. "\128" .. ("\0"):rep((55 - count) % 64)
+	local bits = count * 8
+	for _ = 1, 8 do
+		text = text .. char(bits % 256)
+		bits = floor(bits / 256)
+	end
+	local h0, h1, h2, h3 = 0x67452301, tobit(0xEFCDAB89), tobit(0x98BADCFE), 0x10325476
+	for _, w in ipairs(blocks(text)) do
+		local a, b, c, d = h0, h1, h2, h3
+		for i = 0, 63 do
+			local round = floor(i / 16)
+			local f, k = bxor(c, bor(b, bnot(d))), 7 * i % 16
+			if round == 0 then f, k = bor(band(b, c), band(bnot(b), d)), i
+			elseif round == 1 then f, k = bor(band(d, b), band(bnot(d), c)), (5 * i + 1) % 16
+			elseif round == 2 then f, k = bxor(b, c, d), (3 * i + 5) % 16 end
+			local turns = TURNS[round + 1]
+			local sum = tobit(tobit(a + f) + (SINES[i + 1] or 0) + bit.bswap(w[k] or 0))
+			a, d, c, b = d, c, b, tobit(b + rol(sum, turns and turns[i % 4 + 1] or 0))
+		end
+		h0, h1, h2, h3 = tobit(h0 + a), tobit(h1 + b), tobit(h2 + c), tobit(h3 + d)
+	end
+	local out = ""
+	for _, h in ipairs({ h0, h1, h2, h3 }) do out = out .. be(bit.bswap(h)) end
+	return out
 end
 
 -- The first 32 bits of the fractions of the square roots of the first 8 primes and of the cube roots of the first 64. A

@@ -51,7 +51,7 @@ the time it takes says anything about the rest. [T]
 - *A change to very many things* runs for at most 30 ms at once. Then it stands still in the middle, `change` returns false, and it goes on in `work`, some ms at a time, before all later ones. It stays one change: until all of it is stored, everybody sees
   everything as it was before, also this window; afterwards all of it, at once. If it fails, the program ends or the power is cut, nothing of it was. `keeper.waiting()` also says how many values it has written, and of how many, if that's known, as it is for undo. What is changed meanwhile, here or in
   another process, waits until it's done.
-- *Waiting for the disk, sorting, and filing what things say* are the work of another process, `lua/things/helping.lua`. `sys.open_store` (`lua/linux/stores.lua`) starts one for each store that is open, and it ends with it. If it's killed, the program does its work. It isn't locked, as it reads and writes only what we wrote.
+- *Waiting for the disk, sorting, and filing what things say* are the work of another process, `lua/things/helping.lua`. `sys.open_store` (`lua/things/keepers.lua`) starts one for each store that is open, and it ends with it. If it's killed, the program does its work. It isn't locked, as it reads and writes only what we wrote.
 
 A thing that has just changed isn't filed as it is now yet. Until it is, it's looked through itself, so it's found at once.
 

@@ -84,7 +84,8 @@ function M.write(watched, parse, name, read, hash)
 					local tabs = is_optional and "\t\t\t" or "\t\t"
 					local lines = { ("\t\tlocal own_%s = value.%s"):format(field, field) }
 					if is_optional then lines[2] = ("\t\tif own_%s then"):format(field) end
-					lines[#lines + 1] = ('%scalls["%s"] = { does = "%s",%s%s call = function(%s, own_way, hear)'):format(tabs, field, how, one, called.marks and called.marks.Destructive and " destroys = true," or "", call.given and "given" or "_")
+					lines[#lines + 1] = ('%scalls["%s"] = { does = "%s",%s%s%s call = function(%s, own_way, hear)'):format(tabs, field, how, one, called.marks and called.marks.Destructive and " destroys = true," or "",
+						called.marks and called.marks.Lasting and " lasts = true," or "", call.given and "given" or "_")
 					if call.given then
 						lines[#lines + 1] = ("%s\tlocal own_given = %s.read(given)"):format(tabs, kind(call.given))
 						lines[#lines + 1] = ("%s\treturn carried.give(function(told) return own_%s(own_given, told) end, %s, own_way, hear)"):format(tabs, field, gives)

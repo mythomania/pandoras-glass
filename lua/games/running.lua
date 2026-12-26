@@ -4,7 +4,7 @@
 --     open: linux.commands' open. environment: "NAME=value", such as the display, which only a program with windows needs
 --   A game has started once it has run for a moment: many end right away if something is missing, which is "failed" then, with the last that they said.
 --   Those that run are known only as long as this is.
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local games = require("games.game")
 local places = require("commands.places")
 local results = require("results")

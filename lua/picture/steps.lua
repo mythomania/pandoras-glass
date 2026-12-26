@@ -1,0 +1,89 @@
+-- Which tiles of which step of a picture are needed, for windows, pages and the graphics card alike. docs/media.md, "Pictures in steps", has the reasons.
+--
+--   Step s is the picture made smaller by 2^s, so 0 is the original; the last is the first that fits into one tile. A pixel of it covers 2^s pixels of the original in
+--   each direction, also the last one in a row or column, which then goes beyond the edge.
+--   Tile: step; column, row: from 0 at the upper left; number: which picture, of several
+--
+--   steps.SMALL: a file with no more bytes is shown itself, if a browser can: opening a photograph or a screenshot in a window of 1200x800 and zooming in once takes about
+--     that much in tiles
+--
+--   steps.last(width, height) -> the last step
+--   steps.size(length, step) -> how many pixels a side of the original has in that step
+--   steps.enough(last, scale, share) -> the coarsest step that is enough. scale: how many places on the screen a pixel of the original gets. share: how many pixels a
+--     step needs for each of these: 1: it's never enlarged
+--   steps.place(width, height, tile) -> a Place: its upper left corner and its size in the original, which can go beyond the edge, and its size in its own pixels
+--   steps.in_sight(width, height, step, seen, number) -> the tiles that have a part of `seen`, a Box in the original; those in the middle first
+--   steps.name(tile) -> a text that no other tile of the picture has
+local M = {}
+
+local TILE = 512
+M.TILE = TILE
+M.SMALL = 500000
+
+local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
+
+--: Tile = { step = Number, column = Number, row = Number, number = Number }
+--: Box = { x = Number, y = Number, w = Number, h = Number }
+--: Place = { x = Number, y = Number, w = Number, h = Number, across = Number, down = Number }
+
+function M.size(length, step) return ceil(length / 2 ^ step) end
+--: is_function(M.size, { Number, Number }, { Number })
+
+function M.last(width, height)
+	--: is(width, Number)
+	--: is(height, Number)
+	local step = 0
+	while M.size(max(width, height), step) > TILE do step = step + 1 end
+	return step
+end
+--: is_function(M.last, { Number, Number }, { Number })
+
+function M.enough(last, scale, share)
+	--: is(last, Number)
+	--: is(scale, Number)
+	--: is(share, Number)
+	local step = 0
+	-- What is as good as enough is: sides are whole numbers of places.
+	while step < last and 0.5 ^ (step + 1) >= scale * share * 0.995 do step = step + 1 end
+	return step
+end
+--: is_function(M.enough, { Number, Number, Number }, { Number })
+
+function M.place(width, height, tile)
+	--: is(width, Number)
+	--: is(height, Number)
+	--: is(tile, Tile)
+	local by, left, top = 2 ^ tile.step, tile.column * TILE, tile.row * TILE
+	local across, down = min(TILE, M.size(width, tile.step) - left), min(TILE, M.size(height, tile.step) - top)
+	return { x = left * by, y = top * by, w = across * by, h = down * by, across = across, down = down }
+end
+--: is_function(M.place, { Number, Number, Tile }, { Place })
+
+function M.in_sight(width, height, step, seen, number)
+	--: is(width, Number)
+	--: is(height, Number)
+	--: is(step, Number)
+	--: is(seen, Box)
+	--: is(number, Number)
+	local side, all = TILE * 2 ^ step, {}
+	--: is(all, List({ tile = Tile, far = Number }))
+	local x0, y0, x1, y1 = max(0, seen.x), max(0, seen.y), min(width, seen.x + seen.w), min(height, seen.y + seen.h)
+	if x1 <= x0 or y1 <= y0 then return {} end
+	local middle_x, middle_y = (x0 + x1) / 2 / side - 0.5, (y0 + y1) / 2 / side - 0.5
+	for row = floor(y0 / side), ceil(y1 / side) - 1 do
+		for column = floor(x0 / side), ceil(x1 / side) - 1 do
+			all[#all + 1] = { tile = { step = step, column = column, row = row, number = number }, far = (column - middle_x) ^ 2 + (row - middle_y) ^ 2 + (row * 4096 + column) * 1e-9 }
+		end
+	end
+	table.sort(all, function(a, b) return a.far < b.far end)
+	local tiles = {}
+	--: is(tiles, List(Tile))
+	for i, one in ipairs(all) do tiles[i] = one.tile end
+	return tiles
+end
+--: is_function(M.in_sight, { Number, Number, Number, Box, Number }, { List(Tile) })
+
+function M.name(tile) return ("%d %d %d %d"):format(tile.number, tile.step, tile.column, tile.row) end
+--: is_function(M.name, { Tile }, { String })
+
+return M

@@ -16,12 +16,13 @@ local bit = require("bit")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local sockets = require("linux.sockets")
+local starting = require("terminals.starting")
 
---: Size = { columns = Number, rows = Number, cell_width = Number, cell_height = Number }
---: Command = { words = List(String), directory = String, environment = List(String) }
+--: local Size = starting.Size
+--: local Command = starting.Command
 -- code: what it returned, or nil if a signal ended it
---: Ending = { code = Optional(Number), signal = Optional(Number) }
---: On = { output = Function({ String }, {}), ended = Function({ Ending }, {}) }
+--: local Ending = starting.Ending
+--: local On = starting.On
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), watch = Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }) }
 
 local CHUNK, MOST_WAITING = 65536, 16 * 1048576

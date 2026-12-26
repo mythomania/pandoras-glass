@@ -7,7 +7,7 @@
 -- What it reads can't be changed in place: it doesn't say where something came from. It's told to read nothing but the document, as one from a stranger can name any file. Pictures beside it come
 -- from order.pictures, and those that are in the document come along.
 -- It says little of what it leaves out itself. So the converter reads what was made again and compares.
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local comparing = require("documents.comparing")
 local converters = require("documents.converter")
 local documents = require("documents.document")

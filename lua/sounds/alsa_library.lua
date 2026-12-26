@@ -12,6 +12,7 @@
 --     on_gone(f): f(why) each time that the process ends, with all lines in it
 --     close(): ends the process
 --   number_in(fields, name), text_in, boolean_in: what is there under this name, or 0, "" or false if it is something else. fields_of(value), items_of(value): the same for a value
+local on_disk = require("files.on_disk")
 local libraries = require("apart.libraries")
 local linux_files = require("linux.files")
 local results = require("results")
@@ -20,7 +21,7 @@ local values = require("apart.values")
 --: local Value = values.Value
 --: local Running = results.Running
 --: Entry = { name = String }
---: Files = { stat = Function({ String }, { Optional(linux_files.Status), Optional(String) }), list = Function({ String }, { Optional(List(Entry)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
+--: Files = { stat = Function({ String }, { Optional(on_disk.Status), Optional(String) }), list = Function({ String }, { Optional(List(Entry)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
 --: Server = { socket = String, read = List(String), write = List(String), plugins = String, environment = Map(String, String), semaphores = Boolean, may_be_open = Boolean }
 --: Options = { start = Function({ libraries.What }, { Optional(libraries.Library), Optional(String) }), path = String, files = Files, tools = results.Tools, home = Optional(String), server = Optional(Server) }
 --: Alsa = { ask = Function({ String, List(Value), Boolean, results.Told(List(Value)) }, { Running }), hearer = Function({ Function({ List(Value) }, {}) }, { values.Hearer }), forget = Function({ values.Hearer }, {}),

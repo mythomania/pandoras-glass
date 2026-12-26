@@ -14,7 +14,7 @@
 --       program has read most of what it got. It can take any time, but not if the program doesn't read any more. One that ends well before it has read all is fine, too
 --     find(name, next): next(File) that the program made
 --     tell(result)
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local files = require("files.file")
 local folders = require("folders.folder")
 local places = require("commands.places")

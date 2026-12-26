@@ -10,8 +10,8 @@
 --     getenv(name) -> an environment variable, or nil
 --     root: the directory that holds native/ and data/
 --     app_id: the program's id, for the compositor, input methods and the sound server
---     font_cache: a file to keep what is known of the system's fonts in, or
---       nil for none: each start then reads them all when it first needs them
+--     name: what this program's own directories are called, or nil for none. What is known of the system's fonts is kept there; without, each start
+--       reads them all when it first needs them
 --     log(message): told of what goes wrong without stopping anything
 --   sys:
 --     now_ms(): a monotonic clock, milliseconds
@@ -26,9 +26,9 @@
 --       arrives for one window ends the wait of another's poll
 --     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
---       another process, and while the program waits for something (linux.stores)
+--       another process, and while the program waits for something (things.keepers)
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
---       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (linux.indexes)
+--       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
 --     place_of(path, directory) -> a finding.indexed Place: what `path` is on, for an index in `directory` (linux.places)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
@@ -36,6 +36,7 @@
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
 --     play_film(film, options): film.player's play, with the sound above
+--     languages: those of texts that come with it (writing.languages). colorer(list) -> a writing.colorer for these texts, whose grammars run in processes of their own. list(): the languages by now
 --     listen(port, on_connection) -> linux.listeners' Listener, which takes connections from this machine
 --       only, or nil and why
 --     wait(timeout_ms) -> whether something happened: for a program without a window. Until then, or up to
@@ -47,22 +48,27 @@
 --     bus(which) -> a new connection to a bus of D-Bus, "session" or "system": a Bus of dbus.service, which hands out single programs.
 --       Whether it can be reached shows later: its state, and the problem of each call.
 --     network: linux.network, everything outside of this machine and its programs; without the library "tls" nothing secure
---     files: linux.files
---     disk_folders() -> { at(path) -> a folder.Folder, close() }: linux.folders, with changes that others make. For the part of a program that decides who may reach what
+--     files: files.on_disk's Files
+--     own_directory(which) -> the path of a directory that only this program uses, which is there then, or nil and why. which: "state", for what has to
+--       last, or "cache", for what can be made again
+--     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
+--     small_looks(most_bytes) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. most_bytes(): so much of what this program made stays
+--     disk_folders() -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
---     passing(directory): linux.passing's, for files that other programs are to have
+--     passing(directory): files.passing's, for files that other programs are to have
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
+local companions = require("linux.companions")
 local connections = require("linux.connections")
 local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
 local dbus = require("input.dbus")
 local dbus_connection = require("dbus.connection")
 local dbus_notes = require("dbus.notes")
-local folders = require("linux.folders")
+local folders = require("folders.on_disk")
 local watching = require("linux.watching")
 local dbus_service = require("dbus.service")
 local dbus_value = require("input.dbus_value")
@@ -80,6 +86,7 @@ local ibus_address = require("input.ibus_address")
 local inflate = require("inflate")
 local input_method = require("input.input_method")
 local keyboard = require("input.keyboard")
+local languages = require("writing.languages")
 local libc = require("c.libc")
 local listeners = require("linux.listeners")
 local locked = require("locked.process")
@@ -88,29 +95,33 @@ local networks = require("linux.network")
 local only_one = require("linux.only_one")
 local outline = require("text.outline")
 local paint = require("text.paint")
-local passing = require("linux.passing")
+local passing = require("files.passing")
 local path = require("path")
 local pictures = require("picture.picture")
 local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
 local sockets = require("linux.sockets")
-local indexes = require("linux.indexes")
 local index_places = require("linux.places")
-local stores = require("linux.stores")
+local keepers = require("things.keepers")
+local indexes = require("finding.indexes")
+local mounts = require("linux.mounts")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
+local thumbnails = require("picture.thumbnails")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
+local tree_colors = require("writing.tree_colors")
 local window = require("wayland.window")
+local windows = require("window.window")
 
 -- Bytes of glyph images kept: several screens of text at high density.
 local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, font_cache = Optional(String), log = Function({ String }, {}) }
---: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
+--: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(files.File, font_file.File)
 --: extends(connections.Connection, servers.Connection)
 --: extends(listeners.Listener, servers.Listener)
@@ -141,6 +152,32 @@ return function(opts)
 			return opts.getenv(name)
 		end
 	end
+	local function directory_of(which, name)
+		--: is(which, OneOf("state", "cache")); is(name, String)
+		local home = env("HOME") or "/"
+		return path.join(which == "state" and (env("XDG_STATE_HOME") or path.join(home, ".local/state")) or env("XDG_CACHE_HOME") or path.join(home, ".cache"), name)
+	end
+	--: is_function(directory_of, { OneOf("state", "cache"), String }, { String })
+
+	local function own_directory(which)
+		--: is(which, OneOf("state", "cache"))
+		if not opts.name then return nil, "this program has no directories of its own" end
+		local directory = directory_of(which, opts.name)
+		local ok, why = file.make_private(directory)
+		return ok and directory or nil, why
+	end
+	--: is_function(own_directory, { OneOf("state", "cache") }, { Optional(String), Optional(String) })
+
+	local on_disk = file.on_disk()
+
+	-- tzset(3)
+	local function zone()
+		local name = (env("TZ") or ""):gsub("^:", "")
+		local from = name == "" and "/etc/localtime" or path.is_abs(name) and name or "/usr/share/zoneinfo/" .. name
+		return (file.read_file(from))
+	end
+	--: is_function(zone, {}, { Optional(String) })
+
 	-- The locale of characters and the language of the text shown.
 	local locale = env("LC_ALL") or env("LC_CTYPE") or env("LANG") or "C"
 
@@ -158,7 +195,7 @@ return function(opts)
 			realpath = file.realpath } })
 	local fonts_of_system = nil
 	if config then
-		local kept_in = opts.font_cache
+		local kept_in = opts.name and path.join(directory_of("cache", opts.name), "fonts")
 		fonts_of_system = system_fonts({ hb = hb, memory = memory, config = config,
 			files = { list = file.list, kind = file.kind, stat = file.stat, realpath = file.realpath,
 				open = function(p) return (open_font(p)) end },
@@ -173,16 +210,8 @@ return function(opts)
 		log("no system fonts: " .. tostring(config_error))
 	end
 
-	-- Bytes that nobody can guess (random.4).
-	local function random(count)
-		--: is(count, Number)
-		local source, why = file.open("/dev/urandom")
-		if not source then error(why or "no random bytes", 0) end
-		local bytes, reason = source:read(count)
-		source:close()
-		if not bytes or #bytes < count then error(reason or "too few random bytes", 0) end
-		return bytes
-	end
+	local random = file.random
+	local companion = companions.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms })
 
 	local function read_file(p) return (file.read_file(p)) end
 
@@ -327,7 +356,7 @@ return function(opts)
 					end,
 				}, callbacks)
 			end,
-		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height,
+		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height, size = o.size, fit = o.fit, session = o.session,
 			touch = o.touch, bare = o.bare, floats = o.floats }, where)
 	end
 
@@ -339,13 +368,13 @@ return function(opts)
 	local output = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
 		log = log, name = opts.app_id, id = opts.app_id })
 
-	local picture = pictures({ files = file, memory = memory, root = opts.root, socket = socket, start = start, now_ms = process.now_ms })
+	local picture = pictures({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms })
 
 	local rows = opts.rows
-	local open_store = rows and stores({ c = opts.c, memory = memory, library = rows, architecture = opts.architecture, root = opts.root, socket = socket, files = file,
+	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
-	local index = indexes({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log })
+	local index = indexes({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, log = log })
 
 	return {
 		now_ms = process.now_ms,
@@ -360,9 +389,14 @@ return function(opts)
 		open_index = index.open,
 		place_of = index_places({ c = opts.c, memory = memory }),
 		sound = output,
-		open_film = films({ files = file, memory = memory, root = opts.root, socket = socket, start = start, now_ms = process.now_ms }),
+		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,
 		read_picture = picture.read,
+		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages"),
+		colorer = function(list)
+			--: is(list, Function({}, { List(languages.Language) }))
+			return tree_colors({ files = on_disk, memory = memory, root = opts.root, start = start, languages = list, log = log })
+		end,
 		play_film = players({ memory = memory, sound = output, wake = socket.wake, now_ms = process.now_ms }),
 		listen = listen,
 		wait = socket.wait,
@@ -370,17 +404,26 @@ return function(opts)
 		web = servers.new({ listen = listen, wake = socket.wake, memory = memory, now_ms = process.now_ms, unix_time = process.unix_time, random = random, log = log }),
 		bus = open_bus,
 		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, unix_time = process.unix_time, read_file = function(path) return (file.read_file(path)) end, random = random, decoder = unpacker.decoder, tls = opts.tls }),
-		files = file,
+		files = on_disk,
+		own_directory = own_directory,
+		zone = zone,
+		small_looks = function(most_bytes)
+			--: is(most_bytes, Function({}, { Number }))
+			local own, why = own_directory("cache")
+			if not own then return nil, why end
+			return thumbnails.new({ files = on_disk, may_keep = mounts(on_disk).may_keep, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = directory_of("cache", "thumbnails"), own = own .. "/small looks",
+				name = opts.app_id, most_bytes = most_bytes, log = log })
+		end,
 		disk_folders = function()
 			local watch = watching({ c = opts.c, memory = memory, socket = socket })
-			local disk = folders({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, watch = watch.file })
+			local disk = folders({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file })
 			return { at = disk.at, close = function()
 				disk.close()
 				watch.close()
 			end }
 		end,
 		only_one = only_one(opts.c, memory, socket, log),
-		passing = function(directory) return passing.new({ files = file, unix_time = process.unix_time, directory = directory }) end,
+		passing = function(directory) return passing.new({ files = on_disk, unix_time = process.unix_time, directory = directory }) end,
 		unix_time = process.unix_time,
 		accessibility_bus = accessibility_bus,
 	}

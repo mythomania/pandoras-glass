@@ -8,7 +8,7 @@
 --   stop()
 --   asking.object(fields), asking.list(items) -> a json.Json. asking.at(value, ...) -> what is there below these names, or nil. asking.text(value, ...),
 --     asking.number(value, ...), asking.items(value, ...): the same, nil if it's something else
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local json = require("web.json")
 local places = require("commands.places")
 local words = require("commands.words")
@@ -85,7 +85,7 @@ function M.start(options, arguments, hearing)
 		local why = M.text(message, "error", "message")
 		if why then told(nil, why) else told(M.at(message, "result") or M.object({})) end
 	end
-	local run, why = options.program:run(words.call(options.program.name, {}, list), { directory = options.place, environment = options.environment, input = true, on_3_and_4 = true, network = nil, notes_files = nil }, {
+	local run, why = options.program:run(words.call(options.program.name, {}, list), { directory = options.place, environment = options.environment, input = true, on_pipes_of_its_own = true, network = nil, notes_files = nil }, {
 		output = function(bytes)
 			local from = 1
 			while true do

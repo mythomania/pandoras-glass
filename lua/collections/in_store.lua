@@ -1,7 +1,7 @@
 -- Files in our own store (things.store, docs/store.md): each is a thing of one kind with a content, and its properties are fields.
 --
 --   in_store({ tools, store, kind, content_field, tag_field, tag_kind, fields }) -> a collection.Collection
---     store: what the files are in. It's the store of one author, whom the changes are by. Its keeper has to be worked by somebody else (linux.stores)
+--     store: what the files are in. It's the store of one author, whom the changes are by. Its keeper has to be worked by somebody else (things.keepers)
 --     tag_field: links to the tags of a file, which are things of their own, of the kind tag_kind, with the tag as their title
 --     fields: what the other properties are called, and what each is: a store can't say which fields a thing has, so what isn't here isn't a property
 --

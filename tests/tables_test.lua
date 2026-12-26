@@ -24,8 +24,17 @@ function IMPLS.csv(world)
 	local content = 'name,count,"a ""note"", so"\n"Pear",3,ripe\nPlum,12,\n"Äpfel, rot",0.5,"two\nlines"\nFig,,"a ""quoted"" word"\n'
 	world.value(function(told) return folder.add_file({ name = "fruit.csv", content = content }, told) end)
 	local options = { name = "", separator = ",", has_names = true }
-	return { tables = require("tables.csv").tables(world.tools, folder, options), name = "fruit", only_texts = true, removes = true, content = function() return world.value(function(told) return world.value(file_of(world, folder, "fruit.csv")).read(told) end) end,
+	return { tables = require("tables.csv").tables(world.tools, folder, options), name = "fruit", only_texts = true, anywhere = true, removes = true, content = function() return world.value(function(told) return world.value(file_of(world, folder, "fruit.csv")).read(told) end) end,
 		other = function() return require("tables.csv").tables(world.tools, folder, options) end }
+end
+
+local function change(world, these, all) return world.value(function(told) return these.change(all, told) end) end
+-- Changes of one table: { changed, added, removed }.
+local function of(name, parts) return { table_name = name, changed = parts.changed or {}, added = parts.added or {}, removed = parts.removed or {} } end
+local function add(world, these, name, rows, before)
+	local added = {}
+	for i, values in ipairs(rows) do added[i] = { before = before, values = values } end
+	return change(world, these, { of(name, { added = added }) })[1]
 end
 
 local function sqlite(world)
@@ -44,8 +53,8 @@ end
 function IMPLS.sqlite(world)
 	local options = sqlite(world)
 	local made = require("tables.sqlite").tables(options)
-	local own = world.value(function(told) return made.add_table({ name = 'the "fruit"', column_names = COLUMNS }, told) end)
-	world.value(function(told) return own.add_rows(ROWS, told) end)
+	world.value(function(told) return made.add_table({ name = 'the "fruit"', column_names = COLUMNS }, told) end)
+	add(world, made, 'the "fruit"', ROWS)
 	return { tables = made, name = 'the "fruit"', removes = true, bytes = true, large = true, other = function() return require("tables.sqlite").tables(options) end }
 end
 -- The same without a hidden number for each row, as a key of the table's own says which it is.
@@ -53,8 +62,7 @@ function IMPLS.sqlite_with_a_key(world)
 	local options = sqlite(world)
 	run_sql(world, options, 'CREATE TABLE fruit(name TEXT PRIMARY KEY, count, "a ""note"", so") WITHOUT ROWID;')
 	local made = require("tables.sqlite").tables(options)
-	local own = world.value(made.list)[1]
-	world.value(function(told) return own.add_rows(ROWS, told) end)
+	add(world, made, "fruit", ROWS)
 	return { tables = made, name = "fruit", removes = true, bytes = true, large = true, is_sorted = true, other = function() return require("tables.sqlite").tables(options) end }
 end
 
@@ -83,11 +91,13 @@ function IMPLS.xlsx(world)
 end
 
 local CHECKS = {}
-local function table_of(world, own)
-	for _, one in ipairs(world.value(own.tables.list)) do if one.name == own.name then return one end end
-	error("there is no " .. own.name)
+local function table_of(world, own) return world.value(function(told) return own.tables.open(own.name, told) end) end
+local function is_blank(row) return #row.values == 0 end
+local function rows_of(world, table_, conditions)
+	local rows = {}
+	for _, row in ipairs(world.value(function(told) return results.list_all(tables.list_rows(table_, conditions or {}), told) end)) do if not is_blank(row) then rows[#rows + 1] = row end end
+	return rows
 end
-local function rows_of(world, table_) return world.value(function(told) return results.list_all(table_.list_rows, told) end) end
 local function shown(values)
 	local all = {}
 	for i, value in ipairs(values) do all[i] = tables.kind(value) .. ":" .. tables.text(value) end
@@ -100,8 +110,17 @@ local function held(own, values)
 	return all
 end
 local function row_with(rows, name) for _, row in ipairs(rows) do if row.values[1] == name then return row end end end
+-- What makes these values of a row, and what removes it.
+local function to(own, row, values)
+	local cells = {}
+	for i, value in ipairs(held(own, values)) do if not tables.same(row.values[i], value) then cells[#cells + 1] = { column = i, was = row.values[i] or NOTHING, value = value } end end
+	return { key = row.key, cells = cells }
+end
+local function gone(row) return { key = row.key, cells = { { column = 1, was = row.values[1], value = NOTHING } } } end
 
 function CHECKS.what_is_in_it(world, own, eq)
+	local listing = world.value(own.tables.list)
+	eq(#listing.tables .. listing.tables[1].name, "1" .. own.name, "the only one")
 	local table_ = table_of(world, own)
 	local names = {}
 	for i, one in ipairs(table_.columns) do names[i] = one.name end
@@ -110,110 +129,174 @@ function CHECKS.what_is_in_it(world, own, eq)
 	eq(#rows, #ROWS, "how many")
 	for i, wanted in ipairs(ROWS) do eq(shown((own.is_sorted and row_with(rows, wanted[1]) or rows[i]).values), shown(held(own, wanted)), "row " .. i) end
 end
-function CHECKS.one_value_changes(world, own, eq)
-	local table_ = table_of(world, own)
+function CHECKS.cells_change(world, own, eq)
 	local before = own.content and own.content()
-	local row = row_with(rows_of(world, table_), "Plum")
-	local values = held(own, { "Plum", 13, "" })
-	local new = world.value(function(told) return row.change(values, told) end)
-	eq(shown(new.values), shown(values), "the new row")
+	local rows = rows_of(world, table_of(world, own))
+	local plum = row_with(rows, "Plum")
+	local called = change(world, own.tables, { of(own.name, { changed = { to(own, plum, { "Plum", 13, "" }) } }) })[1]
+	eq(#called.moved .. #called.added, "00", "all are where they were")
 	if own.only_texts then eq(own.content(), (before:gsub("Plum,12,", "Plum,13,")), "nothing else changes in the file") end
 	local again = rows_of(world, table_of(world, { tables = own.other(), name = own.name }))
-	for i, wanted in ipairs(ROWS) do eq(shown(row_with(again, wanted[1]).values), shown(i == 2 and values or held(own, wanted)), "row " .. i) end
-	-- Others are still where they were, although the file has moved below them.
-	local later = world.value(function(told) return new.change(held(own, { "A much longer plum", 1, 'with "signs", and\nlines' }), told) end)
-	local fig = row_with(rows_of(world, table_), "Fig")
-	world.value(function(told) return fig.change(held(own, { "Fig", 7, "<&>" }), told) end)
-	world.value(function(told) return later.change(held(own, { "Plum", 1, "é" }), told) end)
-	rows_of(world, table_)
-	eq(shown(row_with(rows_of(world, table_), "Fig").values) .. shown(row_with(rows_of(world, table_), "Plum").values), shown(held(own, { "Fig", 7, "<&>" })) .. shown(held(own, { "Plum", 1, "é" })), "both")
-	-- What it was then isn't there any more.
-	eq(world.ask(function(told) return row.change(held(own, { "x", 1, "" }), told) end).is, "failed", "an old row")
+	for i, wanted in ipairs(ROWS) do eq(shown(row_with(again, wanted[1]).values), shown(held(own, i == 2 and { "Plum", 13, "" } or wanted)), "row " .. i) end
+	-- Several at once, and one whose key is another then.
+	local longer, fig = { "A much longer plum", 1, 'with "signs", and\nlines' }, { "Fig", 7, "<&>" }
+	called = change(world, own.tables, { of(own.name, { changed = { to(own, row_with(again, "Plum"), longer), to(own, row_with(again, "Fig"), fig) } }) })[1]
+	local now = rows_of(world, table_of(world, own))
+	eq(shown(row_with(now, "Fig").values) .. shown(row_with(now, longer[1]).values), shown(held(own, fig)) .. shown(held(own, longer)), "both")
+	eq(row_with(now, longer[1]).key, called.others[plum.key] or plum.key, "what it's called now")
+	-- One that isn't as it was, so nothing of it happens.
+	local result = world.ask(function(told) return own.tables.change({ of(own.name, { changed = { to(own, row_with(now, "Fig"), { "Fig", 8, "x" }), to(own, plum, { "x", 1, "" }) } }) }, told) end)
+	eq(result.is, "failed", "an old row")
+	eq(shown(row_with(rows_of(world, table_of(world, own)), "Fig").values), shown(held(own, fig)), "neither has changed")
 end
 function CHECKS.somebody_else_was_faster(world, own, eq)
-	local mine, theirs = row_with(rows_of(world, table_of(world, own)), "Pear"), row_with(rows_of(world, table_of(world, { tables = own.other(), name = own.name })), "Pear")
-	world.value(function(told) return theirs.change(held(own, { "Pear", 4, "ripe" }), told) end)
-	eq(world.ask(function(told) return mine.change(held(own, { "Pear", 5, "ripe" }), told) end).is, "failed", "it was changed since")
-	if own.removes then eq(world.ask(mine.remove).is, "failed", "it can't be removed either") else eq(mine.remove, nil, "it can't remove rows") end
+	local other = own.other()
+	local mine, theirs = row_with(rows_of(world, table_of(world, own)), "Pear"), row_with(rows_of(world, table_of(world, { tables = other, name = own.name })), "Pear")
+	change(world, other, { of(own.name, { changed = { to(own, theirs, { "Pear", 4, "ripe" }) } }) })
+	eq(world.ask(function(told) return own.tables.change({ of(own.name, { changed = { to(own, mine, { "Pear", 5, "ripe" }) } }) }, told) end).is, "failed", "it was changed since")
+	if own.removes then
+		local all = { key = mine.key, cells = {} }
+		for i, value in ipairs(mine.values) do all.cells[i] = { column = i, was = value, value = NOTHING } end
+		eq(world.ask(function(told) return own.tables.change({ of(own.name, { removed = { all } }) }, told) end).is, "failed", "it can't be removed either")
+	else eq(table_of(world, own).removes, false, "it can't remove rows") end
 	eq(shown(row_with(rows_of(world, table_of(world, own)), "Pear").values), shown(held(own, { "Pear", 4, "ripe" })), "theirs stays")
 end
 function CHECKS.rows_come_and_go(world, own, eq)
-	local table_ = table_of(world, own)
 	local many = {}
 	for i = 1, 1200 do many[i] = held(own, { ("n%04d"):format(i), i, i % 2 == 0 and "even" or "odd" }) end
-	world.value(function(told) return table_.add_rows(many, told) end)
-	local part = world.value(table_.list_rows)
-	assert(part.list_more, "it comes in parts")
-	local rows = rows_of(world, table_)
+	local called = add(world, own.tables, own.name, many)
+	local rows = rows_of(world, table_of(world, own))
 	eq(#rows, 1204, "all of them")
 	eq(shown(row_with(rows, "n1200").values), shown(many[1200]), "the last one")
+	eq(row_with(rows, "n1200").key .. " " .. row_with(rows, "n0001").key, called.added[1200] .. " " .. called.added[1], "what they are called")
 	if own.removes then
-		world.value(row_with(rows, "n0600").remove)
-		world.value(row_with(rows, "Pear").remove)
-		eq(world.ask(row_with(rows, "Pear").remove).is, "failed", "twice")
-		-- One after those that are gone is still found.
-		world.value(function(told) return row_with(rows, "n0601").change(held(own, { "n0601", 601, "changed" }), told) end)
-		local left = rows_of(world, table_)
-		eq(#left, 1202, "two less")
+		local kept = row_with(rows, "n1000")
+		local all = { changed = { to(own, row_with(rows, "n0601"), { "n0601", 601, "changed" }) }, removed = { gone(row_with(rows, "n0600")), gone(row_with(rows, "Pear")) } }
+		if own.anywhere then all.added = { { before = row_with(rows, "n0002").key, values = { "between" } }, { before = row_with(rows, "Pear").key, values = { "first" } }, { values = { "last" } } } end
+		called = change(world, own.tables, { of(own.name, all) })[1]
+		local left = rows_of(world, table_of(world, own))
+		eq(#left, own.anywhere and 1205 or 1202, "how many")
 		eq(shown(row_with(left, "n0601").values), shown(held(own, { "n0601", 601, "changed" })), "the one after it")
+		if own.anywhere then
+			eq(left[1].values[1] .. left[6].values[1] .. left[#left].values[1], "firstbetweenlast", "where they came")
+			eq(called.added[1] .. called.added[2] .. called.added[3], left[6].key .. left[1].key .. left[#left].key, "what the new ones are called")
+			local by = 0
+			for _, one in ipairs(called.moved) do if tonumber(kept.key) >= one.from then by = one.by end end
+			eq(tonumber(row_with(left, "n1000").key), tonumber(kept.key) + by, "what an old one is called")
+		end
+		eq(world.ask(function(told) return own.tables.change({ of(own.name, { removed = { { key = "99999", cells = {} } } }) }, told) end).is, "failed", "one that isn't there")
 	end
-	eq(world.ask(function(told) return table_.add_rows({ held(own, { "a", 1, "b" }), { "a", 1, { is = "formula", source = "" }, true, 0 / 0 } }, told) end).is, "failed", "one of them can't be held")
-	eq(#rows_of(world, table_), own.removes and 1202 or 1204, "none of both was added")
+	local count = #rows_of(world, table_of(world, own))
+	eq(world.ask(function(told) return own.tables.change({ of(own.name, { added = { { values = held(own, { "a", 1, "b" }) }, { values = { "a", 1, { is = "formula", source = "" }, true, 0 / 0 } } } }) }, told) end).is, "failed", "one of them can't be held")
+	eq(#rows_of(world, table_of(world, own)), count, "none of both was added")
+end
+function CHECKS.any_place_in_any_order(world, own, eq)
+	local many = {}
+	for i = 1, 300 do many[i] = held(own, { ("n%04d"):format(i), (i * 37) % 101, i % 3 == 0 and "third" or NOTHING }) end
+	add(world, own.tables, own.name, many)
+	local table_ = table_of(world, own)
+	local note = table_.columns[3].id
+	for _, case in ipairs({ { conditions = {}, order = {} }, { conditions = { { is = "text has", text = "HIR" } }, order = {} }, { conditions = {}, order = { { column = "count", is_descending = false }, { column = "name", is_descending = true } } },
+		{ conditions = { { is = "not", condition = { is = "text is", name = "name", text = "n0003" } } }, order = { { column = note, is_descending = true } } } }) do
+		local function read(place, first, last)
+			return world.value(function(told) return table_.read_rows({ conditions = case.conditions, order = case.order, place = place, count = 7, from_column = first, to_column = last }, told) end)
+		end
+		local all, part = {}, read({ is = "first" })
+		eq(tostring(part.is_first) .. part.from, "true0", "the beginning")
+		while true do
+			for _, row in ipairs(part.rows) do all[#all + 1] = row end
+			if part.is_last then break end
+			part = read({ is = "after", key = all[#all].key })
+		end
+		local count = world.value(function(told) return table_.count_rows(case.conditions, told) end)
+		eq(#all, count, "how many")
+		local function keys(rows)
+			local out = {}
+			for i, row in ipairs(rows) do out[i] = row.key end
+			return table.concat(out, " ")
+		end
+		local function some(from, to_) return { unpack(all, from, to_) } end
+		eq(keys(read({ is = "last" }).rows), keys(some(count - 6, count)), "the end")
+		eq(read({ is = "last" }).is_last, true, "the end is it")
+		eq(keys(read({ is = "before", key = all[50].key }).rows), keys(some(43, 49)), "before")
+		eq(keys(read({ is = "before", key = all[4].key }).rows), keys(some(1, 3)), "fewer before")
+		eq(read({ is = "before", key = all[4].key }).is_first, true, "none before these")
+		eq(keys(read({ is = "from", key = all[50].key }).rows), keys(some(50, 56)), "from")
+		for i = 2, #all do assert(all[i].at > all[i - 1].at, "each is further on than the one before it") end
+		-- One that doesn't meet them: next to where it would be.
+		if #case.conditions > 0 then
+			local every, at = {}, {}
+			local first = world.value(function(told) return table_.read_rows({ conditions = {}, order = case.order, place = { is = "first" }, count = 1000 }, told) end).rows
+			for i, row in ipairs(all) do at[row.key] = i end
+			for i, row in ipairs(first) do if not at[row.key] and #row.values > 0 then every[#every + 1] = i end end
+			for _, i in ipairs({ every[1], every[math.ceil(#every / 2)], every[#every] }) do
+				local wanted = i
+				while first[wanted] and not at[first[wanted].key] do wanted = wanted + 1 end
+				local behind = first[wanted] and at[first[wanted].key] or count + 1
+				eq(keys(read({ is = "after", key = first[i].key }).rows), keys(some(behind, math.min(count, behind + 6))), "after one that isn't among them")
+				eq(keys(read({ is = "before", key = first[i].key }).rows), keys(some(math.max(1, behind - 7), behind - 1)), "before it")
+			end
+		end
+		local about = read({ is = "about", part = 0.5 })
+		assert(about.from > 0.4 and about.to < 0.6 and #about.rows == 7, "the middle: " .. about.from)
+		eq(shown(read({ is = "from", key = all[50].key }, 2, 2).rows[1].values), shown({ all[50].values[2] }), "one column")
+		for i, one in ipairs(case.order) do
+			local number
+			for k, column in ipairs(table_.columns) do if column.id == one.column then number = k end end
+			local column, had_nothing = table_.columns[number], false
+			for k = 2, i == 1 and #all or 0 do
+				local a, b = tables.read(all[k - 1].values[number], column.reads), tables.read(all[k].values[number], column.reads)
+				had_nothing = had_nothing or tables.kind(a) == "nothing"
+				if had_nothing then eq(tables.kind(b), "nothing", "nothing comes last") elseif tables.kind(b) ~= "nothing" then assert(tables.compare(a, b) * (one.is_descending and -1 or 1) <= 0, "in order") end
+			end
+		end
+		for _, row in ipairs(all) do assert(tables.fits(table_.columns, row.values, case.conditions), "each meets the conditions") end
+	end
 end
 function CHECKS.finding(world, own, eq)
+	add(world, own.tables, own.name, { held(own, { "ÄPFEL  Straße", -1.5, "10%" }), held(own, { "1e3", 1000, "a_b" }) })
 	local table_ = table_of(world, own)
-	local scan = { name = table_.name, columns = table_.columns, kinds = table_.kinds, list_rows = table_.list_rows }
-	local function found(through, conditions)
-		local names = {}
-		for i, row in ipairs(world.value(function(told) return results.list_all(function(heard) return tables.find_rows(through, conditions, heard) end, told) end)) do names[i] = row.values[1] end
-		table.sort(names)
-		return table.concat(names, " ")
-	end
-	local three, one, four = held(own, { 3 })[1], held(own, { 1 })[1], held(own, { 4 })[1]
+	local all = rows_of(world, table_)
 	local function check(wanted, ...)
-		local conditions, about = { ... }, ""
-		for _, each in ipairs(conditions) do about = about .. each.column .. " " .. each.how .. " " .. tables.text(each.value) .. " " end
-		eq(found(scan, conditions), found(table_, conditions), "the program says the same as all rows do: " .. about)
-		if wanted then eq(found(table_, conditions), wanted, about) end
+		local conditions, names, others = { ... }, {}, {}
+		for i, row in ipairs(rows_of(world, table_, conditions)) do names[i] = row.values[1] end
+		for _, row in ipairs(all) do if tables.fits(table_.columns, row.values, conditions) then others[#others + 1] = row.values[1] end end
+		table.sort(names)
+		table.sort(others)
+		eq(table.concat(names, " "), table.concat(others, " "), "the same as all rows say")
+		if wanted then eq(table.concat(names, " "), wanted, "what was found") end
 	end
-	check("Plum", { column = 1, how = "is", value = "Plum" })
-	check("", { column = 1, how = "is", value = "plum" })
-	check("Fig Pear Äpfel, rot", { column = 1, how = "is not", value = "Plum" })
-	check("Plum Äpfel, rot", { column = 1, how = "contains", value = "l" })
-	check("Plum Äpfel, rot", { column = 1, how = "above", value = "Pear" })
-	check("Fig Pear", { column = 1, how = "below", value = "Pf" })
-	check(not own.only_texts and "Pear Plum" or nil, { column = 2, how = "above", value = one })
-	check(not own.only_texts and "Fig Pear Äpfel, rot" or nil, { column = 2, how = "below", value = four })
-	check(not own.only_texts and "Fig" or "", { column = 2, how = "is", value = NOTHING })
-	check("Fig Plum Äpfel, rot", { column = 2, how = "is not", value = three })
-	check(nil, { column = 2, how = "above", value = NOTHING })
-	check(nil, { column = 2, how = "below", value = "a" })
-	check("Pear", { column = 1, how = "contains", value = "e" }, { column = 3, how = "is", value = "ripe" })
-	check("", { column = 3, how = "contains", value = "%" })
-	check("Fig Pear Plum Äpfel, rot", { column = 9, how = "is", value = NOTHING })
-	check("Fig Pear Plum Äpfel, rot")
+	check("Plum", { is = "text is", name = "name", text = "plum" })
+	check("Plum ÄPFEL  Straße Äpfel, rot", { is = "text has", name = "name", text = "L" })
+	check("ÄPFEL  Straße Äpfel, rot", { is = "text has", text = "äpfel" })
+	check("ÄPFEL  Straße", { is = "text has", text = "l strasse" })
+	check("1e3 Pear Plum", { is = "number from to", name = "count", from = 1 })
+	check("Pear ÄPFEL  Straße Äpfel, rot", { is = "number from to", name = "count", to = 3 })
+	check(not own.only_texts and "Fig" or nil, { is = "not", condition = { is = "has", name = "count" } })
+	check("Pear", { is = "text has", name = "name", text = "e" }, { is = "text is", text = "ripe" })
+	check("ÄPFEL  Straße", { is = "text has", text = "%" })
+	check("1e3", { is = "text has", text = "_" })
+	check(nil, { is = "any of", conditions = { { is = "text has", text = "fig" }, { is = "not", condition = { is = "text has", text = "p" } } } })
+	check("", { is = "has", name = "nowhere" })
+	check("1e3 Fig Pear Plum ÄPFEL  Straße Äpfel, rot")
 	if not own.only_texts then
-		local group = world.value(function(told) return tables.group(table_, {}, nil, told) end)[1]
-		eq(group.count_of_rows .. " " .. group.columns[2].sum .. " " .. group.columns[2].lowest .. " " .. group.columns[2].highest .. " " .. group.columns[2].count_of_numbers, "4 15.5 0.5 12 3", "all numbers of a column")
+		local group = world.value(function(told) return tables.group(table_, { { is = "number from to", name = "count", from = 0, to = 100 } }, nil, told) end)[1]
+		eq(group.count_of_rows .. " " .. group.columns[2].sum .. " " .. group.columns[2].lowest .. " " .. group.columns[2].highest, "3 15.5 0.5 12", "all numbers of a column")
 	end
-	local groups = world.value(function(told) return tables.group(table_, {}, 1, told) end)
-	eq(#groups .. groups[1].value, "4Fig", "in the order of their values")
-	local rows = rows_of(world, table_)
-	tables.sort(rows, 1, true)
-	eq(rows[1].values[1] .. rows[4].values[1], "Äpfel, rotFig", "sorted")
 end
 function CHECKS.kinds_of_values(world, own, eq)
-	local table_ = table_of(world, own)
+	local kinds = table_of(world, own).kinds
 	local values = { ["text"] = "007", number = 1e300, ["boolean"] = true, nothing = NOTHING, bytes = { is = "bytes", bytes = "\0\255'\n|" }, integer = { is = "integer", digits = "-9223372036854775808" }, moment = { is = "moment", text = "2024-02-29T13:30:15" }, formula = { is = "formula", source = "SUM(B2,B4)&\"<\"" } }
 	for kind, value in pairs(values) do
 		local can = false
-		for _, one in ipairs(table_.kinds) do can = can or one == kind end
-		local result = world.ask(function(told) return table_.add_rows({ held({}, { "the " .. kind, value, "x" }) }, told) end)
-		eq(result.is, (can and not (own.only_texts and kind ~= "text")) and "done" or "failed", kind .. ": " .. (result.why or ""))
+		for _, one in ipairs(kinds) do can = can or one == kind end
+		local result = world.ask(function(told) return own.tables.change({ of(own.name, { added = { { values = { "the " .. kind, value, "x_x0041_" } } } }) }, told) end)
+		eq(result.is, can and "done" or "failed", kind .. ": " .. (result.why or ""))
 		if result.is == "done" then
-			local got = row_with(rows_of(world, table_), "the " .. kind).values[2]
-			eq(tables.kind(got), kind, "kind")
-			if kind == "formula" then eq(got.source, value.source, "formula") else eq(tables.compare(got, value), 0, kind .. ": " .. tables.text(got)) end
+			local row = row_with(rows_of(world, table_of(world, own)), "the " .. kind)
+			local got = row.values[2]
+			eq(tables.kind(got) .. row.values[3], (own.only_texts and "text" or kind) .. "x_x0041_", "kind")
+			if kind == "formula" then eq(got.source, value.source, "formula") else eq(tables.compare(got, own.only_texts and tables.text(value) or value), 0, kind .. ": " .. tables.text(got)) end
 		end
 	end
 end
@@ -234,45 +317,58 @@ tests.what_only_a_database_has = with_world(function(world, eq)
 INSERT INTO typed(n, t) VALUES (1, 'a'), (3, 'B');
 CREATE VIEW seen AS SELECT t, n FROM typed;
 CREATE TABLE evil(x); CREATE TRIGGER e AFTER UPDATE ON evil BEGIN SELECT writefile('stolen', 'x'); END; INSERT INTO evil VALUES (1);]])
+	local these = require("tables.sqlite").tables(options)
 	local all = {}
-	for _, one in ipairs(world.value(require("tables.sqlite").tables(options).list)) do all[one.name] = one end
-	local rows = rows_of(world, all.typed)
+	for _, one in ipairs(world.value(function(told) return tables.open_all(these, told) end)) do all[one.name] = one end
+	local function typed() return rows_of(world, all.typed) end
+	local function try(name, parts) return world.ask(function(told) return these.change({ of(name, parts) }, told) end) end
+	local rows = typed()
 	eq(shown(rows[2].values), "number:2|number:3|number:1.5|text:B", "with what is calculated")
-	local new = world.value(function(told) return rows[2].change({ 7, 5, 1.5, "B" }, told) end)
-	eq(shown(new.values), "number:7|number:5|number:2.5|text:B", "its key changes, too")
-	eq(world.ask(function(told) return new.change({ 7, 5, 9, "B" }, told) end).is, "failed", "what is calculated can't be changed")
-	local result = world.ask(function(told) return new.change({ 7, "8", 2.5, "B" }, told) end)
-	eq(result.is, "failed", "the column would make a number of this text")
-	eq(shown(rows_of(world, all.typed)[2].values), "number:7|number:5|number:2.5|text:B", "so nothing has changed")
-	eq(world.ask(function(told) return all.typed.add_rows({ { NOTHING, "9", NOTHING, "x" } }, told) end).is, "failed", "also in a new row")
-	world.value(function(told) return all.typed.add_rows({ { NOTHING, 9, NOTHING, "x" } }, told) end)
-	eq(#world.value(function(told) return all.typed.find_rows({ { column = 4, how = "is", value = "b" } }, told) end).items, 0, "its own way of comparing isn't ours")
-	local seen = rows_of(world, all.seen)
-	eq(tostring(seen[1].change) .. tostring(all.seen.add_rows), "nilnil", "a view only shows")
-	eq(world.ask(function(told) return rows_of(world, all.evil)[1].change({ 2 }, told) end).is, "failed", "what the database wants to do outside of itself")
+	eq(tostring(all.typed.columns[2].is_fixed) .. tostring(all.typed.columns[3].is_fixed), "niltrue", "what can be changed")
+	local called = change(world, these, { of("typed", { changed = { to({}, rows[2], { 7, 5, 1.5, "B" }) } }) })[1]
+	eq(called.others["2"], "7", "its key changes, too")
+	local new = typed()[2]
+	eq(shown(new.values), "number:7|number:5|number:2.5|text:B", "changed")
+	eq(try("typed", { changed = { to({}, new, { 7, 5, 9, "B" }) } }).is, "failed", "what is calculated can't be changed")
+	eq(try("typed", { changed = { to({}, new, { 7, "8", 2.5, "B" }) } }).is, "failed", "the column would make a number of this text")
+	eq(shown(typed()[2].values), "number:7|number:5|number:2.5|text:B", "so nothing has changed")
+	eq(try("typed", { added = { { values = { NOTHING, "9", NOTHING, "x" } } } }).is, "failed", "also in a new row")
+	eq(change(world, these, { of("typed", { added = { { values = { NOTHING, 9, NOTHING, "x" } } } }), of("evil", { added = { { values = { 2 } } } }) })[1].added[1], "8", "the next number, and two tables at once")
+	eq(#rows_of(world, all.evil), 2, "the other one")
+	eq(#rows_of(world, all.typed, { { is = "text is", name = "t", text = "b" } }), 1, "compared as everywhere, whatever the column says")
+	eq(shown(rows_of(world, all.seen)[3].values) .. tostring(all.seen.adds) .. tostring(all.seen.removes), "text:x|number:9nilfalse", "a view only shows")
+	eq(try("seen", { added = { { values = { "a", 1 } } } }).is, "failed", "nothing can be added to it")
+	eq(try("evil", { changed = { to({}, rows_of(world, all.evil)[1], { 3 }) } }).is, "failed", "what the database wants to do outside of itself")
 	eq(support.files.read_file(options.place.path .. "/stolen"), nil, "nothing was written")
 	-- While another program writes.
 	local other, said = require("commands.made.sqlite3").itself, ""
 	local run = assert(options.program:run(other.call({ other.noinit(), other.batch(), other.path(options.database) }), { directory = options.place, input = true }, { output = function(bytes) said = said .. bytes end, ended = function() end }))
 	run:write("BEGIN EXCLUSIVE; SELECT 'it has it';\n")
 	world.run(function() return said:find("it has it", 1, true) end)
-	eq(world.ask(function(told) return all.evil.add_rows({ { 3 } }, told) end).is, "not now", "another program writes")
+	eq(try("evil", { added = { { values = { 3 } } } }).is, "not now", "another program writes")
 	run:finish_input()
 end)
 
 tests.formulas_and_moments_in_excel = with_world(function(world, eq)
-	local own = workbook(world, HEAD .. '<row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2"><v>3</v></c><c r="C2" s="1"><v>45351.5</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>sum</t></is></c><c r="B3"><f>B2*2</f><v>6</v></c><c r="C3"><f t="shared" ref="C3:C4" si="0">B2+1</f><v>4</v></c></row><row r="4"><c r="A4" s="1"><v>1</v></c><c r="C4"><f t="shared" si="0"/><v>7</v></c></row>')
-	local table_ = table_of(world, own)
-	local rows = rows_of(world, table_)
-	eq(shown(rows[1].values), "text:Pear|number:3|moment:2024-02-29 12:00:00", "a moment")
+	local own = workbook(world, HEAD .. '<row r="2" spans="1:3"><c r="A2" t="s"><v>1</v></c><c r="B2" s="2"><v>3</v></c><c r="C2" s="1"><v>45351.5</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>sum</t></is></c><c r="B3"><f>B2*2</f><v>6</v></c><c r="C3"><f t="shared" ref="C3:C4" si="0">B2+1</f><v>4</v></c></row><row r="4"><c r="A4" s="1"><v>1</v></c><c r="B4" t="b"><f>FALSE()</f><v>0</v></c><c r="C4"><f t="shared" si="0"/><v>7</v></c></row><row r="9"><c r="A9" s="1"/></row>')
+	local function rows_now() return rows_of(world, table_of(world, own)) end
+	local rows = rows_now()
+	eq(#rows, 3, "a row with nothing but looks is none")
+	eq(shown(rows[1].values) .. rows[1].looks[2].text .. rows[1].looks[3].text, "text:Pear|number:3|moment:2024-02-29 12:00:003.00 days2024-02-29 12:00", "a moment, and how it's written")
 	eq(shown(rows[2].values) .. rows[2].values[2].source, "text:sum|formula:6|formula:4B2*2", "a formula and its result")
-	eq(tables.text(rows[3].values[1]), "1900-01-01 00:00:00", "the first day of Excel")
-	local new = world.value(function(told) return rows[1].change({ "Pear", 10, { is = "moment", text = "2025-12-31T18:00:00" } }, told) end)
-	eq(shown(new.values), "text:Pear|number:10|moment:2025-12-31 18:00:00", "changed")
-	local sum = rows_of(world, table_)[2]
+	eq(tables.text(rows[3].values[1]), "1900-01-01", "the first day of Excel")
+	eq(tables.text(rows[3].values[2]), "false", "a result that is false isn't none")
+	local new = { "Pear", 10, { is = "moment", text = "2025-12-31T18:00:00" }, "more" }
+	local changes = { of(own.name, { changed = { to({}, rows[1], new) }, added = { { values = { NOTHING, "new" } } } }) }
+	local lost = world.value(function(told) return own.tables.what_is_lost(changes, told) end)
+	eq(lost[1].what, "the results of all 4 formulas", "what is lost")
+	eq(change(world, own.tables, changes)[1].added[1], "5", "behind the last one with something in it")
+	rows = rows_now()
+	eq(shown(rows[1].values), "text:Pear|number:10|moment:2025-12-31 18:00:00|text:more", "changed")
+	local sum = rows[2]
 	eq(tostring(sum.values[2].result), "nil", "nobody has calculated it since")
-	eq(world.ask(function(told) return sum.change({ "sum", sum.values[2], 5 }, told) end).is, "failed", "others have this formula, too")
-	world.value(function(told) return sum.change({ "sum of it", sum.values[2], sum.values[3] }, told) end)
+	eq(world.ask(function(told) return own.tables.change({ of(own.name, { changed = { to({}, sum, { "sum", sum.values[2], 5 }) } }) }, told) end).is, "failed", "others have this formula, too")
+	change(world, own.tables, { of(own.name, { changed = { to({}, sum, { "sum of it", sum.values[2], sum.values[3] }) } }) })
 	-- LibreOffice reads the file and calculates.
 	local commands = world.shut_in_commands()
 	local program, place = assert(commands.open(world.need("soffice", "SOFFICE"))), commands.place(own.path, "write")
@@ -285,6 +381,19 @@ tests.formulas_and_moments_in_excel = with_world(function(world, eq)
 	assert(#told.losses > 0, "CSV has less")
 end)
 
+-- As another program may write it: with a prefix, comments and CDATA.
+tests.a_sheet_written_otherwise = with_world(function(world, eq)
+	local MAIN = 'xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+	local own = workbook(world, "", { ["xl/worksheets/sheet1.xml"] = "<x:worksheet " .. MAIN .. '><x:sheetViews><x:sheetView><x:pane xSplit="1" ySplit="2" state="frozen"/></x:sheetView></x:sheetViews><x:cols><x:col min="2" max="3" width="20.5"/></x:cols><x:sheetData><x:row r="1"><x:c r="A1" t="str"><x:v>a</x:v></x:c></x:row><!-- <x:row r="7"> --><x:row><x:c t="str"><x:v><![CDATA[1 < 2]]></x:v></x:c><x:c><x:v>5</x:v></x:c></x:row></x:sheetData><x:mergeCells><x:mergeCell ref="A1:B1"/></x:mergeCells></x:worksheet>' })
+	local table_ = table_of(world, own)
+	eq(shown(rows_of(world, table_)[1].values), "text:1 < 2|number:5", "read")
+	local shape = world.value(table_.read_shape)
+	eq(("%s %s %s %s"):format(shape.widths[3], shape.rows_in_sight, shape.columns_in_sight, shape.merged[1].to_column), "20.5 2 1 2", "its shape")
+	eq(world.ask(function(told) return own.tables.change({ of(own.name, { added = { { values = { "x" } } } }) }, told) end).is, "failed", "but not changed")
+	local seen = world.value(function(told) return table_.first_row_as_names(false, told) end)
+	eq(seen.columns[1].id .. seen.columns[1].letter .. #rows_of(world, seen), "AA2", "the first row as one like the others")
+end)
+
 tests.a_file_with_commas = with_world(function(world, eq)
 	local csv = require("tables.csv")
 	local guess = csv.guess("a;b\n1;2\n3;4\n")
@@ -295,18 +404,29 @@ tests.a_file_with_commas = with_world(function(world, eq)
 	local function open(content, options)
 		local name = "f" .. #content .. ".csv"
 		world.value(function(told) return folder.add_file({ name = name, content = content }, told) end)
-		return world.ask(function(told) return csv.open(world.tools, file_of(world, folder, name), options, told) end), function() return world.value(function(told) return world.value(file_of(world, folder, name)).read(told) end) end
+		options.name = "x"
+		local these = csv.file(world.tools, file_of(world, folder, name), options)
+		return function() return world.ask(function(told) return these.open("x", told) end) end, function() return world.value(function(told) return world.value(file_of(world, folder, name)).read(told) end) end, these
 	end
-	eq(open('a,"b\n', { name = "x", separator = ",", has_names = false }).is, "failed", "a quotation mark without its end")
+	eq(open('a,"b\n', { separator = ",", has_names = false })().is, "failed", "a quotation mark without its end")
 	-- As Excel writes it, with a mark at the beginning, and rows of different lengths.
-	local opened, content = open("\239\187\191a;b\r\n1;2;3\r\n\r\n4\r\n5;\"6\"", { name = "x", separator = ";", has_names = false })
-	local table_ = opened.value
+	local opened, content, these = open("\239\187\191a;b\r\n1;2;3\r\n\r\n4\r\n5;\"6\"", { separator = ";", has_names = false })
+	local table_ = opened().value
 	local rows = rows_of(world, table_)
 	eq(#table_.columns .. " " .. #rows .. shown(rows[1].values) .. shown(rows[3].values), "3 4text:a|text:btext:4", "rows")
-	world.value(function(told) return rows[4].change({ "5", "7;" }, told) end)
-	world.value(rows[2].remove)
-	world.value(function(told) return table_.add_rows({ { "" }, { " x", "y" } }, told) end)
+	change(world, these, { of("x", { changed = { to({}, rows[4], { "5", "7;" }) }, removed = { gone(rows[2]) }, added = { { values = { "" } }, { values = { " x", "y" } } } }) })
 	eq(content(), "\239\187\191a;b\r\n\r\n4\r\n5;\"7;\"\r\n\"\"\r\n\" x\";y\r\n", "the rest is as it was")
+	-- More than is read at once, with line ends in fields where one piece ends.
+	local lines = { "number,when,text" }
+	for i = 1, 60000 do lines[i + 1] = ('%d,2024-01-%02d,"a\n""%d"""'):format(i, i % 28 + 1, i) end
+	local large = open(table.concat(lines, "\n"), {})().value
+	eq(large.columns[1].reads .. large.columns[2].reads .. tostring(large.columns[3].reads) .. tostring(large.is_first_row_names), "numbermomentniltrue", "what the columns are read as")
+	local function read(order, place) return world.value(function(told) return large.read_rows({ conditions = {}, order = order, place = place, count = 2 }, told) end) end
+	eq(shown(read({}, { is = "last" }).rows[2].values), 'text:60000|text:2024-01-25|text:a\n"60000"', "the last one")
+	eq(read({ { column = "number", is_descending = true } }, { is = "first" }).rows[1].key, "60001", "by number")
+	local as_text = world.value(function(told) return large.read_column_as("number", nil, told) end)
+	eq(world.value(function(told) return as_text.read_rows({ conditions = {}, order = { { column = "number", is_descending = true } }, place = { is = "first" }, count = 2 }, told) end).rows[1].key, "10000", "by its text")
+	eq(#world.value(function(told) return large.first_row_as_names(false, told) end).columns[1].name, 0, "without names")
 end)
 
 return tests

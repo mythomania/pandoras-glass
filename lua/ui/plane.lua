@@ -2,7 +2,7 @@
 --
 --   planes.new(saved) -> plane; saved: what out() gave some time, or nil
 --   plane:shows() -> how many logical pixels a unit of the plane takes up
---   plane:fit("whole"): all of it is seen, but it isn't larger than it is; plane:fit("wide"): it is as wide as there is room
+--   plane:fit("whole"): all of it is seen, but it isn't larger than it is; plane:fit("all"): as large as all of it can be seen; plane:fit("wide"): it is as wide as there is room
 --   plane:by(factor, x, y): so many times as large. x, y: the place in what is seen that stays where it is; else its middle
 --   plane:move(x, y): shows what is so many logical pixels further right and down
 --   plane:ask(): it wants the focus
@@ -346,6 +346,7 @@ local function scale_in(self, w, h, room)
 	--: is(h, Number)
 	--: is(room, Room)
 	if self.fits == "whole" then return min(1, room.w / w, room.h / h) end
+	if self.fits == "all" then return min(room.w / w, room.h / h) end
 	return self.fits == "wide" and room.w / w or self.scale
 end
 --: is_function(scale_in, { Plane, Number, Number, Room }, { Number })

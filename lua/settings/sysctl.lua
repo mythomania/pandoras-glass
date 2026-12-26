@@ -10,7 +10,7 @@
 -- what it has until the next start.
 -- Of files that have the same name only the one in the directory that counts more is read; of all others, those later in the order of their names count more (sysctl.d(5)). A line with "*"
 -- counts only where none names the setting itself.
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local files = require("files.file")
 local folders = require("folders.folder")
 local knobs = require("settings.knobs")

@@ -4,7 +4,7 @@
 --     dictionary: the files of the language, as a place without ".aff" and ".dic". words: more that are right, for this Helper alone
 --
 -- It knows words, and nothing else: no grammar, and in a program's text most is wrong. What the fixes of a word are is found with the word itself.
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local helpers = require("writing.helper")
 local made = require("commands.made.hunspell")
 local places = require("commands.places")
