@@ -33,6 +33,7 @@ local painters = require("draw.painter")
 local paints = require("draw.paint")
 local movables = require("draw.movable")
 local raster = require("draw.raster")
+local rewritten = require("draw.rewritten")
 local scaled = require("draw.scaled")
 local scalings = require("draw.scaling")
 local shapes = require("draw.shape")
@@ -127,10 +128,15 @@ function M.new(memory)
 	local scenes, words = {}, new_words(memory, 65536)
 	--: is(scenes, Map(movables.Movable, List(Scene)))
 	local pending = weak_map() --: is(pending, Map(movables.Movable, Pending))
-	-- words: data to be copied to pictures, and records that are only for this order. records, items: where records are currently written, for a scene or this order.
+	local counts = weak_map() --: is(counts, Map(Pixels, Number))
+	local pixels = {} --: is(pixels, List(Pixels))
+	local uploads = {} --: is(uploads, List(Number))
+	-- counts: from draw.rewritten, for the pixels that are on the card. pixels: what this order uploads after the words, pixels_size in all; uploads: where
+	-- `before` has their positions
+	-- words: masks to be copied to pictures, and records that are only for this order. records, items: where records are currently written, for a scene or this order.
 	-- epoch: incremented when something is released that scenes may refer to
 	return setmetatable({ memory = memory, scenes = scenes, pending = pending, epoch = 0, reals = memory.Floats(#interface.reals), bits = memory.UInt32s(#interface.reals), paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables, taps = taps,
-		words = words, records = words, items = new_words(memory, 256 * ITEM), before = {}, steps = {}, next_id = M.FIRST, order = 1, cover = nil,
+		words = words, records = words, items = new_words(memory, 256 * ITEM), before = {}, steps = {}, counts = counts, pixels = pixels, pixels_size = 0, uploads = uploads, next_id = M.FIRST, order = 1, cover = nil,
 		draws = {}, gone = {}, across = 0, high = {} }, Cards)
 end
 
@@ -209,6 +215,16 @@ function Cards:put_mask(alpha, w, h, is_kept)
 end
 --: is_function(Cards.put_mask, { Cards, Bytes, Number, Number, Boolean }, { Place })
 
+function Cards:upload(place, px)
+	--: is(place, Place); is(px, Pixels)
+	local size = place.w * place.h
+	self.counts[px] = rewritten.count(px)
+	self.uploads[#self.uploads + 1] = #self.before + 3
+	self.pixels[#self.pixels + 1] = px:part(0, size)
+	orders.code.upload(self.before, place.page.id, self.pixels_size, place.x, place.y, place.w, place.h)
+	self.pixels_size = self.pixels_size + size
+end
+
 function Cards:put_picture(px, w, h)
 	--: is(px, Pixels)
 	--: is(w, Number); is(h, Number)
@@ -216,6 +232,7 @@ function Cards:put_picture(px, w, h)
 	if known then
 		local own = self.large[known.page.id]
 		if own then own.used = self.order end
+		if self.counts[px] ~= rewritten.count(px) then self:upload(known, px) end
 		return known
 	end
 	local place = nil
@@ -230,9 +247,7 @@ function Cards:put_picture(px, w, h)
 		place = { page = page, x = 0, y = 0, w = w, h = h }
 	end
 	local there = place
-	local at = self.words:room(w * h)
-	self.words.own:copy(at, px, 0, w * h)
-	orders.code.upload(self.before, there.page.id, at, there.x, there.y, w, h)
+	self:upload(there, px)
 	self.pictures[px] = there
 	return there
 end
@@ -307,11 +322,15 @@ function Cards:finish()
 	--: is(steps, List(Number))
 	local at = words:room(items.count)
 	words.own:copy(at, items.own, 0, items.count)
-	-- The position of the items is only known now.
+	-- A buffer on the card has at least one word, also if only pictures are let go of.
+	if words.count == 0 then words:room(1) end
+	-- The positions of the items and the pixels are only known now.
+	for _, index in ipairs(self.uploads) do self.before[index] = (self.before[index] or 0) + words.count end
 	for _, value in ipairs(self.before) do steps[#steps + 1] = value end
 	for _, value in ipairs(self.steps) do steps[#steps + 1] = value == huge and at or value end
 	for _, id in ipairs(self.gone) do orders.code.gone(steps, id) end
-	local order = orders.pack(self.memory, words.own, words.count, steps)
+	local order = orders.pack(self.memory, words.own, words.count, steps, self.pixels)
+	self.uploads, self.pixels, self.pixels_size = {}, {}, 0
 	local memory = self.memory
 	local fresh = new_words(memory, 65536)
 	self.words, self.records, self.items, self.before, self.steps, self.draws, self.gone = fresh, fresh, new_words(memory, 256 * ITEM), {}, {}, {}, {}
@@ -354,7 +373,7 @@ function Cards:finish()
 	end
 	return order
 end
---: is_function(Cards.finish, { Cards }, { Bytes })
+--: is_function(Cards.finish, { Cards }, { List(Bytes) })
 
 -- Records -------------------------------------------------------------------------------------------------------------
 

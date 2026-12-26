@@ -42,7 +42,7 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 local M = {}
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), bare = Optional(Boolean), floats = Optional(Boolean) }
---: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean }, {})) }
+--: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean, Boolean }, { Boolean })) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
 -- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.edged), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
@@ -95,6 +95,8 @@ local EDGE = 6
 local DOUBLE_MS, DOUBLE_NEAR = 400, 8
 -- For how long a window waits for the keyboard, such as after a menu, to see the clipboard.
 local KEYBOARD_MS = 1000
+-- Nothing happened for so long (ms), so a pause to collect garbage is not noticed.
+local QUIET = 300
 local BUTTONS = { "left", "middle", "right" }
 --: is(BUTTONS, List(String))
 
@@ -683,7 +685,8 @@ function Windows:is_open() return #self.all > 0 end
 --: is_function(Windows.is_open, { Windows }, { Boolean })
 
 function Windows:run()
-	local has_closed = false
+	-- is_quiet: the last wait went on for QUIET without anything to do
+	local has_closed, is_quiet = false, false
 	while #self.all > 0 do
 		local nexts, time = {}, self.system.now_ms()
 		--: is(nexts, Map(Number, Number))
@@ -703,9 +706,11 @@ function Windows:run()
 			end
 		end
 		local before_waiting = self.system.before_waiting
+		local quiet_at = huge
 		if wait ~= 0 and before_waiting then
-			before_waiting(has_closed)
+			local is_again = before_waiting(has_closed, is_quiet)
 			has_closed = false
+			if is_again and (wait < 0 or wait >= QUIET) then wait, quiet_at = QUIET, now + QUIET end
 		end
 		-- ipairs also comes to those that are opened meanwhile.
 		local left = {}
@@ -725,6 +730,7 @@ function Windows:run()
 			end
 		end
 		self.all = left
+		is_quiet = self.system.now_ms() >= quiet_at
 	end
 end
 

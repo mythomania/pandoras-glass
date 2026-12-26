@@ -1,6 +1,6 @@
 -- The allowed content of look.json, with a description of each setting (data.description).
 --
---   look_described(ids) -> its type. ids: the ids of the Ways, which can each have their own look
+--   look_described(ids, cards) -> its type. ids: the ids of the Ways, which can each have their own look. cards: the PCI ids of the graphics cards
 local arranging = require("everything.arranging")
 local descriptions = require("data.description")
 local effects = require("backdrop.effects")
@@ -25,8 +25,8 @@ local function record(fields)
 end
 --: is_function(record, { List(types.Field) }, { Type })
 
-return function(ids)
-	--: is(ids, List(String))
+return function(ids, cards)
+	--: is(ids, List(String)); is(cards, List(String))
 	local color, part, ratio, size = { is = "text", format = "color", pattern = descriptions.SIX_DIGITS }, number(0, 1), number(1, 21), number(0, 4)
 	--: is(color, Type)
 	local orders = {} --: is(orders, List(String))
@@ -135,7 +135,11 @@ return function(ids)
 	for _, id in ipairs({ "csv", "tsv" }) do views[#views + 1] = field(id, { is = "text", choices = { "table", "text" } }, id:upper() .. " files. Not set: as a table.") end
 	local formats = {} --: is(formats, List(types.Field))
 	for i, one in ipairs(languages.formats) do formats[i] = field(one.id, { is = "boolean" }, "Use schemas for " .. one.label .. " files.") end
+	local graphics = { "none", "auto" }
+	--: is(graphics, List(String))
+	for _, id in ipairs(cards) do graphics[#graphics + 1] = id end
 	return record({
+		field("graphics_card", { is = "text", choices = graphics }, "Graphics card that draws windows. none: the processor draws them. auto: the card that the desktop uses. Or the PCI ID of a card."),
 		field("as", { is = "text", choices = { "dark", "light" } }, "Theme. Not set: as the system."),
 		field("all", partial, "Everywhere."),
 		field("light", partial, "Only with the light theme."),

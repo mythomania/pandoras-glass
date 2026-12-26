@@ -1,8 +1,8 @@
 -- The appearance settings: the defaults (shipped.look), overridden by the user's file, which is read again whenever it changes. Changes made in the program apply immediately. They're written after a pause (SAVE_MS), or when
 -- the window with the settings is saved or closed. Only the affected parts of the file's text are edited. The format is described in everything.look_layers.
 --
---   look.new({ first, ids, read, write, problem, told, now_ms, wake }) -> Looks
---     first: a Layers with a value for everything. ids: the ids of the Ways. read() -> the file's bytes, or nil. write(bytes) -> whether it worked, and why not
+--   look.new({ first, ids, cards, read, write, problem, told, now_ms, wake }) -> Looks
+--     first: a Layers with a value for everything. ids: the ids of the Ways. cards: the PCI ids of the graphics cards. read() -> the file's bytes, or nil. write(bytes) -> whether it worked, and why not
 --     usual_font(is_code) -> the name of the font that text has without a setting
 --     problem() -> why the file can't be written, or nil. told(why): the file can't be read, so the previous look stays, or it contains invalid values, which are ignored
 --   Looks:
@@ -42,7 +42,7 @@ local M = {}
 --: local Json = json.Json
 --: local Partial = layered.Partial
 --: local Layers = layered.Layers
---: Options = { first = Layers, ids = List(String), read = Function({}, { Optional(String) }), write = Function({ String }, { Boolean, String }), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), usual_font = Optional(Function({ Boolean }, { Optional(String) })) }
+--: Options = { first = Layers, ids = List(String), cards = List(String), read = Function({}, { Optional(String) }), write = Function({ String }, { Boolean, String }), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), usual_font = Optional(Function({ Boolean }, { Optional(String) })) }
 -- back, forth: return why it couldn't be written, or nil.
 --: Step = { back = Function({}, { Optional(String) }), forth = Function({}, { Optional(String) }), kept = Function({ String }, { Json }) }
 
@@ -115,6 +115,7 @@ local function layers_json(layers)
 	--: is(layers, Layers)
 	local fields, as = {}, layers.as --: is(fields, Map(String, Json))
 	if as then fields.as = as end
+	fields.graphics_card = layers.graphics_card
 	local views = {} --: is(views, Map(String, Json))
 	for name, one in pairs(layers.views) do views[name] = one end
 	if next(views) then fields.views = object(views) end
@@ -398,7 +399,7 @@ function M.new(o)
 	local function holds(names)
 		--: is(names, List(String))
 		local first, name = names[1] or "", names[2] or ""
-		if first == "as" then return "system" elseif first == "schemas" then return name == "on" and "true" or name == "formats" and names[3] and "true" or nil elseif first == "views" then return (name == "csv" or name == "tsv") and "table" or "by size" end
+		if first == "as" then return "system" elseif first == "graphics_card" then return "none" elseif first == "schemas" then return name == "on" and "true" or name == "formats" and names[3] and "true" or nil elseif first == "views" then return (name == "csv" or name == "tsv") and "table" or "by size" end
 		local all, at_ = none(), (first == "all" or first == "light" or first == "dark") and 2 or 3
 		for _, layers in ipairs({ o.first, look.own() }) do
 			lay(all, layers.all)
@@ -459,7 +460,7 @@ function M.new(o)
 		return (last == "method" or last == "passes") and "Not used " .. where .. "." or nil
 	end
 	--: is_function(note, { List(String), String }, { Optional(String) })
-	local applied = { description = { type = look_described(o.ids), names = {}, holds = holds, note = note, opens = { "all" }, has_all = true }, problem = o.problem, open = function(window)
+	local applied = { description = { type = look_described(o.ids, o.cards), names = {}, holds = holds, note = note, opens = { "all" }, has_all = true }, problem = o.problem, open = function(window)
 		--: is(window, way.Shown)
 		local before = held
 		shown, held = window, nil

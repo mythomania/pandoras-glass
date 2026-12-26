@@ -251,7 +251,9 @@ local function write_look(bytes)
 	local ok, trouble = sys.replace_file(target, bytes)
 	return ok == true, trouble and "Can't save look.json: " .. trouble or ""
 end
-look = require("everything.look").new({ first = shipped.look, ids = { "folder", "picture", "film", "data", "text", "unknown" }, problem = function()
+local card_ids = {}
+for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then card_ids[#card_ids + 1] = card.id end end
+look = require("everything.look").new({ first = shipped.look, cards = card_ids, ids = { "folder", "picture", "film", "data", "text", "unknown" }, problem = function()
 	local _, why = look_target()
 	return why
 end, usual_font = function(is_code)
@@ -291,6 +293,16 @@ local function fonts_changed()
 end
 look.follow(fonts_changed)
 fonts_changed()
+if sys.graphics then
+	local function card_changed()
+		sys.graphics.choose(look.own().graphics_card or "none", function(why)
+			log(why)
+			if program then program.say(why) end
+		end)
+	end
+	look.follow(card_changed)
+	card_changed()
+end
 local function look_file()
 	look.flush()
 	if not sys.files.kind(look_path) then
