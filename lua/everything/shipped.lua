@@ -32,6 +32,8 @@ M.people = {
 	key_anywhere = { label = "Open search with a key from anywhere", words = "global shortcut hotkey launcher summon desktop", is_here = true },
 	no_key_anywhere = { label = "Stop opening search with a key from anywhere", words = "global shortcut hotkey launcher", is_here = true },
 	stay = { label = "Keep running when all windows are closed", words = "background launcher stay tray", is_here = true },
+	notes_here = { label = "Search this folder as notes", words = "notebook vault obsidian markdown", is_here = true },
+	no_notes_here = { label = "Stop searching this folder as notes", words = "notebook vault obsidian markdown", is_here = true },
 	no_stay = { label = "Stop running when all windows are closed", words = "background launcher stay tray", is_here = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
@@ -451,6 +453,8 @@ M.sources = {
 	program = { label = "Program", scope = { "program", "setting", "settings" } },
 	calculator = { label = "Calculator", scope = { "calc", "=" } },
 	units = { label = "Unit conversion", scope = { "unit", "units", "convert" } },
+	windows = { label = "Open windows", scope = { "window", "windows", "win" } },
+	notes = { label = "Notes", scope = { "note", "notes" } },
 	applications = { label = "Applications", scope = { "app", "apps", "application", "applications" } },
 } --: is(M.sources, Map(String, Source))
 
