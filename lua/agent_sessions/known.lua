@@ -3,7 +3,6 @@
 --
 --   known.new() -> a Known, for all impls of one program on one computer
 --   Known: session(id, value), session_id(value) -> its id, or nil if it's of someone else. list_of(id) -> the list_entries of what was told last with this id, or nil
---     is_session(id) -> an is_same_as
 --     entry_id(entry) -> an Id, or nil
 --     text, thought, action, notice, unknown: make an Entry with this Id
 --     with_point(entry, point): the same one, from which one can go on now
@@ -14,7 +13,7 @@ local sessions = require("agent_sessions.session")
 local M = {}
 
 --: Id = { session = String, id = String, point = Optional(String), at_unix_seconds = Optional(Number) }
---: Known = { session = Function({ String, sessions.Session }, {}), session_id = Function({ sessions.Session }, { Optional(String) }), list_of = Function({ String }, { Optional(Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })) }), is_session = Function({ String }, { Function({ sessions.Session }, { Boolean }) }), entry_id = Function({ sessions.Entry }, { Optional(Id) }), with_point = Function({ sessions.Entry, String }, { sessions.Entry }), text = Function({ Id, sessions.Speaker, String }, { sessions.Entry }), thought = Function({ Id, String }, { sessions.Entry }), action = Function({ Id, sessions.Doing, sessions.How, Optional(String) }, { sessions.Entry }), notice = Function({ Id, String, Boolean }, { sessions.Entry }), unknown = Function({ Id, String, String }, { sessions.Entry }) }
+--: Known = { session = Function({ String, sessions.Session }, {}), session_id = Function({ sessions.Session }, { Optional(String) }), list_of = Function({ String }, { Optional(Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })) }), entry_id = Function({ sessions.Entry }, { Optional(Id) }), with_point = Function({ sessions.Entry, String }, { sessions.Entry }), text = Function({ Id, sessions.Speaker, String }, { sessions.Entry }), thought = Function({ Id, String }, { sessions.Entry }), action = Function({ Id, sessions.Doing, sessions.How, Optional(String) }, { sessions.Entry }), notice = Function({ Id, String, Boolean }, { sessions.Entry }), unknown = Function({ Id, String, String }, { sessions.Entry }) }
 
 function M.new()
 	local session_ids, entry_ids = weak_map(), weak_map()
@@ -41,10 +40,6 @@ function M.new()
 		session = function(id, value) session_ids[value], lists[id] = id, value.list_entries end,
 		list_of = function(id) return lists[id] end,
 		session_id = function(value) return session_ids[value] end,
-		is_session = function(id)
-			--: is(id, String)
-			return function(other) return session_ids[other] == id end
-		end,
 		entry_id = function(entry) return entry_ids[entry] end,
 		text = function(id, by, text)
 			return keep(id, { is = "text", by = by, text = text, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })

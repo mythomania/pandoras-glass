@@ -2,7 +2,8 @@
 -- FFmpeg could write them, too, but ours has only what reads (docs/media.md).
 --
 --   jpeg_file(memory) -> write; memory: bind.memory
---   write(image) -> the bytes of the file. image: { px, w, h } as draw.png_file takes it; it can't be transparent
+--   write(image, pause) -> the bytes of the file. image: { px, w, h } as draw.png_file takes it; it can't be transparent. pause (optional): called every few ms, as
+--     sandbox.lua's in_pieces has it
 local bit = require("bit")
 local memories = require("bind.memory")
 local raster = require("draw.raster")
@@ -90,8 +91,9 @@ return function(memory)
 		return table.concat(out)
 	end
 
-	return function(image)
+	return function(image, pause)
 		--: is(image, raster.Image)
+		--: is(pause, Optional(Function({}, {})))
 		local px, w, h = image.px, image.w, image.h
 		if w < 1 or h < 1 or w > 65535 or h > 65535 then error("no size for a JPEG file", 0) end
 		-- The colors have half the size, so 16 by 16 pixels are 6 blocks.
@@ -107,6 +109,7 @@ return function(memory)
 				blue:set(at, blue:get(at) + (-0.168736 * r - 0.331264 * g + 0.5 * b) / 4)
 				red:set(at, red:get(at) + (0.5 * r - 0.418688 * g - 0.081312 * b) / 4)
 			end
+			if pause and y % 16 == 15 then pause() end
 		end
 
 		-- A block has at most 64 codes of 16 bits with 11 more each, and each byte may need a zero after it.
@@ -195,6 +198,7 @@ return function(memory)
 				last_blue = put_block(blue, wide / 2, x * 8, y * 8, color_divisors, color_dc, color_ac, last_blue)
 				last_red = put_block(red, wide / 2, x * 8, y * 8, color_divisors, color_dc, color_ac, last_red)
 			end
+			if pause then pause() end
 		end
 		if kept_bits > 0 then put(lshift(1, 8 - kept_bits) - 1, 8 - kept_bits) end
 		return "\255\216" .. segment("\224", "JFIF\0\1\2\0\0\1\0\1\0\0") .. segment("\219", "\0" .. in_zigzag(light_divisors) .. "\1" .. in_zigzag(color_divisors))

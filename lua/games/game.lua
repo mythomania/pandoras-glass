@@ -14,15 +14,18 @@
 --   Mod: turn_on(told), turn_off(told): for the next time that it's launched. Mod is told again as it is then
 --   Language: tag: as BCP 47 has it, "en"; nil: as it is by itself. choose(tag, told): nil where it can only be seen
 --   Way: choose(told): launch does it this way from now on
---   Library: list_games(told): in no particular order. Lost is what is there, but can't be understood
+--     key: which one of its library it is, also after a new start and with another title
+--   Library: list_games(told): in no particular order. Lost is what is there, but can't be understood. find_one(key, told): the Entry with this key, as it is now, or nil if there is none
 --
 --   game.properties_of(about) -> as finding.property has them, with the names "title", "tag", "note", "played_seconds" and "last_played_at"
+--   game.source(tools, library) -> a finding.sources Source of the same, for finding.indexed
 --   game.findable(library) -> a finding.Findable of its Entries
 local finding = require("finding.finding")
 local folders = require("folders.folder")
 local people = require("people.people")
 local property = require("finding.property")
 local results = require("results")
+local sources = require("finding.sources")
 
 local M = {}
 
@@ -35,8 +38,8 @@ local M = {}
 --: Mod = { name = String, description = String, is_on = Boolean, turn_on = results.Idempotent(Function({ results.Told(Mod) }, { Running })), turn_off = results.Idempotent(Function({ results.Told(Mod) }, { Running })) }
 --: Language = { tag = Optional(String), choose = Optional(results.Idempotent(Function({ Optional(String), results.Told(Nothing) }, { Running }))) }
 --: Way = { name = String, is_chosen = Boolean, choose = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
---: Entry = { about = About, game = Optional(Game), install = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), uninstall = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), saves = Optional(folders.Folder), list_mods = Optional(results.ReadOnly(Function({ results.Told(List(Mod)) }, { Running }))), language = Optional(Language), ways = List(Way) }
---: Library = { name = String, list_games = results.ReadOnly(Function({ results.Told(results.WithLosses(List(Entry))) }, { Running })) }
+--: Entry = { key = results.Key(String), about = About, game = Optional(Game), install = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), uninstall = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), saves = Optional(folders.Folder), list_mods = Optional(results.ReadOnly(Function({ results.Told(List(Mod)) }, { Running }))), language = Optional(Language), ways = List(Way) }
+--: Library = { name = String, list_games = results.ReadOnly(Function({ results.Told(results.WithLosses(List(Entry))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Entry)) }, { Running })) }
 
 -- What only has a title.
 function M.about(title)
@@ -57,16 +60,30 @@ function M.properties_of(about)
 end
 --: is_function(M.properties_of, { About }, { List(property.Property) })
 
-function M.findable(library)
+local function listing(library)
 	--: is(library, Library)
-	return finding.by_looking(function(told)
+	return function(told)
 		--: is(told, results.Told(results.Part(Entry)))
 		return library.list_games(function(listed) if listed.is == "done" then told(results.part(listed.value.value, nil, listed.value.losses)) else told(listed) end end)
-	end, function(entry)
-		--: is(entry, Entry)
-		return M.properties_of(entry.about)
-	end)
+	end
+end
+--: is_function(listing, { Library }, { Function({ results.Told(results.Part(Entry)) }, { results.Running }) })
+local function known_of(entry)
+	--: is(entry, Entry)
+	return M.properties_of(entry.about)
+end
+--: is_function(known_of, { Entry }, { List(property.Property) })
+
+function M.findable(library)
+	--: is(library, Library)
+	return finding.by_looking(listing(library), known_of)
 end
 --: is_function(M.findable, { Library }, { finding.Findable(Entry) })
+
+function M.source(tools, library)
+	--: is(tools, results.Tools); is(library, Library)
+	return sources.listed({ tools = tools, list = listing(library), key_of = function(entry) return entry.key end, find_one = library.find_one, properties_of = known_of, follow = nil, again_ms = sources.AGAIN_MS })
+end
+--: is_function(M.source, { results.Tools, Library }, { sources.Source(Entry) })
 
 return M

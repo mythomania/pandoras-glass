@@ -18,17 +18,12 @@ local function text_file(folder, name)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(folders.PlacedFile), String }, {}))
-		steps.now(results.list_all(folder.list, function(listed)
-			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return fail(listed) end
-			for _, one in ipairs(listed.value) do
-				if one.name == name then
-					if one.is ~= "file" then return fail(results.failed(name .. " isn't a file")) end
-					local file = one
-					return steps.now(file.file.read(function(read) if read.is == "done" then next_(file, read.value) else fail(read) end end))
-				end
-			end
-			next_(nil, "")
+		steps.now(folder.find_one(name, function(found)
+			if found.is ~= "done" then return fail(found) end
+			local file = found.value
+			if not file then return next_(nil, "") end
+			if file.is ~= "file" then return fail(results.failed(name .. " isn't a file")) end
+			steps.now(file.file.read(function(read) if read.is == "done" then next_(file, read.value) else fail(read) end end))
 		end))
 	end
 	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ Optional(folders.PlacedFile), String }, {}) }, {})

@@ -27,6 +27,8 @@
 --     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (linux.stores)
+--     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
+--       to be the user's alone, and belongs into their cache. For what is on an encrypted or removable disk, or needs a password, there is none unless the user wants it (linux.indexes)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
@@ -45,6 +47,7 @@
 --       Whether it can be reached shows later: its state, and the problem of each call.
 --     network: linux.network, everything outside of this machine and its programs; without the library "tls" nothing secure
 --     files: linux.files
+--     small_looks({ root, own, most_bytes }) -> linux.thumbnails' Looks: small pictures of what is on the disk, kept there
 --     disk_folders() -> { at(path) -> a folder.Folder, close() }: linux.folders, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
 --     passing(directory): linux.passing's, for files that other programs are to have
@@ -92,7 +95,9 @@ local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
 local sockets = require("linux.sockets")
+local indexes = require("linux.indexes")
 local stores = require("linux.stores")
+local thumbnails = require("linux.thumbnails")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
 local places = require("window.places")
@@ -340,6 +345,7 @@ return function(opts)
 	local open_store = rows and stores({ c = opts.c, memory = memory, library = rows, architecture = opts.architecture, root = opts.root, socket = socket, files = file,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
+	local index = indexes({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log })
 
 	return {
 		now_ms = process.now_ms,
@@ -351,6 +357,7 @@ return function(opts)
 		problem_with_window = problem_with_window,
 		replace_file = file.replace_file,
 		open_store = open_store,
+		open_index = index.open,
 		sound = output,
 		open_film = films({ files = file, memory = memory, root = opts.root, socket = socket, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,
@@ -363,6 +370,11 @@ return function(opts)
 		bus = open_bus,
 		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, unix_time = process.unix_time, read_file = function(path) return (file.read_file(path)) end, random = random, decoder = unpacker.decoder, tls = opts.tls }),
 		files = file,
+		small_looks = function(o)
+			--: is(o, { root = String, own = String, most_bytes = Function({}, { Number }) })
+			return thumbnails.new({ files = file, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = o.root, own = o.own,
+				name = opts.app_id, most_bytes = o.most_bytes, log = log })
+		end,
 		disk_folders = function()
 			local watch = watching({ c = opts.c, memory = memory, socket = socket })
 			local disk = folders({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, watch = watch.file })

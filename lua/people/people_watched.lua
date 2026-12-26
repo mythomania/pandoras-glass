@@ -5,7 +5,7 @@ local watching = require("watching")
 
 --: Place = OneOf("NewPerson.notes", "Person.notes", "PersonChanges.notes", "Picture.content")
 --: Picture = { content_type = String, content = watching.Content }
---: Person = { name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(people.MailAddress), phone_numbers = List(people.PhoneNumber), postal_addresses = List(people.PostalAddress), links = List(String), birthday = Optional(people.Birthday), notes = watching.Content, labels = List(String), read_picture = Optional(Function({ results.Told(people.Picture) }, { results.Running })), change = Optional(Function({ people.PersonChanges, results.Told(people.Person) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
+--: Person = { key = String, name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(people.MailAddress), phone_numbers = List(people.PhoneNumber), postal_addresses = List(people.PostalAddress), links = List(String), birthday = Optional(people.Birthday), notes = watching.Content, labels = List(String), read_picture = Optional(Function({ results.Told(people.Picture) }, { results.Running })), change = Optional(Function({ people.PersonChanges, results.Told(people.Person) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
 --: PersonChanges = { name = Optional(String), nicknames = Optional(List(String)), organization = Optional(String), position = Optional(String), mail_addresses = Optional(List(people.MailAddress)), phone_numbers = Optional(List(people.PhoneNumber)), postal_addresses = Optional(List(people.PostalAddress)), links = Optional(List(String)), birthday = Optional(people.Birthday), is_without_birthday = Optional(Boolean), notes = Optional(watching.Content), labels = Optional(List(String)), picture = Optional(Picture), is_without_picture = Optional(Boolean) }
 --: NewPerson = { name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(people.MailAddress), phone_numbers = List(people.PhoneNumber), postal_addresses = List(people.PostalAddress), links = List(String), birthday = Optional(people.Birthday), notes = watching.Content, labels = List(String), picture = Optional(Picture) }
 --: PersonAdded = { is = "added", person = Person }
@@ -16,12 +16,13 @@ local watching = require("watching")
 --: Person_change = { does = "people.Person.change", on = Person, given = PersonChanges, result = Optional(results.Result(Person)) }
 --: Person_remove = { does = "people.Person.remove", on = Person, result = Optional(results.Result(results.Nothing)) }
 --: AddressBook_list_people = { does = "people.AddressBook.list_people", on = people.AddressBook, part = Number, result = Optional(results.Result(watching.SomeOf(Person))) }
+--: AddressBook_find_one = { does = "people.AddressBook.find_one", on = people.AddressBook, given = String, result = Optional(results.Result(Optional(Person))) }
 --: AddressBook_add_person = { does = "people.AddressBook.add_person", on = people.AddressBook, given = NewPerson, result = Optional(results.Result(Person)) }
 --: AddressBook_follow_changes = { does = "people.AddressBook.follow_changes", on = people.AddressBook, heard = Optional(watching.Heard(PersonHappening)) }
 --: AddressBook_remove_with_all_people = { does = "people.AddressBook.remove_with_all_people", on = people.AddressBook, result = Optional(results.Result(results.Nothing)) }
 --: AddressBookAccount_list_address_books = { does = "people.AddressBookAccount.list_address_books", on = people.AddressBookAccount, result = Optional(results.Result(List(people.AddressBook))) }
 --: AddressBookAccount_add_address_book = { does = "people.AddressBookAccount.add_address_book", on = people.AddressBookAccount, given = String, result = Optional(results.Result(people.AddressBook)) }
---: Call = OneOf(Person_read_picture, Person_change, Person_remove, AddressBook_list_people, AddressBook_add_person, AddressBook_follow_changes, AddressBook_remove_with_all_people, AddressBookAccount_list_address_books, AddressBookAccount_add_address_book)
+--: Call = OneOf(Person_read_picture, Person_change, Person_remove, AddressBook_list_people, AddressBook_find_one, AddressBook_add_person, AddressBook_follow_changes, AddressBook_remove_with_all_people, AddressBookAccount_list_address_books, AddressBookAccount_add_address_book)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Person = Optional(Function({ Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})) }
 
@@ -95,7 +96,7 @@ function kinds.Person(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, people.Person)
-		local own = { name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, notes = watching.content(keeps(watcher, "Person.notes")).note(value.notes), labels = value.labels, read_picture = value.read_picture, change = value.change, remove = value.remove } --: is(own, Person)
+		local own = { key = value.key, name = value.name, nicknames = value.nicknames, organization = value.organization, position = value.position, mail_addresses = value.mail_addresses, phone_numbers = value.phone_numbers, postal_addresses = value.postal_addresses, links = value.links, birthday = value.birthday, notes = watching.content(keeps(watcher, "Person.notes")).note(value.notes), labels = value.labels, read_picture = value.read_picture, change = value.change, remove = value.remove } --: is(own, Person)
 		if keeps(watcher, "Person.notes") then Person_whole[own] = value end
 		return own
 	end
@@ -113,6 +114,7 @@ function kinds.Person(watcher)
 		local kept = {} --: is(kept, List(people.Person))
 		local function on() return note(kept[1] or value) end
 		local wrapped = {
+			key = value.key,
 			name = value.name,
 			nicknames = value.nicknames,
 			organization = value.organization,
@@ -150,7 +152,7 @@ end
 --: is_function(kinds.Person, { Watcher }, { watching.Kind(people.Person, Person) })
 function texts.Person(value)
 	--: is(value, Person)
-	return watching.fields("Person", watching.field("name", watching.quoted(value.name)) .. watching.field("nicknames", watching.list_text(watching.quoted)(value.nicknames)) .. watching.field("organization", watching.quoted(value.organization)) .. watching.field("position", watching.quoted(value.position)) .. watching.field("mail_addresses", watching.list_text(texts.MailAddress)(value.mail_addresses)) .. watching.field("phone_numbers", watching.list_text(texts.PhoneNumber)(value.phone_numbers)) .. watching.field("postal_addresses", watching.list_text(texts.PostalAddress)(value.postal_addresses)) .. watching.field("links", watching.list_text(watching.quoted)(value.links)) .. watching.field("birthday", watching.optional_text(texts.Birthday)(value.birthday)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)))
+	return watching.fields("Person", watching.field("key", watching.quoted(value.key)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("nicknames", watching.list_text(watching.quoted)(value.nicknames)) .. watching.field("organization", watching.quoted(value.organization)) .. watching.field("position", watching.quoted(value.position)) .. watching.field("mail_addresses", watching.list_text(texts.MailAddress)(value.mail_addresses)) .. watching.field("phone_numbers", watching.list_text(texts.PhoneNumber)(value.phone_numbers)) .. watching.field("postal_addresses", watching.list_text(texts.PostalAddress)(value.postal_addresses)) .. watching.field("links", watching.list_text(watching.quoted)(value.links)) .. watching.field("birthday", watching.optional_text(texts.Birthday)(value.birthday)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)))
 end
 function walks.Person(value, visitor)
 	--: is(value, Person)
@@ -340,6 +342,7 @@ function kinds.AddressBook(watcher)
 	local function wrap(value)
 		--: is(value, people.AddressBook)
 		local own_list_people = value.list_people
+		local own_find_one = value.find_one
 		local own_add_person = value.add_person
 		local own_follow_changes = value.follow_changes
 		local own_remove_with_all_people = value.remove_with_all_people
@@ -351,6 +354,13 @@ function kinds.AddressBook(watcher)
 				local call = { does = "people.AddressBook.list_people", on = on(), part = part, result = result } --: is(call, AddressBook_list_people)
 				return call
 			end, 1),
+			find_one = function(given, told)
+			local given_noted = watching.text.note(given)
+			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Person(watcher)), watcher.began, function(result)
+				local call = { does = "people.AddressBook.find_one", on = on(), given = given_noted, result = result } --: is(call, AddressBook_find_one)
+				return call
+			end)(told)
+		end,
 			add_person = own_add_person and function(given, told)
 			local given_noted = kinds.NewPerson(watcher).note(given)
 			return watching.called(function(own_told) return own_add_person(kinds.NewPerson(watcher).unwrap(given), own_told) end, kinds.Person(watcher), watcher.began, function(result)
@@ -471,6 +481,9 @@ function M.visit(call, visitor)
 	elseif call.does == "people.AddressBook.list_people" then
 		walks.AddressBook(call.on, visitor)
 		watching.walk_result(watching.walk_some(walks.Person))(call.result, visitor)
+	elseif call.does == "people.AddressBook.find_one" then
+		walks.AddressBook(call.on, visitor)
+		watching.walk_result(watching.walk_optional(walks.Person))(call.result, visitor)
 	elseif call.does == "people.AddressBook.add_person" then
 		walks.AddressBook(call.on, visitor)
 		watching.walk_result(walks.Person)(call.result, visitor)
@@ -498,6 +511,8 @@ function M.to_text(call)
 		return texts.Person(call.on) .. ": remove()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "people.AddressBook.list_people" then
 		return texts.AddressBook(call.on) .. ": list_people(part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Person))(call.result)
+	elseif call.does == "people.AddressBook.find_one" then
+		return texts.AddressBook(call.on) .. ": find_one(" .. watching.quoted(call.given) .. ")" .. watching.result_text(watching.optional_text(texts.Person))(call.result)
 	elseif call.does == "people.AddressBook.add_person" then
 		return texts.AddressBook(call.on) .. ": add_person(" .. texts.NewPerson(call.given) .. ")" .. watching.result_text(texts.Person)(call.result)
 	elseif call.does == "people.AddressBook.follow_changes" then

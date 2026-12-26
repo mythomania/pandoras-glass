@@ -2,10 +2,12 @@
 --
 --   todo_txt({ tools, folder, name }) -> a task.TaskList
 --
+-- A key is of the whole line, so that it's another one once that changes, and the second of two that are the same is known by being that.
 -- It has no notes, no times of a day, no parts, and nothing that comes back. "+project" and "@context" are both labels; a new one is written with "@".
 -- Priorities are letters there: A is high, B is normal, and those after it are low. A letter stays as long as it means the same.
 local days = require("times.days")
 local folders = require("folders.folder")
+local keys = require("finding.keys")
 local results = require("results")
 local tasks = require("tasks.task")
 local text_file = require("kept.text_file")
@@ -170,7 +172,7 @@ local function todo_txt(options)
 		local own = read(line)
 		local labels, title = labels_in(own.text)
 		local due, done = day_of(own.due), day_of(own.done_on)
-		return { title = title, notes = "", due = due and { is = "day", day = due } or nil, priority = priority_of(own.letter), labels = labels, is_done = own.is_done,
+		return { key = keys.of_content({ line }), title = title, notes = "", due = due and { is = "day", day = due } or nil, priority = priority_of(own.letter), labels = labels, is_done = own.is_done,
 			done_at_unix_seconds = done and days.number(done) * 86400 or nil, comes_back = false, parts = {}, finish = function(told)
 				return edited(line, function(new)
 					if not new.is_done then
@@ -195,12 +197,24 @@ local function todo_txt(options)
 			if result.is ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(Task))
-			for line in result.value:gmatch("[^\r\n]+") do if line:find("%S") then all[#all + 1] = make(line) end end
+			local distinct = keys.new()
+			for line in result.value:gmatch("[^\r\n]+") do
+				if not line:find("%S") then continue end
+				local task = make(line)
+				task.key = distinct(task.key)
+				all[#all + 1] = task
+			end
 			told(results.with_losses(all, {}))
 		end)
 	end
 	--: is_function(list, { results.Told(results.WithLosses(List(Task))) }, { Running })
-	return { name = options.name, list_tasks = list, add_task = function(task, told)
+	return { name = options.name, list_tasks = list, find_one = function(key, told)
+		return list(function(listed)
+			if listed.is ~= "done" then return told(listed) end
+			for _, one in ipairs(listed.value.value) do if one.key == key then return told(results.done(one)) end end
+			told(results.done(nil))
+		end)
+	end, add_task = function(task, told)
 		local own = { is_done = false, done_on = nil, letter = nil, made_on = today(), text = "", due = nil } --: is(own, Line)
 		if task.comes_back_after then return no(told, "nothing comes back in a todo.txt") end
 		local why = apply(own, { title = task.title, notes = task.notes, due = task.due, priority = task.priority, labels = task.labels })

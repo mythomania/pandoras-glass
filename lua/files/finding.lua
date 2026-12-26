@@ -40,26 +40,13 @@ function M.by_properties(list, read_text)
 end
 --: is_function(M.by_properties, { Function({ results.Told(results.Part(files.File)) }, { Running }), Optional(ReadText) }, { finding.Findable(files.File) })
 
-local function depends_on_text(condition)
-	--: is(condition, property.Condition)
-	if condition.is == "not" then return depends_on_text(condition.condition) end
-	if condition.is == "any of" then
-		for _, one in ipairs(condition.conditions) do if depends_on_text(one) then return true end end
-		return false
-	end
-	if condition.is == "text has" then return condition.name == nil or condition.name == property.names.text end
-	if condition.is == "text is" then return condition.name == nil or condition.name == property.names.text end
-	return condition.name == property.names.text
-end
---: is_function(depends_on_text, { property.Condition }, { Boolean })
-
 function M.with_texts(findable, read_text)
 	--: is(findable, finding.Findable(files.File)); is(read_text, ReadText)
 	return { find = function(conditions, told)
 		--: is(conditions, List(property.Condition)); is(told, results.Told(results.Part(files.File)))
 		local known, rest = {}, {}
 		--: is(known, List(property.Condition)); is(rest, List(property.Condition))
-		for _, one in ipairs(conditions) do if depends_on_text(one) then rest[#rest + 1] = one else known[#known + 1] = one end end
+		for _, one in ipairs(conditions) do if property.depends_on(one, property.names.text) then rest[#rest + 1] = one else known[#known + 1] = one end end
 		if #rest == 0 then return findable.find(known, told) end
 		return M.by_properties(function(hear) return findable.find(known, hear) end, read_text).find(rest, told)
 	end }

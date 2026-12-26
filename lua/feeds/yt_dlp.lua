@@ -7,6 +7,7 @@
 local commands = require("linux.commands")
 local feeds = require("feeds.feed")
 local folders = require("folders.folder")
+local keys = require("finding.keys")
 local json = require("web.json")
 local places = require("commands.places")
 local results = require("results")
@@ -16,7 +17,7 @@ local yt_dlp = require("commands.made.yt_dlp")
 --: local Json = json.Json
 --: local Running = results.Running
 --: Options = { tools = results.Tools, program = commands.Program, environment = List(String), address = String, place = places.Place, folder = folders.Folder, every_ms = Number }
---: Read = { about = feeds.About, entries = List(feeds.Entry), ids = Map(feeds.Entry, String) }
+--: Read = { about = feeds.About, entries = List(feeds.Entry) }
 
 return function(options)
 	--: is(options, Options)
@@ -141,8 +142,9 @@ return function(options)
 		return ask({ yt_dlp.itself.dump_single_json(), yt_dlp.itself.flat_playlist(), yt_dlp.itself.text(options.address) }, function(result)
 			if result.is ~= "done" then return told(result) end
 			local all = result.value
-			local made = { about = { title = schema.text(all.title) or "", text = schema.text(all.description) or "", page_address = schema.text(all.webpage_url) or options.address }, entries = {}, ids = {} } --: is(made, Read)
+			local made = { about = { title = schema.text(all.title) or "", text = schema.text(all.description) or "", page_address = schema.text(all.webpage_url) or options.address }, entries = {} } --: is(made, Read)
 			local alone = { is = "object", fields = all } --: is(alone, Json)
+			local distinct = keys.new()
 			for i, one in ipairs(schema.items(all.entries) or { alone }) do
 				local own = schema.fields(one)
 				if not own then continue end
@@ -153,31 +155,21 @@ return function(options)
 				for _, tag in ipairs(schema.items(own.tags) or {}) do tags[#tags + 1] = schema.text(tag) end
 				authors[1] = schema.text(own.uploader) or schema.text(own.channel)
 				local item = page == "" and i or nil
-				local entry = { title = schema.text(own.title) or "", text = schema.text(own.description) or "", page_address = page, authors = authors, tags = tags, published_at_unix_seconds = schema.number(own.timestamp),
+				local entry = { key = distinct(page ~= "" and page or id), title = schema.text(own.title) or "", text = schema.text(own.description) or "", page_address = page, authors = authors, tags = tags, published_at_unix_seconds = schema.number(own.timestamp),
 					list_media = function(told_it) return media_of(item and options.address or page, item, told_it) end } --: is(entry, feeds.Entry)
 				made.entries[#made.entries + 1] = entry
-				made.ids[entry] = page ~= "" and page or id
 			end
 			told(results.done(made))
 		end)
 	end
 	--: is_function(read, { results.Told(Read) }, { Running })
-	local last = nil
-	--: is(last, Optional(Read))
+	local function entries(told)
+		return read(function(result) if result.is == "done" then told(results.done(result.value.entries)) else told(result) end end)
+	end
+	--: is_function(entries, { results.Told(List(feeds.Entry)) }, { Running })
 	return { read_about = function(told)
 		return read(function(result) if result.is == "done" then told(results.done(result.value.about)) else told(result) end end)
 	end, list_entries = function(told)
 		return read(function(result) if result.is == "done" then told(results.part(result.value.entries, nil)) else told(result) end end)
-	end, follow_new_entries = function(follower)
-		return feeds.following(tools, function(told)
-			return read(function(result)
-				if result.is ~= "done" then return told(result) end
-				last = result.value
-				told(results.done(result.value.entries))
-			end)
-		end, function(entry)
-			local own = last
-			return own and own.ids[entry] or entry.page_address
-		end, options.every_ms, follower)
-	end }
+	end, find_one = function(key, told) return feeds.find_one(entries, key, told) end, follow_new_entries = function(follower) return feeds.following(tools, entries, options.every_ms, follower) end }
 end

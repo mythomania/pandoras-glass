@@ -17,6 +17,7 @@ local file_watched = require("files.file_watched")
 --: PlacedFile_move_to = { does = "folder.PlacedFile.move_to", on = folder.PlacedFile, given = folder.NewPlace, result = Optional(results.Result(folder.PlacedFile)) }
 --: PlacedFile_make_separate = { does = "folder.PlacedFile.make_separate", on = folder.PlacedFile, result = Optional(results.Result(folder.PlacedFile)) }
 --: Folder_list = { does = "folder.Folder.list", on = folder.Folder, part = Number, result = Optional(results.Result(watching.SomeOf(folder.Entry))) }
+--: Folder_find_one = { does = "folder.Folder.find_one", on = folder.Folder, given = String, result = Optional(results.Result(Optional(folder.Entry))) }
 --: Folder_add_file = { does = "folder.Folder.add_file", on = folder.Folder, given = NewFile, result = Optional(results.Result(folder.PlacedFile)) }
 --: Folder_add_file_in_pieces = { does = "folder.Folder.add_file_in_pieces", on = folder.Folder, given = folder.ComingFile, result = Optional(results.Result(folder.NewFileWriting)) }
 --: Folder_add_same_file = { does = "folder.Folder.add_same_file", on = folder.Folder, given = folder.NewPlaceOfFile, result = Optional(results.Result(folder.PlacedFile)) }
@@ -27,6 +28,7 @@ local file_watched = require("files.file_watched")
 --: Subfolder_rename = { does = "folder.Subfolder.rename", on = folder.Subfolder, given = String, result = Optional(results.Result(folder.Subfolder)) }
 --: Subfolder_move_to = { does = "folder.Subfolder.move_to", on = folder.Subfolder, given = folder.NewPlace, result = Optional(results.Result(folder.Subfolder)) }
 --: Subfolder_list = { does = "folder.Subfolder.list", on = folder.Subfolder, part = Number, result = Optional(results.Result(watching.SomeOf(folder.Entry))) }
+--: Subfolder_find_one = { does = "folder.Subfolder.find_one", on = folder.Subfolder, given = String, result = Optional(results.Result(Optional(folder.Entry))) }
 --: Subfolder_add_file = { does = "folder.Subfolder.add_file", on = folder.Subfolder, given = NewFile, result = Optional(results.Result(folder.PlacedFile)) }
 --: Subfolder_add_file_in_pieces = { does = "folder.Subfolder.add_file_in_pieces", on = folder.Subfolder, given = folder.ComingFile, result = Optional(results.Result(folder.NewFileWriting)) }
 --: Subfolder_add_same_file = { does = "folder.Subfolder.add_same_file", on = folder.Subfolder, given = folder.NewPlaceOfFile, result = Optional(results.Result(folder.PlacedFile)) }
@@ -38,7 +40,7 @@ local file_watched = require("files.file_watched")
 --: InAnother_remove_if_empty = { does = "folder.InAnother.remove_if_empty", on = folder.InAnother, result = Optional(results.Result(results.Nothing)) }
 --: InAnother_rename = { does = "folder.InAnother.rename", on = folder.InAnother, given = String, result = Optional(results.Result(folder.Subfolder)) }
 --: InAnother_move_to = { does = "folder.InAnother.move_to", on = folder.InAnother, given = folder.NewPlace, result = Optional(results.Result(folder.Subfolder)) }
---: Call = OneOf(NewFileWriting_write, NewFileWriting_finish, NewFileWriting_give_up, PlacedFile_remove, PlacedFile_rename, PlacedFile_move_to, PlacedFile_make_separate, Folder_list, Folder_add_file, Folder_add_file_in_pieces, Folder_add_same_file, Folder_add_folder, Folder_add_link, Folder_follow_changes, Subfolder_remove_if_empty, Subfolder_rename, Subfolder_move_to, Subfolder_list, Subfolder_add_file, Subfolder_add_file_in_pieces, Subfolder_add_same_file, Subfolder_add_folder, Subfolder_add_link, Subfolder_follow_changes, Link_remove, Other_remove, InAnother_remove_if_empty, InAnother_rename, InAnother_move_to, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property)
+--: Call = OneOf(NewFileWriting_write, NewFileWriting_finish, NewFileWriting_give_up, PlacedFile_remove, PlacedFile_rename, PlacedFile_move_to, PlacedFile_make_separate, Folder_list, Folder_find_one, Folder_add_file, Folder_add_file_in_pieces, Folder_add_same_file, Folder_add_folder, Folder_add_link, Folder_follow_changes, Subfolder_remove_if_empty, Subfolder_rename, Subfolder_move_to, Subfolder_list, Subfolder_find_one, Subfolder_add_file, Subfolder_add_file_in_pieces, Subfolder_add_same_file, Subfolder_add_folder, Subfolder_add_link, Subfolder_follow_changes, Link_remove, Other_remove, InAnother_remove_if_empty, InAnother_rename, InAnother_move_to, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
 
@@ -304,6 +306,7 @@ function kinds.Folder(watcher)
 	local function wrap(value)
 		--: is(value, folder.Folder)
 		local own_list = value.list
+		local own_find_one = value.find_one
 		local own_add_file = value.add_file
 		local own_add_file_in_pieces = value.add_file_in_pieces
 		local own_add_same_file = value.add_same_file
@@ -317,6 +320,13 @@ function kinds.Folder(watcher)
 				local call = { does = "folder.Folder.list", on = on(), part = part, result = result } --: is(call, Folder_list)
 				return call
 			end, 1),
+			find_one = function(given, told)
+			local given_noted = watching.text.note(given)
+			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Entry(watcher)), watcher.began, function(result)
+				local call = { does = "folder.Folder.find_one", on = on(), given = given_noted, result = result } --: is(call, Folder_find_one)
+				return call
+			end)(told)
+		end,
 			add_file = own_add_file and function(given, told)
 			local given_noted = kinds.NewFile(watcher).note(given)
 			return watching.called(function(own_told) return own_add_file(kinds.NewFile(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
@@ -389,6 +399,7 @@ function kinds.Subfolder(watcher)
 		local own_rename = value.rename
 		local own_move_to = value.move_to
 		local own_list = value.list
+		local own_find_one = value.find_one
 		local own_add_file = value.add_file
 		local own_add_file_in_pieces = value.add_file_in_pieces
 		local own_add_same_file = value.add_same_file
@@ -424,6 +435,13 @@ function kinds.Subfolder(watcher)
 				local call = { does = "folder.Subfolder.list", on = on(), part = part, result = result } --: is(call, Subfolder_list)
 				return call
 			end, 1),
+			find_one = function(given, told)
+			local given_noted = watching.text.note(given)
+			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Entry(watcher)), watcher.began, function(result)
+				local call = { does = "folder.Subfolder.find_one", on = on(), given = given_noted, result = result } --: is(call, Subfolder_find_one)
+				return call
+			end)(told)
+		end,
 			add_file = own_add_file and function(given, told)
 			local given_noted = kinds.NewFile(watcher).note(given)
 			return watching.called(function(own_told) return own_add_file(kinds.NewFile(watcher).unwrap(given), own_told) end, kinds.PlacedFile(watcher), watcher.began, function(result)
@@ -755,6 +773,9 @@ function M.visit(call, visitor)
 	elseif call.does == "folder.Folder.list" then
 		walks.Folder(call.on, visitor)
 		watching.walk_result(watching.walk_some(walks.Entry))(call.result, visitor)
+	elseif call.does == "folder.Folder.find_one" then
+		walks.Folder(call.on, visitor)
+		watching.walk_result(watching.walk_optional(walks.Entry))(call.result, visitor)
 	elseif call.does == "folder.Folder.add_file" then
 		walks.Folder(call.on, visitor)
 		watching.walk_result(walks.PlacedFile)(call.result, visitor)
@@ -785,6 +806,9 @@ function M.visit(call, visitor)
 	elseif call.does == "folder.Subfolder.list" then
 		walks.Subfolder(call.on, visitor)
 		watching.walk_result(watching.walk_some(walks.Entry))(call.result, visitor)
+	elseif call.does == "folder.Subfolder.find_one" then
+		walks.Subfolder(call.on, visitor)
+		watching.walk_result(watching.walk_optional(walks.Entry))(call.result, visitor)
 	elseif call.does == "folder.Subfolder.add_file" then
 		walks.Subfolder(call.on, visitor)
 		watching.walk_result(walks.PlacedFile)(call.result, visitor)
@@ -865,6 +889,8 @@ function M.to_text(call)
 		return texts.PlacedFile(call.on) .. ": make_separate()" .. watching.result_text(texts.PlacedFile)(call.result)
 	elseif call.does == "folder.Folder.list" then
 		return texts.Folder(call.on) .. ": list(part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Entry))(call.result)
+	elseif call.does == "folder.Folder.find_one" then
+		return texts.Folder(call.on) .. ": find_one(" .. watching.quoted(call.given) .. ")" .. watching.result_text(watching.optional_text(texts.Entry))(call.result)
 	elseif call.does == "folder.Folder.add_file" then
 		return texts.Folder(call.on) .. ": add_file(" .. texts.NewFile(call.given) .. ")" .. watching.result_text(texts.PlacedFile)(call.result)
 	elseif call.does == "folder.Folder.add_file_in_pieces" then
@@ -885,6 +911,8 @@ function M.to_text(call)
 		return texts.Subfolder(call.on) .. ": move_to(" .. texts.NewPlace(call.given) .. ")" .. watching.result_text(texts.Subfolder)(call.result)
 	elseif call.does == "folder.Subfolder.list" then
 		return texts.Subfolder(call.on) .. ": list(part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Entry))(call.result)
+	elseif call.does == "folder.Subfolder.find_one" then
+		return texts.Subfolder(call.on) .. ": find_one(" .. watching.quoted(call.given) .. ")" .. watching.result_text(watching.optional_text(texts.Entry))(call.result)
 	elseif call.does == "folder.Subfolder.add_file" then
 		return texts.Subfolder(call.on) .. ": add_file(" .. texts.NewFile(call.given) .. ")" .. watching.result_text(texts.PlacedFile)(call.result)
 	elseif call.does == "folder.Subfolder.add_file_in_pieces" then

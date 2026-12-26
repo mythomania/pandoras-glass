@@ -268,7 +268,7 @@ function M.address_book(options)
 		local first_mail, picture = mail_addresses[1], picture_of(component)
 
 		if name == "" then name = organization ~= "" and organization or first_mail and first_mail.address or "" end
-		return { name = name, nicknames = fields.texts(component, "NICKNAME"), organization = organization, position = fields.text(component, "TITLE"), mail_addresses = mail_addresses, phone_numbers = phone_numbers,
+		return { key = kept.key, name = name, nicknames = fields.texts(component, "NICKNAME"), organization = organization, position = fields.text(component, "TITLE"), mail_addresses = mail_addresses, phone_numbers = phone_numbers,
 			postal_addresses = postal_addresses, links = links, birthday = birthday_of(component), notes = fields.text(component, "NOTE"), labels = fields.texts(component, "CATEGORIES"), read_picture = picture and function(told)
 				tools.wake(function() told(results.done(picture)) end, tools.now_ms())
 				return { stop = function() end }
@@ -300,7 +300,18 @@ function M.address_book(options)
 	end
 	--: is_function(list, { results.Told(results.Part(Person)) }, { Running })
 	local add = cards.add
-	return { name = options.name, list_people = list, add_person = add and function(person, told)
+	local function find_one(key, told)
+		--: is(key, String); is(told, results.Told(Optional(Person)))
+		return cards.find_one(key, function(found)
+			if found.is ~= "done" then return told(found) end
+			local own = found.value
+			local person = own and make(own)
+			if own and not person then return told(results.failed("it isn't a contact")) end
+			told(results.done(person))
+		end)
+	end
+	--: is_function(find_one, { String, results.Told(Optional(Person)) }, { Running })
+	local book = { name = options.name, list_people = list, find_one = find_one, add_person = add and function(person, told)
 		local uid, own = hash.hex(tools.random(16)), {}
 		--: is(own, Component)
 		fields.put(own, "VERSION", fields.property("3.0", nil))
@@ -310,12 +321,14 @@ function M.address_book(options)
 		if why then return no(told, why) end
 		return add({ uid = uid, text = text_of(own) }, tell(told))
 	end or nil, follow_changes = function(follower)
-		return card.followed(tools, options.poll_ms, look, { started = follower.started, interrupted = follower.interrupted, heard = function(changed)
+		return card.followed(tools, options.poll_ms, cards, { started = follower.started, interrupted = follower.interrupted, heard = function(changed)
 			local person = make(changed.card)
 			if not person then return end
 			if changed.is == "added" then follower.heard({ is = "added", person = person }) elseif changed.is == "changed" then follower.heard({ is = "changed", person = person }) else follower.heard({ is = "removed", person = person }) end
 		end })
-	end, remove_with_all_people = cards.remove_all }
+	end, remove_with_all_people = cards.remove_all } --: is(book, people.AddressBook)
+	people.sources[book] = card.source({ tools = tools, poll_ms = options.poll_ms, cards = cards, make = make, find_one = find_one, properties_of = people.properties_of })
+	return book
 end
 --: is_function(M.address_book, { Options }, { people.AddressBook })
 

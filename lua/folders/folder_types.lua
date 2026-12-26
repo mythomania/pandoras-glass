@@ -63,6 +63,7 @@ local own = {
 		fields = {},
 		functions = {
 			{ name = "list", does = "reads", destroys = false, way = "listed", takes = nil, gives = { is = "part", of = { is = "type", name = "folders.folder.Entry" } }, is_optional = false },
+			{ name = "find_one", does = "reads", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "optional", of = { is = "type", name = "folders.folder.Entry" } }, is_optional = false },
 			{ name = "add_file", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewFile" }, gives = { is = "type", name = "folders.folder.PlacedFile" }, is_optional = true },
 			{ name = "add_file_in_pieces", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.ComingFile" }, gives = { is = "type", name = "folders.folder.NewFileWriting" }, is_optional = true },
 			{ name = "add_same_file", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewPlaceOfFile" }, gives = { is = "type", name = "folders.folder.PlacedFile" }, is_optional = true },
@@ -81,6 +82,7 @@ local own = {
 			{ name = "rename", does = "changes", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "type", name = "folders.folder.Subfolder" }, is_optional = true },
 			{ name = "move_to", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewPlace" }, gives = { is = "type", name = "folders.folder.Subfolder" }, is_optional = true },
 			{ name = "list", does = "reads", destroys = false, way = "listed", takes = nil, gives = { is = "part", of = { is = "type", name = "folders.folder.Entry" } }, is_optional = false },
+			{ name = "find_one", does = "reads", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "optional", of = { is = "type", name = "folders.folder.Entry" } }, is_optional = false },
 			{ name = "add_file", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewFile" }, gives = { is = "type", name = "folders.folder.PlacedFile" }, is_optional = true },
 			{ name = "add_file_in_pieces", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.ComingFile" }, gives = { is = "type", name = "folders.folder.NewFileWriting" }, is_optional = true },
 			{ name = "add_same_file", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewPlaceOfFile" }, gives = { is = "type", name = "folders.folder.PlacedFile" }, is_optional = true },

@@ -24,6 +24,8 @@ local M = {}
 --: UserGameInteraction = { userId = Optional(Number), gameId = Optional(Number), secondsRun = Optional(Number), lastRunAt = Optional(String), syncedAt = Optional(String) }
 --: Cave = { id = Optional(String), game = Optional(Game), upload = Optional(Upload), build = Optional(Build), stats = Optional(CaveStats), installInfo = Optional(CaveInstallInfo), interaction = Optional(UserGameInteraction) }
 --: Fetch_Caves_gives = { items = Optional(List(Cave)), nextCursor = Optional(String) }
+--: Fetch_Cave_takes = { caveId = String, profileId = Optional(Number) }
+--: Fetch_Cave_gives = { cave = Optional(Cave), windowsPrefixPath = Optional(String) }
 --: Uninstall_Perform_takes = { caveId = String, hard = Optional(Boolean) }
 --: Install_Locations_Add_takes = { id = Optional(String), path = String }
 --: InstallLocationSizeInfo = { installedSize = Optional(Number), freeSize = Optional(Number), totalSize = Optional(Number) }
@@ -812,6 +814,29 @@ function M.read_Fetch_Caves_gives(value)
 end
 --: is_function(M.read_Fetch_Caves_gives, { Optional(Json) }, { Optional(Fetch_Caves_gives) })
 
+function M.write_Fetch_Cave_gives(value)
+	--: is(value, Fetch_Cave_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.cave
+	if v1 ~= nil then fields.cave = M.write_Cave(v1) end
+	local v2 = value.windowsPrefixPath
+	if v2 ~= nil then fields.windowsPrefixPath = M.write_text(v2) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Fetch_Cave_gives, { Fetch_Cave_gives }, { Json })
+function M.read_Fetch_Cave_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Cave(fields.cave)
+	if v1 == nil and M.is_something(fields.cave) then return nil end
+	local v2 = M.read_text(fields.windowsPrefixPath)
+	if v2 == nil and M.is_something(fields.windowsPrefixPath) then return nil end
+	return { cave = v1, windowsPrefixPath = v2 }
+end
+--: is_function(M.read_Fetch_Cave_gives, { Optional(Json) }, { Optional(Fetch_Cave_gives) })
+
 function M.write_Map_of_any(value)
 	--: is(value, Map(String, Json))
 	local fields = {}
@@ -1028,6 +1053,22 @@ function M.Fetch_Caves(connection, arguments, done, hearing)
 	end })
 end
 --: is_function(M.Fetch_Caves, { services.Connection, Fetch_Caves_takes, Function({ Optional(Fetch_Caves_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.Fetch_Cave(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Fetch_Cave_takes)
+	--: is(done, Function({ Optional(Fetch_Cave_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.caveId = M.write_text(arguments.caveId)
+	local v2 = arguments.profileId
+	if v2 ~= nil then own.profileId = M.write_number(v2) end
+	return connection.call("Fetch.Cave", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_Fetch_Cave_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.Fetch_Cave, { services.Connection, Fetch_Cave_takes, Function({ Optional(Fetch_Cave_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.Uninstall_Perform(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)

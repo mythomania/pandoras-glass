@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "69db5aab"
+local VERSION = "df77a560"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local SentFile_of = weak.create() --: is(SentFile_of, weak.Weak(carried.Entry, chat.SentFile))
@@ -400,8 +400,15 @@ function M.Chat(side)
 		calls["follow_messages"] = { does = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_messages, M.Happening(side), own_way, hear) end }
 		local own_list_messages = value.list_messages
 		if own_list_messages then
-			calls["list_messages"] = { does = "reads", call = function(_, own_way, hear)
+			calls["list_messages"] = { does = "reads", one = "find_one", call = function(_, own_way, hear)
 				return carried.give(own_list_messages, carried.part(M.Message(side), side), own_way, hear)
+			end }
+		end
+		local own_find_one = value.find_one
+		if own_find_one then
+			calls["find_one"] = { does = "reads", call = function(given, own_way, hear)
+				local own_given = carried.text.read(given)
+				return carried.give(function(told) return own_find_one(own_given, told) end, carried.optional(M.Message(side)), own_way, hear)
 			end }
 		end
 		local entry = side.add(way, "chats.chat.Chat", carried.join({ carried.field("can_have_lines", carried.boolean.write(value.can_have_lines, way .. "/can_have_lines")) }), calls)
@@ -425,6 +432,7 @@ function M.Chat(side)
 			list_people = function(told) return carried.ask(side, at, "list_people", "reads", nil, carried.list(M.Person(side), side), told) end,
 			follow_messages = function(follower) return carried.follow(side, at, "follow_messages", M.Happening(side), follower) end,
 			list_messages = can["list_messages"] and function(told) return carried.ask(side, at, "list_messages", "reads", nil, carried.part(M.Message(side), side), told) end or nil,
+			find_one = can["find_one"] and function(given, told) return carried.ask(side, at, "find_one", "reads", carried.text.write(given, ""), carried.optional(M.Message(side)), told) end or nil,
 		} --: is(own, chat.Chat)
 		Chat_at.set(own, at)
 		return own

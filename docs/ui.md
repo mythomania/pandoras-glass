@@ -408,9 +408,9 @@ make the other necessary; both come only where they are.
 **What was chosen elsewhere is brought into sight** on a plane as in a list, as little as it takes; what is larger than the room is not moved as long as it fills it. The
 mark that was pressed stays where it is, under the pointer.
 
-**A large picture** is a drawing that is told which part of it is seen (`parted`). `picture/large.lua` then reads all of it once, as sharp as it fits into the
-view, and beyond that only what is seen, with a quarter more on each side, as sharp as the screen shows it. Until that is there, what there is already
-stands in its place. So one of 4,000 by 6,000 pixels never takes more room than a few screens. [T]
+**A large picture** is a drawing that is told which part of it is seen (`parted`). `picture/large.lua` then reads tiles of what is seen, with
+half as much more on each side, at least as sharp as the screen shows it (`media.md`, "Pictures in steps"). Until they are there, what there is already stands in their place. All pictures
+together take 256 MB at most.
 
 **An area of a plane,** such as what is to be marked on a scan, is drawn by dragging, by a press on each of two corners, or by keyboard; `web.md`, section "A plane", says how.
 

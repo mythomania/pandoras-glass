@@ -632,7 +632,20 @@ local function look_inside(options, archive_file, listing)
 			--: is(name, String)
 			return path == "" and name or path .. "/" .. name
 		end
-		local folder = { list = function(told)
+		local function entry(name)
+			--: is(name, String)
+			local one = full(name)
+			local item = now.found[one]
+			if not item then return own.subfolder(one) end
+			if item.is == "file" then return own.placed(one, item) end
+			if item.is == "link" then return link(one, item) end
+			return { is = "other", name = name, remove = removing(one, { version = came_at[one] or 0 }) }
+		end
+		--: is_function(entry, { String }, { folders.Entry })
+		-- next_: once it's sure that the archive is as it was read.
+		local function looking(told, next_)
+			--: is(told, Function({ results.Trouble }, {}))
+			--: is(next_, Function({}, {}))
 			local steps = results.steps()
 			tools.wake(function()
 				if steps.is_stopped() then return told({ is = "stopped" }) end
@@ -640,20 +653,24 @@ local function look_inside(options, archive_file, listing)
 				-- Somebody else can have changed it. Whoever reads would hear of that.
 				steps.now(now.file.read_part({ from_byte = 0, count_bytes = 1 }, function(first)
 					if first.is ~= "done" then return told(first) end
-					local entries = {}
-					--: is(entries, List(folders.Entry))
-					for _, name in ipairs(now.names[path] or {}) do
-						local one = full(name)
-						local item = now.found[one]
-						if not item then entries[#entries + 1] = own.subfolder(one)
-						elseif item.is == "file" then entries[#entries + 1] = own.placed(one, item)
-						elseif item.is == "link" then entries[#entries + 1] = link(one, item)
-						else entries[#entries + 1] = { is = "other", name = name, remove = removing(one, { version = came_at[one] or 0 }) } end
-					end
-					told(results.part(entries, nil))
+					next_()
 				end))
 			end, tools.now_ms())
 			return steps.running
+		end
+		--: is_function(looking, { Function({ results.Trouble }, {}), Function({}, {}) }, { Running })
+		local folder = { list = function(told)
+			return looking(told, function()
+				local entries = {}
+				--: is(entries, List(folders.Entry))
+				for i, name in ipairs(now.names[path] or {}) do entries[i] = entry(name) end
+				told(results.part(entries, nil))
+			end)
+		end, find_one = function(name, told)
+			return looking(told, function()
+				local is_there = not folders.problem_of_name(name) and (now.found[full(name)] ~= nil or now.is_folder[full(name)] ~= nil)
+				told(results.done(is_there and entry(name) or nil))
+			end)
 		end } --: is(folder, folders.Folder)
 		-- Nothing is put where something is, or into a folder that is gone.
 		local function free(name)
