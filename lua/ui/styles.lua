@@ -71,8 +71,10 @@ M.BASE = [[
 		contain-intrinsic-inline-size: 12em;
 	}
 	textarea { display: block; height: 10em; overflow: auto; resize: none; }
-	body:has(> main > :is(textarea, figure)) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
+	iframe { display: block; width: 100%; height: 10em; border: 0; }
+	body:has(> main > :is(textarea, figure, iframe)) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
 	main > :is(textarea, figure) { height: auto; }
+	main > iframe { height: 100%; }
 	body:has(> header + main + aside) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 22rem; }
 	body:has(> aside) > header { grid-column: 1 / -1; }
 	aside { overflow: auto; align-content: start; }
