@@ -402,7 +402,7 @@ local function open_one(system, o, where)
 			local other, left, top, on = with.field()
 			if other then field, x, y, popup = other, left, top, on end
 		end
-		local told = field and field_of(typing.of(field):text_input(x * win.scale, y * win.scale, win.scale)) or nil
+		local told = field and field.on.can_change and field_of(typing.of(field):text_input(x * win.scale, y * win.scale, win.scale)) or nil
 		if told then told.popup = popup end
 		win:set_text_input(told)
 	end

@@ -41,10 +41,13 @@ function key_of(e) {
  * Whether a text that is being typed has a use for the key, as in lua/ui/behaviors.lua.
  * @param {Key} key
  * @param {boolean} has_lines
+ * @param {boolean} can_change
  */
-function is_typing(key, has_lines) {
+function is_typing(key, has_lines, can_change) {
 	const { key: name = "", text } = key;
-	if (["left", "right", "home", "end", "backspace", "delete"].includes(name)) return true;
+	if (["left", "right", "home", "end"].includes(name)) return true;
+	if (!can_change) return ["up", "down", "page_up", "page_down"].includes(name) ? has_lines && !key.ctrl : key.ctrl && !key.alt && !key.super && ["a", "c", "v", "x"].includes(name);
+	if (["backspace", "delete"].includes(name)) return true;
 	if (["up", "down", "page_up", "page_down", "enter"].includes(name)) return has_lines && !key.ctrl;
 	if (key.ctrl) return !key.alt && !key.super && ["a", "c", "v", "x", "y", "z"].includes(name);
 	return text !== undefined && !key.alt && !key.super;
@@ -734,7 +737,7 @@ export function show({ kept, page, styles, pictures, documents, noted = () => {}
 					done(key.key);
 					return true;
 				}
-				if (is_typing(key, field.has_lines())) return false;
+				if (is_typing(key, field.has_lines(), field.can_change())) return false;
 			} else if (thing?.kind === "table") {
 				const by = steps_of(at.node.id, thing, key.key ?? "");
 				const by_then = () => steps_of(at.node.id, thing, key.key ?? "");

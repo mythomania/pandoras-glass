@@ -1,11 +1,13 @@
 -- A text that is being edited, without what it looks like: the text, what is selected, and what can be undone. It needs no
 -- fonts. Whoever shows it (text.editor) is told before it changes and what was replaced.
 --
---   edit.new(opts) -> on; opts: { text (default ""), multiline, password, now_ms(), saved (what out() gave some time, which
---     counts instead of text) }
+--   edit.new(opts) -> on; opts: { text (default ""), multiline, password, can_change (default true), now_ms(), saved (what out() gave some
+--     time, which counts instead of text) }
 --     Without multiline, line breaks in what is put in become spaces. A password is never handed out as selected_text.
 --   on.text; on.anchor, on.caret: byte offsets, at grapheme cluster boundaries; the selection is what lies between them.
 --     on.affinity: "down" or "up", for a caret where a line is broken
+--   on.can_change: whether a person can. Without it, type, paste and compose do nothing, and neither does what an editor has for
+--     deleting; whatever else changes the text is the program's, and does. on:let_change(so)
 --   on:out() -> text, selection and what can be undone, as plain data that nothing done to it changes. nil for a password.
 --   on:selection() -> its start and its end; on:selected_text() -> string, or nil when nothing is selected or it's a password
 --   on:select(anchor, caret, affinity), on:select_all()
@@ -71,7 +73,7 @@ local function copied(edits)
 end
 
 function M.new(opts)
-	--: Options = { text = Optional(String), multiline = Optional(Boolean), password = Optional(Boolean), now_ms = Function({}, { Number }), saved = Optional(Saved) }
+	--: Options = { text = Optional(String), multiline = Optional(Boolean), password = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), saved = Optional(Saved) }
 	--: is(opts, Options)
 	local saved = opts.saved
 	local text, multiline, password = saved and saved.text or opts.text or "", opts.multiline or false, opts.password or false
@@ -82,7 +84,7 @@ function M.new(opts)
 	--: is(heard, Optional(Function({ String, Edit }, {})))
 	-- Closed, as the times of saved edits are of another clock.
 	return setmetatable({ text = text, anchor = saved and saved.anchor or #text, caret = saved and saved.caret or #text,
-		affinity = saved and saved.affinity or "down", multiline = multiline, password = password, now_ms = opts.now_ms,
+		affinity = saved and saved.affinity or "down", multiline = multiline, password = password, can_change = opts.can_change ~= false, now_ms = opts.now_ms,
 		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard }, Text)
 end
 
@@ -106,6 +108,12 @@ local function before(self)
 	--: is(self, Text)
 	local shown = self.shown
 	if shown then shown.before() end
+end
+
+function Text:let_change(so)
+	--: is(so, Boolean)
+	before(self)
+	self.can_change = so
 end
 
 function Text:selection() return min(self.anchor, self.caret), max(self.anchor, self.caret) end
@@ -293,6 +301,7 @@ end
 local function insert(self, text, kind)
 	--: is(self, Text)
 	--: is(text, String)
+	if not self.can_change then return end
 	if self.multiline then text = text:gsub("\r\n", "\n") else text = one_line(text) end
 	local a, b = self:selection()
 	self:replace(a, b, text, kind)

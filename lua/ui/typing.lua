@@ -67,10 +67,11 @@ local function edit_key(ed, e)
 	local on = ed.on
 	if move then move(ed, e.shift)
 	elseif e.by and on.multiline and not e.ctrl then ed:move_lines(e.by, e.shift)
+	elseif e.ctrl and e.key == "a" then on:select_all()
+	elseif not on.can_change then return false
 	elseif e.key == "enter" and on.multiline and not e.ctrl then on:type("\n")
 	elseif e.key == "backspace" then ed:delete(-1, e.ctrl and "word" or "char")
 	elseif e.key == "delete" then ed:delete(1, e.ctrl and "word" or "char")
-	elseif e.ctrl and e.key == "a" then on:select_all()
 	elseif e.text and e.key ~= "enter" and e.key ~= "tab" and e.key ~= "escape" and not e.ctrl and not e.alt and not e.super then
 		on:type(e.text)
 	else return false end
@@ -106,13 +107,14 @@ function M.edit(o)
 			elseif e.ctrl and not e.alt and not e.super and (e.key == "z" or e.key == "y") then
 				-- With nothing left, it's about what is around the field.
 				local forth = e.shift or e.key == "y"
-				if #(forth and on.undone or on.done) == 0 then return false end
+				if not on.can_change or #(forth and on.undone or on.done) == 0 then return false end
 				if forth then on:redo() else on:undo() end
 			elseif not edit_key(ed, e) then return false end
 			of:touched()
 			return true
 		end,
 		copy = function(cut)
+			if cut and not on.can_change then return nil end
 			local text = on:selected_text()
 			if text and cut then
 				ed:delete(-1, "char")
