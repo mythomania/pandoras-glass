@@ -31,12 +31,11 @@ function M.new(o)
 	local card, writer, which = nil, nil, o.which
 	--: is(card, Optional(cards.Card)); is(writer, Optional(card_writers.Writer))
 	local memory = o.card.memory
-	-- TODO: draw on the card that draws windows (`which`, unless it's "none") once a frame's work on a card has a limit:
-	-- an order that runs into the kernel's timeout resets the card for every program on it (docs/models.md, "In which
-	-- order"). Until then MODELS_ON in the environment names a card, as linux.card's choose has it, for trials.
-	local function on(_)
-		--: is(_, String)
-		return o.card.getenv("MODELS_ON") or "software"
+	-- The card that draws windows, and the software driver if none does. MODELS_ON in the environment names another, as
+	-- linux.card's choose has it, for trials.
+	local function on(chosen)
+		--: is(chosen, String)
+		return o.card.getenv("MODELS_ON") or chosen ~= "none" and chosen or "software"
 	end
 	--: is_function(on, { String }, { String })
 	local function started()

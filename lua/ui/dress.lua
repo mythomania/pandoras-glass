@@ -63,11 +63,13 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 -- view: what scrolls; its rule's room around is seen to: at the sides by this, above and below by what is in it.
 -- most: how high it gets if the rule doesn't say it, logical pixels. sides: whether there is room at the sides.
 -- across: it can also be scrolled from side to side; thumb: of the bar for that; size: how large all of it is in so much room.
+-- below: the thumb of a bar below the view, for a view whose content scrolls sideways by itself. It always has its room, so that nothing moves
+-- when a wide line comes into view.
 -- high: how high it is if nobody says it. within: whether it is never wider than the room, whatever its rule says. over: what is open there, above everything else.
 --: Size = Function({ Number, Number }, { Number, Number })
 -- lies_over: the bars are drawn over what is seen instead of beside it, so that its room is always the same.
 --: Across = { thumb = elements.Element, size = Size, lies_over = Optional(Boolean) }
---: Scrolled = { across = Optional(Across), key = Optional(String), is = Optional(controls.Is), view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)), most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean), above = Optional(elements.Above), ring = Optional(Boolean), alone = Optional(Boolean) }
+--: Scrolled = { across = Optional(Across), below = Optional(elements.Element), key = Optional(String), is = Optional(controls.Is), view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)), most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean), above = Optional(elements.Above), ring = Optional(Boolean), alone = Optional(Boolean) }
 
 -- How wide the scroll bar of a window is.
 M.BAR = 14
@@ -318,7 +320,8 @@ local function around_view(rule, bar, o, d)
 			if d.within then w = min(w, room.w) end
 			local wanted = natural or room.h
 			local high = wanted and max(s.least_h, min(most_h, wanted)) or max(s.least_h, most_h)
-			local inner, inside = max(0, high - 2 * border), max(0, w - before - after)
+			local inside, below = max(0, w - before - after), d.below and BAR or 0
+			local inner = max(0, high - 2 * border - below)
 			local limit, h = inner < huge and inner or nil, 0 --: is(limit, Optional(Number))
 			local function tries(with_bar)
 				--: is(with_bar, Boolean)
@@ -336,12 +339,17 @@ local function around_view(rule, bar, o, d)
 					scrolls = true
 				end
 			end
-			if not wanted then high = max(s.least_h, h + 2 * border) end
+			if not wanted then high = max(s.least_h, h + 2 * border + below) end
 			view:put(o.rtl and after + (scrolls and BAR or 0) or before, border)
 			if scrolls then
-				thumb:measure(BAR, high - 2 * border)
+				thumb:measure(BAR, high - 2 * border - below)
 				thumb:put(o.rtl and border or w - border - BAR, border)
 			else thumb:put(0, -huge) end
+			if d.below then
+				local across, seen = children.at(first + 3), scrolls and inside - BAR or inside
+				across:measure(seen, BAR)
+				across:put(o.rtl and w - before - seen or before, high - border - BAR)
+			end
 			put_drawings(children, w, high, o)
 			return w, high
 		end,
@@ -1007,13 +1015,13 @@ function M.new(o)
 		local now, own, ring = now_of(worn.rules, mask, em), d.own, d.ring == true
 		local rule, bar, both = now.rule, d.bar, d.across
 		-- The arrangement asks the bar and the size, so there is one for each.
-		local arranged = known(now, NO_NAMES, (own and table.concat(own, " ") or "") .. (OVERS[overs(worn, ring, false) + 1] or ""), bar, function()
+		local arranged = known(now, NO_NAMES, (own and table.concat(own, " ") or "") .. (d.below and " below" or "") .. (OVERS[overs(worn, ring, false) + 1] or ""), bar, function()
 			local shape = { em = em, rtl = rtl, plate = worn.plate, overs = overs(worn, ring, false), middle = false, own = own }
 			--: is(shape, Shape)
 			if both then return around_both(rule, shape, d, both.size) end
 			return around_view(rule, bar, shape, d)
 		end, both and both.size)
-		local children = { d.view, d.thumb, both and both.thumb }
+		local children = { d.view, d.thumb, both and both.thumb or d.below }
 		--: is(children, List(elements.Element))
 		drawings(worn, mask, may, ink, ring, children, false)
 		children[#children + 1] = d.over

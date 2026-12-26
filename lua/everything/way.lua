@@ -117,10 +117,10 @@ local M = {}
 --   problem(): why it can't be written, or nil
 --   copied(from, to): the changed lines, for the clipboard, or nil if one of the texts can't be read; and the names of removed entries
 --   open(shown) -> held: a change that wasn't written to the file yet, which the window takes over; nil: none
---     changed(): the text has changed. save(text) -> whether it was saved, and why not
+--     changed(): the text has changed. save(text, done): done(whether it was saved, why not)
 --     close(is_handed): the window closes. is_handed: unsaved changes are to be written, now or later. -> whether that is taken care of
 --: Shown = { text = Function({}, { String }), set = Function({ String }, {}) }
---: Applying = { held = Optional(String), changed = Function({}, {}), save = Function({ String }, { Boolean, String }), close = Function({ Boolean }, { Boolean }) }
+--: Applying = { held = Optional(String), changed = Function({}, {}), save = Function({ String, Function({ Boolean, String }, {}) }, {}), close = Function({ Boolean }, { Boolean }) }
 --: Applied = { description = descriptions.Description, problem = Function({}, { Optional(String) }), copied = Function({ String, String }, { Optional(selections.Offered), List(String) }), open = Function({ Shown }, { Applying }) }
 -- is_cut(thing): it was cut and hasn't been pasted yet
 --: Content = OneOf(String, Function({ String, String, Function({ Optional(String) }, {}) }, {}))

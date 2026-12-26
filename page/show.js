@@ -132,7 +132,7 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 		}
 		edited.update([...root.querySelectorAll("textarea")].flatMap((node) => {
 			const from = origin(node)?.from, thing = from?.is === "thing" ? from.thing : undefined;
-			return thing?.kind === "field" && thing.shows ? [{ node, shows: thing.shows, numbers: thing.numbers === true }] : [];
+			return thing?.kind === "field" && thing.shows ? [{ node, field: thing.field, shows: thing.shows, numbers: thing.numbers === true }] : [];
 		}));
 		colored.update([...root.querySelectorAll("textarea, :is(main, section) > :is(p, pre)")].flatMap((node) => {
 			const from = origin(node)?.from, thing = from?.is === "thing" ? from.thing : undefined;
@@ -732,7 +732,10 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 		field.on.text = target.value;
 		field.touched();
 	});
+	/** What was selected and seen in the fields as they lost the focus. @type {WeakMap<HTMLTextAreaElement, { value: string, from: number, to: number, direction: "forward" | "backward" | "none", top: number, across: number }>} */
+	const left = new WeakMap();
 	on("focusout", ({ target }) => {
+		if (target instanceof HTMLTextAreaElement) left.set(target, { value: target.value, from: target.selectionStart, to: target.selectionEnd, direction: target.selectionDirection, top: target.scrollTop, across: target.scrollLeft });
 		if (target instanceof Element) leave(target);
 		const from = origin(target)?.from;
 		// Firefox also takes the focus away as it leaves the page, which isn't the person going elsewhere in it.
@@ -740,6 +743,13 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 		if (from?.is === "thing" && from.thing.kind === "field" && is_here) from.thing.done?.("left");
 	});
 	on("focusin", ({ target }) => {
+		// Chrome puts the caret at the start of a field that gets the focus back as a dialog closes.
+		const was = target instanceof HTMLTextAreaElement && left.get(target);
+		if (was && target.selectionEnd === 0 && was.value === target.value) {
+			target.setSelectionRange(was.from, was.to, was.direction);
+			target.scrollTop = was.top;
+			target.scrollLeft = was.across;
+		}
 		if (target instanceof HTMLElement && target.localName === "figure") {
 			const el = plane_at(target)?.el;
 			el?.plane.is(el).focused?.(true, is_by_key);

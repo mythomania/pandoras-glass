@@ -21,6 +21,7 @@ local painters = require("draw.painter")
 local raster = require("draw.raster")
 local harfbuzz = require("text.harfbuzz")
 local movables = require("draw.movable")
+local covers = require("draw.cover")
 local paints = require("draw.paint")
 local shapes = require("draw.shape")
 
@@ -454,6 +455,16 @@ end
 
 local draw = {}
 
+-- Whether nothing of a source lies in the part that is drawn. false: it may.
+local function misses(source, on)
+	--: is(source, covers.Source)
+	--: is(on, Painter)
+	local is = source.is
+	if is.kind == "hole" then return misses(is.source, on) end
+	return is.at.x0 >= on.x1 or is.at.x1 <= on.x0 or is.at.y0 >= on.y1 or is.at.y1 <= on.y0
+end
+--: is_function(misses, { covers.Source, Painter }, { Boolean })
+
 -- Calls contents with a surface whose result is composited with cut, opacity `solid` and blending,
 -- within the device box x0, y0, x1, y1. blends: the content blends within itself; is_open: or with the background.
 local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, blends, is_open, depth, contents)
@@ -469,6 +480,13 @@ local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, blends, 
 	on:clip(x0, y0, x1, y1)
 	local source = nil
 	if cut then source = shapes.source(on, cut, place) end
+	local is = source and source.is
+	if is and is.kind == "hole" then
+		-- A hole that is elsewhere leaves nothing out. Windows have several, such as those for the controls around them.
+		if misses(is.hole, on) then source = is.source end
+	else
+		-- Without a hole.
+	end
 	if source and source.is.kind == "box" then
 		-- A cut of whole pixels without round corners is a clip.
 		local r, at = source.is.r, source.is.at

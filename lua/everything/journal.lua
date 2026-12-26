@@ -1,28 +1,31 @@
 -- Saves the program's state so that it can be restored however the program ends: the open windows in one small file, and each edited text in its own append-only file.
 --
 --   journal.new(disk, log) -> journal
---     disk: the files in one directory. read(name) -> bytes or nil. replace(name, bytes) -> whether it worked, and why not. It's atomic
---       begin(name) -> writer, or nil and why: creates the file or empties it. writer.add(text) -> whether it worked, and why not; writer.close(). remove(name). list() -> all names
+--     disk: the files in one directory. Nothing waits for the disk (files.saving), so failures are reported later. read(name) -> bytes or nil. replace(name, bytes, done): atomic. done(ok, why)
+--       begin(name, failed) -> writer: creates the file or empties it. failed(why): not all of it could be written. writer: files.saving's Writer. remove(name). list() -> all names
 --       part(name, from, count) -> bytes, or nil if they can't be read: where it's missing, the long texts that only undo needs stay in memory
+--       is_behind(): much is still to be written, so more should wait; optional
 --       freed(): called when much isn't needed in memory any more; optional
 --   journal:load() -> the saved state as JSON, or nil
---   journal:keep(state): saves it. A JSON object
---   journal:begin(of, name, state) -> number, or nil and why: starts the file of a text. state: as text.edit's on:state() has it. of: the thing. name: the field in it
---     Also returns go_on for a long text, of which only the beginning is written at first. go_on() writes the next part -> whether it worked, why not, and whether that was all. Until then, nothing can be added and the text can't be read
---   journal:add(number, step) -> whether it worked, and why not: appends an edit
+--   journal:keep(state, done): saves it. A JSON object. done(): it's on the disk, or failed, which is logged
+--   journal:begin(of, name, state, failed) -> number, or nil and why: starts the file of a text. failed(why): something couldn't be written, and nothing after it is. state: as text.edit's on:state() has it. of: the thing. name: the field in it
+--     Also returns go_on for a long text, of which only the beginning is written at first. go_on() adds the next part -> whether that could be read, why not, and whether that was all. Until then, nothing can be added and the text can't be read
+--   journal:add(number, step) -> whether it can be written, and why not: appends an edit
+--   journal:settled(number, done): done(ok) when everything that was added to this text so far is on the disk, or failed. is_behind(): as above
 --   journal:text(number) -> Written, or nil: the text with all edits applied. journal:forget(number): deletes the file
 --   journal:others(known) -> the texts that aren't in `known`, for example because the program ended right after creating one
 local edits = require("text.edit")
 local json = require("web.json")
 local pieces = require("text.pieces")
+local savings = require("files.saving")
 local kept_json = require("ui.kept_json")
 local values = require("web.values")
 
 local M = {}
 
 --: local Json = json.Json
---: Writer = { add = Function({ String }, { Boolean, Optional(String) }), close = Function({}, {}) }
---: Disk = { read = Function({ String }, { Optional(String) }), replace = Function({ String, String }, { Boolean, Optional(String) }), begin = Function({ String }, { Optional(Writer), Optional(String) }), remove = Function({ String }, {}), part = Optional(Function({ String, Number, Number }, { Optional(String) })), freed = Optional(Function({}, {})), list = Function({}, { List(String) }) }
+--: local Writer = savings.Writer
+--: Disk = { read = Function({ String }, { Optional(String) }), is_behind = Optional(Function({}, { Boolean })), replace = Function({ String, String, savings.Done }, {}), begin = Function({ String, Function({ String }, {}) }, { Writer }), remove = Function({ String }, {}), part = Optional(Function({ String, Number, Number }, { Optional(String) })), freed = Optional(Function({}, {})), list = Function({}, { List(String) }) }
 -- "new": a new undo step. "more": replaces the last step, which it extends. "undo" and "redo": of the last step.
 --: New = { is = "new", edit = edits.Edit }
 --: More = { is = "more", edit = edits.Edit }
@@ -57,7 +60,7 @@ function M.new(disk, log)
 	local last = 0
 	for _, name in ipairs(disk.list()) do last = math.max(last, number_of(name) or 0) end
 	local self = setmetatable({ disk = disk, log = log, name = "open.json", before = "", last = last, writers = {}, sizes = {}, is_failing = false }, Journal)
-	-- sizes: how long each file is that is written to, as long as that is known.
+	-- sizes: how long each file is that is written to, with what isn't on the disk yet.
 	--: is(self.writers, Map(Number, Writer)); is(self.sizes, Map(Number, Number)); is(self.before, String); is(self.name, String); is(self.last, Number); is(self.is_failing, Boolean)
 	return self
 end
@@ -85,18 +88,26 @@ function Journal:load()
 end
 --: is_function(Journal.load, { Journal }, { Optional(Json) })
 
-function Journal:keep(state)
-	--: is(state, Json)
+function Journal:keep(state, done)
+	--: is(state, Json); is(done, Function({}, {}))
 	local new, wrong = attempt(function() return json.write_any(state) end)
-	if new and new == self.before then return end
-	local ok, why = false, wrong --: is(ok, Boolean); is(why, Optional(String))
-	if new then ok, why = self.disk.replace(self.name, new) end
-	if ok and new then self.before = new
-	-- Only log the first failure.
-	elseif not self.is_failing then self.log("Can't save the session: " .. (why or "")) end
-	self.is_failing = not ok
+	if new and new == self.before then return done() end
+	local function told(ok, why)
+		--: is(ok, Boolean); is(why, Optional(String))
+		if not ok then
+			if self.before == new then self.before = "" end
+			-- Only log the first failure.
+			if not self.is_failing then self.log("Can't save the session: " .. (why or "")) end
+		end
+		self.is_failing = not ok
+		done()
+	end
+	--: is(told, savings.Done)
+	if not new then return told(false, wrong) end
+	self.before = new
+	self.disk.replace(self.name, new, told)
 end
---: is_function(Journal.keep, { Journal, Json }, {})
+--: is_function(Journal.keep, { Journal, Json, Function({}, {}) }, {})
 
 -- Edited texts ---------------------------------------------------------------------------------------
 
@@ -118,21 +129,38 @@ local function reads(self, number, at)
 	end
 end
 --: is_function(reads, { Journal, Number, Number }, { Optional(Function({ Number, Number }, { Optional(String) })) })
--- These are in the file now, one after another from `at` on, so memory doesn't need them any more.
+-- These were added to the file, one after another from `at` on. Once they're in it, memory doesn't need them any more.
 local function let_go(self, number, held, at)
 	--: is(self, Journal); is(number, Number); is(held, List(edits.Held)); is(at, Number)
-	for _, one in ipairs(held) do
-		local read = reads(self, number, at)
-		if read then one.between = read end
-		at = at + one.bytes
-	end
-	local freed = self.disk.freed
-	if freed and #held > 0 and self.disk.part then freed() end
+	if #held == 0 or not self.disk.part then return end
+	self:settled(number, function(ok)
+		if not ok then return end
+		for _, one in ipairs(held) do
+			local read = reads(self, number, at)
+			if read then one.between = read end
+			at = at + one.bytes
+		end
+		local freed = self.disk.freed
+		if freed then freed() end
+	end)
 end
 --: is_function(let_go, { Journal, Number, List(edits.Held), Number }, {})
 
-function Journal:begin(of, name, state)
-	--: is(of, String); is(name, String); is(state, edits.State)
+function Journal:settled(number, done)
+	--: is(number, Number); is(done, Function({ Boolean }, {}))
+	local writer = self.writers[number]
+	if writer then writer.settled(done) else done(false) end
+end
+--: is_function(Journal.settled, { Journal, Number, Function({ Boolean }, {}) }, {})
+
+function Journal:is_behind()
+	local is_behind = self.disk.is_behind
+	return is_behind ~= nil and is_behind()
+end
+--: is_function(Journal.is_behind, { Journal }, { Boolean })
+
+function Journal:begin(of, name, state, failed)
+	--: is(of, String); is(name, String); is(state, edits.State); is(failed, Function({ String }, {}))
 	local number = self.last + 1
 	-- A long text comes after the rest, as it is: as JSON, reading it would make many times its size of small strings.
 	local content = state.content
@@ -143,14 +171,8 @@ function Journal:begin(of, name, state)
 		return json.write_any(object({ of = of, name = name, text = not is_long and pieces.whole(content) or nil, bytes = is_long and content.bytes or nil, held = #held > 0 and sum(held) or nil, anchor = state.anchor, caret = state.caret, affinity = state.affinity, done = done, undone = undone })) .. "\n"
 	end)
 	if not text then return nil, "it can't be written as JSON" end
-	local writer, why = self.disk.begin(PREFIX .. number)
-	if not writer then return nil, why end
-	local ok, trouble = writer.add(text)
-	if not ok then
-		writer.close()
-		self.disk.remove(PREFIX .. number)
-		return nil, trouble
-	end
+	local writer = self.disk.begin(PREFIX .. number, failed)
+	writer.add(text)
 	self.last, self.writers[number] = number, writer
 	self.sizes[number] = #text + (is_long and content.bytes + sum(held) + 1 or 0)
 	if not is_long then return number, nil end
@@ -163,18 +185,18 @@ function Journal:begin(of, name, state)
 		local part = nil --: is(part, Optional(String))
 		if own then part = own.between(at, last) else part = pieces.between(content, at, last) end
 		if not part then return false, "what undo needs can't be read", false end
-		local is_added, why_not = writer.add(part)
+		writer.add(part)
 		at = last
 		if at == size then at, index = 0, index + 1 end
 		local is_last = index > #held
-		if is_added and is_last then
-			is_added, why_not = writer.add("\n")
-			if is_added then let_go(self, number, held, #text + content.bytes) end
+		if is_last then
+			writer.add("\n")
+			let_go(self, number, held, #text + content.bytes)
 		end
-		return is_added, why_not, is_last
+		return true, nil, is_last
 	end
 end
---: is_function(Journal.begin, { Journal, String, String, edits.State }, { Optional(Number), Optional(String), Optional(GoOn) })
+--: is_function(Journal.begin, { Journal, String, String, edits.State, Function({ String }, {}) }, { Optional(Number), Optional(String), Optional(GoOn) })
 
 function Journal:add(number, step)
 	--: is(number, Number); is(step, Step)
@@ -188,20 +210,20 @@ function Journal:add(number, step)
 	local line = attempt(function() return json.write_any(object(fields)) .. "\n" end)
 	if not line then return false, "it can't be written as JSON" end
 	local size = self.sizes[number]
-	-- Until all of it is written: afterwards nobody knows how much of it is there.
-	self.sizes[number] = nil
-	local ok, why = writer.add(line)
-	for _, one in ipairs(held) do
+	local texts = {} --: is(texts, List(String))
+	for i, one in ipairs(held) do
 		local text = one.between(0, one.bytes)
 		if not text then return false, "what undo needs can't be read" end
-		if ok then ok, why = writer.add(text) end
+		texts[i] = text
 	end
-	if ok and #held > 0 then ok, why = writer.add("\n") end
-	if ok and size then
+	writer.add(line)
+	for _, text in ipairs(texts) do writer.add(text) end
+	if #held > 0 then writer.add("\n") end
+	if size then
 		let_go(self, number, held, size + #line)
 		self.sizes[number] = size + #line + (#held > 0 and sum(held) + 1 or 0)
 	end
-	return ok, why
+	return true, nil
 end
 --: is_function(Journal.add, { Journal, Number, Step }, { Boolean, Optional(String) })
 

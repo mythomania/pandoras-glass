@@ -43,6 +43,11 @@ M.covers = { none = 0, box = 1, soft = 2, mask = 3, stroke = 4 }
 --     each are; then what changes the color: 0: nothing, 1: brightness, contrast, saturation, 2: noise: its amount, and x, y of where it begins
 M.paints = { color = 0, linear = 1, radial = 2, conic = 3, picture = 4, frame = 5, layer = 6, blended = 7, scaled = 8, bent = 9, filtered = 10 }
 M.PIECES = 3
+-- The kinds that the small shader for plain items knows (plain.frag).
+M.plain_covers = { [M.covers.none] = true, [M.covers.box] = true, [M.covers.mask] = true }
+--: is(M.plain_covers, Set(Number))
+M.plain_paints = { [M.paints.color] = true, [M.paints.frame] = true, [M.paints.layer] = true }
+--: is(M.plain_paints, Set(Number))
 
 M.modes = { "multiply", "screen", "overlay", "darken", "lighten", "color_dodge", "color_burn", "hard_light", "soft_light", "difference",
 	"exclusion", "hue", "saturation", "color", "luminosity", "mixed" }

@@ -21,6 +21,7 @@ local own = {
 		fields = {},
 		functions = {
 			{ name = "read", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.text_colors.What" }, gives = { is = "type", name = "everything.text_colors.Colors" }, is_optional = false },
+			{ name = "outline", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.text_colors.What" }, gives = { is = "type", name = "everything.text_colors.Colors" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)

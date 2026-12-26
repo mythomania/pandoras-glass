@@ -120,14 +120,22 @@ local function open(around, coloring, join, told, given_encoding)
 			local content = typed()
 			if coming then return end
 			if applying then
-				local ok, why = applying.save(text_files.write(fields.text_of(content), form))
-				if not ok then return wrong(why) end
-				now_given(content)
-				wrong(nil)
-				around.note()
-				around.say("Saved")
-				is_said = true
-				return
+				coming = content
+				return applying.save(text_files.write(fields.text_of(content), form), function(ok, why)
+					coming = nil
+					if ok then
+						now_given(content)
+						wrong(nil)
+						around.note()
+						if not told_closed then around.say("Saved") end
+						is_said = true
+					else wrong(why) end
+					if is_again then
+						is_again = false
+						look_again(nil, false)
+					end
+					settled()
+				end)
 			end
 			coming, version = content, nil
 			-- If this ends in the middle, the file is as it was, or as it is said here, and both were this program.
@@ -269,7 +277,7 @@ local function open(around, coloring, join, told, given_encoding)
 		local outliner, outlined, name_here = coloring.outliner, coloring.outlined, language and language.name
 		if outliner and outlined and name_here and languages.called(outlined(), name_here) then
 			local reader = outliner --: is(reader, colorers.Colorer)
-			on:outlines_by(function(told) return outlines.read(reader, name_here, on:text(), on:version().bytes, told) end)
+			on:outlines_by(function(told) return outlines.read(reader, name_here, on:text(), on:size(), told) end)
 		end
 		local folding, folds = on.folding, own.folds
 		-- Only where the text is what it was then.

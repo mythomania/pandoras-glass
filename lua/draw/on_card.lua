@@ -62,7 +62,7 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 -- made: the finished bands, ROWS rows each
 --: Pending = { what = painters.What, place = painters.Place, x0 = Number, y0 = Number, x1 = Number, y1 = Number, top = Number, count = Number, made = Map(Number, Scene), used = Number }
 -- What an item needs in addition to its records.
---: Taken = { masks = Number, picture = Number, behind = Number, replaces = Boolean }
+--: Taken = { masks = Number, picture = Number, behind = Number, replaces = Boolean, is_plain = Boolean }
 
 local M = {}
 
@@ -74,7 +74,7 @@ local PAGE, SMALL = 1024, 128
 local PAGES, STAYS = 8, 60
 -- The number of rows per mask when coverage is converted to masks.
 local BAND = 16
-local COVERS, PAINTS, ITEM = interface.covers, interface.paints, interface.ITEM
+local COVERS, PAINTS, ITEM, PLAIN_COVERS, PLAIN_PAINTS = interface.covers, interface.paints, interface.ITEM, interface.plain_covers, interface.plain_paints
 -- Numbers per draw in orders.code.draw.
 local FIELDS = 7
 -- ZOOM: a moving scene is reused until its scale differs from the recorded one by more than this factor. MARGIN: how much more than the visible part is recorded on each side, as a fraction of its size.
@@ -425,7 +425,7 @@ function Target:end_draw()
 			self:clip(x0, y0, x1, y1)
 		end
 		draws[n + 1], draws[n + 2], draws[n + 3], draws[n + 4], draws[n + 5], draws[n + 6], draws[n + 7] = self.at, self.count, taken.masks, taken.picture,
-			taken.behind, taken.replaces and 1 or 0, map
+			taken.behind, taken.replaces and orders.replaces or taken.is_plain and orders.plain or orders.over, map
 	end
 	self.count, self.taken = 0, nil
 end
@@ -440,17 +440,18 @@ function Target:item(x0, y0, x1, y1, cover, hole, nested, paint, color, solid, m
 	x0, y0, x1, y1 = max(x0, self.x0), max(y0, self.y0), min(x1, self.x1), min(y1, self.y1)
 	if x0 >= x1 or y0 >= y1 then return end
 	local items, replaces = self.cards.items, behind ~= 0
+	local is_plain = not replaces and PLAIN_COVERS[cover.kind] == true and PLAIN_COVERS[hole.kind] == true and PLAIN_PAINTS[paint.kind] == true
 	local at = items:room(ITEM)
 	local index, taken = at / ITEM, self.taken
 	-- Items that need no picture can be combined with any others.
-	if taken and self.at + self.count == index and taken.replaces == replaces and (masks == 0 or taken.masks == 0 or masks == taken.masks)
+	if taken and self.at + self.count == index and taken.replaces == replaces and taken.is_plain == is_plain and (masks == 0 or taken.masks == 0 or masks == taken.masks)
 		and (picture == 0 or taken.picture == 0 or picture == taken.picture) and behind == taken.behind then
 		if masks ~= 0 then taken.masks = masks end
 		if picture ~= 0 then taken.picture = picture end
 		self.count = self.count + 1
 	else
 		self:end_draw()
-		self.taken, self.at, self.count = { masks = masks, picture = picture, behind = behind, replaces = replaces }, index, 1
+		self.taken, self.at, self.count = { masks = masks, picture = picture, behind = behind, replaces = replaces, is_plain = is_plain }, index, 1
 	end
 	local own, floats = items.own, items.floats
 	floats:set(at, x0) floats:set(at + 1, y0) floats:set(at + 2, x1) floats:set(at + 3, y1)
@@ -574,6 +575,26 @@ function Target:masked(source, x0, y0, x1, y1, paint, color, solid, picture, beh
 	end
 end
 
+-- An item with a hole. What the hole leaves out completely isn't drawn at all: a shadow or an edge around a window would otherwise be calculated for
+-- each pixel of the window. Only where pixels are whole ones: a scene can be turned, and then the parts would meet within pixels.
+function Target:around(left_out, x0, y0, x1, y1, cover, hole, nested, paint, color, solid, picture, behind)
+	--: is(left_out, covers.Source)
+	--: is(cover, Kind); is(hole, Kind); is(nested, Boolean); is(paint, Kind)
+	--: is(color, Number); is(solid, Number); is(picture, Number); is(behind, Number)
+	local is, a, b, c, d = left_out.is, 0, 0, 0, 0
+	if is.kind == "box" and not self.scene then
+		-- Between its round corners it's as wide as the box.
+		local at, r = is.at, is.r
+		a, b, c, d = max(x0, ceil(at.x0)), max(y0, ceil(at.y0 + max(r.tly, r.try))), min(x1, floor(at.x1)), min(y1, floor(at.y1 - max(r.bry, r.bly)))
+	else
+		-- Rarer, and in scenes: the shader leaves it out.
+	end
+	if a >= c or b >= d then a, b, c, d = x0, y1, x1, y1 end
+	for _, part in ipairs({ { x0, y0, x1, b }, { x0, b, a, d }, { c, b, x1, d }, { x0, d, x1, y1 } }) do
+		self:item(part[1] or 0, part[2] or 0, part[3] or 0, part[4] or 0, cover, hole, nested, paint, color, solid, 0, picture, behind)
+	end
+end
+
 function Target:through(source, paint, color, solid, picture, behind)
 	--: is(source, covers.Source)
 	--: is(paint, Kind)
@@ -585,7 +606,7 @@ function Target:through(source, paint, color, solid, picture, behind)
 	if is.kind == "hole" then
 		local cover = cards:covered(is.source)
 		local hole = cover and cards:covered(is.hole)
-		if cover and hole then return self:item(x0, y0, x1, y1, cover, hole, is.nested, paint, color, solid, 0, picture, behind) end
+		if cover and hole then return self:around(is.hole, x0, y0, x1, y1, cover, hole, is.nested, paint, color, solid, picture, behind) end
 	else
 		local cover = cards:covered(source)
 		if cover then return self:item(x0, y0, x1, y1, cover, NOTHING, false, paint, color, solid, 0, picture, behind) end

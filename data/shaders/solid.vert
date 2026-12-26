@@ -42,7 +42,7 @@ void main() {
 		color = vec4(0.0);
 		return;
 	}
-	uint vertex = uint(gl_VertexIndex);
+	uint vertex = uint(first) + uint(gl_VertexIndex);
 	uint triangle = vertex / 3u, corner = vertex % 3u;
 	uint mode = records[draw + DRAW_MODE];
 	uint index = vertex;
