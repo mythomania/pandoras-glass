@@ -95,7 +95,10 @@ The desktop's token for bringing a window to the front (`XDG_ACTIVATION_TOKEN`) 
 **Positions** are restored by the desktop if it supports xdg-session-management. For others, the program does it itself, including the workspace, without changing which workspace is visible:
 
 - **Hyprland:** through its socket (`wayland/hyprland.lua`).
-- **sway:** through its IPC socket (`wayland/sway.lua`, `wayland/placing.lua`). A window is identified by invisible characters at the end of its title, as Wayland has no widely supported identifier.
+- **sway:** through its IPC socket (`wayland/sway.lua`).
+- **KDE:** with KWin scripts, loaded over D-Bus (`linux/kwin_desktop.lua`, `wayland/scripted.lua`).
+
+On sway and KDE (`wayland/placing.lua`), a window is identified by invisible characters at the end of its title, as Wayland has no widely supported identifier.
 
 If the monitors have changed, the window is placed inside the available area (`window/placed.lua`).
 
