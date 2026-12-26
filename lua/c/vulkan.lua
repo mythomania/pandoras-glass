@@ -57,13 +57,14 @@ local memory = require("bind.memory")
 --: VkImageViewCreateInfo = { image = VkImage, format = Number }
 --: VkInstanceCreateInfo = { pApplicationInfo = VkApplicationInfo }
 --: VkMemoryAllocateInfo = { allocationSize = Number, memoryTypeIndex = Number }
+--: VkMemoryHeap = { size = Number }
 --: VkMemoryRequirements = { size = Number, alignment = Number, memoryTypeBits = Number }
 --: VkMemoryType = { propertyFlags = Number, heapIndex = Number }
 --: VkOffset2D = { x = Number, y = Number }
 --: VkOffset3D = { x = Number, y = Number }
 --: VkPhysicalDeviceFeatures = {}
 --: VkPhysicalDeviceLimits = { maxImageDimension2D = Number, maxStorageBufferRange = Number, maxMemoryAllocationCount = Number, maxFramebufferWidth = Number, maxFramebufferHeight = Number }
---: VkPhysicalDeviceMemoryProperties = { memoryTypes = List(VkMemoryType) }
+--: VkPhysicalDeviceMemoryProperties = { memoryTypes = List(VkMemoryType), memoryHeaps = List(VkMemoryHeap) }
 --: VkPhysicalDeviceProperties = { apiVersion = Number, driverVersion = Number, vendorID = Number, deviceID = Number, deviceType = Number, deviceName = String, limits = VkPhysicalDeviceLimits }
 --: VkPipelineColorBlendAttachmentState = { blendEnable = Boolean }
 --: VkPipelineColorBlendStateCreateInfo = { pAttachments = List(VkPipelineColorBlendAttachmentState) }

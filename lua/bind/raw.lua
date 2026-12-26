@@ -30,9 +30,9 @@ return function(outside)
 		end
 	end
 
-	function raw.add_card(card)
-		tools.card = card
-	end
+	-- What the functions of data/c/kept/vulkan.lua know of the card, by cell. pending: which fences wait for it. sizes: of
+	-- memory that wasn't mapped. memories: how many there are
+	tools.card = { memories = 0, pending = setmetatable({}, { __mode = "k" }), sizes = setmetatable({}, { __mode = "k" }) }
 
 	-- Addresses --------------------------------------------------------------------------------------------------------
 
@@ -567,6 +567,9 @@ return function(outside)
 	end
 	for _, layout in pairs(plain) do
 		add_plain(layout.class, layout, plain.Bytes)
+	end
+	function plain.UInt32s.class:floats()
+		return new_memory(plain.Floats, cast(plain.Floats.pointer, self.p), self.length, self, self.store)
 	end
 	-- `count` numbers of 32 bits from the start of a memory, for records.lua.
 	function raw.words(memory, count, store)

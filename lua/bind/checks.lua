@@ -70,7 +70,7 @@ function checks.boolean(label, value)
 	end
 end
 
-function checks.list(label, value, least, most)
+function checks.some(label, value, least, most)
 	--: is(label, String); is(least, Number); is(most, Number)
 	if type(value) ~= "table" or #value < least or #value > most then
 		refuse(label, ("a List of %d to %d"):format(least, most), value)

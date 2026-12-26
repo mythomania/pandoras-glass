@@ -1,0 +1,74 @@
+-- What draw.on_card writes for the shaders, and what those take: said once,
+-- here. tools/card/shaders.lua makes the start of their GLSL from it, and
+-- compares what the compiled ones say of themselves with it.
+--
+-- One quad is drawn for each item. An item is ITEM words of 32 bits in the
+-- records; what its cover and its paint need besides lies elsewhere in the
+-- records, at the word that the item names. Numbers with a point are floats.
+-- Places are device pixels, wherever the picture that is drawn into begins.
+local M = {}
+
+-- The words of an item. quad: x0, y0, x1, y1, whole pixels. cover, hole,
+-- paint: a kind and where the rest of it is. nested: whether the hole lies
+-- in the cover and both are sharp. solid: how much of it is seen
+M.item = { "quad", "quad_y0", "quad_x1", "quad_y1", "cover", "cover_at", "hole", "hole_at", "nested", "paint", "paint_at", "color", "solid", "unused",
+	"unused_too", "unused_as_well" }
+M.ITEM = #M.item
+
+-- none: all of the quad, and as a hole, no hole
+--   box: x0, y0, x1, y1, then the eight radii of draw.cover's Radii in its order
+--   soft: how many slices, deviation, then top, bottom, x0, x1 of each
+--   mask: x, y; then x, y in the picture of masks, w, h, whole numbers
+--   stroke: how many points, width, then x, y of each
+M.covers = { none = 0, box = 1, soft = 2, mask = 3, stroke = 4 }
+
+-- color: the item's, 0xAARRGGBB, not premultiplied
+--   linear: table, from, dx, dy, repeats. radial: table, a to f, repeats
+--   conic: table, a to f, angle
+--     table: where the colors are, how many, how many a unit, lo, first, last
+--     of draw.paint's Table; colors are premultiplied 0xAARRGGBB
+--   picture: a to f, again; x, y, w in the picture; then for across and down
+--     how many pieces, and p0, p1, u0, u1, times of 3 of them
+--   frame: x, y, w, h, r, border's width, fill, border: draw.raster's round_rect
+--   layer: x, y of where the picture lies
+--   blended: the same, x, y of where the picture of what is behind lies,
+--     and the number of the mode
+M.paints = { color = 0, linear = 1, radial = 2, conic = 3, picture = 4, frame = 5, layer = 6, blended = 7 }
+M.PIECES = 3
+
+M.modes = { "multiply", "screen", "overlay", "darken", "lighten", "color_dodge", "color_burn", "hard_light", "soft_light", "difference",
+	"exclusion", "hue", "saturation", "color", "luminosity" }
+
+-- No loop goes on for longer, whatever the records say.
+M.MOST_SLICES, M.MOST_POINTS = 96, 17
+
+-- What each binding is, in the order of their numbers from 0.
+M.bindings = { "records", "masks", "picture", "behind" }
+-- 32 bits each, as whole numbers. width, height: of the picture that is drawn
+-- into; x, y: where that lies; items: the word at which they begin
+M.constants = { "width", "height", "x", "y", "items" }
+
+-- The same as GLSL.
+function M.glsl()
+	local lines, kinds = {}, {}
+	local function number(name, value) return ("const uint %s = %du;"):format(name:upper(), value) end
+	--: is_function(number, { String, Number }, { String })
+	for index, name in ipairs(M.item) do lines[#lines + 1] = number("item_" .. name, index - 1) end
+	lines[#lines + 1] = number("item", M.ITEM)
+	for name, value in pairs(M.covers) do kinds[#kinds + 1] = number("cover_" .. name, value) end
+	for name, value in pairs(M.paints) do kinds[#kinds + 1] = number("paint_" .. name, value) end
+	table.sort(kinds)
+	for _, line in ipairs(kinds) do lines[#lines + 1] = line end
+	for index, name in ipairs(M.modes) do lines[#lines + 1] = number("mode_" .. name, index) end
+	lines[#lines + 1] = number("pieces", M.PIECES)
+	lines[#lines + 1] = number("most_slices", M.MOST_SLICES)
+	lines[#lines + 1] = number("most_points", M.MOST_POINTS)
+	for index, name in ipairs(M.bindings) do
+		lines[#lines + 1] = index == 1 and ("layout(std430, set = 0, binding = 0) readonly buffer Records { uint %s[]; };"):format(name)
+			or ("layout(set = 0, binding = %d) uniform texture2D %s;"):format(index - 1, name)
+	end
+	lines[#lines + 1] = "layout(push_constant) uniform Constants { int " .. table.concat(M.constants, "; int ") .. "; };"
+	return table.concat(lines, "\n") .. "\n"
+end
+
+return M

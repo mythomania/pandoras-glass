@@ -254,11 +254,11 @@ function put_struct(writer, name)
 			inner.add(target .. " = core.scratch_bytes(" .. value .. ")")
 		elseif name == "VkWriteDescriptorSet" and given[member.name] and member.stars > 0 then
 			inner.open("if " .. value .. " ~= nil then")
-			inner.add("core.list(\"" .. full .. "\", " .. value .. ", 1, 1)")
+			inner.add("core.some(\"" .. full .. "\", " .. value .. ", 1, 1)")
 			put_value(inner, member, target, value, full, 0)
 			inner.close()
 		elseif given[member.name] then
-			if member.len then inner.add("core.list(\"" .. full .. "\", " .. value .. ", 1, 64)") end
+			if member.len then inner.add("core.some(\"" .. full .. "\", " .. value .. ", 1, 64)") end
 			put_value(inner, member, target, value, full, given[member.name], member.len and "p." .. member.len)
 		elseif has(own.inner, member.name) then
 			put_struct(writer, member.type)
@@ -331,6 +331,8 @@ end
 
 -- What the callers see to for the rest is checked here, as our memory or what the card still uses depends on it.
 local BEFORE = {
+	-- Each card allows as many at least.
+	vkAllocateMemory = 'core.right(core.card.memories < 4096, "vkAllocateMemory", "there are too many already")',
 	vkMapMemory = 'core.right(size == core.card.sizes[memory.cell], "vkMapMemory.size", "it has to be all of the memory, and only once")',
 	vkQueueSubmit = 'core.right(not core.card.pending[fence.cell], "vkQueueSubmit.fence", "it was used before")',
 	vkUpdateDescriptorSets = [[for i = 2, #pDescriptorWrites do
@@ -376,7 +378,7 @@ local function write_call(name)
 				if kind == "struct" then describe(param.type) end
 				if param.len then
 					-- There can be no barriers of one kind.
-					writer.add("core.list(\"" .. full .. "\", " .. param.name .. ", " .. (name == "vkCmdPipelineBarrier" and 0 or 1) .. ", "
+					writer.add("core.some(\"" .. full .. "\", " .. param.name .. ", " .. (name == "vkCmdPipelineBarrier" and 0 or 1) .. ", "
 						.. (SINGLE[name] and 1 or 1024) .. ")")
 					text = "List(" .. text .. ")"
 				end
@@ -474,10 +476,11 @@ local function write_call(name)
 						.. "(a1, 1, core.placed(object), 1, core.bits(4294967295, 4294967295)) end")
 				end
 				writer.add(finish)
+				if type == "VkDeviceMemory" then writer.add("core.card.memories = core.card.memories - 1") end
 				writer.close("end }")
 				writer.add("local result = core.made(" .. kind .. ", " .. last.place .. "[0], ending, held)")
 				if type == "VkFence" then writer.add("cell = result.cell") end
-				if type == "VkDeviceMemory" then writer.add("core.card.sizes[result.cell] = pAllocateInfo.allocationSize") end
+				if type == "VkDeviceMemory" then writer.add("core.card.sizes[result.cell] = pAllocateInfo.allocationSize core.card.memories = core.card.memories + 1") end
 				writer.add("return result")
 			end
 		end

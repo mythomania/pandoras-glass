@@ -160,11 +160,11 @@ input 582dd3c5c3604d75 data/c/linux/linux/seccomp.h
 input 71395d0168329acb data/c/linux/linux/socket.h
 input 0d36c451d0d7bf54 data/c/linux/linux/stddef.h
 input 7cb08fce725451be data/c/linux/linux/types.h
-input 9da1a241dde6bb00 lua/bind/cells.lua
-input 37216ace9c4e2f3f lua/bind/checks.lua
+input ca7551a123aba14e lua/bind/cells.lua
+input 37ad74b737b3d894 lua/bind/checks.lua
 input 3216aebfdd6122e0 lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
-input 73d50d619b8deaee lua/bind/core.lua
+input b44eaf99926a12b3 lua/bind/core.lua
 input bf0fed75c24c196d lua/bind/declarations.lua
 input d10576cf3df54888 lua/bind/derive.lua
 input 4a703c36249aae90 lua/bind/deriving.lua
@@ -178,7 +178,7 @@ input c57ce773f892eca3 lua/bind/passing.lua
 input effe131cea756357 lua/bind/plan.lua
 input 6a7e6ab9a34870f9 lua/bind/platforms.lua
 input bb770ef781b66f55 lua/bind/preprocess.lua
-input a6d22975ed3920f5 lua/bind/raw.lua
+input 77a9b928d16bcfc8 lua/bind/raw.lua
 input a8eca12cc9cabc54 lua/bind/raw_linux.lua
 input d9c7238902a6399c lua/bind/raw_windows.lua
 input 22266a8a33757514 lua/bind/records.lua

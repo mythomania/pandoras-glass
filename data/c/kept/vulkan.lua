@@ -147,7 +147,7 @@ local function put_VkDescriptorSetAllocateInfo(p, v, held)
 	core.handle("VkDescriptorSetAllocateInfo.descriptorPool", kind_VkDescriptorPool, v.descriptorPool)
 	held[#held + 1] = v.descriptorPool.cell
 	p.descriptorPool = v.descriptorPool.cell.pointer
-	core.list("VkDescriptorSetAllocateInfo.pSetLayouts", v.pSetLayouts, 1, 64)
+	core.some("VkDescriptorSetAllocateInfo.pSetLayouts", v.pSetLayouts, 1, 64)
 	do
 		local list, count = core.scratch(type_address, #v.pSetLayouts), #v.pSetLayouts
 		for i = 1, count do
@@ -214,13 +214,15 @@ return function(device, pAllocateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	core.right(core.card.memories < 4096, "vkAllocateMemory", "there are too many already")
 	local code = call_vkAllocateMemory(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
 	local ending = { symbol = "vkFreeMemory", call = function(object)
 		call_vkFreeMemory(a1, object, nil)
+		core.card.memories = core.card.memories - 1
 	end }
 	local result = core.made(kind_VkDeviceMemory, a4[0], ending, held)
-	core.card.sizes[result.cell] = pAllocateInfo.allocationSize
+	core.card.sizes[result.cell] = pAllocateInfo.allocationSize core.card.memories = core.card.memories + 1
 	return result
 end
 ]==],
@@ -389,7 +391,7 @@ return function(commandBuffer, layout, firstSet, pDescriptorSets)
 	a4 = firstSet
 	local a5 = #pDescriptorSets
 	local a6
-	core.list("vkCmdBindDescriptorSets.pDescriptorSets", pDescriptorSets, 1, 1024)
+	core.some("vkCmdBindDescriptorSets.pDescriptorSets", pDescriptorSets, 1, 1024)
 	do
 		local list, count = core.scratch(type_address, #pDescriptorSets), #pDescriptorSets
 		for i = 1, count do
@@ -480,7 +482,7 @@ return function(commandBuffer, srcBuffer, dstImage, pRegions)
 	local a4 = 7
 	local a5 = #pRegions
 	local a6
-	core.list("vkCmdCopyBufferToImage.pRegions", pRegions, 1, 1024)
+	core.some("vkCmdCopyBufferToImage.pRegions", pRegions, 1, 1024)
 	do
 		local list, count = core.scratch(type_VkBufferImageCopy, #pRegions), #pRegions
 		for i = 1, count do
@@ -545,7 +547,7 @@ return function(commandBuffer, srcImage, dstImage, pRegions)
 	local a5 = 7
 	local a6 = #pRegions
 	local a7
-	core.list("vkCmdCopyImage.pRegions", pRegions, 1, 1024)
+	core.some("vkCmdCopyImage.pRegions", pRegions, 1, 1024)
 	do
 		local list, count = core.scratch(type_VkImageCopy, #pRegions), #pRegions
 		for i = 1, count do
@@ -610,7 +612,7 @@ return function(commandBuffer, srcImage, dstBuffer, pRegions)
 	a4 = dstBuffer.cell.pointer
 	local a5 = #pRegions
 	local a6
-	core.list("vkCmdCopyImageToBuffer.pRegions", pRegions, 1, 1024)
+	core.some("vkCmdCopyImageToBuffer.pRegions", pRegions, 1, 1024)
 	do
 		local list, count = core.scratch(type_VkBufferImageCopy, #pRegions), #pRegions
 		for i = 1, count do
@@ -732,7 +734,7 @@ return function(commandBuffer, srcStageMask, dstStageMask, pBufferMemoryBarriers
 	local a6 = nil
 	local a7 = #pBufferMemoryBarriers
 	local a8
-	core.list("vkCmdPipelineBarrier.pBufferMemoryBarriers", pBufferMemoryBarriers, 0, 1024)
+	core.some("vkCmdPipelineBarrier.pBufferMemoryBarriers", pBufferMemoryBarriers, 0, 1024)
 	do
 		local list, count = core.scratch(type_VkBufferMemoryBarrier, #pBufferMemoryBarriers), #pBufferMemoryBarriers
 		for i = 1, count do
@@ -742,7 +744,7 @@ return function(commandBuffer, srcStageMask, dstStageMask, pBufferMemoryBarriers
 	end
 	local a9 = #pImageMemoryBarriers
 	local a10
-	core.list("vkCmdPipelineBarrier.pImageMemoryBarriers", pImageMemoryBarriers, 0, 1024)
+	core.some("vkCmdPipelineBarrier.pImageMemoryBarriers", pImageMemoryBarriers, 0, 1024)
 	do
 		local list, count = core.scratch(type_VkImageMemoryBarrier, #pImageMemoryBarriers), #pImageMemoryBarriers
 		for i = 1, count do
@@ -816,7 +818,7 @@ return function(commandBuffer, pScissors)
 	local a2 = 0
 	local a3 = #pScissors
 	local a4
-	core.list("vkCmdSetScissor.pScissors", pScissors, 1, 1024)
+	core.some("vkCmdSetScissor.pScissors", pScissors, 1, 1024)
 	do
 		local list, count = core.scratch(type_VkRect2D, #pScissors), #pScissors
 		for i = 1, count do
@@ -852,7 +854,7 @@ return function(commandBuffer, pViewports)
 	local a2 = 0
 	local a3 = #pViewports
 	local a4
-	core.list("vkCmdSetViewport.pViewports", pViewports, 1, 1024)
+	core.some("vkCmdSetViewport.pViewports", pViewports, 1, 1024)
 	do
 		local list, count = core.scratch(type_VkViewport, #pViewports), #pViewports
 		for i = 1, count do
@@ -965,7 +967,7 @@ local function put_VkDescriptorPoolCreateInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkDescriptorPoolCreateInfo", "a record", v) end
 	p.sType = 33
 	p.maxSets = 1
-	core.list("VkDescriptorPoolCreateInfo.pPoolSizes", v.pPoolSizes, 1, 64)
+	core.some("VkDescriptorPoolCreateInfo.pPoolSizes", v.pPoolSizes, 1, 64)
 	do
 		local list, count = core.scratch(type_VkDescriptorPoolSize, #v.pPoolSizes), #v.pPoolSizes
 		for i = 1, count do
@@ -1026,7 +1028,7 @@ end
 local function put_VkDescriptorSetLayoutCreateInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkDescriptorSetLayoutCreateInfo", "a record", v) end
 	p.sType = 32
-	core.list("VkDescriptorSetLayoutCreateInfo.pBindings", v.pBindings, 1, 64)
+	core.some("VkDescriptorSetLayoutCreateInfo.pBindings", v.pBindings, 1, 64)
 	do
 		local list, count = core.scratch(type_VkDescriptorSetLayoutBinding, #v.pBindings), #v.pBindings
 		for i = 1, count do
@@ -1076,7 +1078,7 @@ local function put_VkDeviceQueueCreateInfo(p, v, held)
 	p.sType = 2
 	core.whole("VkDeviceQueueCreateInfo.queueFamilyIndex", v.queueFamilyIndex, 0, 4294967295)
 	p.queueFamilyIndex = v.queueFamilyIndex
-	core.list("VkDeviceQueueCreateInfo.pQueuePriorities", v.pQueuePriorities, 1, 64)
+	core.some("VkDeviceQueueCreateInfo.pQueuePriorities", v.pQueuePriorities, 1, 64)
 	do
 		local list, count = core.scratch(type_float, #v.pQueuePriorities), #v.pQueuePriorities
 		for i = 1, count do
@@ -1094,7 +1096,7 @@ local type_VkPhysicalDeviceFeatures = core.struct(library, "@VkPhysicalDeviceFea
 local function put_VkDeviceCreateInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkDeviceCreateInfo", "a record", v) end
 	p.sType = 3
-	core.list("VkDeviceCreateInfo.pQueueCreateInfos", v.pQueueCreateInfos, 1, 64)
+	core.some("VkDeviceCreateInfo.pQueueCreateInfos", v.pQueueCreateInfos, 1, 64)
 	do
 		local list, count = core.scratch(type_VkDeviceQueueCreateInfo, #v.pQueueCreateInfos), #v.pQueueCreateInfos
 		for i = 1, count do
@@ -1191,7 +1193,7 @@ local function put_VkFramebufferCreateInfo(p, v, held)
 	core.handle("VkFramebufferCreateInfo.renderPass", kind_VkRenderPass, v.renderPass)
 	held[#held + 1] = v.renderPass.cell
 	p.renderPass = v.renderPass.cell.pointer
-	core.list("VkFramebufferCreateInfo.pAttachments", v.pAttachments, 1, 64)
+	core.some("VkFramebufferCreateInfo.pAttachments", v.pAttachments, 1, 64)
 	do
 		local list, count = core.scratch(type_address, #v.pAttachments), #v.pAttachments
 		for i = 1, count do
@@ -1293,7 +1295,7 @@ end
 local function put_VkPipelineColorBlendStateCreateInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkPipelineColorBlendStateCreateInfo", "a record", v) end
 	p.sType = 26
-	core.list("VkPipelineColorBlendStateCreateInfo.pAttachments", v.pAttachments, 1, 64)
+	core.some("VkPipelineColorBlendStateCreateInfo.pAttachments", v.pAttachments, 1, 64)
 	do
 		local list, count = core.scratch(type_VkPipelineColorBlendAttachmentState, #v.pAttachments), #v.pAttachments
 		for i = 1, count do
@@ -1309,7 +1311,7 @@ local values_VkDynamicState = { [0] = true, [1] = true }
 local function put_VkPipelineDynamicStateCreateInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkPipelineDynamicStateCreateInfo", "a record", v) end
 	p.sType = 27
-	core.list("VkPipelineDynamicStateCreateInfo.pDynamicStates", v.pDynamicStates, 1, 64)
+	core.some("VkPipelineDynamicStateCreateInfo.pDynamicStates", v.pDynamicStates, 1, 64)
 	do
 		local list, count = core.scratch(type_int32t, #v.pDynamicStates), #v.pDynamicStates
 		for i = 1, count do
@@ -1326,7 +1328,7 @@ local kind_VkRenderPass = library.kinds.VkRenderPass
 local function put_VkGraphicsPipelineCreateInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkGraphicsPipelineCreateInfo", "a record", v) end
 	p.sType = 28
-	core.list("VkGraphicsPipelineCreateInfo.pStages", v.pStages, 1, 64)
+	core.some("VkGraphicsPipelineCreateInfo.pStages", v.pStages, 1, 64)
 	do
 		local list, count = core.scratch(type_VkPipelineShaderStageCreateInfo, #v.pStages), #v.pStages
 		for i = 1, count do
@@ -1392,7 +1394,7 @@ return function(device, pCreateInfos)
 	local a2 = nil
 	local a3 = #pCreateInfos
 	local a4
-	core.list("vkCreateGraphicsPipelines.pCreateInfos", pCreateInfos, 1, 1)
+	core.some("vkCreateGraphicsPipelines.pCreateInfos", pCreateInfos, 1, 1)
 	do
 		local list, count = core.scratch(type_VkGraphicsPipelineCreateInfo, #pCreateInfos), #pCreateInfos
 		for i = 1, count do
@@ -1585,7 +1587,7 @@ end
 local function put_VkPipelineLayoutCreateInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkPipelineLayoutCreateInfo", "a record", v) end
 	p.sType = 30
-	core.list("VkPipelineLayoutCreateInfo.pSetLayouts", v.pSetLayouts, 1, 64)
+	core.some("VkPipelineLayoutCreateInfo.pSetLayouts", v.pSetLayouts, 1, 64)
 	do
 		local list, count = core.scratch(type_address, #v.pSetLayouts), #v.pSetLayouts
 		for i = 1, count do
@@ -1596,7 +1598,7 @@ local function put_VkPipelineLayoutCreateInfo(p, v, held)
 		p.pSetLayouts = list
 		p.setLayoutCount = count
 	end
-	core.list("VkPipelineLayoutCreateInfo.pPushConstantRanges", v.pPushConstantRanges, 1, 64)
+	core.some("VkPipelineLayoutCreateInfo.pPushConstantRanges", v.pPushConstantRanges, 1, 64)
 	do
 		local list, count = core.scratch(type_VkPushConstantRange, #v.pPushConstantRanges), #v.pPushConstantRanges
 		for i = 1, count do
@@ -1662,7 +1664,7 @@ end
 local function put_VkSubpassDescription(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkSubpassDescription", "a record", v) end
 	p.pipelineBindPoint = 0
-	core.list("VkSubpassDescription.pColorAttachments", v.pColorAttachments, 1, 64)
+	core.some("VkSubpassDescription.pColorAttachments", v.pColorAttachments, 1, 64)
 	do
 		local list, count = core.scratch(type_VkAttachmentReference, #v.pColorAttachments), #v.pColorAttachments
 		for i = 1, count do
@@ -1675,7 +1677,7 @@ end
 local function put_VkRenderPassCreateInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkRenderPassCreateInfo", "a record", v) end
 	p.sType = 38
-	core.list("VkRenderPassCreateInfo.pAttachments", v.pAttachments, 1, 64)
+	core.some("VkRenderPassCreateInfo.pAttachments", v.pAttachments, 1, 64)
 	do
 		local list, count = core.scratch(type_VkAttachmentDescription, #v.pAttachments), #v.pAttachments
 		for i = 1, count do
@@ -1684,7 +1686,7 @@ local function put_VkRenderPassCreateInfo(p, v, held)
 		p.pAttachments = list
 		p.attachmentCount = count
 	end
-	core.list("VkRenderPassCreateInfo.pSubpasses", v.pSubpasses, 1, 64)
+	core.some("VkRenderPassCreateInfo.pSubpasses", v.pSubpasses, 1, 64)
 	do
 		local list, count = core.scratch(type_VkSubpassDescription, #v.pSubpasses), #v.pSubpasses
 		for i = 1, count do
@@ -2062,10 +2064,17 @@ local function get_VkMemoryType(p)
 	r.heapIndex = tonumber(p.heapIndex)
 	return r
 end
+local function get_VkMemoryHeap(p)
+	local r = {}
+	r.size = tonumber(p.size)
+	return r
+end
 local function get_VkPhysicalDeviceMemoryProperties(p)
 	local r = {}
 	r.memoryTypes = {}
 	for i = 0, math.min(32, p.memoryTypeCount) - 1 do r.memoryTypes[i + 1] = get_VkMemoryType(p.memoryTypes[i]) end
+	r.memoryHeaps = {}
+	for i = 0, math.min(16, p.memoryHeapCount) - 1 do r.memoryHeaps[i + 1] = get_VkMemoryHeap(p.memoryHeaps[i]) end
 	return r
 end
 return function(physicalDevice)
@@ -2193,7 +2202,7 @@ local kind_VkCommandBuffer = library.kinds.VkCommandBuffer
 local function put_VkSubmitInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkSubmitInfo", "a record", v) end
 	p.sType = 4
-	core.list("VkSubmitInfo.pCommandBuffers", v.pCommandBuffers, 1, 64)
+	core.some("VkSubmitInfo.pCommandBuffers", v.pCommandBuffers, 1, 64)
 	do
 		local list, count = core.scratch(type_address, #v.pCommandBuffers), #v.pCommandBuffers
 		for i = 1, count do
@@ -2217,7 +2226,7 @@ return function(queue, pSubmits, fence)
 	a1 = queue.cell.pointer
 	local a2 = #pSubmits
 	local a3
-	core.list("vkQueueSubmit.pSubmits", pSubmits, 1, 1)
+	core.some("vkQueueSubmit.pSubmits", pSubmits, 1, 1)
 	do
 		local list, count = core.scratch(type_VkSubmitInfo, #pSubmits), #pSubmits
 		for i = 1, count do
@@ -2273,7 +2282,7 @@ local function put_VkWriteDescriptorSet(p, v, held)
 	core.choice("VkWriteDescriptorSet.descriptorType", v.descriptorType, values_VkDescriptorType)
 	p.descriptorType = v.descriptorType
 	if v.pImageInfo ~= nil then
-		core.list("VkWriteDescriptorSet.pImageInfo", v.pImageInfo, 1, 1)
+		core.some("VkWriteDescriptorSet.pImageInfo", v.pImageInfo, 1, 1)
 		do
 			local list, count = core.scratch(type_VkDescriptorImageInfo, #v.pImageInfo), #v.pImageInfo
 			for i = 1, count do
@@ -2283,7 +2292,7 @@ local function put_VkWriteDescriptorSet(p, v, held)
 		end
 	end
 	if v.pBufferInfo ~= nil then
-		core.list("VkWriteDescriptorSet.pBufferInfo", v.pBufferInfo, 1, 1)
+		core.some("VkWriteDescriptorSet.pBufferInfo", v.pBufferInfo, 1, 1)
 		do
 			local list, count = core.scratch(type_VkDescriptorBufferInfo, #v.pBufferInfo), #v.pBufferInfo
 			for i = 1, count do
@@ -2304,7 +2313,7 @@ return function(device, pDescriptorWrites)
 	a1 = device.cell.pointer
 	local a2 = #pDescriptorWrites
 	local a3
-	core.list("vkUpdateDescriptorSets.pDescriptorWrites", pDescriptorWrites, 1, 1024)
+	core.some("vkUpdateDescriptorSets.pDescriptorWrites", pDescriptorWrites, 1, 1024)
 	do
 		local list, count = core.scratch(type_VkWriteDescriptorSet, #pDescriptorWrites), #pDescriptorWrites
 		for i = 1, count do
@@ -2337,7 +2346,7 @@ return function(device, pFences, timeout)
 	a1 = device.cell.pointer
 	local a2 = #pFences
 	local a3
-	core.list("vkWaitForFences.pFences", pFences, 1, 1)
+	core.some("vkWaitForFences.pFences", pFences, 1, 1)
 	do
 		local list, count = core.scratch(type_address, #pFences), #pFences
 		for i = 1, count do

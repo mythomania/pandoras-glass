@@ -17,14 +17,15 @@
 local bit = require("bit")
 local covers = require("draw.cover")
 local harfbuzz = require("text.harfbuzz")
+local painters = require("draw.painter")
 local paints = require("draw.paint")
-local raster = require("draw.raster")
 
 local rshift = bit.rshift
 local floor, ceil, min, max, sqrt, abs, huge = math.floor, math.ceil, math.min, math.max, math.sqrt, math.abs, math.huge
 
 --: local Affine = harfbuzz.Affine
 --: local Contour = harfbuzz.Contour
+--: local Painter = painters.Painter
 --: Solid = { x = Optional(Number), y = Optional(Number), w = Optional(Number), h = Optional(Number), round = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)) }
 --: Shape = { x = Optional(Number), y = Optional(Number), w = Optional(Number), h = Optional(Number), round = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)), border = Optional(OneOf(Number, List(Number))), hole = Optional(Solid) }
 -- Where a list is drawn: by, from its coordinates to device pixels. snap: nothing but an
@@ -176,16 +177,16 @@ end
 
 -- Coverage ------------------------------------------------------------------------------------
 
--- What an outline covers, drawn no larger than what of it is seen on s. Across it's cut
+-- What an outline covers, drawn no larger than what of it is seen. Across it's cut
 -- by the surface and not by its clip, so that the same comes out whatever that is.
-function M.outline(s, contours, by, x0, y0, x1, y1)
-	--: is(s, raster.Surface)
+function M.outline(on, contours, by, x0, y0, x1, y1)
+	--: is(on, Painter)
 	--: is(contours, List(Contour))
 	--: is(by, Affine)
 	local a, b, c, d = M.around(by, x0, y0, x1, y1)
-	return s.cover:outline(contours, by, max(0, floor(a)), max(s.y0, floor(b)), min(s.w, ceil(c)), min(s.y1, ceil(d)))
+	return on.cover:outline(contours, by, max(0, floor(a)), max(on.y0, floor(b)), min(on.w, ceil(c)), min(on.y1, ceil(d)))
 end
---: is_function(M.outline, { raster.Surface, List(Contour), Affine, Number, Number, Number, Number }, { covers.Source })
+--: is_function(M.outline, { Painter, List(Contour), Affine, Number, Number, Number, Number }, { covers.Source })
 
 local function straight(by)
 	--: is(by, Affine)
@@ -220,24 +221,24 @@ end
 
 -- A shape without its hole: what it covers, and if it's a sharp box along the
 -- device's sides, that one.
-local function simple(s, shape, place)
-	--: is(s, raster.Surface)
+local function simple(on, shape, place)
+	--: is(on, Painter)
 	--: is(shape, Solid)
 	--: is(place, Place)
 	local by, path = place.by, shape.path
 	if path then
 		local x0, y0, x1, y1 = M.bounds(shape)
-		return M.outline(s, path, by, x0, y0, x1, y1), nil
+		return M.outline(on, path, by, x0, y0, x1, y1), nil
 	end
 	local b, sigma = box_of(shape), max(0, shape.blur or 0) / 2
 	if b.x0 >= b.x1 or b.y0 >= b.y1 then return nil, nil end
 	if straight(by) and (sigma == 0 or by.a == by.d) then
 		local p = placed(b, place)
 		if p.x0 >= p.x1 or p.y0 >= p.y1 then return nil, nil end
-		if sigma > 0 then return s.cover:soft(p, sigma * by.a), nil end
-		return s.cover:box(p), p
+		if sigma > 0 then return on.cover:soft(p, sigma * by.a), nil end
+		return on.cover:box(p), p
 	end
-	if sigma == 0 then return M.outline(s, { outline_of(b) }, by, b.x0, b.y0, b.x1, b.y1), nil end
+	if sigma == 0 then return M.outline(on, { outline_of(b) }, by, b.x0, b.y0, b.x1, b.y1), nil end
 	-- Soft and turned: as it is before that, in pixels as large as those here, and that bent.
 	local back = M.inverse(by)
 	if not back then return nil, nil end
@@ -250,20 +251,20 @@ local function simple(s, shape, place)
 		--: is(corners, List(Number))
 		for i, r in ipairs(b.corners) do corners[i] = r * k end
 	end
-	local soft = s.cover:soft({ x0 = reach * k, y0 = reach * k, x1 = (reach + b.x1 - b.x0) * k, y1 = (reach + b.y1 - b.y0) * k,
+	local soft = on.cover:soft({ x0 = reach * k, y0 = reach * k, x1 = (reach + b.x1 - b.x0) * k, y1 = (reach + b.y1 - b.y0) * k,
 		corners = corners }, sigma * k)
 	local x0, y0, x1, y1 = M.around(by, gx, gy, b.x1 + reach, b.y1 + reach)
-	return s.cover:bent(soft, floor(x0), floor(y0), ceil(x1), ceil(y1), { a = back.a * k, b = back.b * k, c = back.c * k, d = back.d * k,
+	return on.cover:bent(soft, floor(x0), floor(y0), ceil(x1), ceil(y1), { a = back.a * k, b = back.b * k, c = back.c * k, d = back.d * k,
 		e = (back.e - gx) * k, f = (back.f - gy) * k }, ceil((b.x1 - b.x0 + 2 * reach) * k), ceil((b.y1 - b.y0 + 2 * reach) * k)), nil
 end
---: is_function(simple, { raster.Surface, Solid, Place }, { Optional(covers.Source), Optional(covers.Box) })
+--: is_function(simple, { Painter, Solid, Place }, { Optional(covers.Source), Optional(covers.Box) })
 
--- What shape covers of s when it's drawn at place; nil if that is nothing.
-function M.source(s, shape, place)
-	--: is(s, raster.Surface)
+-- What shape covers when it's drawn at place; nil if that is nothing.
+function M.source(on, shape, place)
+	--: is(on, Painter)
 	--: is(shape, Shape)
 	--: is(place, Place)
-	local source, box = simple(s, shape, place)
+	local source, box = simple(on, shape, place)
 	if not source then return nil end
 	local border, hole = shape.border, shape.hole
 	if border and not shape.path then
@@ -274,27 +275,26 @@ function M.source(s, shape, place)
 			top, right, bottom, left = top * down, right * across, bottom * down, left * across
 			if place.snap then top, right, bottom, left = edge(top), edge(right), edge(bottom), edge(left) end
 			local inner = inner_of(box, top, right, bottom, left)
-			if inner then source = s.cover:without(source, s.cover:box(inner), true) end
+			if inner then source = on.cover:without(source, on.cover:box(inner), true) end
 		else
 			local inner = inner_of(box_of(shape), top, right, bottom, left)
 			if inner then
-				source = s.cover:without(source, M.outline(s, { outline_of(inner) }, place.by, inner.x0, inner.y0, inner.x1, inner.y1), true)
+				source = on.cover:without(source, M.outline(on, { outline_of(inner) }, place.by, inner.x0, inner.y0, inner.x1, inner.y1), true)
 			end
 		end
 		box = nil
 	end
 	if hole then
 		if border then error("a shape has a border or a hole", 0) end
-		local out, inner = simple(s, hole, place)
-		if out then source = s.cover:without(source, out, box and inner and within(inner, box) or false) end
+		local out, inner = simple(on, hole, place)
+		if out then source = on.cover:without(source, out, box and inner and within(inner, box) or false) end
 	end
 	return source
 end
---: is_function(M.source, { raster.Surface, Shape, Place }, { Optional(covers.Source) })
+--: is_function(M.source, { Painter, Shape, Place }, { Optional(covers.Source) })
 
--- What paint puts into the pixels [s.x0, s.x1) when it's drawn at place.
-function M.rows(s, paint, place)
-	--: is(s, raster.Surface)
+-- A paint where it's drawn at place, and from device pixels to its coordinates; nil if nothing is seen of it.
+local function put(paint, place)
 	--: is(paint, paints.Paint)
 	--: is(place, Place)
 	local snap = place.snap
@@ -314,29 +314,29 @@ function M.rows(s, paint, place)
 		end
 		local there = { kind = "picture", image = paint.image, x = x, y = y, w = w, h = h, tiled = paint.tiled, cut = paint.cut, sides = wide }
 		--: is(there, paints.Paint)
-		return raster.paints(s):rows(there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }, s.x0, s.x1)
+		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	end
 	local back = M.inverse(place.by)
-	if not back then return nil end
-	return raster.paints(s):rows(paint, back, s.x0, s.x1)
+	if not back then return nil, nil end
+	return paint, back
 end
---: is_function(M.rows, { raster.Surface, paints.Paint, Place }, { Optional(paints.Source) })
+--: is_function(put, { paints.Paint, Place }, { Optional(paints.Paint), Optional(Affine) })
 
 -- Draws it.
-function M.draw(s, shape, paint, place)
-	--: is(s, raster.Surface)
+function M.draw(on, shape, paint, place)
+	--: is(on, Painter)
 	--: is(shape, Shape)
 	--: is(paint, OneOf(Number, paints.Paint))
 	--: is(place, Place)
 	if type(paint) == "number" then
 		if rshift(paint, 24) == 0 then return end
-		local source = M.source(s, shape, place)
-		if source then raster.paint(s, source, s.x0, s.y0, s.x1, s.y1, paint, nil) end
+		local source = M.source(on, shape, place)
+		if source then on:color(source, paint) end
 	else
-		local source, rows = M.source(s, shape, place), M.rows(s, paint, place)
-		if source and rows then raster.paint(s, source, s.x0, s.y0, s.x1, s.y1, 0, rows) end
+		local source, there, by = M.source(on, shape, place), put(paint, place)
+		if source and there and by then on:paint(source, there, by) end
 	end
 end
---: is_function(M.draw, { raster.Surface, Shape, OneOf(Number, paints.Paint), Place }, {})
+--: is_function(M.draw, { Painter, Shape, OneOf(Number, paints.Paint), Place }, {})
 
 return M

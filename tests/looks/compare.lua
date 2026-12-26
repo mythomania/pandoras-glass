@@ -3,6 +3,8 @@
 --   compare.lua page DIR SCALE: writes DIR/index.html, DIR/zoomed.html for browsers without a scale, and their
 --     pictures
 --   compare.lua ours DIR SCALE: draws the same into DIR/ours.png
+--   compare.lua order DIR SCALE: writes the same down for the graphics card, as DIR/order; lua/gpu/start.lua makes DIR/answer of it, and
+--   compare.lua card DIR SCALE: DIR/card.png of that
 --   compare.lua diff DIR A B: how far DIR/A.png is from DIR/B.png, case by case
 --   compare.lua side DIR A B NAME: DIR/side.png, A, B and ten times their difference beside each other for the
 --     cases whose name contains NAME
@@ -11,6 +13,8 @@ dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/").install()
 local bit = require("bit")
 local sys = dofile(root .. "/lua/linux.lua")({ root = root, app_id = "org.example.Looks", log = print })
 local display = require("draw.list")
+local on_card = require("draw.on_card")
+local on_processor = require("draw.on_processor")
 local raster = require("draw.raster")
 local layout = require("text.layout")
 local memory = sys.memory
@@ -113,6 +117,17 @@ local function differ(a, b, i, scale)
 	return most, more, sum / (CELL * scale) ^ 2
 end
 
+local function draw(on, scale)
+	on:fill(0, 0, W * scale, H * scale, 0xffffffff)
+	for i, c in ipairs(cases) do
+		local l = display.new()
+		c.draw(l)
+		local x, y = ((i - 1) % ACROSS) * CELL, math.floor((i - 1) / ACROSS) * CELL
+		on:clip(x * scale, y * scale, (x + CELL) * scale, (y + CELL) * scale)
+		l:draw(on, x, y, scale, sys.glyphs)
+	end
+end
+
 local what, dir = arg[1], arg[2]
 if what == "page" then
 	local from, to = assert(io.open(FONT, "rb")), assert(io.open(dir .. "/font.ttf", "wb"))
@@ -137,15 +152,22 @@ if what == "page" then
 elseif what == "ours" then
 	local scale = tonumber(arg[3])
 	local s = raster.new(memory, W * scale, H * scale)
-	raster.fill(s, 0, 0, s.w, s.h, 0xffffffff)
-	for i, c in ipairs(cases) do
-		local l = display.new()
-		c.draw(l)
-		local x, y = ((i - 1) % ACROSS) * CELL, math.floor((i - 1) / ACROSS) * CELL
-		raster.clip(s, x * scale, y * scale, (x + CELL) * scale, (y + CELL) * scale)
-		l:replay(s, x, y, scale, sys.glyphs)
-	end
+	draw(on_processor(s), scale)
 	write_png(dir .. "/ours.png", s.w, s.h, function(x, y) return s.px:get(y * s.stride + x) end)
+elseif what == "order" then
+	local scale, cards = tonumber(arg[3]), on_card.new(memory)
+	draw(cards:start(1, W * scale, H * scale), scale)
+	cards:read(1, W * scale, H * scale)
+	local order = cards:finish()
+	local f = assert(io.open(dir .. "/order", "wb"))
+	f:write(order:text(0, order:size()))
+	f:close()
+elseif what == "card" then
+	local w, h = W * tonumber(arg[3]), H * tonumber(arg[3])
+	local f = assert(io.open(dir .. "/answer", "rb"))
+	local px = memory.words(f:read("*a"))
+	f:close()
+	write_png(dir .. "/card.png", w, h, function(x, y) return px:get(y * w + x) end)
 elseif what == "diff" then
 	-- One that is no further from the nearest browser than those are from each other is as good as another
 	-- browser would be. Up to 3 come from rounding: colors are kept in 8 bits, and are
