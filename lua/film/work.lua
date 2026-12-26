@@ -7,7 +7,9 @@
 -- does, and the program can ask for something else instead. The last two numbers are how many problems there were and
 -- the tick of the last one, or -1, and the text is about that one.
 --
---   "about" -> size. Written: what is in the film, each text followed by a zero byte (film.film reads it)
+--   "about" is_small -> size, lacks. Written: what is in the film, each text followed by a zero byte (film.film reads it).
+--     is_small: 1 if this process has the small FFmpeg, and the full one may do better. lacks: 0: nothing. 1: some tracks
+--     can't be decoded here. 2: this is no use here, as it has pictures or no sound that can be decoded, and nothing is written
 --   "pictures" track, "sound" track: what this process is for from now on
 --   "at", "after", "key" tick, width, height -> tick, length, has_alpha, is_none; see film.pictures. Written: the picture
 --   "samples" from, count -> ends_at; see film.samples. Written: the samples
@@ -259,12 +261,48 @@ return function(sys)
 				return nil
 			end
 		end
-		local function about()
+		-- What this process can't do with the film, as "about" says it.
+		local function lacks(it)
+			--: is(it, ffmpeg.AVFormatContext)
+			local can_all, can_hear = true, false
+			for i = 0, f.AVFormatContext_nb_streams(it) - 1 do
+				local stream = f.AVFormatContext_streams(it, i)
+				local params = stream and f.AVStream_codecpar(stream)
+				if stream and params then
+					local kind, can = f.AVCodecParameters_codec_type(params), f.avcodec_find_decoder(f.AVCodecParameters_codec_id(params)) ~= nil
+					if kind == f.AVMEDIA_TYPE_VIDEO and not is_cover(stream) then return 2 end
+					if kind == f.AVMEDIA_TYPE_AUDIO and can then can_hear = true end
+					if not can and (kind == f.AVMEDIA_TYPE_VIDEO or kind == f.AVMEDIA_TYPE_AUDIO or kind == f.AVMEDIA_TYPE_SUBTITLE) then can_all = false end
+				end
+			end
+			return not can_hear and 2 or can_all and 0 or 1
+		end
+		--: is_function(lacks, { ffmpeg.AVFormatContext }, { Number })
+		local function has_pictures()
+			local it = open_track.open(true)
+			local has = false
+			for i = 0, f.AVFormatContext_nb_streams(it) - 1 do
+				local stream = f.AVFormatContext_streams(it, i)
+				local params = stream and f.AVStream_codecpar(stream)
+				if stream and params and f.AVCodecParameters_codec_type(params) == f.AVMEDIA_TYPE_VIDEO and not is_cover(stream) then has = true end
+			end
+			f.avformat_close_input(it)
+			return has
+		end
+		local function about(numbers)
+			--: is(numbers, List(Number))
+			local lacking = 0
+			if numbers[1] == 1 then
+				-- Most films say so at their beginning. Looking for the rest takes long without their decoders.
+				if has_pictures() then return { 0, 2 } end
+				lacking = lacks(opened())
+				if lacking == 2 then return { 0, 2 } end
+			end
 			local text = what_is_in(opened(), open_track.sane)
 			local bytes = memory.Bytes(#text)
 			bytes:put(0, text)
 			write(bytes)
-			return { #text }
+			return { #text, lacking }
 		end
 		local function choose_pictures(numbers)
 			--: is(numbers, List(Number))

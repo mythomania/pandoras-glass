@@ -60,6 +60,10 @@ local function make(root, modules, core, entry, platform, path, read)
 		end
 	end
 	add("file ", file)
+	local also = entry.also and entry.also[platform]
+	if also then
+		add("also ", table.concat(also, " "))
+	end
 	for _, name in ipairs(sorted(inputs)) do
 		local digest = core.digest(name)
 		assert(name:sub(1, #root) == root, name)
