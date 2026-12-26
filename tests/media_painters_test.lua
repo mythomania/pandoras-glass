@@ -432,4 +432,4 @@ if MEASURE then
 	end
 end
 
-return neighbors.each(support, IMPLS, CHECKS)
+return neighbors.each(support, neighbors.watched(IMPLS, require("media.painting_watched").Painter), CHECKS)

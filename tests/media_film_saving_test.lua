@@ -30,6 +30,9 @@ function CUTTERS.of_ffmpeg(world)
 	return require("media.ffmpeg_cutter")({ workshop = own, looking = workshops.new({ tools = world.tools, program = assert(world.shut_in_commands().open(world.need("ffprobe", "FFPROBE"))), place = world.shut_in_commands().place(place.path, "write"), folder = world.folder(place.path), environment = {} }) })
 end
 
+local saving_watched = require("media.saving_watched")
+SAVERS, CUTTERS = neighbors.watched(SAVERS, saving_watched.FilmSaver), neighbors.watched(CUTTERS, saving_watched.FilmCutter)
+
 local function open(world, file)
 	local own = world.directory()
 	local opener = require("media.ffmpeg_opener")({ tools = world.tools, memory = memory, ffmpeg = assert(world.shut_in_commands().open(world.need("ffmpeg", "FFMPEG"))), ffprobe = assert(world.shut_in_commands().open(world.need("ffprobe", "FFPROBE"))),

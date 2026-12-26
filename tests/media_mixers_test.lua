@@ -216,4 +216,4 @@ function CHECKS.what_makes_no_sense(world, mixer)
 	support.eq(result.is, "stopped", result.why)
 end
 
-return neighbors.each(support, IMPLS, CHECKS)
+return neighbors.each(support, neighbors.watched(IMPLS, require("media.mixing_watched").Mixer), CHECKS)

@@ -286,6 +286,7 @@ function OF_FILMS.turned_the_right_way(world, opener)
 	near(image, 4, 60, { 255, 0, 0, 255 }, 6)
 	opened.close()
 end
-local tests = each(PICTURES, OF_PICTURES)
-for name, test in pairs(each(FILMS, OF_FILMS)) do tests["film_" .. name] = test end
+local opening_watched = require("media.opening_watched")
+local tests = each(neighbors.watched(PICTURES, opening_watched.PictureOpener), OF_PICTURES)
+for name, test in pairs(each(neighbors.watched(FILMS, opening_watched.FilmOpener), OF_FILMS)) do tests["film_" .. name] = test end
 return tests

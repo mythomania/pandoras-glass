@@ -113,7 +113,7 @@ function CHECKS.is_kept(world, of)
 	near(both.value.seconds, 0.5, 1e-6)
 	eq(#both.losses <= 1, true)
 end
-local tests = neighbors.each(support, IMPLS, CHECKS)
+local tests = neighbors.each(support, neighbors.watched(IMPLS, function(of, watcher) return function(seconds) return require("media.live_watched").Live(of(seconds), watcher) end end), CHECKS)
 for name, test in pairs(neighbors.each(support, { with_ffmpeg = function() end }, { what_is_not_there = function(world)
 	local program, place = assert(world.shut_in_commands().open(world.need("ffmpeg", "FFMPEG"))), world.shut_in_commands().place(world.directory().path, "write")
 	local source = require("media.ffmpeg_live")({ tools = world.tools, memory = memory, program = program, place = place, environment = {} }, { { gives = "both", arguments = { command.i("nowhere.mp4") } } }, { pictures = { width_px = 10, height_px = 10, pictures_per_second = 5 }, sound = nil })

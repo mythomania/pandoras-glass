@@ -149,6 +149,8 @@ function ON_SCENE.scene_changes(world, finder)
 	eq(#world.value(function(told) return finder.find_scene_changes({ source = its, least = 0.9, pictures_per_second = 10 }, told) end), 0)
 end
 
+local finding_watched = require("media.finding_watched")
+SOUND, PICTURE, SCENE = neighbors.watched(SOUND, finding_watched.SoundFinder), neighbors.watched(PICTURE, finding_watched.PictureFinder), neighbors.watched(SCENE, finding_watched.SceneFinder)
 local tests = {}
 for _, one in ipairs({ { SOUND, ON_SOUND }, { PICTURE, ON_PICTURE }, { SCENE, ON_SCENE } }) do for name, test in pairs(neighbors.each(support, one[1], one[2])) do tests[name] = test end end
 return tests

@@ -97,4 +97,4 @@ function CHECKS.what_is_lost(world, saver)
 		world.tools.wake(running.stop, world.tools.now_ms() + 60)
 	end).is, "stopped")
 end
-return neighbors.each(support, IMPLS, CHECKS)
+return neighbors.each(support, neighbors.watched(IMPLS, require("media.saving_watched").PictureSaver), CHECKS)
