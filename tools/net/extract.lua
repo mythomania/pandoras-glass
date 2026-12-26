@@ -111,8 +111,10 @@ elseif kind == "dtd" then
 elseif kind == "rnc" then
 	io.write("# From ", path:match("[^/]*$"):gsub("%.txt$", ""):upper(), " by tools/net/extract.lua.\n")
 	local is_in = false
+	-- Where the whole is marked as such, what comes before are pieces of it in the text.
+	local is_marked = text:find("%-%*%- rnc %-%*%-") ~= nil
 	for _, line in ipairs(lines) do
-		if line:find("^%s+namespace ") then is_in = true end
+		if line:find("%-%*%- rnc %-%*%-") or not is_marked and line:find("^%s+namespace ") then is_in = true end
 		if is_in and line:find("^%S") then break end
 		if is_in and line:find("%S") then io.write((line:gsub("^   ", "")), "\n") end
 	end

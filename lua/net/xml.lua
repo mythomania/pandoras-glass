@@ -31,6 +31,9 @@ function M.element(name, space)
 end
 --: is_function(M.element, { String, String }, { Element })
 
+local WINDOWS = { [0x80] = 0x20AC, [0x82] = 0x201A, [0x84] = 0x201E, [0x85] = 0x2026, [0x91] = 0x2018, [0x92] = 0x2019, [0x93] = 0x201C, [0x94] = 0x201D, [0x95] = 0x2022, [0x96] = 0x2013, [0x97] = 0x2014, [0x99] = 0x2122 }
+--: is(WINDOWS, Map(Number, Number))
+
 local function plain(text)
 	--: is(text, String)
 	if not text:find("&", 1, true) then return text end
@@ -60,10 +63,11 @@ local function read(text)
 	text = text:gsub("^\239\187\191", ""):gsub("\r\n?", "\n")
 	if not json.is_utf8(text) then
 		if not text:sub(1, 200):lower():find("encoding=[\"']iso%-8859%-1") and not text:sub(1, 200):lower():find("encoding=[\"']windows%-1252") then error("not UTF-8", 0) end
-		-- Each byte is the character of that number. Windows has others from 128 to 159, which are rare.
+		-- Each byte is the character of that number, and from 128 to 159, where that has nothing to be seen, what Windows has there.
 		text = text:gsub("[\128-\255]", function(one)
 			--: is(one, String)
-			return utf8.char(one:byte() or 0)
+			local code = one:byte() or 0
+			return utf8.char(WINDOWS[code] or code)
 		end)
 	end
 	local top = M.element("", "")
