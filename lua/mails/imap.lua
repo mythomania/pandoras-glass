@@ -637,25 +637,26 @@ local function mailbox_of(options, surroundings)
 	return {
 		name = name_for_people(name), is_for = is_for,
 		list_mails = function(told) return list_by({ "ALL" }, told) end,
-		find = function(wanted, told) return finding.find(tools, function(narrowed, hear)
+		find = function(conditions, told) return finding.find(true, function(narrowed, hear)
 			--: is(narrowed, finding.Narrowed)
 			--: is(hear, results.Told(results.Part(Mail)))
 			local keys = { "ALL" }
 			--: is(keys, List(Json))
 			local function add(key, value) if value then keys[#keys + 1] = object({ [key] = value }) end end
 			--: is_function(add, { String, Optional(Json) }, {})
-			add("TEXT", narrowed.word)
-			add("FROM", narrowed.sender)
-			add("SUBJECT", narrowed.subject)
+			for _, one in ipairs(narrowed.texts) do
+				if one.where == "anywhere" then add("TEXT", one.text) elseif one.where == "text" then add("BODY", one.text) elseif one.where == "title" then add("SUBJECT", one.text)
+				elseif one.where == "sender" then add("FROM", one.text)
+				else add("OR", items({ object({ TO = one.text }), object({ OR = items({ object({ CC = one.text }), object({ BCC = one.text }) }) }) })) end
+			end
 			add("KEYWORD", narrowed.label)
-			local recipient, since, before = narrowed.recipient, narrowed.arrived_since_unix_seconds, narrowed.arrived_before_unix_seconds
-			if recipient then add("OR", items({ object({ TO = recipient }), object({ OR = items({ object({ CC = recipient }), object({ BCC = recipient }) }) }) })) end
+			local since, before = narrowed.arrived_since_unix_seconds, narrowed.arrived_before_unix_seconds
 			-- It knows only days, in the server's own time zone. Those of the days that are too many are left out later.
 			if since then add("SINCE", message.day(since - 86400)) end
 			if before then add("BEFORE", message.day(before + 2 * 86400)) end
 			if narrowed.is_read ~= nil then keys[#keys + 1] = narrowed.is_read and "SEEN" or "UNSEEN" end
 			return list_by(keys, hear)
-		end, wanted, told) end,
+		end, conditions, told) end,
 		add_draft = can_add and is_for == "drafts" and function(mail, told)
 			--: is(mail, mails.NewMail)
 			--: is(told, results.Told(Mail))

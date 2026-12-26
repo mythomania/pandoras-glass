@@ -13,7 +13,7 @@ local property_watched = require("finding.property_watched")
 local task = require("tasks.task")
 local task_watched = require("tasks.task_watched")
 
---: Place = OneOf("AddressThing.address", "AttachedFile.read", "Board.content", "Cited.after", "Cited.before", "Cited.key", "Code.text", "Comment.by", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "FileThing.address", "FileThing.part", "Formula.source", "Group.what", "GroupThing.text", "Heading.text", "Insertion.by", "Line.text", "Link.address", "Link.title", "New.title", "NewFile.content", "NewHeading.text", "NewLine.text", "NewNote.title", "NewTask.notes", "NewTask.title", "NewText.text", "NewTitle.title", "Note.title", "Notebook.write_down", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "PictureThing.address", "ShapeThing.text", "Tag.name", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title", "Text.text", "TextHasWords.words", "TextIs.text", "TextThing.text", "ToAddress.address", "ToNote.part", "ToNothing.title", "Unknown.what", "UnknownMark.what", "Wanted.words", "Writer.write")
+--: Place = OneOf("AddressThing.address", "AttachedFile.read", "Board.content", "Cited.after", "Cited.before", "Cited.key", "Code.text", "Comment.by", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "FileThing.address", "FileThing.part", "Formula.source", "Group.what", "GroupThing.text", "Heading.text", "Insertion.by", "Line.text", "Link.address", "Link.title", "New.title", "NewFile.content", "NewHeading.text", "NewLine.text", "NewNote.title", "NewTask.notes", "NewTask.title", "NewText.text", "NewTitle.title", "Note.title", "Notebook.write_down", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "PictureThing.address", "ShapeThing.text", "Tag.name", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title", "Text.text", "TextHas.text", "TextIs.text", "TextThing.text", "ToAddress.address", "ToNote.part", "ToNothing.title", "Unknown.what", "UnknownMark.what", "UnreadText.read", "Writer.write")
 --: NewFile = { name = String, content = watching.Content }
 --: Note = { title = watching.Content, properties = List(property_watched.Property), day = Optional(days.Day), is_same_as = Function({ notebook.Note }, { Boolean }), read = Function({ results.Told(notebook.Page) }, { results.Running }), list_links_here = Function({ results.Told(List(notebook.Reference)) }, { results.Running }) }
 --: Saying = { block = document_watched.Block, properties = List(property_watched.Property) }
@@ -52,16 +52,16 @@ local task_watched = require("tasks.task_watched")
 --: Note_list_links_here = { does = "notebook.Note.list_links_here", on = Note, result = Optional(results.Result(List(Reference))) }
 --: ToNote_open = { does = "notebook.ToNote.open", on = ToNote, result = Optional(results.Result(Spot)) }
 --: Changed_undo = { does = "notebook.Changed.undo", on = Changed, result = Optional(results.Result(results.Nothing)) }
---: Notebook_find = { does = "notebook.Notebook.find", on = notebook.Notebook, given = property_watched.Wanted, part = Number, result = Optional(results.Result(watching.SomeOf(Note))) }
+--: Notebook_find = { does = "notebook.Notebook.find", on = notebook.Notebook, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.SomeOf(Note))) }
 --: Notebook_change = { does = "notebook.Notebook.change", on = notebook.Notebook, given = List(Edit), result = Optional(results.Result(Changed)) }
 --: Notebook_foresee = { does = "notebook.Notebook.foresee", on = notebook.Notebook, given = List(Edit), result = Optional(results.Result(Foreseen)) }
 --: Notebook_write_down = { does = "notebook.Notebook.write_down", on = notebook.Notebook, given = watching.Content, result = Optional(results.Result(Note)) }
 --: Notebook_note_of_day = { does = "notebook.Notebook.note_of_day", on = notebook.Notebook, given = days.Day, result = Optional(results.Result(Note)) }
 --: Notebook_add_file = { does = "notebook.Notebook.add_file", on = notebook.Notebook, given = NewFile, result = Optional(results.Result(notebook.AttachedFile)) }
 --: Notebook_follow_changes = { does = "notebook.Notebook.follow_changes", on = notebook.Notebook, heard = Optional(watching.Heard(Happening)) }
---: Call = OneOf(AttachedFile_read, Note_read, Note_list_links_here, ToNote_open, Changed_undo, Notebook_find, Notebook_change, Notebook_foresee, Notebook_write_down, Notebook_note_of_day, Notebook_add_file, Notebook_follow_changes, board_watched.Call, document_watched.Document_change, document_watched.Document_suggest, document_watched.Document_read_picture, document_watched.Document_find_in_source, document_watched.Reader_read, document_watched.Writer_write, task_watched.Task_finish, task_watched.Task_reopen, task_watched.Task_change, task_watched.Task_add_part, task_watched.Task_remove, task_watched.TaskList_list_tasks, task_watched.TaskList_add_task, task_watched.TaskList_follow_changes, task_watched.TaskList_remove_with_all_tasks, task_watched.TaskAccount_list_task_lists, task_watched.TaskAccount_add_task_list)
+--: Call = OneOf(AttachedFile_read, Note_read, Note_list_links_here, ToNote_open, Changed_undo, Notebook_find, Notebook_change, Notebook_foresee, Notebook_write_down, Notebook_note_of_day, Notebook_add_file, Notebook_follow_changes, board_watched.Call, document_watched.Document_change, document_watched.Document_suggest, document_watched.Document_read_picture, document_watched.Document_find_in_source, document_watched.Reader_read, document_watched.Writer_write, property_watched.Call, task_watched.Task_finish, task_watched.Task_reopen, task_watched.Task_change, task_watched.Task_add_part, task_watched.Task_remove, task_watched.TaskList_list_tasks, task_watched.TaskList_add_task, task_watched.TaskList_follow_changes, task_watched.TaskList_remove_with_all_tasks, task_watched.TaskAccount_list_task_lists, task_watched.TaskAccount_add_task_list)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ Note }, {})), ToNote = Optional(Function({ ToNote }, {})), Changed = Optional(Function({ Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})), Board = Optional(Function({ board_watched.Board }, {})), Document = Optional(Function({ document_watched.Document }, {})), Reader = Optional(Function({ document.Reader }, {})), Writer = Optional(Function({ document.Writer }, {})), Task = Optional(Function({ task_watched.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
+--: Visitor = { AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ Note }, {})), ToNote = Optional(Function({ ToNote }, {})), Changed = Optional(Function({ Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})), Board = Optional(Function({ board_watched.Board }, {})), Document = Optional(Function({ document_watched.Document }, {})), Reader = Optional(Function({ document.Reader }, {})), Writer = Optional(Function({ document.Writer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_watched.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -141,16 +141,21 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
-	return { keeps_content = watcher.keeps_content }
+	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
 --: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
+local function property_visitor(visitor)
+	--: is(visitor, Visitor)
+	return { UnreadText = visitor.UnreadText }
+end
+--: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
 	return property_watched.kinds.Property(property_watcher(watcher))
 end
-local function kind_property_Wanted(watcher)
+local function kind_property_Condition(watcher)
 	--: is(watcher, Watcher)
-	return property_watched.kinds.Wanted(property_watcher(watcher))
+	return property_watched.kinds.Condition(property_watcher(watcher))
 end
 
 local function task_watcher(watcher)
@@ -1480,8 +1485,8 @@ function kinds.Notebook(watcher)
 		local wrapped = {
 			name = value.name,
 			find = function(given, told)
-			local given_noted = kind_property_Wanted(watcher).note(given)
-			return watching.listed(function(own_told) return own_find(kind_property_Wanted(watcher).unwrap(given), own_told) end, kinds.Note(watcher), watcher.began, function(part, result)
+			local given_noted = watching.list(kind_property_Condition(watcher)).note(given)
+			return watching.listed(function(own_told) return own_find(watching.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Note(watcher), watcher.began, function(part, result)
 				local call = { does = "notebook.Notebook.find", on = on(), given = given_noted, part = part, result = result } --: is(call, Notebook_find)
 				return call
 			end, 1)(told)
@@ -1615,6 +1620,8 @@ function M.visit(call, visitor)
 		document_watched.visit(call, document_visitor(visitor))
 	elseif call.does == "document.Writer.write" then
 		document_watched.visit(call, document_visitor(visitor))
+	elseif call.does == "property.UnreadText.read" then
+		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "task.Task.finish" then
 		task_watched.visit(call, task_visitor(visitor))
 	elseif call.does == "task.Task.reopen" then
@@ -1692,6 +1699,8 @@ function M.to_text(call)
 		return document_watched.to_text(call)
 	elseif call.does == "document.Writer.write" then
 		return document_watched.to_text(call)
+	elseif call.does == "property.UnreadText.read" then
+		return property_watched.to_text(call)
 	elseif call.does == "task.Task.finish" then
 		return task_watched.to_text(call)
 	elseif call.does == "task.Task.reopen" then
@@ -1725,7 +1734,7 @@ function M.to_text(call)
 	elseif call.does == "notebook.Changed.undo" then
 		return texts.Changed(call.on) .. ": undo()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "notebook.Notebook.find" then
-		return texts.Notebook(call.on) .. ": find(" .. property_watched.texts.Wanted(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Note))(call.result)
+		return texts.Notebook(call.on) .. ": find(" .. watching.list_text(property_watched.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Note))(call.result)
 	elseif call.does == "notebook.Notebook.change" then
 		return texts.Notebook(call.on) .. ": change(" .. watching.list_text(texts.Edit)(call.given) .. ")" .. watching.result_text(texts.Changed)(call.result)
 	elseif call.does == "notebook.Notebook.foresee" then

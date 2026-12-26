@@ -94,7 +94,7 @@ local M = {}
 --: NoteChanged = { is = "changed", note = Note }
 --: NoteRemoved = { is = "removed", note = Note }
 --: Happening = OneOf(NoteAdded, NoteChanged, NoteRemoved)
---: Notebook = { name = String, find = Function({ property.Wanted, results.Told(results.Part(Note)) }, { Running }), change = Function({ List(Edit), results.Told(Changed) }, { Running }), foresee = Function({ List(Edit), results.Told(Foreseen) }, { Running }), write_down = Function({ results.Content(String), results.Told(Note) }, { Running }), note_of_day = Optional(Function({ days.Day, results.Told(Note) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(AttachedFile) }, { Running })), follow_changes = Optional(Function({ results.Follower(Happening) }, { Running })) }
+--: Notebook = { name = String, find = Function({ List(property.Condition), results.Told(results.Part(Note)) }, { Running }), change = Function({ List(Edit), results.Told(Changed) }, { Running }), foresee = Function({ List(Edit), results.Told(Foreseen) }, { Running }), write_down = Function({ results.Content(String), results.Told(Note) }, { Running }), note_of_day = Optional(Function({ days.Day, results.Told(Note) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(AttachedFile) }, { Running })), follow_changes = Optional(Function({ results.Follower(Happening) }, { Running })) }
 --: extends(Notebook, finding.Findable(Note))
 
 M.names = { alias = "alias", folder = "folder" }
@@ -138,7 +138,7 @@ end
 function M.list_all_tasks(notebook, told)
 	--: is(notebook, Notebook); is(told, results.Told(results.WithLosses(List(TaskThere))))
 	local steps = results.steps()
-	steps.now(results.list_all(function(hear) return notebook.find(property.anything, hear) end, function(listed)
+	steps.now(results.list_all(function(hear) return notebook.find({}, hear) end, function(listed)
 		--: is(listed, results.Result(List(Note)))
 		if listed.is ~= "done" then return told(listed) end
 		local all, losses, at = {}, {}, 0

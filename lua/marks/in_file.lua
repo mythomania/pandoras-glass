@@ -88,10 +88,10 @@ local function in_file(options)
 			steps.now(list(function(one) return one.note == noted.value end, told))
 		end))
 		return steps.running
-	end, find = function(wanted, told)
-		--: is(wanted, property.Wanted)
+	end, find = function(conditions, told)
+		--: is(conditions, List(property.Condition))
 		--: is(told, results.Told(results.Part(marks.Mark(T))))
-		return list(function(one) return property.fits(one.properties, wanted) end, function(result) if result.is == "done" then told(results.part(result.value.value, nil, result.value.losses)) else told(result) end end)
+		return list(function(one) return property.fits(one.properties, conditions) == true end, function(result) if result.is == "done" then told(results.part(result.value.value, nil, result.value.losses)) else told(result) end end)
 	end }
 end
 --: is_function(in_file, { Options(T) }, { marks.Shelf(T) })

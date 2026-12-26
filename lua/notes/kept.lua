@@ -1008,7 +1008,7 @@ return function(options)
 	--: is_function(place, { Function({ Index }, { Optional(keepings.Placed), Optional(String) }), results.Told(Note) }, { Running })
 
 	local own = { name = options.name, change = change, foresee = foresee, find = function(wanted, told)
-		--: is(wanted, property.Wanted); is(told, results.Told(results.Part(Note)))
+		--: is(wanted, List(property.Condition)); is(told, results.Told(results.Part(Note)))
 		local steps = results.steps()
 		load(steps, told, function(index)
 			local all = {}
@@ -1016,7 +1016,7 @@ return function(options)
 			for _, head in ipairs(index.heads) do
 				local note = make_note(head)
 				local known = notebooks.properties_of(note)
-				if wanted.words ~= "" then known[#known + 1] = { is = "text", name = "text", text = documents.plain(head.read.document.blocks) } end
+				known[#known + 1] = { is = "text", name = "text", text = documents.plain(head.read.document.blocks) }
 				if property.fits(known, wanted) then all[#all + 1] = note end
 			end
 			told(results.part(all, nil))

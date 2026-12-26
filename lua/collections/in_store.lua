@@ -243,10 +243,10 @@ return function(options)
 	--: is_function(M.file, { String, stores.Content }, { files.File })
 
 	-- Tells those from the i-th on that are still files.
-	local function tell(ids, i, wanted, told)
+	local function tell(ids, i, conditions, told)
 		--: is(ids, List(String))
 		--: is(i, Number)
-		--: is(wanted, property.Wanted)
+		--: is(conditions, List(property.Condition))
 		--: is(told, results.Told(results.Part(files.File)))
 		local found, last = {}, math.min(i + MOST - 1, #ids)
 		--: is(found, List(files.File))
@@ -255,12 +255,12 @@ return function(options)
 			local thing = id and store.thing(id)
 			if id and thing and not thing.is_gone() then
 				local content = thing.content(content_field)
-				if content and property.fits(properties_of(thing), wanted) then found[#found + 1] = M.file(id, content) end
+				if content and property.fits(properties_of(thing), conditions) then found[#found + 1] = M.file(id, content) end
 			end
 		end
-		return results.later(tools, told, results.part(found, last < #ids and function(more) return tell(ids, last + 1, wanted, more) end or nil))
+		return results.later(tools, told, results.part(found, last < #ids and function(more) return tell(ids, last + 1, conditions, more) end or nil))
 	end
-	--: is_function(tell, { List(String), Number, property.Wanted, results.Told(results.Part(files.File)) }, { Running })
+	--: is_function(tell, { List(String), Number, List(property.Condition), results.Told(results.Part(files.File)) }, { Running })
 
 	local function adding(properties)
 		--: is(properties, List(property.Property))
@@ -285,18 +285,18 @@ return function(options)
 	end
 	--: is_function(adding, { List(property.Property) }, { Optional(Function({ results.Told(files.Writing) }, { Running })), Optional(String) })
 
-	local function find(wanted, told)
+	local function find(conditions, told)
 		local list, steps = store.find({ kind = options.kind }), results.steps()
 		local function look()
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			if not list.is_done() then return tools.wake(look, tools.now_ms() + AGAIN_MS) end
-			steps.now(tell(list.ids(), 1, wanted, told))
+			steps.now(tell(list.ids(), 1, conditions, told))
 		end
 		--: is_function(look, {}, {})
 		tools.wake(look, tools.now_ms())
 		return steps.running
 	end
-	--: is_function(find, { property.Wanted, results.Told(results.Part(files.File)) }, { Running })
+	--: is_function(find, { List(property.Condition), results.Told(results.Part(files.File)) }, { Running })
 	local own = { find = find, add_file = function(file, told)
 		local begin, why = adding(file.properties)
 		if not begin then return results.later(tools, told, results.failed(why or "")) end
@@ -305,6 +305,6 @@ return function(options)
 		local begin, why = adding(properties)
 		if not begin then return results.later(tools, told, results.failed(why or "")) end
 		return begin(told)
-	end, list_property_names = function(told) return collections.list_names(function(listed) return find(property.anything, listed) end, told) end } --: is(own, collections.Collection)
+	end, list_property_names = function(told) return collections.list_names(function(listed) return find({}, listed) end, told) end } --: is(own, collections.Collection)
 	return own
 end

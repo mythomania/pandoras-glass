@@ -364,7 +364,7 @@ function M.plan(from, to, told)
 	end
 	--: is_function(take, { Page, Function({}, {}) }, {})
 
-	steps.now(results.list_all(function(hear) return from.find(property.anything, hear) end, function(listed)
+	steps.now(results.list_all(function(hear) return from.find({}, hear) end, function(listed)
 		--: is(listed, results.Result(List(Note)))
 		if listed.is ~= "done" then return told(listed) end
 		local at = 0

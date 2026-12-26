@@ -310,7 +310,7 @@ function M.open(options)
 		--: is(told, results.Told(List(Card)))
 		local steps, all = results.steps(), {}
 		--: is(all, List(Card))
-		steps.now(results.list_all(function(hear) return notebook.find(property.anything, hear) end, function(listed)
+		steps.now(results.list_all(function(hear) return notebook.find({}, hear) end, function(listed)
 			--: is(listed, results.Result(List(notebooks.Note)))
 			if listed.is ~= "done" then return told(listed) end
 			local at = 0
@@ -406,7 +406,7 @@ function M.open(options)
 			end))
 		end
 		--: is_function(into, { notebooks.Note }, {})
-		steps.now(results.list_all(function(hear) return notebook.find({ words = "", conditions = { { is = "text is", name = property.names.tag, text = options.tag } } }, hear) end, function(listed)
+		steps.now(results.list_all(function(hear) return notebook.find({ { is = "text is", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
 			--: is(listed, results.Result(List(notebooks.Note)))
 			if listed.is ~= "done" then return told(listed) end
 			for _, note in ipairs(listed.value) do if note.title == options.tag then return into(note) end end
