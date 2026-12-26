@@ -30,7 +30,7 @@ local MOST_MARKED = 400
 -- mark_to: where its mark ends.
 --: Found = { from_byte = Number, to_byte = Number, mark_to = Number, problem = helpers.Problem, line = Line }
 -- One Helper. text: nil until it's open. regions: what the text doesn't have yet. waiting: called once the text is up to date. listing: the request for problems. is_listed: `problems` has what it says of the text as it is now.
---: Line = { helper = helpers.Helper, name = String, text = Optional(helpers.OpenText), is_busy = Boolean, is_closed = Boolean, tries = Number, regions = List(Region), waiting = List(Function({}, {})), listing = Optional(results.Running), is_listed = Boolean, asked = Number }
+--: Line = { helper = helpers.Helper, name = String, text = Optional(helpers.OpenText), is_busy = Boolean, reading = Optional(results.Running), is_closed = Boolean, tries = Number, regions = List(Region), waiting = List(Function({}, {})), listing = Optional(results.Running), is_listed = Boolean, asked = Number }
 --: Waiting = { hear = Function({}, {}) }
 
 local Helped = {}
@@ -154,13 +154,16 @@ function go(self, line)
 	local content, text = self.o.content(), line.text
 	local function opened(result)
 		--: is(result, results.Result(helpers.OpenText))
-		line.is_busy = false
+		line.is_busy, line.reading = false, nil
 		if result.is == "done" then
 			if line.is_closed then
 				result.value.close(closed)
 				return
 			end
 			line.text, line.tries = result.value, 0
+		elseif line.is_closed then
+			if text then text.close(closed) end
+			return
 		else
 			-- It's opened again with the whole text, as nobody knows what it has.
 			line.text, line.regions, line.tries = nil, {}, line.tries + 1
@@ -176,7 +179,7 @@ function go(self, line)
 	if not text then
 		if line.tries >= MOST_TRIES then return end
 		line.is_busy, line.regions = true, {}
-		line.helper.open({ name = line.name, content = pieces.whole(content) }, opened)
+		line.reading = line.helper.open({ name = line.name, content = pieces.whole(content) }, opened)
 		return
 	end
 	local regions = line.regions
@@ -186,8 +189,8 @@ function go(self, line)
 		if edit then
 			local all = {} --: is(all, List(helpers.TextEdit))
 			for i, one in ipairs(regions) do all[i] = { from_byte = one.from, to_byte = one.to, text = pieces.between(content, one.new_from, one.new_to) } end
-			edit(all, opened)
-		else text.change(pieces.whole(content), opened) end
+			line.reading = edit(all, opened)
+		else line.reading = text.change(pieces.whole(content), opened) end
 		return
 	end
 	local all = line.waiting
@@ -197,18 +200,29 @@ function go(self, line)
 end
 --: is_function(go, { Helped, Line }, {})
 
+-- What it's reading isn't needed any more, and would keep the text.
+local function close_line(line)
+	--: is(line, Line)
+	line.is_closed = true
+	local text, reading, listing = line.text, line.reading, line.listing
+	if listing then listing.stop() end
+	if not line.is_busy then
+		if text then text.close(closed) end
+	elseif reading then reading.stop() end
+end
+--: is_function(close_line, { Line }, {})
+
 function Helped:add(helper, name)
 	--: is(helper, helpers.Helper); is(name, String)
-	local line = { helper = helper, name = name, text = nil, is_busy = false, is_closed = false, tries = 0, regions = {}, waiting = {}, listing = nil, is_listed = false, asked = 0 } --: is(line, Line)
+	local line = { helper = helper, name = name, text = nil, is_busy = false, reading = nil, is_closed = false, tries = 0, regions = {}, waiting = {}, listing = nil, is_listed = false, asked = 0 } --: is(line, Line)
 	self.lines[#self.lines + 1] = line
 	go(self, line)
 	return function()
 		if line.is_closed then return end
 		local others = {} --: is(others, List(Line))
 		for _, one in ipairs(self.lines) do if one ~= line then others[#others + 1] = one end end
-		self.lines, line.is_closed = others, true
-		local text = line.text
-		if text and not line.is_busy then text.close(closed) end
+		self.lines = others
+		close_line(line)
 		take_problems(self, line, {})
 		tell_waiting(self)
 	end
@@ -343,9 +357,7 @@ function Helped:has_any() return #self.lines > 0 end
 function Helped:close()
 	self.is_closed, self.stamp, self.waiting = true, self.stamp + 1, {}
 	for _, line in ipairs(self.lines) do
-		line.is_closed = true
-		local text = line.text
-		if text and not line.is_busy then text.close(closed) end
+		close_line(line)
 	end
 	self.lines, self.problems = {}, {}
 end
