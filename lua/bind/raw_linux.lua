@@ -6,6 +6,9 @@
 --   open(path) -> read, close; or nil. read(address, size) -> the number of bytes read, 0 at the end
 --   protect(path, name) -> an immutable copy of a file, or nil if it doesn't exist: { size, with_content(f), load(), close() }
 --   library(): the symbols of the process
+--   share(fd, size) -> the address of a file in memory (memfd) of that size, mapped until it's collected, and end_it(); or nil
+--     if it has another size or can't be sealed. Its size can't change any more, as shortening it would kill the process.
+--     end_it(): the file is given up, and zeros take its place
 --   libc_image() -> bytes(from, count) of the C library as loaded in memory, or nil if its location is unknown
 return function(ffi)
 	local cast, C_string = ffi.cast, ffi.string
@@ -20,6 +23,7 @@ return function(ffi)
 		long bind_sendfile(int to, int from, long *offset, size_t n) __asm__("sendfile");
 		void *bind_mmap(void *address, size_t n, int protection, int flags, int fd, long offset) __asm__("mmap");
 		int bind_munmap(void *address, size_t n) __asm__("munmap");
+		long bind_lseek(int fd, long offset, int from) __asm__("lseek");
 		typedef struct { const char *path; const uint8_t *base; const char *name; void *address; } bind_place;
 		int bind_dladdr(const void *address, bind_place *place) __asm__("dladdr");
 	]])
@@ -82,6 +86,24 @@ return function(ffi)
 			return ffi.load("/proc/self/fd/" .. fd)
 		end
 		return file
+	end
+
+	function system.share(fd, size)
+		local ADD_SEALS, SHRINK_AND_GROW, END = 1033, 6, 2
+		local READ_AND_WRITE, SHARED, PRIVATE_FIXED_ANONYMOUS_NORESERVE = 3, 1, 0x4032
+		if size <= 0 or C.bind_fcntl(fd, ADD_SEALS, cast("int", SHRINK_AND_GROW)) ~= 0 or tonumber(C.bind_lseek(fd, 0, END)) ~= size then
+			return nil
+		end
+		local content = C.bind_mmap(nil, size, READ_AND_WRITE, SHARED, fd, 0)
+		if cast("intptr_t", content) == -1 then
+			return nil
+		end
+		ffi.gc(content, function(content)
+			C.bind_munmap(content, size)
+		end)
+		return content, function()
+			C.bind_mmap(content, size, READ_AND_WRITE, PRIVATE_FIXED_ANONYMOUS_NORESERVE, -1, 0)
+		end
 	end
 
 	function system.libc_image()
