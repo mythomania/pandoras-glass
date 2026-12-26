@@ -47,6 +47,8 @@ return function(state, types, annotations, library)
 		local env, modules, aliases, own_types, declared = {}, {}, {}, {}, {}
 		-- What has changed in env since the branch began: old = { [declaration] = type before }, order, assigned = set.
 		local changes = { old = {}, order = {}, assigned = {} }
+		-- The calls so far that may have run a function of ours, how many and the last one: see is_changed_since
+		local calls = { count = 0 }
 		-- is_dead: nothing gets here. returns: the packs of this function, and `expected`?: the pack that it should return.
 		-- rest: the type of its `...`. loop: the innermost, { heads, exits, causes, mark, continues? }. causes: { [path] = lost }:
 		-- the likeliest of what may change it in a round
@@ -200,14 +202,24 @@ return function(state, types, annotations, library)
 		end
 
 		-- LuaJIT copies most operands before it goes on, but uses a local where it is: a function that is called later in the
-		-- same expression can have assigned it. Whether that may be so for the Name of an operand.
-		local function is_changed_since(node)
+		-- same expression can have assigned it. Whether that may be so for the Name of an operand; then what was known of it is
+		-- lost. before: `calls.count` when it was read. What `env` has can't tell, as `?.` tests a local without a word to it.
+		-- copied?: { [declaration] = `calls.count` when LuaJIT did copy it }
+		local function is_changed_since(node, before, copied)
 			while node.type == "Paren" do
 				node = node.expr
 			end
 			local info = node.type == "Name" and locals[declarations[node]]
-			local now = info and info.is_ref and info.frame == returns and env[paths.of(node)]
-			return now and now.kind == "lost"
+			local copied_at = copied and copied[declarations[node]]
+			if not (info and info.is_ref and info.frame == returns and (copied_at or calls.count) > before) then
+				return false
+			end
+			local path = paths.of(node)
+			local known = env[path]
+			if copied_at or not known or known.kind == "lost" then
+				learn(path, { kind = "lost", node = calls.last, rank = LIKELY.call }, true)
+			end
+			return true
 		end
 
 		-- The type of a place, of which `type` is known wherever it is read.
@@ -473,8 +485,9 @@ return function(state, types, annotations, library)
 		end
 
 		local function read_index(node, object)
+			local before = calls.count
 			local key, value = key_type(node.key), var()
-			if is_changed_since(node.object) then
+			if is_changed_since(node.object, before) then
 				object = expression(node.object)
 			end
 			types.constrain(object, { kind = "table", fields = {}, index = { key = { set = key }, value = { get = value } } },
@@ -549,7 +562,7 @@ return function(state, types, annotations, library)
 		end
 
 		-- Finds where a Name or an Index is assigned, which LuaJIT does before it evaluates the value.
-		-- Returns store(type, value)
+		-- Returns store(type, value, copied), copied as in is_changed_since
 		local function place_of(target)
 			if target.type == "Chain" then
 				target = target.expr
@@ -559,14 +572,15 @@ return function(state, types, annotations, library)
 					assign_name(target, type, value)
 				end
 			end
+			local before = calls.count
 			local object, key = object_of(target, target.object), constant_key(target)
 			local unknown_key = key == nil and key_type(target.key)
-			return function(type, value)
-				if is_changed_since(target.object) then
+			return function(type, value, copied)
+				if is_changed_since(target.object, before, copied) then
 					-- LuaJIT reads the local once more, without the test of `?.`.
 					object = object_type(target.object)
 				end
-				if unknown_key and is_changed_since(target.key) then
+				if unknown_key and is_changed_since(target.key, before, copied) then
 					unknown_key = key_type(target.key)
 				end
 				local where = site("set", value, { target = text(target), target_node = target })
@@ -644,9 +658,10 @@ return function(state, types, annotations, library)
 					end
 					add(item.key.value, value_of(value, item.key.value), item)
 				elseif item.key then
+					local before = calls.count
 					local key = key_type(item.key)
 					local type = value_of(value)
-					add_unknown(is_changed_since(item.key) and key_type(item.key) or key, type, item)
+					add_unknown(is_changed_since(item.key, before) and key_type(item.key) or key, type, item)
 				elseif index == #node.items and gives_many(value) then
 					local pack = pack_of({ value })
 					for _, type in ipairs(pack) do
@@ -918,13 +933,21 @@ return function(state, types, annotations, library)
 			return func
 		end
 
+		-- "library" if a call surely runs none of our functions: a function of the library that takes none, or gets none
 		local function only_library(func, args)
-			for _, arg in ipairs(args) do
-				if arg.kind == "function" or arg.kind == "poly" then
-					return nil
+			if not func.is_library then
+				return nil
+			end
+			for index, param in ipairs(types.form(func, #args, args.rest).params) do
+				local arg = at(args, index)
+				local is_other = arg.kind == "prim" or arg.kind == "literal" or arg.kind == "table"
+				for _, one in ipairs(is_other and {} or param.members or { param }) do
+					if one.kind == "function" then
+						return nil
+					end
 				end
 			end
-			return func.is_library and "library" or nil
+			return "library"
 		end
 
 		-- The results of a Call or a MethodCall, as a pack. Second: whether what is known of fields stays,
@@ -1000,6 +1023,9 @@ return function(state, types, annotations, library)
 			keep("results", node, results)
 			if stays ~= true then
 				lose_all(node, stays or "call")
+				if stays ~= "library" then
+					calls.count, calls.last = calls.count + 1, node
+				end
 			end
 			return results
 		end
@@ -1012,10 +1038,12 @@ return function(state, types, annotations, library)
 
 		local operands
 		function operands(op, nodes, wanted, wants)
+			local before = calls.count
 			for _, node in ipairs(nodes) do
 				types.constrain(expression(node), wanted, site("operand", node, { op = op, wants = wants }))
 			end
-			if nodes[2] and is_changed_since(nodes[1]) then
+			-- Those of `..` and of a loop are copied.
+			if op ~= ".." and op ~= "for" and is_changed_since(nodes[1], before) then
 				operands(op, { nodes[1] }, wanted, wants)
 			end
 		end
@@ -1253,6 +1281,8 @@ return function(state, types, annotations, library)
 		-- list?: where its parameters go to be checked, if not to `parameters`
 		function walk_function(node, self, self_type, wanted, list)
 			local func = { kind = "function", params = {}, results = {}, site = site("function", node) }
+			-- What it calls isn't called where it is written.
+			local count, last_call = calls.count, calls.last
 			local outer_returns, outer_rest, outer_loop, outer_dead = returns, rest, loop, is_dead
 			local outer_letters = letters
 			letters = letters_of[node] or { names = {}, outer = letters }
@@ -1267,13 +1297,13 @@ return function(state, types, annotations, library)
 			returns, loop, is_dead = { expected = goal and goal.results, of = found.functions[node] }, nil, false
 			if self then
 				func.params[1] = self_type or var()
-				env[self] = func.params[1]
+				env[self], locals[self].frame = func.params[1], returns
 			end
 			for index, param in ipairs(node.params) do
 				local type = var()
 				type.of = { node = param, name = param.name }
 				func.params[#func.params + 1] = type
-				env[param] = type
+				env[param], locals[param].frame = type, returns
 				local given = goal and (goal.params[#func.params] or goal.params.rest)
 				if given then
 					types.constrain(given, type, site("value", param))
@@ -1306,6 +1336,7 @@ return function(state, types, annotations, library)
 			function_results(func, node)
 			returns, rest, loop, is_dead = outer_returns, outer_rest, outer_loop, outer_dead
 			letters = outer_letters
+			calls.count, calls.last = count, last_call
 			keep("functions", node, func)
 			return func
 		end
@@ -1596,15 +1627,17 @@ return function(state, types, annotations, library)
 					end
 				end
 			end
-			local wanted, stores = {}, {}
+			local wanted, stores, counts, copied = {}, {}, {}, {}
 			for index, target in ipairs(targets) do
 				wanted[index] = type_behind(target) or HAS_CONTEXT[values[index] and values[index].type] and expected_at(target) or nil
-				stores[index] = place_of(target)
+				stores[index], counts[index] = place_of(target), calls.count
 			end
 			local pack = pack_of(values, function(index) return wanted[index] end)
 			-- LuaJIT stores the last one first, which counts if two of them are the same place.
 			for index = #targets, 1, -1 do
-				stores[index](at(pack, index), values[index] or values[#values])
+				stores[index](at(pack, index), values[index] or values[#values], copied)
+				-- LuaJIT copies a local when it comes to it as a target, for the places before that use it.
+				copied[declarations[targets[index]] or targets[index]] = counts[index]
 			end
 		end
 

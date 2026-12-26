@@ -1734,7 +1734,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 21 assert of a comparison
 3: 'x' is a Number, which has no method 'upper'
 == 21 attempt of what isn't known to be a function
-4: 't.x' is possibly nil again, as the checker doesn't follow what a call changes
+4: 't.x' is possibly nil again after 'attempt(run)'
    help: test a local instead, which nothing else can change: local x = t.x
 == 21 gsub with a table, a text and a function
 6: 't.x' is possibly nil again, as the checker doesn't follow what a call changes
@@ -5505,3 +5505,27 @@ m2.lua:14: 'p100' is not declared
 14: 'close' needs a Bin, but 'd' is a Box, whose 'ask' takes 2 arguments, not 1
 == 93 a function that is used as two types, of methods that aren't known yet
 22: 'C.new' needs a Number or a Sharpen, but 'D.new()' is a Blur, which isn't declared as a Sharpen
+== 94 a parameter set to nil by the value for its field
+4: 'x' is possibly nil again after 'g()'
+   help: test a local instead, which nothing else can change: local x = x
+== 94 the same in the key
+4: 't' is possibly nil again after 'g()'
+   help: test a local instead, which nothing else can change: local t = t
+== 94 the same in a key that is read
+4: 't' is possibly nil again after 'g()'
+   help: test a local instead, which nothing else can change: local t = t
+== 94 the same with +=
+4: 'x' is possibly nil again after 'g()'
+   help: test a local instead, which nothing else can change: local x = x
+== 94 the same with a loop variable
+5: 'x' is possibly nil again after 'g()'
+   help: test a local instead, which nothing else can change: local x = x
+== 94 the same through sort with a function from a parameter
+6: 'x' is possibly nil again after 'one(table.sort(l, cmp))'
+   help: test a local instead, which nothing else can change: local x = x
+== 94 the same through in_pieces
+5: 'x' is possibly nil again after 'go()'
+   help: test a local instead, which nothing else can change: local x = x
+== 94 a local used by an earlier target, copied after a call
+4: 'x' is possibly nil again after 'g()'
+   help: test a local instead, which nothing else can change: local x = x

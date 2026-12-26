@@ -15031,4 +15031,124 @@ function D:maybe(m) --: is(m, OneOf(Number, Sharpen))
 	return m
 end
 C.new(D.new()):run()]] },
+{ "94 a parameter set to nil by the value for its field", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x) --: is(x, Optional(Box))
+	local function g() x = nil return 2 end
+	x?.f = g()
+end
+run({ f = 1, t = {} })]] },
+{ "94 the same in the key", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(t) --: is(t, Optional(Map(Number, Number)))
+	local function g() t = nil return 2 end
+	t?.[g()] = 1
+end
+run({})]] },
+{ "94 the same in a key that is read", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(t) --: is(t, Optional(Map(Number, Number)))
+	local function g() t = nil return 2 end
+	return t?.[g()]
+end
+run({})]] },
+{ "94 the same with +=", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x) --: is(x, Optional(Box))
+	local function g() x = nil return 2 end
+	x?.f += g()
+end
+run({ f = 1, t = {} })]] },
+{ "94 the same with a loop variable", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(l) --: is(l, List(Box))
+	for _, x in ipairs(l) do
+		local function g() x = nil return 2 end
+		if x then x.f = g() end
+	end
+end
+run({ { f = 1, t = {} } })]] },
+{ "94 the same through sort with a function from a parameter", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x, l) --: is(x, Optional(Box)); is(l, List(Number))
+	local cmp = function(a, b) x = nil return a < b end
+	local function pair() return l, cmp end
+	local function one() return 1 end
+	x?.f = one(table.sort(l, cmp))
+end
+run({ f = 1, t = {} }, { 2, 1 })]] },
+{ "94 the same through in_pieces", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x) --: is(x, Optional(Box))
+	local go = in_pieces(function(pause) pause() x = nil end)
+	go()
+	x?.f = go() and 1 or 2
+end
+run({ f = 1, t = {} })]] },
+{ "94 a local used by an earlier target, copied after a call", "refused", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x, o) --: is(x, Optional(Box)); is(o, Box)
+	local function g() x = nil return 2 end
+	if x then x.f, o.t[g()], x = 1, 1, o end
+end
+run({ f = 1, t = {} }, { f = 1, t = {} })]] },
+{ "94 a local used by an earlier target, copied before a call", "passes", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x, o) --: is(x, Optional(Box)); is(o, Box)
+	local function g() x = nil return 2 end
+	if x then x.f, x = g(), o end
+end
+run({ f = 1, t = {} }, { f = 1, t = {} })]] },
+{ "94 a call with arguments that set to nil what is called", "passes", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(f) --: is(f, Optional(Function({ Number }, { Number })))
+	local function g() f = nil return 2 end
+	f?.(g())
+end
+run(function(n) return n end)]] },
+{ "94 an operand of .. and the start of a loop, set to nil after", "passes", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(n) --: is(n, Optional(Number))
+	local function g() n = nil return 2 end
+	if n then local _ = n .. g() end
+	if n then for _ = n, g() do end end
+end
+run(1)]] },
+{ "94 a field of a field, set to nil by the value", "passes", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(o) --: is(o, Box)
+	local function g() o.next = nil return 2 end
+	o.next?.f = g()
+end
+run({ f = 1, t = {}, next = { f = 1, t = {} } })]] },
+{ "94 a value for a field from the library", "passes", [[
+--: Box = { f = Number, t = Map(Number, Number), next = Optional(Box) }
+local function run(x) --: is(x, Optional(Box))
+	local function g() x = nil return 2 end
+	if x and x.f > 9 then g() end
+	x?.f = math.floor(1.5)
+end
+run({ f = 1, t = {} })]] },
+{ "94 a parameter that nothing assigns, with a call for its field", "passes", [[
+--: Box = { f = Number, g = Function({}, { Number }) }
+local function one() return 1 end
+local function run(x) --: is(x, Optional(Box))
+	x?.f = one()
+end
+run({ f = 1, g = one })]] },
+{ "94 a function that sets a parameter to nil, only made for its field", "passes", [[
+--: Box = { f = Number, g = Function({}, { Number }) }
+local function one() return 1 end
+local function run(x) --: is(x, Optional(Box))
+	local function g() x = nil return 2 end
+	x?.g = function() return g() end
+end
+run({ f = 1, g = one })]] },
+{ "94 a parameter tested again after the call", "passes", [[
+--: Box = { f = Number }
+local function run(x, other) --: is(x, Optional(Box)); is(other, Box)
+	local function g() x = other return 2 end
+	x?.f = g() + assert(x).f
+end
+run({ f = 1 }, { f = 2 })]] },
 }

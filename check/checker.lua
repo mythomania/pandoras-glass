@@ -52,7 +52,8 @@ local function read_library(state, types, annotations)
 			type.results.sure, type.present_together = facts.gives or #type.results, facts.present_together
 			local iterator = type.results[1]
 			if iterator and iterator.kind == "function" then
-				iterator.is_library, iterator.present_together = true, #iterator.results
+				-- That of in_pieces runs what it was given.
+				iterator.is_library, iterator.present_together = path ~= "in_pieces", #iterator.results
 			end
 		end
 		return types.generalize({ type }, 0)[1]

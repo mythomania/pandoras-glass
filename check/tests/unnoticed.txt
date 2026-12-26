@@ -25,7 +25,6 @@ check/types.lua: only the left of: seen.like or types.is_ground(lower) and lower
 check/types.lua: returns nothing: return false
 check/walk.lua: only the left of: definition or nil
 check/walk.lua: only the left of: entry and entry.definition or nil
-check/walk.lua: only the left of: func.is_library and "library" or nil
 check/walk.lua: only the left of: given or not node.method and expected_at(target) or nil
 check/walk.lua: only the left of: goal and goal.kind == "function" and goal or nil
 check/walk.lua: only the left of: goal and goal.kind == "table" and not goal.open and goal or nil
@@ -520,7 +519,6 @@ check/walk.lua: only the left of: #node.clauses == 1 and not falls_through and l
 check/walk.lua: only the left of: #node.clauses == 1 and not falls_through and last and last.type == "CallStatement" and not is_dead
 check/walk.lua: only the left of: #node.clauses == 1 and not falls_through and last and last.type == "CallStatement" and not is_dead and not otherwise.is_dead
 check/walk.lua: only the left of: #targets == 1 and #values == 1
-check/walk.lua: only the left of: arg.kind == "function" or arg.kind == "poly"
 check/walk.lua: only the left of: args.rest or #args > #func.params
 check/walk.lua: only the left of: args.sites.rest or site("value", node)
 check/walk.lua: only the left of: at_site(where, types.read, of, name, { call = true }, where, where) or var()
@@ -566,7 +564,6 @@ check/walk.lua: only the left of: not is_dead and #returns > 0
 check/walk.lua: only the left of: not known or known.kind ~= "function" or known.forms
 check/walk.lua: only the left of: not pack[index + 1] and not pack.rest
 check/walk.lua: only the left of: not seen[declaration] and (is_assigned or in_all and #live < #branches) and (not declaration.root or is_in_scope(declaration))
-check/walk.lua: only the left of: now and now.kind == "lost"
 check/walk.lua: only the left of: object and key == "__index"
 check/walk.lua: only the left of: object and not object.fields[key] and is_path(value)
 check/walk.lua: only the left of: object.index.value.set or object.index.value.get
@@ -596,7 +593,7 @@ check/walk.lua: only the left of: type.kind == "definition" and not type.definit
 check/walk.lua: only the left of: type.kind == "table" and type.open
 check/walk.lua: only the left of: type.kind == "table" and type.open and not type.closed
 check/walk.lua: only the left of: type.kind == "union" and value
-check/walk.lua: only the left of: unknown_key and is_changed_since(target.key)
+check/walk.lua: only the left of: unknown_key and is_changed_since(target.key, before, copied)
 check/walk.lua: only the left of: value.type == "Function" and target.type == "Name"
 check/walk.lua: only the left of: with_schemes and is_path(node)
 check/walk.lua: only the right of: #node.args == 1 and gives_many(node.args[1])
@@ -696,7 +693,7 @@ check/walk.lua: only the right of: type.kind == "table" and type.open and not ty
 check/walk.lua: only the right of: type.kind == "table" and type.open and not type.label
 check/walk.lua: only the right of: type.kind == "union" and from_here(type, value) or type
 check/walk.lua: only the right of: type_behind(target) or HAS_CONTEXT[values[index] and values[index].type] and expected_at(target)
-check/walk.lua: only the right of: unknown_key and is_changed_since(target.key)
+check/walk.lua: only the right of: unknown_key and is_changed_since(target.key, before, copied)
 check/walk.lua: only the right of: value.type == "Call" and required[value]
 check/walk.lua: only the right of: value.type == "Function" and target.type == "Name"
 check/walk.lua: only the right of: value.type == "Function" and target.type == "Name" and (locals[declarations[target]] or {}).is_late

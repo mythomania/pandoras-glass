@@ -349,6 +349,9 @@ main.lua:11:10: error: 'player.song' is possibly nil again after 'stop(player)'
   help: test a local instead, which nothing else can change: local song = player.song
 ```
 
+This also holds within one statement: `x?.n = f()` tests `x`, calls `f` and only then uses `x`, as LuaJIT reads a local
+again after the call. If some function assigns that `x`, it is refused: `f` may be the one that calls it.
+
 ### One of several types
 
 The cases of a `OneOf` are told apart by their kind, as `OneOf(String, Number)` with `type(x)`, or by a field that has
@@ -635,6 +638,8 @@ an identity, or tests; and nobody has proven the combination of the rules above.
 - `known_test`, `messages_test`, `document_test`: programs with a known outcome or message
 - `random_test`, `fields_test`, `routes_test`, `instances_test`, `parameters_test`: random programs. Those that are
   accepted run, and may not use a value of the wrong kind; planted mistakes have to be found
+- `moments_test`: ways to test something and use it later in the same statement, with a call in between that sets it to
+  `nil`, for parameters, locals, loop variables and fields. What crashes in LuaJIT has to be refused
 - `functions_test`: random function types with names, compared with the rules above
 - `variants_test`: the programs of the first two with random changes
 - `facts_test`: what `facts.lua` tells the compiler to JavaScript about a file
@@ -646,7 +651,7 @@ an identity, or tests; and nobody has proven the combination of the rules above.
   `is` in it is compared with the value that is there, and any error counts that isn't known to be harmless
 - `mistakes`: plants mistakes in the checker, such as a condition that always holds or a type swapped with another, and
   prints those that none of these tests notices. `mistakes all` plants every one, `unnoticed.txt` has those
-  that no test notices. For 632 of them that isn't explained: a search through many random programs found none that tells
+  that no test notices. For 630 of them that isn't explained: a search through many random programs found none that tells
   them from the right checker, which doesn't prove that there is none. 195 more, in what types with parameters and
   the names of function types need, were only tried with the tests
 - `order_test`: moving definitions changes nothing
