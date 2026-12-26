@@ -465,7 +465,7 @@ local function settle_text(node, el, old)
 	if not old or old.kind ~= "text" then return end
 	local other = el.text ~= old.text or el.style ~= old.style or el.editor ~= old.editor
 	if other or el.color ~= old.color or el.colored ~= old.colored or el.colors ~= old.colors or el.halo ~= old.halo then node.list = nil end
-	if other or el.numbers ~= old.numbers or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection then
+	if other or el.numbers ~= old.numbers or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection or el.selection_line ~= old.selection_line then
 		node.list = nil
 		if el.editor and el.editor.on.multiline then unfit(node) end
 	end
@@ -1532,6 +1532,16 @@ local function sign_layout(style, text)
 end
 --: is_function(sign_layout, { layouts.Wanted, String }, { layouts.Layout })
 
+-- dx: how far to the right of where they say they are.
+local function fill_selected(list, el, rects, dx)
+	--: is(list, display.DisplayList); is(el, elements.Text); is(rects, List(layouts.Rect)); is(dx, Number)
+	local edge = el.selection_line
+	-- All of it first, so that nothing is between the lines of one selection.
+	if edge then for _, r in ipairs(rects) do list:fill(r.x + dx - 1, r.y - 1, r.w + 2, r.h + 2, edge) end end
+	for _, r in ipairs(rects) do list:fill(r.x + dx, r.y, r.w, r.h, el.selection or el.color) end
+end
+--: is_function(fill_selected, { display.DisplayList, elements.Text, List(layouts.Rect), Number }, {})
+
 -- In the middle of the gap beside the text.
 local function sign_x(el, sign, left)
 	--: is(el, elements.Text); is(sign, layouts.Layout); is(left, Number)
@@ -1603,11 +1613,11 @@ local function draw_lines(list, node, el, on)
 		for _, r in ipairs(changes.added) do list:fill(other, r.y, node.w - other, r.h, mild.added) end
 		for _, r in ipairs(changes.words) do list:fill(r.x + left, r.y, r.w, r.h, mild.added_words) end
 		for _, row in ipairs(changes.rows) do fill_row(list, node, row, left, mild) end
-		for _, r in ipairs(changes.base_selection) do list:fill(r.x + (aside and aside.left or 0), r.y, r.w, r.h, el.selection or el.color) end
+		fill_selected(list, el, changes.base_selection, aside and aside.left or 0)
 		for _, row in ipairs(changes.rows) do draw_row(list, node, el, row, left) end
 	end
-	for _, r in ipairs(shown.pair) do list:fill(r.x + left, r.y, r.w, r.h, el.selection or el.color) end
-	for _, r in ipairs(shown.selection) do list:fill(r.x + left, r.y, r.w, r.h, el.selection or el.color) end
+	fill_selected(list, el, shown.pair, left)
+	fill_selected(list, el, shown.selection, left)
 	local wanted = el.colors
 	local colors = wanted and on:colors(shown.first, shown.last, wanted) or nil
 	for i = shown.first, shown.last do
@@ -1666,7 +1676,7 @@ local function draw_text(list, node, el)
 	end
 	typing.slide = slide
 	local shown = on:visible(0, huge)
-	for _, r in ipairs(shown.selection) do list:fill(r.x - slide, r.y, r.w, r.h, el.selection or el.color) end
+	fill_selected(list, el, shown.selection, -slide)
 	list:text(layout, -slide, 0, el.color, nil, el.halo)
 	for _, r in ipairs(shown.underline) do list:fill(r.x - slide, r.y + r.h - 2, r.w, 1, el.color) end
 	for _, r in ipairs(shown.highlight) do list:fill(r.x - slide, r.y + r.h - 3, r.w, 2, el.color) end
