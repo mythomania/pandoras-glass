@@ -3,7 +3,7 @@
 import { Changes } from "../things/changes.js";
 
 /** @typedef {{ anchor: number, caret: number }} Selection */
-/** Of lua/text/edit.lua. @typedef {{ kind: string, pos: number, removed: string, inserted: string, before: Selection, after: Selection, at: number }} Edit */
+/** Of lua/text/edit.lua. @typedef {{ kind: string, parts: { pos: number, removed: string, inserted: string }[], before: Selection[], after: Selection[], at: number }} Edit */
 /**
  * As the window keeps it. Taking back is the browser's, so there is nothing of it here, and what a window has there isn't used.
  * @typedef {object} Saved
