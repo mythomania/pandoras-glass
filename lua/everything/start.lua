@@ -3,7 +3,7 @@
 --   bin/everything           opens finding, if it runs already: something for a key of the desktop
 --   bin/everything PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
---   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link. First: page/build built one=everything/start.js
+--   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
@@ -275,14 +275,17 @@ local data_schemas = { known = known_schemas, path_of = on_disk.path_of, follow 
 	for _, one in ipairs(look.schemas().files) do if one.pattern == schema_files.pattern_of(path) then return true end end
 	return false
 end }
+local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
+local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas)
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 	end }),
-	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }) }),
+	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata }) }),
 	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = look.view }),
-	require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas),
+	data_way,
+	require("everything.ways.metadata")({ reading = metadata, data = data_way }),
 	require("everything.ways.text")(coloring),
 	require("everything.ways.unknown")(),
 }
@@ -301,12 +304,26 @@ local function begin_shared(gives)
 	end
 	return nil, (name or "What was shared") .. " isn't there anymore."
 end
+-- By where the sources are, as several versions can be installed.
+local script_path = (sys.own_directory("cache") or state) .. "/page-" .. hash.hex(hash.sha256(sys.files.realpath(root) or root)):sub(1, 16) .. ".js"
+local function prepare(told)
+	sys.network.program("/bin/sh", { root .. "/page/app", script_path }, { "PATH=" .. (os.getenv("PATH") or "/usr/bin:/bin"), "LC_ALL=C" }).open(function(stream, trouble)
+		if not stream then return told("The web page can't be built: " .. tostring(trouble)) end
+		stream:watch(function()
+			local text, why = stream:read(65536)
+			if text then return end
+			stream:close()
+			-- After an error, an older page is still there, which might not fit.
+			told(why ~= "closed" and "The web page can't be built: " .. tostring(why) or nil)
+		end)
+	end)
+end
 local function serve(now, bases, devices, keep)
-	local script = sys.files.read_file(root .. "/built/everything/start.js")
-	if not script then return nil, "The web page isn't built. Run: page/build built one=everything/start.js" end
+	local script = sys.files.read_file(script_path)
+	if not script then return nil, "The web page couldn't be built." end
 	local tools = { now_ms = sys.now_ms, wake = sys.wake }
 	tiles = tiles or require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) })
-	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = begin_shared, tiles = tiles, script = script,
+	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = begin_shared, search = function(one) return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end })) end, tiles = tiles, script = script,
 		look = function() return (sys.files.read_file(look_path)) end })
 end
 local sharing_path, devices_path = settings .. "/sharing.json", state .. "/devices.json"
@@ -317,10 +334,10 @@ local function write_sharing(text)
 	local ok, trouble = sys.replace_file(sys.files.realpath(sharing_path) or sharing_path, text)
 	return ok == true, trouble and "Can't save sharing.json: " .. trouble or ""
 end
-sharing = sharings.new({ read = function() return shipped.shares and (sys.files.read_file(sharing_path)) or nil end, write = write_sharing, read_devices = function() return (sys.files.read_file(devices_path)) end, write_devices = function(text)
+sharing = sharings.new({ read = function() return (sys.files.read_file(sharing_path)) end, write = write_sharing, read_devices = function() return (sys.files.read_file(devices_path)) end, write_devices = function(text)
 	local ok, trouble = sys.replace_file(devices_path, text)
 	if not ok then log("Can't save which devices are connected: " .. tostring(trouble)) end
-end, serve = function(now, bases, devices, keep) return serve(now, bases, devices, keep) end, addresses = sys.addresses, log = log })
+end, prepare = prepare, serve = function(now, bases, devices, keep) return serve(now, bases, devices, keep) end, addresses = sys.addresses, log = log })
 -- The file is there, so that it can be opened.
 local function keep_sharing()
 	if sys.files.kind(sharing_path) then return true, "" end
@@ -352,12 +369,12 @@ program = require("everything.program").new({ open_with = sys.open_with and sys.
 			return surface
 		end })
 	end,
-	share = shipped.shares and function(path, bound)
+	share = function(path, bound)
 		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, open_settings = function()
 			local ok, why = keep_sharing()
 			if ok then program.asked({ sys.files.realpath(sharing_path) or sharing_path }) else program.say(why) end
 		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
-	end or nil,
+	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
 	shipped = { people = people, bindings = keys, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
@@ -367,9 +384,12 @@ local page
 if on_web then
 	local path = assert(sys.files.written(on_web), "no folder can be called that")
 	assert(sys.files.kind(path), path .. " doesn't exist")
-	page = assert(serve({ is_on = true, listen = { sharings.HERE }, port = 0, addresses = {} }, {}, {}, function() end))
-	io.stdout:write(page:invite(sharings.gives(path)), "\n")
-	io.stdout:flush()
+	prepare(function(why)
+		if not why then page, why = serve({ is_on = true, listen = { sharings.HERE }, port = 0, addresses = {} }, {}, {}, function() end) end
+		if not page then return log(tostring(why)) end
+		io.stdout:write(page:invite(sharings.gives(path)), "\n")
+		io.stdout:flush()
+	end)
 end
 
 -- A mistake in one place isn't to close all windows: what is shown goes on from where it was. Only one that comes again and again ends the program, as it can't go on (so many in so many ms).
@@ -389,8 +409,8 @@ repeat
 			windows:run()
 			if program.is_opening() then sys.wait(100)
 			-- Others can go on looking at what is shared.
-			elseif sharing.handing() and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
-		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not sharing.handing())
+			elseif (sharing.handing() or sharing.is_preparing()) and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
+		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not (sharing.handing() or sharing.is_preparing()))
 		return true
 	end, function(e)
 		e = tostring(e)

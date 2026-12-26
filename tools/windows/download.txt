@@ -1,0 +1,16 @@
+Everything for Windows
+
+Needs Windows 10 (version 1809) or newer, 64 bit. Nothing has to be installed, and no administrator is needed.
+
+1. Put the folder "everything" where it is to stay, such as C:\Users\YOU\AppData\Local\Programs. Your own user has to be the one who put it there.
+2. Start bin\everything.exe in it.
+
+The first start takes up to half a minute, as Windows looks through all new files. Windows may also warn of an unknown publisher, because the program isn't signed. checksums.txt has the SHA-256 of every file; compare the
+one of the whole download with where you got it from.
+
+To have it in "Open with" menus: press Ctrl+K in one of its windows, type "open with" and press Enter. The same place removes it again.
+
+To remove it: first take it out of "Open with" if it's there, then delete the folder. Your settings are in %APPDATA%\everything, and all else that it keeps is in %LOCALAPPDATA%\everything.
+
+The licenses of what is in it are in the folder "licenses". FFmpeg and dav1d (native\windows-x86_64\ffmpeg.dll) come under the LGPL 2.1 and the BSD license: the file can be replaced by one of your own. Their sources, with versions and
+addresses, are named in tools\sources.txt; what was changed is in tools\ffmpeg.patch and tools\comb.c, and tools\native.sh builds it.

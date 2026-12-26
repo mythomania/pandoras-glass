@@ -1,15 +1,16 @@
 -- What is in a file with data, as a tree that somebody looks at and changes, whatever shows it. The text is the only truth: the tree is read from it, and all that is done is an edit of it. So the text has the
 -- undo of both, and either can be shown.
 --
---   structure.new({ field, language, description, choice, asking, name, now_ms, say, opened, only_looked }) -> Structure. choice, asking: from ui.kept. opened: what out() gave some time. say(text): to the person. key(id): what runs an action, or nil.
+--   structure.new({ field, language, description, choice, asking, name, now_ms, say, opened, only_looked, is_derived }) -> Structure. choice, asking: from ui.kept. opened: what out() gave some time. say(text): to the person. key(id): what runs an action, or nil.
 --     description: what can be in it (data.description), or nil. Then what isn't set has a line, too, after what is, and typing there sets it; and a line says what is wrong with its value
 --     only_looked(): somebody wants to change something while that isn't allowed
+--     is_derived (optional): the text was only made to be shown, so values are seen whole, and copied without quotes and escapes
 --   Structure: list: for ui.things; its items are lines
 --     about() -> what the description says of the one that is meant, or nil. pick(key, text): one of the choices of its type
 --     line(key) -> Line; whoever asks while drawing is told when it's another one. title(entry) -> what a person calls it
 --     let_change(so), can_change(). typing() -> what is being typed, or nil: for a field in the place of what it's for, whose `done` is done(how). give_up() -> whether something was being typed, which is as before now
 --     active() -> the entry that is meant. path() -> where that is, as people write it. chosen() -> all that are meant
---     shown(entry): a value as it's seen in a line, a text only in quotes where it could be taken for something else. can_be(entry, kind): whether make(kind) can do it. typed_of(entry): as the language has it. to_text(): the caret of the text goes to where one is here. from_text(): the other way. toggle(key): opens or closes it. press(key): as Enter does there. source(entry): as it's written
+--     shown(entry): a value as it's seen in a line, a text only in quotes where it could be taken for something else. can_be(entry, kind): whether make(kind) can do it. typed_of(entry): as the language has it. value_of(entry): the same for a single value; how it's written for a record or list. to_text(): the caret of the text goes to where one is here. from_text(): the other way. toggle(key): opens or closes it. press(key): as Enter does there. source(entry): as it's written
 --     change(what): the "name" or the "value" is typed; yes becomes no. make(kind): "text" or "number" of what is there. add(), move(by), find(text), next_mistake(). remove(), removing(): what that does, in
 --     words, or nil if there's nothing to remove
 --     describe(description): what can be in it is that from now on, or nil. show_unset(so): whether what isn't set is seen; what has_all always does
@@ -34,7 +35,7 @@ local M = {}
 --: local Entry = language.Entry
 --: local Doc = language.Doc
 --: local Edit = language.Edit
---: Options = { field = fields.Field, language = language.Language, description = Optional(descriptions.Description), choice = choices.Choice, asking = asking.Asking, name = String, now_ms = Function({}, { Number }), say = Function({ String }, {}), key = Function({ String }, { Optional(String) }), opened = Optional(List(String)), only_looked = Function({}, {}) }
+--: Options = { field = fields.Field, language = language.Language, description = Optional(descriptions.Description), choice = choices.Choice, asking = asking.Asking, name = String, now_ms = Function({}, { Number }), say = Function({ String }, {}), key = Function({ String }, { Optional(String) }), opened = Optional(List(String)), only_looked = Function({}, {}), is_derived = Optional(Boolean) }
 -- count: how many are beside it, with it. over: the line of what it's in, by its number, or 0. is_open: nil if it can't be. in_at, in_key: of what it is in. type, about, why: from the description. unset: it isn't in the file; names: what is missing below in_at, down to it;
 -- holds: what counts instead, if that is known.
 --: Unset = { names = List(String), holds = Optional(String) }
@@ -89,6 +90,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	local field, choice, noted = o.field, o.choice, changes.new()
+	local long = o.is_derived and math.huge or LONG
 	-- Read once somebody looks: the file may be shown as text, and be large.
 	local doc, is_begun = o.language.read(pieces.of(""), nil), false
 	-- Where the text was changed since `doc` was read: what was there from `from` to `to`, which is longer by `by` now.
@@ -406,6 +408,12 @@ function M.new(o)
 		noted:wrote("lines")
 	end
 	field.on:follow(function(a, b, s)
+		-- Derived text is replaced as a whole, so offsets can't be mapped. Open entries are found again by key, including those that don't exist yet.
+		local seen_before = o.is_derived and now_seen
+		if seen_before and is_begun then
+			for _, key in ipairs(seen_before.open) do to_open[key] = true end
+			for _, key in ipairs(o.opened or {}) do if not entry_of(key) then to_open[key] = true end end
+		end
 		local by, then_, all = #s - (b - a), {}, edited
 		--: is(then_, Set(Number))
 		for at in pairs(opened) do
@@ -491,6 +499,11 @@ function M.new(o)
 		if not key or not line_of(key) then return end
 		choice:only({ key })
 	end
+	local function value_of(one)
+		--: is(one, Entry)
+		return holds_others(one) and doc.between(one.value_from, one.value_to) or (o.language.typed_of(doc, one))
+	end
+	--: is_function(value_of, { Entry }, { String })
 	-- Opens all that a byte is in, and goes there.
 	local function reveal(at)
 		--: is(at, Number)
@@ -850,6 +863,11 @@ function M.new(o)
 		for _, one in ipairs(chosen()) do if one.kind ~= "comment" then all[#all + 1] = one end end
 		if #all == 0 then return nil end
 		local text = o.language.copied(doc, all)
+		if o.is_derived then
+			local values = {} --: is(values, List(String))
+			for i, one in ipairs(all) do values[i] = value_of(one) end
+			text = table.concat(values, "\n")
+		end
 		local said = names_of(all)
 		if cut then
 			local gone = remove(all)
@@ -1031,19 +1049,19 @@ function M.new(o)
 	end, typed_of = function(one)
 		--: is(one, Entry)
 		return o.language.typed_of(doc, one)
-	end, can_be = function(one, kind)
+	end, value_of = value_of, can_be = function(one, kind)
 		--: is(one, Entry); is(kind, String)
 		return o.language.source_of((o.language.typed_of(doc, one)), kind) ~= nil
 	end, shown = function(one)
 		--: is(one, Entry)
 		if holds_others(one) then return begin_of(o.language.glimpse(doc, one), SHORT) end
-		local source = begin_of(doc.between(one.value_from, one.value_to), LONG)
+		local source = begin_of(doc.between(one.value_from, one.value_to), long)
 		if one.kind ~= "text" then return source end
 		local said, is_source, lines = o.language.typed_of(doc, one)
-		if lines and not lines:find("[%z\1-\8\11-\31]") then return begin_of(lines:gsub("\n+$", ""), LONG) end
+		if lines and not lines:find("[%z\1-\8\11-\31]") then return begin_of(lines:gsub("\n+$", ""), long) end
 		if is_source or said == "" or said:find("^%s") or said:find("%s$") then return source end
 		local _, would_be = o.language.source_of(said, "")
-		return would_be == "text" and begin_of(said, LONG) or source
+		return (would_be == "text" or o.is_derived) and begin_of(said, long) or source
 	end, out = function()
 		local out = {} --: is(out, List(String))
 		for _, key in ipairs(up_to_date().open) do out[#out + 1] = key end

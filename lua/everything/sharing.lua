@@ -3,9 +3,10 @@
 --
 --   sharing.new(options) -> Sharing; options:
 --     read(), write(text) -> whether it could, and why not: sharing.json. read_devices(), write_devices(text): the devices, whose keys are only there as hashes
+--     prepare(told): gets ready what serve needs, which can take half a minute; told(why): why it can't, or nil
 --     serve(settings, bases, devices, keep) -> web.server's Handing, or nil and why. addresses(): linux.addresses'
 --   Sharing: settings(): as they are now. set(settings) -> nil, or why it doesn't work: saves and applies them. again(): somebody else has changed the file
---     handing(): while it's on, or nil. problem(): why it isn't on although it should be, or nil
+--     handing(): while it's on, or nil. problem(): why it isn't on although it should be, or nil. is_preparing(): it's about to be on
 --     bases(settings) -> the addresses that a link can begin with, the best one first. stop(): until the next start
 --     changes: things.changes, "sharing"
 --   sharing.written(settings) -> the file. sharing.gives(path) -> what a device gets with a link to that. sharing.path_of(gives) -> the path, or nil
@@ -23,8 +24,8 @@ M.HERE, M.NETWORK = "localhost", "0.0.0.0"
 
 --: local Json = json.Json
 --: Settings = { is_on = Boolean, listen = List(String), port = Number, addresses = List(String) }
---: Sharing = { settings = Function({}, { Settings }), set = Function({ Settings }, { Optional(String) }), again = Function({}, {}), handing = Function({}, { Optional(servers.Handing) }), problem = Function({}, { Optional(String) }), bases = Function({ Settings }, { List(String) }), stop = Function({}, {}), changes = changes.Changes }
---: Options = { read = Function({}, { Optional(String) }), write = Function({ String }, { Boolean, String }), read_devices = Function({}, { Optional(String) }), write_devices = Function({ String }, {}), serve = Function({ Settings, List(String), List(devices.Device), Function({ List(devices.Device) }, {}) }, { Optional(servers.Handing), Optional(String) }), addresses = Function({}, { List(String) }), log = Function({ String }, {}) }
+--: Sharing = { settings = Function({}, { Settings }), set = Function({ Settings }, { Optional(String) }), again = Function({}, {}), handing = Function({}, { Optional(servers.Handing) }), problem = Function({}, { Optional(String) }), is_preparing = Function({}, { Boolean }), bases = Function({ Settings }, { List(String) }), stop = Function({}, {}), changes = changes.Changes }
+--: Options = { read = Function({}, { Optional(String) }), write = Function({ String }, { Boolean, String }), read_devices = Function({}, { Optional(String) }), write_devices = Function({ String }, {}), prepare = Function({ Function({ Optional(String) }, {}) }, {}), serve = Function({ Settings, List(String), List(devices.Device), Function({ List(devices.Device) }, {}) }, { Optional(servers.Handing), Optional(String) }), addresses = Function({}, { List(String) }), log = Function({ String }, {}) }
 
 local function list_of(items)
 	--: is(items, List(String))
@@ -120,7 +121,10 @@ function M.new(o)
 		local all, why = attempt(function() return read_devices(text) end)
 		if all then known = all else o.log("Can't read which devices are connected: " .. (why or "")) end
 	end
+	-- Which start is the last one, as others may have been given up while they were prepared.
+	local starts, is_preparing = 0, false
 	local function stop()
+		starts, is_preparing = starts + 1, false
 		local now = handing
 		handing = nil
 		if now then now:stop() end
@@ -151,13 +155,27 @@ function M.new(o)
 	local function apply()
 		stop()
 		problem = nil
-		if settings.is_on then
+		local mine = starts
+		local function start(why)
+			--: is(why, Optional(String))
+			if starts ~= mine then return end
+			is_preparing = false
+			if why then
+				problem = why
+				o.log("Can't share: " .. why)
+				return noted:wrote("sharing")
+			end
 			handing, problem = o.serve(settings, bases(settings), known, function(all)
 				known = all
 				o.write_devices(devices_text(all))
 			end)
 			if problem then o.log("Can't share: " .. problem) end
 			for _, why in ipairs(handing and handing.troubles or {}) do o.log("Sharing: " .. why) end
+			noted:wrote("sharing")
+		end
+		if settings.is_on then
+			is_preparing = true
+			o.prepare(start)
 		end
 		noted:wrote("sharing")
 	end
@@ -182,6 +200,9 @@ function M.new(o)
 	end, problem = function()
 		noted:read("sharing")
 		return problem
+	end, is_preparing = function()
+		noted:read("sharing")
+		return is_preparing
 	end, set = function(new)
 		-- One that somebody has written and that can't be read isn't replaced.
 		local is_good, why = attempt(function()

@@ -2,7 +2,7 @@
 --
 --   over_windows({ windows, stands, person, now_ms, wake, log }, kind) -> Tool: run(inside) opens it over that window, or closes it if it's open
 --
--- It lies above all windows, in a small window of its own on each screen that it reaches. It shows the content of this program's windows, in the order in which they lie. Everywhere else it's clear and lets the pointer
+-- It lies above all windows, in a window of its own on each screen that it reaches: as small as the lens, or as large as the screen where the desktop would animate its moves. It shows the content of this program's windows, in the order in which they lie. Everywhere else it's clear and lets the pointer
 -- through: over other programs and the background. Beside another program's window it also shows what that hides of ours. This program's popups stay as they are, and get the pointer themselves. The windows leave out what lies under it, since most of them aren't opaque, and it would be seen twice.
 --
 -- When the desktop doesn't answer, or not as expected, it goes on inside of one window, and stays with that until the program ends.
@@ -24,8 +24,8 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 --: local Stand = standings.Stand
 --: local Standing = standings.Standing
 --: Options = { windows = shows.Windows, stands = Function({}, { Optional(standings.Stands) }), person = elements.Person, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}) }
--- Its window on one screen. x, y: where the top left of that is. dirty: what of the lens is to be drawn again. count: of the lens, as it was drawn last. taken: where it gets the pointer, as text
---: Pane = { screen = Screen, opened = Optional(shows.Opened), inside = Optional(shows.Inside), x = Number, y = Number, dirty = List(standings.Stand), count = Number, taken = String, is_stale = Boolean }
+-- Its window on one screen. x, y: where the top left of that is. at_x, at_y: of the lens's box, as it was drawn last. dirty: what of the lens is to be drawn again. count: of the lens, as it was drawn last. taken: where it gets the pointer, as text
+--: Pane = { screen = Screen, opened = Optional(shows.Opened), inside = Optional(shows.Inside), x = Number, y = Number, at_x = Number, at_y = Number, dirty = List(standings.Stand), count = Number, taken = String, is_stale = Boolean }
 -- What a window leaves out: a circle around x, y in it, as it's to be and as it was drawn last. is_in: whether that reaches into it. stand: nil: it isn't visible
 --: Hole = { is_in = Boolean, x = Number, y = Number, drawn_x = Optional(Number), drawn_y = Number, stand = Optional(Stand), list = Optional(display.DisplayList) }
 --: Popup = { box = Stand, list = display.DisplayList, x = Number, y = Number }
@@ -331,14 +331,24 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		for _, pane in pairs(panes) do pane.is_stale = true end
 	end
 
+	-- Where its window begins: at the lens's box, or if moving it would be animated, at the corner of the screen, which it then covers.
+	local function begins(screen)
+		--: is(screen, Screen)
+		if desktop.animates_gaps then return screen.x, screen.y end
+		return corner()
+	end
+	--: is_function(begins, { Screen }, { Number, Number })
+
 	-- What of its window gets the pointer.
 	local function taken(pane)
 		--: is(pane, Pane)
 		local rects, text = {}, {} --: is(rects, List(popups.Rect)); is(text, List(String))
+		local box_x, box_y = corner()
+		local left, top = box_x - pane.x, box_y - pane.y
 		for y = 0, side - 1, CELL do
 			local start = nil --: is(start, Optional(Number))
 			for x = 0, side + CELL - 1, CELL do
-				local gx, gy = pane.x + x + CELL / 2, pane.y + y + CELL / 2
+				local gx, gy = box_x + x + CELL / 2, box_y + y + CELL / 2
 				local part, is_in = x < side and lens:part_at(gx, gy) or nil, false
 				if part == "inside" then
 					if kind.clicks ~= "through" and not is_clear(gx, gy) then
@@ -349,8 +359,8 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 				else is_in = part ~= nil end
 				if is_in and not start then start = x
 				elseif start and not is_in then
-					rects[#rects + 1] = { x = start, y = y, w = x - start, h = CELL }
-					text[#text + 1] = ("%d %d %d"):format(start, y, x)
+					rects[#rects + 1] = { x = left + start, y = top + y, w = x - start, h = CELL }
+					text[#text + 1] = ("%d %d %d"):format(left + start, top + y, left + x)
 					start = nil
 				end
 			end
@@ -361,9 +371,19 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 
 	local function draw(pane, win)
 		--: is(pane, Pane); is(win, windows.Window)
-		local x, y = corner()
 		local screen, changed = pane.screen, {} --: is(changed, List(regions.Rect))
-		if pane.count ~= lens.count or x ~= pane.x or y ~= pane.y then changed = { { 0, 0, win.w, win.h } }
+		local x, y = begins(screen)
+		local at_x, at_y = corner()
+		if x ~= pane.x or y ~= pane.y then changed = { { 0, 0, win.w, win.h } }
+		elseif pane.count ~= lens.count or at_x ~= pane.at_x or at_y ~= pane.at_y then
+			local s = win.scale
+			local function add(from_x, from_y)
+				--: is(from_x, Number); is(from_y, Number)
+				local one = { max(0, floor((from_x - x) * s)), max(0, floor((from_y - y) * s)), min(win.w, ceil((from_x - x + side) * s)), min(win.h, ceil((from_y - y + side) * s)) } --: is(one, regions.Rect)
+				if (one[1] or 0) < (one[3] or 0) and (one[2] or 0) < (one[4] or 0) then changed[#changed + 1] = one end
+			end
+			add(pane.at_x, pane.at_y)
+			if at_x ~= pane.at_x or at_y ~= pane.at_y then add(at_x, at_y) end
 		else
 			for _, box in ipairs(pane.dirty) do
 				local x0, y0, x1, y1 = lens:box_of(box.x, box.y, box.x + box.w, box.y + box.h)
@@ -371,7 +391,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 				if x0 then changed[#changed + 1] = { max(0, floor((x0 - x) * s) - 1), max(0, floor((y0 - y) * s) - 1), min(win.w, ceil((x1 - x) * s) + 1), min(win.h, ceil((y1 - y) * s) + 1) } end
 			end
 		end
-		pane.count, pane.x, pane.y, pane.dirty, pane.is_stale = lens.count, x, y, {}, false
+		pane.count, pane.x, pane.y, pane.at_x, pane.at_y, pane.dirty, pane.is_stale = lens.count, x, y, at_x, at_y, {}, false
 		win:shift(x - screen.x, y - screen.y)
 		local rects, text = taken(pane)
 		if text ~= pane.taken then
@@ -565,13 +585,16 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 
 	local function open_on(screen)
 		--: is(screen, Screen)
-		local gx, gy = corner()
-		local pane = { screen = screen, opened = nil, inside = nil, x = gx, y = gy, dirty = {}, count = -1, taken = "", is_stale = true } --: is(pane, Pane)
+		local gx, gy = begins(screen)
+		local at_x, at_y = corner()
+		local w, h = side, side
+		if desktop.animates_gaps then w, h = screen.w, screen.h end
+		local pane = { screen = screen, opened = nil, inside = nil, x = gx, y = gy, at_x = at_x, at_y = at_y, dirty = {}, count = -1, taken = "", is_stale = true } --: is(pane, Pane)
 		panes[screen.name] = pane
 		local where = { is = "pinned", level = "above all", edges = { top = true, right = false, bottom = false, left = true }, gaps = { top = gy - screen.y, right = 0, bottom = 0, left = gx - screen.x },
-			width = side, height = side, room = { is = "ignores" }, screen = screen.name, keyboard = "never" }
+			width = w, height = h, room = { is = "ignores" }, screen = screen.name, keyboard = "never" }
 		--: is(where, places.Pinned)
-		local opened, why = o.windows:open({ title = kind.label, person = o.person, kept = keeping.new(nil), bare = true, size = function() return side, side end, min_w = 1, min_h = 1, frame = function(root) return root end,
+		local opened, why = o.windows:open({ title = kind.label, person = o.person, kept = keeping.new(nil), bare = true, size = function() return w, h end, min_w = 1, min_h = 1, frame = function(root) return root end,
 			paused = function() end, log = o.log, root = empty, closed = function()
 				panes[screen.name] = nil
 				if not next(panes) then close() end

@@ -5,6 +5,7 @@
 --     what they were at the last pane:look()
 --   pane:put(x, y, w, h). pane:look() -> whether it has another size than before
 --   pane:ready(), pane:show(list, changed), as window.window has them. pane:framed(): the screen can take the next one
+--   pane.shown: the list that it showed last, or nil
 --   pane:close()
 local bit = require("bit")
 local frame = require("draw.frame")
@@ -65,7 +66,7 @@ function Pane:show(list, changed)
 		if not ok then self.sys.log("cannot show a picture: " .. texts_of(c, self.sys.memory).why(code)) end
 	end
 	if c.win_window_present(self.window) then self.is_pending = true end
-	self.is_drawn = true
+	self.is_drawn, self.shown = true, list
 end
 
 function Pane:close()
@@ -81,8 +82,9 @@ return function(sys, looks, above, title)
 	local window, code = c.win_window_open(looks, above and above.window, title)
 	if not window then return nil, "Windows opens no window: " .. texts_of(c, sys.memory).why(code) end
 	local self = setmetatable({ sys = sys, window = window, number = c.win_window_number(window), about = sys.memory.Doubles(c.WIN_WINDOW_ABOUT), x = 0, y = 0, w = 0, h = 0, outer_w = 0, outer_h = 0,
-		scale = 1, state = 0, surface = nil, is_translucent = bit.band(looks, c.WIN_CLEAR) ~= 0, is_drawn = false, is_pending = false, is_closed = false }, Pane)
+		scale = 1, state = 0, surface = nil, shown = nil, is_translucent = bit.band(looks, c.WIN_CLEAR) ~= 0, is_drawn = false, is_pending = false, is_closed = false }, Pane)
 	--: is(self, Pane)
+	--: is(self.shown, Optional(lists.DisplayList))
 	self:look()
 	return self
 end

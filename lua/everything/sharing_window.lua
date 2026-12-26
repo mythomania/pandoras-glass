@@ -102,7 +102,8 @@ function M.open(o, path)
 			{ kind = "button", key = "on", look = look.button, text = settings.is_on and "Turn off sharing" or "Turn on sharing", press = function() change(function(new) new.is_on = not new.is_on end) end },
 			{ kind = "button", key = "settings", look = look.button, text = "Settings file", press = o.open_settings },
 		} }
-		say("about on", settings.is_on and "The app keeps running while sharing is on, even without windows. Quitting it disconnects everyone until the next start." or "Sharing is off, so nobody can connect.")
+		say("about on", settings.is_on and "Sharing stays on until you turn it off: the app keeps running without windows, and sharing is on again when the app is restarted." or "Sharing is off, so nobody can connect.")
+		if sharing.is_preparing() then children[#children + 1] = { kind = "text", key = "preparing", text = "Preparing the web page. The first time after an update, this takes about half a minute.", live = "status" } end
 		local own = view_now(bases)
 		if own then
 			if #bases > 1 then
