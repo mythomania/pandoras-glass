@@ -1,8 +1,9 @@
 -- Pictures as PNG files, for other programs (PNG, third edition; RFC 1950). draw.png reads them.
 --
 --   png_file(memory) -> write; memory: bind.memory
---   write(image, pause) -> the bytes of the file. image: { px, w, h } with the premultiplied 0xAARRGGBB of draw.raster, in sRGB. Without
---     transparent pixels it has none of that in it, either. pause (optional): called every few ms, as sandbox.lua's in_pieces has it
+--   write(image, pause, texts) -> the bytes of the file. image: { px, w, h } with the premultiplied 0xAARRGGBB of draw.raster, in sRGB. Without
+--     transparent pixels it has none of that in it, either. pause (optional): called every few ms, as sandbox.lua's in_pieces has it. texts
+--     (optional): what it says about itself (11.3.3.2, tEXt), each as "Name\0text", in ASCII
 local bit = require("bit")
 local deflates = require("deflate")
 local inflates = require("inflate")
@@ -47,9 +48,10 @@ return function(memory)
 		return four(b * 65536 + a)
 	end
 
-	return function(image, pause)
+	return function(image, pause, texts)
 		--: is(image, raster.Image)
 		--: is(pause, Optional(Function({}, {})))
+		--: is(texts, Optional(List(String)))
 		local px, w, h, is_opaque = image.px, image.w, image.h, true
 		for i = 0, w * h - 1 do
 			if rshift(px:get(i), 24) ~= 255 then
@@ -86,7 +88,9 @@ return function(memory)
 			parts[#parts + 1] = pack(bytes:text(at, count), at + count == all)
 			if pause then pause() end
 		end
+		local said = ""
+		for _, one in ipairs(texts or {}) do said = said .. chunk("tEXt", one) end
 		return "\137PNG\r\n\26\n" .. chunk("IHDR", four(w) .. four(h) .. "\8" .. (is_opaque and "\2" or "\6") .. "\0\0\0")
-			.. chunk("sRGB", "\0") .. chunk("IDAT", "\120\1" .. table.concat(parts) .. adler(bytes, all)) .. chunk("IEND", "")
+			.. chunk("sRGB", "\0") .. said .. chunk("IDAT", "\120\1" .. table.concat(parts) .. adler(bytes, all)) .. chunk("IEND", "")
 	end
 end

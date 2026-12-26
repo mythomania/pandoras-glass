@@ -224,6 +224,28 @@ Up to 500 KB a whole file costs about as much, 210 KB more at worst, and then no
 2. The last step, if it isn't there; then the tiles in sight, the middle first. What is no longer in sight is no longer wanted, and what has come stays.
 3. In a window also those half as far again on each side, and then the next finer step around the middle. **Over a line nothing that isn't in sight.** While somebody is still zooming, nothing is asked there until it has rested for 100 ms.
 
+#### Small looks that stay
+
+What a list shows of pictures and films is kept on disk (`lua/picture/looks.lua`), so that a folder isn't decoded again after each start. On Linux by freedesktop.org's **Thumbnail Managing Standard** (0.9.0, `lua/linux/thumbnails.lua`), so what the file managers of GNOME and KDE made is used, and they can use ours. *Proposed to the user, not settled.*
+Another system with something of its own, such as Windows, gets another impl; without either, this one takes any folder. *Neither is built.*
+
+- **A kept one is no step.** It fits into 128, 256, 512 or 1024 pixels and not into a power of 2 of the picture, another program may have made it, and its place may have another one later, which a step's never has. In a list it's what is shown; in front of a large picture it can only stand until the steps come. *That isn't built.* A page's small looks are the last step, and its browser keeps them.
+- **What is taken:** the smallest with 3/4 of the pixels that are asked for, if its address, change time and size are the file's. It's decoded like every foreign picture, in the locked process. If that fails, it's made anew.
+- **What is made** is the smallest size with all pixels: 512 for lists of 320. What fits into that by itself isn't kept.
+- **What can't be read** is remembered as well, only for this program, until the file changes or we can read more kinds.
+- **Nothing is left behind** of what is only open or plugged in for now, so only what is on a disk that is built in, isn't encrypted, and isn't a file itself; or on the very one that has the kept looks, as it's as well protected there. The standard only says to delete looks of removable media later, and KDE keeps those of sticks, and of
+  encrypted disks if its own folder is encrypted. *Not recognized:* folders that ext4 or f2fs encrypt by themselves (fscrypt), next to the kept looks on the same file system.
+- **At most so much of what we made** (`most_bytes`, asked each time), and then what nobody has looked at for the longest goes. A list of our own says what that is, with a line for each new one and one a day for what is looked at, so nobody goes through the folder. Before removing one, its `Software` is read: if another program has put its own there, it stays.
+- **`forget(path)`** when the file is gone for good. That removes others' as well, as the standard has it. In the trash they may stay.
+
+| [T] | first time | then |
+|---|---|---|
+| photographs of 4 to 9 MB | 266 to 373 ms | 29 to 39 ms |
+| PNG of a text or code | 93 to 103 ms | 25 ms |
+| broken | 29 ms | 0 ms |
+
+About 25 ms of each is the start of the process that decodes. A photograph takes 250 to 310 KB, so 500 MB have about 1,800. Finding one takes up to 1 ms, most of it for looking at what is mounted. GLib finds ours valid.
+
 #### The two interfaces
 
 What shows pictures knows one thing, wherever the tiles are from: `lua/picture/stepped.lua`. The graphics card needs it like that, too: its list has one paint for the whole picture and names no step.

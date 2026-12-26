@@ -46,6 +46,7 @@
 --       Whether it can be reached shows later: its state, and the problem of each call.
 --     network: linux.network, everything outside of this machine and its programs; without the library "tls" nothing secure
 --     files: linux.files
+--     small_looks({ root, own, most_bytes }) -> linux.thumbnails' Looks: small pictures of what is on the disk, kept there
 --     disk_folders() -> { at(path) -> a folder.Folder, close() }: linux.folders, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
 --     passing(directory): linux.passing's, for files that other programs are to have
@@ -94,6 +95,7 @@ local processes = require("linux.processes")
 local servers = require("web.server")
 local sockets = require("linux.sockets")
 local stores = require("linux.stores")
+local thumbnails = require("linux.thumbnails")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
 local places = require("window.places")
@@ -348,6 +350,11 @@ return function(opts)
 		bus = open_bus,
 		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, unix_time = process.unix_time, read_file = function(path) return (file.read_file(path)) end, random = random, decoder = unpacker.decoder, tls = opts.tls }),
 		files = file,
+		small_looks = function(o)
+			--: is(o, { root = String, own = String, most_bytes = Function({}, { Number }) })
+			return thumbnails.new({ files = file, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = o.root, own = o.own,
+				name = opts.app_id, most_bytes = o.most_bytes, log = log })
+		end,
 		disk_folders = function()
 			local watch = watching({ c = opts.c, memory = memory, socket = socket })
 			local disk = folders({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, watch = watch.file })
