@@ -262,7 +262,7 @@ purpose.
 
 ### Large files
 
-What is in sight is read, and what was changed. For that, the tree of pieces that the text is going to have also keeps what each piece means for the structure, for each state that it can begin in, such as within a text: how it changes the depth, the
+What is in sight is read, and what was changed. For that, the tree of pieces that the text has can also keep what each piece means for the structure, for each state that it can begin in, such as within a text: how it changes the depth, the
 lowest depth in it, and how many commas are there. The branches add that up, so "item 40,000", "what is around this place" and "where does this end" go down the tree. In YAML the depth is how far in a line begins.
 
 | JSON in pieces of 1 KB, plain Lua [T] | 2.2 MB | 57 MB, 500,000 records |
@@ -352,46 +352,52 @@ How it looks is best settled on the first version.
 
 ## Writing in a text, code included
 
-**Colors, tabs, fixed-width letters and texts that are only for reading are built; the rest is designed.** It's about the one text control (`text.edit`, `text.editor`, `ui.field`, `ui.typing`), so notes and mails get all of it. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran; **[R]** read
+**Colors, long texts, tabs, hanging indents, monospace fonts and read-only texts are built; the rest is designed.** It's about the one text control (`text.edit`, `text.editor`, `ui.field`, `ui.typing`), so notes and mails get all of it. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran; **[R]** read
 in the source named, **[M]** from memory; the rest is concluded.
 
-### What is so today
+### Long texts
 
-Not every line is broken again at each letter, only the paragraph with the letter. But every line is placed again, the whole text is copied, and each letter that has been laid out is kept as tables, seen or not. [T]
+A keystroke takes as long in a file of 100 MB as in one of 1 KB. Measured with `text.editor` at a width of 800 pixels, on the CPU alone [T]:
 
-| | opening | a letter typed | memory |
-|---|---|---|---|
-| 0.8 MB, 10,000 lines | 0.4 s | 2.3 ms | 256 MB |
-| 3.9 MB, 50,000 lines | 2.2 s | 17.5 ms | 1,270 MB |
-| one line of 100,000 letters | 26 ms | 37 ms | 26 MB |
+| | open | keystroke | jump to the middle | new width | memory |
+|---|---|---|---|---|---|
+| code, 4.2 MB, 50,000 lines | 47 ms | 0.2 ms | 10 ms | 5 ms | 5 MB |
+| code, 100 MB, 1,200,000 lines | 0.8 s | 0.2 ms | 7 ms | 3 ms | 50 MB, without the text itself |
+| one line of 1 MB | 12 ms | 1.5 ms, at first up to 18 | 3 ms | 4 ms | 8 MB |
 
-So a line of a million letters would take about a third of a second for each, by that. 
+Before, 3.9 MB took 2.2 s to open, 17.5 ms per keystroke and 1.3 GB.
 
-**What letters look like is a choice, and nothing relies on them being of one width:** code begins with the system's fixed-width font (`letters = "fixed"`), and even there Japanese, emoji and letters from another font are wider. So places are
+**The font is a choice, and nothing relies on a fixed width:** code uses the system's monospace font by default (`letters = "fixed"`), and even there Japanese, emoji and glyphs from fallback fonts are wider. So positions are
 measured, never counted. A tab goes to the next stop from the beginning of its line, also after wrapping; stops are 8 or `tab` spaces apart, as measured in the font, and one that is nearer than half a digit is skipped, as in CSS Text 3.
 
-### How a text is kept
+### Text storage
 
-**A tree of pieces** (`text/pieces.lua`), each about 1 KB and also cut within long lines. Each branch knows how many bytes, ends of lines and halves of UTF-16 are below it. So changing something, finding line 40,000 and saying a place as a
-language server or a page counts it all take as long as the tree is deep.
+**A persistent balanced tree** (`text/pieces.lua`) of strings of about 1 KB, also cut within long lines. An edit makes a new tree that shares all but the pieces around the edit. So keeping the text as it was in the file, as a server knows it or as
+it is being saved costs nothing, and comparing two states only looks at what they don't share.
 
-**It's a value:** a change gives another text that shares all pieces but the changed ones. So having the text as it was in the file, as a server knows it or as it is being saved costs nothing. Whether two of them differ is found by looking
-only at what they don't share. A text is only put together in one piece where a file or a whole answer needs it: `text.edit` gets `length()` and `between(a, b)`, and `on.text` goes.
+**Measures** are sums over the pieces, each calculated once and kept: line ends and UTF-16 units for positions in the way of a language server, and the sizes that heights are estimated from. Anything that can be joined can be one, such as the
+nesting depth of brackets. Finding line 40,000 takes 4 µs.
 
-**An edit has several parts,** `{ pos, removed, inserted }` each, and there are several selections. A letter with three cursors, a line that is moved and a rename are one step to undo. One selection is what there is today.
+**`text.edit`** has the tree as `on.content`, and `on:length()` and `on:between(from, to)`. `on:text()` joins all of it into one string, which is fine for a field of one line and 2 ms per edit for 4 MB. `ui.field` tells of a change with a function
+that returns the text, so it is only joined if somebody wants it.
 
-*Not chosen:* a list of lines, which VS Code gave up for its memory: 600 MB for 35 MB ([R](https://code.visualstudio.com/blogs/2018/03/23/text-buffer-reimplementation)); and pieces that point into the old file, as those only get more
-with each edit.
+**An edit has several parts,** `{ pos, removed, inserted }` each, and there are several selections. Typing with three cursors, moving a line and renaming are one undo step each. There is only one selection so far.
 
-### How it's broken into lines
+*Not chosen:* a list of lines, which VS Code gave up for its memory: 600 MB for 35 MB ([R](https://code.visualstudio.com/blogs/2018/03/23/text-buffer-reimplementation)); and a piece table that points into the original file, as it only gets more
+fragmented with each edit.
 
-**Only what is in sight, and a screen more on each side.** All else is a stretch with a guessed height, in a tree of heights. What is seen holds on to its first line, as lists do (ui.md, "Scrolling without a jump"), so nothing moves when a
-guess turns out wrong; only the thumb of the scroll bar does. Where lines aren't wrapped and have one height, nothing is guessed. What is far away is forgotten again.
+### Layout and wrapping
 
-**A paragraph of more than 8 KB is laid out in pieces,** cut where a line may break. In a wrapped text one line in about a hundred may end early there, and what is written from right to left is only put in order within a piece.
-In return all of it is seen: VS Code stops drawing a line after 10,000 letters ([R](https://github.com/microsoft/vscode/blob/main/src/vs/editor/common/config/editorOptions.ts), `stopRenderingLineAfter`).
+**Only the viewport is laid out, plus one more on each side** (`text/long.lua`). The height of the rest is estimated from the number of paragraphs and their lengths, so the estimate is exact where lines aren't wrapped and use one font. When real
+heights replace estimated ones, the first visible line stays where it is and the scroll position is corrected; only the thumb of the scroll bar moves. The same holds when the width changes, or when something above is edited. What is more than four
+viewports away is dropped again.
 
-**Folded lines** have no height. **Tabs** go to the next stop. **Numbers of lines** are drawn beside the lines in sight.
+**A paragraph of more than 6 KB is laid out in chunks of 4 KB,** cut where a line may break. One line in about 50 can end early there, and bidi reordering ends at the cut. In return all of a long line is shown: VS Code stops rendering a line after
+10,000 characters ([R](https://github.com/microsoft/vscode/blob/main/src/vs/editor/common/config/editorOptions.ts), `stopRenderingLineAfter`).
+
+**Hanging indents:** a wrapped line starts at the indentation of the line it belongs to, by half the width at most. `hangs = true` on a field; for code.
+
+Not built: long lines without wrapping, which would need the same horizontally; folded lines; line numbers (`all:line_number(at)` is there). A field of one line is still laid out as a whole.
 
 ### Where the colors come from
 
@@ -531,7 +537,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 ### In which order
 
 1. **Colors,** on the text as it is now, up to 4 MB, and with them languages within others. Built.
-2. **The tree of pieces, and lines only where they are seen.** Then the 4 MB go.
+2. **Long texts:** the tree of pieces, layout of the viewport alone, and hanging indents. Built.
 3. **Several selections, and what is done to lines:** commenting, moving, indenting, brackets, numbers of lines. All as actions.
 4. **Comparing, and seeing edits before they're made.** To be designed before it's built. What the user was told of it:
    - Comparing is one action on two things, or on a thing and an earlier one of itself: from a repository, from the program's history, or the file while something isn't saved. For texts: in one text or beside each other, by words within

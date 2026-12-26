@@ -4,9 +4,9 @@
 -- caret() give, and scrolls.
 --
 --   editor.new(on, style) -> ed; on: from text.edit, which only one can show; style: text.layout's
---     A password shows a bullet per character (see restyle), and input methods are told of its purpose and not its text.
+--     One of several lines is laid out only where it is seen (text.long). A password shows a bullet per character (see restyle), and input methods are told of its purpose and not its text.
 --   ed.on: the text. What is typed, pasted, selected and undone goes there. ed.layout: a
---     layout to draw the lines of: what shows, so with any preedit in it.
+--     layout to draw the lines of: what shows, so with any preedit in it. ed:shown_text() -> its text
 --
 --   Positions on the screen are in the layout's coordinates: logical pixels
 --   from the top left of the first line.
@@ -14,12 +14,14 @@
 --   ed:set_width(width): wraps lines at width; nil: not at all.
 --   ed:restyle(style, revealed): lays the text out in another style;
 --     revealed shows a password's text.
+--   ed:show(top, bottom) -> by: this part is visible from now on; the content has moved down by so much since the last call (text.long).
+--     ed:height(): of all lines
 --   ed:visible(top, bottom) -> { first, last (indices in ed.layout.lines),
 --     selection, underline, highlight }: what shows between top and bottom;
 --     the last three are lists of { x, y, w, h, line }: of the selection, the
 --     preedit, and the part of it being converted.
 --   ed:caret_rect() -> x, y, height, or nil while the input method hides the
---     caret.
+--     caret. ed:sees_caret(): whether that is near what is visible; y is only estimated otherwise.
 --   ed.coloring: what is known of its colors (writing.coloring), or nil. ed:colors(first, last, colors) -> by the index of a line from first to last, what
 --     draw.list's text_line takes, where there is anything. colors: by the names of marks: who has none for "function.call" gets that of "function"
 --   ed:text_input(x, y, scale) -> the state a window's set_text_input takes,
@@ -50,6 +52,8 @@ local colorers = require("writing.colorer")
 local colorings = require("writing.coloring")
 local edits = require("text.edit")
 local layout = require("text.layout")
+local long = require("text.long")
+local pieces = require("text.pieces")
 local segment = require("unicode.segment")
 local utf8 = require("unicode.utf8")
 
@@ -63,7 +67,7 @@ local SURROUNDING = 4000
 
 -- Where the text shows, in positions in the text itself: a layout, or what
 -- hides a password behind one.
---: Shown = { line_at_y = Method({ Number }, { layout.Line }), line_of = Method({ Number, Optional(String) }, { layout.Line }), line_direction = Method({ layout.Line }, { String }), caret_rect = Method({ Number, Optional(String), Optional(Number) }, { Number, Number, Number, Number }), hit_test = Method({ Number, Number }, { Number, String }), selection_rects = Method({ Number, Number, Optional(Number), Optional(Number) }, { List(layout.Rect) }), move_logical = Method({ Number, Number }, { Number }), move_visual = Method({ Number, String, Number }, { Number, String }), move_word = Method({ Number, Number, String }, { Number }), line_bounds = Method({ Number, String }, { Number, String, Number, String }), word_at = Method({ Number }, { Number, Number }), paragraph_at = Method({ Number }, { Number, Number }), replace = Method({ Number, Number, String }, {}), set_width = Method({ Optional(Number), Optional(Number) }, {}) }
+--: Shown = { line_at_y = Method({ Number }, { layout.Line }), line_of = Method({ Number, Optional(String) }, { layout.Line }), line_direction = Method({ layout.Line }, { String }), caret_rect = Method({ Number, Optional(String), Optional(Number) }, { Number, Number, Number, Number }), hit_test = Method({ Number, Number }, { Number, String }), hit_line = Method({ layout.Line, Number }, { Number, String }), line_from = Method({ Number, String, Number }, { Optional(layout.Line) }), selection_rects = Method({ Number, Number, Optional(Number), Optional(Number) }, { List(layout.Rect) }), move_logical = Method({ Number, Number }, { Number }), move_visual = Method({ Number, String, Number }, { Number, String }), move_word = Method({ Number, Number, String }, { Number }), line_bounds = Method({ Number, String }, { Number, String, Number, String }), word_at = Method({ Number }, { Number, Number }), paragraph_at = Method({ Number }, { Number, Number }), replace = Method({ Number, Number, String }, {}), set_width = Method({ Optional(Number), Optional(Number) }, {}) }
 
 -- What an input method composes. cursor: nil hides the caret. Byte offsets in
 -- text.
@@ -78,16 +82,16 @@ local SURROUNDING = 4000
 
 -- The largest code point boundary of s at or before byte offset i.
 local function boundary_before(s, i)
-	--: is(s, String)
-	i = max(0, min(i, #s))
-	while i > 0 and s:find("^[\128-\191]", i + 1) do i = i - 1 end
+	--: is(s, pieces.Pieces)
+	i = max(0, min(i, s.bytes))
+	while i > 0 and pieces.between(s, i, i + 1):find("^[\128-\191]") do i = i - 1 end
 	return i
 end
 
 local function boundary_after(s, i)
-	--: is(s, String)
-	i = max(0, min(i, #s))
-	while s:find("^[\128-\191]", i + 1) do i = i + 1 end
+	--: is(s, pieces.Pieces)
+	i = max(0, min(i, s.bytes))
+	while pieces.between(s, i, i + 1):find("^[\128-\191]") do i = i + 1 end
 	return i
 end
 
@@ -156,6 +160,13 @@ function Masked:hit_test(x, y)
 	return self:to_text(pos), aff
 end
 
+function Masked:hit_line(line, x)
+	local pos, aff = self.shown:hit_line(line, x)
+	return self:to_text(pos), aff
+end
+
+function Masked:line_from(pos, aff, n) return self.shown:line_from(self:to_shown(pos), aff, n) end
+
 function Masked:selection_rects(a, b, first, last)
 	return self.shown:selection_rects(self:to_shown(a), self:to_shown(b), first, last)
 end
@@ -179,6 +190,7 @@ function Masked:word_at() return 0, #self.value end
 function Masked:paragraph_at() return 0, #self.value end
 --: extends(Masked, Shown)
 --: extends(layout.Layout, Shown)
+--: extends(long.Long, Shown)
 
 -- The editor ------------------------------------------------------------------
 
@@ -188,26 +200,30 @@ function Masked:paragraph_at() return 0, #self.value end
 local Editor = {}
 Editor.__index = Editor
 
--- What shows text, and the layout that is drawn.
-local function lay_out(text, style, hidden)
-	--: is(text, String)
+-- What shows text, the layout that is drawn, and if it has several lines, what decides which part that is. before: the same in another style
+local function lay_out(on, style, revealed, before)
+	--: is(on, edits.Text)
 	--: is(style, layout.Wanted)
-	--: is(hidden, Boolean)
-	if hidden then
-		local mask = masked(text, style)
-		return mask, mask.shown
+	--: is(revealed, Boolean)
+	--: is(before, Optional(long.Long))
+	if on.password and not revealed then
+		local mask = masked(on:text(), style)
+		return mask, mask.shown, nil
+	elseif on.multiline then
+		local parts = long.new(on.content, style, before)
+		return parts, parts.seen, parts
 	end
-	local plain = layout.new(text, style)
-	return plain, plain
+	local plain = layout.new(on:text(), style)
+	return plain, plain, nil
 end
---: is_function(lay_out, { String, layout.Wanted, Boolean }, { Shown, layout.Layout })
+--: is_function(lay_out, { edits.Text, layout.Wanted, Boolean, Optional(long.Long) }, { Shown, layout.Layout, Optional(long.Long) })
 
 function M.new(on, style)
 	--: is(on, edits.Text)
-	local tl, drawn = lay_out(on.text, style, on.password)
+	local tl, drawn, parts = lay_out(on, style, false, nil)
 	local coloring = nil
 	--: is(coloring, Optional(colorings.Coloring))
-	local self = setmetatable({ on = on, coloring = coloring, tl = tl, layout = drawn, width = nil, preedit = nil, goal_x = nil, pressed = nil }, Editor)
+	local self = setmetatable({ on = on, coloring = coloring, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, goal_x = nil, pressed = nil }, Editor)
 	on.shown = {
 		before = function()
 			self:drop_preedit()
@@ -266,8 +282,33 @@ function Editor:restyle(style, revealed)
 	--: is(style, layout.Wanted)
 	--: is(revealed, Optional(Boolean))
 	self:drop_preedit()
-	self.tl, self.layout = lay_out(self.on.text, style, self.on.password and not revealed)
+	self.tl, self.layout, self.parts = lay_out(self.on, style, revealed == true, self.parts)
 	self.tl:set_width(self.width)
+end
+
+function Editor:show(top, bottom)
+	--: is(top, Number)
+	--: is(bottom, Number)
+	local parts = self.parts
+	if parts then return parts:show(top, bottom) end
+	return 0
+end
+
+function Editor:height()
+	local parts = self.parts
+	if parts then return parts:height() end
+	return self.layout.height
+end
+
+function Editor:shown_text()
+	local parts = self.parts
+	if parts then return pieces.whole(parts.content) end
+	return self.layout.text
+end
+
+function Editor:sees_caret()
+	local parts = self.parts
+	return not parts or parts:is_seen(self.on.caret)
 end
 
 function Editor:set_width(width)
@@ -277,9 +318,10 @@ function Editor:set_width(width)
 end
 
 function Editor:visible(top, bottom)
-	local tl, lines = self.tl, self.layout.lines
+	local tl = self.tl
+	-- This may lay out others.
 	local first = tl:line_at_y(top).index
-	local last = first
+	local lines, last = self.layout.lines, first
 	local below = lines[last + 1]
 	while below and below.top < bottom do
 		last = last + 1
@@ -325,10 +367,10 @@ function Editor:text_input(ox, oy, scale)
 	local rect = { x = ox + x * scale, y = oy + y * scale, w = scale, h = h * scale }
 	--: is(rect, Rect)
 	if self.on.password then return { text = "", cursor = 0, anchor = 0, rect = rect, purpose = "password" } end
-	local text = self.on.text
-	local a = boundary_before(text, self.on.caret - SURROUNDING / 2)
-	local b = boundary_before(text, a + SURROUNDING)
-	return { text = text:sub(a + 1, b), cursor = self.on.caret - a, anchor = min(max(self.on.anchor, a), b) - a, rect = rect,
+	local content = self.on.content
+	local a = boundary_before(content, self.on.caret - SURROUNDING / 2)
+	local b = boundary_before(content, a + SURROUNDING)
+	return { text = self.on:between(a, b), cursor = self.on.caret - a, anchor = min(max(self.on.anchor, a), b) - a, rect = rect,
 		multiline = self.on.multiline }
 end
 --: is_function(Editor.text_input, { Editor, Number, Number, Number }, { Input })
@@ -420,13 +462,12 @@ function Editor:move_lines(n, extend)
 	self:drop_preedit()
 	local tl = self.tl
 	local x = self.goal_x or (caret_place(self))
-	local target = tl:line_of(self.on.caret, self.on.affinity).index + n
-	local line = self.layout.lines[target]
+	local line = tl:line_from(self.on.caret, self.on.affinity, n)
 	if line then
-		local pos, affinity = tl:hit_test(x, line.top + line.height / 2)
+		local pos, affinity = tl:hit_line(line, x)
 		move(self, pos, affinity, extend)
 	else
-		move(self, target < 1 and 0 or #self.on.text, "down", extend)
+		move(self, n < 0 and 0 or self.on:length(), "down", extend)
 	end
 	self.goal_x = x
 end
@@ -445,7 +486,7 @@ end
 
 function Editor:move_start(extend) move(self, 0, "down", extend) end
 
-function Editor:move_end(extend) move(self, #self.on.text, "down", extend) end
+function Editor:move_end(extend) move(self, self.on:length(), "down", extend) end
 
 -- Editing ---------------------------------------------------------------------
 
@@ -476,11 +517,11 @@ function Editor:ime(e)
 	local deletion, composed = e.delete, e.preedit
 	if deletion then
 		local a, b = self.on:selection()
-		local from = boundary_before(self.on.text, a - deletion.before)
-		local to = boundary_after(self.on.text, b + deletion.after)
+		local from = boundary_before(self.on.content, a - deletion.before)
+		local to = boundary_after(self.on.content, b + deletion.after)
 		if from < a or to > b then
 			local shift = from - a
-			self.on:replace(from, to, self.on.text:sub(a + 1, b), "ime", self.on.anchor + shift, self.on.caret + shift)
+			self.on:replace(from, to, self.on:between(a, b), "ime", self.on.anchor + shift, self.on.caret + shift)
 		end
 	end
 	if e.commit and e.commit ~= "" then self.on:compose(e.commit) end
@@ -489,7 +530,7 @@ function Editor:ime(e)
 		if a ~= b then self.on:replace(a, b, "", "ime") end
 		-- The input method's text as it is shown, up to position i of it.
 		local function upto(i)
-			local text = composed.text:sub(1, boundary_before(composed.text, i))
+			local text = composed.text:sub(1, boundary_before(pieces.of(composed.text), i))
 			return self.on.multiline and text or one_line(text)
 		end
 		local segments = {}

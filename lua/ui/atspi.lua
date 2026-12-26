@@ -176,8 +176,8 @@ local function shown_of(object)
 	if not field then return nil end
 	local ed = typing.of(field)
 	local on = ed.on
-	local points, starts = utf8.decode(on.text)
-	return { on = on, ed = ed, field = field, points = points, starts = starts, text = on.text }
+	local points, starts = utf8.decode(on:text())
+	return { on = on, ed = ed, field = field, points = points, starts = starts, text = on:text() }
 end
 --: is_function(shown_of, { Object }, { Optional(Shown) })
 
@@ -246,8 +246,8 @@ local function unit_at(shown, at, unit)
 	if unit == "char" then return at, min(count, at + 1) end
 	if shown.on.password then return 0, count end
 	if unit == "line" then
-		local line = shown.ed.layout:line_of(byte_of(shown, at), "down")
-		local after = shown.ed.layout.lines[line.index + 1]
+		local tl, byte = shown.ed.tl, byte_of(shown, at)
+		local line, after = tl:line_of(byte, "down"), tl:line_from(byte, "down", 1)
 		return point_of(shown, line.start), after and point_of(shown, after.start) or count
 	end
 	local first, last = at, at

@@ -57,7 +57,7 @@ local function replace_with(field, text)
 	--: is(field, fields.Field)
 	--: is(text, String)
 	local on = field.on
-	local old = on.text
+	local old = on:text()
 	local from, most = 0, math.min(#old, #text)
 	while from < most and old:byte(from + 1) == text:byte(from + 1) do from = from + 1 end
 	while from > 0 and (is_middle(old, from) or is_middle(text, from)) do from = from - 1 end

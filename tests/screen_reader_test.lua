@@ -111,7 +111,7 @@ local function start(listening, password, as_table, says)
 		local is = as_table and list:grid() or list:is()
 		if as_table then is.columns = { "First name" } end
 		local children = {
-			{ kind = "text", key = "field", text = field.on.text, style = style, color = 0xff000000, editor = typing.wear(field, style),
+			{ kind = "text", key = "field", text = field.on:text(), style = style, color = 0xff000000, editor = typing.wear(field, style),
 				stamp = field:shown(), selection = 0xff8888ff, caret = 0xffff0000,
 				is = typing.edit({ name = "Find", field = field, done = nil }) },
 			button("Go", false), button("Stop", true),
@@ -340,7 +340,7 @@ function T.text_by_characters_words_and_lines()
 	eq(call(shown, FIELD, "Text.SetSelection", { 0, 0, 4 }), "true")
 	eq(call(shown, FIELD, "Text.GetSelection", { 0 }), "0 4")
 	eq(call(shown, FIELD, "EditableText.DeleteText", { 0, 4 }), "true")
-	eq(shown.field.on.text, "läuft weg")
+	eq(shown.field.on:text(), "läuft weg")
 end
 
 function T.a_password_is_not_told()

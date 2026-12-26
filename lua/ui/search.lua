@@ -38,7 +38,7 @@ local function field_of(self)
 	--: is(self, Search)
 	local options = { now_ms = function() return 0 end, changed = function(text)
 		local searched = self.searched
-		if searched then searched.find(text) end
+		if searched then searched.find(text()) end
 	end }
 	--: is(options, fields.Options)
 	return self.kept:field("\0search", options)

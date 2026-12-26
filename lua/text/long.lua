@@ -1,0 +1,575 @@
+-- The layout of a text of any length: only what is near the viewport is laid out, and the height of the rest is estimated. It answers the same
+-- questions as text.layout, about positions anywhere in the text.
+--
+--   long.new(content, style, before) -> all. content: from text.pieces; style: text.layout's. before: another layout of the same text, whose
+--     scroll position it takes over, or nil
+--   all.seen: a text.layout of what is near the viewport, to be drawn from: its lines, sizes and coordinates. Always the same table; its lines
+--     and their indices change with show, replace and set_width
+--   all:show(top, bottom) -> by: lays out this part and as much again on both sides. y coordinates are corrected as soon as real heights replace estimated
+--     ones above them: by is how far the content has moved down since the last call, so whoever scrolls it moves the viewport down as much
+--   all:height(): of the whole text, partly estimated
+--   all:replace(from, to, text), all:set_width(width): the first visible line stays where it is, except for what show then returns
+--   all:line_number(at): of the line with the byte at `at`, from 1
+--
+-- Estimates come from sums over the pieces of the text (text.pieces), so none of this depends on how long the text is.
+--
+-- A paragraph of more than LONG bytes is laid out in chunks, which are cut where a line may break; so a line can end early at a cut, and bidi
+-- reordering ends there. Where the cuts are depends on where the paragraph was first shown.
+local layout = require("text.layout")
+local linebreak = require("unicode.linebreak")
+local bidi = require("unicode.bidi")
+local pieces = require("text.pieces")
+local segment = require("unicode.segment")
+local utf8 = require("unicode.utf8")
+
+local M = {}
+
+local floor, huge, max, min = math.floor, math.huge, math.max, math.min
+
+local LONG, CHUNK, SHORT = 6144, 4096, 1024
+-- Where a chunk is cut is looked for in this many bytes.
+local CUT = 1024
+-- So many bytes at the start of a paragraph decide its direction and indentation.
+local BEGINNING = 1024
+-- Before anything was shown, or with a tiny viewport.
+local LEAST_HEIGHT = 400
+-- What is further than this many viewports away is dropped.
+local KEPT = 4
+
+-- Estimates -------------------------------------------------------------------
+
+-- Of a text: how many paragraphs end in it, and for each of these widths in columns, how many lines are added by wrapping.
+local COLUMNS = { 32, 64, 128, 256, 512, 1024, 2048 }
+
+local sizes = pieces.measure(function(text)
+	local out = { 0, 0, 0, 0, 0, 0, 0, 0 } --: is(out, List(Number))
+	local from, breaks = 1, 0
+	local function add(length)
+		--: is(length, Number)
+		for k, columns in ipairs(COLUMNS) do
+			if length <= columns then break end
+			out[k + 1] = (out[k + 1] or 0) + floor((length - 1) / columns)
+		end
+	end
+	local last = layout.paragraph_end(text, 1)
+	while last do
+		add(last - from)
+		breaks, from = breaks + 1, last + 1
+		last = layout.paragraph_end(text, from)
+	end
+	if breaks == 0 then
+		-- Part of a longer paragraph, where rounding down would add up.
+		for k, columns in ipairs(COLUMNS) do out[k + 1] = #text / columns end
+	else add(#text - from + 1) end
+	out[1] = breaks
+	return out
+end, function(a, b)
+	local out = {} --: is(out, List(Number))
+	for k, one in ipairs(a) do out[k] = one + (b[k] or 0) end
+	return out
+end)
+
+-- How many lines a text with these sizes takes at a width in columns, not counting the paragraph that ends beyond it.
+local function lines_in(sums, columns)
+	--: is(sums, List(Number)); is(columns, Number)
+	local breaks, first, last = sums[1] or 0, sums[2] or 0, sums[#COLUMNS + 1] or 0
+	local narrowest, widest = COLUMNS[1] or 1, COLUMNS[#COLUMNS] or 1
+	if columns <= narrowest then return breaks + first * narrowest / max(1, columns) end
+	if columns >= widest then return breaks + last * widest / columns end
+	local k = 1
+	while (COLUMNS[k + 1] or huge) <= columns do k = k + 1 end
+	local a, b, more, fewer = COLUMNS[k] or 1, COLUMNS[k + 1] or 1, sums[k + 1] or 0, sums[k + 2] or 0
+	-- It goes with the inverse of the width.
+	return breaks + fewer + (more - fewer) * (1 / columns - 1 / b) / (1 / a - 1 / b)
+end
+--: is_function(lines_in, { List(Number), Number }, { Number })
+
+-- Text it samples the width of a letter from.
+local SAMPLE = "the quick brown fox jumps over the lazy dog, "
+
+-- The layout ------------------------------------------------------------------
+
+local Long = {}
+Long.__index = Long
+
+-- anchor: the first visible line begins at this byte and at y. moved: what show has yet to tell. asked: the last position looked at outside of what is seen, in `other`
+--: Anchor = { at = Number, y = Number }
+
+function M.new(content, style, before)
+	--: is(content, pieces.Pieces)
+	--: is(style, layout.Wanted)
+	--: is(before, Optional(Long))
+	local ascent, descent, line = layout.metrics(style.fonts, style.size)
+	local sample = layout.new(SAMPLE:rep(4), { fonts = style.fonts, size = style.size, language = style.language })
+	local other = nil --: is(other, Optional(layout.Layout))
+	local anchor = { at = before and before.anchor.at or 0, y = before and before.anchor.y or 0 } --: is(anchor, Anchor)
+	local width = nil --: is(width, Optional(Number))
+	return setmetatable({ content = content, style = style, seen = layout.part(style), other = other, asked = 0, width = width,
+		line_height = line or ascent + descent, letter = sample:intrinsic_width() / (#SAMPLE * 4 - 1), anchor = anchor, moved = 0, high = LEAST_HEIGHT }, Long)
+end
+
+local function estimate(self, sums)
+	--: is(self, Long); is(sums, List(Number))
+	local width = self.width
+	if not width then return (sums[1] or 0) * self.line_height end
+	return floor(lines_in(sums, max(1, floor(width / self.letter)))) * self.line_height
+end
+--: is_function(estimate, { Long, List(Number) }, { Number })
+
+-- The estimated y of what is at a byte.
+local function y_of(self, at)
+	--: is(self, Long); is(at, Number)
+	if at <= 0 then return 0 end
+	return estimate(self, pieces.before(self.content, at, sizes))
+end
+--: is_function(y_of, { Long, Number }, { Number })
+
+-- How many paragraphs end before `at`.
+local function ends_before(self, at)
+	--: is(self, Long); is(at, Number)
+	local ends = pieces.before(self.content, at, sizes)[1] or 0
+	if pieces.between(self.content, at - 1, at + 1) == "\r\n" then return ends - 1 end
+	return ends
+end
+--: is_function(ends_before, { Long, Number }, { Number })
+
+-- Where the paragraph with the byte at `at` begins; and where the one that begins at or before `at` ends, after its break.
+local function paragraph_start(self, at)
+	--: is(self, Long); is(at, Number)
+	local ends = ends_before(self, at)
+	if ends == 0 then return 0 end
+	local piece, start, before = pieces.find(self.content, sizes, function(sum) return (sum[1] or 0) >= ends end)
+	local from = 1
+	for _ = 1, ends - (before[1] or 0) do from = (layout.paragraph_end(piece, from) or #piece) + 1 end
+	return min(at, start + from - 1)
+end
+--: is_function(paragraph_start, { Long, Number }, { Number })
+
+local function paragraph_finish(self, at)
+	--: is(self, Long); is(at, Number)
+	local content = self.content
+	local near = pieces.between(content, at, at + CUT)
+	local found = layout.paragraph_end(near, 1)
+	-- What looks like CR at the end may be CR LF.
+	if found and found < #near then return at + found end
+	local ends = ends_before(self, at)
+	if ends >= (pieces.measured(content, sizes)[1] or 0) then return content.bytes end
+	local piece, start, before = pieces.find(content, sizes, function(sum) return (sum[1] or 0) > ends end)
+	local from = 1
+	for _ = 1, ends + 1 - (before[1] or 0) do from = (layout.paragraph_end(piece, from) or #piece) + 1 end
+	return start + from - 1
+end
+--: is_function(paragraph_finish, { Long, Number }, { Number })
+
+-- The last place in the CUT bytes before `at` where a line may break, or at least a grapheme ends.
+local function cut_before(self, at)
+	--: is(self, Long); is(at, Number)
+	local text, from = pieces.between(self.content, at - CUT, at), at - CUT
+	local skipped = #(text:match("^[\128-\191]*") or "")
+	if skipped <= 3 then text, from = text:sub(skipped + 1), from + skipped end
+	local points, starts = utf8.decode(text)
+	local breaks, graphemes = linebreak.breaks(points), segment.grapheme_breaks(points)
+	-- The last code point may be cut in half.
+	for k = #points - 2, 1, -1 do
+		if breaks[k] == linebreak.ALLOWED then return from + (starts[k + 1] or 0) end
+	end
+	for k = #points - 2, 1, -1 do
+		if graphemes[k] then return from + (starts[k + 1] or 0) end
+	end
+	return at
+end
+--: is_function(cut_before, { Long, Number }, { Number })
+
+-- Where the block that begins at `from` ends. known: places where others begin already, in order.
+local function block_end(self, from, known)
+	--: is(self, Long); is(from, Number); is(known, List(Number))
+	local finish = paragraph_finish(self, from)
+	if finish - from <= LONG then return finish end
+	for _, one in ipairs(known) do
+		if one > from + SHORT and one <= from + LONG then return one end
+	end
+	return cut_before(self, from + CHUNK)
+end
+--: is_function(block_end, { Long, Number, List(Number) }, { Number })
+
+-- Where the block begins that ends at `to`.
+local function block_start(self, to)
+	--: is(self, Long); is(to, Number)
+	local start = paragraph_start(self, to - 1)
+	if to - start <= LONG then return start end
+	return cut_before(self, to - CHUNK)
+end
+--: is_function(block_start, { Long, Number }, { Number })
+
+local function make(self, from, to, reused)
+	--: is(self, Long); is(from, Number); is(to, Number); is(reused, Optional(layout.Para))
+	local start, begun, style = paragraph_start(self, from), nil, self.seen.style
+	--: is(begun, Optional(layout.Begun))
+	if start < from then
+		local beginning = pieces.between(self.content, start, min(from, start + BEGINNING))
+		begun = { rtl = bidi.paragraph((utf8.decode(beginning)), style.direction).level % 2 == 1, indent = style.hangs and layout.indent_of(beginning, style) or 0 }
+	end
+	return layout.paragraph(pieces.between(self.content, from, to), style, reused, begun)
+end
+--: is_function(make, { Long, Number, Number, Optional(layout.Para) }, { layout.Para })
+
+local function ends_paragraph(self, at)
+	--: is(self, Long); is(at, Number)
+	return at > 0 and paragraph_start(self, at) == at
+end
+
+-- Whether something follows the last paragraph of a part: there is an empty one after a break at the end.
+local function has_after(self, part)
+	--: is(self, Long); is(part, layout.Layout)
+	local last = part.pars[#part.pars]
+	if part.finish < self.content.bytes then return true end
+	return last ~= nil and last.text ~= "" and ends_paragraph(self, part.finish)
+end
+--: is_function(has_after, { Long, layout.Layout }, { Boolean })
+
+-- Adds blocks to a part until `above` pixels are laid out before its first block and `below` after its last, or the text ends there.
+local function grow(self, part, above, below)
+	--: is(self, Long); is(part, layout.Layout); is(above, Number); is(below, Number)
+	local width, is_other = self.width or huge, false
+	local pars = part.pars
+	while below > 0 and has_after(self, part) do
+		local to = block_end(self, part.finish, {})
+		local par = make(self, part.finish, to, nil)
+		par:layout(width)
+		pars[#pars + 1], part.finish, below, is_other = par, to, below - par.height, true
+	end
+	local before = {} --: is(before, List(layout.Para))
+	while above > 0 and part.from_byte > 0 do
+		local from = block_start(self, part.from_byte)
+		local par = make(self, from, part.from_byte, nil)
+		par:layout(width)
+		before[#before + 1], part.from_byte, above, is_other = par, from, above - par.height, true
+	end
+	if #before > 0 then
+		local all = {} --: is(all, List(layout.Para))
+		for i = #before, 1, -1 do all[#all + 1] = before[i] end
+		for _, one in ipairs(pars) do all[#all + 1] = one end
+		part.pars = all
+	end
+	return is_other
+end
+--: is_function(grow, { Long, layout.Layout, Number, Number }, { Boolean })
+
+local function place(self, part)
+	--: is(self, Long); is(part, layout.Layout)
+	part.from_y = y_of(self, part.from_byte)
+	part:assemble()
+end
+
+-- Has a part begin with the block that has the byte at `at`.
+local function begin(self, part, at)
+	--: is(self, Long); is(part, layout.Layout); is(at, Number)
+	at = max(0, min(at, self.content.bytes))
+	local start = paragraph_start(self, at)
+	local finish = paragraph_finish(self, start)
+	if finish - start > LONG then
+		if at - start > SHORT then start = cut_before(self, at) end
+		finish = block_end(self, start, {})
+	end
+	local par = make(self, start, finish, nil)
+	par:layout(self.width or huge)
+	part.pars, part.from_byte, part.finish = { par }, start, finish
+end
+
+local function holds(part, at)
+	--: is(part, layout.Layout); is(at, Number)
+	return #part.pars > 0 and at >= part.from_byte and at <= part.finish
+end
+
+-- The y of the anchor has changed with what is above it.
+local function settle(self)
+	--: is(self, Long)
+	local seen, anchor = self.seen, self.anchor
+	if not holds(seen, anchor.at) then return end
+	local y = seen:line_of(anchor.at, "down").top
+	self.moved, anchor.y = self.moved + y - anchor.y, y
+end
+
+-- Drops blocks at the ends of a part that are further than this from y.
+local function trim(self, part, y, far)
+	--: is(self, Long); is(part, layout.Layout); is(y, Number); is(far, Number)
+	local pars = part.pars
+	local kept = {} --: is(kept, List(layout.Para))
+	for _, one in ipairs(pars) do
+		if one.top + one.height >= y - far and one.top <= y + far then kept[#kept + 1] = one end
+	end
+	local first = kept[1]
+	if not first or #kept == #pars then return end
+	part.pars, part.from_byte = kept, first.start
+	place(self, part)
+	settle(self)
+end
+
+-- The byte at about this estimated y.
+local function byte_at(self, y)
+	--: is(self, Long); is(y, Number)
+	if y <= 0 then return 0 end
+	local piece, start, before = pieces.find(self.content, sizes, function(sum) return estimate(self, sum) > y end)
+	local above = estimate(self, before)
+	local with = estimate(self, pieces.before(self.content, start + #piece, sizes))
+	local part = with > above and min(1, (y - above) / (with - above)) or 0
+	return start + floor(#piece * part)
+end
+--: is_function(byte_at, { Long, Number }, { Number })
+
+function Long:show(top, bottom)
+	--: is(top, Number); is(bottom, Number)
+	local seen, anchor, other = self.seen, self.anchor, self.other
+	local high = max(bottom - top, 1)
+	self.high = max(high, LEAST_HEIGHT)
+	local far = self.high
+	local function is_near(part, by)
+		--: is(part, layout.Layout); is(by, Number)
+		return #part.pars > 0 and part.from_y <= bottom + by + far and part.from_y + part.height >= top + by - far
+	end
+	if not is_near(seen, self.moved) then
+		if other and is_near(other, 0) then
+			-- It was scrolled to what somebody has looked at there, such as the caret.
+			seen.pars, seen.from_byte, seen.finish = other.pars, other.from_byte, other.finish
+			place(self, seen)
+			local line = seen:line_of(self.asked, "down")
+			anchor.at, anchor.y, self.other = line.start, line.top, nil
+		else
+			begin(self, seen, byte_at(self, top))
+			place(self, seen)
+			local line = seen:line_at_y(top)
+			anchor.at, anchor.y = line.start, line.top
+		end
+		self.moved = 0
+	end
+	-- From here on all heights are real, so they are taken from the anchor.
+	local before = anchor.y - self.moved
+	if grow(self, seen, before - (top - far) - (anchor.y - seen.from_y), bottom + far - before - (seen.from_y + seen.height - anchor.y)) then
+		place(self, seen)
+		settle(self)
+	end
+	local by = self.moved
+	if seen.height > (2 * KEPT + 1) * far then
+		trim(self, seen, top + by + high / 2, KEPT * far)
+		by = self.moved
+	end
+	local line = seen:line_at_y(top + by + 0.5)
+	anchor.at, anchor.y, self.moved = line.start, line.top, 0
+	return by
+end
+
+function Long:height()
+	local seen, content = self.seen, self.content
+	if #seen.pars == 0 then self:show(0, self.high) end
+	local finish = seen.from_y + seen.height
+	if not has_after(self, seen) then return finish end
+	return finish + estimate(self, pieces.measured(content, sizes)) - y_of(self, seen.finish) + self.line_height
+end
+
+function Long:set_width(width)
+	--: is(width, Optional(Number))
+	if width == self.width then return end
+	self.width, self.other = width, nil
+	self.seen.max_width = width or huge
+	if #self.seen.pars == 0 then return end
+	place(self, self.seen)
+	settle(self)
+end
+
+-- How many blocks a change lays out at once; what is beyond is laid out when it is shown.
+local MOST = 200
+
+function Long:replace(from, to, text)
+	--: is(from, Number); is(to, Number); is(text, String)
+	local seen, anchor = self.seen, self.anchor
+	local by = #text - (to - from)
+	self.content, self.other = pieces.replaced(self.content, from, to, text), nil
+	-- The first line of all stays that, whatever is written before it.
+	if anchor.at > 0 then
+		if anchor.at >= to and (from < to or anchor.at > to) then anchor.at = anchor.at + by elseif anchor.at > from then anchor.at = from end
+	end
+	if #seen.pars == 0 then return end
+	if to < seen.from_byte then
+		seen.from_byte, seen.finish = seen.from_byte + by, seen.finish + by
+	elseif from <= seen.finish then
+		local kept, old, after, known = {}, {}, {}, {}
+		--: is(kept, List(layout.Para)); is(old, List(layout.Para)); is(after, List(layout.Para)); is(known, List(Number))
+		for _, one in ipairs(seen.pars) do
+			local finish = one.start + #one.text
+			if finish < from or finish == from and one.text:sub(-1) == "\n" then kept[#kept + 1] = one
+			elseif one.start > to then after[#after + 1], known[#known + 1] = one, one.start + by
+			else old[#old + 1] = one end
+		end
+		local at = seen.from_byte
+		for _, one in ipairs(kept) do at = at + #one.text end
+		if #kept == 0 and (from < at or pieces.between(self.content, at - 1, at + 1) == "\r\n") then
+			local before = min(at, from)
+			local start = paragraph_start(self, before)
+			at = before - start > LONG and cut_before(self, before) or start
+			seen.from_byte = at
+		end
+		local new, next_known, taken = {}, 1, {} --: is(new, List(layout.Para)); is(taken, Map(layout.Para, Boolean))
+		local width = self.width or huge
+		while true do
+			local finish = block_end(self, at, known)
+			local content = pieces.between(self.content, at, finish)
+			local is_last = finish >= from + #text
+			local reused = nil --: is(reused, Optional(layout.Para))
+			for _, one in ipairs(old) do
+				if one.text == content and not taken[one] then
+					reused = one
+					break
+				end
+			end
+			local near = reused or is_last and old[#old] or #new == 0 and old[1] or nil
+			if near and taken[near] then near = nil end
+			local is_same = reused and near == reused and not reused.is_continued and paragraph_start(self, at) == at
+			local par = is_same and reused or make(self, at, finish, near)
+			if near then taken[near] = true end
+			par:layout(width)
+			new[#new + 1], at = par, finish
+			while (known[next_known] or huge) < at do next_known = next_known + 1 end
+			if known[next_known] == at then break end
+			if is_last and next_known > #known and (at < self.content.bytes or not ends_paragraph(self, at) or content == "") then break end
+			if #new >= MOST then
+				next_known = #known + 1
+				break
+			end
+		end
+		for _, one in ipairs(new) do kept[#kept + 1] = one end
+		for i = next_known, #after do kept[#kept + 1] = after[i] end
+		seen.pars = kept
+	end
+	place(self, seen)
+	settle(self)
+	if not holds(seen, anchor.at) then
+		-- What was visible is gone, and what is there now is laid out by show.
+		seen.pars = {}
+		begin(self, seen, anchor.at)
+		place(self, seen)
+		settle(self)
+	end
+end
+
+-- Positions ---------------------------------------------------------------------
+
+-- A part in which the block with `at` and those beside it are laid out.
+local function near(self, at)
+	--: is(self, Long); is(at, Number)
+	for _, part in ipairs({ self.seen, self.other or self.seen }) do
+		if holds(part, at) then
+			local index = part:par_at(at).index
+			if (index > 1 or part.from_byte == 0) and (index < #part.pars or not has_after(self, part)) then return part end
+		end
+	end
+	local part = layout.part(self.style)
+	part.max_width = self.width or huge
+	begin(self, part, at)
+	grow(self, part, 1, 1)
+	place(self, part)
+	self.other, self.asked = part, at
+	return part
+end
+--: is_function(near, { Long, Number }, { layout.Layout })
+
+-- Until found(part) returns something, more is laid out in this direction, in a part of its own. nil at the end of the text.
+local function further(self, at, dir, found)
+	--: is(self, Long); is(at, Number); is(dir, Number); is(found, Function({ layout.Layout }, { Boolean }))
+	local part = near(self, at)
+	while not found(part) do
+		if dir > 0 and not has_after(self, part) or dir < 0 and part.from_byte == 0 then return end
+		if part == self.seen then
+			part = layout.part(self.style)
+			part.max_width = self.width or huge
+			begin(self, part, at)
+			self.other, self.asked = part, at
+		end
+		grow(self, part, dir < 0 and self.high or 0, dir > 0 and self.high or 0)
+		place(self, part)
+	end
+end
+
+function Long:line_at_y(y)
+	--: is(y, Number)
+	local seen = self.seen
+	local is_above, is_below = y < seen.from_y, y >= seen.from_y + seen.height
+	if #seen.pars == 0 or is_above and seen.from_byte > 0 or is_below and has_after(self, seen) then
+		-- Its caller goes by the coordinates it knows; the correction is for whoever calls show next.
+		local moved = self:show(y, y + self.high)
+		self.moved = self.moved + moved
+		y = y + moved
+	end
+	return seen:line_at_y(y)
+end
+--: is_function(Long.line_at_y, { Long, Number }, { layout.Line })
+
+function Long:line_of(at, affinity) return near(self, at):line_of(at, affinity) end
+--: is_function(Long.line_of, { Long, Number, Optional(String) }, { layout.Line })
+
+function Long:line_from(at, affinity, n)
+	--: is(n, Number)
+	local line = nil --: is(line, Optional(layout.Line))
+	further(self, at, n, function(part)
+		line = part:line_from(at, affinity, n)
+		return line ~= nil
+	end)
+	return line
+end
+--: is_function(Long.line_from, { Long, Number, String, Number }, { Optional(layout.Line) })
+
+function Long:line_direction(line) return self.seen:line_direction(line) end
+function Long:caret_rect(at, affinity, width) return near(self, at):caret_rect(at, affinity, width) end
+function Long:hit_line(line, x) return self.seen:hit_line(line, x) end
+function Long:hit_test(x, y) return self.seen:hit_line(self:line_at_y(y), x) end
+function Long:move_logical(at, dir) return near(self, at):move_logical(at, dir) end
+function Long:move_visual(at, affinity, dir) return near(self, at):move_visual(at, affinity, dir) end
+function Long:line_bounds(at, affinity) return near(self, at):line_bounds(at, affinity) end
+function Long:word_at(at) return near(self, at):word_at(at) end
+
+-- Of what is seen.
+function Long:selection_rects(from, to, first, last)
+	local seen = self.seen
+	if min(from, to) >= seen.finish and seen.finish < self.content.bytes or max(from, to) <= seen.from_byte then return {} end
+	return seen:selection_rects(from, to, first, last)
+end
+--: is_function(Long.selection_rects, { Long, Number, Number, Optional(Number), Optional(Number) }, { List(layout.Rect) })
+
+function Long:move_word(at, dir, stop)
+	--: is(dir, Number)
+	local found = dir > 0 and self.content.bytes or 0
+	further(self, at, dir, function(part)
+		local word = part:word_from(at, dir, stop)
+		found = word or found
+		return word ~= nil
+	end)
+	return found
+end
+--: is_function(Long.move_word, { Long, Number, Number, String }, { Number })
+
+function Long:paragraph_at(at)
+	--: is(at, Number)
+	local start = paragraph_start(self, at)
+	local finish = paragraph_finish(self, start)
+	local last = pieces.between(self.content, max(start, finish - 3), finish)
+	for _, one in ipairs({ "\r\n$", "[\n\r\v\f\28-\30]$", "\194\133$", "\226\128[\168\169]$" }) do
+		local found = last:find(one)
+		if found then return start, finish - (#last - found + 1) end
+	end
+	return start, finish
+end
+--: is_function(Long.paragraph_at, { Long, Number }, { Number, Number })
+
+-- Whether what is at `at` is laid out near the viewport, so that its coordinates aren't estimated.
+function Long:is_seen(at)
+	--: is(at, Number)
+	return holds(self.seen, at)
+end
+
+function Long:line_number(at)
+	--: is(at, Number)
+	return (pieces.before(self.content, at, pieces.lines)[1] or 0) + 1
+end
+
+M.Long = Long
+
+return M

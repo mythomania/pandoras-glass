@@ -13,13 +13,14 @@ local changes = require("things.changes")
 local colorers = require("writing.colorer")
 local colorings = require("writing.coloring")
 local edits = require("text.edit")
+local pieces = require("text.pieces")
 
 local M = {}
 
 -- What is kept of it for the next start. As text.edit has it.
 --: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
--- changed(text): told of another text, but not of the one that the field begins with.
---: Options = { text = Optional(String), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ String }, {})) }
+-- changed(text): told of another text, but not of the one that the field begins with. text() -> it, which is expensive for a long one.
+--: Options = { text = Optional(String), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ Function({}, { String }) }, {})) }
 
 local Field = {}
 Field.__index = Field
@@ -37,7 +38,7 @@ function M.new(o, saved)
 	--: is(coloring, Optional(colorings.Coloring))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
-	return setmetatable({ on = on, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.text,
+	return setmetatable({ on = on, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false }, Field)
 end
 
@@ -48,7 +49,7 @@ function Field:out()
 end
 --: is_function(Field.out, { Field }, { Optional(Saved) })
 
-function Field:text() return self.on.text end
+function Field:text() return self.on:text() end
 function Field:has_lines() return self.on.multiline end
 
 function Field:adopt(o)
@@ -72,10 +73,11 @@ end
 function Field:touched()
 	self.stamp = self.stamp + 1
 	self.changes:wrote("")
-	local text, changed = self.on.text, self.changed
-	if text ~= self.before then
-		self.before = text
-		if changed then changed(text) end
+	local content, changed = self.on.content, self.changed
+	if content ~= self.before then
+		local is_other = not pieces.is_equal(content, self.before)
+		self.before = content
+		if is_other and changed then changed(function() return self.on:text() end) end
 	end
 end
 

@@ -94,7 +94,7 @@ function M.edit(o)
 		end
 	end
 	return {
-		role = "textbox", name = o.name, value = on.password and "" or on.text, focusable = true, edit = of, asks = of.asks,
+		role = "textbox", name = o.name, value = (on.password or on.multiline) and "" or on:text(), focusable = true, edit = of, asks = of.asks,
 		focused = function(got)
 			of.asks = false
 			if not got then

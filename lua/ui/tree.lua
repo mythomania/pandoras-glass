@@ -51,7 +51,7 @@ Node.__index = Node
 --   tops: the groups above the others, by age. opened: a modal one that is new.
 --   wholes: how many there are that are drawn as one picture.
 --   is_anew: the root was made since the last update. sized: how often the UI got another size.
---: Hub = { opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, child = Function({ Node }, { elements.Child }), state = states.State }
+--: Hub = { opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
 
 -- What only views have.
 --   items: those that are made, by key. at: where it stands; place: the same for others to see. version: of the place's
@@ -938,7 +938,8 @@ function Node:measure(w, h)
 		if long then long:set_width(max(1, w - CARET)) end
 		local layout = text_layout(self, el)
 		if el.editor then
-			self.w, self.h = w, long and max(layout.height, h or 0) or layout.height
+			self.w, self.h = w, long and max(long:height(), h or 0) or layout.height
+			if long then self.hub.longs[self] = true end
 		elseif el.wide then
 			local _, wide = self:widths()
 			layout:set_width(not el.whole and w < wide - NEARLY and w or nil, w)
@@ -1020,7 +1021,7 @@ function M.new(o)
 	local focus = kept:focus()
 	local hub = { opens = o.opens == true, is_anew = false, sized = 0, wholes = 0, tops = {}, opened = nil, person = o.person, kept = kept, waiting = {}, unfilled = {}, by_path = {}, damage = {}, spoiled = 0, stale = true,
 		scale = o.scale, focus = focus and focus.path, by_key = focus ~= nil and focus.by_key, active = true, hovered = nil, pressed = nil, came_from = {},
-		errors = {}, twins = {}, wants = nil, show = nil, made = 0, child = as_child, state = kept:state() }
+		errors = {}, twins = {}, wants = nil, show = nil, made = 0, longs = {}, child = as_child, state = kept:state() }
 	--: is(hub, Hub)
 	hub.state:resize(o.w)
 	local root = node_for(hub, nil, nil, "", elements.part("", o.root))
@@ -1214,6 +1215,54 @@ local function show_focus(hub)
 	end
 end
 
+-- Which part of a node is visible, from top to bottom; nil if none is.
+local function visible_part(node)
+	--: is(node, Node)
+	local top, bottom, off, one = 0, node.h, 0, node
+	while not above_of(one.el) do
+		local around = one.parent
+		if not around then break end
+		if one.y == -huge or one.y == huge then return nil, nil end
+		off = off + one.y
+		local high, is_root = around.h, around.parent == nil
+		if is_root or clips(around.el) then top, bottom = max(top, -off), min(bottom, high - off) end
+		one = around
+	end
+	if bottom <= top then return nil, nil end
+	return top, bottom
+end
+--: is_function(visible_part, { Node }, { Optional(Number), Optional(Number) })
+
+-- Long texts are laid out only where they are visible, which can change how high they are and where that part is in them. Whether anything did.
+local function show_longs(hub)
+	--: is(hub, Hub)
+	local is_other, longs = false, {} --: is(longs, List(Node))
+	-- Scrolling below can add others.
+	for node in pairs(hub.longs) do longs[#longs + 1] = node end
+	for _, node in ipairs(longs) do
+		local on = hub.by_path[node.path] == node and node.parent and long_editor(node.el)
+		local top, bottom = visible_part(node)
+		if not on then hub.longs[node] = nil
+		elseif top and bottom then
+			local before = on:height()
+			local by = on:show(top, bottom)
+			if by ~= 0 or on:height() ~= before then
+				is_other, node.list = true, nil
+				unfit(node)
+				local item, view = node, node.parent
+				while view and not view.seen and not above_of(view.el) do item, view = view, view.parent end
+				local seen = view and view.seen
+				-- If the view holds on to another item, that one stays where it is anyway.
+				if view and seen and by ~= 0 and (seen.at.key == item.key or seen.count == 1) then
+					go_to(view, seen, seen.at.key, seen.at.index, seen.at.offset - by)
+				end
+			end
+		end
+	end
+	return is_other
+end
+--: is_function(show_longs, { Hub }, { Boolean })
+
 -- Where node is in the UI, also if it wasn't drawn there yet; nil if it isn't seen.
 local function box_of(node)
 	--: is(node, Node)
@@ -1371,7 +1420,8 @@ function UI:update()
 		end
 		show_focus(hub)
 		tell_focus(hub)
-		if #hub.waiting == 0 and #hub.unfilled == 0 then break end
+		local is_other = show_longs(hub)
+		if not is_other and #hub.waiting == 0 and #hub.unfilled == 0 then break end
 	end
 	hub.is_anew = false
 	find_twins(hub)
@@ -1417,7 +1467,8 @@ local function draw_lines(list, node, el, on)
 	for _, r in ipairs(shown.underline) do list:fill(r.x, r.y + r.h - 2, r.w, 1, el.color) end
 	for _, r in ipairs(shown.highlight) do list:fill(r.x, r.y + r.h - 3, r.w, 2, el.color) end
 	local x, y, h = on:caret_rect()
-	if x and y and h and el.caret and node.hub.active and node.hub.focus == node.path then list:fill(x, y, CARET, h, el.caret) end
+	local color = el.caret
+	if x and y and h and color and on:sees_caret() and node.hub.active and node.hub.focus == node.path then list:fill(x, y, CARET, h, color) end
 end
 
 local function draw_text(list, node, el)

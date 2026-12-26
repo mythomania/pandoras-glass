@@ -46,7 +46,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	local field, choice, noted = o.field, o.choice, changes.new()
-	local doc = o.language.read(field.on.text)
+	local doc = o.language.read(field.on:text())
 	local lines, by_key, order = {}, {}, {}
 	--: is(lines, List(Line)); is(by_key, Map(String, Number)); is(order, List(String))
 	-- Where what is open begins, which goes along with what is typed before it; and by key, what is to be open once the text is read again.
@@ -119,7 +119,7 @@ function M.new(o)
 	local function up_to_date()
 		noted:read("lines")
 		field:shown()
-		if field.on.text ~= doc.text then doc, is_read = o.language.read(field.on.text), false end
+		if field.on:text() ~= doc.text then doc, is_read = o.language.read(field.on:text()), false end
 		if not is_read then read_lines() end
 	end
 	local function again()

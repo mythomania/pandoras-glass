@@ -1,0 +1,142 @@
+-- Long texts, of which only what is visible is laid out (text.long), against text.layout, which lays out everything.
+local layout = require("text.layout")
+local long = require("text.long")
+local pieces = require("text.pieces")
+local support = ...
+
+local eq = support.eq
+local style = support.style(16)
+style.hangs = true
+
+local T = {}
+
+local seed = 1
+local function random(n)
+	seed = (seed * 1103515245 + 12345) % 2147483648
+	return math.floor(seed / 65536) % n
+end
+
+local WORDS = { "a", "some ", "words ", "\t", "\n", "\n\n", "\r\n", "    indented ", "é", "日本語", "👩‍👧", "שלום ", "e\204\129", "verylongwordwithoutanyspaces", "\194\133" }
+
+local function words(n)
+	local out = {}
+	for i = 1, n do out[i] = WORDS[random(#WORDS) + 1] end
+	return table.concat(out)
+end
+
+-- What is laid out is this part of the text, cut where it may be, and lines and y follow on each other.
+local function check(all, text)
+	assert(pieces.whole(all.content) == text)
+	local seen, at, y = all.seen, all.seen.from_byte, all.seen.from_y
+	for i, par in ipairs(seen.pars) do
+		eq(par.start, at) eq(par.index, i)
+		assert(par.text == text:sub(at + 1, at + #par.text), "a paragraph shows its text")
+		if not par.is_continued then assert(at == 0 or text:sub(at, at):find("[\n\r\133]"), "begins at " .. at) end
+		at = at + #par.text
+	end
+	eq(seen.finish, at)
+	for i, line in ipairs(seen.lines) do
+		eq(line.index, i) assert(math.abs(line.top - y) < 1e-6)
+		y = y + line.height
+	end
+	if at == #text then assert(math.abs(all:height() - y) < 1e-6) else assert(all:height() > y - 1e-6) end
+end
+
+function T.positions_are_those_of_a_whole_layout()
+	for _ = 1, 40 do
+		local text, width = words(random(400)), 60 + random(400)
+		local whole, all = layout.new(text, style):set_width(width), long.new(pieces.of(text), style)
+		all:set_width(width)
+		for _ = 1, 40 do
+			local at = random(#text + 1)
+			while text:find("^[\128-\191]", at + 1) do at = at - 1 end
+			at = whole:line_from(at, "down", 0) and whole:move_logical(whole:move_logical(at, -1), 1)
+			local aff, dir = random(2) == 0 and "up" or "down", random(2) * 2 - 1
+			for _, name in ipairs({ "move_logical", "word_at", "paragraph_at" }) do
+				local a, b = whole[name](whole, at, dir)
+				local c, d = all[name](all, at, dir)
+				eq(c, a, name .. " at " .. at) eq(d, b, name .. " at " .. at)
+			end
+			for _, name in ipairs({ "move_visual", "line_bounds" }) do
+				local a, b, c, d = whole[name](whole, at, aff, dir)
+				local e, f, g, h = all[name](all, at, aff, dir)
+				eq(e, a, name) eq(f, b) eq(g, c) eq(h, d)
+			end
+			eq(all:move_word(at, dir, "end"), whole:move_word(at, dir, "end"))
+			local n = random(60) - 30
+			local one, other = whole:line_from(at, aff, n), all:line_from(at, aff, n)
+			eq(other and other.start, one and one.start) eq(other and other.x, one and one.x)
+			eq((all:caret_rect(at, aff)), (whole:caret_rect(at, aff)))
+		end
+	end
+end
+
+function T.edits_and_scrolling()
+	for round = 1, 12 do
+		-- Every third is one of few long lines.
+		local text = words(random(6000))
+		if round % 3 == 0 then text = text:gsub("[\r\n\133]", " "):gsub("\194", "") .. "\n" .. text end
+		local all, top, high = long.new(pieces.of(text), style), 0, 300
+		all:set_width(200 + random(300))
+		for step = 1, 150 do
+			local kind = random(10)
+			if kind < 4 then
+				-- Around what is visible, or anywhere.
+				local near = random(3) > 0 and all.anchor.at + random(600) - 100 or random(#text + 1)
+				local from = math.max(0, math.min(near, #text))
+				local to = math.min(#text, from + (random(3) == 0 and random(3000) or random(3)))
+				while text:find("^[\128-\191]", from + 1) do from = from - 1 end
+				while text:find("^[\128-\191]", to + 1) do to = to + 1 end
+				local new = words(random(20) == 0 and 3000 or random(4))
+				text = text:sub(1, from) .. new .. text:sub(to + 1)
+				all:replace(from, to, new)
+			elseif kind < 8 then top = top + random(900) - 400
+			elseif kind == 8 then top = random(math.floor(all:height()) + 1)
+			else all:set_width(150 + random(400)) end
+			top = math.max(0, math.min(top, all:height() - high))
+			-- As a view does it: the line that is at the top stays there.
+			for _ = 1, 10 do
+				local line = all.anchor
+				local before, at = line.y - all.moved - top, line.at
+				local jumps = all.seen.pars[1] == nil or top + all.moved > all.seen.from_y + all.seen.height or top + all.moved + high < all.seen.from_y
+				local by = all:show(top, top + high)
+				if not jumps then
+					local found = all.seen:line_of(at, "down")
+					if all:is_seen(at) then assert(math.abs(found.top - (top + by) - before) < 1e-6, ("round %d, step %d: it jumped by %g"):format(round, step, found.top - top - by - before)) end
+				end
+				local moved = math.max(0, math.min(top + by, all:height() - high))
+				if moved == top then break end
+				top = moved
+			end
+			check(all, text)
+			local seen = all.seen
+			assert(seen.from_y <= top + 1e-6, "from the top on")
+			assert(seen.from_y + seen.height >= math.min(top + high, all:height()) - 1e-6, "to the bottom")
+		end
+	end
+end
+
+function T.wrapped_lines_hang_at_their_indentation()
+	local text = "\tif one and two then three four five six seven end\nshort words that are wrapped too, more or less"
+	local whole = layout.new(text, style):set_width(200)
+	local indent = layout.indent_of("\t", whole.style)
+	assert(indent > 0)
+	for i, line in ipairs(whole.lines) do
+		local is_first = i == 1 or whole.lines[i - 1].par ~= line.par
+		eq(line.x, line.par.index == 1 and not is_first and indent or 0) assert(line.x + line.width <= 200 + 1e-6)
+	end
+	-- Not by more than half, or nothing would fit.
+	whole = layout.new(("\t"):rep(20) .. "some words after a lot of tabs", style):set_width(200)
+	eq(whole.lines[#whole.lines].x, 100)
+	local plain = {}
+	for k, v in pairs(style) do plain[k] = v end
+	plain.hangs = nil
+	for _, line in ipairs(layout.new(text, plain):set_width(200).lines) do eq(line.x, 0) end
+end
+
+function T.numbers_of_lines()
+	local all = long.new(pieces.of("a\nb\r\nc\rd"), style)
+	eq(all:line_number(0), 1) eq(all:line_number(1), 1) eq(all:line_number(2), 2) eq(all:line_number(5), 3) eq(all:line_number(8), 4)
+end
+
+return T

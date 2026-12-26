@@ -779,7 +779,7 @@ function M.open(program, first, saved, told)
 		if not now then return { kind = "drawing", w = 1, h = 1, draw = function() end, args = {} } end
 		local style, colors = person.style(15), colors_now()
 		local ed = typing.wear(now.field, style)
-		local field = { kind = "text", key = "field", text = now.field.on.text, style = style, color = colors.ink, editor = ed, stamp = now.field:shown(), selection = colors.marked, caret = colors.ink,
+		local field = { kind = "text", key = "field", text = now.field.on:text(), style = style, color = colors.ink, editor = ed, stamp = now.field:shown(), selection = colors.marked, caret = colors.ink,
 			is = typing.edit({ name = now.label, field = now.field, done = function(how)
 				if how == "left" then return end
 				local text = now.field:text()
