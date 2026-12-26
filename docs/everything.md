@@ -102,6 +102,8 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
   "transparent image no have clickthrough" was a complaint.
 - A data file (JSON, YAML, TOML) opens as its structure: asked about it, "yes OR depends on size BUT text means you can break syntax". So which one opens first may be decided by a
   function of the file, its size included.
+- "super careful about repo size", and "it's kinda fair that we can't fit EVERYTHING in a git repo. just almost everything". Git keeps each version of a library for good, so one is only
+  committed when there's a reason. The full FFmpeg for films is fetched or built, with its checksum here. Pictures, databases and all else work in a fresh clone.
 
 ### Ideas, neither settled nor asked to be built
 
