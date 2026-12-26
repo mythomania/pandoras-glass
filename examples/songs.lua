@@ -26,8 +26,7 @@ local HISTORY = 4e6
 -- The place of all windows, as somebody sits before all of them. Devices have ids of hex digits.
 local HERE = "window"
 
---: Root = Function({ String }, { elements.Element })
---: Window = { title = String, name = String, root = Root, frame = Function({ elements.Element, Function({}, {}) }, { elements.Element }), kept = keeping.Kept, view = song_view.View, closed = Function({}, {}) }
+--: Window = { title = String, name = String, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}) }, { elements.Element }), kept = keeping.Kept, view = song_view.View, closed = Function({}, {}) }
 --: Options = { person = elements.Person, now_ms = Function({}, { Number }), songs = Optional(handings.Source), count = Optional(Number), opened = Optional(handings.Opened), storing = Optional(handings.Storing), saved = Optional(song_opened.Windows), open = Optional(Function({ Window }, {})), handed = Optional(Function({ handed_out.Songs }, { handed_out.Songs })) }
 
 return function(o)

@@ -151,11 +151,53 @@ local dog = { name = "Rex", age = 3 } --: is(dog, Dog)
 return greet(dog)
 ```
 ```
-main.lua:9:14: error: bad argument #1 to 'greet' (Animal expected, got Dog)
+main.lua:9:14: error: 'greet' needs an Animal, but 'dog' is a Dog, which isn't declared as one
   9 | return greet(dog)
     |              ^^^
-  help: if the one may be used as the other, write --: extends(Dog, Animal)
+  help: Dog has everything an Animal needs. If it's meant to be one, write --: extends(Dog, Animal)
 ```
+
+This holds for functions, too:
+
+```lua
+--: Image = { width = Number, height = Number }
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, { Image })
+
+local function soften(image, blur) --: is(image, Image); is(blur, Blur)
+	return blur(image, 2)
+end
+local function edges(image, amount)
+	return { width = image.width - amount, height = image.height }
+end
+--: is(edges, Sharpen)
+return soften({ width = 9, height = 9 }, edges)
+```
+```
+main.lua:12:42: error: 'soften' needs a Blur, but 'edges' is a Sharpen, which isn't declared as one
+ 12 | return soften({ width = 9, height = 9 }, edges)
+    |                                          ^^^^^
+  help: Sharpen takes and returns what a Blur has to. If it's meant to be one, write --: extends(Sharpen, Blur)
+```
+
+What a table or a function is, is said in one of three ways:
+
+- It is written right where a type is wanted: as an argument, in a field, as a result, or in a local with a type. So a
+  callback needs nothing: `soften(image, function(image, amount) return image end)`.
+- `is(edges, Blur)` says it where the function is defined. This also gives its parameters their types, and can stand in
+  place of `is_function`.
+- `extends(Sharpen, Blur)` says it for all of that type. For functions, parameters and results have to fit.
+
+Any other function isn't a `Blur`, although it takes and returns the same: one in a local without a type, one that only has
+`is_function`, one from the library. The other way around, a `Blur` can be used where only its shape is asked for,
+`Function({ Image, Number }, { Image })`. So a function that takes any callback says `Function({}, {})`, and gives it a name
+only if not every such function is meant.
+
+A type of functions that take functions says exactly which. A function whose parameter is a `Blur` can't be used as
+`Function({ Function({ Image, Number }, { Image }) }, {})`, as it could then be called with one that isn't a `Blur`.
+
+`Resize = Setter(Number)`, where `Setter` is another declared type with a parameter, see below, makes no new type, only a
+shorter name.
 
 ### Types with parameters
 
@@ -236,7 +278,7 @@ fill(kennel)
 return kennel.value.age
 ```
 ```
-main.lua:10:6: error: bad argument #1 to 'fill' (Box(Animal) expected, got Box(Dog))
+main.lua:10:6: error: 'fill' needs a Box(Animal), but 'kennel' is a Box(Dog)
  10 | fill(kennel)
     |      ^^^^^^
   help: the types in Box have to be the same, as its fields can be assigned
@@ -442,7 +484,7 @@ local names = require("names")
 names.add("Blur")
 ```
 ```
-main.lua:2:11: error: 'kept' needs a type in names.lua, as this puts String into it
+main.lua:2:11: error: 'kept' needs a type in names.lua, as this puts a String into it
   2 | names.add("Blur")
     |           ^^^^^^
   in names.lua:
@@ -493,7 +535,7 @@ end
 return first
 ```
 ```
-main.lua:5:19: error: cannot use 'found' as String: it can be String or Number, depending on the pattern
+main.lua:5:19: error: cannot use 'found' as a String: it can be a String or a Number, depending on the pattern
   4 |     local found = text:match(pattern)
     |                   ^^^^^^^^^^^^^^^^^^^ '()' in a pattern gives a Number, all else a String
   5 |     return found and found:upper()
@@ -563,8 +605,9 @@ There is no type that turns the checker off, no cast, and no comment to ignore a
 - **A parameter with fields needs a type.** Simple-sub doesn't need one: it would accept any table with such a field.
   Then a misspelled field is reported at the callers, or never. rustc demands a type for every parameter, we only for
   these.
-- **Declared types are told apart by name.** Two types that happen to have the same fields rarely mean the same, and
-  messages can say `Song`.
+- **Declared types are told apart by name**, those of functions like those of tables. Two types that happen to have the
+  same fields, or the same parameters, rarely mean the same, and messages can say `Song`. A `OneOf` is the exception: its name
+  is only a shorter way to write the cases, which have names of their own.
 - **`nil` is a type of its own**, and each read with a computed key can give it. It is the most common mistake in Lua.
 - **No way out:** no `any`, no casts. Otherwise a mistake in one place shows up in another that looks right.
 - **Functions of one table can use each other in any order**, as in `function M.a() return M.b() end` above `M.b`. But
@@ -592,6 +635,7 @@ an identity, or tests; and nobody has proven the combination of the rules above.
 - `known_test`, `messages_test`, `document_test`: programs with a known outcome or message
 - `random_test`, `fields_test`, `routes_test`, `instances_test`, `parameters_test`: random programs. Those that are
   accepted run, and may not use a value of the wrong kind; planted mistakes have to be found
+- `functions_test`: random function types with names, compared with the rules above
 - `variants_test`: the programs of the first two with random changes
 - `facts_test`: what `facts.lua` tells the compiler to JavaScript about a file
 - `patterns_test`: all short formats and patterns, compared with what LuaJIT makes of them
@@ -602,9 +646,9 @@ an identity, or tests; and nobody has proven the combination of the rules above.
   `is` in it is compared with the value that is there, and any error counts that isn't known to be harmless
 - `mistakes`: plants mistakes in the checker, such as a condition that always holds or a type swapped with another, and
   prints those that none of these tests notices. `mistakes all` plants every one, `unnoticed.txt` has those
-  that no test notices. For 636 of them that isn't explained: a search through many random programs found none that tells
-  them from the right checker, which doesn't prove that there is none. 156 more, in what types with parameters need, were
-  only tried with the tests
+  that no test notices. For 632 of them that isn't explained: a search through many random programs found none that tells
+  them from the right checker, which doesn't prove that there is none. 195 more, in what types with parameters and
+  the names of function types need, were only tried with the tests
 - `order_test`: moving definitions changes nothing
 - `alone_test`: random files that use one module have the same errors alone, together, and in another order
 - `hostile_test`, `growth_test`, `deep_test`: the checker ends soon, also for programs made to prevent it

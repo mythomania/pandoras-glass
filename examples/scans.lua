@@ -80,6 +80,7 @@ return function(o)
 		trouble = why or ""
 		noted:wrote("trouble")
 	end
+	--: is(wrong, stores.Ended)
 	local function change(words, f)
 		--: is(words, String)
 		--: is(f, Function({}, {}))

@@ -818,6 +818,7 @@ function Deriver:about_fields()
 		end
 		return said
 	end
+	--: is(about, fields.About)
 	return about
 end
 

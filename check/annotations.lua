@@ -213,6 +213,10 @@ return function(types)
 			end
 			types.adjust(type, 0)
 			types.finish_union(union, type)
+			if type.kind == "function" and not type.declared then
+				type.name, type.declared = name, true
+				begin(type)
+			end
 			return type.kind == "union" and union or type
 		end
 

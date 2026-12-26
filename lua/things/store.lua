@@ -1170,9 +1170,9 @@ local function asked(scope, query)
 	--: is_function(meets, { Number, Number, Optional(Number) }, { Boolean })
 	local count = #links + (words ~= "" and 1 or 0)
 	local function never() return false end
-	--: is_function(never, { Number }, { Optional(Boolean) })
+	--: is(never, found.Try)
 	local function always() return true end
-	--: is_function(always, { Number }, { Optional(Boolean) })
+	--: is(always, found.Try)
 	local function trying(thing, at, parts_then)
 		--: is(thing, Number)
 		--: is(at, Optional(Number))
@@ -1214,7 +1214,7 @@ local function asked(scope, query)
 			return nil
 		end
 	end
-	--: is_function(trying, { Number, Optional(Number), Optional(Map(Number, List(Number))) }, { Function({ Number }, { Optional(Boolean) }) })
+	--: is_function(trying, { Number, Optional(Number), Optional(Map(Number, List(Number))) }, { found.Try })
 	return { kind = kind, order = query.order, links = links, with_parts = with_parts, words = words, root = root, trying = trying, meets = meets,
 		can_reach = function(thing) return inside(scope, kept:id(thing)) end }
 end

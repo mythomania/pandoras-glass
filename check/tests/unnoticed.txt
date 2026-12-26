@@ -555,8 +555,6 @@ check/walk.lua: only the left of: left.type == "Call" and declarations[left.call
 check/walk.lua: only the left of: left.type == "Call" and declarations[left.callee] == "type" and #left.args == 1
 check/walk.lua: only the left of: left.type == "Index" and constant_key(left) ~= nil
 check/walk.lua: only the left of: locals[declaration] and locals[declaration].is_ref
-check/walk.lua: only the left of: lower.kind ~= "table" or not (lower.declared or lower.open)
-check/walk.lua: only the left of: lower.kind ~= "table" or not (lower.declared or lower.open) or upper.kind ~= "table"
 check/walk.lua: only the left of: node.orelse and {}
 check/walk.lua: only the left of: node.type == "Index" and constant_key(node) ~= nil
 check/walk.lua: only the left of: node.type == "Index" and node.object.type == "Name"
@@ -659,7 +657,6 @@ check/walk.lua: only the right of: kind == "Unary" and node.op == "not"
 check/walk.lua: only the right of: left.type == "Call" and declarations[left.callee] == "type"
 check/walk.lua: only the right of: locals[declaration] and locals[declaration].is_ref and env[declaration]
 check/walk.lua: only the right of: locals[declarations[node.object]] and env[declarations[node.object]]
-check/walk.lua: only the right of: lower.kind ~= "table" or not (lower.declared or lower.open)
 check/walk.lua: only the right of: node.method and object_type(target.object)
 check/walk.lua: only the right of: node.object.type == "Name" and modules[declarations[node.object]]
 check/walk.lua: only the right of: node.target.type == "Chain" and node.target.expr
@@ -723,7 +720,6 @@ check/annotations.lua: only the right of: node.callee.type == "Name" and named(n
 check/closing.lua: only the left of: type.class or seen[type]
 check/closing.lua: only the right of: seen or {}
 check/generics.lua: >= for >: parts > MOST_PARTS
-check/generics.lua: always: kind == "function"
 check/generics.lua: always: kind == "union" and type.kind == "union"
 check/generics.lua: always: not is_set
 check/generics.lua: always: one.kind == "param"
@@ -732,7 +728,6 @@ check/generics.lua: left out: constructor.made[key] = found
 check/generics.lua: left out: constructor.waiting = nil
 check/generics.lua: left out: depth = depth - 1
 check/generics.lua: left out: either[index] = { out = true, ["in"] = true }
-check/generics.lua: left out: result.compared, result.adjusted = nil, nil
 check/generics.lua: left out: seen[is_in][type] = true
 check/generics.lua: left out: seen[one] = true
 check/generics.lua: left out: type.fields = fields
@@ -740,7 +735,6 @@ check/generics.lua: left out: types.finish_union(one.union, types.apply(construc
 check/generics.lua: left out: types.give_up(type)
 check/generics.lua: never: constructor.is_wrong
 check/generics.lua: never: constructor.uses
-check/generics.lua: never: kind == "function"
 check/generics.lua: never: param.of
 check/generics.lua: never: seen[is_in][type]
 check/generics.lua: never: seen[one]
@@ -851,17 +845,61 @@ check/walk.lua: never: while own and not own.level
 check/walk.lua: one less or more: level + 1
 check/walk.lua: only the left of: declare_constructor(name_node.name, value, function(begun) declared[name_node], begun.file = begun, file.path for index, id in ipairs(value.func.params) do type_params[id] = begun.params[index] end end) or types.wrong()
 check/walk.lua: only the left of: func or definition_of(args[1])
-check/walk.lua: only the left of: name == "is_function" and #call_node.args == 3
-check/walk.lua: only the left of: name == "is_function" and #call_node.args == 3 and not is_there(call_node.args[1]) and ALL or nil
-check/walk.lua: only the left of: name == "is_function" and call_node or nil
 check/walk.lua: only the left of: object and object.kind == "table" and object.open
 check/walk.lua: only the left of: object and object.kind == "table" and object.open and constant_key(node) ~= nil
 check/walk.lua: only the left of: own and next(own.names)
 check/walk.lua: only the right of: kind == "FunctionDecl" and found.declared_types[statement.target]
-check/walk.lua: only the right of: name == "is_function" and call_node
 check/walk.lua: only the right of: node.type == "Index" and node.object.type == "Name" and env[declarations[node.object]]
 check/walk.lua: only the right of: node.type ~= "Name" or declarations[node] ~= nil
 check/walk.lua: only the right of: own.generic or types.generalize({ type }, own.level - 1)[1]
 check/walk.lua: only the right of: target.type == "Name" and (locals[declarations[target]] or {}).is_late
 check/walk.lua: only the right of: value.type == "Function" and is_late
 check/walk.lua: returns nothing: return object.fields[constant_key(node)] ~= nil
+
+== Of functions told apart by name, and why one type isn't another: tried with every test and read, but not searched for
+check/annotations.lua: only the right of: type.kind == "function" and not type.declared
+check/generics.lua: only the right of: kind == "function" and not constructor.body.declared
+check/reasons.lua: only the right of: wanted and types.would_fit(wanted, given) == false
+check/reasons.lua: only the left of: takes - skipped > 1 and index - skipped or nil
+check/reasons.lua: only the left of: given.declared and wanted.kind == "function"
+check/reasons.lua: only the right of: not rhs.results.rest and (not given or given == types.UNKNOWN) and #rhs.results > 0 and #lhs.results ~= #rhs.results
+check/reasons.lua: only the left of: not rhs.results.rest and (not given or given == types.UNKNOWN) and #rhs.results > 0
+check/reasons.lua: only the right of: not rhs.results.rest and (not given or given == types.UNKNOWN) and #rhs.results > 0
+check/reasons.lua: only the left of: not rhs.results.rest and (not given or given == types.UNKNOWN)
+check/reasons.lua: only the right of: not rhs.results.rest and (not given or given == types.UNKNOWN)
+check/reasons.lua: >= for >: #rhs.results > 0
+check/reasons.lua: only the left of: fits ~= true and (difference_of(lhs, rhs, 0) or fits == false and { part = "other" }) or nil
+check/reasons.lua: only the right of: fits ~= true and (difference_of(lhs, rhs, 0) or fits == false and { part = "other" })
+check/reasons.lua: only the left of: fits or nil
+check/reasons.lua: only the left of: wanted.tag and has.tag ~= wanted.tag
+check/reasons.lua: only the right of: wanted.tag and has.tag ~= wanted.tag
+check/reasons.lua: only the left of: got.kind ~= "function" or needed.kind ~= "function" or needed.declared
+check/reasons.lua: only the left of: got.kind ~= "function" or needed.kind ~= "function"
+check/reasons.lua: only the right of: got.kind ~= "function" or needed.kind ~= "function"
+check/reasons.lua: only the left of: difference_of(needed, got, skipped) or { part = "other" }
+check/reasons.lua: only the left of: lhs.kind ~= rhs.kind or not rhs.declared
+check/reasons.lua: only the right of: lhs.kind ~= "table" or not (lhs.declared or lhs.instances == nil and lhs.class)
+check/reasons.lua: only the right of: lhs.instances == nil and lhs.class
+check/reasons.lua: only the left of: has.get and not has.definition
+check/reasons.lua: only the left of: does_fit and wanted.set
+check/reasons.lua: only the left of: fits and does_fit or nil
+check/reasons.lua: only the left of: does_fit == false or wanted.tag and has.tag ~= wanted.tag
+check/reasons.lua: only the left of: wanted.tag and has.tag ~= wanted.tag
+check/reasons.lua: == for ~=: has.tag ~= wanted.tag
+check/reasons.lua: left out: fits = nil
+check/types.lua: only the right of: lower.kind == "function" and upper.kind == "function" and (lower.made_for or lower.is_argument)
+check/types.lua: only the left of: lower.kind == "function" and upper.kind == "function"
+check/types.lua: only the right of: lower.kind == "function" and upper.kind == "function"
+check/types.lua: only the left of: lhs.declared or lhs.bound
+check/types.lua: left out: state.is_inner = was_inner
+check/types.lua: only the left of: lhs.made_for or lhs.is_argument and rhs or nil
+check/types.lua: only the left of: own ~= rhs and constrain_args(own, rhs, lhs, from, to) or nil
+check/walk.lua: only the left of: node.type == "Function" or nil
+check/walk.lua: only the left of: goal and goal.declared and goal or nil
+check/walk.lua: only the right of: goal and goal.declared and goal
+check/walk.lua: only the left of: goal and goal.declared
+check/walk.lua: only the left of: func or definition_of(args[1])
+check/walk.lua: only the left of: lower.declared and upper.declared and lower.kind ~= upper.kind and (lower.kind == "function" or upper.kind == "function")
+check/walk.lua: only the left of: lower.kind ~= upper.kind or lower.kind ~= "table" and lower.kind ~= "function"
+check/walk.lua: only the left of: (name == "is_function" or name == "is") and call_node.args[1] and not is_there(call_node.args[1]) and ALL or nil
+check/types.lua: ~= for ==: kind == "union"

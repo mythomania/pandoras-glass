@@ -33,7 +33,7 @@ local max, min, huge = math.max, math.min, math.huge
 -- draw(list, w, h, seen, scale): what is there of it by now, as large as w and h; seen: which part of that is, scale: how many device pixels
 -- a logical one has. changes: "" when it would draw something else.
 --: Large = { changes = changes.Changes, draw = Method({ display.DisplayList, Number, Number, controls.Box, Number }, {}) }
---: Options = { large = Optional(Function({ String }, { Optional(Large) })), person = elements.Person, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(paints.Image) })), open = Optional(Function({ String }, {})) }
+--: Options = { large = Optional(Function({ String }, { Optional(Large) })), person = elements.Person, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(dresses.Pictures), open = Optional(Function({ String }, {})) }
 
 --: local Ink = dresses.Ink
 --: local Near = dresses.Near
@@ -54,7 +54,7 @@ local max, min, huge = math.max, math.min, math.huge
 --: Under = { large = Optional(Large), image = Optional(paints.Image), draw = elements.Draw }
 
 -- What is kept of a plane; el: as it was described last. dress, ink, sign: what else its marks were made with, as for a table. arranged: for the places that `places` says.
---: Plane = { el = things.Plane, dress = Dress, ink = Ink, sign = String, near = Near, places = String, arranged = elements.Arrange, across = bars.Bar, fill = elements.Fill, size = Function({ Number, Number }, { Number, Number }), make = Function({ String }, { elements.Element }) }
+--: Plane = { el = things.Plane, dress = Dress, ink = Ink, sign = String, near = Near, places = String, arranged = elements.Arrange, across = bars.Bar, fill = elements.Fill, size = dresses.Size, make = Function({ String }, { elements.Element }) }
 
 -- How small the thumb of a scroll bar gets, logical pixels.
 local THUMB, BAR = 28, dresses.BAR

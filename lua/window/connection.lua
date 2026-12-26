@@ -11,7 +11,6 @@ local wire = require("window.wire")
 local u32, read_u32, read_string = wire.u32, wire.read_u32, wire.read_string
 
 --: local Descriptor = libc.Descriptor
---: Handler = Function({ Number, String, Optional(Descriptor) }, {})
 
 local Connection = {}
 Connection.__index = Connection
@@ -30,7 +29,7 @@ local DISPLAY, REGISTRY = 1, 2
 -- the new ids in order, so the request that makes an object is sent before
 -- the next new_id.
 function Connection:new_id(handler, fd_events)
-	--: is(handler, Optional(Handler))
+	--: is(handler, Optional(Function({ Number, String, Optional(Descriptor) }, {})))
 	--: is(fd_events, Optional(Map(Number, Boolean)))
 	local id = table.remove(self.free_ids)
 	if not id then
@@ -44,7 +43,7 @@ end
 -- Sets the handler of an object made by an event (a new_id argument), or of
 -- one whose handler needs its id.
 function Connection:adopt(id, handler)
-	--: is(handler, Handler)
+	--: is(handler, Function({ Number, String, Optional(Descriptor) }, {}))
 	self.handlers[id] = handler
 end
 

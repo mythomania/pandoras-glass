@@ -17,9 +17,11 @@ local show = require("errors").show
 local new_parameters = require("parameters")
 local new_paths = require("paths")
 local new_patterns = require("patterns")
+local new_reasons = require("reasons")
 
 return function(state, types, annotations, library)
 	local check_parameters, patterns = new_parameters(types), new_patterns(types)
+	local reason_of = new_reasons(types, show)
 	state.signature = patterns.signature
 	local NUMBER, STRING, BOOLEAN, NIL = types.NUMBER, types.STRING, types.BOOLEAN, types.NIL
 	local var, optional, at = types.var, types.optional, types.at
@@ -535,7 +537,7 @@ return function(state, types, annotations, library)
 			else
 				local wanted = stated[declaration]
 				if wanted then
-					types.constrain(type, wanted, site("value", value))
+					types.constrain(type, wanted, site("set", value, { target = name.name, target_node = name }))
 					type = wanted.kind == "union" and type or wanted
 				end
 				if type.kind == "table" and type.open and not type.closed then
@@ -756,6 +758,8 @@ return function(state, types, annotations, library)
 			return { kind = "function", params = args, results = results, sites = args.sites, direct = where }
 		end
 
+		-- The Functions that are written as an argument
+		local is_argument = {}
 		-- Nodes that can hold a literal, whose type depends on what is expected of it.
 		local HAS_CONTEXT = { Table = true, Function = true, Paren = true, Binary = true, Ternary = true }
 
@@ -763,6 +767,9 @@ return function(state, types, annotations, library)
 		-- before it can decide, as the list does in table.insert(songs, { ... }): local type inference (Pierce, Turner 2000).
 		-- func?: what is called, if that is known. self?: the object that a method is called on; its node
 		local function arguments(func, nodes, name, self, self_node)
+			for _, node in ipairs(nodes) do
+				is_argument[node] = node.type == "Function" or nil
+			end
 			local known = func and types.expected(func)
 			if not known or known.kind ~= "function" or known.forms then
 				return pack_of(nodes)
@@ -1254,6 +1261,8 @@ return function(state, types, annotations, library)
 				goal = member.kind == "function" and member or goal
 			end
 			goal = goal and goal.kind == "function" and goal or nil
+			func.made_for = goal and goal.declared and goal or nil
+			func.is_argument = is_argument[node]
 			list = list or parameters
 			returns, loop, is_dead = { expected = goal and goal.results, of = found.functions[node] }, nil, false
 			if self then
@@ -1888,23 +1897,19 @@ return function(state, types, annotations, library)
 			local node = statement.type == "CallStatement" and statement.call
 			local name, args = node and node.callee and node.callee.name, node and node.args
 			local before = mistakes
-			if name == "is_function" and #args == 3 then
-				if not resolved[node] then
-					local outer = letters
-					if func or definition_of(args[1]) then
-						letters = { names = {}, outer = letters, level = state.level + 1 }
-						letters_of[node] = letters
-					end
-					resolved[node] = function_type(args[2], args[3])
-					letters = outer
-				end
-				if func then
-					letters_of[func] = letters_of[node]
-				end
-			elseif name == "is" and #args == 2 then
-				resolved[node] = resolved[node] or resolve(args[2])
-			else
+			if not (name == "is_function" and #args == 3 or name == "is" and #args == 2) then
 				return nil
+			elseif not resolved[node] then
+				local outer = letters
+				if func or definition_of(args[1]) then
+					letters = { names = {}, outer = letters, level = state.level + 1 }
+					letters_of[node] = letters
+				end
+				resolved[node] = name == "is" and resolve(args[2]) or function_type(args[2], args[3])
+				letters = outer
+			end
+			if func then
+				letters_of[func] = letters_of[node]
 			end
 			if mistakes > before then
 				-- What a wrong annotation meant to say isn't asked for once more.
@@ -2018,7 +2023,11 @@ return function(state, types, annotations, library)
 			letters = outer
 			if mistakes > before then
 				return
-			elseif lower.kind ~= "table" or not (lower.declared or lower.open) or upper.kind ~= "table" or not upper.declared then
+			elseif lower.declared and upper.declared and lower.kind ~= upper.kind and (lower.kind == "function" or upper.kind == "function") then
+				report(node, messages.extends_kinds(show(lower), show(upper), lower.kind == "function"))
+				return
+			elseif lower.kind ~= upper.kind or lower.kind ~= "table" and lower.kind ~= "function" or not (lower.declared or lower.open)
+				or not upper.declared then
 				report(node, messages.extends_target())
 				return
 			end
@@ -2051,7 +2060,13 @@ return function(state, types, annotations, library)
 				table.insert(lower.parents_from, file.path)
 			end
 			state.level = level + 1
-			for _, key in ipairs(upper.order) do
+			if upper.kind == "function" then
+				local reason = reason_of(types.unnamed(lower), upper)
+				if not reason.fits then
+					report(node, messages.extended_function(show(lower), show(upper), reason.difference))
+				end
+			end
+			for _, key in ipairs(upper.order or {}) do
 				local wanted = upper.fields[key]
 				if wanted.is_method then
 					local func = wanted.get
@@ -2071,13 +2086,14 @@ return function(state, types, annotations, library)
 				local call_node = kind == "CallStatement" and statement.call
 				local name = call_node and call_node.callee and call_node.callee.name
 				-- Where there is no function yet, that is the mistake, and not its letters.
-				letters.refused = name == "is_function" and #call_node.args == 3 and not is_there(call_node.args[1]) and ALL or nil
+				letters.refused = (name == "is_function" or name == "is") and call_node.args[1] and not is_there(call_node.args[1]) and ALL
+					or nil
 				local of, type = stated_type(statement)
 				if of then
 					if kept then
 						kept.says[#kept.says + 1] = { statement = statement, of = of, type = type }
 					end
-					state_type(of, type, name == "is_function" and call_node or nil)
+					state_type(of, type, call_node)
 				elseif name == "extends" and #call_node.args == 2 then
 					state_extends(call_node)
 				elseif kind == "Assign" and found.declared_types[statement.targets[1]]

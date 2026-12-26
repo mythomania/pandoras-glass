@@ -89,12 +89,12 @@ return function(state, types)
 	-- Gives a OneOf or a function the name that it is written with.
 	local function with_name(type, constructor, args)
 		local kind = constructor.body.kind
-		if kind == "function" then
+		if kind == "function" and not constructor.body.declared then
 			local result = {}
 			for key, value in pairs(type) do
 				result[key] = value
 			end
-			result.compared, result.adjusted = nil, nil
+			result.compared, result.adjusted, result.declared = nil, nil, true
 			type = result
 		elseif kind == "union" and type.kind == "union" then
 			local union = types.new_union(constructor.name, constructor.name)

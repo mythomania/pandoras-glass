@@ -124,7 +124,7 @@ return function(repository, inside, files, read, has_facts)
 		end
 		problems[#problems + 1] = problem
 	end
-	local describe_error = new_errors.errors(read)
+	local describe_error = new_errors.errors(read, types)
 	state.failed = 0
 	function state.fail(...)
 		state.failed = state.failed + 1

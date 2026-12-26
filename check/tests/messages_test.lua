@@ -27,10 +27,10 @@ library.add(window.stale, { 1, 1 })
 library.shout(window.stale)
 library.add({ 1, 2 }, { 1, 1 })
 ]] }, [[
-main.lua:3:13: error: 'window.stale' contains a table that has no declared type, but only Rect is allowed
+main.lua:3:13: error: 'window.stale' contains a table that isn't declared as a Rect
   help: write --: is(window.stale, List(Rect)) where 'window.stale' gets its value
-main.lua:4:15: error: bad argument #1 to 'library.shout' (String expected, got List)
-main.lua:5:13: error: argument #1 to 'library.add' contains Number, but only Rect is allowed
+main.lua:4:15: error: 'library.shout' needs a String, but 'window.stale' is a List
+main.lua:5:13: error: this table contains a Number, but 'library.add' needs a List(Rect)
 ]] },
 	{ { main = [[
 --: Song = { name = String }
@@ -67,7 +67,7 @@ end
 local all = { show(song) }
 return show(song), all
 ]] }, [[
-main.lua:2:14: error: 'song' is used as Song, but has no declared type
+main.lua:2:14: error: 'song' is used as a Song, but isn't declared as one
   help: write --: is(song, Song) directly below this
 ]] },
 	{ { main = [[
@@ -83,7 +83,7 @@ local function show(song)
 end
 return show(M.load("a"))
 ]] }, [[
-main.lua:4:22: error: this table is used as Song, but has no declared type
+main.lua:4:22: error: this table is used as a Song, but isn't declared as one
   help: write --: is_function(M.load, { ... }, { Song }) directly below the function
 ]] },
 	{ { main = [[
@@ -95,7 +95,7 @@ end
 local state = { preedit = { text = "a" } }
 return show(state.preedit)
 ]] }, [[
-main.lua:6:27: error: this table is used as Preedit, but has no declared type
+main.lua:6:27: error: this table is used as a Preedit, but isn't declared as one
   help: put it in a local, and write --: is(<local>, Preedit) directly below that
 ]] },
 	-- What is handed to a parameter without a type isn't looked at.
@@ -133,8 +133,8 @@ local function show(rect)
 end
 return show(shapes.first({}))
 ]] }, [[
-main.lua:7:13: error: bad argument #1 to 'show' (Rect of main.lua expected, got Rect of shapes.lua)
-  help: if the one may be used as the other, write --: extends(shapes.Rect, Rect)
+main.lua:7:13: error: 'show' needs a Rect of main.lua, but 'shapes.first({})' is a Rect of shapes.lua, which isn't declared as one
+  help: shapes.Rect has everything a Rect needs. If it's meant to be one, write --: extends(shapes.Rect, Rect)
 ]] },
 	-- A local with the name of a type.
 	{ { main = [[
@@ -172,7 +172,7 @@ local function eval(e)
 end
 return eval({ op = "add", a = int(1), b = int(2) })
 ]] }, [[
-main.lua:7:64: error: bad argument #1 to 'eval' (Expr expected, but 'e.b' is possibly nil)
+main.lua:7:64: error: 'eval' needs an Expr, but 'e.b' is possibly nil
   help: test a local instead, which nothing else can change: local b = e.b
 ]] },
 	-- A similar name in the library has nothing to do with it.
@@ -195,7 +195,7 @@ local function first(text, pattern)
 end
 return first
 ]] }, [[
-main.lua:5:19: error: cannot use 'found' as String: it can be String or Number, depending on the pattern
+main.lua:5:19: error: cannot use 'found' as a String: it can be a String or a Number, depending on the pattern
   help: test it first, as in: if type(found) == "string" then
 ]] },
 }

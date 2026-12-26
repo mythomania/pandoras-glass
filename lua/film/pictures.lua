@@ -35,7 +35,6 @@ local TRIES = 8
 -- As many as decode (film.track): they take turns.
 local THREADS = 4
 
---: Write = Function({ memories.Bytes }, {})
 --: Kept = { frame = ffmpeg.AVFrame, at = Number }
 --: Goal = { mode = String, tick = Number, width = Number, height = Number, tries = Number }
 --: Found = { tick = Number, length = Number, has_alpha = Boolean, is_none = Boolean }
@@ -232,7 +231,7 @@ end
 local function pictures(sys, track, write, words)
 	--: is(sys, tracks.System)
 	--: is(track, tracks.Track)
-	--: is(write, Write)
+	--: is(write, Function({ memories.Bytes }, {}))
 	--: is(words, Function({ String, Optional(Number) }, { String }))
 	local f = sys.libraries.ffmpeg
 	local target, scaler = f.av_frame_alloc(), f.sws_alloc_context()

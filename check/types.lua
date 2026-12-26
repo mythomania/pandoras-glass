@@ -20,6 +20,9 @@
 --   nil, top                                              some     in a demand: anything but nil
 --   function  { params = pack, results = pack, ... }. direct, sites: of a call, its site and those of the arguments. site:
 --             of a function, where it is. forms, facts, is_library: of a library function, see library.lua
+--             name, declared, parents, parents_from: as those of a table, of a declared one. made_for: the declared type that
+--             an annotation or the place gives to one that is written there. is_argument: it is written as one, so it is of the first
+--             declared type that it is used as
 --   union     { members, name? }. name: of one from an annotation, which can contain itself
 --   table     see below
 --   poly      { level, body }: the scheme of the paper; variables above `level` are generic
@@ -779,6 +782,9 @@ return function(state)
 		elseif right == "some" then
 			return left ~= "nil" and left ~= "top" and (left ~= "param" or lower.of ~= nil)
 		elseif upper.declared or upper.open then
+			if lower.kind == "function" and upper.kind == "function" and (lower.made_for or lower.is_argument) then
+				return not lower.made_for or as_parent(lower.made_for, upper) ~= nil
+			end
 			local parent = as_parent(lower, upper)
 			if not parent or parent == upper then
 				return parent ~= nil
@@ -801,7 +807,7 @@ return function(state)
 			if member.kind == "var" or member.kind == "top" then
 				variable = member
 			elseif is_a(lhs, member) ~= false and (member.declared or member.open
-				or not (lhs.declared or lhs.bound)) then
+				or lhs.kind == "function" or not (lhs.declared or lhs.bound)) then
 				-- The types in an annotation can be told apart, so there is only one.
 				found = found or member
 			end
@@ -1002,7 +1008,10 @@ return function(state)
 				state.site = (site.kind == "argument" or origin.file ~= site.file) and site or origin
 			end
 			-- What the library demands has no place of its own: it is where it is called.
+			local was_inner = state.is_inner
+			state.is_inner = was_inner and state.site ~= origin
 			constrain(arg, param, origin, lhs.site or origin)
+			state.is_inner = was_inner
 		end
 		for index = 1, math.max(#params, #args) do
 			local param = params[index] or params.rest
@@ -1336,6 +1345,28 @@ return function(state)
 		state.site, state.is_inner = before, was_inner
 	end
 
+	-- Whether the one type is also the other, without an error and without a change to either; nil if one isn't all known.
+	-- Only for what is an error already: what it remembers as fitting can rest on something that doesn't.
+	function types.would_fit(lhs, rhs)
+		if not types.is_ground(lhs) or not types.is_ground(rhs) then
+			return nil
+		end
+		local fail, failed, site, inside, is_inner = state.fail, state.failed, state.site, state.inside, state.is_inner
+		state.fail = function()
+			state.failed = state.failed + 1
+		end
+		state.site, state.inside, state.is_inner = { kind = "value" }, nil, false
+		constrain(lhs, rhs, state.site, state.site)
+		local does_fit = state.failed == failed
+		state.fail, state.failed, state.site, state.inside, state.is_inner = fail, failed, site, inside, is_inner
+		return does_fit
+	end
+
+	-- What a declared function takes and gives, without its name.
+	function types.unnamed(func)
+		return { kind = "function", params = func.params, results = func.results }
+	end
+
 	-- The demand of a call with one more argument, before the others. origin: where that comes from
 	function types.with_self(call, self, origin)
 		local params, sites = { self, unpack(call.params) }, { origin, unpack(call.sites) }
@@ -1565,6 +1596,15 @@ return function(state)
 			end
 			rhs.base = rhs.base or base
 		elseif left == "function" and right == "function" then
+			if rhs.declared then
+				lhs.made_for = lhs.made_for or lhs.is_argument and rhs or nil
+				local own = as_parent(lhs.made_for or lhs, rhs)
+				if not own then
+					return state.fail("kind", lhs, rhs, from, to)
+				elseif not lhs.made_for then
+					return own ~= rhs and constrain_args(own, rhs, lhs, from, to) or nil
+				end
+			end
 			if lhs.site or rhs.site or rhs.direct then
 				return constrain_function(lhs, rhs, from, to)
 			end

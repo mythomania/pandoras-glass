@@ -54,7 +54,6 @@ return function(c, memory, socket, log)
 	-- Without `c` in it, as programs get it.
 	local Connection = {}
 	Connection.__index = Connection
-	--: OnConnection = Function({ Connection }, {})
 
 	function Connection:read(max)
 		--: is(max, Number)
@@ -201,7 +200,7 @@ return function(c, memory, socket, log)
 
 	local function listen(port, on_connection)
 		--: is(port, Number)
-		--: is(on_connection, OnConnection)
+		--: is(on_connection, Function({ Connection }, {}))
 		assert(port >= 0 and port <= 65535 and port % 1 == 0, "a port is a whole number up to 65535")
 		local list, own, why = open_both(port)
 		if not list or not own then return nil, why end
@@ -215,6 +214,6 @@ return function(c, memory, socket, log)
 		self.resume()
 		return self
 	end
-	--: is_function(listen, { Number, OnConnection }, { Optional(Listener), Optional(String) })
+	--: is_function(listen, { Number, Function({ Connection }, {}) }, { Optional(Listener), Optional(String) })
 	return listen
 end
