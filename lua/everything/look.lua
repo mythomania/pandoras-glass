@@ -485,7 +485,7 @@ function M.new(o)
 		if last == "kind" then
 			local kind = effects.kind(said)
 			if not kind then return nil end
-			if not kind.css then return "Not used " .. where .. "." end
+			if not kind.css and kind.id ~= "noise" then return "Not used " .. where .. "." end
 			if kind.id ~= "blur" then return "Only used in web pages when " .. where .. "." end
 			return not look.can_blur() and "Not used " .. where .. ": the desktop doesn't support blur for them." or nil
 		end

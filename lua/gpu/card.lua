@@ -5,8 +5,8 @@
 --
 --   gpu(vk, memory, shaders) -> { list, open }, or raises an error if the
 --     shaders and gpu.interface disagree. vk: a Library of c/vulkan.lua;
---     shaders: { vertex, fragment, plain_fragment }, Strings: plain_fragment: for
---     plain items (gpu.interface); solid_vertex, solid_fragment: those for
+--     shaders: { vertex, fragment, plain_fragment, planes_fragment }, Strings: plain_fragment: for
+--     plain items (gpu.interface); planes_fragment: converts pictures of films; solid_vertex, solid_fragment: those for
 --     triangles (gpu.solid), or nil
 --   list() -> the cards; open(number) -> a Card, or nil and why not
 --   card:buffer(bytes) -> a copy of them for the card, which never changes
@@ -33,16 +33,18 @@
 --     { kind = "draw", into, x, y, w, h, clear, left, top, draws }
 --       only within the rectangle; clear: it's transparent before; left, top:
 --       which pixel of the target its first one is; draws: { { first, count,
---       masks, picture, behind, replaces, is_plain, by }, ... }: which items. replaces:
+--       masks, picture, behind, replaces, is_plain, is_planes, by }, ... }: which items. replaces:
 --       they aren't put over what is there, but take its place; is_plain: all
---       of them are plain (gpu.interface), so the small shader is enough
+--       of them are plain (gpu.interface), so the small shader is enough; is_planes: for
+--       planes_fragment, replaces what is there
 --       by: { records, items, x0, y0, x1, y1, reals }: items: the word at which they
 --       begin in the records; only within x0 to y1, pixels of the picture;
 --       reals: as gpu.interface has them
 --     { kind = "read", from, x, y, w, h, into = a room }: 0xAARRGGBB or bytes
 --     { kind = "solid", into, clear, draws }: triangles into all of a "solid" picture, of which the nearer cover the
 --       farther. clear: nothing is there before, and nothing is near; draws: { { records, count, picture, blends,
---       constants }, ... }: count: how many vertices, three for each triangle, which the shader finds in the records
+--       x, y, w, h, pixels, constants }, ... }: only within x, y, w, h; pixels: whoever gives the triangles knows that no more fragments are calculated for them
+--       (gpu.solid.pixels_of), which counts if it's less than the rectangle allows; count: how many vertices, three for each triangle, which the shader finds in the records
 --       as gpu.solid says; picture: what it reads as the draw's texture; blends: it's put over what is there
 --       and covers nothing that is drawn later; constants: as gpu.solid has them
 --   card.no_solid: why it draws no "solid" steps, or nil
@@ -68,7 +70,7 @@ local floor, min, max = math.floor, math.min, math.max
 
 --: local Vk = vulkan.Library
 --: local Bytes = memories.Bytes
---: Shaders = { vertex = String, fragment = String, plain_fragment = String, solid_vertex = Optional(String), solid_fragment = Optional(String) }
+--: Shaders = { vertex = String, fragment = String, plain_fragment = String, planes_fragment = String, solid_vertex = Optional(String), solid_fragment = Optional(String) }
 -- nodes: { major, minor } of its files in /dev/dri, as far as they're known
 --: Listed = { name = String, kind = Number, vendor = Number, device = Number, nodes = List(List(Number)) }
 --: local Modifier = vulkan.Modifier
@@ -87,13 +89,13 @@ local floor, min, max = math.floor, math.min, math.max
 --: Ticket = { state = String, wait = Method({ Number }, { String }), exported = List(Picture), signal = Optional(Number) }
 --: Part = { at = Number, x = Number, y = Number, w = Number, h = Number }
 --: By = { records = Buffer, items = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, reals = List(Number) }
---: Draw = { first = Number, count = Number, masks = Optional(Picture), picture = Optional(Picture), behind = Optional(Picture), replaces = Boolean, is_plain = Boolean, by = By }
+--: Draw = { first = Number, count = Number, masks = Optional(Picture), picture = Optional(Picture), behind = Optional(Picture), replaces = Boolean, is_plain = Boolean, is_planes = Boolean, by = By }
 --: Upload = { kind = "upload", from = Buffer, into = Picture, parts = List(Part) }
 --: Copy = { kind = "copy", from = Picture, into = Picture, x = Number, y = Number, w = Number, h = Number, to_x = Number, to_y = Number }
 --: Drawing = { kind = "draw", into = Picture, x = Number, y = Number, w = Number, h = Number, clear = Boolean, left = Number, top = Number, draws = List(Draw) }
 --: Reading = { kind = "read", from = Picture, x = Number, y = Number, w = Number, h = Number, into = Room }
 -- constants: gpu.solid.CONSTANTS numbers, the whole ones first; each is 32 bits as the shader reads them, so a float is given by its bits
---: SolidDraw = { records = Buffer, count = Number, picture = Optional(Picture), blends = Boolean, x = Number, y = Number, w = Number, h = Number, constants = List(Number) }
+--: SolidDraw = { records = Buffer, count = Number, picture = Optional(Picture), blends = Boolean, x = Number, y = Number, w = Number, h = Number, pixels = Number, constants = List(Number) }
 --: Solid = { kind = "solid", into = Picture, clear = Boolean, draws = List(SolidDraw) }
 --: Step = OneOf(Upload, Copy, Drawing, Reading, Solid)
 -- What an order makes of the pictures while it's written down. It only becomes true once the card has got it.
@@ -116,7 +118,7 @@ return function(vk, memory, shaders)
 	--: is(vk, Vk)
 	--: is(memory, memories.Memory)
 	--: is(shaders, Shaders)
-	for name, code in pairs({ vertex = shaders.vertex, fragment = shaders.fragment, plain_fragment = shaders.plain_fragment }) do
+	for name, code in pairs({ vertex = shaders.vertex, fragment = shaders.fragment, plain_fragment = shaders.plain_fragment, planes_fragment = shaders.planes_fragment }) do
 		local stage = name == "vertex" and "vertex" or "fragment"
 		local wrong = spirv.wrong(code, stage)
 		if wrong then error("the " .. stage .. " shader: " .. wrong, 0) end
@@ -477,12 +479,13 @@ return function(vk, memory, shaders)
 		local fragment = vk.vkCreateShaderModule(device, { pCode = memory.view(shaders.fragment) })
 		if not pass or not vertex or not fragment then return "the driver takes no shaders" end
 		local plain = vk.vkCreateShaderModule(device, { pCode = memory.view(shaders.plain_fragment) })
-		if not plain then return "the driver takes no shaders" end
-		for _, name in ipairs({ "replaces", "over", "plain" }) do
+		local planes = vk.vkCreateShaderModule(device, { pCode = memory.view(shaders.planes_fragment) })
+		if not plain or not planes then return "the driver takes no shaders" end
+		for _, name in ipairs({ "replaces", "over", "plain", "planes" }) do
 			local pipeline, code = vk.vkCreateGraphicsPipelines(device, { { pStages = { { stage = vk.VK_SHADER_STAGE_VERTEX_BIT, module = vertex },
-				{ stage = vk.VK_SHADER_STAGE_FRAGMENT_BIT, module = name == "plain" and plain or fragment } }, pVertexInputState = {},
+				{ stage = vk.VK_SHADER_STAGE_FRAGMENT_BIT, module = name == "plain" and plain or name == "planes" and planes or fragment } }, pVertexInputState = {},
 				pInputAssemblyState = { topology = vk.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP }, pViewportState = {},
-				pRasterizationState = {}, pMultisampleState = {}, pColorBlendState = { pAttachments = { { blendEnable = name ~= "replaces" } } },
+				pRasterizationState = {}, pMultisampleState = {}, pColorBlendState = { pAttachments = { { blendEnable = name == "over" or name == "plain" } } },
 				pDynamicState = { pDynamicStates = { vk.VK_DYNAMIC_STATE_VIEWPORT, vk.VK_DYNAMIC_STATE_SCISSOR } }, layout = layout,
 				renderPass = pass } })
 			if not pipeline then return "the driver can't compile the shaders: " .. (code or 0) end
@@ -741,7 +744,7 @@ return function(vk, memory, shaders)
 		end
 		for index, one in ipairs(step.draws) do
 			local set = sets[index]
-			if set then draw(card, order.commands, set, step, one.by, one.first, one.count, one.replaces and "replaces" or one.is_plain and "plain" or "over") end
+			if set then draw(card, order.commands, set, step, one.by, one.first, one.count, one.replaces and "replaces" or one.is_planes and "planes" or one.is_plain and "plain" or "over") end
 		end
 		vk.vkCmdEndRenderPass(order.commands)
 		return nil
@@ -813,8 +816,12 @@ return function(vk, memory, shaders)
 			if #one.constants ~= solid.CONSTANTS then error("these aren't the constants of a draw", 3) end
 			-- The third constant is `first`.
 			if (one.constants[3] or 0) % 3 ~= 0 then error("a draw begins at a triangle", 3) end
-			uses(order, one.records)
-			local set = card:bind(order, into, one.records, mask, one.picture or color, color)
+			-- Most draws are parts of the same triangles.
+			local before, set = step.draws[index - 1], sets[index - 1]
+			if not before or not set or before.records ~= one.records or before.picture ~= one.picture then
+				uses(order, one.records)
+				set = card:bind(order, into, one.records, mask, one.picture or color, color)
+			end
 			if not set then return "no memory for what is drawn" end
 			sets[index] = set
 		end
@@ -833,11 +840,13 @@ return function(vk, memory, shaders)
 		vk.vkCmdSetViewport(commands, { { width = into.w, height = into.h } })
 		vk.vkCmdSetScissor(commands, { all })
 		local constants = memory.UInt32s(solid.CONSTANTS)
+		local bound, bound_set = nil, nil --: is(bound, Optional(vulkan.VkPipeline)); is(bound_set, Optional(vulkan.VkDescriptorSet))
 		local function draw(pipeline, set, count)
 			--: is(pipeline, Optional(vulkan.VkPipeline)); is(set, vulkan.VkDescriptorSet); is(count, Number)
 			if not pipeline then return end
-			vk.vkCmdBindPipeline(commands, pipeline)
-			vk.vkCmdBindDescriptorSets(commands, layout, 0, { set })
+			if bound ~= pipeline then vk.vkCmdBindPipeline(commands, pipeline) end
+			if bound_set ~= set then vk.vkCmdBindDescriptorSets(commands, layout, 0, { set }) end
+			bound, bound_set = pipeline, set
 			vk.vkCmdPushConstants(commands, layout, constants:bytes():view(0, 4 * solid.CONSTANTS))
 			vk.vkCmdDraw(commands, count, 1, 0)
 		end
@@ -873,7 +882,7 @@ return function(vk, memory, shaders)
 		for _, step in ipairs(steps) do
 			if step.kind == "solid" then
 				if not costs then error("nobody has measured what triangles cost here", 3) end
-				for _, one in ipairs(step.draws) do most = most + solid.cost(costs, one.count, one.w, one.h) end
+				for _, one in ipairs(step.draws) do most = most + solid.cost(costs, one.count, math.min(one.pixels, solid.most_pixels(one.count, one.w, one.h))) end
 			else
 				-- What other steps cost depends on the size of a picture alone, which is limited.
 			end

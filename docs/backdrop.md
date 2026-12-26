@@ -32,12 +32,12 @@ A kind is a file in `lua/backdrop/kinds/` (`backdrop.kind` has the fields) and a
 |---|---|---|
 | Our own window, behind its menus, controls and panels | us (`lua/backdrop/behind.lua`) | everything |
 | Other windows, behind our windows and the command palette | the compositor | whether there's a blur in the list. Its strength is in the compositor's settings |
-| What is behind a window or the command palette in the page | the browser, by `backdrop-filter` | `blur` with its radius (always Gaussian) and `color`. Menus are opaque there |
+| What is behind windows, the command palette, menus and panels in the page | the browser, by `backdrop-filter`; the noise is a picture (`page/everything/backdrop.js`) | `blur` with its radius (always Gaussian), `color` and `noise`, which always comes last. Not the lenses: only Chromium can distort what is behind an element |
 
-- **Menus and panels are surfaces of their own (popups) over the window's.** So the effect is drawn into the window, below them, where a background is (`ground` in `ui.elements`). Where a popup extends past the window, what is there belongs to other programs, and stays as it is.
+- **Menus and panels are surfaces of their own (popups) over the window's.** So the effect is drawn into the window, below them, where a background is (`ground` in `ui.elements`). Where a popup extends past the window, what is there belongs to other programs. If the list has a blur, the compositor is asked to blur that part (`popup:blur`), and only that, so that nothing is blurred twice. Hyprland does so if its `decoration:blur:popups` is on, which it isn't by default.
 - **The compositor's settings are never changed.** They're the user's, and they apply to all programs.
 - **The settings window says what isn't used,** at the value, such as "Not used behind windows." The value stays in the file, since it can hold elsewhere.
-- **Not built:** contrast and saturation by KWin (`org_kde_kwin_contrast`), since there was no KWin to try it with; the compositor's blur behind popups; Hyprland's `xray`, which the user can set there.
+- **Not built:** contrast and saturation by KWin (`org_kde_kwin_contrast`), since there was no KWin to try it with; Hyprland's `xray`, which the user can set there.
 
 ## Costs
 

@@ -38,7 +38,8 @@ local HALVES, BITS, PAIR, SHARES = 0x400040, 7, 0xff00ff, scalings.SHARES
 --: Steps = { is_animated = Boolean, width = Number, height = Number, last = Number, changes = changes.Changes, look = Function({ steps.Box, Number, Number, Boolean }, { List(Part), Boolean }), tile = Function({ steps.Tile }, { Optional(Image) }) }
 -- x to h: the box of the whole picture. seen: the part of it that can be visible at any position, in its own pixels. number: the index if there are several pictures
 --: Stepped = { kind = "steps", of = Steps, number = Number, x = Number, y = Number, w = Number, h = Number, seen = Optional(steps.Box), scaling = Optional(Scaling) }
---: Whole = { kind = "picture", image = Image, x = Number, y = Number, w = Number, h = Number, scaling = Optional(Scaling) }
+--: Whole = { kind = "picture", image = Image, is_on_card = Optional(Boolean), x = Number, y = Number, w = Number, h = Number, scaling = Optional(Scaling) }
+-- is_on_card: the image's pixels aren't here, so it can't be halved.
 -- What cells are cached for: an image or a picture in steps.
 --: Key = {}
 --: extends(Image, Key); extends(Steps, Key)
@@ -235,7 +236,11 @@ function Scaler:plan(paint, by, where)
 	end
 	--: is_function(halved, { Image, Number }, { Image, Number })
 	if image then
-		local one, size = halved(image, 1)
+		local one, size = image, 1
+		if paint.kind == "steps" or not paint.is_on_card then one, size = halved(image, 1)
+		else
+			-- It's drawn as it is.
+		end
 		add(one, 0, 0, width, height, 0, 0, size)
 	elseif of then
 		local x0, y0, x1, y1 = affines.around(map, where.left, where.top, where.right, where.bottom)
