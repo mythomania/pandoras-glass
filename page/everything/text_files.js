@@ -1,0 +1,84 @@
+// What a text file has in it besides its text. In a page this replaces lua/everything/text_files.lua. Bytes are texts as in web/bytes.js: a byte that isn't UTF-8 is an unpaired surrogate.
+import { bytes_of } from "../web/bytes.js";
+
+/** @typedef {{ mark: string, ends: string }} Form */
+
+const MARK = "\ufeff";
+
+/** @param {string} bytes */
+export function is_text(bytes) {
+	return bytes.isWellFormed() && !/[\0-\x08\x0e-\x1a\x1c-\x1f]/.test(bytes);
+}
+
+/**
+ * @param {string} begins
+ * @param {number} most
+ */
+export function whole_letters(begins, most) {
+	// At most three bytes of a character can be there without the last one.
+	return bytes_of(begins).length < most ? begins : begins.replace(/[\udc80-\udcff]{1,3}$/, "");
+}
+
+/**
+ * @param {string} bytes
+ * @returns {[string, Form]}
+ */
+export function read(bytes) {
+	const mark = bytes.startsWith(MARK) ? MARK : "", text = bytes.slice(mark.length);
+	const is_windows = text.includes("\r\n") && !/(?<!\r)\n/.test(text);
+	return [is_windows ? text.replaceAll("\r\n", "\n") : text, { mark, ends: is_windows ? "\r\n" : "\n" }];
+}
+
+/**
+ * @param {string} text
+ * @param {Form} form
+ */
+export function write(text, form) {
+	return form.mark + (form.ends === "\n" ? text : text.replaceAll("\n", form.ends));
+}
+
+// SHA-256 (FIPS 180-4). crypto.subtle only exists where the page came over HTTPS or from localhost, and it can't answer at once.
+/** The first 32 bits of the fractional part. @param {number} x */
+const fraction = (x) => ((x - Math.floor(x)) * 2 ** 32) | 0;
+const PRIMES = [2];
+for (let n = 3; PRIMES.length < 64; n += 2) if (PRIMES.every((prime) => n % prime)) PRIMES.push(n);
+const K = PRIMES.map((prime) => fraction(Math.cbrt(prime))), BEGIN = PRIMES.slice(0, 8).map((prime) => fraction(Math.sqrt(prime)));
+/** @param {number} x @param {number} by */
+const turned = (x, by) => (x >>> by) | (x << (32 - by));
+
+/** @param {string} text */
+function sha256(text) {
+	const bytes = bytes_of(text), all = new Uint8Array(Math.ceil((bytes.length + 9) / 64) * 64), view = new DataView(all.buffer);
+	all.set(bytes);
+	all[bytes.length] = 0x80;
+	view.setBigUint64(all.length - 8, BigInt(bytes.length) * 8n);
+	const state = Int32Array.from(BEGIN), w = new Int32Array(64);
+	for (let at = 0; at < all.length; at += 64) {
+		for (let i = 0; i < 64; i++) {
+			if (i < 16) {
+				w[i] = view.getInt32(at + 4 * i);
+				continue;
+			}
+			const x = w[i - 15] ?? 0, y = w[i - 2] ?? 0;
+			w[i] = (w[i - 16] ?? 0) + (turned(x, 7) ^ turned(x, 18) ^ (x >>> 3)) + (w[i - 7] ?? 0) + (turned(y, 17) ^ turned(y, 19) ^ (y >>> 10));
+		}
+		let [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0] = state;
+		for (let i = 0; i < 64; i++) {
+			const one = (h + (turned(e, 6) ^ turned(e, 11) ^ turned(e, 25)) + ((e & f) ^ (~e & g)) + (K[i] ?? 0) + (w[i] ?? 0)) | 0;
+			const other = (turned(a, 2) ^ turned(a, 13) ^ turned(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+			[a, b, c, d, e, f, g, h] = [(one + other) | 0, a, b, c, (d + one) | 0, e, f, g];
+		}
+		[a, b, c, d, e, f, g, h].forEach((value, i) => state[i] = (state[i] ?? 0) + value);
+	}
+	return Array.from(state, (value) => (value >>> 0).toString(16).padStart(8, "0")).join("");
+}
+
+/** @type {{ text: string, digest: string } | undefined} */
+let last;
+
+/** @param {string} text */
+export function digest(text) {
+	// The same text is asked for again and again.
+	if (last?.text !== text) last = { text, digest: sha256(text) };
+	return last.digest;
+}

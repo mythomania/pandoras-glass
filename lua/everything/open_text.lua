@@ -5,14 +5,13 @@
 --   text.field: what is typed (ui.field); begun: what the file had when it was opened; saved: what the Way's out() had besides, by name
 --     top(sheet) -> what is to be said and asked above it, as things of a page. is_troubled(): whether there is any of it
 --     out(own) -> own with what this has to have again. unsaved(), close(told), actions(), history, looked(), reload(told): as those of a View
---   open_text.whole_letters(begins) -> the beginning of a file without a letter that goes on after it. open_text.is_text(bytes)
 local changes = require("things.changes")
 local fields = require("ui.field")
-local hash = require("web.hash")
 local invoking = require("actions.invoking")
 local json = require("web.json")
 local looks = require("ui.looks")
 local results = require("results")
+local text_files = require("everything.text_files")
 local things = require("ui.things")
 local way = require("everything.way")
 
@@ -22,91 +21,22 @@ local M = {}
 
 -- More than anybody has written by hand, and than can be broken into lines at each letter that is typed.
 local MOST_BYTES = 4 * 2 ^ 20
-local MARK = "\239\187\191"
-
-local function is_text(bytes)
-	--: is(bytes, String)
-	return json.is_utf8(bytes) and not bytes:find("[%z\1-\8\14-\26\28-\31]")
-end
--- The last letter may go on after what was read.
-local function whole_letters(begins) return #begins < way.BEGINS and begins or (begins:gsub("[\192-\255][\128-\191]*$", "")) end
---: is_function(whole_letters, { String }, { String })
-
-local digested, digest_of_it = "", nil
---: is(digest_of_it, Optional(String))
--- The same text is asked for again and again.
-local function digest(text)
-	--: is(text, String)
-	local known = digest_of_it
-	if known and digested == text then return known end
-	local new = hash.hex(hash.sha256(text))
-	digested, digest_of_it = text, new
-	return new
-end
---: is_function(digest, { String }, { String })
-
-local function is_middle(text, at)
-	--: is(text, String)
-	--: is(at, Number)
-	local byte = text:byte(at + 1)
-	return byte ~= nil and byte >= 128 and byte < 192
-end
-
--- Puts another text there by replacing only what is different, so that the caret stays where it is in the rest.
-local function replace_with(field, text)
-	--: is(field, fields.Field)
-	--: is(text, String)
-	local on = field.on
-	local old = on.text
-	local from, most = 0, math.min(#old, #text)
-	while from < most and old:byte(from + 1) == text:byte(from + 1) do from = from + 1 end
-	while from > 0 and (is_middle(old, from) or is_middle(text, from)) do from = from - 1 end
-	local after = 0
-	while after < most - from and old:byte(#old - after) == text:byte(#text - after) do after = after + 1 end
-	while after > 0 and is_middle(old, #old - after) do after = after - 1 end
-	local to, by = #old - after, #text - #old
-	local function moved(at)
-		--: is(at, Number)
-		if at <= from then return at end
-		return at >= to and at + by or from
-	end
-	on:replace(from, to, text:sub(from + 1, #text - after), "set", moved(on.anchor), moved(on.caret))
-	field:touched()
-end
---: is_function(replace_with, { fields.Field, String }, {})
 
 local function open(around, told)
 	--: is(around, way.Around)
 	--: is(told, Function({ Optional(Text) }, {}))
 	local size = around.part.value.size_bytes
 	if type(size) == "number" and size > MOST_BYTES then return told(nil) end
-	around.begins(function(begins) if begins.is ~= "done" or not is_text(whole_letters(begins.value)) then return told(nil) end around.read(function(read)
-		if read.is ~= "done" or not is_text(read.value) then return told(nil) end
+	around.begins(function(begins) if begins.is ~= "done" or not text_files.is_text(text_files.whole_letters(begins.value, way.BEGINS)) then return told(nil) end around.read(function(read)
+		if read.is ~= "done" or not text_files.is_text(read.value) then return told(nil) end
 		local kept, noted = around.kept, changes.new()
 		local saved = around.saved
 		local own = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(own, Map(String, json.Json))
-		-- How the file is written: with its mark, and with the ends of lines that are the same everywhere.
-		local mark, ends = "", "\n"
-		local function shown_of(bytes)
-			--: is(bytes, String)
-			mark = bytes:sub(1, 3) == MARK and MARK or ""
-			local text = bytes:sub(#mark + 1)
-			local _, crlf = text:gsub("\r\n", "")
-			local _, lf = text:gsub("\n", "")
-			ends = crlf > 0 and crlf == lf and "\r\n" or "\n"
-			if ends == "\r\n" then text = text:gsub("\r\n", "\n") end
-			return text
-		end
-		--: is_function(shown_of, { String }, { String })
-		local function bytes_of(text)
-			--: is(text, String)
-			return mark .. (ends == "\n" and text or text:gsub("\n", "\r\n"))
-		end
-		--: is_function(bytes_of, { String }, { String })
 		-- given: what is in the file, as far as is known here. coming: what is being written into it. theirs: what somebody else has put there while something was typed here. Until the
 		-- person says which of the two stays, nothing is written. trouble: why what was to be saved isn't in the file.
-		local given, coming, theirs, trouble = shown_of(read.value), nil, nil, nil
-		--: is(given, String); is(coming, Optional(String)); is(theirs, Optional(String)); is(trouble, Optional(String))
+		local given, form = text_files.read(read.value)
+		local coming, theirs, trouble = nil, nil, nil
+		--: is(coming, Optional(String)); is(theirs, Optional(String)); is(trouble, Optional(String))
 		-- is_said: that it's saved is still to be read.
 		local is_again, is_said, told_closed = false, false, nil
 		--: is(is_again, Boolean); is(is_said, Boolean); is(told_closed, Optional(Function({}, {})))
@@ -140,7 +70,7 @@ local function open(around, told)
 			coming = text
 			-- If this ends in the middle, the file is as it was, or as it is said here, and both were this program.
 			around.note()
-			around.replace(bytes_of(text), function(result)
+			around.replace(text_files.write(text, form), function(result)
 				coming = nil
 				-- Perhaps because it isn't any more what it was: then it depends on what is in it now.
 				if result.is ~= "done" then return look_again(results.why(result), is_once_more) end
@@ -173,19 +103,18 @@ local function open(around, told)
 				hearers = {}
 				for _, hear in ipairs(heard) do hear(now.is ~= "done" and "It can't be read." or nil) end
 				if now.is ~= "done" then wrong("The file can't be read any more: " .. results.why(now))
-				elseif not is_text(now.value) then
+				elseif not text_files.is_text(now.value) then
 					theirs = theirs or ""
 					wrong("Something else has changed this file, and it isn't a text any more.")
 				else
-					local before_mark, before_ends = mark, ends
-					local text, mine, on = shown_of(now.value), typed(), field
+					local text, new_form = text_files.read(now.value)
+					local mine, on = typed(), field
 					if text == mine or mine == given then
 						-- Nothing is here that isn't in the file.
-						given, theirs = text, nil
+						given, form, theirs = text, new_form, nil
 						wrong(nil)
-						if on and mine ~= text then replace_with(on, text) end
+						if on then on:replace_with(text) end
 					elseif text ~= given then
-						mark, ends = before_mark, before_ends
 						conflict(text)
 					elseif why then
 						-- What it had is there under another address, such as after it was moved.
@@ -211,19 +140,14 @@ local function open(around, told)
 		-- Whether that was what the file had when it was here the last time: said as a hash, or in full by earlier versions.
 		local function was(said, text)
 			--: is(said, Optional(json.Json)); is(text, String)
-			return type(said) == "string" and (said == text or said == digest(text))
+			return type(said) == "string" and (said == text or said == text_files.digest(text))
 		end
 		--: is_function(was, { Optional(json.Json), String }, { Boolean })
 		if on:text() ~= given and not was(own.given, given) and not was(own.coming, given) then
-			if was(own.given, on:text()) then replace_with(on, given) else conflict(given) end
+			if was(own.given, on:text()) then on:replace_with(given) else conflict(given) end
 		end
 		local anchor, caret = own.anchor, own.caret
-		local function is_place(at)
-			--: is(at, Number)
-			return at >= 0 and at <= #on:text() and at % 1 == 0 and not is_middle(on:text(), at)
-		end
-		if type(anchor) == "number" and type(caret) == "number" and is_place(anchor) and is_place(caret) then on.on:select(anchor, caret)
-		elseif own.given == nil then on.on:select(0, 0) end
+		if not (type(anchor) == "number" and type(caret) == "number" and on:select(anchor, caret)) and own.given == nil then on:select(0, 0) end
 		local function top(sheet)
 			--: is(sheet, looks.Sheet)
 			noted:read("trouble")
@@ -248,9 +172,10 @@ local function open(around, told)
 			return typed() ~= given
 		end, out = function(out)
 			--: is(out, Map(String, json.Json))
-			out.given, out.anchor, out.caret = digest(given), on.on.anchor, on.on.caret
+			out.given = text_files.digest(given)
+			out.anchor, out.caret = on:selection()
 			local now = coming
-			if now then out.coming = digest(now) end
+			if now then out.coming = text_files.digest(now) end
 			return { is = "object", fields = out }
 		end, actions = function()
 			local text, out = theirs, {}
@@ -280,19 +205,15 @@ local function open(around, told)
 			elseif typed() ~= given then
 				add("save", function() write(false) end)
 				add("discard", function()
-					replace_with(on, given)
+					on:replace_with(given)
 					around.note()
 				end)
 			end
-			if typed() ~= given then add("save_copy", function() around.add(around.thing.name, bytes_of(typed())) end) end
+			if typed() ~= given then add("save_copy", function() around.add(around.thing.name, text_files.write(typed(), form)) end) end
 			return out
 		end, history = { text = "typing", can = function(is_forth)
-			on:shown()
-			return #(is_forth and on.on.undone or on.on.done) > 0
-		end, step = function(is_forth)
-			if is_forth then on.on:redo() else on.on:undo() end
-			on:touched()
-		end }, looked = function() look_again(nil, false) end, reload = function(done)
+			return on:can_step(is_forth)
+		end, step = function(is_forth) on:step(is_forth) end }, looked = function() look_again(nil, false) end, reload = function(done)
 			hearers[#hearers + 1] = done
 			look_again(nil, false)
 		end })
@@ -300,6 +221,6 @@ local function open(around, told)
 end
 --: is_function(open, { way.Around, Function({ Optional(Text) }, {}) }, {})
 
-M.is_text, M.whole_letters, M.open = is_text, whole_letters, open
+M.open = open
 
 return M

@@ -8,6 +8,9 @@
 --   field:colored() -> a number that is another after each change of its colors alone
 --   field:shown() -> a number that is another after each change; a part that asks for it is made again then
 --   field:ask(): it wants the focus; field.asks: until it has it
+--   field:select(anchor, caret) -> whether there are such places in the text; nothing is selected otherwise. field:selection() -> anchor, caret. In bytes, also in a page
+--   field:replace_with(text): another text, by replacing only what differs, so that the caret stays where it is in the rest
+--   field:can_step(is_forth), field:step(is_forth): takes back what was done last, or does it again
 --   field:text(); field:has_lines(): whether it can have several
 local changes = require("things.changes")
 local colorers = require("writing.colorer")
@@ -50,6 +53,58 @@ end
 
 function Field:text() return self.on.text end
 function Field:has_lines() return self.on.multiline end
+
+local function is_middle(text, at)
+	--: is(text, String)
+	--: is(at, Number)
+	local byte = text:byte(at + 1)
+	return byte ~= nil and byte >= 128 and byte < 192
+end
+
+function Field:select(anchor, caret)
+	--: is(anchor, Number); is(caret, Number)
+	local text = self.on.text
+	for _, at in ipairs({ anchor, caret }) do if at < 0 or at > #text or at % 1 ~= 0 or is_middle(text, at) then return false end end
+	self.on:select(anchor, caret)
+	return true
+end
+--: is_function(Field.select, { Field, Number, Number }, { Boolean })
+
+function Field:selection() return self.on.anchor, self.on.caret end
+--: is_function(Field.selection, { Field }, { Number, Number })
+
+function Field:replace_with(text)
+	--: is(text, String)
+	local on = self.on
+	local old = on.text
+	if old == text then return end
+	local from, most = 0, math.min(#old, #text)
+	while from < most and old:byte(from + 1) == text:byte(from + 1) do from = from + 1 end
+	while from > 0 and (is_middle(old, from) or is_middle(text, from)) do from = from - 1 end
+	local after = 0
+	while after < most - from and old:byte(#old - after) == text:byte(#text - after) do after = after + 1 end
+	while after > 0 and is_middle(old, #old - after) do after = after - 1 end
+	local to, by = #old - after, #text - #old
+	local function moved(at)
+		--: is(at, Number)
+		if at <= from then return at end
+		return at >= to and at + by or from
+	end
+	on:replace(from, to, text:sub(from + 1, #text - after), "set", moved(on.anchor), moved(on.caret))
+	self:touched()
+end
+
+function Field:can_step(is_forth)
+	--: is(is_forth, Boolean)
+	self.changes:read("")
+	return #(is_forth and self.on.undone or self.on.done) > 0
+end
+
+function Field:step(is_forth)
+	--: is(is_forth, Boolean)
+	if is_forth then self.on:redo() else self.on:undo() end
+	self:touched()
+end
 
 function Field:adopt(o)
 	--: is(o, Options)

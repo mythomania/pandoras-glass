@@ -90,6 +90,39 @@ export class Field {
 		node.setSelectionRange(Math.min(anchor, caret), Math.max(anchor, caret), caret < anchor ? "backward" : "forward");
 	}
 
+	/**
+	 * In bytes, as in a window. Whether both are places in the text.
+	 * @param {number} anchor
+	 * @param {number} caret
+	 */
+	select(anchor, caret) {
+		const bytes = new TextEncoder().encode(this.on.text);
+		if (![anchor, caret].every((at) => Number.isInteger(at) && at >= 0 && at <= bytes.length && ((bytes[at] ?? 0) & 0xc0) !== 0x80)) return false;
+		this.kept = [anchor, caret];
+		this.is_back = false;
+		return true;
+	}
+
+	/** @returns {[number, number]} */
+	selection() {
+		return this.kept ?? [0, 0];
+	}
+
+	/** @param {string} text */
+	replace_with(text) {
+		if (text === this.on.text) return;
+		this.on.set_text(text);
+		this.touched();
+	}
+
+	/** Undoing is the browser's. @param {boolean} _is_forth */
+	can_step(_is_forth) {
+		return false;
+	}
+
+	/** @param {boolean} _is_forth */
+	step(_is_forth) {}
+
 	text() {
 		this.#changes.read("");
 		return this.on.text;
