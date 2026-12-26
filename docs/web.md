@@ -94,13 +94,15 @@ What works: folders, pictures, texts and 3D models (models.md), and downloading 
 **To other programs,** a file can be dragged in browsers based on Chromium, which download it where it's dropped (`DownloadURL`): one file at a time, of up to 256 MiB. Firefox and Safari have nothing like it, so there, and for several or larger files, "Download" saves them (`page/everything/downloading.js`). The browser only gets a file once all of it is there, so stopping with Esc leaves nothing behind.
 
 **Search** is the same command palette as on the desktop (`everything/finder.lua`), with the same shortcuts, in a modal `dialog`. The computer searches (`everything/search.lua`), only in what the device's link gives, and sends results as it finds them. A search that nobody asks for any more ends after 10 seconds.
+The page itself has the actions, the open windows and what was opened recently. Calculator, unit conversion, notes and tasks are sources of the computer (`ask` in `everything/search.lua`): an entry says as data what picking it opens or copies, and one that says neither, such as an application, isn't sent.
+Notes and tasks are only searched in notebooks inside what is shared, or in the shared part of a notebook (`everything/shared_notebooks.lua`). As on the desktop, texts are found if the folder has an index, otherwise only names; for a single shared file its folder's index isn't asked.
 
 ```sh
 bin/everything web=~/Pictures              # shares it until the program ends, and prints a link that connects one browser on this computer
 bin/everything change=~/Pictures           # the same, and the browser can change it
 ```
 
-- The app builds the page's program when sharing is turned on, if the sources have changed since; that takes about 40 seconds. The result is in the cache directory. That's another process of the repository's LuaJIT (`lua/everything/page_start.lua`, started as in `lua/companions.lua`), which runs `check/page.lua`; it needs no shell and nothing from PATH. `page/build` runs the same for other pages.
+- The app builds the page's program when sharing is turned on, if the sources have changed since; that takes about 10 s the first time, and then only what changed is compiled again. The result and what was compiled are in the cache directory. That's another process of the repository's LuaJIT (`lua/everything/page_start.lua`, started as in `lua/companions.lua`), which runs `check/page.lua`; it needs no shell and nothing from PATH. `page/build` runs the same for other pages.
 - `lua/everything/web_page.lua` serves the page and says what a device can reach.
 - `page/everything/start.js` is the page's program: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
 - `page/everything/page_presentation.js` shows the windows. The first line has the path, messages, ☰ with all actions, and ×; the second has buttons for the most used ones. Buttons that don't fit are left out from the end, never cut off, as ☰ has them all. "Hide action buttons" hides the second line's actions; ☰ stays, since a touch screen has no other way to them.

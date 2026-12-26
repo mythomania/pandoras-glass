@@ -11,10 +11,11 @@
 --   steps(body): calls it, and returns how many thousands of instructions of the interpreter that took: a measure of
 --     time that doesn't depend on the machine or on what else it does
 --   limited(steps, body): pcall(body), which ends with an error after so many thousand instructions
---   sha256(text) -> 32 bytes. cache() -> see cache.lua. After that, no more files of this directory can be loaded, as what is
---     kept there depends on them
+--   sha256(text) -> 32 bytes. cache(others) -> see cache.lua. After that, no more files of this directory can be loaded, as what is
+--     kept there depends on them. others?: { [path] = true }: files that were loaded and that it doesn't depend on
 --   As a function, it takes { program, arguments, directory, sandbox, outside }, and returns whether all went well: for another program that has loaded
---   sandbox.lua already. outside: more that the program is handed. There, `compile` and `cache` are missing.
+--   sandbox.lua already. outside: more that the program is handed. There, `compile` is missing.
+--   kept_in?: what cache.lua takes as `given`.
 --   names: what exists inside, and `inside`: the same as found in a file; `luajit`: what this LuaJIT has. All as in
 --     sandbox.lua's names()
 -- Checking all types takes 0.7 GB with this, and a tenth more with the default of 200, which isn't faster.
@@ -76,14 +77,14 @@ local modules = sandbox.modules(directory, nil, function(path)
 	return source
 end)
 local sha256 = sandbox.modules(directory .. "../lua/").require("web.hash").sha256
-local function cache()
+local function cache(others)
 	-- What decides about a result, besides the sources that are checked.
 	local parts, paths = { jit.version, jit.os, jit.arch, sha256(read(arg[-1]) or "") }, {}
 	for _, path in ipairs({ "start.lua", "cache.lua", "../lua/sandbox.lua", "../lua/web/hash.lua" }) do
 		loaded[directory .. path] = read(directory .. path)
 	end
 	for path in pairs(loaded) do
-		paths[#paths + 1] = path
+		paths[#paths + 1] = not (others and others[path:sub(#directory + 1)]) and path or nil
 	end
 	table.sort(paths)
 	for _, path in ipairs(paths) do
@@ -91,7 +92,7 @@ local function cache()
 		parts[#parts + 1] = path:sub(#directory + 1) .. " " .. #loaded[path] .. " " .. loaded[path]
 	end
 	loaded = nil
-	return dofile(directory .. "cache.lua")(sha256(table.concat(parts, "\n")), sha256)
+	return dofile(directory .. "cache.lua")(sha256(table.concat(parts, "\n")), sha256, given and given.kept_in)
 end
 local function globals()
 	return getfenv(modules.load(directory .. "start.lua"))
@@ -148,7 +149,7 @@ local outside = {
 		return math.random
 	end,
 	sha256 = sha256,
-	cache = dump and cache,
+	cache = cache,
 	names = sandbox.names(),
 	inside = { globals = names_of(inside, 2), modules = { bit = names_of(inside.require("bit"), 1) } },
 	luajit = luajit,

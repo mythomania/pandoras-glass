@@ -10,6 +10,7 @@
 --     A source decides what fits. For an empty text it gives what it wants to be shown before anything is typed, or nothing
 --   Entry: item: as in ui.palette. Its rank is set by the search window, unless it has is_first or is_offer. fit: how well the text fits, if the name alone doesn't say it:
 --     4: only with what it's in, such as its folder. 5: only by something else, such as its content. nil: by its label
+--     opens: the address of what picking it opens. copies: the text that picking it copies. For a search window that is elsewhere, such as in a page, where `run` can't be called; an entry with neither isn't shown there
 --
 --   sources.of_reading(id, label, scope, load) -> a Source of what a readings.reading reads the text as. load() -> the Reading, when it's first asked. An answer comes before everything else, and picking it copies it
 --   sources.fit(name, folded) -> 1: the name is the text. 2: it has all words and begins with the first. 3: it has all words. nil: it doesn't. folded: the words, as unicode.texts' fold gives them
@@ -27,7 +28,7 @@ local texts = require("unicode.texts")
 
 local M = {}
 
---: Entry = { item = palettes.Item, fit = Optional(Number) }
+--: Entry = { item = palettes.Item, fit = Optional(Number), opens = Optional(String), copies = Optional(String) }
 --: Ask = Function({ String, Function({ List(Entry) }, {}), Function({ Optional(String) }, {}), Function({}, {}) }, { Optional(results.Running) })
 --: Asked = { ask = Ask }
 --: Tools = { copy = Function({ String }, {}) }
@@ -79,7 +80,7 @@ function M.of_reading(id, label, scope, load)
 			local out = {} --: is(out, List(Entry))
 			for i, one in ipairs(reading.read(words)) do
 				local text = one.text
-				out[i] = { item = { is_first = true, key = id .. " " .. text, label = text, note = one.note .. " · Press Enter to copy", run = function() tools.copy(text) end }, fit = nil }
+				out[i] = { item = { is_first = true, key = id .. " " .. text, label = text, note = one.note .. " · Press Enter to copy", run = function() tools.copy(text) end }, fit = nil, copies = text }
 			end
 			add(out)
 			ended()
