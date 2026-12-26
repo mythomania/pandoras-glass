@@ -57,6 +57,8 @@ win_file *win_open(const char *path, int how);
 #define WIN_CREATE 1 // to read and write; fails if there is something
 #define WIN_HOLD 2 // a file, a folder or a link, whose name and that of all folders around it stay until it's closed
 #define WIN_HOLD_TARGET 3 // the same with what a link leads to
+// A new one without a name that anybody knows, which is gone once it's closed.
+win_file *win_open_passing(void);
 // What a program has written about a file: a stream of its own beside the content (NTFS). name: "" for a list of all, which is only read: names, each with a zero after it.
 win_file *win_open_note(const char *path, const char *name, int how);
 void win_close(win_file *file);
@@ -151,6 +153,18 @@ win_container *win_shut(const char *name, int has_network);
 int win_let_at(win_container *container, const char *path, int can_write);
 void win_unshut(win_container *container);
 
+// One for win_start_locked: without anything that containers are given by themselves, but with the right to what win_let_ours_read was called for.
+win_container *win_shut_tight(const char *name);
+// Lets all of those read this folder of our own, for good. Does nothing if they may already.
+int win_let_ours_read(const char *path);
+// Starts a program of ours that uses tools/shut.c, to read what strangers made. It has no standard streams, no environment, can start nothing and use nothing that belongs to
+// windows. film: the file that it can read, or NULL. most_bytes: of memory. place_bytes: how much it can put where win_place_read reads it.
+win_program *win_start_locked(const char *path, const char *line, const char *directory, win_container *container, win_file *film, double most_bytes, double place_bytes);
+// All of these bytes, or it fails.
+int win_place_read(win_program *program, long long at, unsigned char *room, size_t size);
+// For how long it has calculated (ms), and how many bytes it has read. Also once it has ended.
+int win_program_spent(win_program *program, double *about);
+#define WIN_SPENT 2
 // Starts a program with standard input, output and error output as pipes. line: its whole command line. environment: "NAME=value" and a zero for each, or nothing for that of this process.
 // container: or NULL. most_bytes: how much memory all of it may have, 0 for any. It and all that it starts end with win_end, or with this process.
 // Fails with ERROR_ACCESS_DISABLED_BY_POLICY if it was to be shut in and Windows started it without that: then it has run nothing.
@@ -160,7 +174,7 @@ win_program *win_start(const char *path, const char *line, const char *directory
 #define WIN_PIPES_FOR_US 2 // for win_parent, in a program of ours
 // In a program that was started so: 0 its input, 1 its output.
 win_stream *win_parent(int which);
-// which: 0 its input, 1 its output, 2 its error output. Each can be taken once. NULL if it was
+// which: 0 its input, 1 its output, 2 its error output. Of win_start_locked, 0 is both. Each can be taken once. NULL if it was
 win_stream *win_program_stream(win_program *program, int which);
 int win_program_id(win_program *program);
 // What it returned, or -1 as long as it runs.

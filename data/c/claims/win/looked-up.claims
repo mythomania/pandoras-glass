@@ -178,31 +178,10 @@
 --      win_file *win_open(const char *path, int how);
 --: end
 
---: function c.win_open_note(path, name, how)
---:   is_string(path)
---:     documented("win 1", "data/c/win/win.h:4")
---      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
---:   takes_any(path)
---:     documented("win 1", "data/c/win/win.h:4")
---      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
---:   keeps_nothing(path)
---:     documented("win 1", "data/c/win/win.h:61")
---      win_file *win_open_note(const char *path, const char *name, int how);
---:   is_string(name)
---:     documented("win 1", "data/c/win/win.h:4")
---      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
---:   takes_any(name)
---:     documented("win 1", "data/c/win/win.h:4")
---      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
---:   keeps_nothing(name)
---:     documented("win 1", "data/c/win/win.h:61")
---      win_file *win_open_note(const char *path, const char *name, int how);
---:   is_one_of(how, WIN_READ, WIN_CREATE)
---:     documented("win 1", "data/c/win/win.h:61")
---      win_file *win_open_note(const char *path, const char *name, int how);
+--: function c.win_open_passing()
 --:   is_new(result)
 --:     documented("win 1", "data/c/win/win.h:61")
---      win_file *win_open_note(const char *path, const char *name, int how);
+--      win_file *win_open_passing(void);
 --:   is_failure(NULL)
 --:     documented("win 1", "data/c/win/win.h:5")
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
@@ -211,18 +190,54 @@
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --:   is_released_by(result, win_close)
 --:     documented("win 1", "data/c/win/win.h:61")
+--      win_file *win_open_passing(void);
+--: end
+
+--: function c.win_open_note(path, name, how)
+--:   is_string(path)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   takes_any(path)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   keeps_nothing(path)
+--:     documented("win 1", "data/c/win/win.h:63")
+--      win_file *win_open_note(const char *path, const char *name, int how);
+--:   is_string(name)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   takes_any(name)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   keeps_nothing(name)
+--:     documented("win 1", "data/c/win/win.h:63")
+--      win_file *win_open_note(const char *path, const char *name, int how);
+--:   is_one_of(how, WIN_READ, WIN_CREATE)
+--:     documented("win 1", "data/c/win/win.h:63")
+--      win_file *win_open_note(const char *path, const char *name, int how);
+--:   is_new(result)
+--:     documented("win 1", "data/c/win/win.h:63")
+--      win_file *win_open_note(const char *path, const char *name, int how);
+--:   is_failure(NULL)
+--:     documented("win 1", "data/c/win/win.h:5")
+--      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
+--:   sets_errno()
+--:     documented("win 1", "data/c/win/win.h:5")
+--      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
+--:   is_released_by(result, win_close)
+--:     documented("win 1", "data/c/win/win.h:63")
 --      win_file *win_open_note(const char *path, const char *name, int how);
 --: end
 
 --: function c.win_close(file)
 --:   releases(file)
---:     documented("win 1", "data/c/win/win.h:62")
+--:     documented("win 1", "data/c/win/win.h:64")
 --      void win_close(win_file *file);
 --: end
 
 --: function c.win_size(file)
 --:   keeps_nothing(file)
---:     documented("win 1", "data/c/win/win.h:63")
+--:     documented("win 1", "data/c/win/win.h:65")
 --      long long win_size(win_file *file);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -231,16 +246,16 @@
 
 --: function c.win_read(file, room, size)
 --:   keeps_nothing(file)
---:     documented("win 1", "data/c/win/win.h:65")
+--:     documented("win 1", "data/c/win/win.h:67")
 --      int win_read(win_file *file, unsigned char *room, size_t size);
 --:   is_length_of(size, room)
---:     documented("win 1", "data/c/win/win.h:65")
+--:     documented("win 1", "data/c/win/win.h:67")
 --      int win_read(win_file *file, unsigned char *room, size_t size);
 --:   only_writes(room)
---:     documented("win 1", "data/c/win/win.h:64")
+--:     documented("win 1", "data/c/win/win.h:66")
 --      Returns how many bytes, fewer only at the end.
 --:   keeps_nothing(room)
---:     documented("win 1", "data/c/win/win.h:65")
+--:     documented("win 1", "data/c/win/win.h:67")
 --      int win_read(win_file *file, unsigned char *room, size_t size);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -249,16 +264,16 @@
 
 --: function c.win_write(file, bytes, length)
 --:   keeps_nothing(file)
---:     documented("win 1", "data/c/win/win.h:66")
+--:     documented("win 1", "data/c/win/win.h:68")
 --      int win_write(win_file *file, const unsigned char *bytes, size_t length);
 --:   is_length_of(length, bytes)
---:     documented("win 1", "data/c/win/win.h:66")
+--:     documented("win 1", "data/c/win/win.h:68")
 --      int win_write(win_file *file, const unsigned char *bytes, size_t length);
 --:   takes_any(bytes)
---:     documented("win 1", "data/c/win/win.h:66")
+--:     documented("win 1", "data/c/win/win.h:68")
 --      int win_write(win_file *file, const unsigned char *bytes, size_t length);
 --:   keeps_nothing(bytes)
---:     documented("win 1", "data/c/win/win.h:66")
+--:     documented("win 1", "data/c/win/win.h:68")
 --      int win_write(win_file *file, const unsigned char *bytes, size_t length);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -267,10 +282,10 @@
 
 --: function c.win_seek(file, at)
 --:   keeps_nothing(file)
---:     documented("win 1", "data/c/win/win.h:67")
+--:     documented("win 1", "data/c/win/win.h:69")
 --      int win_seek(win_file *file, long long at);
 --:   takes_any(at)
---:     documented("win 1", "data/c/win/win.h:67")
+--:     documented("win 1", "data/c/win/win.h:69")
 --      int win_seek(win_file *file, long long at);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -279,7 +294,7 @@
 
 --: function c.win_sync(file)
 --:   keeps_nothing(file)
---:     documented("win 1", "data/c/win/win.h:69")
+--:     documented("win 1", "data/c/win/win.h:71")
 --      int win_sync(win_file *file);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -294,19 +309,19 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(path)
---:     documented("win 1", "data/c/win/win.h:72")
+--:     documented("win 1", "data/c/win/win.h:74")
 --      int win_look(const char *path, int follows, double *about);
 --:   takes_any(follows)
---:     documented("win 1", "data/c/win/win.h:72")
+--:     documented("win 1", "data/c/win/win.h:74")
 --      int win_look(const char *path, int follows, double *about);
 --:   has_length(about, WIN_ABOUT)
---:     documented("win 1", "data/c/win/win.h:72")
+--:     documented("win 1", "data/c/win/win.h:74")
 --      int win_look(const char *path, int follows, double *about);
 --:   only_writes(about)
---:     documented("win 1", "data/c/win/win.h:71")
+--:     documented("win 1", "data/c/win/win.h:73")
 --      (the low 32 bits and the high ones), how many names it has, when anything about it changed (as before), when it was made (as before), whether Windows encrypts it by itself, with a key of its user's. follows: whether a link leads on
 --:   keeps_nothing(about)
---:     documented("win 1", "data/c/win/win.h:72")
+--:     documented("win 1", "data/c/win/win.h:74")
 --      int win_look(const char *path, int follows, double *about);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -315,16 +330,16 @@
 
 --: function c.win_look_open(file, about)
 --:   keeps_nothing(file)
---:     documented("win 1", "data/c/win/win.h:74")
+--:     documented("win 1", "data/c/win/win.h:76")
 --      int win_look_open(win_file *file, double *about);
 --:   has_length(about, WIN_ABOUT)
---:     documented("win 1", "data/c/win/win.h:74")
+--:     documented("win 1", "data/c/win/win.h:76")
 --      int win_look_open(win_file *file, double *about);
 --:   only_writes(about)
---:     documented("win 1", "data/c/win/win.h:73")
+--:     documented("win 1", "data/c/win/win.h:75")
 --      The same of what is open.
 --:   keeps_nothing(about)
---:     documented("win 1", "data/c/win/win.h:74")
+--:     documented("win 1", "data/c/win/win.h:76")
 --      int win_look_open(win_file *file, double *about);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -339,10 +354,10 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(path)
---:     documented("win 1", "data/c/win/win.h:81")
+--:     documented("win 1", "data/c/win/win.h:83")
 --      win_list *win_list_open(const char *path);
 --:   is_new(result)
---:     documented("win 1", "data/c/win/win.h:81")
+--:     documented("win 1", "data/c/win/win.h:83")
 --      win_list *win_list_open(const char *path);
 --:   is_failure(NULL)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -351,28 +366,28 @@
 --:     documented("win 1", "data/c/win/win.h:5")
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --:   is_released_by(result, win_list_close)
---:     documented("win 1", "data/c/win/win.h:81")
+--:     documented("win 1", "data/c/win/win.h:83")
 --      win_list *win_list_open(const char *path);
 --: end
 
 --: function c.win_list_close(list)
 --:   releases(list)
---:     documented("win 1", "data/c/win/win.h:82")
+--:     documented("win 1", "data/c/win/win.h:84")
 --      void win_list_close(win_list *list);
 --: end
 
 --: function c.win_list_next(list, room, size)
 --:   keeps_nothing(list)
---:     documented("win 1", "data/c/win/win.h:84")
+--:     documented("win 1", "data/c/win/win.h:86")
 --      int win_list_next(win_list *list, unsigned char *room, size_t size);
 --:   is_length_of(size, room)
---:     documented("win 1", "data/c/win/win.h:84")
+--:     documented("win 1", "data/c/win/win.h:86")
 --      int win_list_next(win_list *list, unsigned char *room, size_t size);
 --:   only_writes(room)
---:     documented("win 1", "data/c/win/win.h:83")
+--:     documented("win 1", "data/c/win/win.h:85")
 --      Writes whole entries, as many as fit: a byte with the kind, the name and a zero. Returns how many bytes, 0 after the last.
 --:   keeps_nothing(room)
---:     documented("win 1", "data/c/win/win.h:84")
+--:     documented("win 1", "data/c/win/win.h:86")
 --      int win_list_next(win_list *list, unsigned char *room, size_t size);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -381,7 +396,7 @@
 
 --: function c.win_do(what, from, to)
 --:   is_one_of(what, WIN_MAKE_FOLDER, WIN_REMOVE_FOLDER, WIN_REMOVE, WIN_RENAME, WIN_RENAME_TO_FREE, WIN_ADD_NAME, WIN_LINK_TO, WIN_REMOVE_NOTE, WIN_FREEZE, WIN_THAW, WIN_MAKE_OWN_FOLDER)
---:     documented("win 1", "data/c/win/win.h:86")
+--:     documented("win 1", "data/c/win/win.h:88")
 --      int win_do(int what, const char *from, const char *to);
 --:   is_string(from)
 --:     documented("win 1", "data/c/win/win.h:4")
@@ -390,7 +405,7 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(from)
---:     documented("win 1", "data/c/win/win.h:86")
+--:     documented("win 1", "data/c/win/win.h:88")
 --      int win_do(int what, const char *from, const char *to);
 --:   is_string(to)
 --:     documented("win 1", "data/c/win/win.h:4")
@@ -399,7 +414,7 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(to)
---:     documented("win 1", "data/c/win/win.h:86")
+--:     documented("win 1", "data/c/win/win.h:88")
 --      int win_do(int what, const char *from, const char *to);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -414,10 +429,10 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(path)
---:     documented("win 1", "data/c/win/win.h:99")
+--:     documented("win 1", "data/c/win/win.h:101")
 --      int win_can_write(const char *path);
 --:   never_fails()
---:     documented("win 1", "data/c/win/win.h:98")
+--:     documented("win 1", "data/c/win/win.h:100")
 --      Whether this user may write into it, by its rights and as it's marked: 1 or 0. Whether another program has it now makes no difference
 --: end
 
@@ -429,10 +444,10 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(path)
---:     documented("win 1", "data/c/win/win.h:101")
+--:     documented("win 1", "data/c/win/win.h:103")
 --      win_trashing *win_trash(const char *path);
 --:   is_new(result)
---:     documented("win 1", "data/c/win/win.h:101")
+--:     documented("win 1", "data/c/win/win.h:103")
 --      win_trashing *win_trash(const char *path);
 --:   is_failure(NULL)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -441,22 +456,22 @@
 --:     documented("win 1", "data/c/win/win.h:5")
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --:   is_released_by(result, win_trash_close)
---:     documented("win 1", "data/c/win/win.h:101")
+--:     documented("win 1", "data/c/win/win.h:103")
 --      win_trashing *win_trash(const char *path);
 --: end
 
 --: function c.win_trash_result(trashing, room, size)
 --:   keeps_nothing(trashing)
---:     documented("win 1", "data/c/win/win.h:103")
+--:     documented("win 1", "data/c/win/win.h:105")
 --      int win_trash_result(win_trashing *trashing, unsigned char *room, size_t size);
 --:   is_length_of(size, room)
---:     documented("win 1", "data/c/win/win.h:103")
+--:     documented("win 1", "data/c/win/win.h:105")
 --      int win_trash_result(win_trashing *trashing, unsigned char *room, size_t size);
 --:   only_writes(room)
---:     documented("win 1", "data/c/win/win.h:102")
+--:     documented("win 1", "data/c/win/win.h:104")
 --      WIN_NOT_YET, or writes where it is now, and returns the length.
 --:   keeps_nothing(room)
---:     documented("win 1", "data/c/win/win.h:103")
+--:     documented("win 1", "data/c/win/win.h:105")
 --      int win_trash_result(win_trashing *trashing, unsigned char *room, size_t size);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -465,7 +480,7 @@
 
 --: function c.win_trash_close(trashing)
 --:   releases(trashing)
---:     documented("win 1", "data/c/win/win.h:104")
+--:     documented("win 1", "data/c/win/win.h:106")
 --      void win_trash_close(win_trashing *trashing);
 --: end
 
@@ -477,16 +492,16 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(path)
---:     documented("win 1", "data/c/win/win.h:106")
+--:     documented("win 1", "data/c/win/win.h:108")
 --      int win_read_link(const char *path, unsigned char *room, size_t size);
 --:   is_length_of(size, room)
---:     documented("win 1", "data/c/win/win.h:106")
+--:     documented("win 1", "data/c/win/win.h:108")
 --      int win_read_link(const char *path, unsigned char *room, size_t size);
 --:   only_writes(room)
---:     documented("win 1", "data/c/win/win.h:105")
+--:     documented("win 1", "data/c/win/win.h:107")
 --      Writes where a link leads, as it's written, or where a path really is. Returns the length, which is larger than size if it doesn't fit.
 --:   keeps_nothing(room)
---:     documented("win 1", "data/c/win/win.h:106")
+--:     documented("win 1", "data/c/win/win.h:108")
 --      int win_read_link(const char *path, unsigned char *room, size_t size);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -501,16 +516,16 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(path)
---:     documented("win 1", "data/c/win/win.h:107")
+--:     documented("win 1", "data/c/win/win.h:109")
 --      int win_real_path(const char *path, unsigned char *room, size_t size);
 --:   is_length_of(size, room)
---:     documented("win 1", "data/c/win/win.h:107")
+--:     documented("win 1", "data/c/win/win.h:109")
 --      int win_real_path(const char *path, unsigned char *room, size_t size);
 --:   only_writes(room)
---:     documented("win 1", "data/c/win/win.h:105")
+--:     documented("win 1", "data/c/win/win.h:107")
 --      Writes where a link leads, as it's written, or where a path really is. Returns the length, which is larger than size if it doesn't fit.
 --:   keeps_nothing(room)
---:     documented("win 1", "data/c/win/win.h:107")
+--:     documented("win 1", "data/c/win/win.h:109")
 --      int win_real_path(const char *path, unsigned char *room, size_t size);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -525,16 +540,16 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(path)
---:     documented("win 1", "data/c/win/win.h:109")
+--:     documented("win 1", "data/c/win/win.h:111")
 --      int win_shown(const char *path, unsigned char *room, size_t size);
 --:   is_length_of(size, room)
---:     documented("win 1", "data/c/win/win.h:109")
+--:     documented("win 1", "data/c/win/win.h:111")
 --      int win_shown(const char *path, unsigned char *room, size_t size);
 --:   only_writes(room)
---:     documented("win 1", "data/c/win/win.h:108")
+--:     documented("win 1", "data/c/win/win.h:110")
 --      A path as people here write it, and the other way around, from the working directory.
 --:   keeps_nothing(room)
---:     documented("win 1", "data/c/win/win.h:109")
+--:     documented("win 1", "data/c/win/win.h:111")
 --      int win_shown(const char *path, unsigned char *room, size_t size);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -549,16 +564,16 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(text)
---:     documented("win 1", "data/c/win/win.h:110")
+--:     documented("win 1", "data/c/win/win.h:112")
 --      int win_written(const char *text, unsigned char *room, size_t size);
 --:   is_length_of(size, room)
---:     documented("win 1", "data/c/win/win.h:110")
+--:     documented("win 1", "data/c/win/win.h:112")
 --      int win_written(const char *text, unsigned char *room, size_t size);
 --:   only_writes(room)
---:     documented("win 1", "data/c/win/win.h:108")
+--:     documented("win 1", "data/c/win/win.h:110")
 --      A path as people here write it, and the other way around, from the working directory.
 --:   keeps_nothing(room)
---:     documented("win 1", "data/c/win/win.h:110")
+--:     documented("win 1", "data/c/win/win.h:112")
 --      int win_written(const char *text, unsigned char *room, size_t size);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -567,7 +582,7 @@
 
 --: function c.win_wait(most_ms)
 --:   takes_any(most_ms)
---:     documented("win 1", "data/c/win/win.h:115")
+--:     documented("win 1", "data/c/win/win.h:117")
 --      int win_wait(int most_ms);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -576,16 +591,16 @@
 
 --: function c.win_stream_read(stream, room, size)
 --:   keeps_nothing(stream)
---:     documented("win 1", "data/c/win/win.h:120")
+--:     documented("win 1", "data/c/win/win.h:122")
 --      int win_stream_read(win_stream *stream, unsigned char *room, size_t size);
 --:   is_length_of(size, room)
---:     documented("win 1", "data/c/win/win.h:120")
+--:     documented("win 1", "data/c/win/win.h:122")
 --      int win_stream_read(win_stream *stream, unsigned char *room, size_t size);
 --:   only_writes(room)
---:     documented("win 1", "data/c/win/win.h:119")
+--:     documented("win 1", "data/c/win/win.h:121")
 --      Returns how many bytes, 0 at the end, or WIN_NOT_YET.
 --:   keeps_nothing(room)
---:     documented("win 1", "data/c/win/win.h:120")
+--:     documented("win 1", "data/c/win/win.h:122")
 --      int win_stream_read(win_stream *stream, unsigned char *room, size_t size);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -594,16 +609,16 @@
 
 --: function c.win_stream_write(stream, bytes, length)
 --:   keeps_nothing(stream)
---:     documented("win 1", "data/c/win/win.h:122")
+--:     documented("win 1", "data/c/win/win.h:124")
 --      int win_stream_write(win_stream *stream, const unsigned char *bytes, size_t length);
 --:   is_length_of(length, bytes)
---:     documented("win 1", "data/c/win/win.h:122")
+--:     documented("win 1", "data/c/win/win.h:124")
 --      int win_stream_write(win_stream *stream, const unsigned char *bytes, size_t length);
 --:   takes_any(bytes)
---:     documented("win 1", "data/c/win/win.h:122")
+--:     documented("win 1", "data/c/win/win.h:124")
 --      int win_stream_write(win_stream *stream, const unsigned char *bytes, size_t length);
 --:   keeps_nothing(bytes)
---:     documented("win 1", "data/c/win/win.h:122")
+--:     documented("win 1", "data/c/win/win.h:124")
 --      int win_stream_write(win_stream *stream, const unsigned char *bytes, size_t length);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -612,25 +627,25 @@
 
 --: function c.win_stream_is_ready(stream)
 --:   keeps_nothing(stream)
---:     documented("win 1", "data/c/win/win.h:124")
+--:     documented("win 1", "data/c/win/win.h:126")
 --      int win_stream_is_ready(win_stream *stream);
 --:   never_fails()
---:     documented("win 1", "data/c/win/win.h:123")
+--:     documented("win 1", "data/c/win/win.h:125")
 --      Whether win_stream_read or win_stream_write has another answer than WIN_NOT_YET: 1 to read, 2 to write, 3 both. How many bytes the other side hasn't taken yet.
 --: end
 
 --: function c.win_stream_waiting(stream)
 --:   keeps_nothing(stream)
---:     documented("win 1", "data/c/win/win.h:125")
+--:     documented("win 1", "data/c/win/win.h:127")
 --      int win_stream_waiting(win_stream *stream);
 --:   never_fails()
---:     documented("win 1", "data/c/win/win.h:123")
+--:     documented("win 1", "data/c/win/win.h:125")
 --      Whether win_stream_read or win_stream_write has another answer than WIN_NOT_YET: 1 to read, 2 to write, 3 both. How many bytes the other side hasn't taken yet.
 --: end
 
 --: function c.win_stream_finish(stream)
 --:   keeps_nothing(stream)
---:     documented("win 1", "data/c/win/win.h:127")
+--:     documented("win 1", "data/c/win/win.h:129")
 --      int win_stream_finish(win_stream *stream);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -639,7 +654,7 @@
 
 --: function c.win_stream_close(stream)
 --:   releases(stream)
---:     documented("win 1", "data/c/win/win.h:128")
+--:     documented("win 1", "data/c/win/win.h:130")
 --      void win_stream_close(win_stream *stream);
 --: end
 
@@ -651,13 +666,13 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(host)
---:     documented("win 1", "data/c/win/win.h:131")
+--:     documented("win 1", "data/c/win/win.h:133")
 --      win_stream *win_connect(const char *host, int port);
 --:   takes_any(port)
---:     documented("win 1", "data/c/win/win.h:131")
+--:     documented("win 1", "data/c/win/win.h:133")
 --      win_stream *win_connect(const char *host, int port);
 --:   is_new(result)
---:     documented("win 1", "data/c/win/win.h:131")
+--:     documented("win 1", "data/c/win/win.h:133")
 --      win_stream *win_connect(const char *host, int port);
 --:   is_failure(NULL)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -666,13 +681,13 @@
 --:     documented("win 1", "data/c/win/win.h:5")
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --:   is_released_by(result, win_stream_close)
---:     documented("win 1", "data/c/win/win.h:131")
+--:     documented("win 1", "data/c/win/win.h:133")
 --      win_stream *win_connect(const char *host, int port);
 --: end
 
 --: function c.win_is_connected(stream)
 --:   keeps_nothing(stream)
---:     documented("win 1", "data/c/win/win.h:133")
+--:     documented("win 1", "data/c/win/win.h:135")
 --      int win_is_connected(win_stream *stream);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -681,10 +696,10 @@
 
 --: function c.win_listen(port)
 --:   takes_any(port)
---:     documented("win 1", "data/c/win/win.h:135")
+--:     documented("win 1", "data/c/win/win.h:137")
 --      win_listener *win_listen(int port);
 --:   is_new(result)
---:     documented("win 1", "data/c/win/win.h:135")
+--:     documented("win 1", "data/c/win/win.h:137")
 --      win_listener *win_listen(int port);
 --:   is_failure(NULL)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -693,25 +708,25 @@
 --:     documented("win 1", "data/c/win/win.h:5")
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --:   is_released_by(result, win_listener_close)
---:     documented("win 1", "data/c/win/win.h:135")
+--:     documented("win 1", "data/c/win/win.h:137")
 --      win_listener *win_listen(int port);
 --: end
 
 --: function c.win_listener_port(listener)
 --:   keeps_nothing(listener)
---:     documented("win 1", "data/c/win/win.h:136")
+--:     documented("win 1", "data/c/win/win.h:138")
 --      int win_listener_port(win_listener *listener);
 --:   never_fails()
---:     documented("win 1", "data/c/win/win.h:134")
+--:     documented("win 1", "data/c/win/win.h:136")
 --      Takes connections from this computer alone. port 0: any that is free. NULL if it can't.
 --: end
 
 --: function c.win_accept(listener)
 --:   keeps_nothing(listener)
---:     documented("win 1", "data/c/win/win.h:137")
+--:     documented("win 1", "data/c/win/win.h:139")
 --      win_stream *win_accept(win_listener *listener);
 --:   is_new(result)
---:     documented("win 1", "data/c/win/win.h:137")
+--:     documented("win 1", "data/c/win/win.h:139")
 --      win_stream *win_accept(win_listener *listener);
 --:   is_failure(NULL)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -720,13 +735,13 @@
 --:     documented("win 1", "data/c/win/win.h:5")
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --:   is_released_by(result, win_stream_close)
---:     documented("win 1", "data/c/win/win.h:137")
+--:     documented("win 1", "data/c/win/win.h:139")
 --      win_stream *win_accept(win_listener *listener);
 --: end
 
 --: function c.win_listener_close(listener)
 --:   releases(listener)
---:     documented("win 1", "data/c/win/win.h:138")
+--:     documented("win 1", "data/c/win/win.h:140")
 --      void win_listener_close(win_listener *listener);
 --: end
 
@@ -738,13 +753,13 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(path)
---:     documented("win 1", "data/c/win/win.h:141")
+--:     documented("win 1", "data/c/win/win.h:143")
 --      win_watch *win_watch_folder(const char *path, int is_deep);
 --:   takes_any(is_deep)
---:     documented("win 1", "data/c/win/win.h:141")
+--:     documented("win 1", "data/c/win/win.h:143")
 --      win_watch *win_watch_folder(const char *path, int is_deep);
 --:   is_new(result)
---:     documented("win 1", "data/c/win/win.h:141")
+--:     documented("win 1", "data/c/win/win.h:143")
 --      win_watch *win_watch_folder(const char *path, int is_deep);
 --:   is_failure(NULL)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -753,31 +768,31 @@
 --:     documented("win 1", "data/c/win/win.h:5")
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --:   is_released_by(result, win_watch_close)
---:     documented("win 1", "data/c/win/win.h:141")
+--:     documented("win 1", "data/c/win/win.h:143")
 --      win_watch *win_watch_folder(const char *path, int is_deep);
 --: end
 
 --: function c.win_watch_next(watch, room, size)
 --:   keeps_nothing(watch)
---:     documented("win 1", "data/c/win/win.h:143")
+--:     documented("win 1", "data/c/win/win.h:145")
 --      int win_watch_next(win_watch *watch, unsigned char *room, size_t size);
 --:   is_length_of(size, room)
---:     documented("win 1", "data/c/win/win.h:143")
+--:     documented("win 1", "data/c/win/win.h:145")
 --      int win_watch_next(win_watch *watch, unsigned char *room, size_t size);
 --:   only_writes(room)
---:     documented("win 1", "data/c/win/win.h:142")
+--:     documented("win 1", "data/c/win/win.h:144")
 --      Writes the names of what changed, with "/" between them and a zero after each. Returns how many bytes, 0 if nothing did. If too much happened at once, it's a zero alone.
 --:   keeps_nothing(room)
---:     documented("win 1", "data/c/win/win.h:143")
+--:     documented("win 1", "data/c/win/win.h:145")
 --      int win_watch_next(win_watch *watch, unsigned char *room, size_t size);
 --:   never_fails()
---:     documented("win 1", "data/c/win/win.h:142")
+--:     documented("win 1", "data/c/win/win.h:144")
 --      Writes the names of what changed, with "/" between them and a zero after each. Returns how many bytes, 0 if nothing did. If too much happened at once, it's a zero alone.
 --: end
 
 --: function c.win_watch_close(watch)
 --:   releases(watch)
---:     documented("win 1", "data/c/win/win.h:144")
+--:     documented("win 1", "data/c/win/win.h:146")
 --      void win_watch_close(win_watch *watch);
 --: end
 
@@ -789,13 +804,13 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(name)
---:     documented("win 1", "data/c/win/win.h:149")
+--:     documented("win 1", "data/c/win/win.h:151")
 --      win_container *win_shut(const char *name, int has_network);
 --:   takes_any(has_network)
---:     documented("win 1", "data/c/win/win.h:149")
+--:     documented("win 1", "data/c/win/win.h:151")
 --      win_container *win_shut(const char *name, int has_network);
 --:   is_new(result)
---:     documented("win 1", "data/c/win/win.h:149")
+--:     documented("win 1", "data/c/win/win.h:151")
 --      win_container *win_shut(const char *name, int has_network);
 --:   is_failure(NULL)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -804,13 +819,13 @@
 --:     documented("win 1", "data/c/win/win.h:5")
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --:   is_released_by(result, win_unshut)
---:     documented("win 1", "data/c/win/win.h:149")
+--:     documented("win 1", "data/c/win/win.h:151")
 --      win_container *win_shut(const char *name, int has_network);
 --: end
 
 --: function c.win_let_at(container, path, can_write)
 --:   keeps_nothing(container)
---:     documented("win 1", "data/c/win/win.h:151")
+--:     documented("win 1", "data/c/win/win.h:153")
 --      int win_let_at(win_container *container, const char *path, int can_write);
 --:   is_string(path)
 --:     documented("win 1", "data/c/win/win.h:4")
@@ -819,10 +834,10 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(path)
---:     documented("win 1", "data/c/win/win.h:151")
+--:     documented("win 1", "data/c/win/win.h:153")
 --      int win_let_at(win_container *container, const char *path, int can_write);
 --:   takes_any(can_write)
---:     documented("win 1", "data/c/win/win.h:151")
+--:     documented("win 1", "data/c/win/win.h:153")
 --      int win_let_at(win_container *container, const char *path, int can_write);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -831,8 +846,143 @@
 
 --: function c.win_unshut(container)
 --:   releases(container)
---:     documented("win 1", "data/c/win/win.h:152")
+--:     documented("win 1", "data/c/win/win.h:154")
 --      void win_unshut(win_container *container);
+--: end
+
+--: function c.win_shut_tight(name)
+--:   is_string(name)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   takes_any(name)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   keeps_nothing(name)
+--:     documented("win 1", "data/c/win/win.h:157")
+--      win_container *win_shut_tight(const char *name);
+--:   is_new(result)
+--:     documented("win 1", "data/c/win/win.h:157")
+--      win_container *win_shut_tight(const char *name);
+--:   is_failure(NULL)
+--:     documented("win 1", "data/c/win/win.h:5")
+--      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
+--:   sets_errno()
+--:     documented("win 1", "data/c/win/win.h:5")
+--      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
+--:   is_released_by(result, win_unshut)
+--:     documented("win 1", "data/c/win/win.h:157")
+--      win_container *win_shut_tight(const char *name);
+--: end
+
+--: function c.win_let_ours_read(path)
+--:   is_string(path)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   takes_any(path)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   keeps_nothing(path)
+--:     documented("win 1", "data/c/win/win.h:159")
+--      int win_let_ours_read(const char *path);
+--:   is_failure_below(0)
+--:     documented("win 1", "data/c/win/win.h:5")
+--      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
+--: end
+
+--: function c.win_start_locked(path, line, directory, container, film, most_bytes, place_bytes)
+--:   is_string(path)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   takes_any(path)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   keeps_nothing(path)
+--:     documented("win 1", "data/c/win/win.h:162")
+--      win_program *win_start_locked(const char *path, const char *line, const char *directory, win_container *container, win_file *film, double most_bytes, double place_bytes);
+--:   is_string(line)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   takes_any(line)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   keeps_nothing(line)
+--:     documented("win 1", "data/c/win/win.h:162")
+--      win_program *win_start_locked(const char *path, const char *line, const char *directory, win_container *container, win_file *film, double most_bytes, double place_bytes);
+--:   is_string(directory)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   takes_any(directory)
+--:     documented("win 1", "data/c/win/win.h:4")
+--      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
+--:   keeps_nothing(directory)
+--:     documented("win 1", "data/c/win/win.h:162")
+--      win_program *win_start_locked(const char *path, const char *line, const char *directory, win_container *container, win_file *film, double most_bytes, double place_bytes);
+--:   keeps_nothing(container)
+--:     documented("win 1", "data/c/win/win.h:162")
+--      win_program *win_start_locked(const char *path, const char *line, const char *directory, win_container *container, win_file *film, double most_bytes, double place_bytes);
+--:   may_be_null(film)
+--:     documented("win 1", "data/c/win/win.h:162")
+--      win_program *win_start_locked(const char *path, const char *line, const char *directory, win_container *container, win_file *film, double most_bytes, double place_bytes);
+--:   keeps_nothing(film)
+--:     documented("win 1", "data/c/win/win.h:162")
+--      win_program *win_start_locked(const char *path, const char *line, const char *directory, win_container *container, win_file *film, double most_bytes, double place_bytes);
+--:   takes_any(most_bytes)
+--:     documented("win 1", "data/c/win/win.h:162")
+--      win_program *win_start_locked(const char *path, const char *line, const char *directory, win_container *container, win_file *film, double most_bytes, double place_bytes);
+--:   takes_any(place_bytes)
+--:     documented("win 1", "data/c/win/win.h:162")
+--      win_program *win_start_locked(const char *path, const char *line, const char *directory, win_container *container, win_file *film, double most_bytes, double place_bytes);
+--:   is_new(result)
+--:     documented("win 1", "data/c/win/win.h:162")
+--      win_program *win_start_locked(const char *path, const char *line, const char *directory, win_container *container, win_file *film, double most_bytes, double place_bytes);
+--:   is_failure(NULL)
+--:     documented("win 1", "data/c/win/win.h:5")
+--      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
+--:   sets_errno()
+--:     documented("win 1", "data/c/win/win.h:5")
+--      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
+--:   is_released_by(result, win_program_close)
+--:     documented("win 1", "data/c/win/win.h:162")
+--      win_program *win_start_locked(const char *path, const char *line, const char *directory, win_container *container, win_file *film, double most_bytes, double place_bytes);
+--: end
+
+--: function c.win_place_read(program, at, room, size)
+--:   keeps_nothing(program)
+--:     documented("win 1", "data/c/win/win.h:164")
+--      int win_place_read(win_program *program, long long at, unsigned char *room, size_t size);
+--:   takes_any(at)
+--:     documented("win 1", "data/c/win/win.h:164")
+--      int win_place_read(win_program *program, long long at, unsigned char *room, size_t size);
+--:   is_length_of(size, room)
+--:     documented("win 1", "data/c/win/win.h:164")
+--      int win_place_read(win_program *program, long long at, unsigned char *room, size_t size);
+--:   only_writes(room)
+--:     documented("win 1", "data/c/win/win.h:163")
+--      All of these bytes, or it fails.
+--:   keeps_nothing(room)
+--:     documented("win 1", "data/c/win/win.h:164")
+--      int win_place_read(win_program *program, long long at, unsigned char *room, size_t size);
+--:   is_failure_below(0)
+--:     documented("win 1", "data/c/win/win.h:5")
+--      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
+--: end
+
+--: function c.win_program_spent(program, about)
+--:   keeps_nothing(program)
+--:     documented("win 1", "data/c/win/win.h:166")
+--      int win_program_spent(win_program *program, double *about);
+--:   has_length(about, WIN_SPENT)
+--:     documented("win 1", "data/c/win/win.h:166")
+--      int win_program_spent(win_program *program, double *about);
+--:   only_writes(about)
+--:     documented("win 1", "data/c/win/win.h:165")
+--      For how long it has calculated (ms), and how many bytes it has read. Also once it has ended.
+--:   keeps_nothing(about)
+--:     documented("win 1", "data/c/win/win.h:166")
+--      int win_program_spent(win_program *program, double *about);
+--:   is_failure_below(0)
+--:     documented("win 1", "data/c/win/win.h:5")
+--      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --: end
 
 --: function c.win_start(path, line, directory, environment, length, container, most_bytes, pipes)
@@ -843,7 +993,7 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(path)
---:     documented("win 1", "data/c/win/win.h:157")
+--:     documented("win 1", "data/c/win/win.h:171")
 --      win_program *win_start(const char *path, const char *line, const char *directory, const unsigned char *environment, size_t length, win_container *container, double most_bytes, int pipes);
 --:   is_string(line)
 --:     documented("win 1", "data/c/win/win.h:4")
@@ -852,7 +1002,7 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(line)
---:     documented("win 1", "data/c/win/win.h:157")
+--:     documented("win 1", "data/c/win/win.h:171")
 --      win_program *win_start(const char *path, const char *line, const char *directory, const unsigned char *environment, size_t length, win_container *container, double most_bytes, int pipes);
 --:   is_string(directory)
 --:     documented("win 1", "data/c/win/win.h:4")
@@ -861,31 +1011,31 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(directory)
---:     documented("win 1", "data/c/win/win.h:157")
+--:     documented("win 1", "data/c/win/win.h:171")
 --      win_program *win_start(const char *path, const char *line, const char *directory, const unsigned char *environment, size_t length, win_container *container, double most_bytes, int pipes);
 --:   is_length_of(length, environment)
---:     documented("win 1", "data/c/win/win.h:157")
+--:     documented("win 1", "data/c/win/win.h:171")
 --      win_program *win_start(const char *path, const char *line, const char *directory, const unsigned char *environment, size_t length, win_container *container, double most_bytes, int pipes);
 --:   takes_any(environment)
---:     documented("win 1", "data/c/win/win.h:157")
+--:     documented("win 1", "data/c/win/win.h:171")
 --      win_program *win_start(const char *path, const char *line, const char *directory, const unsigned char *environment, size_t length, win_container *container, double most_bytes, int pipes);
 --:   keeps_nothing(environment)
---:     documented("win 1", "data/c/win/win.h:157")
+--:     documented("win 1", "data/c/win/win.h:171")
 --      win_program *win_start(const char *path, const char *line, const char *directory, const unsigned char *environment, size_t length, win_container *container, double most_bytes, int pipes);
 --:   may_be_null(container)
---:     documented("win 1", "data/c/win/win.h:157")
+--:     documented("win 1", "data/c/win/win.h:171")
 --      win_program *win_start(const char *path, const char *line, const char *directory, const unsigned char *environment, size_t length, win_container *container, double most_bytes, int pipes);
 --:   keeps_nothing(container)
---:     documented("win 1", "data/c/win/win.h:157")
+--:     documented("win 1", "data/c/win/win.h:171")
 --      win_program *win_start(const char *path, const char *line, const char *directory, const unsigned char *environment, size_t length, win_container *container, double most_bytes, int pipes);
 --:   takes_any(most_bytes)
---:     documented("win 1", "data/c/win/win.h:157")
+--:     documented("win 1", "data/c/win/win.h:171")
 --      win_program *win_start(const char *path, const char *line, const char *directory, const unsigned char *environment, size_t length, win_container *container, double most_bytes, int pipes);
 --:   is_one_of(pipes, WIN_USUAL_PIPES, WIN_PIPES_3_AND_4, WIN_PIPES_FOR_US)
---:     documented("win 1", "data/c/win/win.h:157")
+--:     documented("win 1", "data/c/win/win.h:171")
 --      win_program *win_start(const char *path, const char *line, const char *directory, const unsigned char *environment, size_t length, win_container *container, double most_bytes, int pipes);
 --:   is_new(result)
---:     documented("win 1", "data/c/win/win.h:157")
+--:     documented("win 1", "data/c/win/win.h:171")
 --      win_program *win_start(const char *path, const char *line, const char *directory, const unsigned char *environment, size_t length, win_container *container, double most_bytes, int pipes);
 --:   is_failure(NULL)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -894,16 +1044,16 @@
 --:     documented("win 1", "data/c/win/win.h:5")
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --:   is_released_by(result, win_program_close)
---:     documented("win 1", "data/c/win/win.h:157")
+--:     documented("win 1", "data/c/win/win.h:171")
 --      win_program *win_start(const char *path, const char *line, const char *directory, const unsigned char *environment, size_t length, win_container *container, double most_bytes, int pipes);
 --: end
 
 --: function c.win_parent(which)
 --:   takes_any(which)
---:     documented("win 1", "data/c/win/win.h:162")
+--:     documented("win 1", "data/c/win/win.h:176")
 --      win_stream *win_parent(int which);
 --:   is_new(result)
---:     documented("win 1", "data/c/win/win.h:162")
+--:     documented("win 1", "data/c/win/win.h:176")
 --      win_stream *win_parent(int which);
 --:   is_failure(NULL)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -912,19 +1062,19 @@
 --:     documented("win 1", "data/c/win/win.h:5")
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --:   is_released_by(result, win_stream_close)
---:     documented("win 1", "data/c/win/win.h:162")
+--:     documented("win 1", "data/c/win/win.h:176")
 --      win_stream *win_parent(int which);
 --: end
 
 --: function c.win_program_stream(program, which)
 --:   keeps_nothing(program)
---:     documented("win 1", "data/c/win/win.h:164")
+--:     documented("win 1", "data/c/win/win.h:178")
 --      win_stream *win_program_stream(win_program *program, int which);
 --:   takes_any(which)
---:     documented("win 1", "data/c/win/win.h:164")
+--:     documented("win 1", "data/c/win/win.h:178")
 --      win_stream *win_program_stream(win_program *program, int which);
 --:   is_new(result)
---:     documented("win 1", "data/c/win/win.h:164")
+--:     documented("win 1", "data/c/win/win.h:178")
 --      win_stream *win_program_stream(win_program *program, int which);
 --:   is_failure(NULL)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -933,58 +1083,58 @@
 --:     documented("win 1", "data/c/win/win.h:5")
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --:   is_released_by(result, win_stream_close)
---:     documented("win 1", "data/c/win/win.h:164")
+--:     documented("win 1", "data/c/win/win.h:178")
 --      win_stream *win_program_stream(win_program *program, int which);
 --: end
 
 --: function c.win_program_id(program)
 --:   keeps_nothing(program)
---:     documented("win 1", "data/c/win/win.h:165")
+--:     documented("win 1", "data/c/win/win.h:179")
 --      int win_program_id(win_program *program);
 --:   never_fails()
---:     documented("win 1", "data/c/win/win.h:163")
---      which: 0 its input, 1 its output, 2 its error output. Each can be taken once. NULL if it was
+--:     documented("win 1", "data/c/win/win.h:177")
+--      which: 0 its input, 1 its output, 2 its error output. Of win_start_locked, 0 is both. Each can be taken once. NULL if it was
 --: end
 
 --: function c.win_program_result(program)
 --:   keeps_nothing(program)
---:     documented("win 1", "data/c/win/win.h:167")
+--:     documented("win 1", "data/c/win/win.h:181")
 --      long long win_program_result(win_program *program);
 --:   never_fails()
---:     documented("win 1", "data/c/win/win.h:166")
+--:     documented("win 1", "data/c/win/win.h:180")
 --      What it returned, or -1 as long as it runs.
 --: end
 
 --: function c.win_ask_to_end(program)
 --:   keeps_nothing(program)
---:     documented("win 1", "data/c/win/win.h:169")
+--:     documented("win 1", "data/c/win/win.h:183")
 --      int win_ask_to_end(win_program *program);
 --:   never_fails()
---:     documented("win 1", "data/c/win/win.h:168")
+--:     documented("win 1", "data/c/win/win.h:182")
 --      Asks what it shows to close: whether anything was asked.
 --: end
 
 --: function c.win_end(program)
 --:   keeps_nothing(program)
---:     documented("win 1", "data/c/win/win.h:170")
+--:     documented("win 1", "data/c/win/win.h:184")
 --      void win_end(win_program *program);
 --: end
 
 --: function c.win_program_close(program)
 --:   releases(program)
---:     documented("win 1", "data/c/win/win.h:171")
+--:     documented("win 1", "data/c/win/win.h:185")
 --      void win_program_close(win_program *program);
 --: end
 
 --: function c.win_window_open(looks, above, title)
 --:   takes_any(looks)
---:     documented("win 1", "data/c/win/win.h:177")
+--:     documented("win 1", "data/c/win/win.h:191")
 --      win_window *win_window_open(int looks, win_window *above, const char *title);
 --:   may_be_null(above)
---:     documented("win 1", "data/c/win/win.h:177")
+--:     documented("win 1", "data/c/win/win.h:191")
 --      win_window *win_window_open(int looks, win_window *above, const char *title);
 --:   keeps_nothing(above)
---:     documented("win 1", "data/c/win/win.h:177")
+--:     documented("win 1", "data/c/win/win.h:191")
 --      win_window *win_window_open(int looks, win_window *above, const char *title);
 --:   is_string(title)
 --:     documented("win 1", "data/c/win/win.h:4")
@@ -993,10 +1143,10 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(title)
---:     documented("win 1", "data/c/win/win.h:177")
+--:     documented("win 1", "data/c/win/win.h:191")
 --      win_window *win_window_open(int looks, win_window *above, const char *title);
 --:   is_new(result)
---:     documented("win 1", "data/c/win/win.h:177")
+--:     documented("win 1", "data/c/win/win.h:191")
 --      win_window *win_window_open(int looks, win_window *above, const char *title);
 --:   is_failure(NULL)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1005,28 +1155,28 @@
 --:     documented("win 1", "data/c/win/win.h:5")
 --      ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 --:   is_released_by(result, win_window_close)
---:     documented("win 1", "data/c/win/win.h:177")
+--:     documented("win 1", "data/c/win/win.h:191")
 --      win_window *win_window_open(int looks, win_window *above, const char *title);
 --: end
 
 --: function c.win_window_close(window)
 --:   releases(window)
---:     documented("win 1", "data/c/win/win.h:187")
+--:     documented("win 1", "data/c/win/win.h:201")
 --      void win_window_close(win_window *window);
 --: end
 
 --: function c.win_window_number(window)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:189")
+--:     documented("win 1", "data/c/win/win.h:203")
 --      int win_window_number(win_window *window);
 --:   never_fails()
---:     documented("win 1", "data/c/win/win.h:188")
+--:     documented("win 1", "data/c/win/win.h:202")
 --      The number that events have for it.
 --: end
 
 --: function c.win_window_name(window, title)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:190")
+--:     documented("win 1", "data/c/win/win.h:204")
 --      int win_window_name(win_window *window, const char *title);
 --:   is_string(title)
 --:     documented("win 1", "data/c/win/win.h:4")
@@ -1035,7 +1185,7 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(title)
---:     documented("win 1", "data/c/win/win.h:190")
+--:     documented("win 1", "data/c/win/win.h:204")
 --      int win_window_name(win_window *window, const char *title);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1044,19 +1194,19 @@
 
 --: function c.win_window_put(window, x, y, w, h)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:191")
+--:     documented("win 1", "data/c/win/win.h:205")
 --      int win_window_put(win_window *window, int x, int y, int w, int h);
 --:   takes_any(x)
---:     documented("win 1", "data/c/win/win.h:191")
+--:     documented("win 1", "data/c/win/win.h:205")
 --      int win_window_put(win_window *window, int x, int y, int w, int h);
 --:   takes_any(y)
---:     documented("win 1", "data/c/win/win.h:191")
+--:     documented("win 1", "data/c/win/win.h:205")
 --      int win_window_put(win_window *window, int x, int y, int w, int h);
 --:   takes_any(w)
---:     documented("win 1", "data/c/win/win.h:191")
+--:     documented("win 1", "data/c/win/win.h:205")
 --      int win_window_put(win_window *window, int x, int y, int w, int h);
 --:   takes_any(h)
---:     documented("win 1", "data/c/win/win.h:191")
+--:     documented("win 1", "data/c/win/win.h:205")
 --      int win_window_put(win_window *window, int x, int y, int w, int h);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1065,13 +1215,13 @@
 
 --: function c.win_window_least(window, w, h)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:192")
+--:     documented("win 1", "data/c/win/win.h:206")
 --      int win_window_least(win_window *window, int w, int h);
 --:   takes_any(w)
---:     documented("win 1", "data/c/win/win.h:192")
+--:     documented("win 1", "data/c/win/win.h:206")
 --      int win_window_least(win_window *window, int w, int h);
 --:   takes_any(h)
---:     documented("win 1", "data/c/win/win.h:192")
+--:     documented("win 1", "data/c/win/win.h:206")
 --      int win_window_least(win_window *window, int w, int h);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1080,10 +1230,10 @@
 
 --: function c.win_window_shape(window, shape)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:194")
+--:     documented("win 1", "data/c/win/win.h:208")
 --      int win_window_shape(win_window *window, double shape);
 --:   takes_any(shape)
---:     documented("win 1", "data/c/win/win.h:194")
+--:     documented("win 1", "data/c/win/win.h:208")
 --      int win_window_shape(win_window *window, double shape);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1092,19 +1242,19 @@
 
 --: function c.win_window_margin(window, left, top, right, bottom)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:196")
+--:     documented("win 1", "data/c/win/win.h:210")
 --      int win_window_margin(win_window *window, int left, int top, int right, int bottom);
 --:   takes_any(left)
---:     documented("win 1", "data/c/win/win.h:196")
+--:     documented("win 1", "data/c/win/win.h:210")
 --      int win_window_margin(win_window *window, int left, int top, int right, int bottom);
 --:   takes_any(top)
---:     documented("win 1", "data/c/win/win.h:196")
+--:     documented("win 1", "data/c/win/win.h:210")
 --      int win_window_margin(win_window *window, int left, int top, int right, int bottom);
 --:   takes_any(right)
---:     documented("win 1", "data/c/win/win.h:196")
+--:     documented("win 1", "data/c/win/win.h:210")
 --      int win_window_margin(win_window *window, int left, int top, int right, int bottom);
 --:   takes_any(bottom)
---:     documented("win 1", "data/c/win/win.h:196")
+--:     documented("win 1", "data/c/win/win.h:210")
 --      int win_window_margin(win_window *window, int left, int top, int right, int bottom);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1113,16 +1263,16 @@
 
 --: function c.win_window_about(window, about)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:198")
+--:     documented("win 1", "data/c/win/win.h:212")
 --      int win_window_about(win_window *window, double *about);
 --:   has_length(about, WIN_WINDOW_ABOUT)
---:     documented("win 1", "data/c/win/win.h:198")
+--:     documented("win 1", "data/c/win/win.h:212")
 --      int win_window_about(win_window *window, double *about);
 --:   only_writes(about)
---:     documented("win 1", "data/c/win/win.h:197")
+--:     documented("win 1", "data/c/win/win.h:211")
 --      about: WIN_WINDOW_ABOUT numbers: x, y, w, h; the same with a title bar and borders; device pixels for each logical one; 1 if it's minimized, 2 if it's as large as the screen, or 0
 --:   keeps_nothing(about)
---:     documented("win 1", "data/c/win/win.h:198")
+--:     documented("win 1", "data/c/win/win.h:212")
 --      int win_window_about(win_window *window, double *about);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1131,34 +1281,34 @@
 
 --: function c.win_window_draw(window, pixels, count, w, h, x0, y0, x1, y1)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:201")
+--:     documented("win 1", "data/c/win/win.h:215")
 --      int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1);
 --:   is_length_of(count, pixels)
---:     documented("win 1", "data/c/win/win.h:201")
+--:     documented("win 1", "data/c/win/win.h:215")
 --      int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1);
 --:   takes_any(pixels)
---:     documented("win 1", "data/c/win/win.h:201")
+--:     documented("win 1", "data/c/win/win.h:215")
 --      int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1);
 --:   keeps_nothing(pixels)
---:     documented("win 1", "data/c/win/win.h:201")
+--:     documented("win 1", "data/c/win/win.h:215")
 --      int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1);
 --:   takes_any(w)
---:     documented("win 1", "data/c/win/win.h:201")
+--:     documented("win 1", "data/c/win/win.h:215")
 --      int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1);
 --:   takes_any(h)
---:     documented("win 1", "data/c/win/win.h:201")
+--:     documented("win 1", "data/c/win/win.h:215")
 --      int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1);
 --:   takes_any(x0)
---:     documented("win 1", "data/c/win/win.h:201")
+--:     documented("win 1", "data/c/win/win.h:215")
 --      int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1);
 --:   takes_any(y0)
---:     documented("win 1", "data/c/win/win.h:201")
+--:     documented("win 1", "data/c/win/win.h:215")
 --      int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1);
 --:   takes_any(x1)
---:     documented("win 1", "data/c/win/win.h:201")
+--:     documented("win 1", "data/c/win/win.h:215")
 --      int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1);
 --:   takes_any(y1)
---:     documented("win 1", "data/c/win/win.h:201")
+--:     documented("win 1", "data/c/win/win.h:215")
 --      int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1167,7 +1317,7 @@
 
 --: function c.win_window_present(window)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:203")
+--:     documented("win 1", "data/c/win/win.h:217")
 --      int win_window_present(win_window *window);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1176,7 +1326,7 @@
 
 --: function c.win_window_take_keyboard(window)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:205")
+--:     documented("win 1", "data/c/win/win.h:219")
 --      int win_window_take_keyboard(win_window *window);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1185,10 +1335,10 @@
 
 --: function c.win_window_grab(window, edge)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:207")
+--:     documented("win 1", "data/c/win/win.h:221")
 --      int win_window_grab(win_window *window, int edge);
 --:   takes_any(edge)
---:     documented("win 1", "data/c/win/win.h:207")
+--:     documented("win 1", "data/c/win/win.h:221")
 --      int win_window_grab(win_window *window, int edge);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1197,10 +1347,10 @@
 
 --: function c.win_window_fill(window, is_full)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:209")
+--:     documented("win 1", "data/c/win/win.h:223")
 --      int win_window_fill(win_window *window, int is_full);
 --:   takes_any(is_full)
---:     documented("win 1", "data/c/win/win.h:209")
+--:     documented("win 1", "data/c/win/win.h:223")
 --      int win_window_fill(win_window *window, int is_full);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1209,13 +1359,13 @@
 
 --: function c.win_window_menu(window, x, y)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:211")
+--:     documented("win 1", "data/c/win/win.h:225")
 --      int win_window_menu(win_window *window, int x, int y);
 --:   takes_any(x)
---:     documented("win 1", "data/c/win/win.h:211")
+--:     documented("win 1", "data/c/win/win.h:225")
 --      int win_window_menu(win_window *window, int x, int y);
 --:   takes_any(y)
---:     documented("win 1", "data/c/win/win.h:211")
+--:     documented("win 1", "data/c/win/win.h:225")
 --      int win_window_menu(win_window *window, int x, int y);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1224,10 +1374,10 @@
 
 --: function c.win_window_pointer(window, shape)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:212")
+--:     documented("win 1", "data/c/win/win.h:226")
 --      int win_window_pointer(win_window *window, int shape);
 --:   takes_any(shape)
---:     documented("win 1", "data/c/win/win.h:212")
+--:     documented("win 1", "data/c/win/win.h:226")
 --      int win_window_pointer(win_window *window, int shape);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1236,22 +1386,22 @@
 
 --: function c.win_window_typing(window, is_on, x, y, w, h)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:229")
+--:     documented("win 1", "data/c/win/win.h:243")
 --      int win_window_typing(win_window *window, int is_on, int x, int y, int w, int h);
 --:   takes_any(is_on)
---:     documented("win 1", "data/c/win/win.h:229")
+--:     documented("win 1", "data/c/win/win.h:243")
 --      int win_window_typing(win_window *window, int is_on, int x, int y, int w, int h);
 --:   takes_any(x)
---:     documented("win 1", "data/c/win/win.h:229")
+--:     documented("win 1", "data/c/win/win.h:243")
 --      int win_window_typing(win_window *window, int is_on, int x, int y, int w, int h);
 --:   takes_any(y)
---:     documented("win 1", "data/c/win/win.h:229")
+--:     documented("win 1", "data/c/win/win.h:243")
 --      int win_window_typing(win_window *window, int is_on, int x, int y, int w, int h);
 --:   takes_any(w)
---:     documented("win 1", "data/c/win/win.h:229")
+--:     documented("win 1", "data/c/win/win.h:243")
 --      int win_window_typing(win_window *window, int is_on, int x, int y, int w, int h);
 --:   takes_any(h)
---:     documented("win 1", "data/c/win/win.h:229")
+--:     documented("win 1", "data/c/win/win.h:243")
 --      int win_window_typing(win_window *window, int is_on, int x, int y, int w, int h);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1260,22 +1410,22 @@
 
 --: function c.win_window_keep_free(window, edge, thickness, place)
 --:   keeps_nothing(window)
---:     documented("win 1", "data/c/win/win.h:231")
+--:     documented("win 1", "data/c/win/win.h:245")
 --      int win_window_keep_free(win_window *window, int edge, int thickness, double *place);
 --:   takes_any(edge)
---:     documented("win 1", "data/c/win/win.h:231")
+--:     documented("win 1", "data/c/win/win.h:245")
 --      int win_window_keep_free(win_window *window, int edge, int thickness, double *place);
 --:   takes_any(thickness)
---:     documented("win 1", "data/c/win/win.h:231")
+--:     documented("win 1", "data/c/win/win.h:245")
 --      int win_window_keep_free(win_window *window, int edge, int thickness, double *place);
 --:   has_length(place, WIN_PLACE)
---:     documented("win 1", "data/c/win/win.h:231")
+--:     documented("win 1", "data/c/win/win.h:245")
 --      int win_window_keep_free(win_window *window, int edge, int thickness, double *place);
 --:   only_writes(place)
---:     documented("win 1", "data/c/win/win.h:230")
+--:     documented("win 1", "data/c/win/win.h:244")
 --      Keeps the edge of the screen that it's on free, so thick: 1 left, 2 top, 3 right, 4 bottom, or 0 for no longer. place: WIN_PLACE numbers: the x, y, w and h that it gets there
 --:   keeps_nothing(place)
---:     documented("win 1", "data/c/win/win.h:231")
+--:     documented("win 1", "data/c/win/win.h:245")
 --      int win_window_keep_free(win_window *window, int edge, int thickness, double *place);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1284,64 +1434,64 @@
 
 --: function c.win_modifiers()
 --:   never_fails()
---:     documented("win 1", "data/c/win/win.h:233")
+--:     documented("win 1", "data/c/win/win.h:247")
 --      Which are held now: 1 shift, 2 ctrl, 4 alt, 8 the Windows key.
 --: end
 
 --: function c.win_screen(index, about, room, size)
 --:   takes_any(index)
---:     documented("win 1", "data/c/win/win.h:236")
+--:     documented("win 1", "data/c/win/win.h:250")
 --      int win_screen(int index, double *about, unsigned char *room, size_t size);
 --:   has_length(about, WIN_SCREEN)
---:     documented("win 1", "data/c/win/win.h:236")
+--:     documented("win 1", "data/c/win/win.h:250")
 --      int win_screen(int index, double *about, unsigned char *room, size_t size);
 --:   only_writes(about)
---:     documented("win 1", "data/c/win/win.h:235")
+--:     documented("win 1", "data/c/win/win.h:249")
 --      The index-th screen from 0: WIN_SCREEN numbers: x, y, w, h; the same without what bars keep free; device pixels for each logical one; whether it's the first one. Returns the length of its name, or 0 if there is none.
 --:   keeps_nothing(about)
---:     documented("win 1", "data/c/win/win.h:236")
+--:     documented("win 1", "data/c/win/win.h:250")
 --      int win_screen(int index, double *about, unsigned char *room, size_t size);
 --:   is_length_of(size, room)
---:     documented("win 1", "data/c/win/win.h:236")
+--:     documented("win 1", "data/c/win/win.h:250")
 --      int win_screen(int index, double *about, unsigned char *room, size_t size);
 --:   only_writes(room)
---:     documented("win 1", "data/c/win/win.h:235")
+--:     documented("win 1", "data/c/win/win.h:249")
 --      The index-th screen from 0: WIN_SCREEN numbers: x, y, w, h; the same without what bars keep free; device pixels for each logical one; whether it's the first one. Returns the length of its name, or 0 if there is none.
 --:   keeps_nothing(room)
---:     documented("win 1", "data/c/win/win.h:236")
+--:     documented("win 1", "data/c/win/win.h:250")
 --      int win_screen(int index, double *about, unsigned char *room, size_t size);
 --:   never_fails()
---:     documented("win 1", "data/c/win/win.h:235")
+--:     documented("win 1", "data/c/win/win.h:249")
 --      The index-th screen from 0: WIN_SCREEN numbers: x, y, w, h; the same without what bars keep free; device pixels for each logical one; whether it's the first one. Returns the length of its name, or 0 if there is none.
 --: end
 
 --: function c.win_next_event(event, room, size)
 --:   has_length(event, WIN_EVENT)
---:     documented("win 1", "data/c/win/win.h:241")
+--:     documented("win 1", "data/c/win/win.h:255")
 --      int win_next_event(double *event, unsigned char *room, size_t size);
 --:   only_writes(event)
---:     documented("win 1", "data/c/win/win.h:240")
+--:     documented("win 1", "data/c/win/win.h:254")
 --      Returns 0 if there is nothing, or else 1 + the length of the text. If that is more than 1 + size, it's still there.
 --:   keeps_nothing(event)
---:     documented("win 1", "data/c/win/win.h:241")
+--:     documented("win 1", "data/c/win/win.h:255")
 --      int win_next_event(double *event, unsigned char *room, size_t size);
 --:   is_length_of(size, room)
---:     documented("win 1", "data/c/win/win.h:241")
+--:     documented("win 1", "data/c/win/win.h:255")
 --      int win_next_event(double *event, unsigned char *room, size_t size);
 --:   only_writes(room)
---:     documented("win 1", "data/c/win/win.h:240")
+--:     documented("win 1", "data/c/win/win.h:254")
 --      Returns 0 if there is nothing, or else 1 + the length of the text. If that is more than 1 + size, it's still there.
 --:   keeps_nothing(room)
---:     documented("win 1", "data/c/win/win.h:241")
+--:     documented("win 1", "data/c/win/win.h:255")
 --      int win_next_event(double *event, unsigned char *room, size_t size);
 --:   never_fails()
---:     documented("win 1", "data/c/win/win.h:240")
+--:     documented("win 1", "data/c/win/win.h:254")
 --      Returns 0 if there is nothing, or else 1 + the length of the text. If that is more than 1 + size, it's still there.
 --: end
 
 --: function c.win_has_event()
 --:   never_fails()
---:     documented("win 1", "data/c/win/win.h:240")
+--:     documented("win 1", "data/c/win/win.h:254")
 --      Returns 0 if there is nothing, or else 1 + the length of the text. If that is more than 1 + size, it's still there.
 --: end
 
@@ -1353,7 +1503,7 @@
 --:     documented("win 1", "data/c/win/win.h:4")
 --      Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 --:   keeps_nothing(name)
---:     documented("win 1", "data/c/win/win.h:268")
+--:     documented("win 1", "data/c/win/win.h:282")
 --      int win_format(const char *name);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1362,16 +1512,16 @@
 
 --: function c.win_format_name(format, room, size)
 --:   takes_any(format)
---:     documented("win 1", "data/c/win/win.h:269")
+--:     documented("win 1", "data/c/win/win.h:283")
 --      int win_format_name(int format, unsigned char *room, size_t size);
 --:   is_length_of(size, room)
---:     documented("win 1", "data/c/win/win.h:269")
+--:     documented("win 1", "data/c/win/win.h:283")
 --      int win_format_name(int format, unsigned char *room, size_t size);
 --:   only_writes(room)
---:     documented("win 1", "data/c/win/win.h:267")
+--:     documented("win 1", "data/c/win/win.h:281")
 --      Formats are numbers of Windows, or have a name, for which there is a number until the computer is turned off.
 --:   keeps_nothing(room)
---:     documented("win 1", "data/c/win/win.h:269")
+--:     documented("win 1", "data/c/win/win.h:283")
 --      int win_format_name(int format, unsigned char *room, size_t size);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1380,13 +1530,13 @@
 
 --: function c.win_offer(formats, count)
 --:   is_length_of(count, formats)
---:     documented("win 1", "data/c/win/win.h:271")
+--:     documented("win 1", "data/c/win/win.h:285")
 --      int win_offer(const double *formats, size_t count);
 --:   takes_any(formats)
---:     documented("win 1", "data/c/win/win.h:271")
+--:     documented("win 1", "data/c/win/win.h:285")
 --      int win_offer(const double *formats, size_t count);
 --:   keeps_nothing(formats)
---:     documented("win 1", "data/c/win/win.h:271")
+--:     documented("win 1", "data/c/win/win.h:285")
 --      int win_offer(const double *formats, size_t count);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1395,13 +1545,13 @@
 
 --: function c.win_offered(formats, count)
 --:   is_length_of(count, formats)
---:     documented("win 1", "data/c/win/win.h:273")
+--:     documented("win 1", "data/c/win/win.h:287")
 --      int win_offered(double *formats, size_t count);
 --:   only_writes(formats)
---:     documented("win 1", "data/c/win/win.h:272")
+--:     documented("win 1", "data/c/win/win.h:286")
 --      Writes the formats that are there. Returns how many, also if they don't fit
 --:   keeps_nothing(formats)
---:     documented("win 1", "data/c/win/win.h:273")
+--:     documented("win 1", "data/c/win/win.h:287")
 --      int win_offered(double *formats, size_t count);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1410,19 +1560,19 @@
 
 --: function c.win_answer(ask, bytes, length, is_there)
 --:   takes_any(ask)
---:     documented("win 1", "data/c/win/win.h:275")
+--:     documented("win 1", "data/c/win/win.h:289")
 --      int win_answer(int ask, const unsigned char *bytes, size_t length, int is_there);
 --:   is_length_of(length, bytes)
---:     documented("win 1", "data/c/win/win.h:275")
+--:     documented("win 1", "data/c/win/win.h:289")
 --      int win_answer(int ask, const unsigned char *bytes, size_t length, int is_there);
 --:   takes_any(bytes)
---:     documented("win 1", "data/c/win/win.h:275")
+--:     documented("win 1", "data/c/win/win.h:289")
 --      int win_answer(int ask, const unsigned char *bytes, size_t length, int is_there);
 --:   keeps_nothing(bytes)
---:     documented("win 1", "data/c/win/win.h:275")
+--:     documented("win 1", "data/c/win/win.h:289")
 --      int win_answer(int ask, const unsigned char *bytes, size_t length, int is_there);
 --:   takes_any(is_there)
---:     documented("win 1", "data/c/win/win.h:275")
+--:     documented("win 1", "data/c/win/win.h:289")
 --      int win_answer(int ask, const unsigned char *bytes, size_t length, int is_there);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1431,16 +1581,16 @@
 
 --: function c.win_leave(format, bytes, length)
 --:   takes_any(format)
---:     documented("win 1", "data/c/win/win.h:277")
+--:     documented("win 1", "data/c/win/win.h:291")
 --      int win_leave(int format, const unsigned char *bytes, size_t length);
 --:   is_length_of(length, bytes)
---:     documented("win 1", "data/c/win/win.h:277")
+--:     documented("win 1", "data/c/win/win.h:291")
 --      int win_leave(int format, const unsigned char *bytes, size_t length);
 --:   takes_any(bytes)
---:     documented("win 1", "data/c/win/win.h:277")
+--:     documented("win 1", "data/c/win/win.h:291")
 --      int win_leave(int format, const unsigned char *bytes, size_t length);
 --:   keeps_nothing(bytes)
---:     documented("win 1", "data/c/win/win.h:277")
+--:     documented("win 1", "data/c/win/win.h:291")
 --      int win_leave(int format, const unsigned char *bytes, size_t length);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1449,10 +1599,10 @@
 
 --: function c.win_ask(format, is_dragged)
 --:   takes_any(format)
---:     documented("win 1", "data/c/win/win.h:279")
+--:     documented("win 1", "data/c/win/win.h:293")
 --      int win_ask(int format, int is_dragged);
 --:   takes_any(is_dragged)
---:     documented("win 1", "data/c/win/win.h:279")
+--:     documented("win 1", "data/c/win/win.h:293")
 --      int win_ask(int format, int is_dragged);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1461,16 +1611,16 @@
 
 --: function c.win_take(given, room, size)
 --:   takes_any(given)
---:     documented("win 1", "data/c/win/win.h:281")
+--:     documented("win 1", "data/c/win/win.h:295")
 --      int win_take(int given, unsigned char *room, size_t size);
 --:   is_length_of(size, room)
---:     documented("win 1", "data/c/win/win.h:281")
+--:     documented("win 1", "data/c/win/win.h:295")
 --      int win_take(int given, unsigned char *room, size_t size);
 --:   only_writes(room)
---:     documented("win 1", "data/c/win/win.h:280")
+--:     documented("win 1", "data/c/win/win.h:294")
 --      Writes it, whole, and then it's gone. Returns its length
 --:   keeps_nothing(room)
---:     documented("win 1", "data/c/win/win.h:281")
+--:     documented("win 1", "data/c/win/win.h:295")
 --      int win_take(int given, unsigned char *room, size_t size);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1479,7 +1629,7 @@
 
 --: function c.win_drag_take(would)
 --:   takes_any(would)
---:     documented("win 1", "data/c/win/win.h:283")
+--:     documented("win 1", "data/c/win/win.h:297")
 --      int win_drag_take(int would);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")
@@ -1494,19 +1644,19 @@
 
 --: function c.win_drag(formats, count, along)
 --:   is_length_of(count, formats)
---:     documented("win 1", "data/c/win/win.h:286")
+--:     documented("win 1", "data/c/win/win.h:300")
 --      int win_drag(const double *formats, size_t count, win_window *along);
 --:   takes_any(formats)
---:     documented("win 1", "data/c/win/win.h:286")
+--:     documented("win 1", "data/c/win/win.h:300")
 --      int win_drag(const double *formats, size_t count, win_window *along);
 --:   keeps_nothing(formats)
---:     documented("win 1", "data/c/win/win.h:286")
+--:     documented("win 1", "data/c/win/win.h:300")
 --      int win_drag(const double *formats, size_t count, win_window *along);
 --:   may_be_null(along)
---:     documented("win 1", "data/c/win/win.h:286")
+--:     documented("win 1", "data/c/win/win.h:300")
 --      int win_drag(const double *formats, size_t count, win_window *along);
 --:   keeps_nothing(along)
---:     documented("win 1", "data/c/win/win.h:286")
+--:     documented("win 1", "data/c/win/win.h:300")
 --      int win_drag(const double *formats, size_t count, win_window *along);
 --:   is_failure_below(0)
 --:     documented("win 1", "data/c/win/win.h:5")

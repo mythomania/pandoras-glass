@@ -1,0 +1,104 @@
+-- Claims about shut.dll, which is tools/shut.c. Both files are ours, so whoever changes them looks here, too.
+
+--: needs_no_start()
+--:   documented("shut 1", "data/c/shut/shut.h:1")
+--    What a process that windows.locked has shut in needs of Windows: its film, the memory that it shares with whoever started it, and their messages. Nothing in here
+
+--: function c.shut_version()
+--:   tells_version(result, "shut-")
+--:     documented("shut 1", "data/c/shut/shut.h:7")
+--      "shut-1". Another number as soon as anything here changes.
+--:   is_string(result)
+--:     documented("shut 1", "data/c/shut/shut.h:8")
+--      const char *shut_version(void);
+--:   is_static(result)
+--:     documented("shut 1", "data/c/shut/shut.h:8")
+--      const char *shut_version(void);
+--:   never_fails()
+--:     documented("shut 1", "data/c/shut/shut.h:7")
+--      "shut-1". Another number as soon as anything here changes.
+--: end
+
+--: function c.shut_film_read(at, room, size)
+--:   takes_any(at)
+--:     documented("shut 1", "data/c/shut/shut.h:10")
+--      int shut_film_read(long long at, unsigned char *room, size_t size);
+--:   is_length_of(size, room)
+--:     documented("shut 1", "data/c/shut/shut.h:10")
+--      int shut_film_read(long long at, unsigned char *room, size_t size);
+--:   only_writes(room)
+--:     documented("shut 1", "data/c/shut/shut.h:9")
+--      Of the file that it was given, from byte `at`. Returns how many bytes, 0 at its end.
+--:   keeps_nothing(room)
+--:     documented("shut 1", "data/c/shut/shut.h:10")
+--      int shut_film_read(long long at, unsigned char *room, size_t size);
+--:   is_failure_below(0)
+--:     documented("shut 1", "data/c/shut/shut.h:4")
+--      What fails gives -(the code of GetLastError).
+--: end
+
+--: function c.shut_film_rewind()
+--:   is_failure_below(0)
+--:     documented("shut 1", "data/c/shut/shut.h:4")
+--      What fails gives -(the code of GetLastError).
+--: end
+
+--: function c.shut_hear(room, size)
+--:   is_length_of(size, room)
+--:     documented("shut 1", "data/c/shut/shut.h:14")
+--      int shut_hear(unsigned char *room, size_t size);
+--:   only_writes(room)
+--:     documented("shut 1", "data/c/shut/shut.h:13")
+--      Waits until something was said, and returns how many bytes it is, or 0 once nobody is there any more.
+--:   keeps_nothing(room)
+--:     documented("shut 1", "data/c/shut/shut.h:14")
+--      int shut_hear(unsigned char *room, size_t size);
+--:   is_failure_below(0)
+--:     documented("shut 1", "data/c/shut/shut.h:4")
+--      What fails gives -(the code of GetLastError).
+--: end
+
+--: function c.shut_say(bytes, length)
+--:   is_length_of(length, bytes)
+--:     documented("shut 1", "data/c/shut/shut.h:16")
+--      int shut_say(const unsigned char *bytes, size_t length);
+--:   takes_any(bytes)
+--:     documented("shut 1", "data/c/shut/shut.h:16")
+--      int shut_say(const unsigned char *bytes, size_t length);
+--:   keeps_nothing(bytes)
+--:     documented("shut 1", "data/c/shut/shut.h:16")
+--      int shut_say(const unsigned char *bytes, size_t length);
+--:   is_failure_below(0)
+--:     documented("shut 1", "data/c/shut/shut.h:4")
+--      What fails gives -(the code of GetLastError).
+--: end
+
+--: function c.shut_place(at, bytes, length)
+--:   takes_any(at)
+--:     documented("shut 1", "data/c/shut/shut.h:18")
+--      int shut_place(long long at, const unsigned char *bytes, size_t length);
+--:   is_length_of(length, bytes)
+--:     documented("shut 1", "data/c/shut/shut.h:18")
+--      int shut_place(long long at, const unsigned char *bytes, size_t length);
+--:   takes_any(bytes)
+--:     documented("shut 1", "data/c/shut/shut.h:18")
+--      int shut_place(long long at, const unsigned char *bytes, size_t length);
+--:   keeps_nothing(bytes)
+--:     documented("shut 1", "data/c/shut/shut.h:18")
+--      int shut_place(long long at, const unsigned char *bytes, size_t length);
+--:   is_failure_below(0)
+--:     documented("shut 1", "data/c/shut/shut.h:4")
+--      What fails gives -(the code of GetLastError).
+--: end
+
+--: function c.shut_now_ms()
+--:   never_fails()
+--:     documented("shut 1", "data/c/shut/shut.h:17")
+--      Puts bytes where the other side can read them. Fails if that is more than was agreed.
+--: end
+
+--: function c.shut_lock()
+--:   is_failure_below(0)
+--:     documented("shut 1", "data/c/shut/shut.h:4")
+--      What fails gives -(the code of GetLastError).
+--: end

@@ -174,6 +174,14 @@ win_stream *own_pipe(HANDLE handle, bool can_read)
 	return stream;
 }
 
+win_stream *own_pipe_both_ways(HANDLE handle)
+{
+	win_stream *stream = new_stream(handle, false, true, true);
+	if (stream)
+		look(stream);
+	return stream;
+}
+
 GIVEN int win_stream_read(win_stream *stream, unsigned char *room, size_t size)
 {
 	look(stream);

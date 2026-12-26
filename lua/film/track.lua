@@ -1,4 +1,4 @@
--- One track of the film that a locked process has as its descriptor 0, frame by
+-- One track of the film that a locked process has as its file, frame by
 -- frame. film.work says what the process is for.
 --
 --   new(sys) -> what follows; sys: as a module of locked.process gets it. For
@@ -21,12 +21,12 @@
 --     problems, problem, problem_at: how many there were, FFmpeg's words for the
 --       last one, and where it was, or nil
 local ffmpeg = require("c.ffmpeg")
-local libc = require("c.libc")
+local child = require("locked.child")
 local memories = require("bind.memory")
 local message = require("locked.message")
 
 --: Libraries = { ffmpeg = ffmpeg.Library }
---: System = { c = libc.Library, memory = memories.Memory, libraries = Libraries }
+--: System = { film = Optional(child.Film), place = child.Place, now_ms = Function({}, { Number }), memory = memories.Memory, libraries = Libraries }
 
 -- Earlier than any time in a film. 2^53 are the whole numbers that a Number has.
 local ALWAYS = -2 ^ 53 + 1
@@ -42,11 +42,7 @@ local M = { MOST_PIXELS = MOST_PIXELS }
 
 function M.new(sys)
 	--: is(sys, System)
-	local c, f = sys.c, sys.libraries.ffmpeg
-	-- FFmpeg's own copies have the same place in the file.
-	local film_file = assert((c.dup(0)), "there is no film")
-	-- With the first use, lua/bind looks what it is, which a locked process can't.
-	c.lseek(film_file, 0, c.SEEK_SET)
+	local f, film_file = sys.libraries.ffmpeg, assert(sys.film, "there is no film")
 
 	local function words(what, reason)
 		--: is(what, String)
@@ -64,7 +60,7 @@ function M.new(sys)
 
 	local function open(is_quick)
 		--: is(is_quick, Optional(Boolean))
-		c.lseek(film_file, 0, c.SEEK_SET)
+		film_file.rewind()
 		local ok, film, reason = f.avformat_open_input("fd:")
 		if not ok or not film then error(words("this isn't a file that can be read", reason), 0) end
 		if is_quick then return film end
@@ -82,13 +78,11 @@ function M.new(sys)
 		local parts, bytes = {}, sys.memory.Bytes(math.min(count, 2 ^ 16))
 		--: is(parts, List(String))
 		while count > 0 and at >= 0 and at < 2 ^ 53 do
-			local got, reason = c.pread(film_file, bytes:part(0, math.min(count, bytes:size())), at)
-			if not got and reason ~= c.EINTR then error("the file can't be read", 0) end
+			local got = film_file.read(at, bytes:part(0, math.min(count, bytes:size())))
+			if not got then error("the file can't be read", 0) end
 			if got == 0 then break end
-			if got then
-				parts[#parts + 1] = bytes:text(0, got)
-				at, count = at + got, count - got
-			end
+			parts[#parts + 1] = bytes:text(0, got)
+			at, count = at + got, count - got
 		end
 		return table.concat(parts)
 	end
@@ -214,12 +208,12 @@ function M.new(sys)
 		elseif reason == f.AVERROR_EOF then
 			self.is_over = true
 			return nil
-		elseif reason ~= -c.EAGAIN then
+		elseif reason ~= -f.EAGAIN then
 			self:trouble("something can't be decoded", reason, self.fed_at)
 		end
 		if self.is_draining then
 			self.last_tries = self.last_tries + 1
-			if self.last_tries > LAST_TRIES or reason == -c.EAGAIN then self.is_over = true end
+			if self.last_tries > LAST_TRIES or reason == -f.EAGAIN then self.is_over = true end
 			return nil
 		end
 		feed(self)

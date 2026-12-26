@@ -38,7 +38,7 @@ input - data/c/harfbuzz/stddef.h
 input - data/c/harfbuzz/stdint.h
 input 05d1b8d21e6a3348 data/c/windows/inttypes.h
 input 72faca084c790765 data/c/windows/stddef.h
-input 3294d0ddbb170800 data/c/windows/stdint.h
+input 19a52a0c37395b17 data/c/windows/stdint.h
 input 8f9d0d47329163c7 lua/bind/cells.lua
 input 37216ace9c4e2f3f lua/bind/checks.lua
 input 3216aebfdd6122e0 lua/bind/claims.lua

@@ -5,19 +5,9 @@
 #include <sddl.h>
 #include <stdio.h>
 #include <userenv.h>
+#include "programs.h"
 
 // Containers --------------------------------------------------------------------------------------
-
-struct win_container {
-	int users;
-	wchar_t *name;
-	PSID sid;
-	SID_AND_ATTRIBUTES rights[2];
-	unsigned char room[2][SECURITY_MAX_SID_SIZE];
-	DWORD count;
-	wchar_t **paths;
-	int path_count;
-};
 
 // https://learn.microsoft.com/en-us/windows/win32/secauthz/appcontainer-isolation
 GIVEN win_container *win_shut(const char *name, int has_network)
@@ -34,6 +24,11 @@ GIVEN win_container *win_shut(const char *name, int has_network)
 			container->rights[container->count++].Attributes = SE_GROUP_ENABLED;
 		}
 	}
+	return own_new_container(container);
+}
+
+win_container *own_new_container(win_container *container)
+{
 	HRESULT result = container->name ? CreateAppContainerProfile(container->name, container->name, container->name, container->count ? container->rights : NULL, container->count, &container->sid)
 		: E_INVALIDARG;
 	if (FAILED(result) || !container->sid) {
@@ -44,7 +39,7 @@ GIVEN win_container *win_shut(const char *name, int has_network)
 	return container;
 }
 
-static DWORD change_access(const wchar_t *path, PSID sid, ACCESS_MODE mode, DWORD rights)
+DWORD own_change_access(const wchar_t *path, PSID sid, ACCESS_MODE mode, DWORD rights)
 {
 	PACL old = NULL, new = NULL;
 	PSECURITY_DESCRIPTOR about = NULL;
@@ -71,7 +66,7 @@ GIVEN int win_let_at(win_container *container, const char *path, int can_write)
 		return -(int)ERROR_NOT_ENOUGH_MEMORY;
 	}
 	container->paths = more;
-	DWORD code = change_access(wide, container->sid, GRANT_ACCESS, can_write ? GENERIC_READ | GENERIC_WRITE | GENERIC_EXECUTE | DELETE : GENERIC_READ | GENERIC_EXECUTE);
+	DWORD code = own_change_access(wide, container->sid, GRANT_ACCESS, can_write ? GENERIC_READ | GENERIC_WRITE | GENERIC_EXECUTE | DELETE : GENERIC_READ | GENERIC_EXECUTE);
 	if (code) {
 		free(wide);
 		return -(int)code;
@@ -83,7 +78,7 @@ GIVEN int win_let_at(win_container *container, const char *path, int can_write)
 GIVEN void win_unshut(win_container *container)
 {
 	for (int at = 0; at < container->path_count; at++) {
-		change_access(container->paths[at], container->sid, REVOKE_ACCESS, 0);
+		own_change_access(container->paths[at], container->sid, REVOKE_ACCESS, 0);
 		free(container->paths[at]);
 	}
 	free(container->paths);
@@ -95,20 +90,14 @@ GIVEN void win_unshut(win_container *container)
 
 // Programs ----------------------------------------------------------------------------------------
 
-struct win_program {
-	own_doing ending;
-	int users;
-	HANDLE process, job, wait;
-	DWORD id;
-	win_stream *streams[3];
-};
-
 static void let_go(win_program *program)
 {
 	if (--program->users)
 		return;
 	CloseHandle(program->process);
 	CloseHandle(program->job);
+	if (program->place)
+		UnmapViewOfFile(program->place);
 	free(program);
 }
 static void free_ending(own_doing *doing) { let_go(CONTAINING_RECORD(doing, win_program, ending)); }
@@ -119,8 +108,8 @@ static void CALLBACK has_ended(void *given, BOOLEAN timed_out)
 	own_wake(given);
 }
 
-// Our end can be waited for in the port, and theirs is like any other pipe. A pipe of CreatePipe can't.
-static bool new_pipe(bool is_input, bool is_for_us, HANDLE *ours, HANDLE *theirs)
+// A pipe of CreatePipe can't be waited for in the port.
+bool own_new_pipe(bool is_input, bool is_for_us, bool both_ways, HANDLE *ours, HANDLE *theirs)
 {
 	static LONG count;
 	wchar_t name[80];
@@ -128,20 +117,20 @@ static bool new_pipe(bool is_input, bool is_for_us, HANDLE *ours, HANDLE *theirs
 	win_random((unsigned char *)&secret, sizeof secret);
 	swprintf(name, 80, L"\\\\.\\pipe\\win-%lu-%ld-%016llx", GetCurrentProcessId(), InterlockedIncrement(&count), secret);
 	SECURITY_ATTRIBUTES inherited = { sizeof inherited, NULL, TRUE };
-	*ours = CreateNamedPipeW(name, (is_input ? PIPE_ACCESS_OUTBOUND : PIPE_ACCESS_INBOUND) | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
+	*ours = CreateNamedPipeW(name, (both_ways ? PIPE_ACCESS_DUPLEX : is_input ? PIPE_ACCESS_OUTBOUND : PIPE_ACCESS_INBOUND) | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
 		PIPE_TYPE_BYTE | PIPE_REJECT_REMOTE_CLIENTS, 1, 65536, 65536, 0, NULL);
 	if (*ours == INVALID_HANDLE_VALUE) {
 		*ours = NULL;
 		return false;
 	}
-	*theirs = CreateFileW(name, is_input ? GENERIC_READ : GENERIC_WRITE | FILE_READ_ATTRIBUTES, 0, &inherited, OPEN_EXISTING, is_for_us ? FILE_FLAG_OVERLAPPED : 0, NULL);
+	*theirs = CreateFileW(name, both_ways ? GENERIC_READ | GENERIC_WRITE : is_input ? GENERIC_READ : GENERIC_WRITE | FILE_READ_ATTRIBUTES, 0, &inherited, OPEN_EXISTING, is_for_us ? FILE_FLAG_OVERLAPPED : 0, NULL);
 	if (*theirs != INVALID_HANDLE_VALUE)
 		return true;
 	*theirs = NULL;
 	return false;
 }
 
-static bool is_shut_in(HANDLE process)
+bool own_is_shut_in(HANDLE process)
 {
 	HANDLE token;
 	DWORD is_in = 0, size;
@@ -153,9 +142,31 @@ static bool is_shut_in(HANDLE process)
 }
 
 // Many programs, and CreateProcess for the folder, can't do with \\?\. So it's only left where the path would be too long without.
-static const wchar_t *plain(const wchar_t *path)
+const wchar_t *own_plain(const wchar_t *path)
 {
 	return !wcsncmp(path, L"\\\\?\\", 4) && wcsncmp(path + 4, L"UNC", 3) && wcslen(path) < MAX_PATH ? path + 4 : path;
+}
+
+DWORD own_let_run(win_program *program, PROCESS_INFORMATION *made, bool is_to_be_shut_in)
+{
+	program->process = made->hProcess;
+	program->id = made->dwProcessId;
+	bool is_as_asked = !is_to_be_shut_in || own_is_shut_in(made->hProcess);
+	DWORD code = is_as_asked ? 0 : ERROR_ACCESS_DISABLED_BY_POLICY;
+	if (!code && !AssignProcessToJobObject(program->job, made->hProcess))
+		code = GetLastError();
+	if (code) {
+		TerminateProcess(made->hProcess, 1);
+	} else {
+		program->users = 1;
+		program->ending.free = free_ending;
+		program->ending.is_pending = true;
+		own_get_port();
+		RegisterWaitForSingleObject(&program->wait, made->hProcess, has_ended, &program->ending, INFINITE, WT_EXECUTEONLYONCE);
+		ResumeThread(made->hThread);
+	}
+	CloseHandle(made->hThread);
+	return code;
 }
 
 GIVEN win_program *win_start(const char *path, const char *line, const char *directory, const unsigned char *environment, size_t length, win_container *container, double most_bytes, int pipes)
@@ -186,7 +197,7 @@ GIVEN win_program *win_start(const char *path, const char *line, const char *dir
 		| JOB_OBJECT_UILIMIT_DISPLAYSETTINGS | JOB_OBJECT_UILIMIT_GLOBALATOMS | JOB_OBJECT_UILIMIT_DESKTOP | JOB_OBJECT_UILIMIT_EXITWINDOWS };
 	if (!program->job || !SetInformationJobObject(program->job, JobObjectExtendedLimitInformation, &limits, sizeof limits)
 			|| (container && !SetInformationJobObject(program->job, JobObjectBasicUIRestrictions, &seen, sizeof seen))
-			|| !new_pipe(true, pipes == WIN_PIPES_FOR_US, &ours[0], &theirs[0]) || !new_pipe(false, pipes == WIN_PIPES_FOR_US, &ours[1], &theirs[1]) || !new_pipe(false, false, &ours[2], &theirs[2])) {
+			|| !own_new_pipe(true, pipes == WIN_PIPES_FOR_US, false, &ours[0], &theirs[0]) || !own_new_pipe(false, pipes == WIN_PIPES_FOR_US, false, &ours[1], &theirs[1]) || !own_new_pipe(false, false, false, &ours[2], &theirs[2])) {
 		code = GetLastError();
 		goto failed;
 	}
@@ -222,34 +233,20 @@ GIVEN win_program *win_start(const char *path, const char *line, const char *dir
 		goto failed;
 	}
 	start.lpAttributeList = list;
-	if (!CreateProcessW(plain(file), words, NULL, NULL, TRUE, CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT, variables,
-			plain(folder), &start.StartupInfo, &made)) {
+	if (!CreateProcessW(own_plain(file), words, NULL, NULL, TRUE, CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT, variables,
+			own_plain(folder), &start.StartupInfo, &made)) {
 		code = GetLastError();
 		goto failed;
 	}
-	program->process = made.hProcess;
-	program->id = made.dwProcessId;
-	// It hasn't run yet. What was started in a container that isn't one never does.
-	bool is_as_asked = !container || is_shut_in(made.hProcess);
-	if (!is_as_asked || !AssignProcessToJobObject(program->job, made.hProcess)) {
-		code = is_as_asked ? GetLastError() : ERROR_ACCESS_DISABLED_BY_POLICY;
-		TerminateProcess(made.hProcess, 1);
-		CloseHandle(made.hThread);
+	code = own_let_run(program, &made, container != NULL);
+	if (code)
 		goto failed;
-	}
-	program->users = 1;
-	program->ending.free = free_ending;
-	program->ending.is_pending = true;
-	own_get_port();
-	RegisterWaitForSingleObject(&program->wait, made.hProcess, has_ended, &program->ending, INFINITE, WT_EXECUTEONLYONCE);
 	for (int at = 0; at < 3; at++) {
 		program->streams[at] = own_pipe(ours[at], at > 0);
 		CloseHandle(theirs[at]);
 	}
 	if (nowhere)
 		CloseHandle(nowhere);
-	ResumeThread(made.hThread);
-	CloseHandle(made.hThread);
 	DeleteProcThreadAttributeList(list);
 	free(file), free(words), free(folder), free(variables);
 	return program;
