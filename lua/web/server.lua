@@ -31,6 +31,7 @@ local digests = require("things.digest")
 local frames = require("web.frames")
 local hash = require("web.hash")
 local http = require("web.http")
+local percent = require("web.percent")
 local lines = require("web.line")
 local memories = require("bind.memory")
 local json = require("web.json")
@@ -413,8 +414,8 @@ local function reach(self, request, device, path)
 		if headers["content-type"] == "application/octet-stream" then given = request.body
 		elseif request.body ~= "" then given, wrong = json.read_any(request.body) end
 		if wrong then return plain(self, 400, "Invalid JSON.") end
-		leave = calls:change(change_key or hash.hex(self.handing.random(16)), http.decoded(at), name, given, is_patient, hear)
-	else leave = calls:read(http.decoded(at), name, request.query, is_patient, hear) end
+		leave = calls:change(change_key or hash.hex(self.handing.random(16)), percent.decoded(at), name, given, is_patient, hear)
+	else leave = calls:read(percent.decoded(at), name, request.query, is_patient, hear) end
 	if self.state == "asked" then self.leave = leave end
 end
 

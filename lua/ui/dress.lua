@@ -102,16 +102,6 @@ function M.thin(value, part)
 end
 --: is_function(M.thin, { Number, Number }, { Number })
 
--- What is behind letters of that color that are selected. halo: what is around them, whose color is then in it, so that it's seen over anything, too.
-function M.selected(ink, halo)
-	--: is(ink, Number); is(halo, Optional(display.Halo))
-	if not halo then return M.thin(ink, 0.25) end
-	local out = 0
-	for _, place in ipairs({ 2 ^ 16, 2 ^ 8, 1 }) do out = out + floor(floor(ink / place) % 256 * 0.3 + floor(halo.color / place) % 256 * 0.7 + 0.5) * place end
-	return M.thin(out, 0.75)
-end
---: is_function(M.selected, { Number, Optional(display.Halo) }, { Number })
-
 -- Whether it is drawn as one picture.
 local function is_whole(w)
 	--: is(w, looks.When)

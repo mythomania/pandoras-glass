@@ -7,9 +7,10 @@ local json = require("web.json")
 local lists = require("ui.list")
 local looks = require("ui.looks")
 local paints = require("draw.paint")
+local percent = require("web.percent")
+local texts = require("unicode.texts")
 local thing = require("everything.thing")
 local things = require("ui.things")
-local tree = require("ui.tree")
 local way = require("everything.way")
 
 --: local Thing = thing.Thing
@@ -18,11 +19,12 @@ local way = require("everything.way")
 -- Logical pixels.
 local WIDE, HIGH = 760, 540
 local NONE = {} --: is(NONE, looks.Rule)
+local OVER, NO_STATES = { "over" }, {} --: is(OVER, List(String)); is(NO_STATES, List(String))
 
 local function is_before(a, b)
 	--: is(a, String)
 	--: is(b, String)
-	local one, other = a:lower(), b:lower()
+	local one, other = texts.fold(a), texts.fold(b)
 	-- A name comes before the same with more behind it, whatever their endings are.
 	local stem, other_stem = one:match("^(.+)%.[^.]*$") or one, other:match("^(.+)%.[^.]*$") or other
 	if stem ~= other_stem then return stem < other_stem end
@@ -144,8 +146,8 @@ return function(o)
 		local view = { page = function()
 			noted:read("page")
 			noted:read("all")
-			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = { over == "" and "over" or nil }, name = around.thing.name, columns = { { name = "Preview" }, { name = "Name" } },
-				source = source, row = row, row_states = function(key) return { over == key and "over" or nil } end, list = made } --: is(main, things.Thing)
+			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = over == "" and OVER or nil, name = around.thing.name, columns = { { name = "Preview" }, { name = "Name" } },
+				source = source, row = row, row_states = function(key) return over == key and OVER or NO_STATES end, list = made } --: is(main, things.Thing)
 			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or "Empty folder", live = "status" } end
 			return { title = around.thing.name, look = around.seen("folder", around.thing).folder(scale), top = {}, main = main }
 		end, size = function() return WIDE, HIGH end, close = function(done)
@@ -177,7 +179,7 @@ return function(o)
 					now = ""
 					for _, path in ipairs(paths) do
 						for part in path:gmatch("[^/]+") do
-							local one = by_name[tree.key_of(part)]
+							local one = by_name[percent.decoded(part)]
 							if one and thing.part(types, one, "folders.folder.Folder") then now = one.name end
 						end
 					end
@@ -188,7 +190,7 @@ return function(o)
 			end, at = function(paths)
 				for _, path in ipairs(paths) do
 					for part in path:gmatch("[^/]+") do
-						local one = by_name[tree.key_of(part)]
+						local one = by_name[percent.decoded(part)]
 						if one then return one end
 					end
 				end
@@ -203,7 +205,7 @@ return function(o)
 				local all = {} --: is(all, Map(String, Thing))
 				trouble = not listed and why or nil
 				-- As file managers have it: what begins with a dot is for programs.
-				for _, one in ipairs(listed or {}) do if one.name:sub(1, 1) ~= "." then all[one.name] = one end end
+				for _, one in ipairs(listed or {}) do if not texts.starts(one.name, ".") then all[one.name] = one end end
 				came(all)
 				local heard = hearers
 				hearers = {}

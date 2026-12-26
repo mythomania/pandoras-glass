@@ -93,6 +93,16 @@ function M.color(name, value)
 end
 --: is_function(M.color, { String, Number }, { Color })
 
+-- The background of selected text of the color `ink`. halo: the color around its letters. It's part of the background then, so that this can be seen over anything, too.
+function M.selected(ink, halo)
+	--: is(ink, Number); is(halo, Optional(Number))
+	if not halo then return ink % 2 ^ 24 + 0x40 * 2 ^ 24 end
+	local out = 0xbf * 2 ^ 24
+	for _, place in ipairs({ 2 ^ 16, 2 ^ 8, 1 }) do out = out + math.floor(math.floor(ink / place) % 256 * 0.3 + math.floor(halo / place) % 256 * 0.7 + 0.5) * place end
+	return out
+end
+--: is_function(M.selected, { Number, Optional(Number) }, { Number })
+
 M.INK, M.NONE = M.color("currentcolor", 0xff000000), M.color("transparent", 0)
 -- Dark in light, so that it can be seen on any picture.
 M.DRAFT = { name = "draft", ring = M.color("draft-line", 0xff000000), shadows = { { x = 0, y = 0, blur = 0, spread = 0.125, color = M.color("draft-around", 0xffffffff) } } }

@@ -19,7 +19,7 @@
 -- hash of what the thing was told with, so that what was done for one doesn't reach another that is at its place now.
 local carried = require("web.carried")
 local hash = require("web.hash")
-local http = require("web.http")
+local percent = require("web.percent")
 local json = require("web.json")
 local results = require("results")
 
@@ -158,7 +158,7 @@ local function go(self, at, steps, told)
 		local part = way:sub(#before + 2):match("^[^/+]*") or ""
 		local step = before .. "/" .. part
 		local count = parts[step] or 0
-		local call, with = near.entry.calls[part:match("^[%w_]*") or ""], http.decoded(part:match("=(.*)$") or "")
+		local call, with = near.entry.calls[part:match("^[%w_]*") or ""], percent.decoded(part:match("=(.*)$") or "")
 		if count > 0 then
 			local more = look(self, step .. ("+"):rep(count))
 			call, with = more and more.entry.calls.list_more or nil, ""
@@ -171,7 +171,7 @@ local function go(self, at, steps, told)
 			local its = step .. "/" .. key
 			if asked[its] then return told(results.failed(GONE)) end
 			asked[its] = true
-			return steps.now(one.call(http.decoded(key), its, function(result)
+			return steps.now(one.call(percent.decoded(key), its, function(result)
 				if result.is == "done" or result.is == "bytes" then return on() end
 				told(result)
 			end))
@@ -312,7 +312,7 @@ function Reached:get(at, name, query, hear)
 	local text = ("&" .. query):match("&with=([^&]*)")
 	local with, wrong = nil, nil
 	--: is(with, Optional(Json))
-	if text then with, wrong = json.read_any(http.decoded(text)) end
+	if text then with, wrong = json.read_any(percent.decoded(text)) end
 	if wrong then
 		tell(results.failed("Invalid request."), false)
 		return { stop = function() end }

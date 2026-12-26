@@ -568,7 +568,7 @@ function M.new(o)
 		local style = dresser.style(ink, el.letters, el.tab)
 		local ed = typing.wear(field, style)
 		local text = { kind = "text", key = "field", text = field.on.text, style = style, color = ink.color.value, halo = ink.halo, editor = ed,
-			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = dresses.selected(ink.color.value, ink.halo), caret = ink.color.value,
+			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = looks.selected(ink.color.value, ink.halo and ink.halo.color), caret = ink.color.value,
 			is = typing.edit({ name = el.label, field = field, done = el.done }) }
 		--: is(text, elements.Element)
 		local own = { style.size * FIELD_LEAST, style.size * FIELD }

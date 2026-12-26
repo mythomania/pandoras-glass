@@ -5,7 +5,6 @@
 --     most_of(request) -> how many bytes its body may have. If that is more than usual, there is a second result: how many of them are still to come
 --     request: { method, path (without what is after "?"), query (that), headers (names in small letters), body, rest }
 --   http.answer(status, headers, body, without_body) -> text; headers: a list of { name, value }
---   http.decoded(text) -> a part of an address, without its percent signs
 --   http.takes(request, encoding) -> whether the answer may be packed that way
 --   http.cookies(request, name) -> all values of that name, as a stranger can add some
 local M = {}
@@ -75,14 +74,6 @@ function M.answer(status, headers, body, without_body)
 	if status == 204 or status == 304 then out[#out + 1] = "Connection: close\r\n"
 	elseif status ~= 101 then out[#out + 1] = ("Content-Length: %d\r\nConnection: close\r\n"):format(#body) end
 	return table.concat(out) .. "\r\n" .. (without_body and "" or body)
-end
-
-function M.decoded(text)
-	--: is(text, String)
-	return (text:gsub("%%(%x%x)", function(digits)
-		--: is(digits, String)
-		return string.char(tonumber(digits, 16) or 0)
-	end))
 end
 
 function M.takes(request, encoding)

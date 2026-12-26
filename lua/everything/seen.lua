@@ -6,7 +6,6 @@
 --       seen_in(size): the rule for a small picture without a shape of its own, in a folder with things of that size. checkers: the colors of M.CHECKERS
 --
 -- Everything is as opaque as the look says, down to nothing. Where letters could then have less contrast than the look wants, something of the paper's color is around them, and what is chosen has an edge of it, too.
-local dresses = require("ui.dress")
 local looks = require("ui.looks")
 local markings = require("ui.marking")
 
@@ -222,7 +221,7 @@ function M.new(look, is_blurred)
 			help = { color = palest, size = 0.875, across = 0.3 },
 		}),
 		colors = { fill = thin(paper, menu), line = thin(mixed(line, ink, 0.75), edge), ink = ink, pale = pale,
-			active = menu_halo > 0 and thin(accent, 0.45) or thin(mixed(accent, paper, SOFT), menu), marked = dresses.selected(ink, menu_halo > 0 and { color = paper, wide = HALO } or nil), round = CONTROL * round,
+			active = menu_halo > 0 and thin(accent, 0.45) or thin(mixed(accent, paper, SOFT), menu), marked = looks.selected(ink, menu_halo > 0 and paper or nil), round = CONTROL * round,
 			halo = menu_halo > 0 and { color = paper, wide = HALO * menu_halo } or nil },
 		line = thin(mixed(line, ink, 0.75), edge), round = { window = WINDOW * round, control = CONTROL * round }, window = window, blurs = { window = blurs_at(window), finder = blurs_at(finder) }, checkers = { one = mixed(paper, ink, 0.92), other = mixed(paper, ink, 0.75) },
 	}
