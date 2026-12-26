@@ -43,6 +43,7 @@ local looks = require("everything.look")
 local markings = require("ui.marking")
 local next_to = require("everything.next_to")
 local paints = require("draw.paint")
+local open_windows = require("everything.open_windows")
 local palettes = require("ui.palette")
 local raster = require("draw.raster")
 local reaching = require("everything.reach")
@@ -636,6 +637,30 @@ function M.new(o)
 		open_finder(from, "all", "", function() end, nil)
 	end
 
+	local function switch(from, is_same)
+		--: is(from, Own); is(is_same, Boolean)
+		local others, type_now = {}, from.way() --: is(others, List(Own))
+		-- `all` has the last used one at the end.
+		for i = #all, 1, -1 do
+			local one = all[i]
+			if one and one ~= from and (not is_same or one.way() == type_now) then others[#others + 1] = one end
+		end
+		if #others == 0 then return nil end
+		return function()
+			local out = {} --: is(out, List(open_windows.Window))
+			for i, one in ipairs(others) do
+				local path = disk.path_of(one.thing.at)
+				out[i] = { id = one.id, at = one.thing.at, name = one.thing.name, folder = path and short(path:match("^(.+)/[^/]+/*$") or "/") or "", type = one.way() or "", is_unsaved = one.is_unsaved(), go_to = function()
+					one.come_forward()
+					-- Hyprland and sway only mark it as urgent then.
+					one.go_to()
+				end }
+			end
+			open_finder(from, "all", "", function() end, open_windows.listed(out, is_same and "Switch to another window of this type" or "Switch window", small_in_finder))
+		end
+	end
+	--: is_function(switch, { Own, Boolean }, { Optional(Function({}, {})) })
+
 	-- The actions for a copy in the clipboard history, in addition to those for any file.
 	local with_copies = { actions_of = function(all_of_them, tell)
 		local out = work.actions_of(all_of_them, tell)
@@ -735,7 +760,7 @@ function M.new(o)
 				if trouble ~= "" and front then front.say(trouble) end
 				if new and by and opened_count > count then put_next_to(by, new) end
 			end, as)
-		end, find = find,
+		end, find = find, switch = switch,
 		pick_folder = function(from, got) open_finder(from, "folder", "", function(at) got(at) end, nil) end,
 		-- The number of windows that show folders.
 		folders = function()

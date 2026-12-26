@@ -57,9 +57,7 @@ function M.new(field, timers)
 		local one = all[at]
 		if not one then return end
 		on:select(one.from, one.to)
-		local worn = field.worn
-		if worn then worn.editor.wants_sight = true end
-		field:touched()
+		field:show_caret()
 	end
 
 	local function stop()
@@ -248,9 +246,7 @@ function M.new(field, timers)
 			at, left = at + #letter, left - 1
 		end
 		on:select(at, at)
-		local worn = field.worn
-		if worn then worn.editor.wants_sight = true end
-		field:touched()
+		field:show_caret()
 		return true
 	end
 	--: is_function(go_to_line, { String }, { Boolean })
@@ -260,9 +256,7 @@ function M.new(field, timers)
 		local anchor, caret = on.anchor, on.caret
 		return function()
 			if on.content.bytes >= max(anchor, caret) and field:select(anchor, caret) then
-				local worn = field.worn
-				if worn then worn.editor.wants_sight = true end
-				field:touched()
+				field:show_caret()
 			end
 		end
 	end

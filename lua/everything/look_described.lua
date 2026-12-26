@@ -64,6 +64,14 @@ return function(ids)
 			field("completion", { is = "boolean" }, "Show suggestions while typing."),
 			field("explanations", { is = "boolean" }, "Explain what is under the pointer."),
 		}), "Help while editing text."),
+		field("editor", record({
+			field("line_numbers", { is = "boolean" }, "Not set: in code."),
+			field("wrap", { is = "boolean" }, "Wrap long lines at the edge of the window. Not set: yes."),
+			field("indent_guides", { is = "boolean" }, "Lines that show the indentation. Not set: in code."),
+			field("whitespace", { is = "boolean" }, "Show spaces and tabs. Not set: no."),
+			field("same_word", { is = "boolean" }, "Highlight other places with the selected text. Not set: yes."),
+			field("position", { is = "boolean" }, "Show line, column and the size of the selection below the window, beside its name. Not set: in code."),
+		}), "Text and code."),
 		field("layout", record({
 			field("as", { is = "text", choices = { "tiles", "list" } }, "Whether folders are shown as tiles or as a list."),
 			field("tiles", { is = "text" }, "What is below the names of the tiles, separated by spaces: " .. table.concat(parts, ", ") .. "."),
