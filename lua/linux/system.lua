@@ -28,7 +28,8 @@
 --       width, height, min_width, min_height } (logical pixels), and touch, bare and floats, as
 --       window.window takes it. What
 --       arrives for one window ends the wait of another's poll
---     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
+--     replace_file(path, bytes, may_be_lost) -> true, or nil and why: all of it or nothing (files.on_disk). It waits for the disk
+--     saving() -> a files.saving, which saves the program's own files without waiting for the disk
 --     clipboards: linux.clipboards': open(can_start_x11) -> clipboard.system_clipboard's SystemClipboard, or nil if this desktop has none for programs without focus. can_start_x11: XWayland may be started for it
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (things.keepers)
@@ -118,6 +119,7 @@ local only_one = require("linux.only_one")
 local outline = require("text.outline")
 local paint = require("text.paint")
 local passing = require("files.passing")
+local saving = require("files.saving")
 local path = require("path")
 local png = require("draw.png")
 local processes = require("linux.processes")
@@ -512,6 +514,7 @@ return function(opts)
 		power = capacity.power,
 		room = capacity.room,
 		most_followed = capacity.most_followed,
+		saving = function() return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log }) end,
 		disk_folders = function(is_low)
 			--: is(is_low, Optional(Boolean))
 			local watch = watching({ c = opts.c, memory = memory, socket = socket })

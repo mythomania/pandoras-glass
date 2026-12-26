@@ -41,7 +41,7 @@ return function(opts)
 			cache = kept_in and {
 				read = function() return (file.read_file(kept_in)) end,
 				write = function(text)
-					local ok, err = file.replace_file(kept_in, text)
+					local ok, err = file.replace_file(kept_in, text, true)
 					if not ok then log("cannot keep the font cache: " .. tostring(err)) end
 				end,
 			} })

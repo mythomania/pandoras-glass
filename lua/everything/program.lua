@@ -88,6 +88,8 @@ local M = {}
 local KIND = "folders.folder.Folder"
 -- The delay between a change and saving it (ms). Typed text is saved immediately.
 local KEEP_MS = 1000
+
+local function nothing() end
 local MOST_RECENT = 30
 -- When the program starts, how long each window waits for the previous one (ms).
 local PATIENCE_MS = 300
@@ -186,7 +188,9 @@ function M.new(o)
 		o.log("Unsaved changes can't be backed up: " .. why)
 		for _, one in ipairs(all) do one.say("Unsaved changes can't be backed up: " .. why .. ". Save the file to keep them.") end
 	end })
-	local function keep()
+	-- done(): it's on the disk, or failed.
+	local function keep(done)
+		--: is(done, Function({}, {}))
 		local open, lines, use, placed_in = {}, {}, {}, {}
 		--: is(open, List(Json)); is(lines, List(Json)); is(use, Map(String, Json)); is(placed_in, Map(String, Json))
 		for i, one in ipairs(all) do open[i] = one.out() end
@@ -219,15 +223,14 @@ function M.new(o)
 			return object(out)
 		end
 		if not is_ending then finding = finder and finder.words() end
-		o.journal:keep(object({ look = o.look.out(), finding = finding, written = done_in.out(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), slots = object(placed_in), keys = presses_out(own_keys), pointer = presses_out(own_pointer) }))
+		o.journal:keep(object({ look = o.look.out(), finding = finding, written = done_in.out(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), slots = object(placed_in), keys = presses_out(own_keys), pointer = presses_out(own_pointer) }), done)
 	end
 	-- At logout, windows are told to end, and what changed in the last second would be lost.
 	local hold_ending = o.hold_ending or function() end
 	local function keep_now()
 		if not is_due then return end
 		is_due = false
-		keep()
-		hold_ending(false)
+		keep(function() hold_ending(is_due) end)
 	end
 	local function save()
 		if is_due or is_ending then return end
@@ -594,9 +597,8 @@ function M.new(o)
 		o.windows:tell_places()
 		done_in.settle()
 		o.look.flush()
-		keep()
+		keep(function() hold_ending(false) end)
 		is_ending = true
-		hold_ending(false)
 		local now = finder
 		if now then now.close() end
 		for _, one in ipairs(all) do one.close() end
@@ -623,7 +625,7 @@ function M.new(o)
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
 				if finder == mine then finder = nil end
 				if lost and not is_ending then
-					keep()
+					keep(nothing)
 					is_ending = true
 				end
 			end })
@@ -799,7 +801,7 @@ function M.new(o)
 		end, restored = function(own, workspace)
 			hidden_on[own.id] = workspace
 			tell_hidden()
-		end, kept_at_once = function() keep() end, edited = function(own, name, how, edit, field) done_in.heard(key_of(own.thing.at), name, how, edit, field) end,
+		end, kept_at_once = function() keep(nothing) end, edited = function(own, name, how, edit, field) done_in.heard(key_of(own.thing.at), name, how, edit, field) end,
 		applied = function(at)
 			local path = disk.path_of(at)
 			return path and o.applied(path) or nil
@@ -807,7 +809,7 @@ function M.new(o)
 			if not own.as then done_in.closed(key_of(own.thing.at), out, is_unsaved, is_wanted) end
 			-- If the connection to the compositor was lost, all windows are gone, but the user hasn't closed them.
 			if is_lost and not is_ending then
-				keep()
+				keep(nothing)
 				is_ending = true
 			end
 			for i, one in ipairs(all) do if one == own then table.remove(all, i) break end end
@@ -908,7 +910,7 @@ function M.new(o)
 		return own and disk.path_of(own.thing.at) or nil
 	end, small = small_in_finder, confirm = confirm, finish = function()
 		done_in.settle()
-		keep()
+		keep(nothing)
 	end }
 end
 --: is_function(M.new, { Options }, { Program })
