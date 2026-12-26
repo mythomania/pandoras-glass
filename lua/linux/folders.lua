@@ -39,6 +39,7 @@ return function(options)
 	local tools = { now_ms = options.now_ms, wake = options.socket.wake } --: is(tools, results.Tools)
 	-- Where each folder is that was given out, for what is moved into one.
 	local places = weak_map() --: is(places, Map(folders.Folder, String))
+	local files = weak_map() --: is(files, Map(folders.File, String))
 
 	local function on(disk, outermost)
 		--: is(disk, disks.Disk)
@@ -254,7 +255,7 @@ return function(options)
 			--: is(name, String)
 			--: is(status, Status)
 			local beside = full:sub(1, #full - #name)
-			return { is = "file", name = name, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, is_program = status.rights % 128 >= 64,
+			local own = { is = "file", name = name, is_same_as = function(other) return files[other] == full end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, is_program = status.rights % 128 >= 64,
 				read = function(told) return read(full, nil, 0, nil, told) end,
 				read_part = function(range, told) return read(full, status, range.from_byte, range.count_bytes, told) end,
 				replace = function(content, told) return write(full, name, content, status, told) end,
@@ -270,7 +271,9 @@ return function(options)
 						if now then told(results.done(M.file(full, name, now))) end
 					end)
 					return { stop = function() end }
-				end }
+				end } --: is(own, folders.File)
+			files[own] = full
+			return own
 		end
 		--: is_function(M.file, { String, String, Status }, { folders.File })
 
@@ -278,7 +281,7 @@ return function(options)
 			--: is(full, String)
 			--: is(name, String)
 			local beside = full:sub(1, #full - #name)
-			local own = folders.subfolder(name, M.folder(full), function(told) return change("remove_folder", { full }, told) end, function(to, told)
+			local own = folders.subfolder(name, M.folder(full), function(other) return places[other] == full .. "/" end, function(told) return change("remove_folder", { full }, told) end, function(to, told)
 				return checked(to, told, function() return rename(full, nil, beside .. to, told, function() told(results.done(M.subfolder(beside .. to, to))) end) end)
 			end, function(place, told) return move(full, nil, place, told, function(to) told(results.done(M.subfolder(to, place.name))) end) end)
 			places[own] = full .. "/"

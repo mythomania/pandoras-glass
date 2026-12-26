@@ -55,6 +55,7 @@ return function(options)
 	local M = {}
 	-- Where each folder is that was given out, for what is moved into one.
 	local places = weak_map() --: is(places, Map(folders.Folder, String))
+	local files = weak_map() --: is(files, Map(folders.File, String))
 
 	-- Whatever is at a path, as next_ gets it.
 	local function look(steps, path, fail, next_)
@@ -199,8 +200,8 @@ return function(options)
 		end
 		--: is_function(renamed, { String, String, results.Told(folders.File) }, { Running })
 		local permissions = attributes.permissions
-		return {
-			is = "file", name = name, size_bytes = attributes.size or 0, changed_at_unix_seconds = attributes.mtime,
+		local own = {
+			is = "file", name = name, is_same_as = function(other) return files[other] == path end, size_bytes = attributes.size or 0, changed_at_unix_seconds = attributes.mtime,
 			is_program = permissions and permissions % 128 >= 64,
 			read = function(told)
 				local steps = results.steps_with_progress()
@@ -238,7 +239,9 @@ return function(options)
 				end)
 				return steps.running
 			end,
-		}
+		} --: is(own, folders.File)
+		files[own] = path
+		return own
 	end
 	--: is_function(M.file, { String, String, Attributes }, { folders.File })
 
@@ -261,7 +264,7 @@ return function(options)
 			return rename(path, name, nil, to, to_name, told, function() told(results.done(M.subfolder(to, to_name))) end)
 		end
 		--: is_function(renamed, { String, String, results.Told(folders.Subfolder) }, { Running })
-		local own = folders.subfolder(name, M.folder(path), function(told)
+		local own = folders.subfolder(name, M.folder(path), function(other) return places[other] == path end, function(told)
 			return sftp.rmdir(connection, { path = path }, outcomes.expect(true, told, function() told(results.nothing) end))
 		end, function(to, told) return renamed(beside .. to, to, told) end, function(place, told)
 			local to = into(place, told)

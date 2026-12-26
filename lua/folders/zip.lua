@@ -125,6 +125,7 @@ return function(options)
 	local M = {}
 	-- What each folder's paths begin with, for what is moved into one.
 	local places = weak_map() --: is(places, Map(folders.Folder, String))
+	local files = weak_map() --: is(files, Map(folders.File, String))
 
 	-- fail or next_ once each: next_ with the archive as it is now
 	local function read(steps, fail, next_)
@@ -614,7 +615,7 @@ return function(options)
 			return rename(path, entry, to, told, function(now) told(results.done(M.file(now))) end)
 		end
 		--: is_function(renamed, { String, results.Told(folders.File) }, { Running })
-		return { is = "file", name = name, size_bytes = entry.size, changed_at_unix_seconds = changed_at(entry.extra), is_program = mode % 128 >= 64,
+		local own = { is = "file", name = name, is_same_as = function(other) return files[other] == path end, size_bytes = entry.size, changed_at_unix_seconds = changed_at(entry.extra), is_program = mode % 128 >= 64,
 			read = function(told) return content_of(false, told) end,
 			read_part = function(range, told)
 				local function cut(content)
@@ -656,7 +657,9 @@ return function(options)
 					if found then found.outer, found.made_by = all * 65536 + found.outer % 65536, 3 * 256 + found.made_by % 256 end
 					return found, why
 				end, told, function(now) told(results.done(M.file(now))) end)
-			end }
+			end } --: is(own, folders.File)
+		files[own] = path
+		return own
 	end
 	--: is_function(M.file, { Entry }, { folders.File })
 
@@ -678,7 +681,7 @@ return function(options)
 			return rename(path, nil, to, told, function() told(results.done(M.subfolder(to))) end)
 		end
 		--: is_function(renamed, { String, results.Told(folders.Subfolder) }, { Running })
-		local own = folders.subfolder(name, M.folder(path .. "/"), function(told)
+		local own = folders.subfolder(name, M.folder(path .. "/"), function(other) return places[other] == path .. "/" end, function(told)
 			return change(function(directory)
 				local found = nil
 				--: is(found, Optional(Entry))

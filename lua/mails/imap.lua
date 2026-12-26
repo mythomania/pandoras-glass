@@ -338,6 +338,8 @@ local function mailbox_of(options, surroundings)
 		end)
 	end
 
+	-- Which each is that was given out.
+	local known = weak_map() --: is(known, Map(Mail, String))
 	function M.mail(own, number, about)
 		--: is(own, Number)
 		--: is(number, Number)
@@ -431,7 +433,8 @@ local function mailbox_of(options, surroundings)
 		local flagged = nil
 		--: is(flagged, Optional(Boolean))
 		if can_flag then flagged = is_flagged end
-		return { sender = persons(field(envelope, "env-from"))[1], recipients = persons(field(envelope, "env-to")), copy_recipients = persons(field(envelope, "env-cc")), hidden_recipients = persons(field(envelope, "env-bcc")),
+		local place = own .. "/" .. number
+		local made = { is_same_as = function(other) return known[other] == place end, sender = persons(field(envelope, "env-from"))[1], recipients = persons(field(envelope, "env-to")), copy_recipients = persons(field(envelope, "env-cc")), hidden_recipients = persons(field(envelope, "env-bcc")),
 			subject = message.words(text(field(envelope, "env-subject"))), message_id = text(field(envelope, "env-message-id")), arrived_at_unix_seconds = seconds(text(about.INTERNALDATE)), is_read = is_read,
 			is_flagged = flagged, labels = labels,
 			set_labels = can_label and set_labels or nil, move_to = move_to, move_to_trash = move_to_trash,
@@ -462,7 +465,9 @@ local function mailbox_of(options, surroundings)
 					end))
 				end)
 				return steps.running
-			end or nil }
+			end or nil } --: is(made, Mail)
+		known[made] = place
+		return made
 	end
 	--: is_function(M.mail, { Number, Number, Map(String, Json) }, { Mail })
 

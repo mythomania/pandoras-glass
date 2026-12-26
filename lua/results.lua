@@ -10,6 +10,8 @@
 --   Running: stop() asks for its end. What became of it is still told: often "stopped", but it can be anything else. follow_progress(hear): how far it is, from
 --     then on; nil if nothing can be said on the way. total: nil if nobody knows
 --   WithLosses: a value that isn't all that was asked for: what is lost, and why. No losses: nothing is
+--   Content(String), Password(String): a String, and what it is, for who watches what is done (lua/watching.lua): content, which is what somebody wrote or made, only
+--     if that was asked for, and a password never. Names aren't content
 --   Login: what something needs that tells "needs login"
 --   Part: of a list that can be long, in its order. list_more: the next part, or nil if this is the last
 --   Follower: started(gap): from now on it hears: told once at first, and again after each interruption. heard(value): one more. interrupted(why):
@@ -38,7 +40,9 @@ local M = {}
 --: Running = { stop = Function({}, {}), follow_progress = Optional(Function({ HearProgress }, {})) }
 --: Loss = { what = String, why = String }
 --: function WithLosses(T) return { value = T, losses = List(Loss) } end
---: Login = { user_name = String, password = String }
+--: function Content(T) return T end
+--: function Password(T) return T end
+--: Login = { user_name = String, password = Password(String) }
 --: function Part(T) return { items = List(T), list_more = Optional(Function({ Told(Part(T)) }, { Running })) } end
 --: Gap = { can_have_missed_some = Boolean }
 --: function Follower(T) return { heard = Function({ T }, {}), interrupted = Function({ String }, {}), started = Function({ Gap }, {}) } end

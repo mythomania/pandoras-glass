@@ -54,6 +54,7 @@ return function(options)
 	local M = {}
 	-- Where each folder is that was given out, for what is moved into one.
 	local places = weak_map() --: is(places, Map(folders.Folder, String))
+	local files = weak_map() --: is(files, Map(folders.File, String))
 
 	local function href(path)
 		--: is(path, String)
@@ -191,8 +192,8 @@ return function(options)
 			return rename(path, name, found, to, to_name, told, function(now) told(results.done(M.file(to_name, now))) end)
 		end
 		--: is_function(renamed, { String, String, results.Told(folders.File) }, { Running })
-		return {
-			is = "file", name = name, size_bytes = found.size, changed_at_unix_seconds = found.changed_at,
+		local own = {
+			is = "file", name = name, is_same_as = function(other) return files[other] == path end, size_bytes = found.size, changed_at_unix_seconds = found.changed_at,
 			read = function(told)
 				return dav.get(connection, { href = href(path) }, outcomes.expect(false, told, function(answer)
 					--: is(answer, dav.Get_gives)
@@ -232,7 +233,9 @@ return function(options)
 				end)
 				return steps.running
 			end,
-		}
+		} --: is(own, folders.File)
+		files[own] = path
+		return own
 	end
 	--: is_function(M.file, { String, Found }, { folders.File })
 
@@ -263,7 +266,7 @@ return function(options)
 			return rename(path, name, nil, to, to_name, told, function() told(results.done(M.subfolder(to .. "/", to_name))) end)
 		end
 		--: is_function(renamed, { String, String, results.Told(folders.Subfolder) }, { Running })
-		local own = folders.subfolder(name, M.folder(path), function(told)
+		local own = folders.subfolder(name, M.folder(path), function(other) return places[other] == path end, function(told)
 			local steps = results.steps()
 			-- To delete one is to delete all that is in it.
 			steps.now(list(path, function(listed)

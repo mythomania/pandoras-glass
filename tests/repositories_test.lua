@@ -716,7 +716,7 @@ function CHECKS.a_login(world, own, eq)
 	-- Nothing of it stays, neither in the repository nor in what is noted of the watched one.
 	local ok, found = support.run(10, "grep", "-rlE", "made up|YW5uOm1hZGUgdXA=", own.path, world.home)
 	eq(ok and found or "", "")
-	eq(table.concat(world.log, "\n"):find("made up", 1, true), nil)
+	eq(world.texts_in_log():find("made up", 1, true), nil)
 	close()
 end
 
