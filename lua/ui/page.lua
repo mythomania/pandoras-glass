@@ -1,9 +1,9 @@
--- Writes a description (ui.things) and its look as a page: HTML and CSS as somebody would write them by hand. It is the same
--- that ui.shown shows in a window, and tests/page_test.lua compares where everything is.
+-- Writes a description (ui.things) and its look as a page: HTML and CSS as one would write them by hand. It's the same
+-- description that ui.shown shows in a window. tests/page_test.lua compares the positions of everything.
 --
---   page.html(page, options) -> the document, with the elements that ui.markup says. It needs no script to be read.
---   page.css(page, pictures) -> the style sheet of its look (ui.styles). page.BASE: what is the same for all pages, to be
---     loaded before that.
+--   page.html(page, options) -> the document, with the elements from ui.markup. It's readable without scripts.
+--   page.css(page, pictures) -> the style sheet of its look (ui.styles). page.BASE: the part that is the same for all pages, which has to be
+--     loaded first.
 local markup = require("ui.markup")
 local styles = require("ui.styles")
 local things = require("ui.things")
@@ -15,9 +15,9 @@ M.BASE, M.css = styles.BASE, styles.css
 --: local Piece = markup.Piece
 --: local Attribute = markup.Attribute
 
--- rows: how many lines of a table to write; the page says how many there are. rtl: from right to left. styles: the
--- addresses of the style sheets, in order. others: those of further looks, which a script can put in place. scripts: of modules.
--- first: JSON for them, in a script element of that type. pictures: as for page.css. documents: as for ui.markup.
+-- rows: how many rows of a table to write; the page states the total. rtl: right-to-left. styles: the
+-- addresses of the style sheets, in order. others: those of additional looks that a script can switch to. scripts: addresses of modules.
+-- first: JSON for the scripts, in a script element of that type. pictures: as for page.css. documents: as for ui.markup.
 --: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), first = Optional(String), scripts = Optional(List(String)), pictures = Optional(styles.Pictures), documents = Optional(Function({ String }, { String })) }
 
 local ESCAPED = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;" }
@@ -37,12 +37,12 @@ end
 
 local VOID = { input = true, meta = true, link = true, img = true }
 --: is(VOID, Map(String, Boolean))
--- Those whose children stand on lines of their own: room between them doesn't count there.
+-- Elements whose children are on separate lines. Whitespace between those has no effect.
 local BLOCK = { html = true, head = true, body = true, header = true, main = true, aside = true, table = true, thead = true, tbody = true, div = true, menu = true, search = true,
 	fieldset = true, details = true, dialog = true, select = true, figure = true }
 --: is(BLOCK, Map(String, Boolean))
 
--- ids: those that are written already.
+-- ids: the ones already written.
 local function write(piece, out, ids, indent)
 	--: is(piece, Piece)
 	--: is(out, List(String))
@@ -59,16 +59,16 @@ local function write(piece, out, ids, indent)
 			if ids[a[2]] then error("two things beside each other have the same key: " .. a[2], 0) end
 			ids[a[2]] = true
 		end
-		-- An empty one means the same as none, but for these it isn't what one would expect.
+		-- An empty value is equivalent to none, but for these attributes that would be confusing.
 		out[#out + 1] = a[2] == "" and a[1] ~= "alt" and a[1] ~= "value" and " " .. a[1] or (' %s="%s"'):format(a[1], quoted(a[2]))
 	end
 	out[#out + 1] = ">"
-	-- Browsers leave out a line that ends right at the start of it.
+	-- Browsers drop a newline at the very start of a textarea.
 	if piece.tag == "textarea" then out[#out + 1] = "\n" end
 	if VOID[piece.tag] then return end
 	local deep = indent and (BLOCK[piece.tag] or piece.tag == "li" and #piece.children > 1) and #piece.children > 0
 	for _, child in ipairs(piece.children) do
-		-- A browser reads what is in a script as it is, up to "</script" (HTML, section 13.2.5.4). In JSON, "<" is only in texts.
+		-- Browsers read the content of a script literally, up to "</script" (HTML, section 13.2.5.4). In JSON, "<" only occurs in strings.
 		if piece.tag == "script" and child.kind == "words" then out[#out + 1] = (child.text:gsub("<", "\\u003c"))
 		else write(child, out, ids, deep and (indent or "") .. (piece.tag == "html" and "" or "\t") or nil) end
 	end
