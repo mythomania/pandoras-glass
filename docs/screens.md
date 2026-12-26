@@ -876,7 +876,7 @@ at all.
 | 112 | calls that `lua/gpu/card.lua` makes in one way in one place, whatever is drawn |
 | 65 | numbers that `card.lua` compares before the call |
 | 12 | worked out from what is read and written: what waits for what, and how a picture lies in memory meanwhile |
-| **1** | **nothing but care:** `VUID-vkCmdDraw-None-07288`, every run of a shader has to end. That can't be told of a program in general. The loops of our two shaders run up to numbers that are written into them. A mistake would hang the card, with everything drawn on it, until the driver resets it |
+| 1 | read off the compiled shader: every run of it has to end. `lua/gpu/loops.lua` only takes loops that count up to a number written into them, and refuses the shader otherwise |
 
 `lua/gpu/card.lua` is the only file that calls Vulkan. Above it, one can only say what is drawn from what into what, so the 12 can't be broken from there. They could be by a mistake in `card.lua` itself: that waiting is complete has no
 single id, and only the layers see it. They run along during development, with synchronization, and once with the checks that run on the card. On the first try they found one such mistake.
@@ -943,7 +943,7 @@ Agreed with the agent for `on-windows`, who knows it from documentation and hasn
 | **6. Older GPUs without Vulkan 1.3?** | most of them are used now, as section 7 needs only 1.1 | for the rest the processor draws |
 | **7. libinput, or our own code for input devices?** | libinput | your rule is to need little from C. This is 61,109 lines of knowledge about devices |
 | **8. Which comes after the first step?** | Firefox inside | it's the riskiest that is left, and the web engine depends on it |
-| **9. May one rule of Vulkan stay on trust: that every shader ends?** (section 7, "Calling Vulkan") | yes, for our own two shaders | "make wrong stuff impossible to the fullest extent possible". Of 2,775 rules, this one can't be held by anything. A mistake hangs the card for some seconds. Other mistakes in `card.lua` reach the picture and the kernel's driver, but not our memory. Without a yes, nothing runs on a real card |
+| **9. May rules of Vulkan stay on trust?** | no longer a question: none is left (section 7, "Calling Vulkan") | what remains are mistakes in `card.lua` and in the driver. They reach what the card shows and the kernel's driver, but not our memory |
 | **10. May our own few shaders be written in GLSL?** | yes, for these fixed ones | the type checker doesn't read it. The other way is the small language of section 1, which would have to be built first; then drawing on the card waits for it |
 
 ## 9. What I couldn't find out

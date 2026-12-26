@@ -8,6 +8,7 @@
 -- https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html, sections 2.3
 -- and 3
 local interface = require("gpu.interface")
+local endless = require("gpu.loops")
 
 -- Instructions
 local CAPABILITY, EXTENSION, ENTRY, MODE, INT, FLOAT, VECTOR, IMAGE, STRUCT, POINTER, VARIABLE, DECORATE, DECORATE_MEMBER = 17, 10, 15, 16, 21, 22, 23, 25, 30, 32,
@@ -38,6 +39,11 @@ function M.wrong(code, stage)
 	local size = #code / 4
 	if size < 5 or size % 1 ~= 0 or word(0) ~= 0x07230203 then return "it's no SPIR-V" end
 	if word(1) > 0x10300 then return "it's newer than SPIR-V 1.3, which Vulkan 1.1 has" end
+	local words = {}
+	--: is(words, List(Number))
+	for index = 0, size - 1 do words[index + 1] = word(index) end
+	local why = endless(words)
+	if why then return "it might not end: " .. why end
 	local types, variables, decorated, members, entries = {}, {}, {}, {}, 0
 	--: is(types, Map(Number, Type))
 	--: is(variables, List(Variable))

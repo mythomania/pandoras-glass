@@ -1,3 +1,4 @@
+// Loops have a fixed number of rounds, which gpu/loops.lua demands.
 // The same as draw/cover.lua, draw/paint.lua, draw/raster.lua and draw/blend.lua, for one pixel. Changes there belong here, too.
 layout(location = 0) flat in uint item;
 layout(location = 0) out vec4 result;
@@ -48,9 +49,10 @@ float below(float v) {
 }
 
 float soft(uint at, vec2 middle) {
-	uint count = min(records[at], MOST_SLICES);
+	uint count = records[at];
 	float s = real(at + 1u), sum = 0.0;
-	for (uint i = 0u; i < count; i++) {
+	for (uint i = 0u; i < MOST_SLICES; i++) {
+		if (i >= count) break;
 		vec4 slice = reals(at + 2u + 4u * i);
 		float weight = below((slice.y - middle.y) / s) - below((slice.x - middle.y) / s);
 		if (weight > 1e-6) sum += weight * (below((middle.x - slice.z) / s) - below((middle.x - slice.w) / s));
@@ -69,7 +71,8 @@ float stroke(uint at, vec2 middle) {
 	uint count = min(records[at], MOST_POINTS);
 	float width = real(at + 1u), nearest = 1e12;
 	vec2 from = vec2(real(at + 2u), real(at + 3u));
-	for (uint i = 1u; i < max(count, 2u); i++) {
+	for (uint i = 1u; i < MOST_POINTS; i++) {
+		if (i >= max(count, 2u)) break;
 		vec2 to = i < count ? vec2(real(at + 2u + 2u * i), real(at + 3u + 2u * i)) : from;
 		vec2 along = to - from;
 		float squared = dot(along, along);
@@ -113,7 +116,8 @@ ivec2 find(uint at, float p, bool again, out float part) {
 		p -= floor((p - start) / size) * size;
 	}
 	uint piece = at + 1u;
-	for (uint i = 1u; i < count; i++) {
+	for (uint i = 1u; i < PIECES; i++) {
+		if (i >= count) break;
 		uint next = at + 1u + 5u * i;
 		if (p >= real(next)) piece = next;
 	}

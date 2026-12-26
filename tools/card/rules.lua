@@ -15,16 +15,8 @@ local MEANS = {
 	{ "compared", "lua/gpu/card.lua compares the numbers before the call" },
 	{ "derived", "lua/gpu/card.lua works it out from what is read and written" },
 	{ "same", "lua/gpu/card.lua makes these calls in one way in one place, whatever is drawn" },
-	{ "trust", "Nothing but care" },
+	{ "read", "lua/gpu/loops.lua reads it off the compiled shader, and refuses others" },
 }
--- What isn't held, why it can't be, and what a mistake would do.
-local TRUST = {
-	["vkCmdDraw-None-07288"] = [[Every run of a shader has to end.
-  Why: whether a program ends can't be told in general.
-  Instead: the loops of our two shaders run up to numbers that are written into them.
-  A mistake: the card hangs, with everything that is drawn on it, until its driver resets it.]],
-}
-
 local known, count = {}, {}
 for _, one in ipairs(MEANS) do count[one[1]] = 0 end
 for line in io.lines("data/vulkan/held") do
@@ -32,7 +24,6 @@ for line in io.lines("data/vulkan/held") do
 	if how then
 		assert(count[how], how)
 		assert(not known[id], id .. " is there twice")
-		assert((how == "trust") == (TRUST[id] ~= nil), id)
 		known[id] = how
 	end
 end
@@ -63,4 +54,3 @@ end
 
 for _, one in ipairs(MEANS) do print(("%5d  %-9s %s"):format(count[one[1]], one[1], one[2])) end
 print(("%5d"):format(all))
-for id, why in pairs(TRUST) do print("\nVUID-" .. id .. "\n  " .. why) end

@@ -2006,7 +2006,7 @@ compared	vkCmdDraw-None-06537
 constant	vkCmdDraw-None-06666
 constant	vkCmdDraw-None-06886
 constant	vkCmdDraw-None-06887
-trust	vkCmdDraw-None-07288
+read	vkCmdDraw-None-07288
 constant	vkCmdDraw-None-07469
 constant	vkCmdDraw-None-07619
 constant	vkCmdDraw-None-07620
