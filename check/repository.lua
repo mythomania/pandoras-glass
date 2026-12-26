@@ -20,6 +20,7 @@ return {
 	},
 
 	outside = {
+		["check/cache.lua"] = true,
 		["check/start.lua"] = true,
 		["examples/run.lua"] = true,
 		["lua/computer.lua"] = true,
