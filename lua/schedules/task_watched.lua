@@ -34,6 +34,16 @@ function kinds.Run(watcher)
 end
 --: is_function(kinds.Run, { Watcher }, { watching.Kind(task.Run) })
 
+function kinds.History(watcher)
+	--: is(watcher, Watcher)
+	local function describe(value)
+		--: is(value, task.History)
+		return "History { runs = " .. watching.list(kinds.Run(watcher)).describe(value.runs) .. ", known_since_unix_seconds = " .. watching.optional(watching.number).describe(value.known_since_unix_seconds) .. " }"
+	end
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+end
+--: is_function(kinds.History, { Watcher }, { watching.Kind(task.History) })
+
 function kinds.Span(watcher)
 	--: is(watcher, Watcher)
 	local function describe(value)
@@ -85,7 +95,7 @@ function kinds.Task(watcher)
 			times = value.times,
 			makes_up_for_missed = value.makes_up_for_missed,
 			list_due = watching.called_with(watcher, on, "list_due", value.list_due, kinds.Span(watcher), watching.list(watching.number)),
-			list_runs = value.list_runs and watching.called(watcher, on, "list_runs", value.list_runs, watching.list(kinds.Run(watcher))) or nil,
+			list_runs = value.list_runs and watching.called(watcher, on, "list_runs", value.list_runs, kinds.History(watcher)) or nil,
 			run_now = watching.called(watcher, on, "run_now", value.run_now, watching.nothing),
 			holding = watching.optional(kinds.Holding(watcher)).wrap(value.holding),
 		} --: is(wrapped, task.Task)
@@ -114,6 +124,108 @@ function kinds.Tasks(watcher)
 	end }
 end
 --: is_function(kinds.Tasks, { Watcher }, { watching.Kind(task.Tasks) })
+
+function kinds.WentWell(watcher)
+	--: is(watcher, Watcher)
+	local function describe(value)
+		--: is(value, task.WentWell)
+		return "WentWell { last = " .. kinds.Run(watcher).describe(value.last) .. " }"
+	end
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+end
+--: is_function(kinds.WentWell, { Watcher }, { watching.Kind(task.WentWell) })
+
+function kinds.Failed(watcher)
+	--: is(watcher, Watcher)
+	local function describe(value)
+		--: is(value, task.Failed)
+		return "Failed { failures = " .. watching.list(kinds.Run(watcher)).describe(value.failures) .. ", unknown = " .. watching.list(kinds.Run(watcher)).describe(value.unknown) .. " }"
+	end
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+end
+--: is_function(kinds.Failed, { Watcher }, { watching.Kind(task.Failed) })
+
+function kinds.Unknown(watcher)
+	--: is(watcher, Watcher)
+	local function describe(value)
+		--: is(value, task.Unknown)
+		return "Unknown { runs = " .. watching.list(kinds.Run(watcher)).describe(value.runs) .. " }"
+	end
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+end
+--: is_function(kinds.Unknown, { Watcher }, { watching.Kind(task.Unknown) })
+
+function kinds.Verdict(watcher)
+	--: is(watcher, Watcher)
+	return { describe = function(value)
+		--: is(value, task.Verdict)
+		if value.is == "went well" then return kinds.WentWell(watcher).describe(value)
+		elseif value.is == "failed" then return kinds.Failed(watcher).describe(value)
+		else return kinds.Unknown(watcher).describe(value) end
+	end, wrap = function(value)
+		--: is(value, task.Verdict)
+		if value.is == "went well" then return kinds.WentWell(watcher).wrap(value)
+		elseif value.is == "failed" then return kinds.Failed(watcher).wrap(value)
+		else return kinds.Unknown(watcher).wrap(value) end
+	end, unwrap = function(value)
+		--: is(value, task.Verdict)
+		if value.is == "went well" then return kinds.WentWell(watcher).unwrap(value)
+		elseif value.is == "failed" then return kinds.Failed(watcher).unwrap(value)
+		else return kinds.Unknown(watcher).unwrap(value) end
+	end }
+end
+--: is_function(kinds.Verdict, { Watcher }, { watching.Kind(task.Verdict) })
+
+function kinds.NoneMissed(watcher)
+	--: is(watcher, Watcher)
+	local function describe(value)
+		--: is(value, task.NoneMissed)
+		return "NoneMissed { count_due = " .. watching.number.describe(value.count_due) .. " }"
+	end
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+end
+--: is_function(kinds.NoneMissed, { Watcher }, { watching.Kind(task.NoneMissed) })
+
+function kinds.SomeMissed(watcher)
+	--: is(watcher, Watcher)
+	local function describe(value)
+		--: is(value, task.SomeMissed)
+		return "SomeMissed { due = " .. watching.list(watching.number).describe(value.due) .. ", unknown = " .. watching.list(watching.number).describe(value.unknown) .. " }"
+	end
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+end
+--: is_function(kinds.SomeMissed, { Watcher }, { watching.Kind(task.SomeMissed) })
+
+function kinds.MissedUnknown(watcher)
+	--: is(watcher, Watcher)
+	local function describe(value)
+		--: is(value, task.MissedUnknown)
+		return "MissedUnknown { due = " .. watching.list(watching.number).describe(value.due) .. " }"
+	end
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+end
+--: is_function(kinds.MissedUnknown, { Watcher }, { watching.Kind(task.MissedUnknown) })
+
+function kinds.Missed(watcher)
+	--: is(watcher, Watcher)
+	return { describe = function(value)
+		--: is(value, task.Missed)
+		if value.is == "none missed" then return kinds.NoneMissed(watcher).describe(value)
+		elseif value.is == "missed" then return kinds.SomeMissed(watcher).describe(value)
+		else return kinds.MissedUnknown(watcher).describe(value) end
+	end, wrap = function(value)
+		--: is(value, task.Missed)
+		if value.is == "none missed" then return kinds.NoneMissed(watcher).wrap(value)
+		elseif value.is == "missed" then return kinds.SomeMissed(watcher).wrap(value)
+		else return kinds.MissedUnknown(watcher).wrap(value) end
+	end, unwrap = function(value)
+		--: is(value, task.Missed)
+		if value.is == "none missed" then return kinds.NoneMissed(watcher).unwrap(value)
+		elseif value.is == "missed" then return kinds.SomeMissed(watcher).unwrap(value)
+		else return kinds.MissedUnknown(watcher).unwrap(value) end
+	end }
+end
+--: is_function(kinds.Missed, { Watcher }, { watching.Kind(task.Missed) })
 
 function M.Tasks(value, watcher)
 	--: is(value, task.Tasks)

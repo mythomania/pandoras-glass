@@ -3,7 +3,14 @@
 --   folder, name: where the crontab is. user_name: whose it is, or if each line has a user (has_users, as in /etc/crontab and /etc/cron.d): who runs this
 --   zone: where the computer is (schedules.local_times). zone_named(name): for CRON_TZ, or nil
 --   shell: of linux.commands, for run_now, and place: where the user is at home. It's run by whoever runs this, and not by cron, so list_runs doesn't have it
---   log: a logs.log.Log that has what cron says, or nil. cron says when something began and ended, but not how: such a run is just "ended"
+--   log: a logs.log.Log that has what cron says, or nil. known_since is the oldest that cron said of this user there. A line that begins with "-" isn't logged, and has no list_runs. Lines that run the
+--     same share their runs
+--
+-- cron says when something began, and cronie also when it ended, but never how: such a run is "unknown". The mail that cron sends has what was printed and not how it ended, and none comes if nothing was
+-- printed, so silence proves nothing either. Whoever wants to know writes REPORT before the command:
+--     0 3 * * * trap 'logger -t cron-ended "$$ $?"' EXIT; the command
+-- which writes the exit code into the same log, and is left out of the name. It needs `logger` in cron's PATH. Nothing here writes that into a crontab by itself. A shell that is killed says nothing: that
+-- run stays "unknown".
 --
 -- A Task is a line, and called what it runs; about: the comment just above. What is held has HELD before it, for cron a comment. Changing a line fails if somebody else changed the file just then.
 local commands = require("linux.commands")
@@ -23,6 +30,62 @@ local words = require("commands.words")
 --: Line = { text = String, index = Number }
 
 local HELD = "#held# "
+local REPORT, REPORTER = "trap 'logger -t cron-ended \"$$ $?\"' EXIT; ", "cron-ended"
+
+-- How cronie writes a command into its log, byte by byte.
+local function logged(command)
+	--: is(command, String)
+	return (command:gsub("[%z\1-\31\127-\255]", function(one)
+		local code = one:byte() or 0
+		if code < 32 then return "^" .. string.char(code + 64) end
+		return code == 127 and "^?" or ("\\%03o"):format(code)
+	end))
+end
+--: is_function(logged, { String }, { String })
+
+-- All of these with the newest first.
+local function history_of(said, starts, reported, user, command)
+	--: is(said, List(logs.Entry))
+	--: is(starts, List(logs.Entry))
+	--: is(reported, List(logs.Entry))
+	--: is(user, String)
+	--: is(command, String)
+	local all, ends, says_ends = {}, {}, false
+	--: is(all, List(tasks.Run)); is(ends, List(Number))
+	local began, ended, any_end = "(" .. user .. ") CMD (" .. command .. ")", "(" .. user .. ") CMDEND (" .. command .. ")", "(" .. user .. ") CMDEND ("
+	for _, entry in ipairs(said) do says_ends = says_ends or entry.text:sub(1, #any_end) == any_end end
+	local last_start, report, oldest = starts[1], 1, said[#said]
+	local codes = {} --: is(codes, Map(Number, { code = Number, at = Number }))
+	for _, entry in ipairs(said) do
+		if entry.text == ended then ends[#ends + 1] = entry.at_unix_seconds
+		elseif entry.text == began then
+			-- An end belongs to the last beginning before it, and a report to the last one with its number.
+			local at, number = table.remove(ends), entry.process_number
+			local one = reported[report]
+			while one and one.at_unix_seconds >= entry.at_unix_seconds do
+				local process, code = one.text:match("^(%d+) (%d+)$")
+				local key, value = tonumber(process or ""), tonumber(code or "")
+				if key and value then codes[key] = { code = value, at = one.at_unix_seconds } end
+				report = report + 1
+				one = reported[report]
+			end
+			local run = { began_at_unix_seconds = entry.at_unix_seconds, ended_at_unix_seconds = at, became = "unknown", why = "cron doesn't say how it ended" } --: is(run, tasks.Run)
+			local known = number and codes[number]
+			if number and known then
+				codes[number] = nil
+				run.ended_at_unix_seconds = at or known.at
+				run.became, run.why = known.code == 0 and "went well" or "failed", known.code ~= 0 and ("it ended with %d"):format(known.code) or nil
+			elseif not at then
+				if not says_ends then run.why = "this cron doesn't say when something ends"
+				elseif last_start and last_start.at_unix_seconds >= entry.at_unix_seconds then run.why = "cron was started again before it said that it ended"
+				else run.became, run.why = "running", nil end
+			end
+			all[#all + 1] = run
+		end
+	end
+	return { runs = all, known_since_unix_seconds = oldest and oldest.at_unix_seconds }
+end
+--: is_function(history_of, { List(logs.Entry), List(logs.Entry), List(logs.Entry), String, String }, { tasks.History })
 
 return function(options)
 	--: is(options, Options)
@@ -56,6 +119,9 @@ return function(options)
 		local marked = command:gsub("\\%%", "\1"):gsub("%%", "\n"):gsub("\1", "%%")
 		local runs_what, input = marked:match("^([^\n]*)\n(.*)$")
 		local first = runs_what or marked
+		local reports = first:sub(1, #REPORT) == REPORT
+		local name_of_it = reports and first:sub(#REPORT + 1) or first
+		local is_logged = not plain:find("^[ \t]*%-")
 
 		local function changing(to)
 			--: is(to, String)
@@ -87,7 +153,7 @@ return function(options)
 		end
 		--: is_function(changing, { String }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
-		local task = { name = first, about = about, times = times_text, makes_up_for_missed = false, list_due = function(span, told)
+		local task = { name = name_of_it, about = about, times = times_text, makes_up_for_missed = false, list_due = function(span, told)
 			--: is(span, tasks.Span)
 			--: is(told, results.Told(List(Number)))
 			local zone, name = options.zone, environment.CRON_TZ
@@ -99,25 +165,27 @@ return function(options)
 			local due, why = cron_times.due(times, zone, span.from_unix_seconds, span.to_unix_seconds, tasks.MOST_DUE)
 			if not due then return results.later(tools, told, results.failed(why or "nobody knows when")) end
 			return results.later(tools, told, results.done(due))
-		end, list_runs = log and function(told)
-			--: is(told, results.Told(List(tasks.Run)))
-			local own_log = log
-			return results.list_all(function(hear) return own_log.find({ words = "(" .. user .. ") CMD" }, hear) end, function(found)
-				--: is(found, results.Result(List(logs.Entry)))
-				if found.is ~= "done" then return told(found) end
-				local all, ends = {}, {}
-				--: is(all, List(tasks.Run)); is(ends, List(Number))
-				local began, ended = "(" .. user .. ") CMD (" .. first .. ")", "(" .. user .. ") CMDEND (" .. first .. ")"
-				-- The newest first: an end belongs to the last beginning before it.
-				for _, entry in ipairs(found.value) do
-					if entry.text == ended then ends[#ends + 1] = entry.at_unix_seconds
-					elseif entry.text == began then
-						local at = table.remove(ends)
-						all[#all + 1] = { began_at_unix_seconds = entry.at_unix_seconds, ended_at_unix_seconds = at, became = at and "ended" or #all == 0 and "running" or "cut short", why = nil }
-					end
-				end
-				told(results.done(all))
+		end, list_runs = log and is_logged and function(told)
+			--: is(told, results.Told(tasks.History))
+			local steps, own_log = results.steps(), log
+			local function find(query, next_)
+				--: is(query, logs.Query)
+				--: is(next_, Function({ List(logs.Entry) }, {}))
+				steps.now(results.list_all(function(hear) return own_log.find(query, hear) end, function(found)
+					--: is(found, results.Result(List(logs.Entry)))
+					if found.is == "done" then next_(found.value) else told(found) end
+				end))
+			end
+			--: is_function(find, { logs.Query, Function({ List(logs.Entry) }, {}) }, {})
+			find({ words = "(" .. user .. ") CMD" }, function(said)
+				find({ words = "(CRON) STARTUP" }, function(starts)
+					-- After the others, so that no report is missing of what they say has ended.
+					find({ program_name = REPORTER }, function(reported)
+						told(results.done(history_of(said, starts, reports and reported or {}, user, logged(first))))
+					end)
+				end)
 			end)
+			return steps.running
 		end or nil, run_now = function(told)
 			--: is(told, results.Told(results.Nothing))
 			local shell, wanted = options.shell, (environment.SHELL or "/bin/sh"):match("[^/]*$")
@@ -125,7 +193,7 @@ return function(options)
 			if wanted ~= shell.name then return results.later(tools, told, results.failed("it needs the shell " .. (wanted or ""))) end
 			local list = {} --: is(list, List(String))
 			for name, value in pairs(environment) do list[#list + 1] = name .. "=" .. value end
-			local own, why, refusal = shell:run(words.call(shell.name, {}, { words.raw("-c"), words.raw(first) }), { directory = options.place, environment = list, input = input ~= nil, network = nil, notes_files = nil }, { output = nil, said = nil, ended = function() end })
+			local own, why, refusal = shell:run(words.call(shell.name, {}, { words.raw("-c"), words.raw(name_of_it) }), { directory = options.place, environment = list, input = input ~= nil, network = nil, notes_files = nil }, { output = nil, said = nil, ended = function() end })
 			if own and input then
 				own:write(input .. "\n")
 				own:finish_input()

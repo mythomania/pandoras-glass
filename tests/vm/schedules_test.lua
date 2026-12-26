@@ -15,13 +15,14 @@ local function units(world)
 	systemctl daemon-reload; systemctl reset-failed; systemctl disable good]]))
 	return system.bus.service("org.freedesktop.systemd1")
 end
-function SERVICES.systemd(world) return { services = require("schedules.systemd_services")(world.tools, units(world)), good = "good", bad = "breaks", broken = "fails" } end
+function SERVICES.systemd(world) return { services = require("schedules.systemd_services")(world.tools, units(world)), good = "good", bad = "breaks", broken = "fails", counts = true } end
 function SERVICES.systemd_watched(world)
 	local own = SERVICES.systemd(world)
 	own.services = require("schedules.service_watched").Services(own.services, world.watcher)
 	return own
 end
 
+local REPORT = "trap 'logger -t cron-ended \"$$ $?\"' EXIT; "
 local BIN = "/run/current-system/sw/bin/"
 local TASKS = {}
 
@@ -73,7 +74,9 @@ local function called(world, of, name)
 	for _, one in ipairs(world.value(of.list)) do if one.name == name then return one end end
 	error("there is no " .. name)
 end
-local function runs_of(world, of, name) return world.value(called(world, of, name).list_runs) end
+local function runs_of(world, of, name) return world.value(called(world, of, name).list_runs).runs end
+local tasks = require("schedules.task")
+local function failures_of(world, of, name) return world.value(function(told) return tasks.find_failures(world.tools, called(world, of, name), told) end) end
 
 -- One that is held misses the same as one whose computer is off, and the clock can be set forward meanwhile.
 tests.nights_when_the_computer_was_off = in_a_world(function(world, set)
@@ -93,28 +96,64 @@ tests.nights_when_the_computer_was_off = in_a_world(function(world, set)
 	local due = off_until + 23 * 3600
 	surroundings.wait(world, function() return support.files.read_file("/run/ran-good") end)
 	local missed = { from_unix_seconds = off_until - 2 * 3600, to_unix_seconds = due + 1000 }
-	local function find_missed(name) return table.concat(world.value(function(told) return require("schedules.task").find_missed(called(world, of, name), missed, 60, told) end), " ") end
+	local function find_missed(name, span) return world.value(function(told) return tasks.find_missed(called(world, of, name), span or missed, 60, told) end) end
 	surroundings.wait(world, function()
 		local last = runs_of(world, of, "made-good")[1]
 		return last and last.became == "went well" and math.abs(last.began_at_unix_seconds - due) < 20
 	end)
-	support.eq(find_missed("made-good"), ("%d"):format(off_until - 3600))
+	local verdict = find_missed("made-good")
+	support.eq(verdict.is .. " " .. table.concat(verdict.due, " ") .. "; " .. #verdict.unknown, ("missed %d; 0"):format(off_until - 3600))
+	-- Before there was a journal.
+	support.eq(find_missed("made-good", { from_unix_seconds = 1767409200, to_unix_seconds = 1767409200 + 5 * 86400 }).is, "unknown")
 	support.eq(called(world, of, "made-good").makes_up_for_missed, false)
 	support.eq(called(world, of, "made-caught").makes_up_for_missed, true)
 	local caught = runs_of(world, of, "made-caught")
 	support.eq(math.abs(caught[#caught].began_at_unix_seconds - off_until) < 20 or math.abs(caught[2].began_at_unix_seconds - off_until) < 20, true)
 	surroundings.wait(world, function() return runs_of(world, of, "made-bad")[1].became == "failed" end)
-	local bad = world.value(function(told) return require("schedules.task").find_failures(world.tools, called(world, of, "made-bad"), told) end)
-	support.eq(#bad >= 1, true)
-	support.eq(bad[1].why, "systemd says: exit-code")
-	support.eq(#world.value(function(told) return require("schedules.task").find_failures(world.tools, called(world, of, "made-good"), told) end), 0)
+	local bad = failures_of(world, of, "made-bad")
+	support.eq(bad.is, "failed")
+	support.eq(bad.failures[1].why, "systemd says: exit-code")
+	support.eq(failures_of(world, of, "made-good").is, "went well")
+end)
+
+-- One that is stopped didn't do its work, and whoever may not read the journal must not take that for silence.
+tests.runs_that_end_in_other_ways = in_a_world(function(world)
+	local of = timers(world)
+	shell("printf '[Service]\\nType=oneshot\\nEnvironment=PATH=/run/current-system/sw/bin\\nExecStart=/bin/sh /run/made-long\\n' > /etc/systemd/system/made-long.service; echo \"trap 'exit 0' TERM; tail -f /dev/null & wait\" > /run/made-long; printf '[Timer]\\nOnCalendar=03:00\\n[Install]\\nWantedBy=timers.target\\n' > /etc/systemd/system/made-long.timer; systemctl daemon-reload; systemctl start --no-block made-long")
+	surroundings.wait(world, function()
+		local last = runs_of(world, of, "made-long")[1]
+		return last and last.became == "running"
+	end)
+	shell("systemctl stop made-long")
+	surroundings.wait(world, function() return runs_of(world, of, "made-long")[1].became == "cut short" end)
+	support.eq(failures_of(world, of, "made-long").is, "failed")
+	support.eq(failures_of(world, of, "made-caught").is ~= "failed", true)
+
+	-- Two runs without an end: one before the computer was started anew, and one after.
+	local function raw(at, boot, invocation) return { first = { __REALTIME_TIMESTAMP = at .. "000000", _BOOT_ID = boot, INVOCATION_ID = invocation }, fields = {} } end
+	local journal_with_gaps = { read = function(steps, arguments, _, next_)
+		local answer = #arguments == 2 and { raw(300, "b", "z") } or { raw(200, "b", "y"), raw(100, "a", "x") }
+		steps.now(require("results").later(world.tools, function() next_(answer) end, require("results").nothing))
+	end }
+	local with_gaps = require("schedules.systemd_tasks")({ tools = world.tools, service = surroundings.system_bus(world, support).bus.service("org.freedesktop.systemd1"), analyze = assert(world.commands.open(BIN .. "systemd-analyze")), place = world.commands.place(world.home, "write"), journal = journal_with_gaps })
+	local runs = runs_of(world, with_gaps, "made-long")
+	support.eq(runs[1].became .. ", " .. runs[2].became, "unknown, cut short")
+
+	for _, user in ipairs({ "1000", "65534" }) do
+		local own = world.directory()
+		shell("chmod 755 \"$1\"; printf '#!/bin/sh\\nexec setpriv --reuid=%s --regid=%s --clear-groups journalctl \"$@\"\\n' $2 $2 > \"$1/journalctl\"; chmod 755 \"$1/journalctl\"", "sh", own.path, user)
+		local journal_of_another = require("logs.journal").new({ tools = world.tools, program = assert(world.commands.open(own.path .. "/journalctl")), place = world.commands.place("/run", "write"), environment = { "PATH=/run/current-system/sw/bin" }, directory = nil })
+		local blind = require("schedules.systemd_tasks")({ tools = world.tools, service = surroundings.system_bus(world, support).bus.service("org.freedesktop.systemd1"), analyze = assert(world.commands.open(BIN .. "systemd-analyze")), place = world.commands.place(world.home, "write"), journal = journal_of_another })
+		support.eq(world.ask(called(world, blind, "made-long").list_runs).is, "failed")
+		support.eq(world.ask(function(told) return tasks.find_failures(world.tools, called(world, blind, "made-long"), told) end).is, "failed")
+	end
 end)
 
 tests.what_the_real_cron_does = in_a_world(function(world, set)
 	shell("mkdir -p /var/spool/cron /etc/cron.d; chmod 700 /var/spool/cron; rm -f /run/cron-*")
 	-- An even day, and a Tuesday: of "*/2" and Tuesday, both have to fit.
 	set("2031-03-04 05:06:57")
-	support.files.replace_file("/var/spool/cron/root", "* * * * * echo 1 >> /run/cron-each%more\n* * */2 * 2 echo 1 >> /run/cron-both\n* * 4 * 5 echo 1 >> /run/cron-one\n30 5 * * * echo 1 >> /run/cron-later\n")
+	support.files.replace_file("/var/spool/cron/root", "PATH=/run/current-system/sw/bin\n* * * * * echo 1 >> /run/cron-each%more\n* * */2 * 2 echo 1 >> /run/cron-both\n* * 4 * 5 echo 1 >> /run/cron-one\n30 5 * * * echo 1 >> /run/cron-later\n* * * * * " .. REPORT .. "exit 4\n* * * * * " .. REPORT .. ": \195\164\n* * * * * : \195\182\n")
 	shell("chmod 600 /var/spool/cron/root")
 	local function start() return surroundings.start(world, support.program("CROND", "crond"), { "-n", "-s", "-m", "off" }, { "PATH=/run/current-system/sw/bin" }) end
 	local cron = start()
@@ -125,20 +164,27 @@ tests.what_the_real_cron_does = in_a_world(function(world, set)
 	local first = unix_time()
 	surroundings.wait(world, function()
 		local last = runs_of(world, of, "echo 1 >> /run/cron-each")[1]
-		return last and last.became == "ended" and last.began_at_unix_seconds >= first - 10
+		return last and last.became == "unknown" and last.ended_at_unix_seconds and last.began_at_unix_seconds >= first - 10
 	end)
+	-- Only what reports its exit code is known to have failed or not.
+	surroundings.wait(world, function() return runs_of(world, of, "exit 4")[1].became == "failed" and runs_of(world, of, ": \195\164")[1].became == "went well" end)
+	support.eq(failures_of(world, of, "exit 4").failures[1].why, "it ended with 4")
+	support.eq(failures_of(world, of, ": \195\164").is, "went well")
+	support.eq(failures_of(world, of, ": \195\182").is .. " " .. #failures_of(world, of, ": \195\182").runs, "unknown 1")
 	cron.stop()
 	set("2031-03-04 05:39:57")
 	cron = start()
 	surroundings.wait(world, function() return #(support.files.read_file("/run/cron-each") or "") >= 4 end)
 	local minute = first - first % 60
 	local span = { from_unix_seconds = minute, to_unix_seconds = minute + 34 * 60 }
-	local function find_missed(name) return world.value(function(told) return require("schedules.task").find_missed(called(world, of, name), span, 30, told) end) end
-	surroundings.wait(world, function() return #find_missed("echo 1 >> /run/cron-each") == 32 end)
-	support.eq(table.concat(find_missed("echo 1 >> /run/cron-later"), " "), ("%d"):format(minute + 23 * 60))
+	local function find_missed(name) return world.value(function(told) return tasks.find_missed(called(world, of, name), span, 30, told) end) end
+	surroundings.wait(world, function() 		local verdict = find_missed("echo 1 >> /run/cron-each")
+		return verdict.is == "missed" and #verdict.due == 32
+	end)
+	support.eq(table.concat(find_missed("echo 1 >> /run/cron-later").due, " "), ("%d"):format(minute + 23 * 60))
 	-- What is held is a comment for cron, too.
 	world.value(called(world, of, "echo 1 >> /run/cron-each").holding.hold)
-	support.eq(support.files.read_file("/var/spool/cron/root"):match("^[^\n]*"), "#held# * * * * * echo 1 >> /run/cron-each%more")
+	support.eq(support.files.read_file("/var/spool/cron/root"):match("\n([^\n]*)"), "#held# * * * * * echo 1 >> /run/cron-each%more")
 	cron.stop()
 end)
 

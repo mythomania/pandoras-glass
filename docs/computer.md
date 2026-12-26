@@ -44,8 +44,17 @@ A setting whose kind isn't known until the program runs can't have a type, so `V
 ## Runs that nobody noticed
 
 Whether a run was missed can't be asked of any program, as it's what is not there. So a `Task` tells what was due and what ran, and
-`tasks.find_missed` compares: the same for all impls. Where nobody keeps the runs, `list_runs` is nil, and it fails instead of saying that all is well. A `Service` that
-dies and is started again all the time is "running" whenever one looks, so its state has `failures`.
+`tasks.find_missed` compares: the same for all impls. A `Service` that dies and is started again all the time is "running" whenever one looks, so its state has `failures`.
+
+What nobody can tell must not look like "all is well". So neither tells a mere list, which would be empty then: what they tell has an `is`, and the type checker wants each one handled.
+
+- `tasks.find_failures`: "went well", "failed" with the runs in between of which nobody knows beside the failures, or "unknown". That it never ran is "unknown", too.
+- `tasks.find_missed`: "none missed" with how often it was due, "missed", or "unknown" for times before anybody kept the runs. `list_runs` says since when they are kept.
+- `failures` of a `Service`: "counted", or "nobody counts", as with runit.
+- Where nobody keeps the runs, or whoever asks may not read them, both fail.
+
+cron never says how a run ended: each is "unknown". Its mail doesn't say it either, and silence there means only that nothing was printed. A line whose command begins with
+`trap 'logger -t cron-ended "$$ $?"' EXIT;` writes its exit code into the log of cron, and then failures are found (`lua/schedules/cron_tasks.lua`). Nothing writes that into a crontab by itself.
 
 ## What only seems to be the same
 

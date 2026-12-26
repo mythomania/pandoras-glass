@@ -24,11 +24,48 @@ function kinds.Phase(watcher)
 end
 --: is_function(kinds.Phase, { Watcher }, { watching.Kind(service.Phase) })
 
+function kinds.Counted(watcher)
+	--: is(watcher, Watcher)
+	local function describe(value)
+		--: is(value, service.Counted)
+		return "Counted { count = " .. watching.number.describe(value.count) .. " }"
+	end
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+end
+--: is_function(kinds.Counted, { Watcher }, { watching.Kind(service.Counted) })
+
+function kinds.Uncounted(watcher)
+	--: is(watcher, Watcher)
+	local function describe()
+		return "Uncounted"
+	end
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+end
+--: is_function(kinds.Uncounted, { Watcher }, { watching.Kind(service.Uncounted) })
+
+function kinds.Failures(watcher)
+	--: is(watcher, Watcher)
+	return { describe = function(value)
+		--: is(value, service.Failures)
+		if value.is == "counted" then return kinds.Counted(watcher).describe(value)
+		else return kinds.Uncounted(watcher).describe(value) end
+	end, wrap = function(value)
+		--: is(value, service.Failures)
+		if value.is == "counted" then return kinds.Counted(watcher).wrap(value)
+		else return kinds.Uncounted(watcher).wrap(value) end
+	end, unwrap = function(value)
+		--: is(value, service.Failures)
+		if value.is == "counted" then return kinds.Counted(watcher).unwrap(value)
+		else return kinds.Uncounted(watcher).unwrap(value) end
+	end }
+end
+--: is_function(kinds.Failures, { Watcher }, { watching.Kind(service.Failures) })
+
 function kinds.ServiceState(watcher)
 	--: is(watcher, Watcher)
 	local function describe(value)
 		--: is(value, service.ServiceState)
-		return "ServiceState { is_now = " .. kinds.Phase(watcher).describe(value.is_now) .. ", why = " .. watching.optional(watching.text(watcher, "ServiceState.why")).describe(value.why) .. ", since_unix_seconds = " .. watching.optional(watching.number).describe(value.since_unix_seconds) .. ", failures = " .. watching.optional(watching.number).describe(value.failures) .. " }"
+		return "ServiceState { is_now = " .. kinds.Phase(watcher).describe(value.is_now) .. ", why = " .. watching.optional(watching.text(watcher, "ServiceState.why")).describe(value.why) .. ", since_unix_seconds = " .. watching.optional(watching.number).describe(value.since_unix_seconds) .. ", failures = " .. kinds.Failures(watcher).describe(value.failures) .. " }"
 	end
 	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
 end

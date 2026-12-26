@@ -1,6 +1,6 @@
 -- What holds for every impl of lua/schedules/service.lua: for tests/schedules_test.lua and tests/vm/schedules_test.lua.
 --
--- An impl gives { services, good: the name of one that runs until it's stopped, bad: of one that always ends at once and is started again, broken: of one that can't be started, or nil }
+-- An impl gives { services, good: the name of one that runs until it's stopped, bad: of one that always ends at once and is started again, broken: of one that can't be started, or nil, counts: whether somebody counts how often one ended }
 local surroundings = require("surroundings")
 
 local CHECKS = {}
@@ -31,14 +31,16 @@ function CHECKS.starting_and_stopping(world, own, eq)
 	eq(world.value(good.find_state).is_now, "running")
 end
 
-function CHECKS.one_that_ends_all_the_time(world, own)
+function CHECKS.one_that_ends_all_the_time(world, own, eq)
 	local bad = called(world, own, own.bad)
 	bad.start(function() end)
 	surroundings.wait(world, function()
 		local state = world.value(bad.find_state)
-		-- Where nobody counts, that it waits is all there is.
-		return state.failures and state.failures > 2 and state.why or not state.failures and state.is_now == "waits to try again"
+		if state.failures.is == "nobody counts" then return state.is_now == "waits to try again" and state.why end
+		return state.failures.count > 2 and state.why
 	end)
+	-- Whoever looks when it runs has to see, too, whether anybody would know.
+	eq(world.value(bad.find_state).failures.is, own.counts and "counted" or "nobody counts")
 	world.value(bad.stop)
 	until_it_is(world, bad, "stopped")
 end
@@ -51,7 +53,7 @@ function CHECKS.one_that_cannot_be_started(world, own, eq)
 	assert(#result.why > 0)
 	local state = world.value(broken.find_state)
 	eq(state.is_now, "failed")
-	eq(state.failures, 1)
+	eq(state.failures.count, 1)
 	assert(state.why)
 end
 

@@ -1,6 +1,7 @@
 -- systemd_tasks({ tools, service, analyze, place, journal }) -> the schedules.task.Tasks that are timers of systemd. service: org.freedesktop.systemd1, as for running.systemd_units: that of the system. analyze:
 -- systemd-analyze, as linux.commands opens it, and place: where to run it. It must not have a TZ of its own, or it counts in other days than systemd. journal: logs.journal's, or nil: then nobody
--- can say when something ran
+-- can say when something ran. list_runs fails if whoever runs this doesn't see all of the journal. known_since is its oldest entry of systemd, or the oldest that was read. A run without an end is "cut short"
+-- if the computer was started anew since, and "unknown" otherwise. What was held back by a condition in the unit counts as not run
 --
 -- A run comes up to a minute after it was due, unless the timer says otherwise (AccuracySec, RandomizedDelaySec): slack_seconds should be more. Times that depend on something else, such as some
 -- time after the computer was started, can't be listed: list_due fails then. Holding one also takes it out of what is started with the computer, which fails where that can't be changed. One that was never in it, and
@@ -25,6 +26,13 @@ local timer_made = require("dbus.made.org_freedesktop_systemd1_Timer")
 -- systemd's catalog of messages: what a unit does. FINISHED: that it was started, which for a oneshot is that it did its work
 local FINISHED, SUCCEEDED, FAILED = "39f53479d3a045ac8e11786248231fbf", "7ad2d189f7e94e70a38c781354912448", "d9b373ed55a64feb8242e02dbe79a49c"
 local LINES = 5000
+local OF_SYSTEMD = journalctl.itself.text("_PID=1")
+
+local function seconds(raw)
+	--: is(raw, journals.Raw)
+	return (tonumber(raw.first.__REALTIME_TIMESTAMP or "") or 0) / 1e6
+end
+--: is_function(seconds, { journals.Raw }, { Number })
 
 -- "    Next elapse: Thu 2023-11-16 03:00:00 CET", and then the same in UTC if that is something else
 local function times_of(output)
@@ -54,42 +62,63 @@ return function(options)
 	local function list_runs(unit)
 		--: is(unit, String)
 		return journal and function(told)
-			--: is(told, results.Told(List(tasks.Run)))
+			--: is(told, results.Told(tasks.History))
 			local steps = results.steps()
 			units.look_service(steps, unit, told, function(both)
-				local is_oneshot, current = both.service.Type == "oneshot", both.unit.InvocationID
+				local is_oneshot = both.service.Type == "oneshot"
+				-- Its bytes there, and in the journal how they are written.
+				local current = (both.unit.InvocationID or ""):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end)
 				local is_active = both.unit.ActiveState ~= "inactive" and both.unit.ActiveState ~= "failed"
-				journal.read(steps, { journalctl.itself.reverse(), journalctl.itself.lines(tostring(LINES)), journalctl.itself.text("_PID=1"), journalctl.itself.text("UNIT=" .. unit) }, told, function(raws)
+				-- next(what is asked for, the oldest and the newest entry of systemd). The oldest is asked for first: it may be gone in a moment.
+				local function read(next_)
+					--: is(next_, Function({ List(journals.Raw), Optional(journals.Raw), Optional(journals.Raw) }, {}))
+					journal.read(steps, { journalctl.itself.lines("+1"), OF_SYSTEMD }, told, function(oldest)
+						journal.read(steps, { journalctl.itself.lines("1"), OF_SYSTEMD }, told, function(newest)
+							journal.read(steps, { journalctl.itself.reverse(), journalctl.itself.lines(tostring(LINES)), OF_SYSTEMD, journalctl.itself.text("UNIT=" .. unit) }, told, function(raws)
+								next_(raws, oldest[1], newest[1])
+							end)
+						end)
+					end)
+				end
+				read(function(raws, oldest, newest)
 					local all, by_invocation = {}, {}
 					--: is(all, List(tasks.Run)); is(by_invocation, Map(String, tasks.Run))
 					for _, raw in ipairs(raws) do
 						local first = raw.first
-						local invocation, message, at = first.INVOCATION_ID, first.MESSAGE_ID, (tonumber(first.__REALTIME_TIMESTAMP or "") or 0) / 1e6
+						local invocation, message, at = first.INVOCATION_ID, first.MESSAGE_ID, seconds(raw)
 						if invocation then
 							-- The newest come first, so what is known at first is how it ended.
 							local run = by_invocation[invocation]
 							if not run then
-								local is_now = is_active and invocation:lower() == current
-								run = { began_at_unix_seconds = at, ended_at_unix_seconds = nil, became = is_now and "running" or "cut short", why = nil }
+								local is_now, is_of_before = is_active and invocation:lower() == current, newest and first._BOOT_ID ~= newest.first._BOOT_ID
+								run = { began_at_unix_seconds = at, ended_at_unix_seconds = nil, became = "running", why = nil }
 								--: is(run, tasks.Run)
+								if is_of_before then run.became, run.why = "cut short", "the computer went off"
+								elseif not is_now then run.became, run.why = "unknown", "systemd didn't say how it ended" end
 								all[#all + 1], by_invocation[invocation] = run, run
 							end
 							run.began_at_unix_seconds = math.min(run.began_at_unix_seconds, at)
 							if message == FAILED then
 								run.became, run.ended_at_unix_seconds, run.why = "failed", at, first.UNIT_RESULT and "systemd says: " .. first.UNIT_RESULT
 							elseif message == FINISHED and is_oneshot or message == SUCCEEDED and not is_oneshot then
-								if run.became ~= "failed" then run.became, run.ended_at_unix_seconds = "went well", at end
-							elseif message == SUCCEEDED and run.became == "cut short" then run.ended_at_unix_seconds = at end
+								if run.became ~= "failed" then run.became, run.ended_at_unix_seconds, run.why = "went well", at, nil end
+							elseif message == SUCCEEDED and run.became ~= "failed" and run.became ~= "went well" then
+								-- A oneshot that ends without having finished was stopped by somebody.
+								run.became, run.ended_at_unix_seconds, run.why = "cut short", at, "it was stopped"
+							end
 						end
 					end
 					table.sort(all, function(a, b) return a.began_at_unix_seconds > b.began_at_unix_seconds end)
-					told(results.done(all))
+					local last, since = raws[LINES], oldest and seconds(oldest)
+					if last then since = seconds(last) end
+					local history = { runs = all, known_since_unix_seconds = since } --: is(history, tasks.History)
+					told(results.done(history))
 				end)
 			end)
 			return steps.running
 		end or nil
 	end
-	--: is_function(list_runs, { String }, { Optional(Function({ results.Told(List(tasks.Run)) }, { results.Running })) })
+	--: is_function(list_runs, { String }, { Optional(Function({ results.Told(tasks.History) }, { results.Running })) })
 
 	local function task_of(name, about, is_active, file_state, timer)
 		--: is(name, String)
