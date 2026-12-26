@@ -28,6 +28,7 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
   computer. "reloading refetching everything is bad": cache what was already loaded and fetch only changes.
 - "partly the webui should 'just' be another projection", and it isn't specific to phones. Asked how a device reaches the computer: "everything has to work no?". So the listening address and the way
   in front of it (LAN, Tailscale, a reverse proxy) are configuration, not design. On what a browser can't do: "tbf we're supposed to be a compositor ish".
+- "high quality html/js output": the generated HTML is semantic (the element that exists for something, not a `div` with a role), and the JavaScript reads as if written by hand. "maybe not super mega high priority".
 - "if the user is allowed to see it/can see it it's not very private anymore right": a device may cache anything it's allowed to display. If
   it shouldn't have something, don't send it. Passwords are the only exception; they're never displayed or cached.
 
