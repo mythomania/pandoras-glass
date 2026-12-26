@@ -5,10 +5,12 @@
 --   toml.nodes(pasted) -> the Read of a text that somebody has pasted, or nil if it isn't TOML; and the text that its places are of
 --
 -- What TOML decides itself: the lines of a table come before those of what is in it, and a list of tables or an implied table is only there as long as something is in it, so it goes with the last one.
+local cuts = require("data.cuts")
 local edits = require("text.edit")
 local json = require("web.json")
 local language = require("data.language")
 local parts = require("data.parts")
+local split = require("data.split")
 local reader = require("data.toml_read")
 local tree = require("data.tree")
 
@@ -420,6 +422,14 @@ end
 --: is_function(nodes_of, { String }, { Optional(tree.Read), String })
 M.nodes = nodes_of
 
-M.language = tree.language(spec)
+-- What is at the top of a text.
+local function names_of(text)
+	--: is(text, String)
+	local out, top = {}, spec.read(text).root.items[1] --: is(out, List(String))
+	for i, one in ipairs(top and top.items or {}) do out[i] = one.entry.name or "" end
+	return out
+end
+--: is_function(names_of, { String }, { List(String) })
+M.language = split.language(tree.language(spec), { cut = function(text) return cuts.toml(text, names_of) end, form = cuts.toml_form, has_sections = true, is_alone = function(_) return true end })
 
 return M

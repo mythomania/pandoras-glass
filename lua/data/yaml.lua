@@ -5,10 +5,12 @@
 --   yaml.name_source(name) -> how a name is written
 --   yaml.inline: a tree.Inline, which always can
 --   yaml.nodes(pasted) -> the Read of a text that somebody has pasted, or nil if it isn't YAML; and the text that its places are of
+local cuts = require("data.cuts")
 local edits = require("text.edit")
 local json = require("web.json")
 local language = require("data.language")
 local parts = require("data.parts")
+local split = require("data.split")
 local reader = require("data.yaml_read")
 local tree = require("data.tree")
 
@@ -402,6 +404,6 @@ end, pieces = function(given, needs_names)
 	return out, nil
 end } --: is(spec, tree.Spec)
 
-M.language = tree.language(spec)
+M.language = split.language(tree.language(spec), { cut = cuts.yaml, form = cuts.yaml_form, has_sections = false, is_alone = function(text) return not cuts.yaml_is_odd(text) end })
 
 return M

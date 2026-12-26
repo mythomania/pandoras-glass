@@ -6,9 +6,11 @@
 --     continues: a \ at the end of a line goes on in the next. is_indented: a line further in than the name goes on with its value
 --
 -- All values are texts, as the files don't say more. A name can be there several times, as in systemd's ExecStart.
+local cuts = require("data.cuts")
 local edits = require("text.edit")
 local language = require("data.language")
 local parts = require("data.parts")
+local split = require("data.split")
 local tree = require("data.tree")
 
 --: local Entry = language.Entry
@@ -354,5 +356,14 @@ return function(o)
 		if #out == 0 then return nil, "Nothing to paste." end
 		return out, nil
 	end } --: is(spec, tree.Spec)
-	return tree.language(spec)
+	if not o.sections then return tree.language(spec) end
+	local function names_of(text)
+		--: is(text, String)
+		local out, top = {}, read(text).root.items[1] --: is(out, List(String))
+		for i, one in ipairs(top and top.items or {}) do out[i] = one.entry.name or "" end
+		return out
+	end
+	--: is_function(names_of, { String }, { List(String) })
+	local cut = cuts.ini(o.comments)
+	return split.language(tree.language(spec), { cut = function(text) return cut(text, names_of) end, form = cuts.ini_form(o.comments), has_sections = true, is_alone = function(_) return true end })
 end

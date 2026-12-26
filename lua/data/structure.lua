@@ -54,6 +54,8 @@ local M = {}
 local ALL_OPEN, SMALL_BYTES = 30, 16384
 -- So long others wait while errors are looked for, and so long after a change it goes on with that: whoever types has more to come.
 local SLICE_MS, PAUSE_MS = 4, 300
+-- The largest text in which the comments that go with an entry are counted while it is only offered.
+local COUNTED = 65536
 -- With more entries in it, a record isn't compared with what it could be.
 local MANY = 1000
 -- The key of what isn't in the text yet; no key of an entry begins so.
@@ -1088,7 +1090,8 @@ function M.new(o)
 	end, change = change, make = make, add = add, remove = delete, move = move, removing = function()
 		local all = chosen()
 		if #all == 0 then return nil end
-		local edit = doc.remove(all)
+		-- This is asked whenever actions are shown. In a large text, how many comments go too is only said after it.
+		local edit = doc.content.bytes <= COUNTED and doc.remove(all) or nil
 		return "Delete " .. removal(all, edit and edit.lost or 0)
 	end, find = function(text)
 		--: is(text, String)
