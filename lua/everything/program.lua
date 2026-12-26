@@ -3,12 +3,13 @@
 --
 --   program.new(options) -> Program_; options:
 --     reach; ways: the first that can show something does; windows: ui.window's; person; smalls: everything.smalls
+--     open_with: nil: the system has no such thing, or not yet
 --     shipped: what holds until the person has it otherwise: people, bindings, slots, layout. look: everything.look's. look_file(): where its file is, which is there then, or nil and why. applied(path): if the program goes by the file there, what everything.way says of it
---     tools: actions of every window that need the window itself (thing_window's Tool), such as lenses; their labels are in shipped.people
+--     present(bindings) -> the everything.presentation for the windows of things
 --     trash: files.trash' Trash. date_text(): now, here: "2026-12-26T21:15:00". shown(path): how people of this system write it. file_with(name, content): the path of a file with it for another program, or nil home: the path of one's own folder. own(): the path of where that goes which is put nowhere in particular, or nil and why; it exists by then
 --     is_file(path), read_file(path): of the disk, for what other programs hand over by its path
 --     find: makes an everything.looking for some roots. folder(path): the folder there
---     picture_of(list, w, h, scale): a display list drawn by the processor, w by h device pixels. journal: what is to be there again. unix_time, now_ms, wake: as linux.system has them. log(message)
+--     journal: what is to be there again. unix_time, now_ms, wake: as linux.system has them. log(message)
 --   Program_: start(): what was left comes back; the finder, if there is nothing. asked(paths, token): somebody has started the program again, or for the first time, with these files and folders to be opened; without any, the finder comes. token: as ui.window's in_name_of, or nil. is_opening(): a window is about to come, or something is still being written
 --     say(text): beside the window in front. quit(): ends it with all windows as they are. finish(): keeps what isn't kept yet
 --
@@ -42,6 +43,7 @@ local slots = require("actions.slots")
 local smalls = require("everything.smalls")
 local taking = require("loose.taking")
 local thing = require("everything.thing")
+local presentations = require("everything.presentation")
 local typing = require("ui.typing")
 local thing_windows = require("everything.thing_window")
 local ui_windows = require("ui.window")
@@ -56,8 +58,8 @@ local M = {}
 --: local Json = json.Json
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
---: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), hands = Map(String, String), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
---: Options = { tools = List(thing_windows.Tool), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
+--: Options = { open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
 --: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), finish = Function({}, {}) }
 --: Recent = { path = String, is_folder = Boolean }
@@ -68,6 +70,8 @@ local KEEP_MS = 1000
 local MOST_RECENT = 30
 -- How long the next window waits for the one before it when the program starts (ms).
 local PATIENCE_MS = 300
+-- After so long it's said that something is being opened, and again after so long, as what a window says goes away by itself (ms).
+local LOADING_MS, AGAIN_MS = 600, 4000
 local ENDINGS = { ["image/png"] = ".png", ["image/jpeg"] = ".jpg", ["image/gif"] = ".gif", ["image/webp"] = ".webp", ["image/avif"] = ".avif", ["image/bmp"] = ".bmp", ["image/svg+xml"] = ".svg", ["image/tiff"] = ".tiff" }
 --: is(ENDINGS, Map(String, String))
 
@@ -253,6 +257,53 @@ function M.new(o)
 	end })
 
 	local program, is_starting = nil, false --: is(program, Optional(thing_windows.Program)); is(is_starting, Boolean)
+	local function notice(text, clicked)
+		--: is(text, String); is(clicked, Optional(Function({}, {})))
+		local close, why = notices.open({ seen = function() return o.look.seen(nil, nil) end, bindings = bound, windows = o.windows, person = o.person, now_ms = o.now_ms, wake = o.wake, log = o.log }, text, clicked)
+		if why then o.log(why) end
+		return close
+	end
+	--: is_function(notice, { String, Optional(Function({}, {})) }, { Optional(Function({}, {})) })
+
+	-- What takes long to open, such as something far away, or the first picture while a virus scanner reads the program. It's said in the window in front, or on its own if there is none.
+	local slow, said_in, close_notice = {}, nil, nil --: is(slow, List(String)); is(said_in, Optional(Own)); is(close_notice, Optional(Function({}, {})))
+	local function tell_slow()
+		local first, front, close = slow[1], all[#all], close_notice
+		if close and (not first or front) then
+			close()
+			close_notice = nil
+		end
+		if not first or is_ending then
+			if said_in then said_in.say("") end
+			said_in = nil
+			return
+		end
+		local text = #slow == 1 and "Opening “" .. first .. "”…" or "Opening " .. #slow .. " items…"
+		if front then
+			front.say(text)
+			said_in = front
+			o.wake(tell_slow, o.now_ms() + AGAIN_MS)
+		elseif not close_notice then close_notice = notice(text, nil) end
+	end
+	--: is_function(tell_slow, {}, {})
+	-- Returns what to call once it's open, or can't be.
+	local function loading(name)
+		--: is(name, String)
+		local is_over, is_slow = false, false
+		o.wake(function()
+			if is_over then return end
+			slow[#slow + 1], is_slow = name, true
+			tell_slow()
+		end, o.now_ms() + LOADING_MS)
+		return function()
+			is_over = true
+			if not is_slow then return end
+			for i, one in ipairs(slow) do if one == name then table.remove(slow, i) break end end
+			tell_slow()
+		end
+	end
+	--: is_function(loading, { String }, { Function({}, {}) })
+
 	local function open_at(at, name, before, told)
 		--: is(at, String); is(name, String)
 		--: is(before, Optional(Json))
@@ -280,9 +331,11 @@ function M.new(o)
 			if was == nil then was = done_in.before(key_of(at)) end
 		end
 		opening = opening + 1
+		local loaded = loading(name)
 		local function finish(own, why)
 			--: is(own, Optional(Own)); is(why, String)
 			opening = opening - 1
+			loaded()
 			if own then
 				all[#all + 1] = own
 				for i, one in ipairs(not_shown) do if one == was then table.remove(not_shown, i) break end end
@@ -520,7 +573,7 @@ function M.new(o)
 		thing.list(reach, o.types, folder_at, function(parts)
 			table.sort(parts or {}, function(a, b) return a.name:lower() < b.name:lower() end)
 			for _, one in ipairs(parts or {}) do
-				if one.name:lower():sub(1, #begins) == begins:lower() and (begins:sub(1, 1) == "." or one.name:sub(1, 1) ~= ".") then
+				if one.name:lower():sub(1, #begins) == begins:lower() and (begins:sub(1, 1) == "." or one.name:sub(1, 1) ~= "." and (begins ~= "" or not thing.is_hidden(one))) then
 					out[#out + 1] = { at = one.at, name = one.name, is_folder = thing.part(o.types, one, KIND) ~= nil, note = short(place .. one.name) }
 				end
 			end
@@ -542,12 +595,10 @@ function M.new(o)
 		table.sort(names, function(a, b) return (tonumber(a) or math.huge) < (tonumber(b) or math.huge) or tonumber(a) == tonumber(b) and a < b end)
 		local many, last = #all, table.remove(names) or ""
 		hidden_on = {}
-		local why = notices.open({ seen = function() return o.look.seen(nil, nil) end, bindings = bound, windows = o.windows, person = o.person, now_ms = o.now_ms, wake = o.wake, log = o.log },
-			(many == 1 and "1 window" or many .. " windows") .. " restored on " .. (#names == 0 and "workspace " .. last or "workspaces " .. table.concat(names, ", ") .. " and " .. last), function()
+		notice((many == 1 and "1 window" or many .. " windows") .. " restored on " .. (#names == 0 and "workspace " .. last or "workspaces " .. table.concat(names, ", ") .. " and " .. last), function()
 				local front = all[#all]
 				if front then front.go_to() end
 			end)
-		if why then o.log(why) end
 	end
 	--: is_function(tell_hidden, {}, {})
 	local function quit()
@@ -602,12 +653,12 @@ function M.new(o)
 		open_finder(from, "all", "", function() end)
 	end
 
-	program = { tools = o.tools, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, hands = o.shipped.hands, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
+	program = { open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
 			local path, why = o.look_file()
 			if not path then return own.say(why) end
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
 		end,
-		doing = work, small = o.smalls.small, small_again = o.smalls.again, picture_of = o.picture_of, usage = usage, slots = by_use, windows = o.windows, person = o.person, now_ms = o.now_ms, log = o.log, save = save,
+		doing = work, small = o.smalls.small, small_again = o.smalls.again, usage = usage, slots = by_use, windows = o.present(bound), person = o.person, now_ms = o.now_ms, log = o.log, save = save,
 		open = function(one) open_at(one.at, one.name, nil, function() end) end, find = find,
 		pick_folder = function(from, got) open_finder(from, "folder", "", function(at) got(at) end) end,
 		-- In how many windows there are folders to be pressed.

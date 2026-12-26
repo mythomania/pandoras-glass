@@ -9,3 +9,6 @@
 /native/*/languages/verilog.so.gz
 # Not run on that architecture yet:
 /native/linux-aarch64/languages/*.so.gz
+
+# What page/build makes for `bin/everything web=DIR`:
+/built/

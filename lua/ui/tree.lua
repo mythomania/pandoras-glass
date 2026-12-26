@@ -23,6 +23,7 @@ local harfbuzz = require("text.harfbuzz")
 local keeping = require("ui.kept")
 local looks = require("ui.looks")
 local layouts = require("text.layout")
+local percent = require("web.percent")
 local pieces = require("text.pieces")
 local place = require("ui.place")
 local states = require("ui.state")
@@ -75,10 +76,7 @@ local function step(key)
 	return (key:gsub("[%%/#%c]", function(c) return ("%%%02X"):format(c:byte() or 0) end))
 end
 
-local function key_of(text)
-	--: is(text, String)
-	return (text:gsub("%%(%x%x)", function(code) return string.char(tonumber(code, 16) or 0) end))
-end
+local key_of = percent.decoded
 
 local function is_in(path, outer)
 	--: is(path, String)
@@ -92,13 +90,15 @@ end
 --: Drawn = { x = Number, y = Number, w = Number, h = Number }
 -- What only a text that is typed in has. slide: how far it is moved to the left, to show the caret or less than 0 for line numbers; top, bottom: which part of one of
 -- several lines is in the node's list. stamp: of the field when its caret was brought into view last.
---: Typing = { slide = Number, top = Number, bottom = Number, stamp = Optional(Number) }
+-- aside: the column of the base if it is shown beside this text (text.comparison): where its text begins, where it ends, and where the column of this one begins.
+--: Aside = { left = Number, finish = Number, other = Number }
+--: Typing = { slide = Number, aside = Optional(Aside), top = Number, bottom = Number, stamp = Optional(Number) }
 
 local function typing_of(node)
 	--: is(node, Node)
 	local typing = node.typing
 	if not typing then
-		typing = { slide = 0, top = 0, bottom = 0, stamp = nil }
+		typing = { slide = 0, aside = nil, top = 0, bottom = 0, stamp = nil }
 		--: is(typing, Typing)
 		node.typing = typing
 	end
@@ -632,12 +632,31 @@ end
 local function gutter_of(el, on)
 	--: is(el, elements.Text)
 	--: is(on, editor.Editor)
-	if not el.numbers then return on.comparison and gap_of(el.style) or 0 end
+	local comparison = on.comparison
+	if not el.numbers then return comparison and gap_of(el.style) or 0 end
 	local lines = (pieces.measured(on.on.content, pieces.lines)[1] or 0) + 1
+	if comparison then lines = max(lines, (pieces.measured(comparison.base, pieces.lines)[1] or 0) + 1) end
 	-- In a font whose digits differ in width, 8 is a wide one. At least three, so that a short text doesn't move with every tenth line.
 	return ceil(number_layout(el.style, tonumber(("8"):rep(max(3, #("%d"):format(lines)))) or 0).width) + gap_of(el.style)
 end
 --: is_function(gutter_of, { elements.Text, editor.Editor }, { Number })
+
+-- A text and its base are side by side where both have room for lines of so many letters.
+local BESIDE = 80
+
+-- Gives a long text its place in the width w: beside its line numbers, and beside its base if there is room.
+local function place_long(node, el, on, w)
+	--: is(node, Node); is(el, elements.Text); is(on, editor.Editor); is(w, Number)
+	local gutter, gap, typing, parts = gutter_of(el, on), gap_of(el.style), typing_of(node), on.parts
+	local half = floor((w - CARET - gap) / 2)
+	local is_beside = on.comparison ~= nil and parts ~= nil and half - gutter >= BESIDE * parts.letter
+	on:set_beside(is_beside, half + gap, gutter)
+	local aside = { left = gutter, finish = half, other = half + gap } --: is(aside, Aside)
+	typing.aside = is_beside and aside or nil
+	typing.slide = is_beside and -(half + gap + gutter) or -gutter
+	on:set_width(max(1, is_beside and half - gutter or w - CARET - gutter))
+end
+--: is_function(place_long, { Node, elements.Text, editor.Editor, Number }, {})
 
 -- Sizes ---------------------------------------------------------------------------
 
@@ -978,9 +997,7 @@ function Node:measure(w, h)
 	if el.kind == "text" then
 		local long = long_editor(el)
 		if long then
-			local gutter = gutter_of(el, long)
-			typing_of(self).slide = -gutter
-			long:set_width(max(1, w - CARET - gutter))
+			place_long(self, el, long, w)
 		end
 		local layout = text_layout(self, el)
 		if el.editor then
@@ -1522,29 +1539,53 @@ local function sign_x(el, sign, left)
 end
 --: is_function(sign_x, { elements.Text, layouts.Layout, Number }, { Number })
 
-local function draw_row(list, node, el, row, left, mild)
-	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(row, editor.ShownRow); is(left, Number); is(mild, code_colors.Changed)
+-- top, ascent: of the line that it belongs to.
+local function draw_number(list, el, number, left, top, ascent, color)
+	--: is(list, display.DisplayList); is(el, elements.Text); is(number, Number); is(left, Number); is(top, Number); is(ascent, Number); is(color, Number)
+	local digits = number_layout(el.style, number)
+	local there = digits.lines[1]
+	list:text(digits, left - gap_of(el.style) - digits.width, top + ascent - (there and there.ascent or 0), color, nil, el.halo)
+end
+--: is_function(draw_number, { display.DisplayList, elements.Text, Number, Number, Number, Number, Number }, {})
+
+-- What is behind the text of a removed row.
+local function fill_row(list, node, row, left, mild)
+	--: is(list, display.DisplayList); is(node, Node); is(row, editor.ShownRow); is(left, Number); is(mild, code_colors.Changed)
+	if row.is == "fold" then return end
+	local aside = typing_of(node).aside
+	list:fill(0, row.y, aside and aside.finish or node.w, row.h, mild.removed)
+	for _, r in ipairs(row.words) do list:fill(r.x + (aside and aside.left or left), row.y + r.y, r.w, r.h, mild.removed_words) end
+end
+--: is_function(fill_row, { display.DisplayList, Node, editor.ShownRow, Number, code_colors.Changed }, {})
+
+local function draw_row(list, node, el, row, left)
+	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(row, editor.ShownRow); is(left, Number)
 	if row.is == "fold" then
 		local label = layouts.new(row.lines == 1 and "1 unchanged line" or ("%d unchanged lines"):format(row.lines), { fonts = el.style.fonts, size = el.style.size })
 		local color = el.numbers or el.color
-		local y = row.y + row.h / 2
+		local y, aside = row.y + row.h / 2, typing_of(node).aside
+		if aside then left = aside.left end
 		list:fill(0, y, max(0, left - 4), 1, color)
 		list:fill(left + label.width + 4, y, max(0, node.w - left - label.width - 4), 1, color)
 		list:text(label, left, row.y + (row.h - label.height) / 2, color, nil, el.halo)
 		return
 	end
-	list:fill(0, row.y, node.w, row.h, mild.removed)
-	for _, r in ipairs(row.words) do list:fill(r.x + left, row.y + r.y, r.w, r.h, mild.removed_words) end
-	local minus, seen = sign_layout(el.style, "−"), row.sub.seen
+	local aside, quiet = typing_of(node).aside, el.numbers
+	if aside then left = aside.left end
+	local minus, seen, wanted = sign_layout(el.style, "−"), row.sub.seen, el.colors
+	local colors = wanted and el.editor and el.editor:row_colors(row, wanted) or {}
 	for i = row.first, row.last do
 		local line = seen.lines[i]
+		if line and aside and quiet and line.rstart == 0 and not line.par.is_continued then
+			draw_number(list, el, row.number + row.sub:line_number(line.start) - 1, left, row.y + line.top, line.ascent, quiet)
+		end
 		if line then
-			list:text_line(seen, line, line.x + left, row.y + line.top, el.color, nil, nil, el.halo)
+			list:text_line(seen, line, line.x + left, row.y + line.top, el.color, nil, colors[i], el.halo)
 			list:text(minus, sign_x(el, minus, left), row.y + line.top, el.color, nil, el.halo)
 		end
 	end
 end
---: is_function(draw_row, { display.DisplayList, Node, elements.Text, editor.ShownRow, Number, code_colors.Changed }, {})
+--: is_function(draw_row, { display.DisplayList, Node, elements.Text, editor.ShownRow, Number }, {})
 
 -- Only the lines from node.top to node.bottom, as a text can be as long as it likes.
 local function draw_lines(list, node, el, on)
@@ -1555,12 +1596,15 @@ local function draw_lines(list, node, el, on)
 	local layout, typing = on.layout, typing_of(node)
 	local shown = on:visible(max(0, typing.top), max(0, typing.bottom))
 	local left = -typing.slide
-	local changes = shown.changes
+	local changes, aside = shown.changes, typing.aside
+	local other = aside and aside.other or 0
 	if changes then
 		local mild = code_colors.changed(el.color)
-		for _, r in ipairs(changes.added) do list:fill(0, r.y, node.w, r.h, mild.added) end
+		for _, r in ipairs(changes.added) do list:fill(other, r.y, node.w - other, r.h, mild.added) end
 		for _, r in ipairs(changes.words) do list:fill(r.x + left, r.y, r.w, r.h, mild.added_words) end
-		for _, row in ipairs(changes.rows) do draw_row(list, node, el, row, left, mild) end
+		for _, row in ipairs(changes.rows) do fill_row(list, node, row, left, mild) end
+		for _, r in ipairs(changes.base_selection) do list:fill(r.x + (aside and aside.left or 0), r.y, r.w, r.h, el.selection or el.color) end
+		for _, row in ipairs(changes.rows) do draw_row(list, node, el, row, left) end
 	end
 	for _, r in ipairs(shown.pair) do list:fill(r.x + left, r.y, r.w, r.h, el.selection or el.color) end
 	for _, r in ipairs(shown.selection) do list:fill(r.x + left, r.y, r.w, r.h, el.selection or el.color) end
@@ -1569,6 +1613,11 @@ local function draw_lines(list, node, el, on)
 	for i = shown.first, shown.last do
 		local line = layout.lines[i]
 		if line then list:text_line(layout, line, line.x + left, line.top, el.color, nil, colors and colors[i], el.halo) end
+		local same = changes and changes.same and changes.same[i]
+		if line and aside and same then
+			list:text_line(layout, line, line.x + aside.left, line.top, el.color, nil, wanted and on:same_colors(i, same.by, wanted) or nil, el.halo)
+			if el.numbers and line.rstart == 0 and not line.par.is_continued then draw_number(list, el, same.number, aside.left, line.top, line.ascent, el.numbers) end
+		end
 	end
 	for _, r in ipairs(shown.underline) do list:fill(r.x + left, r.y + r.h - 2, r.w, 1, el.color) end
 	for _, r in ipairs(shown.highlight) do list:fill(r.x + left, r.y + r.h - 3, r.w, 2, el.color) end
@@ -1588,9 +1637,7 @@ local function draw_lines(list, node, el, on)
 		local line, before = layout.lines[i], layout.lines[i - 1]
 		if line and not line.par.is_continued and (not before or before.par ~= line.par) and line.rstart == 0 then
 			local is_own = number == own and node.hub.focus == node.path
-			local digits = number_layout(el.style, number)
-			local there = digits.lines[1]
-			list:text(digits, left - gap_of(el.style) - digits.width, line.top + line.ascent - (there and there.ascent or 0), is_own and el.color or quiet, nil, el.halo)
+			draw_number(list, el, number, left, line.top, line.ascent, is_own and el.color or quiet)
 		end
 		local below = layout.lines[i + 1]
 		if below and not below.par.is_continued and line and below.par ~= line.par then number = below.par.skipped > 0 and parts:line_number(below.start) or number + 1 end

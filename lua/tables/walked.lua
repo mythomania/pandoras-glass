@@ -6,9 +6,9 @@
 --   walked.sign_of(conditions, order) -> the question as a text, to know it again
 --   walked.in_slices(tools, steps, step, next): step(from) -> the next `from`, from 1 on, or nil once all is done; others have their turn in between. next() also if it was stopped
 --   walked.reader(tools, advance, is_over) -> ensure(is_enough, next): for what is read from the beginning on, as far as somebody needs it. advance(next): reads one piece more. next() once is_enough() or is_over(), which can be at once
---   walked.sort(tools, steps, list, is_before, next): a list of Numbers, in place, in slices; those of which neither is before the other stay as they are
+--   walked.sort(tools, steps, list, is_before, tell, next): tell(part): from 0 to 1. A list of Numbers, in place, in slices; those of which neither is before the other stay as they are
 --
--- A question with conditions or an order goes through all rows once. Which rows it found is kept, so that whoever moves through them doesn't ask it again.
+-- A question with conditions or an order goes through all rows once, and tells how far it is. Which rows it found is kept, so that whoever moves through them doesn't ask it again.
 local property = require("finding.property")
 local results = require("results")
 local tables = require("tables.table")
@@ -26,22 +26,34 @@ local M = {}
 -- So long others can wait. So many blocks and questions are kept.
 local SLICE_MS, BLOCKS, QUESTIONS = 6, 64, 3
 local RUN = 512
+-- Which part of the time sorting takes to read the rows, about.
+local READING = 0.55
 
--- list[a..a_end] and list[b..b_end] in one order, at the end of `into`.
-local function merge(list, into, a, a_end, b, b_end, is_before)
-	--: is(list, List(Number)); is(into, List(Number)); is(is_before, Function({ Number, Number }, { Boolean }))
-	while a <= a_end or b <= b_end do
+-- How far two neighbors, list[a..a_end] and list[b..b_end], have come into one order.
+--: Merging = { a = Number, a_end = Number, b = Number, b_end = Number }
+
+-- Puts the next ones at the same places of `into`, up to `count` of them; whether all are there.
+local function merge(list, into, own, count, is_before)
+	--: is(list, List(Number)); is(into, List(Number)); is(own, Merging); is(count, Number); is(is_before, Function({ Number, Number }, { Boolean }))
+	local a, a_end, b, b_end = own.a, own.a_end, own.b, own.b_end
+	-- What is there already are those before a and those from the end of the first up to b.
+	local to = a + b - a_end - 1
+	for _ = 1, count do
+		if a > a_end and b > b_end then break end
 		local one, other = list[a] or 0, list[b] or 0
 		if b > b_end or a <= a_end and not is_before(other, one) then
-			into[#into + 1] = one
+			into[to] = one
 			a = a + 1
 		else
-			into[#into + 1] = other
+			into[to] = other
 			b = b + 1
 		end
+		to = to + 1
 	end
+	own.a, own.b = a, b
+	return a > a_end and b > b_end
 end
---: is_function(merge, { List(Number), List(Number), Number, Number, Number, Number, Function({ Number, Number }, { Boolean }) }, {})
+--: is_function(merge, { List(Number), List(Number), Merging, Number, Function({ Number, Number }, { Boolean }) }, { Boolean })
 
 function M.in_slices(tools, steps, step, next_)
 	--: is(tools, results.Tools); is(steps, results.Steps); is(step, Function({ Number }, { Optional(Number) })); is(next_, Function({}, {}))
@@ -61,27 +73,38 @@ function M.in_slices(tools, steps, step, next_)
 end
 --: is_function(M.in_slices, { results.Tools, results.Steps, Function({ Number }, { Optional(Number) }), Function({}, {}) }, {})
 
-function M.sort(tools, steps, list, is_before, next_)
-	--: is(tools, results.Tools); is(steps, results.Steps); is(list, List(Number)); is(is_before, Function({ Number, Number }, { Boolean })); is(next_, Function({}, {}))
+function M.sort(tools, steps, list, is_before, tell, next_)
+	--: is(tools, results.Tools); is(steps, results.Steps); is(list, List(Number)); is(is_before, Function({ Number, Number }, { Boolean })); is(tell, Function({ Number }, {})); is(next_, Function({}, {}))
 	local count = #list
-	local function pass(width)
-		--: is(width, Number)
-		if width >= count or steps.is_stopped() then return next_() end
-		local into = {}
-		--: is(into, List(Number))
+	-- Passes over the whole list, of which there have been so many.
+	local passes, passed = 1 + math.max(0, math.ceil(math.log(math.max(1, count) / RUN) / math.log(2))), 0
+	local function pass(width, from_list, into)
+		--: is(width, Number); is(from_list, List(Number)); is(into, List(Number))
+		if steps.is_stopped() then return next_() end
+		if width >= count then
+			if from_list == list then return next_() end
+			return M.in_slices(tools, steps, function(from)
+				if from > count then return nil end
+				for i = from, math.min(count, from + RUN - 1) do list[i] = from_list[i] or 0 end
+				return from + RUN
+			end, next_)
+		end
+		local own = nil --: is(own, Optional(Merging))
+		passed = passed + 1
 		M.in_slices(tools, steps, function(from)
 			if from > count then return nil end
-			merge(list, into, from, math.min(from + width - 1, count), from + width, math.min(from + 2 * width - 1, count), is_before)
+			local now = own or { a = from, a_end = math.min(from + width - 1, count), b = math.min(from + width, count + 1), b_end = math.min(from + 2 * width - 1, count) } --: is(now, Merging)
+			own = now
+			tell((passed + from / count) / passes)
+			if not merge(from_list, into, now, RUN, is_before) then return from end
+			own = nil
 			return from + 2 * width
-		end, function()
-			if steps.is_stopped() then return next_() end
-			for i = 1, count do list[i] = into[i] or 0 end
-			pass(width * 2)
-		end)
+		end, function() pass(width * 2, into, from_list) end)
 	end
-	--: is_function(pass, { Number }, {})
+	--: is_function(pass, { Number, List(Number), List(Number) }, {})
 	M.in_slices(tools, steps, function(from)
 		if from > count then return nil end
+		tell(from / count / passes)
 		local run, places = {}, {}
 		--: is(run, List(Number)); is(places, Map(Number, Number))
 		for i = from, math.min(count, from + RUN - 1) do
@@ -95,9 +118,12 @@ function M.sort(tools, steps, list, is_before, next_)
 		end)
 		for i, one in ipairs(run) do list[from + i - 1] = one end
 		return from + RUN
-	end, function() pass(RUN) end)
+	end, function()
+		local other = {} --: is(other, List(Number))
+		pass(RUN, list, other)
+	end)
 end
---: is_function(M.sort, { results.Tools, results.Steps, List(Number), Function({ Number, Number }, { Boolean }), Function({}, {}) }, {})
+--: is_function(M.sort, { results.Tools, results.Steps, List(Number), Function({ Number, Number }, { Boolean }), Function({ Number }, {}), Function({}, {}) }, {})
 
 --: Ensure = Function({ Function({}, { Boolean }), Function({}, {}) }, {})
 --: Waiting = { is_enough = Function({}, { Boolean }), go = Function({}, {}) }
@@ -202,7 +228,8 @@ function M.new(o)
 	for i, column in ipairs(columns) do number_of[column.id] = i end
 
 	-- Goes through all rows once.
-	local function find(steps, conditions, order, fail, next_)
+	local function find(steps, conditions, order, tell, fail, next_)
+		--: is(tell, Function({ results.Progress }, {}))
 		--: is(steps, results.Steps); is(conditions, List(property.Condition)); is(order, List(tables.Order)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Found }, {}))
 		local sign = sign_of(conditions, order)
 		for i, one in ipairs(questions) do
@@ -212,7 +239,7 @@ function M.new(o)
 				return next_(one)
 			end
 		end
-		local at, by, wanted = {}, {}, {}
+		local at, by, wanted, fits = {}, {}, {}, tables.fitting(columns, conditions)
 		--: is(at, List(Number)); is(by, List(Map(Number, tables.Value))); is(wanted, List(Number))
 		for i, one in ipairs(order) do
 			local number = number_of[one.column]
@@ -223,12 +250,21 @@ function M.new(o)
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
 			local place_of = {}
 			--: is(place_of, Map(Number, Number))
-			for i, one in ipairs(at) do place_of[one] = i end
-			local found = { sign = sign, at = at, place_of = place_of }
-			--: is(found, Found)
-			questions[#questions + 1] = found
-			if #questions > QUESTIONS then table.remove(questions, 1) end
-			next_(found)
+			M.in_slices(tools, steps, function(from)
+				for i = from, from + RUN - 1 do
+					local one = at[i]
+					if not one then return nil end
+					place_of[one] = i
+				end
+				return from + RUN
+			end, function()
+				if steps.is_stopped() then return fail({ is = "stopped" }) end
+				local found = { sign = sign, at = at, place_of = place_of }
+				--: is(found, Found)
+				questions[#questions + 1] = found
+				if #questions > QUESTIONS then table.remove(questions, 1) end
+				next_(found)
+			end)
 		end
 		--: is_function(finish, {}, {})
 		local ends_ms = tools.now_ms() + SLICE_MS
@@ -253,10 +289,10 @@ function M.new(o)
 							end
 						end
 						return false
-					end, finish)
+					end, function(part) tell({ done = math.floor((READING + (1 - READING) * part) * 1000), total = 1000, unit = "rows" }) end, finish)
 				end
 				for k, row in ipairs(rows) do
-					if tables.fits(columns, row.values, conditions) then
+					if fits(row.values) then
 						local index = (i - 1) * size + k
 						at[#at + 1] = index
 						for n, number in ipairs(wanted) do
@@ -269,6 +305,8 @@ function M.new(o)
 				if tools.now_ms() < ends_ms then return go(i + 1) end
 				tools.wake(function()
 					ends_ms = tools.now_ms() + SLICE_MS
+					local all = blocks.guess()
+					tell({ done = math.floor(math.min(1, i * size / math.max(1, all)) * (#order > 0 and READING or 1) * 1000), total = 1000, unit = "rows" })
 					go(i + 1)
 				end, tools.now_ms())
 			end
@@ -283,7 +321,7 @@ function M.new(o)
 		--: is_function(go, { Number }, {})
 		go(1)
 	end
-	--: is_function(find, { results.Steps, List(property.Condition), List(tables.Order), Function({ results.Trouble }, {}), Function({ Found }, {}) }, {})
+	--: is_function(find, { results.Steps, List(property.Condition), List(tables.Order), Function({ results.Progress }, {}), Function({ results.Trouble }, {}), Function({ Found }, {}) }, {})
 
 	local function sliced(row, at, from, to)
 		--: is(row, Row); is(at, Number); is(from, Number); is(to, Number)
@@ -303,7 +341,7 @@ function M.new(o)
 
 	local function read_rows(asked, told)
 		--: is(asked, tables.Asked); is(told, results.Told(tables.Rows))
-		local steps, place, count = results.steps(), asked.place, math.max(1, asked.count)
+		local steps, place, count = results.steps_with_progress(), asked.place, math.max(1, asked.count)
 		-- all: how many there are, or a guess. is_whole: whether it isn't one. row_at(i): the place in the table of the i-th row that was asked for
 		local function tell(first, last, all, is_whole, row_at)
 			--: is(first, Number); is(last, Number); is(all, Number); is(is_whole, Boolean); is(row_at, Function({ Number }, { Optional(Number) }))
@@ -365,7 +403,7 @@ function M.new(o)
 				end
 				return beside(low, false)
 			end
-			find(steps, {}, asked.order, told, function(every)
+			find(steps, {}, asked.order, steps.tell_progress, told, function(every)
 				local at = every.place_of[own]
 				if not at then return told(results.failed("this row isn't there any more")) end
 				while every.at[at] and not index_of(every.at[at] or 0) do at = at + 1 end
@@ -389,7 +427,7 @@ function M.new(o)
 			return steps.running
 		end
 		soon(tools, steps, function()
-			find(steps, asked.conditions, asked.order, told, function(found)
+			find(steps, asked.conditions, asked.order, steps.tell_progress, told, function(found)
 				by_place(#found.at, true, function(i) return found.at[i] end, function(i) return found.place_of[i] end)
 			end)
 		end)
@@ -402,7 +440,7 @@ function M.new(o)
 		if #conditions == 0 then return blocks.count(told) end
 		local steps = results.steps()
 		soon(tools, steps, function()
-			find(steps, conditions, {}, told, function(found) told(results.done(#found.at)) end)
+			find(steps, conditions, {}, function() end, told, function(found) told(results.done(#found.at)) end)
 		end)
 		return steps.running
 	end }

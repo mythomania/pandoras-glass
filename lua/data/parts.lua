@@ -14,12 +14,13 @@ local language = require("data.language")
 local M = {}
 
 --: local Entry = language.Entry
---: local Inside = language.Inside
+--: local Listed = language.Listed
 --: local Part = edits.Part
 
 local byte, max, min, sub = string.byte, math.max, math.min, string.sub
 local NEWLINE, STEP = 10, "  "
 
+M.NO_CHANGE = "Nothing to change."
 M.FAILED = "This change isn't possible in the tree. Edit the file as text."
 
 function M.lines_between(text, from, to)
@@ -122,12 +123,12 @@ end
 local part, margin, lines_between = M.part, M.margin, M.lines_between
 
 function M.comments_in(inside)
-	--: is(inside, Inside)
+	--: is(inside, Listed)
 	local count = #inside.items - #inside.entries
 	for _, one in ipairs(inside.entries) do if one.behind then count = count + 1 end end
 	return count
 end
---: is_function(M.comments_in, { Inside }, { Number })
+--: is_function(M.comments_in, { Listed }, { Number })
 
 function M.move(text, a, b)
 	--: is(text, String); is(a, Entry); is(b, Entry)
@@ -161,7 +162,7 @@ M.gone_from = gone_from
 
 -- The comments that go by themselves, and not with an entry that goes as well.
 function M.comments_gone(text, inside, gone)
-	--: is(text, String); is(inside, Inside); is(gone, Set(String))
+	--: is(text, String); is(inside, Listed); is(gone, Set(String))
 	local out = {} --: is(out, List(Part))
 	for _, item in ipairs(inside.items) do
 		if item.kind ~= "comment" or not gone[item.key] then continue end
@@ -171,10 +172,10 @@ function M.comments_gone(text, inside, gone)
 	end
 	return out
 end
---: is_function(M.comments_gone, { String, Inside, Set(String) }, { List(Part) })
+--: is_function(M.comments_gone, { String, Listed, Set(String) }, { List(Part) })
 
 function M.remove(text, now, gone)
-	--: is(text, String); is(now, Inside); is(gone, Set(String))
+	--: is(text, String); is(now, Listed); is(gone, Set(String))
 	local out, count, lost = M.comments_gone(text, now, gone), #now.entries, 0
 	lost = #out
 	-- The last one that stays: with none after it, it has no comma after it either, unless the last one had one.
@@ -198,11 +199,11 @@ function M.remove(text, now, gone)
 	if stays and stays.comma and last_stays < count and last_one and not last_one.comma then out[#out + 1] = part(text, stays.comma, stays.comma + 1, "") end
 	return out, lost
 end
---: is_function(M.remove, { String, Inside, Set(String) }, { List(Part), Number })
+--: is_function(M.remove, { String, Listed, Set(String) }, { List(Part), Number })
 
 -- Whether each entry has a line of its own; without any, as others in this text do.
 function M.are_in_lines(text, now)
-	--: is(text, String); is(now, Inside)
+	--: is(text, String); is(now, Listed)
 	local first = now.entries[1]
 	if not first then return text:find("[{%[,][ \t]*\r?\n") ~= nil or not text:find("%S", now.ends + 2) end
 	local _, begins = margin(text, first.first)
@@ -216,10 +217,10 @@ function M.are_in_lines(text, now)
 	end
 	return false
 end
---: is_function(M.are_in_lines, { String, Inside }, { Boolean })
+--: is_function(M.are_in_lines, { String, Listed }, { Boolean })
 
 function M.add(text, now, after, sources, space, in_lines)
-	--: is(text, String); is(now, Inside); is(after, Number); is(sources, List(String)); is(space, String); is(in_lines, Boolean)
+	--: is(text, String); is(now, Listed); is(after, Number); is(sources, List(String)); is(space, String); is(in_lines, Boolean)
 	local before, next_, out = now.entries[after], now.entries[after + 1], {}
 	--: is(out, List(Part))
 	local all = table.concat(sources, "," .. (in_lines and "\n" .. space or " "))
@@ -236,6 +237,6 @@ function M.add(text, now, after, sources, space, in_lines)
 	else out[1] = part(text, now.at + 1, now.ends, in_lines and "\n" .. space .. all .. "\n" .. margin(text, now.at) or all) end
 	return out
 end
---: is_function(M.add, { String, Inside, Number, List(String), String, Boolean }, { List(Part) })
+--: is_function(M.add, { String, Listed, Number, List(String), String, Boolean }, { List(Part) })
 
 return M

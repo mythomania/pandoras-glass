@@ -14,7 +14,6 @@ import { hold_still, uncover } from "./still.js";
 /** @import { Kept } from "./ui/kept.js" */
 /** @import { Field } from "./ui/field.js" */
 /** @import { Pictures } from "./planes.js" */
-/** @import { Sheet } from "./ui/looks.js" */
 /** @import { Item, Page, Table, Thing } from "./ui/things.js" */
 
 const KEYS = new Map(Object.entries({
@@ -67,13 +66,13 @@ function is_typing(key, has_lines, can_change) {
  */
 
 /**
- * pictures, documents: as for ui/markup.js; a document that has changed has another address, or the browser wouldn't ask for it. stepped, share: as Pictures in planes.js. styles: the style sheet of each look. noted: called when something may have changed that is
+ * pictures, documents: as for ui/markup.js; a document that has changed has another address, or the browser wouldn't ask for it. stepped, share: as Pictures in planes.js. wear: puts the style sheet of its look in place, as in sheets.js. noted: called when something may have changed that is
  * worth keeping. What is given back puts into `kept` where one is by now, which only the browser knows: the places in tables, the focus and
  * what is selected in fields. What was kept before is there again at the start.
- * @param {{ kept: Kept, page: () => Page, styles: Map<Sheet, HTMLLinkElement>, pictures?: markup.Options["pictures"], documents?: markup.Options["documents"], stepped?: Pictures["stepped"], share?: Pictures["share"], noted?: () => void }} options
+ * @param {{ kept: Kept, page: () => Page, wear: (page: Page) => boolean, pictures?: markup.Options["pictures"], documents?: markup.Options["documents"], stepped?: Pictures["stepped"], share?: Pictures["share"], noted?: () => void }} options
  * @returns {() => void}
  */
-export function show({ kept, page, styles, pictures, documents, stepped, share = () => 1, noted = () => {} }) {
+export function show({ kept, page, wear, pictures, documents, stepped, share = () => 1, noted = () => {} }) {
 	const asking = kept.asking(), timers = kept.timers();
 	const is_rtl = document.dir === "rtl";
 	/** @type {markup.Options} */
@@ -191,12 +190,7 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 		// Before another look moves them. The line that was active: what has changed may have made another one that.
 		const places = new Map([...tables].map(([id, { rows, active }]) => [id, rows.place(active)]));
 		if (document.title !== now.title) document.title = now.title;
-		for (const [sheet, link] of styles) {
-			const media = sheet === now.look ? "all" : "not all";
-			if (link.media === media) continue;
-			link.media = media;
-			for (const { rows } of tables.values()) rows.forget_heights();
-		}
+		if (wear(now)) for (const { rows } of tables.values()) rows.forget_heights();
 		const old = new Map([...tables].map(([id, table]) => [id, table.shows]));
 		const y = scrollY;
 		match_all(document.body, made.pieces);
@@ -554,6 +548,19 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 		};
 	}
 
+	/**
+	 * The row that a press there is one on: what is in it can be pressed by itself only if it's a control. A link leads to what the row stands for.
+	 * @param {EventTarget | null} target
+	 */
+	function row_at(target) {
+		for (let at = origin(target); at; at = origin(at.node.parentElement)) {
+			const { node, from } = at;
+			if (from.is === "row") return { node, from };
+			if (from.is !== "thing" || !["group", "heading", "link", "picture", "text"].includes(from.thing.kind)) return undefined;
+		}
+		return undefined;
+	}
+
 	// A press beside an open menu only closes it, as in a window.
 	let is_closing = false;
 	// The button that a press began on, and where it was. What the press took the focus from can move it, and what others do.
@@ -575,9 +582,10 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 		const at = origin(e.target);
 		if (at?.from.is === "item" && at.from.item.off) return e.preventDefault();
 		// Shift and a second press would select text.
-		if (at?.from.is !== "row" || !at.from.table.list || (!e.shiftKey && e.detail < 2)) return;
+		const row = row_at(e.target);
+		if (!row?.from.table.list || (!e.shiftKey && e.detail < 2)) return;
 		e.preventDefault();
-		if (at.node instanceof HTMLElement) at.node.focus({ preventScroll: true });
+		if (row.node instanceof HTMLElement) row.node.focus({ preventScroll: true });
 	});
 	on("click", (e) => {
 		if (is_closing || hold?.held) {
@@ -591,8 +599,13 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 			if (pressed.node instanceof HTMLElement && x >= left && x < right && y >= top && y < bottom) return pressed.node.click();
 		}
 		const from = origin(e.target)?.from;
-		if (from?.is === "row") {
-			from.table.list?.row(from.id).press?.(press_of(e));
+		const row = row_at(e.target);
+		if (row) {
+			// With these keys, a link is the browser's.
+			const is_link = from?.is === "thing" && from.thing.kind === "link";
+			if (is_link && (e.ctrlKey || e.metaKey || e.altKey)) return;
+			if (is_link) e.preventDefault();
+			row.from.table.list?.row(row.from.id).press?.(press_of(e));
 		} else if (from?.is === "item") {
 			// The menu says whether its submenu is open.
 			if (from.item.items) e.preventDefault();

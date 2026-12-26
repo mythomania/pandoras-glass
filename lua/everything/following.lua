@@ -30,8 +30,8 @@ function M.new(o)
 	local function follow(folder_at, name, hear)
 		--: is(folder_at, String); is(name, Optional(String)); is(hear, Hear)
 		local key, wanted = o.path_of(folder_at) or folder_at, name or ANY
-		local folder = folders[key] or { by_name = {}, names = {}, is_due = false, count = 0, running = nil } --: is(folder, Folder)
-		local is_new = folders[key] == nil
+		local known, new = folders[key], { by_name = {}, names = {}, is_due = false, count = 0, running = nil } --: is(new, Folder)
+		local folder, is_new = known or new, known == nil
 		folders[key] = folder
 		last = last + 1
 		local mine, by_number = last, folder.by_name[wanted] or {} --: is(by_number, Map(Number, Hear))
@@ -43,7 +43,8 @@ function M.new(o)
 			folder.names = {}
 			local function add(one)
 				--: is(one, String)
-				for _, each in pairs(folder.by_name[one] or {}) do all[#all + 1] = each end
+				local hearing = folder.by_name[one]
+				if hearing then for _, each in pairs(hearing) do all[#all + 1] = each end end
 			end
 			if names[ANY] then for one in pairs(folder.by_name) do add(one) end
 			else

@@ -22,8 +22,8 @@ local huge = math.huge
 -- the list doesn't use; returns whether it was handled.
 -- first(e): called before the list processes a key; returns whether it was handled. keeps(e): as in controls.Is. copy, paste: for the selected items, as in controls.Is.
 -- level(key) -> the level of a row in the tree, and whether it's open; nil if it can't be opened. pressed(key, press): called before the list processes a press on a row; returns whether it was handled.
--- opens_at_once: a single press opens, too, as in what is only there for something to be picked from.
---: Options = { opens_at_once = Optional(Boolean), name = String, source = controls.Source, asked = asking.Asked, choice = choices.Choice, open = Function({ List(String) }, {}), key = Optional(Function({ controls.Key }, { Boolean })), first = Optional(Function({ controls.Key }, { Boolean })), keeps = Optional(Function({ controls.Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), level = Optional(Function({ String }, { Optional(controls.Level), Optional(Boolean) })), pressed = Optional(Function({ String, controls.Press }, { Boolean })) }
+-- opens(press): whether this press on an item opens it; nil: a double press does. opens_at_once: a single press opens, too, as in what is only there for something to be picked from.
+--: Options = { opens = Optional(Function({ controls.Press }, { Boolean })), opens_at_once = Optional(Boolean), name = String, source = controls.Source, asked = asking.Asked, choice = choices.Choice, open = Function({ List(String) }, {}), key = Optional(Function({ controls.Key }, { Boolean })), first = Optional(Function({ controls.Key }, { Boolean })), keeps = Optional(Function({ controls.Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), level = Optional(Function({ String }, { Optional(controls.Level), Optional(Boolean) })), pressed = Optional(Function({ String, controls.Press }, { Boolean })) }
 
 local ListBox = {}
 ListBox.__index = ListBox
@@ -178,7 +178,8 @@ function ListBox:option(key)
 			local pressed = o.pressed
 			if pressed and pressed(key, p) then return end
 			o.asked.turn(function()
-				if (p.count == 2 or o.opens_at_once) and not p.shift and not p.ctrl then o.open({ key })
+				local opens = o.opens
+				if (o.opens_at_once or opens and opens(p) or not opens and p.count == 2) and not p.shift and not p.ctrl then o.open({ key })
 				elseif p.shift then up_to(self, key)
 				elseif p.ctrl then choice:toggle(key)
 				else choice:only({ key }) end

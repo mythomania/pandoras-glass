@@ -445,6 +445,8 @@ function Window:look_at_place(told)
 		if now and own == self.placer and not self.to_place and not placed.is_same(now, self.place) then
 			self.place = now
 			session.moved(now)
+			-- It may still be on its way: KWin says nothing at the end of a move.
+			self:may_have_moved()
 		end
 		told()
 	end)

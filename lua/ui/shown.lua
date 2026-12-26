@@ -343,7 +343,7 @@ function M.new(o)
 	-- Texts ------------------------------------------------------------------------------------------
 
 	-- A text with what its rule says about a box, if it says anything of that.
-	local function words_of(dress, around, kind, look, states, key, words, is)
+	local function words_of(dress, around, kind, look, states, key, words, is, letters)
 		--: is(dress, Dress)
 		--: is(around, Around)
 		--: is(kind, String)
@@ -351,7 +351,7 @@ function M.new(o)
 		--: is(states, Optional(List(String)))
 		--: is(key, String)
 		--: is(words, String)
-		--: is(is, Optional(controls.Is))
+		--: is(is, Optional(controls.Is)); is(letters, Optional(String))
 		local worn = wear(dress, kind, look)
 		local mask, may = 0, 0
 		if #worn.rules.conditions > 0 then
@@ -362,13 +362,13 @@ function M.new(o)
 			-- As in a page, where a paragraph without words has no line.
 			return { kind = "group", key = key, is = is, arrange = PLAIN, children = {} }
 		end
-		if not worn.boxed and not worn.felt then return text_in(words, ink, key, is) end
+		if not worn.boxed and not worn.felt then return text_in(words, ink, key, is, letters) end
 		local children = {}
 		--: is(children, List(elements.Element))
-		if words ~= "" then children[1] = text_in(words, ink, nil, nil) end
+		if words ~= "" then children[1] = text_in(words, ink, nil, nil, letters) end
 		return box(worn, mask, may, ink, { key = key, is = is, names = NO_NAMES, children = children })
 	end
-	--: is_function(words_of, { Dress, Around, String, Optional(looks.Rule), Optional(List(String)), String, String, Optional(controls.Is) }, { elements.Element })
+	--: is_function(words_of, { Dress, Around, String, Optional(looks.Rule), Optional(List(String)), String, String, Optional(controls.Is), Optional(String) }, { elements.Element })
 
 	-- What can be pressed and is called something, with a picture before that and a mark after it. above: what it opens.
 	--: Pressed = { key = Optional(String), text = String, picture = Optional(String), mark = Optional(String), is = controls.Is, above = Optional(elements.Element) }
@@ -568,7 +568,7 @@ function M.new(o)
 		local style = dresser.style(ink, el.letters, el.tab, el.hangs)
 		local ed = typing.wear(field, style)
 		local text = { kind = "text", key = "field", text = several and "" or field.on:text(), style = style, color = ink.color.value, halo = ink.halo, editor = ed,
-			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = rule.selected and rule.selected.value or dresses.selected(ink.color.value, ink.halo), caret = ink.color.value, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
+			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = rule.selected and rule.selected.value or looks.selected(ink.color.value, ink.halo and ink.halo.color), caret = ink.color.value, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
 			is = typing.edit({ name = el.label, field = field, done = el.done }) }
 		--: is(text, elements.Element)
 		local own = { style.size * FIELD_LEAST, style.size * FIELD }
@@ -1238,7 +1238,7 @@ function M.new(o)
 			return words_of(dress, around, "heading", el.look, el.states, el.key, el.text, { role = "heading", name = el.text })
 		elseif el.kind == "text" then
 			local role = el.done and "progressbar" or el.live
-			return words_of(dress, around, "text", el.look, el.states, el.key, el.text, role and { role = role, name = el.done and el.label or el.text, value = el.done and tostring(el.done) or nil } or nil)
+			return words_of(dress, around, "text", el.look, el.states, el.key, el.text, role and { role = role, name = el.done and el.label or el.text, value = el.done and tostring(el.done) or nil } or nil, el.letters)
 		elseif el.kind == "picture" then
 			return picture_of(dress, around, el.picture, el.label, el.look, el.states, el.key)
 		elseif el.kind == "link" then
