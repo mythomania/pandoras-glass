@@ -3,6 +3,8 @@
 --   interpret(all) -> Meaning. all: All, what was found
 --     sections: what is shown (metadata.entries), without what could only be shown as empty
 --     contents: what people would call it: "location", "camera", "prompt" and so on, for saying what was removed. Empty: there is no metadata, or only what says how the pixels are to be understood
+--     properties: what files can be found by (finding.property): "prompt", "model", "camera", "lens", "description" (also the title), "keywords", "author", "software", and "taken_at"
+--       A camera's clock usually has no time zone, so "taken_at" is a Clock (times.days), not a time. Negative prompts aren't included, as a search for a word in them would mostly find images without it
 --   MOST_COMMON: the sections that are to be open at first
 local bytes = require("picture.metadata.bytes")
 local entries = require("picture.metadata.entries")
@@ -13,6 +15,7 @@ local hash = require("web.hash")
 local icc = require("picture.metadata.icc")
 local in_tiff = require("picture.metadata.in_tiff")
 local iptc = require("picture.metadata.iptc")
+local property = require("finding.property")
 local stealth = require("picture.metadata.stealth")
 local tiffs = require("picture.metadata.tiff")
 local xmps = require("picture.metadata.xmp")
@@ -22,8 +25,8 @@ local M = {}
 --: local Entry = entries.Entry
 --: Named = { name = String, text = String }
 -- fields: texts with their keywords. A name that is there twice: the first one
---: All = { found = founds.Found, hidden = Optional(stealth.Hidden), size = Number, tiffs = List(tiffs.Tiff), xmps = List(xmps.Xmp), iptcs = List(iptc.Fields), fields = Map(String, String), taken = Set(String), taken_tags = Set(tiffs.Tag), contents = List(String), sections = List(Entry) }
---: Meaning = { sections = List(Entry), contents = List(String) }
+--: All = { found = founds.Found, hidden = Optional(stealth.Hidden), size = Number, tiffs = List(tiffs.Tiff), xmps = List(xmps.Xmp), iptcs = List(iptc.Fields), fields = Map(String, String), taken = Set(String), taken_tags = Set(tiffs.Tag), contents = List(String), sections = List(Entry), properties = List(property.Property) }
+--: Meaning = { sections = List(Entry), contents = List(String), properties = List(property.Property) }
 --: Reader = { name = String, read = Function({ All }, {}) }
 
 M.MOST_COMMON = { "Image generation", "Hidden in the pixels", "Character card", "Summary" } --: is(M.MOST_COMMON, List(String))
@@ -40,6 +43,28 @@ local function section(all, name, list)
 	if #list > 0 then all.sections[#all.sections + 1] = entries.group(name, list) end
 end
 --: is_function(section, { All, String, List(Entry) }, {})
+
+-- Bytes. An index stores this for each image.
+local MOST_TO_FIND = 100000
+
+local function find_by(all, name, text)
+	--: is(all, All); is(name, String); is(text, Optional(String))
+	if not text or text == "" then return end
+	-- Not in the middle of a character.
+	if #text > MOST_TO_FIND then text = text:sub(1, MOST_TO_FIND):gsub("[\192-\255]?[\128-\191]*$", "") end
+	all.properties[#all.properties + 1] = { is = "text", name = name, text = text }
+end
+--: is_function(find_by, { All, String, Optional(String) }, {})
+local function find_by_prompt(all, list)
+	--: is(all, All); is(list, List(Entry))
+	find_by(all, "prompt", entries.text_of(list, "Prompt"))
+	for _, one in ipairs(list) do
+		local inside = one.entries or {} --: is(inside, List(Entry))
+		if one.name:find("^Character %d") then find_by(all, "prompt", entries.text_of(inside, "Prompt")) end
+		if one.name == "Settings" then find_by(all, "model", entries.text_of(inside, "Model")) end
+	end
+end
+--: is_function(find_by_prompt, { All, List(Entry) }, {})
 
 local function kilobytes(size)
 	--: is(size, Number)
@@ -80,6 +105,7 @@ local function read_generated(all)
 	if not out then return end
 	if comment_tag then all.taken_tags[comment_tag] = true end
 	section(all, "Image generation", out)
+	find_by_prompt(all, out)
 	says(all, has_prompt(out) and "prompt" or "image generation settings")
 end
 --: is_function(read_generated, { All }, {})
@@ -98,6 +124,7 @@ local function read_hidden(all)
 		for _, name in ipairs(names) do out[#out + 1] = entries.value(name, fields[name] or "") end
 	else entries.add(out, "Text", hidden.text) end
 	section(all, "Hidden in the pixels", out)
+	find_by_prompt(all, out)
 	says(all, "metadata hidden in the pixels")
 end
 --: is_function(read_hidden, { All }, {})
@@ -209,6 +236,13 @@ local function read_summary(all)
 	add("Copyright", "copyright", exif_value(all, "Image", 33432) or xmp_value(all, "dc:rights") or iptc_value(all, 116))
 	add("Software", "software", exif_value(all, "Image", 305) or xmp_value(all, "xmp:CreatorTool"))
 	section(all, "Summary", out)
+	for _, pair in ipairs({ { "description", "Title" }, { "description", "Description" }, { "keywords", "Keywords" }, { "camera", "Camera" }, { "lens", "Lens" }, { "author", "Author" }, { "software", "Software" } }) do find_by(all, pair[1] or "", entries.text_of(out, pair[2] or "")) end
+	local clock = exif_tags.clock(xmp_value(all, "exif:DateTimeOriginal") or xmp_value(all, "photoshop:DateCreated") or "")
+	for _, tiff in ipairs(all.tiffs) do
+		local tag = tiffs.find(tiff, "Exif", 36867)
+		clock = tag and exif_tags.clock(tiffs.text(tiff, tag)) or clock
+	end
+	if clock then all.properties[#all.properties + 1] = { is = "time", name = "taken_at", unix_seconds = clock } end
 end
 --: is_function(read_summary, { All }, {})
 
@@ -277,7 +311,7 @@ local readers = {
 
 function M.interpret(found, hidden, size)
 	--: is(found, founds.Found); is(hidden, Optional(stealth.Hidden)); is(size, Number)
-	local all = { found = found, hidden = hidden, size = size, tiffs = {}, xmps = {}, iptcs = {}, fields = {}, taken = {}, taken_tags = {}, contents = {}, sections = {} } --: is(all, All)
+	local all = { found = found, hidden = hidden, size = size, tiffs = {}, xmps = {}, iptcs = {}, fields = {}, taken = {}, taken_tags = {}, contents = {}, sections = {}, properties = {} } --: is(all, All)
 	for _, one in ipairs(found.blocks) do
 		if one.kind == "text" then all.fields[one.name] = all.fields[one.name] or one.bytes
 		elseif one.kind == "exif" then
@@ -298,7 +332,7 @@ function M.interpret(found, hidden, size)
 	if found.bits then entries.add(file, "Bits per color", tostring(found.bits)) end
 	entries.add(file, "Size", kilobytes(size))
 	section(all, "File", file)
-	return { sections = all.sections, contents = all.contents }
+	return { sections = all.sections, contents = all.contents, properties = all.properties }
 end
 --: is_function(M.interpret, { founds.Found, Optional(stealth.Hidden), Number }, { Meaning })
 

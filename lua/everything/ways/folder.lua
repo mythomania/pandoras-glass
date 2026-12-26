@@ -18,7 +18,6 @@ local property = require("finding.property")
 local seens = require("everything.seen")
 local shown = require("ui.shown")
 local tables = require("tables.table")
-local texts_at = require("everything.texts_at")
 local thing = require("everything.thing")
 local things = require("ui.things")
 local way = require("everything.way")
@@ -29,7 +28,7 @@ local way = require("everything.way")
 -- key: the name for its state in `kept`. size: of the letters. high: the height. Both in logical pixels
 --: Small = { person = elements.Person, kept = keeping.Kept, key = String, size = Number, high = Number, seen = Function({}, { seens.Seen }) }
 -- search: finding and replacing in files (everything.finding_in_files); nil: not supported here
---: Options = { search = Optional(Function({ way.Around, texts_at.Texts, String, Optional(Json), Function({}, {}) }, { way.Searching })), blank = paints.Image, draw_table = Optional(Function({ tables.Table, Small }, { shown.Shown })) }
+--: Options = { search = Optional(Function({ way.Around, way.Files, Optional(Json), Function({}, {}) }, { way.Searching })), blank = paints.Image, draw_table = Optional(Function({ tables.Table, Small }, { shown.Shown })) }
 
 -- Logical pixels.
 local WIDE, HIGH, CELLS = 760, 540, 8.5
@@ -321,7 +320,7 @@ return function(o)
 			local now = searching
 			if now then return now.ask() end
 			if not begin_search or not in_files then return end
-			searching = begin_search(around, in_files.texts, in_files.path, search_was, function() end_search() end)
+			searching = begin_search(around, in_files, search_was, function() end_search() end)
 			noted:wrote("page")
 			around.note()
 		end

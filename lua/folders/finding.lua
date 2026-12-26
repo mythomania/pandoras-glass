@@ -1,10 +1,10 @@
 -- Finding in a folder and all its subfolders.
 --
---   finding.findable(tools, folder, read_text) -> a finding.Findable(Found) (docs/finding.md). read_text: a files.finding.ReadText for search in texts; nil: none
+--   finding.findable(tools, folder, read_text, read_properties) -> a finding.Findable(Found) (docs/finding.md). read_text: a files.finding.ReadText for search in texts; nil: none. read_properties: a files.finding.ReadProperties; nil: none. It only reads files whose name and listed properties don't already match
 --     Found: entry: a folders.Entry. folder_names: the folders that lead to it, outermost first
 --     Properties: "title": its name. "is_folder". For files also "size_bytes", "changed_at", "is_program", "text", and those of the file
 --   finding.list_below(tools, folder) -> a function that returns everything in Parts: first the direct content of a folder by name, then that of its subfolders
---   finding.source({ tools, folder, read_text }) -> a finding.sources Source(Found) for the index. A key is the path relative to the folder. Each subfolder is watched separately, as far
+--   finding.source({ tools, folder, read_text, read_properties }) -> a finding.sources Source(Found) for the index. A key is the path relative to the folder. Each subfolder is watched separately, as far
 --     as the system allows
 --   finding.read_text_if(is_opened, read_text) -> read_text, or nil: whether the texts of a place's files are indexed
 --
@@ -23,7 +23,7 @@ local M = {}
 --: Found = { entry = folders.Entry, folder_names = List(String) }
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(Tools, results.Tools)
---: ToFind = { tools = Tools, folder = folders.Folder, read_text = Optional(file_finding.ReadText) }
+--: ToFind = { tools = Tools, folder = folders.Folder, read_text = Optional(file_finding.ReadText), read_properties = Optional(file_finding.ReadProperties) }
 -- ms: how long a name isn't reported again. is_again: whether it changed again in that time
 --: Recent = { ms = Number, is_again = Boolean }
 --: List_ = Function({ results.Told(results.Part(folders.Entry)) }, { Running })
@@ -92,8 +92,9 @@ function M.list_below(tools, folder)
 end
 --: is_function(M.list_below, { results.Tools, folders.Folder }, { Function({ results.Told(results.Part(Found)) }, { Running }) })
 
-local function asking(read_text)
-	--: is(read_text, Optional(file_finding.ReadText))
+-- wanted: properties are only read from files that don't match these conditions without them; nil: from all
+local function asking(read_text, read_properties, wanted)
+	--: is(read_text, Optional(file_finding.ReadText)); is(read_properties, Optional(file_finding.ReadProperties)); is(wanted, Optional(List(property.Condition)))
 	return function(steps, one, fail, next_)
 		--: is(steps, results.Steps); is(one, Found); is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}))
@@ -106,19 +107,25 @@ local function asking(read_text)
 		if size then own[#own + 1] = { is = "number", name = "size_bytes", number = size } end
 		if changed_at then own[#own + 1] = { is = "time", name = "changed_at", unix_seconds = changed_at } end
 		if is_program ~= nil then own[#own + 1] = { is = "yes or no", name = "is_program", is_so = is_program } end
+		local more_of = read_properties
+		if wanted and property.fits(own, wanted) then more_of = nil end
 		return file_finding.ask_for(steps, file, entry.name, read_text, fail, function(said, unread)
 			for _, more in ipairs(said) do own[#own + 1] = more end
 			return next_(own, unread)
-		end)
+		end, more_of)
 	end
 end
---: is_function(asking, { Optional(file_finding.ReadText) }, { sources.AskFor(Found) })
+--: is_function(asking, { Optional(file_finding.ReadText), Optional(file_finding.ReadProperties), Optional(List(property.Condition)) }, { sources.AskFor(Found) })
 
-function M.findable(tools, folder, read_text)
+function M.findable(tools, folder, read_text, read_properties)
+	--: is(read_properties, Optional(file_finding.ReadProperties))
 	--: is(tools, results.Tools); is(folder, folders.Folder); is(read_text, Optional(file_finding.ReadText))
-	return finding.by_asking(M.list_below(tools, folder), asking(read_text))
+	return { find = function(conditions, told)
+		--: is(conditions, List(property.Condition))
+		return finding.by_asking(M.list_below(tools, folder), asking(read_text, read_properties, conditions)).find(conditions, told)
+	end }
 end
---: is_function(M.findable, { results.Tools, folders.Folder, Optional(file_finding.ReadText) }, { finding.Findable(Found) })
+--: is_function(M.findable, { results.Tools, folders.Folder, Optional(file_finding.ReadText), Optional(file_finding.ReadProperties) }, { finding.Findable(Found) })
 
 -- By default, only for places that the user has opened as a source (docs/finding.md). This is the only place that decides it.
 function M.read_text_if(is_opened, read_text)
@@ -319,7 +326,7 @@ function M.source(options)
 		--: is_function(go, { folders.Folder, Number }, {})
 		go(outer, 1)
 		return steps.running
-	end), ask_for = asking(options.read_text), follow = can_follow and function(hear)
+	end), ask_for = asking(options.read_text, options.read_properties, nil), follow = can_follow and function(hear)
 		tell = hear
 		return { stop = function()
 			tell = nil
@@ -329,7 +336,7 @@ function M.source(options)
 			end
 			count_followed = 0
 		end }
-	end or nil, is_heard = function() return tell ~= nil and not are_some_left end, again_ms = sources.AGAIN_MS, is_tree = true, version = options.read_text and "texts 1" or "1" }
+	end or nil, is_heard = function() return tell ~= nil and not are_some_left end, again_ms = sources.AGAIN_MS, is_tree = true, version = (options.read_text and "texts 1" or "1") .. (options.read_properties and " " .. options.read_properties.version or "") }
 end
 --: is_function(M.source, { ToFind }, { sources.Source(Found) })
 

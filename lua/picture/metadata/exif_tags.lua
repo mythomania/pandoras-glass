@@ -3,7 +3,9 @@
 --   label(list, number) -> its name, or "Tag 37510" if it isn't known
 --   value(tiff, list, tag) -> a text for people, or nil if it's data that nobody can read, such as a maker note
 --   is_text(list, tag) -> whether it's a text by its kind, or by what the tag is for
+--   clock(text) -> the same as a Clock (times.days), or nil if it isn't a date. Hours can be missing, as in some XMP
 --   date(text) -> "2024:07:04 18:30:05" as "Jul 4, 2024 18:30:05". Anything else stays as it is
+local days = require("times.days")
 local bytes = require("picture.metadata.bytes")
 local tiffs = require("picture.metadata.tiff")
 
@@ -150,6 +152,16 @@ function M.is_text(list, tag)
 	return tag.kind == 2 or own ~= nil and (own.is == "comment" or own.is == "utf16")
 end
 --: is_function(M.is_text, { String, tiffs.Tag }, { Boolean })
+
+function M.clock(text)
+	--: is(text, String)
+	local year, month, date = text:match("^(%d%d%d%d)[:%-](%d%d)[:%-](%d%d)")
+	local day = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(date or "") or 0 } --: is(day, days.Day)
+	if not days.is_real(day) or day.year == 0 then return nil end
+	local hour, minute, second = text:match("^.%d%d%d.%d%d.%d%d[ T](%d%d):(%d%d):?(%d?%d?)")
+	return days.clock(day, tonumber(hour or "") or 0, tonumber(minute or "") or 0, tonumber(second or "") or 0)
+end
+--: is_function(M.clock, { String }, { Optional(Number) })
 
 function M.date(text)
 	--: is(text, String)

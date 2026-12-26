@@ -70,7 +70,7 @@ local M = {}
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
 --: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
---: Options = { hold_ending = Optional(Function({ Boolean }, {})), copies = copying.Copies, places = Map(String, String), clock = Function({}, { arranging.Clock }), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--: Options = { copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
 --: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
 --: Recent = { path = String, is_folder = Boolean }
@@ -676,7 +676,8 @@ function M.new(o)
 	--: is_function(complete, { String, Function({ List(finders.Known) }, {}) }, {})
 
 	-- If all windows are on workspaces that aren't visible, the user is told, because otherwise the program would seem not to have started.
-	local hidden_on = {} --: is(hidden_on, Map(Number, String))
+	-- The compositor can say it again for each window, as after it was restarted: the new message replaces the last one.
+	local hidden_on, close_hidden = {}, nil --: is(hidden_on, Map(Number, String)); is(close_hidden, Optional(Function({}, {})))
 	local function tell_hidden()
 		if is_starting or is_ending or finder or #all == 0 then return end
 		local names, is_named = {}, {} --: is(names, List(String)); is(is_named, Set(String))
@@ -688,7 +689,8 @@ function M.new(o)
 		table.sort(names, function(a, b) return (tonumber(a) or math.huge) < (tonumber(b) or math.huge) or tonumber(a) == tonumber(b) and a < b end)
 		local many, last = #all, table.remove(names) or ""
 		hidden_on = {}
-		notice((many == 1 and "1 window" or many .. " windows") .. " restored on " .. (#names == 0 and "workspace " .. last or "workspaces " .. table.concat(names, ", ") .. " and " .. last), function()
+		if close_hidden then close_hidden() end
+		close_hidden = notice((many == 1 and "1 window" or many .. " windows") .. " restored on " .. (#names == 0 and "workspace " .. last or "workspaces " .. table.concat(names, ", ") .. " and " .. last), function()
 				local front = all[#all]
 				if front then front.go_to() end
 			end)
@@ -754,7 +756,18 @@ function M.new(o)
 	local share = o.share
 	program = { files_at = function(at)
 			local path = disk.path_of(at)
-			return path and { path = path, texts = texts } or nil
+			return path and { path = path, texts = texts, open = function(which, place)
+				open_at(disk.at_of(reach, which), name_of(which), nil, function(own, trouble)
+					local field = own and own.text()
+					if field and own then
+						field:show_place(place)
+						-- Not that it was open already.
+						own.say("")
+					end
+					local front = all[#all]
+					if trouble ~= "" and front then front.say(trouble) end
+				end)
+			end } or nil
 		end, cut = cutting, stop_copying = stop_copying, clock = o.clock, share = share and function(path, own)
 			local why = share(path, bound)
 			if why then own.say(why) end

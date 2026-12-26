@@ -58,6 +58,18 @@ function M.film(begins)
 	-- The number of EBML, and the name of the kind of document in it (RFC 8794).
 	if begins:sub(1, 4) == "\26\69\223\163" then return begins:sub(1, 100):find("webm", 1, true) and kind("WebM", "webm") or kind("Matroska", "mkv") end
 	if begins:sub(1, 4) == "OggS" then return begins:sub(1, 200):find("OpusHead", 1, true) and kind("Opus", "opus") or kind("Ogg", "ogg") end
+	if begins:sub(1, 4) == "RIFF" and begins:sub(9, 12) == "AVI " then return kind("AVI", "avi") end
+	-- The GUID of the header object of Advanced Systems Format.
+	if begins:sub(1, 16) == "\48\38\178\117\142\102\207\17\166\217\0\170\0\98\206\108" then return kind("Windows Media", "wmv") end
+	if begins:sub(1, 4) == "FLV\1" then return kind("Flash Video", "flv") end
+	if begins:sub(1, 4) == "\0\0\1\186" then return kind("MPEG program stream", "mpg") end
+	-- Packets of 188 bytes that begin with 0x47, in M2TS with 4 bytes before each (ISO/IEC 13818-1).
+	for _, packet in ipairs({ { 1, 188, "ts" }, { 5, 192, "m2ts" } }) do
+		local at, size, ending = packet[1], packet[2], packet[3]
+		local is_all = #begins >= 5 * 192
+		for i = 0, 4 do is_all = is_all and begins:sub(at + i * size, at + i * size) == "G" end
+		if is_all then return kind("MPEG transport stream", ending) end
+	end
 	if begins:sub(1, 4) == "fLaC" then return kind("FLAC", "flac") end
 	if begins:sub(1, 4) == "RIFF" and begins:sub(9, 12) == "WAVE" then return kind("WAV", "wav") end
 	-- ID3, or the 11 ones that each frame of MPEG audio begins with, of layer III.
@@ -67,6 +79,6 @@ function M.film(begins)
 end
 --: is_function(M.film, { String }, { Optional(FilmKind) })
 
-M.FILMS = { "MP4", "MPEG-4 with sound alone", "QuickTime", "Matroska", "WebM", "MP3", "Opus", "Ogg", "FLAC", "WAV" } --: is(M.FILMS, List(String))
+M.FILMS = { "AVI", "Windows Media", "Flash Video", "MPEG program stream", "MPEG transport stream", "MP4", "MPEG-4 with sound alone", "QuickTime", "Matroska", "WebM", "MP3", "Opus", "Ogg", "FLAC", "WAV" } --: is(M.FILMS, List(String))
 
 return M

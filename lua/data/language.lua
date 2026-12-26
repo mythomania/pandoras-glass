@@ -2,10 +2,11 @@
 -- A value is its source, never a Number: 1.0, 1e3 and 12345678901234567890 are what is written there.
 --
 -- Places are in bytes from 0, up to and without `to`.
---   Language: read(content, before) -> Doc; before: the Doc of what the text was, and where it was changed since, so that what is known of the rest stays known. pieces(text, needs_names) -> what was pasted, as New, or nil and why not. copied(doc, entries) -> what `pieces` reads again. source_of(typed, kind) -> what is written for something that a person has typed as that kind ("" for any), and what it is then; or nil and why not. typed_of(entry) -> what they see and
+--   Language: read(content, before, pause) -> Doc; before: the Doc of what the text was, and where it was changed since, so that what is known of the rest stays known. pause: as in mistakes. pieces(text, needs_names) -> what was pasted, as New, or nil and why not. copied(doc, entries) -> what `pieces` reads again. source_of(typed, kind) -> what is written for something that a person has typed as that kind ("" for any), and what it is then; or nil and why not. typed_of(entry) -> what they see and
 --     type instead of its source, and whether that is a source, as no line of text could say it; then also the text that it means, if it has several lines. glimpse(doc, entry) -> how a list or record looks in one line, or how that begins
 --   Doc: content: the text it was read from. between(from, to), whole(): of it. inside(at, key) -> what is in the list or record whose value begins there; WHOLE: of the file itself. around(byte) -> the entries that this byte is in, from the outside in
---     mistakes() -> all that can't be read as it should, in the order of the text. found() -> the same if they are known and can be carried on to the next Doc, or nil
+--     mistakes(pause) -> all that can't be read as it should, in the order of the text; where that takes long, pause() is called after each bit, if there is one. apart() -> the same text for somebody who goes through all of it: what this reads isn't kept by the other. nil: all is read already
+--     found() -> the same if they are known and can be carried on to the next Doc, or nil
 --   Inside: so many entries are in it (count), and so many items (size), which are entries and the comments that have lines of their own; entry(i), item(i): the i-th. They are read when somebody asks, as there can be a million.
 --     item_at(byte) -> the last item that begins there or before, or 0. item_of(key) -> the one with this key, or that one with it is in. listed: all of it, where it was read at once
 --   These give an Edit, or nil and why not. An Edit says what it does only if the text, read again, has just what was meant:
@@ -14,6 +15,7 @@
 --     add(at, key, after, new): into what begins at `at` and is called `key`, behind that many entries
 --     set_all(sets), add_all(adds): the same for several, each add into another list or record; quicker than one by one, as the text is read again once
 --
+--   language.holds_others(entry): whether it's a list or record
 --   language.inside(listed) -> the Inside of what was read at once. language.entries(inside) -> all of them. language.read_text(spoken, text) -> the Doc of a String
 local edits = require("text.edit")
 local pieces = require("text.pieces")
@@ -39,8 +41,15 @@ M.WHOLE = -1
 --: Mistake = { at = Number, why = String }
 -- doc: as it was. from, to: what of it is another text now, by: how much longer that is.
 --: Before = { doc = Doc, from = Number, to = Number, by = Number }
---: Doc = { content = pieces.Pieces, between = Function({ Number, Number }, { String }), whole = Function({}, { String }), found = Function({}, { Optional(List(Mistake)) }), inside = Function({ Number, String }, { Inside }), around = Function({ Number }, { List(Entry) }), mistakes = Function({}, { List(Mistake) }), set = Function({ Entry, String }, { Optional(Edit), Optional(String) }), set_all = Function({ List(Value) }, { Optional(Edit), Optional(String) }), add_all = Function({ List(Place) }, { Optional(Edit), Optional(String) }), rename = Function({ Entry, String }, { Optional(Edit), Optional(String) }), move = Function({ Entry, Number }, { Optional(Edit), Optional(String) }), remove = Function({ List(Entry) }, { Optional(Edit), Optional(String) }), add = Function({ Number, String, Number, List(New) }, { Optional(Edit), Optional(String) }) }
---: Language = { read = Function({ pieces.Pieces, Optional(Before) }, { Doc }), source_of = Function({ String, String }, { Optional(String), Optional(String) }), typed_of = Function({ Doc, Entry }, { String, Boolean, Optional(String) }), glimpse = Function({ Doc, Entry }, { String }), copied = Function({ Doc, List(Entry) }, { String }), pieces = Function({ String, Boolean }, { Optional(List(New)), Optional(String) }) }
+--: Doc = { content = pieces.Pieces, between = Function({ Number, Number }, { String }), whole = Function({}, { String }), found = Function({}, { Optional(List(Mistake)) }), inside = Function({ Number, String }, { Inside }), around = Function({ Number }, { List(Entry) }), mistakes = Function({ Optional(Function({}, {})) }, { List(Mistake) }), apart = Optional(Function({}, { Doc })), set = Function({ Entry, String }, { Optional(Edit), Optional(String) }), set_all = Function({ List(Value) }, { Optional(Edit), Optional(String) }), add_all = Function({ List(Place) }, { Optional(Edit), Optional(String) }), rename = Function({ Entry, String }, { Optional(Edit), Optional(String) }), move = Function({ Entry, Number }, { Optional(Edit), Optional(String) }), remove = Function({ List(Entry) }, { Optional(Edit), Optional(String) }), add = Function({ Number, String, Number, List(New) }, { Optional(Edit), Optional(String) }) }
+--: Pause = Optional(Function({}, {}))
+--: Language = { read = Function({ pieces.Pieces, Optional(Before), Pause }, { Doc }), source_of = Function({ String, String }, { Optional(String), Optional(String) }), typed_of = Function({ Doc, Entry }, { String, Boolean, Optional(String) }), glimpse = Function({ Doc, Entry }, { String }), copied = Function({ Doc, List(Entry) }, { String }), pieces = Function({ String, Boolean }, { Optional(List(New)), Optional(String) }) }
+
+function M.holds_others(entry)
+	--: is(entry, Entry)
+	return entry.kind == "record" or entry.kind == "list"
+end
+--: is_function(M.holds_others, { Entry }, { Boolean })
 
 function M.inside(listed)
 	--: is(listed, Listed)
@@ -76,7 +85,7 @@ end
 
 function M.read_text(spoken, text)
 	--: is(spoken, Language); is(text, String)
-	return spoken.read(pieces.of(text), nil)
+	return spoken.read(pieces.of(text), nil, nil)
 end
 --: is_function(M.read_text, { Language, String }, { Doc })
 
