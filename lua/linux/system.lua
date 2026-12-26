@@ -15,7 +15,8 @@
 --     DRAWS_ON in the environment: which graphics card draws windows, as choose() of linux.card has it. It overrides graphics.choose()
 --     log(message): told of what goes wrong without stopping anything
 --   sys:
---     graphics: list() -> the graphics cards (gpu.cards); choose(which, told): which of them draws windows, as in linux.card. At first, none does
+--     graphics: list() -> the graphics cards (gpu.cards); choose(which, told): which of them draws windows, as in linux.card. At first, none does;
+--       draws(): whether one does now
 --     now_ms(): a monotonic clock, milliseconds
 --     memory: bind.memory
 --     fonts: text.fonts; fonts.face reads any file it is given the path of
@@ -479,6 +480,7 @@ return function(opts)
 		place_of = place_of,
 		graphics = {
 			list = function() return gpu_cards.list({ list = file.list, read_file = file.read_file }) end,
+			draws = function() return card ~= nil and card:shares(nil, nil) end,
 			choose = function(which, told)
 				--: is(which, String); is(told, Function({ String }, {}))
 				said = told

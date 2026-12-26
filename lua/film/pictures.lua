@@ -3,15 +3,17 @@
 --   pictures(sys, track, write) -> Pictures; track: film.track's; write(bytes):
 --     puts them where the program reads them
 --   Pictures:
---     want(mode, tick, width, height): what is looked for from now on. mode:
+--     want(mode, tick, width, height, takes_planes): what is looked for from now on. takes_planes: whether the caller
+--       converts colors itself: then the picture is written as the decoder returned it, in its own size, if draw.planes can describe it.
+--       mode:
 --       "at": what is seen at that time: the last picture that begins then or
 --         before, or the first of all
 --       "after": the first one that begins later
 --       "key": a key frame at that time or before, which is found sooner
 --     go_on(is_late) -> its answer, or nil if is_late() was true before it was
---       found, and then go_on goes on. The answer: { tick, length, has_alpha }, with
---       the picture written, or { is_none = true } after the last one. length: in
---       ticks, or -1 if nobody knows
+--       found, and then go_on goes on. The answer: { tick, length, is, format, size }, with
+--       the picture written. length: in ticks, or -1 if nobody knows. is: "opaque"; "alpha": it can have transparent pixels;
+--       "planes": format and size are those of planes.pack; or "none", after the last one: nothing is written
 --
 -- A file can only be entered at a key frame. From there everything is decoded up
 -- to the picture that is wanted, so it is the same one as when the film is
@@ -24,6 +26,7 @@
 -- for "key".
 local ffmpeg = require("c.ffmpeg")
 local memories = require("bind.memory")
+local planes = require("draw.planes")
 local tracks = require("film.track")
 
 -- Whoever goes back a picture will go back another, so what was decoded on the way is kept, up to so many bytes.
@@ -36,8 +39,8 @@ local TRIES = 8
 local THREADS = 4
 
 --: Kept = { frame = ffmpeg.AVFrame, at = Number }
---: Goal = { mode = String, tick = Number, width = Number, height = Number, tries = Number }
---: Found = { tick = Number, length = Number, has_alpha = Boolean, is_none = Boolean }
+--: Goal = { mode = String, tick = Number, width = Number, height = Number, takes_planes = Boolean, tries = Number }
+--: Found = { tick = Number, length = Number, is = OneOf("opaque", "alpha", "planes", "none"), format = Number, size = Number }
 
 local Pictures = {}
 Pictures.__index = Pictures
@@ -159,7 +162,62 @@ local function taken(self, at)
 	return out
 end
 
--- Writes the picture as blue, green, red and alpha.
+-- The samples as the decoder returned them, or nil if draw.planes has no description for them. Everything with transparency, HDR or a wide
+-- gamut is left to FFmpeg, which maps it to the screen's colors.
+local function planes_of(f, frame)
+	--: is(f, ffmpeg.Library)
+	--: is(frame, ffmpeg.AVFrame)
+	local about = f.av_pix_fmt_desc_get(f.AVFrame_format(frame))
+	local w, h = f.AVFrame_width(frame), f.AVFrame_height(frame)
+	if not about or f.AVPixFmtDescriptor_nb_components(about) ~= 3 or w > planes.MOST_SIDE or h > planes.MOST_SIDE then return nil end
+	local flags = f.AVPixFmtDescriptor_flags(about)
+	for _, flag in ipairs({ f.AV_PIX_FMT_FLAG_BE, f.AV_PIX_FMT_FLAG_PAL, f.AV_PIX_FMT_FLAG_BITSTREAM, f.AV_PIX_FMT_FLAG_HWACCEL, f.AV_PIX_FMT_FLAG_RGB, f.AV_PIX_FMT_FLAG_ALPHA,
+		f.AV_PIX_FMT_FLAG_BAYER, f.AV_PIX_FMT_FLAG_FLOAT, f.AV_PIX_FMT_FLAG_XYZ }) do
+		if flags % (2 * flag) >= flag then return nil end
+	end
+	local transfer, primaries, matrix = f.AVFrame_color_trc(frame), f.AVFrame_color_primaries(frame), nil
+	if transfer ~= f.AVCOL_TRC_UNSPECIFIED and transfer ~= f.AVCOL_TRC_BT709 and transfer ~= f.AVCOL_TRC_SMPTE170M and transfer ~= f.AVCOL_TRC_IEC61966_2_1 then return nil end
+	if primaries ~= f.AVCOL_PRI_UNSPECIFIED and primaries ~= f.AVCOL_PRI_BT709 and primaries ~= f.AVCOL_PRI_SMPTE170M and primaries ~= f.AVCOL_PRI_BT470BG then return nil end
+	-- In the order of planes.MATRICES. FFmpeg takes BT.601 if the file doesn't say anything.
+	local space = f.AVFrame_colorspace(frame)
+	for index, spaces in ipairs({ { f.AVCOL_SPC_BT709 }, { f.AVCOL_SPC_UNSPECIFIED, f.AVCOL_SPC_SMPTE170M, f.AVCOL_SPC_BT470BG }, { f.AVCOL_SPC_FCC }, { f.AVCOL_SPC_SMPTE240M }, { f.AVCOL_SPC_BT2020_NCL } }) do
+		for _, one in ipairs(spaces) do if one == space then matrix = index end end
+	end
+	local depth, shift = f.AVPixFmtDescriptor_comp_depth(about, 0), f.AVPixFmtDescriptor_comp_shift(about, 0)
+	local bytes, place = depth + shift > 8 and 2 or 1, f.AVPixFmtDescriptor_comp_plane
+	local step = f.AVPixFmtDescriptor_comp_step(about, 1) / bytes
+	local offset = f.AVPixFmtDescriptor_comp_offset(about, 2)
+	if not matrix or depth < 8 or depth + shift > 16 or f.AVPixFmtDescriptor_comp_step(about, 0) ~= bytes or place(about, 0) ~= 0 or place(about, 1) ~= 1 then return nil end
+	if f.AVPixFmtDescriptor_comp_offset(about, 0) ~= 0 or f.AVPixFmtDescriptor_comp_offset(about, 1) ~= 0 then return nil end
+	if not (step == 1 and place(about, 2) == 2 and offset == 0) and not (step == 2 and place(about, 2) == 1 and offset == bytes) then return nil end
+	for i = 1, 2 do
+		if f.AVPixFmtDescriptor_comp_depth(about, i) ~= depth or f.AVPixFmtDescriptor_comp_shift(about, i) ~= shift then return nil end
+	end
+	local shift_x, shift_y = f.AVPixFmtDescriptor_log2_chroma_w(about), f.AVPixFmtDescriptor_log2_chroma_h(about)
+	if shift_x > 2 or shift_y > 2 then return nil end
+	local format, is_full = f.AVFrame_format(frame), f.AVFrame_color_range(frame) == f.AVCOL_RANGE_JPEG
+	for _, one in ipairs({ f.AV_PIX_FMT_YUVJ420P, f.AV_PIX_FMT_YUVJ422P, f.AV_PIX_FMT_YUVJ444P, f.AV_PIX_FMT_YUVJ440P, f.AV_PIX_FMT_YUVJ411P }) do is_full = is_full or one == format end
+	-- Without a word in the file: as in MPEG-2, H.264 and most others.
+	local siting = f.AVFrame_chroma_location(frame)
+	local is_center, is_top = siting == f.AVCHROMA_LOC_CENTER or siting == f.AVCHROMA_LOC_TOP, siting == f.AVCHROMA_LOC_TOPLEFT or siting == f.AVCHROMA_LOC_TOP
+	return { w = w, h = h, depth = depth, shift = shift, step = step, shift_x = shift_x, shift_y = shift_y, siting_x = is_center and 1 or 0, siting_y = is_top and 0 or 1, matrix = matrix,
+		is_full = is_full }
+end
+--: is_function(planes_of, { ffmpeg.Library, ffmpeg.AVFrame }, { Optional(planes.Format) })
+
+local function room(self, size)
+	--: is(self, Pictures)
+	--: is(size, Number)
+	local bytes = self.bytes
+	if bytes:size() ~= size then
+		bytes = self.memory.Bytes(size)
+		self.bytes = bytes
+	end
+	return bytes
+end
+--: is_function(room, { Pictures, Number }, { memories.Bytes })
+
+-- Writes the picture: its planes, or as blue, green, red and alpha.
 local function show(self, frame, goal)
 	--: is(self, Pictures)
 	--: is(frame, ffmpeg.AVFrame)
@@ -173,6 +231,15 @@ local function show(self, frame, goal)
 	-- One that is still interlaced is shown as it is. FFmpeg would convert each half by itself, which it can't at all heights.
 	f.AVFrame_set_flags(frame, 0)
 	-- FFmpeg 9.1 ends the process at these numbers, which nobody has given a meaning yet.
+	local own = goal.takes_planes and planes_of(f, frame)
+	if own then
+		-- In whole words.
+		local bytes = room(self, 4 * math.ceil(planes.layout(own).size / 4))
+		local ok, reason = f.av_image_copy_to_buffer(bytes, frame, 1)
+		if not ok then error(self.words("the picture can't be shown", reason), 0) end
+		self.write(bytes)
+		return "planes", planes.pack(own)
+	end
 	local primaries = f.AVFrame_color_primaries(frame)
 	if primaries > f.AVCOL_PRI_SMPTE432 and primaries < f.AVCOL_PRI_JEDEC_P22 then f.AVFrame_set_color_primaries(frame, f.AVCOL_PRI_UNSPECIFIED) end
 	local target = self.target
@@ -192,22 +259,19 @@ local function show(self, frame, goal)
 		ok, reason = convert()
 	end
 	if not ok then error(self.words("the picture can't be shown", reason), 0) end
-	local size = goal.width * goal.height * 4
-	local bytes = self.bytes
-	if bytes:size() ~= size then
-		bytes = self.memory.Bytes(size)
-		self.bytes = bytes
-	end
+	local bytes = room(self, goal.width * goal.height * 4)
 	ok, reason = f.av_image_copy_to_buffer(bytes, target, 1)
 	if not ok then error(self.words("the picture can't be shown", reason), 0) end
 	self.write(bytes)
 	local about = f.av_pix_fmt_desc_get(f.AVFrame_format(frame))
 	local flags = about and f.AVPixFmtDescriptor_flags(about) or 0
-	return flags % (2 * f.AV_PIX_FMT_FLAG_ALPHA) >= f.AV_PIX_FMT_FLAG_ALPHA and f.AVFrame_alpha_mode(frame) ~= f.AVALPHA_MODE_PREMULTIPLIED
+	return flags % (2 * f.AV_PIX_FMT_FLAG_ALPHA) >= f.AV_PIX_FMT_FLAG_ALPHA and f.AVFrame_alpha_mode(frame) ~= f.AVALPHA_MODE_PREMULTIPLIED and "alpha" or "opaque", 0, 0
 end
+--: is_function(show, { Pictures, ffmpeg.AVFrame, Goal }, { OneOf("opaque", "alpha", "planes"), Number, Number })
 
-function Pictures:want(mode, tick, width, height)
-	self.goal = { mode = mode, tick = tick, width = width, height = height, tries = 0 }
+function Pictures:want(mode, tick, width, height, takes_planes)
+	--: is(takes_planes, Boolean)
+	self.goal = { mode = mode, tick = tick, width = width, height = height, takes_planes = takes_planes, tries = 0 }
 end
 
 function Pictures:go_on(is_late)
@@ -219,12 +283,12 @@ function Pictures:go_on(is_late)
 	end
 	local found = answer_in(kept, goal)
 	local one = kept[found]
-	if not one then return { tick = 0, length = 0, has_alpha = false, is_none = true } end
+	if not one then return { tick = 0, length = 0, is = "none", format = 0, size = 0 } end
 	local frame = taken(self, found)
-	local has_alpha = show(self, frame, goal)
+	local is, format, size = show(self, frame, goal)
 	self.f.av_frame_free(frame)
 	local after, duration = kept[found + 1], self.track:length_of(one.frame)
-	return { tick = one.at, length = after and after.at - one.at or duration > 0 and duration or -1, has_alpha = has_alpha, is_none = false }
+	return { tick = one.at, length = after and after.at - one.at or duration > 0 and duration or -1, is = is, format = format, size = size }
 end
 --: is_function(Pictures.go_on, { Pictures, Function({}, { Boolean }) }, { Optional(Found) })
 

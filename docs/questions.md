@@ -46,8 +46,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 
 ## Graphics cards
 - **The private compositor of an agent also renders on the built-in graphics** during trials there. Taken: yes.
-- **Films on the graphics card:** may it decode them, too? Until then, drawing films on the card takes more processor time than without it (1.36 against 1.21 s per second at 1920×1080, 2.23 against 1.58 at 3840×2160, for a film of 3840×2160 at 60 per second). The other way is to send the decoder's planes to the card and convert colors there, which is a larger change to films. Taken: neither is built.
-- **A film saves processor time if the processor draws it.** Should its window be drawn by the processor although a card is chosen? Taken: no, the card draws all windows.
+- **Films on the graphics card:** may it decode them, too? Until then, most of the processor time of a film is for decoding: 0.7 of 1.17 s per second for one of 3840×2160 at 60 per second, on a screen of that size. The colors are already converted on the card. Taken: no.
 
 ## Repository
 - **Full FFmpeg sources in git,** and cleaning the history before publishing. Taken: nothing changed.

@@ -13,7 +13,7 @@
 --     draw(out, into, x, y, w, h, clear, left, top, draws, maps): draws:
 --       { first, count, masks, picture, behind, how, map, ... }, seven
 --       numbers for each, 0 for no picture; how: orders.over, orders.replaces,
---       or orders.plain: over, and all its items are plain (gpu.interface); map: which one of maps, from 1.
+--       orders.plain: over, and all its items are plain (gpu.interface), or orders.planes: converts a picture of a film (planes.frag); map: which one of maps, from 1.
 --       maps: { records, items, x0, y0, x1, y1, ... }, MAP numbers for each:
 --       records: 0 for this order's; items: the word at which they begin; the
 --       clip; then the bits of gpu.interface's reals
@@ -51,7 +51,7 @@ local HEAD = 3 -- how many steps' numbers, words of data, a sign that it's an or
 local SIGN = 0x6f726431
 local FIELDS = 7
 
-local M = { over = 0, replaces = 1, plain = 2 }
+local M = { over = 0, replaces = 1, plain = 2, planes = 3 }
 
 local MAP = 6 + #interface.reals
 M.MAP = MAP
@@ -184,7 +184,7 @@ function M.run(card, memory, source, there)
 			end
 			for index = 1, count do
 				local first, items, masks, own, behind, how = number(), number(), number(), number(), number(), number()
-				local draw = { first = first, count = items, masks = pictures[masks], picture = pictures[own], behind = pictures[behind], replaces = how == M.replaces, is_plain = how == M.plain,
+				local draw = { first = first, count = items, masks = pictures[masks], picture = pictures[own], behind = pictures[behind], replaces = how == M.replaces, is_plain = how == M.plain, is_planes = how == M.planes,
 					by = maps[number()] or error("there is no such map", 0) }
 				--: is(draw, Draw)
 				step.draws[index] = draw

@@ -2,7 +2,8 @@
 --
 --   players(opts) -> play; opts: { memory, sound, wake, now_ms }: as linux.system has them
 --   play(film, options) -> Player, which stands at the beginning until it's told to play. options (optional):
---     { sound, text, volume, speed, size, at }: as listen, read, set_volume, set_speed, resize and go take them
+--     { sound, text, volume, speed, size, at }: as listen, read, set_volume, set_speed, resize and go take them;
+--     takes_planes: a function: whether pictures may come with planes (film.film) from now on. nil: never
 --
 --   Player:
 --     now(ahead_ms) -> the picture (film.film) that is seen in ahead_ms (optional) from now, or nil if there is none so
@@ -61,7 +62,7 @@ local SAME = 1e-6
 local MOST_RATE = 384000
 
 --: Options = { memory = memories.Memory, sound = sound_outputs.SoundOutput, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
---: Wanted = { sound = Optional(Number), text = Optional(Number), volume = Optional(Number), speed = Optional(Number), size = Optional(films.Size), at = Optional(Number) }
+--: Wanted = { takes_planes = Optional(Function({}, { Boolean })), sound = Optional(Number), text = Optional(Number), volume = Optional(Number), speed = Optional(Number), size = Optional(films.Size), at = Optional(Number) }
 --: Chunk = { from = Number, count = Number, samples = Optional(memories.Floats) }
 
 local Player = {}
@@ -278,7 +279,7 @@ function want_pictures(self)
 	if not pictures or self.asking_picture or self.no_more or self.is_closed or self.is_dragged or self.is_asleep or self.is_unseen or self.steps < 0 then return end
 	local now, size = self.opts.now_ms(), self.size or pictures
 	if again_at and again_at > now then return end
-	local most = max(FEW, min(PICTURES, floor(BYTES / (size.width * size.height * 4))))
+	local most = max(FEW, min(PICTURES, floor(BYTES / (last and last.planes and 4 * last.px:size() or size.width * size.height * 4))))
 	if #self.ahead >= most then return end
 	self.again_at, self.asked_at = nil, now
 	local function done(picture, why)
@@ -289,20 +290,20 @@ function want_pictures(self)
 	--: is(done, films.Shown)
 	local at = position(self)
 	if not last then
-		self.asking_picture = film:picture(at + self.leaves_out, done, self.size)
+		self.asking_picture = film:picture(at + self.leaves_out, done, self.size, self.takes_planes())
 		return
 	end
 	local ends_at = last.at + (last.length or 0)
 	if self.leaves_out > 0 then
-		self.asking_picture = film:picture(max(at, ends_at) + self.leaves_out, done, self.size)
+		self.asking_picture = film:picture(max(at, ends_at) + self.leaves_out, done, self.size, self.takes_planes())
 	elseif runs(self) and not self.is_next_only and ends_at < at - LATE * self.speed then
 		-- The next one takes about as long as the last ones. If only some of them took longer, the process was held up or the way was long, and expecting that again would
 		-- leave out a part of the film.
 		local usual = 1000
 		for _, ms in ipairs(self.took) do usual = min(usual, ms) end
-		self.asking_picture = film:picture(at + usual / 1000 * self.speed, done, self.size)
+		self.asking_picture = film:picture(at + usual / 1000 * self.speed, done, self.size, self.takes_planes())
 	else
-		self.asking_picture = film:picture_after(last, done, self.size)
+		self.asking_picture = film:picture_after(last, done, self.size, self.takes_planes())
 	end
 end
 
@@ -345,7 +346,7 @@ function go_steps(self)
 				go_steps(self)
 				want_pictures(self)
 				run_in(self, 0)
-			end, self.size)
+			end, self.size, self.takes_planes())
 			return
 		end
 	end
@@ -419,7 +420,7 @@ local function drag(self)
 		if picture then self.shown = picture end
 		if self.is_dragged then drag(self) end
 		run_in(self, 0)
-	end, self.size)
+	end, self.size, self.takes_planes())
 end
 
 local function rested(self)
@@ -436,7 +437,7 @@ local function rested(self)
 		if picture then self.shown = picture end
 		if self.is_dragged then drag(self) end
 		run_in(self, 0)
-	end, self.size)
+	end, self.size, self.takes_planes())
 end
 
 -- Playing -------------------------------------------------------------------
@@ -710,6 +711,8 @@ function Player:resize(size)
 	self.size = size
 	awake(self)
 	if runs(self) or self.is_dragged or self.steps ~= 0 then return end
+	-- Planes have the film's own size.
+	if self.shown and self.shown.planes and self.takes_planes() then return end
 	forget_pictures(self)
 	want_pictures(self)
 end
@@ -738,7 +741,7 @@ return function(opts)
 	return function(film, options)
 		--: is(film, films.Film)
 		--: is(options, Optional(Wanted))
-		local self = setmetatable({ film = film, opts = opts, size = options and options.size, volume = 1, speed = 1,
+		local self = setmetatable({ film = film, opts = opts, size = options and options.size, takes_planes = options and options.takes_planes or function() return false end, volume = 1, speed = 1,
 			is_playing = false, is_over = false, is_closed = false, problem = nil, changed = function() end,
 			-- is_unseen: as see() said. is_asleep: only what is seen is kept. sleeps_at: when it is to be so, unless it plays (ms).
 			is_unseen = false, is_asleep = false, sleeps_at = opts.now_ms() + SLEEP,

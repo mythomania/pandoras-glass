@@ -274,6 +274,12 @@ local function put(paint, place)
 			h = round((snap.oy + paint.y + paint.h) * k) - y, seen = paint.seen, scaling = paint.scaling }
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
+	elseif paint.kind == "planes" and snap then
+		local k, x, y = snap.scale, round((snap.ox + paint.x) * snap.scale), round((snap.oy + paint.y) * snap.scale)
+		local there = { kind = "planes", of = paint.of, x = x, y = y, w = round((snap.ox + paint.x + paint.w) * k) - x, h = round((snap.oy + paint.y + paint.h) * k) - y,
+			scaling = paint.scaling }
+		--: is(there, paints.Paint)
+		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	elseif paint.kind == "picture" and snap then
 		-- Whole pixels, so that a picture in its original size isn't resampled.
 		local k, x, y, w, h = snap.scale, round((snap.ox + paint.x) * snap.scale), round((snap.oy + paint.y) * snap.scale), 0, 0

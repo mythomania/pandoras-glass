@@ -58,6 +58,14 @@ M.MOST_SLICES, M.MOST_POINTS = 96, 17
 M.PHASES, M.MOST_TAPS = 256, 24
 -- As draw.filter has it.
 M.MOST_SAMPLES = 64
+-- As draw.planes has it.
+M.MOST_REDUCTION = 32
+
+-- The paint of an item for planes.frag, which converts a picture of a film (draw.planes) and knows no other paint.
+-- at: the byte in the records where the samples begin; reduction: the n of draw.planes; matrix: its 12 coefficients, floats;
+-- the others as in its Planes and Layout
+M.planes = { "at", "pitch", "at_u", "at_v", "pitch_color", "bytes", "step", "w", "h", "color_w", "color_h", "shift_x", "shift_y", "siting_x", "siting_y",
+	"reduction", "turned", "matrix" }
 
 -- What each binding is, in the order of their numbers from 0.
 M.bindings = { "records", "masks", "picture", "behind" }
@@ -88,6 +96,8 @@ function M.glsl()
 	lines[#lines + 1] = number("phases", M.PHASES)
 	lines[#lines + 1] = number("most_taps", M.MOST_TAPS)
 	lines[#lines + 1] = number("most_samples", M.MOST_SAMPLES)
+	lines[#lines + 1] = number("most_reduction", M.MOST_REDUCTION)
+	for index, name in ipairs(M.planes) do lines[#lines + 1] = number("planes_" .. name, index - 1) end
 	for index, name in ipairs(M.bindings) do
 		lines[#lines + 1] = index == 1 and ("layout(std430, set = 0, binding = 0) readonly buffer Records { uint %s[]; };"):format(name)
 			or ("layout(set = 0, binding = %d) uniform texture2D %s;"):format(index - 1, name)

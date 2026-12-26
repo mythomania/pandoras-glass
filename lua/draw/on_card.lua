@@ -31,6 +31,7 @@ local orders = require("gpu.orders")
 local outlines = require("text.outline")
 local painters = require("draw.painter")
 local paints = require("draw.paint")
+local planes = require("draw.planes")
 local movables = require("draw.movable")
 local raster = require("draw.raster")
 local rewritten = require("draw.rewritten")
@@ -44,6 +45,7 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 --: local Bytes = memories.Bytes
 --: local Floats = memories.Floats
 --: local Pixels = memories.UInt32s
+--: local Image = paints.Image
 --: local As = painters.As
 --: local Painter = painters.Painter
 --: Page = { id = Number, w = Number, h = Number, shelves = List(Shelf), bottom = Number }
@@ -52,6 +54,10 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 --: Place = { page = Page, x = Number, y = Number, w = Number, h = Number }
 -- A picture with its own page. used: the number of the last order that used it
 --: Large = { px = Pixels, used = Number }
+-- The converted picture of a film. image: its px only identifies the picture on the card. count: from draw.rewritten, for the samples that were converted
+-- The samples of a film's picture in this order. at: the word that needs their position in bytes; from: which word of the order's pixels they begin at
+--: Sample = { at = Number, from = Number }
+--: Converted = { image = Image, count = Number }
 -- The parameters for drawing a group. id: of its records; items: where in them its items begin; draws: as in orders.code.draw
 --: Piece = { id = Number, items = Number, draws = List(Number) }
 -- The recorded part of a movable group, drawn at `place`. x0 to y1: the part, in the group's coordinates. what: identifies the group's contents.
@@ -131,12 +137,14 @@ function M.new(memory)
 	local counts = weak_map() --: is(counts, Map(Pixels, Number))
 	local pixels = {} --: is(pixels, List(Pixels))
 	local uploads = {} --: is(uploads, List(Number))
+	local samples = {} --: is(samples, List(Sample))
+	local converted = weak_map() --: is(converted, Map(Pixels, Map(Number, Converted)))
 	-- counts: from draw.rewritten, for the pixels that are on the card. pixels: what this order uploads after the words, pixels_size in all; uploads: where
-	-- `before` has their positions
+	-- `before` has their positions. converted: pictures of films, by their samples and by how much they're reduced
 	-- words: masks to be copied to pictures, and records that are only for this order. records, items: where records are currently written, for a scene or this order.
 	-- epoch: incremented when something is released that scenes may refer to
 	return setmetatable({ memory = memory, scenes = scenes, pending = pending, epoch = 0, reals = memory.Floats(#interface.reals), bits = memory.UInt32s(#interface.reals), paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables, taps = taps,
-		words = words, records = words, items = new_words(memory, 256 * ITEM), before = {}, steps = {}, counts = counts, pixels = pixels, pixels_size = 0, uploads = uploads, next_id = M.FIRST, order = 1, cover = nil,
+		words = words, records = words, items = new_words(memory, 256 * ITEM), before = {}, steps = {}, counts = counts, pixels = pixels, pixels_size = 0, uploads = uploads, samples = samples, converted = converted, next_id = M.FIRST, order = 1, cover = nil,
 		draws = {}, gone = {}, across = 0, high = {} }, Cards)
 end
 
@@ -253,6 +261,54 @@ function Cards:put_picture(px, w, h)
 end
 --: is_function(Cards.put_picture, { Cards, Pixels, Number, Number }, { Place })
 
+-- Converts a picture of a film on the card to w x h pixels, by averaging n x n.
+function Cards:put_planes(p, n, w, h)
+	--: is(p, planes.Planes); is(n, Number); is(w, Number); is(h, Number)
+	local all, count = self.converted[p.words] or {}, rewritten.count(p.words)
+	--: is(all, Map(Number, Converted))
+	self.converted[p.words] = all
+	local known = all[n]
+	local place = known and known.image.w == w and known.image.h == h and self.pictures[known.image.px] or nil
+	local is_new = not place
+	if not known or not place then
+		local page, px = self:new_page("color", w, h), self.memory.UInt32s(1)
+		local own = { px = px, used = self.order } --: is(own, Large)
+		local there, image = { page = page, x = 0, y = 0, w = w, h = h }, { px = px, w = w, h = h }
+		--: is(there, Place); is(image, Image)
+		local new = { image = image, count = count } --: is(new, Converted)
+		self.large[page.id], self.pictures[px], self.counts[px] = own, there, 0
+		place, known, all[n] = there, new, new
+	end
+	local id = place.page.id
+	local own = self.large[id]
+	if own then own.used = self.order end
+	if not is_new and known.count == count then return known.image end
+	known.count = count
+	local layout, words, matrix = planes.layout(p), self.words, planes.coefficients(p)
+	-- As gpu.interface.planes has them. The first one is only known when the order is finished.
+	local list = { 0, layout.pitch, layout.at_u, layout.at_v, layout.pitch_color, layout.bytes, p.step, p.w, p.h, layout.color_w, layout.color_h, p.shift_x, p.shift_y,
+		p.siting_x, p.siting_y, n, p.turned }
+	--: is(list, List(Number))
+	local at, item = words:room(#list + #matrix), words:room(ITEM)
+	for index, value in ipairs(list) do words.own:set(at + index - 1, value) end
+	for index, value in ipairs(matrix) do words.floats:set(at + #list + index - 1, value) end
+	for index = 0, ITEM - 1 do words.own:set(item + index, 0) end
+	words.floats:set(item + 2, w) words.floats:set(item + 3, h)
+	words.own:set(item + 10, at)
+	local sample = { at = at, from = self.pixels_size } --: is(sample, Sample)
+	self.samples[#self.samples + 1] = sample
+	local size = ceil(layout.size / 4)
+	self.pixels[#self.pixels + 1] = p.words:part(0, size)
+	self.pixels_size = self.pixels_size + size
+	local map = { 0, item, 0, 0, w, h }
+	--: is(map, List(Number))
+	-- The bits of the floats 1 and 0.
+	for index, value in ipairs({ 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0 }) do map[6 + index] = value * 0x3f800000 end
+	orders.code.draw(self.before, id, 0, 0, w, h, is_new, 0, 0, { 0, 1, 0, 0, 0, orders.planes, 1 }, map)
+	return known.image
+end
+--: is_function(Cards.put_planes, { Cards, planes.Planes, Number, Number, Number }, { Image })
+
 -- Orders --------------------------------------------------------------------------------------------------------------
 
 -- into_x, into_y: the device pixel at the origin of the picture. all_x0 to all_y1: the whole visible part, including what isn't redrawn now
@@ -326,11 +382,12 @@ function Cards:finish()
 	if words.count == 0 then words:room(1) end
 	-- The positions of the items and the pixels are only known now.
 	for _, index in ipairs(self.uploads) do self.before[index] = (self.before[index] or 0) + words.count end
+	for _, one in ipairs(self.samples) do words.own:set(one.at, 4 * (words.count + one.from)) end
 	for _, value in ipairs(self.before) do steps[#steps + 1] = value end
 	for _, value in ipairs(self.steps) do steps[#steps + 1] = value == huge and at or value end
 	for _, id in ipairs(self.gone) do orders.code.gone(steps, id) end
 	local order = orders.pack(self.memory, words.own, words.count, steps, self.pixels)
-	self.uploads, self.pixels, self.pixels_size = {}, {}, 0
+	self.uploads, self.samples, self.pixels, self.pixels_size = {}, {}, {}, 0
 	local memory = self.memory
 	local fresh = new_words(memory, 65536)
 	self.words, self.records, self.items, self.before, self.steps, self.draws, self.gone = fresh, fresh, new_words(memory, 256 * ITEM), {}, {}, {}, {}
@@ -782,7 +839,13 @@ function Target:paint(source, paint, by)
 	local where = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = self.all_x0, top = self.all_y0, right = self.all_x1, bottom = self.all_y1,
 		is_going_on = self.is_going_on, is_bending = self.is_bending, later = nil }
 	--: is(where, scaled.Where)
-	local plan = cards.paints:plan(paint, by, where)
+	local plan = nil --: is(plan, Optional(paints.Plan))
+	if paint.kind == "planes" then
+		local film = paint.of
+		plan = cards.paints:plan_planes(paint, by, where, function(n, w, h) return cards:put_planes(film, n, w, h) end)
+	else
+		plan = cards.paints:plan(paint, by, where)
+	end
 	if not plan then return end
 	if plan.kind == "scaled" then return self:scaled(source, plan) end
 	if plan.kind == "picture" then
