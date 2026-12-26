@@ -13,8 +13,13 @@ in
   system.stateVersion = lib.trivial.release;
   networking.hostName = "made-up";
   documentation.enable = false;
-  boot.kernelModules = [ "test_power" "mac80211_hwsim" "hci_vhci" "snd-dummy" ];
-  boot.extraModprobeConfig = "options mac80211_hwsim radios=4";
+  boot.kernelModules = [ "test_power" "mac80211_hwsim" "hci_vhci" "snd-dummy" "snd-aloop" ];
+  # Cards that only one program at a time can have.
+  boot.extraModprobeConfig = ''
+    options mac80211_hwsim radios=4
+    options snd-dummy pcm_substreams=1
+    options snd-aloop pcm_substreams=1
+  '';
   boot.kernelParams = [ "console=ttyS0" "quiet" ];
 
   virtualisation = {
@@ -94,7 +99,7 @@ in
   services.udisks2.enable = true;
   security.polkit.enable = true;
   virtualisation.podman.enable = true;
-  environment.systemPackages = with pkgs; [ iw jq ];
+  environment.systemPackages = with pkgs; [ iw jq alsa-utils ];
 
   systemd.services.made-up = {
     description = "A service that is made up";
@@ -130,7 +135,8 @@ in
     after = [ "NetworkManager.service" "iwd.service" "made-up-radios.service" "access-points.service" "bluetooth.service" "udisks2.service" "upower.service" "multi-user.target" ];
     # A shell that needs nothing else, for a container.
     environment.SHELL_ALONE = "${pkgs.busybox-sandbox-shell}/bin/busybox";
-    path = with pkgs; [ bash upower iproute2 networkmanager e2fsprogs dbus kdePackages.kdeconnect-kde util-linux systemd coreutils findutils gnugrep gnused gawk procps podman cronie iw bluez ];
+    environment.ALSA_LIBRARY = "${pkgs.alsa-lib}/lib/libasound.so.2";
+    path = with pkgs; [ bash upower iproute2 networkmanager e2fsprogs dbus kdePackages.kdeconnect-kde util-linux systemd coreutils findutils gnugrep gnused gawk procps podman cronie iw bluez alsa-utils ];
     unitConfig.DefaultDependencies = true;
     serviceConfig = { Type = "oneshot"; StandardOutput = "journal+console"; StandardError = "journal+console"; TimeoutStartSec = "infinity"; };
     script = ''
