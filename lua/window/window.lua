@@ -38,8 +38,7 @@
 --     one, rectangles { x0, y0, x1, y1 } in device pixels; after a resize,
 --     everything is drawn in any case. The system decides where and when it's rendered
 --   room() -> w, h: the largest size of an ordinary window that leaves some of the screen free, in logical pixels; nil if unknown
---   room() -> how large an ordinary window can be where this one is, and leave something of the screen free: w, h in logical pixels; nil if nobody knows
---   own_size() -> how large it is when nobody but the person and the program says so, logical pixels: not as it is while it fills the screen or a part of it
+--   own_size() -> the size set by the user or the program, in logical pixels, ignoring the size while it's maximized, fullscreen or tiled
 --   forget(): it isn't to come back, so the desktop needn't remember where it was
 --   blur(w, h, round) -> whether that is a change: blurs what is behind this part of the window from the next frame on, with this corner radius, in logical pixels; nil: no blur
 --   ask_to_show() -> a token that allows another window of any program to come to the front on behalf of the user of this one, even after this one is closed; nil if unsupported
