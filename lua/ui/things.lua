@@ -29,8 +29,8 @@ local M = {}
 -- focus goes elsewhere. letters: "fixed", or the name of a family of fonts, if it isn't written in those of everything else (ui.elements' Person);
 -- tab: how many spaces a tab goes at most, 8 if nothing is said; hangs: whether wrapped lines are indented like the line they belong to; numbers: whether line numbers are beside it; colors: for what its coloring finds, if not ui.code_colors'.
 --: Field = { kind = "field", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, field = fields.Field, letters = Optional(String), tab = Optional(Number), hangs = Optional(Boolean), numbers = Optional(Boolean), colors = Optional(Map(String, Number)), search = Optional(Boolean), done = Optional(Function({ String }, {})) }
--- checked: "true", "false", or "mixed" when it stands for several that differ; set is given what it is to be.
---: Check = { kind = "check", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, checked = String, set = Function({ Boolean }, {}), off = Optional(Boolean) }
+-- checked: "true", "false", or "mixed" when it stands for several that differ; set is given what it is to be. label: its name if it isn't the text.
+--: Check = { kind = "check", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), checked = String, set = Function({ Boolean }, {}), off = Optional(Boolean) }
 -- One item of source: a dropdown list, or with `spread` in its rule, radio buttons, which are styled as checks in the state "one".
 --: Choose = { kind = "one_of", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, source = controls.Source, value = Optional(String), set = Function({ String }, {}), off = Optional(Boolean) }
 -- A collapsible section. The content only exists while it's open.

@@ -1260,7 +1260,7 @@ function M.new(o)
 			for _, state in ipairs(el.states or {}) do states[#states + 1] = state end
 			return check_of(dress, around, { key = el.key, text = el.text, look = el.look, states = states, chosen = el.checked == "true", off = el.off or false,
 				mark = el.checked == "true" and "tick" or el.checked == "mixed" and "dash" or nil,
-				is = behaviors.checkbox({ name = el.text, checked = el.checked, set = el.set, disabled = el.off }) })
+				is = behaviors.checkbox({ name = el.label or el.text, checked = el.checked, set = el.set, disabled = el.off }) })
 		elseif el.kind == "one_of" then
 			return choose_of(dress, around, el)
 		elseif el.kind == "unfold" then
