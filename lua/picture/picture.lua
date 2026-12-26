@@ -119,7 +119,7 @@ local function read_about(self, all, profile)
 	local w, h, way = tonumber(list[1]), tonumber(list[2]), tonumber(list[3])
 	if not w or not h or not way or not (w >= 1 and h >= 1 and w <= 2 ^ 24 and h <= 2 ^ 24 and w % 1 == 0 and h % 1 == 0 and w * h <= 2 ^ 32)
 		or not (way >= 1 and way <= 8 and way % 1 == 0) or #list ~= 8 then
-		error("it doesn't say what is in the file", 0)
+		error("the decoder returned invalid data", 0)
 	end
 	local lengths = {}
 	--: is(lengths, List(Number))
@@ -129,7 +129,7 @@ local function read_about(self, all, profile)
 	end
 	local known = self.known
 	local wide, high = way > 4 and h or w, way > 4 and w or h
-	if known and (known.width ~= wide or known.height ~= high or known.count ~= max(1, #lengths) or known.has_alpha ~= (list[4] == "1")) then error("it's another picture than the one that was known", 0) end
+	if known and (known.width ~= wide or known.height ~= high or known.count ~= max(1, #lengths) or known.has_alpha ~= (list[4] == "1")) then error("the file now contains a different picture", 0) end
 	self.stored_w, self.stored_h, self.way = w, h, way
 	self.width, self.height = wide, high
 	self.has_alpha, self.alpha_apart, self.format = list[4] == "1", list[5] == "1", list[6] or ""
@@ -139,7 +139,7 @@ local function read_about(self, all, profile)
 	if profile then
 		local change, why = colors.colors(profile, self.pool.opts.memory)
 		self.change = change
-		if why then self.problem = self.problem or "its colors aren't exact: of its profile, " .. why end
+		if why then self.problem = self.problem or "its colors may be inaccurate: " .. why end
 	end
 end
 
@@ -155,9 +155,9 @@ local function look(self, process, fit, done)
 		local lacks = answer.numbers[3] or 0
 		if lacks > 0 then return done("this isn't a file that can be read", lacks) end
 		local size, more = answer.numbers[1] or -1, answer.numbers[2] or -1
-		if size < 0 or more < 0 or size + more > MOST_TEXT then return done("it doesn't say what is in the file", 0) end
+		if size < 0 or more < 0 or size + more > MOST_TEXT then return done("the decoder returned invalid data", 0) end
 		local room = self.pool.opts.memory.Bytes(size + more)
-		if not process:read(0, room) then return done("it doesn't say what is in the file", 0) end
+		if not process:read(0, room) then return done("the decoder returned invalid data", 0) end
 		local ok, wrong = attempt(function()
 			read_about(self, room:text(0, size), more > 0 and room:text(size, more) or nil)
 			return true
@@ -340,12 +340,12 @@ local function get_rows(self, process, from, count, wide, done)
 	process:ask({ from, count, 0 }, "rows", STEP_MS, function(answer, why)
 		if not answer then return done(nil, nil, why) end
 		local px = memory.UInt32s(wide * count)
-		if not process:read(0, px:bytes()) then return done(nil, nil, "the picture isn't there") end
+		if not process:read(0, px:bytes()) then return done(nil, nil, "the picture can't be read") end
 		if not self.alpha_apart then return done(px, nil, nil) end
 		process:ask({ from, count, 1 }, "rows", STEP_MS, function(its, trouble)
 			local alpha = memory.Bytes(wide * count)
 			if not its then return done(nil, nil, trouble) end
-			if not process:read(0, alpha) then return done(nil, nil, "the picture isn't there") end
+			if not process:read(0, alpha) then return done(nil, nil, "the picture can't be read") end
 			done(px, alpha, nil)
 		end)
 	end)
