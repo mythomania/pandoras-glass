@@ -4,7 +4,7 @@
 --   written.new({ journal, saved, unix_time, now_ms, wake, changed, trouble }) -> Written_. saved: what out() gave some time, or nil. changed(): out() is something else now. trouble(why): it can't be written down
 --     key: which thing, by where it is. What nobody has looked at for DAYS is forgotten, unless there is something in it that isn't in the thing
 --     texts(key) -> the texts typed there, by their field, with what can be undone
---     heard(key, name, how, edit, field): as ui.kept tells it. A step is written down once it's whole: when another begins, or after a pause
+--     heard(key, name, how, edit, field): as ui.kept tells it. A step is written down when another begins, or after LATEST_MS, also when it still goes on
 --     adopt(key, name, saved): such a text from elsewhere
 --     before(key) -> how the thing was shown when it was closed, as JSON; nil: nothing
 --     closed(key, how, is_unsaved, is_wanted): it was closed, and how it was shown. is_wanted: whether that is to be known the next time also if nothing was typed there
@@ -22,14 +22,14 @@ local M = {}
 --: local Json = json.Json
 --: extends(edits.Saved, fields.Saved)
 --: Entry = { texts = Map(String, Number), how = Optional(Json), is_unsaved = Boolean, seen = Number }
--- A text that was typed in since the program started. waiting: the step that isn't written down yet. at: when it was typed.
---: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(edits.Edit), at = Number }
+-- A text that was typed in since the program started. waiting: what isn't written down yet of its last step. since: when that began.
+--: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(OneOf(journals.New, journals.More)), since = Number }
 --: Options = { journal = journals.Journal, saved = Optional(Json), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), changed = Function({}, {}), trouble = Function({ String }, {}) }
 --: Written_ = { texts = Function({ String }, { Map(String, fields.Saved) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.Saved }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
 
 local DAYS = 60
--- As long as text.edit takes for one step, at least (ms).
-local PAUSE = 1000
+-- What is lost at most when the program or the computer ends by itself (ms).
+local LATEST_MS = 1000
 
 local function object(fields_)
 	--: is(fields_, Map(String, Json))
@@ -107,16 +107,21 @@ function M.new(o)
 		--: is(one, Live)
 		local waiting = one.waiting
 		one.waiting = nil
-		if waiting then write(one, { is = "new", edit = waiting }) end
+		if waiting then write(one, waiting) end
 	end
 	--: is_function(settle_one, { Live }, {})
+	local function wait(one, step)
+		--: is(one, Live); is(step, OneOf(journals.New, journals.More))
+		one.since, one.waiting = o.now_ms(), step
+	end
+	--: is_function(wait, { Live, OneOf(journals.New, journals.More) }, {})
 	local is_waiting = false
 	local function look()
 		is_waiting = false
 		local least = nil --: is(least, Optional(Number))
 		for _, one in pairs(live) do
 			if one.waiting then
-				if o.now_ms() >= one.at + PAUSE then settle_one(one) else least = math.min(least or math.huge, one.at + PAUSE) end
+				if o.now_ms() >= one.since + LATEST_MS then settle_one(one) else least = math.min(least or math.huge, one.since + LATEST_MS) end
 			end
 		end
 		if least then
@@ -139,17 +144,16 @@ function M.new(o)
 			return found
 		end,
 		adopt = function(key, name, saved)
-			local one = { key = key, name = name, number = nil, waiting = nil, at = 0 } --: is(one, Live)
+			local one = { key = key, name = name, number = nil, waiting = nil, since = 0 } --: is(one, Live)
 			live[key .. "\n" .. name] = one
 			begin(one, { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone })
 		end,
 		heard = function(key, name, how, edit, field)
 			local one = live[key .. "\n" .. name]
 			if not one then
-				local new = { key = key, name = name, number = nil, waiting = nil, at = 0 } --: is(new, Live)
+				local new = { key = key, name = name, number = nil, waiting = nil, since = 0 } --: is(new, Live)
 				live[key .. "\n" .. name], one = new, new
 			end
-			one.at = o.now_ms()
 			if not one.number then
 				local saved = field.on:out()
 				if not saved then return end
@@ -159,21 +163,25 @@ function M.new(o)
 					saved.text = edits.taken_back(saved.text, edit)
 					local before = edit.before[#edit.before]
 					if before then saved.anchor, saved.caret = before.anchor, before.caret end
-					one.waiting = edit
+					wait(one, { is = "new", edit = edit })
 				end
 				begin(one, saved)
 			elseif how == "new" then
 				settle_one(one)
-				one.waiting = edit
+				wait(one, { is = "new", edit = edit })
 			elseif how == "more" then
-				if not one.waiting then write(one, { is = "more", edit = edit }) end
+				-- Both have the whole step.
+				local waiting = one.waiting
+				if not waiting then wait(one, { is = "more", edit = edit })
+				elseif waiting.is == "new" then one.waiting = { is = "new", edit = edit }
+				else one.waiting = { is = "more", edit = edit } end
 			else
 				settle_one(one)
 				if how == "undo" then write(one, { is = "undo" }) else write(one, { is = "redo" }) end
 			end
 			if one.waiting and not is_waiting then
 				is_waiting = true
-				o.wake(look, one.at + PAUSE)
+				o.wake(look, one.since + LATEST_MS)
 			end
 		end,
 		before = function(key) return all[key] and all[key].how end,
