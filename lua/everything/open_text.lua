@@ -246,7 +246,7 @@ local function open(around, coloring, join, told, given_encoding)
 		end
 		local is_code = language ~= nil and not PROSE[language.name]
 		if language and is_code then
-			local code = { line = language.line, around = language.around, indent = nil } --: is(code, fields.Code)
+			local code = { line = language.line, around = language.around, indent = nil, blocks = language.blocks } --: is(code, fields.Code)
 			on:write_as(code)
 		end
 		local folding, folds = on.folding, own.folds
@@ -292,10 +292,17 @@ local function open(around, coloring, join, told, given_encoding)
 			local why = applied and applied.problem()
 			if why then out[#out + 1] = { kind = "text", key = "problem", look = sheet.trouble, text = why } end
 			if now then out[#out + 1] = { kind = "text", key = "trouble", look = sheet.trouble, text = now, live = "alert" } end
+			local choices = {} --: is(choices, List(String))
 			if theirs then
-				for _, id in ipairs({ "keep_mine", "take_theirs" }) do out[#out + 1] = { kind = "button", key = id, look = sheet.choice, text = around.label(id), press = function() around.run(id, { around.thing }) end } end
+				noted:read("unsaved")
+				choices[1], choices[2], choices[3] = "keep_mine", "take_theirs", is_comparing and "hide_changes" or "show_changes"
 			end
-			if now and encoding.is_other() and is_changed() then out[#out + 1] = { kind = "button", key = "save_as_utf8", look = sheet.choice, text = around.label("save_as_utf8"), press = function() around.run("save_as_utf8", { around.thing }) end } end
+			if now and encoding.is_other() and is_changed() then choices[#choices + 1] = "save_as_utf8" end
+			if #choices > 0 then
+				local buttons = {} --: is(buttons, List(things.Thing))
+				for i, id in ipairs(choices) do buttons[i] = { kind = "button", key = id, look = sheet.choice, text = around.label(id), press = function() around.run(id, { around.thing }) end } end
+				out[#out + 1] = { kind = "group", key = "choices", look = sheet.both, children = buttons }
+			end
 			return out
 		end
 		--: is_function(top, { looks.Sheet }, { List(things.Thing) })
@@ -368,6 +375,7 @@ local function open(around, coloring, join, told, given_encoding)
 					around.note()
 					if is_mine then write(false) end
 				end
+				add("save", function() around.say("Not saved. Choose a version first.") end)
 				add("keep_mine", function() choose(true) end)
 				add("take_theirs", function() choose(false) end)
 			elseif is_unsaved then

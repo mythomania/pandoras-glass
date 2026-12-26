@@ -25,7 +25,7 @@ local refuse = checks.refuse
 --:     blocked = Number, keeps = Map(Cell, Boolean), users = Map(Cell, Boolean), owners = List(Cell), stale = Number,
 --:     is_new = Optional(Boolean), is_shown = Optional(Boolean), is_loose = Optional(Boolean),
 --:     is_unknown = Optional(Boolean), is_writable = Optional(Boolean), leads_back = Optional(Boolean),
---:     is_held = Optional(Boolean), made = Optional(Made),
+--:     is_held = Optional(Boolean), is_shared = Optional(Boolean), made = Optional(Made),
 --:     waits = Optional(Waiting) }
 --: Waiting = { called = Map(String, Number), name = String, count = Number }
 --   Not finished until the function `name` was called more than `count` times for the id that has `called`.
@@ -38,6 +38,7 @@ local refuse = checks.refuse
 --     callbacks to use it. is_writable: writing to this descriptor is harmless.
 --   leads_back: it's connected to a callback that C only calls through arguments of a call. Never false; once
 --     true, it stays
+--   is_shared: other processes can write to this memory at any time.
 --   made: which function wrote the content of this memory, where, and how many elements. Its count then never becomes 0.
 --   is_held: its count includes a handle. stale: the number of handles that no longer count but haven't been noted as gone
 --: Guard = {}

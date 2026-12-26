@@ -61,10 +61,22 @@ function color_of(colors, name) {
 }
 
 /**
+ * Lays an element with the same text exactly over a field, without the scroll bar. It's the field's next sibling, or one after it.
+ * @param {HTMLTextAreaElement} node
+ * @param {HTMLElement} over
+ */
+export function lay_over(node, over) {
+	const style = getComputedStyle(node);
+	for (const name of SAME) if (over.style[name] !== style[name]) over.style[name] = style[name];
+	const wide = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth), high = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+	Object.assign(over.style, { left: `${node.offsetLeft}px`, top: `${node.offsetTop}px`, width: `${node.clientWidth + wide}px`, height: `${node.clientHeight + high}px` });
+}
+
+/**
  * Where bytes of UTF-8 are in the text, for places that only go forward.
  * @param {string} text
  */
-function places_in(text) {
+export function places_in(text) {
 	let at = 0, bytes = 0;
 	return (/** @type {number} */ byte) => {
 		while (bytes < byte && at < text.length) {
@@ -219,11 +231,9 @@ class ColoredField {
 		const node = this.#node, over = this.#over;
 		if (!node.isConnected) return;
 		delete node.dataset.colored;
-		const style = getComputedStyle(node), ink = style.color;
-		for (const name of SAME) if (over.style[name] !== style[name]) over.style[name] = style[name];
-		const wide = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth), high = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
-		// Without the scroll bar.
-		Object.assign(over.style, { left: `${node.offsetLeft}px`, top: `${node.offsetTop}px`, width: `${node.clientWidth + wide}px`, height: `${node.clientHeight + high}px`, color: ink });
+		const ink = getComputedStyle(node).color;
+		lay_over(node, over);
+		over.style.color = ink;
 		node.style.setProperty("--ink", ink);
 		node.dataset.colored = "";
 		this.#follow();

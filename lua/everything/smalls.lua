@@ -57,7 +57,7 @@ return function(o)
 				table.sort(names, function(a, b) return texts.fold(a) < texts.fold(b) end)
 				local seen = {} --: is(seen, List(String))
 				for i, name in ipairs(names) do if i <= NAMES then seen[#seen + 1] = name end end
-				told({ picture = nil, text = table.concat(seen, "\n"), way = "folder" })
+				told({ picture = nil, text = table.concat(seen, "\n"), way = "folder", count = #names })
 				done()
 			end)
 		end

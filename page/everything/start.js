@@ -26,6 +26,7 @@ import * as thing_windows from "./thing_window.js";
 import * as usages from "../actions/usage.js";
 import * as thing from "./thing.js";
 import * as text_colors_carried from "./text_colors_carried.js";
+import * as text_helping_carried from "./text_helping_carried.js";
 import * as tiles_carried from "../picture/tiles_carried.js";
 import * as languages from "../writing/languages.js";
 import files_there from "./files_there.js";
@@ -38,6 +39,7 @@ import unknown from "./ways/unknown.js";
 import { FILES } from "../window/transfer.js";
 import { begin, side } from "../web/asking.js";
 import { presentation } from "./page_presentation.js";
+import { look_here } from "./look_here.js";
 import { unsaved } from "./unsaved.js";
 import { uploading } from "./uploading.js";
 /** @import { Field } from "../ui/field.js" */
@@ -46,9 +48,10 @@ import { uploading } from "./uploading.js";
 /** @import { Thing } from "./thing.js" */
 /** @import { Seen } from "./seen.js" */
 /** @import { Own, Program } from "./thing_window.js" */
-/** @import { Way } from "./way.js" */
+/** @import { Around, Way } from "./way.js" */
 /** @import { Match, Search } from "./search.js" */
 /** @import { TextColors } from "./text_colors.js" */
+/** @import { TextHelping } from "./text_helping.js" */
 /** @import { Part, Result } from "../results.js" */
 
 /** How large thumbnails are (device pixels), and how many windows there are at most where only one is seen at a time. */
@@ -94,36 +97,33 @@ const carrying = side();
 /** @param {Thing} part */
 const file_of = ({ value }) => file_carried.File(carrying).read({ is: "object", fields: value });
 
-const look = looking.new(shipped.look);
+// On a desktop, whether anything is blurred is also up to the desktop, which a page doesn't know. So it only blurs if look.json says so.
+const look = looking.new({ ...shipped.look, all: { ...shipped.look.all, blur: false } });
+let computer = looking.empty();
 if (first.look) try {
 	/** @type {string[]} */
 	const faults = [];
-	look.set(looking.read(first.look, faults));
+	computer = looking.read(first.look, faults);
 	if (faults.length > 0) console.warn(`Ignored in look.json: ${faults.join("; ")}`);
 } catch (error) {
 	console.warn("Can't read look.json, so the usual appearance is shown.", error);
 }
-// Browsers can blur what is behind a window.
+// All browsers can.
 look.blurs(true);
 const is_dark = matchMedia("(prefers-color-scheme: dark)");
 look.by_desktop(is_dark.matches);
-is_dark.addEventListener("change", () => look.by_desktop(is_dark.matches));
-/**
- * How a thing looks here, where nothing lies behind the page that could be seen through it.
- * @param {string | undefined} type
- * @param {string | undefined} at
- * @returns {Seen}
- */
-function seen(type, at) {
-	const own = look.seen(type, at);
-	return own.behind === "nothing" ? { ...own, behind: "color" } : own;
-}
+is_dark.addEventListener("change", () => {
+	look.by_desktop(is_dark.matches);
+	dress();
+});
+const { seen } = look;
+const here = look_here({ look, computer, share: first.name, changed: dress });
 
 // These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 const bound = bindings.bind(shipped.bindings, new Map(["larger", "smaller", "reset_zoom", "reload"].map((id) => [id, []])));
 // What isn't there in a page yet, and what this device isn't allowed to do.
-const WITHOUT = ["quit", "edit_look", "look_dark", "look_light", "look_desktop", "more_clear", "all_clear", "less_clear", "behind_nothing", "behind_color", "behind_checkerboard", "marking_opacity", "edit", "save_copy", "save_without_metadata", "change_encoding",
-	"sort", "filter", ...[...shipped.people.keys()].filter((id) => /^(sort_|names_|folders_|filter_always)/.test(id)), ...(first.can_change ? [] : ["save"]), ...(first.can_arrange ? [] : ["take", "put", "upload"])];
+const WITHOUT = ["quit", "edit_look", "edit", "save_without_metadata", "change_encoding",
+	...(first.can_change ? [] : ["save"]), ...(first.can_arrange ? [] : ["take", "put", "upload", "save_copy"])];
 const people = new Map([...shipped.people].filter(([id, one]) => (first.can_change || !one.of_interface) && !WITHOUT.includes(id)));
 
 /** @param {string} at */
@@ -139,10 +139,12 @@ let count = 0;
 const window_at = (at) => [...windows].find(([, own]) => own.thing.at === at) ?? [];
 /** What each had, with those that are gone, by the address of the thing. @type {Map<string, json.Json>} */
 const kept = new Map();
+// Each connection has a path of its own, and all of them share the storage.
+const STORED = `windows ${location.pathname}`;
 /** The last ones that were open, the active one last. @type {string[]} */
 let were_open = [];
 try {
-	const [value] = json.read(sessionStorage.getItem("windows") ?? "null");
+	const [value] = json.read(sessionStorage.getItem(STORED) ?? "null");
 	if (typeof value === "object" && value.is === "object") {
 		const { open, kept: all } = Object.fromEntries(value.fields);
 		if (typeof all === "object" && all.is === "object") for (const [at, one] of all.fields) kept.set(at, one);
@@ -172,7 +174,7 @@ function save() {
 	for (const own of windows.values()) keep(own);
 	/** @type {json.Json} */
 	const value = { is: "object", fields: new Map([["open", { is: "list", items: [...windows.values()].map(({ thing }) => thing.at) }], ["kept", { is: "object", fields: kept }]]) };
-	sessionStorage.setItem("windows", json.write(value));
+	sessionStorage.setItem(STORED, json.write(value));
 }
 addEventListener("pagehide", save);
 
@@ -213,14 +215,34 @@ function dress() {
 	style.background = looks.hex(0xff000000 + seen(undefined, undefined).colors.fill % 2 ** 24);
 	style.colorScheme = look.is_dark() ? "dark" : "light";
 }
-dress();
-is_dark.addEventListener("change", dress);
 
 /** @type {Way[]} */
 const ways = [];
 const usage = usages.new(new Map(), () => {});
 
 const smalls = smalls_of({ reach, types, ways, side: () => SMALL, most_bytes: 0, follow });
+
+/** In seconds since 1970, with the midnight of this device. */
+function clock() {
+	const now = new Date();
+	return { now: now.getTime() / 1000, midnight: new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000 };
+}
+
+const bytes = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"].map((unit, i) => new Intl.NumberFormat(undefined, { style: "unit", unit, unitDisplay: i ? "short" : "long", maximumFractionDigits: i ? 1 : 0 }));
+const times = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+/**
+ * As words.of in lua/everything/words.lua, in the browser's language.
+ * @param {string} name
+ * @param {json.Json | undefined} value
+ */
+function written(name, value) {
+	if (typeof value === "string") return value;
+	if (typeof value !== "number") return undefined;
+	if (name.endsWith("_unix_seconds")) return times.format(value * 1000);
+	if (!name.endsWith("_bytes")) return value.toLocaleString();
+	const unit = Math.min(bytes.length - 1, Math.floor(Math.log10(Math.max(value, 1)) / 3));
+	return bytes[unit]?.format(value / 1000 ** unit);
+}
 
 /** Those that show what is at that address. @param {string} at */
 function looked(at) {
@@ -238,6 +260,7 @@ const doing = doings.new({
 			kept.set(now, out);
 			not_saved.move(at, now);
 		}
+		here.moved(after);
 		const [from_folder, old] = thing.place_of(from), [to_folder] = thing.place_of(to);
 		for (const own of windows.values()) {
 			const { at, name: own_name } = own.thing, now = after(at);
@@ -279,18 +302,11 @@ function take(given, folder, from) {
 		pasted.add(`Text ${stamp}.txt`, text, folder_at, from, undefined, undefined, undefined);
 	});
 }
-/** What isn't in the same place on every device can't be changed from here. @returns {[undefined, string]} */
-const no_settings = () => [undefined, "The appearance can only be changed on the computer."];
-
 /** @type {Program} */
 const program = {
-	reach, types, ways, people, bindings: bound, follow, look: { ...look, has_own: () => false, said: () => undefined, again_from: () => undefined, change: no_settings, for_folders: no_settings, seen },
+	reach, types, ways, people, bindings: bound, follow, look: { ...look, ...here, again_from: () => undefined },
 	link_to: ({ at }) => link_to(at), applied: () => undefined, path_of: () => undefined, says_of: (at) => is_removed(at) ? "In the trash" : undefined, file_with: () => undefined, files_at: () => undefined, indexing_of: () => undefined, confirm: undefined,
-	clock() {
-		const now = new Date();
-		return { now: now.getTime() / 1000, midnight: new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000 };
-	},
-	cut: pasted.cut, stop_copying: (own) => uploads.stop(own) || pasted.stop_copying(own),
+	clock, written, cut: pasted.cut, stop_copying: (own) => uploads.stop(own) || pasted.stop_copying(own),
 	add: (name, content, folder_at, own, said) => pasted.add(name, content, folder_at, own, undefined, said, undefined), kept_at_once: keep,
 	edited(own, name, _how, _edit, field) {
 		const fields = typed.get(own) ?? new Map();
@@ -326,8 +342,8 @@ function find(from, got) {
 	/** @param {string} at */
 	const known = (at) => ({ at, name: name_of(at), is_folder: at === SHARED || window_at(at)[1]?.folder() !== undefined, note: above(at).map(({ name }) => name).join(" / ") });
 	const [mine, why] = finders.open({
-		show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", actions: () => from?.actions() ?? [], recent: () => [...new Set([...kept.keys(), ...[...windows.values()].map((own) => own.thing.at)])].reverse().map(known),
-		look: (words, add, ended) => looked_for(words, add, ended), home: known(first.begins), open: go, picked: (at) => got?.(at),
+		show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", actions: () => [...from?.actions() ?? [], ...here.has_any() ? [{ key: "do reset_look", label: "Reset the appearance in this browser", words: "look colors dark light opacity sort default", note: "", run: here.reset }] : []], recent: () => [...new Set([...kept.keys(), ...[...windows.values()].map((own) => own.thing.at)])].reverse().map(known),
+		look: looked_for, home: known(first.begins), open: go, picked: (at) => got?.(at),
 		small(at) {
 			const small = smalls.small_at(at);
 			return small && { picture: small.picture, text: small.text };
@@ -341,18 +357,18 @@ function find(from, got) {
  * As everything.looking does on the computer.
  * @type {Parameters<typeof finders.open>[0]["look"]}
  */
-function looked_for(words, add, ended) {
+function looked_for(words, add, ended, reads) {
 	let running = { stop() {} };
 	/** @param {Result<Part<Match>>} result */
 	function hear(result) {
-		if (result.is !== "done") return ended();
-		const { items, list_more } = result.value;
-		add(items.map(({ at, name, is_folder, places, line }) => ({ thing: { at, seen: at, type: is_folder ? "folders.folder.Subfolder" : "folders.folder.PlacedFile", name, value: new Map(), can: new Map() }, places, line })));
+		if (result.is !== "done") return ended(false);
+		const { items, list_more, losses } = result.value;
+		add(items.map(({ at, name, is_folder, places, line, rank }) => ({ thing: { at, seen: at, type: is_folder ? "folders.folder.Subfolder" : "folders.folder.PlacedFile", name, value: new Map(), can: new Set() }, places, line, rank })));
 		if (list_more) running = list_more(hear);
-		else ended();
+		else ended(losses.some(({ what }) => what === "contents"));
 	}
-	if (search) running = search.find(words, hear);
-	else ended();
+	if (search) running = search.find({ words, reads: reads ?? "indexed" }, hear);
+	else ended(false);
 	return { stop: () => running.stop() };
 }
 
@@ -415,6 +431,17 @@ function color(what, told) {
 	colors.then(({ read }) => { if (!steps.is_stopped()) steps.now(read(what, told)); });
 	return steps.running;
 }
+/** @type {Promise<TextHelping>} */
+const helping = new Promise((resolve) => begin("helping", text_helping_carried.TextHelping(carrying), (found) => { if (found.is === "done") resolve(found.value); }));
+/** @param {Around} around @param {Field} field */
+function help(around, field) {
+	const { name } = around.thing, now = () => seen("data", around.at());
+	field.help_with({ name, wants: () => now().help, colors: () => now().marking, ask(act) {
+		const steps = results.steps();
+		helping.then((there) => { if (!steps.is_stopped()) steps.now(act(there)); });
+		return steps.running;
+	} });
+}
 begin("search", search_carried.Search(carrying), (found) => { if (found.is === "done") search = found.value; });
 begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 	if (tiles.is !== "done") return void document.body.append("why" in tiles ? tiles.why : "");
@@ -426,7 +453,7 @@ begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 			checkers.set(key, known);
 			return known;
 		},
-	}), text({ languages: languages.shipped("", ""), colorer: { open: (language, _, around) => ({ ask: (text, told) => color({ language, around, text }, told) }) } }), unknown());
+	}), text({ languages: languages.shipped("", "", ""), colorer: { open: (language, _, around) => ({ ask: (text, told) => color({ language, around, text }, told) }) } }, help), unknown());
 	// One after the other, so that they lie as they did.
 	const active = wanted(), all = shown.is_single() ? [] : were_open.filter((at) => at !== active);
 	/** @param {number} i */

@@ -1,5 +1,6 @@
 -- The elements that describe a UI, as plain data: four kinds, and parts, which are created when needed. docs/ui.md, "Elements".
 local bars = require("ui.bar")
+local colorer = require("writing.colorer")
 local controls = require("ui.control")
 local display = require("draw.list")
 local editor = require("text.editor")
@@ -43,8 +44,9 @@ local M = {}
 -- editor: the text field to show, with selection and caret. A field of several lines needs a view around it (arrange.whole). stamp: must change with anything in the editor.
 -- selection: what is behind selected text; selection_line: of a line around that, or nil for none.
 -- colors: by the names that the editor's coloring uses. colored: must change with anything in colors. numbers: the color of the line numbers, or nil for none.
+-- marks: without an editor: what has another color, by `colors`, or is bold or italic, by ui.code_colors' emphasis. In order, and not overlapping.
 -- wide: takes the full available width, like a paragraph, instead of that of its longest line. whole: stays on one line, and is cut off if it doesn't fit.
---: Text = { kind = "text", key = Optional(String), is = Optional(controls.Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), colors = Optional(Map(String, Number)), colored = Optional(Number), numbers = Optional(Number), selection = Optional(Number), selection_line = Optional(Number), caret = Optional(Number), wide = Optional(Boolean), whole = Optional(Boolean), halo = Optional(display.Halo) }
+--: Text = { kind = "text", key = Optional(String), is = Optional(controls.Is), text = String, marks = Optional(List(colorer.Mark)), style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), colors = Optional(Map(String, Number)), colored = Optional(Number), numbers = Optional(Number), selection = Optional(Number), selection_line = Optional(Number), caret = Optional(Number), wide = Optional(Boolean), whole = Optional(Boolean), halo = Optional(display.Halo) }
 -- draw(list, w, h, args, status): called again only if draw, args, the size or the status changed, so draw must not be a function created in the part. w, h: 0 for all available space.
 -- parted: it gets the visible area and is called again when that changes.
 --: Draw = Function({ display.DisplayList, Number, Number, List(Number), Status }, {})
@@ -63,12 +65,12 @@ local M = {}
 -- place: the scroll position, from ui.kept, for views that share one; otherwise it has its own. bar: receives the visible range. waiting(index): the placeholder for an item that isn't loaded.
 -- grows: as high as its content, up to the available height, and as wide as its first item prefers.
 -- ends: has the height that it's given, and reports the content's height through content(), so that its surroundings are arranged again when that changes.
--- holds: something above it can change its height. Visible content then stays at the same place in the window, so that the user doesn't press the wrong thing, provided that the root was
+-- holds: something above it can change its height. Visible content then stays at the same place in the window, so that the user doesn't press the wrong thing, provided that the root, or what makes a part with is_page, was
 -- rebuilt and neither this sheet nor the window's size changed. Otherwise only the look above has changed, for example on hover, and it moves along, as in a page.
 -- only: the content of a view with a single element (M.only).
 --: View = { kind = "view", only = Optional(Element), grows = Optional(Boolean), ends = Optional(Boolean), holds = Optional(looks.Sheet), key = Optional(String), is = Optional(controls.Is), place = Optional(place.Place), bar = Optional(bars.Bar), waiting = Optional(Function({ String }, { Element })), source = controls.Source, item = Function({ String }, { Element }), fill = Fill }
 -- make(given): called again only if make or given changed, or something that it read.
---: Part = { kind = "part", key = Optional(String), is = Optional(controls.Is), make = Function({ String }, { Element }), given = String }
+--: Part = { kind = "part", is_page = Optional(Boolean), key = Optional(String), is = Optional(controls.Is), make = Function({ String }, { Element }), given = String }
 --: Element = OneOf(Text, Drawing, Group, View, Part)
 
 function M.part(key, make, given)
@@ -86,13 +88,14 @@ local ONE = { count = function() return 1 end, key_at = function() return "all" 
 local function nothing() return { kind = "drawing", w = 0, h = 0, draw = function() end, args = {} } end
 --: is_function(nothing, { String }, { Element })
 
-function M.only(el, fill, bar, grows)
+function M.only(el, fill, bar, grows, holds)
+	--: is(holds, Optional(looks.Sheet))
 	--: is(el, Element)
 	--: is(fill, Fill)
 	--: is(bar, bars.Bar)
 	--: is(grows, Boolean)
-	return { kind = "view", key = "all", only = el, source = ONE, item = nothing, fill = fill, bar = bar, grows = grows }
+	return { kind = "view", key = "all", only = el, source = ONE, item = nothing, fill = fill, bar = bar, grows = grows, holds = holds }
 end
---: is_function(M.only, { Element, Fill, bars.Bar, Boolean }, { Element })
+--: is_function(M.only, { Element, Fill, bars.Bar, Boolean, Optional(looks.Sheet) }, { Element })
 
 return M

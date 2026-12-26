@@ -49,8 +49,10 @@ end
 
 function M.open(o)
 	--: is(o, Options)
-	local kept, opened, is_over, wants_folder = keeping.new(nil), nil, false, o.wants == "folder"
+	local kept, opened, is_over, wants_folder, is_searching = keeping.new(nil), nil, false, o.wants == "folder", false --: is(is_searching, Boolean)
 	--: is(opened, Optional(presentations.PaletteWindow))
+	-- Once the user has asked for contents, all searches until the palette closes include them.
+	local reads_all, again = false, nil --: is(reads_all, Boolean); is(again, Optional(Function({}, {})))
 	local function finish(at)
 		--: is(at, Optional(String))
 		if is_over then return end
@@ -77,7 +79,7 @@ function M.open(o)
 			window.pass_on()
 			window.close()
 		end
-	end, nothing = function(words) return list and list.nothing(words) or words == "" and "No recent items" or "No results for “" .. words .. "”" end, ask = function(words, add)
+	end, nothing = function(words) return list and list.nothing(words) or words == "" and "No recent items" or is_searching and "Searching…" or "No results for “" .. words .. "”" end, ask = function(words, add)
 		if list then return list.ask(words, add) end
 		local complete = o.complete
 		if complete and words:find("^[~/]") then
@@ -100,24 +102,37 @@ function M.open(o)
 		for _, one in ipairs(o.recent()) do if matches(one.name, words) and (one.is_folder or not wants_folder) then out[#out + 1] = item_of(one, true) end end
 		if begins(o.home.name, words) then out[#out + 1] = item_of(o.home, true) end
 		for _, one in ipairs(last) do out[#out + 1] = one end
-		add(out)
-		if not words:find("%S") then return nil end
+		is_searching = words:find("%S") ~= nil
+		if #out > 0 or not is_searching then add(out) end
+		if not is_searching then return nil end
 		local running = nil --: is(running, Optional(results.Running))
 		running = o.look(words, function(found)
 			local more = {} --: is(more, List(palettes.Item))
 			for _, one in ipairs(found) do
 				local is_folder = one.thing.type == "folders.folder.Subfolder"
-				if is_folder or not wants_folder then more[#more + 1] = item_of({ at = one.thing.at, name = one.thing.name, is_folder = is_folder, note = one.line or table.concat(one.places, " / ") }, matches(one.thing.name, words)) end
+				if is_folder or not wants_folder then
+					local item = item_of({ at = one.thing.at, name = one.thing.name, is_folder = is_folder, note = one.line or table.concat(one.places, " / ") }, false)
+					item.rank = one.rank
+					more[#more + 1] = item
+				end
 			end
-			add(more)
-		end, function()
-			local new_text = o.new_text
-			if wants_folder or not new_text then return end
-			local name = words:match("^%s*(.-)%s*$") or words
-			add({ { key = "new text", label = "New text file “" .. name .. "”", note = "", hint = nil, small = nil, run = function() new_text(name) end } })
-		end)
+			if #more > 0 or #found == 0 then add(more) end
+		end, function(is_left_out)
+			local new_text, name = o.new_text, words:match("^%s*(.-)%s*$") or words
+			is_searching = false
+			if wants_folder then return add({}) end
+			if is_left_out then
+				add({ { is_offer = true, stays = true, key = "contents", label = "Search file contents for “" .. name .. "”", note = "", hint = nil, small = nil, run = function()
+					reads_all = true
+					if again then again() end
+				end } })
+			end
+			if not new_text then return add({}) end
+			add({ { is_offer = true, key = "new text", label = "New text file “" .. name .. "”", note = "", hint = nil, small = nil, run = function() new_text(name) end } })
+		end, wants_folder and "names" or reads_all and "all" or "indexed")
 		return running
 	end })
+	again = palette.again
 	if o.words ~= "" then palette.set_text(o.words) end
 	local commands = palette.commands()
 	local quit = o.quit

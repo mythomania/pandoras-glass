@@ -21,6 +21,8 @@
 --   field:share(version): keeps its text, but no more of it than what differs from this one. Two versions made from strings share nothing
 --     field:know(version): this one is in memory anyway, so what undoing brings back shares it
 --   field:show_place(place): selects it and requests the focus. If the text there is another one by now, the nearest place with it, or else only the caret goes there
+--   field.finds: set by what shows it, if it can be searched there: called with "find", "replace" or "line" to open the search bar for it
+--   field:recolored(): what is around its letters is drawn again, without scrolling to the caret
 --   field:text(); field:has_lines(): whether it can have several lines
 local changes = require("things.changes")
 local colorers = require("writing.colorer")
@@ -32,6 +34,7 @@ local edits = require("text.edit")
 local field_help = require("ui.field_help")
 local foldings = require("text.folding")
 local layouts = require("text.layout")
+local line_edits = require("text.line_edits")
 local pieces = require("text.pieces")
 
 local M = {}
@@ -48,8 +51,8 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
 -- changed(text): called after each change, but not for the initial text. text() -> the text, which is slow for long ones.
 --: Options = { text = Optional(String), content = Optional(Version), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ Function({}, { String }) }, {})) }
 
--- line: the marker for line comments. around: the markers for block comments (as in writing.languages). indent: one level of indentation if the text has none yet; a tab by default.
---: Code = { line = Optional(String), around = Optional(List(String)), indent = Optional(String) }
+-- line: the marker for line comments. around: the markers for block comments (as in writing.languages). blocks: as in text.line_edits. indent: one level of indentation if the text has none yet; a tab by default.
+--: Code = { line = Optional(String), around = Optional(List(String)), indent = Optional(String), blocks = Optional(line_edits.Blocks) }
 
 -- How ui.typing shows a field.
 --: Worn = { style = layouts.Wanted, editor = editors.Editor }
@@ -76,13 +79,13 @@ function M.new(o, saved)
 	--: is(comparison, Optional(comparisons.Comparison))
 	local folding = nil
 	--: is(folding, Optional(foldings.Folding))
-	local worn = nil --: is(worn, Optional(Worn))
+	local worn, finds = nil, nil --: is(worn, Optional(Worn)); is(finds, Optional(Function({ String }, {})))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
 	local help = nil
 	--: is(help, Optional(field_help.Help))
 	return setmetatable({ on = on, help = help, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
-		asks = false, worn = worn }, Field)
+		asks = false, worn = worn, finds = finds }, Field)
 end
 
 -- nil for a password, which must never be exposed.
@@ -315,6 +318,12 @@ end
 function Field:colored()
 	self.changes:read("")
 	return self.color_stamp
+end
+
+-- What is around its letters is drawn again, without scrolling to the caret.
+function Field:recolored()
+	self.color_stamp = self.color_stamp + 1
+	self.changes:wrote("")
 end
 
 function Field:shown()

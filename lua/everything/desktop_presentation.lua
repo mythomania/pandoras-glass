@@ -43,6 +43,8 @@ local windows = require("window.window")
 -- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
 -- compositors add them one at a time, at a cost that grows with the number already there.
 local SETTLED_MS, EDGES, MOST_PLACES = 150, 6, 1000
+-- What changes all the time, such as a film: it's recomputed this often, if that took no longer than CHEAP_MS the last time.
+local AGAIN_MS, CHEAP_MS = 300, 8
 -- Between two controls on the same side, and between a control and its panel (logical pixels).
 local GAP = 4
 -- The minimum width of a toolbar (logical pixels), and how long the pointer rests on the content before the controls disappear, if the toolbar asks for that (ms).
@@ -421,8 +423,9 @@ local function open_window(o, options)
 			return bar and bar.is_idle_hidden() and math.max(0, moved_at + IDLE - o.now_ms()) or nil
 		end
 		--: is_function(rests_in, {}, { Optional(Number) })
-		-- Transparent parts of a picture let the pointer through. While the controls are shown, the resize border takes it, too. Recomputed after SETTLED_MS without changes, but immediately when the whole window or the
+		-- Transparent parts of a picture let the pointer through. While the controls are shown, the resize border takes it, too. Recomputed after SETTLED_MS without changes, or while it changes if that's cheap, but immediately when the whole window or the
 		-- border is affected.
+		local took_ms, computed_at = 0, 0
 		local function take_pointer()
 			local takes = view.takes
 			local w, h = math.floor(win.w / win.scale), math.floor(win.h / win.scale)
@@ -430,7 +433,7 @@ local function open_window(o, options)
 			local has_edges = shown_now.are_shown
 			local now = where and (where.says or ("%d %d %d"):format(given.drawn(), w, h)) or ""
 			if now ~= wants_taken then wants_taken, wanted_since = now, o.now_ms() end
-			local is_new = wants_taken ~= taken and (not where or o.now_ms() >= wanted_since + SETTLED_MS)
+			local is_new = wants_taken ~= taken and (not where or o.now_ms() >= wanted_since + SETTLED_MS or took_ms <= CHEAP_MS and o.now_ms() >= computed_at + AGAIN_MS)
 			if not is_new and (has_edges == had_edges or not places) then return end
 			had_edges = has_edges
 			if is_new then
@@ -445,8 +448,10 @@ local function open_window(o, options)
 					end
 					places = all
 				else
-					local list = given.list()
+					local list, began = given.list(), o.now_ms()
 					places = list and filled(o.picture_of(list, win.w, win.h, win.scale), win.scale, MOST_PLACES)
+					computed_at = o.now_ms()
+					took_ms = computed_at - began
 				end
 			end
 			local rects = nil --: is(rects, Optional(List(popups.Rect)))

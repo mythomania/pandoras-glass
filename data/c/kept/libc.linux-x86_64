@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 linux-x86_64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/LIBC/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file d1656128169ecc566bb0afcbbcbda02c5ac8cd74
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input b687e45af8563501 data/c/claims/libc/looked-up.claims
+input 41e70e0395636b14 data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -163,11 +163,11 @@ input - data/c/linux/x86_64/linux/seccomp.h
 input - data/c/linux/x86_64/linux/socket.h
 input - data/c/linux/x86_64/linux/stddef.h
 input - data/c/linux/x86_64/linux/types.h
-input 2b657d6f515dce36 lua/bind/cells.lua
+input 5178ae94d953665a lua/bind/cells.lua
 input b4d1db01a8e158aa lua/bind/checks.lua
 input 0f60301b575fa9bc lua/bind/claims.lua
 input 029f2c68b1063028 lua/bind/comments.lua
-input fbd8d1b4bc57344b lua/bind/core.lua
+input b0e62347214a62e0 lua/bind/core.lua
 input 7b203e1f35790653 lua/bind/declarations.lua
 input 58aaae9a5306468e lua/bind/derive.lua
 input 877cde0703faa24d lua/bind/deriving.lua
@@ -181,8 +181,8 @@ input 63ed7a5e17b559ca lua/bind/passing.lua
 input f237474832e480e4 lua/bind/plan.lua
 input 4f43af0af314b3a7 lua/bind/platforms.lua
 input c7aabb73b92174f4 lua/bind/preprocess.lua
-input 5ecbbb8cbcf69488 lua/bind/raw.lua
-input 80c2e8f9335e35cd lua/bind/raw_linux.lua
+input dc726c9329effe2f lua/bind/raw.lua
+input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input f0be7ebc5b12331c lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua
@@ -370,75 +370,75 @@ call lremovexattr	23391 519
 call lseek	23911 726
 call lsetxattr	24638 862
 call lstat	25501 552
-call memfd_create	26054 714
-call mkdir	26769 605
-call open	27375 718
-call open.O_CREAT	28094 928
-call opendir	29023 549
-call pipe2	29573 856
-call poll	30430 893
-call posix_openpt	31324 675
-call posix_spawn	32000 1065
-call posix_spawn_file_actions_addchdir_np	33066 617
-call posix_spawn_file_actions_addclose	33684 607
-call posix_spawn_file_actions_adddup2	34292 1065
-call posix_spawn_file_actions_addopen	35358 928
-call posix_spawn_file_actions_destroy	36287 613
-call posix_spawn_file_actions_init	36901 590
-call posix_spawnattr_destroy	37492 567
-call posix_spawnattr_init	38060 555
-call posix_spawnattr_setflags	38616 668
-call prctl.PR_SET_NO_NEW_PRIVS	39285 901
-call prctl.PR_SET_PDEATHSIG	40187 515
-call prctl.PR_SET_SECCOMP	40703 992
-call pread	41696 885
-call ptsname_r	42582 732
-call pwrite	43315 837
-call read	44153 789
-call readdir	44943 555
-call readlink	45499 687
-call realpath	46187 662
-call recvmsg	46850 1071
-call removexattr	47922 515
-call rename	48438 485
-call renameat2	48924 895
-call rmdir	49820 441
-call sendmsg	50262 1083
-call setpriority	51346 663
-call setrlimit	52010 690
-call setsid	52701 409
-call setsockopt.NETLINK_ADD_MEMBERSHIP	53111 1005
-call setsockopt.SO_REUSEADDR	54117 943
-call setsockopt.TCP_NODELAY	55061 937
-call setusershell	55999 227
-call setxattr	56227 855
-call sigaddset	57083 658
-call sigemptyset	57742 531
-call sigismember	58274 658
-call sigpending	58933 528
-call sigprocmask	59462 1024
-call sigtimedwait	60487 1104
-call socket	61592 945
-call socketpair	62538 1083
-call stat	63622 548
-call statvfs	64171 570
-call statx	64742 998
-call strerror	65741 357
-call symlink	66099 489
-call sync	66589 211
-call syncfs	66801 497
-call syscall.SYS_ioctl	67299 921
-call syscall.SYS_landlock_create_ruleset	68221 1091
-call syscall.SYS_landlock_restrict_self	69313 785
-call syscall.SYS_pidfd_open	70099 759
-call tcgetattr	70859 701
-call tcsetwinsize	71561 689
-call tzset	72251 213
-call unlink	72465 444
-call unlockpt	72910 503
-call vhangup	73414 401
-call waitpid	73816 771
-call write	74588 740
+call memfd_create	26054 717
+call mkdir	26772 605
+call open	27378 718
+call open.O_CREAT	28097 928
+call opendir	29026 549
+call pipe2	29576 856
+call poll	30433 893
+call posix_openpt	31327 675
+call posix_spawn	32003 1065
+call posix_spawn_file_actions_addchdir_np	33069 617
+call posix_spawn_file_actions_addclose	33687 607
+call posix_spawn_file_actions_adddup2	34295 1065
+call posix_spawn_file_actions_addopen	35361 928
+call posix_spawn_file_actions_destroy	36290 613
+call posix_spawn_file_actions_init	36904 590
+call posix_spawnattr_destroy	37495 567
+call posix_spawnattr_init	38063 555
+call posix_spawnattr_setflags	38619 668
+call prctl.PR_SET_NO_NEW_PRIVS	39288 901
+call prctl.PR_SET_PDEATHSIG	40190 515
+call prctl.PR_SET_SECCOMP	40706 992
+call pread	41699 885
+call ptsname_r	42585 732
+call pwrite	43318 837
+call read	44156 789
+call readdir	44946 555
+call readlink	45502 687
+call realpath	46190 662
+call recvmsg	46853 1071
+call removexattr	47925 515
+call rename	48441 485
+call renameat2	48927 895
+call rmdir	49823 441
+call sendmsg	50265 1083
+call setpriority	51349 663
+call setrlimit	52013 690
+call setsid	52704 409
+call setsockopt.NETLINK_ADD_MEMBERSHIP	53114 1005
+call setsockopt.SO_REUSEADDR	54120 943
+call setsockopt.TCP_NODELAY	55064 937
+call setusershell	56002 227
+call setxattr	56230 855
+call sigaddset	57086 658
+call sigemptyset	57745 531
+call sigismember	58277 658
+call sigpending	58936 528
+call sigprocmask	59465 1024
+call sigtimedwait	60490 1104
+call socket	61595 945
+call socketpair	62541 1083
+call stat	63625 548
+call statvfs	64174 570
+call statx	64745 998
+call strerror	65744 357
+call symlink	66102 489
+call sync	66592 211
+call syncfs	66804 497
+call syscall.SYS_ioctl	67302 921
+call syscall.SYS_landlock_create_ruleset	68224 1091
+call syscall.SYS_landlock_restrict_self	69316 785
+call syscall.SYS_pidfd_open	70102 759
+call tcgetattr	70862 701
+call tcsetwinsize	71564 689
+call tzset	72254 213
+call unlink	72468 444
+call unlockpt	72913 503
+call vhangup	73417 401
+call waitpid	73819 771
+call write	74591 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -580,28 +580,28 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	75329 466
-layout dirent	75796 864
-layout iovec	76661 1037
-layout landlock_ruleset_attr	77699 3979
-layout msghdr	81679 2792
-layout pollfd	84472 1642
-layout rlimit	86115 739
-layout siginfo_t	86855 2295
-layout sigset_t	89151 195
-layout sock_filter	89347 1692
-layout sock_fprog	91040 995
-layout stat	92036 3066
-layout statvfs	95103 1480
-layout statx	96584 4266
-layout termios	100851 817
-layout timespec	101669 759
-layout winsize	102429 1230
+layout cmsghdr	75332 466
+layout dirent	75799 864
+layout iovec	76664 1037
+layout landlock_ruleset_attr	77702 3979
+layout msghdr	81682 2792
+layout pollfd	84475 1642
+layout rlimit	86118 739
+layout siginfo_t	86858 2295
+layout sigset_t	89154 195
+layout sock_filter	89350 1692
+layout sock_fprog	91043 995
+layout stat	92039 3066
+layout statvfs	95106 1480
+layout statx	96587 4266
+layout termios	100854 817
+layout timespec	101672 759
+layout winsize	102432 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 103660
+values 103663
 
 -- accept4
 local core, library = ...
@@ -1550,7 +1550,7 @@ end
 -- memfd_create
 local core, library = ...
 local C = library.find("memfd_create")
-local flags_masks = { 1 }
+local flags_masks = { 2, 1 }
 local flags_values = { [0] = true }
 
 return function(name, flags)

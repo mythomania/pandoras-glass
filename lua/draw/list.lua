@@ -42,7 +42,7 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: Halo = { color = Number, wide = Number }
 -- size: its layout's.
 --: TextLine = { kind = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.Drawn, x = Number, y = Number, color = Number, over = Optional(Over), colors = Optional(List(Colored)), halo = Optional(Halo) }
---: Picture = { kind = "image", x0 = Number, y0 = Number, x1 = Number, y1 = Number, image = raster.Image, x = Number, y = Number }
+--: Picture = { kind = "image", x0 = Number, y0 = Number, x1 = Number, y1 = Number, image = raster.Image, x = Number, y = Number, is_opaque = Boolean }
 --: local Affine = harfbuzz.Affine
 --: local Painter = painters.Painter
 --: Paint = OneOf(Number, paints.Paint)
@@ -55,8 +55,8 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: Op = OneOf(Fill, RoundRect, Stroke, Text, TextLine, Picture, Shape, Group, Bent)
 --: extends(Fill, boxes.Box); extends(RoundRect, boxes.Box); extends(Stroke, boxes.Box); extends(Text, boxes.Box); extends(TextLine, boxes.Box); extends(Picture, boxes.Box); extends(Shape, boxes.Box); extends(Group, boxes.Box); extends(Bent, boxes.Box)
 -- The content of a list, shared by all lists that contain it. is_closed: nothing can be added. what: identity for painters that cache its rendering. tree: over the operations, once there
--- are many.
---: Contents = { ops = List(Op), x0 = Number, y0 = Number, x1 = Number, y1 = Number, is_closed = Boolean, what = painters.What, tree = Optional(boxes.Tree) }
+-- are many. has_opaque: it or a list in it has an image that is known to be opaque.
+--: Contents = { ops = List(Op), x0 = Number, y0 = Number, x1 = Number, y1 = Number, is_closed = Boolean, what = painters.What, tree = Optional(boxes.Tree), has_opaque = Boolean }
 -- The properties of a group besides its list. map: { a, b, c, d, e, f }, as in CSS's matrix().
 --: As = { at = Optional(List(Number)), within = Optional(Rect), map = Optional(List(Number)), movable = Optional(movables.Movable), solid = Optional(Number), blend = Optional(String), cut = Optional(shapes.Shape) }
 
@@ -77,7 +77,7 @@ local MANY = 48
 local function nothing()
 	local ops = {}
 	--: is(ops, List(Op))
-	return { ops = ops, x0 = huge, y0 = huge, x1 = -huge, y1 = -huge, is_closed = false, what = { is = "what" }, tree = nil }
+	return { ops = ops, x0 = huge, y0 = huge, x1 = -huge, y1 = -huge, is_closed = false, what = { is = "what" }, tree = nil, has_opaque = false }
 end
 --: is_function(nothing, {}, { Contents })
 
@@ -200,10 +200,13 @@ function DisplayList:text_line(layout, line, x, y, color, over, colors, halo)
 end
 
 -- An image { px, w, h } of premultiplied pixels drawn one image pixel per
--- device pixel, top-left at (x, y); w and h are its logical size at scale.
-function DisplayList:image(img, x, y, w, h)
+-- device pixel, top-left at (x, y); w and h are its logical size at scale. is_opaque: none of its pixels is transparent, which makes
+-- drawing it faster.
+function DisplayList:image(img, x, y, w, h, is_opaque)
 	--: is(img, raster.Image)
-	add(self, { kind = "image", x0 = x, y0 = y, x1 = x + w, y1 = y + h, image = img, x = x, y = y })
+	--: is(is_opaque, Optional(Boolean))
+	add(self, { kind = "image", x0 = x, y0 = y, x1 = x + w, y1 = y + h, image = img, x = x, y = y, is_opaque = is_opaque or false })
+	if is_opaque then self.contents.has_opaque = true end
 end
 
 -- A shape (draw.shape) filled with a color or a paint (draw.paint).
@@ -267,6 +270,7 @@ function DisplayList:group(list, as)
 	if blend ~= "normal" or is_open and list.blends then self.blends = true end
 	add(self, { kind = "group", x0 = x0 + x, y0 = y0 + y, x1 = x1 + x, y1 = y1 + y, own = close(list), blends = list.blends, is_open = is_open, x = x, y = y, map = map,
 		movable = movable, solid = solid, blend = blend, cut = cut, what = (cut or solid < 1) and { is = "what" } or list.contents.what })
+	if list.contents.has_opaque then self.contents.has_opaque = true end
 end
 
 -- Draws a list distorted, within a box. at(x, y) -> u, v: the point of the list that is shown at x, y (draw.bend). is_moving: it changes with each frame, so it may be less sharp
@@ -638,7 +642,7 @@ local function draw_op(on, op, place, ox, oy, scale, glyphs, depth)
 	elseif op.kind == "text" or op.kind == "line" then
 		draw_text(on, glyphs, op, ox + op.x, oy + op.y, scale)
 	elseif op.kind == "image" then
-		on:image(op.image.px, op.image.w, op.image.h, round((ox + op.x) * scale), round((oy + op.y) * scale))
+		on:image(op.image.px, op.image.w, op.image.h, round((ox + op.x) * scale), round((oy + op.y) * scale), op.is_opaque)
 	elseif op.kind == "shape" then
 		shapes.draw(on, op.shape, op.paint, place or shapes.place(ox, oy, scale))
 	elseif op.kind == "bent" then
@@ -704,6 +708,42 @@ function draw.contents(on, own, place, glyphs, depth)
 		index = index + 1
 	end
 end
+
+-- The rows of the device pixels a, b, c, d in which every pixel is overwritten by an opaque image that is drawn at a whole pixel: from, to. None if to <= from.
+local function overwritten(own, ox, oy, scale, a, b, c, d)
+	--: is(own, Contents)
+	local from, to = b, b
+	if not own.has_opaque then return from, to end
+	local function found(top, bottom)
+		top, bottom = max(b, top), min(d, bottom)
+		if bottom - top > to - from then from, to = top, bottom end
+	end
+	for _, op in ipairs(own.ops) do
+		if op.kind == "image" then
+			local x, y = round((ox + op.x) * scale), round((oy + op.y) * scale)
+			if op.is_opaque and x <= a and x + op.image.w >= c then found(y, y + op.image.h) end
+		elseif op.kind == "group" and not op.map and not op.movable and op.solid >= 1 and op.blend == "normal" then
+			local x, y, cut, top, bottom = ox + op.x, oy + op.y, op.cut, b, d
+			if cut then
+				local x0, y0, w, h, r = cut.x, cut.y, cut.w, cut.h, cut.round or 0
+				if not (x0 and y0 and w and h) or cut.corners or cut.blur or cut.border or cut.hole or (x + x0) * scale > a or (x + x0 + w) * scale < c then continue end
+				-- Between the round corners, with a pixel for their rounding.
+				local less = r > 0 and 1 or 0
+				top, bottom = ceil((y + y0 + r) * scale) + less, floor((y + y0 + h - r) * scale) - less
+			end
+			local first, last = overwritten(op.own, x, y, scale, a, b, c, d)
+			found(max(first, top), min(last, bottom))
+		else
+			-- Anything else is only drawn over what was there.
+		end
+	end
+	return from, to
+end
+--: is_function(overwritten, { Contents, Number, Number, Number, Number, Number, Number, Number }, { Number, Number })
+
+-- The rows from, to of the device pixels x0, y0, x1, y1 where nothing of what was there can be seen after the list is drawn, as far as that's easy to
+-- tell. Its origin is at 0, 0.
+function DisplayList:overwrites(x0, y0, x1, y1, scale) return overwritten(close(self), 0, 0, scale, x0, y0, x1, y1) end
 
 -- Draws the list with a painter (draw.painter, its clip already set) with its
 -- origin at logical (ox, oy), scale device pixels per logical pixel. glyphs:
