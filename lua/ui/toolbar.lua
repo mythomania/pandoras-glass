@@ -190,7 +190,7 @@ function M.shown(bar, o)
 	rows[flexible] = row
 	local arrange = wholes[o.wide] or whole(o.wide)
 	wholes = { [o.wide] = arrange }
-	return { kind = "group", key = bar.id, is = { role = "toolbar", name = bar.label }, arrange = arrange, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round } }, { kind = "group", key = "", arrange = row, children = children } } }
+	return { kind = "group", key = bar.id, is = { role = "toolbar", name = bar.label }, arrange = arrange, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", key = "", arrange = row, children = children } } }
 end
 --: is_function(M.shown, { Toolbar, Options }, { elements.Element })
 

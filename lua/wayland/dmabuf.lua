@@ -64,7 +64,7 @@ function Dmabuf:prepare(card)
 	--: is(card, cards.Card)
 	if not self.is_known then return end
 	local major, minor = self.major, self.minor
-	if not self.is_told and major and minor then card:prefer(major, minor) end
+	if not self.is_told then card:prefer(major, minor) end
 	self.is_told = true
 	if self.state ~= "untried" or not card:shares(major, minor) then return end
 	local both, others = {}, self.offered[OPAQUE] or {}

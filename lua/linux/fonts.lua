@@ -48,5 +48,5 @@ return function(opts)
 	else
 		log("no system fonts: " .. tostring(config_error))
 	end
-	return fonts({ hb = hb, files = { open = open_font }, locale = opts.locale, system = fonts_of_system })
+	return fonts({ hb = hb, files = { open = open_font }, locale = opts.locale, system = fonts_of_system, home = opts.getenv("HOME") })
 end

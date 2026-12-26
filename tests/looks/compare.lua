@@ -161,7 +161,7 @@ elseif what == "order" then
 	cards:read(1, 0, 0, W * scale, H * scale, 0)
 	local order = cards:finish()
 	local f = assert(io.open(dir .. "/order", "wb"))
-	f:write(order:text(0, order:size()))
+	for _, part in ipairs(order) do f:write(part:text(0, part:size())) end
 	f:close()
 elseif what == "card" then
 	local w, h = W * tonumber(arg[3]), H * tonumber(arg[3])
