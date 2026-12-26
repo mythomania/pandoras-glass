@@ -87,6 +87,7 @@ local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
 local clipboards = require("linux.clipboards")
 local companions = require("linux.companions")
+local starting = require("companions")
 local connections = require("linux.connections")
 local desktops_of = require("linux.desktops")
 local streams = require("net.streams")
@@ -162,6 +163,17 @@ local BUS_MS = 250
 --: extends(connections.Connection, streams.Stream)
 --: extends(listeners.Listener, servers.Listener)
 --: extends(inflate.Decoder, http.Decoder)
+
+-- Apart from what follows, because a function of LuaJIT can use at most 60 locals of those around it.
+local function watched_folders(about, start, now_ms, is_low)
+	--: is(about, watching.Options); is(start, starting.Start); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean))
+	local watch = watching(about)
+	local disk = folders({ start = start, wake = about.socket.wake, now_ms = now_ms, watch = watch.file, is_low = is_low })
+	return { at = disk.at, copy = disk.copy, close = function()
+		disk.close()
+		watch.close()
+	end }
+end
 
 return function(opts)
 	--: is(opts, Options)
@@ -532,12 +544,7 @@ return function(opts)
 		saving = function() return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log }) end,
 		disk_folders = function(is_low)
 			--: is(is_low, Optional(Boolean))
-			local watch = watching({ c = opts.c, memory = memory, socket = socket })
-			local disk = folders({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file, is_low = is_low })
-			return { at = disk.at, copy = disk.copy, close = function()
-				disk.close()
-				watch.close()
-			end }
+			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low)
 		end,
 		only_one = only_one(opts.c, memory, socket, log),
 		random = random,
