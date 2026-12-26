@@ -301,6 +301,7 @@ function M.read(text)
 		for _, one in ipairs(now_on) do tree.add_span(one, { from = section_from, to = said_to }) end
 		now.entry.value_to = max(now.entry.value_to, said_to)
 	end
+	local begins = find(text, "%S") or 0
 	-- Of the comments that wait, those that don't stand right above the line at `from` are of what the lines above are about. Where the others begin.
 	local function first_of(from)
 		--: is(from, Number)
@@ -312,7 +313,7 @@ function M.read(text)
 			first, attached = one.from, i
 		end
 		-- What a file begins with is about all of it, and stays if its first entry goes.
-		if not text:sub(1, first):find("%S") then first, attached = from, #waiting + 1 end
+		if first < begins then first, attached = from, #waiting + 1 end
 		for _ = 1, attached - 1 do
 			local one = table.remove(waiting, 1)
 			if one then

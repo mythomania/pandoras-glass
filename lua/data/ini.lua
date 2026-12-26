@@ -77,6 +77,7 @@ return function(o)
 				tree.add_span(now, { from = entry.first, to = entry.value_to })
 			end
 		end
+		local begins = find(text, "%S") or 0
 		-- The comments right above the line at `from` belong to it, the others to what is above.
 		local function first_of(from)
 			--: is(from, Number)
@@ -88,7 +89,7 @@ return function(o)
 				first, attached = one.from, i
 			end
 			-- What a file begins with is about all of it, and stays if its first entry goes.
-			if not text:sub(1, first):find("%S") then first, attached = from, #waiting + 1 end
+			if first < begins then first, attached = from, #waiting + 1 end
 			for _ = 1, attached - 1 do
 				local one = table.remove(waiting, 1)
 				if one then now.comments[#now.comments + 1], said_to = one, max(said_to, one.to) end
