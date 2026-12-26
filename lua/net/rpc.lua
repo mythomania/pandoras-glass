@@ -1,8 +1,10 @@
 -- JSON-RPC 2.0 in both directions, over lines of JSON or whatever else carries whole messages.
 --
---   rpc.peer(send, on_note, on_question) -> { ask, note, got, fail }
+--   rpc.peer(send, on_note, on_question, on_slow_question) -> { ask, note, got, fail }
 --     send(text): carries one message. on_note(method, params): a notification came. on_question(method, params) -> the result, or nil
 --       for one that isn't answered here
+--     on_slow_question(question) -> whether it's answered later, such as by a person; on_question isn't asked then. nil: none is. question: { id, method, params, answer }
+--       answer(result): once. nil: it isn't answered here
 --     ask(method, params, done) -> its id. done(result, failure) once: failure: { code, message, data } from the other side; both nil: it never came
 --     note(method, params): a notification
 --     got(text): a message came, or a list of them. An error if it isn't one
@@ -18,6 +20,7 @@ local M = {}
 --: local Fields = schema.Fields
 --: Failure = { code = Number, message = String, data = Json }
 --: Done = Function({ Optional(Json), Optional(Failure) }, {})
+--: SlowQuestion = { id = Json, method = String, params = Fields, answer = Function({ Optional(Json) }, {}) }
 --: Peer = { ask = Function({ String, Fields, Done }, { Number }), note = Function({ String, Fields }, {}), got = Function({ String }, {}), fail = Function({}, {}), forget = Function({ Number }, {}) }
 
 local DEEPEST = 256
@@ -25,10 +28,11 @@ local NONE = { is = "null" }
 --: is(NONE, Json)
 local fields_of, text_of = schema.fields, schema.text
 
-function M.peer(send, on_note, on_question)
+function M.peer(send, on_note, on_question, on_slow_question)
 	--: is(send, Function({ String }, {}))
 	--: is(on_note, Function({ String, Fields }, {}))
 	--: is(on_question, Function({ String, Fields }, { Optional(Json) }))
+	--: is(on_slow_question, Optional(Function({ SlowQuestion }, { Boolean })))
 	local open, last = {}, 0
 	--: is(open, Map(Number, Done))
 	local function write(fields)
@@ -43,15 +47,17 @@ function M.peer(send, on_note, on_question)
 		if method then
 			local params = fields_of(fields.params) or {}
 			if id == nil then return on_note(method, params) end
-			local answer = on_question(method, params)
-			if answer ~= nil then write({ id = id, result = answer })
-			else
+			local function reply(answer)
+				--: is(answer, Optional(Json))
+				if answer ~= nil then return write({ id = id, result = answer }) end
 				-- Section 5.1.
 				local failure = { is = "object", fields = { code = -32601, message = "there is no " .. method } }
 				--: is(failure, Json)
 				write({ id = id, error = failure })
 			end
-			return
+			--: is_function(reply, { Optional(Json) }, {})
+			if on_slow_question and on_slow_question({ id = id, method = method, params = params, answer = reply }) then return end
+			return reply(on_question(method, params))
 		end
 		local number = type(id) == "number" and id or 0
 		local done = open[number]
@@ -97,7 +103,7 @@ function M.peer(send, on_note, on_question)
 		end,
 	}
 end
---: is_function(M.peer, { Function({ String }, {}), Function({ String, Fields }, {}), Function({ String, Fields }, { Optional(Json) }) }, { Peer })
+--: is_function(M.peer, { Function({ String }, {}), Function({ String, Fields }, {}), Function({ String, Fields }, { Optional(Json) }), Optional(Function({ SlowQuestion }, { Boolean })) }, { Peer })
 
 function M.lines(emit)
 	--: is(emit, Function({ String }, {}))
