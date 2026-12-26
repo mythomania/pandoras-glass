@@ -12,6 +12,7 @@
 --   thing.place_of(at) -> the address of its folder and its name there, or nil
 --   thing.list(reach, types, folder_at, told): told(all current entries), or told(nil, why)
 --   thing.in_folder(reach, folder_at, name) -> the address of the entry with this name
+local texts = require("unicode.texts")
 local described = require("web.described")
 local percent = require("web.percent")
 local json = require("web.json")
@@ -149,5 +150,12 @@ function M.list(reach, types, folder_at, told)
 	ask(folder_at, "list")
 end
 --: is_function(M.list, { reaching.Reach, described.Types, String, Function({ Optional(List(Thing)), String }, {}) }, {})
+
+-- Whether file managers hide it by default: its name begins with a dot, or the system marks it as hidden.
+function M.is_hidden(one)
+	--: is(one, Thing)
+	return texts.starts(one.name, ".") or one.value.is_hidden == true
+end
+--: is_function(M.is_hidden, { Thing }, { Boolean })
 
 return M

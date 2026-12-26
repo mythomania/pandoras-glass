@@ -117,7 +117,7 @@ case "$target" in
 			TARGET_XLIBS="$work/manifest.o -Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -Wl,--end-group"
 		cp "$src/src/luajit.exe" "$out/luajit.exe"
 		"${cross}gcc" -O2 -Wall -s -mwindows -nodefaultlibs -I"$src/src" -o "$out/everything.exe" "$here/windows/everything.c" "$work/manifest.o" "$src/src/libluajit.a" \
-			-Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -luser32 -lshell32 -Wl,--end-group
+			-Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -luser32 -lshell32 -lgdi32 -ldwmapi -ladvapi32 -Wl,--end-group
 		;;
 	*)
 		echo "luajit.sh: unsupported target $target" >&2

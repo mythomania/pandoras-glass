@@ -199,7 +199,18 @@ return function(o)
 				for _, one in pairs(by_name) do all[#all + 1] = one end
 				around.small_again(all)
 				if look_again then look_again() end
-			end, is_paper = true,
+			end, is_paper = true, takes = function()
+				noted:read("page")
+				noted:read("all")
+				-- An empty folder takes the pointer everywhere, otherwise the window could not be dragged.
+				if #order == 0 or around.seen("folder", around.thing).window > 0 then return nil end
+				return { is_part = function(path)
+					local outer, last = path:match("^(.*)/([^/]+)$")
+					if not outer or not last then return false end
+					-- The box of each item including its name, and the scroll bar.
+					return last == "bar" or by_name[percent.decoded(last)] ~= nil and by_name[percent.decoded(outer:match("[^/]*$") or "")] == nil
+				end }
+			end,
 			things = { chosen = chosen, choose = function(one) choice:only({ one.name }) end, came = function(names)
 				-- It can take two listings until all of them are included.
 				brought, chosen_then, waits = names, choice_now(), 2
@@ -235,8 +246,7 @@ return function(o)
 				if is_closed or mine ~= token then return end
 				local all = {} --: is(all, Map(String, Thing))
 				trouble = not listed and why or nil
-				-- As in file managers, names that begin with a dot are hidden.
-				for _, one in ipairs(listed or {}) do if not texts.starts(one.name, ".") then all[one.name] = one end end
+				for _, one in ipairs(listed or {}) do if not thing.is_hidden(one) then all[one.name] = one end end
 				came(all)
 				local heard = hearers
 				hearers = {}

@@ -52,7 +52,7 @@ return function(o)
 			-- The preview of a folder is a list of its content.
 			return thing.list(reach, o.types, folder.at, function(all)
 				local names = {} --: is(names, List(String))
-				for _, each in ipairs(all or {}) do if not texts.starts(each.name, ".") then names[#names + 1] = each.name end end
+				for _, each in ipairs(all or {}) do if not thing.is_hidden(each) then names[#names + 1] = each.name end end
 				table.sort(names, function(a, b) return texts.fold(a) < texts.fold(b) end)
 				local seen = {} --: is(seen, List(String))
 				for i, name in ipairs(names) do if i <= NAMES then seen[#seen + 1] = name end end
