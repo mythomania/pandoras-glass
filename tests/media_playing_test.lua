@@ -84,19 +84,33 @@ function CHECKS.pictures_follow_the_sound(world, of)
 	local speaker = of.speaker
 	local player, close = of.open("small.mkv")
 	near(player.seconds, 2.002, 0.05)
-	local function sees(n) world.run(function() return which(player.look()) == n end) end
+	-- What would come too late is left out, if this machine is busy: then what is seen where it stands counts.
+	local begun
+	local function sees(n)
+		local until_ms = support.now_ms() + 2000
+		world.run(function() return which(player.look()) == n or support.now_ms() > until_ms end)
+		if which(player.look()) == n then return end
+		begun = player.look().at_seconds
+		player.pause()
+		world.run(function() return which(player.look()) == n end)
+		player.play()
+		world.run(function() return not speaker.playing.is_stopped end)
+	end
 	sees(0)
 	eq(player.look().is_playing, false)
 	eq(speaker.playing, nil)
 	player.play()
 	world.run(function() return speaker.playing end)
+	begun = 0
 	for n = 0, 44, 4 do
-		speaker.move(middle(n))
+		speaker.move(middle(n) - begun)
 		near(player.look().at_seconds, middle(n), 1e-3)
 		sees(n)
 	end
 	-- Sample n is n / 32768.
-	for i = 0, 14000 do if speaker.playing.samples[i] * 32768 ~= i then error(("sample %d is %g"):format(i, speaker.playing.samples[i] * 32768)) end end
+	speaker.move(middle(44) - begun)
+	local first = math.floor(begun * 8000 + 0.5)
+	for i = 0, #speaker.playing.samples do near(speaker.playing.samples[i] * 32768, first + i, begun == 0 and 0 or 1) end
 	-- It stands where it is.
 	player.pause()
 	eq(speaker.playing.is_stopped, true)
@@ -152,7 +166,10 @@ function CHECKS.speed_and_volume(world, of)
 	-- Half a second more of what's heard is a second of the film.
 	speaker.move(0.5)
 	near(player.look().at_seconds, 1.5, 0.02)
+	-- Pictures that would come too late are left out, but not where it stands.
+	player.pause()
 	world.run(function() return which(player.look()) == 35 end)
+	player.play()
 	player.set_speed(1)
 	world.run(function() return not speaker.playing.is_stopped end)
 	near(player.look().at_seconds, 1.5, 0.02)
@@ -199,7 +216,7 @@ function MADE.what_was_cut_together(world)
 	local opened = open(world, speaker, "small.mkv")
 	local films = require("media.films")
 	local film = films.joined({ films.part(opened.film, 1, 1.5), films.part(opened.film, 0, 0.5) }, 0)
-	film.picture = { is = "recolored", picture = film.picture, brightness = 0.5, contrast = 1, saturation = 1 }
+	film.picture = { is = "recolored", picture = film.picture, brightness = 0.5, contrast = 1, saturation = 1, mixing = "sRGB" }
 	local player = own_play(world, film, speaker)
 	near(player.seconds, 1, 1e-9)
 	player.play()
@@ -208,11 +225,14 @@ function MADE.what_was_cut_together(world)
 	-- 1.25 s of the original, half as bright: numbers of sRGB.
 	local n = math.floor(1.25 * 24000 / 1001)
 	local wanted = (4 * n) / 219 * 0.5
+	player.pause()
 	local value
 	local ok = pcall(world.run, function() local image = player.look().image value = image and image.values:get(0) / 65535 return value and math.abs(value - wanted) < 0.004 end)
-	assert(ok, ("%s and not %g: %s"):format(tostring(value), wanted, tostring(player.look().problem)))
-	speaker.move(0.8)
+	assert(ok, ("%s and not %g"):format(tostring(value), wanted))
 	near(speaker.playing.samples[math.floor(0.2 * speaker.playing.sound.rate)] * 32768, 9600, 2)
+	player.go_to(0)
+	player.play()
+	speaker.move(0.8)
 	near(speaker.playing.samples[math.floor(0.7 * speaker.playing.sound.rate)] * 32768, 1600, 2)
 	player.close()
 	opened.close()

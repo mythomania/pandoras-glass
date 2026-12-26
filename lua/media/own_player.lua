@@ -277,7 +277,15 @@ return function(options, film)
 		if is_closed or is_playing then return end
 		if is_over then go_to(0) end
 		go_on()
-	end, pause = function() if is_playing then stand() end end, go_to = go_to, set_speed = function(times) between(function()
+	end, pause = function()
+		if not is_playing then return end
+		stand()
+		advance()
+		-- What belongs here may have been left out, as it would have come too late.
+		local own, due = shown, floor(at * rate_of_pictures + 1e-6) / rate_of_pictures
+		if own and own.at < due - 1e-6 then forget_pictures() end
+		want_pictures()
+	end, go_to = go_to, set_speed = function(times) between(function()
 		speed = max(playing.SLOWEST, min(playing.FASTEST, times))
 	end) end, set_volume = function(share)
 		volume = max(0, min(1, share))
