@@ -1,7 +1,8 @@
 -- Calls a library as its C headers say, in a process of its own. lua/bind reads the headers, bind.conventions guesses what they leave out, and files of
 -- claims put right what it guesses wrong. Since a guess can be wrong, nothing but apart/start.lua may load this file. The interface is that of gir.lua.
 --
--- settings.more: headers: as an #include names them; claims: files; defines: "NAME=VALUE". settings.path: the library's file.
+-- settings.more: headers: as an #include names them; claims: files; defines: "NAME=VALUE"; where: parts of the paths of headers whose functions are wanted, or
+-- none for all in the first directory. settings.path: the library's file, or one that tools/inline.lua helped to make of it.
 -- library.call's names: a function of C; "(constant)" with a name; "(functions)": all that can be called; "Struct.field", which reads or sets a field of an object.
 -- What goes in: memory that C reads is a String, or Items of numbers. For memory that C writes: how many elements, or what is in it at first; it comes back after
 -- the other results. A struct is Fields; a function a Hearer. What C is told of lengths comes from the memory, and isn't given.
@@ -352,7 +353,29 @@ return function(outside)
 		local trouble
 		bound, trouble = make_library(entry, outside.read, settings.architecture)
 		if not bound then fail("missing", trouble.file .. ": " .. trouble.message) end
-		local text = conventions(bound)
+		-- LuaJIT loads it once more, and gets the same one.
+		local C = ffi_.C
+		local handle = C.apart_dlopen(path, 0x102)
+		if handle == nil then
+			local why = C.apart_dlerror()
+			fail("missing", why ~= nil and ffi_.string(why) or path .. " can't be loaded")
+		end
+		function library.has(symbol) return C.apart_dlsym(handle, symbol) ~= nil end
+
+		-- What's not in the C library's own headers or in those of other libraries.
+		names = {}
+		local own_place = texts(more.where)
+		if #own_place == 0 then own_place[1] = entry.directories[1] end
+		for name, fn in pairs(bound.header.functions) do
+			local at = bound.header:place(fn.from, fn.to)
+			local is_own = false
+			for _, where in ipairs(own_place) do is_own = is_own or at ~= nil and at.file:find(where, 1, true) ~= nil end
+			-- Made by tools/inline.lua.
+			if fn.is_inline and is_own and library.has("inline_" .. name) then fn.is_inline, fn.symbol = false, "inline_" .. name end
+			if not fn.is_inline and is_own then names[#names + 1] = name end
+		end
+		table.sort(names)
+		local text = conventions(bound, names)
 		for _, claim in ipairs(assert(claims.read("conventions", text))) do bound.claims[#bound.claims + 1] = claim end
 		library.guessed = {}
 		for name, body in text:gmatch("%-%-: function c%.([%w_]+)[^\n]*\n(.-)\n%-%-: end") do
@@ -361,20 +384,6 @@ return function(outside)
 			library.guessed[name] = list
 		end
 
-		names = {}
-		for name, fn in pairs(bound.header.functions) do
-			local at = bound.header:place(fn.from, fn.to)
-			if not fn.is_inline and at and at.file:sub(1, #c) ~= c then names[#names + 1] = name end
-		end
-		table.sort(names)
-		-- Loaded once more by LuaJIT, which gives the same one.
-		local C = ffi_.C
-		local handle = C.apart_dlopen(path, 0x102)
-		if handle == nil then
-			local why = C.apart_dlerror()
-			fail("missing", why ~= nil and ffi_.string(why) or path .. " can't be loaded")
-		end
-		function library.has(symbol) return C.apart_dlsym(handle, symbol) ~= nil end
 		file = { digest = "", bytes = function() return "" end, close = function() end, load = function() return ffi_.load(path) end }
 		outside.lock()
 		find_tellers()

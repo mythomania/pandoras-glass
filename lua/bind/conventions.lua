@@ -2,7 +2,8 @@
 -- up. An answer can be wrong. So a function that is called because of one belongs in a process that may break (apart.libraries), and never in the
 -- program's own: docs/c.md, "One principle", holds there without exception.
 --
---   conventions(library) -> claims as text, for library.lua's `claims`. library: of library.lua, with the claims that are known
+--   conventions(library, wanted) -> claims as text, for library.lua's `claims`. library: of library.lua, with the claims that are known. wanted: the functions that
+--     they are for, or nil for all of the headers
 --
 -- It only answers what derive.lua asks, so a claim that was looked up wins by being there. Each answer names its convention, and one that is wrong for a
 -- library is put right by a claim in that library's own file, with overrules("convention", ...) where it would contradict.
@@ -139,8 +140,8 @@ local function name_objects(header)
 	end
 end
 
-return function(library)
-	--: is(library, Library)
+return function(library, wanted)
+	--: is(library, Library); is(wanted, Optional(List(String)))
 	local header = library.header
 	name_objects(header)
 	local functions, names, said = {}, {}, {}
@@ -157,6 +158,21 @@ return function(library)
 	end
 	table.sort(names)
 
+	-- The functions that take one object and nothing else, by its type.
+	local alone = {}
+	--: is(alone, Map(String, List(String)))
+	for _, name in ipairs(names) do
+		local fn = functions[name]
+		local only = fn and #fn.params == 1 and fn.params[1]
+		local object = only and object_of(only.type)
+		if object then
+			local list = alone[object] ?? {}
+			list[#list + 1] = name
+			alone[object] = list
+		end
+	end
+	if wanted then names = wanted end
+
 	-- Which function ends an object of that type. maker: what made it, or "": of several, the one is taken whose name begins most like that.
 	local function releaser(type, maker)
 		--: is(type, Type); is(maker, Optional(String))
@@ -165,10 +181,8 @@ return function(library)
 		for _, ending in ipairs(ENDINGS) do
 			local best, most = nil, -1
 			--: is(best, Optional(String))
-			for _, name in ipairs(names) do
-				local fn = functions[name]
-				local only = fn and #fn.params == 1 and fn.params[1]
-				if only and object_of(only.type) == object and ends_with(name, ending) then
+			for _, name in ipairs(alone[object] ?? {}) do
+				if ends_with(name, ending) then
 					local same = 0
 					while maker and same < #name and name:byte(same + 1) == maker:byte(same + 1) do same = same + 1 end
 					if same > most then best, most = name, same end
@@ -234,7 +248,7 @@ return function(library)
 		--: is(fn, Function_); is(subject, String); is(type, Type); is(index, Number)
 		local by = releaser(type, fn.name)
 		local from = first_object(fn, index)
-		if by and (has_word(fn.name, MAKING) or not from) then return "is_released_by(" .. subject .. ", " .. by .. ")", "a function that makes something gives it away" end
+		if by and (index > 0 or has_word(fn.name, MAKING) or not from) then return "is_released_by(" .. subject .. ", " .. by .. ")", "a function that makes something gives it away" end
 		if from then return "points_into(" .. subject .. ", p" .. from .. ")", "what a function finds in an object belongs to that" end
 		return "is_static(" .. subject .. ")", "what nobody can end stays"
 	end
@@ -278,7 +292,7 @@ return function(library)
 		elseif question:find("what the result points to", 1, true) then
 			if is_text(fn.result) then return "is_string(result)", "char * is a text" end
 			local name, target = object_of(fn.result), pointee(fn.result)
-			if target and target.record and is_plain(target) and not releaser(fn.result) then return "is_one(result)", "a struct without addresses is a value" end
+			if target and target.record and is_plain(target) and is_const(fn.result) and not releaser(fn.result) then return "is_one(result)", "a struct without addresses is a value" end
 			return name and "is_handle(result, " .. name .. ")" or pointee(fn.result) and is_number(fn.result) and "is_one(result)" or nil,
 				"a pointer to a struct that a library gives is an object"
 		elseif question:find("how long the result is valid", 1, true) or question:find("who ends", 1, true) and subject == "result" then
@@ -325,7 +339,9 @@ return function(library)
 		elseif question:find("keeps or ends", 1, true) or question:find("whether C keeps", 1, true) then
 			if ends(fn) then return "releases(" .. subject .. ")", "a function called free ends its object" end
 			local made = object_of(fn.result) and releaser(fn.result) and has_word(fn.name, MAKING)
-			if made and not is_text(param.type) then return "is_kept_by(" .. subject .. ", result)", "what is made of something may go on using it" end
+			-- A struct that shows what is in it, with addresses, is most often a list of settings, which is read at once.
+			local is_settings = to and to.record and to.record.is_complete and not is_plain(to) and not releaser(param.type)
+			if made and not is_text(param.type) and not is_settings then return "is_kept_by(" .. subject .. ", result)", "what is made of something may go on using it" end
 			local object = first_object(fn, index)
 			if object and object < index and not is_text(param.type) and not object_of(param.type) and is_const(param.type) and has_word(fn.name, KEEPING) then
 				return "is_kept_by(" .. subject .. ", p" .. object .. ")", "what is set in something may stay in use"
@@ -415,6 +431,13 @@ return function(library)
 				and not looked_up[name] then
 				local own = by_function[name] ?? {}
 				own[#own + 1] = "--:   from(\"convention\", \"what comes after the object can be left out\")\n--:   may_be_null(p" .. index .. ")"
+				by_function[name] = own
+			end
+			-- main's arguments, which only programs have: `char ***argv`.
+			local second = to and to.kind == "pointer" and to.to and resolve(to.to) or nil
+			if fn and second and second.kind == "pointer" and second.to and resolve(second.to).size == 1 and not looked_up[name] then
+				local own = by_function[name] ?? {}
+				own[#own + 1] = "--:   from(\"convention\", \"a program's arguments can be left out\")\n--:   may_be_null(p" .. index .. ")\n--:   is_one_of(p" .. index .. ", NULL)"
 				by_function[name] = own
 			end
 			-- git_index_write_tree(git_oid *out, git_index *index): a place for a value comes first, or is called so.
