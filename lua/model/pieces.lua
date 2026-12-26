@@ -21,6 +21,9 @@
 --       besides. limit: the most that an order's pieces cost together. add(draw, first, count, x, y, w, h, pixels): this
 --       piece is in the order: of draw_of(draw), count vertices from vertex `first`, in this rectangle, for which at most so many fragments are calculated
 --
+--   pieces.check(draw_of, to_screen) -> "fits", or why a card's 32-bit numbers can't hold this picture: "large" if a
+--     draw reaches too far in the scene or the view is too far from it, "small" if all of the scene is too near its origin
+--
 -- Pieces of one draw come in the order of its triangles. Where a single triangle costs too much on its rectangle,
 -- the rectangle is halved and the same run goes once for each half, so what blends still does so in order.
 local scenes = require("model.scene")
@@ -54,6 +57,39 @@ local OFF = 2 ^ -20
 local FAR, NEAR = 2 ^ 100, 2 ^ -119
 -- What the card's rounding to parts of a pixel adds (pixels).
 local SNAPS = 1 / 16
+
+function M.check(draw_of, to_screen)
+	--: is(draw_of, Function({ Number }, { Optional(Drawn) })); is(to_screen, List(Number))
+	-- size: how far from the scene's origin anything is, at most.
+	local index, draw, size = 1, draw_of(1), 0
+	while draw do
+		local reach, turns = 1, 0
+		for i = 1, 16 do
+			local entry = abs(draw.matrix[i] or 0)
+			if not (entry < FAR) then return "large" end
+			reach = max(reach, entry)
+			if i <= 12 then turns = max(turns, entry) elseif i <= 15 then size = max(size, entry) end
+		end
+		local least, most = draw.least, draw.most
+		if least and most then
+			for i = 1, 3 do
+				local far = max(abs(least[i] or 0), abs(most[i] or 0))
+				if not (far * reach < FAR) then return "large" end
+				size = max(size, 3 * far * turns)
+			end
+		else
+			size = huge
+		end
+		index = index + 1
+		draw = draw_of(index)
+	end
+	for i = 1, 16 do
+		if not (abs(to_screen[i] or 0) < FAR) then return "large" end
+	end
+	if size > 0 and size < 1 / FAR then return "small" end
+	return "fits"
+end
+--: is_function(M.check, { Function({ Number }, { Optional(Drawn) }), List(Number) }, { OneOf("fits", "small", "large") })
 
 function M.new(draw_of, to_screen, w, h)
 	--: is(draw_of, Function({ Number }, { Optional(Drawn) })); is(to_screen, List(Number)); is(w, Number); is(h, Number)

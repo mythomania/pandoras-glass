@@ -207,6 +207,9 @@ return function(o)
 			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
 			--: is(done, Function({ Optional(raster.Image), Optional(String) }, {}))
 			if not (w >= 1 and h >= 1 and w * h <= MOST_PIXELS) then return done(nil, "the picture is too large") end
+			local how = pieces.check(function(index) return draws[index] end, projection.to_screen)
+			if how == "large" then return done(nil, "it's too large for a graphics card to draw") end
+			if how == "small" then return done(nil, "it's too small for a graphics card to draw") end
 			draw_since(projection, w, h, done, o.now_ms())
 		end
 

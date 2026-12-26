@@ -390,13 +390,16 @@ make a frame depend on what is seen; each primitive has its box for that, and it
      distance to the viewer or more, lets only the whole picture's rectangle count. For ordinary models that is a few thousandths of a pixel.
      At the ends of a 32-bit number's range the card may make a number 0 (below 2^-126) or infinite (above 2^127) that is neither here: where a product can be
      above 2^100, only the whole picture's rectangle counts, and 2^-119 of the largest product is added to how far a corner can be off.
-     A file made for it (20,000 such triangles) is drawn in 541 orders on the built-in graphics, the longest 36 ms.
+     A file made for it (20,000 such triangles) is drawn in 527 to 541 orders on the built-in graphics, 214 to 467 ms per picture, the longest order 36 ms.
+   - A scene that is nearer than 2^-100 to its origin everywhere, or has a draw that reaches beyond 2^100, isn't drawn (`pieces.check`): the window says that it's too small
+     or too large for a graphics card to draw.
 
    With the rectangles alone, a torus with a million triangles was counted as 2.8 s, since its runs of 128 are long and thin, and took 237 to 293 ms per picture in 43 to 45 orders on the built-in graphics.
    Now it takes 5 to 6 ms (median; 90 % within 9) in 2 to 5 orders, the longest 2.8 ms, and a scene with 20 draws 2.5 ms in 1 to 3 orders (800x600, while turning, two runs of 30 pictures; one picture took 57 ms). A triangle that alone is above the limit is drawn once for each part of its rectangle.
 
    **On the software driver** nothing resets anything, so an order has no strict limit: it's filled so that it takes about 50 ms, by how long the last one took. The torus takes 80 to 88 ms there (median; 90 % within 111).
    Models are drawn on the card that draws windows, and by the software driver if none does; `MODELS_ON` in the environment names another for trials.
+   With both allowances and windows on the built-in graphics by `graphics_card` (800x600, three short runs): the scene with 20 draws 2 to 3 ms per picture in one order, the torus 6 to 7 ms in 4 orders, the longest order 9 ms.
 
    **"Strict" means 50 ms times the error of the estimate,** which was put at 10 to 20 in a review before small triangles and more memory were measured. The kernel resets a card after 10 s.
    The card is measured once, and may be clocked down or hot later. Uploading a texture, and emptying and reading the picture, aren't in the sum, so a picture and a texture have at most 8192 x 8192 pixels
