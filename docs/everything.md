@@ -92,7 +92,7 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
 - "interactive images": "images with hyperlinks in certain areas", "interactive layers", "layered images in general, e.g. paperdoll dress up or scratch off one image to see another
   below", and "multiple layers to scratch off". "you mean images are fields??": an image is a function from a place to a color, so layers, masks, areas that lead somewhere and how deep
   something is scratched off are fields as well. What was scratched off is kept, forgotten or grows back: somebody may "want to scratch it off every time".
-- Comparing two versions of a picture: "the standard way is one of those bars you can drag".
+- Comparing two versions of a picture: "the standard way is one of those bars you can drag", and "imagine lasso tool mask". Which area shows which version is a field, too.
 - Turning and scaling a whole window, momentum, controls dragged "to another monitor for funsies", see-through things that one clicks through "for art references", sounds "for arbitrary
   things", "file bundle".
 
