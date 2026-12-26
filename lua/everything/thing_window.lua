@@ -1084,6 +1084,8 @@ function M.open(program, first, saved, told)
 				local one = what[1]
 				out[#out + 1] = { key = "do " .. id, is_last = people[id] and people[id].is_last, label = label_of(id), words = people[id] and people[id].words, note = one and (#what > 1 and #what .. " items" or one.name) or "", hint = bindings.shown(program.bindings, id), run = function() run(id, what, { via = "palette", at = nil }, nil) end }
 			end
+			local places = view and view.places
+			for _, one in ipairs(places and places() or {}) do out[#out + 1] = { key = "go " .. one.key, label = one.label, words = one.words, note = one.note, run = one.go } end
 			return out
 		end
 		--: is_function(items, {}, { List(palettes.Item) })
@@ -1248,7 +1250,12 @@ function M.open(program, first, saved, told)
 			local one = opened
 			if one then one.reshape(within, cannot) else cannot() end
 		end, after = function(ms, f) kept:timers():after(ms, f) end } --: is(frame, planes.Frame)
-		by.open({ frame = frame, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = edit, copy = function(offered) if opened then opened.copy(offered) end end,
+		local function copied(hear)
+			--: is(hear, selections.Hear)
+			if opened then opened.copied(hear) end
+		end
+		--: is_function(copied, { selections.Hear }, {})
+		by.open({ frame = frame, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = edit, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, replace = function(bytes, hear)
 				local at = exact_at
 				if not at then return hear(results.failed("The file hasn't been loaded.")) end
@@ -1263,7 +1270,7 @@ function M.open(program, first, saved, told)
 			end, note = function() if own then program.kept_at_once(own) end end, key = function(id) return bindings.shown(program.bindings, id) end, label = function(id)
 				local one = people[id]
 				return one and one.label or id
-			end, at = function() return mine.at end, follow = function(folder_at, hear) stops[#stops + 1] = program.follow(folder_at, nil, function() hear() end) end, add = function(name, bytes) program.add(name, bytes, (thing.place_of(mine.at)), own) end,
+			end, at = function() return mine.at end, follow = function(folder_at, name, hear) stops[#stops + 1] = program.follow(folder_at, name, function() hear() end) end, add = function(name, bytes) program.add(name, bytes, (thing.place_of(mine.at)), own) end,
 			put_in_trash = function(bytes, hear) program.doing.put_in_trash(mine.at, bytes, function(why) hear(why) end) end,
 			small = program.small, small_again = program.small_again, run = function(id, what) run(id, what, { via = "key", at = nil }, nil) end, begins = function(hear)
 				reach.call(part.at, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)

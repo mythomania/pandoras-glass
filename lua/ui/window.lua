@@ -6,6 +6,7 @@
 --   opened.put(where) -> whether it can, and why not: from now on it's there, with all it shows and what was done in it
 --   opened.set_title(title): what it's called from now on, also in the frame
 --   opened.close(): as if the person did; opened.copy(offered): to the clipboard, from there
+--   opened.copied(hear): hear(what is on the clipboard, or nil), once this window has the keyboard, as Wayland doesn't tell it otherwise. Not at all if it doesn't get it soon
 --   windows:copy(text): to the clipboard, from the window that is being used
 --   windows:run(): until the person has closed the last of them. windows:is_open(): whether there is one
 local bit = require("bit")
@@ -82,6 +83,8 @@ local ALONG = 160
 local EDGE = 6
 -- Two presses on the title bar are a double click if they are so close, in ms and logical pixels.
 local DOUBLE_MS, DOUBLE_NEAR = 400, 8
+-- For how long a window waits for the keyboard, such as after a menu, to see the clipboard.
+local KEYBOARD_MS = 1000
 local BUTTONS = { "left", "middle", "right" }
 --: is(BUTTONS, List(String))
 
@@ -134,10 +137,12 @@ end
 --: is_function(field_of, { editor.Input }, { windows.Field })
 
 -- show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
---: Shown = { ui = tree.UI, win = windows.Window, show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
+
+--: Waiting = { hear = selections.Hear, until_ms = Number }
+--: Shown = { ui = tree.UI, win = windows.Window, copied = Function({ selections.Hear }, {}), show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
 -- What whoever opened it has of it.
 -- size(), forget(), go_to(): as window.window's own_size, forget and go_to. reshape(within, cannot): as its reshape. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
---: Opened = { close = Function({}, {}), go_to = Function({}, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), come_forward = Function({}, {}), pass_on = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}) }
+--: Opened = { close = Function({}, {}), go_to = Function({}, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), come_forward = Function({}, {}), pass_on = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}) }
 
 local function open_one(system, o, where)
 	--: is(system, System)
@@ -242,6 +247,13 @@ local function open_one(system, o, where)
 		if problem then o.log(problem) end
 	end
 	local wanted_w, wanted_h = first_w, first_h
+	local has_keyboard, waiting = false, {} --: is(waiting, List(Waiting))
+	local function copied(hear)
+		--: is(hear, selections.Hear)
+		if has_keyboard then return hear(win:given("clipboard")) end
+		local one = { hear = hear, until_ms = system.now_ms() + KEYBOARD_MS } --: is(one, Waiting)
+		waiting[#waiting + 1] = one
+	end
 	local function resize()
 		if not size then return end
 		-- Only what is in it changes the size, not that it's on another screen.
@@ -360,6 +372,12 @@ local function open_one(system, o, where)
 			frame:wrote("")
 		elseif e.type == "focus" then
 			ui:set_active(e.focused)
+			has_keyboard = e.focused
+			if has_keyboard then
+				local all = waiting
+				waiting = {}
+				for _, one in ipairs(all) do if system.now_ms() < one.until_ms then one.hear(win:given("clipboard")) end end
+			end
 			if not e.focused then o.paused() end
 		elseif e.type == "pointer_move" then
 			-- While the desktop has the pointer for resizing, nothing of it comes here.
@@ -443,7 +461,7 @@ local function open_one(system, o, where)
 		if told then told.popup = popup end
 		win:set_text_input(told)
 	end
-	local shown = { ui = ui, win = win, show = show, close = close, set_title = function(new)
+	local shown = { ui = ui, win = win, copied = copied, show = show, close = close, set_title = function(new)
 			if new == title then return end
 			title = new
 			win:set_title(new)
@@ -521,7 +539,7 @@ function Windows:open(o, where)
 	end, pass_on = function() self.passed = shown.win:ask_to_show() end, put = function(there) return shown.win:put(there) end, set_title = function(new)
 		shown.set_title(new)
 		if self.reader then self.reader:set_title(shown.ui, new) end
-	end, copy = function(offered) shown.win:offer("clipboard", offered) end }, nil
+	end, copy = function(offered) shown.win:offer("clipboard", offered) end, copied = shown.copied }, nil
 end
 --: is_function(Windows.open, { Windows, Options, Optional(places.Where) }, { Optional(Opened), Optional(String) })
 

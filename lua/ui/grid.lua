@@ -1698,9 +1698,9 @@ function Grid:empty(what)
 end
 --: is_function(Grid.empty, { Grid, String }, {})
 
--- values: the same with their types, if they are known.
-local function paste(self, given, values)
-	--: is(self, Grid); is(given, List(List(String))); is(values, Optional(List(List(tables.Value))))
+-- values: the same with their types, if they are known. as_typed: those of them that are as if somebody had typed them, by row and column.
+local function paste(self, given, values, as_typed)
+	--: is(self, Grid); is(given, List(List(String))); is(values, Optional(List(List(tables.Value)))); is(as_typed, List(Map(Number, Boolean)))
 	local writes = writer(self)
 	if not writes then return end
 	local area, columns, kinds = self.areas[#self.areas], self.table.columns, self.table.kinds
@@ -1726,6 +1726,8 @@ local function paste(self, given, values)
 			local own = values[i]
 			local value = tables.given(own and own[k])
 			if column.is_fixed then return nil, column.name .. " is calculated and can't be changed" end
+			local by_hand = as_typed[i]
+			if by_hand and by_hand[k] then return tables.typed(tables.text(value), column, kinds, before) end
 			-- A formula would be about other cells there, so its result comes.
 			if type(value) == "table" then if value.is == "formula" then value = tables.given(value.result) else value = tables.given(value) end end
 			if tables.kind(before) == "nested" then return tables.typed("", column, kinds, before) end
@@ -1781,18 +1783,18 @@ local function paste(self, given, values)
 		put(chosen, #chosen)
 	end)
 end
---: is_function(paste, { Grid, List(List(String)), Optional(List(List(tables.Value))) }, {})
+--: is_function(paste, { Grid, List(List(String)), Optional(List(List(tables.Value))), List(Map(Number, Boolean)) }, {})
 function Grid:paste(text)
 	--: is(text, String)
 	local known = self.copied_last
-	paste(self, pasted.read(text), known and known.text == text and known.values or nil)
+	paste(self, pasted.read(text), known and known.text == text and known.values or nil, {})
 end
 --: is_function(Grid.paste, { Grid, String }, {})
-function Grid:paste_values(rows)
-	--: is(rows, List(List(tables.Value)))
-	paste(self, {}, rows)
+function Grid:paste_values(rows, as_typed)
+	--: is(rows, List(List(tables.Value))); is(as_typed, Optional(List(Map(Number, Boolean))))
+	paste(self, {}, rows, as_typed or {})
 end
---: is_function(Grid.paste_values, { Grid, List(List(tables.Value)) }, {})
+--: is_function(Grid.paste_values, { Grid, List(List(tables.Value)), Optional(List(Map(Number, Boolean))) }, {})
 
 function Grid:go_to(key, column)
 	--: is(key, String); is(column, Number)

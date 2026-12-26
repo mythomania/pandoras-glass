@@ -680,6 +680,28 @@ tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 	grid:heard("table") idle()
 	eq(grid.active.key .. grid.active.column .. " " .. grid.by_hand[4], "/14 33", "where one was")
 end)
+tests.cells_from_a_page = with_world(function(_, eq)
+	local page = require("tables.copied_page")
+	local tables = require("tables.table")
+	local function said(html)
+		local found = page.read(html)
+		if not found then return "no cells" end
+		local lines = {}
+		for i, row in ipairs(found.rows) do
+			local cells = {}
+			for k, value in ipairs(row) do cells[k] = (found.typed[i][k] and "~" or "") .. tables.kind(value):sub(1, 2) .. ":" .. tables.text(value) end
+			lines[i] = table.concat(cells, "|")
+		end
+		return table.concat(lines, "/")
+	end
+	-- As LibreOffice, Excel and a browser write them.
+	eq(said('<html><head><title></title><style>td { x: y }</style></head><body><table><colgroup width="85"></colgroup><tr><td sdval="1234.5" sdnum="1033;0;#,##0.00">1,234.50</td><td sdval="7" sdnum="1033;0;@">007</td><td sdval="46027" sdnum="1033;1033;YYYY-MM-DD">2026-01-05</td><td sdval="0.5" sdnum="1033;0;0%">50%</td><td><br></td></tr></table></body></html>'),
+		"nu:1234.5|te:007|~te:2026-01-05|nu:0.5|no:")
+	eq(said('<style><!--td{a:b} .xl65 {mso-number-format:"\\@";}--></style><table><!--StartFragment--><tr><td class=xl65>007</td><td>7</td></tr><!--EndFragment--></table>'), "te:007|~te:7")
+	eq(said("<meta charset=utf-8><table><thead><tr><th rowspan=2>A &amp; B<th colspan=2>  C\n d </tr></thead><tr><td>=WEBSERVICE(1)</td><td>x<br>y<script>z</script><img src=http://x.test></td></tr></table>"), "~te:A & B|~te:C d|no:/no:|te:=WEBSERVICE(1)|~te:x\ny")
+	eq(said("<p>See</p><table><tr><td>1</table>") .. said("<b>x</b>") .. said(""), "no cellsno cellsno cells", "text")
+	eq(said("<table><tr><td rowspan=99999 colspan=99999>1</table>"), "no cells", "too wide")
+end)
 tests.a_file_with_commas = with_world(function(world, eq)
 	local csv = require("tables.csv")
 	local guess = csv.guess("a;b\n1;2\n3;4\n")

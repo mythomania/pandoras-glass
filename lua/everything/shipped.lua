@@ -63,6 +63,7 @@ M.people = {
 	remove_rows = { label = "Delete rows", is_here = true },
 	edit_cell = { label = "Edit cell", is_here = true },
 	copy_cells = { label = "Copy cells", is_here = true },
+	paste_cells = { label = "Paste cells", is_here = true },
 	next_table = { label = "Next table", is_here = true },
 	previous_table = { label = "Previous table", is_here = true },
 	show_tables = { label = "Show all tables", is_here = true },
