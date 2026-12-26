@@ -1,16 +1,20 @@
 -- Types as annotations write them, section 1 of docs/types.md.
 --
--- annotations(types) -> reader. reader(named, report, text?) -> resolve, declare, function_type
---   named(node): the type that a Name or an Index stands for, unless it is one of the constructors here; or nil after an
---     error. Asked first, with is_constructor = true, for the name of a constructor: whether it is the built-in one.
+-- annotations(types) -> reader. reader(named, report, text?) -> resolve, declare, function_type, declare_constructor
+--   named(node): the type or the constructor of generics.lua that a Name or an Index stands for, unless it is one of the
+--     constructors here; or nil after an error. Asked first, with is_constructor = true, for the name of a constructor: whether it is the built-in one.
 --     A third argument, true: it is written with types in parentheses
 --   report(node, message, help?). text(node) -> its source, for messages
 --   resolve(node) -> a type; after an error a variable, which fits everything
 --   declare(name, node, begin) -> the type that `name = { ... }` or `name = OneOf(...)` declares. begin(type) is called
 --     before what is in it is read, which can name it already
 --   function_type(args, results) -> that of Function(args, results)
+--   declare_constructor(name, node, begin) -> what the FunctionDecl `function Signal(T) return { ... } end` declares, or nil
+--     after an error. begin(constructor) as in declare
+local deep = require("deep")
 local in_order = require("in_order")
 local messages = require("messages")
+local show = require("errors").show
 
 return function(types)
 	local constants = { Number = types.NUMBER, String = types.STRING, Boolean = types.BOOLEAN, Top = types.TOP }
@@ -20,6 +24,8 @@ return function(types)
 		-- depth: how many declarations are being read, each in the one before. unchecked: the calls of OneOf in them, whose
 		-- cases have all fields only at the end
 		local depth, unchecked = 0, {}
+		-- The params that were read since the outermost declaration or annotation began, each once
+		local params_read = {}
 
 		local function fail(node, message, help)
 			report(node, message, help)
@@ -56,7 +62,9 @@ return function(types)
 			for _, member in ipairs(union.members or {}) do
 				local kind = member.kind == "function" and "Function" or member.kind == "table" and member.index and not member.open
 					and "List or Map"
-				if member.kind == "table" and member.declared then
+				if member.kind == "param" then
+					return fail(node, messages.any_case(member.name))
+				elseif member.kind == "table" and member.declared then
 					cases[#cases + 1] = member
 				elseif has[kind] then
 					return fail(node, messages.same_kind(kind))
@@ -79,7 +87,7 @@ return function(types)
 					return union
 				end
 			end
-			return fail(node, messages.same_cases(cases[1].name, cases[2].name))
+			return fail(node, messages.same_cases(show(cases[1]), show(cases[2])))
 		end
 
 		-- With results, a function gives those and no more, as in Luau. Without, what it gives isn't known, as with `void` in
@@ -137,37 +145,64 @@ return function(types)
 			end },
 		}
 
+		local function applied(node, constructor)
+			local args = {}
+			for index, argument in ipairs(node.args) do
+				args[index] = resolve(argument)
+			end
+			if #args ~= #constructor.params then
+				return fail(node, messages.type_arguments(constructor.name, #constructor.params,
+					"(" .. ("Number, "):rep(#constructor.params):sub(1, -3) .. ")"))
+			end
+			return types.apply(constructor, args)
+		end
+
+		-- What a name stands for that is written without types in parentheses.
+		local function whole(node, type)
+			if type and type.kind == "constructor" then
+				return fail(node, messages.type_arguments(type.name, #type.params,
+					"(" .. ("Number, "):rep(#type.params):sub(1, -3) .. ")"))
+			elseif type and type.kind == "param" and not params_read[type] then
+				params_read[type] = true
+				params_read[#params_read + 1] = type
+			end
+			return type or types.var()
+		end
+
 		local examples = { Map = "(String, Number)", Function = "({ String }, { Number })", OneOf = "(String, Number)" }
 		local function wrong_arguments(node, name)
 			return fail(node, messages.type_arguments(name, constructors[name][1] or 2, examples[name] or "(String)"))
 		end
 
-		function resolve(node)
+		resolve = deep(function(node)
 			if node.type == "String" then
 				return types.literal(node.value)
 			elseif node.type == "Table" then
-				return declare("record", node, function() end)
+				return declare("record", node, function() end, true)
 			elseif node.type == "Name" then
 				if named(node, true) and constructors[node.name] then
 					return wrong_arguments(node, node.name)
 				end
-				return named(node, true) and constants[node.name] or named(node) or types.var()
+				return named(node, true) and constants[node.name] or whole(node, named(node))
 			elseif node.type == "Index" then
-				return named(node) or types.var()
-			elseif node.type ~= "Call" or node.callee.type ~= "Name" then
+				return whole(node, named(node))
+			elseif node.type ~= "Call" or node.callee.type ~= "Name" and node.callee.type ~= "Index" then
 				return fail(node, messages.value_as_type(text(node)))
 			end
-			local constructor = named(node.callee, true) and constructors[node.callee.name]
+			local constructor = node.callee.type == "Name" and named(node.callee, true) and constructors[node.callee.name]
 			if not constructor then
-				if named(node.callee, false, true) then
-					fail(node.callee, messages.value_as_type(node.callee.name))
+				local type = named(node.callee, false, true)
+				if type and type.kind == "constructor" then
+					return applied(node, type)
+				elseif type then
+					fail(node.callee, messages.value_as_type(text(node.callee)))
 				end
 				return types.var()
 			elseif constructor[1] and #node.args ~= constructor[1] then
 				return wrong_arguments(node, node.callee.name)
 			end
 			return constructor[2](node)
-		end
+		end)
 
 		local function read_union(name, node, begin)
 			local union = types.new_union(name, name)
@@ -179,6 +214,15 @@ return function(types)
 			types.adjust(type, 0)
 			types.finish_union(union, type)
 			return type.kind == "union" and union or type
+		end
+
+		-- One that is written out in a type with parameters, or in the annotation of a function that has some, depends on
+		-- them, so it is a constructor, too, of those that are in it.
+		local function depends_on(type, params)
+			local constructor = types.constructor(type.name, params, true)
+			constructor.is_record = true
+			types.finish(constructor, type)
+			return types.apply(constructor, params)
 		end
 
 		local function read_table(name, node, begin)
@@ -206,7 +250,9 @@ return function(types)
 					local tag = type.kind == "literal" and type.value or nil
 					entry = { get = type, set = not tag and type or nil, tag = tag }
 				end
-				types.adjust(entry.get, 0)
+				if #params_read == 0 then
+					types.adjust(entry.get, 0)
+				end
 				if key ~= nil then
 					result.fields[key], result.order[index] = entry, key
 				end
@@ -214,16 +260,63 @@ return function(types)
 			return result
 		end
 
-		function declare(name, node, begin)
+		-- is_inside: it isn't a declaration, but a part of another type
+		function declare(name, node, begin, is_inside)
+			local outer = params_read
+			params_read = {}
 			depth = depth + 1
 			local type = (node.type == "Table" and read_table or read_union)(name, node, begin)
-			depth = depth - 1
+			if is_inside and #params_read > 0 then
+				type = depends_on(type, params_read)
+				for _, param in ipairs(params_read) do
+					if not outer[param] then
+						outer[param], outer[#outer + 1] = true, param
+					end
+				end
+			end
+			depth, params_read = depth - 1, outer
 			while depth == 0 and #unchecked > 0 do
 				check_cases(unpack(table.remove(unchecked)))
 			end
 			return type
 		end
 
-		return resolve, declare, function_type
+		local function declare_constructor(name, node, begin)
+			local func = node.func
+			local last = func.body[1]
+			if #func.params == 0 or func.vararg or node.method or #func.body ~= 1 or last.type ~= "Return" or #last.values ~= 1 then
+				fail(node, messages.type_function(name))
+				return nil
+			end
+			local params, value = {}, last.values[1]
+			local is_there = {}
+			for index, param in ipairs(func.params) do
+				params[index] = types.param(param.name)
+				if is_there[param.name] then
+					fail(param, messages.parameter_twice(param.name))
+				end
+				is_there[param.name] = true
+			end
+			local outer = params_read
+			params_read = {}
+			depth = depth + 1
+			local constructor = types.constructor(name, params, value.type == "Table")
+			begin(constructor)
+			local body = value.type == "Table" and read_table(name, value, function() end) or resolve(value)
+			if body.unfinished then
+				body = fail(value, messages.circular_type(name))
+			end
+			local is_finite, use = types.finish(constructor, body)
+			if not is_finite then
+				fail(node.target, messages.growing_type(name, show(use)))
+			end
+			depth, params_read = depth - 1, outer
+			while depth == 0 and #unchecked > 0 do
+				check_cases(unpack(table.remove(unchecked)))
+			end
+			return constructor
+		end
+
+		return resolve, declare, function_type, declare_constructor
 	end
 end

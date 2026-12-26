@@ -157,6 +157,99 @@ main.lua:9:14: error: bad argument #1 to 'greet' (Animal expected, got Dog)
   help: if the one may be used as the other, write --: extends(Dog, Animal)
 ```
 
+### Types with parameters
+
+A type that is the same for many others is a function in an annotation. It takes types and returns one:
+
+```lua
+--: function Listener(T) return Function({ T }, {}) end
+--: function Signal(T)
+--:     return { get = Function({}, { T }), changed = Function({ Listener(T) }, {}) }
+--: end
+
+local function follow(signal, listener)
+	listener(signal.get())
+	signal.changed(listener)
+end
+--: is_function(follow, { Signal(T), Listener(T) }, {})
+
+local volume = {
+	get = function() return 0.5 end,
+	changed = function(listener) listener(1) end,
+}
+--: is(volume, Signal(Number))
+follow(volume, function(value) return value * 100 end)
+```
+
+`Signal` alone is no type, `Signal(Number)` is one, with every `T` in it a Number. The body is one `return`, and can use
+the type itself: `function Tree(T) return { value = T, children = List(Tree(T)) } end`. Other files write
+`signals.Signal(Number)`.
+
+In the annotation of a function, one capital letter that nothing declares, such as `T`, `U` or `T2`, stands for any
+type. Each call decides which. In that function, and in all that is written inside of it, it is the same `T`, so
+`is(found, List(T))` can stand there. Nothing is known of it, except that it is always the same type:
+
+```lua
+local function name_of(thing)
+	return thing.name
+end
+--: is_function(name_of, { T }, { String })
+```
+```
+main.lua:2:9: error: 'thing' can be of any type here, so it has no field 'name'
+  1 | local function name_of(thing)
+    |                        ^^^^^ T comes from here
+  2 |     return thing.name
+    |            ^^^^^
+  help: write a type with this field instead of T
+```
+
+`T` can also be `nil`. So `thing` can only be a key in a table once `thing ~= nil` was tested.
+
+A function with a `T` is defined once and not assigned again. A function that is written as a value, as in
+`f(function(x) ... end)`, can use the `T` of the function around it, but have none of its own.
+
+**When one can be used as the other.** `Listener(Animal)` can be used as `Listener(Dog)`, if `Dog` extends `Animal`: what
+takes any animal also takes a dog. This depends only on where `T` is in the type:
+
+| `T` is | Example | `X(Dog)` can be used as |
+|---|---|---|
+| only what comes out: a result, what a method returns | `Function({}, { T })` | `X(Animal)` |
+| only what goes in: a parameter, or a parameter of a parameter's parameter | `Function({ T }, {})` | nothing else, but `X(Animal)` as `X(Dog)` |
+| both, or in a field, a `List`, a `Map` or a `Set` | `{ value = T }` | only `X(Dog)` |
+
+A field can be assigned. If a `Signal(Dog)` could be used as a `Signal(Animal)`, one could set its `get` to a function
+that returns a cat, and whoever has the `Signal(Dog)` would get that:
+
+```lua
+--: Animal = { name = String }
+--: Dog = { name = String, age = Number }
+--: extends(Dog, Animal)
+--: function Box(T) return { value = T } end
+
+local function fill(box) --: is(box, Box(Animal))
+	box.value = { name = "Tom" }
+end
+local kennel = { value = { name = "Rex", age = 3 } } --: is(kennel, Box(Dog))
+fill(kennel)
+return kennel.value.age
+```
+```
+main.lua:10:6: error: bad argument #1 to 'fill' (Box(Animal) expected, got Box(Dog))
+ 10 | fill(kennel)
+    |      ^^^^^^
+  help: the types in Box have to be the same, as its fields can be assigned
+```
+
+A function that is to work with every box says `Box(T)` instead.
+
+**extends.** `extends(Setting(T), Signal(T))` says it for every `T` at once. The first has only such letters in
+parentheses, each once. `extends(Volume, Signal(Number))` is possible, too.
+
+**Limits.** A `T` alone can't be a case of `OneOf`, as nothing would tell it from the others; `Optional(T)` can be
+written. A type can't contain itself with ever larger types, as in
+`function Nested(T) return { inner = Optional(Nested(List(T))) } end`.
+
 ### nil
 
 What can be `nil` has to be tested before it is used. That includes every item that is read with a key:
@@ -419,7 +512,7 @@ main.lua:5:19: error: cannot use 'found' as String: it can be String or Number, 
 | coroutines | `in_pieces` |
 | 64-bit integers and complex numbers, `1LL`, `2i` | `Number` |
 | tables with weak keys through `__mode` | `weak_map()` |
-| types with parameters of their own, such as a declared `Stack(T)` | a type for each; functions can be generic without any annotation |
+| a class with a type parameter, `Stack(T)` | a function that returns a table of functions, with a type such as `Stack(T)` |
 | C pointers, `ffi` | |
 
 Also not known: that an index is within a list, so `names[i]` can be `nil` even in `for i = 1, #names`; and that one of
@@ -447,6 +540,10 @@ There is no type that turns the checker off, no cast, and no comment to ignore a
 | Tests narrow the type of a local | Tobin-Hochstadt and Felleisen, "Logical Types for Untyped Languages", ICFP 2010 |
 | Each assignment of a local makes a new variable | static single assignment form |
 | A local that a function captures and that is assigned later has one type | `ref` in ML |
+| Types with parameters are compared by how each parameter is used | Emir, Kennedy, Russo and Yu, "Variance and Generalized Constraints for C# Generics", ECOOP 2006; that it is found out and not written: datatypes in OCaml |
+| A `T` in the annotation of a function is a type of its own in the body, which may not leave it | skolem constants; found by levels, as in GHC |
+| The same `T` inside of the function | `ScopedTypeVariables` of GHC |
+| No type that contains itself with ever larger types | expansive cycles, ECMA-335 II.9.2; Kennedy and Pierce, "On Decidability of Nominal Subtyping with Variance", FOOL 2007 |
 | Functions that use each other get their types together | Haskell 98 report, 4.5.1; Tarjan's algorithm |
 | What is assigned before it is used | Java Language Specification, chapter 16; for fields, the initializers of Swift |
 | Tests of fields hold until a call, an assignment or a loop | Flow |

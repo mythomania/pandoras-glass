@@ -577,6 +577,7 @@ return function(c)
 		end)
 		look(facts.chunk.body)
 	end
+	-- Whether a Name is not nil there: "something", or "nil" if it may be false.
 	local function was_tested(node)
 		if not assigned_at then
 			find_tests()
@@ -597,6 +598,7 @@ return function(c)
 		end
 		return found
 	end
+	c.was_tested = was_tested
 
 	-- What a parameter gets, if all the calls are known; or nil.
 	local given_to = {}

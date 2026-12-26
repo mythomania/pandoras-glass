@@ -7,6 +7,7 @@
 --   writer.value(type): the same where a value is meant, so that a text is `string` and not `"left"`
 --   writer.results(func), writer.call(func, skip_self) -> what a function gives, and all of its type
 --   writer.definition(type) -> what a declared type stands for, without its own name
+--   writer.letters(type) -> { "T" }: the parameters of a declared type, and what it is made of them; or {} and the type
 --   writer.fields(type) -> { { name, text } } of a declared type or a class, in order
 --   writer.generic(names, run) -> what run gives, and the names of the type parameters that it needs. In it, types that
 --     nothing is known of get such a name if they occur more than once
@@ -29,18 +30,25 @@ return function(path, module_name, own)
 	local keeps_literals, parameters, counting = true, {}, nil
 
 	local function name_of(type)
+		local args = {}
+		for index, one in ipairs(type.args or {}) do
+			args[index] = text_of(one)
+		end
+		local name = type.name .. (type.args and "<" .. table.concat(args, ", ") .. ">" or "")
 		if type.file and type.file ~= path then
-			return module_name(type.file, type.name) .. "." .. type.name
+			return module_name(type.file, type.name) .. "." .. name
 		elseif own then
 			own(type.name)
 		end
-		return type.name
+		return name
 	end
 
 	-- Variables that are bound to each other stand for the same type. What is left of one after a test for nil does, too, only
 	-- without that; is_tested: those of which there is such a rest. That is looked at where something is unknown otherwise.
 	local plain_classes, tested_classes = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
 	local is_tested, through_tests = setmetatable({}, { __mode = "k" }), false
+	-- The T of the file that one is bound to
+	local param_of = setmetatable({}, { __mode = "k" })
 	local function representative(variable, through)
 		local class_of = through and tested_classes or plain_classes
 		if not class_of[variable] then
@@ -54,7 +62,9 @@ return function(path, module_name, own)
 							is_tested[one] = true
 							other = other.test.kind == "nil" and other.no or other.yes
 						end
-						if other.kind == "var" and not class_of[other] then
+						if other.kind == "param" then
+							param_of[variable] = other.of or other
+						elseif other.kind == "var" and not class_of[other] then
 							class_of[other] = variable
 							waiting[#waiting + 1] = other
 						end
@@ -65,12 +75,15 @@ return function(path, module_name, own)
 		return class_of[variable]
 	end
 	local function parameter(variable)
-		local one = representative(variable, through_tests)
+		local one = variable.kind == "param" and (variable.of or variable) or representative(variable, through_tests)
+		one = param_of[one] or one
 		if counting then
 			counting[one] = (counting[one] or 0) + 1
 			counting[#counting + 1] = counting[one] == 1 and one or nil
 		end
-		if parameters[one] then
+		if one.kind == "param" then
+			return one.name
+		elseif parameters[one] then
 			return parameters[one], through_tests and is_tested[variable]
 		end
 		-- That of a function around this one, which needed it.
@@ -266,9 +279,17 @@ return function(path, module_name, own)
 		return text
 	end
 
+	function writer.letters(type)
+		local list = {}
+		for index, param in ipairs(type.kind == "constructor" and type.params or {}) do
+			list[index] = param.name
+		end
+		return list, type.kind == "constructor" and type.body or type
+	end
+
 	-- What a declared type stands for, without its own name.
 	function writer.definition(type)
-		if type.kind == "union" and type.name and not type.base then
+		if type.kind == "union" and type.name and not type.base and not type.args then
 			local parts = {}
 			for index, one in ipairs(type.members) do
 				parts[index] = in_union(text_of(one))
@@ -322,12 +343,23 @@ return function(path, module_name, own)
 		local counts = counting
 		counting, parameters = outer_counting, setmetatable({}, { __index = outer })
 		local list, letters = {}, { "T", "U", "V", "W", "X", "Y", "Z" }
+		local is_taken = setmetatable({}, { __index = function(_, name) return taken[name] or outer[name] end })
+		-- Those that the file has names for come first. Inside of their function they keep them.
 		for _, variable in ipairs(counts) do
-			if counts[variable] > 1 and not outer[variable] and #letters > 0 then
+			if variable.kind == "param" then
+				is_taken[variable.name] = true
+				if not outer[variable] then
+					parameters[variable], parameters[variable.name] = variable.name, true
+					list[#list + 1] = variable.name
+				end
+			end
+		end
+		for _, variable in ipairs(counts) do
+			if variable.kind ~= "param" and counts[variable] > 1 and not outer[variable] and #letters > 0 then
 				local letter
 				repeat
 					letter = table.remove(letters, 1)
-				until not letter or not taken[letter]
+				until not letter or not is_taken[letter]
 				parameters[variable] = letter
 				list[#list + 1] = letter
 			end

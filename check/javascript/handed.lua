@@ -87,6 +87,18 @@ local function new_reader(module_name)
 		return kind .. "(" .. table.concat(parts, ", ") .. ")"
 	end
 
+	-- What a declared type is called there.
+	local function name_of(type)
+		if not (type.file and type.name) then
+			return nil
+		end
+		local args = {}
+		for index, one in ipairs(type.args or {}) do
+			args[index] = describe(one)
+		end
+		return module_name(type.file) .. (type.args and annotation_of(type.name, args) or type.name)
+	end
+
 	local function describe_table(type)
 		local shape = shapes.shape(type)
 		if shape == "class" or type.instances then
@@ -110,8 +122,7 @@ local function new_reader(module_name)
 			end
 			return { is = "map", key = key, of = of, annotation = annotation_of("Map", { key, of }) }
 		elseif shape == "record" then
-			local record = { is = "record", fields = {}, tags = {}, annotation = type.declared and type.file and type.name and
-				(module_name(type.file) .. type.name) or nil }
+			local record = { is = "record", fields = {}, tags = {}, annotation = type.declared and name_of(type) or nil }
 			known[type] = record
 			for _, name in ipairs(sorted_keys(type.fields)) do
 				if not name:find("^[%a_][%w_]*$") then
@@ -149,7 +160,7 @@ local function new_reader(module_name)
 		if any or #list == 0 then
 			refuse("something whose type isn't known")
 		end
-		local name = type.kind == "union" and type.file and type.name and module_name(type.file) .. type.name or nil
+		local name = type.kind == "union" and name_of(type) or nil
 		if #list == 1 and not name then
 			local one = known[list[1]] or describe_one(list[1])
 			if one.only then

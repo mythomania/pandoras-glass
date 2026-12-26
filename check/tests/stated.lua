@@ -21,9 +21,9 @@ return function(sources)
 		local chunk = syntax.parse(source)
 		local function walk(node)
 			for _, statement in ipairs(node.type == "Annotation" and node.statements or {}) do
-				local target = statement.type == "Assign" and statement.targets[1]
+				local target = statement.type == "Assign" and statement.targets[1] or statement.target
 				if target and target.type == "Name" then
-					declared[file][target.name] = statement.values[1]
+					declared[file][target.name] = statement.func or statement.values[1]
 				end
 			end
 			for _, field in ipairs(syntax.children[node.type]) do
@@ -38,8 +38,9 @@ return function(sources)
 		end
 	end
 
+	-- given: { [name of a parameter] = { file, node, given } }, in the declaration of a type that has some
 	local holds
-	local function table_holds(file, node, value, level)
+	local function table_holds(file, node, value, level, given)
 		if type(value) ~= "table" then
 			return "a " .. type(value) .. " instead of a table"
 		end
@@ -55,20 +56,23 @@ return function(sources)
 			if is_method then
 				wrong = type(value[key]) ~= "function" and "no method" or nil
 			else
-				wrong = holds(file, item.value, value[key], level - 1)
+				wrong = holds(file, item.value, value[key], level - 1, given)
 			end
 			if wrong then
 				return "." .. tostring(key) .. ": " .. wrong
 			end
 		end
 	end
-	function holds(file, node, value, level)
+	function holds(file, node, value, level, given)
+		local arg = given and node.type == "Name" and given[node.name]
 		if level == 0 then
 			return nil
+		elseif arg then
+			return holds(arg.file, arg.node, value, level, arg.given)
 		elseif node.type == "String" then
 			return value ~= node.value and tostring(value) .. " instead of \"" .. node.value .. "\"" or nil
 		elseif node.type == "Table" then
-			return table_holds(file, node, value, level)
+			return table_holds(file, node, value, level, given)
 		elseif node.type == "Index" then
 			local other = node.object.type == "Name" and modules[file][node.object.name]
 			local found = other and declared[other] and declared[other][node.key.value]
@@ -81,18 +85,29 @@ return function(sources)
 			if found then
 				return holds(file, found, value, level)
 			end
+			if node.name:find("^%u%d?$") and not sources[file]:find("local " .. node.name .. "%f[^%w_]") then
+				return nil
+			end
 			local kind = KINDS[node.name] or "table"
 			return type(value) ~= kind and "a " .. type(value) .. " instead of a " .. kind or nil
 		end
 		local name, args = node.callee.name, node.args
-		if name == "Optional" then
-			return value ~= nil and holds(file, args[1], value, level) or nil
+		local other = node.callee.type == "Index" and modules[file][node.callee.object.name] or file
+		local declaration = declared[other][name or node.callee.key.value]
+		if declaration then
+			local own = {}
+			for index, param in ipairs(declaration.params) do
+				own[param.name] = { file = file, node = args[index], given = given }
+			end
+			return holds(other, declaration.body[1].values[1], value, level, own)
+		elseif name == "Optional" then
+			return value ~= nil and holds(file, args[1], value, level, given) or nil
 		elseif name == "Function" then
 			return type(value) ~= "function" and "a " .. type(value) .. " instead of a function" or nil
 		elseif name == "OneOf" then
 			local wrong
 			for _, one in ipairs(args) do
-				wrong = holds(file, one, value, level)
+				wrong = holds(file, one, value, level, given)
 				if not wrong then
 					return nil
 				end
@@ -108,9 +123,9 @@ return function(sources)
 				break
 			end
 			local wrong = name == "List" and type(key) ~= "number" and "the key " .. tostring(key)
-				or name ~= "List" and holds(file, args[1], key, level - 1)
+				or name ~= "List" and holds(file, args[1], key, level - 1, given)
 				or name == "Set" and item ~= true and tostring(item) .. " instead of true"
-				or name ~= "Set" and holds(file, args[#args], item, level - 1)
+				or name ~= "Set" and holds(file, args[#args], item, level - 1, given)
 			if wrong then
 				return "[" .. tostring(key) .. "]: " .. wrong
 			end

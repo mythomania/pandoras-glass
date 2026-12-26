@@ -35,11 +35,15 @@ return function(facts_of, path, wanted)
 	end
 	while #waiting > 0 do
 		local name = table.remove(waiting, 1)
-		local type = facts.declared(name)
+		local type, letters = facts.declared(name), {}
+		if type then
+			letters, type = writer.letters(type)
+		end
+		local whole = name .. (#letters > 0 and "<" .. table.concat(letters, ", ") .. ">" or "")
 		if not type then
 			lines[#lines + 1] = "export type " .. name .. " = unknown;"
 		elseif type.kind == "table" and (type.class or shapes.shape(type) == "record") then
-			lines[#lines + 1] = "export interface " .. name .. " {"
+			lines[#lines + 1] = "export interface " .. whole .. " {"
 			for _, field in ipairs(writer.fields(type)) do
 				local text, is_optional = field.text, writer.is_optional(field.text)
 				local key = names.is_word(field.name) and field.name or '"' .. field.name .. '"'
@@ -47,7 +51,7 @@ return function(facts_of, path, wanted)
 			end
 			lines[#lines + 1] = "}"
 		else
-			lines[#lines + 1] = "export type " .. name .. " = " .. writer.definition(type) .. ";"
+			lines[#lines + 1] = "export type " .. whole .. " = " .. writer.definition(type) .. ";"
 		end
 	end
 	local head = { "// The types of " .. path .. "." }

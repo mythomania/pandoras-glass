@@ -57,7 +57,7 @@ return function(c)
 			local _, is_there = c.proven_type(c.type_of(node))
 			local id = strip(node).type == "Name" and declarations[strip(node)]
 			kinds.any = true
-			kinds["nil"] = not (from_table[id] or is_there) or nil
+			kinds["nil"] = not (from_table[id] or is_there or id and c.was_tested(strip(node))) or nil
 		end
 		return kinds
 	end

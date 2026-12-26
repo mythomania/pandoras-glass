@@ -59,6 +59,8 @@ function shapes.members(type)
 			else
 				any = any or one
 			end
+		elseif one.kind == "param" then
+			any = any and any.kind == "param" and any or one
 		elseif one.kind == "top" or one.kind == "some" then
 			any = any and any.kind ~= "some" and any or one
 		elseif KNOWN[one.kind] or one.kind == "nil" then
@@ -72,8 +74,9 @@ end
 function shapes.kinds(type)
 	local list, any = shapes.members(type)
 	local kinds = { any = any ~= nil or #list == 0 or nil }
-	-- Of what nothing is known, only what is said to be Some and what is compared by < can't be nil.
-	kinds["nil"] = kinds.any and not (any and (any.kind == "some" or any.kind == "ordered")) or nil
+	-- Of what nothing is known, only what is said to be Some or was tested, and what is compared by < can't be nil.
+	kinds["nil"] = kinds.any and not (any and (any.kind == "some" or any.kind == "ordered" or any.of and any.kind == "param"))
+		or nil
 	for _, one in ipairs(list) do
 		if one.kind == "prim" and one.name == "Boolean" then
 			kinds["true"], kinds["false"] = true, true

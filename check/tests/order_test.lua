@@ -21,14 +21,14 @@ local function pieces(source)
 			kind = "types"
 			for _, statement in ipairs(node.statements) do
 				-- A type that mentions a class or a module can only come after it, and an `extends` counts from where it is.
-				kind = statement.type == "Assign" and not text:find("%f[%w]C%d") and not text:find("m%d%.")
+				kind = (statement.type == "Assign" or statement.type == "FunctionDecl") and not text:find("%f[%w]C%d") and not text:find("m%d%.")
 					and kind or nil
 			end
 		elseif node.type == "LocalFunction" or node.type == "FunctionDecl" then
 			kind, name = "function", text:match("^local function ([%w_]+)") or text:match("^function [%w_]+[.:]([%w_]+)")
 		end
 		local last = list[#list]
-		if node.type == "Annotation" and not kind and last and not text:find("^%-%-: [%w]+ = ") then
+		if node.type == "Annotation" and not kind and last and not text:find("^%-%-: [%w]+ = ") and not text:find("^%-%-: function ") then
 			-- What is said about the statement before it.
 			last.text = last.text .. text
 		else

@@ -18,16 +18,19 @@ return function(types)
 	local NIL, BOOLEAN = types.NIL, types.BOOLEAN
 
 	-- Whether all of a type is written there, without variables.
+	-- seen?: those that were looked at
 	local is_ground
-	is_ground = deep(function(type)
-		if type.class then
+	is_ground = deep(function(type, seen)
+		seen = seen or {}
+		if type.class or seen[type] then
 			return true
 		elseif type.kind == "var" or type.kind == "poly" or type.open or type.is_library then
 			return false
 		end
 		local result = true
+		seen[type] = true
 		types.each_part(type, function(part)
-			result = result and is_ground(part)
+			result = result and is_ground(part, seen)
 		end)
 		return result
 	end)

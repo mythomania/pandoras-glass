@@ -1044,8 +1044,7 @@
    help: write a type, as in String, List(Number) or { name = String }
 3: '("a")()' is not a type
    help: write a type, as in String, List(Number) or { name = String }
-4: 'a.b()' is not a type
-   help: write a type, as in String, List(Number) or { name = String }
+4: there is no type 'a.b'
 == 17 a capture after a set with a bracket
 2: '+' needs Number, but 'a' is String
 == 17 a capture after a set without some characters
@@ -2212,7 +2211,8 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 3: 'f' is possibly nil
    help: test it first, as in: if f then
 == 26 cases, one of which isn't there
-2: 'A' is not declared
+2: 'A' can be any type, so OneOf cannot tell it from the others
+   help: put it in a table with a field that names it, as in { kind = "value", value = A }
 == 26 functions for a function without parameters
 2: expected 0 arguments to 'f', but got 3
 3: expected 0 arguments to 'f', but got 2
@@ -2462,6 +2462,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
    help: if it can be nil, write local hook = nil
 == 31 found by a search, 12
 1: 'C' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
 == 31 found by a search, 13
 8: 'f(g())' is possibly nil
    help: put it in a local and test that, as in: local value = f(g())
@@ -2541,7 +2542,8 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 == 31 found by a search, 33
 1: '({ })' is not a type
    help: write a type, as in String, List(Number) or { name = String }
-1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+1: a type with parameters is a function that only returns a type
+   help: write it as in function never(T) return { value = T } end
 1: the type 'A' is declared twice
 == 31 found by a search, 34
 1: '(Album)' is not a type
@@ -2663,6 +2665,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 1: 'M' is not declared
 == 31 found by a search, 65
 2: 'B' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
 4: 'tn' is not declared
 4: 'tkind' is not declared
 5: missing field '1' in A
@@ -2723,9 +2726,8 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 3: 'f' is possibly nil
    help: test it first, as in: if f then
 == 31 found by a search, 81
-2: 'A' is not declared
-3: this 'if' has no branch for C, which 'e' can also be
-   help: add a branch for C, or 'else'
+2: 'A' can be any type, so OneOf cannot tell it from the others
+   help: put it in a table with a field that names it, as in { kind = "value", value = A }
 == 31 found by a search, 82
 2: expected 0 arguments to 'f', but got 3
 == 31 found by a search, 83
@@ -2974,6 +2976,7 @@ b.lua:3: '+' needs Number, but 'M.y' is String
    help: if it can be nil, write local hook = nil
 == 38 found again by a search, 3
 1: 'C' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
 3: 'g' is not declared
 3: parameter 'a' needs a type
    help: write what it is after the parameters, as in --: A = { kind = ... }; is(a, A)
@@ -3002,9 +3005,8 @@ b.lua:3: '+' needs Number, but 'M.y' is String
 1: 'drop' is not declared
 1: 'later' is not declared
 == 38 found again by a search, 11
-2: 'A' is not declared
-3: this 'if' has no branch for B, which 'e' can also be
-   help: add a branch for B, or 'else'
+2: 'A' can be any type, so OneOf cannot tell it from the others
+   help: put it in a table with a field that names it, as in { kind = "value", value = A }
 == 38 found again by a search, 12
 2: 'a' is used as Other, but has no declared type
    help: write --: is(a, Other) directly below this
@@ -3992,7 +3994,7 @@ m.lua:4: 'f' is not declared
    help: write a type, as in String, List(Number) or { name = String }
 == 82 found by a search, 46
 m1.lua:1: 'K4' is not declared
-   help: did you mean 'K3'?
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
 m1.lua:3: 'step36' is not declared
 m1.lua:4: argument #1 to 'ipairs' is missing (List expected)
 m1.lua:5: 'is' is not declared for code: only annotations have it
@@ -4669,7 +4671,10 @@ m1.lua:1: 'C3' is not declared
 m1.lua:1: 'f7' is not declared
 m1.lua:6: 'v18' is not declared
 m1.lua:7: cannot use '{  }' (table) as Optional(Boolean) in assignment to 'p6[ ""]'
+m1.lua:10: 'C3' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
 m1.lua:10: 'R1' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
 m1.lua:10: '({(Number) })' is not a type
    help: write a type, as in String, List(Number) or { name = String }
 m1.lua:11: 'm1' is not declared
@@ -4941,3 +4946,226 @@ m2.lua:14: 'p100' is not declared
 1: argument #1 to 'format' is missing
 == 90 two arguments of an open call that are missing
 2: argument #3 to 'format' may be missing
+== 91 a parameter in a field can be written, 1
+9: bad argument #1 to 'fill' (Box(Animal) expected, got Box(Dog))
+   help: the types in Box have to be the same, as its fields can be assigned
+== 91 a parameter in a field can be written, 2
+9: bad argument #1 to 'change' (Signal(Animal) expected, got Signal(Dog))
+   help: the types in Signal have to be the same, as its fields can be assigned
+== 91 the wrong way round, 4
+11: argument #1 to 'hear' takes Dog, but it is called with Animal
+== 91 through a parent, 6
+11: bad argument #1 to 'fill' (Box(Animal) expected, got Big(Dog))
+   help: the types in Box have to be the same, as its fields can be assigned
+== 91 a parent of other parameters, 7
+3: field 'value' of Pair(A, B) is A, but Box(B) has B there
+== 91 a parent of other parameters, 9
+6: '+' needs Number, but 'get(pair)' is String
+== 91 a value of another call, 10
+4: a value of type U cannot be kept outside of the function, where U can be another type
+   help: keep it in a table that the function gets or makes
+== 91 a value of another call, 11
+3: no field 'value' on 'box'
+== 91 a value of another call, 12
+3: a value of type T cannot be kept outside of the function, where T can be another type
+   help: keep it in a table that the function gets or makes
+== 91 the T of the function around, 13
+3: bad argument #1 to 'inner' (T expected, got String)
+   help: whoever calls the function decides what T is, so only what it got as T fits
+== 91 a U of its own, 15
+2: a value of type U cannot be kept outside of the function, where U can be another type
+   help: keep it in a table that the function gets or makes
+== 91 false isn't nil, 16
+5: 'first' returns T, but it has to return String or Number
+== 91 what wasn't tested may be nil, 18
+2: the key 'x' is possibly nil
+   help: test it first, as in: if x then
+== 91 an Optional of T, 20
+1: 'list' is possibly nil
+   help: test it first, as in: if list then
+== 91 an Optional of T, 21
+2: 'get({ 1 })' is possibly nil
+   help: put it in a local and test that, as in: local value = get({ 1 })
+== 91 two parameters that take turns, 23
+4: '+' needs Number, but 'other.a' is String
+== 91 a tree, 25
+6: cannot use '"a"' (String) as Number in field 'value' of Tree(Number)
+== 91 only a part of a field, 26
+6: bad argument #1 to 'put' (Box(Optional(Number)) expected, got Box(Number))
+   help: the types in Box have to be the same, as its fields can be assigned
+== 91 a parameter that isn't used, 27
+8: bad argument #1 to 'rename' (Id(User) expected, got Id(Song))
+== 91 of another file, 29
+5: bad argument #1 to 'twice' (Signal(Number) expected, got Signal(String))
+== 91 a table without a type, 32
+3: 'swap({ a = 1, b = "x" }).b' is Number, which has no method 'upper'
+== 91 a table without a type, 33
+2: cannot use A as B in field 'a' of Pair(B, A)
+2: cannot use B as A in field 'b' of Pair(B, A)
+== 91 a record in an annotation, 35
+2: '+' needs Number, but 'wrap("a").value' is String
+== 91 a parameter in cases, 37
+8: '+' needs Number, but 'text.value' is String
+== 91 T where a result is optional, 38
+3: cannot use T as U in field 'value' of record
+== 91 sorted without that, 41
+1: argument #1 to 'table.sort' contains T, but only Number or String is allowed
+== 91 joined, 42
+1: argument #1 to 'table.concat' contains T, but only String or Number is allowed
+== 91 the type of it, 43
+2: 'x' can be of any type here, so it cannot be used as String or Number
+   help: write String or Number instead of T
+== 91 the type of it, 44
+2: 'x' can be of any type here, so it has no field 'upper'
+   help: write a type with this field instead of T
+== 91 through a field of a module, 45
+4: '+' needs Number, but 'f("a")' is String
+== 91 a method keeps it, 47
+4: a value of type T cannot be kept outside of the function, where T can be another type
+   help: keep it in a table that the function gets or makes
+== 91 a circle of extends, 48
+4: B1(T) cannot extend A1(T), as A1(T) already extends B1(T)
+== 91 number is not its letter, 50
+2: '+' needs Number, but 'f(1, "a")' is String
+== 92 what is told to a listener comes out, 2
+15: bad argument #1 to 'dogs' (Source(Dog) expected, got Source(Animal))
+== 92 kept in a table by a function without a type, 3
+11: '+' needs Number, but 'old.v' is String
+== 92 kept in a table by a function without a type, 4
+10: '+' needs Number, but 'keep(1)' is String
+== 92 one for two calls, 6
+7: '+' needs Number, but '(a.v or 1)' is String
+== 92 one for all calls, 7
+3: 'new' returns Box(Number), but it has to return Box(T)
+== 92 nil where T is, 9
+2: 'box' is possibly nil
+   help: test it first, as in: if box then
+== 92 nil where T is, 10
+1: 'none' may return nil, but it has to return T
+   help: whoever calls the function decides what T is, so only what it got as T fits
+== 92 nil where T is, 11
+4: 'none' may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
+== 92 false or what comes then, 13
+1: 'or_else' returns T, but it has to return U
+== 92 the and of a T, 14
+1: 'both' returns T, but it has to return U
+== 92 an argument that isn't there, 15
+2: 'id()' is possibly nil
+   help: put it in a local and test that, as in: local value = id()
+== 92 any number of T, 17
+6: '+' needs Number, but '(last(1, "a") or 0)' is String
+== 92 two of one name that are different, 18
+4: bad argument #1 to 'get' (Box(T) of main.lua expected, got Box(Number) of m1.lua)
+== 92 only in a file that says it, 20
+3: bad argument #1 to 'get' (Box(T) expected, got Big(Number))
+== 92 a list of them, 21
+7: argument #1 to 'add' contains Dog, but only Animal is allowed
+   help: it has to be of exactly the same type, as any Animal can be put into it
+== 92 a function that hands T on, 23
+1: bad argument #1 to 'f' (T expected, got U)
+== 92 the letters of a method, 24
+4: a value of type T cannot be kept outside of the function, where T can be another type
+   help: keep it in a table that the function gets or makes
+== 92 a stack as a table of functions, 26
+12: '+' needs Number, but '(numbers.pop() or 0)' is String
+== 93 declarations of types with parameters, 1
+1: 'Nested' contains itself with a larger type each time, as Nested(List(T))
+   help: use it in itself only with its own parameters
+2: 'One' contains itself with a larger type each time, as Two(List(T))
+   help: use it in itself only with its own parameters
+4: 'T' can be any type, so OneOf cannot tell it from the others
+   help: put it in a table with a field that names it, as in { kind = "value", value = T }
+5: type 'Self' is declared as itself
+   help: give it fields, as in Self = { next = Optional(Self) }
+6: a type with parameters is a function that only returns a type
+   help: write it as in function None(T) return { value = T } end
+8: 'Signal' needs 1 type in parentheses
+   help: write it as in Signal(Number)
+10: 'Signal' needs 1 type in parentheses
+   help: write it as in Signal(Number)
+10: 'Signal' needs 1 type in parentheses
+   help: write it as in Signal(Number)
+10: 'T' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+11: 'U' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+12: 'extends' needs a letter for each type in Signal(Number), and each only once
+   help: write it for any type, as in extends(Setting(T), Signal(T))
+14: a value of type T cannot be kept outside of the function, where T can be another type
+   help: keep it in a table that the function gets or makes
+16: the key 'x' is possibly nil
+   help: test it first, as in: if x then
+17: 'x' can be of any type here, so it cannot be used as Number
+   help: write Number instead of T
+18: 'give' returns Number, but it has to return T
+   help: whoever calls the function decides what T is, so only what it got as T fits
+19: 'x' can be of any type here, so it cannot be used as Function
+   help: write Function instead of T
+20: 'wrong' returns U, but it has to return T
+22: 'T' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+25: 'id(5)' is Number, which has no method 'upper'
+25: 'T' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+== 93 a mistake in the cases of a parameter
+6: bad argument #1 to 'a' (Shape(Number) expected, got record)
+== 93 declarations of types with parameters, 2
+2: S(Number) and S(String) in OneOf cannot be told apart
+   help: give each a field with its own text, as in kind = "circle"
+3: S(T) and S(String) in OneOf cannot be told apart
+   help: give each a field with its own text, as in kind = "circle"
+4: record and record in OneOf cannot be told apart
+   help: give each a field with its own text, as in kind = "circle"
+5: 'T' can be any type, so OneOf cannot tell it from the others
+   help: put it in a table with a field that names it, as in { kind = "value", value = T }
+6: OneOf cannot have more than one List or Map
+   help: put each in a table with a field that names it, as in { kind = "first", value = ... }
+9: two parameters have the name 'T'
+10: a type with parameters is a function that only returns a type
+   help: write it as in function I1(T) return { value = T } end
+11: a type with parameters is a function that only returns a type
+   help: write it as in function J1(T) return { value = T } end
+12: a type with parameters is a function that only returns a type
+   help: write it as in function K1(T) return { value = T } end
+14: the type 'L1' is declared twice
+16: 'List' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+17: 'S(Number)(String)' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 93 declarations of types with parameters, 3
+3: 'S' needs 1 type in parentheses
+   help: write it as in S(Number)
+4: 'Number' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+5: expected a list of types, as in { String, Number }
+5: expected a list of types, as in { String, Number }
+6: 'S' needs 1 type in parentheses
+   help: write it as in S(Number)
+6: 'S' needs 1 type in parentheses
+   help: write it as in S(Number)
+7: S(T) cannot extend S(T), as S(T) already extends S(T)
+8: S(T) already extends S(T), with other types
+9: 'extends' needs a declared type or a class, and then a declared type, as in extends(Dog, Animal)
+10: 'is' needs a local or a field, as in is(song, Song)
+11: 'is' needs a local or a field, as in is(song, Song)
+12: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+13: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+14: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+15: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+16: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+17: 'X' can only be declared as a table or OneOf, as in X = { x = Number }
+18: 'S' is not declared
+== 93 the letter of a function in a type that it uses
+2: 'T' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+3: expected 1 argument to 'f', but got 2
+== 93 a parameter without a type, where one with parameters would do
+3: OneOf cannot have more than one List or Map
+   help: put each in a table with a field that names it, as in { kind = "first", value = ... }
+4: parameter 'signal' needs a type
+   help: write --: is(signal, Signal(T))
+5: parameter 'many' needs a type
+   help: write --: is(many, Many(A, B))
+6: parameter 'signal' needs a type
+   help: write --: is(signal, Signal(...))

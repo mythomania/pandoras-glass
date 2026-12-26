@@ -13,7 +13,8 @@
 -- result:
 --   declarations = { [Name] = declaration }: the Id that declares it, the FunctionDecl for the `self` of a method, or
 --     the name itself, a string, when it was handed in. For a type that an annotation declares, `Song = { ... }` or
---     `Event = OneOf(...)`, it is the Name before the "=", also for that Name itself.
+--     `Event = OneOf(...)`, it is the Name before the "=", also for that Name itself; and in `function Signal(T) ... end`
+--     the Name `Signal`. A capital letter that nothing declares, as in `is(x, T)`, has none: walk.lua says what it is.
 --   requires = { file, call = Call, level }[]: the files it requires, in source order. level: that of the code that
 --     requires it, 0 outside annotations
 -- errors: a list of errors of the form in source_file.lua, without their file, in source order. A place is that of the
@@ -99,8 +100,9 @@ local function checker(data, inside, files)
 	-- The suffixed expressions around the one being read, outermost first.
 	local around, around_count
 	-- types[name]: the Name that declares it. unresolved: { node, message, declaration? }[], names in annotations that
-	-- are types or errors, which is known at the end of the file.
-	local types, unresolved
+	-- are types or errors, which is known at the end of the file. are_values[node]: a Name that `is` says something of, so it
+	-- is no type
+	local types, unresolved, are_values
 
 	-- declaration?: the first byte of the declaration of the name that `node` is
 	local function report(node, message, declaration)
@@ -160,18 +162,26 @@ local function checker(data, inside, files)
 		return nil
 	end
 
-	-- Whether an Assign in an annotation declares a type.
-	local function declares_type(node)
-		local name, value = node.targets[1], node.values[1]
-		if level == 0 or #node.targets ~= 1 or #node.values ~= 1 or name.type ~= "Name"
-			or value.type ~= "Table" and value.type ~= "Call" then
-			return false
+	-- The Name of the type that an Assign or a FunctionDecl in an annotation declares, or nil.
+	local function type_name(node)
+		local name = node.target or node.targets[1]
+		local value = node.values and node.values[1]
+		if level == 0 or name.type ~= "Name" or node.targets and (#node.targets ~= 1 or #node.values ~= 1
+			or value.type ~= "Table" and value.type ~= "Call") then
+			return nil
 		end
 		local variable = visible[name.name]
 		while variable and levels[variable] > level do
 			variable = shadowed[variable]
 		end
-		return not (variable or globals[name.name] or annotation_names[name.name])
+		return not (variable or globals[name.name] or annotation_names[name.name]) and name or nil
+	end
+	local function declare_type(name)
+		if types[name.name] then
+			report(name, "the type '" .. name.name .. "' is declared twice", types[name.name].from)
+		end
+		types[name.name] = types[name.name] or name
+		declarations[name] = name
 	end
 
 	local function refuse(node, entry)
@@ -401,18 +411,19 @@ local function checker(data, inside, files)
 			function_body(node.func)
 		end,
 		FunctionDecl = function(node)
-			target(node.target)
+			local name = type_name(node)
+			if name then
+				declare_type(name)
+			else
+				target(node.target)
+			end
 			function_body(node.func, node.method and node)
 		end,
 		Assign = function(node)
 			local targets = node.targets
-			if declares_type(node) then
-				local name = targets[1]
-				if types[name.name] then
-					report(name, "the type '" .. name.name .. "' is declared twice", types[name.name].from)
-				end
-				types[name.name] = types[name.name] or name
-				declarations[name] = name
+			local name = type_name(node)
+			if name then
+				declare_type(name)
 			else
 				for index = 1, #targets do
 					target(targets[index])
@@ -426,6 +437,13 @@ local function checker(data, inside, files)
 		end,
 		CallStatement = function(node)
 			expression(node.call)
+			local first = level > 0 and node.call.callee and node.call.callee.name ~= "extends" and node.call.args[1]
+			while first and first.type == "Index" do
+				first = first.object
+			end
+			if first then
+				are_values[first] = true
+			end
 		end,
 		Do = function(node)
 			block(node.body)
@@ -518,13 +536,13 @@ local function checker(data, inside, files)
 		level = 0
 		count, names, levels, declared, libraries, visible, shadowed = 0, {}, {}, {}, {}, {}, {}
 		around, around_count = {}, 0
-		types, unresolved = {}, {}
+		types, unresolved, are_values = {}, {}, {}
 		statements(chunk.body)
 		for _, found in ipairs(unresolved) do
 			local type_name = types[found.node.name]
 			if type_name then
 				declarations[found.node] = type_name
-			else
+			elseif found.declaration or are_values[found.node] or not found.node.name:find("^%u%d?$") then
 				report(found.node, found.message, found.declaration)
 			end
 		end
@@ -532,7 +550,7 @@ local function checker(data, inside, files)
 		sort(requires, by_call)
 		local result, found = { declarations = declarations, requires = requires }, errors
 		declarations, requires, errors, names, declared, libraries, visible, around = nil, nil, nil, nil, nil, nil, nil, nil
-		types, unresolved = nil, nil
+		types, unresolved, are_values = nil, nil, nil
 		return result, found
 	end
 end
