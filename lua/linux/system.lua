@@ -21,6 +21,7 @@
 --     fonts: text.fonts; fonts.face reads any file it is given the path of
 --     glyphs: text.glyphs, for draw.list's replay
 --     decode_png(data) -> a surface (draw.raster), or nil and why (draw.png)
+--     stands() -> window.stands' Stands, or nil where the desktop doesn't tell where windows are
 --     problem_with_window(where) -> why no window can be there, by window.places, or nil
 --     open_window(opts, where) -> window.window, or nil and why; where: as window.window takes it, nil: an ordinary one; opts: { title,
 --       width, height, min_width, min_height } (logical pixels), and touch, bare and floats, as
@@ -31,10 +32,12 @@
 --       another process, and while the program waits for something (things.keepers)
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
 --       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
+--     open_database(path) -> a tables.sqlite Asking for an SQLite database that can come from anybody, in processes of its own (linux.databases)
 --     place_of(path, directory, staying) -> a finding.indexed Place: what `path` is on, for what is known of it and kept in `directory` (finding.indexed's PlaceOf)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
+--     problem_with_films(): why there can't be any, for people, or nil; sound alone can always be played
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
 --     play_film(film, options): film.player's play, with the sound above
@@ -71,9 +74,12 @@ local compose_files = require("input.compose_files")
 local companions = require("linux.companions")
 local connections = require("linux.connections")
 local hyprland = require("wayland.hyprland")
+local stands = require("window.stands")
+local sway = require("wayland.sway")
 local streams = require("net.streams")
 local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
+local databases = require("linux.databases")
 local dbus = require("input.dbus")
 local dbus_connection = require("dbus.connection")
 local dbus_notes = require("dbus.notes")
@@ -83,7 +89,7 @@ local dbus_service = require("dbus.service")
 local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
-local films = require("film.film")
+local media_of = require("linux.media")
 local players = require("film.player")
 local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
@@ -107,7 +113,6 @@ local outline = require("text.outline")
 local paint = require("text.paint")
 local passing = require("files.passing")
 local path = require("path")
-local pictures = require("picture.picture")
 local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
@@ -369,9 +374,10 @@ return function(opts)
 	-- Hyprland's own socket: one question each, and its answer until it closes.
 	local signature = env("HYPRLAND_INSTANCE_SIGNATURE") --: is(signature, Optional(String))
 	local connect_stream = connections(opts.c, memory, socket)
-	local desktop = runtime_directory and hyprland.new({ pid = opts.c.getpid(), log = log, ask = function(text, told)
-		--: is(text, String); is(told, Function({ Optional(String) }, {}))
-		local own = signature and socket.connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock", false)
+	-- size_of(so far): how long the answer is as a whole, nil: unknown, until the other side closes.
+	local function ask_at(path, text, size_of, told)
+		--: is(path, String); is(text, String); is(size_of, Function({ String }, { Optional(Number) })); is(told, Function({ Optional(String) }, {}))
+		local own = socket.connect(path, false)
 		local fd = own and own.fd
 		if not fd then return told(nil) end
 		opts.c.fcntl_F_SETFL(fd, opts.c.O_NONBLOCK)
@@ -382,11 +388,35 @@ return function(opts)
 			stream:close()
 			return told(nil)
 		end
-		streams.link(stream, { got = function(data)
+		local link, whole = nil, nil --: is(link, Optional(streams.Link)); is(whole, Optional(Number))
+		link = streams.link(stream, { got = function(data)
 			size = size + #data
 			if size < MOST_ANSWERED then pieces[#pieces + 1] = data end
-		end, ended = function() told(size < MOST_ANSWERED and size > 0 and table.concat(pieces) or nil) end })
+			if not whole then whole = size_of(table.concat(pieces)) end
+			if whole and size >= whole and link then
+				link:close()
+				told(size < MOST_ANSWERED and table.concat(pieces) or nil)
+			end
+		end, ended = function() told(size < MOST_ANSWERED and size > 0 and not whole and table.concat(pieces) or nil) end })
+	end
+	--: is_function(ask_at, { String, String, Function({ String }, { Optional(Number) }), Function({ Optional(String) }, {}) }, {})
+	local function until_closed() return nil end
+	--: is_function(until_closed, { String }, { Optional(Number) })
+	local desktop = runtime_directory and hyprland.new({ pid = opts.c.getpid(), log = log, ask = function(text, told)
+		--: is(text, String); is(told, Function({ Optional(String) }, {}))
+		if not signature then return told(nil) end
+		ask_at(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock", text, until_closed, told)
 	end }) or nil
+	local sway_socket = env("SWAYSOCK")
+	local in_sway = sway_socket and sway.new({ pid = opts.c.getpid(), log = log, ask = function(message, size_of, told)
+		--: is(message, String); is(size_of, sway.Size); is(told, Function({ Optional(String) }, {}))
+		ask_at(sway_socket, message, size_of, told)
+	end }) or nil
+	local function stands_now()
+		if signature and desktop then return desktop.stands end
+		return in_sway
+	end
+	--: is_function(stands_now, {}, { Optional(stands.Stands) })
 
 	local function problem_with_window(where)
 		--: is(where, places.Where)
@@ -472,7 +502,9 @@ return function(opts)
 	local output = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
 		log = log, name = opts.app_id, id = opts.app_id })
 
-	local picture = pictures({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms })
+	local own_data = own_path("data")
+	local media = media_of({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms },
+		opts.architecture, own_data and own_data .. "/libraries")
 
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
@@ -490,9 +522,11 @@ return function(opts)
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,
+		stands = stands_now,
 		replace_file = file.replace_file,
 		open_store = open_store,
 		open_index = index.open,
+		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
 		place_of = place_of,
 		staying = function(path)
 			--: is(path, String)
@@ -502,9 +536,10 @@ return function(opts)
 			end })
 		end,
 		sound = output,
-		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
-		open_picture = picture.open,
-		read_picture = picture.read,
+		open_film = media.open_film,
+		problem_with_films = media.problem_with_films,
+		open_picture = media.open_picture,
+		read_picture = media.read_picture,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages"),
 		colorer = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))

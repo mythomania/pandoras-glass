@@ -1,0 +1,79 @@
+-- A text compared with another version of it while it is edited (text.comparison, and how text.editor shows it).
+local comparisons = require("text.comparison")
+local edits = require("text.edit")
+local editor = require("text.editor")
+local pieces = require("text.pieces")
+local support = ...
+local eq = support.eq
+local style = support.style(16)
+local T = {}
+
+local EXACT = { ignores_space = false }
+local function numbered(n) local out = {} for i = 1, n do out[i] = "line " .. i .. "\n" end return out end
+
+local function compared(before, after)
+	local on = edits.new({ text = after, multiline = true, now_ms = function() return 0 end })
+	on:select(0, 0)
+	return on, comparisons.new(on, pieces.of(before), EXACT, function() end)
+end
+
+function T.changes_are_found_and_reverted()
+	local on, own = compared("a\nb\nc\nd\n", "a\nx\nc\n")
+	eq(#own.regions, 2) eq(own:base_text(own.regions[1]), "b") eq(own:base_text(own.regions[2]), "d")
+	eq(own:next(0, 1), own.regions[1]) eq(own:next(2, 1), own.regions[2]) eq(own:next(6, 1), nil) eq(own:next(6, -1), own.regions[1]) eq(own:next(2, -1), nil)
+	own:revert(own.regions[1]) eq(on:text(), "a\nb\nc\n") eq(#own.regions, 1)
+	own:revert(own.regions[1]) eq(on:text(), "a\nb\nc\nd\n") eq(#own.regions, 0)
+	on:undo() on:undo() eq(on:text(), "a\nx\nc\n") eq(#own.regions, 2)
+	on:select(1, 1) on:type("y") eq(#own.regions, 2) eq(own.regions[1].from_after, 0)
+	own:close() on:type("z") eq(own.regions[1].to_after, 5)
+end
+
+function T.unchanged_lines_are_folded()
+	local lines = numbered(40)
+	local before = table.concat(lines)
+	lines[20] = "another\n"
+	local after = table.concat(lines)
+	local on, own = compared(before, after)
+	on:select(own.regions[1].from_after, own.regions[1].from_after)
+	local folds = own:folds()
+	eq(#folds, 2) eq(folds[1].from, 0) eq(folds[1].lines, 16) eq(after:sub(folds[1].to + 1, folds[1].to + 7), "line 17") eq(after:sub(folds[2].from + 1, folds[2].from + 7), "line 24") eq(folds[2].to, #after)
+	local ed = editor.new(on, style)
+	ed:set_width(500) ed:compare(own)
+	ed:show(0, 2000)
+	local high = ed.parts.line_height
+	-- 40 lines and the empty last one, less 16 and 17, a removed one, and two rows of a line and a half.
+	assert(math.abs(ed:height() - high * (8 + 1 + 3)) < 1e-6, "its height: " .. ed:height() / high)
+	local shown = ed:visible(0, 2000)
+	eq(#shown.changes.added, 1) eq(#shown.changes.rows, 3)
+	local first, removed = shown.changes.rows[1], shown.changes.rows[2]
+	eq(first.is, "fold") eq(first.lines, 16) eq(removed.is, "removed")
+	assert(math.abs(removed.y + removed.h - shown.changes.added[1].y) < 1e-6, "right above the line")
+	-- Nothing is above the fold, so Up goes to the start of the text, which opens it.
+	ed:press(5, first.y + first.h + 2, "char") ed:move_lines(-1)
+	eq(on.caret, 0)
+	ed:show(0, 2000) eq(#ed:visible(0, 2000).changes.rows, 2)
+	-- So does a press, and that one stays open.
+	local last = ed:visible(0, 2000).changes.rows[2]
+	ed:press(5, last.y + 3, "char") ed:show(0, 2000) eq(#ed:visible(0, 2000).changes.rows, 1)
+	on:select(#after, #after) own:unfold(0) ed:show(0, 2000) eq(#own:folds(), 0)
+	ed:compare(nil) ed:show(0, 2000) eq(ed:visible(0, 2000).changes, nil)
+end
+
+function T.long_removed_parts()
+	local before = table.concat(numbered(20000))
+	local on, own = compared(before, "line 1\nline 20000\n")
+	local ed = editor.new(on, style)
+	ed:set_width(300) ed:compare(own)
+	local top = 0
+	for _ = 1, 20 do
+		top = top + 9000
+		top = top + ed:show(top, top + 600)
+		local rows = ed:visible(top, top + 600).changes.rows
+		eq(#rows, 1) local row = rows[1]
+		assert(row.y + row.sub.seen.lines[row.first].top <= top + 1 and row.y + row.sub.seen.lines[row.last].top >= top + 570, "what is visible of it is laid out")
+		assert(#row.sub.seen.lines < 400)
+	end
+	assert(math.abs(ed:height() - 20001 * ed.parts.line_height) < 40)
+end
+
+return T

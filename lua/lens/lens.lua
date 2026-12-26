@@ -14,7 +14,11 @@
 --   lens:content_at(x, y) -> the point of the content there. Also beside the lens, as if it went on
 --   lens:box() -> x0, y0, x1, y1: all that is drawn of it
 --   lens:box_of(x0, y0, x1, y1) -> where that part of the content is shown in it, as a box, or nil
+--   lens:covers() -> up to where the lens hides what is under it, from its center: within the ring
+--   lens:draw_through(on, content): the content as it's seen in the lens. lens:draw_frame(on): the ring and what is on that
+--   lens:cut_to(on, list): what of the list lies in it, unchanged
 --   lens:draw(on, content, w, h): the content, w by h, with the lens over it
+--   lens.SCROLLED: so much of a touchpad's scrolling is one step, logical pixels
 --   lens.count: another number after each change
 local display = require("draw.list")
 local shapes = require("draw.shape")
@@ -31,6 +35,7 @@ local cos, max, min, rad, sin = math.cos, math.max, math.min, math.rad, math.sin
 local RIM, BUTTON, SHADOW = 10, 11, 12
 -- One step of the wheel or a button.
 local STEP = 1.25
+M.SCROLLED = 50
 local RING, EDGE, DARK, SIGN = 0xfff2f4f8, 0xff5a6270, 0x60000000, 0xff1d2127
 -- Where they are on the ring, in degrees clockwise from the right.
 local BUTTONS = { { name = "close", angle = -45 }, { name = "larger", angle = 33 }, { name = "smaller", angle = 57 } }
@@ -109,6 +114,14 @@ local function circle(x, y, r)
 end
 --: is_function(circle, { Number, Number, Number }, { shapes.Shape })
 
+-- What of list lies in it, unchanged.
+function Lens:cut_to(on, list)
+	--: is(on, display.DisplayList); is(list, display.DisplayList)
+	on:group(list, { cut = circle(self.x, self.y, self.r) })
+end
+
+function Lens:covers() return self.r + RIM / 2 end
+
 -- The ring and what is on it.
 function Lens:draw_frame(on)
 	--: is(on, display.DisplayList)
@@ -132,15 +145,20 @@ function Lens:draw_frame(on)
 	end
 end
 
-function Lens:draw(on, content, w, h)
-	--: is(on, display.DisplayList); is(content, display.DisplayList); is(w, Number); is(h, Number)
+function Lens:draw_through(on, content)
+	--: is(on, display.DisplayList); is(content, display.DisplayList)
 	local x, y, r, plain = self.x, self.y, self.r, self.kind.plain
-	-- Without the hole, content that isn't opaque would be seen twice.
-	on:group(content, { cut = { x = 0, y = 0, w = w, h = h, hole = circle(x, y, r) } })
 	if plain then
 		local by = plain(self.amount)
 		on:group(content, { map = { by, 0, 0, by, x - by * x, y - by * y }, cut = circle(x, y, r / by) })
 	end
+end
+
+function Lens:draw(on, content, w, h)
+	--: is(on, display.DisplayList); is(content, display.DisplayList); is(w, Number); is(h, Number)
+	-- Without the hole, content that isn't opaque would be seen twice.
+	on:group(content, { cut = { x = 0, y = 0, w = w, h = h, hole = circle(self.x, self.y, self.r) } })
+	self:draw_through(on, content)
 	self:draw_frame(on)
 end
 

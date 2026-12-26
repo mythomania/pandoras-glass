@@ -306,7 +306,7 @@ function M.new(o)
 	--: is(going, List(Going))
 	local made = setmetatable({ songs = o.songs, kept = o.kept, source = source, choice = choice, asked = asked,
 		renames = o.kept:choice("renames"), list = list, again = o.again, now_ms = o.now_ms, as = o.form, connection = o.connection,
-		changes = view_changes, shown = search.on.text, seen = seen, seen_count = 0, problems = problems, sent = sent, said = "", wrong = nil, going = going }, View)
+		changes = view_changes, shown = search.on:text(), seen = seen, seen_count = 0, problems = problems, sent = sent, said = "", wrong = nil, going = going }, View)
 	--: is(made.wrong, Optional(Problem))
 	self = made
 	return made
@@ -316,7 +316,7 @@ function View:search() return search_field(self.kept, self.now_ms, self.changes)
 
 function View:text()
 	self.changes:read("search")
-	local typed = self:search().on.text
+	local typed = self:search().on:text()
 	if typed ~= self.shown then
 		local count = self.songs.count(typed)
 		if type(count) == "number" and self.songs.part(typed, 1).is == "here" then self.shown = typed end
@@ -398,7 +398,7 @@ end
 function View:close(id, how)
 	--: is(id, String)
 	--: is(how, String)
-	local text, song, problem = self:title(id).on.text, self:song(id), self.problems[id]
+	local text, song, problem = self:title(id).on:text(), self:song(id), self.problems[id]
 	--: is(text, String)
 	if how == "escape" or text:find("%S") == nil or song and song.title == text then return no_more(self, id) end
 	-- It was refused, and the person only went elsewhere.
@@ -416,7 +416,7 @@ function View:close(id, how)
 			if new then
 				self.problems[id] = new
 				self.changes:wrote("problem")
-			elseif self.renames.keys[id] and self:title(id).on.text == text then no_more(self, id) end
+			elseif self.renames.keys[id] and self:title(id).on:text() == text then no_more(self, id) end
 			done()
 		end)
 	end)
@@ -462,7 +462,7 @@ local function go(self, f)
 		-- Pressed before that was known.
 		if before and before.is_large and not is_large then return finish() end
 		going.is_gone = function() return false end
-		going.since, going.search, going.let_go = self.now_ms(), self:search().on.text, done
+		going.since, going.search, going.let_go = self.now_ms(), self:search().on:text(), done
 		f(going, before, finish)
 	end)
 end
@@ -494,7 +494,7 @@ local function took(self, one, redo, going)
 	local first = one.first
 	if not first then return end
 	-- The person has gone on with something else meanwhile.
-	if self.choice.changes.version ~= going.choice or self.now_ms() - going.since > LONG and self:search().on.text ~= going.search then return end
+	if self.choice.changes.version ~= going.choice or self.now_ms() - going.since > LONG and self:search().on:text() ~= going.search then return end
 	if one.there then
 		told_place(self, { id = first, index = one.index })
 	elseif not one.gone then

@@ -4,26 +4,33 @@
 --   edit.new(opts) -> on; opts: { text (default ""), multiline, password, can_change (default true), now_ms(), saved (what out() gave some
 --     time, which counts instead of text) }
 --     Without multiline, line breaks in what is put in become spaces. A password is never handed out as selected_text.
---   on.text; on.anchor, on.caret: byte offsets, at grapheme cluster boundaries; the selection is what lies between them.
+--   on.content: the text, as text.pieces has it: a value that later edits don't change. on:length(), on:between(from, to): of it
+--   on:text() -> all of it as one string. Expensive for a long text the first time after each edit
+--   on.anchor, on.caret: byte offsets, at grapheme cluster boundaries; the selection is what lies between them.
 --     on.affinity: "down" or "up", for a caret where a line is broken
+--   on.selected: all selections; the last one is the main one, which anchor, caret and affinity are of. None overlaps another. on:in_order() -> the same, in the order of the text
+--     on:select_several(all): the main one last; those that overlap become one
+--   on:put(texts, kind): replaces each selection, in the order of the text, by the text at its index, or all by the only one
 --   on.can_change: whether a person can. Without it, type, paste and compose do nothing, and neither does what an editor has for
 --     deleting; whatever else changes the text is the program's, and does. on:let_change(so)
 --   on:out() -> text, selection and what can be undone, as plain data that nothing done to it changes. nil for a password.
---   on:selection() -> its start and its end; on:selected_text() -> string, or nil when nothing is selected or it's a password
+--   on:selection() -> its start and its end; on:selected_text() -> string, or nil when nothing is selected or it's a password. Of several, one line for each
 --   on:select(anchor, caret, affinity), on:select_all()
---   on:type(text): replaces the selection with typed text; consecutive typing is undone a word at a time.
---   on:paste(text): replaces the selection, undone on its own. on:compose(text): the same with what an input method gives
+--   on:type(text): replaces each selection with typed text; consecutive typing is undone a word at a time.
+--   on:paste(text): replaces each selection, undone on its own; if there are as many lines as selections, each gets one. on:compose(text): the same with what an input method gives
 --   on:set_text(text): replaces it all, as one edit.
 --   on:replace(a, b, s, kind, anchor, caret): bytes [a, b) by s. kind: "type", "delete_before" and "delete_after" are undone
 --     together with neighbors of their kind; any other stands alone. Without anchor and caret, the caret goes after s.
---   on:change(parts, kind, after): several places as one edit, which is undone as one. parts: in the order of the text, which each speaks of as it is before the edit, and none touches another. after: the selections then
+--   on:change(parts, kind, after): several places as one edit, which is undone as one. parts: in the order of the text, which each speaks of as it is before the edit, and none overlaps another. after: the selections then
 --   on:undo(), on:redo()
 --   on.heard(how, edit): what was done just now, for whoever writes that down; there can be one. "new": this edit; "more": the last one goes on, and is this by now; "undo", "redo": of this one
 --   on:follow(hear) -> stop: hear(a, b, s) runs after each change, also an undo: the bytes from a to before b have just become s. For who keeps something about the text, whether it's shown or not; there can
---     be several. An edit with several parts tells of the last one first, when on.text has all of them already
+--     be several. An edit with several parts tells of the last one first, when on.content has all of them already
 --   on:again(edit): does one that was told so some time ago
 --   on.shown: who is told; there can be one. before(): it may be selected or changed now; replaced(a, b, s)
 --   edit.one_line(s): s with its line breaks as spaces. edit.taken_back(text, edit) -> the text as it was before this edit, which was the last one done to it
+local pieces = require("text.pieces")
+
 local M = {}
 
 local max, min = math.max, math.min
@@ -35,9 +42,9 @@ local UNDO_LIMIT = 500
 
 -- What an edit did in one place: at the byte pos of the text as it was before the edit.
 --: Part = { pos = Number, removed = String, inserted = String }
--- parts: at least one, in the order of the text. before, after: the selections; the last one is the one that was made last, and the only one that
--- has a caret on the screen yet. at: when, in now_ms'.
---: Selection = { anchor = Number, caret = Number }
+-- parts: at least one, in the order of the text. before, after: the selections, the main one last. at: when, in now_ms'.
+-- affinity: "down" if nothing is said. goal: the x that the caret keeps while it is moved up and down.
+--: Selection = { anchor = Number, caret = Number, affinity = Optional(String), goal = Optional(Number) }
 --: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(Edit), undone = List(Edit) }
 --: Edit = { kind = String, parts = List(Part), before = List(Selection), after = List(Selection), at = Number }
 --: Hearing = Function({ Number, Number, String }, {})
@@ -49,6 +56,9 @@ local function one_line(s)
 end
 
 M.one_line = one_line
+
+-- The text as one string, and what it was put together from.
+--: Joined = { of = pieces.Pieces, text = String }
 
 local Text = {}
 Text.__index = Text
@@ -88,9 +98,24 @@ function M.new(opts)
 	local following = {}
 	--: is(following, List(Hearing))
 	-- Closed, as the times of saved edits are of another clock.
-	return setmetatable({ text = text, anchor = saved and saved.anchor or #text, caret = saved and saved.caret or #text,
-		affinity = saved and saved.affinity or "down", multiline = multiline, password = password, can_change = opts.can_change ~= false, now_ms = opts.now_ms,
+	local joined = nil --: is(joined, Optional(Joined))
+	local anchor, caret, affinity = saved and saved.anchor or #text, saved and saved.caret or #text, saved and saved.affinity or "down"
+	local selected = { { anchor = anchor, caret = caret, affinity = affinity } }
+	--: is(selected, List(Selection))
+	return setmetatable({ content = pieces.of(text), joined = joined, anchor = anchor, caret = caret, affinity = affinity, selected = selected, multiline = multiline, password = password, can_change = opts.can_change ~= false, now_ms = opts.now_ms,
 		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard, following = following }, Text)
+end
+
+function Text:length() return self.content.bytes end
+
+function Text:between(from, to) return pieces.between(self.content, from, to) end
+
+function Text:text()
+	local known, content = self.joined, self.content
+	if known and known.of == content then return known.text end
+	local text = pieces.whole(content)
+	self.joined = { of = content, text = text }
+	return text
 end
 
 -- Another list each time, so that one can stop while it is told.
@@ -110,7 +135,7 @@ end
 
 function Text:out()
 	if self.password then return nil end
-	local saved = { text = self.text, anchor = self.anchor, caret = self.caret, affinity = self.affinity,
+	local saved = { text = self:text(), anchor = self.anchor, caret = self.caret, affinity = self.affinity,
 		done = copied(self.done), undone = copied(self.undone) }
 	--: is(saved, Saved)
 	return saved
@@ -138,23 +163,93 @@ end
 
 function Text:selection() return min(self.anchor, self.caret), max(self.anchor, self.caret) end
 
+-- Selections as they are kept: the overlapping ones as one, in the order of the text but for the main one, which is last.
+local function without_overlaps(all)
+	--: is(all, List(Selection))
+	if #all == 1 then return all end
+	local main, sorted, out = all[#all], {}, {}
+	--: is(sorted, List(Selection))
+	--: is(out, List(Selection))
+	for i, one in ipairs(all) do sorted[i] = one end
+	table.sort(sorted, function(a, b)
+		--: is(a, Selection)
+		--: is(b, Selection)
+		local x, y = min(a.anchor, a.caret), min(b.anchor, b.caret)
+		if x ~= y then return x < y end
+		return max(a.anchor, a.caret) < max(b.anchor, b.caret)
+	end)
+	local last = nil
+	--: is(last, Optional(Selection))
+	for _, one in ipairs(sorted) do
+		local from, to = min(one.anchor, one.caret), max(one.anchor, one.caret)
+		local start, finish = last and min(last.anchor, last.caret) or 0, last and max(last.anchor, last.caret) or 0
+		if last and (from < finish or from == finish and (from == to or start == finish)) then
+			local a, b, is_back = start, max(finish, to), one.caret < one.anchor
+			if start == finish then is_back = one.caret < one.anchor elseif from == to then is_back = last.caret < last.anchor end
+			local both = { anchor = is_back and b or a, caret = is_back and a or b, affinity = one.affinity }
+			--: is(both, Selection)
+			if last == main or one == main then main = both end
+			out[#out], last = both, both
+		else
+			out[#out + 1], last = one, one
+		end
+	end
+	local ordered = {}
+	--: is(ordered, List(Selection))
+	for _, one in ipairs(out) do if one ~= main then ordered[#ordered + 1] = one end end
+	if main then ordered[#ordered + 1] = main end
+	return ordered
+end
+--: is_function(without_overlaps, { List(Selection) }, { List(Selection) })
+
+local function choose(self, all)
+	--: is(self, Text)
+	--: is(all, List(Selection))
+	local selected = without_overlaps(all)
+	local main = selected[#selected]
+	if main then self.selected, self.anchor, self.caret, self.affinity = selected, main.anchor, main.caret, main.affinity or "down" end
+end
+
+function Text:in_order()
+	local out = {}
+	--: is(out, List(Selection))
+	for i, one in ipairs(self.selected) do out[i] = one end
+	table.sort(out, function(a, b)
+		--: is(a, Selection)
+		--: is(b, Selection)
+		return min(a.anchor, a.caret) < min(b.anchor, b.caret)
+	end)
+	return out
+end
+--: is_function(Text.in_order, { Text }, { List(Selection) })
+
 function Text:selected_text()
-	local a, b = self:selection()
-	if a == b or self.password then return nil end
-	return self.text:sub(a + 1, b)
+	if self.password then return nil end
+	local out = {}
+	--: is(out, List(String))
+	for _, one in ipairs(self:in_order()) do
+		if one.anchor ~= one.caret then out[#out + 1] = self:between(min(one.anchor, one.caret), max(one.anchor, one.caret)) end
+	end
+	if #out == 0 then return nil end
+	return table.concat(out, "\n")
 end
 
 function Text:select(anchor, caret, affinity)
 	--: is(anchor, Number)
 	--: is(caret, Number)
 	--: is(affinity, Optional(String))
+	self:select_several({ { anchor = anchor, caret = caret, affinity = affinity } })
+end
+
+function Text:select_several(all)
+	--: is(all, List(Selection))
 	before(self)
-	self.anchor, self.caret, self.affinity = anchor, caret, affinity or "down"
+	choose(self, all)
 	-- Edits before and after a move are undone apart.
 	self.closed = true
 end
 
-function Text:select_all() self:select(0, #self.text) end
+function Text:select_all() self:select(0, self:length()) end
 
 local function is_space(s)
 	--: is(s, String)
@@ -223,25 +318,23 @@ local function apply(self, parts, is_back, selected)
 		places[i] = one.pos + shift
 		if is_back then shift = shift + #one.inserted - #one.removed end
 	end
-	local pieces, at, text = {}, 0, self.text
-	--: is(pieces, List(String))
-	for i, one in ipairs(parts) do
-		local pos = places[i] or 0
-		pieces[#pieces + 1] = text:sub(at + 1, pos)
-		pieces[#pieces + 1] = is_back and one.removed or one.inserted
-		at = pos + #(is_back and one.inserted or one.removed)
+	local content = self.content
+	for i = #parts, 1, -1 do
+		local one, pos = parts[i], places[i]
+		if one and pos then
+			content = pieces.replaced(content, pos, pos + #(is_back and one.inserted or one.removed), is_back and one.removed or one.inserted)
+		end
 	end
-	pieces[#pieces + 1] = text:sub(at + 1)
-	self.text = table.concat(pieces)
-	local last = selected[#selected]
-	if last then self.anchor, self.caret, self.affinity = last.anchor, last.caret, "down" end
+	self.content = content
+	choose(self, selected)
 	local shown, following = self.shown, self.following
 	for i = #parts, 1, -1 do
 		local one, pos = parts[i], places[i]
 		if one and pos then
 			local from, to = is_back and one.inserted or one.removed, is_back and one.removed or one.inserted
-			if shown then shown.replaced(pos, pos + #from, to) end
+			-- The layout comes last, as it asks for what some of them keep, such as what is bold.
 			for _, hear in ipairs(following) do hear(pos, pos + #from, to) end
+			if shown then shown.replaced(pos, pos + #from, to) end
 		end
 	end
 end
@@ -249,30 +342,30 @@ end
 
 -- Whether all parts are in the text, in its order, and remove what is there.
 local function fits(text, parts)
-	--: is(text, String)
+	--: is(text, pieces.Pieces)
 	--: is(parts, List(Part))
 	local at = 0
-	for i, one in ipairs(parts) do
-		if one.pos < at or i > 1 and one.pos == at or text:sub(one.pos + 1, one.pos + #one.removed) ~= one.removed or one.pos > #text then return false end
+	for _, one in ipairs(parts) do
+		if one.pos < at or one.pos + #one.removed > text.bytes or pieces.between(text, one.pos, one.pos + #one.removed) ~= one.removed then return false end
 		at = one.pos + #one.removed
 	end
 	return #parts > 0
 end
---: is_function(fits, { String, List(Part) }, { Boolean })
+--: is_function(fits, { pieces.Pieces, List(Part) }, { Boolean })
 
 function M.taken_back(text, e)
 	--: is(text, String)
 	--: is(e, Edit)
-	local pieces, at, shift = {}, 0, 0
-	--: is(pieces, List(String))
+	local out, at, shift = {}, 0, 0
+	--: is(out, List(String))
 	for _, one in ipairs(e.parts) do
-		pieces[#pieces + 1] = text:sub(at + 1, one.pos + shift)
-		pieces[#pieces + 1] = one.removed
+		out[#out + 1] = text:sub(at + 1, one.pos + shift)
+		out[#out + 1] = one.removed
 		at = one.pos + shift + #one.inserted
 		shift = shift + #one.inserted - #one.removed
 	end
-	pieces[#pieces + 1] = text:sub(at + 1)
-	return table.concat(pieces)
+	out[#out + 1] = text:sub(at + 1)
+	return table.concat(out)
 end
 --: is_function(M.taken_back, { String, Edit }, { String })
 
@@ -284,7 +377,7 @@ function Text:replace(a, b, s, kind, anchor, caret)
 	--: is(anchor, Optional(Number))
 	--: is(caret, Optional(Number))
 	before(self)
-	local removed = self.text:sub(a + 1, b)
+	local removed = self:between(a, b)
 	local after = { anchor = anchor or a + #s, caret = caret or a + #s }
 	--: is(after, Selection)
 	if removed == s then
@@ -298,18 +391,17 @@ function Text:change(parts, kind, after)
 	--: is(parts, List(Part))
 	--: is(kind, String)
 	--: is(after, List(Selection))
-	if not fits(self.text, parts) then error("an edit of another text", 2) end
+	if not fits(self.content, parts) then error("an edit of another text", 2) end
 	before(self)
-	local was = { { anchor = self.anchor, caret = self.caret } }
-	--: is(was, List(Selection))
+	local was = copied_selections(self.selected)
 	apply(self, parts, false, after)
-	record(self, { parts = parts, before = was, after = after, kind = kind, at = self.now_ms() })
+	record(self, { parts = parts, before = was, after = copied_selections(self.selected), kind = kind, at = self.now_ms() })
 end
 --: is_function(Text.change, { Text, List(Part), String, List(Selection) }, {})
 
 function Text:again(e)
 	--: is(e, Edit)
-	if not fits(self.text, e.parts) then error("an edit of another text", 0) end
+	if not fits(self.content, e.parts) then error("an edit of another text", 0) end
 	before(self)
 	apply(self, e.parts, false, e.after)
 	self.closed = true
@@ -322,8 +414,37 @@ local function insert(self, text, kind)
 	--: is(text, String)
 	if not self.can_change then return end
 	if self.multiline then text = text:gsub("\r\n", "\n") else text = one_line(text) end
-	local a, b = self:selection()
-	self:replace(a, b, text, kind)
+	local texts = { text }
+	--: is(texts, List(String))
+	if kind == "paste" and #self.selected > 1 then
+		local lines = {}
+		--: is(lines, List(String))
+		for line in (text:gsub("\n$", "") .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
+		if #lines == #self.selected then texts = lines end
+	end
+	self:put(texts, kind)
+end
+
+function Text:put(texts, kind)
+	--: is(texts, List(String))
+	--: is(kind, String)
+	local parts, after, shift = {}, {}, 0
+	--: is(parts, List(Part))
+	--: is(after, List(Selection))
+	local main, main_at = self.selected[#self.selected], 1
+	for i, one in ipairs(self:in_order()) do
+		local from, to = min(one.anchor, one.caret), max(one.anchor, one.caret)
+		local text = texts[i] or texts[1] or ""
+		if from < to or text ~= "" then parts[#parts + 1] = { pos = from, removed = self:between(from, to), inserted = text } end
+		local at = from + shift + #text
+		after[i], shift = { anchor = at, caret = at }, shift + #text - (to - from)
+		if one == main then main_at = i end
+	end
+	local last = after[main_at]
+	if #parts == 0 or not last then return end
+	table.remove(after, main_at)
+	after[#after + 1] = last
+	self:change(parts, kind, after)
 end
 
 function Text:type(text) insert(self, text, "type") end
@@ -334,7 +455,7 @@ function Text:compose(text) insert(self, text, "ime") end
 
 function Text:set_text(text)
 	if not self.multiline then text = one_line(text) end
-	self:replace(0, #self.text, text, "set")
+	self:replace(0, self:length(), text, "set")
 end
 
 function Text:undo()

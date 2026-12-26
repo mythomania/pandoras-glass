@@ -3,12 +3,14 @@
 --   csv.file(tools, look, options) -> a table.Tables of the one table in a file. look(told): tells the file, a file.File, as it is now (folder.find). options: { name, separator, has_names }
 --     separator: "," or whatever one sign is there instead. has_names: whether the first row has the names of the columns. nil for either: guessed from how the file begins
 --   csv.tables(tools, folder, options) -> a table.Tables: each file of a folder whose name ends in ".csv" is one, by what is before that. Only one of them can be changed at a time
+--   csv.edits(tools, content, options, changes, told) -> tells what has to be replaced in the text to make these changes, and what the rows are called then: for whoever has the text open. csv.with(content, parts) -> the text with that
 --   csv.guess(content) -> options, of which has_names is only a guess
 --
 -- All values are texts, and nothing else can be written: what "007" or "1/2" means the file doesn't say. Column.reads is a guess by the first rows, for sorting and looking for something. A change writes only the fields that are others then:
 -- all else stays byte by byte, and so does how it's quoted.
 -- Only what is asked for is read, but where the rows are is only known from the beginning on, as each quotation mark can change what the next line end means. That is found out once, beside everything else, as far as somebody asks. A row's
 -- key is its number, counting the one with the names, but not lines with nothing in them.
+local edits = require("text.edit")
 local files = require("files.file")
 local folders = require("folders.folder")
 local results = require("results")
@@ -22,6 +24,8 @@ local M = {}
 -- Where a row and its fields are in the content: the first byte, and that after the last.
 --: Field = { from = Number, to = Number, is_quoted = Boolean }
 --: Line = { from = Number, to = Number, next_at = Number, fields = List(Field) }
+-- parts: in their order, none within another; each says where it is in the text as it was.
+--: Edits = { parts = List(edits.Part), called = tables.Called }
 -- How many rows are in a block, and by how many the kinds of columns are guessed; how much is read of a file at once.
 local BLOCK, GUESSED_BY, PIECE = 64, 1000, 2 ^ 20
 local KINDS = { "text" } --: is(KINDS, List(tables.Kind))
@@ -367,9 +371,22 @@ local function open(tools, look, options, told)
 end
 --: is_function(open, { results.Tools, Look, Options, results.Told(tables.Table) }, { results.Running })
 
--- Writes what is another one now, and nothing else.
-local function change(tools, look, options, changes, told)
-	--: is(tools, results.Tools); is(look, Look); is(options, Options); is(changes, tables.Changes); is(told, results.Told(tables.Called))
+function M.with(content, parts)
+	--: is(content, String); is(parts, List(edits.Part))
+	local out, at = {}, 1
+	--: is(out, List(String))
+	for _, one in ipairs(parts) do
+		out[#out + 1] = content:sub(at, one.pos)
+		out[#out + 1] = one.inserted
+		at = one.pos + #one.removed + 1
+	end
+	out[#out + 1] = content:sub(at)
+	return table.concat(out)
+end
+--: is_function(M.with, { String, List(edits.Part) }, { String })
+
+function M.edits(tools, content, options, changes, told)
+	--: is(tools, results.Tools); is(content, String); is(options, Options); is(changes, tables.Changes); is(told, results.Told(Edits))
 	local OLD = "a row was changed or removed since"
 	local steps = results.steps()
 	-- What is to be done with a row, by its number.
@@ -404,94 +421,112 @@ local function change(tools, look, options, changes, told)
 		local into = row.before and of(row.before).before or at_end
 		into[#into + 1] = i
 	end
+	local separator = options.separator or M.guess(content:sub(1, 65536)).separator
+	local ending = content:match("\r?\n") or "\r\n"
+	local at, number, by, out = content:sub(1, 3) == MARK and 4 or 1, 0, 0, { parts = {}, called = { added = {}, moved = {}, others = {} } }
+	--: is(out, Edits)
+	local called = out.called
+	-- from: the first byte that goes, to: the one after the last.
+	local function replace(from, to, text)
+		--: is(from, Number); is(to, Number); is(text, String)
+		out.parts[#out.parts + 1] = { pos = from - 1, removed = content:sub(from, to - 1), inserted = text }
+	end
+	--: is_function(replace, { Number, Number, String }, {})
+	local function new_row(i, place, into, before)
+		--: is(i, Number); is(place, Number); is(into, Number); is(before, String)
+		local row = changes.added[i]
+		replace(place, place, before .. line_of(row and row.values or {}, separator) .. ending)
+		called.added[i] = ("%d"):format(into)
+	end
+	--: is_function(new_row, { Number, Number, Number, String }, {})
+	-- What is wrong with it, or nil.
+	local function put(own, from, to)
+		--: is(own, Work); is(from, Number); is(to, Number)
+		local text = content:sub(from, to - 1)
+		local lines = read(text, separator)
+		local line = lines and lines[1]
+		if not line then return OLD end
+		for _, cell in ipairs(own.cells) do
+			local field = line.fields[cell.column]
+			if (field and value_of(text, field) or "") ~= tables.text(cell.was) then return OLD end
+		end
+		for _, i in ipairs(own.before) do
+			new_row(i, from, number + by, "")
+			by = by + 1
+		end
+		if #own.before > 0 then called.moved[#called.moved + 1] = { from = number, by = by } end
+		if own.is_removed then
+			by = by - 1
+			called.moved[#called.moved + 1] = { from = number + 1, by = by }
+			replace(from, to, "")
+			return nil
+		end
+		local new, last = {}, #line.fields
+		--: is(new, Map(Number, String))
+		for _, cell in ipairs(own.cells) do
+			if tables.text(cell.value) == tables.text(cell.was) then continue end
+			local field = line.fields[cell.column]
+			new[cell.column], last = written(cell.value, separator, field ~= nil and field.is_quoted), math.max(last, cell.column)
+		end
+		-- A line with nothing in it isn't a row.
+		if last == 1 and new[1] == "" then new[1] = '""' end
+		for k, field in ipairs(line.fields) do
+			local now = new[k]
+			if now then replace(from - 1 + field.from, from - 1 + field.to, now) end
+		end
+		if last > #line.fields then
+			local more = {}
+			--: is(more, List(String))
+			for k = #line.fields + 1, last do more[#more + 1] = separator .. (new[k] or "") end
+			replace(from - 1 + line.to, from - 1 + line.to, table.concat(more))
+		end
+		return nil
+	end
+	--: is_function(put, { Work, Number, Number }, { Optional(String) })
+	local function go()
+		if steps.is_stopped() then return told({ is = "stopped" }) end
+		local slice = at + PIECE
+		while at <= #content and at < slice do
+			local following = next_row(content, separator, at, true)
+			if not following then return told(results.failed("a quotation mark is never closed")) end
+			if not content:find("^[\r\n]", at) then
+				number = number + 1
+				local own = work[number]
+				local why = own and put(own, at, following)
+				if why then return told(results.failed(why)) end
+			end
+			at = following
+		end
+		if at <= #content and (number < last_number or #at_end > 0) then return tools.wake(go, tools.now_ms()) end
+		if number < last_number then return told(results.failed(OLD)) end
+		local has_end = content == "" or content:find("[\r\n]$") ~= nil
+		for k, i in ipairs(at_end) do new_row(i, #content + 1, number + by + k, k == 1 and not has_end and ending or "") end
+		told(results.done(out))
+	end
+	--: is_function(go, {}, {})
+	tools.wake(go, tools.now_ms())
+	return steps.running
+end
+--: is_function(M.edits, { results.Tools, String, Options, tables.Changes, results.Told(Edits) }, { results.Running })
+
+local function change(tools, look, options, changes, told)
+	--: is(tools, results.Tools); is(look, Look); is(options, Options); is(changes, tables.Changes); is(told, results.Told(tables.Called))
+	local steps = results.steps()
 	steps.now(look(function(found)
 		if found.is ~= "done" then return told(found) end
 		local replace = found.value.replace
 		if not replace then return told(results.failed("this file can't be changed here")) end
 		steps.now(found.value.read(function(whole)
 			if whole.is ~= "done" then return told(whole) end
-			local content = whole.value
-			local separator = options.separator or M.guess(content:sub(1, 65536)).separator
-			local ending = content:match("\r?\n") or "\r\n"
-			local out, copied, at, number, by = {}, 1, content:sub(1, 3) == MARK and 4 or 1, 0, 0
-			--: is(out, List(String))
-			local called = { added = {}, moved = {}, others = {} } --: is(called, tables.Called)
-			local function new_row(i, into)
-				--: is(i, Number); is(into, Number)
-				local row = changes.added[i]
-				out[#out + 1] = line_of(row and row.values or {}, separator) .. ending
-				called.added[i] = ("%d"):format(into)
-			end
-			-- What is wrong with it, or nil.
-			local function put(own, from, to)
-				--: is(own, Work); is(from, Number); is(to, Number)
-				local text = content:sub(from, to - 1)
-				local line_end = text:match("[\r\n]+$") or ""
-				local lines = read(text, separator)
-				local line = lines and lines[1]
-				if not line then return OLD end
-				local new = {}
-				--: is(new, List(String))
-				for k, field in ipairs(line.fields) do new[k] = text:sub(field.from, field.to - 1) end
-				for _, cell in ipairs(own.cells) do
-					local field = line.fields[cell.column]
-					if (field and value_of(text, field) or "") ~= tables.text(cell.was) then return OLD end
-				end
-				out[#out + 1] = content:sub(copied, from - 1)
-				copied = to
-				for _, i in ipairs(own.before) do
-					new_row(i, number + by)
-					by = by + 1
-				end
-				if #own.before > 0 then called.moved[#called.moved + 1] = { from = number, by = by } end
-				if own.is_removed then
-					by = by - 1
-					called.moved[#called.moved + 1] = { from = number + 1, by = by }
-					return nil
-				end
-				for _, cell in ipairs(own.cells) do
-					if tables.text(cell.value) == tables.text(cell.was) then continue end
-					for k = #new + 1, cell.column do new[k] = "" end
-					local field = line.fields[cell.column]
-					new[cell.column] = written(cell.value, separator, field ~= nil and field.is_quoted)
-				end
-				local joined = table.concat(new, separator)
-				out[#out + 1] = (joined == "" and '""' or joined) .. line_end
-				return nil
-			end
-			--: is_function(put, { Work, Number, Number }, { Optional(String) })
-			local function finish()
-				if number < last_number then return told(results.failed(OLD)) end
-				out[#out + 1] = content:sub(copied)
-				if #at_end > 0 then
-					if content ~= "" and not content:find("[\r\n]$") then out[#out + 1] = ending end
-					for k, i in ipairs(at_end) do new_row(i, number + by + k) end
-				end
-				steps.now(replace(table.concat(out), function(replaced)
+			steps.now(M.edits(tools, whole.value, options, changes, function(made)
+				--: is(made, results.Result(Edits))
+				if made.is ~= "done" then return told(made) end
+				local called = made.value.called
+				steps.now(replace(M.with(whole.value, made.value.parts), function(replaced)
 					if replaced.is ~= "done" then return told(replaced) end
 					told(results.done(called))
 				end))
-			end
-			--: is_function(finish, {}, {})
-			local function go()
-				if steps.is_stopped() then return told({ is = "stopped" }) end
-				local slice = at + PIECE
-				while at <= #content and at < slice do
-					local following = next_row(content, separator, at, true)
-					if not following then return told(results.failed("a quotation mark is never closed")) end
-					if not content:find("^[\r\n]", at) then
-						number = number + 1
-						local own = work[number]
-						local why = own and put(own, at, following)
-						if why then return told(results.failed(why)) end
-					end
-					at = following
-				end
-				if at > #content or number >= last_number and #at_end == 0 then return finish() end
-				tools.wake(go, tools.now_ms())
-			end
-			--: is_function(go, {}, {})
-			go()
+			end))
 		end))
 	end))
 	return steps.running

@@ -85,7 +85,7 @@ local function new(o)
 					found.way = own.id
 					told(found)
 					done()
-				end)
+				end, { at = one.at, name = one.name, reach = reach, types = o.types })
 			end
 			--: is_function(ask, { Number }, {})
 			ask(1)

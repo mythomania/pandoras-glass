@@ -2,6 +2,7 @@ Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version ffmpeg 9.1
 entry ffmpeg ffmpeg 9.1 linux-x86_64 libavformat/avformat.h libavcodec/avcodec.h libavutil/imgutils.h libavutil/pixdesc.h libavutil/channel_layout.h libavutil/mem.h libavutil/log.h libavutil/display.h libswscale/swscale.h libswresample/swresample.h comb.h ; data/c/ffmpeg/ data/c/LIBC/ ; data/c/claims/ffmpeg/looked-up.claims ; ;
 file e34d183c1045720a
+also c89f75cdb81509de b6630be1f7f711c4
 input 4175f3c05a17131d data/c/claims/ffmpeg/looked-up.claims
 input - data/c/ffmpeg/alloca.h
 input - data/c/ffmpeg/bits/alltypes.h
@@ -141,7 +142,7 @@ input d85e8c4aa348e009 lua/bind/expressions.lua
 input 5943492878cd2735 lua/bind/fields.lua
 input cf3a659c92096446 lua/bind/ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
-input fc76fe13e02abf6d lua/bind/kept.lua
+input 04a813a6f325891a lua/bind/kept.lua
 input 6b01aa1b44343666 lua/bind/library.lua
 input 3934be07e50dc199 lua/bind/passing.lua
 input f237474832e480e4 lua/bind/plan.lua
@@ -153,7 +154,7 @@ input af98d3c31b1cd5bf lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua
 input d5a1334477c76ded lua/bind/wrappers.lua
-input 41c28d4b020ae3a3 tools/claims/keep.lua
+input 20b1120f4ddc3729 tools/claims/keep.lua
 needs AVChapter.end	kind AVChapter;
 needs AVChapter.id	kind AVChapter;
 needs AVChapter.start	kind AVChapter;

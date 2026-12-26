@@ -108,8 +108,7 @@ return function(outside)
 			return ""
 		elseif not text then
 			text = entry.kept ~= "" and outside.read((entry.kept:gsub("PLATFORM", outside.platform))) or ""
-			if kept.header(text, "file") ~= one.digest or one.digest == ""
-				or not kept.is_current(text, entry, outside.platform, digest) then
+			if not kept.is_for(text, one.digest) or not kept.is_current(text, entry, outside.platform, digest) then
 				text = ""
 			end
 			one.kept[key] = text

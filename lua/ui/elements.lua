@@ -41,9 +41,9 @@ local M = {}
 
 -- key: identity among siblings; scroll position and focus are stored under it. Without a key, the position among siblings is used and nothing is stored.
 -- editor: the text field to show, with selection and caret. A field of several lines needs a view around it (arrange.whole). stamp: must change with anything in the editor.
--- colors: by the names that the editor's coloring uses. colored: must change with anything in colors.
+-- colors: by the names that the editor's coloring uses. colored: must change with anything in colors. numbers: the color of the line numbers, or nil for none.
 -- wide: takes the full available width, like a paragraph, instead of that of its longest line. whole: stays on one line, and is cut off if it doesn't fit.
---: Text = { kind = "text", key = Optional(String), is = Optional(controls.Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), colors = Optional(Map(String, Number)), colored = Optional(Number), selection = Optional(Number), caret = Optional(Number), wide = Optional(Boolean), whole = Optional(Boolean), halo = Optional(display.Halo) }
+--: Text = { kind = "text", key = Optional(String), is = Optional(controls.Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), colors = Optional(Map(String, Number)), colored = Optional(Number), numbers = Optional(Number), selection = Optional(Number), caret = Optional(Number), wide = Optional(Boolean), whole = Optional(Boolean), halo = Optional(display.Halo) }
 -- draw(list, w, h, args, status): called again only if draw, args, the size or the status changed, so draw must not be a function created in the part. w, h: 0 for all available space.
 -- parted: it gets the visible area and is called again when that changes.
 --: Draw = Function({ display.DisplayList, Number, Number, List(Number), Status }, {})

@@ -1,0 +1,145 @@
+-- A text that is being edited (text.edit), compared with another version of it. It follows the edits.
+--
+--   comparison.new(on, base, how, told) -> own. base: the other version (text.pieces). how: text.difference's. told(): something is shown otherwise now, without an edit
+--   own.base; own.regions: what differs, as Regions of text.difference: `before` is the base, `after` the text. own.stamp: another number after each change of anything in here
+--   own:first(at) -> the index of the first region that ends behind `at`, or that is an empty place there; one more than there are if none does
+--   own:next(at, dir) -> the region behind (1) or before (-1) `at`, or nil
+--   own:words(region) -> removed, added: ranges of bytes within its two sides, or nil if they have too little in common
+--   own:base_text(region) -> what the base has there, without the line break at the end
+--   own:revert(region): puts there what the base has, as one edit
+--   own:folds() -> the unchanged Runs that needn't be shown: { from, to, lines }, whole lines. Some lines stay beside each change, and so does the line of each caret
+--   own:unfold(from): shows the run that begins there, for good
+--   own:close()
+local difference = require("text.difference")
+local edits = require("text.edit")
+local pieces = require("text.pieces")
+
+local M = {}
+
+local max, min = math.max, math.min
+
+-- How many unchanged lines stay beside a change, and how many have to be left to fold.
+local CONTEXT, LEAST = 3, 4
+
+--: Run = { from = Number, to = Number, lines = Number }
+--: Words = { removed = Optional(List(difference.Range)), added = Optional(List(difference.Range)) }
+
+local Comparison = {}
+Comparison.__index = Comparison
+
+function M.new(on, base, how, told)
+	--: is(on, edits.Text); is(base, pieces.Pieces); is(how, difference.How); is(told, Function({}, {}))
+	local work = difference.new(base, on.content, how)
+	while not work:step(1e9) do end
+	local known, unfolded, unfollow = weak_map(), {}, nil
+	--: is(known, Map(difference.Region, Words)); is(unfolded, List(Number)); is(unfollow, Optional(Function({}, {})))
+	local self = setmetatable({ on = on, base = base, after = on.content, how = how, told = told, regions = work.regions, known = known, unfolded = unfolded, stamp = 0, unfollow = unfollow }, Comparison)
+	self.unfollow = on:follow(function(from, to, text) self:replaced(from, to, text) end)
+	return self
+end
+
+function Comparison:replaced(from, to, text)
+	--: is(from, Number); is(to, Number); is(text, String)
+	local after = pieces.replaced(self.after, from, to, text)
+	self.regions = difference.replaced(self.regions, self.base, after, from, to, #text, self.how)
+	self.after, self.stamp = after, self.stamp + 1
+	local by = #text - (to - from)
+	for i, at in ipairs(self.unfolded) do if at >= to then self.unfolded[i] = at + by elseif at > from then self.unfolded[i] = from end end
+end
+
+function Comparison:first(at)
+	--: is(at, Number)
+	local regions = self.regions
+	local low, high = 1, #regions + 1
+	while low < high do
+		local half = math.floor((low + high) / 2)
+		local one = regions[half]
+		if one and (one.to_after > at or one.from_after >= at) then high = half else low = half + 1 end
+	end
+	return low
+end
+
+function Comparison:next(at, dir)
+	--: is(at, Number); is(dir, Number)
+	local regions = self.regions
+	local index = self:first(at)
+	if dir < 0 then return regions[index - 1] end
+	local one = regions[index]
+	if one and one.from_after <= at then return regions[index + 1] end
+	return one
+end
+--: is_function(Comparison.next, { Comparison, Number, Number }, { Optional(difference.Region) })
+
+function Comparison:base_text(region)
+	--: is(region, difference.Region)
+	return (pieces.between(self.base, region.from_before, region.to_before):gsub("\r?\n$", ""))
+end
+
+function Comparison:words(region)
+	--: is(region, difference.Region)
+	local found = self.known[region]
+	if not found then
+		local removed, added = nil, nil
+		--: is(removed, Optional(List(difference.Range))); is(added, Optional(List(difference.Range)))
+		if region.to_before - region.from_before + region.to_after - region.from_after <= difference.MOST_WORDS then
+			removed, added = difference.words(pieces.between(self.base, region.from_before, region.to_before), pieces.between(self.after, region.from_after, region.to_after))
+		end
+		found = { removed = removed, added = added } --: is(found, Words)
+		self.known[region] = found
+	end
+	return found.removed, found.added
+end
+--: is_function(Comparison.words, { Comparison, difference.Region }, { Optional(List(difference.Range)), Optional(List(difference.Range)) })
+
+function Comparison:revert(region)
+	--: is(region, difference.Region)
+	if not self.on.can_change then return end
+	local text = pieces.between(self.base, region.from_before, region.to_before)
+	self.on:replace(region.from_after, region.to_after, text, "revert", region.from_after, region.from_after)
+end
+
+function Comparison:folds()
+	local out, content, at = {}, self.after, 0
+	--: is(out, List(Run))
+	local regions = self.regions
+	-- With nothing changed, there is nothing to find between the folds either.
+	if #regions == 0 then return out end
+	local function line_of(place)
+		--: is(place, Number)
+		return (pieces.before(content, place, pieces.lines)[1] or 0) + 1
+	end
+	for i = 1, #regions + 1 do
+		local one = regions[i]
+		local first = line_of(at) + (i > 1 and CONTEXT or 0)
+		local last = one and line_of(one.from_after) - CONTEXT or line_of(content.bytes)
+		if last - first >= LEAST then
+			local from, to = pieces.line_start(content, first), pieces.line_start(content, last)
+			local is_shown = false
+			for _, place in ipairs(self.unfolded) do is_shown = is_shown or place >= from and place < to end
+			for _, selection in ipairs(self.on.selected) do
+				local a, b = min(selection.anchor, selection.caret), max(selection.anchor, selection.caret)
+				is_shown = is_shown or a < to and b >= from
+			end
+			if not is_shown then out[#out + 1] = { from = from, to = to, lines = last - first } end
+		end
+		if one then at = one.to_after end
+	end
+	return out
+end
+--: is_function(Comparison.folds, { Comparison }, { List(Run) })
+
+function Comparison:unfold(from)
+	--: is(from, Number)
+	self.unfolded[#self.unfolded + 1], self.stamp = from, self.stamp + 1
+	self.told()
+end
+
+function Comparison:close()
+	local unfollow = self.unfollow
+	if unfollow then unfollow() end
+	self.unfollow = nil
+end
+
+M.Comparison = Comparison
+
+return M
