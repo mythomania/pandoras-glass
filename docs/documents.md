@@ -589,7 +589,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 
 ### Comparing, and previewing edits
 
-**Built:** the diff, the inline view of one text (`field:compare(base)`) with folding, `next_change`, `previous_change` and `revert_change`, and the edit sets (`text.edit_set`). **Not built:** side by side, the list over many files, comparing things of other kinds, syntax colors in removed lines. Screen readers don't get removed lines or folds yet.
+**Built:** the diff, the inline view of one text (`field:compare(base)`) with folding, `next_change`, `previous_change` and `revert_change`, and the edit sets (`text.edit_set`). **Not built:** side by side, the list over many files, comparing things of other kinds. Removed lines have syntax colors if the base was opened in a colorer (`field:compare(base, how, colored)`). Screen readers get removed and added lines and folds as children of the text (`controls.Is.inner`), and can open a fold.
 
 **One model for both.** A comparison is a base text and a list of entries that change it. Comparing two versions makes the entries by a diff; replacing in files, renaming, a patch, a helper or a person proposes them. Everything after that (view, list, applying, undo) is the same.
 
