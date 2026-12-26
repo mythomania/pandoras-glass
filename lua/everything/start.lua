@@ -585,7 +585,7 @@ local model_opening = model_card and read_model and require("model.opening")({ m
 	read = function(path, done) read_model({ path = path, bytes = nil }, done) end, beside = model_beside, path_beside = model_path_beside,
 	picture = function(from, done) sys.read_picture(from, {}, done) end,
 	drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms, most_bytes = 2 ^ 28 }) })
-local model_way = model_opening and require("everything.ways.model").new({ now_ms = sys.now_ms, opener = require("everything.opening_models")({ path_of = on_disk.path_of, opening = model_opening }) })
+local model_way = model_opening and require("everything.ways.model").new({ now_ms = sys.now_ms, opener = require("everything.opening_models")({ path_of = on_disk.path_of, opening = model_opening, set_of = function(path) return look.seen("model", path).model end }) })
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
@@ -638,7 +638,8 @@ local function begin_shared(now, gives, device, is_private)
 		local drawing_models, tools = require("everything.drawing_models"), { now_ms = sys.now_ms, wake = sys.wake }
 		open_models[device] = open_models[device] or drawing_models.kept()
 		model_writer = model_writer or require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) })
-		return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device] })
+		return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device],
+			set_of = function(path) return look.seen("model", path).model end, opens = require("everything.ways.model").opens })
 	end
 	local function limited(folder, path, only_saves)
 		if change then change.only_saves = only_saves end
@@ -879,7 +880,15 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 			if ok then program.asked({ sys.files.realpath(sharing_path) or sharing_path }) else program.say(why) end
 		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
-	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow, target_of = target_of }),
+	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
+		-- Only a model's preview depends on settings.
+		local name = one.name:lower()
+		if not model_way or not (name:find("%.glb$") or name:find("%.gltf$")) then return "" end
+		local how = require("everything.ways.model").opens(look.seen("model", on_disk.path_of(one.at) or one.at).model)
+		local all = {}
+		for i, number in ipairs(how.light) do all[i] = ("%g"):format(number) end
+		return table.concat(all, " ") .. (" %g %s"):format(how.field or 0, how.file_camera and "camera" or "free")
+	end }),
 	notebooks = notebooks,
 	anywhere = (function()
 		-- Starting the program again calls up the search window, which every desktop can bind a key to. Nothing is written into a desktop's settings from here.
