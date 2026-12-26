@@ -1,0 +1,4 @@
+#!/bin/sh
+# Everything: one window or many, each of which shows any thing and what can be done with it.
+DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+exec "$DIR/luajit" "$DIR/../lua/everything/start.lua" "$@"

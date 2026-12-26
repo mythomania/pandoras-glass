@@ -1,0 +1,157 @@
+-- What ui.kept has, as JSON, for a program that keeps it until its next start.
+--
+--   kept_json.write(saved) -> Json. kept_json.read(json) -> what can be read of it, as ui.kept takes it; anything else in it is left out
+local choices = require("ui.choice")
+local edits = require("text.edit")
+local fields = require("ui.field")
+local json = require("web.json")
+local keeping = require("ui.kept")
+local places = require("ui.place")
+local planes = require("ui.plane")
+local values = require("web.values")
+
+local M = {}
+
+--: local Json = json.Json
+--: Fields = Map(String, Json)
+
+local function object(own)
+	--: is(own, Fields)
+	return { is = "object", fields = own }
+end
+--: is_function(object, { Fields }, { Json })
+local function list(items)
+	--: is(items, List(Json))
+	return { is = "list", items = items }
+end
+--: is_function(list, { List(Json) }, { Json })
+local function texts(all)
+	--: is(all, List(String))
+	local out = {} --: is(out, List(Json))
+	for i, one in ipairs(all) do out[i] = one end
+	return list(out)
+end
+--: is_function(texts, { List(String) }, { Json })
+
+local function text_or_nil(value)
+	--: is(value, Optional(Json))
+	return type(value) == "string" and value or nil
+end
+--: is_function(text_or_nil, { Optional(Json) }, { Optional(String) })
+local function number_or_nil(value)
+	--: is(value, Optional(Json))
+	return type(value) == "number" and value or nil
+end
+--: is_function(number_or_nil, { Optional(Json) }, { Optional(Number) })
+local function read_texts(value)
+	--: is(value, Optional(Json))
+	local out = {} --: is(out, List(String))
+	for i, one in ipairs(values.items(value)) do out[i] = values.text(one) end
+	return out
+end
+--: is_function(read_texts, { Optional(Json) }, { List(String) })
+
+local function write_edits(all)
+	--: is(all, List(edits.Edit))
+	local out = {} --: is(out, List(Json))
+	for i, one in ipairs(all) do
+		out[i] = list({ one.kind, one.pos, one.removed, one.inserted, one.before.anchor, one.before.caret, one.after.anchor, one.after.caret, one.at })
+	end
+	return list(out)
+end
+--: is_function(write_edits, { List(edits.Edit) }, { Json })
+local function read_edits(value)
+	--: is(value, Optional(Json))
+	local out = {} --: is(out, List(edits.Edit))
+	for i, one in ipairs(values.items(value)) do
+		local v = values.items(one)
+		out[i] = { kind = values.text(v[1]), pos = values.number(v[2]), removed = values.text(v[3]), inserted = values.text(v[4]),
+			before = { anchor = values.number(v[5]), caret = values.number(v[6]) }, after = { anchor = values.number(v[7]), caret = values.number(v[8]) }, at = values.number(v[9]) }
+	end
+	return out
+end
+--: is_function(read_edits, { Optional(Json) }, { List(edits.Edit) })
+
+function M.write(saved)
+	--: is(saved, keeping.Saved)
+	local by_choice, by_place, by_field, by_focus, by_plane = {}, {}, {}, {}, {}
+	--: is(by_choice, Fields); is(by_place, Fields); is(by_field, Fields); is(by_focus, Fields); is(by_plane, Fields)
+	for name, one in pairs(saved.choices) do
+		local own, many, but = { keys = texts(one.keys) }, one.many, one.but --: is(own, Fields)
+		if one.active then own.active = one.active end
+		if one.from then own.from = one.from end
+		if many then own.many = object({ name = many.name, count = many.count }) end
+		if but then own.but = texts(but) end
+		by_choice[name] = object(own)
+	end
+	for name, one in pairs(saved.places) do
+		local own = { index = one.index, offset = one.offset } --: is(own, Fields)
+		if one.key then own.key = one.key end
+		if one.x then own.x = one.x end
+		by_place[name] = object(own)
+	end
+	for name, one in pairs(saved.fields) do
+		by_field[name] = object({ text = one.text, anchor = one.anchor, caret = one.caret, affinity = one.affinity, done = write_edits(one.done), undone = write_edits(one.undone) })
+	end
+	for name, one in pairs(saved.focus) do by_focus[name] = object({ path = one.path, by_key = one.by_key }) end
+	for name, one in pairs(saved.planes or {}) do
+		local own = { scale = one.scale } --: is(own, Fields)
+		if one.fits then own.fits = one.fits end
+		by_plane[name] = object(own)
+	end
+	return object({ choices = object(by_choice), places = object(by_place), fields = object(by_field), focus = object(by_focus), planes = object(by_plane) })
+end
+--: is_function(M.write, { keeping.Saved }, { Json })
+
+-- Each that can be read.
+local function each(value, name, read)
+	--: is(value, Json)
+	--: is(name, String)
+	--: is(read, Function({ Fields }, { T }))
+	local out = {} --: is(out, Map(String, T))
+	attempt(function()
+		for key, one in pairs(values.fields(values.fields(value)[name])) do
+			local own = attempt(function() return read(values.fields(one)) end)
+			if own ~= nil then out[key] = own end
+		end
+		return true
+	end)
+	return out
+end
+--: is_function(each, { Json, String, Function({ Fields }, { T }) }, { Map(String, T) })
+
+function M.read(value)
+	--: is(value, Json)
+	return {
+		choices = each(value, "choices", function(own)
+			local many, some = nil, nil --: is(many, Optional(choices.Many)); is(some, Optional(List(String)))
+			if own.many ~= nil then
+				local f = values.fields(own.many)
+				many = { name = values.text(f.name), count = values.number(f.count) }
+			end
+			if own.but ~= nil then some = read_texts(own.but) end
+			local one = { keys = read_texts(own.keys), many = many, but = some, active = text_or_nil(own.active), from = text_or_nil(own.from) } --: is(one, choices.Saved)
+			return one
+		end),
+		places = each(value, "places", function(own)
+			local one = { key = text_or_nil(own.key), index = values.number(own.index), offset = values.number(own.offset), x = number_or_nil(own.x) } --: is(one, places.At)
+			return one
+		end),
+		fields = each(value, "fields", function(own)
+			local one = { text = values.text(own.text), anchor = values.number(own.anchor), caret = values.number(own.caret), affinity = values.text(own.affinity), done = read_edits(own.done), undone = read_edits(own.undone) }
+			--: is(one, fields.Saved)
+			return one
+		end),
+		focus = each(value, "focus", function(own)
+			local one = { path = values.text(own.path), by_key = values.boolean(own.by_key) } --: is(one, keeping.Focus)
+			return one
+		end),
+		planes = each(value, "planes", function(own)
+			local one = { fits = text_or_nil(own.fits), scale = values.number(own.scale) } --: is(one, planes.Saved)
+			return one
+		end),
+	}
+end
+--: is_function(M.read, { Json }, { keeping.Saved })
+
+return M
