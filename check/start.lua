@@ -13,6 +13,10 @@
 --   limited(steps, body): pcall(body), which ends with an error after so many thousand instructions
 --   names: what exists inside, and `inside`: the same as found in a file; `luajit`: what this LuaJIT has. All as in
 --     sandbox.lua's names()
+-- For memory: checking all types peaks at 2.8 GB with this, and at 3.8 GB with the default of 200, which takes a fifth less time.
+collectgarbage("setpause", 130)
+collectgarbage("setstepmul", 400)
+
 local directory = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/"
 
 local function names_of(value, depth)
