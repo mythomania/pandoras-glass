@@ -123,6 +123,7 @@ M.people = {
 	keep_mine = { label = "Overwrite with my version" },
 	take_theirs = { label = "Load the version on disk" },
 	reload = { label = "Reload", is_here = true },
+	go_to_symbol = { label = "Go to symbol…", words = "functions classes methods headings outline table of contents definitions list", is_here = true },
 	show_line_numbers = { label = "Show line numbers", is_here = true },
 	hide_line_numbers = { label = "Hide line numbers", is_here = true },
 	show_wrap = { label = "Wrap lines", words = "word wrap long break", is_here = true },
@@ -134,6 +135,8 @@ M.people = {
 	show_same_word = { label = "Highlight other places with the selected text", words = "same word occurrences matches", is_here = true },
 	hide_same_word = { label = "Don't highlight other places with the selected text", words = "same word occurrences matches", is_here = true },
 	show_position = { label = "Show line and column", words = "position caret cursor count selection", is_here = true },
+	show_position_always = { label = "Always show line and column", words = "position caret cursor count selection status", is_here = true },
+	hide_position_always = { label = "Show line and column on hover only", words = "position caret cursor count selection status", is_here = true },
 	hide_position = { label = "Hide line and column", words = "position caret cursor count selection", is_here = true },
 	more_clear = { label = "Make window more transparent", is_here = true },
 	all_clear = { label = "Make window fully transparent", is_here = true },
@@ -291,6 +294,7 @@ M.bindings = {
 	-- As browsers search tabs. Ctrl+Tab leaves what uses Tab itself (ui.control).
 	{ id = "show_wrap", scope = "thing", keys = { "alt+z" }, in_text = true },
 	{ id = "hide_wrap", scope = "thing", keys = { "alt+z" }, in_text = true },
+	{ id = "go_to_symbol", scope = "thing", keys = { "ctrl+shift+o" }, in_text = true },
 	{ id = "switch_window", scope = "thing", keys = { "ctrl+shift+a" }, in_text = true },
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
 	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },

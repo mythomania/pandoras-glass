@@ -606,7 +606,8 @@ return function(tools, coloring, view_of, schemas_)
 				text.close(tell)
 			end, closing = text.closing, unsaved = text.unsaved, notes = function()
 				noted:read("page")
-				return is_text and text_place(around, text.field) or nil
+				if not is_text then return nil, false end
+				return text_place(around, text.field)
 			end, text = function()
 				if not is_text then structure.to_text() end
 				return text.field

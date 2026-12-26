@@ -71,6 +71,7 @@ return function(ids)
 			field("whitespace", { is = "boolean" }, "Show spaces and tabs. Not set: no."),
 			field("same_word", { is = "boolean" }, "Highlight other places with the selected text. Not set: yes."),
 			field("position", { is = "boolean" }, "Show line, column and the size of the selection below the window, beside its name. Not set: in code."),
+			field("position_always", { is = "boolean" }, "Show them all the time, and not only while the pointer is over the window. Not set: no."),
 		}), "Text and code."),
 		field("layout", record({
 			field("as", { is = "text", choices = { "tiles", "list" } }, "Whether folders are shown as tiles or as a list."),

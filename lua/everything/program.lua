@@ -44,6 +44,7 @@ local markings = require("ui.marking")
 local next_to = require("everything.next_to")
 local paints = require("draw.paint")
 local open_windows = require("everything.open_windows")
+local symbols = require("everything.symbols")
 local palettes = require("ui.palette")
 local raster = require("draw.raster")
 local reaching = require("everything.reach")
@@ -661,6 +662,15 @@ function M.new(o)
 	end
 	--: is_function(switch, { Own, Boolean }, { Optional(Function({}, {})) })
 
+	local function go_to_symbol(from)
+		--: is(from, Own)
+		local field = from.text()
+		local list = field and symbols.listed(field, function(place) field:show_place(place) end)
+		if not list then return nil end
+		return function() open_finder(from, "all", "", function() end, list) end
+	end
+	--: is_function(go_to_symbol, { Own }, { Optional(Function({}, {})) })
+
 	-- The actions for a copy in the clipboard history, in addition to those for any file.
 	local with_copies = { actions_of = function(all_of_them, tell)
 		local out = work.actions_of(all_of_them, tell)
@@ -760,7 +770,7 @@ function M.new(o)
 				if trouble ~= "" and front then front.say(trouble) end
 				if new and by and opened_count > count then put_next_to(by, new) end
 			end, as)
-		end, find = find, switch = switch,
+		end, find = find, switch = switch, go_to_symbol = go_to_symbol,
 		pick_folder = function(from, got) open_finder(from, "folder", "", function(at) got(at) end, nil) end,
 		-- The number of windows that show folders.
 		folders = function()

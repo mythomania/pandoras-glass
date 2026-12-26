@@ -19,7 +19,7 @@
 --   "through": whether clicks on empty space go to the window behind
 --   "sort", "filter", "layout": how folders are sorted, what they show at first, and whether as tiles or as a list (everything.arranging)
 --   "help": { "problems", "completion", "explanations" }: true or false: what is shown by itself while typing (ui.field_help)
---   "editor": { "line_numbers", "wrap", "indent_guides", "whitespace", "same_word", "position" }: true or false. One that isn't set depends on the text (everything.open_text)
+--   "editor": { "line_numbers", "wrap", "indent_guides", "whitespace", "same_word", "position", "position_always" }: true or false. One that isn't set depends on the text (everything.open_text)
 --   "behind": "nothing", "color" or "checkerboard"
 local changes = require("things.changes")
 local json = require("web.json")
@@ -42,7 +42,7 @@ local SURE = { plain = true, blurred = true } --: is(SURE, Set(String))
 -- The allowed ranges.
 local SIZES = { letters = { 0.5, 4 }, round = { 0, 4 }, space = { 0, 4 }, outline = { 0, 4 } } --: is(SIZES, Map(String, List(Number)))
 local HELP = { problems = true, completion = true, explanations = true } --: is(HELP, Set(String))
-local EDITOR = { line_numbers = true, wrap = true, indent_guides = true, whitespace = true, same_word = true, position = true } --: is(EDITOR, Set(String))
+local EDITOR = { line_numbers = true, wrap = true, indent_guides = true, whitespace = true, same_word = true, position = true, position_always = true } --: is(EDITOR, Set(String))
 local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHIND, Set(String))
 
 M.TOGETHER, M.SIZES = TOGETHER, SIZES

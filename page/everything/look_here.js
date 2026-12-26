@@ -151,6 +151,17 @@ export function look_here({ look, computer, share, changed }) {
 			return change([place], ([one]) => { for (const name of layered.TOGETHER) one?.opacity.set(name, next); });
 		},
 		/**
+		 * As everything.look has it.
+		 * @param {string} type
+		 * @param {string} key
+		 * @param {string} name
+		 * @param {boolean} so
+		 */
+		set_editor(type, key, name, so) {
+			const own = look.own(), place = [thing(key), /** @type {Place} */ ({ which: "types", name: type })].find((one) => at(own, one)?.editor.has(name)) ?? EVERYTHING;
+			return change([place], ([one]) => { one?.editor.set(name, so); });
+		},
+		/**
 		 * @param {string} key
 		 * @param {string} what "sort", "filter" or "layout"
 		 */
