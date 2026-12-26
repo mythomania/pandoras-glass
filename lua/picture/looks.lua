@@ -1,0 +1,82 @@
+-- Small looks of what is on a disk, such as pictures and films, kept there, so that they aren't made again after each start. How a system keeps them is its own: picture.thumbnails has
+-- what the file managers of Linux share.
+--
+--   Looks: find(path, side, told): told(Found), as the file is now. side: how large it's shown at most (device pixels). forget(path): the file is gone for good, and so are its small
+--     looks, whoever made them
+--   Found: bytes: a file with a picture, at least 3/4 as large as asked for, or as the picture itself; any program may have written it. nil: there is none. has_failed: it's known that none can be made.
+--     side: how large one should be that is kept. keep(image, told): this is one, of the file as it was when it was found; nil: none can be made. told(bytes): as they are kept, also if they
+--     couldn't be. keep is nil where nothing may be left behind, such as of what is only open or plugged in for now
+--
+--   looks.around(looks, path, small) -> a function like small, which has what is kept, and keeps what small makes. small(begins, read, side, told): of content that begins so
+--     and that read gets. It gets what is kept as such content too, so foreign bytes are only read where all others are
+local raster = require("draw.raster")
+local results = require("results")
+
+local M = {}
+
+--: local Image = raster.Image
+--: Keep = Function({ Optional(Image), Function({ Optional(String) }, {}) }, {})
+--: Found = { bytes = Optional(String), has_failed = Boolean, side = Number, keep = Optional(Keep) }
+--: Looks = { find = Function({ String, Number, Function({ Found }, {}) }, {}), forget = Function({ String }, {}) }
+--: Look = { picture = Optional(Image), text = Optional(String) }
+--: Small = Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(Look) }, {}) }, {})
+
+-- So much is told as the beginning.
+local BEGINS = 4096
+
+function M.around(looks, path, small)
+	--: is(looks, Looks)
+	--: is(path, String)
+	--: is(small, Small)
+	local function around(begins, read, side, told)
+		--: is(begins, String)
+		--: is(read, Function({ results.Told(String) }, {}))
+		--: is(side, Number)
+		--: is(told, Function({ Optional(Look) }, {}))
+		local function of_kept(bytes, hear)
+			--: is(bytes, String)
+			--: is(hear, Function({ Optional(Look) }, {}))
+			local content = results.done(bytes) --: is(content, results.Result(String))
+			small(bytes:sub(1, BEGINS), function(got) got(content) end, side, hear)
+		end
+		looks.find(path, side, function(found)
+			local keep = found.keep
+			local function make()
+				if not keep then return small(begins, read, side, told) end
+				-- What small doesn't even want to read is only of another kind, and what couldn't be read now perhaps can be later.
+				local was_read = false
+				small(begins, function(hear)
+					read(function(got)
+						was_read = got.is == "done"
+						hear(got)
+					end)
+				end, found.side, function(look)
+					local image = look and look.picture
+					if not look and was_read then return keep(nil, function() told(nil) end) end
+					if not image then return told(look) end
+					-- It wasn't made smaller, so making it again costs no more than reading what would be kept.
+					if image.w < found.side and image.h < found.side then
+						if image.w <= side and image.h <= side then return told(look) end
+						return small(begins, read, side, told)
+					end
+					keep(image, function(bytes)
+						if not bytes then return small(begins, read, side, told) end
+						of_kept(bytes, told)
+					end)
+				end)
+			end
+			local bytes = found.bytes
+			if found.has_failed then return told(nil) end
+			if not bytes then return make() end
+			of_kept(bytes, function(look)
+				-- It's damaged, or what small is for isn't a picture.
+				if look and look.picture then told(look) else make() end
+			end)
+		end)
+	end
+	--: is(around, Small)
+	return around
+end
+--: is_function(M.around, { Looks, String, Small }, { Small })
+
+return M

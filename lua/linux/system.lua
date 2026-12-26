@@ -50,6 +50,7 @@
 --     own_directory(which) -> the path of a directory that only this program uses, which is there then, or nil and why. which: "state", for what has to
 --       last, or "cache", for what can be made again
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
+--     small_looks(most_bytes) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. most_bytes(): so much of what this program made stays
 --     disk_folders() -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
 --     passing(directory): files.passing's, for files that other programs are to have
@@ -100,8 +101,10 @@ local servers = require("web.server")
 local sockets = require("linux.sockets")
 local keepers = require("things.keepers")
 local indexes = require("finding.indexes")
+local mounts = require("linux.mounts")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
+local thumbnails = require("picture.thumbnails")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
 local window = require("wayland.window")
@@ -392,6 +395,13 @@ return function(opts)
 		files = on_disk,
 		own_directory = own_directory,
 		zone = zone,
+		small_looks = function(most_bytes)
+			--: is(most_bytes, Function({}, { Number }))
+			local own, why = own_directory("cache")
+			if not own then return nil, why end
+			return thumbnails.new({ files = on_disk, may_keep = mounts(on_disk).may_keep, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = directory_of("cache", "thumbnails"), own = own .. "/small looks",
+				name = opts.app_id, most_bytes = most_bytes, log = log })
+		end,
 		disk_folders = function()
 			local watch = watching({ c = opts.c, memory = memory, socket = socket })
 			local disk = folders({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file })

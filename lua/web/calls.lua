@@ -51,7 +51,7 @@ end
 local function said(status, body)
 	--: is(status, Number)
 	--: is(body, String)
-	return { status = status, type = "application/json", body = body, holds = "nothing private" }
+	return { status = status, type = "application/json", body = body, holds = "nothing private", lasts = false }
 end
 --: is_function(said, { Number, String }, { Answer })
 

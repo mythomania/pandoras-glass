@@ -39,6 +39,7 @@ local sockets = require("linux.sockets")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
 local texts = require("windows.texts")
+local thumbnails = require("picture.thumbnails")
 local turns_of = require("windows.turns")
 local waiting = require("waiting")
 local watching = require("windows.watching")
@@ -165,6 +166,16 @@ return function(opts)
 	end
 	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
 
+	-- On the same disk it's as well protected as what it's of, and gone with it.
+	local function may_keep(from, root)
+		--: is(from, String); is(root, String)
+		while not disk.kind(root) and path.dirname(root) ~= root do root = path.dirname(root) end
+		local real, own = disk.realpath(from), disk.realpath(root)
+		local one, other = real and disk.status(real), own and disk.status(own)
+		return one ~= nil and other ~= nil and one.device == other.device
+	end
+	--: is_function(may_keep, { String, String }, { Boolean })
+
 	return {
 		now_ms = now_ms,
 		unix_time = unix_time,
@@ -190,6 +201,13 @@ return function(opts)
 		files = disk,
 		own_directory = own_directory,
 		zone = zone,
+		small_looks = function(most_bytes)
+			--: is(most_bytes, Function({}, { Number }))
+			local own, why = own_directory("cache")
+			if not own then return nil, why end
+			return thumbnails.new({ files = disk, may_keep = may_keep, memory = memory, tools = { now_ms = now_ms, wake = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", own = own .. "/small looks",
+				name = opts.app_id, most_bytes = most_bytes, log = log })
+		end,
 		disk_folders = function() return folders({ start = start, wake = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) }) end,
 		only_one = function(name, asked)
 			--: is(name, String); is(asked, Function({}, {}))

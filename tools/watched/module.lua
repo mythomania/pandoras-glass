@@ -24,7 +24,7 @@ end
 -- A type with a parameter that is written out, as each use of it is a thing of its own.
 local WRITING = "{ write = Function({ results.Content(String), results.Told(results.Nothing) }, { results.Running }), finish = Function({ results.Told(T) }, { results.Running }), give_up = Function({ results.Told(results.Nothing) }, { results.Running }) }"
 
-local MARKS = { ReadOnly = true, Idempotent = true, Destructive = true, Key = true }
+local MARKS = { ReadOnly = true, Lasting = true, Idempotent = true, Destructive = true, Key = true }
 -- The same type without what results.ReadOnly and the others say, which is in `marks` of what they were around: { ReadOnly = true }
 local function unmarked(node)
 	if node.type == "Table" then for _, item in ipairs(node.items) do item.value = unmarked(item.value) end
@@ -35,6 +35,7 @@ local function unmarked(node)
 			local inner = node.args[1]
 			inner.marks = inner.marks or {}
 			inner.marks[callee.key.value] = true
+			if inner.marks.Lasting then inner.marks.ReadOnly = true end
 			if inner.marks.ReadOnly and inner.marks.Destructive then error("both ReadOnly and Destructive", 0) end
 			return inner
 		end
