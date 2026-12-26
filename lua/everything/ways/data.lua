@@ -1,6 +1,6 @@
 -- A file with data is what is in it: a tree of entries, or its text, which are two views of one open text (everything.open_text), so that both have one undo and one Save.
 --
---   data() -> a Way
+--   data(coloring) -> a Way; coloring: as open_text.open has it
 -- It opens as the tree; what was chosen for a file is remembered with its window.
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -68,13 +68,14 @@ local function at_level(name, level, color)
 end
 --: is_function(at_level, { String, Number, Optional(looks.Color) }, { looks.Rule })
 
-return function()
+return function(coloring)
+	--: is(coloring, open_text.Coloring)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
 		local spoken = LANGUAGES[(around.thing.name:match("%.([%w%-]+)$") or ""):lower()]
 		if not spoken then return told(nil) end
-		open_text.open(around, function(text)
+		open_text.open(around, coloring, function(text)
 			if not text then return told(nil) end
 			local noted, saved, scale, is_text = changes.new(), text.saved, 1, text.saved.as == "text"
 			if type(saved.scale) == "number" then scale = saved.scale end
@@ -233,8 +234,7 @@ return function()
 			local made = { page = function()
 				noted:read("page")
 				if not is_text then return structure_page() end
-				local sheet = around.seen("text", around.thing).text(scale)
-				return { title = around.thing.name, look = sheet, top = text.top(sheet), main = { kind = "field", key = "text", label = around.thing.name, field = text.field } }
+				return text.page(around.seen("text", around.thing).text(scale))
 			end, size = function()
 				local lines, source = 1, list.o.source
 				for i = 1, math.min(source.count(), 40) do
