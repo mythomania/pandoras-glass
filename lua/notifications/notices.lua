@@ -1,0 +1,20 @@
+-- What programs want to tell a person, for whoever shows it, keeps it or acts on it. The other end of notifications.notifier.
+--
+--   Notices: follow(follower): each Happening from now on
+--   Happening: "came": a new one. "changed": notice is what it is now; is_same_as says which one it was. "taken back": whoever sent it doesn't want it shown any more
+--   Notice: sender_name: the program or the topic, nil if nobody says so. answers: what can be chosen
+--     choose(answer, told): by its place in answers. dismiss(told): the person has seen it. Both tell whoever sent it. nil where nobody would hear of it
+
+local results = require("results")
+
+--: local Running = results.Running
+--: local Nothing = results.Nothing
+--: Urgency = OneOf("low", "normal", "critical")
+--: Notice = { sender_name = Optional(String), title = String, text = String, urgency = Urgency, answers = List(String), sent_at_unix_seconds = Number, choose = Optional(Function({ Number, results.Told(Nothing) }, { Running })), dismiss = Optional(Function({ results.Told(Nothing) }, { Running })), is_same_as = Function({ Notice }, { Boolean }) }
+--: Came = { is = "came", notice = Notice }
+--: ChangedNotice = { is = "changed", notice = Notice }
+--: TakenBack = { is = "taken back", notice = Notice }
+--: Happening = OneOf(Came, ChangedNotice, TakenBack)
+--: Notices = { follow = Function({ results.Follower(Happening) }, { Running }) }
+
+return {}

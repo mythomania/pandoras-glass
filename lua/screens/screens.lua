@@ -1,0 +1,87 @@
+-- The screens of a computer and how they are arranged.
+--
+--   Screens:
+--     list(told): all that are connected, also those that show nothing
+--     arrange(placements, told): all at once, or nothing: moving one after the other would have times at which they overlap or leave a gap. Screens that aren't in it stay as they
+--       are. Fails if that can't be shown, and is "not now" if somebody else has changed the screens since they were listed
+--     check(placements, told): whether arrange would do it, without doing it. nil where only doing it tells
+--     follow(follower): all screens, whenever something about them changed. nil if they can only be looked at again
+--   Screen: as it was when it was told.
+--     name: what it's called here, such as the plug it's on. model: for people, such as its maker and type, nil if nobody knows. width_mm, height_mm: nil if nobody knows
+--     modes: what it can show; a virtual one has none and shows anything. shown: nil if it's off
+--   Placement: shown: nil turns it off
+--   Shown: mode; x, y: its upper left corner among all of them, in the units of what is on it. scale: how many of its pixels one of these is. turned: clockwise, how the picture is turned
+--     against the screen. is_mirrored: left and right are swapped, before it's turned
+--
+--   screens.arrange_for_now(tools, screens, placements, ms, told, put_back_told) -> a Running: arranges, and tells a Trial. Unless keep or put_back is called within that time, all is
+--     put back as it was, and put_back_told gets what became of that: whoever arranges screens may not see anything afterwards
+--   screens.put_back(screens, before, told) -> a Running: as they were in an earlier list, those that are still there
+--   Trial: keep(told), put_back(told)
+local results = require("results")
+
+local M = {}
+
+--: local Running = results.Running
+--: local Nothing = results.Nothing
+--: Turn = OneOf("not", "a quarter", "a half", "three quarters")
+--: Mode = { width_pixels = Number, height_pixels = Number, refreshes_per_second = Number }
+--: Shown = { mode = Mode, x = Number, y = Number, scale = Number, turned = Turn, is_mirrored = Boolean }
+--: Screen = { name = String, model = Optional(String), width_mm = Optional(Number), height_mm = Optional(Number), modes = List(Mode), shown = Optional(Shown) }
+--: Placement = { screen = Screen, shown = Optional(Shown) }
+--: Screens = { list = Function({ results.Told(List(Screen)) }, { Running }), arrange = Function({ List(Placement), results.Told(Nothing) }, { Running }), check = Optional(Function({ List(Placement), results.Told(Nothing) }, { Running })), follow = Optional(Function({ results.Follower(List(Screen)) }, { Running })) }
+--: Trial = { keep = Function({ results.Told(Nothing) }, { Running }), put_back = Function({ results.Told(Nothing) }, { Running }) }
+
+function M.arrange_for_now(tools, screens, placements, ms, told, put_back_told)
+	--: is(tools, results.Tools)
+	--: is(screens, Screens)
+	--: is(placements, List(Placement))
+	--: is(ms, Number)
+	--: is(told, results.Told(Trial))
+	--: is(put_back_told, results.Told(Nothing))
+	local steps = results.steps()
+	steps.now(screens.list(function(before)
+		--: is(before, results.Result(List(Screen)))
+		if before.is ~= "done" then return told(before) end
+		steps.now(screens.arrange(placements, function(arranged)
+			--: is(arranged, results.Result(Nothing))
+			if arranged.is ~= "done" then return told(arranged) end
+			local is_settled = false
+			local function put_back(done)
+				--: is(done, results.Told(Nothing))
+				is_settled = true
+				return M.put_back(screens, before.value, done)
+			end
+			--: is_function(put_back, { results.Told(Nothing) }, { Running })
+			tools.wake(function() if not is_settled then put_back(put_back_told) end end, tools.now_ms() + ms)
+			local trial = { keep = function(done)
+				is_settled = true
+				return results.later(tools, done, results.nothing)
+			end, put_back = put_back } --: is(trial, Trial)
+			told(results.done(trial))
+		end))
+	end))
+	return steps.running
+end
+--: is_function(M.arrange_for_now, { results.Tools, Screens, List(Placement), Number, results.Told(Trial), results.Told(Nothing) }, { Running })
+
+function M.put_back(screens, before, told)
+	--: is(screens, Screens)
+	--: is(before, List(Screen))
+	--: is(told, results.Told(Nothing))
+	local steps = results.steps()
+	steps.now(screens.list(function(now)
+		--: is(now, results.Result(List(Screen)))
+		if now.is ~= "done" then return told(now) end
+		local placements = {} --: is(placements, List(Placement))
+		for _, one in ipairs(now.value) do
+			for _, old in ipairs(before) do
+				if old.name == one.name and old.model == one.model then placements[#placements + 1] = { screen = one, shown = old.shown } end
+			end
+		end
+		steps.now(screens.arrange(placements, told))
+	end))
+	return steps.running
+end
+--: is_function(M.put_back, { Screens, List(Screen), results.Told(Nothing) }, { Running })
+
+return M
