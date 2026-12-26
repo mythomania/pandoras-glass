@@ -395,7 +395,76 @@ for name, impl in pairs(IMPLS) do
 	end
 end
 
+-- A page in a frame of a page of ours (pages.framed), in a browser that nothing else keeps from the network: Chromium, asked directly.
+function M.lets_nothing_out_of_a_frame()
+	local eq, world = support.eq, neighbors.new(support)
+	local asking, framed, html = require("pages.asking"), require("pages.framed"), require("pages.html")
+	local hostile_server, asked = counting(world), {}
+	local source, links = framed.html((html.read((hostile(hostile_server.at):gsub("<h1>", "<p style='margin:0;position:absolute;left:0;top:0;font:20px/30px monospace'><a href='../a b?c#d'>first</a> <a href='#far'>within</a></p><p id=far style='position:absolute;top:3000px'>needle</p><h1>", 1)))), "/pressed/")
+	local ours = assert(require("linux.listeners")(support.libc, support.memory, world.sockets, function() end)(0, function(connection)
+		connection:watch(function()
+			local path = (connection:read(4096) or ""):match("^GET (%S+)")
+			if not path then return connection:close() end
+			asked[#asked + 1] = path
+			local headers = path == "/shown" and framed.headers() or { ["Content-Type"] = "text/html", ["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; " .. framed.OUTSIDE }
+			local body = path == "/shown" and source or path == "/" and "<!doctype html><style>body{margin:0}iframe{display:block;border:0;width:600px;height:400px}</style><iframe src=/shown sandbox='" .. framed.ATTRIBUTES.sandbox .. "'></iframe>" or ""
+			local lines = { path:find("^/pressed") and "HTTP/1.1 204 No Content" or "HTTP/1.1 200 OK", "Connection: close", "Content-Length: " .. #body }
+			for name, value in pairs(headers) do lines[#lines + 1] = name .. ": " .. value end
+			connection:write(table.concat(lines, "\r\n") .. "\r\n\r\n" .. body)
+			connection:close()
+		end)
+	end))
+	local ok, trouble = xpcall(function()
+		local path, place, is_over = world.need("chromium", "CHROMIUM"), world.directory().path, false
+		local program, run = assert(world.commands.open(path)), nil
+		local browser = assert(asking.start({ program = { name = program.name, run = function(_, ...) run = program:run(...) return run end }, place = world.commands.place(place, "write"), environment = {} },
+			{ "--headless", "--remote-debugging-pipe", "--user-data-dir=" .. place, "--disable-gpu", "--no-first-run", "--disable-background-networking", "--disable-component-update", "about:blank" },
+			{ heard = function() end, ended = function() is_over = true end }))
+		local session
+		local function ask(method, params)
+			local got, why
+			browser.ask(method, params, session and { sessionId = session } or {}, function(answer, reason) got, why = answer or false, reason end)
+			world.run(function() return got ~= nil end)
+			return got or error(method .. ": " .. why, 2)
+		end
+		local function evaluate(script) return asking.at(ask("Runtime.evaluate", { expression = script, returnByValue = true }), "result", "value") end
+		session = asking.text(ask("Target.attachToTarget", { targetId = asking.text(ask("Target.createTarget", { url = "about:blank" }), "targetId"), flatten = true }), "sessionId")
+		ask("Emulation.setDeviceMetricsOverride", { width = 600, height = 400, deviceScaleFactor = 1, mobile = false })
+		ask("Page.navigate", { url = "http://127.0.0.1:" .. ours.port .. "/" })
+		world.run(function() return find(asked, "/shown") end)
+		wait(world, 2500)
+		local function press(x)
+			for _, kind in ipairs({ "mouseMoved", "mousePressed", "mouseReleased" }) do ask("Input.dispatchMouseEvent", { type = kind, x = x, y = 15, button = kind == "mouseMoved" and "none" or "left", clickCount = 1 }) end
+		end
+		press(20)
+		world.run(function() return find(asked, "/pressed/1") end, function() return table.concat(asked, " ") end)
+		eq(links[1], "../a b?c#d")
+		eq(evaluate("frames[0].document.title"), "quiet")
+		eq(evaluate("frames[0].find('needle') && frames[0].getSelection().toString()"), "needle")
+		assert(evaluate("frames[0].document.documentElement.scrollHeight") >= 3000)
+		evaluate("frames[0].scrollTo(0, 0)")
+		-- What is pressed is found in what was drawn last.
+		wait(world, 500)
+		press(90)
+		world.run(function() return evaluate("frames[0].scrollY") > 1000 end)
+		wait(world, 500)
+		eq(table.concat(hostile_server.asked, "\n"), "")
+		browser.stop()
+		world.run(function() return is_over and not support.libc.kill(-run.pid, 0) end)
+	end, function(e) return type(e) == "table" and e or support.traceback(e) end)
+	ours:close()
+	hostile_server.listener:close()
+	world.close()
+	if not ok then error(trouble, 0) end
+end
+
 -- What needs no engine.
+function M.a_frame_gets_no_more_than_it_should()
+	local eq, framed, html = support.eq, require("pages.framed"), require("pages.html")
+	local source, links = framed.html((html.read("<!doctype html><link rel=preconnect href=//x><base href=//x><a href=' b.html ' target=_top ping=//x>b</a><a href='#c'>c</a><a href='javascript:d()' onclick=d()>d</a><svg><a xlink:href=e>e</a></svg><form action=//x><button formaction=//x>f</button></form><script>g</script>")), "/pressed/")
+	eq(source, "<!DOCTYPE html><html><head></head><body><a href=\"/pressed/1\">b</a><a href=\"#c\">c</a><a>d</a><svg><a href=\"/pressed/2\">e</a></svg><form><button>f</button></form></body></html>")
+	eq(table.concat(links, "|"), " b.html |e")
+end
 function M.addresses_are_told_as_they_were_written()
 	local eq, at = support.eq, steering.ADDRESS
 	eq(steering.written(at .. "a/b.png?c#d"), "a/b.png?c#d")
