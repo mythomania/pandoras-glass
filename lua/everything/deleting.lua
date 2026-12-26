@@ -25,7 +25,7 @@ local M = {}
 --: Options = { folder = Function({ String }, { folders.Folder }), trash = trashes.Trash, file_system_of = Function({ String }, { Optional(Number) }), confirm = Function({ confirms.Asked }, {}), shown = Function({ String }, { String }), count_unsaved = Function({ String }, { Number }), deleted = Function({ List(String) }, {}), busy = Function({ Number }, {}), cancel_key = Function({}, { Optional(String) }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: Deleting = { ask = Function({ List(Item), From }, {}), stop = Function({ From }, { Boolean }) }
 -- items: in the folders. kind: of the only one.
---: Counted = { files = Number, folders = Number, bytes = Number, kind = String, leads_to = String }
+--: Counted = { links = Number, files = Number, folders = Number, bytes = Number, kind = String, leads_to = String }
 --: Now = { from = From, running = results.Running }
 
 local PROGRESS_MS = 1000
@@ -68,7 +68,7 @@ function M.new(o)
 				sum.folders = sum.folders + 1
 				left[#left + 1] = { path = path, folder = entry, on = own }
 			else
-				sum.files = sum.files + 1
+				if entry.is == "link" then sum.links = sum.links + 1 else sum.files = sum.files + 1 end
 				local file = entry.is == "file" and entry or nil
 				if file then sum.bytes = sum.bytes + (file.file.size_bytes or 0) end
 			end
@@ -163,6 +163,18 @@ function M.new(o)
 	end
 	--: is_function(delete, { List(Item), From }, {})
 
+	-- "4 files, 1 link and 2 folders", or "" for nothing.
+	local function counts_of(sum, folder_count)
+		--: is(sum, Counted); is(folder_count, Number)
+		local all = {} --: is(all, List(String))
+		if sum.files > 0 then all[1] = number_of(sum.files, "file", "files") end
+		if sum.links > 0 then all[#all + 1] = number_of(sum.links, "link", "links") end
+		if folder_count > 0 then all[#all + 1] = number_of(folder_count, "folder", "folders") end
+		local last = table.remove(all) or ""
+		return #all > 0 and table.concat(all, ", ") .. " and " .. last or last
+	end
+	--: is_function(counts_of, { Counted, Number }, { String })
+
 	local function about(items, sum)
 		--: is(items, List(Item)); is(sum, Counted)
 		local first, lines = items[1], {} --: is(lines, List(String))
@@ -174,20 +186,15 @@ function M.new(o)
 				lines[2] = "Only the link is deleted. What it leads to stays: " .. sum.leads_to
 			elseif sum.kind == "folder" then
 				lines[1] = at
-				local inside = {} --: is(inside, List(String))
-				if sum.files > 0 then inside[1] = number_of(sum.files, "file", "files") end
-				if sum.folders > 1 then inside[#inside + 1] = number_of(sum.folders - 1, "folder", "folders") end
-				lines[2] = #inside == 0 and "The folder is empty." or "With everything in it: " .. table.concat(inside, " and ") .. ", " .. words.bytes(sum.bytes)
+				local inside = counts_of(sum, sum.folders - 1)
+				lines[2] = inside == "" and "The folder is empty." or "With everything in it: " .. inside .. ", " .. words.bytes(sum.bytes)
 			else
 				lines[1] = at
 				lines[2] = words.bytes(sum.bytes)
 			end
 			if first.through then lines[#lines + 1] = "You opened it by the link " .. o.shown(first.through) .. ". The original is deleted, and the link stays but leads nowhere." end
 		else
-			local all = {} --: is(all, List(String))
-			if sum.files > 0 then all[1] = number_of(sum.files, "file", "files") end
-			if sum.folders > 0 then all[#all + 1] = number_of(sum.folders, "folder", "folders") end
-			lines[1] = "In total " .. table.concat(all, " and ") .. ", " .. words.bytes(sum.bytes)
+			lines[1] = "In total " .. counts_of(sum, sum.folders) .. ", " .. words.bytes(sum.bytes)
 		end
 		local unsaved = 0
 		for _, one in ipairs(items) do unsaved = unsaved + o.count_unsaved(one.path) end
@@ -201,7 +208,7 @@ function M.new(o)
 		local first = items[1]
 		if is_asking or not first then return end
 		is_asking = true
-		local noted, sum = changes.new(), { files = 0, folders = 0, bytes = 0, kind = "", leads_to = "" } --: is(sum, Counted)
+		local noted, sum = changes.new(), { links = 0, files = 0, folders = 0, bytes = 0, kind = "", leads_to = "" } --: is(sum, Counted)
 		local text, is_ready = "Counting…", false
 		local _, name = split(first.path)
 		local counting = count(items, sum, function(why)
