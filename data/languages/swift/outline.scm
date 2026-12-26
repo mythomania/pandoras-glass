@@ -1,0 +1,6 @@
+(class_declaration declaration_kind: "class" name: (_) @class)
+(class_declaration declaration_kind: "struct" name: (_) @struct)
+(class_declaration declaration_kind: "enum" name: (_) @enum)
+(class_declaration declaration_kind: "extension" name: (_) @extension)
+(protocol_declaration name: (_) @protocol)
+(function_declaration name: (_) @function)

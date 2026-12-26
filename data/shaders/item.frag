@@ -236,6 +236,39 @@ vec4 bent(uint at, vec2 middle) {
 		mix(layer_at(place + ivec2(0, 1)), layer_at(place + ivec2(1, 1)), part.x), part.y);
 }
 
+// Interpolated between the pixels that a filter may sample.
+vec4 sampled(vec2 place, vec4 edge) {
+	place = clamp(place, edge.xy, edge.zw);
+	vec2 low = floor(place), part = place - low;
+	ivec2 a = ivec2(low), b = ivec2(min(low + 1.0, edge.zw));
+	return mix(mix(texel(picture, a), texel(picture, ivec2(b.x, a.y)), part.x), mix(texel(picture, ivec2(a.x, b.y)), texel(picture, b), part.x), part.y);
+}
+
+// From -0.5 to 0.5, as in draw/raster.lua.
+float noise_at(ivec2 place) {
+	uint seed = uint(place.x * 1619 + place.y * 31337) & 65535u;
+	return float(((seed * seed * 15731u + seed * 789221u + 1376312589u) >> 16) & 255u) / 255.0 - 0.5;
+}
+
+vec4 filtered(uint at, vec2 middle) {
+	vec2 place = middle * real(at + 2u) - vec2(ivec2(records[at], records[at + 1u])) - 0.5;
+	vec4 edge = reals(at + 3u), sum = vec4(0.0);
+	uint count = records[at + 7u], taps = records[at + 8u], kind = records[at + 9u];
+	for (uint i = 0u; i < MOST_SAMPLES; i++) {
+		if (i >= count) break;
+		uint tap = taps + 3u * i;
+		sum += real(tap + 2u) * sampled(place + vec2(real(tap), real(tap + 1u)), edge);
+	}
+	if (kind == 0u || sum.a <= 0.0) return sum;
+	vec3 c = clamp(sum.rgb / sum.a, 0.0, 1.0);
+	if (kind == 1u) {
+		c = clamp((clamp(c * real(at + 10u), 0.0, 1.0) - 0.5) * real(at + 11u) + 0.5, 0.0, 1.0);
+		float gray = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		c = clamp(gray + (c - gray) * real(at + 12u), 0.0, 1.0);
+	} else c = clamp(c + noise_at(ivec2(floor(middle)) - ivec2(records[at + 11u], records[at + 12u])) * real(at + 10u), 0.0, 1.0);
+	return vec4(c * sum.a, sum.a);
+}
+
 vec4 painted(uint kind, uint at, vec2 middle) {
 	if (kind == PAINT_COLOR) {
 		vec4 c = unpack(records[item + ITEM_COLOR]);
@@ -252,6 +285,7 @@ vec4 painted(uint kind, uint at, vec2 middle) {
 	if (kind == PAINT_PICTURE) return pictured(at, middle);
 	if (kind == PAINT_SCALED) return scaled(at, middle);
 	if (kind == PAINT_BENT) return bent(at, middle);
+	if (kind == PAINT_FILTERED) return filtered(at, middle);
 	if (kind == PAINT_FRAME) return frame(at, middle);
 	return layer(at, middle);
 }

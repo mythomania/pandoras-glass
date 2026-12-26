@@ -1,9 +1,10 @@
--- Crops JPEG files (ITU-T T.81) without loss: the blocks of the image are copied as they are, and only their Huffman coding is new. So an area has to begin at whole blocks, and to
--- end at them or at the edge of the image. Nothing of the blocks outside of the area is in the new file.
+-- Crops JPEG files (ITU-T T.81) without loss: the blocks of the image are copied as they are, and only their Huffman coding is new. So an area has to begin at whole blocks,
+-- as the first block of a file is always at its left and top edge (A.2). It can end anywhere, and then a few pixels beyond it stay in the last blocks. Nothing else from outside of the area is in the new file.
 --
---   jpeg_crop(memory) -> { look, crop }; memory: bind.memory
+--   jpeg_crop(memory) -> { look, hidden, crop }; memory: bind.memory
 --   look(bytes) -> a Jpeg, or nil if this file can't be cropped like this, such as one with arithmetic coding
 --     width, height: as it's stored. step_x, step_y: how large the blocks are that belong together (pixels)
+--   hidden(jpeg, area) -> the most pixels beyond the right or bottom edge of the area that stay in the new file
 --   crop(jpeg, area, head, pause) -> the bytes of the new file. area: { x, y, width, height } as it's stored. head: segments with metadata. The density and the color profile are copied. pause(): called every few ms
 --     Raises an error if the file is damaged
 local bit = require("bit")
@@ -173,12 +174,35 @@ return function(memory)
 	end
 	--: is_function(codes_of, { memories.Int32s }, { Codes })
 
+	-- How many samples of a component are seen, and blocks: A.1.1.
+	local function samples(size, factor, step) return ceil(size * factor * 8 / step) end
+	--: is_function(samples, { Number, Number, Number }, { Number })
+	local function blocks(size, factor, step) return ceil(samples(size, factor, step) / 8) end
+	--: is_function(blocks, { Number, Number, Number }, { Number })
+	local function hidden(jpeg, area)
+		--: is(jpeg, Jpeg); is(area, finishing.Area)
+		local most = 0
+		local function count(from, size, all, factor, step)
+			--: is(from, Number); is(size, Number); is(all, Number); is(factor, Number); is(step, Number)
+			local its = blocks(size, factor, step) * step / factor
+			most = max(most, min(floor(its), all - from) - size)
+		end
+		--: is_function(count, { Number, Number, Number, Number, Number }, {})
+		for _, one in ipairs(jpeg.components) do
+			count(area.x, area.width, jpeg.width, one.across, jpeg.step_x)
+			count(area.y, area.height, jpeg.height, one.down, jpeg.step_y)
+		end
+		return most
+	end
+	--: is_function(hidden, { Jpeg, finishing.Area }, { Number })
+
 	local function crop(jpeg, area, head, pause)
 		--: is(jpeg, Jpeg); is(area, finishing.Area); is(head, String); is(pause, Function({}, {}))
 		local s, components, step_x, step_y = jpeg.bytes, jpeg.components, jpeg.step_x, jpeg.step_y
 		local right, bottom = area.x + area.width, area.y + area.height
-		if area.x % step_x ~= 0 or area.y % step_y ~= 0 or right % step_x ~= 0 and right ~= jpeg.width or bottom % step_y ~= 0 and bottom ~= jpeg.height or area.x < 0 or area.y < 0
-			or right > jpeg.width or bottom > jpeg.height or area.width < 1 or area.height < 1 then error("the area doesn't begin and end at whole blocks", 0) end
+		if area.x % step_x ~= 0 or area.y % step_y ~= 0 or area.x < 0 or area.y < 0 or right > jpeg.width or bottom > jpeg.height or area.width < 1 or area.height < 1 then
+			error("the area doesn't begin at whole blocks", 0)
+		end
 		local all_across, all_down = ceil(jpeg.width / step_x), ceil(jpeg.height / step_y)
 		local across, down = ceil(area.width / step_x), ceil(area.height / step_y)
 
@@ -191,7 +215,8 @@ return function(memory)
 			planes[i], room = plane, room + plane.w * plane.h * 64
 		end
 		if room > MOST_VALUES then error("the picture is too large", 0) end
-		local values, unused = memory.Int16s(room + 64), room
+		-- Another one is for those that are only there to complete a group.
+		local values, unused, empty = memory.Int16s(room + 128), room, room + 64
 		local function place(plane, x, y)
 			--: is(plane, Plane); is(x, Number); is(y, Number)
 			x, y = x - plane.x, y - plane.y
@@ -434,9 +459,14 @@ return function(memory)
 				for x = 0, across - 1 do
 					for i, component in ipairs(components) do
 						local plane, which = planes[i] or error(DAMAGED, 0), i == 1 and 0 or 2
+						local wide, tall = blocks(area.width, component.across, step_x), blocks(area.height, component.down, step_y)
 						for v = 0, component.down - 1 do
 							for h = 0, component.across - 1 do
-								local from = place(plane, (area.x / step_x + x) * component.across + h, (area.y / step_y + y) * component.down + v)
+								local column, row = x * component.across + h, y * component.down + v
+								-- A block that is only there to complete a group has the last brightness and nothing else (A.2.4), so that what was in it isn't in the file.
+								local is_seen = column < wide and row < tall
+								local from = is_seen and place(plane, area.x / step_x * component.across + column, area.y / step_y * component.down + row) or empty
+								if not is_seen then values:set(empty, last:get(i - 1)) end
 								local first, zeros = values:get(from), 0
 								value(which, 0, first - last:get(i - 1))
 								last:set(i - 1, first)
@@ -516,5 +546,5 @@ return function(memory)
 	end
 	--: is_function(crop, { Jpeg, finishing.Area, String, Function({}, {}) }, { String })
 
-	return { look = look, crop = crop }
+	return { look = look, hidden = hidden, crop = crop }
 end

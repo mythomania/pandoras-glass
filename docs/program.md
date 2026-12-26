@@ -59,6 +59,7 @@ The look is data (`everything/look.lua`): `shipped.look`, overridden by the user
 
 The header of `look.lua` lists all fields. Without `as`, the theme follows the desktop (org.freedesktop.portal.Settings). Actions such as "Make window more transparent", "Use dark theme" and "Appearance settings…" change it too, with undo.
 
+- **Fonts** can be chosen for text and for code, with an own fallback order: see [fonts.md](fonts.md).
 - **The file is created with the first change** and written after a pause. Only changed values are edited, so the rest of the file is preserved. Invalid values are reported and ignored; if the file isn't valid JSON, the previous look stays. If it's a read-only symlink, as Home Manager creates, the program says so.
 - **Opacity applies to the background,** never to letters and pictures, and can be 0. The user's value is never corrected. It can differ for windows, search and menus.
 - **Letters get an outline** in the opposite color if the contrast could be too low over black or white (`contrast`, calculated as in WCAG 2, in `everything/seen.lua`). `outline` sets its strength; 0 turns it off.
@@ -74,7 +75,7 @@ If another program has changed the file, it isn't overwritten: the window offers
 **State** is in `$XDG_STATE_HOME/everything/`:
 
 - `open.json` has the open windows, with selection, scroll position, size, position and undo steps; what was open before; how often actions were used; and the user's own `keys` and `pointer` bindings, by action, which replace the defaults (an empty list removes them): `"pointer": { "forward": ["timeline:wheel:down"] }`. It contains no passwords. It's written one second after a change, and immediately after an action. If it can't be read, it's left alone and `open.new.json` is used.
-- Typed text has one file per text (`journal.lua`, `written.lua`): the original content, then one line per step. A long content comes as it is, after a line that says how many bytes it has. A step is written when the next one begins or after a one-second pause. If the program is killed, the last word can be missing; after a power failure, also what the disk hadn't stored yet, because the program doesn't wait for the disk.
+- Typed text has one file per text (`journal.lua`, `written.lua`): the original content, then one line per step. A long content comes as it is, after a line that says how many bytes it has, and so does a long text that a step removed or put in: the program reads it from there when it's undone, instead of keeping it in memory. Each new start of the file copies them over before the old file is deleted. A step is written when the next one begins or after a one-second pause. If the program is killed, the last word can be missing; after a power failure, also what the disk hadn't stored yet, because the program doesn't wait for the disk.
 
 **Moving and copying** uses the clipboard or dragging (`everything/handed.lua`). Within the program, things are passed as themselves; to other programs, as files. "Cut" and "Paste" move, "Copy" and "Paste" copy, dragging moves. Content pasted without a target folder is saved in `$XDG_DATA_HOME/everything/things` and opened in a window. Files from other programs are always copied.
 

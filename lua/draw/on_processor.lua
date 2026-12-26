@@ -2,6 +2,7 @@
 --
 --   on_processor(s) -> painter; its clip is the surface's
 local bends = require("draw.bend")
+local filters = require("draw.filter")
 local covers = require("draw.cover")
 local memory = require("bind.memory")
 local harfbuzz = require("text.harfbuzz")
@@ -126,6 +127,31 @@ function Processor:bent(bend, is_coarse, contents)
 		contents(on, level)
 		on.is_going_on, on.is_bending = false, false
 		raster.bent(s, from, bend, index, is_coarse and 2 or 1)
+	end
+end
+
+function Processor:filtered(plan, x0, y0, x1, y1, contents)
+	--: is(plan, filters.Plan); is(contents, Function({ Painter }, {}))
+	local s, first, passes = self.s, plan.first, plan.passes
+	local w, h = first.w, first.h
+	for index = 1, #passes - 1 do
+		local pass = passes[index]
+		if pass then w, h = math.max(w, pass.to.w), math.max(h, pass.to.h) end
+	end
+	-- Two pictures that take turns.
+	local from = raster.level(s, w, h)
+	raster.clip(from, 0, 0, first.w, first.h)
+	raster.clear(from, 0, 0, first.w, first.h)
+	local on, before = new(from), first
+	on.is_going_on, on.is_bending = self.is_going_on, self.is_bending
+	contents(on)
+	on.is_going_on, on.is_bending = false, false
+	local other = #passes > 1 and raster.level(from, w, h) or from
+	for index, pass in ipairs(passes) do
+		if index < #passes then
+			raster.pass(other, from, before, pass)
+			from, other, before = other, from, pass.to
+		else raster.filtered(s, from, before, pass, plan, x0, y0, x1, y1) end
 	end
 end
 

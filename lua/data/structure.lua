@@ -7,7 +7,7 @@
 --     is_derived (optional): the text was only made to be shown, so values are seen whole, and copied without quotes and escapes
 --   Structure: list: for ui.things; its items are lines
 --     about() -> what the description says of the one that is meant, or nil. pick(key, text): one of the choices of its type
---     line(key) -> Line; whoever asks while drawing is told when it's another one. title(entry) -> what a person calls it
+--     line(key) -> Line; whoever asks while drawing is told when it's another one. title(entry) -> what a person calls it. names(line) -> the names that lead there, for one in a list its number, counted from 1
 --     let_change(so), can_change(). typing() -> what is being typed, or nil: for a field in the place of what it's for, whose `done` is done(how). give_up() -> whether something was being typed, which is as before now
 --     active() -> the entry that is meant. path() -> where that is, as people write it. chosen() -> all that are meant
 --     shown(entry): a value as it's seen in a line, a text only in quotes where it could be taken for something else. can_be(entry, kind): whether make(kind) can do it. typed_of(entry): as the language has it. value_of(entry): the same for a single value; how it's written for a record or list. to_text(): the caret of the text goes to where one is here. from_text(): the other way. toggle(key): opens or closes it. press(key): as Enter does there. source(entry): as it's written
@@ -15,6 +15,7 @@
 --     words, or nil if there's nothing to remove
 --     describe(description): what can be in it is that from now on, or nil. show_unset(so): whether what isn't set is seen; what has_all always does
 --     doc() -> the text as it's read now (data.language). entry_of(key). put(parts, after, kind): changes the text, and nobody is taken there. go_to(key): opens what it's in
+--     close(): nobody looks at it any more, so what is still being looked for in the text ends
 --     mistakes() -> how many there are, or were before the last change until that is known, or nil if it was never known; wrong() -> what is wrong with the file as a whole, or nil
 local asking = require("ui.asking")
 local changes = require("things.changes")
@@ -205,7 +206,7 @@ function M.new(o)
 				elseif is_open then
 					open[#open + 1], opened_now[#opened_now + 1] = one.key, one.value_from
 					local own_path, name = { unpack(path) }, one.name --: is(own_path, List(String))
-					if name and type_ then own_path[#own_path + 1] = name end
+					if type_ then own_path[#own_path + 1] = name or tostring(one.index - 1) end
 					inner = block_of(doc.inside(one.value_from, one.key), level + 1, (rules.child(inside, type_, name)), own_path, start + index)
 				end
 				local then_ = inner and inner.size or 0
@@ -386,6 +387,17 @@ function M.new(o)
 		return line_in(all, index_in(all, key) or 0)
 	end
 	--: is_function(line_of, { String }, { Optional(Line) })
+	local function names_to(line)
+		--: is(line, Line)
+		local all, out = up_to_date(), {} --: is(out, List(String))
+		local one = line --: is(one, Optional(Line))
+		while one do
+			table.insert(out, 1, one.entry.name or tostring(one.entry.index))
+			one = line_in(all, one.over)
+		end
+		return out
+	end
+	--: is_function(names_to, { Line }, { List(String) })
 
 	local last_index = 1
 	local source = { count = function() return up_to_date().root.size end, key_at = key_at, index_of = function(key)
@@ -837,6 +849,7 @@ function M.new(o)
 
 	-- checked: what was found, and in which text. checking: where somebody is on the way.
 	--: Checked = { doc = Doc, all = List(rules_of.Found) }
+	local is_closed = false
 	local checked, checking, wants_next = nil, nil, false --: is(checked, Optional(Checked)); is(checking, Optional(Checked))
 	local function next_mistake() end
 	-- What is known of the text as it is, or nil: then it's on the way, and whoever looks is told once it's there.
@@ -860,7 +873,7 @@ function M.new(o)
 		end)
 		local function go()
 			-- What is there now is begun with once somebody looks at it.
-			if checking ~= own then return end
+			if checking ~= own or is_closed then return end
 			if not is_first and field.on.content ~= own.doc.content then
 				checking = nil
 				return
@@ -972,7 +985,7 @@ function M.new(o)
 		if not line or not may() then return end
 		choose(key)
 		pick(line, text)
-	end, list = made, line = line_of, title = title, let_change = function(so)
+	end, list = made, line = line_of, names = names_to, title = title, let_change = function(so)
 		--: is(so, Boolean)
 		if not so and typing then done("left") end
 		can_change = so
@@ -1014,7 +1027,7 @@ function M.new(o)
 			if one.key == line.entry.key then break end
 		end
 		return out
-	end, to_text = to_text, from_text = function()
+	end, close = function() is_closed = true end, to_text = to_text, from_text = function()
 		reveal(field.on.caret)
 		ask_list()
 	end, change = change, make = make, add = add, remove = delete, move = move, removing = function()

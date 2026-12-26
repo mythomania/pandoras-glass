@@ -737,7 +737,7 @@ function M.read(pieces, root, options)
 				--: is(run, layouts.Run)
 				local text_last = one.last
 				while text_last > one.first and dropped(text_last) do text_last = text_last - 1 end
-				local bit = { x = left + one.x, y = shift, w = one.w, style = span.style, element = span.element, font = span.font, size = span.size, drawn = { runs = { run }, ascent = 0, ink = nil }, rtl = one.rtl, para = para, first = one.first,
+				local bit = { x = left + one.x, y = shift, w = one.w, style = span.style, element = span.element, font = span.font, size = span.size, drawn = { runs = { run }, ascent = 0, ink = nil, cps = para.cps, first = one.first, fonts = span.font.list, language = span.language }, rtl = one.rtl, para = para, first = one.first,
 					last = text_last, from = para.start + (para.offs[one.first] or 0), to = para.start + (para.offs[text_last + 1] or #para.text) }
 				--: is(bit, TextBit)
 				texts[#texts + 1] = bit

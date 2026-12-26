@@ -10,9 +10,12 @@
 --   plane:grows_with(frame): by() also resizes the window, until it fills the screen; nil: it doesn't. frame: reshape(within, cannot): as in window.window
 --     after(ms, fn): calls fn after this time
 -- Selecting an area, in whole units of the plane:
---   plane:give(done, area, grid): asks the user for one. area: an existing one to adjust, or nil. grid: nil, or the lines where its edges can be, besides those of the plane. Dragging with Ctrl ignores it. done(area) is called once, with nil if it was canceled
+--   plane:give(done, area, grid, each): asks the user for one. area: an existing one to adjust, or nil. grid: nil, or the lines where its edges are while Ctrl is held, besides those of the plane. done(area) is
+--     called once, with nil if it was canceled.
 --     A new area is finished when it's drawn: by dragging, or by pressing on two opposite corners. By keyboard, an arrow key or Enter starts one in the center of the view; arrow keys move it, with Shift its right and bottom
 --     edges; Enter finishes and Escape cancels. An existing area can also be moved and resized by dragging, and is only finished by Enter or keep()
+--     each(area): nil, or called after every single change, and then it's asked for until leave(). Dragging draws another area, except at the edges of the existing one, and pressing without dragging does nothing.
+--   plane:put_area(area): shows another one while an area is asked for, such as after undoing. Doesn't call each
 --   planes.on_grid(area, grid, w, h) -> the area with its edges on the nearest lines of the grid, at least one step large. w, h: the size of the plane
 --   plane:gives() -> whether an area is being selected
 --   plane:keep(), plane:leave(): the same as Enter and Escape
@@ -58,7 +61,7 @@ local PATIENCE_MS = 200
 -- The lines are at first, first + every and so on.
 --: Step = { every = Number, first = Number }
 --: Grid = { x = Step, y = Step }
---: Giving = { grid = Optional(Grid), done = Function({ Optional(Area) }, {}), is_new = Boolean, area = Optional(Area), corner = Optional(Point), from = Optional(Point), was = Optional(Area), grip = Optional(Grip) }
+--: Giving = { each = Optional(Function({ Area }, {})), grid = Optional(Grid), done = Function({ Optional(Area) }, {}), is_new = Boolean, area = Optional(Area), corner = Optional(Point), from = Optional(Point), was = Optional(Area), grip = Optional(Grip) }
 -- The marks on the plane. x, y, w, h: in whole units of the plane. look: a rule applied over the one for marks. states: as for ui.things.
 --: Mark = { key = String, look = Optional(looks.Rule), states = Optional(List(String)), x = Number, y = Number, w = Number, h = Number }
 -- marks: later ones are above earlier ones. list: their selection, by key, and the behavior of a press.
@@ -291,18 +294,26 @@ local function on_grid(area, grid, w, h)
 end
 --: is_function(on_grid, { Area, Grid, Number, Number }, { Area })
 
-function Plane:give(done, area, grid)
-	--: is(grid, Optional(Grid))
+function Plane:give(done, area, grid, each)
+	--: is(grid, Optional(Grid)); is(each, Optional(Function({ Area }, {})))
 	--: is(done, Function({ Optional(Area) }, {}))
 	--: is(area, Optional(Area))
 	self:leave()
-	local giving = { grid = grid, done = done, is_new = area == nil, area = area, corner = nil, from = nil, was = nil, grip = nil }
+	local giving = { each = each, grid = grid, done = done, is_new = area == nil, area = area, corner = nil, from = nil, was = nil, grip = nil }
 	--: is(giving, Giving)
 	self.giving = giving
 	if area then self.sight = area end
 	self.changes:wrote("area")
 	self.changes:wrote("asks")
 	self:ask()
+end
+
+function Plane:put_area(area)
+	--: is(area, Area)
+	local giving = self.giving
+	if not giving then return end
+	giving.area, giving.from = area, nil
+	self.changes:wrote("area")
 end
 
 local function finish(self, area)
@@ -421,6 +432,16 @@ local function pulled(self, area, grip, by_x, by_y)
 end
 --: is_function(pulled, { Plane, Area, Grip, Number, Number }, { Area })
 
+-- What a press there grabs while there is `each`: only edges, and none of an area that is everything, as they would be in the way of drawing one that begins there.
+local function edge_at(self, giving, at, near)
+	--: is(self, Plane); is(giving, Giving); is(at, Point); is(near, Number)
+	local area = giving.area
+	if not area or area.w >= self.w and area.h >= self.h then return nil end
+	local grip = grip_at(self, area, at, near)
+	return grip and not (grip.left and grip.right and grip.top and grip.bottom) and grip or nil
+end
+--: is_function(edge_at, { Plane, Giving, Point, Number }, { Optional(Grip) })
+
 -- Whether dragging changes an area instead of scrolling.
 local function drag_area(self, giving, d)
 	--: is(self, Plane)
@@ -430,20 +451,25 @@ local function drag_area(self, giving, d)
 	if d.start then
 		-- An area that only has its first corner can't be grabbed.
 		local area = not giving.corner and giving.area or nil
-		giving.from, giving.was, giving.grip = at, area, area and grip_at(self, area, at, d.device == "touch" and NEAR_FINGER or NEAR)
+		local near, each = d.device == "touch" and NEAR_FINGER or NEAR, giving.each
+		giving.from, giving.was = at, area
+		if each then giving.grip = edge_at(self, giving, at, near) else giving.grip = area and grip_at(self, area, at, near) end
 		-- Next to an existing area.
-		if not giving.grip and not giving.is_new then giving.from = nil else giving.corner = nil end
+		if not giving.grip and not giving.is_new and not each then giving.from = nil else giving.corner = nil end
 	end
 	local from, was, grip = giving.from, giving.was, giving.grip
 	if not from then return false end
 	if was and grip then giving.area = pulled(self, was, grip, at.x - from.x, at.y - from.y)
-	else giving.area = between(self, from, at) end
+	else giving.area = between(self, from, at) or giving.each and was or nil end
 	local area, grid = giving.area, giving.grid
-	if area and grid and not d.ctrl then giving.area = on_grid(area, grid, self.w, self.h) end
+	if area and area ~= was and grid and d.ctrl then giving.area = on_grid(area, grid, self.w, self.h) end
 	self.changes:wrote("area")
 	if d.ends then
 		giving.from = nil
-		if giving.is_new and not grip then self:keep() end
+		local each, new = giving.each, giving.area
+		if each then
+			if new and was and (new.x ~= was.x or new.y ~= was.y or new.w ~= was.w or new.h ~= was.h) then each(new) end
+		elseif giving.is_new and not grip then self:keep() end
 	end
 	return true
 end
@@ -453,6 +479,7 @@ local function press_area(self, giving, x, y)
 	--: is(giving, Giving)
 	--: is(x, Number)
 	--: is(y, Number)
+	if giving.each then return end
 	local at, corner = place_on(self, x, y), giving.corner
 	local area = corner and between(self, corner, at)
 	if area then
@@ -475,17 +502,20 @@ local function key_area(self, giving, e)
 	--: is(giving, Giving)
 	--: is(e, controls.Key)
 	local arrow, area, scale, room = ARROWS[e.key or ""], giving.area, self.shown or 1, self.room
+	local each = giving.each
 	if e.key == "escape" then
+		if each then return false end
 		self:leave()
 		return true
 	end
 	if not arrow and e.key ~= "enter" then return false end
 	if area and not arrow then
+		if each then return false end
 		if not e.again then self:keep() end
 		return true
 	end
 	if area and arrow then
-		local way, grid = max(1, floor(WAY / scale + 0.5)), giving.grid
+		local way, grid = max(1, floor(WAY / scale + 0.5)), e.ctrl and giving.grid or nil
 		-- At least one step, or it would stay where it is.
 		area = pulled(self, area, e.shift and CORNER_GRIP or ALL, arrow.x * max(way, grid and grid.x.every or 0), arrow.y * max(way, grid and grid.y.every or 0))
 		if grid then area = on_grid(area, grid, self.w, self.h) end
@@ -501,6 +531,7 @@ local function key_area(self, giving, e)
 	giving.area, giving.corner, self.sight = area, nil, area
 	self.changes:wrote("area")
 	self.changes:wrote("wanted")
+	if each then each(area) end
 	return true
 end
 --: is_function(key_area, { Plane, Giving, controls.Key }, { Boolean })
@@ -632,8 +663,9 @@ function Plane:is(on)
 		focused = function(got) if got then self.asks = false end end,
 		key = function(e)
 			local giving = self.giving
-			if e.ctrl or e.alt or e.super then return false end
-			if giving and key_area(self, giving, e) then return true end
+			if e.alt or e.super then return false end
+			if giving and (not e.ctrl or giving.grid) and key_area(self, giving, e) then return true end
+			if e.ctrl then return false end
 			if e.text == "+" then self:by(STEP) elseif e.text == "-" then self:by(1 / STEP) elseif e.text == "0" then self:be_original() else return false end
 			return true
 		end,
@@ -654,7 +686,18 @@ function Plane:is(on)
 			end
 			if on.press then on.press(p) end
 		end,
-		cursor = self.giving and "crosshair" or self.pans and "grab" or nil,
+		point = function(p)
+			local giving = self.giving
+			if p.is ~= "move" or p.button then return false end
+			local grip = giving and giving.each and edge_at(self, giving, place_on(self, p.x, p.y), NEAR) or nil
+			local edge = grip and (grip.top and "top" or grip.bottom and "bottom" or "") .. ((grip.top or grip.bottom) and (grip.left or grip.right) and "_" or "") .. (grip.left and "left" or grip.right and "right" or "") .. "_resize" or nil
+			if edge ~= self.edge then
+				self.edge = edge
+				self.changes:wrote("asks")
+			end
+			return false
+		end,
+		cursor = self.giving and self.edge or self.giving and "crosshair" or self.pans and "grab" or nil,
 		can_drag = function()
 			local scale, room = self.shown or 1, self.room
 			-- Everything is visible, so there's nothing to scroll.

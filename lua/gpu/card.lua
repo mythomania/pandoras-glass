@@ -9,6 +9,7 @@
 --     triangles (gpu.solid), or nil
 --   list() -> the cards; open(number) -> a Card, or nil and why not
 --   card:buffer(bytes) -> a copy of them for the card, which never changes
+--   card:filled(size, fill) -> the same, without a copy: fill(into) writes the first `size` bytes. `into` is slow to read
 --   card:room(size) -> memory that a picture is read into
 --   card:picture(kind, w, h): "mask", 8 bits for each pixel, which can't be
 --     drawn into, or "color", 0xAARRGGBB, or "solid": a "color" that has a depth for
@@ -320,17 +321,22 @@ return function(vk, memory, shaders)
 		if #self.spare > SPARE then table.remove(self.spare, 1) end
 	end
 
-	function Card:buffer(bytes)
-		--: is(bytes, Bytes)
-		local one, why = self:shared(bytes:size(), bor(vk.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, vk.VK_BUFFER_USAGE_TRANSFER_SRC_BIT),
+	function Card:filled(size, fill)
+		--: is(size, Number); is(fill, Function({ Bytes }, {}))
+		local one, why = self:shared(size, bor(vk.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, vk.VK_BUFFER_USAGE_TRANSFER_SRC_BIT),
 			{ vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT })
 		if not one then return nil, why end
 		-- Written before any order that reads it, and not again before it's given back: nobody else sees `mapped`.
-		one.mapped:copy(0, bytes, 0, bytes:size())
-		local buffer = { kind = "buffer", size = bytes:size(), buffer = one.buffer, memory = one.memory }
+		fill(one.mapped)
+		local buffer = { kind = "buffer", size = size, buffer = one.buffer, memory = one.memory }
 		--: is(buffer, Buffer)
 		inside[buffer] = one
 		return buffer
+	end
+
+	function Card:buffer(bytes)
+		--: is(bytes, Bytes)
+		return self:filled(bytes:size(), function(into) into:copy(0, bytes, 0, bytes:size()) end)
 	end
 
 	function Card:room(size)

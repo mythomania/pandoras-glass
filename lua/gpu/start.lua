@@ -6,7 +6,7 @@
 --
 -- The first message (apart.values) says which driver it loads and what it may
 -- do. Then each "order" comes with one or two descriptors: a file in memory
--- with an order (gpu.orders), and one that the pixels it asks for are written
+-- with an order (gpu.orders), whose size is its second value, and one that the pixels it asks for are written
 -- to. "done" with its number is the answer. "export" with a number, a size and
 -- a list of modifiers makes a picture of that number, which is answered with
 -- "exported" and its descriptor, a dma-buf; "gone" ends it. Whatever goes wrong ends the
@@ -19,7 +19,6 @@ ffi.cdef([[
 int card_prctl(int, unsigned long, ...) __asm__("prctl"); int card_parent(void) __asm__("getppid");
 int card_setenv(const char *, const char *, int) __asm__("setenv"); int card_close(int) __asm__("close");
 ssize_t card_send(int, const void *, size_t, int) __asm__("send");
-int64_t card_seek(int, int64_t, int) __asm__("lseek64");
 ssize_t card_pread(int, void *, size_t, int64_t) __asm__("pread64");
 ssize_t card_pwrite(int, const void *, size_t, int64_t) __asm__("pwrite64");
 typedef struct { void *base; size_t size; } CardPart;
@@ -113,9 +112,11 @@ local function open(settings)
 	local pick, place
 	for index, one in ipairs(assert(gpu.list())) do
 		local is_wanted = false
-		for _, node in ipairs(one.nodes) do is_wanted = is_wanted or node[1] == settings.major and node[2] == settings.minor end
+		for _, node in ipairs(one.nodes) do
+			for _, wanted in ipairs(settings.nodes.items) do is_wanted = is_wanted or node[1] == wanted.items[1] and node[2] == wanted.items[2] end
+		end
 		-- VK_PHYSICAL_DEVICE_TYPE_CPU: a driver that calculates on the processor.
-		if (one.kind == 4) == settings.is_software and (is_wanted or not pick) then pick, place = one, index end
+		if settings.is_software and one.kind == 4 or is_wanted then pick, place = one, index end
 	end
 	if not pick then error("this driver has no such card", 0) end
 	return assert(gpu.open(place)), memory, pick
@@ -161,11 +162,12 @@ end
 -- Returns whether it can go on.
 local function draw(message)
 	local from, into = table.remove(fds, 1), message.values[1] and table.remove(fds, 1)
-	local size = tonumber(C.card_seek(from, 0, 2))
-	local bytes = memory.Bytes(size)
-	each(C.card_pread, from, ffi.cast("char *", bytes.p), size, 0)
+	local source = { size = message.values[2], read = function(into, at, count)
+		assert(count <= into:size())
+		each(C.card_pread, from, ffi.cast("char *", into.p), count, at)
+	end }
+	local done, ticket, answers = pcall(orders.run, card, memory, source, there)
 	C.card_close(from)
-	local done, ticket, answers = pcall(orders.run, card, memory, bytes, there)
 	if not done or not ticket then say("cannot", 0, tostring(done and answers or ticket)) return false end
 	if ticket:wait(LONGEST_MS) ~= "done" then say("cannot", 0, "the card is gone, or hangs") return false end
 	for _, answer in ipairs(answers) do

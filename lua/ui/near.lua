@@ -6,13 +6,16 @@
 --     pointer(what, x, y, e) -> whether the event was handled: called for pointer events before the content gets them: "enter", "move", "leave", "press", "release". x, y: from the window's top left corner, in
 --       logical pixels. cursor(shape): called when the pointer's shape changes
 --   near:event(e) -> whether the event was for it. near:key(e) -> whether the content handled it. near:ime(e). near:field() -> the field in it that has the focus, as in ui.input
+--     backdrop(): what is done to what lies behind its backgrounds (elements' ground). near:backs(out): adds where they lie over the window, as backdrop.behind has it
 --   near:box() -> where it is, in device pixels from the window's top left corner; nil: the compositor hasn't said yet
 --   near:put(place): moves it. near:show(): draws if something changed. near:is_drawn(). near:next_ms(). near:close()
 --   near.gone: whether the compositor has closed it
+local behinds = require("backdrop.behind")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local fields = require("ui.field")
 local inputs = require("ui.input")
+local kinds = require("backdrop.kind")
 local keeping = require("ui.kept")
 local popups = require("window.popup")
 local tree = require("ui.tree")
@@ -20,7 +23,7 @@ local windows = require("window.window")
 
 local M = {}
 
-local ceil, max = math.ceil, math.max
+local ceil, max, min = math.ceil, math.max, math.min
 
 -- Larger than any content, for measuring its preferred size (logical pixels).
 local ROOM = 4000
@@ -31,7 +34,7 @@ local BUTTONS = { "left", "middle", "right" }
 
 --: Place = { rect = popups.Rect, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), adjust = Optional(List(String)) }
 --: Pointer = Function({ String, Number, Number, windows.Event }, { Boolean })
---: Options = { copy_text = Function({ String, String }, {}), win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), kept = keeping.Kept, root = Function({ String }, { elements.Element }), place = Place, cursor = Function({ String }, {}), pointer = Optional(Pointer) }
+--: Options = { backdrop = Function({}, { List(kinds.Effect) }), copy_text = Function({ String, String }, {}), win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), kept = keeping.Kept, root = Function({ String }, { elements.Element }), place = Place, cursor = Function({ String }, {}), pointer = Optional(Pointer) }
 
 -- How far one step of a wheel scrolls (logical pixels), as in ui.window.
 local STEP = 108
@@ -66,7 +69,11 @@ function M.open(o)
 		root = function() return { kind = "group", arrange = arrange, children = { inner } } end })
 	ui:update()
 	local popup, why = win:open_popup(whole_place(o.place, wants.w * win.scale, wants.h * win.scale))
-	if not popup then return nil, why end
+	if not popup then
+		-- What it has read would go on telling it, and keep the whole window.
+		ui:close()
+		return nil, why
+	end
 	local input = inputs.new(ui, o.now_ms, { set = o.copy_text, get = function(which, fn) win:get_clipboard(which, fn) end })
 	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
 	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.place, gone = false, is_inside = false }, Near)
@@ -132,6 +139,17 @@ function Near:box()
 	return { x = x, y = y, w = popup.w, h = popup.h }
 end
 --: is_function(Near.box, { Near }, { Optional(popups.Rect) })
+
+function Near:backs(out)
+	--: is(out, List(behinds.Back))
+	local popup, effects = self.popup, self.o.backdrop()
+	if self.gone or #effects == 0 or not popup:ready() then return end
+	local left, top, scale = 0, 0, self.win.scale
+	left, top = popup:position()
+	for _, one in ipairs(self.ui:grounds()) do
+		out[#out + 1] = { x = left / scale + one.x, y = top / scale + one.y, w = one.w, h = one.h, round = min(one.round, one.w / 2, one.h / 2), effects = effects }
+	end
+end
 
 function Near:put(place)
 	--: is(place, Place)
