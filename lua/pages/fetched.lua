@@ -39,7 +39,7 @@ return function(options)
 		for i, one in ipairs(seen.links) do
 			links[i] = { text = one.text, address = one.address, relation = one.relation, open = function(told)
 				local leads_to = addresses.read(one.address)
-				if not leads_to then return results.later(tools, told, results.failed("it isn't an address")) end
+				if not leads_to then return results.later(tools, told, results.failed("the address isn't valid")) end
 				return open(leads_to, told)
 			end }
 		end
@@ -47,7 +47,7 @@ return function(options)
 			forms[i] = { name = one.name, fields = one.fields, button = one.button, send = function(answers, told)
 				local pairs_to_send, why = reading.with(one, answers)
 				if not pairs_to_send then return results.later(tools, told, results.failed(why or "")) end
-				if one.media == "multipart/form-data" and one.method == "POST" then return results.later(tools, told, results.failed("this form is one for files, which can't be sent here")) end
+				if one.media == "multipart/form-data" and one.method == "POST" then return results.later(tools, told, results.failed("forms that upload files aren't supported")) end
 				local parts = {}
 				--: is(parts, List(String))
 				for at, each in ipairs(pairs_to_send) do parts[at] = http.escape(each.name):gsub("%%20", "+") .. "=" .. http.escape((each.value:gsub("\r?\n", "\r\n"))):gsub("%%20", "+") end
@@ -78,12 +78,12 @@ return function(options)
 				if running then running.stop() end
 			end
 		end, ended = function(trouble)
-			if is_too_much then return told(results.failed("it's too much for a page")) end
+			if is_too_much then return told(results.failed("the page is too large")) end
 			if trouble then return told(trouble) end
 			if status == 429 or status == 503 then return told({ is = "not now", why = reason }) end
 			if status < 200 or status > 299 then return told(results.failed(("%d %s"):format(status, reason))) end
 			local small = kind:lower()
-			if not (small:find("html", 1, true) or small:find("^text/plain") or small:find("xml", 1, true)) then return told(results.failed("it isn't a page, but " .. kind)) end
+			if not (small:find("html", 1, true) or small:find("^text/plain") or small:find("xml", 1, true)) then return told(results.failed("it isn't a web page, but " .. kind)) end
 			told(results.done(page_of(table.concat(pieces), kind, from)))
 		end })
 		running = own
@@ -92,7 +92,7 @@ return function(options)
 	--: is_function(ask, { visiting.Request, Told }, { Running })
 	return { open = function(text, told)
 		local address = addresses.read(text)
-		if not address then return results.later(tools, told, results.failed("it isn't an address")) end
+		if not address then return results.later(tools, told, results.failed("the address isn't valid")) end
 		return open(address, told)
 	end }
 end

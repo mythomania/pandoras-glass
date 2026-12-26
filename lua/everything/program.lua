@@ -147,8 +147,8 @@ function M.new(o)
 
 	local save_soon = nil --: is(save_soon, Optional(Function({}, {})))
 	local done_in = written.new({ journal = o.journal, saved = type(saved) == "table" and saved.is == "object" and saved.fields.written or nil, unix_time = o.unix_time, now_ms = o.now_ms, wake = o.wake, changed = function() if save_soon then save_soon() end end, trouble = function(why)
-		o.log("What is typed can't be kept: " .. why)
-		for _, one in ipairs(all) do one.say("What you type can't be kept: " .. why .. ". Save it.") end
+		o.log("Unsaved changes can't be backed up: " .. why)
+		for _, one in ipairs(all) do one.say("Unsaved changes can't be backed up: " .. why .. ". Save the file to keep them.") end
 	end })
 	local function keep()
 		local open, lines, use, placed_in, keys = {}, {}, {}, {}, {}
@@ -256,7 +256,7 @@ function M.new(o)
 		for _, one in ipairs(all) do
 			if path and disk.path_of(one.thing.at) == path then
 				one.come_forward()
-				one.say("It's here already.")
+				one.say("It's already in this folder.")
 				return told(one, "")
 			end
 		end
@@ -367,17 +367,17 @@ function M.new(o)
 				for _, one in ipairs(found) do
 					local file = thing.part(o.types, one, "files.file.File")
 					if not file then
-						told(nil, one.name .. ": only files can be copied yet.")
+						told(nil, one.name .. ": copying folders isn't supported yet.")
 						continue
 					end
 					opening = opening + 1
 					reach.call(file.at, "read", nil, function(read)
 						opening = opening - 1
 						local content = read.is == "done" and read.value.value or nil
-						if type(content) == "string" then add(one.name, content, nil, from, nil) else told(nil, one.name .. ": it can't be read.") end
+						if type(content) == "string" then add(one.name, content, nil, from, nil) else told(nil, one.name .. ": can't read the file.") end
 					end)
 				end
-			elseif verb == "take" then told(nil, "It goes into a folder. This isn't one.") end
+			elseif verb == "take" then told(nil, "Files can only be moved into a folder.") end
 			if #lost > 0 then told(nil, table.concat(lost, " ")) end
 		end
 		local function ask(i)
@@ -395,7 +395,7 @@ function M.new(o)
 				local _, name = thing.place_of(place)
 				reach.find(place, function(other)
 					local called = "“" .. (name or "It") .. "”"
-					lost[#lost + 1] = other.is == "done" and called .. " was changed or replaced since it was taken, so it stays where it is." or called .. " isn't there any more."
+					lost[#lost + 1] = other.is == "done" and called .. " was changed or replaced after it was cut, so it wasn't moved." or called .. " no longer exists."
 					ask(i + 1)
 				end)
 			end)
@@ -440,7 +440,7 @@ function M.new(o)
 						local there = found.is == "done" and thing.read(o.types, found.value.type, found.value.value) or nil
 						local function told(change, trouble) if from then from.did(change, trouble) elseif trouble ~= "" then o.log(trouble) end end
 						--: is(told, doing.Done)
-						if not there then return told(nil, name_of(path) .. ": " .. (found.is ~= "done" and results.why(found) or "it can't be read.")) end
+						if not there then return told(nil, name_of(path) .. ": " .. (found.is ~= "done" and results.why(found) or "can't read the file.")) end
 						work.copy({ { at = at, seen = found.is == "done" and found.value.at or at, type = there.type, name = name_of(path), value = there.value, can = there.can } }, folder_at, told)
 					end)
 				elseif bytes then
@@ -565,7 +565,7 @@ function M.new(o)
 		local new, why = finders.open({ wants = wants, words = words, quit = quit, picked = picked, actions = function()
 			if from then return from.actions() end
 			local person = o.shipped.people.quit
-			return person and { { key = "do quit", is_last = person.is_last, label = person.label, note = "", hint = bindings.shown(bound, "quit"), run = quit } } or {}
+			return person and { { key = "do quit", is_last = person.is_last, label = person.label, words = person.words, note = "", hint = bindings.shown(bound, "quit"), run = quit } } or {}
 		end, recent = function()
 			local out = {} --: is(out, List(finders.Known))
 			for _, one in ipairs(recent) do
@@ -614,7 +614,7 @@ function M.new(o)
 			return path and o.shown(path)
 		end, says_of = function(at)
 			local path = disk.path_of(at)
-			return path and o.trash.is_in(path) and "In the trash." or nil
+			return path and o.trash.is_in(path) and "In the trash" or nil
 		end, file_with = function(name, content)
 			local path = o.file_with(name, content)
 			return path and handing.address_of(path)

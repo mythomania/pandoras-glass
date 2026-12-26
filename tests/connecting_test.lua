@@ -115,7 +115,7 @@ end
 function T.a_link_is_there_until_it_was_used_or_is_too_old()
 	local one = start()
 	local t, handing, copied = one.trial, one.handing, one.copied
-	t:need("heading", "No device is connected") t:need("img", "QR code of the link")
+	t:need("heading", "No devices connected") t:need("img", "QR code of the link")
 	t:press("button", "Copy link") t:need("button", "Copied")
 	local first, picture = copied[1] or "", one.picture()
 	assert(first:find("^https://songs%.example/#%x+$"))
@@ -170,19 +170,19 @@ function T.who_is_connected_can_be_ended()
 	end
 	t:settle() t:need("heading", "2 devices") t:need("group", "Unknown browser")
 	local device = handing.devices:list()[1] or error("nobody", 0)
-	eq(says(t, device.id), "Let in just now")
-	t:settle() one.time.now = one.time.now + 60 t:wait(60000) eq(says(t, device.id), "Let in 1 minute ago")
+	eq(says(t, device.id), "Connected just now")
+	t:settle() one.time.now = one.time.now + 60 t:wait(60000) eq(says(t, device.id), "Connected 1 minute ago")
 	-- Its page opens and closes.
 	local ended = {}
 	--: is(ended, List(Number))
 	local wire = { next = function() return nil end, send = function() end, unsent = function() return 0 end, close = function(code) ended[#ended + 1] = code end }
 	--: is(wire, lines.Wire)
-	local page = handing.line:connect(device.id, wire) t:settle() eq(says(t, device.id), "Let in 1 minute ago, open now")
-	page:gone() t:settle() eq(says(t, device.id), "Let in 1 minute ago")
+	local page = handing.line:connect(device.id, wire) t:settle() eq(says(t, device.id), "Connected 1 minute ago, open now")
+	page:gone() t:settle() eq(says(t, device.id), "Connected 1 minute ago")
 	handing.line:connect(device.id, wire) t:settle()
 	t:press("button", "Disconnect Firefox on Android")
 	eq(ended[1], 4001) eq(#handing.devices:list(), 1) t:need("heading", "1 device") eq(t:find("button", "Disconnect Firefox on Android"), nil)
-	t:press("button", "Disconnect Unknown browser") t:need("heading", "No device is connected")
+	t:press("button", "Disconnect Unknown browser") t:need("heading", "No devices connected")
 end
 
 return T

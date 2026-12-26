@@ -9,7 +9,7 @@
 --   scans(options) -> { root, kept, page, keep, close }; options as below. page(): what there is to see. keep(): has what is open stored, for
 --     the next start; what is half typed is still there then, and so is an open dialog
 --
--- In the store (docs/store.md, section 2):
+-- In the store (docs/store.md, "Parts and large contents"):
 --   page: kind, title, image; width, height: of the image, as this program found them. The same file is always the same page. If it has changed, the page has another scan
 --   mark: kind, of, shows: entries. where, on: if it isn't about the page as a whole
 --   line: kind, of, text, where, on; order: a number

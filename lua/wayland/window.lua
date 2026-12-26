@@ -36,6 +36,7 @@ local placed = require("window.placed")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
 local popups = require("wayland.popup")
+local dmabufs = require("wayland.dmabuf")
 local images = require("text.glyphs")
 local lists = require("draw.list")
 local region = require("draw.region")
@@ -166,7 +167,8 @@ local function setup(conn, system, opts, where)
 	local outputs = {}
 	--: is(outputs, Map(Number, surfaces.Output))
 	local shared = { conn = conn, compositor = compositor, compositor_version = compositor_version, shm = shm,
-		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory, glyphs = system.glyphs, card = system.card }
+		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory, glyphs = system.glyphs, card = system.card,
+		dmabuf = system.card and dmabufs(conn, system.descriptors.take, system.descriptors.close) }
 	--: is(shared, surfaces.Shared)
 	local surface = surfaces(shared, opts.width, opts.height, 1, opts.bare or false)
 	surface.pool:begin_later()
@@ -1396,12 +1398,29 @@ function Window:poll(timeout_ms)
 	return events
 end
 
+-- After the connection has ended: closes the window and returns the events the program still has to get, so that it knows that focus, pointer and popups are gone.
+function Window:lose()
+	self.popups:close(true)
+	if self:pointed() then push(self.queue, { type = "pointer_leave" }) end
+	self.on = nil
+	if self.fingers then self.fingers:cancel() end
+	self.keyboard_on = nil
+	if self.focused then self:keyboard_focus(false) end
+	local events = self.queue.events
+	self.queue.events = {}
+	self:close()
+	return events
+end
+--: is_function(Window.lose, { Window }, { List(Event) })
+
 function Window:close()
 	if self.im then self.im:close() end
 	self.im = nil
 	self.popups:close()
 	if self.icon then self.icon:close() end
 	self.surface.pool:close()
+	local dmabuf = self.surface.shared.dmabuf
+	if dmabuf then dmabuf:close() end
 	self.conn:close()
 end
 --: extends(Window, windows.Window)

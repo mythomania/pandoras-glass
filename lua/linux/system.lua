@@ -125,6 +125,7 @@ local folder = require("folders.folder")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
 local tree_colors = require("writing.tree_colors")
+local lasting = require("wayland.lasting")
 local window = require("wayland.window")
 local windows = require("window.window")
 
@@ -138,6 +139,7 @@ local BUS_MS = 250
 --: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), draws_on = Optional(OneOf("card", "software")), log = Function({ String }, {}) }
 --: Which = OneOf("state", "cache", "data", "settings")
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
+--: extends(WindowOptions, windows.Options)
 --: extends(files.File, font_file.File)
 --: extends(connections.Connection, servers.Connection)
 --: extends(connections.Connection, streams.Stream)
@@ -389,8 +391,8 @@ return function(opts)
 	end
 	--: is_function(card_of_all, {}, { Optional(cards.Card) })
 
-	local function open_window(o, where)
-		--: is(o, WindowOptions)
+	local function open_once(o, where)
+		--: is(o, windows.Options)
 		--: is(where, Optional(places.Where))
 		local connection, err = connect_compositor()
 		if not connection then return nil, err end
@@ -423,6 +425,12 @@ return function(opts)
 			end,
 		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height, size = o.size, fit = o.fit, session = o.session,
 			touch = o.touch, bare = o.bare, floats = o.floats }, where)
+	end
+	--: is(open_once, lasting.Open)
+	local function open_window(o, where)
+		--: is(o, WindowOptions)
+		--: is(where, Optional(places.Where))
+		return lasting(open_once, { now_ms = process.now_ms, wait = socket.wait }, o, where)
 	end
 
 	local listen = listeners(opts.c, memory, socket, log)

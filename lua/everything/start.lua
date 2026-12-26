@@ -69,7 +69,7 @@ local types = described.with({}, { require("folders.folder_types"), require("fil
 
 local function made(path)
 	local ok, trouble = sys.files.make_private(path)
-	if not ok then return nil, path .. " can't be made: " .. tostring(trouble) end
+	if not ok then return nil, "Can't create " .. path .. ": " .. tostring(trouble) end
 	return path
 end
 local function own() return made(assert(sys.own_path("data")) .. "/things") end
@@ -140,11 +140,11 @@ local look_path = settings .. "/look.json"
 local look
 local function write_look(bytes)
 	-- Such as one that Home Manager has put there: what is changed here would be gone with the next switch.
-	if sys.files.is_link(look_path) then return false, look_path .. " is a link to " .. tostring(sys.files.read_link(look_path)) .. ". Change it where that comes from." end
+	if sys.files.is_link(look_path) then return false, look_path .. " is a link to " .. tostring(sys.files.read_link(look_path)) .. ". Edit that file instead." end
 	local there, why = sys.files.make_private(settings)
-	if not there then return false, settings .. " can't be made: " .. tostring(why) end
+	if not there then return false, "Can't create " .. settings .. ": " .. tostring(why) end
 	local ok, trouble = sys.replace_file(look_path, bytes)
-	return ok == true, trouble and "The look can't be written: " .. trouble or ""
+	return ok == true, trouble and "Can't save look.json: " .. trouble or ""
 end
 look = require("everything.look").new({ first = shipped.look, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
 	log(why)

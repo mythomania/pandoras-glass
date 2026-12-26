@@ -85,3 +85,57 @@ The server listens only on localhost and doesn't do TLS itself. Put a reverse pr
 Without HTTPS, browsers disable clipboard access for scripts, and others in the network can read along. `tailscale serve` publishes the computer's name in the certificate transparency log. This setup was tested with a similar proxy (`tests/front.js`), not with Tailscale itself.
 
 If the address is `localhost`, no QR code is shown, because it would lead a phone to itself.
+
+## Proposal: the app on a phone
+
+Not built yet. Goal: open the app's address on a phone, browse folders, view images and read text files. The views run in the page; files, thumbnails and image decoding stay on the computer.
+
+### Shared with the desktop
+
+- **The views** in `lua/everything/ways` (`folder`, `picture`, `text`; `data` later), compiled to JavaScript. They already get everything through `Around` and reach files only through `everything.reach`, which was designed to work over HTTP as well.
+- **The look** (`everything/look.lua`), including the user's changes to it, and names of actions (`shipped.lua`).
+- **The interfaces.** The page calls `Folder` and `File` through `web.reaching`. Changes in a folder arrive over the WebSocket.
+
+Not shared: `thing_window.lua`. It handles windows, dragging, handles beside the window and marking menus, none of which a phone has. The page gets a shell of its own.
+
+### Missing
+
+1. **`Reach` in the page**, on top of `page/web/asking.js`.
+2. **The views don't compile yet.** `unknown` does. The other causes, by view:
+   - `folder`: it requires `draw.paint` only for the type of an image, which pulls in the renderer and text layout. It also uses `:lower()` and `<` on names. An image needs a type that is pixels in a window and an address in a page.
+   - `picture`: decodes and crops pixels. Opening an image becomes a function that the view is given; the page's version uses `page/web/pictures.js` (tiles). Cropping isn't offered in the page at first.
+   - `text`: `open_text.lua` compares bytes to merge changes and to keep line endings. The page needs a JavaScript version of those few functions.
+3. **A shell for the page.** One thing at a time, with its name, a button to the parent folder, and download. The location is in the address after the `#`, so the phone's back gesture works, a reload returns to the same place, and paths don't reach the server's or proxy's logs as page addresses. Scroll positions are kept per location.
+   It also shows when the computer can't be reached, and what is displayed from the cache meanwhile.
+4. **Touch.**
+   - A tap opens; today a list only opens on a double click. A long press opens the context menu, which works already.
+   - Rows, buttons and menu items are at least 48 px high on touch screens (needs a condition in `looks`, `(pointer: coarse)` in CSS).
+   - Text opens read-only, so a tap doesn't bring up the keyboard.
+   - Pinching and scrolling an image work already; double tap to zoom is added.
+5. **The server in the app.** `start.lua` doesn't use `web/server.lua` yet, and `Tiles` isn't among the things a device can reach. The JavaScript is compiled in a separate process when web access is first turned on (about 2 s), and again only after an update.
+
+### Loading
+
+- **The page's program** has a hash in its address and is cached permanently. After an update only the changed file is fetched.
+- **Files and image tiles** have the time of their last change in the address and are cached permanently as well (`results.Lasting`).
+- **Folder listings** appear from the cache immediately. The page then asks whether they changed; if not, the answer is an empty 304.
+- Opening the page without a connection doesn't work. That needs a service worker, which can be added later.
+
+### Access
+
+- **Off by default.** Nothing listens until the user chooses "Connect a device…" in the app. It then listens on 127.0.0.1 and ::1 only, always on the same port, because the proxy's configuration and the page's stored path depend on it.
+- The window shows the QR code and the connected devices, each with "Disconnect", and "Turn off web access". `web/connecting.lua` has most of it. Turned on, it stays on after a restart, and the app shows that it's on.
+- **A device gets a list of folders**, not a function that opens any path. It can go into subfolders, but not up or along symbolic links, since a listing doesn't follow them.
+- **Read-only is enforced by the server**, not by hiding buttons: `web.reaching` without `change_key` offers and executes only functions that read. `web/server.lua` always sets a `change_key`, so it needs an option for that.
+
+### Decisions for the user
+
+1. **How the phone reaches the computer.** Recommended: `tailscale serve`, which the user sets up once; the app shows the command and never runs it. It encrypts and gives the page a real HTTPS address. It publishes the computer's name in the public certificate log.
+   The alternative, listening on the Tailscale address directly, needs no setup, but it opens a port to all devices in the tailnet, and browsers disable some functions without HTTPS.
+2. **What a phone may see.** Recommended: folders chosen when connecting it, changeable later. The whole home folder is simpler, but includes SSH keys and browser profiles; whoever holds the unlocked phone can read them until it's disconnected.
+3. **Whether it may change files.** Recommended: read-only at first. Renaming, moving to the trash and editing text can follow with the same functions as on the desktop.
+
+### Order
+
+Each step is usable and can be merged on its own: (1) folders with the shell and touch, (2) images, (3) text, (4) the server and "Connect a device…" in the app. Until step 4, it's tried through a script on localhost with test files, in a headless browser with a temporary profile.
+Steps 1 to 3 change `everything/ways`, `open_text.lua` and `ui/list.lua`; step 4 changes `everything/start.lua`, `program.lua` and `shipped.lua`.

@@ -21,6 +21,13 @@ local ROOT = arg[0]:match("^(.*)/tools/card/[^/]*$") or "."
 local registry = dofile(ROOT .. "/data/vulkan/registry.lua")
 local chosen = dofile(ROOT .. "/tools/card/chosen.lua")
 
+-- 64 bits, of which a Number can't hold all.
+for _, struct in pairs(registry.structs) do
+	for _, member in ipairs(struct.members) do
+		if member.type == "uint64_t" and member.name:find("^p?[dD]rmFormatModifiers?$") then member.type = "Modifier" end
+	end
+end
+
 local function sorted(map)
 	local keys = {}
 	for key in pairs(map) do keys[#keys + 1] = key end
@@ -53,7 +60,8 @@ local function fixed_value(value)
 	return ("%.0f"):format(sum)
 end
 
-local PLAIN = { uint32_t = "u32", int32_t = "i32", uint64_t = "u64", float = "f32", char = "char", void = "bytes", uint8_t = "u8", size_t = "u64" }
+local PLAIN = { uint32_t = "u32", int32_t = "i32", uint64_t = "u64", float = "f32", char = "char", void = "bytes", uint8_t = "u8", size_t = "u64", Modifier = "wide", int = "i32",
+	int64_t = "i64" }
 local function kind_of(name)
 	-- Only ever NULL here, so excerpt.lua leaves it out.
 	if registry.handles[name] or name == "VkPipelineCache" then return "handle" end
@@ -63,7 +71,7 @@ local function kind_of(name)
 	return PLAIN[registry.plain[name] or name] or "nothing"
 end
 local C_TYPES = { handle = "void *", enum = "int32_t", flags = "uint32_t", bool = "uint32_t", u32 = "uint32_t", i32 = "int32_t", u64 = "uint64_t",
-	f32 = "float", char = "char", u8 = "uint8_t" }
+	f32 = "float", char = "char", u8 = "uint8_t", wide = "uint64_t", i64 = "int64_t" }
 local function c_type(name)
 	local kind = kind_of(name)
 	return kind == "struct" and "@" .. name or C_TYPES[kind]
@@ -91,7 +99,7 @@ end
 -- Types for the checker ---------------------------------------------------------------------------------------------------
 
 local types = {}
-local LUA_TYPES = { u32 = "Number", i32 = "Number", u64 = "Number", f32 = "Number", enum = "Number", flags = "Number", bool = "Boolean" }
+local LUA_TYPES = { wide = "Modifier", i64 = "Number", u32 = "Number", i32 = "Number", u64 = "Number", f32 = "Number", enum = "Number", flags = "Number", bool = "Boolean" }
 
 local function describe(name)
 	if types[name] then return name end
@@ -111,6 +119,11 @@ local function describe(name)
 		-- Which of the two is there depends on the type of the descriptor.
 		if name == "VkWriteDescriptorSet" and member.stars > 0 then text = "Optional(" .. text .. ")" end
 		fields[#fields + 1] = own .. " = " .. text
+	end
+	for next in (chosen.structs[name].next or ""):gmatch("%S+") do
+		local text = describe(next)
+		-- What Vulkan fills is always there.
+		fields[#fields + 1] = next .. " = " .. (registry.structs[name].given_back and text or "Optional(" .. text .. ")")
 	end
 	types[name] = name .. " = { " .. table.concat(fields, ", ") .. " }"
 	return name
@@ -158,7 +171,8 @@ local function put_plain(writer, type, target, value, full, least)
 	local kind, label = kind_of(type), "(\"" .. full .. "\", "
 	if kind == "handle" then
 		writer.add("core.handle" .. label .. kind_in(writer, type) .. ", " .. value .. ")")
-		writer.add("held[#held + 1] = " .. value .. ".cell")
+		-- That image needs this memory from then on, so it would never end.
+		if full ~= "VkMemoryDedicatedAllocateInfo.image" then writer.add("held[#held + 1] = " .. value .. ".cell") end
 		writer.add(target .. " = " .. value .. ".cell.pointer")
 	elseif kind == "struct" then
 		put_struct(writer, type)
@@ -180,6 +194,10 @@ local function put_plain(writer, type, target, value, full, least)
 	elseif kind == "f32" then
 		writer.add("core.float" .. label .. value .. ", " .. least .. ", 16777216)")
 		writer.add(target .. " = " .. value)
+	elseif kind == "wide" then
+		writer.add("if type(" .. value .. ") ~= \"table\" then core.refuse(\"" .. full .. "\", \"a record\", " .. value .. ") end")
+		for _, half in ipairs({ "low", "high" }) do writer.add("core.whole" .. label .. value .. "." .. half .. ", 0, 4294967295)") end
+		writer.add(target .. " = core.bits(" .. value .. ".low, " .. value .. ".high)")
 	else
 		local high = ({ i32 = "2147483647", u32 = "4294967295", u64 = "9007199254740991" })[kind]
 		writer.add("core.whole" .. label .. value .. ", " .. (kind == "i32" and "-2147483648" or least) .. ", " .. assert(high, full) .. ")")
@@ -234,7 +252,7 @@ function put_struct(writer, name)
 	for _, list in ipairs({ own.fixed or {}, given }) do
 		for one in pairs(list) do assert(known[one], name .. " has no " .. one) end
 	end
-	if next(given) then
+	if next(given) or own.next then
 		inner.add("if type(v) ~= \"table\" then core.refuse(\"" .. name .. "\", \"a record\", v) end")
 	end
 	for _, member in ipairs(registry.structs[name].members) do
@@ -252,6 +270,17 @@ function put_struct(writer, name)
 			inner.add("core.right(" .. value .. ":size() % 4 == 0, \"" .. full .. "\", \"it isn't made of whole words\")")
 			inner.add("p.codeSize = " .. value .. ":size()")
 			inner.add(target .. " = core.scratch_bytes(" .. value .. ")")
+		elseif member.name == "ppEnabledExtensionNames" and given[member.name] then
+			local allowed = {}
+			for one in chosen.extensions:gmatch("%S+") do allowed[#allowed + 1] = one .. " = true" end
+			inner.add("core.some(\"" .. full .. "\", " .. value .. ", 0, 64)")
+			inner.add("local names = core.scratch(" .. struct_in(writer, "void *") .. ", #" .. value .. ")")
+			inner.open("for i, one in ipairs(" .. value .. ") do")
+			inner.add("core.right(" .. writer.once("extensions", "{ " .. table.concat(allowed, ", ") .. " }") .. "[one], \"" .. full .. "\", \"it isn't one of chosen.lua's\")")
+			inner.add("names[i - 1] = core.scratch_text(one)")
+			inner.close()
+			inner.add(target .. " = names")
+			inner.add("p.enabledExtensionCount = #" .. value)
 		elseif name == "VkWriteDescriptorSet" and given[member.name] and member.stars > 0 then
 			inner.open("if " .. value .. " ~= nil then")
 			inner.add("core.some(\"" .. full .. "\", " .. value .. ", 1, 1)")
@@ -268,6 +297,14 @@ function put_struct(writer, name)
 				or member.stars > 0 and member.len and empty[member.len:match("^[%w_]+")] or name == "VkPhysicalDeviceFeatures",
 				full .. " is neither given nor fixed")
 		end
+	end
+	for next in (own.next or ""):gmatch("%S+") do
+		put_struct(writer, next)
+		inner.open("if v." .. next .. " ~= nil then")
+		inner.add("local one = core.scratch(" .. struct_in(writer, "@" .. next) .. ", 1)")
+		inner.add("put_" .. next .. "(one[0], v." .. next .. ", held)")
+		inner.add("one[0].pNext, p.pNext = p.pNext, one")
+		inner.close()
 	end
 	writer.head[#writer.head + 1] = "local function put_" .. name .. "(p, v, held)\n" .. table.concat(inner.body, "\n") .. "\nend"
 end
@@ -290,8 +327,15 @@ local function get_struct(writer, name)
 		elseif member.count then
 			lines[#lines + 1] = "r." .. own .. " = {}\n\tfor i = 0, math.min(" .. constant(member.count) .. ", p." .. member.len
 				.. ") - 1 do r." .. own .. "[i + 1] = get_" .. member.type .. "(" .. place .. "[i]) end"
+		elseif member.stars > 0 then
+			lines[#lines + 1] = "r." .. own .. " = {}\n\tfor i = 0, p." .. member.len .. " - 1 do r." .. own .. "[i + 1] = get_" .. member.type .. "("
+				.. "core.structs(" .. struct_in(writer, "@" .. member.type) .. ", " .. place .. ")[i]) end"
 		elseif kind == "struct" then
 			lines[#lines + 1] = "r." .. own .. " = get_" .. member.type .. "(" .. place .. ")"
+		elseif kind == "wide" then
+			lines[#lines + 1] = "r." .. own .. " = { low = core.low(" .. place .. "), high = core.high(" .. place .. ") }"
+		elseif kind == "bool" then
+			lines[#lines + 1] = "r." .. own .. " = " .. place .. " ~= 0"
 		else
 			-- Limits can be larger than a Number is exact for, and then only their size matters.
 			lines[#lines + 1] = "r." .. own .. " = tonumber(" .. place .. ")"
@@ -427,7 +471,31 @@ local function write_call(name)
 		writer.add("return list")
 		results[1] = "List(" .. last.type .. ")"
 	else
+		-- What Vulkan fills says what it is and what follows it. How long a list is that follows is asked first.
+		local chain, twice = {}, nil
+		if last and last.kind == "struct" then
+			for _, member in ipairs(registry.structs[last.type].members) do
+				if member.value then writer.add(last.place .. "[0]." .. member.name .. " = " .. fixed_value(member.value)) end
+			end
+			for next in (chosen.structs[last.type].next or ""):gmatch("%S+") do
+				get_struct(writer, next)
+				local place = "next" .. #chain + 1
+				chain[#chain + 1] = next
+				writer.add("local " .. place .. " = core.scratch(" .. struct_in(writer, "@" .. next) .. ", 1)")
+				for _, member in ipairs(registry.structs[next].members) do
+					if member.value then writer.add(place .. "[0]." .. member.name .. " = " .. fixed_value(member.value)) end
+					if member.len and given_of(chosen.structs[next])[member.name] then twice = { place = place, member = member, full = next .. "." .. member.len } end
+				end
+				writer.add(place .. "[0].pNext, " .. last.place .. "[0].pNext = " .. last.place .. "[0].pNext, " .. place)
+			end
+		end
 		run(true)
+		if twice then
+			local length = twice.place .. "[0]." .. twice.member.len
+			writer.add("core.whole(\"" .. twice.full .. "\", " .. length .. ", 0, 1024)")
+			writer.add(twice.place .. "[0]." .. twice.member.name .. " = core.scratch(" .. struct_in(writer, "@" .. twice.member.type) .. ", " .. length .. ")")
+			run(false)
+		end
 		if name == "vkQueueSubmit" then
 			-- A card that was lost may have got it.
 			writer.add("if code >= 0 or code == " .. constant("VK_ERROR_DEVICE_LOST") .. " then core.card.pending[fence.cell] = true end")
@@ -445,8 +513,14 @@ local function write_call(name)
 			results[1] = "Bytes"
 		elseif last.kind == "struct" then
 			get_struct(writer, last.type)
-			writer.add("return get_" .. last.type .. "(" .. last.place .. "[0])")
+			writer.add("local result = get_" .. last.type .. "(" .. last.place .. "[0])")
+			for index, next in ipairs(chain) do writer.add("result." .. next .. " = get_" .. next .. "(next" .. index .. "[0])") end
+			writer.add("return result")
 			results[1] = last.type
+		elseif last.kind == "i32" then
+			-- A descriptor, which is the caller's to close.
+			writer.add("return " .. last.place .. "[0]")
+			results[1] = "Number"
 		else
 			assert(last.kind == "handle", name)
 			local type, ender = last.type, ender_of(last.type)
@@ -527,7 +601,8 @@ local lines = { "-- Made by tools/card/write.lua from Khronos' description of Vu
 	"-- it that can be called. A function whose result can be nil gives VkResult's number after it. Those that end something only say",
 	"-- that it isn't needed any more: it ends as soon as nothing needs it, the card included.", "--",
 	"-- types(library) -> library, as a Library", "local memory = require(\"bind.memory\")", "", "--: local Bytes = memory.Bytes",
-	"--: local View = memory.View" }
+	"--: local View = memory.View",
+	"-- How a picture lies in memory, in the two halves of 64 bits.", "--: Modifier = { high = Number, low = Number }" }
 for _, name in ipairs(sorted(registry.handles)) do lines[#lines + 1] = "--: " .. name .. " = { is_open = Method({}, { Boolean }) }" end
 for _, name in ipairs(sorted(types)) do lines[#lines + 1] = "--: " .. types[name]:gsub("{  }", "{}") end
 local fields = {}

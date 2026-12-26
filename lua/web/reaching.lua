@@ -116,7 +116,7 @@ function M.new(o)
 	return self
 end
 
-local GONE = "It isn't there any more."
+local GONE = "It no longer exists."
 
 -- Makes sure that what is at an address is there, and tells its entry.
 local function go(self, at, steps, told)
@@ -133,10 +133,10 @@ local function go(self, at, steps, told)
 		if steps.is_stopped() then return told({ is = "stopped" }) end
 		local given = look(self, way)
 		if given then
-			if mark ~= "" and given.hash ~= mark then return told(results.failed("It was changed since.")) end
+			if mark ~= "" and given.hash ~= mark then return told(results.failed("It was changed in the meantime.")) end
 			return told(results.done(given.entry))
 		end
-		if way:find("/~", 1, true) then return told(results.failed("The computer doesn't have this any more. Look again.")) end
+		if way:find("/~", 1, true) then return told(results.failed("The computer no longer has this result. Reload to get it again.")) end
 		-- The last thing on the way that is there, and the part after it.
 		local before, near = way, nil
 		--: is(near, Optional(Given))
@@ -272,7 +272,7 @@ local function ask(self, at, name, given, change_way, hear)
 	go_to_all(self, at, given, steps, fail, function(entry, is_dated)
 		if name == "" then return hear({ is = "done", value = entry.text, holds = entry.holds }, false) end
 		local call = entry.calls[name]
-		if not call then return fail(results.failed("It can't do this.")) end
+		if not call then return fail(results.failed("This isn't supported.")) end
 		local way = way_of(entry.at, name, given)
 		if call.does ~= "reads" then
 			if not change_way then return fail(results.failed("This can't be done from another device yet.")) end
@@ -292,7 +292,7 @@ local function ask(self, at, name, given, change_way, hear)
 		end)
 		if not ok then
 			self.log("something that was asked for failed: " .. (why or "no reason given"))
-			fail(results.failed("This isn't something that can be asked for."))
+			fail(results.failed("Invalid request."))
 		end
 	end)
 	return steps.running
@@ -314,7 +314,7 @@ function Reached:get(at, name, query, hear)
 	--: is(with, Optional(Json))
 	if text then with, wrong = json.read_any(http.decoded(text)) end
 	if wrong then
-		tell(results.failed("This isn't something that can be asked for."), false)
+		tell(results.failed("Invalid request."), false)
 		return { stop = function() end }
 	end
 	return ask(self, at, name, with, nil, tell)
@@ -380,7 +380,7 @@ function Reached:follow(at, name, hear)
 		if found.is ~= "done" then return hear({ is = "interrupted", why = found.why }) end
 		local call = found.value.calls[name]
 		local follow = call and call.follow
-		if not follow then return hear({ is = "interrupted", why = "It can't be followed." }) end
+		if not follow then return hear({ is = "interrupted", why = "Live updates aren't supported for this." }) end
 		steps.now(follow(way_of(found.value.at, name, nil), hear))
 	end)
 	return steps.running

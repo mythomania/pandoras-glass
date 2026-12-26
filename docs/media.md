@@ -443,7 +443,7 @@ of a system call up to 1023 that isn't listed, the other kinds of `clone`, and e
   Anything else ends the process.
 - **We read the shared memory with `pread`** and never map it. So it doesn't matter who made it, or that the other side can cut it off: then
   there is less to read, and that is an error. That copies once more, 0.3 ms at 1920×1080. [C] It's filled with pixels and samples, where any bits are fine. Floats need a
-  look, though: some NaNs are dangerous in LuaJIT (`c.md`, section 6), and `lua/bind` has the check. If the
+  look, though: some NaNs are dangerous in LuaJIT (`c.md`, "Security"), and `lua/bind` has the check. If the
   compositor gets the shared memory itself later, for a film that is shown as it is, its size has to be sealed first (`F_SEAL_SHRINK`).
 - **Whoever takes too long is killed.** What counts is how long it calculates, as the kernel says (`/proc/<pid>/stat`): 20 seconds for a step, two minutes for a picture. A film on a
   slow disk may take longer, and whoever waits for it can close it. Only if a process neither calculates nor reads for 30 seconds is it killed as well.
