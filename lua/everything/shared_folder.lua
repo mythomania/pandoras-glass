@@ -10,7 +10,7 @@
 --     folder. files: everything.remote_files', removed: the folder with what it has moved to the trash; both nil if files can only be saved
 --
 -- A device that can change things saves, adds, renames and moves files and folders, all of it within the shared folder, and moves them to the trash. It can't delete anything, make a file
--- executable, change properties, or make links, which could lead outside. Links aren't followed anyway (folders.on_disk), and where one leads isn't told if that is outside.
+-- executable, change properties, or make links, which could lead outside. Links aren't followed anyway (folders.on_disk), and where one leads isn't told if that is outside. Inside, it's told from the link's folder, so that the page can open the target as what it is.
 -- What a file had is kept once for each series of saves by this device: not if the current content is from this device already.
 local editing_pictures = require("everything.editing_pictures")
 local files = require("files.file")
@@ -191,8 +191,13 @@ function M.new(o)
 		if one.is == "file" then return placed_of and placed_of(one, path) or one end
 		if one.is == "folder" then return subfolder_of and subfolder_of(one, path) or one end
 		if one.is == "link" then
-			local inside = path:sub(#o.path + 1)
-			return { is = "link", is_hidden = one.is_hidden, told_by = one.told_by, name = one.name, leads_to = folders.leads_out(inside, one.leads_to) and "" or one.leads_to }
+			local inside, leads_to = path:sub(#o.path + 1), one.leads_to
+			local outer = o.path == "/" and "/" or o.path .. "/"
+			if leads_to:sub(1, #outer) == outer then
+				local _, depth = inside:gsub("[^/]+", "")
+				leads_to = ("../"):rep(depth) .. leads_to:sub(#outer + 1)
+			end
+			return { is = "link", is_hidden = one.is_hidden, told_by = one.told_by, name = one.name, leads_to = folders.leads_out(inside, leads_to) and "" or leads_to }
 		end
 		return { is = "other", is_hidden = one.is_hidden, told_by = one.told_by, name = one.name }
 	end
