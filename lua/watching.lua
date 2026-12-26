@@ -14,7 +14,8 @@
 --   Types with content in them, such as Message, are there once more under the same name: the same, but Content instead of the text. The functions are there, too.
 --     A password isn't there at all
 --   whole_Message(message) -> the chat.Message that this was, if the watcher got all of its content; else nil
---   visit(call, visitor): hands over all things that the call has in it, whether it was called on them, given them, or told them: { File = function(file) end }
+--   visit(call, visitor): hands over all things that the call has in it, whether it was called on them, given them, or told them: { File = function(file) end }. If two of the
+--     interfaces in it have a File, theirs are folder_File and page_File
 --   to_text(call) -> a line for people. It has the beginnings of the content that was kept
 --
 --   Content: "left out": only how many bytes. In an interface, results.Content and results.Password say what is content

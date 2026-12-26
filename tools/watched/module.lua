@@ -5,7 +5,8 @@
 --     named as the type: folder_watched.Folder(folder, watcher). An error if the interface has something that can't be watched yet
 --
 -- What an interface is made of is a table with functions, each { Told(T) }, { some value, Told(T) } or { Follower(T) } -> { Running }, or { some value } -> { Boolean }
--- for one that only compares; texts, numbers, booleans; and such tables again, with List, Optional, WithLosses and OneOf. Those of a OneOf are told apart by a
+-- for one that only compares; texts, numbers, booleans; and such tables again, with List, Optional, WithLosses and OneOf. A type with a parameter
+-- of another module is watched where it has a name with what is in it, as Shelf = marks.Shelf(Thing). Those of a OneOf are told apart by a
 -- field that is a text for each. results.Content(String) and results.Password(String) are texts that a watcher doesn't get, unless it wants the first.
 local M = {}
 
@@ -21,6 +22,35 @@ end
 -- A type with a parameter that is written out, as each use of it is a thing of its own.
 local WRITING = "{ write = Function({ results.Content(String), results.Told(results.Nothing) }, { results.Running }), finish = Function({ results.Told(T) }, { results.Running }), give_up = Function({ results.Told(results.Nothing) }, { results.Running }) }"
 
+-- What marks.Shelf(Thing) is, written out: the text that the other module has for Shelf(T), with Thing for T. What that calls Mark(T) has to have a name here, too.
+local function written_out(parse, source, value, names, other_source, others)
+	local module, wanted, its = value.callee.object.name, value.callee.key.value, source:sub(value.args[1].from, value.args[1].to)
+	local text, parameter, aliases = nil, nil, {}
+	for _, statement in ipairs(assert(parse(other_source)).body) do
+		if statement.type == "Local" then
+			for i, one in ipairs(statement.values) do
+				if one.type == "Call" and one.callee.name == "require" and one.args[1].value ~= "results" then aliases[statement.names[i].name] = one.args[1].value end
+			end
+		end
+		for _, one in ipairs(statement.type == "Annotation" and statement.statements or {}) do
+			if one.type == "FunctionDecl" and one.target.name == wanted then
+				local body = one.func.body[1].values[1]
+				text, parameter = other_source:sub(body.from, body.to), one.func.params[1].name
+			end
+		end
+	end
+	assert(text, module .. "." .. wanted .. " isn't there")
+	text = text:gsub("%f[%w_.]" .. parameter .. "%f[^%w_]", function() return its end)
+	for full, name in pairs(names) do
+		local there = full:match("^" .. module .. "%.(.*)$")
+		if there then text = text:gsub("%f[%w_.]" .. there:gsub("%p", "%%%0"), name) end
+	end
+	-- Names of results that the other module has as its own.
+	for short, full in other_source:gmatch("%-%-: local (%w+) = (results%.%w+)") do text = text:gsub("%f[%w_.]" .. short .. "%f[^%w_]", full) end
+	for name, required in pairs(aliases) do if text:find("%f[%w_]" .. name .. "%.") then others[name] = required end end
+	return "--: X = " .. text .. "\n"
+end
+
 -- What an interface declares, and that of the interfaces it uses in `others`, by the local that has them.
 local function declared(parse, name, read, seen)
 	if seen[name] then return seen[name] end
@@ -28,6 +58,9 @@ local function declared(parse, name, read, seen)
 	local chunk = assert(parse(source))
 	local types, aliases, order, extended, others = {}, {}, {}, {}, {}
 	seen[name] = { name = name, short = name:match("[^.]*$"), source = source, types = types, aliases = aliases, order = order, extended = extended, others = others }
+	-- By what each type of another module with a parameter is called here: names["marks.Mark(Thing)"] = "Mark"
+	local names, texts, expanded = {}, {}, {}
+	for own, text in source:gmatch("%-%-: (%w+) = (%w+%.%w+%b())\n") do names[text] = own end
 	for _, annotation in ipairs(chunk.body) do
 		if annotation.type == "Local" then
 			for i, value in ipairs(annotation.values) do
@@ -41,6 +74,12 @@ local function declared(parse, name, read, seen)
 				if value.type == "Call" and value.callee.type == "Index" and value.callee.object.name == "results" and value.callee.key.value == "Writing" then
 					value = assert(parse("--: W = " .. WRITING:gsub("%(T%)", function() return "(" .. source:sub(value.args[1].from, value.args[1].to) .. ")" end) .. "\n")).body[1].statements[1].values[1]
 				end
+				if value.type == "Call" and value.callee.type == "Index" and names[source:sub(value.from, value.to)] then
+					local text = written_out(parse, source, value, names, read(others[value.callee.object.name]), others)
+					value = assert(parse(text)).body[1].statements[1].values[1]
+					texts[#texts + 1] = text
+					expanded[one.targets[1].name] = true
+				end
 				types[one.targets[1].name] = value
 				order[#order + 1] = one.targets[1].name
 			elseif one.type == "CallStatement" and one.call.callee.name == "extends" and one.call.args[1].type == "Name" and one.call.args[2].type == "Name" then
@@ -52,8 +91,9 @@ local function declared(parse, name, read, seen)
 	end
 	-- Only those whose types are in one that is declared here. What a type also counts as, and what a function of the module takes, says nothing about what is in it.
 	local used = {}
-	for line in source:gmatch("%-%-: ([^\n]*)") do if line:find("^[%w_]+ = ") or line:find("^local [%w_]+ = ") then used[#used + 1] = line end end
-	local all_used = table.concat(used, "\n")
+	for line in source:gmatch("%-%-: ([^\n]*)") do if line:find("^[%w_]+ = ") and not expanded[line:match("^[%w_]+")] then used[#used + 1] = line end end
+	local all_used = table.concat(used, "\n") .. table.concat(texts)
+	for own, what in source:gmatch("%-%-: local ([%w_]+) = ([^\n]*)") do if all_used:find("%f[%w_]" .. own .. "%f[^%w_]") then all_used = all_used .. "\n" .. what end end
 	for own, other in pairs(others) do
 		if all_used:find("%f[%w_]" .. own .. "%.") then others[own] = declared(parse, other, read, seen) else others[own] = nil end
 	end
@@ -341,7 +381,18 @@ function M.write(parse, name, read)
 		end
 		return all
 	end
-	for _, other in ipairs(others_used) do for _, one in ipairs(things_of(other)) do things[#things + 1] = ("%s = Optional(Function({ %s }, {}))"):format(one.name, one.type) end end
+	-- What the visitor of a module calls the things of another one: as that does, unless two have the same name.
+	local function visited_as(analysis)
+		local counts, all = {}, {}
+		for _, own in ipairs(analysis.declared.order) do if analysis.is_thing(analysis.types[own]) then counts[own] = 1 end end
+		for _, other in ipairs(analysis.others) do for _, one in ipairs(things_of(other)) do counts[one.name] = (counts[one.name] or 0) + 1 end end
+		for _, other in ipairs(analysis.others) do
+			for _, one in ipairs(things_of(other)) do all[other.declared.short .. "." .. one.name] = counts[one.name] > 1 and other.declared.short .. "_" .. one.name or one.name end
+		end
+		return function(other, one) return all[other.declared.short .. "." .. one.name] or one.name end
+	end
+	local own_name = visited_as(own_analysis)
+	for _, other in ipairs(others_used) do for _, one in ipairs(things_of(other)) do things[#things + 1] = ("%s = Optional(Function({ %s }, {}))"):format(own_name(other, one), one.type) end end
 	if #things > 0 then put("--: Visitor = { %s }", table.concat(things, ", ")) end
 	put("")
 	put("local kinds, texts, walks, M = {}, {}, {}, {}")
@@ -370,8 +421,9 @@ function M.write(parse, name, read)
 	-- What the modules of others want: watchers and visitors that know no more than theirs.
 	for _, other in ipairs(others_used) do
 		local own, visited = other.declared.short, {}
-		for _, more in ipairs(other.others) do for _, one in ipairs(things_of(more)) do visited[#visited + 1] = ("%s = visitor.%s"):format(one.name, one.name) end end
-		for _, one in ipairs(things_of(other)) do visited[#visited + 1] = ("%s = visitor.%s"):format(one.name, one.name) end
+		local other_name = visited_as(other)
+		for _, more in ipairs(other.others) do for _, one in ipairs(things_of(more)) do visited[#visited + 1] = ("%s = visitor.%s"):format(other_name(more, one), own_name(more, one)) end end
+		for _, one in ipairs(things_of(other)) do visited[#visited + 1] = ("%s = visitor.%s"):format(one.name, own_name(other, one)) end
 		put("")
 		put("local function %s_watcher(watcher)", own)
 		put("\t--: is(watcher, Watcher)")
