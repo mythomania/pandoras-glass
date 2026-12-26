@@ -1,8 +1,9 @@
 -- Starts LuaJIT anew, for work that this process can't do itself, and looks after its end.
 --
 --   programs(opts) -> { start, reap }; opts: { c, memory, architecture, root, socket, now_ms }, as linux.system has them
---   start(arguments, input, theirs) -> its process id, or nil and why. arguments: what LuaJIT gets, the first one the file it runs;
---     input: its descriptor 0, or nil for /dev/null. theirs: is its 3; nothing else that's open here is open there
+--   start(arguments, input, theirs, loader) -> its process id, or nil and why. arguments: what LuaJIT gets, the first one the file it runs;
+--     input: its descriptor 0, or nil for /dev/null. theirs: is its 3; nothing else that's open here is open there. loader: that of a glibc, for
+--     the LuaJIT that can load this system's own libraries; nil for ours
 --   reap(pid, kill_at, told): asks for its end until it's there, while a recv waits. kill_at: when it's told to, or nil if it has
 --     been. told(how) gets how it ended, for people
 local libc = require("c.libc")
@@ -21,13 +22,15 @@ return function(opts)
 	local bin = opts.root .. "/bin/"
 	local loader = bin .. "ld-musl-" .. opts.architecture .. ".so.1"
 	local luajit = bin .. (opts.architecture == "aarch64" and "luajit-aarch64-bin" or "luajit-bin")
+	local luajit_gnu = bin .. (opts.architecture == "aarch64" and "luajit-gnu-aarch64-bin" or "luajit-gnu-bin")
 	local M = {}
 
-	function M.start(given, input, theirs)
+	function M.start(given, input, theirs, glibc)
 		--: is(given, List(String))
+		--: is(glibc, Optional(String))
 		--: is(input, Optional(libc.Descriptor))
 		--: is(theirs, libc.Descriptor)
-		local arguments = { "luajit", luajit }
+		local arguments = { "luajit", glibc and luajit_gnu or luajit }
 		for _, argument in ipairs(given) do arguments[#arguments + 1] = argument end
 		local open, trouble = files.list("/proc/self/fd")
 		if not open then return nil, trouble end
@@ -51,7 +54,7 @@ return function(opts)
 			if ok and fd > 3 then ok, reason = c.posix_spawn_file_actions_addclose(actions, fd) end
 		end
 		local pid
-		if ok then pid, reason = c.posix_spawn(loader, actions, nil, arguments, {}) end
+		if ok then pid, reason = c.posix_spawn(glibc or loader, actions, nil, arguments, {}) end
 		c.posix_spawn_file_actions_destroy(actions)
 		return pid, not pid and "cannot start a process: " .. (reason and c.strerror(reason) or "") or nil
 	end

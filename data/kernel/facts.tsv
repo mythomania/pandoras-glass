@@ -1,0 +1,1417 @@
+sys	/sys/.../events/in_accel_gesture_doubletap_reset_timeout		1 second
+sys	/sys/.../events/in_accel_gesture_doubletap_tap2_min_delay		1 second
+sys	/sys/.../events/in_accel_gesture_doubletap_tap2_min_delay_available		1 second
+sys	/sys/.../events/in_accel_gesture_singletap_reset_timeout		1 second
+sys	/sys/.../events/in_accel_gesture_tap_maxtomin_time		1 second
+sys	/sys/.../events/in_accel_gesture_tap_maxtomin_time_available		1 second
+sys	/sys/.../events/in_accel_gesture_tap_reset_timeout_available		1 second
+sys	/sys/.../events/in_accel_gesture_tap_wait_dur		1 second
+sys	/sys/.../events/in_accel_mag_adaptive_rising_period		1 second
+sys	/sys/.../events/in_accel_period_available		1 second
+sys	/sys/.../events/in_accel_roc_rising_period		1 second
+sys	/sys/.../events/in_accel_thresh_rising_high_pass_filter_3db		1 hertz
+sys	/sys/.../events/in_accel_thresh_rising_low_pass_filter_3db		1 hertz
+sys	/sys/.../events/in_accel_x&y&z_mag_falling_period		1 second
+sys	/sys/.../events/in_accel_x_roc_falling_period		1 second
+sys	/sys/.../events/in_accel_x_roc_rising_period		1 second
+sys	/sys/.../events/in_accel_x_thresh_falling_period		1 second
+sys	/sys/.../events/in_accel_x_thresh_rising_period		1 second
+sys	/sys/.../events/in_accel_y_roc_falling_period		1 second
+sys	/sys/.../events/in_accel_y_roc_rising_period		1 second
+sys	/sys/.../events/in_accel_y_thresh_falling_period		1 second
+sys	/sys/.../events/in_accel_y_thresh_rising_period		1 second
+sys	/sys/.../events/in_accel_z_roc_falling_period		1 second
+sys	/sys/.../events/in_accel_z_roc_rising_period		1 second
+sys	/sys/.../events/in_accel_z_thresh_falling_period		1 second
+sys	/sys/.../events/in_accel_z_thresh_rising_period		1 second
+sys	/sys/.../events/in_activity_jogging_thresh_falling_period		1 second
+sys	/sys/.../events/in_activity_jogging_thresh_rising_period		1 second
+sys	/sys/.../events/in_activity_running_thresh_falling_period		1 second
+sys	/sys/.../events/in_activity_running_thresh_rising_period		1 second
+sys	/sys/.../events/in_activity_still_thresh_falling_period		1 second
+sys	/sys/.../events/in_activity_still_thresh_rising_period		1 second
+sys	/sys/.../events/in_activity_walking_thresh_falling_period		1 second
+sys	/sys/.../events/in_activity_walking_thresh_rising_period		1 second
+sys	/sys/.../events/in_anglvel_thresh_rising_high_pass_filter_3db		1 hertz
+sys	/sys/.../events/in_anglvel_thresh_rising_low_pass_filter_3db		1 hertz
+sys	/sys/.../events/in_anglvel_x_roc_falling_period		1 second
+sys	/sys/.../events/in_anglvel_x_roc_rising_period		1 second
+sys	/sys/.../events/in_anglvel_x_thresh_falling_period		1 second
+sys	/sys/.../events/in_anglvel_x_thresh_rising_period		1 second
+sys	/sys/.../events/in_anglvel_y_roc_falling_period		1 second
+sys	/sys/.../events/in_anglvel_y_roc_rising_period		1 second
+sys	/sys/.../events/in_anglvel_y_thresh_falling_period		1 second
+sys	/sys/.../events/in_anglvel_y_thresh_rising_period		1 second
+sys	/sys/.../events/in_anglvel_z_roc_falling_period		1 second
+sys	/sys/.../events/in_anglvel_z_roc_rising_period		1 second
+sys	/sys/.../events/in_anglvel_z_thresh_falling_period		1 second
+sys	/sys/.../events/in_anglvel_z_thresh_rising_period		1 second
+sys	/sys/.../events/in_illuminance_thresh_either_period		1 second
+sys	/sys/.../events/in_intensity0_thresh_period		1 second
+sys	/sys/.../events/in_magn_thresh_rising_high_pass_filter_3db		1 hertz
+sys	/sys/.../events/in_magn_thresh_rising_low_pass_filter_3db		1 hertz
+sys	/sys/.../events/in_magn_x_roc_falling_period		1 second
+sys	/sys/.../events/in_magn_x_roc_rising_period		1 second
+sys	/sys/.../events/in_magn_x_thresh_falling_period		1 second
+sys	/sys/.../events/in_magn_x_thresh_rising_period		1 second
+sys	/sys/.../events/in_magn_y_roc_falling_period		1 second
+sys	/sys/.../events/in_magn_y_roc_rising_period		1 second
+sys	/sys/.../events/in_magn_y_thresh_falling_period		1 second
+sys	/sys/.../events/in_magn_y_thresh_rising_period		1 second
+sys	/sys/.../events/in_magn_z_roc_falling_period		1 second
+sys	/sys/.../events/in_magn_z_roc_rising_period		1 second
+sys	/sys/.../events/in_magn_z_thresh_falling_period		1 second
+sys	/sys/.../events/in_magn_z_thresh_rising_period		1 second
+sys	/sys/.../events/in_proximity0_thresh_period		1 second
+sys	/sys/.../events/in_proximity_thresh_either_runningperiod		1 second
+sys	/sys/.../events/in_rot_from_north_magnetic_roc_falling_period		1 second
+sys	/sys/.../events/in_rot_from_north_magnetic_roc_rising_period		1 second
+sys	/sys/.../events/in_rot_from_north_magnetic_thresh_falling_period		1 second
+sys	/sys/.../events/in_rot_from_north_magnetic_thresh_rising_period		1 second
+sys	/sys/.../events/in_rot_from_north_magnetic_tilt_comp_roc_falling_period		1 second
+sys	/sys/.../events/in_rot_from_north_magnetic_tilt_comp_roc_rising_period		1 second
+sys	/sys/.../events/in_rot_from_north_magnetic_tilt_comp_thresh_falling_period		1 second
+sys	/sys/.../events/in_rot_from_north_magnetic_tilt_comp_thresh_rising_period		1 second
+sys	/sys/.../events/in_rot_from_north_true_roc_falling_period		1 second
+sys	/sys/.../events/in_rot_from_north_true_roc_rising_period		1 second
+sys	/sys/.../events/in_rot_from_north_true_thresh_falling_period		1 second
+sys	/sys/.../events/in_rot_from_north_true_thresh_rising_period		1 second
+sys	/sys/.../events/in_rot_from_north_true_tilt_comp_roc_falling_period		1 second
+sys	/sys/.../events/in_rot_from_north_true_tilt_comp_roc_rising_period		1 second
+sys	/sys/.../events/in_rot_from_north_true_tilt_comp_thresh_falling_period		1 second
+sys	/sys/.../events/in_rot_from_north_true_tilt_comp_thresh_rising_period		1 second
+sys	/sys/.../events/in_tempY_roc_falling_period		1 second
+sys	/sys/.../events/in_tempY_roc_rising_period		1 second
+sys	/sys/.../events/in_tempY_thresh_falling_period		1 second
+sys	/sys/.../events/in_tempY_thresh_rising_period		1 second
+sys	/sys/.../events/in_voltageY_roc_falling_period		1 second
+sys	/sys/.../events/in_voltageY_roc_rising_period		1 second
+sys	/sys/.../events/in_voltageY_supply_roc_falling_period		1 second
+sys	/sys/.../events/in_voltageY_supply_roc_rising_period		1 second
+sys	/sys/.../events/in_voltageY_supply_thresh_falling_period		1 second
+sys	/sys/.../events/in_voltageY_supply_thresh_rising_period		1 second
+sys	/sys/.../events/in_voltageY_thresh_falling_period		1 second
+sys	/sys/.../events/in_voltageY_thresh_rising_period		1 second
+sys	/sys/.../iio:deviceX/in_current_shunt_resistor		1 ohm
+sys	/sys/.../iio:deviceX/in_illuminance_integration_time		1 second
+sys	/sys/.../iio:deviceX/in_intensity_blue_integration_time		1 second
+sys	/sys/.../iio:deviceX/in_intensity_clear_integration_time		1 second
+sys	/sys/.../iio:deviceX/in_intensity_green_integration_time		1 second
+sys	/sys/.../iio:deviceX/in_intensity_integration_time		1 second
+sys	/sys/.../iio:deviceX/in_intensity_red_integration_time		1 second
+sys	/sys/.../iio:deviceX/in_power_shunt_resistor		1 ohm
+sys	/sys/.../iio:deviceX/in_shunt_resistor		1 ohm
+sys	/sys/.../in_accel_filter_high_pass_3db_frequency		1 hertz
+sys	/sys/.../in_accel_filter_low_pass_3db_frequency		1 hertz
+sys	/sys/.../in_anglvel_filter_high_pass_3db_frequency		1 hertz
+sys	/sys/.../in_anglvel_filter_low_pass_3db_frequency		1 hertz
+sys	/sys/.../in_capacitanceY_adaptive_thresh_falling_timeout		1 second
+sys	/sys/.../in_capacitanceY_adaptive_thresh_rising_timeout		1 second
+sys	/sys/.../in_magn_filter_high_pass_3db_frequency		1 hertz
+sys	/sys/.../in_magn_filter_low_pass_3db_frequency		1 hertz
+sys	/sys/.../num_chars	r	
+sys	/sys/.../scroll_step_ms		0.001 second
+sys	/sys/accessibility/speakup/bleep_time		0.001 second
+sys	/sys/block/*/device/cdl_enable	rw	
+sys	/sys/block/*/device/cdl_supported	r	
+sys	/sys/block/*/device/ncq_prio_enable	rw	
+sys	/sys/block/*/device/ncq_prio_supported	r	
+sys	/sys/block/*/device/sas_ncq_prio_enable	rw	
+sys	/sys/block/*/device/sas_ncq_prio_supported	r	
+sys	/sys/block/*/device/sw_activity	rw	
+sys	/sys/block/*/device/unload_heads	rw	
+sys	/sys/block/<disk>/atomic_write_boundary_bytes		1 byte
+sys	/sys/block/<disk>/integrity/tag_size		1 byte
+sys	/sys/block/<disk>/queue/crypto/modes/<mode>		1 byte
+sys	/sys/block/<disk>/queue/discard_granularity		1 byte
+sys	/sys/block/<disk>/queue/hw_sector_size		1 byte
+sys	/sys/block/<disk>/queue/independent_access_ranges/	r	
+sys	/sys/block/<disk>/queue/io_timeout		0.001 second
+sys	/sys/block/<disk>/queue/max_segment_size		1 byte
+sys	/sys/block/<disk>/queue/write_stream_granularity		1 byte
+sys	/sys/block/<disk>/queue/zone_write_granularity		1 byte
+sys	/sys/block/dm-<num>/dm/name	r	
+sys	/sys/block/dm-<num>/dm/rq_based_seq_io_merge_deadline		1e-06 second
+sys	/sys/block/dm-<num>/dm/uuid	r	
+sys	/sys/block/etherd*/firmware-version	r	
+sys	/sys/block/etherd*/mac	r	
+sys	/sys/block/etherd*/netif	r	
+sys	/sys/block/etherd*/payload	r	1 byte
+sys	/sys/block/etherd*/state	r	
+sys	/sys/block/loopX/loop/autoclear	r	
+sys	/sys/block/loopX/loop/backing_file	r	
+sys	/sys/block/loopX/loop/dio	r	
+sys	/sys/block/loopX/loop/offset	r	1 byte
+sys	/sys/block/loopX/loop/partscan	r	
+sys	/sys/block/loopX/loop/sizelimit	r	1 byte
+sys	/sys/block/nvmeXnY/csi		1 byte
+sys	/sys/block/nvmeXnY/delayed_removal_secs		1 second
+sys	/sys/block/nvmeXnY/metadata_bytes		1 byte
+sys	/sys/block/nvmeXnY/nuse		1 byte
+sys	/sys/block/zram<id>/disksize		1 byte
+sys	/sys/block/zram<id>/mem_limit		1 byte
+sys	/sys/block/zram<id>/mem_used_max		1 byte
+sys	/sys/bus/acpi/devices/.../hrv	r	
+sys	/sys/bus/acpi/devices/.../status	r	
+sys	/sys/bus/auxiliary/devices/intel_vsec.sdsi.X/guid	r	
+sys	/sys/bus/auxiliary/devices/intel_vsec.sdsi.X/meter_certificate	r	
+sys	/sys/bus/auxiliary/devices/intel_vsec.sdsi.X/provision_akc	w	
+sys	/sys/bus/auxiliary/devices/intel_vsec.sdsi.X/provision_cap	w	
+sys	/sys/bus/auxiliary/devices/intel_vsec.sdsi.X/registers	r	
+sys	/sys/bus/auxiliary/devices/intel_vsec.sdsi.X/state_certificate	r	
+sys	/sys/bus/coresight/devices/<cti-name>/channels/chan_gate_enable	rw	
+sys	/sys/bus/coresight/devices/<cti-name>/channels/chan_xtrigs_sel	rw	
+sys	/sys/bus/coresight/devices/<cti-name>/channels/trig_filter_enable	rw	
+sys	/sys/bus/coresight/devices/<cti-name>/enable	rw	
+sys	/sys/bus/coresight/devices/<cti-name>/regs/appset	rw	
+sys	/sys/bus/coresight/devices/<cti-name>/regs/asicctl	rw	
+sys	/sys/bus/coresight/devices/<cti-name>/regs/gate	rw	
+sys	/sys/bus/coresight/devices/<cti-name>/regs/inen	rw	
+sys	/sys/bus/coresight/devices/<cti-name>/regs/inout_sel	rw	
+sys	/sys/bus/coresight/devices/<cti-name>/regs/outen	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/addr_acctype	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/addr_range	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/addr_single	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/addr_start	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/addr_stop	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/cntr_event	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/cntr_idx	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/cntr_rld_event	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/cntr_rld_val	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/cntr_val	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/cpu	r	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/ctxid_idx	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/ctxid_mask	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/ctxid_pid	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/enable_event	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/enable_source	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/etmsr	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/fifofull_level	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/mgmt/etmccer	r	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/mgmt/etmccr	r	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/mgmt/etmcr	r	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/mgmt/etmidr	r	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/mgmt/etmscr	r	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/mgmt/etmtecr1	r	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/mgmt/etmtecr2	r	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/mgmt/etmteevr	r	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/mgmt/etmtraceidr	r	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/mgmt/etmtsscr	r	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/mode	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/seq_12_event	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/seq_13_event	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/seq_21_event	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/seq_23_event	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/seq_31_event	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/seq_32_event	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/sync_freq	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/timestamp_event	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/traceid	r	
+sys	/sys/bus/coresight/devices/<memory_map>.[etm|ptm]/trigger_event	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.etb/enable_sink	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.etb/trigger_cntr	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.funnel/funnel_ctrl	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.funnel/priority	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.stm/enable_source	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.stm/hwevent_enable	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.stm/hwevent_select	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.stm/port_enable	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.stm/port_select	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.stm/traceid	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.tmc/buf_mode_preferred	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.tmc/buffer_size	rw	
+sys	/sys/bus/coresight/devices/<memory_map>.tmc/trigger_cntr	rw	
+sys	/sys/bus/coresight/devices/<tpda-name>/cmbchan_mode	rw	
+sys	/sys/bus/coresight/devices/<tpda-name>/freq_ts_enable	rw	
+sys	/sys/bus/coresight/devices/<tpda-name>/global_flush_req	rw	
+sys	/sys/bus/coresight/devices/<tpda-name>/port_flush_req	rw	
+sys	/sys/bus/coresight/devices/<tpda-name>/syncr_count	rw	
+sys	/sys/bus/coresight/devices/<tpda-name>/syncr_mode	rw	
+sys	/sys/bus/coresight/devices/<tpda-name>/trig_async_enable	rw	
+sys	/sys/bus/coresight/devices/<tpda-name>/trig_flag_ts_enable	rw	
+sys	/sys/bus/coresight/devices/<tpda-name>/trig_freq_enable	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/cmb_msr/msr[0:31]	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/cmb_trig_patt/xpmr[0:1]	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/cmb_trig_patt/xpr[0:1]	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/cmb_trig_ts	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/cmb_ts_all	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/dsb_edge/ctrl_idx	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/dsb_mode	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/dsb_msr/msr[0:31]	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/dsb_patt/tpmr[0:1]	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/dsb_patt/tpmr[0:7]	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/dsb_patt/tpr[0:1]	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/dsb_patt/tpr[0:7]	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/dsb_trig_patt/xpmr[0:7]	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/dsb_trig_patt/xpr[0:7]	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/dsb_trig_ts	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/dsb_trig_type	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/mcmb_lanes_select	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/mcmb_trig_lane	rw	
+sys	/sys/bus/coresight/devices/<tpdm-name>/traceid	r	
+sys	/sys/bus/coresight/devices/dummy_source<N>/enable_source	rw	
+sys	/sys/bus/coresight/devices/dummy_source<N>/traceid	r	
+sys	/sys/bus/coresight/devices/etm<N>/addr_exlevel_s_ns	rw	
+sys	/sys/bus/coresight/devices/etm<N>/addr_idx	rw	
+sys	/sys/bus/coresight/devices/etm<N>/addr_instdatatype	rw	
+sys	/sys/bus/coresight/devices/etm<N>/addr_range	rw	
+sys	/sys/bus/coresight/devices/etm<N>/addr_single	rw	
+sys	/sys/bus/coresight/devices/etm<N>/bb_ctrl	rw	
+sys	/sys/bus/coresight/devices/etm<N>/cntr_ctrl	rw	
+sys	/sys/bus/coresight/devices/etm<N>/cntr_idx	rw	
+sys	/sys/bus/coresight/devices/etm<N>/cntr_val	rw	
+sys	/sys/bus/coresight/devices/etm<N>/cntrldvr	rw	
+sys	/sys/bus/coresight/devices/etm<N>/ctxid_idx	rw	
+sys	/sys/bus/coresight/devices/etm<N>/ctxid_masks	rw	
+sys	/sys/bus/coresight/devices/etm<N>/ctxid_pid	rw	
+sys	/sys/bus/coresight/devices/etm<N>/cyc_threshold	rw	
+sys	/sys/bus/coresight/devices/etm<N>/enable_source	rw	
+sys	/sys/bus/coresight/devices/etm<N>/event	rw	
+sys	/sys/bus/coresight/devices/etm<N>/event_instren	rw	
+sys	/sys/bus/coresight/devices/etm<N>/event_ts	rw	
+sys	/sys/bus/coresight/devices/etm<N>/event_vinst	rw	
+sys	/sys/bus/coresight/devices/etm<N>/mode	rw	
+sys	/sys/bus/coresight/devices/etm<N>/ns_exlevel_vinst	rw	
+sys	/sys/bus/coresight/devices/etm<N>/pe	rw	
+sys	/sys/bus/coresight/devices/etm<N>/res_ctrl	rw	
+sys	/sys/bus/coresight/devices/etm<N>/res_idx	rw	
+sys	/sys/bus/coresight/devices/etm<N>/s_exlevel_vinst	rw	
+sys	/sys/bus/coresight/devices/etm<N>/seq_event	rw	
+sys	/sys/bus/coresight/devices/etm<N>/seq_idx	rw	
+sys	/sys/bus/coresight/devices/etm<N>/seq_reset_event	rw	
+sys	/sys/bus/coresight/devices/etm<N>/seq_state	rw	
+sys	/sys/bus/coresight/devices/etm<N>/sshot_ctrl	rw	
+sys	/sys/bus/coresight/devices/etm<N>/sshot_idx	rw	
+sys	/sys/bus/coresight/devices/etm<N>/sshot_pe_ctrl	rw	
+sys	/sys/bus/coresight/devices/etm<N>/syncfreq	rw	
+sys	/sys/bus/coresight/devices/etm<N>/vinst_pe_cmp_start_stop	rw	
+sys	/sys/bus/coresight/devices/etm<N>/vmid_idx	rw	
+sys	/sys/bus/coresight/devices/etm<N>/vmid_masks	rw	
+sys	/sys/bus/coresight/devices/etm<N>/vmid_val	rw	
+sys	/sys/bus/coresight/devices/ultra_smb<N>/enable_sink	rw	
+sys	/sys/bus/coresight/devices/ultra_smb<N>/mgmt/buf_size	r	
+sys	/sys/bus/coresight/devices/ultra_smb<N>/mgmt/buf_status	r	
+sys	/sys/bus/coresight/devices/ultra_smb<N>/mgmt/read_pos	r	
+sys	/sys/bus/coresight/devices/ultra_smb<N>/mgmt/write_pos	r	
+sys	/sys/bus/counter/devices/counterX/cascade_counts_enable_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/capture_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/ceiling_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/compare_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/count_mode_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/direction	r	
+sys	/sys/bus/counter/devices/counterX/countY/direction_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/enable_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/error_noise	r	
+sys	/sys/bus/counter/devices/counterX/countY/error_noise_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/floor_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/name	r	
+sys	/sys/bus/counter/devices/counterX/countY/num_overflows_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/prescaler_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/preset_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/preset_enable_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/signalZ_action_component_id	r	
+sys	/sys/bus/counter/devices/counterX/countY/spike_filter_ns		1e-09 second
+sys	/sys/bus/counter/devices/counterX/external_input_phase_clock_select_component_id	r	
+sys	/sys/bus/counter/devices/counterX/name	r	
+sys	/sys/bus/counter/devices/counterX/num_counts	r	
+sys	/sys/bus/counter/devices/counterX/num_signals	r	
+sys	/sys/bus/counter/devices/counterX/signalY/cable_fault	r	
+sys	/sys/bus/counter/devices/counterX/signalY/cable_fault_component_id	r	
+sys	/sys/bus/counter/devices/counterX/signalY/cable_fault_enable_component_id	r	
+sys	/sys/bus/counter/devices/counterX/signalY/filter_clock_prescaler_component_id	r	
+sys	/sys/bus/counter/devices/counterX/signalY/frequency	r	1 hertz
+sys	/sys/bus/counter/devices/counterX/signalY/frequency_component_id	r	
+sys	/sys/bus/counter/devices/counterX/signalY/index_polarity_component_id	r	
+sys	/sys/bus/counter/devices/counterX/signalY/name	r	
+sys	/sys/bus/counter/devices/counterX/signalY/polarity_component_id	r	
+sys	/sys/bus/counter/devices/counterX/signalY/synchronous_mode_component_id	r	
+sys	/sys/bus/cxl/devices/*/devtype	r	
+sys	/sys/bus/cxl/devices/*/modalias	r	
+sys	/sys/bus/cxl/devices/decoderX.Y	r	
+sys	/sys/bus/cxl/devices/decoderX.Y/cap_pmem	r	
+sys	/sys/bus/cxl/devices/decoderX.Y/cap_ram	r	
+sys	/sys/bus/cxl/devices/decoderX.Y/cap_type2	r	
+sys	/sys/bus/cxl/devices/decoderX.Y/cap_type3	r	
+sys	/sys/bus/cxl/devices/decoderX.Y/create_pmem_region	rw	
+sys	/sys/bus/cxl/devices/decoderX.Y/create_ram_region	rw	
+sys	/sys/bus/cxl/devices/decoderX.Y/delete_region	w	
+sys	/sys/bus/cxl/devices/decoderX.Y/dpa_resource	r	
+sys	/sys/bus/cxl/devices/decoderX.Y/dpa_size	rw	1 byte
+sys	/sys/bus/cxl/devices/decoderX.Y/interleave_granularity	r	
+sys	/sys/bus/cxl/devices/decoderX.Y/interleave_ways	r	
+sys	/sys/bus/cxl/devices/decoderX.Y/locked	r	
+sys	/sys/bus/cxl/devices/decoderX.Y/mode	rw	
+sys	/sys/bus/cxl/devices/decoderX.Y/qos_class	r	
+sys	/sys/bus/cxl/devices/decoderX.Y/size	r	
+sys	/sys/bus/cxl/devices/decoderX.Y/start	r	
+sys	/sys/bus/cxl/devices/decoderX.Y/target_list	r	
+sys	/sys/bus/cxl/devices/decoderX.Y/target_type	r	
+sys	/sys/bus/cxl/devices/endpointX/CDAT	r	
+sys	/sys/bus/cxl/devices/endpointX/parent_dport	r	
+sys	/sys/bus/cxl/devices/memX/firmware/	rw	
+sys	/sys/bus/cxl/devices/memX/firmware_version	r	
+sys	/sys/bus/cxl/devices/memX/label_storage_size	r	1 byte
+sys	/sys/bus/cxl/devices/memX/numa_node	r	
+sys	/sys/bus/cxl/devices/memX/payload_max	r	1 byte
+sys	/sys/bus/cxl/devices/memX/pmem/qos_class	r	
+sys	/sys/bus/cxl/devices/memX/pmem/size	r	
+sys	/sys/bus/cxl/devices/memX/ram/qos_class	r	
+sys	/sys/bus/cxl/devices/memX/ram/size	r	
+sys	/sys/bus/cxl/devices/memX/security/sanitize	w	
+sys	/sys/bus/cxl/devices/memX/security/state	r	
+sys	/sys/bus/cxl/devices/memX/serial	r	
+sys	/sys/bus/cxl/devices/memX/trigger_poison_list	w	
+sys	/sys/bus/cxl/devices/nvdimm-bridge0/ndbusX/nmemY/cxl/dirty_shutdown	r	
+sys	/sys/bus/cxl/devices/portX/decoders_committed	r	
+sys	/sys/bus/cxl/devices/portX/dportY	r	
+sys	/sys/bus/cxl/devices/portX/parent_dport	r	
+sys	/sys/bus/cxl/devices/portX/uport	r	
+sys	/sys/bus/cxl/devices/regionZ/accessY/read_bandwidth	r	
+sys	/sys/bus/cxl/devices/regionZ/accessY/read_latency	r	1e-09 second
+sys	/sys/bus/cxl/devices/regionZ/accessY/write_bandwidth	r	
+sys	/sys/bus/cxl/devices/regionZ/accessY/write_latency	r	1e-09 second
+sys	/sys/bus/cxl/devices/regionZ/commit	rw	
+sys	/sys/bus/cxl/devices/regionZ/extended_linear_cache_size	r	
+sys	/sys/bus/cxl/devices/regionZ/interleave_granularity	rw	
+sys	/sys/bus/cxl/devices/regionZ/interleave_ways	rw	
+sys	/sys/bus/cxl/devices/regionZ/locked	r	
+sys	/sys/bus/cxl/devices/regionZ/mode	r	
+sys	/sys/bus/cxl/devices/regionZ/resource	r	
+sys	/sys/bus/cxl/devices/regionZ/size	rw	
+sys	/sys/bus/cxl/devices/regionZ/target[0..N]	rw	
+sys	/sys/bus/cxl/devices/regionZ/uuid	rw	
+sys	/sys/bus/cxl/flush	w	
+sys	/sys/bus/dax/devices/daxX.Y/align	rw	
+sys	/sys/bus/dax/devices/daxX.Y/mapping	w	
+sys	/sys/bus/dax/devices/daxX.Y/mapping[0..N]/end	r	
+sys	/sys/bus/dax/devices/daxX.Y/mapping[0..N]/page_offset	r	
+sys	/sys/bus/dax/devices/daxX.Y/mapping[0..N]/start	r	
+sys	/sys/bus/dax/devices/daxX.Y/memmap_on_memory	rw	
+sys	/sys/bus/dax/devices/daxX.Y/numa_node	r	
+sys	/sys/bus/dax/devices/daxX.Y/resource	r	
+sys	/sys/bus/dax/devices/daxX.Y/size	rw	
+sys	/sys/bus/dax/devices/daxX.Y/state	rw	
+sys	/sys/bus/dax/devices/daxX.Y/target_node	r	
+sys	/sys/bus/dfl/devices/dfl_dev.X/feature_id	r	
+sys	/sys/bus/dfl/devices/dfl_dev.X/fec_mode	r	
+sys	/sys/bus/dfl/devices/dfl_dev.X/infX_cal_fail	r	
+sys	/sys/bus/dfl/devices/dfl_dev.X/infX_init_done	r	
+sys	/sys/bus/dfl/devices/dfl_dev.X/nios_fw_version	r	
+sys	/sys/bus/dfl/devices/dfl_dev.X/retimer_A_mode	r	
+sys	/sys/bus/dfl/devices/dfl_dev.X/retimer_B_mode	r	
+sys	/sys/bus/dfl/devices/dfl_dev.X/type	r	
+sys	/sys/bus/edac/devices/<dev-name>/ecs_fruX/log_entry_type	rw	
+sys	/sys/bus/edac/devices/<dev-name>/ecs_fruX/mode	rw	
+sys	/sys/bus/edac/devices/<dev-name>/ecs_fruX/reset	w	
+sys	/sys/bus/edac/devices/<dev-name>/ecs_fruX/threshold	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/bank	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/bank_group	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/channel	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/column	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/dpa	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/hpa	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/max_dpa	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/max_hpa	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/min_dpa	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/min_hpa	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/nibble_mask	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/persist_mode	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/rank	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/repair	w	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/repair_safe_when_in_use	r	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/repair_type	r	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/row	rw	
+sys	/sys/bus/edac/devices/<dev-name>/mem_repairX/sub_channel	rw	
+sys	/sys/bus/edac/devices/<dev-name>/scrubX/addr	rw	
+sys	/sys/bus/edac/devices/<dev-name>/scrubX/current_cycle_duration	rw	1 second
+sys	/sys/bus/edac/devices/<dev-name>/scrubX/enable_background	rw	
+sys	/sys/bus/edac/devices/<dev-name>/scrubX/max_cycle_duration	r	1 second
+sys	/sys/bus/edac/devices/<dev-name>/scrubX/min_cycle_duration	r	1 second
+sys	/sys/bus/edac/devices/<dev-name>/scrubX/size	rw	
+sys	/sys/bus/event_source/devices/dfl_fmeX/cpumask	r	
+sys	/sys/bus/event_source/devices/dfl_fmeX/events	r	
+sys	/sys/bus/event_source/devices/dfl_fmeX/format	r	
+sys	/sys/bus/event_source/devices/dmar*/cpumask	r	
+sys	/sys/bus/event_source/devices/dmar*/format	r	
+sys	/sys/bus/event_source/devices/dsa*/cpumask	r	
+sys	/sys/bus/event_source/devices/dsa*/format	r	
+sys	/sys/bus/event_source/devices/hisi_ptt<sicl_id>_<core_id>/tune/qos_tx_cpl	rw	
+sys	/sys/bus/event_source/devices/hisi_ptt<sicl_id>_<core_id>/tune/qos_tx_np	rw	
+sys	/sys/bus/event_source/devices/hisi_ptt<sicl_id>_<core_id>/tune/qos_tx_p	rw	
+sys	/sys/bus/event_source/devices/hisi_ptt<sicl_id>_<core_id>/tune/rx_alloc_buf_level	rw	
+sys	/sys/bus/event_source/devices/hisi_ptt<sicl_id>_<core_id>/tune/tx_alloc_buf_level	rw	
+sys	/sys/bus/event_source/devices/hv_24x7/format	r	
+sys	/sys/bus/event_source/devices/hv_24x7/interface/catalog_length		1 byte
+sys	/sys/bus/event_source/devices/hv_gpci/format	r	
+sys	/sys/bus/event_source/devices/nmemX/cpumask	r	
+sys	/sys/bus/event_source/devices/nmemX/events	r	
+sys	/sys/bus/event_source/devices/nmemX/format	r	
+sys	/sys/bus/event_source/devices/uncore_*/alias	r	
+sys	/sys/bus/event_source/devices/vpa_dtl/events	r	
+sys	/sys/bus/event_source/devices/vpa_dtl/format	r	
+sys	/sys/bus/event_source/devices/vpa_pmu/events	r	
+sys	/sys/bus/event_source/devices/vpa_pmu/format	r	
+sys	/sys/bus/firewire/devices/*/	r	
+sys	/sys/bus/firewire/devices/fw[0-9]+/	r	
+sys	/sys/bus/firewire/devices/fw[0-9]+/is_local	r	
+sys	/sys/bus/firewire/devices/fw[0-9]+/units	r	
+sys	/sys/bus/firewire/devices/fw[0-9]+[.][0-9]+/	r	
+sys	/sys/bus/firewire/drivers/sbp2/fw*/host*/target*/*:*:*:*/ieee1394_id	r	
+sys	/sys/bus/hid/drivers/hid-corsair-void/<dev>/fw_version_headset	r	
+sys	/sys/bus/hid/drivers/hid-corsair-void/<dev>/fw_version_receiver	r	
+sys	/sys/bus/hid/drivers/hid-corsair-void/<dev>/microphone_up	r	
+sys	/sys/bus/hid/drivers/hid-corsair-void/<dev>/send_alert	w	
+sys	/sys/bus/hid/drivers/hid-corsair-void/<dev>/set_sidetone	w	
+sys	/sys/bus/hid/drivers/hid-corsair-void/<dev>/sidetone_max	r	
+sys	/sys/bus/hid/drivers/logitech-hidpp-device/<dev>/range	rw	
+sys	/sys/bus/hid/drivers/ntrig/<dev>/activate_slack	rw	
+sys	/sys/bus/hid/drivers/ntrig/<dev>/decativate_slack	rw	
+sys	/sys/bus/hid/drivers/ntrig/<dev>/sensor_logical_height	r	
+sys	/sys/bus/hid/drivers/ntrig/<dev>/sensor_logical_width	r	
+sys	/sys/bus/hid/drivers/ntrig/<dev>/sensor_physical_height	r	
+sys	/sys/bus/hid/drivers/ntrig/<dev>/sensor_physical_width	r	
+sys	/sys/bus/i2c/devices/<busnum>-<primary-addr>/total_sectors	r	
+sys	/sys/bus/i2c/devices/<busnum>-<primary-addr>/uid	r	
+sys	/sys/bus/i2c/devices/<mcu_device>/board_revision	r	
+sys	/sys/bus/i2c/devices/<mcu_device>/first_mac_address	r	
+sys	/sys/bus/i2c/devices/<mcu_device>/front_button_mode	rw	
+sys	/sys/bus/i2c/devices/<mcu_device>/front_button_poweron	rw	
+sys	/sys/bus/i2c/devices/<mcu_device>/fw_features	r	
+sys	/sys/bus/i2c/devices/<mcu_device>/fw_version_hash_application	r	
+sys	/sys/bus/i2c/devices/<mcu_device>/fw_version_hash_bootloader	r	
+sys	/sys/bus/i2c/devices/<mcu_device>/mcu_type	r	
+sys	/sys/bus/i2c/devices/<mcu_device>/reset_selector	r	
+sys	/sys/bus/i2c/devices/<mcu_device>/serial_number	r	
+sys	/sys/bus/i2c/devices/xxx/fw_version	r	
+sys	/sys/bus/i2c/devices/xxx/model	r	
+sys	/sys/bus/i2c/devices/xxx/type	r	
+sys	/sys/bus/i3c/devices/i3c-<bus-id>/i2c_scl_frequency		1 hertz
+sys	/sys/bus/i3c/devices/i3c-<bus-id>/i3c_scl_frequency		1 hertz
+sys	/sys/bus/ieee1394/drivers/sbp2/fw*/host*/target*/*:*:*:*/ieee1394_id	r	
+sys	/sys/bus/iio/devices/iio:device*/buffer/hwfifo_timeout		1 second
+sys	/sys/bus/iio/devices/iio:deviceX/buffer/hwfifo_watermark	r	
+sys	/sys/bus/iio/devices/iio:deviceX/buffer/length_align_bytes		1 byte
+sys	/sys/bus/iio/devices/iio:deviceX/cleaning_period_available		1 second
+sys	/sys/bus/iio/devices/iio:deviceX/events/in_altvoltage0_mag_rising_reset_max		0.001 volt
+sys	/sys/bus/iio/devices/iio:deviceX/events/in_altvoltage0_mag_rising_reset_min		0.001 volt
+sys	/sys/bus/iio/devices/iio:deviceX/events/in_illuminance_period_available		1 second
+sys	/sys/bus/iio/devices/iio:deviceX/in_coverageY_scale		1 percent
+sys	/sys/bus/iio/devices/iio:deviceX/in_current5_raw		1e-06 ampere
+sys	/sys/bus/iio/devices/iio:deviceX/in_current6_raw		1e-06 ampere
+sys	/sys/bus/iio/devices/iio:deviceX/in_current7_raw		1e-06 volt
+sys	/sys/bus/iio/devices/iio:deviceX/in_currentY_raw		0.001 ampere
+sys	/sys/bus/iio/devices/iio:deviceX/in_currentY_supply_raw		0.001 ampere
+sys	/sys/bus/iio/devices/iio:deviceX/in_filter_notch_center_frequency		1 hertz
+sys	/sys/bus/iio/devices/iio:deviceX/in_humidityrelative_input		0.001 percent
+sys	/sys/bus/iio/devices/iio:deviceX/in_shunt_resistorY		1e-06 ohm
+sys	/sys/bus/iio/devices/iio:deviceX/in_temp8_raw		1 degree Celsius
+sys	/sys/bus/iio/devices/iio:deviceX/in_tempY_input		0.001 degree Celsius
+sys	/sys/bus/iio/devices/iio:deviceX/in_tempY_object_calibambient		0.001 degree Celsius
+sys	/sys/bus/iio/devices/iio:deviceX/in_temp_input		0.001 degree Celsius
+sys	/sys/bus/iio/devices/iio:deviceX/in_temp_object_calibambient		0.001 degree Celsius
+sys	/sys/bus/iio/devices/iio:deviceX/in_voltage0_raw		1e-06 volt
+sys	/sys/bus/iio/devices/iio:deviceX/in_voltage10_raw		1e-06 volt
+sys	/sys/bus/iio/devices/iio:deviceX/in_voltage1_raw		1e-06 volt
+sys	/sys/bus/iio/devices/iio:deviceX/in_voltage2_raw		1e-06 volt
+sys	/sys/bus/iio/devices/iio:deviceX/in_voltage3_raw		1e-06 volt
+sys	/sys/bus/iio/devices/iio:deviceX/in_voltage4_raw		1e-06 volt
+sys	/sys/bus/iio/devices/iio:deviceX/in_voltage9_raw		1e-06 volt
+sys	/sys/bus/iio/devices/iio:deviceX/in_voltageY-voltageZ_balance_switch_timer		1 second
+sys	/sys/bus/iio/devices/iio:deviceX/in_voltageY_convdelay		1 second
+sys	/sys/bus/iio/devices/iio:deviceX/in_voltage_filterY_notch_center		1 hertz
+sys	/sys/bus/iio/devices/iio:deviceX/out_altvoltageY_frequency		1 hertz
+sys	/sys/bus/iio/devices/iio:deviceX/out_altvoltageY_frequency_increment		1 hertz
+sys	/sys/bus/iio/devices/iio:deviceX/out_altvoltageY_frequency_resolution		1 hertz
+sys	/sys/bus/iio/devices/iio:deviceX/out_altvoltageY_frequency_start		1 hertz
+sys	/sys/bus/iio/devices/iio:deviceX/out_altvoltageY_refin_frequency		1 hertz
+sys	/sys/bus/iio/devices/iio:deviceX/out_voltageY_dither_frequency		1 hertz
+sys	/sys/bus/intel_th/devices/<intel_th_id>-<device><id>/active	rw	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-gth/masters/*	rw	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-gth/outputs/[0-7]_drop	rw	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-gth/outputs/[0-7]_flush	rw	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-gth/outputs/[0-7]_null	rw	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-gth/outputs/[0-7]_port	r	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-gth/outputs/[0-7]_reset	r	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-gth/outputs/[0-7]_smcfreq	rw	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-msc<msc-id>/mode	rw	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-msc<msc-id>/nr_pages	rw	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-msc<msc-id>/port	r	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-msc<msc-id>/stop_on_full	rw	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-msc<msc-id>/win_switch	rw	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-msc<msc-id>/wrap	rw	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-pti/clock_divider	rw	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-pti/freerunning_clock	rw	
+sys	/sys/bus/intel_th/devices/<intel_th_id>-pti/mode	rw	
+sys	/sys/bus/nd/devices/ndbusX/nfit/dsm_mask	r	
+sys	/sys/bus/nd/devices/ndbusX/nfit/firmware_activate_noidle	rw	
+sys	/sys/bus/nd/devices/ndbusX/nfit/hw_error_scrub	rw	
+sys	/sys/bus/nd/devices/ndbusX/nfit/revision	r	
+sys	/sys/bus/nd/devices/ndbusX/nfit/scrub	rw	
+sys	/sys/bus/nd/devices/nmemX/cxl/id	r	
+sys	/sys/bus/nd/devices/nmemX/cxl/provider	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/device	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/dsm_mask	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/family	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/flags	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/format	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/format1	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/formats	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/handle	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/id	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/phys_id	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/rev_id	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/serial	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/subsystem_device	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/subsystem_rev_id	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/subsystem_vendor	r	
+sys	/sys/bus/nd/devices/nmemX/nfit/vendor	r	
+sys	/sys/bus/nd/devices/nmemX/papr/flags	r	
+sys	/sys/bus/nd/devices/nmemX/papr/health_bitmap_inject	r	
+sys	/sys/bus/nd/devices/nmemX/papr/perf_stats	r	
+sys	/sys/bus/nd/devices/regionX/nfit/range_index	r	
+sys	/sys/bus/pci/devices/.../tsm/bound	r	
+sys	/sys/bus/pci/devices/.../tsm/connect	rw	
+sys	/sys/bus/pci/devices/.../tsm/disconnect	w	
+sys	/sys/bus/pci/devices/.../tsm/dsm	r	
+sys	/sys/bus/pci/devices/<BDF>/qat/auto_reset	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat/cfg_services	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat/num_rps	r	
+sys	/sys/bus/pci/devices/<BDF>/qat/pm_idle_enabled	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat/rp2srv	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat/state	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat_kpt/enable	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat_kpt/swk_cnt_per_fn	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat_kpt/swk_cnt_per_pasid	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat_kpt/swk_max_ttl	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat_kpt/swk_shared	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat_ras/errors_correctable	r	
+sys	/sys/bus/pci/devices/<BDF>/qat_ras/errors_fatal	r	
+sys	/sys/bus/pci/devices/<BDF>/qat_ras/errors_nonfatal	r	
+sys	/sys/bus/pci/devices/<BDF>/qat_ras/reset_error_counters	w	
+sys	/sys/bus/pci/devices/<BDF>/qat_rl/cap_rem	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat_rl/cir	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat_rl/id	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat_rl/pir	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat_rl/rp	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat_rl/sla_op	w	
+sys	/sys/bus/pci/devices/<BDF>/qat_rl/srv	rw	
+sys	/sys/bus/pci/devices/<BDF>/qat_svn/active	r	
+sys	/sys/bus/pci/devices/<BDF>/qat_svn/commit	w	
+sys	/sys/bus/pci/devices/<BDF>/qat_svn/enforced_min	r	
+sys	/sys/bus/pci/devices/<BDF>/qat_svn/permanent_min	r	
+sys	/sys/bus/pci/devices/<dev>/aer/correctable_ratelimit_interval_ms		0.001 second
+sys	/sys/bus/pci/devices/<dev>/aer/nonfatal_ratelimit_interval_ms		0.001 second
+sys	/sys/bus/pci/drivers/i915/.../hwmon/hwmon<i>/curr1_crit	rw	0.001 ampere
+sys	/sys/bus/pci/drivers/i915/.../hwmon/hwmon<i>/energy1_input	r	1e-06 joule
+sys	/sys/bus/pci/drivers/i915/.../hwmon/hwmon<i>/fan1_input	r	1 revolution/min
+sys	/sys/bus/pci/drivers/i915/.../hwmon/hwmon<i>/in0_input	r	0.001 volt
+sys	/sys/bus/pci/drivers/i915/.../hwmon/hwmon<i>/power1_crit	rw	1e-06 watt
+sys	/sys/bus/pci/drivers/i915/.../hwmon/hwmon<i>/power1_max	rw	1e-06 watt
+sys	/sys/bus/pci/drivers/i915/.../hwmon/hwmon<i>/power1_max_interval	rw	
+sys	/sys/bus/pci/drivers/i915/.../hwmon/hwmon<i>/power1_rated_max	r	
+sys	/sys/bus/pci/drivers/i915/.../hwmon/hwmon<i>/temp1_input	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/intel_vpu/.../freq/current_freq	r	1000000 hertz
+sys	/sys/bus/pci/drivers/intel_vpu/.../freq/hw_efficient_freq		1000000 hertz
+sys	/sys/bus/pci/drivers/intel_vpu/.../freq/hw_max_freq		1000000 hertz
+sys	/sys/bus/pci/drivers/intel_vpu/.../freq/hw_min_freq		1000000 hertz
+sys	/sys/bus/pci/drivers/intel_vpu/.../freq/set_max_freq		1000000 hertz
+sys	/sys/bus/pci/drivers/intel_vpu/.../freq/set_min_freq		1000000 hertz
+sys	/sys/bus/pci/drivers/intel_vpu/.../npu_busy_time_us		1e-06 second
+sys	/sys/bus/pci/drivers/intel_vpu/.../npu_memory_utilization		1 byte
+sys	/sys/bus/pci/drivers/janz-cmodio/.../modulbus_number	r	
+sys	/sys/bus/pci/drivers/pcie_mp2_amd/*/hpd	rw	
+sys	/sys/bus/pci/drivers/pvpanic-pci/0000:00:0*.0/capability	r	
+sys	/sys/bus/pci/drivers/pvpanic-pci/0000:00:0*.0/events	rw	
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/curr1_crit	rw	0.001 ampere
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/energy1_input	r	1e-06 joule
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/energy2_input	r	1e-06 joule
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/fan1_input	r	1 revolution/min
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/fan2_input	r	1 revolution/min
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/fan3_input	r	1 revolution/min
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/in1_input	r	0.001 volt
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/power1_cap	rw	1e-06 watt
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/power1_cap_interval	rw	
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/power1_crit	rw	1e-06 watt
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/power1_max	rw	1e-06 watt
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/power1_max_interval	rw	
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/power1_rated_max	r	
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/power2_cap	rw	1e-06 watt
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/power2_cap_interval	rw	
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/power2_max	rw	1e-06 watt
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/power2_max_interval	rw	
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/power2_rated_max	r	
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp2_crit	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp2_emergency	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp2_input	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp2_max	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp3_crit	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp3_emergency	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp3_input	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp4_crit	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp4_emergency	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp4_input	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp5_crit	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp5_emergency	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp5_input	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp[6-21]_crit	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp[6-21]_emergency	r	0.001 degree Celsius
+sys	/sys/bus/pci/drivers/xe/.../hwmon/hwmon<i>/temp[6-21]_input	r	0.001 degree Celsius
+sys	/sys/bus/platform/devices/*.ufs/monitor/monitor_chunk_size		1 byte
+sys	/sys/bus/platform/devices/*.ufs/monitor/read_req_latency_avg		1e-06 second
+sys	/sys/bus/platform/devices/*.ufs/monitor/read_req_latency_max		1e-06 second
+sys	/sys/bus/platform/devices/*.ufs/monitor/read_req_latency_min		1e-06 second
+sys	/sys/bus/platform/devices/*.ufs/monitor/read_req_latency_sum		1e-06 second
+sys	/sys/bus/platform/devices/*.ufs/monitor/read_total_busy		1e-06 second
+sys	/sys/bus/platform/devices/*.ufs/monitor/write_req_latency_avg		1e-06 second
+sys	/sys/bus/platform/devices/*.ufs/monitor/write_req_latency_max		1e-06 second
+sys	/sys/bus/platform/devices/*.ufs/monitor/write_req_latency_min		1e-06 second
+sys	/sys/bus/platform/devices/*.ufs/monitor/write_req_latency_sum		1e-06 second
+sys	/sys/bus/platform/devices/*.ufs/monitor/write_total_busy		1e-06 second
+sys	/sys/bus/platform/devices/*/frequency		1 hertz
+sys	/sys/bus/platform/devices/*twl4030-usb/vbus	r	
+sys	/sys/bus/platform/devices/<dev>/always_powered_in_suspend	rw	
+sys	/sys/bus/platform/devices/ACPI000E:00/ac_alarm	rw	1 second
+sys	/sys/bus/platform/devices/ACPI000E:00/ac_policy	rw	1 second
+sys	/sys/bus/platform/devices/ACPI000E:00/ac_status	rw	
+sys	/sys/bus/platform/devices/ACPI000E:00/caps	r	0.001 second
+sys	/sys/bus/platform/devices/ACPI000E:00/dc_alarm	rw	
+sys	/sys/bus/platform/devices/ACPI000E:00/dc_policy	rw	
+sys	/sys/bus/platform/devices/ACPI000E:00/dc_status	rw	
+sys	/sys/bus/platform/devices/GGL0001:*/VBNV.1		1 byte
+sys	/sys/bus/platform/devices/GOOG0016:*/VBNV.1		1 byte
+sys	/sys/bus/platform/devices/INT3407:00/dptf_power/adapter_rating_mw	r	0.001 watt
+sys	/sys/bus/platform/devices/INT3407:00/dptf_power/battery_steady_power	r	0.001 watt
+sys	/sys/bus/platform/devices/INT3407:00/dptf_power/charger_type	r	
+sys	/sys/bus/platform/devices/INT3407:00/dptf_power/max_platform_power_mw	r	0.001 watt
+sys	/sys/bus/platform/devices/INT3407:00/dptf_power/platform_power_source	r	
+sys	/sys/bus/platform/devices/INT3407:00/dptf_power/prochot_confirm	w	
+sys	/sys/bus/platform/devices/INT3407:00/dptf_power/rest_of_platform_power_mw	r	
+sys	/sys/bus/platform/devices/INT3532:00/dptf_battery/current_discharge_capbility_ma	r	0.001 ampere
+sys	/sys/bus/platform/devices/INT3532:00/dptf_battery/high_freq_impedance_mohm	r	0.001 ohm
+sys	/sys/bus/platform/devices/INT3532:00/dptf_battery/max_platform_power_mw	r	0.001 watt
+sys	/sys/bus/platform/devices/INT3532:00/dptf_battery/max_steady_state_power_mw	r	0.001 watt
+sys	/sys/bus/platform/devices/INT3532:00/dptf_battery/no_load_voltage_mv	r	0.001 volt
+sys	/sys/bus/platform/devices/INTC1045:00/pch_fivr_switch_frequency/fivr_switching_fault_status	r	
+sys	/sys/bus/platform/devices/INTC1045:00/pch_fivr_switch_frequency/fivr_switching_freq_mhz	r	1000000 hertz
+sys	/sys/bus/platform/devices/INTC1045:00/pch_fivr_switch_frequency/freq_mhz_high_clock	rw	1000000 hertz
+sys	/sys/bus/platform/devices/INTC1045:00/pch_fivr_switch_frequency/freq_mhz_low_clock	rw	1000000 hertz
+sys	/sys/bus/platform/devices/INTC1045:00/pch_fivr_switch_frequency/ssc_clock_info	r	
+sys	/sys/bus/platform/devices/MLNXBF04:00/post_reset_wdog		1 second
+sys	/sys/bus/platform/devices/dfl-fme.0/bitstream_id	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/bitstream_metadata	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/cache_size	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/errors/catfatal_errors	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/errors/first_error	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/errors/next_error	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/errors/nonfatal_errors	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/fabric_version	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/hwmon/hwmonX/power1_crit_alarm	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/hwmon/hwmonX/power1_fpga_limit		1e-06 watt
+sys	/sys/bus/platform/devices/dfl-fme.0/hwmon/hwmonX/power1_input		1e-06 watt
+sys	/sys/bus/platform/devices/dfl-fme.0/hwmon/hwmonX/power1_ltr	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/hwmon/hwmonX/power1_max_alarm	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/hwmon/hwmonX/power1_xeon_limit		1e-06 watt
+sys	/sys/bus/platform/devices/dfl-fme.0/hwmon/hwmonX/temp1_crit		0.001 degree Celsius
+sys	/sys/bus/platform/devices/dfl-fme.0/hwmon/hwmonX/temp1_crit_alarm	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/hwmon/hwmonX/temp1_emergency		0.001 degree Celsius
+sys	/sys/bus/platform/devices/dfl-fme.0/hwmon/hwmonX/temp1_max		0.001 degree Celsius
+sys	/sys/bus/platform/devices/dfl-fme.0/hwmon/hwmonX/temp1_max_alarm	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/ports_num	r	
+sys	/sys/bus/platform/devices/dfl-fme.0/socket_id	r	
+sys	/sys/bus/platform/devices/dfl-port.0/afu_id	r	
+sys	/sys/bus/platform/devices/dfl-port.0/errors/first_error	r	
+sys	/sys/bus/platform/devices/dfl-port.0/errors/first_malformed_req	r	
+sys	/sys/bus/platform/devices/dfl-port.0/id	r	
+sys	/sys/bus/platform/devices/dfl-port.0/power_state	r	
+sys	/sys/bus/platform/devices/dfl-port.0/userclk_freqcntrsts	r	
+sys	/sys/bus/platform/devices/dfl-port.0/userclk_freqsts	r	
+sys	/sys/bus/platform/devices/smpro-errmon.*/[error|warn]_[smpro|pmpro]	r	
+sys	/sys/bus/platform/devices/smpro-errmon.*/error_[core|mem|pcie|other]_[ce|ue]	r	
+sys	/sys/bus/platform/devices/smpro-errmon.*/event_[vrd_warn_fault|vrd_hot|dimm_hot|dimm_2x_refresh]	r	
+sys	/sys/bus/platform/devices/smpro-errmon.*/event_dimm[0-15]_syndrome	r	
+sys	/sys/bus/platform/devices/smpro-errmon.*/overflow_[core|mem|pcie|other]_[ce|ue]	r	
+sys	/sys/bus/platform/devices/smpro-misc*/soc_power_limit	rw	1 watt
+sys	/sys/bus/platform/devices/smpro-misc.*/boot_progress	r	
+sys	/sys/bus/platform/devices/xxx/version	r	
+sys	/sys/bus/platform/drivers/amd_x3d_vcache/AMDI0101:00/amd_x3d_mode	rw	
+sys	/sys/bus/platform/drivers/ufshcd/*/monitor/monitor_chunk_size		1 byte
+sys	/sys/bus/platform/drivers/ufshcd/*/monitor/read_req_latency_avg		1e-06 second
+sys	/sys/bus/platform/drivers/ufshcd/*/monitor/read_req_latency_max		1e-06 second
+sys	/sys/bus/platform/drivers/ufshcd/*/monitor/read_req_latency_min		1e-06 second
+sys	/sys/bus/platform/drivers/ufshcd/*/monitor/read_req_latency_sum		1e-06 second
+sys	/sys/bus/platform/drivers/ufshcd/*/monitor/read_total_busy		1e-06 second
+sys	/sys/bus/platform/drivers/ufshcd/*/monitor/write_req_latency_avg		1e-06 second
+sys	/sys/bus/platform/drivers/ufshcd/*/monitor/write_req_latency_max		1e-06 second
+sys	/sys/bus/platform/drivers/ufshcd/*/monitor/write_req_latency_min		1e-06 second
+sys	/sys/bus/platform/drivers/ufshcd/*/monitor/write_req_latency_sum		1e-06 second
+sys	/sys/bus/platform/drivers/ufshcd/*/monitor/write_total_busy		1e-06 second
+sys	/sys/bus/platform/drivers/zynqmp_fpga_manager/firmware:zynqmp-firmware:pcap/status	r	
+sys	/sys/bus/rapidio/devices/<nn>:<d>:<iiii>/asm_did	r	
+sys	/sys/bus/rapidio/devices/<nn>:<d>:<iiii>/asm_rev	r	
+sys	/sys/bus/rapidio/devices/<nn>:<d>:<iiii>/asm_vid	r	
+sys	/sys/bus/rapidio/devices/<nn>:<d>:<iiii>/config	rw	
+sys	/sys/bus/rapidio/devices/<nn>:<d>:<iiii>/destid	r	
+sys	/sys/bus/rapidio/devices/<nn>:<d>:<iiii>/device_rev	r	
+sys	/sys/bus/rapidio/devices/<nn>:<d>:<iiii>/did	r	
+sys	/sys/bus/rapidio/devices/<nn>:<d>:<iiii>/lprev	r	
+sys	/sys/bus/rapidio/devices/<nn>:<d>:<iiii>/modalias	r	
+sys	/sys/bus/rapidio/devices/<nn>:<d>:<iiii>/vid	r	
+sys	/sys/bus/rapidio/devices/<nn>:<s>:<iiii>/destid	r	
+sys	/sys/bus/rapidio/devices/<nn>:<s>:<iiii>/errlog	r	
+sys	/sys/bus/rapidio/devices/<nn>:<s>:<iiii>/hopcount	r	
+sys	/sys/bus/rapidio/devices/<nn>:<s>:<iiii>/lnext	r	
+sys	/sys/bus/rapidio/devices/<nn>:<s>:<iiii>/routes	r	
+sys	/sys/bus/rapidio/scan	w	
+sys	/sys/bus/rbd/add	w	
+sys	/sys/bus/rbd/add_single_major	w	
+sys	/sys/bus/rbd/devices/<dev-id>/client_id		1 byte
+sys	/sys/bus/rbd/devices/<dev-id>/current_snap		1 byte
+sys	/sys/bus/rbd/devices/<dev-id>/major		1 byte
+sys	/sys/bus/rbd/devices/<dev-id>/minor	r	
+sys	/sys/bus/rbd/devices/<dev-id>/name		1 byte
+sys	/sys/bus/rbd/devices/<dev-id>/parent	r	
+sys	/sys/bus/rbd/devices/<dev-id>/pool		1 byte
+sys	/sys/bus/rbd/devices/<dev-id>/pool_id	r	
+sys	/sys/bus/rbd/devices/<dev-id>/refresh		1 byte
+sys	/sys/bus/rbd/devices/<dev-id>/size		1 byte
+sys	/sys/bus/rbd/remove	w	
+sys	/sys/bus/rbd/remove_single_major	w	
+sys	/sys/bus/rbd/supported_features	r	
+sys	/sys/bus/siox/devices/siox-X-Y/connected	r	
+sys	/sys/bus/siox/devices/siox-X-Y/inbytes	r	
+sys	/sys/bus/siox/devices/siox-X-Y/outbytes	r	
+sys	/sys/bus/siox/devices/siox-X-Y/type	r	
+sys	/sys/bus/siox/devices/siox-X-Y/watchdog	r	
+sys	/sys/bus/siox/devices/siox-X-Y/watchdog_errors	r	
+sys	/sys/bus/siox/devices/siox-X/device_add		1 byte
+sys	/sys/bus/siox/devices/siox-X/poll_interval_ns		1e-09 second
+sys	/sys/bus/spi/devices/.../spi-nor/jedec_id	r	
+sys	/sys/bus/spi/devices/.../spi-nor/manufacturer	r	
+sys	/sys/bus/spi/devices/.../spi-nor/partname	r	
+sys	/sys/bus/spi/devices/.../spi-nor/sfdp	r	
+sys	/sys/bus/usb/devices/.../power/autosuspend		1 second
+sys	/sys/bus/usb/devices/<busnum>-<devnum>:<config		0.001 second
+sys	/sys/bus/usb/devices/<busnum>-<devnum>:<config		1 hertz
+sys	/sys/bus/usb/devices/usbX/power/autosuspend		0.001 second
+sys	/sys/bus/w1/devices/.../alarms	rw	
+sys	/sys/bus/w1/devices/.../conv_time	rw	0.001 second
+sys	/sys/bus/w1/devices/.../eeprom_cmd	w	
+sys	/sys/bus/w1/devices/.../ext_power	r	
+sys	/sys/bus/w1/devices/.../features	rw	
+sys	/sys/bus/w1/devices/.../resolution	rw	
+sys	/sys/bus/w1/devices/.../temperature	r	
+sys	/sys/bus/w1/devices/.../w1_slave	rw	
+sys	/sys/bus/w1/devices/w1_bus_masterXX/therm_bulk_read	rw	
+sys	/sys/bus/wmi/drivers/lenovo-yb9-kbdock/<guid>/keyboard_position	r	
+sys	/sys/class/accel/accel<n>/device/clk_cur_freq_mhz		1000000 hertz
+sys	/sys/class/accel/accel<n>/device/clk_max_freq_mhz		1000000 hertz
+sys	/sys/class/accel/accel<n>/device/ic_clk		1 hertz
+sys	/sys/class/accel/accel<n>/device/ic_clk_curr		1 hertz
+sys	/sys/class/accel/accel<n>/device/max_power		0.001 watt
+sys	/sys/class/accel/accel<n>/device/mme_clk		1 hertz
+sys	/sys/class/accel/accel<n>/device/mme_clk_curr		1 hertz
+sys	/sys/class/accel/accel<n>/device/tpc_clk		1 hertz
+sys	/sys/class/accel/accel<n>/device/tpc_clk_curr		1 hertz
+sys	/sys/class/ata_device/devX[.Y].Z/trim	r	
+sys	/sys/class/ata_port/ataX/port_no	r	
+sys	/sys/class/backlight/<backlight>/ambient_light_level	r	
+sys	/sys/class/backlight/<backlight>/ambient_light_zone	rw	
+sys	/sys/class/backlight/<backlight>/bled_mode	w	
+sys	/sys/class/bdi/<bdi>/min_bytes		1 byte
+sys	/sys/class/bdi/<bdi>/read_ahead_kb		1000 byte
+sys	/sys/class/bsr/bsr*/bsr_length	r	1 byte
+sys	/sys/class/bsr/bsr*/bsr_size	r	1 byte
+sys	/sys/class/bsr/bsr*/bsr_stride	r	
+sys	/sys/class/devfreq-event/event<x>/name	r	
+sys	/sys/class/devfreq/.../polling_interval		0.001 second
+sys	/sys/class/firmware/.../error	r	
+sys	/sys/class/firmware/.../remaining_size	r	
+sys	/sys/class/firmware/.../status	r	
+sys	/sys/class/hwmon/hwmonX/cpuY_vid	r	0.001 volt
+sys	/sys/class/hwmon/hwmonX/currY_average	r	0.001 ampere
+sys	/sys/class/hwmon/hwmonX/currY_crit	rw	0.001 ampere
+sys	/sys/class/hwmon/hwmonX/currY_enable	rw	
+sys	/sys/class/hwmon/hwmonX/currY_highest	r	0.001 ampere
+sys	/sys/class/hwmon/hwmonX/currY_input	r	0.001 ampere
+sys	/sys/class/hwmon/hwmonX/currY_lcrit	rw	0.001 ampere
+sys	/sys/class/hwmon/hwmonX/currY_lowest	r	0.001 ampere
+sys	/sys/class/hwmon/hwmonX/currY_max	rw	0.001 ampere
+sys	/sys/class/hwmon/hwmonX/currY_min	rw	0.001 ampere
+sys	/sys/class/hwmon/hwmonX/currY_rated_max	r	0.001 ampere
+sys	/sys/class/hwmon/hwmonX/currY_rated_min	r	0.001 ampere
+sys	/sys/class/hwmon/hwmonX/currY_reset_history	w	
+sys	/sys/class/hwmon/hwmonX/curr_reset_history	w	
+sys	/sys/class/hwmon/hwmonX/device/pec	rw	
+sys	/sys/class/hwmon/hwmonX/energyY_enable	rw	
+sys	/sys/class/hwmon/hwmonX/energyY_input	r	1e-06 joule
+sys	/sys/class/hwmon/hwmonX/fanY_boost	rw	
+sys	/sys/class/hwmon/hwmonX/fanY_div	rw	
+sys	/sys/class/hwmon/hwmonX/fanY_enable	rw	
+sys	/sys/class/hwmon/hwmonX/fanY_fault	r	
+sys	/sys/class/hwmon/hwmonX/fanY_input	r	1 revolution/min
+sys	/sys/class/hwmon/hwmonX/fanY_label	r	
+sys	/sys/class/hwmon/hwmonX/fanY_max	rw	1 revolution/min
+sys	/sys/class/hwmon/hwmonX/fanY_min	rw	1 revolution/min
+sys	/sys/class/hwmon/hwmonX/fanY_pulses	rw	
+sys	/sys/class/hwmon/hwmonX/fanY_target	rw	1 revolution/min
+sys	/sys/class/hwmon/hwmonX/humidityY_alarm	r	
+sys	/sys/class/hwmon/hwmonX/humidityY_enable	rw	
+sys	/sys/class/hwmon/hwmonX/humidityY_fault	r	
+sys	/sys/class/hwmon/hwmonX/humidityY_input	r	0.001 percent
+sys	/sys/class/hwmon/hwmonX/humidityY_label	r	
+sys	/sys/class/hwmon/hwmonX/humidityY_max	rw	0.001 percent
+sys	/sys/class/hwmon/hwmonX/humidityY_max_alarm	r	
+sys	/sys/class/hwmon/hwmonX/humidityY_max_hyst	rw	0.001 percent
+sys	/sys/class/hwmon/hwmonX/humidityY_min	rw	0.001 percent
+sys	/sys/class/hwmon/hwmonX/humidityY_min_alarm	r	
+sys	/sys/class/hwmon/hwmonX/humidityY_min_hyst	rw	0.001 percent
+sys	/sys/class/hwmon/hwmonX/humidityY_rated_max	r	0.001 percent
+sys	/sys/class/hwmon/hwmonX/humidityY_rated_min	r	0.001 percent
+sys	/sys/class/hwmon/hwmonX/inY_average	r	0.001 volt
+sys	/sys/class/hwmon/hwmonX/inY_crit	rw	0.001 volt
+sys	/sys/class/hwmon/hwmonX/inY_enable	rw	
+sys	/sys/class/hwmon/hwmonX/inY_fault	r	
+sys	/sys/class/hwmon/hwmonX/inY_highest	r	0.001 volt
+sys	/sys/class/hwmon/hwmonX/inY_input	r	0.001 volt
+sys	/sys/class/hwmon/hwmonX/inY_label	r	
+sys	/sys/class/hwmon/hwmonX/inY_lcrit	rw	0.001 volt
+sys	/sys/class/hwmon/hwmonX/inY_lowest	r	0.001 volt
+sys	/sys/class/hwmon/hwmonX/inY_max	rw	0.001 volt
+sys	/sys/class/hwmon/hwmonX/inY_min	rw	0.001 volt
+sys	/sys/class/hwmon/hwmonX/inY_rated_max	r	0.001 volt
+sys	/sys/class/hwmon/hwmonX/inY_rated_min	r	0.001 volt
+sys	/sys/class/hwmon/hwmonX/inY_reset_history	w	
+sys	/sys/class/hwmon/hwmonX/in_reset_history	w	
+sys	/sys/class/hwmon/hwmonX/intrusionY_alarm	rw	
+sys	/sys/class/hwmon/hwmonX/intrusionY_beep	rw	
+sys	/sys/class/hwmon/hwmonX/label	r	
+sys	/sys/class/hwmon/hwmonX/name	r	
+sys	/sys/class/hwmon/hwmonX/powerY_accuracy	r	1 percent
+sys	/sys/class/hwmon/hwmonX/powerY_average	r	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_average_highest	r	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_average_interval	rw	0.001 second
+sys	/sys/class/hwmon/hwmonX/powerY_average_interval_max	r	0.001 second
+sys	/sys/class/hwmon/hwmonX/powerY_average_interval_min	r	0.001 second
+sys	/sys/class/hwmon/hwmonX/powerY_average_lowest	r	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_average_max	rw	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_average_min	rw	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_cap	rw	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_cap_hyst	rw	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_cap_max	r	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_cap_min	r	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_crit	rw	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_enable	rw	
+sys	/sys/class/hwmon/hwmonX/powerY_input	r	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_input_highest	r	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_input_lowest	r	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_max	rw	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_rated_max	r	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_rated_min	r	1e-06 watt
+sys	/sys/class/hwmon/hwmonX/powerY_reset_history	w	
+sys	/sys/class/hwmon/hwmonX/pwmY	rw	
+sys	/sys/class/hwmon/hwmonX/pwmY_auto_channels_temp	rw	
+sys	/sys/class/hwmon/hwmonX/pwmY_auto_pointZ_pwm	rw	
+sys	/sys/class/hwmon/hwmonX/pwmY_auto_pointZ_temp	rw	
+sys	/sys/class/hwmon/hwmonX/pwmY_auto_pointZ_temp_hyst	rw	
+sys	/sys/class/hwmon/hwmonX/pwmY_enable	rw	
+sys	/sys/class/hwmon/hwmonX/pwmY_freq	rw	1 hertz
+sys	/sys/class/hwmon/hwmonX/pwmY_mode	rw	
+sys	/sys/class/hwmon/hwmonX/tempY_auto_pointZ_pwm	rw	
+sys	/sys/class/hwmon/hwmonX/tempY_auto_pointZ_temp	rw	
+sys	/sys/class/hwmon/hwmonX/tempY_auto_pointZ_temp_hyst	rw	
+sys	/sys/class/hwmon/hwmonX/tempY_crit	rw	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_crit_alarm	r	
+sys	/sys/class/hwmon/hwmonX/tempY_crit_hyst	rw	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_emergency	rw	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_emergency_alarm	r	
+sys	/sys/class/hwmon/hwmonX/tempY_emergency_hyst	rw	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_enable	rw	
+sys	/sys/class/hwmon/hwmonX/tempY_highest	r	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_input	r	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_label	r	
+sys	/sys/class/hwmon/hwmonX/tempY_lcrit	rw	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_lcrit_hyst	rw	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_lowest	r	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_max	rw	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_max_alarm	r	
+sys	/sys/class/hwmon/hwmonX/tempY_max_hyst	rw	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_min	rw	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_min_alarm	r	
+sys	/sys/class/hwmon/hwmonX/tempY_min_hyst	rw	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_offset		0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_rated_max	r	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_rated_min	r	0.001 degree Celsius
+sys	/sys/class/hwmon/hwmonX/tempY_reset_history	w	
+sys	/sys/class/hwmon/hwmonX/tempY_type	rw	
+sys	/sys/class/hwmon/hwmonX/temp_reset_history	w	
+sys	/sys/class/hwmon/hwmonX/update_interval	rw	0.001 second
+sys	/sys/class/hwmon/hwmonX/update_interval_us	rw	1e-06 second
+sys	/sys/class/hwmon/hwmonX/vrm	rw	
+sys	/sys/class/infiniband/<device-name>/hw_counters/lifespan		0.001 second
+sys	/sys/class/infiniband/<device-name>/ports/<port-num>/hw_counters/lifespan		0.001 second
+sys	/sys/class/infiniband/<device>/fw_ver	r	
+sys	/sys/class/infiniband/<device>/node_desc	rw	
+sys	/sys/class/infiniband/<device>/ports/<port-num>/link_layer	r	
+sys	/sys/class/infiniband/qibX/ports/<N>/sl2vl/[0-15]	r	
+sys	/sys/class/infiniband_mad/abi_version	r	
+sys	/sys/class/infiniband_verbs/abi_version	r	
+sys	/sys/class/input/input(x)/device/shutdown		1e-06 second
+sys	/sys/class/input/input(x)/device/startup		1e-06 second
+sys	/sys/class/intel_pmt/crashlog<x>/crashlog	r	
+sys	/sys/class/intel_pmt/crashlog<x>/enable	rw	
+sys	/sys/class/intel_pmt/crashlog<x>/guid	r	
+sys	/sys/class/intel_pmt/crashlog<x>/offset	r	1 byte
+sys	/sys/class/intel_pmt/crashlog<x>/size	r	1 byte
+sys	/sys/class/intel_pmt/crashlog<x>/trigger	rw	
+sys	/sys/class/intel_pmt/telem<x>/guid	r	
+sys	/sys/class/intel_pmt/telem<x>/offset	r	1 byte
+sys	/sys/class/intel_pmt/telem<x>/size	r	1 byte
+sys	/sys/class/intel_pmt/telem<x>/telem	r	
+sys	/sys/class/issei/issei<N>/fw_clients/<M>/mtu		1 byte
+sys	/sys/class/leds/<led>/device/brightness	rw	
+sys	/sys/class/leds/<led>/device/gamma_correction	rw	
+sys	/sys/class/leds/<led>/flash_timeout		1e-06 second
+sys	/sys/class/leds/<led>/interval		0.001 second
+sys	/sys/class/leds/<led>/max_flash_brightness		1e-06 ampere
+sys	/sys/class/leds/<led>/max_flash_timeout		1e-06 second
+sys	/sys/class/leds/dell::kbd_backlight/stop_timeout		1 second
+sys	/sys/class/mtd/mtdX/offset		1 byte
+sys	/sys/class/mtd/mtdX/size		1 byte
+sys	/sys/class/net/<iface>/addr_len		1 byte
+sys	/sys/class/net/<iface>/fwinfo	r	
+sys	/sys/class/net/<iface>/mtu		1 byte
+sys	/sys/class/net/<iface>/queues/tx-<queue>/byte_queue_limits/hold_time		0.001 second
+sys	/sys/class/net/<iface>/queues/tx-<queue>/byte_queue_limits/stall_thrs		0.001 second
+sys	/sys/class/nvme/nvmeX/address		1 second
+sys	/sys/class/nvme/nvmeX/admin_timeout		0.001 second
+sys	/sys/class/nvme/nvmeX/ctrl_loss_tmo		1 second
+sys	/sys/class/nvme/nvmeX/delete_controller		1 second
+sys	/sys/class/nvme/nvmeX/fast_io_fail_tmo		1 second
+sys	/sys/class/nvme/nvmeX/io_timeout		0.001 second
+sys	/sys/class/nvme/nvmeX/kato		0.001 second
+sys	/sys/class/nvme/nvmeX/reconnect_delay		1 second
+sys	/sys/class/nvme/nvmeX/subsysnqn		1 second
+sys	/sys/class/nvme/nvmeX/transport		1 second
+sys	/sys/class/platform-profile/platform-profile-X/choices	r	
+sys	/sys/class/platform-profile/platform-profile-X/name	r	
+sys	/sys/class/platform-profile/platform-profile-X/profile	rw	
+sys	/sys/class/power_supply/<supply_name>/alarm	rw	
+sys	/sys/class/power_supply/<supply_name>/capacity	r	
+sys	/sys/class/power_supply/<supply_name>/capacity_alert_max	rw	
+sys	/sys/class/power_supply/<supply_name>/capacity_alert_min	rw	
+sys	/sys/class/power_supply/<supply_name>/capacity_error_margin	r	1 percent
+sys	/sys/class/power_supply/<supply_name>/capacity_level	r	
+sys	/sys/class/power_supply/<supply_name>/charge_behaviour	rw	
+sys	/sys/class/power_supply/<supply_name>/charge_control_end_threshold	rw	
+sys	/sys/class/power_supply/<supply_name>/charge_control_limit	rw	1e-06 ampere
+sys	/sys/class/power_supply/<supply_name>/charge_control_limit_max	r	1e-06 ampere
+sys	/sys/class/power_supply/<supply_name>/charge_control_start_threshold	rw	
+sys	/sys/class/power_supply/<supply_name>/charge_term_current	r	1e-06 ampere
+sys	/sys/class/power_supply/<supply_name>/charge_type	rw	
+sys	/sys/class/power_supply/<supply_name>/current_avg	r	1e-06 ampere
+sys	/sys/class/power_supply/<supply_name>/current_max	r	1e-06 ampere
+sys	/sys/class/power_supply/<supply_name>/current_now	r	1e-06 ampere
+sys	/sys/class/power_supply/<supply_name>/cycle_count	r	
+sys	/sys/class/power_supply/<supply_name>/extensions/<extension_name>	r	
+sys	/sys/class/power_supply/<supply_name>/health	r	
+sys	/sys/class/power_supply/<supply_name>/input_current_limit	rw	1e-06 ampere
+sys	/sys/class/power_supply/<supply_name>/input_power_limit	rw	1e-06 watt
+sys	/sys/class/power_supply/<supply_name>/input_voltage_limit	rw	1e-06 volt
+sys	/sys/class/power_supply/<supply_name>/internal_resistance	r	1e-06 ohm
+sys	/sys/class/power_supply/<supply_name>/manufacture_day	r	
+sys	/sys/class/power_supply/<supply_name>/manufacture_month	r	
+sys	/sys/class/power_supply/<supply_name>/manufacture_year	r	
+sys	/sys/class/power_supply/<supply_name>/manufacturer	r	
+sys	/sys/class/power_supply/<supply_name>/model_name	r	
+sys	/sys/class/power_supply/<supply_name>/online,	rw	
+sys	/sys/class/power_supply/<supply_name>/precharge_current	r	1e-06 ampere
+sys	/sys/class/power_supply/<supply_name>/present	r	
+sys	/sys/class/power_supply/<supply_name>/serial_number	r	
+sys	/sys/class/power_supply/<supply_name>/state_of_health	r	
+sys	/sys/class/power_supply/<supply_name>/status	rw	
+sys	/sys/class/power_supply/<supply_name>/technology	r	
+sys	/sys/class/power_supply/<supply_name>/temp	r	0.1 degree Celsius
+sys	/sys/class/power_supply/<supply_name>/temp_alert_max	r	0.1 degree Celsius
+sys	/sys/class/power_supply/<supply_name>/temp_alert_min	r	0.1 degree Celsius
+sys	/sys/class/power_supply/<supply_name>/temp_max	r	0.1 degree Celsius
+sys	/sys/class/power_supply/<supply_name>/temp_min	r	0.1 degree Celsius
+sys	/sys/class/power_supply/<supply_name>/type	r	
+sys	/sys/class/power_supply/<supply_name>/voltage_avg,	r	1e-06 volt
+sys	/sys/class/power_supply/<supply_name>/voltage_max,	r	1e-06 volt
+sys	/sys/class/power_supply/<supply_name>/voltage_min,	r	1e-06 volt
+sys	/sys/class/power_supply/<supply_name>/voltage_now,	r	1e-06 volt
+sys	/sys/class/power_supply/gaokun-ec-battery/battery_adaptive_charge	rw	
+sys	/sys/class/power_supply/gaokun-ec-battery/smart_charge_delay	rw	
+sys	/sys/class/power_supply/ltc4162-l/arm_ship_mode	rw	
+sys	/sys/class/power_supply/ltc4162-l/charge_status	r	
+sys	/sys/class/power_supply/ltc4162-l/force_telemetry	rw	
+sys	/sys/class/power_supply/ltc4162-l/ibat	r	1e-06 ampere
+sys	/sys/class/power_supply/ltc4162-l/vbat	r	1e-06 volt
+sys	/sys/class/power_supply/ltc4162-l/vbat_avg	r	1e-06 volt
+sys	/sys/class/power_supply/max1720x/temp_ain1	r	0.1 degree Celsius
+sys	/sys/class/power_supply/max1720x/temp_ain2	r	0.1 degree Celsius
+sys	/sys/class/power_supply/max1720x/temp_int	r	0.1 degree Celsius
+sys	/sys/class/power_supply/mp2629_battery/batt_impedance_compen	rw	0.001 ohm
+sys	/sys/class/power_supply/rt9467-*/sysoff_enable	rw	
+sys	/sys/class/power_supply/rt9471-*/port_detect_enable	rw	
+sys	/sys/class/power_supply/rt9471-*/sysoff_enable	rw	
+sys	/sys/class/power_supply/rt9756-*/operation_mode	rw	
+sys	/sys/class/power_supply/rt9756-*/watchdog_timer	rw	
+sys	/sys/class/powercap/.../<power		1e-06 joule
+sys	/sys/class/powercap/.../<power		1e-06 second
+sys	/sys/class/powercap/.../<power		1e-06 watt
+sys	/sys/class/powercap/.../<power	r	1e-06 joule
+sys	/sys/class/powercap/<control		1e-06 watt
+sys	/sys/class/pwm/pwmchip<N>/pwmX/duty_cycle		1e-09 second
+sys	/sys/class/pwm/pwmchip<N>/pwmX/period		1e-09 second
+sys	/sys/class/rapidio_port/rapidio<N>/port_destid	r	
+sys	/sys/class/rapidio_port/rapidio<N>/sys_size	r	
+sys	/sys/class/rc/rc<N>/wakeup_data		1e-06 second
+sys	/sys/class/regulator/.../max_microamps		1e-06 ampere
+sys	/sys/class/regulator/.../max_microvolts		1e-06 volt
+sys	/sys/class/regulator/.../microamps		1e-06 ampere
+sys	/sys/class/regulator/.../microvolts		1e-06 volt
+sys	/sys/class/regulator/.../min_microamps		1e-06 ampere
+sys	/sys/class/regulator/.../min_microvolts		1e-06 volt
+sys	/sys/class/regulator/.../requested_microamps		1e-06 ampere
+sys	/sys/class/regulator/.../suspend_disk_microvolts		1e-06 volt
+sys	/sys/class/regulator/.../suspend_mem_microvolts		1e-06 volt
+sys	/sys/class/regulator/.../suspend_standby_microvolts		1e-06 volt
+sys	/sys/class/rtc/rtcX/date	r	
+sys	/sys/class/rtc/rtcX/hctosys	r	
+sys	/sys/class/rtc/rtcX/max_user_freq	rw	
+sys	/sys/class/rtc/rtcX/name	r	
+sys	/sys/class/rtc/rtcX/offset	rw	
+sys	/sys/class/rtc/rtcX/since_epoch	r	
+sys	/sys/class/rtc/rtcX/time	r	
+sys	/sys/class/rtc/rtcX/wakealarm	rw	
+sys	/sys/class/rtrs-client/<session-name>/add_path	rw	
+sys	/sys/class/rtrs-client/<session-name>/paths/<src@dst>/cur_latency	r	
+sys	/sys/class/rtrs-client/<session-name>/paths/<src@dst>/dst_addr	r	
+sys	/sys/class/rtrs-client/<session-name>/paths/<src@dst>/hca_name	r	
+sys	/sys/class/rtrs-client/<session-name>/paths/<src@dst>/hca_port	r	
+sys	/sys/class/rtrs-client/<session-name>/paths/<src@dst>/src_addr	r	
+sys	/sys/class/rtrs-client/<session-name>/paths/<src@dst>/state	r	
+sys	/sys/class/rtrs-client/<session-name>/paths/<src@dst>/stats/reset_all	rw	
+sys	/sys/class/rtrs-server/<session-name>/paths/<src@dst>/dst_addr	r	
+sys	/sys/class/rtrs-server/<session-name>/paths/<src@dst>/hca_name	r	
+sys	/sys/class/rtrs-server/<session-name>/paths/<src@dst>/hca_port	r	
+sys	/sys/class/rtrs-server/<session-name>/paths/<src@dst>/src_addr	r	
+sys	/sys/class/scsi_host/hostX/ahci_host_version	r	
+sys	/sys/class/scsi_host/hostX/em_buffer	rw	
+sys	/sys/class/scsi_host/hostX/em_message_supported	r	
+sys	/sys/class/scsi_host/hostX/link_power_management_policy	rw	
+sys	/sys/class/scsi_tape/*/stats/io_ns		1e-09 second
+sys	/sys/class/scsi_tape/*/stats/read_byte_cnt		1 byte
+sys	/sys/class/scsi_tape/*/stats/read_ns		1e-09 second
+sys	/sys/class/scsi_tape/*/stats/write_byte_cnt		1 byte
+sys	/sys/class/scsi_tape/*/stats/write_ms		1e-09 second
+sys	/sys/class/spi_master/spiB/delete_device	w	
+sys	/sys/class/spi_master/spiB/new_device	w	
+sys	/sys/class/tee/tee{,priv}X/revision	r	
+sys	/sys/class/thermal/cooling_deviceX/cur_state	rw	
+sys	/sys/class/thermal/cooling_deviceX/max_state	r	
+sys	/sys/class/thermal/cooling_deviceX/stats/reset	w	
+sys	/sys/class/thermal/cooling_deviceX/stats/time_in_state_ms:	r	
+sys	/sys/class/thermal/cooling_deviceX/stats/total_trans	r	
+sys	/sys/class/thermal/cooling_deviceX/stats/trans_table	r	
+sys	/sys/class/thermal/cooling_deviceX/type	r	
+sys	/sys/class/thermal/thermal_zoneX/available_policies	r	
+sys	/sys/class/thermal/thermal_zoneX/cdevY	r	
+sys	/sys/class/thermal/thermal_zoneX/cdevY_trip_point	r	
+sys	/sys/class/thermal/thermal_zoneX/cdevY_weight	rw	
+sys	/sys/class/thermal/thermal_zoneX/emul_temp	w	0.001 degree Celsius
+sys	/sys/class/thermal/thermal_zoneX/integral_cutoff	rw	0.001 degree Celsius
+sys	/sys/class/thermal/thermal_zoneX/k_d	rw	
+sys	/sys/class/thermal/thermal_zoneX/k_i	rw	
+sys	/sys/class/thermal/thermal_zoneX/k_po	rw	
+sys	/sys/class/thermal/thermal_zoneX/k_pu	rw	
+sys	/sys/class/thermal/thermal_zoneX/mode	rw	
+sys	/sys/class/thermal/thermal_zoneX/offset	rw	
+sys	/sys/class/thermal/thermal_zoneX/policy	rw	
+sys	/sys/class/thermal/thermal_zoneX/slope	rw	
+sys	/sys/class/thermal/thermal_zoneX/sustainable_power	rw	0.001 watt
+sys	/sys/class/thermal/thermal_zoneX/temp	r	0.001 degree Celsius
+sys	/sys/class/thermal/thermal_zoneX/trip_point_Y_hyst	rw	1 degree Celsius
+sys	/sys/class/thermal/thermal_zoneX/trip_point_Y_temp	r	0.001 degree Celsius
+sys	/sys/class/thermal/thermal_zoneX/trip_point_Y_type	r	
+sys	/sys/class/thermal/thermal_zoneX/type	r	
+sys	/sys/class/timecard/ocpN/available_clock_sources	r	
+sys	/sys/class/timecard/ocpN/available_sma_inputs	r	
+sys	/sys/class/timecard/ocpN/available_sma_outputs	r	
+sys	/sys/class/timecard/ocpN/clock_source	rw	
+sys	/sys/class/timecard/ocpN/clock_status_drift	r	
+sys	/sys/class/timecard/ocpN/clock_status_offset	r	
+sys	/sys/class/timecard/ocpN/freqX	r	
+sys	/sys/class/timecard/ocpN/freqX/frequency	r	
+sys	/sys/class/timecard/ocpN/freqX/seconds	rw	
+sys	/sys/class/timecard/ocpN/genX	r	
+sys	/sys/class/timecard/ocpN/genX/duty	r	
+sys	/sys/class/timecard/ocpN/genX/period	r	1e-09 second
+sys	/sys/class/timecard/ocpN/genX/phase	r	1e-09 second
+sys	/sys/class/timecard/ocpN/genX/polarity	r	
+sys	/sys/class/timecard/ocpN/genX/running	r	
+sys	/sys/class/timecard/ocpN/genX/signal	rw	1e-09 second
+sys	/sys/class/timecard/ocpN/genX/start	r	
+sys	/sys/class/timecard/ocpN/gnss_sync	r	
+sys	/sys/class/timecard/ocpN/irig_b_mode	rw	
+sys	/sys/class/timecard/ocpN/serialnum	r	
+sys	/sys/class/timecard/ocpN/sma1	rw	
+sys	/sys/class/timecard/ocpN/sma2	rw	
+sys	/sys/class/timecard/ocpN/sma3	rw	
+sys	/sys/class/timecard/ocpN/sma4	rw	
+sys	/sys/class/timecard/ocpN/tod_correction	rw	
+sys	/sys/class/timecard/ocpN/ts_window_adjust	rw	
+sys	/sys/class/timecard/ocpN/tty	r	
+sys	/sys/class/timecard/ocpN/tty/ttyGNSS	r	
+sys	/sys/class/timecard/ocpN/tty/ttyGNSS2	r	
+sys	/sys/class/timecard/ocpN/tty/ttyMAC	r	
+sys	/sys/class/timecard/ocpN/tty/ttyNMEA	r	
+sys	/sys/class/timecard/ocpN/utc_tai_offset	rw	1 second
+sys	/sys/class/uacce/<dev_name>/isolate	r	
+sys	/sys/class/uacce/<dev_name>/isolate_strategy	rw	
+sys	/sys/class/ubi/ubiX/ubiX_Y/data_bytes		1 byte
+sys	/sys/class/usb_power_delivery/.../<capability>/<position>:battery/maximum_voltage		0.001 volt
+sys	/sys/class/usb_power_delivery/.../<capability>/<position>:battery/minimum_voltage		0.001 volt
+sys	/sys/class/usb_power_delivery/.../<capability>/<position>:fixed_supply/voltage		0.001 volt
+sys	/sys/class/usb_power_delivery/.../<capability>/<position>:programmable_supply/maximum_current		0.001 ampere
+sys	/sys/class/usb_power_delivery/.../<capability>/<position>:programmable_supply/maximum_voltage		0.001 volt
+sys	/sys/class/usb_power_delivery/.../<capability>/<position>:programmable_supply/minimum_voltage		0.001 volt
+sys	/sys/class/usb_power_delivery/.../<capability>/<position>:spr_adjustable_voltage_supply/maximum_current_15V_to_20V		0.001 ampere
+sys	/sys/class/usb_power_delivery/.../<capability>/<position>:spr_adjustable_voltage_supply/maximum_current_9V_to_15V		0.001 ampere
+sys	/sys/class/usb_power_delivery/.../<capability>/<position>:variable_supply/maximum_voltage		0.001 volt
+sys	/sys/class/usb_power_delivery/.../<capability>/<position>:variable_supply/minimum_voltage		0.001 volt
+sys	/sys/class/usb_power_delivery/.../sink-capabilities/<position>:fixed_supply/operational_current		0.001 ampere
+sys	/sys/class/usb_power_delivery/.../sink-capabilities/<position>:variable_supply/operational_current		0.001 ampere
+sys	/sys/class/usb_power_delivery/.../source-capabilities/<position>:battery/maximum_power		0.001 watt
+sys	/sys/class/usb_power_delivery/.../source-capabilities/<position>:fixed_supply/maximum_current		0.001 ampere
+sys	/sys/class/usb_power_delivery/.../source-capabilities/<position>:variable_supply/maximum_current		0.001 ampere
+sys	/sys/class/vduse/<device-name>/msg_timeout	rw	1 second
+sys	/sys/class/wakeup/.../active_time_ms		0.001 second
+sys	/sys/class/wakeup/.../last_change_ms		0.001 second
+sys	/sys/class/wakeup/.../max_time_ms		0.001 second
+sys	/sys/class/wakeup/.../prevent_suspend_time_ms		0.001 second
+sys	/sys/class/wakeup/.../total_time_ms		0.001 second
+sys	/sys/class/watchdog/watchdogn/pretimeout		1 second
+sys	/sys/class/zram-control/hot_add	r	
+sys	/sys/class/zram-control/hot_remove	w	
+sys	/sys/devices/*/<our-device>/fuse	r	
+sys	/sys/devices/*/<our-device>/nvmem	r	
+sys	/sys/devices/.../power/autosuspend_delay_ms		0.001 second
+sys	/sys/devices/.../power/pm_qos_latency_tolerance_us		1e-06 second
+sys	/sys/devices/.../power/pm_qos_resume_latency_us		1e-06 second
+sys	/sys/devices/.../power/runtime_active_time		0.001 second
+sys	/sys/devices/.../power/runtime_suspended_time		0.001 second
+sys	/sys/devices/.../power/wakeup_expire_count	r	
+sys	/sys/devices/.../power/wakeup_last_time_ms		0.001 second
+sys	/sys/devices/.../power/wakeup_max_time_ms		0.001 second
+sys	/sys/devices/.../power/wakeup_total_time_ms		0.001 second
+sys	/sys/devices/faux/tdx_host/num_remaining_updates	r	
+sys	/sys/devices/faux/tdx_host/seamldr_version	r	
+sys	/sys/devices/faux/tdx_host/version	r	
+sys	/sys/devices/pci0000:00/*/QEMU0001:00/capability	r	
+sys	/sys/devices/pci0000:00/*/QEMU0001:00/events	rw	
+sys	/sys/devices/platform/dmi-ipmi-ssif.*/type	r	
+sys	/sys/devices/platform/dock.<N>/docked	r	
+sys	/sys/devices/platform/dock.<N>/flags	r	
+sys	/sys/devices/platform/dock.<N>/type	r	
+sys	/sys/devices/platform/dock.<N>/uid	r	
+sys	/sys/devices/platform/dock.<N>/undock	w	
+sys	/sys/devices/platform/firmware\:zynqmp-firmware/feature_config_id		1 degree Celsius
+sys	/sys/devices/platform/firmware\:zynqmp-firmware/feature_config_value		1 degree Celsius
+sys	/sys/devices/platform/i8042/.../draghys	rw	
+sys	/sys/devices/platform/i8042/.../drift_time	rw	
+sys	/sys/devices/platform/i8042/.../ext_dev	rw	
+sys	/sys/devices/platform/i8042/.../inertia	rw	
+sys	/sys/devices/platform/i8042/.../jenks	rw	
+sys	/sys/devices/platform/i8042/.../mindrag	rw	
+sys	/sys/devices/platform/i8042/.../press_to_select	rw	
+sys	/sys/devices/platform/i8042/.../reach	rw	
+sys	/sys/devices/platform/i8042/.../sensitivity	rw	
+sys	/sys/devices/platform/i8042/.../skipback	rw	
+sys	/sys/devices/platform/i8042/.../speed	rw	
+sys	/sys/devices/platform/i8042/.../thresh	rw	
+sys	/sys/devices/platform/i8042/.../upthresh	rw	
+sys	/sys/devices/platform/i8042/.../ztime	rw	
+sys	/sys/devices/platform/ipmi_bmc.*/additional_device_support	r	
+sys	/sys/devices/platform/ipmi_bmc.*/aux_firmware_revision	r	
+sys	/sys/devices/platform/ipmi_bmc.*/device_id	r	
+sys	/sys/devices/platform/ipmi_bmc.*/firmware_revision	r	
+sys	/sys/devices/platform/ipmi_bmc.*/guid	r	
+sys	/sys/devices/platform/ipmi_bmc.*/ipmi_version	r	
+sys	/sys/devices/platform/ipmi_bmc.*/manufacturer_id	r	
+sys	/sys/devices/platform/ipmi_bmc.*/product_id	r	
+sys	/sys/devices/platform/ipmi_bmc.*/provides_device_sdrs	r	
+sys	/sys/devices/platform/ipmi_bmc.*/revision	r	
+sys	/sys/devices/platform/ipmi_si.*/interrupts_enabled	r	
+sys	/sys/devices/platform/ipmi_si.*/type	r	
+sys	/sys/devices/platform/stratix10-rsu.0/current_image	r	
+sys	/sys/devices/platform/stratix10-rsu.0/dcmf0	r	
+sys	/sys/devices/platform/stratix10-rsu.0/dcmf1	r	
+sys	/sys/devices/platform/stratix10-rsu.0/dcmf2	r	
+sys	/sys/devices/platform/stratix10-rsu.0/dcmf3	r	
+sys	/sys/devices/platform/stratix10-rsu.0/erase_size0	r	1 byte
+sys	/sys/devices/platform/stratix10-rsu.0/erase_size1	r	
+sys	/sys/devices/platform/stratix10-rsu.0/erase_size2	r	
+sys	/sys/devices/platform/stratix10-rsu.0/erase_size3	r	
+sys	/sys/devices/platform/stratix10-rsu.0/error_details	r	
+sys	/sys/devices/platform/stratix10-rsu.0/error_location	r	
+sys	/sys/devices/platform/stratix10-rsu.0/fail_image	r	
+sys	/sys/devices/platform/stratix10-rsu.0/max_retry	r	
+sys	/sys/devices/platform/stratix10-rsu.0/notify	w	1 second
+sys	/sys/devices/platform/stratix10-rsu.0/reboot_image	w	
+sys	/sys/devices/platform/stratix10-rsu.0/retry_counter	r	
+sys	/sys/devices/platform/stratix10-rsu.0/size0	r	1 byte
+sys	/sys/devices/platform/stratix10-rsu.0/size1	r	
+sys	/sys/devices/platform/stratix10-rsu.0/size2	r	
+sys	/sys/devices/platform/stratix10-rsu.0/size3	r	
+sys	/sys/devices/platform/stratix10-rsu.0/state	r	
+sys	/sys/devices/platform/stratix10-rsu.0/version	r	
+sys	/sys/devices/socX/family	r	
+sys	/sys/devices/socX/machine	r	
+sys	/sys/devices/socX/process	r	
+sys	/sys/devices/socX/revision	r	
+sys	/sys/devices/socX/serial_number	r	
+sys	/sys/devices/socX/soc_id	r	
+sys	/sys/devices/system/cpu/cpuX/cpufreq/auto_act_window		1e-06 second
+sys	/sys/devices/system/cpu/cpuX/cpuidle/state<N>/default_status	r	
+sys	/sys/devices/system/cpu/cpuX/cpuidle/state<N>/desc	r	
+sys	/sys/devices/system/cpu/cpuX/cpuidle/state<N>/disable	rw	
+sys	/sys/devices/system/cpu/cpuX/cpuidle/state<N>/name		1e-06 second
+sys	/sys/devices/system/cpu/cpuX/cpuidle/state<N>/residency	r	1e-06 second
+sys	/sys/devices/system/cpu/cpuX/cpuidle/stateN/above		1e-06 second
+sys	/sys/devices/system/cpu/cpuX/cpuidle/stateN/below		1e-06 second
+sys	/sys/devices/system/cpu/cpuX/cpuidle/stateN/latency		1e-06 second
+sys	/sys/devices/system/cpu/cpuX/cpuidle/stateN/power		1e-06 second
+sys	/sys/devices/system/cpu/cpuX/cpuidle/stateN/time		1e-06 second
+sys	/sys/devices/system/cpu/cpuX/cpuidle/stateN/usage		1e-06 second
+sys	/sys/devices/system/cpu/crash_hotplug	r	
+sys	/sys/devices/system/cpu/enabled	r	
+sys	/sys/devices/system/cpu/housekeeping	r	
+sys	/sys/devices/system/cpu/isolated	r	
+sys	/sys/devices/system/cpu/nohz_full	r	
+sys	/sys/devices/system/edac/mc/mc*/sdram_scrub_rate		1 byte
+sys	/sys/devices/system/machinecheck/machinecheckX/check_interval		1 second
+sys	/sys/devices/system/machinecheck/machinecheckX/monarch_timeout		1e-06 second
+sys	/sys/devices/system/memory/crash_hotplug	r	
+sys	/sys/devices/system/memory/memoryX/valid_zones	r	
+sys	/sys/devices/system/node/nodeX/accessY/initiators/read_latency		1e-09 second
+sys	/sys/devices/system/node/nodeX/accessY/initiators/write_latency		1e-09 second
+sys	/sys/devices/system/node/nodeX/memory_side_cache/indexY/size		1 byte
+sys	/sys/devices/system/node/nodeX/x86/sgx_total_bytes		1 byte
+sys	/sys/devices/system/xen_memory/xen_memory0/schedule_delay		1 second
+sys	/sys/devices/virtual/misc/tdx_guest/measurements/mrconfigid	r	
+sys	/sys/devices/virtual/misc/tdx_guest/measurements/mrowner	r	
+sys	/sys/devices/virtual/misc/tdx_guest/measurements/mrownerconfig	r	
+sys	/sys/devices/virtual/misc/tdx_guest/measurements/mrtd:sha384	r	
+sys	/sys/devices/virtual/misc/tdx_guest/measurements/rtmr[0123]:sha384	rw	
+sys	/sys/firmware/acpi/fpdt/		1e-09 second
+sys	/sys/firmware/acpi/memory_ranges/rangeX		1 byte
+sys	/sys/firmware/efi/runtime-map/		1 page
+sys	/sys/firmware/log	r	
+sys	/sys/firmware/opal/powercap/system-powercap		1 watt
+sys	/sys/firmware/opal/powercap/system-powercap/powercap-current		1 watt
+sys	/sys/firmware/opal/powercap/system-powercap/powercap-max		1 watt
+sys	/sys/firmware/opal/powercap/system-powercap/powercap-min		1 watt
+sys	/sys/firmware/plpks/config/used_space		1 byte
+sys	/sys/firmware/sev/vulnerabilities/supported_mitigations	r	
+sys	/sys/fs/f2fs/<disk>/gc_max_sleep_time		0.001 second
+sys	/sys/fs/f2fs/<disk>/gc_min_sleep_time		0.001 second
+sys	/sys/fs/f2fs/<disk>/gc_no_gc_sleep_time		0.001 second
+sys	/sys/fs/nilfs2/<device>/blocksize		1 byte
+sys	/sys/fs/nilfs2/<device>/device_size		1 byte
+sys	/sys/fs/nilfs2/<device>/segctor/last_nongc_write_time_secs		1 second
+sys	/sys/fs/nilfs2/<device>/segctor/last_seg_write_time_secs		1 second
+sys	/sys/fs/nilfs2/<device>/superblock/sb_update_frequency		1 second
+sys	/sys/fs/nilfs2/<device>/superblock/sb_write_time_secs		1 second
+sys	/sys/fs/orangefs/op_timeout_secs		1 second
+sys	/sys/fs/orangefs/perf_time_interval_secs		1 second
+sys	/sys/fs/orangefs/slot_timeout_secs		1 second
+sys	/sys/fs/xfs/<disk>/log/reserve_grant_head_bytes		1 byte
+sys	/sys/fs/xfs/<disk>/log/write_grant_head_bytes		1 byte
+sys	/sys/kernel/address_bits	r	
+sys	/sys/kernel/btf/<module-name>	r	
+sys	/sys/kernel/btf/vmlinux	r	
+sys	/sys/kernel/cpu_byteorder	r	
+sys	/sys/kernel/fadump/mem_reserved		1 byte
+sys	/sys/kernel/kexec/crash_size		1 byte
+sys	/sys/kernel/mm/cma/<cma-heap-name>/total_pages		1 page
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/monitoring_attrs/intervals/aggr_us		1e-06 second
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/monitoring_attrs/intervals/intervals_goal/max_sample_us		1e-06 second
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/monitoring_attrs/intervals/intervals_goal/min_sample_us		1e-06 second
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/monitoring_attrs/intervals/sample_us		1e-06 second
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/monitoring_attrs/intervals/update_us		1e-06 second
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/schemes/<S>/access_pattern/sz/max		1 byte
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/schemes/<S>/access_pattern/sz/min		1 byte
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/schemes/<S>/apply_interval_us		1e-06 second
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/schemes/<S>/quotas/bytes		1 byte
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/schemes/<S>/quotas/effective_bytes		1 byte
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/schemes/<S>/quotas/ms		0.001 second
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/schemes/<S>/quotas/reset_interval_ms		0.001 second
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/schemes/<S>/stats/sz_applied		1 byte
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/schemes/<S>/stats/sz_ops_filter_passed		1 byte
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/schemes/<S>/stats/sz_tried		1 byte
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/schemes/<S>/tried_regions/<R>/sz_filter_passed		1 byte
+sys	/sys/kernel/mm/damon/admin/kdamonds/<K>/contexts/<C>/schemes/<S>/watermarks/interval_us		1e-06 second
+sys	/sys/kernel/slab/<cache>/align		1 byte
+sys	/sys/kernel/slab/<cache>/slab_size		1 byte
+sys	/sys/module/*/{coresize,initsize}		1 byte
+sys	/sys/module/xen_blkback/parameters/buffer_squeeze_duration_ms		0.001 second
+sys	/sys/power/image_size		1 byte
+sys	/sys/power/reserved_size		1 byte
+sys	/sys/power/suspend_stats/last_hw_sleep		1e-06 second
+sys	/sys/power/suspend_stats/max_hw_sleep		1e-06 second
+sys	/sys/power/suspend_stats/total_hw_sleep		1e-06 second
+sys	/sys/power/wake_lock		1e-09 second
+stat	1	pid	%d
+stat	2	comm	%s
+stat	3	state	%c
+stat	4	ppid	%d
+stat	5	pgrp	%d
+stat	6	session	%d
+stat	7	tty_nr	%d
+stat	8	tpgid	%d
+stat	9	flags	%u
+stat	10	minflt	%lu
+stat	11	cminflt	%lu
+stat	12	majflt	%lu
+stat	13	cmajflt	%lu
+stat	14	utime	%lu
+stat	15	stime	%lu
+stat	16	cutime	%ld
+stat	17	cstime	%ld
+stat	18	priority	%ld
+stat	19	nice	%ld
+stat	20	num_threads	%ld
+stat	21	itrealvalue	%ld
+stat	22	starttime	%llu
+stat	23	vsize	%lu
+stat	24	rss	%ld
+stat	25	rsslim	%lu
+stat	26	startcode	%lu
+stat	27	endcode	%lu
+stat	28	startstack	%lu
+stat	29	kstkesp	%lu
+stat	30	kstkeip	%lu
+stat	31	signal	%lu
+stat	32	blocked	%lu
+stat	33	sigignore	%lu
+stat	34	sigcatch	%lu
+stat	35	wchan	%lu
+stat	36	nswap	%lu
+stat	37	cnswap	%lu
+stat	38	exit_signal	%d
+stat	39	processor	%d
+stat	40	rt_priority	%u
+stat	41	policy	%u
+stat	42	delayacct_blkio_ticks	%llu
+stat	43	guest_time	%lu
+stat	44	cguest_time	%ld
+stat	45	start_data	%lu
+stat	46	end_data	%lu
+stat	47	start_brk	%lu
+stat	48	arg_start	%lu
+stat	49	arg_end	%lu
+stat	50	env_start	%lu
+stat	51	env_end	%lu
+stat	52	exit_code	%d

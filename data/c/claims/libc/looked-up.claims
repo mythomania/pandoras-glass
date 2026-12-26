@@ -528,15 +528,20 @@
 --    Send or receive a set of open file descriptors from another process.
 
 --: function c.socket(domain, type, protocol)
--- With SOCK_STREAM and 0, the internet's are TCP. What is claimed about sockets below was read for these two protocols.
---:   is_one_of(domain, AF_UNIX, AF_INET, AF_INET6)
+-- With SOCK_STREAM and 0, the internet's are TCP. What is claimed about sockets below was read for these two protocols, and for AF_NETLINK with SOCK_RAW, where 0 is
+-- NETLINK_ROUTE. The kernel refuses SOCK_RAW for the others to all but the administrator.
+--:   is_one_of(domain, AF_UNIX, AF_INET, AF_INET6, AF_NETLINK)
+--:     documented("man-pages 6d4c5b67b948", "man7/netlink.7:31")
+--      Both SOCK_RAW and SOCK_DGRAM are valid values for socket_type.
 --:     documented("man-pages 6d4c5b67b948", "man7/unix.7:23")
 --      socket family is used to communicate between processes on the same machine
 --:     documented("man-pages 6d4c5b67b948", "man7/ip.7:34-41")
 --      An IP socket is created using socket(2): socket(AF_INET, socket_type, protocol);
 --:     documented("man-pages 6d4c5b67b948", "man7/ipv6.7:26-31")
 --      The IPv6 API aims to be mostly compatible with the IPv4 API (see ip(7)).
---:   is_one_of(type, SOCK_STREAM)
+--:   is_one_of(type, SOCK_STREAM, SOCK_RAW)
+--:     documented("man-pages 6d4c5b67b948", "man7/netlink.7:31")
+--      Both SOCK_RAW and SOCK_DGRAM are valid values for socket_type.
 --:     documented("man-pages 6d4c5b67b948", "man7/unix.7:30-31")
 --      Valid socket types in the UNIX domain are: SOCK_STREAM,
 --:     documented("man-pages 6d4c5b67b948", "man7/ip.7:43-45")
@@ -544,7 +549,9 @@
 --:   is_flags(type, SOCK_CLOEXEC, SOCK_NONBLOCK)
 --:     documented("man-pages 6d4c5b67b948", "man2/socket.2:256")
 --      flag on the new file descriptor.
---:   is_one_of(protocol, 0)
+--:   is_one_of(protocol, 0, NETLINK_KOBJECT_UEVENT, NETLINK_GENERIC, NETLINK_NETFILTER)
+--:     documented("man-pages 6d4c5b67b948", "man7/netlink.7:129")
+--      Kernel messages to user space.
 --:     documented("man-pages 6d4c5b67b948", "man7/unix.7:15")
 --      = socket(AF_UNIX, type, 0);
 --:     documented("man-pages 6d4c5b67b948", "man7/ip.7:53-60")
@@ -1556,4 +1563,107 @@
 --:   is_zero_on_success(result)
 --:     documented("man-pages 6d4c5b67b948", "man2/landlock_restrict_self.2:158-160")
 --      returns 0.
+--: end
+
+-- What changes in files (linux/watching.lua). The descriptor isn't of a file: nothing can be written to it.
+--: function c.inotify_init1(flags)
+--:   is_one_of(flags, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/inotify_init.2:34")
+--      is 0, then
+--:   is_flags(flags, IN_CLOEXEC)
+--:     documented("man-pages 6d4c5b67b948", "man2/inotify_init.2:52-54")
+--      IN_CLOEXEC
+--:   is_released_by(result, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/inotify_init.2:29-30")
+--      initializes a new inotify instance and returns a file descriptor associated
+--: end
+
+--: function c.inotify_add_watch(fd, file, mask)
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3", "fs/notify/inotify/inotify_user.c:742")
+--      CLASS(fd, f)(fd);
+--:     concluded_for_every_kernel("linux 7.3", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   never_writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/inotify_add_watch.2:31-32")
+--      argument is a file descriptor referring to the
+--:   takes_any(file)
+--:     documented("man-pages 6d4c5b67b948", "man2/inotify_add_watch.2:26-27")
+--      for the file whose location is specified in
+--:   keeps_nothing(file)
+--:     seen_in_code("linux 7.3", "fs/notify/inotify/inotify_user.c:377")
+--      error = user_path_at(AT_FDCWD, dirname, flags, path);
+--:     concluded_for_every_kernel("linux 7.3", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+-- Bits that it doesn't know are refused.
+--:   takes_any(mask)
+--:     seen_in_code("linux 7.3", "fs/notify/inotify/inotify_user.c:732")
+--      if (unlikely(mask & ~ALL_INOTIFY_BITS))
+--:     concluded_for_every_kernel("linux 7.3", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
+--: function c.inotify_rm_watch(fd, wd)
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3", "fs/notify/inotify/inotify_user.c:742")
+--      CLASS(fd, f)(fd);
+--:     concluded_for_every_kernel("linux 7.3", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   never_writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/inotify_rm_watch.2:25-28")
+--      removes the watch associated with the watch descriptor
+--:   takes_any(wd)
+--:     documented("man-pages 6d4c5b67b948", "man2/inotify_rm_watch.2:49-52")
+--      The watch descriptor
+--: end
+
+-- How full a file system is.
+--: function c.statvfs(path, buf)
+--:   is_string(path)
+--:     documented("man-pages 6d4c5b67b948", "man3/statvfs.3:31")
+--      is the pathname of any file within the mounted filesystem.
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man3/statvfs.3:31")
+--      is the pathname of any file within the mounted filesystem.
+--:   is_one(buf)
+--:     documented("man-pages 6d4c5b67b948", "man3/statvfs.3:33-35")
+--      is a pointer to a
+--:   only_writes(buf)
+--:     documented("man-pages 6d4c5b67b948", "man3/statvfs.3:29")
+--      returns information about a mounted filesystem.
+--:   keeps_nothing(buf)
+--:     documented("man-pages 6d4c5b67b948", "man3/statvfs.3:29")
+--      returns information about a mounted filesystem.
+--: end
+
+-- Joins a group of what the kernel tells everybody (linux/netlink.lua).
+--: function c.setsockopt.NETLINK_ADD_MEMBERSHIP(fd, level, name, value, len)
+--:   is_case(name, NETLINK_ADD_MEMBERSHIP)
+--:     documented("man-pages 6d4c5b67b948", "man7/netlink.7:442-447")
+--      NETLINK_ADD_MEMBERSHIP
+--:   is_one_of(level, SOL_NETLINK)
+--:     documented("man-pages 6d4c5b67b948", "man7/netlink.7:428")
+--      SOL_NETLINK .
+-- The number of a group. One that isn't there is refused.
+--:   takes_any(value)
+--:     seen_in_code("linux 7.3", "net/netlink/af_netlink.c:1699")
+--      if (!val || val - 1 >= nlk->ngroups)
+--:     concluded_for_every_kernel("linux 7.3", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(value)
+--:     seen_in_code("linux 7.3", "net/netlink/af_netlink.c:1683")
+--      copy_from_sockptr(&val, optval, sizeof(val)))
+--:     concluded_for_every_kernel("linux 7.3", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
+-- Becomes readable when the process ends, whoever's child it is.
+--: function c.syscall.SYS_pidfd_open(number, pid, flags)
+--:   takes_any(pid)
+--:     seen_in_code("linux 7.3", "kernel/pid.c:708")
+--      p = find_get_pid(pid);
+--:     concluded_for_every_kernel("linux 7.3", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_one_of(flags, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/pidfd_open.2:40")
+--      argument either has the value 0, or contains the following flags:
+--:   is_handle(result, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2/pidfd_open.2:62")
+--      returns a file descriptor (a nonnegative integer).
+--:   is_released_by(result, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
+--      closes a file descriptor, so that it no longer refers to any file and
 --: end
