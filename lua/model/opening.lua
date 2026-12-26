@@ -1,6 +1,6 @@
 -- Opens the file of a 3D model: a scene (model.scene) that a reader made of it, and pictures of that by a drawer (model.drawing).
 --
---   opening({ memory, read, beside, path_beside, picture, drawer }) -> Opening
+--   opening({ memory, wake, read, beside, path_beside, picture, drawer }) -> Opening. wake: linux.system's
 --     read(path, done): done(model), or done(nil, why) if the file isn't a model that
 --       can be read. Model: scene; read(at, into) -> whether the file has bytes for all of `into` from byte `at`,
 --       which are there then; close()
@@ -23,10 +23,12 @@ local floor, max, min = math.floor, math.max, math.min
 
 -- A preview is only made of files up to this size (bytes), with what they name.
 local MOST_SMALL = 64 * 1024 * 1024
+-- So much of a file is read at once.
+local PIECE = 4 * 1024 * 1024
 
 --: Model = { scene = scenes.Scene, read = Function({ Number, memories.Bytes }, { Boolean }), close = Function({}, {}) }
 --: From = { path = Optional(String), bytes = Optional(String) }
---: Options = { memory = memories.Memory,
+--: Options = { memory = memories.Memory, wake = Function({ Function({}, {}), Optional(Number) }, {}),
 --:     read = Function({ String, Function({ Optional(Model), Optional(String) }, {}) }, {}),
 --:     beside = Function({ String, List(String), memories.Bytes, Function({ Optional(String) }, {}) }, {}),
 --:     path_beside = Function({ String, List(String) }, { Optional(String) }),
@@ -78,6 +80,21 @@ end
 
 return function(o)
 	--: is(o, Options)
+	-- Fills `into` with what the model's file has from byte `at`, in pieces, between which everything else gets its turn.
+	local function read(model, at, into, is_closed, done)
+		--: is(model, Model); is(at, Number); is(into, memories.Bytes); is(is_closed, Function({}, { Boolean })); is(done, Function({ Optional(String) }, {}))
+		local from, size = 0, into:size()
+		local function go_on()
+			if is_closed() then return done("it was closed") end
+			local count = min(PIECE, size - from)
+			if count > 0 and not model.read(at + from, into:part(from, count)) then return done("the file ends before it") end
+			from = from + count
+			if from >= size then return done(nil) end
+			o.wake(go_on, 0)
+		end
+		go_on()
+	end
+	--: is_function(read, { Model, Number, memories.Bytes, Function({}, { Boolean }), Function({ Optional(String) }, {}) }, {})
 	-- What a drawer takes of this model, whose file is at own_path. is_closed(): nobody wants it anymore.
 	local function source_of(model, own_path, is_alone, is_closed)
 		--: is(model, Model); is(own_path, String); is(is_alone, Boolean); is(is_closed, Function({}, { Boolean }))
@@ -87,7 +104,7 @@ return function(o)
 			local names, bytes = buffer and buffer.name, buffer and buffer.bytes
 			if not buffer then return done("there is no such buffer") end
 			if buffer.from == "file" then
-				return done(not model.read(buffer.at, into) and "the file ends before it" or nil)
+				return read(model, buffer.at, into, is_closed, done)
 			elseif buffer.from == "beside" and names then
 				if is_alone then return done("the files that it names aren't shared") end
 				return o.beside(own_path, names, into, done)
@@ -115,7 +132,10 @@ return function(o)
 			if not buffer or image.size < 1 or image.at + image.size > buffer.size then return done(nil) end
 			local stored, bytes, names_beside = o.memory.Bytes(image.size), buffer.bytes, buffer.name
 			if buffer.from == "file" then
-				if not model.read(buffer.at + image.at, stored) then return done(nil) end
+				return read(model, buffer.at + image.at, stored, is_closed, function(why)
+					if why then return done(nil) end
+					o.picture({ path = nil, bytes = stored:text(0, image.size) }, decoded)
+				end)
 			elseif buffer.from == "made" and bytes then
 				stored:put(0, bytes:sub(image.at + 1, image.at + image.size))
 			elseif buffer.from == "beside" and names_beside then
