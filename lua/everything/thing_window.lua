@@ -816,7 +816,7 @@ function M.open(program, first, saved, told)
 			--: is(root, Function({ String }, { elements.Element }))
 			--: is(place, nears.Place)
 			--: is(pointer, Optional(nears.Pointer))
-			local near, why = nears.open({ win = win, person = person, glyphs = given.glyphs, now_ms = given.now_ms, kept = beside_kept:under("near " .. tostring(root)), root = root, place = place, cursor = given.cursor, pointer = pointer })
+			local near, why = nears.open({ win = win, person = person, now_ms = given.now_ms, kept = beside_kept:under("near " .. tostring(root)), root = root, place = place, cursor = given.cursor, pointer = pointer })
 			if why and why ~= "what it belongs to isn't shown yet" then program.log(why) end
 			return near
 		end

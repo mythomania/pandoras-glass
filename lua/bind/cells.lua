@@ -422,6 +422,29 @@ return function(outside)
 		return cell
 	end
 
+	-- An object that C made just now. Unlike others, two that are there at once may have the same address, as Vulkan allows
+	-- for all that isn't one itself. ending: nil if it ends with what it needs
+	function cells.made(kind, pointer, ending, needs)
+		--: is(kind, Kind); is(pointer, Address); is(ending, Optional(Ending)); is(needs, List(Cell))
+		local cell = cells.new(pointer)
+		cell.kind, cell.key, cell.ending = kind, outside.number_of(pointer), ending
+		living = living + 1
+		for _, need in ipairs(needs) do
+			keep(cell, need)
+		end
+		return handle_of(kind, cell)
+	end
+
+	-- Gives up a handle: what it stands for ends once nothing needs it any more.
+	function cells.let_go(handle)
+		--: is(handle, Handle)
+		local cell = handle.cell
+		if cell then
+			empty(handle, cell)
+			cells.drop(cell)
+		end
+	end
+
 	-- Calls that call back --------------------------------------------------------------------------------------------
 
 	-- Marks all that is connected to some cells as used, and keeps it alive. Returns it, for `leave`.

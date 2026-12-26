@@ -2,6 +2,7 @@
 -- takes, the program goes on. It says "gone" then, and can be started again.
 --
 --   libraries(opts) -> start; opts: { c, memory, architecture, root, socket, now_ms, log }, as linux.system has them
+--   limits(c, architecture, root, may, library) -> what apart.lock takes, as a Value; library: a file that may be read, too, or ""
 --   start(what) -> a Library, or nil and why. what: a What
 --   Library:
 --     call(name, values, done) -> its number, for stop. name: "Gio.File.new_for_path", a method with its object as the first value, or what the library's
@@ -124,6 +125,8 @@ local function limits(c, architecture, root, may, library)
 		landlock = fields({ create = c.SYS_landlock_create_ruleset, add = c.SYS_landlock_add_rule, restrict = c.SYS_landlock_restrict_self }), architecture = ARCHITECTURES[architecture] or 0,
 		socket = c.SYS_socket, has_network = may.network, may_be_open = may.may_be_open })
 end
+
+M.limits = limits
 
 -- Runs a function of the program in the middle of other work, which goes on if that fails.
 local function tell(self, f)

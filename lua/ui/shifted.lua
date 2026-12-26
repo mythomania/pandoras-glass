@@ -49,6 +49,8 @@ local function paint(p, x, y)
 		return { kind = "radial", x = p.x + x, y = p.y + y, rx = p.rx, ry = p.ry, stops = p.stops, repeats = p.repeats }
 	elseif p.kind == "conic" then
 		return { kind = "conic", x = p.x + x, y = p.y + y, angle = p.angle, stops = p.stops }
+	elseif p.kind == "steps" then
+		return { kind = "steps", of = p.of, number = p.number, x = p.x + x, y = p.y + y, w = p.w, h = p.h, seen = p.seen, scaling = p.scaling }
 	else
 		return { kind = "picture", image = p.image, x = p.x + x, y = p.y + y, w = p.w, h = p.h, tiled = p.tiled, cut = p.cut, sides = p.sides }
 	end
@@ -76,7 +78,7 @@ local function shift(into, ops, x, y)
 		else
 			local map, cut, list = op.map, op.cut, display.new()
 			-- With a map, the place is a matter of that alone.
-			shift(list, op.list, map and 0 or x, map and 0 or y)
+			shift(list, op.own.ops, map and 0 or x, map and 0 or y)
 			into:group(list, { map = map and { map.a, map.b, map.c, map.d, map.e + x, map.f + y }, cut = cut and shape(cut, map and 0 or x, map and 0 or y),
 				solid = op.solid, blend = op.blend })
 		end

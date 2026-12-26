@@ -17,6 +17,8 @@
 --   the rest of a popup: see window.window
 local bit = require("bit")
 local layers = require("wayland.layer")
+local lists = require("draw.list")
+local region = require("draw.region")
 local popups = require("window.popup")
 local surfaces = require("wayland.surface")
 local wire = require("wayland.wire")
@@ -149,7 +151,13 @@ function Popups:open(parent, place)
 	surface:adopt(function(what)
 		measure()
 		-- Its size is known with the first configure only.
-		if popup.configured then tell(what, popup) end
+		if what == "showing" then
+			popup:tell_margin()
+		elseif what == "shown" then
+			popup:move_later()
+		elseif popup.configured then
+			tell(what, popup)
+		end
 	end)
 	conn:adopt(xdg_surface, function(opcode, m)
 		if opcode == 0 then popup:configure(m) end
@@ -239,11 +247,11 @@ function Popup:tell_margin()
 	local inner = u32(around.left) .. u32(around.top) .. u32(max(1, w - around.left - around.right))
 		.. u32(max(1, h - around.top - around.bottom))
 	conn:send(self.xdg_surface, 3, inner) -- set_window_geometry
-	local region = conn:new_id()
-	conn:send(shared.compositor, 1, u32(region)) -- create_region
-	conn:send(region, 1, inner) -- add
-	conn:send(surface.id, 5, u32(region)) -- set_input_region
-	conn:destroy(region, 0)
+	local area = conn:new_id()
+	conn:send(shared.compositor, 1, u32(area)) -- create_region
+	conn:send(area, 1, inner) -- add
+	conn:send(surface.id, 5, u32(area)) -- set_input_region
+	conn:destroy(area, 0)
 end
 
 function Popup:position()
@@ -254,15 +262,13 @@ end
 
 function Popup:ready() return self.configured and not self.closed and self.surface:ready() end
 
-function Popup:buffer()
-	if not self.configured or self.closed then return nil end
-	return self.surface:buffer()
+function Popup:show(list, changed)
+	--: is(list, lists.DisplayList)
+	--: is(changed, List(region.Rect))
+	if self.configured and not self.closed then self.surface:show(list, changed) end
 end
 
-function Popup:present(rects)
-	if self.closed then return end
-	self:tell_margin()
-	self.surface:present(rects)
+function Popup:move_later()
 	local later = self.later
 	if later and self.surface.shown_w then
 		self.later = nil

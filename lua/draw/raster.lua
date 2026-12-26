@@ -8,7 +8,7 @@
 -- whole pixels. nearest: what stroke knows of the row it draws: the squared
 -- distances from the centers of its pixels to the nearest segment. covers,
 -- colors: the row being painted. spares: surfaces of the same size
--- that groups are drawn with (raster.spare). Coordinates are
+-- that groups are drawn with (raster.spare). later: as draw.scaled's Where has it. Coordinates are
 -- device pixels. Colors are 0xAARRGGBB with straight (not premultiplied)
 -- alpha; an alpha below 0xff blends.
 local bit = require("bit")
@@ -16,13 +16,15 @@ local blends = require("draw.blend")
 local covers = require("draw.cover")
 local paints = require("draw.paint")
 local memory = require("bind.memory")
+local painters = require("draw.painter")
+local scaled = require("draw.scaled")
 
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 local floor, ceil, min, max, sqrt, abs = math.floor, math.ceil, math.min, math.max, math.sqrt, math.abs
 local huge = math.huge
 
 --: local Pixels = memory.UInt32s
---: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.Cover, new = memory.Memory, spares = Map(Number, Surface) }
+--: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.Cover, new = memory.Memory, spares = Map(Number, Surface), painter = Optional(painters.Painter), later = Optional(List(scaled.Later)) }
 --: Image = { px = Pixels, w = Number, h = Number }
 
 local M = {}
@@ -34,7 +36,7 @@ function M.new(new, w, h)
 	local spares = {}
 	--: is(spares, Map(Number, Surface))
 	local s = { px = new.UInt32s(w * h), w = w, h = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w),
-		covers = new.Doubles(w), colors = new.UInt32s(w), cover = covers.new(new, w), new = new, spares = spares }
+		covers = new.Doubles(w), colors = new.UInt32s(w), cover = covers.new(new, w), new = new, spares = spares, painter = nil, later = nil }
 	--: is(s, Surface)
 	return s
 end
