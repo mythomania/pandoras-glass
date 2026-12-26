@@ -89,6 +89,19 @@ function M.read(document)
 	end
 	--: is_function(keys_of, { Optional(Json) }, { List(List(String)) })
 
+	-- What is sent as this media type.
+	local function type_as(media, wanted, place)
+		--: is(media, String)
+		--: is(wanted, Optional(Json))
+		--: is(place, String)
+		local own = fields_of(wanted)
+		-- OpenAPI 3.1, "Considerations for File Uploads" and "Media Type Object": any bytes are described by no schema or an empty one.
+		if media == "application/octet-stream" and (wanted == nil or own and next(own) == nil) then return { is = "bytes" } end
+		if wanted == nil then return types.anything("no schema") end
+		return reader.type(wanted, place)
+	end
+	--: is_function(type_as, { String, Optional(Json), String }, { types.Type })
+
 	-- The type of what has a "content", a "schema" or, in 2.0, is a schema itself, and the media type if that says how it's written.
 	local function type_of(value, place)
 		--: is(value, Fields)
@@ -97,8 +110,8 @@ function M.read(document)
 		if content then
 			local media = best_media(content)
 			local inner = media and fields_of(content[media])
-			if inner and inner.schema ~= nil then return reader.type(inner.schema or false, place), media end
-			return types.anything("no schema"), media
+			if not media then return types.anything("no schema"), media end
+			return type_as(media, inner and inner.schema, place), media
 		end
 		if value.schema ~= nil then return reader.type(value.schema or false, place), nil end
 		if value.type ~= nil or value.enum ~= nil or value["$ref"] ~= nil then
@@ -249,8 +262,7 @@ function M.read(document)
 					for _, media in ipairs(sorted(content)) do
 						local inner = fields_of(content[media]) or NONE
 						-- What is JSON to its description can still be a file.
-						local wanted = inner.schema or inner.itemSchema
-						add(media, wanted ~= nil and reader.type(wanted, place_name .. " " .. status) or types.anything("no schema"))
+						add(media, type_as(media, inner.schema or inner.itemSchema, place_name .. " " .. status))
 					end
 				elseif response.schema ~= nil then
 					local type_ = reader.type(response.schema or false, place_name .. " " .. status)

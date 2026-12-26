@@ -1,23 +1,44 @@
 #!/bin/sh
 # Runs all tests (tests/run.lua), several at the same time on at most a quarter of the cores, and prints what each part
-# printed once it is done. What tests/page_test.lua takes from the environment is passed on.
+# printed once it is done, and at the end how many there were and what was skipped. What tests/page_test.lua takes from the
+# environment is passed on. The servers are those that tests/servers finds.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 [ -n "${TESTS_APART:-}" ] || exec "$here/apart" "$here/all" "$@"
 
+if command -v nix > /dev/null; then eval "$("$here/servers")"; fi
+printed=$TESTS_APART/printed
 {
 	for test in "$here"/*_test.lua; do
 		name=$(basename "$test" _test.lua)
-		[ "$name" = page ] || echo "$name: "
+		case $name in
+			page) ;;
+			# These wait for servers most of the time.
+			repositories) for part in 1 2 3 4 5 6 7 8; do echo "$part/8 $name: "; done ;;
+			folders | mails | chats | printers) for part in 1 2 3; do echo "$part/3 $name: "; done ;;
+			*) echo "1/1 $name: " ;;
+		esac
 	done
-	echo "page: the_look_of_what_comes_later"
+	echo "1/1 page: the_look_of_what_comes_later"
 	for browser in chromium firefox; do
 		for part in each_word each_word_of_others each_condition each_condition_of_others a_rule_over_a_kind the_focus the_songs the_controls \
-			large_text what_is_said what_is_drawn behind_the_top an_arrow_over_a_field weights random_drawn; do echo "page: ${part}_in_$browser"; done
-		for part in 1 2 3 4; do echo "page: random_${part}_in_$browser"; done
+			large_text what_is_said what_is_drawn behind_the_top an_arrow_over_a_field weights random_drawn; do echo "1/1 page: ${part}_in_$browser"; done
+		for part in 1 2 3 4; do echo "1/1 page: random_${part}_in_$browser"; done
 	done
 } | here=$here xargs -d "\n" -P "$((($(nproc) + 3) / 4))" -I{} sh -c '
 	result=0
-	printed=$("$here/../bin/luajit" "$here/run.lua" "$1" 2>&1) || result=$?
+	printed=$(TESTS_PART="${1%% *}" "$here/../bin/luajit" "$here/run.lua" "${1#* }" 2>&1) || result=$?
 	printf "%s\n%s\n" "$1" "$printed"
-	exit "$result"' sh {}
+	exit "$result"' sh {} > "$printed" 2>&1 &
+running=$!
+tail -n +1 -f --pid="$running" "$printed"
+result=0
+wait "$running" || result=$?
+awk '/^[0-9]+ passed, [0-9]+ failed/ { passed += $1; failed += $3; skipped += $5 }
+	/^SKIPPED / { why[++n] = $0 }
+	END {
+		print "\nIn all: " passed " passed, " failed " failed, " skipped + 0 " skipped"
+		for (i = 1; i <= n; i++) print why[i]
+		if (n > 0) print "tests/servers get fetches the servers that aren'"'"'t here."
+	}' "$printed"
+exit "$result"

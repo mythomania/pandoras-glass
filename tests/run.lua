@@ -6,6 +6,7 @@
 -- fails by raising an error. With patterns, only tests whose "file: name"
 -- contains one of them run. Prints each failure, what was skipped as something
 -- it needs isn't there, and a summary, and exits non-zero when any test fails.
+-- With TESTS_PART=2/5 in the environment, only the second of five parts of these.
 -- tests/all runs all of them, several at the same time.
 --
 -- The tests run inside, as the library does. Each file is handed what
@@ -111,6 +112,10 @@ function support.made(path) return modules.load(path)() end
 function support.skip(why) error({ skipped = why }, 0) end
 support.compositor = modules.load(here .. "/compositor.lua")(support)
 
+local part, parts = (os.getenv("TESTS_PART") or "1/1"):match("^(%d+)/(%d+)$")
+part, parts = tonumber(part), tonumber(parts)
+assert(part and part >= 1 and part <= parts, "TESTS_PART is written like 2/5")
+local count = 0
 local passed, failed, skipped = 0, 0, 0
 for _, file in ipairs(lines('ls "$1"', here)) do
 	if file:match("_test%.lua$") then
@@ -120,7 +125,9 @@ for _, file in ipairs(lines('ls "$1"', here)) do
 		table.sort(names)
 		for _, name in ipairs(names) do
 			local label = file:gsub("_test%.lua$", "") .. ": " .. name
-			if wanted(label) then
+			local is_wanted = wanted(label)
+			if is_wanted then count = count + 1 end
+			if is_wanted and count % parts == part % parts then
 				local ok, err = xpcall(tests[name], function(e) return type(e) == "table" and e.skipped and e or debug.traceback(e) end)
 				if ok then
 					passed = passed + 1
