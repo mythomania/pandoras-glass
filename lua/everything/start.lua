@@ -166,8 +166,9 @@ end
 follow_look()
 sys.hear_shade(look.by_desktop)
 local ways = {
-	require("everything.ways.folder")({ blank = blank }),
+	require("everything.ways.folder")({ blank = blank, tools = { now_ms = sys.now_ms, wake = sys.wake } }),
 	require("everything.ways.picture")({ checkers = checkers_of, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
+	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of }),
 	require("everything.ways.data")(),
 	require("everything.ways.text")(),
 	require("everything.ways.unknown")(),
