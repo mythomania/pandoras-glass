@@ -17,6 +17,14 @@ export function fold(text) {
 }
 
 /**
+ * Capital letters for a to z, and nothing else.
+ * @param {string} text
+ */
+export function capital(text) {
+	return text.replace(/[a-z]+/g, (letters) => letters.toUpperCase());
+}
+
+/**
  * Whether text is part again and again, at least once.
  * @param {string} text
  * @param {string} part

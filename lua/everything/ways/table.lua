@@ -22,6 +22,8 @@ local results = require("results")
 local shown = require("ui.shown")
 local sqlite = require("tables.sqlite")
 local tables = require("tables.table")
+local text_files = require("everything.text_files")
+local thing = require("everything.thing")
 local things = require("ui.things")
 local values = require("web.values")
 local way = require("everything.way")
@@ -42,7 +44,8 @@ local SEPARATORS = { csv = "", tsv = "\t", tab = "\t" } --: is(SEPARATORS, Map(S
 local LEAST_WIDE, USUAL_WIDE, MOST_WIDE, LEAST_HIGH, USUAL_HIGH, MOST_HIGH, AROUND, TOP = 320, 720, 1000, 240, 480, 680, 14, 40
 local LETTERS = 14
 -- A window waits so long for the first rows, and a small look is given up after so long (ms). RETRY_MS: how often it's looked again whether typing is over
-local WAIT_MS, SMALL_MS, RETRY_MS = 1000, 4000, 300
+-- LOG_MS: a database is read again at most so often when others write to it.
+local WAIT_MS, SMALL_MS, RETRY_MS, LOG_MS = 1000, 4000, 300, 1000
 -- For who can't show a small table.
 local LINES = 6
 local NOTHING = { is = "null" } --: is(NOTHING, json.Json)
@@ -62,7 +65,7 @@ local function kind_of(name, begins)
 	--: is(name, String); is(begins, String)
 	local ending = ending_of(name)
 	if WORKBOOKS[ending] and begins:sub(1, 2) == "PK" then return "xlsx" end
-	if SEPARATORS[ending] and open_text.is_text(open_text.whole_letters(begins)) then return "csv" end
+	if SEPARATORS[ending] and text_files.is_text(text_files.whole_letters(begins, way.BEGINS)) then return "csv" end
 	if begins:sub(1, 16) == "SQLite format 3\0" then return "sqlite" end
 	return nil
 end
@@ -465,6 +468,31 @@ return function(o)
 				end)
 			end
 			--: is_function(looked, {}, {})
+			-- What other programs have saved can be only in the log beside a database for a while (sqlite.org/wal.html). One of them may write there all the time.
+			local is_logged, is_logged_again = false, false
+			local function logged()
+				if is_closed then return end
+				if is_logged then
+					is_logged_again = true
+					return
+				end
+				if is_typing() or is_saving then return tools.wake(logged, tools.now_ms() + RETRY_MS) end
+				is_logged = true
+				read_again(function(why)
+					wrong(why)
+					tools.wake(function()
+						is_logged = false
+						if not is_logged_again then return end
+						is_logged_again = false
+						logged()
+					end, tools.now_ms() + LOG_MS)
+				end)
+			end
+			--: is_function(logged, {}, {})
+			if kind == "sqlite" then
+				local folder_at, name = thing.place_of(around.at())
+				if folder_at and name then around.follow(folder_at, name .. "-wal", logged) end
+			end
 
 			-- Saving ----------------------------------------------------------------------------------------
 
@@ -884,6 +912,9 @@ return function(o)
 					end
 				end)
 				if not grid.can_change then return out end
+				add("paste_cells", function()
+					around.copied(function(given) if given then one.shown:take(given) else around.say("The clipboard is empty.") end end)
+				end)
 				add("edit_cell", function() grid:begin(nil) end)
 				if table_.adds then add("add_row", function() grid:add_row() end) end
 				if table_.removes then add("remove_rows", function() grid:remove_rows() end) end
@@ -987,6 +1018,15 @@ return function(o)
 					if list_shown then list_shown:resize(LETTERS * scale) end
 					noted:wrote("page")
 					around.keep()
+				end, places = function()
+					local out, now = {}, current
+					--: is(out, List(way.Place))
+					if is_text or #listing.tables < 2 then return out end
+					for _, one in ipairs(listing.tables) do
+						if one.is_hidden or now and now.name == one.name then continue end
+						out[#out + 1] = { key = one.name, label = one.name, words = kind == "xlsx" and "sheet" or "table", note = kind == "xlsx" and "Sheet" or "Table", go = function() go_to(one.name) end }
+					end
+					return out
 				end, is_paper = true, looked = looked, reload = function(done)
 					local own_text = text
 					if is_text and own_text then return own_text.reload(done) end

@@ -270,6 +270,7 @@ return function(opts)
 			or env("DBUS_SESSION_BUS_ADDRESS") or runtime and "unix:path=" .. runtime .. "/bus" or ""
 		return dbus_service(connect_any(address), dbus_notes)
 	end
+	--: is_function(open_bus, { OneOf("session", "system") }, { dbus_service.Bus })
 
 	-- The session bus knows its address, unless the environment has another.
 	local function accessibility_bus()
@@ -353,7 +354,8 @@ return function(opts)
 	end
 	--: is_function(pins_by_tags, {}, { Boolean })
 
-	local desktops = desktops_of({ c = opts.c, memory = memory, socket = socket, getenv = env, files = { read_file = file.read_file, list = file.list }, is_alive = process.alive, log = log })
+	local desktops = desktops_of({ c = opts.c, memory = memory, socket = socket, getenv = env, files = { read_file = file.read_file, list = file.list, replace_file = file.replace_file, remove = file.remove }, is_alive = process.alive,
+		now_ms = process.now_ms, bus = function() return open_bus("session") end, scripts = opts.root .. "/data", log = log })
 
 	local function problem_with_window(where)
 		--: is(where, places.Where)

@@ -26,8 +26,8 @@ local M = {}
 --: Line = { from = Number, to = Number, next_at = Number, fields = List(Field) }
 -- parts: in their order, none within another; each says where it is in the text as it was.
 --: Edits = { parts = List(edits.Part), called = tables.Called }
--- How many rows are in a block, and by how many the kinds of columns are guessed; how much is read of a file at once.
-local BLOCK, GUESSED_BY, PIECE = 64, 1000, 2 ^ 20
+-- How many rows are in a block, and by how many the kinds of columns are guessed; how much is read of a file at once, to find its rows and for a block.
+local BLOCK, GUESSED_BY, PIECE, AHEAD = 64, 1000, 2 ^ 20, 2 ^ 18
 local KINDS = { "text" } --: is(KINDS, List(tables.Kind))
 
 -- Reads on from where it stopped, and stops again after so many bytes. at: past the end if that was all
@@ -165,7 +165,40 @@ end
 
 --: Texts = List(String)
 -- Where the rows of a file are, as far as that is known. marks: the byte where each block begins, from 0. count: of rows so far, also those with the names. at: from where on nobody has looked yet.
---: Held = { file = files.File, separator = String, marks = List(Number), count = Number, at = Number, is_whole = Boolean, trouble = Optional(results.Trouble), ensure = walked.Ensure }
+-- piece: what was read last, from the byte from_byte on. parsed: the last blocks that somebody asked for, by number: whoever goes through all of them needs each twice.
+--: Held = { piece = { from_byte = Number, content = String }, parsed = Map(Number, List(Texts)), file = files.File, separator = String, marks = List(Number), count = Number, at = Number, is_whole = Boolean, trouble = Optional(results.Trouble), ensure = walked.Ensure }
+local function split(content, separator)
+	--: is(content, String); is(separator, String)
+	local out = {}
+	--: is(out, List(Texts))
+	if not content:find('"', 1, true) then
+		for line in content:gmatch("[^\r\n]+") do
+			local values, at, count = {}, 1, 0
+			--: is(values, Texts)
+			while true do
+				local found = line:find(separator, at, true)
+				count = count + 1
+				if not found then break end
+				values[count] = line:sub(at, found - 1)
+				at = found + 1
+			end
+			values[count] = line:sub(at)
+			out[#out + 1] = values
+		end
+		return out, nil
+	end
+	local lines, why = read(content, separator)
+	if not lines then return nil, why or "" end
+	for k, line in ipairs(lines) do
+		local values = {}
+		--: is(values, Texts)
+		for n, field in ipairs(line.fields) do values[n] = value_of(content, field) end
+		out[k] = values
+	end
+	return out, nil
+end
+--: is_function(split, { String, String }, { Optional(List(Texts)), Optional(String) })
+
 local function hold(tools, file, separator)
 	--: is(tools, results.Tools); is(file, files.File); is(separator, String)
 	local left, held = "", nil
@@ -182,6 +215,7 @@ local function hold(tools, file, separator)
 			end
 			local is_last = #part.value < PIECE
 			local content, at = left .. part.value, 1
+			own.piece = { from_byte = begins, content = content }
 			if begins == 0 and content:sub(1, 3) == MARK then at = 4 end
 			local count = own.count
 			while at <= #content do
@@ -201,7 +235,7 @@ local function hold(tools, file, separator)
 			next_()
 		end)
 	end, function() return held ~= nil and (held.is_whole or held.trouble ~= nil) end)
-	local made = { file = file, separator = separator, marks = {}, count = 0, at = 0, is_whole = false, trouble = nil, ensure = ensure } --: is(made, Held)
+	local made = { piece = { from_byte = 0, content = "" }, parsed = {}, file = file, separator = separator, marks = {}, count = 0, at = 0, is_whole = false, trouble = nil, ensure = ensure } --: is(made, Held)
 	held = made
 	return made
 end
@@ -216,20 +250,24 @@ local function read_block(tools, held, i, told)
 			local trouble, from = held.trouble, held.marks[i]
 			if trouble and not (from and held.marks[i + 1]) then return told(trouble) end
 			if not from then return told(results.done(nil)) end
+			local known = held.parsed[i]
+			if known then return told(results.done(known)) end
 			local to = held.marks[i + 1] or held.at
-			steps.now(held.file.read_part({ from_byte = from, count_bytes = to - from }, function(part)
-				if part.is ~= "done" then return told(part) end
-				local lines, why = read(part.value, held.separator)
+			local function tell()
+				local piece = held.piece
+				local lines, why = split(piece.content:sub(from - piece.from_byte + 1, to - piece.from_byte), held.separator)
 				if not lines then return told(results.failed(why or "")) end
-				local out = {}
-				--: is(out, List(Texts))
-				for k, line in ipairs(lines) do
-					local values = {}
-					--: is(values, Texts)
-					for n, field in ipairs(line.fields) do values[n] = value_of(part.value, field) end
-					out[k] = values
-				end
-				told(results.done(out))
+				-- The last one goes on when there is more of the file.
+				if held.marks[i + 1] then held.parsed = { [i - 1] = held.parsed[i - 1], [i] = lines } end
+				told(results.done(lines))
+			end
+			local function is_there() return from >= held.piece.from_byte and to <= held.piece.from_byte + #held.piece.content end
+			if is_there() then return tell() end
+			steps.now(held.file.read_part({ from_byte = from, count_bytes = math.max(to - from, AHEAD) }, function(part)
+				if part.is ~= "done" then return told(part) end
+				held.piece = { from_byte = from, content = part.value }
+				if not is_there() then return told(results.failed("the file has become shorter")) end
+				tell()
 			end))
 		end)
 	end, tools.now_ms())

@@ -1,5 +1,6 @@
 -- From lua/everything/opener.lua. Made by tools/carried/write.lua: don't change it here.
 local described = require("web.described")
+local folder_types = require("folders.folder_types")
 
 local own = {
 	["everything.opener.Where"] = { is = "record",
@@ -16,4 +17,4 @@ local own = {
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, { require("folders.folder_types") })
+return described.with(own, { folder_types })

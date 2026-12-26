@@ -120,7 +120,7 @@ What it doesn't do: the functions are gone when the program ends, so only what o
 
 ## What is written
 
-`lua/web/described.lua` and the tool; `lua/actions/`; `lua/ui/`: `bindings`, `marking`, `near`, `beside`, `palette`; `lua/everything/`: `start`, `program` (all windows), `thing_window` (one), `finder`, `doing`, `ways/`, `shipped`, `seen`;
+`lua/web/described.lua` and the tool; `lua/actions/`; `lua/ui/`: `bindings`, `marking`, `near`, `beside`, `palette`; `lua/everything/`: `start`, `program` (all windows), `thing_window` (one), `desktop_presentation` (how it's drawn), `finder`, `doing`, `ways/`, `shipped`, `seen`;
 `bin/everything`. If a file needs the name of an interface, other than `start`, the ways, and what puts things into folders, the design is wrong.
 
 ## What stands in the way

@@ -12,7 +12,9 @@
 --   bindings.bind(list, own) -> bound, for lookups. own: the user's bindings, by id: keys that replace the defaults
 --   bindings.run(bound, commands, scope, press, is_in_text, event) -> whether a command handled it. press: a key in this notation, or a pointer input
 --   bindings.has(bound, id, scope, press): whether this input is bound to this command
+--   bindings.of_press(press) -> the notation of a press on something, such as "mouse:double"
 --   bindings.shown(bound, id) -> the key of the command as shown to users, or nil
+local texts = require("unicode.texts")
 local controls = require("ui.control")
 
 local M = {}
@@ -42,10 +44,16 @@ function M.of_key(e)
 end
 --: is_function(M.of_key, { controls.Key }, { Optional(String) })
 
+function M.of_press(p)
+	--: is(p, controls.Press)
+	return p.device .. (p.count == 2 and ":double" or ":click")
+end
+--: is_function(M.of_press, { controls.Press }, { String })
+
 function M.of_text(e)
 	--: is(e, controls.Key)
 	local text = e.text
-	if not text or text == e.key or not text:find("^[%z\1-\127\194-\244][\128-\191]*$") or text:find("^[%a%c ]$") then return nil end
+	if not text or text == "" or text == e.key or texts.first(text, 1) ~= text or text:find("^[%a%c ]$") then return nil end
 	return (e.ctrl and "ctrl+" or "") .. (e.alt and "alt+" or "") .. (e.super and "super+" or "") .. text
 end
 --: is_function(M.of_text, { controls.Key }, { Optional(String) })
@@ -108,9 +116,9 @@ function M.shown(bound, id)
 	if not key then return nil end
 	-- The key itself can be +.
 	local before, last = key:match("^(.*%+)(.+)$")
-	for part in (before or ""):gmatch("[^+]+") do parts[#parts + 1] = NAMES[part] or part:upper() end
+	for part in (before or ""):gmatch("[^+]+") do parts[#parts + 1] = NAMES[part] or texts.capital(part) end
 	last = last or key
-	parts[#parts + 1] = NAMES[last] or last:upper()
+	parts[#parts + 1] = NAMES[last] or texts.capital(last)
 	return table.concat(parts, "+")
 end
 --: is_function(M.shown, { Bound, String }, { Optional(String) })

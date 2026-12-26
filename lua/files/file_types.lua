@@ -1,5 +1,6 @@
 -- From lua/files/file.lua. Made by tools/carried/write.lua: don't change it here.
 local described = require("web.described")
+local property_types = require("finding.property_types")
 
 local own = {
 	["files.file.Coming"] = { is = "record",
@@ -48,4 +49,4 @@ local own = {
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, { require("finding.property_types") })
+return described.with(own, { property_types })

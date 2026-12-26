@@ -3,6 +3,7 @@
 --
 --   starts(text, beginning) -> whether it begins with that
 --   fold(text) -> with small letters for A to Z, and nothing else changed
+--   capital(text) -> with capital letters for a to z, and nothing else changed
 --   repeats(text, part) -> whether it is part again and again, at least once
 --   size(text) -> how many bytes it takes in UTF-8, to know how much is kept
 --   first(text, count) -> its first characters, that many or all it has; characters are those of Unicode
@@ -19,6 +20,11 @@ end
 function M.fold(text)
 	--: is(text, String)
 	return text:lower()
+end
+
+function M.capital(text)
+	--: is(text, String)
+	return text:upper()
 end
 
 function M.repeats(text, part)

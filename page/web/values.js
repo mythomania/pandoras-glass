@@ -1,4 +1,5 @@
 // Reading what came as JSON: each gives an error if it isn't what it says. In a page this stands for lua/web/values.lua.
+/** @import { Json } from "./json.js" */
 
 /**
  * @param {string} what
@@ -8,38 +9,37 @@ export function wrong(what) {
 	throw new Error(`not what was expected: ${what}`);
 }
 
-/** @param {unknown} value */
+/** @param {Json | undefined} value */
 export function text(value) {
 	return typeof value === "string" ? value : wrong("a text");
 }
 
-/** @param {unknown} value */
+/** @param {Json | undefined} value */
 export function number(value) {
 	return typeof value === "number" ? value : wrong("a number");
 }
 
-/** @param {unknown} value */
+/** @param {Json | undefined} value */
 export function boolean(value) {
 	return typeof value === "boolean" ? value : wrong("true or false");
 }
 
-/** @param {unknown} value */
+/** @param {Json | undefined} value */
 export function is_nil(value) {
-	return value === undefined || value === null;
+	return value === undefined || typeof value === "object" && value.is === "null";
 }
 
-/**
- * @param {unknown} value
- * @returns {unknown[]}
- */
+/** @param {Json | undefined} value */
+export function is_list(value) {
+	return typeof value === "object" && value.is === "list";
+}
+
+/** @param {Json | undefined} value */
 export function items(value) {
-	return Array.isArray(value) ? value : wrong("a list");
+	return typeof value === "object" && value.is === "list" ? value.items : wrong("a list");
 }
 
-/**
- * @param {unknown} value
- * @returns {Map<string, unknown>}
- */
+/** @param {Json | undefined} value */
 export function fields(value) {
-	return typeof value === "object" && value !== null && !Array.isArray(value) ? new Map(Object.entries(value)) : wrong("a record");
+	return typeof value === "object" && value.is === "object" ? value.fields : wrong("a record");
 }
