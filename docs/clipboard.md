@@ -1,6 +1,14 @@
 # Clipboard manager
 
-*A design. Nothing in it is built yet.* The user asked for "a proper clipboard manager perhaps. bonus points if it survives app restarts". On whether it should remember everything or only what is
+| Part | State |
+|---|---|
+| Permanent deletion in the store | built, [store.md](store.md) |
+| Copies made in this program: history, rules, expiry, Pause, "Paste as…" | built, in `lua/clipboard` and `lua/everything/copies.lua` |
+| Putting the last copy back | not built |
+| Copies made in other programs | not built |
+| Windows, the web page, staying in the background, "Don't remember copies from this program" | not built |
+
+What was built differs from the design in a few places, listed under "As built". The user asked for "a proper clipboard manager perhaps. bonus points if it survives app restarts". On whether it should remember everything or only what is
 copied in the app, they said "the question is seldom a or b no?", so that is adjustable. Everything else here was concluded by an LLM.
 
 **[T]** was tried on December 27, 2026 with Mutter 51.1, in a sandbox without the user's session. **[S]** was read in the source or the official documentation. The rest is reasoning.
@@ -12,6 +20,16 @@ copied in the app, they said "the question is seldom a or b no?", so that is adj
 - Passwords are left out if the program they come from marks them. Many do, but not all, and an unmarked password can't be recognized.
 - After a restart, the last copy is put back if the clipboard is empty.
 - On GNOME, all copies can be seen without an extension, through XWayland.
+
+## As built
+
+- **Where:** `Clipboard history` (Ctrl+Alt+V) and `Paste as…` (Ctrl+Shift+V) are in every window. Choosing a copy puts it on the clipboard, and also pastes it if the window it was opened from has the cursor in a text or a table. Pause, "Clear clipboard history…" and the settings are at the end of the same list.
+- **As a folder:** "Open as folder" shows the copies in a window like any other folder (`clipboard/history_folder.lua`), with previews. It lists the 300 newest; search finds all of them, but also shows at most 300 at a time. "Delete copy" (Delete) can be undone until the window is
+  closed. "Delete copy permanently…" (Shift+Delete) asks first.
+- **Settings** are in `clipboard.json` next to `look.json`, with the rules as in `shipped.clipboard`; `clipboard/rules.lua` describes the format. The file is created when they are opened for the first time, and changes apply as soon as it's saved. With an error in it, the previous settings stay.
+- **Formats from our own program:** only the ones named in `keeps` of an `Offered` are stored, since the others can be produced from them: the addresses for files, the cells for tables.
+- **Not recorded:** text copied from a small field next to a window, such as the one for renaming (`ui/near.lua`), and what is dragged.
+- **Encrypted and removable disks:** what counts is the file that the window in front shows.
 
 ## What is remembered
 

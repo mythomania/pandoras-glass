@@ -6,16 +6,22 @@
 --     shipped: what holds until the person has it otherwise: people, bindings, slots, layout. look: everything.look's. look_file(): where its file is, which is there then, or nil and why. applied(path): if the program goes by the file there, what everything.way says of it
 --     tools: actions of every window that need the window itself (thing_window's Tool), such as lenses; their labels are in shipped.people
 --     trash: files.trash' Trash. date_text(): now, here: "2026-12-26T21:15:00". shown(path): how people of this system write it. file_with(name, content): the path of a file with it for another program, or nil home: the path of one's own folder. own(): the path of where that goes which is put nowhere in particular, or nil and why; it exists by then
+--     copies: everything.copies' Copies. places: names of what isn't on the disk, by address, such as the clipboard history
 --     is_file(path), read_file(path): of the disk, for what other programs hand over by its path
 --     find: makes an everything.looking for some roots. folder(path): the folder there
 --     picture_of(list, w, h, scale): a display list drawn by the processor, w by h device pixels. journal: what is to be there again. unix_time, now_ms, wake: as linux.system has them. log(message)
 --   Program_: start(): what was left comes back; the finder, if there is nothing. asked(paths, token): somebody has started the program again, or for the first time, with these files and folders to be opened; without any, the finder comes. token: as ui.window's in_name_of, or nil. is_opening(): a window is about to come, or something is still being written
 --     say(text): beside the window in front. quit(): ends it with all windows as they are. finish(): keeps what isn't kept yet
 --
+--     open_list(listed): the finder with this list (finder's Listed). open(at, name): in a window. front() -> the path of what the window in front shows, or nil
+--     confirm(asked): everything.confirm's. small(at): how something looks in the finder, or nil until it's known
+--
 -- What a person closes is put away. What was open when the program ended, by "Quit", by itself or with the computer, is there again at the next start.
 local arounds = require("everything.around")
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
+local confirms = require("everything.confirm")
+local copying = require("everything.copies")
 local described = require("web.described")
 local disk = require("everything.disk")
 local doing = require("everything.doing")
@@ -32,6 +38,7 @@ local looking = require("everything.looking")
 local looks = require("everything.look")
 local markings = require("ui.marking")
 local paints = require("draw.paint")
+local palettes = require("ui.palette")
 local raster = require("draw.raster")
 local reaching = require("everything.reach")
 local notices = require("everything.notice")
@@ -57,9 +64,9 @@ local M = {}
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
 --: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), hands = Map(String, String), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
---: Options = { tools = List(thing_windows.Tool), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--: Options = { copies = copying.Copies, places = Map(String, String), tools = List(thing_windows.Tool), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
---: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), finish = Function({}, {}) }
+--: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
 --: Recent = { path = String, is_folder = Boolean }
 
 local KIND = "folders.folder.Folder"
@@ -484,6 +491,12 @@ function M.new(o)
 		return nil
 	end
 	--: is_function(small_at, { String }, { Optional(way.Small) })
+	local function small_in_finder(at)
+		--: is(at, String)
+		local small = small_at(at)
+		return small and { picture = small.picture, text = small.text } or nil
+	end
+	--: is_function(small_in_finder, { String }, { Optional(palettes.Small) })
 	-- Where somebody has been, and where pasted things are. One that is in another is searched with that.
 	local function roots()
 		local paths, out = {}, {} --: is(paths, List(String)); is(out, List(looking.Root))
@@ -561,14 +574,14 @@ function M.new(o)
 		if now then now.close() end
 		for _, one in ipairs(all) do one.close() end
 	end
-	local function open_finder(from, wants, words, picked)
-		--: is(from, Optional(Own)); is(wants, String); is(words, String)
+	local function open_finder(from, wants, words, picked, list)
+		--: is(from, Optional(Own)); is(wants, String); is(words, String); is(list, Optional(finders.Listed))
 		--: is(picked, Function({ Optional(String) }, {}))
 		local before = finder
 		finder = nil
 		if before then before.close() end
 		local mine = nil --: is(mine, Optional(finders.Finder))
-		local new, why = finders.open({ wants = wants, words = words, quit = quit, picked = picked, actions = function()
+		local new, why = finders.open({ list = list, wants = wants, words = words, quit = quit, picked = picked, actions = function()
 			if from then return from.actions() end
 			local person = o.shipped.people.quit
 			return person and { { key = "do quit", is_last = person.is_last, label = person.label, words = person.words, note = "", hint = bindings.shown(bound, "quit"), run = quit } } or {}
@@ -579,10 +592,7 @@ function M.new(o)
 			end
 			return out
 		end, look = look, complete = complete, at_home = disk.at_of(reach, o.home), open = function(at, name) open_at(at, name, nil, function(_, trouble) if trouble ~= "" and from then from.say(trouble) end end) end,
-			new_text = function(name) add((name:gsub("/", " ")) .. ".txt", "", nil, from, nil) end, small = function(at)
-				local small = small_at(at)
-				return small and { picture = small.picture, text = small.text } or nil
-			end, seen = function() return o.look.seen(nil, nil) end, blurs = o.look.blurs, blank = o.shipped.blank, bindings = bound, windows = o.windows, person = o.person, now_ms = o.now_ms, log = o.log,
+			new_text = function(name) add((name:gsub("/", " ")) .. ".txt", "", nil, from, nil) end, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blurs = o.look.blurs, blank = o.shipped.blank, bindings = bound, windows = o.windows, person = o.person, now_ms = o.now_ms, log = o.log,
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
 				if finder == mine then finder = nil end
 				if lost and not is_ending then
@@ -595,27 +605,35 @@ function M.new(o)
 			o.log(why or "there is no window")
 			picked(nil)
 		end
+		return new
 	end
-	--: is_function(open_finder, { Optional(Own), String, String, Function({ Optional(String) }, {}) }, {})
+	--: is_function(open_finder, { Optional(Own), String, String, Function({ Optional(String) }, {}), Optional(finders.Listed) }, { Optional(finders.Finder) })
 	local function find(from)
 		--: is(from, Optional(Own))
-		open_finder(from, "all", "", function() end)
+		open_finder(from, "all", "", function() end, nil)
 	end
+
+	-- What can be done with a copy in the clipboard history besides what can be done with any file.
+	local with_copies = { actions_of = function(all_of_them, tell)
+		local out = work.actions_of(all_of_them, tell)
+		for _, one in ipairs(o.copies.actions_of(all_of_them, tell)) do out[#out + 1] = one end
+		return out
+	end, move = work.move, copy = work.copy, remove = work.remove, add = work.add, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
 
 	program = { tools = o.tools, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, hands = o.shipped.hands, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
 			local path, why = o.look_file()
 			if not path then return own.say(why) end
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
 		end,
-		doing = work, small = o.smalls.small, small_again = o.smalls.again, picture_of = o.picture_of, usage = usage, slots = by_use, windows = o.windows, person = o.person, now_ms = o.now_ms, log = o.log, save = save,
+		doing = with_copies, small = o.smalls.small, small_again = o.smalls.again, picture_of = o.picture_of, usage = usage, slots = by_use, windows = o.windows, person = o.person, now_ms = o.now_ms, log = o.log, save = save,
 		open = function(one) open_at(one.at, one.name, nil, function() end) end, find = find,
-		pick_folder = function(from, got) open_finder(from, "folder", "", function(at) got(at) end) end,
+		pick_folder = function(from, got) open_finder(from, "folder", "", function(at) got(at) end, nil) end,
 		-- In how many windows there are folders to be pressed.
 		folders = function()
 			local out = 0
 			for _, one in ipairs(all) do if one.folder() then out = out + 1 end end
 			return out
-		end, asked = nil, offer = function(what, verb) return handed.offer(what, verb, disk.path_of, o.shown, o.read_file) end, takes = takes, take = take, path_of = function(at)
+		end, asked = nil, offer = function(what, verb) return o.copies.offered(what) or handed.offer(what, verb, disk.path_of, o.shown, o.read_file) end, takes = takes, take = take, path_of = function(at)
 			local path = disk.path_of(at)
 			return path and o.shown(path)
 		end, says_of = function(at)
@@ -705,7 +723,7 @@ function M.new(o)
 			end)
 			local there = at
 			if there then
-				name = name_of(disk.path_of(there) or there)
+				name = o.places[there] or name_of(disk.path_of(there) or there)
 				open_at(there, name, one, function(own)
 					waiting[i] = nil
 					if not own then not_shown[#not_shown + 1] = one end
@@ -723,7 +741,7 @@ function M.new(o)
 		go_on(1)
 		local words = finding
 		finding = nil
-		if words then open_finder(nil, "all", words, function() end) else look_for_one() end
+		if words then open_finder(nil, "all", words, function() end, nil) else look_for_one() end
 	end, quit = quit, say = function(text)
 		local own = all[#all]
 		if own then own.say(text) end
@@ -732,7 +750,18 @@ function M.new(o)
 		by_token = token or by_token
 		for _, path in ipairs(paths) do to_open[#to_open + 1] = path end
 		if not is_starting then open_asked() end
-	end, is_opening = function() return opening > 0 end, finish = function()
+	end, is_opening = function() return opening > 0 end, open_list = function(list) return open_finder(nil, "all", "", function() end, list) end, open = function(at, name)
+		open_at(at, name, nil, function(_, trouble)
+			local own = all[#all]
+			if trouble ~= "" and own then own.say(trouble) end
+		end)
+	end, front = function()
+		local own = all[#all]
+		return own and disk.path_of(own.thing.at) or nil
+	end, small = small_in_finder, confirm = function(asked)
+		local why = confirms.open({ seen = function() return o.look.seen(nil, nil) end, bindings = bound, windows = o.windows, person = o.person, log = o.log }, asked)
+		if why then o.log(why) end
+	end, finish = function()
 		done_in.settle()
 		keep()
 	end }

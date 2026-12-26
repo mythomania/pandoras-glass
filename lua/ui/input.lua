@@ -716,6 +716,27 @@ local function common_key(self, e)
 end
 --: is_function(common_key, { Input, controls.Key }, { Boolean })
 
+-- Pastes `given` instead of what is on the clipboard, where the focus is. Whether something there takes it.
+function Input:paste(given)
+	--: is(given, selections.Given)
+	local node = node_of(self, self.ui.hub.focus)
+	while node do
+		local is = node.el.is
+		local takes, take = is and is.takes, is and is.paste
+		if takes then
+			takes(given)
+			return true
+		elseif take and selections.text_type(given.types) then
+			selections.read_text(given, function(text) if text then take(text) end end)
+			return true
+		end
+		if tree.above_of(node.el) then return false end
+		node = node.parent
+	end
+	return false
+end
+--: is_function(Input.paste, { Input, selections.Given }, { Boolean })
+
 -- How many items key moves by, if node is a view whose arrangement supports that key.
 -- active: nil for the item that was active when it was last drawn.
 local function steps(node, key, rtl, active)

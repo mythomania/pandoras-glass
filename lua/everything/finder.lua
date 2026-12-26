@@ -3,11 +3,12 @@
 --
 --   finder.open(options) -> Finder, or nil and why. options:
 --     words: what is typed there already. quit(): ends the program
+--     list: a Listed: shows this list instead, which searches by itself. nil: files and actions
 --     wants: "all"; or "folder": one is to be picked, and nothing else is there. actions(): what can be done, of the thing it was called from. recent(): what was open, the last first
 --     look: as everything.looking has it. complete(path, told): what begins with that path. home: the path of one's own folder. at_home: its address
 --     open(at, name), new_text(name). picked(at): only for "folder"; nil: none
 --     take(given, is_read): it's to go away once that was read, as it's given to this window. small(at): how something looks. closed(lost)
---   Finder: close()
+--   Finder: close(). copy(offered): to the clipboard; also while one of its items runs
 local bindings = require("ui.bindings")
 local controls = require("ui.control")
 local edged = require("ui.edged")
@@ -25,9 +26,11 @@ local ui_windows = require("ui.window")
 local M = {}
 
 --: Known = { at = String, name = String, is_folder = Boolean, note = String }
---: Options = { wants = String, words = String, quit = Function({}, {}), actions = Function({}, { List(palettes.Item) }), recent = Function({}, { List(Known) }), look = looking.Look, complete = Function({ String, Function({ List(Known) }, {}) }, {}), at_home = String, open = Function({ String, String }, {}), new_text = Function({ String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
+-- title: of the window. help: what can be typed. nothing(words): said if there is nothing. ask: as of ui.palette
+--: Listed = { title = String, help = String, nothing = Function({ String }, { String }), ask = palettes.Ask }
+--: Options = { list = Optional(Listed), wants = String, words = String, quit = Function({}, {}), actions = Function({}, { List(palettes.Item) }), recent = Function({}, { List(Known) }), look = looking.Look, complete = Function({ String, Function({ List(Known) }, {}) }, {}), at_home = String, open = Function({ String, String }, {}), new_text = Function({ String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
 --:   seen = Function({}, { seens.Seen }), blurs = Function({ Boolean }, {}), blank = paints.Image, bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Function({}, {}) }, {}), closed = Function({ Optional(String) }, {}) }
---: Finder = { words = Function({}, { Optional(String) }), close = Function({}, {}) }
+--: Finder = { words = Function({}, { Optional(String) }), close = Function({}, {}), copy = Function({ selections.Offered }, {}) }
 
 local WIDE, HIGH = 620, 440
 
@@ -69,7 +72,9 @@ function M.open(o)
 		end }
 	end
 	--: is_function(item_of, { Known, Boolean }, { palettes.Item })
-	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = wants_folder and "Choose a folder" or "Search files and actions", help = wants_folder and "Folder name, or a path such as ~/Documents" or "File name, text, action, or a path such as ~/Documents", look = function() return o.seen().palette end, blank = o.blank, close = function()
+	local list = o.list
+	local title = list and list.title or wants_folder and "Choose a folder" or "Search files and actions"
+	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = title, help = list and list.help or wants_folder and "Folder name, or a path such as ~/Documents" or "File name, text, action, or a path such as ~/Documents", look = function() return o.seen().palette end, blank = o.blank, close = function()
 		-- What was picked says so itself.
 		is_over = true
 		local window = opened
@@ -77,7 +82,8 @@ function M.open(o)
 			window.pass_on()
 			window.close()
 		end
-	end, nothing = function(words) return words == "" and "No recent items" or "No results for “" .. words .. "”" end, ask = function(words, add)
+	end, nothing = function(words) return list and list.nothing(words) or words == "" and "No recent items" or "No results for “" .. words .. "”" end, ask = function(words, add)
+		if list then return list.ask(words, add) end
 		if words:find("^[~/]") then
 			o.complete(words, function(all)
 				local out = {} --: is(out, List(palettes.Item))
@@ -119,7 +125,7 @@ function M.open(o)
 	local commands = palette.commands()
 	commands.quit = bindings.does(o.quit)
 	commands["palette close"] = bindings.does(function() finish(nil) end)
-	local window, why = o.windows:open({ title = wants_folder and "Choose a folder" or "Search files and actions", person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 240, min_h = 160,
+	local window, why = o.windows:open({ title = title, person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 240, min_h = 160,
 		edge = edged(function()
 			local seen = o.seen()
 			return seen.line, seen.round.window
@@ -128,13 +134,13 @@ function M.open(o)
 			if not o.seen().blurs.finder then return nil end
 			return is_free and o.seen().round.window or 0
 		end, frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = palette.page, pictures = palette.pictures }),
-		passing = { lifted = function() return nil, nil end, copied = function() return nil end, takes = function(given) return o.takes(given) end, over = function() end, take = function(given)
+		passing = { lifted = function() return nil, nil end, copied = function() return nil end, takes = function(given) return not list and o.takes(given) or nil end, over = function() end, take = function(given)
 			o.take(given, function() finish(nil) end)
 		end },
 		with = function(inside)
 			commands["put beside"] = { run = function()
 				local given = inside.win:given("clipboard")
-				if not given or wants_folder or selections.text_type(given.types) or not o.takes(given) then return false end
+				if not given or wants_folder or list or selections.text_type(given.types) or not o.takes(given) then return false end
 				o.take(given, function() finish(nil) end)
 				return true
 			end }
@@ -152,8 +158,8 @@ function M.open(o)
 		end })
 	if not window then return nil, why end
 	opened = window
-	return { close = function() finish(nil) end, words = function()
-		if is_over or wants_folder then return nil end
+	return { copy = window.copy, close = function() finish(nil) end, words = function()
+		if is_over or list or wants_folder then return nil end
 		return palette.text()
 	end }, nil
 end

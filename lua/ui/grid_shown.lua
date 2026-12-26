@@ -962,7 +962,7 @@ local function offered_of(self, cut)
 	--: is(types, List(String))
 	local text = selections.text("")
 	for _, one in ipairs(text.types) do types[#types + 1] = one end
-	return { types = types, write = function(type_, give)
+	return { types = types, keeps = { copied.OWN, text.types[1] or "" }, write = function(type_, give)
 		local function go_on()
 			local read = values
 			if not read or read.is ~= "done" then return give(nil) end

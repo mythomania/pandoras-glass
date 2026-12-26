@@ -42,7 +42,7 @@ function M.offer(all, verb, path_of, shown, read)
 	if picture and picture_path then types[#types + 1] = picture end
 	local text = #paths > 0 and selections.text(table.concat(paths, "\n")) or nil
 	for _, mime in ipairs(text and text.types or {}) do types[#types + 1] = mime end
-	return { types = types, write = function(mime, give)
+	return { types = types, keeps = { M.OWN, text and text.types[1] or nil }, write = function(mime, give)
 		if mime == M.OWN then give(own)
 		elseif mime == "text/uri-list" then give(table.concat(addresses, "\r\n") .. "\r\n")
 		elseif mime == "x-special/gnome-copied-files" then give((verb == "take" and "cut" or "copy") .. "\n" .. table.concat(addresses, "\n"))
@@ -57,7 +57,7 @@ function M.instead(offered, given, address)
 	--: is(offered, selections.Offered)
 	--: is(given, way.Given)
 	--: is(address, Function({ String, String }, { Optional(String) }))
-	return { types = { M.OWN, "text/uri-list", given.type }, write = function(mime, give)
+	return { types = { M.OWN, "text/uri-list", given.type }, keeps = { M.OWN, given.type }, write = function(mime, give)
 		if mime == M.OWN then return offered.write(mime, give) end
 		given.write(function(content)
 			if not content or mime == given.type then return give(content) end

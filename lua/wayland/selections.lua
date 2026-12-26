@@ -250,15 +250,7 @@ function Selections:given(which)
 	local sel = self.selections[which]
 	if not sel then return nil end
 	local ours, offer = sel.ours, sel.offer
-	if ours then
-		local types = {}
-		--: is(types, Map(String, Boolean))
-		for _, mime in ipairs(ours.types) do types[mime] = true end
-		return { types = types, read = function(mime, fn)
-			if not types[mime] then return self.later(function() fn(nil) end) end
-			ours.write(mime, function(bytes) self.later(function() fn(bytes) end) end)
-		end, take = nothing, done = nothing }
-	end
+	if ours then return selections.from_here(ours, self.later) end
 	if not offer then return nil end
 	return { types = sel.offers[offer] or {}, read = function(mime, fn) read(self, sel, offer, mime, fn) end, take = nothing, done = nothing }
 end
