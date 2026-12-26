@@ -162,7 +162,7 @@ chooses whole rows becomes a setting of it (`chooses = "rows"`), so there's one 
 
 Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done editing". A table needs them first.
 
-**Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
+**Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is LibreOffice also gives the exact day of a date, which is used instead of the displayed text, because 1/2/2026 is a different day in different countries. A workbook without a date format gets one when a date is saved in it; otherwise the date would appear as a number.
 
 **Cutting** leaves the cells where they are, dimmed, until they are pasted, as with files. This way nothing is lost if they never are, or if they are pasted in another program. Moving them within a table is one step to undo. Escape, copying something else, and sorting, filtering or changing the table end the cut; pasting then copies the cells.
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
