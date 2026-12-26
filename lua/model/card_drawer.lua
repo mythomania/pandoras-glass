@@ -36,6 +36,10 @@ local LONGEST_MS = 10000
 -- The most pixels of a picture that is drawn, and of a texture. Emptying, reading back and filling one aren't counted
 -- into what an order may cost (gpu.solid), so their size has a limit here: 8192 x 8192.
 local MOST_PIXELS = 2 ^ 26
+-- Where the costs' `longest` is above gpu.solid.ON_CARD, nothing has to be strict, and what triangles cost at worst is
+-- far above what they cost: there an order is filled up to a count that follows how long the last one took, toward
+-- PIECE_MS (ms), at most GROWS times as much as before.
+local PIECE_MS, GROWS = 50, 4
 -- How many boxes of triangles are looked at before others get their turn.
 local BOXES = 8192
 -- Toward the light, and how strong it and the light from everywhere are (gpu.solid's reals).
@@ -111,6 +115,8 @@ return function(o)
 		end
 		--: is_function(send_pictures, { writers.Writer }, {})
 
+		-- following: what an order may count now where nothing is strict.
+		local following = solid.ON_CARD
 		local function draw_since(projection, w, h, done, since)
 			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
 			--: is(done, Function({ Optional(raster.Image), Optional(String) }, {})); is(since, Number)
@@ -152,11 +158,12 @@ return function(o)
 			local function cost(count, wide, high) return solid.cost(own.costs, count, wide, high) end
 			--: is(cost, pieces.Cost)
 			-- The draws of the next order, and how many numbers they are.
-			local list, at = {}, 0
+			local list, at, counted = {}, 0, 0
 			--: is(list, List(Number))
 			local function add(draw, first, count, x, y, wide, high)
 				local one = draws[draw]
 				if not one then return end
+				counted = counted + cost(count, wide, high)
 				local known = one.image and pictures[one.image]
 				list[at + 1], list[at + 2], list[at + 3], list[at + 4] = records, known and known.id or 0, one.blends and 1 or 0, count
 				list[at + 5], list[at + 6], list[at + 7], list[at + 8] = x, y, wide, high
@@ -170,16 +177,22 @@ return function(o)
 				if is_closed then return done(nil, nil) end
 				if not now or now ~= process then return done(nil, "the graphics card gave no picture") end
 				if o.now_ms() - began > LONGEST_MS then return done(nil, "it takes too long to draw") end
-				local how = walk.fill(cost, own.costs.longest, BOXES, add)
+				local longest = own.costs.longest
+				local most = longest > solid.ON_CARD and min(longest, following) or longest
+				local how = walk.fill(cost, most, BOXES, add)
 				if how == "more" then return o.wake(piece, 0) end
 				if how == "stuck" then return done(nil, "the graphics card is too slow for it") end
 				local is_last = how == "done"
 				orders.code.solid(now.steps, picture, is_first, list)
-				list, at = {}, 0
+				local filled, sent = counted, o.now_ms()
+				list, at, counted = {}, 0, 0
 				if is_last then orders.code.read(now.steps, picture, 0, 0, w, h, 0) end
 				is_first = false
 				o.card.send(is_last and w * h or nil, function(is_done, px)
 					if not is_done or is_last and not px then return done(nil, "the graphics card gave no picture") end
+					local took = max(1, o.now_ms() - sent)
+					-- An order that wasn't filled says nothing about a larger one, unless it was slow already.
+					if filled >= most / 2 or took > PIECE_MS then following = max(solid.ON_CARD, most * max(1 / GROWS, min(GROWS, PIECE_MS / took))) end
 					if is_last and px then return done({ px = px, w = w, h = h }, nil) end
 					piece()
 				end)
