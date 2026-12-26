@@ -15,7 +15,7 @@
 --   surface.last_on: the output that it came to last, also if it's gone by now; nil if it never was on one
 --   surface:adopt(handler): handler(what) is told "scale", "resize", "frame"
 --     when ready() may have become true, and "showing" and "shown" right before
---     and after a new picture is committed
+--     and after a new picture is committed; "moved" when it came to a screen or left one, as with a change of workspace
 --   surface:resize(w, h), surface:resized(), surface:update_scale()
 --   surface:ready(), surface:show(list, changed): as the window's
 --   surface:commit(), surface:close()
@@ -61,8 +61,10 @@ function Surface:event(opcode, m)
 	if opcode == 0 then
 		local id = read_u32(m, 0)
 		self.entered[id], self.last_on = true, self.shared.outputs[id]
+		self.frames.handler("moved")
 	elseif opcode == 1 then
 		self.entered[read_u32(m, 0)] = nil
+		self.frames.handler("moved")
 	elseif opcode == 2 then
 		self.preferred_scale = read_i32(m, 0)
 	end

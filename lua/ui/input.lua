@@ -599,8 +599,18 @@ function Input:leave()
 	self:hover()
 end
 
--- A mouse wheel or touchpad. The innermost view that can scroll further in this direction gets the events, and keeps getting them until there's a pause, so that
--- its parents don't start to scroll when it reaches its end. dx: to the right. ctrl: zooms instead, where that is supported.
+-- Whether the view there handles zooming with Ctrl+wheel itself.
+function Input:zooms(x, y)
+	--: is(x, Number); is(y, Number)
+	catch_up(self)
+	for _, node in ipairs(self:at(x, y)) do
+		local is = node.el.is
+		if is and is.zoom then return true end
+	end
+	return false
+end
+--: is_function(Input.zooms, { Input, Number, Number }, { Boolean })
+
 function Input:wheel(x, y, dy, dx, ctrl)
 	--: is(x, Number)
 	--: is(y, Number)

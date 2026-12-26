@@ -281,7 +281,7 @@ local function draw_value(list, known, m, colors, value, look, column, text, x, 
 	local at = side == "end" and x + w - m.gap - layout.width or side == "middle" and x + (w - layout.width) / 2 or x + m.gap
 	if type(value) == "table" then
 		-- Its source, as nobody knows what comes out.
-		if value.is == "formula" then if value.result == nil then color = thin(color, 0.55) end else at = at end
+		if value.is == "formula" then if value.result == nil then color = thin(color, 0.55) end elseif value.is == "null" or value.is == "nested" then color = thin(color, 0.6) else at = at end
 	end
 	local is_old = look ~= nil and look.is_old == true
 	if is_old then color = thin(color, 0.6) end

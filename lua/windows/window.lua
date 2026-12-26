@@ -403,6 +403,19 @@ function Window:resize(w, h)
 	return true
 end
 
+function Window:reshape(within, cannot)
+	--: is(within, windows.Within); is(cannot, Function({}, {}))
+	local pane = self.pane
+	if not pane or pane.state ~= 0 or self.where.is ~= "ordinary" then return cannot() end
+	local screen, scale = self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2), pane.scale
+	if not screen then return cannot() end
+	local free = screen.free
+	local box = within({ x = (free.x - pane.x) / scale, y = (free.y - pane.y) / scale, w = (free.w - (pane.outer_w - pane.w)) / scale, h = (free.h - (pane.outer_h - pane.h)) / scale })
+	if not box then return end
+	pane:put(pane.x + box.x * scale, pane.y + box.y * scale, box.w * scale, box.h * scale)
+	self:measure(false)
+end
+
 function Window:open_popup(place)
 	--: is(place, popups.Place)
 	return self.popups:open(nil, place)

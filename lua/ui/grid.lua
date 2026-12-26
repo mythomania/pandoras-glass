@@ -746,12 +746,35 @@ local function fits_columns(one, is_there)
 end
 --: is_function(fits_columns, { property.Condition, Set(String) }, { Boolean })
 
+-- From where each column was to where it is now. One that isn't there by its id is the one in the same place, if that is new: it was renamed.
+local function moved_columns(before, now)
+	--: is(before, List(tables.Column)); is(now, List(tables.Column))
+	local places, was, out = {}, {}, {}
+	--: is(places, Map(String, Number)); is(was, Set(String)); is(out, Map(Number, Number))
+	for i, one in ipairs(now) do places[one.id] = i end
+	for _, one in ipairs(before) do was[one.id] = true end
+	for i, one in ipairs(before) do
+		local same = now[i]
+		out[i] = places[one.id] or same and not was[same.id] and i or nil
+	end
+	return out
+end
+--: is_function(moved_columns, { List(tables.Column), List(tables.Column) }, { Map(Number, Number) })
+
 function Grid:show(table_)
 	--: is(table_, tables.Table)
 	local before, active, top, turned = self.table, self.active, self.lines[index_at(self, self.top)], self.top - (self.tops[index_at(self, self.top)] or 0)
 	self.table, self.active, self.areas, self.typed = table_, nil, {}, nil
 	local is_same_shape = #before.columns == #table_.columns and before.name == table_.name
-	if not is_same_shape then self.shape, self.extras, self.fitting, self.fixed = NO_SHAPE, NO_EXTRAS, {}, {} end
+	if not is_same_shape then self.shape, self.extras, self.fixed = NO_SHAPE, NO_EXTRAS, {} end
+	-- Widths and the active cell go along with their column, wherever it is now.
+	local at, by_hand, fitting = moved_columns(before.columns, table_.columns), {}, {}
+	--: is(by_hand, Map(Number, Number)); is(fitting, Map(Number, Number))
+	if before.name == table_.name then
+		for from, to in pairs(at) do by_hand[to], fitting[to] = self.by_hand[from], self.fitting[from] end
+	end
+	self.by_hand, self.fitting = by_hand, fitting
+	local active_column = active and (at[active.column] or max(1, min(active.column, #table_.columns))) or 1
 	local order, is_there = {}, {}
 	--: is(order, List(tables.Order)); is(is_there, Set(String))
 	for _, column in ipairs(table_.columns) do is_there[column.id] = true end
@@ -773,10 +796,10 @@ function Grid:show(table_)
 	if not self.o.is_small then count_rows(self) end
 	local first, key = now_called(top and top.row.key), now_called(active and active.key)
 	-- The rows before are seen until the others are here, and so is the active cell, if it's the same one in both.
-	if active and key == active.key and is_same_shape then self.active, self.areas = active, { area_of(active, active, false, false) } end
+	if active and key == active.key and is_same_shape and active_column == active.column then self.active, self.areas = active, { area_of(active, active, false, false) } end
 	begin_with_shape(self, function()
 		begin(self, first and { is = "from", key = first } or { is = "first" }, function() if first then self.top = turned end end)
-		if active and key then put_active(self, key, active.column) end
+		if active and key then put_active(self, key, active_column) end
 	end)
 	tell(self)
 end
@@ -1314,6 +1337,7 @@ function Grid:same()
 	elseif type(value) == "number" then return { is = "number from to", name = column.id, from = value, to = value }
 	elseif type(value) == "boolean" then return { is = "is so", name = column.id, is_so = value }
 	elseif value.is == "nothing" then return { is = "not", condition = { is = "has", name = column.id } }
+	elseif value.is == "null" then return { is = "text is", name = column.id, text = "null" }
 	elseif value.is == "integer" then return { is = "text is", name = column.id, text = value.digits }
 	elseif value.is == "moment" then
 		for _, one in ipairs(tables.properties({ column }, { value })) do
@@ -1553,7 +1577,14 @@ function Grid:begin(text)
 				local row, first, fixed = line.row, line.first, line.fixed
 				if active.column < first and fixed then row, first = fixed, 1 end
 				local before = tables.given(row.values[active.column - first + 1])
-				local old = tables.typing(before)
+				local looks = row.looks
+				local look = looks and looks[active.column - first + 1]
+				local old = look and look.typing or tables.typing(before)
+				local open = self.o.open
+				if tables.kind(before) == "nested" and open and not text then
+					open(active.key, active.column)
+					return done()
+				end
 				if row.unsaved and row.unsaved.is == "removed" then self.hint = "This row will be deleted"
 				elseif not old then self.hint = "This value isn't text and can't be edited"
 				else
@@ -1583,7 +1614,7 @@ function Grid:finish(text, how)
 	if typed.is_new_text or text ~= typed.text then
 		local value, why = tables.typed(text, typed.column_shown, self.table.kinds, typed.before)
 		if value ~= nil then
-			local put = { row = typed.row, first = typed.first, column = typed.column, value = value } --: is(put, tables.Put)
+			local put = { row = typed.row, first = typed.first, column = typed.column, value = value, text = text } --: is(put, tables.Put)
 			local _, problem = writes.set("typing", { put }, {})
 			why = problem
 		end
@@ -1638,10 +1669,13 @@ function Grid:empty(what)
 	if not writes then return end
 	local puts, areas = {}, self.areas
 	--: is(puts, List(tables.Put))
+	local refused = nil --: is(refused, Optional(String))
 	local function go(i)
 		--: is(i, Number)
 		local area = areas[i]
 		if not area then
+			-- All or nothing, as with what is pasted.
+			if refused then return hint(self, "Can't clear these cells: " .. refused) end
 			local _, why = writes.set(what, puts, {})
 			return hint(self, why)
 		end
@@ -1651,7 +1685,8 @@ function Grid:empty(what)
 				for index = first, last do
 					local column, before = self.table.columns[index], tables.given(row.values[index - first + 1])
 					if column and not column.is_fixed and tables.text(before) ~= "" and not (row.unsaved and row.unsaved.is == "removed") then
-						puts[#puts + 1] = { row = row, first = first, column = index, value = tables.typed("", column, self.table.kinds, before) or "" }
+						local value, why = tables.typed("", column, self.table.kinds, before)
+						if value == nil then refused = why else puts[#puts + 1] = { row = row, first = first, column = index, value = value } end
 					end
 				end
 			end
@@ -1693,7 +1728,11 @@ local function paste(self, given, values)
 			if column.is_fixed then return nil, column.name .. " is calculated and can't be changed" end
 			-- A formula would be about other cells there, so its result comes.
 			if type(value) == "table" then if value.is == "formula" then value = tables.given(value.result) else value = tables.given(value) end end
+			if tables.kind(before) == "nested" then return tables.typed("", column, kinds, before) end
+			-- What is there is only a short look at it.
+			if tables.kind(value) == "nested" then return nil, "a nested value can't be copied as a cell" end
 			for _, kind in ipairs(kinds) do if kind == tables.kind(value) then return value, nil end end
+			if tables.kind(value) == "null" then return tables.typed("", column, kinds, tables.NOTHING) end
 			return tables.typed(tables.text(value), column, kinds, tables.NOTHING)
 		end
 		local own = given[i]
