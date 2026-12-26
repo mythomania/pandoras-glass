@@ -41,6 +41,7 @@ yt-dlp YT_DLP=bin/yt-dlp
 hledger HLEDGER=bin/hledger
 osrm-backend OSRM=bin/osrm-routed
 butler BUTLER=bin/butler
+llama-cpp LLAMA_SERVER=bin/llama-server
 radicale RADICALE=bin/radicale
 sqlite^bin SQLITE=bin/sqlite3
 xandikos XANDIKOS=bin/xandikos
@@ -49,3 +50,10 @@ zip ZIP_PROGRAM=bin/zip
 
 unzip UNZIP_PROGRAM=bin/unzip
 END
+# A language model of 1 MB that tells children's stories, by Andrej Karpathy (MIT license): enough to see that a server of models is asked rightly.
+if [ -z "${LLAMA_MODEL:-}" ]; then
+	hash=0v95pp9jc10zv63y7h3kn56lcq2508309xjh6g8457qhsldvl317
+	model=$(nix-store --print-fixed-path sha256 $hash stories260K.gguf 2>/dev/null) || model=
+	[ -z "$model" ] || [ -e "$model" ] || [ "${1:-}" != get ] || nix-prefetch-url https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf $hash >&2 || true
+	if [ -n "$model" ] && [ -e "$model" ]; then echo "export LLAMA_MODEL='$model'"; else echo "tests/servers: there is no stories260K.gguf here" >&2; fi
+fi
