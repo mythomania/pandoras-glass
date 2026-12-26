@@ -380,8 +380,9 @@ repeat
 	ok, was_shown = xpcall(function()
 		if not is_started then
 			is_started = true
-			program.start()
+			-- Before the start, so that the search window isn't opened beside it.
 			hear_asked(true)
+			program.start()
 		end
 		-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
 		repeat
