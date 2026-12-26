@@ -1765,3 +1765,150 @@
 --:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
 --      closes a file descriptor, so that it no longer refers to any file and
 --: end
+
+-- A pseudoterminal: what a program in a terminal has instead of one. The other side is opened by its name.
+--: function c.posix_openpt(flags)
+--:   is_one_of(flags, O_RDWR)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_openpt.3:43-45")
+--      It is usual to specify this flag.
+--:   is_flags(flags, O_NOCTTY, O_CLOEXEC, O_NONBLOCK)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_openpt.3:47-48")
+--      Do not make this device the controlling terminal for the process.
+--:     seen_in_code("musl 1.2.6", "src/misc/pty.c:10")
+--      int r = open("/dev/ptmx", flags);
+--:   is_new(result)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_openpt.3:35")
+--      function opens an unused pseudoterminal master device, returning a
+--:   is_handle(result, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man3/posix_openpt.3:36")
+--      file descriptor that can be used to refer to that device.
+--:   is_released_by(result, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
+--      closes a file descriptor, so that it no longer refers to any file and
+--: end
+
+--: function c.unlockpt(fd)
+--:   is_handle(fd, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man3/unlockpt.3:36-40")
+--      corresponding to the master pseudoterminal referred to by the file descriptor
+--:   never_writes_to(fd)
+--:     seen_in_code("musl 1.2.6", "src/misc/pty.c:20-24")
+--      only asks the driver
+--:   keeps_nothing(fd)
+--:     seen_in_code("musl 1.2.6", "src/misc/pty.c:22-23")
+--      return ioctl(fd, TIOCSPTLCK, &unlock);
+--:   is_failure(-1)
+--:     documented("man-pages 6d4c5b67b948", "man3/unlockpt.3:48")
+--      Otherwise, it returns -1 and sets
+--:   sets_errno()
+--:     documented("man-pages 6d4c5b67b948", "man3/unlockpt.3:48-50")
+--      Otherwise, it returns -1 and sets errno to indicate the error.
+--:   is_zero_on_success(result)
+--:     documented("man-pages 6d4c5b67b948", "man3/unlockpt.3:45-47")
+--      When successful, unlockpt() returns 0.
+--: end
+
+--: function c.ptsname_r(fd, buf, len)
+--:   is_handle(fd, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man3/ptsname.3:47-51")
+--      corresponding to the master pseudoterminal referred to by the file descriptor
+--:   never_writes_to(fd)
+--:     seen_in_code("musl 1.2.6", "src/misc/pty.c:26-33")
+--      only asks the driver
+--:   keeps_nothing(fd)
+--:     seen_in_code("musl 1.2.6", "src/misc/pty.c:26-33")
+--      the whole function
+--:   only_writes(buf)
+--:     seen_in_code("musl 1.2.6", "src/misc/pty.c:31")
+--      if (snprintf(buf, len, "/dev/pts/%d", pty) >= len) return ERANGE;
+--:   is_length_of(len, buf)
+--:     documented("man-pages 6d4c5b67b948", "man3/ptsname.3:60-63")
+--      argument specifies the number of bytes available in buf.
+--:   keeps_nothing(buf)
+--:     seen_in_code("musl 1.2.6", "src/misc/pty.c:26-33")
+--      the whole function
+--:   gives_error_number()
+--:     documented("man-pages 6d4c5b67b948", "man3/ptsname.3:75")
+--      On failure, an error number is returned to indicate the error.
+--: end
+
+--: takes_any(winsize.ws_row)
+--:   documented("man-pages 6d4c5b67b948", "man2const/TIOCSWINSZ.2const:46-47")
+--    Window sizes are kept in the kernel, but not used by the kernel
+--: takes_any(winsize.ws_col)
+--:   documented("man-pages 6d4c5b67b948", "man2const/TIOCSWINSZ.2const:46-47")
+--    Window sizes are kept in the kernel, but not used by the kernel
+--: takes_any(winsize.ws_xpixel)
+--:   documented("man-pages 6d4c5b67b948", "man2const/TIOCSWINSZ.2const:46-47")
+--    Window sizes are kept in the kernel, but not used by the kernel
+--: takes_any(winsize.ws_ypixel)
+--:   documented("man-pages 6d4c5b67b948", "man2const/TIOCSWINSZ.2const:46-47")
+--    Window sizes are kept in the kernel, but not used by the kernel
+--: function c.tcsetwinsize(fd, wsz)
+--:   never_writes_to(fd)
+--:     seen_in_code("linux 7.3.5", "drivers/tty/tty_io.c:2334-2345")
+--      only what the kernel keeps of the terminal
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(fd)
+--:     seen_in_code("musl 1.2.6", "src/termios/tcsetwinsize.c:7")
+--      return syscall(SYS_ioctl, fd, TIOCSWINSZ, wsz);
+--:   is_handle(fd, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2const/TIOCSWINSZ.2const:27-31")
+--      int ioctl(int fd, TIOCSWINSZ, const struct winsize *argp);
+--:   is_one(wsz)
+--:     seen_in_code("linux 7.3.5", "drivers/tty/tty_io.c:2338")
+--      if (copy_from_user(&tmp_ws, arg, sizeof(*arg)))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   only_reads(wsz)
+--:     seen_in_code("linux 7.3.5", "drivers/tty/tty_io.c:2338")
+--      if (copy_from_user(&tmp_ws, arg, sizeof(*arg)))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(wsz)
+--:     seen_in_code("linux 7.3.5", "drivers/tty/tty_io.c:2338")
+--      if (copy_from_user(&tmp_ws, arg, sizeof(*arg)))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_failure(-1)
+--:     documented("man-pages 6d4c5b67b948", "man2const/TIOCSWINSZ.2const:64-67")
+--      On error, -1 is returned, and errno is set to indicate the error.
+--:   sets_errno()
+--:     documented("man-pages 6d4c5b67b948", "man2const/TIOCSWINSZ.2const:64-67")
+--      On error, -1 is returned, and errno is set to indicate the error.
+--:   is_zero_on_success(result)
+--:     documented("man-pages 6d4c5b67b948", "man2const/TIOCSWINSZ.2const:62-63")
+--      On success, 0 is returned.
+--: end
+
+-- Of the side that the terminal has, it tells how the program's side is set, such as whether what is typed is shown.
+--: function c.tcgetattr(fd, tio)
+--:   never_writes_to(fd)
+--:     seen_in_code("linux 7.3.5", "drivers/tty/tty_ioctl.c:811-815")
+--      only what the kernel keeps of the terminal
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(fd)
+--:     seen_in_code("musl 1.2.6", "src/termios/tcgetattr.c:6")
+--      if (ioctl(fd, TCGETS, tio))
+--:   is_handle(fd, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2const/TCSETS.2const:108-112")
+--      Get the current serial port settings.
+--:   is_one(tio)
+--:     seen_in_code("linux 7.3.5", "drivers/tty/tty_ioctl.c:413")
+--      return copy_to_user(u, k, sizeof(struct termios));
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   only_writes(tio)
+--:     seen_in_code("linux 7.3.5", "drivers/tty/tty_ioctl.c:811-815")
+--      if (kernel_termios_to_user_termios_1((struct termios __user *)arg, &kterm))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(tio)
+--:     seen_in_code("linux 7.3.5", "drivers/tty/tty_ioctl.c:413")
+--      return copy_to_user(u, k, sizeof(struct termios));
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_failure(-1)
+--:     documented("man-pages 6d4c5b67b948", "man2const/TCSETS.2const:187-189")
+--      On error, -1 is returned and errno is set to indicate the error.
+--:   sets_errno()
+--:     documented("man-pages 6d4c5b67b948", "man2const/TCSETS.2const:187-189")
+--      On error, -1 is returned and errno is set to indicate the error.
+--:   is_zero_on_success(result)
+--:     documented("man-pages 6d4c5b67b948", "man2const/TCSETS.2const:185-186")
+--      On success, 0 is returned.
+--: end
