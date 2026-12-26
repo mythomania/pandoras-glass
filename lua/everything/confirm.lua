@@ -1,6 +1,7 @@
 -- Asks before something that can't be undone, in a small window: a question, what will happen, and two buttons. Closing the window means no.
 --
---   confirm.open(options, { question, about, yes, run }) -> nil, or why there's no window. yes: what the button says that does it, a verb. no: what the other says; nil: Cancel. run(): it was pressed
+--   confirm.open(options, { question, about, yes, run }) -> nil, or why there's no window. yes: what the button says that does it, a verb. no: what the other says; nil: Cancel. run(): it was pressed.
+--     about: a text, or a function that is called again when something it reads changes. is_ready(): nil or false: "yes" can't be pressed yet, likewise. closed(): the window is gone, after run() if that was called
 local bindings = require("ui.bindings")
 local edged = require("ui.edged")
 local elements = require("ui.elements")
@@ -12,7 +13,7 @@ local ui_windows = require("ui.window")
 local M = {}
 
 --: Options = { seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
---: Asked = { question = String, about = String, yes = String, no = Optional(String), run = Function({}, {}) }
+--: Asked = { is_ready = Optional(Function({}, { Boolean })), closed = Optional(Function({}, {})), question = String, about = OneOf(String, Function({}, { String })), yes = String, no = Optional(String), run = Function({}, {}) }
 
 local WIDE, HIGH = 440, 250
 
@@ -24,18 +25,20 @@ function M.open(o, asked)
 		is_over = true
 	end
 	--: is_function(finish, {}, {})
+	local function tell_closed() if asked.closed then asked.closed() end end
 	local kept = keeping.new(nil)
 	local window, why = o.windows:open({ title = asked.question, person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 280, min_h = 120,
 		edge = edged(function()
 			local seen = o.seen()
 			return seen.line, seen.round.window
 		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = function()
+			local about, is_ready = asked.about, asked.is_ready
 			return { title = asked.question, look = o.seen().table(1), top = {}, main = { kind = "group", key = "all", look = { across = 1, down = 1, lay = { kind = "down", gap = 0.75 } }, children = {
 				{ kind = "heading", key = "question", text = asked.question },
-				{ kind = "text", key = "about", text = asked.about },
+				{ kind = "text", key = "about", text = type(about) == "string" and about or type(about) ~= "string" and about() or "" },
 				{ kind = "group", key = "buttons", look = { lay = { kind = "across", gap = 0.5 } }, children = {
 					{ kind = "button", key = "no", text = asked.no or "Cancel", press = finish },
-					{ kind = "button", key = "yes", text = asked.yes, press = function()
+					{ kind = "button", key = "yes", text = asked.yes, off = is_ready ~= nil and not is_ready(), press = function()
 						finish()
 						asked.run()
 					end },
@@ -48,8 +51,14 @@ function M.open(o, asked)
 				local name = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time })
 				return name ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.does(finish) }, "palette", name, true, { x = nil, y = nil, is_held = false, on = nil })
 			end, after = function() end, show = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
-		end, closed = function() is_over = true end })
-	if not window then return why or "there is no window" end
+		end, closed = function()
+			is_over = true
+			tell_closed()
+		end })
+	if not window then
+		tell_closed()
+		return why or "there is no window"
+	end
 	opened = window
 	return nil
 end

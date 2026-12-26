@@ -97,3 +97,13 @@ The design is docs/launcher.md; section 5 there has the reasons.
 - **Dropping on empty space of the desktop** needs a surface of the app that also takes the clicks there. Taken: off until switched on, with a notice that says so.
 - **How large a dragged picture may be to be previewed before the drop.** Taken: 16 MB, `preview_drops_mb` in the settings. How large it is isn't known before it's read.
 - **A preview on empty space of the desktop, as the window that it would become.** Not built yet: only a line around the screen shows that a drop is accepted.
+
+## Deleting permanently
+The first three were taken by the coordinator, not settled by the user.
+
+- **Whether it says what goes before it happens.** Taken: always. The name for one item, the number and total size for several, and what is inside for a folder.
+- **Whether a held or repeated key can do it.** Taken: never. A held Shift+Delete opens the question once, and the question has the focus on "Cancel".
+- **Whether it can be the default of anything.** Taken: never. Delete stays "Move to trash", the marking menu and the buttons don't offer it by themselves, and it comes last in the search.
+- **A file that was opened through a link.** Taken: the original is deleted, as the window shows it, and the question says so and names the link. In a folder, a link is deleted itself.
+- **Folders that contain another file system,** such as a mounted disk. Taken: they aren't deleted, and the question says which one it is.
+- **Unsaved changes, undo steps and the search index** of what is deleted go with it. Small pictures that other programs made of it stay for now.
