@@ -126,6 +126,8 @@ function M.page(document, options)
 		elseif mark.is == "insertion" then return new("ins"), false
 		elseif mark.is == "deletion" then return new("del"), false
 		elseif mark.is == "comment" then return new("span", { class = "comment-on", title = mark.text }), false
+		elseif mark.is == "tag" then return new("span", { class = "said", title = mark.name }), false
+		elseif mark.is == "embedded" then return new("span", { class = "said", title = mark.address }), false
 		else return new("span", { class = "said", title = mark.what }), false end
 	end
 	--: is_function(around, { Mark, String }, { Element, Boolean })

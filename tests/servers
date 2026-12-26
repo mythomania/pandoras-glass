@@ -80,6 +80,12 @@ playwright-driver.components.webkit WEBKIT=minibrowser-wpe/bin/MiniBrowser
 bubblewrap BWRAP=bin/bwrap
 stix-two STIX_TWO_MATH=share/fonts/opentype/STIXTwoMath-Regular.otf
 libertinus LIBERTINUS_MATH=share/fonts/opentype/LibertinusMath-Regular.otf
+joplin-cli JOPLIN=lib/packages/app-cli/build/main.js
+emacs-nox EMACS=bin/emacs
+nodejs_22 NODE=bin/node
+python3 PYTHON=bin/python3
+anki ANKI=bin/anki
+ankiAddons.anki-connect ANKI_CONNECT=share/anki/addons/anki-connect
 END
 # A language model of 1 MB that tells children's stories, by Andrej Karpathy (MIT license): enough to see that a server of models is asked rightly.
 if [ -z "${LLAMA_MODEL:-}" ]; then

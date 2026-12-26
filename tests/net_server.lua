@@ -1,6 +1,6 @@
 -- A world of its own for the tests of net: its time only goes on when nothing is left to do, and a place in it is a function.
 --
---   new() -> { tools, reach, run, now }
+--   new(tools) -> { tools, reach, run, now }. tools: of a world whose time is the real one; then run and now aren't for it
 --     tools: as linux.network has them, without what unpacks
 --     reach(serve) -> a Reach (net.streams). serve(received, send, leave, times): called when it's opened with "", and then with all that has come and wasn't
 --       taken yet; it returns what is left of that. send(text); leave(why): it ends the connection, "closed" if why is nil. times: which opening this is.
@@ -8,13 +8,14 @@
 --     run(is_done): until that is true. An error if nothing would ever happen again
 local M = {}
 
-function M.new()
+function M.new(real)
 	local now, waiting, turn = 0, {}, 0
 	local function wake(f, time)
 		if time then turn = turn + 1 end
 		waiting[f] = time and { time = time, turn = turn } or nil
 	end
 	local tools = { now_ms = function() return now end, unix_time = function() return 1767225600 + now / 1000 end, wake = wake, decoder = function() error("nothing is packed here") end }
+	if real then tools, wake = real, real.wake end
 	local function run(is_done)
 		while not is_done() do
 			local first, at
@@ -35,7 +36,7 @@ function M.new()
 				if type(serve) == "string" then return done(nil, serve) end
 				times = times + 1
 				local own_times, received, coming, ending, handler = times, "", "", nil, nil
-				local function tell() if handler then wake(function() if handler then handler() end end, now) end end
+				local function tell() if handler then wake(function() if handler then handler() end end, tools.now_ms()) end end
 				local function send(text) coming = coming .. text tell() end
 				local function leave(why) ending = why or "closed" tell() end
 				received = serve("", send, leave, own_times) or ""
@@ -56,7 +57,7 @@ function M.new()
 					handler = own
 					if own and (coming ~= "" or ending or mode ~= "read") then tell() end
 				end, close = function() handler, ending = nil, "closed" end })
-			end, now)
+			end, tools.now_ms())
 			return function() is_over = true end
 		end }
 	end

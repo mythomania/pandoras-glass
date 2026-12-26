@@ -26,6 +26,7 @@ return {
 		["lua/sandbox.lua"] = true,
 		["tests/bind/run.lua"] = true,
 		["tests/conformance.lua"] = true,
+		["tests/late_language_server.lua"] = true,
 		["tests/looks/compare.lua"] = true,
 		["tests/page/run_computer.lua"] = true,
 		["tests/run.lua"] = true,
