@@ -1,0 +1,6 @@
+(class_definition name: (identifier) @class)
+(object_definition name: (identifier) @object)
+(trait_definition name: (identifier) @trait)
+(enum_definition name: (identifier) @enum)
+(function_definition name: (_) @function)
+(function_declaration name: (_) @function)

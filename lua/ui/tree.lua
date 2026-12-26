@@ -1289,6 +1289,8 @@ local function show(node, y, h)
 			local by = 0
 			if y + h > above.h then by = above.h - y - h end
 			if y + by < 0 then by = -y end
+			-- After a jump into another part, what is around it is seen, too.
+			if abs(by) > above.h / 2 and h < above.h then by = (above.h - h) / 2 - y end
 			if by ~= 0 then
 				go_to(above, seen, seen.at.key, seen.at.index, seen.at.offset + by)
 				y = y + by

@@ -1,0 +1,6 @@
+(class_declaration name: (identifier) @class)
+(interface_declaration name: (identifier) @interface)
+(enum_declaration name: (identifier) @enum)
+(record_declaration name: (identifier) @class)
+(constructor_declaration name: (identifier) @constructor)
+(method_declaration name: (identifier) @method)

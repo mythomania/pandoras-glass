@@ -21,6 +21,7 @@
 --   field:share(version): keeps its text, but no more of it than what differs from this one. Two versions made from strings share nothing
 --   field:show_place(place): selects it and requests the focus. If the text there is another one by now, the nearest place with it, or else only the caret goes there
 --   field.finds: set by what shows it, if it can be searched there: called with "find", "replace" or "line" to open the search bar for it
+--   field:outlines_by(read): sets how what its text defines is found (Outline). field.outline: that, or nil
 --   field:recolored(): what is around its letters is drawn again, without scrolling to the caret
 --   field:text(); field:has_lines(): whether it can have several lines
 local changes = require("things.changes")
@@ -58,6 +59,8 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
 -- text: what was between these bytes when somebody saw it.
 --: Place = { from_byte = Number, to_byte = Number, text = String }
 
+-- As writing.outlines' read for the text as it is now. A field where it's nil has no list of what it defines.
+--: Outline = Function({ Function({ List(colorers.Mark) }, {}) }, { Optional(Function({}, {})) })
 local Field = {}
 Field.__index = Field
 
@@ -83,7 +86,9 @@ function M.new(o, saved)
 	--: is(unfollow, Optional(Function({}, {})))
 	local help = nil
 	--: is(help, Optional(field_help.Help))
-	return setmetatable({ on = on, help = help, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
+	local outline = nil
+	--: is(outline, Optional(Outline))
+	return setmetatable({ on = on, outline = outline, help = help, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false, sought = false, worn = worn, finds = finds }, Field)
 end
 
@@ -219,6 +224,11 @@ function M.text_within(version, most)
 end
 --: is_function(M.text_within, { Version, Number }, { Optional(String) })
 M.text_of, M.is_same, M.sharing = pieces.whole, pieces.is_equal, pieces.sharing
+function Field:outlines_by(read)
+	--: is(read, Outline)
+	self.outline = read
+end
+
 function Field:version() return self.on.content end
 --: is_function(Field.version, { Field }, { Version })
 function Field:is_at(version)

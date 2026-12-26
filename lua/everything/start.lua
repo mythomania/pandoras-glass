@@ -334,7 +334,12 @@ sys.hear_stillness(function(is_still)
 	person.still = is_still
 	look.redress()
 end)
-local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale }
+local outlined_languages
+local function outlined()
+	outlined_languages = outlined_languages or require("writing.outlines").languages(sys.languages, sys.files.kind)
+	return outlined_languages
+end
+local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale, outliner = sys.colorer(outlined), outlined = outlined }
 -- Which schemas data files have. Those that were downloaded are kept in the cache.
 local schema_files = require("data.schemas")
 local schema_list, schemas_kept = nil, (sys.own_path("cache") or state) .. "/schemas"

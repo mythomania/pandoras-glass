@@ -22,6 +22,7 @@ local languages = require("writing.languages")
 local looks = require("ui.looks")
 local results = require("results")
 local pieces = require("text.pieces")
+local outlines = require("writing.outlines")
 local text_files = require("everything.text_files")
 local things = require("ui.things")
 local typing = require("ui.typing")
@@ -32,7 +33,8 @@ local M = {}
 -- As fields.version gives it. Only ui.field knows what is in it: in a page it's another one.
 --: local Version = pieces.Pieces
 --: Join = Function({ String, String, String }, { Optional(String), Optional(String) })
---: Coloring = { languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
+-- outliner: another one, with writing.outlines' languages, which outlined() gives.
+--: Coloring = { outliner = Optional(colorers.Colorer), outlined = Optional(Function({}, { List(languages.Language) })), languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
 --: Text = { field = fields.Field, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
 -- It's in memory once, with an index of about 13 %, and a second and third time only for a moment, such as while it's read, saved or compared. It isn't mapped: if another program
@@ -251,6 +253,11 @@ local function open(around, coloring, join, told, given_encoding)
 		if language and is_code then
 			local code = { line = language.line, around = language.around, indent = nil, blocks = language.blocks } --: is(code, fields.Code)
 			on:write_as(code)
+		end
+		local outliner, outlined, name_here = coloring.outliner, coloring.outlined, language and language.name
+		if outliner and outlined and name_here and languages.called(outlined(), name_here) then
+			local reader = outliner --: is(reader, colorers.Colorer)
+			on:outlines_by(function(told) return outlines.read(reader, name_here, on:text(), told) end)
 		end
 		local folding, folds = on.folding, own.folds
 		-- Only where the text is what it was then.
