@@ -7,6 +7,7 @@
 --          Without the unique names, which every connection has
 --        offer(name, serve, done) -> stop: takes the name, if nobody has it, and has serve(call) answer what is called (connection:answer).
 --          done(problem), nil if the name is ours. A connection has one serve for all of its names
+--        answer(serve): the same without a name, for programs that are told to call back, such as an agent that BlueZ asks for a code
 --        state(tell) -> stop and close(): as those of the connection
 --   Service: name; object(path) -> an Object; there(tell) -> stop: tell(true or false, problem), first once it's known, then
 --          whenever it comes or goes. A program that comes back has forgotten what it was told before
@@ -51,7 +52,7 @@ local PROPERTIES = BUS .. ".Properties"
 --: Service = { name = String, object = Function({ String }, { Object }), there = Function({ Function({ Boolean, Optional(Problem) }, {}) }, { Stop }), only = Function({ List(Rule) }, { Service }) }
 --: Name = { name = String, is_there = Boolean, can_start = Boolean }
 --: Bus = { service = Function({ String }, { Service }), names = Function({ Function({ Optional(List(Name)), Optional(Problem) }, {}) }, {}),
---:     offer = Function({ String, connections.Serve, Function({ Optional(Problem) }, {}) }, { Stop }), state = Function({ connections.Tell }, { Stop }), close = Function({}, {}) }
+--:     offer = Function({ String, connections.Serve, Function({ Optional(Problem) }, {}) }, { Stop }), answer = Function({ connections.Serve }, {}), state = Function({ connections.Tell }, { Stop }), close = Function({}, {}) }
 -- Each of what `only` was given, one after the other.
 --: Limits = List(List(Rule))
 
@@ -335,6 +336,10 @@ return function(connection, notes)
 	end
 
 	return { service = function(name) return service(name, {}) end, names = names, offer = offer,
+		answer = function(serve)
+			--: is(serve, connections.Serve)
+			connection:answer(serve)
+		end,
 		state = function(tell)
 			--: is(tell, connections.Tell)
 			return connection:state(tell)

@@ -11,7 +11,7 @@ skip() {
 	echo "0 passed, 0 failed, 1 skipped"
 	exit 0
 }
-how="--offline --max-jobs 0"
+how="--option substitute false --max-jobs 0"
 if [ "${1:-}" = get ]; then
 	how="--max-jobs 1 --cores 4"
 	shift
