@@ -29,7 +29,7 @@ local M = {}
 -- focus goes elsewhere. letters: "fixed", or the name of a family of fonts, if it isn't written in those of everything else (ui.elements' Person);
 -- tab: how many spaces a tab goes at most, 8 if nothing is said; colors: for what its coloring finds, if not ui.code_colors'.
 --: Field = { kind = "field", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, field = fields.Field, letters = Optional(String), tab = Optional(Number), colors = Optional(Map(String, Number)), search = Optional(Boolean), done = Optional(Function({ String }, {})) }
--- checked: "true", "false", or "mixed" if it represents several differing values. set receives the new value.
+-- checked: "true", "false", or "mixed" when it stands for several that differ; set is given what it is to be.
 --: Check = { kind = "check", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, checked = String, set = Function({ Boolean }, {}), off = Optional(Boolean) }
 -- One item of source: a dropdown list, or with `spread` in its rule, radio buttons, which are styled as checks in the state "one".
 --: Choose = { kind = "one_of", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, source = controls.Source, value = Optional(String), set = Function({ String }, {}), off = Optional(Boolean) }
