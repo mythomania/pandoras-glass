@@ -9,12 +9,12 @@
 --     run_now(told): done once it has begun. What became of it is in list_runs
 --     holding: nil where that can't be. hold(told): a run that is under way ends as always, and no other begins, also after the computer was off. let_go(told): what was due
 --       in between is not made up for, unless makes_up_for_missed. is_held is as it was when the Task was told
---   Run: ended_at_unix_seconds: nil while it runs, or if nobody knows. is: "cut short": it was ended from outside, such as when the computer went off
+--   Run: ended_at_unix_seconds: nil while it runs, or if nobody knows. became: "cut short": it was ended from outside, such as when the computer went off. "ended": nobody knows how
 --     why: for people, nil if there is nothing to say or nobody knows
 --
 --   tasks.find_missed(task, span, slack_seconds, told) -> a Running: the times when it was due and no run began until slack_seconds later, nor before the next one was due.
 --     It fails for a task without list_runs. Runs of which nobody knows any more look like missed ones: span shouldn't begin before the oldest run that is known
---   tasks.find_failures(tools, task, told) -> a Running: the runs since the last one that went well that didn't, the newest first
+--   tasks.find_failures(tools, task, told) -> a Running: the runs since the last one that went well that didn't, the newest first. Those of which nobody knows are left out
 local results = require("results")
 
 local M = {}
@@ -23,7 +23,7 @@ M.MOST_DUE = 1000
 
 --: local Running = results.Running
 --: local Nothing = results.Nothing
---: Outcome = OneOf("running", "went well", "failed", "cut short")
+--: Outcome = OneOf("running", "went well", "failed", "cut short", "ended")
 --: Run = { began_at_unix_seconds = Number, ended_at_unix_seconds = Optional(Number), became = Outcome, why = Optional(String) }
 --: Span = { from_unix_seconds = Number, to_unix_seconds = Number }
 --: Holding = { is_held = Boolean, hold = Function({ results.Told(Nothing) }, { Running }), let_go = Function({ results.Told(Nothing) }, { Running }) }
@@ -72,7 +72,7 @@ function M.find_failures(tools, task, told)
 		local bad = {} --: is(bad, List(Run))
 		for _, run in ipairs(runs.value) do
 			if run.became == "went well" then break end
-			if run.became ~= "running" then bad[#bad + 1] = run end
+			if run.became ~= "running" and run.became ~= "ended" then bad[#bad + 1] = run end
 		end
 		told(results.done(bad))
 	end)

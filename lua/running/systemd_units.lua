@@ -5,7 +5,7 @@
 --   list(steps, pattern, fail, next): next(list of Listed), with those that are only files; pattern: "*.service". Not those that are only a pattern for others ("getty@.service")
 --   list_loaded(steps, patterns, fail, next): next(what ListUnitsByPatterns tells): those that systemd has in memory
 --   look(steps, name, fail, next): next(Unit properties)
---   look_service(steps, name, fail, next): next(both). look_scope: next(what is only in a scope)
+--   look_service(steps, name, fail, next): next(both). look_scope, look_timer: next(what only a scope or a timer has)
 --   run_job(steps, how, name, fail, next): how: "start", "stop" or "restart": next() once that is done. It takes as long as the unit does
 --   call(steps, start, fail, next): start(manager, options, done): any other call to the manager that changes something
 --   follow(name, tell) -> stop: tell(both, why) whenever anything about it changed
@@ -18,6 +18,7 @@ local results = require("results")
 local scope_made = require("dbus.made.org_freedesktop_systemd1_Scope")
 local service_made = require("dbus.made.org_freedesktop_systemd1_Service")
 local services = require("dbus.service")
+local timer_made = require("dbus.made.org_freedesktop_systemd1_Timer")
 local unit_made = require("dbus.made.org_freedesktop_systemd1_Unit")
 local wire = require("dbus.wire")
 
@@ -135,6 +136,13 @@ function M.new(tools, service)
 		--: is(fail, Fail)
 		--: is(next_, Function({ scope_made.Properties }, {}))
 		find(steps, name, fail, function(unit) M.once(steps, function(tell) return scope_made.follow(unit, OPTIONS, tell) end, fail, next_) end)
+	end
+	function own.look_timer(steps, name, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(name, String)
+		--: is(fail, Fail)
+		--: is(next_, Function({ timer_made.Properties }, {}))
+		find(steps, name, fail, function(unit) M.once(steps, function(tell) return timer_made.follow(unit, OPTIONS, tell) end, fail, next_) end)
 	end
 	function own.look_service(steps, name, fail, next_)
 		--: is(steps, results.Steps)

@@ -18,6 +18,8 @@ local sv = require("commands.made.sv")
 local DOWN = "down"
 -- How long sv waits for what it was asked to do before it says how things are.
 local PATIENCE_SECONDS = 60
+-- runsv waits a second before it starts something again.
+local SETTLED_MS = 3000
 
 return function(options)
 	--: is(options, Options)
@@ -70,17 +72,10 @@ return function(options)
 	local function service_of(name, own_folder)
 		--: is(name, String)
 		--: is(own_folder, folders.Folder)
-		local function doing(what)
+		-- For a moment after sv says that it's done, it can still be on the way.
+		local function change(what, wanted, told)
 			--: is(what, String)
-			return function(told)
-				--: is(told, results.Told(results.Nothing))
-				local steps = results.steps()
-				say(steps, what, name, true, told, function() told(results.nothing) end)
-				return steps.running
-			end
-		end
-		--: is_function(doing, { String }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
-		local function stop(told)
+			--: is(wanted, schedules.Phase)
 			--: is(told, results.Told(results.Nothing))
 			local steps = results.steps()
 			local again, is_over = function() end, false
@@ -92,21 +87,25 @@ return function(options)
 				told(result)
 			end
 			--: is_function(finish, { results.Result(results.Nothing) }, {})
-			-- For a moment, what it wants is still what it wanted before.
+			local last = nil --: is(last, Optional(Number))
 			again = function()
 				look(steps, name, finish, function(state)
-					if state.is_now == "stopped" then return finish(results.nothing) end
+					if state.is_now == wanted then return finish(results.nothing) end
+					local now = tools.now_ms()
+					local ends = last or now + SETTLED_MS
+					last = ends
+					if now > ends then return finish(results.failed(wanted == "running" and "it ends again at once" or "it doesn't end")) end
 					tools.wake(again, tools.now_ms() + 20)
 				end)
 			end
-			say(steps, "stop", name, true, finish, function() again() end)
+			say(steps, what, name, true, finish, function() again() end)
 			return { stop = function()
 				if is_over then return end
 				steps.running.stop()
-				finish({ is = "unclear", why = "it was told to end, and nobody waits for it any more" })
+				finish({ is = "unclear", why = "it was told to, and nobody waits for it any more" })
 			end }
 		end
-		--: is_function(stop, { results.Told(results.Nothing) }, { results.Running })
+		--: is_function(change, { String, schedules.Phase, results.Told(results.Nothing) }, { results.Running })
 		local function find_down(steps, fail, next_)
 			--: is(steps, results.Steps)
 			--: is(fail, Fail)
@@ -123,7 +122,7 @@ return function(options)
 			local steps = results.steps()
 			look(steps, name, told, function(state) told(results.done(state)) end)
 			return steps.running
-		end, start = doing("start"), stop = stop, restart = doing("restart"), at_start = { find_whether = function(told)
+		end, start = function(told) return change("start", "running", told) end, stop = function(told) return change("stop", "stopped", told) end, restart = function(told) return change("restart", "running", told) end, at_start = { find_whether = function(told)
 			local steps = results.steps()
 			find_down(steps, told, function(down) told(results.done(down == nil)) end)
 			return steps.running

@@ -1,0 +1,173 @@
+-- cron_tasks({ tools, folder, name, user_name, has_users, zone, zone_named, shell, place, log }) -> the schedules.task.Tasks that are in one crontab, as cronie understands it. cron itself notices when it changes.
+--
+--   folder, name: where the crontab is. user_name: whose it is, or if each line has a user (has_users, as in /etc/crontab and /etc/cron.d): who runs this
+--   zone: where the computer is (schedules.local_times). zone_named(name): for CRON_TZ, or nil
+--   shell: of linux.commands, for run_now, and place: where the user is at home. It's run by whoever runs this, and not by cron, so list_runs doesn't have it
+--   log: a logs.log.Log that has what cron says, or nil. cron says when something began and ended, but not how: such a run is just "ended"
+--
+-- A Task is a line, and called what it runs; about: the comment just above. What is held has HELD before it, for cron a comment. Changing a line fails if somebody else changed the file just then.
+local commands = require("linux.commands")
+local cron_times = require("schedules.cron_times")
+local folders = require("folders.folder")
+local local_times = require("schedules.local_times")
+local logs = require("logs.log")
+local places = require("commands.places")
+local results = require("results")
+local tasks = require("schedules.task")
+local words = require("commands.words")
+
+--: ZoneNamed = Function({ String }, { Optional(local_times.Zone) })
+--: Options = { tools = results.Tools, folder = folders.Folder, name = String, user_name = String, has_users = Boolean, zone = local_times.Zone, zone_named = Optional(ZoneNamed), shell = commands.Program, place = places.Place, log = Optional(logs.Log) }
+--: Fail = Function({ results.Trouble }, {})
+-- index: which of the lines that are alike
+--: Line = { text = String, index = Number }
+
+local HELD = "#held# "
+
+return function(options)
+	--: is(options, Options)
+	local tools, log, user_name = options.tools, options.log, options.user_name
+
+	local function read(steps, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(fail, Fail)
+		--: is(next_, Function({ folders.File, String }, {}))
+		steps.now(folders.find(options.folder, options.name, function(found)
+			if found.is ~= "done" then return fail(found) end
+			local file = found.value
+			if file.is ~= "file" then return fail(results.failed(options.name .. " is no file")) end
+			steps.now(file.read(function(content) if content.is == "done" then next_(file, content.value) else fail(content) end end))
+		end))
+	end
+	--: is_function(read, { results.Steps, Fail, Function({ folders.File, String }, {}) }, {})
+
+	-- command: with what comes after "%". environment: "NAME=value", what the crontab says before this line
+	local function task_of(line, about, times, times_text, user, command, environment)
+		--: is(line, Line)
+		--: is(about, Optional(String))
+		--: is(times, cron_times.Times)
+		--: is(times_text, String)
+		--: is(user, String)
+		--: is(command, String)
+		--: is(environment, Map(String, String))
+		local is_held = line.text:sub(1, #HELD) == HELD
+		local plain = is_held and line.text:sub(#HELD + 1) or line.text
+		-- The first "%" that has no "\" before ends the command, and the others are ends of lines in what it reads.
+		local marked = command:gsub("\\%%", "\1"):gsub("%%", "\n"):gsub("\1", "%%")
+		local runs_what, input = marked:match("^([^\n]*)\n(.*)$")
+		local first = runs_what or marked
+
+		local function changing(to)
+			--: is(to, String)
+			return function(told)
+				--: is(told, results.Told(results.Nothing))
+				local steps = results.steps()
+				read(steps, told, function(file, content)
+					local lines, index, is_changed, is_so = {}, 0, false, false
+					--: is(lines, List(String))
+					for one in (content:gsub("\n$", "") .. "\n"):gmatch("([^\n]*)\n") do
+						if one == plain or one == HELD .. plain then
+							index = index + 1
+							if index == line.index then
+								is_so, is_changed = one == to, one ~= to
+								one = to
+							end
+						end
+						lines[#lines + 1] = one
+					end
+					if is_so then return told(results.nothing) end
+					if not is_changed then return told(results.failed("the crontab doesn't have this any more")) end
+					steps.now(file.replace(table.concat(lines, "\n") .. "\n", function(replaced)
+						--: is(replaced, results.Result(folders.File))
+						if replaced.is == "done" then told(results.nothing) else told(replaced) end
+					end))
+				end)
+				return steps.running
+			end
+		end
+		--: is_function(changing, { String }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
+
+		local task = { name = first, about = about, times = times_text, makes_up_for_missed = false, list_due = function(span, told)
+			--: is(span, tasks.Span)
+			--: is(told, results.Told(List(Number)))
+			local zone, name = options.zone, environment.CRON_TZ
+			if name then
+				local named = options.zone_named and options.zone_named(name)
+				if not named then return results.later(tools, told, results.failed("nobody knows what the clocks say in " .. name)) end
+				zone = named
+			end
+			local due, why = cron_times.due(times, zone, span.from_unix_seconds, span.to_unix_seconds, tasks.MOST_DUE)
+			if not due then return results.later(tools, told, results.failed(why or "nobody knows when")) end
+			return results.later(tools, told, results.done(due))
+		end, list_runs = log and function(told)
+			--: is(told, results.Told(List(tasks.Run)))
+			local own_log = log
+			return results.list_all(function(hear) return own_log.find({ words = "(" .. user .. ") CMD" }, hear) end, function(found)
+				--: is(found, results.Result(List(logs.Entry)))
+				if found.is ~= "done" then return told(found) end
+				local all, ends = {}, {}
+				--: is(all, List(tasks.Run)); is(ends, List(Number))
+				local began, ended = "(" .. user .. ") CMD (" .. command .. ")", "(" .. user .. ") CMDEND (" .. command .. ")"
+				-- The newest first: an end belongs to the last beginning before it.
+				for _, entry in ipairs(found.value) do
+					if entry.text == ended then ends[#ends + 1] = entry.at_unix_seconds
+					elseif entry.text == began then
+						local at = table.remove(ends)
+						all[#all + 1] = { began_at_unix_seconds = entry.at_unix_seconds, ended_at_unix_seconds = at, became = at and "ended" or #all == 0 and "running" or "cut short", why = nil }
+					end
+				end
+				told(results.done(all))
+			end)
+		end or nil, run_now = function(told)
+			--: is(told, results.Told(results.Nothing))
+			local shell, wanted = options.shell, (environment.SHELL or "/bin/sh"):match("[^/]*$")
+			if user ~= user_name then return results.later(tools, told, results.failed("only cron can run it as " .. user)) end
+			if wanted ~= shell.name then return results.later(tools, told, results.failed("it needs the shell " .. (wanted or ""))) end
+			local list = {} --: is(list, List(String))
+			for name, value in pairs(environment) do list[#list + 1] = name .. "=" .. value end
+			local own, why, refusal = shell:run(words.call(shell.name, {}, { words.raw("-c"), words.raw(first) }), { directory = options.place, environment = list, input = input ~= nil, network = nil, notes_files = nil }, { output = nil, said = nil, ended = function() end })
+			if own and input then
+				own:write(input .. "\n")
+				own:finish_input()
+			end
+			local reason = why or "it can't be started"
+			if own then return results.later(tools, told, results.nothing) end
+			if refusal == "not_now" then return results.later(tools, told, { is = "not now", why = reason, again_in_ms = nil }) end
+			return results.later(tools, told, results.failed(reason))
+		end, holding = { is_held = is_held, hold = changing(HELD .. plain), let_go = changing(plain) } }
+		--: is(task, tasks.Task)
+		return task
+	end
+	--: is_function(task_of, { Line, Optional(String), cron_times.Times, String, String, String, Map(String, String) }, { tasks.Task })
+
+	return { list = function(told)
+		--: is(told, results.Told(List(tasks.Task)))
+		local steps = results.steps()
+		read(steps, told, function(_, content)
+			local all, environment, seen, comment = {}, {}, {}, nil
+			--: is(all, List(tasks.Task)); is(environment, Map(String, String)); is(seen, Map(String, Number)); is(comment, Optional(String))
+			for text in (content .. "\n"):gmatch("([^\n]*)\n") do
+				local plain = text:sub(1, #HELD) == HELD and text:sub(#HELD + 1) or text
+				local name, value = plain:match("^%s*([%a_][%w_]*)%s*=%s*(.-)%s*$")
+				local times, rest = cron_times.read(plain)
+				local above = comment
+				comment = nil
+				if plain:find("^%s*#") then comment = plain:match("^%s*#+%s*(.-)%s*$")
+				elseif name and value then environment[name] = value:match('^"(.*)"$') or value:match("^'(.*)'$") or value
+				elseif times and rest then
+					local user, command = user_name, rest
+					if options.has_users then user, command = rest:match("^(%S+)%s+(.*)$") end
+					if user and command and command ~= "" then
+						local now = {} --: is(now, Map(String, String))
+						for key, one in pairs(environment) do now[key] = one end
+						local index = (seen[plain] or 0) + 1
+						seen[plain] = index
+						all[#all + 1] = task_of({ text = text, index = index }, above ~= "" and above or nil, times, (plain:sub(1, #plain - #rest):gsub("^[%s%-]+", ""):gsub("%s+$", "")), user, command, now)
+					end
+				end
+			end
+			told(results.done(all))
+		end)
+		return steps.running
+	end }
+end
