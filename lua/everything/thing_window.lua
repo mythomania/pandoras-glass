@@ -414,7 +414,7 @@ function M.open(program, first, saved, told)
 				local part = tonumber((text:gsub("%s*%%%s*$", "")))
 				if part and part >= 0 and part <= 100 then
 					local step, why = look.change_all(function(partial) partial.opacity.marking = part / 100 end)
-					did(step and look_change("“" .. label_of("marking_opacity") .. "”", step) or nil, why)
+					did(step and look_change("“" .. (people.marking_opacity and people.marking_opacity.label or "") .. "”", step) or nil, why)
 				else say("Enter a number from 0 to 100") end
 			end)
 			context.finish()

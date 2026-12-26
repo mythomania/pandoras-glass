@@ -37,7 +37,7 @@ return function(options)
 						if not details then return told_more(outcomes.trouble(how, false)) end
 						local own = details[id]
 						local data = own and own.success and own.data
-						if not data then return told_more(results.failed("the store says nothing about it")) end
+						if not data then return told_more(results.failed("the store has no information about it")) end
 						local tags, released = {}, data.release_date
 						--: is(tags, List(String))
 						for _, genre in ipairs(data.genres or {}) do tags[#tags + 1] = genre.description end

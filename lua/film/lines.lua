@@ -107,7 +107,7 @@ local function drawn_of(self, sub, i)
 	local wide, high = f.AVCodecContext_width(context), f.AVCodecContext_height(context)
 	if wide < 1 or high < 1 then wide, high = stored.width, stored.height end
 	if wide < 1 or high < 1 then
-		self.trouble = "nothing says how large the picture is that these subtitles are for"
+		self.trouble = "the picture size for these subtitles is missing"
 		return nil
 	end
 	-- If a film has the same width and is less high, or the other way round, its black edges were cut off, as many above as below.
@@ -180,7 +180,7 @@ local function read(self)
 	local packet = track.packet
 	local is_there, reason = f.av_read_frame(track.film, packet)
 	if not is_there then
-		if reason ~= f.AVERROR_EOF then track:trouble("the file can't be read any further", reason, self.read_to) end
+		if reason ~= f.AVERROR_EOF then track:trouble("the rest of the file can't be read", reason, self.read_to) end
 		self.is_over = true
 		return
 	end

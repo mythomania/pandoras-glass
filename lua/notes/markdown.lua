@@ -124,7 +124,7 @@ local function around(mark, under, _, lose)
 		local target = mark.address:match("^%[%[(.*)%]%]$")
 		if not target then
 			if mark.is ~= "embedded" then return nil end
-			lose("what is seen from " .. mark.address, "it isn't a note here")
+			lose("the embedded content of " .. mark.address, "it isn't a note here")
 			return { opening = "", closing = "", instead = nil }
 		end
 		local text = under ~= target and under ~= "" and "|" .. under:gsub("[|%[%]\n]", " ") or ""
@@ -378,7 +378,7 @@ function M.name_block(content, read_, block)
 	local own = documents.text_block(block)
 	local place = own and read_.reading.texts[own]
 	local last = place and place.pieces[#place.pieces]
-	if not at then return nil, nil, "nothing can lead to this" end
+	if not at then return nil, nil, "links can't point to this" end
 	local name = hash.hex(hash.sha1(content .. at.from_source)):sub(1, 6)
 	while names_there[name] do name = hash.hex(hash.sha1(name)):sub(1, 6) end
 	if (block.is == "paragraph" or block.is == "heading") and last then

@@ -785,11 +785,11 @@ return function(commandBuffer, srcStageMask, dstStageMask, pBufferMemoryBarriers
 	a1 = commandBuffer.cell.pointer
 	local a2
 	core.flags("vkCmdPipelineBarrier.srcStageMask", srcStageMask, masks_VkPipelineStageFlags, 0, only_those)
-	core.right(srcStageMask ~= 0, "vkCmdPipelineBarrier.srcStageMask", "it has none of its flags")
+	core.right(srcStageMask ~= 0, "vkCmdPipelineBarrier.srcStageMask", "it needs at least one flag")
 	a2 = srcStageMask
 	local a3
 	core.flags("vkCmdPipelineBarrier.dstStageMask", dstStageMask, masks_VkPipelineStageFlags, 0, only_those)
-	core.right(dstStageMask ~= 0, "vkCmdPipelineBarrier.dstStageMask", "it has none of its flags")
+	core.right(dstStageMask ~= 0, "vkCmdPipelineBarrier.dstStageMask", "it needs at least one flag")
 	a3 = dstStageMask
 	local a4 = 0
 	local a5 = 0
@@ -943,7 +943,7 @@ local function put_VkBufferCreateInfo(p, v, held)
 	core.whole("VkBufferCreateInfo.size", v.size, 1, 9007199254740991)
 	p.size = v.size
 	core.flags("VkBufferCreateInfo.usage", v.usage, masks_VkBufferUsageFlags, 0, only_those)
-	core.right(v.usage ~= 0, "VkBufferCreateInfo.usage", "it has none of its flags")
+	core.right(v.usage ~= 0, "VkBufferCreateInfo.usage", "it needs at least one flag")
 	p.usage = v.usage
 	p.sharingMode = 0
 end
@@ -1094,7 +1094,7 @@ local function put_VkDescriptorSetLayoutBinding(p, v, held)
 	p.descriptorType = v.descriptorType
 	p.descriptorCount = 1
 	core.flags("VkDescriptorSetLayoutBinding.stageFlags", v.stageFlags, masks_VkShaderStageFlags, 0, only_those)
-	core.right(v.stageFlags ~= 0, "VkDescriptorSetLayoutBinding.stageFlags", "it has none of its flags")
+	core.right(v.stageFlags ~= 0, "VkDescriptorSetLayoutBinding.stageFlags", "it needs at least one flag")
 	p.stageFlags = v.stageFlags
 end
 local function put_VkDescriptorSetLayoutCreateInfo(p, v, held)
@@ -1555,7 +1555,7 @@ local function put_VkImageCreateInfo(p, v, held)
 	core.choice("VkImageCreateInfo.tiling", v.tiling, values_VkImageTiling)
 	p.tiling = v.tiling
 	core.flags("VkImageCreateInfo.usage", v.usage, masks_VkImageUsageFlags, 0, only_those)
-	core.right(v.usage ~= 0, "VkImageCreateInfo.usage", "it has none of its flags")
+	core.right(v.usage ~= 0, "VkImageCreateInfo.usage", "it needs at least one flag")
 	p.usage = v.usage
 	p.sharingMode = 0
 	p.initialLayout = 0
@@ -1868,7 +1868,7 @@ local function put_VkShaderModuleCreateInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkShaderModuleCreateInfo", "a record", v) end
 	p.sType = 16
 	core.memory("VkShaderModuleCreateInfo.pCode", library.layouts.Bytes, v.pCode, 20)
-	core.right(v.pCode:size() % 4 == 0, "VkShaderModuleCreateInfo.pCode", "it isn't made of whole words")
+	core.right(v.pCode:size() % 4 == 0, "VkShaderModuleCreateInfo.pCode", "its size has to be a multiple of 4 bytes")
 	p.codeSize = v.pCode:size()
 	p.pCode = core.scratch_bytes(v.pCode)
 end
@@ -2431,7 +2431,7 @@ return function(physicalDevice, format, usage)
 	local a4 = 0
 	local a5
 	core.flags("vkGetPhysicalDeviceImageFormatProperties.usage", usage, masks_VkImageUsageFlags, 0, only_those)
-	core.right(usage ~= 0, "vkGetPhysicalDeviceImageFormatProperties.usage", "it has none of its flags")
+	core.right(usage ~= 0, "vkGetPhysicalDeviceImageFormatProperties.usage", "it needs at least one flag")
 	a5 = usage
 	local a6 = 0
 	local a7 = core.scratch(type_VkImageFormatProperties, 1)
@@ -2471,7 +2471,7 @@ local function put_VkPhysicalDeviceImageFormatInfo2(p, v, held)
 	p.type = 1
 	p.tiling = 1000158000
 	core.flags("VkPhysicalDeviceImageFormatInfo2.usage", v.usage, masks_VkImageUsageFlags, 0, only_those)
-	core.right(v.usage ~= 0, "VkPhysicalDeviceImageFormatInfo2.usage", "it has none of its flags")
+	core.right(v.usage ~= 0, "VkPhysicalDeviceImageFormatInfo2.usage", "it needs at least one flag")
 	p.usage = v.usage
 	if v.VkPhysicalDeviceExternalImageFormatInfo ~= nil then
 		local one = core.scratch(type_VkPhysicalDeviceExternalImageFormatInfo, 1)
@@ -2721,7 +2721,7 @@ return function(device, memory, size)
 	local a5 = 0
 	local a6 = core.scratch(type_address, 1)
 	local whose = core.card.whose("vkMapMemory", held)
-	core.right(size == core.card.sizes[memory.cell], "vkMapMemory.size", "it has to be all of the memory, and only once")
+	core.right(size == core.card.sizes[memory.cell], "vkMapMemory.size", "all of the memory has to be mapped, and only once")
 	local code = call_vkMapMemory(a1, a2, a3, a4, a5, a6)
 	if code < 0 then return nil, code end
 	core.card.sizes[memory.cell] = nil

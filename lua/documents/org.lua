@@ -461,7 +461,7 @@ local function around(mark, under, before, behind, lose)
 	elseif mark.is == "insertion" then lose("that something is only suggested", "Org has nothing for that", under)
 	elseif mark.is == "deletion" then lose("that something is suggested to go", "Org has nothing for that", under)
 	elseif mark.is == "comment" then lose("a comment", "Org has none in a text", mark.text)
-	elseif mark.is == "embedded" then lose("what is seen from somewhere else", "Org shows nothing from elsewhere", mark.address)
+	elseif mark.is == "embedded" then lose("embedded content", "Org shows nothing from elsewhere", mark.address)
 	else lose("something", "it wasn't understood when it was read", mark.what) end
 	return nil
 end

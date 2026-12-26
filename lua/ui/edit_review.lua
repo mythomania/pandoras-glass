@@ -11,8 +11,9 @@
 --   own:show(row): selects a row of the list, by its key
 --   own:replace(set, left_out): the same proposal for texts that have changed, as edit_set.moved returns it
 --   own:status() -> such as "3 of 5 changes in 2 files"; own:trouble() -> why what is chosen can't be applied, or nil
---   own:main(), own:side() -> for things.Page; own:side(row_look): row_look: of the rows of the list (things.Table)
+--   own:main(), own:side() -> for things.Page; own:side(row_look): row_look: of the rows of the list (things.Table); nil if there are no edits, as a page has nothing beside a main that is only a line
 --   own:close()
+-- The page's look needs a rule "box", since without one a checkbox that isn't checked shows nothing.
 local changes = require("things.changes")
 local choices = require("ui.choice")
 local colorers = require("writing.colorer")
@@ -20,6 +21,7 @@ local controls = require("ui.control")
 local edit_set = require("text.edit_set")
 local fields = require("ui.field")
 local keeping = require("ui.kept")
+local lays = require("ui.lays")
 local lists = require("ui.list")
 local looks = require("ui.looks")
 local pieces = require("text.pieces")
@@ -78,8 +80,10 @@ local function index_rows(self)
 	self.keys, self.rows, self.index_of, self.by_text = keys, rows, index_of, by_text
 end
 
-local ROW = { lay = { kind = "across", gap = 0.375 } } --: is(ROW, looks.Rule)
-local INDENTED = { before = 1.25, lay = { kind = "across", gap = 0.375 } } --: is(INDENTED, looks.Rule)
+-- The label beside the checkbox, also where it takes several lines.
+local BESIDE = { kind = "places", gap = 0.375, columns = { { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { "check", "text" } } } --: is(BESIDE, lays.Lay)
+local ROW = { lay = BESIDE } --: is(ROW, looks.Rule)
+local INDENTED = { before = 1.25, lay = BESIDE } --: is(INDENTED, looks.Rule)
 local PLAIN = {} --: is(PLAIN, looks.Rule)
 
 function M.new(o)
@@ -327,11 +331,13 @@ end
 -- row_look: as things.Table has it, or nil for the one that the page has for rows.
 function Review:side(row_look)
 	--: is(row_look, Optional(looks.Rule))
+	self.noted:read("shown")
+	if not self.field then return nil end
 	local table_, list, row = {}, self.list, self.row --: is(table_, List(things.Thing))
 	if list and row then table_[1] = { kind = "table", key = "list", name = self.set.title, columns = { { name = "Change" } }, source = list.o.source, row = row, row_look = row_look, list = list } end
 	return { kind = "group", key = "changes", label = self.set.title, children = table_ }
 end
---: is_function(Review.side, { Review, Optional(looks.Rule) }, { things.Group })
+--: is_function(Review.side, { Review, Optional(looks.Rule) }, { Optional(things.Group) })
 
 -- Ends what the preview needs; own:show begins it again.
 function Review:close()

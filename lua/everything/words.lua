@@ -1,9 +1,9 @@
--- How names and values of any interface are written for a person. A name says what a number is by its end, as everywhere here: size_bytes, changed_at_unix_seconds.
+-- Formats the names and values of any interface for display. The end of a name determines the unit of a number: size_bytes, changed_at_unix_seconds.
 --
 --   words.label(name): "changed_at_unix_seconds" -> "Changed at"
---   words.type(name): what a type is called
---   words.line(text) -> its first line, without what can't be seen, and not longer than a line of a table
---   words.new({ zone, unix_time }) -> Words: of(name, value) -> the text of a value that has no parts, or nil
+--   words.type(name): the display name of a type
+--   words.line(text) -> its first line, without invisible characters, shortened to fit a table row
+--   words.new({ zone, unix_time }) -> Words: of(name, value) -> the text for a simple value, or nil
 local days = require("times.days")
 local json = require("web.json")
 local zones = require("times.zones")
@@ -16,7 +16,7 @@ local M = {}
 
 local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
 local UNITS = { "bytes", "KB", "MB", "GB", "TB", "PB" }
--- Longer first.
+-- Longer ones first.
 local ENDS = { "_unix_seconds", "_seconds", "_bytes", "_ms" }
 local LINE = 160
 

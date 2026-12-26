@@ -522,7 +522,7 @@ local function write(scope, id, field, item, value)
 	local kept, root = scope.kept, scope.root
 	local author = writing[kept]
 	if not author then error("nothing is written outside of a change", 0) end
-	if author ~= scope.author then error("this change is somebody else's", 0) end
+	if author ~= scope.author then error("this change belongs to a different author", 0) end
 	local thing = kept:add(id)
 	local source = scope.author.program == "" and 0 or kept:add_name(scope.author.program)
 	if root and not inside(scope, id) then
@@ -1152,7 +1152,7 @@ function thing_of(scope, id)
 			local named, kept, contents = scope.issued.contents[content], scope.kept, scope.shared.contents
 			if not named or not contents then error("this is no content of this store", 0) end
 			-- What nothing names isn't kept forever. In a change nobody can take it away any more.
-			if not kept:is_content(named.hash) and not contents:is_there(named.hash) then error("this content isn't there any more: it was never used", 0) end
+			if not kept:is_content(named.hash) and not contents:is_there(named.hash) then error("this content no longer exists, because it was never used", 0) end
 			write(scope, id, field, nil, packed.content(named.hash, named.size))
 		end,
 		unsay = function(field) write(scope, id, field, nil, nil) end,

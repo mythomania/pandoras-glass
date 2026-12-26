@@ -1,15 +1,24 @@
--- What somebody can say about how everything looks, in layers of which each holds over the one before, and what comes out for each thing (everything.seen).
+-- The layers of appearance settings, each overriding the previous ones, and the resulting look for each thing (everything.seen).
 --
---   layers.read(text, faults) -> Layers, or an error if it can't be read at all. What can't be used is said in faults, and the rest counts. layers.read_partial(value, where, faults): one of them
---   layers.none(), layers.empty(): nothing said. layers.lay(under, over): puts one over the other. layers.TOGETHER: whose opacity one number says. layers.SIZES: how small and how large each can be
---   layers.new(first) -> Look. first: a Layers that says everything
---     set(layers), own(): what is over it. blurs(whether), by_desktop(is_dark): what the desktop does and has. redress(): something else that looks depend on has changed, such as the person's `still`. is_dark() -> whether the colors are the dark ones
---     seen(type, key) -> everything.seen's Seen of a thing of that type at that place, or with nil of what belongs to no thing. Whoever asks for something while drawing is told when it's another
---   In the file (JSON): { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": { "on": true or false, "formats": { "yaml": false, … }, "files": { a pattern: the address or path of a schema, or "none" }, "sites": { a host: true } }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }, all of it optional. What comes
---     later here holds over what comes before. Partial: "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }; "opacity": a number from 0 to 1 for all of them, or { "window", "finder", "menu", "marking", "small", "line" }: marking: the marking menu; as "menu", if it isn't said. small: what lies on a sheet in a
---     folder; as the window, if it isn't said later than that. line: edges; "blur": whether what is behind is blurred where the desktop can: without a word, unless nothing is behind the letters; "contrast": { "plain", "blurred" }: below which an edge is around letters by itself;
---     "through": whether clicks on empty space go to what is behind the window; "sort", "filter": how folders are sorted and what is shown of them at first (everything.arranging);
---     "letters", "round", "space": how many times as large; "outline": that of the edge around letters, 0: none; "behind": "nothing", "color" or "checkerboard"
+--   layers.read(text, faults) -> Layers, or an error if the text isn't valid. Invalid values are added to faults and ignored. layers.read_partial(value, where, faults): reads a single Partial
+--   layers.none(), layers.empty(): without any settings. layers.lay(under, over): merges two. layers.TOGETHER: the parts that a single opacity value applies to. layers.SIZES: the allowed ranges
+--   layers.new(first) -> Look. first: a Layers with a value for everything
+--     set(layers), own(): the user's layers. blurs(whether), by_desktop(is_dark): the desktop's capabilities and theme. redress(): something else that the looks depend on has changed, such as the setting `still`. is_dark() -> whether the dark colors are used
+--     seen(type, key) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. Whoever calls it while drawing is notified when it changes
+--
+-- The file is JSON, and all fields are optional. Later ones override earlier ones:
+--   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
+-- Schemas: { "on": true or false, "formats": { "yaml": false, … }, "files": { a pattern: the address or path of a schema, or "none" }, "sites": { a host: true } }
+-- Partial:
+--   "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }
+--   "opacity": 0 to 1 for everything, or { "window", "finder", "menu", "marking", "small", "line" }. marking: the marking menu, by default like menus. small: items in a folder, by default like the window. line: edges
+--   "blur": whether the desktop blurs the background, if it can. Default: yes, unless letters have no background
+--   "contrast": { "plain", "blurred" }: letters get an outline if their contrast could be below this
+--   "outline": the strength of that outline, 0: none
+--   "letters", "round", "space": size factors
+--   "through": whether clicks on empty space go to the window behind
+--   "sort", "filter": how folders are sorted, and what they show at first (everything.arranging)
+--   "behind": "nothing", "color" or "checkerboard"
 local changes = require("things.changes")
 local json = require("web.json")
 local looks = require("ui.looks")
@@ -25,10 +34,10 @@ local M = {}
 
 local COLORS = { paper = true, ink = true, pale = true, line = true, accent = true } --: is(COLORS, Set(String))
 local PLACES = { window = true, finder = true, menu = true, marking = true, small = true, line = true } --: is(PLACES, Set(String))
--- Those that one number says.
+-- The parts that a single opacity value applies to.
 local TOGETHER = { "window", "finder", "menu" } --: is(TOGETHER, List(String))
 local SURE = { plain = true, blurred = true } --: is(SURE, Set(String))
--- How small and how large each can be.
+-- The allowed ranges.
 local SIZES = { letters = { 0.5, 4 }, round = { 0, 4 }, space = { 0, 4 }, outline = { 0, 4 } } --: is(SIZES, Map(String, List(Number)))
 local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHIND, Set(String))
 
@@ -46,7 +55,7 @@ local function fields_of(value, where, faults)
 end
 --: is_function(fields_of, { Json, String, List(String) }, { Map(String, Json) })
 
--- What can't be used is said in faults, and the rest counts.
+-- Invalid values are added to faults and ignored.
 local function read_partial(value, where, faults)
 	--: is(value, Optional(Json)); is(where, String); is(faults, List(String))
 	local out = none()
@@ -117,7 +126,7 @@ local function read_partial(value, where, faults)
 end
 --: is_function(read_partial, { Optional(Json), String, List(String) }, { Partial })
 
--- An error, if it can't be read at all.
+-- Raises an error if the text isn't valid.
 local function read_layers(text, faults)
 	--: is(text, String); is(faults, List(String))
 	if not json.is_utf8(text) then error("it isn't valid UTF-8", 0) end
@@ -195,7 +204,7 @@ function M.new(first)
 		return wants_dark
 	end
 	--: is_function(is_dark, {}, { Boolean })
-	-- Only the places that say something of their own have a look of their own.
+	-- Only things with their own settings get their own look.
 	local function seen(type_name, key)
 		--: is(type_name, Optional(String)); is(key, Optional(String))
 		noted:read("")

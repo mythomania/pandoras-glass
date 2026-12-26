@@ -1,17 +1,13 @@
--- What makes the pictures of a surface (wayland.buffers). Here are only the types.
+-- The interface of what draws the frames of a surface. wayland.buffers implements it.
 --
---   available(w, h) -> whether draw can be called: the compositor hasn't got
---     all buffers of that size
---   draw(list, changed, w, h, scale, done): list and changed as
---     window.window's show has them; w, h: device pixels. done(buffer,
---     rects) is called once the picture is there, at once or in a later
---     poll: the wl_buffer, and what of it is other than the last one
---   begin_later(): from now on, what takes the processor longer (draw.scaled's
---     Later) isn't made while a picture is drawn, but by
---   go_on(now_ms): makes some of it, for a few ms
---   has_later(): whether there's some
---   is_made(): whether all of it is, and is seen once a picture is drawn again
---   close(): done isn't called any more
+--   available(w, h) -> whether draw can be called, which requires a buffer of that size that the compositor doesn't use
+--   draw(list, changed, w, h, scale, done): list and changed: as in window.window's show. w, h: device pixels. done(buffer, rects) is called when the
+--     frame is finished, immediately or in a later poll: the wl_buffer, and the parts that differ from the previous frame
+--   begin_later(): from now on, slow work for the CPU (draw.scaled's Later) isn't done while drawing, but in go_on
+--   go_on(now_ms): does some of it, for a few ms
+--   has_later(): whether there is some left
+--   is_made(): whether all of it is finished, so that drawing again will show it
+--   close(): done isn't called anymore
 local lists = require("draw.list")
 local region = require("draw.region")
 

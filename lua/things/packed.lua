@@ -45,7 +45,7 @@ function M.read(bytes, at)
 	local n, scale = 0, 1
 	while true do
 		local b = byte(bytes, at)
-		if not b then error("what is stored ends too early", 0) end
+		if not b then error("the stored data is incomplete", 0) end
 		at = at + 1
 		if b < 128 then return n + b * scale, at end
 		n, scale = n + (b - 128) * scale, scale * 128

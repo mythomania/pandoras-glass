@@ -142,7 +142,8 @@ function Beside:run()
 			elseif not there then
 				local near = self.o.open(control, place, pointer_of(self, control.key))
 				if near then
-					there = { near = near, side = control.side, dx = place.dx or 0, dy = place.dy or 0 }
+					local new = { near = near, side = control.side, dx = place.dx or 0, dy = place.dy or 0 } --: is(new, One)
+					there = new
 					self.all[control.key] = there
 				end
 			end

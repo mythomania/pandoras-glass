@@ -1,6 +1,6 @@
--- What can be in look.json, with what is said of each setting (data.description).
+-- The allowed content of look.json, with a description of each setting (data.description).
 --
---   look_described(ids) -> its type. ids: those of the Ways, each of which can look its own way
+--   look_described(ids) -> its type. ids: the ids of the Ways, which can each have their own look
 local arranging = require("everything.arranging")
 local descriptions = require("data.description")
 local languages = require("data.languages")

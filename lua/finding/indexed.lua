@@ -38,9 +38,9 @@ local M = {}
 local function why_not(place)
 	--: is(place, Place)
 	if place.is_encrypted then return "it's on an encrypted disk" end
-	if place.is_removable then return "it's on a disk that can be taken away" end
+	if place.is_removable then return "it's on a removable disk" end
 	if place.needs_password then return "it needs a password" end
-	if place.is_encrypted == nil or place.is_removable == nil or place.needs_password == nil then return "nobody knows whether it's encrypted, can be taken away or needs a password" end
+	if place.is_encrypted == nil or place.is_removable == nil or place.needs_password == nil then return "it can't be determined whether it's encrypted, removable or needs a password" end
 	return nil
 end
 --: is_function(why_not, { Place }, { Optional(String) })
@@ -53,7 +53,7 @@ local AGAIN_MS = 60 * 1000
 function M.new(options)
 	--: is(options, Options(T))
 	local reason = why_not(options.place)
-	if reason and not options.is_wanted then return nil, reason .. ", and what is in it isn't kept anywhere else unless you want that" end
+	if reason and not options.is_wanted then return nil, reason .. ", so its content is only indexed if you allow it" end
 	local tools, filed, source = options.tools, options.filed, options.source
 	-- Whether changes are known: false until the first complete pass since the start, and after a gap in change notifications.
 	local is_known = false
@@ -147,7 +147,7 @@ function M.new(options)
 				end
 				return source.ask_for(steps, thing, function(trouble)
 					if trouble.is ~= "failed" then return fail(trouble) end
-					local loss = { what = "what is known about something", why = trouble.why } --: is(loss, results.Loss)
+					local loss = { what = "the properties of something", why = trouble.why } --: is(loss, results.Loss)
 					listing_losses[#listing_losses + 1] = loss
 					put({ key = one.key, stamp = "", properties = {}, unread = {} })
 					return next_thing()
@@ -331,14 +331,14 @@ function M.new(options)
 				if #keys + #losses == 0 and go_on then return asking.now(go_on(hear(asking, tell, false))) end
 				if not go_on then
 					local since = own.looked_at_unix_seconds
-					if not since then losses[#losses + 1] = { what = "things that nobody has looked at yet", why = "the index is made for the first time, and how many there are isn't known yet" } end
-					if since and not is_known then losses[#losses + 1] = { what = "what is new or was changed since it was looked at last", why = last_why or "it's being looked at again", since_unix_seconds = since }
-					elseif since and not source.is_heard() then losses[#losses + 1] = { what = "what is new or was changed since it was looked at last", why = "it doesn't tell when something changes, so it's asked now and then", since_unix_seconds = since } end
+					if not since then losses[#losses + 1] = { what = "things that haven't been indexed yet", why = "the index is being created, and their number isn't known yet" } end
+					if since and not is_known then losses[#losses + 1] = { what = "anything added or changed since the last check", why = last_why or "it's being checked again", since_unix_seconds = since }
+					elseif since and not source.is_heard() then losses[#losses + 1] = { what = "anything added or changed since the last check", why = "it doesn't report changes, so it's only checked from time to time", since_unix_seconds = since } end
 					for _, one in ipairs(own.unread) do
 						local depends = false
 						for _, wanted in ipairs(conditions) do depends = depends or property.depends_on(wanted, one.name) end
-						if depends and one.count > 0 then losses[#losses + 1] = { what = ('things whose "%s" isn\'t read yet: %d'):format(one.name, one.count), why = "the index is still being filled" } end
-						if depends and one.count_failed > 0 then losses[#losses + 1] = { what = ('things whose "%s" can\'t be read: %d'):format(one.name, one.count_failed), why = "it's broken, locked, too large, or nobody may read it" } end
+						if depends and one.count > 0 then losses[#losses + 1] = { what = ('things whose "%s" hasn\'t been read yet: %d'):format(one.name, one.count), why = "the index is still being created" } end
+						if depends and one.count_failed > 0 then losses[#losses + 1] = { what = ('things whose "%s" can\'t be read: %d'):format(one.name, one.count_failed), why = "it's damaged, locked, too large, or you don't have permission to read it" } end
 					end
 				end
 				local at = 0
@@ -362,7 +362,7 @@ function M.new(options)
 							return finish()
 						end
 						local one, why, known = found.value.there[key], found.value.losses[key], own.found[at]
-						if why then losses[#losses + 1] = { what = "something that was found before", why = why } end
+						if why then losses[#losses + 1] = { what = "a previous result", why = why } end
 						local thing = one and one.thing
 						if not one or thing == nil then
 							if not why then others[#others + 1] = key end
@@ -375,7 +375,7 @@ function M.new(options)
 						if one.stamp ~= "" then others[#others + 1] = key end
 						return source.ask_for(asking, thing, function(trouble)
 							if trouble.is ~= "failed" then return tell(trouble) end
-							losses[#losses + 1] = { what = "what is known about something", why = trouble.why }
+							losses[#losses + 1] = { what = "the properties of something", why = trouble.why }
 							return next_one()
 						end, function(properties, unread)
 							return finding.look(asking, properties, unread, conditions, tell, function(fits, loss)

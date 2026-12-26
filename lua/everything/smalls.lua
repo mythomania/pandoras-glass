@@ -1,9 +1,10 @@
--- How things look in a list: each is found out when it's first seen, by the first Way that can say it, a few at a time, and only so many are kept.
+-- Previews of things for lists. Each is made when it's first shown, by the first Way that supports it, a few at a time. Only a limited number is kept.
 --
 --   smalls({ reach, types, ways, side, most_bytes, follow }) -> { small, again }
---     small(thing) -> how it looks, or nil until it's known, and if there is nothing to see. Who asked while being drawn is told. again(things): they are looked at again, whatever is known; until then they look as before
---     side(): how large a picture is at most, in device pixels. most_bytes: of larger files only the beginning is read. follow: everything.following's: what is in
---     a folder can change without anything being different about the folder
+--     small(thing) -> its preview, or nil if it isn't ready or there is none. Whoever calls it while drawing is notified when it's ready
+--     again(things): makes new previews, and shows the old ones until then
+--     side(): the maximum size of a picture, in device pixels. most_bytes: only the beginning of larger files is read
+--     follow: everything.following's, because the content of a folder can change without changing the folder's own fields
 local changes = require("things.changes")
 local described = require("web.described")
 local following = require("everything.following")
@@ -16,12 +17,12 @@ local way = require("everything.way")
 
 --: local Json = json.Json
 --: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, follow = following.Follow }
--- stop: following it; only of a folder.
+-- stop: stops watching; only for folders.
 --: One = { small = Optional(way.Small), number = Number, stop = Optional(Function({}, {})), ask = Optional(Function({}, {})) }
 --: Smalls = { small = Function({ thing.Thing }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
 
 local KEPT, AT_ONCE = 600, 4
--- Of what is in a folder.
+-- The maximum number of names in the preview of a folder.
 local NAMES = 12
 
 return function(o)
@@ -48,7 +49,7 @@ return function(o)
 		--: is(content, Optional(results.Result(String)))
 		local folder = thing.part(o.types, one, "folders.folder.Folder")
 		if folder then
-			-- A folder looks like what is in it.
+			-- The preview of a folder is a list of its content.
 			return thing.list(reach, o.types, folder.at, function(all)
 				local names = {} --: is(names, List(String))
 				for _, each in ipairs(all or {}) do if not thing.is_hidden(each) then names[#names + 1] = each.name end end
@@ -96,7 +97,7 @@ return function(o)
 			ask()
 		end)
 	end
-	-- Another content is another look.
+	-- Changed content needs a new preview.
 	local function key_of(one)
 		--: is(one, thing.Thing)
 		local own = thing.part(o.types, one, "files.file.File") or thing.part(o.types, one, "folders.folder.Folder")

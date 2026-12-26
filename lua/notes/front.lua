@@ -144,7 +144,7 @@ M.same = same
 local function scalar(one, is_in_brackets)
 	--: is(one, property.Property); is(is_in_brackets, Boolean)
 	if one.is == "number" then return json.number(one.number), nil elseif one.is == "yes or no" then return one.is_so and "true" or "false", nil
-	elseif one.is == "time" then return nil, "it has days and times without a zone, as texts" end
+	elseif one.is == "time" then return nil, "dates and times there are texts without a time zone" end
 	-- Obsidian takes it for a day only without quotes.
 	if reader.is_date(one.text) then return one.text, nil end
 	return yaml.text_source(one.text, "plain", is_in_brackets)
@@ -202,7 +202,7 @@ function M.change(content, taken, put, rules)
 		local text = ""
 		local in_brackets = before:find("^[^\n]*:%s*%[") ~= nil
 		local was_list = in_brackets or before:find("\n%s*%-") ~= nil
-		if entry and not is_understood(entry.value) then return nil, name .. " says something there that isn't understood here" end
+		if entry and not is_understood(entry.value) then return nil, name .. " has a value there that can't be read" end
 		if #all == 1 and not was_list and not rules.lists[name] then
 			local first = all[1]
 			if first then

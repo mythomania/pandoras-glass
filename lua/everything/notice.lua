@@ -1,6 +1,6 @@
--- A line in a small window of its own, for when there is no window that it could stand beside. It goes away when it's clicked, with the key that closes the palette, and by itself after a while.
+-- A message in its own small window, for when there's no window to show it next to. It closes on a click, with the shortcut that closes the command palette, and after some time.
 --
---   notice.open(options, text, clicked) -> close, or nil and why there's no window. clicked: nil: it says that something is going on, and stays until it's closed
+--   notice.open(options, text, clicked) -> close, or nil and why no window could be opened. clicked: nil: the message is about something in progress, and stays until close() is called
 local bindings = require("ui.bindings")
 local edged = require("ui.edged")
 local elements = require("ui.elements")
@@ -13,7 +13,7 @@ local M = {}
 
 --: Options = { seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}) }
 
--- How wide a letter is at most on average, and how much room there is around the text, logical pixels.
+-- The assumed maximum average width of a letter, and the padding, in logical pixels.
 local LETTER, AROUND, MOST_WIDE, HIGH = 10, 64, 720, 72
 local STAYS_MS = 10000
 

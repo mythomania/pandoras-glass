@@ -429,7 +429,7 @@ function M.around(mark, under, lose)
 	elseif mark.is == "deletion" then return both("del", person(mark))
 	elseif mark.is == "comment" then lose("a comment", "HTML has no comments for readers", mark.text)
 	elseif mark.is == "tag" then lose("that something is a tag", "HTML has none", mark.name)
-	elseif mark.is == "embedded" then lose("what is seen from somewhere else", "nobody knows what that is without where it was", mark.address)
+	elseif mark.is == "embedded" then lose("embedded content", "it can't be found without the original location", mark.address)
 	elseif mark.is == "unknown" then lose("something", "it wasn't understood when it was read", mark.what)
 	else return nil end
 	return nil
@@ -533,12 +533,12 @@ function M.suggested(place, new, suggestion, written)
 	if new.from_byte == new.to_byte then
 		local at, piece = source.where(place, new.from_byte)
 		at = at or place.empty_at
-		if not at or piece and piece.run ~= "text" then return nil, "nothing can be suggested there" end
+		if not at or piece and piece.run ~= "text" then return nil, "suggestions can't be added there" end
 		return { { part = place.part, from_source = at, to_source = at, text = inserted } }, nil
 	end
 	local pieces = source.covered(place, new.from_byte, new.to_byte)
 	for i, piece in ipairs(pieces) do
-		if piece.run ~= "text" then return nil, "nothing can be suggested there" end
+		if piece.run ~= "text" then return nil, "suggestions can't be added there" end
 		local is_first, is_last = i == 1, i == #pieces
 		local previous, following = pieces[i - 1], pieces[i + 1]
 		-- What follows without a tag in between is one deletion.

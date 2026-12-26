@@ -114,7 +114,7 @@ return function(tools, bus)
 			--: is(follower, results.Follower(players.Playing))
 			local steady, is_first = results.steady(follower), true
 			local own = player_made.follow(object, OPTIONS, function(all, problem)
-				if not all then return steady.interrupted(problem and problem.text or "it's gone") end
+				if not all then return steady.interrupted(problem and problem.text or "it no longer exists") end
 				steady.started({ can_have_missed_some = not is_first })
 				is_first = false
 				steady.heard(playing_of(all))

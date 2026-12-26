@@ -207,7 +207,7 @@ return function(outside)
 
 	local function thing_of(value, what)
 		local thing = type(value) == "table" and value.kind == "thing" and things[value.id]
-		if not thing then wrong(what .. ": " .. (type(value) == "table" and value.kind == "thing" and "it was given up" or "a " .. type(value) .. " is nothing that this library made")) end
+		if not thing then wrong(what .. ": " .. (type(value) == "table" and value.kind == "thing" and "it was already released" or "a " .. type(value) .. " wasn't created by this library")) end
 		return thing
 	end
 
@@ -425,12 +425,12 @@ return function(outside)
 				data, count = array.data, tonumber(array.len)
 			end
 			local c_type, entry = element(of)
-			if not c_type and not entry then wrong("nothing says how large what is in the list is") end
+			if not c_type and not entry then wrong("the size of the list's elements is unknown") end
 			local many = entry and ffi.cast("char *", data) or ffi.cast(ffi.typeof("$ *", ffi.typeof(c_type)), data)
 			if not count and type_.count >= 0 then count = type_.count end
 			if not count then
 				count = 0
-				if entry then wrong("nothing says how many there are") end
+				if entry then wrong("the length of the list is unknown") end
 				while many[count] ~= (c_type == "void *" and NULL or 0) do count = count + 1 end
 			end
 			local result
@@ -499,8 +499,8 @@ return function(outside)
 	local invoke
 
 	local function string_to_c(value, what, is_given, keep)
-		if type(value) ~= "string" then wrong(what .. " has to be a text, and not a " .. (type(value) == "table" and value.kind or type(value))) end
-		if value:find("\0", 1, true) then wrong(what .. " has a zero byte in it, and C would only see what is before that") end
+		if type(value) ~= "string" then wrong(what .. " has to be a string, not a " .. (type(value) == "table" and value.kind or type(value))) end
+		if value:find("\0", 1, true) then wrong(what .. " contains a zero byte, which would cut off the text in C") end
 		keep[#keep + 1] = value
 		local pointer = ffi.cast("const char *", value)
 		return ffi.cast("void *", is_given and G.g_strdup(pointer) or pointer)
@@ -575,7 +575,7 @@ return function(outside)
 			for index, one in ipairs(value.items) do list = append(list, ffi.cast("void *", to_c(type_.of[1], one, what .. "[" .. index .. "]", is_given, keep))) end
 			return ffi.cast("void *", list)
 		elseif tag == "ghash" then
-			if type(value) ~= "table" or value.kind ~= "fields" then wrong(what .. " has to be names with values") end
+			if type(value) ~= "table" or value.kind ~= "fields" then wrong(what .. " has to be a table with names and values") end
 			local free = ffi.cast("void *", G.g_free)
 			local hash = G.g_hash_table_new_full(symbol("g_str_hash"), symbol("g_str_equal"), free, free)
 			for name, one in pairs(value.fields) do G.g_hash_table_insert(hash, to_c(type_.of[1], name, what, true, keep), to_c(type_.of[2], one, what .. "." .. name, true, keep)) end
@@ -600,7 +600,7 @@ return function(outside)
 			if not is_given then keep[#keep + 1] = ffi.gc(memory, G.g_free) end
 			return ffi.cast("void *", memory), count
 		end
-		wrong(what .. " has a type that nothing can be made for")
+		wrong(what .. " has an unsupported type")
 	end
 
 	-- gtype: 0 for the one that fits what is given best.
@@ -647,7 +647,7 @@ return function(outside)
 			G.g_value_set_boxed(own, thing.pointer)
 			if made then library.drop(made.id) end
 		else
-			wrong(what .. " has the type " .. text_of(G.g_type_name(gtype)) .. ", for which nothing can be made")
+			wrong(what .. " has the type " .. text_of(G.g_type_name(gtype)) .. ", which isn't supported")
 		end
 		return own
 	end
@@ -693,7 +693,7 @@ return function(outside)
 	local function c_type_of(type_, is_out)
 		if type_.tag == "interface" then
 			local entry = entry_of(type_.name)
-			if not entry then return nil, "nothing describes " .. type_.name end
+			if not entry then return nil, type_.name .. " has no description" end
 			if entry.kind == "enum" or entry.kind == "flags" then return type_.is_pointer and not is_out and "void *" or C_TYPES[entry.storage] end
 			if entry.kind == "callback" then return "void *" end
 			if not type_.is_pointer and (entry.kind == "struct" or entry.kind == "union") and not is_out then return nil, "it takes a " .. type_.name .. " as a value" end
@@ -707,23 +707,23 @@ return function(outside)
 	-- What stands in the way of a type that goes in or comes out, or nil.
 	local function trouble(type_, comes_out, depth)
 		local tag = type_.tag
-		if tag == "void" and type_.is_pointer then return "nothing says what an address leads to" end
+		if tag == "void" and type_.is_pointer then return "the type behind a pointer is unknown" end
 		if tag == "error" and not comes_out then return "it takes an error" end
 		if tag == "interface" then
 			local entry = entry_of(type_.name)
-			if not entry then return "nothing describes " .. type_.name end
-			if entry.kind == "callback" and (comes_out or depth > 0) then return "it gives a function" end
-			if entry.is_class_struct then return "it's about a class, for programs in C that make one" end
+			if not entry then return type_.name .. " has no description" end
+			if entry.kind == "callback" and (comes_out or depth > 0) then return "it returns a function" end
+			if entry.is_class_struct then return "it's for defining classes in C" end
 		end
 		for _, of in ipairs(type_.of) do
 			if of.tag == "void" and tag == "array" then return nil end
 			local why = trouble(of, comes_out, depth + 1)
 			if why then return why end
 		end
-		if tag == "array" and not element(type_.of[1]) and not select(2, element(type_.of[1])) then return "nothing says how large what is in a list is" end
-		if tag == "array" and type_.array == "c" and comes_out and type_.length < 0 and type_.count < 0 and not type_.ends_with_zero then return "nothing says how long a list is" end
+		if tag == "array" and not element(type_.of[1]) and not select(2, element(type_.of[1])) then return "the size of a list's elements is unknown" end
+		if tag == "array" and type_.array == "c" and comes_out and type_.length < 0 and type_.count < 0 and not type_.ends_with_zero then return "the length of a list is unknown" end
 		if tag == "array" and type_.array ~= "c" and not comes_out then return "it takes a GArray" end
-		if tag == "ghash" and not comes_out and (type_.of[1].tag ~= "utf8" or type_.of[2].tag ~= "utf8" and type_.of[2].tag ~= "filename") then return "it takes a table of something else than texts" end
+		if tag == "ghash" and not comes_out and (type_.of[1].tag ~= "utf8" or type_.of[2].tag ~= "utf8" and type_.of[2].tag ~= "filename") then return "it takes a table that doesn't only contain strings" end
 		return nil
 	end
 
@@ -764,10 +764,10 @@ return function(outside)
 			end
 			if parameter.is_out and parameter.is_place and parameter.type.tag == "interface" then
 				local entry = entry_of(parameter.type.name)
-				if entry and (entry.kind == "struct" or entry.kind == "union") and entry.size == 0 then why(parameter.name .. ": nothing says how large a " .. parameter.type.name .. " is") end
+				if entry and (entry.kind == "struct" or entry.kind == "union") and entry.size == 0 then why(parameter.name .. ": the size of " .. parameter.type.name .. " is unknown") end
 				if entry and (entry.kind == "object" or entry.kind == "interface") then why(parameter.name .. ": it fills an object") end
 			elseif parameter.is_place and parameter.type.tag == "array" and not (parameter.type.length >= 0 or parameter.type.count >= 0) then
-				why(parameter.name .. ": nothing says how much memory it needs")
+				why(parameter.name .. ": the size of the memory that it needs is unknown")
 			end
 		end
 		if fn.can_fail then list[#list + 1] = "void *" end
@@ -1111,7 +1111,7 @@ return function(outside)
 		["(new)"] = function(v) return { new(v[1], v[2] and v[2].fields or {}) } end,
 		["(watch)"] = function(v)
 			local thing = thing_of(v[1], "the first")
-			if not thing.key then wrong("a " .. thing.type .. " never says anything by itself") end
+			if not thing.key then wrong("a " .. thing.type .. " doesn't send any signals") end
 			local id, detail = ffi.new("uint32_t[1]"), ffi.new("uint32_t[1]")
 			if G.g_signal_parse_name(v[2], ffi.cast("size_t **", thing.pointer)[0][0], id, detail, 1) == 0 then wrong("a " .. thing.type .. " has no signal " .. tostring(v[2])) end
 			return { tonumber(G.g_signal_connect_closure(thing.pointer, v[2], library.closure(v[3], "the last"), 0)) }

@@ -220,7 +220,7 @@ function M.write_down(all, text, told)
 		end))
 	end
 	--: is_function(go_on, { results.Trouble }, {})
-	go_on({ is = "failed", why = "there is nothing to write it down in" })
+	go_on({ is = "failed", why = "there is no notebook to write to" })
 	return steps.running
 end
 --: is_function(M.write_down, { List(Notebook), String, results.Told(Note) }, { Running })

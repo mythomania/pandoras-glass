@@ -33,7 +33,7 @@ local COUNT, MS = 16, 30
 local REST_MS = 1000
 -- The maximum number of open searches. Some are never finished, for example because the window was closed.
 local SEARCHES = 200
-local AGAIN = "it isn't open here any more"
+local AGAIN = "the index is no longer open"
 
 function M.serve(options)
 	--: is(options, Options)

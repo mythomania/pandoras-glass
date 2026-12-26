@@ -1,21 +1,21 @@
--- Windows that overlap in a space of their own: where each is, how large, which lies over which, and which one is active. Without drawing and input, for whoever shows them, such as a web page.
+-- Overlapping windows within an area, such as a web page: their positions, sizes, stacking order, and which one is active. It doesn't draw anything or handle input.
 --
---   stack.new(w, h) -> a Stack for a space of that size (logical pixels, as everything here)
---     stack:add(id, w, h): a new window of that size, beside the active one if there is room, and otherwise a bit below it; it becomes the active one. stack:remove(id): the one below it becomes active
---     stack:raise(id): it lies over the others and is active. stack:active() -> its id, or nil
---     stack:move(id, x, y), stack:resize(id, x, y, w, h), stack:fill(id, is_filling): it takes up the whole space, until it's moved
---     stack:fit(w, h): the space has another size. stack:is_single(): two windows don't fit beside each other, so only the active one is shown, and fills the space
+--   stack.new(w, h) -> a Stack for an area of this size (all lengths are logical pixels)
+--     stack:add(id, w, h): adds a window of this size and makes it active. It's placed beside the active one if there is enough space, otherwise slightly offset from it. stack:remove(id): the window below it becomes active
+--     stack:raise(id): brings it to the front and makes it active. stack:active() -> its id, or nil
+--     stack:move(id, x, y), stack:resize(id, x, y, w, h), stack:fill(id, is_filling): maximizes it, until it's moved
+--     stack:fit(w, h): the size of the area has changed. stack:is_single(): two windows don't fit beside each other, so only the active one is shown, and fills the area
 --     stack:placed(id) -> its Placed, or nil. order: 1 is the lowest
---   A window can be partly outside, but so much of its upper edge stays inside that it can be reached. If the space gets smaller and larger again, each is where it was.
+--   A window can be partly outside, but enough of its top edge stays inside to drag it. If the area shrinks and grows again, windows return to their previous positions.
 local M = {}
 
 --: Placed = { x = Number, y = Number, w = Number, h = Number, order = Number, is_filling = Boolean, is_shown = Boolean }
 --: One = { id = String, x = Number, y = Number, w = Number, h = Number, is_filling = Boolean }
 
--- The least size of a window, and how much of it stays inside.
+-- The minimum size of a window, and how much of it stays inside.
 local LEAST_W, LEAST_H, REACH = 320, 160, 64
 M.LEAST_W, M.LEAST_H = LEAST_W, LEAST_H
--- How far from the edges and from each other new ones are placed.
+-- The distance of new windows from the edges and from each other.
 local GAP, STEP = 16, 32
 
 local function clamp(value, least, most)
@@ -91,7 +91,7 @@ function Stack:resize(id, x, y, w, h)
 	--: is(id, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
 	local one = self:find(id)
 	if not one then return end
-	-- The opposite edge stays where it is if it would get too small.
+	-- When the minimum size is reached, the opposite edge stays in place.
 	if w < LEAST_W and x ~= one.x then x = x - (LEAST_W - w) end
 	if h < LEAST_H and y ~= one.y then y = y - (LEAST_H - h) end
 	one.x, one.y, one.w, one.h, one.is_filling = x, y, math.max(LEAST_W, w), math.max(LEAST_H, h), false
