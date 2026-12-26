@@ -577,7 +577,7 @@ do
 end
 
 -- Another lens (lens.lens) is another line here.
-local lenses = { require("lens.kinds.magnifier"), require("lens.kinds.fisheye"), require("lens.kinds.glass"), require("lens.kinds.gravity") }
+local lenses = { require("lens.kinds.magnifier").kind, require("lens.kinds.fisheye").kind, require("lens.kinds.glass").kind, require("lens.kinds.gravity").kind }
 local people, tools = {}, {}
 for id, one in pairs(shipped.people) do people[id] = one end
 for i, kind in ipairs(lenses) do

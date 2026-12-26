@@ -123,12 +123,12 @@ function M.button(own, o)
 	local is = behaviors.button({ name = says and own.label .. ": " .. says or own.label, press = o.press }) --: is(is, controls.Is)
 	is.expanded, is.cursor = o.is_open, "pointer"
 	local args = { colors.fill, colors.line, colors.round, colors.active, colors.ink }
-	local shown = { kind = "group", key = "open", is = is, arrange = CONTROL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args },
+	local shown = { kind = "group", key = "open", is = is, arrange = CONTROL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args, ground = colors.round },
 		{ kind = "group", arrange = BESIDE, children = { sign(own.id, colors, colors.pale), { kind = "text", text = says or own.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.halo } } } } } --: is(shown, elements.Element)
 	if not clear or not own.is_kept() then return shown end
 	local away = behaviors.button({ name = "Remove " .. own.label:lower(), press = clear }) --: is(away, controls.Is)
 	away.cursor = "pointer"
-	return { kind = "group", key = "both", arrange = PAIR, children = { shown, { kind = "group", key = "clear", is = away, arrange = SMALL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args }, sign("clear", colors, colors.ink) } } } }
+	return { kind = "group", key = "both", arrange = PAIR, children = { shown, { kind = "group", key = "clear", is = away, arrange = SMALL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args, ground = colors.round }, sign("clear", colors, colors.ink) } } } }
 end
 --: is_function(M.button, { Chooser, Options }, { elements.Element })
 
@@ -174,7 +174,7 @@ function M.panel(own, o)
 		for k, one in ipairs(group.choices) do rows[k] = row_of(own, group, one, o) end
 		children[#children + 1] = { kind = "group", key = "group " .. i, is = { role = "group", name = own.label }, arrange = ROWS, children = rows }
 	end
-	return { kind = "group", key = "panel", arrange = PANEL, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round * 1.5 } }, { kind = "group", key = "all", arrange = PARTS, children = children } } }
+	return { kind = "group", key = "panel", arrange = PANEL, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round * 1.5 }, ground = colors.round * 1.5 }, { kind = "group", key = "all", arrange = PARTS, children = children } } }
 end
 --: is_function(M.panel, { Chooser, Options }, { elements.Element })
 

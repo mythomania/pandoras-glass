@@ -13,8 +13,8 @@ local M = {}
 
 --: local Type = types.Type
 --: local Names = types.Names
--- names: what types of that name are. holds(names): what a program goes by if nothing is there, as people see it; nil: that isn't known. opens: what is open to begin with. has_all: what isn't in the file is always seen. unchecked: rules that nobody checks here, by their keyword.
---: Description = { type = Type, names = Names, holds = Function({ List(String) }, { Optional(String) }), opens = List(String), has_all = Boolean, unchecked = Optional(List(String)) }
+-- names: what types of that name are. holds(names): what a program goes by if nothing is there, as people see it; nil: that isn't known. opens: what is open to begin with. has_all: what isn't in the file is always seen. note(names, said): what else a person should know of the value there, such as that this computer can't use it. unchecked: rules that nobody checks here, by their keyword.
+--: Description = { type = Type, names = Names, holds = Function({ List(String) }, { Optional(String) }), opens = List(String), has_all = Boolean, unchecked = Optional(List(String)), note = Optional(Function({ List(String), String }, { Optional(String) })) }
 --: Value = { kind = String, said = String }
 --: Look = Function({ String }, { Optional(Value) })
 

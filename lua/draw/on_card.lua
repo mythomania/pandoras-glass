@@ -21,6 +21,7 @@
 -- movable groups, as records in their own coordinates (a Scene): while a group is
 -- moved, turned or zoomed, a frame only contains its new position.
 local bends = require("draw.bend")
+local filters = require("draw.filter")
 local changes = require("things.changes")
 local covers = require("draw.cover")
 local harfbuzz = require("text.harfbuzz")
@@ -848,6 +849,41 @@ function Target:bent(bend, _, contents)
 			local at = cards:write({ bend.x, bend.y, bend.cell, bend.across, bend.down, index, level.by, level.x, level.y, corners, which }, BENT)
 			self:item(level.left, level.top, level.right, level.bottom, NOTHING, NOTHING, false, { kind = PAINTS.bent, at = at }, 0, 1, 0, id, 0)
 		end
+	end
+end
+
+local PASSED, WITH_NOISE = { true, true, [8] = true, [9] = true, [10] = true }, { true, true, [8] = true, [9] = true, [10] = true, [12] = true, [13] = true }
+--: is(PASSED, Map(Number, Boolean)); is(WITH_NOISE, Map(Number, Boolean))
+
+function Target:filtered(plan, x0, y0, x1, y1, contents)
+	--: is(plan, filters.Plan); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(contents, Function({ Painter }, {}))
+	local cards, scene, before = self.cards, self.scene, plan.first
+	-- A picture for a pass, or for the content, and what draws it.
+	local function picture(w, h, target)
+		--: is(w, Number); is(h, Number); is(target, Target)
+		target.scene, target.is_going_on, target.is_bending = scene, self.is_going_on, self.is_bending
+		orders.code.picture(cards.before, target.id, "color", w, h)
+		if scene then scene.layers[#scene.layers + 1] = target.id else cards.gone[#cards.gone + 1] = target.id end
+	end
+	--: is_function(picture, { Number, Number, Target }, {})
+	local from = new_target(cards, cards:new_id(), 0, 0, before.w, before.h, 0, 0, before.w, cards:cover_for(before.w))
+	picture(before.w, before.h, from)
+	contents(from)
+	from:close()
+	for index, pass in ipairs(plan.passes) do
+		local to, edge, is_last = pass.to, pass.edge, index == #plan.passes
+		local left, top = max(0, floor(edge.x0) - before.x), max(0, floor(edge.y0) - before.y)
+		local color, noise = is_last and plan.color, is_last and plan.noise
+		local list = { before.x, before.y, pass.by, left, top, max(left, min(before.w, ceil(edge.x1) - before.x) - 1), max(top, min(before.h, ceil(edge.y1) - before.y) - 1), #pass.taps / 3, cards:write_floats(pass.taps),
+			color and 1 or noise and 2 or 0, color and color.brightness or noise and noise.amount or 0, color and color.contrast or noise and plan.left or 0, color and color.saturation or noise and plan.top or 0 }
+		--: is(list, List(Number))
+		local paint = { kind = PAINTS.filtered, at = cards:write(list, noise and WITH_NOISE or PASSED) } --: is(paint, Kind)
+		if is_last then return self:item(x0, y0, x1, y1, NOTHING, NOTHING, false, paint, 0, 1, 0, from.id, 0) end
+		local target = new_target(cards, cards:new_id(), to.x, to.y, to.w, to.h, to.x, to.y, to.w, self.cover)
+		picture(to.w, to.h, target)
+		target:item(to.x, to.y, to.x + to.w, to.y + to.h, NOTHING, NOTHING, false, paint, 0, 1, 0, from.id, 0)
+		target:close()
+		from, before = target, to
 	end
 end
 

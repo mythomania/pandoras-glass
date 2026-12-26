@@ -37,6 +37,7 @@ local function letter_at(contents, x, y)
 			elseif op.kind == "bent" then
 				local u, v = op.at(x, y)
 				found = letter_at(op.own, u, v)
+			elseif op.kind == "filtered" then found = letter_at(op.own, x, y)
 			elseif op.kind == "group" then
 				local own_x, own_y, movable, map = x - op.x, y - op.y, op.movable, op.map
 				local back = affine.inverse(movable and movable.map or map or { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 })

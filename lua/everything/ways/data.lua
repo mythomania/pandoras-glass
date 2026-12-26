@@ -253,6 +253,9 @@ return function(tools, coloring, view_of, schemas_, families_of)
 				else out[2] = { look = look, text = structure.shown(one) } end
 				local why, note = line.why or one.why or missing, one.behind
 				if one.note then note = one.note .. (note and "  " .. note or "") end
+				local described = around.applied and around.applied.description
+				local more = described and described.note
+				if more and not note and not unset and not holds then note = more(structure.names(line), structure.typed_of(one) or "") end
 				if why or note then out[3] = { look = why and seen_as("note", rule("wrong")) or rule("note"), text = why or note or "" } end
 				return out
 			end

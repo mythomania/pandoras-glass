@@ -10,6 +10,7 @@
 --   beside:event(e) -> whether it was for one of them. beside:moved(): has to be called when the window's size has changed. beside:near(key)
 --   beside:run(): opens and closes controls that are due. show(), is_drawn(), next_ms(), close(): for all of them
 local elements = require("ui.elements")
+local behinds = require("backdrop.behind")
 local nears = require("ui.near")
 local popups = require("window.popup")
 local windows = require("window.window")
@@ -112,6 +113,17 @@ end
 
 -- Has to be called when the system takes over the drag.
 function Beside:let_go() self.pressed, self.on = nil, nil end
+
+function Beside:backs(out)
+	--: is(out, List(behinds.Back))
+	local keys = {} --: is(keys, List(String))
+	for key in pairs(self.all) do keys[#keys + 1] = key end
+	table.sort(keys)
+	for _, key in ipairs(keys) do
+		local one = self.all[key]
+		if one then one.near:backs(out) end
+	end
+end
 
 function Beside:event(e)
 	--: is(e, windows.Event)

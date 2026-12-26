@@ -11,8 +11,9 @@
 -- Schemas: { "on": true or false, "formats": { "yaml": false, … }, "files": { a pattern: the address or path of a schema, or "none" }, "sites": { a host: true } }
 -- Partial:
 --   "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }
---   "opacity": 0 to 1 for everything, or { "window", "finder", "menu", "marking", "small", "line" }. marking: the marking menu, by default like menus. small: items in a folder, by default like the window. line: edges
---   "blur": whether the desktop blurs the background, if it can. Default: yes, unless letters have no background
+--   "opacity": 0 to 1 for everything, or { "window", "finder", "menu", "marking", "panel", "small", "line" }. marking: the marking menu, by default like menus. panel: what opens over a window's content, by default like the marking menu. small: items in a folder, by default like the window. line: edges
+--   "backdrop": what is done to what lies behind a surface (backdrop.effects): { "window", "finder", "menu", "marking", "panel" }, each a list of effects such as { "kind": "blur", "radius": 16 }, or one list for all. docs/backdrop.md
+--   "blur": true: a usual blur for all of these, false: nothing; `backdrop` beside it counts more. Default for both: windows are blurred if the desktop can, unless letters have no background
 --   "contrast": { "plain", "blurred" }: letters get an outline if their contrast could be below this
 --   "outline": the strength of that outline, 0: none
 --   "letters", "round", "space": size factors
@@ -24,7 +25,9 @@
 -- What doesn't belong to a thing, such as search and menus, has the type "interface".
 local changes = require("things.changes")
 local choices = require("text.font_choice")
+local effects = require("backdrop.effects")
 local json = require("web.json")
+local kinds = require("backdrop.kind")
 local looks = require("ui.looks")
 local schema_settings = require("data.schema_settings")
 local seens = require("everything.seen")
@@ -32,12 +35,13 @@ local seens = require("everything.seen")
 local M = {}
 
 --: local Json = json.Json
---: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice) }
+-- backdrop: by surface; "": for all that aren't there
+--: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice) }
 --: Layers = { views = Map(String, String), schemas = schema_settings.Settings, as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
---: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
+--: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), can_blur = Function({}, { Boolean }), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
 local COLORS = { paper = true, ink = true, pale = true, line = true, accent = true } --: is(COLORS, Set(String))
-local PLACES = { window = true, finder = true, menu = true, marking = true, small = true, line = true } --: is(PLACES, Set(String))
+local PLACES = { window = true, finder = true, menu = true, marking = true, panel = true, small = true, line = true } --: is(PLACES, Set(String))
 -- The parts that a single opacity value applies to.
 local TOGETHER = { "window", "finder", "menu" } --: is(TOGETHER, List(String))
 local SURE = { plain = true, blurred = true } --: is(SURE, Set(String))
@@ -48,7 +52,7 @@ local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHI
 
 M.TOGETHER, M.SIZES = TOGETHER, SIZES
 
-local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {}, font = nil, code_font = nil } end
+local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, backdrop = {}, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {}, font = nil, code_font = nil } end
 --: is_function(none, {}, { Partial })
 M.none = none
 
@@ -103,6 +107,21 @@ local function read_partial(value, where, faults)
 	local blur = fields.blur
 	if blur ~= nil then
 		if type(blur) == "boolean" then out.blur = blur else wrong(where .. ": blur must be true or false") end
+	end
+	local backdrop = fields.backdrop
+	if backdrop ~= nil then
+		local surfaces = {} --: is(surfaces, Set(String))
+		for _, name in ipairs(effects.SURFACES) do surfaces[name] = true end
+		local function list_of(name, one)
+			--: is(name, String); is(one, Json)
+			out.backdrop[name] = effects.read(one, function(why) wrong(where .. ": backdrop" .. (name ~= "" and " of " .. name or "") .. ": " .. why) end)
+		end
+		if type(backdrop) == "table" and backdrop.is == "list" then list_of("", backdrop)
+		else
+			for name, one in pairs(fields_of(backdrop, where .. ": backdrop", faults)) do
+				if surfaces[name] then list_of(name, one) else wrong(("%s: unknown name in backdrop: “%s”"):format(where, name)) end
+			end
+		end
 	end
 	local through = fields.through
 	if through ~= nil then
@@ -166,7 +185,7 @@ local function read_partial(value, where, faults)
 	for name, one in pairs(fields) do
 		local size = SIZES[name]
 		if size then out.sizes[name] = number(one, name, size[1] or 0, size[2] or 0)
-		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "through" and name ~= "sort" and name ~= "filter" and name ~= "layout" and name ~= "help" and name ~= "font" and name ~= "code_font" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
+		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "backdrop" and name ~= "through" and name ~= "sort" and name ~= "filter" and name ~= "layout" and name ~= "help" and name ~= "font" and name ~= "code_font" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
 	end
 	return out
 end
@@ -225,6 +244,11 @@ local function lay(under, over)
 	for name, one in pairs(over.sizes) do under.sizes[name] = one end
 	for name, one in pairs(over.help) do under.help[name] = one end
 	under.behind = over.behind or under.behind
+	-- Afterwards `backdrop` has what `blur` says as well.
+	local whole = over.backdrop[""] --: is(whole, Optional(List(kinds.Effect)))
+	if not whole and over.blur ~= nil then whole = over.blur and effects.usual() or {} end
+	if whole then under.backdrop = { window = whole, finder = whole, menu = whole } end
+	for name, one in pairs(over.backdrop) do if name ~= "" then under.backdrop[name] = one end end
 	if over.blur ~= nil then under.blur = over.blur end
 	if over.through ~= nil then under.through = over.through end
 	under.sort, under.filter, under.layout = over.sort or under.sort, over.filter or under.filter, over.layout or under.layout
@@ -266,7 +290,7 @@ function M.new(first)
 			lay(all, layers.types[type_name or "interface"])
 			lay(all, layers.things[key or ""])
 		end
-		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", blur = all.blur, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, font = all.font, code_font = all.code_font }, is_blurred)
+		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", backdrop = all.backdrop, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, font = all.font, code_font = all.code_font }, is_blurred)
 		known[at] = new
 		return new
 	end
@@ -281,7 +305,7 @@ function M.new(first)
 		if whether == is_blurred then return end
 		is_blurred = whether
 		other()
-	end, redress = other, by_desktop = function(whether)
+	end, can_blur = function() return is_blurred end, redress = other, by_desktop = function(whether)
 		if whether == wants_dark then return end
 		wants_dark = whether
 		other()

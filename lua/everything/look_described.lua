@@ -3,6 +3,7 @@
 --   look_described(ids) -> its type. ids: the ids of the Ways, which can each have their own look
 local arranging = require("everything.arranging")
 local descriptions = require("data.description")
+local effects = require("backdrop.effects")
 local languages = require("data.languages")
 local types = require("net.types")
 
@@ -45,6 +46,27 @@ return function(ids)
 		})
 	end
 	--: is_function(font, { String }, { Type })
+	local kinds, methods, values, by_name = {}, {}, {}, {} --: is(kinds, List(String)); is(methods, List(String)); is(values, List(types.Field)); is(by_name, Map(String, Number))
+	for i, kind in ipairs(effects.KINDS) do
+		kinds[i] = kind.id
+		for _, one in ipairs(kind.methods or {}) do methods[#methods + 1] = one end
+		for _, one in ipairs(kind.values) do
+			local at = by_name[one.name]
+			local before = at and values[at]
+			local old = before and before.type
+			if before and old and old.is == "number" then
+				-- Several kinds have a value of this name.
+				before.type = { is = "number", is_whole = one.is_whole, least = math.min(old.least or one.least, one.least), most = math.max(old.most or one.most, one.most) }
+				before.about = "Strength of noise and lenses. Not set: the usual one of the effect."
+			else
+				values[#values + 1] = field(one.name, { is = "number", is_whole = one.is_whole, least = one.least, most = one.most }, one.about)
+				by_name[one.name] = #values
+			end
+		end
+	end
+	local effect = { field("kind", { is = "text", choices = kinds }, "Type of effect."), field("method", { is = "text", choices = methods }, "Blur: how it's calculated. gaussian: smooth. dual: faster for a large radius.") }
+	for _, one in ipairs(values) do effect[#effect + 1] = one end
+	local list = { is = "list", of = record(effect) } --: is(list, Type)
 	local partial = record({
 		field("font", font("font"), "Font of text."),
 		field("code_font", font("code font"), "Font of code. It doesn't have to be fixed-width."),
@@ -56,11 +78,19 @@ return function(ids)
 			field("window", part, "Opacity of windows."),
 			field("finder", part, "Opacity of the search window."),
 			field("menu", part, "Opacity of menus."),
-			field("marking", part, "Opacity of the marking menu and of the panels for sorting and filtering. Not set: as menus."),
+			field("marking", part, "Opacity of the marking menu. Not set: as menus."),
+			field("panel", part, "Opacity of panels, such as for sorting and filtering, and of suggestions while typing. Not set: as the marking menu."),
 			field("small", part, "Opacity of text previews in folders. Not set: as the window."),
 			field("line", part, "Opacity of lines and borders."),
 		}) } }, "0: fully transparent, 1: opaque. Open it to set windows and menus separately."),
-		field("blur", { is = "boolean" }, "Blur what is behind windows, where the desktop supports it."),
+		field("backdrop", { is = "either", types = { list, record({
+			field("window", list, "Behind windows."),
+			field("finder", list, "Behind the search window."),
+			field("menu", list, "Behind menus and controls."),
+			field("marking", list, "Behind the marking menu. Not set: as menus."),
+			field("panel", list, "Behind panels. Not set: as the marking menu."),
+		}) } }, "Effects on what is behind translucent windows and menus, such as blur, applied in order."),
+		field("blur", { is = "boolean" }, "Blur what is behind windows and menus. For more control, use backdrop."),
 		field("through", { is = "boolean" }, "Clicks on empty space go to what is behind the window."),
 		field("sort", record({
 			field("by", { is = "text", choices = orders }, "What folders are sorted by."),

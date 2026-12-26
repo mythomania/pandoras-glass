@@ -227,7 +227,7 @@ const smalls = smalls_of({ reach, types, ways, side: () => SMALL, most_bytes: 0,
 
 /** @typedef {import("./look_layers.js").Partial} Partial */
 /** @type {() => Partial} */
-const nothing_said = () => ({ colors: new Map(), opacity: new Map(), contrast: new Map(), sizes: new Map(), behind: undefined, blur: undefined, through: undefined, sort: undefined, filter: undefined, layout: undefined, help: new Map(), font: undefined, code_font: undefined });
+const nothing_said = () => ({ colors: new Map(), opacity: new Map(), contrast: new Map(), sizes: new Map(), behind: undefined, backdrop: new Map(), blur: undefined, through: undefined, sort: undefined, filter: undefined, layout: undefined, help: new Map(), font: undefined, code_font: undefined });
 // How folders are sorted, filtered and laid out is only changed for this tab: the computer's look.json stays as it is.
 /**
  * @param {string} at

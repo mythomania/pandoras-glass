@@ -3,6 +3,7 @@
 //
 // What is said about a thing, its menu and its other controls are in a bar at the top of its window, as there is no room beside it, and a finger points at nothing without pressing it.
 import * as bindings from "../ui/bindings.js";
+import * as effects from "../backdrop/effects.js";
 import * as looks from "../ui/looks.js";
 import { put_fonts } from "./fonts.js";
 import * as selections from "../window/selections.js";
@@ -20,8 +21,6 @@ import { sheets } from "../sheets.js";
 
 /** Logical pixels: how far outside a window it's still resized; how far a pointer moves before it is a drag (as in planes.js); the size of new windows. */
 const EDGE = 10, SLOP = 4, FIRST_W = 640, FIRST_H = 480;
-/** Of what is behind a window or the command palette. */
-const BLUR = "blur(16px)";
 
 const OWN = new CSSStyleSheet();
 OWN.replaceSync(`
@@ -331,7 +330,7 @@ export function presentation(shared) {
 				const seen = options.seen();
 				put_fonts(root.style, seen);
 				root.style.setProperty("--edge", looks.hex(seen.line));
-				root.style.setProperty("--backdrop", seen.window < 1 && seen.blurs.window ? BLUR : "none");
+				root.style.setProperty("--backdrop", effects.css(seen.backdrop.window));
 				root.style.setProperty("--round", `${seen.round.window}px`);
 				return put_on(page);
 			},
@@ -533,7 +532,7 @@ function open_palette({ title, kept, page, pictures, commands, seen, closed }, b
 		wear(page) {
 			put_fonts(dialog.style, seen());
 			dialog.style.setProperty("--edge", looks.hex(seen().line));
-			dialog.style.setProperty("--backdrop", seen().blurs.finder ? BLUR : "none");
+			dialog.style.setProperty("--backdrop", effects.css(seen().backdrop.finder));
 			dialog.style.setProperty("--round", `${seen().round.window}px`);
 			return put_on(page);
 		},

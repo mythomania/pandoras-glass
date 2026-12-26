@@ -49,9 +49,10 @@ local M = {}
 -- wide: takes the full available width, like a paragraph, instead of that of its longest line. whole: stays on one line, and is cut off if it doesn't fit.
 --: Text = { kind = "text", key = Optional(String), is = Optional(controls.Is), text = String, marks = Optional(List(colorer.Mark)), style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), colors = Optional(Map(String, Number)), colored = Optional(Number), numbers = Optional(Number), selection = Optional(Number), selection_line = Optional(Number), caret = Optional(Number), wide = Optional(Boolean), whole = Optional(Boolean), halo = Optional(display.Halo) }
 -- draw(list, w, h, args, status): called again only if draw, args, the size or the status changed, so draw must not be a function created in the part. w, h: 0 for all available space.
+-- ground: it's the background of what stands on it, a rectangle with corners of that radius. In a popup, what lies behind it is changed as the look says (backdrop.behind).
 -- parted: it gets the visible area and is called again when that changes.
 --: Draw = Function({ display.DisplayList, Number, Number, List(Number), Status }, {})
---: Drawing = { kind = "drawing", key = Optional(String), is = Optional(controls.Is), draw = Draw, args = List(Number), w = Number, h = Number, parted = Optional(Boolean) }
+--: Drawing = { kind = "drawing", key = Optional(String), is = Optional(controls.Is), draw = Draw, args = List(Number), w = Number, h = Number, parted = Optional(Boolean), ground = Optional(Number) }
 -- one: treated as the same as the element inside that has `is`: presses anywhere in the group reach it, and drawings in the group get its status. felt: ui.state tracks whether the
 -- pointer is over it, although it has no `is`.
 -- clip: cuts off content at the group's box, minus a border on all sides and with rounded corners. Drawings that are direct children aren't clipped.

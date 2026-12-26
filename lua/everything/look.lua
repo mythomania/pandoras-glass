@@ -21,6 +21,7 @@
 --     flush(): writes pending changes. -> whether everything is written
 --     out(), restore(kept), changed(f): keep pending changes in the program's state. f() is called when they change
 --   Step: a change that was made. back(), forth(): undo and redo. kept(text): serializes it, with a label. again_from(kept): restores it after a restart; nil: it isn't one
+local effects = require("backdrop.effects")
 local descriptions = require("data.description")
 local languages = require("data.languages")
 local layered = require("everything.look_layers")
@@ -94,6 +95,9 @@ local function partial_json(one)
 	put("contrast", one.contrast)
 	for name, number in pairs(one.sizes) do fields[name] = number end
 	for name, font in pairs({ font = one.font, code_font = one.code_font }) do fields[name] = font_json(font) end
+	local backdrop, surfaces = one.backdrop, {} --: is(surfaces, Map(String, Json))
+	for name, list in pairs(backdrop) do if name == "" then fields.backdrop = effects.write(list) else surfaces[name] = effects.write(list) end end
+	if next(surfaces) then fields.backdrop = object(surfaces) end
 	fields.behind, fields.blur, fields.through = one.behind, one.blur, one.through
 	for name, words in pairs({ sort = one.sort, filter = one.filter, layout = one.layout }) do
 		local all = {} --: is(all, Map(String, Json))
@@ -422,6 +426,9 @@ function M.new(o)
 			local tagged = font and (part == "features" and font.features or part == "axes" and font.axes) or nil
 			local value = tagged and tag and tagged[tag]
 			return value and ("%g"):format(value) or nil
+		elseif key == "backdrop" then
+			local list = part and not names[at_ + 2] and all.backdrop[part]
+			return list and json.write(effects.write(list)) or nil
 		elseif key == "through" then return tostring(all.through == true)
 		elseif key == "sort" then return all.sort and all.sort[part or ""] or nil
 		elseif key == "filter" then return all.filter and all.filter[part or ""] or nil
@@ -433,7 +440,26 @@ function M.new(o)
 		return number and ("%g"):format(number)
 	end
 	--: is_function(holds, { List(String) }, { Optional(String) })
-	local applied = { description = { type = look_described(o.ids), names = {}, holds = holds, opens = { "all" }, has_all = true }, problem = o.problem, open = function(window)
+	-- What the desktop or the browser draws behind windows only takes a part of the effects.
+	local function note(names, said)
+		--: is(names, List(String)); is(said, String)
+		local at = 0
+		for i, name in ipairs(names) do if name == "backdrop" then at = i break end end
+		local surface, last = names[at + 1], names[#names]
+		if at == 0 or not surface or surface ~= "window" and surface ~= "finder" and not surface:find("^%d+$") then return nil end
+		local where = surface == "finder" and "behind the search window" or "behind windows"
+		if last == "kind" then
+			local kind = effects.kind(said)
+			if not kind then return nil end
+			if not kind.css then return "Not used " .. where .. "." end
+			if kind.id ~= "blur" then return "Only used in web pages when " .. where .. "." end
+			return not look.can_blur() and "Not used " .. where .. ": the desktop doesn't support blur for them." or nil
+		end
+		if last == "radius" then return "Only used in web pages when " .. where .. ": the desktop decides how strong the blur is." end
+		return (last == "method" or last == "passes") and "Not used " .. where .. "." or nil
+	end
+	--: is_function(note, { List(String), String }, { Optional(String) })
+	local applied = { description = { type = look_described(o.ids), names = {}, holds = holds, note = note, opens = { "all" }, has_all = true }, problem = o.problem, open = function(window)
 		--: is(window, way.Shown)
 		local before = held
 		shown, held = window, nil
