@@ -11,10 +11,10 @@
 --   Route: { method, path, places, body, answers, keys, headers }. path: with "{name}" for a parameter, "{name+}" for one that keeps its "/"
 --   Place: { field, name, is, style, is_exploded, media }: is: "path", "query", "header", "cookie", or "headers": a record whose
 --     fields are headers that begin with `name`. style: as in OpenAPI 3.1, section 4.8.12.4. media: how the value itself is written, if not by a style
---   Body: { field, media, type, is_whole, xml }: field: the argument that is the body; nil: all arguments that have no place, together. xml: the name
---     of its element
---   Reply: { status, media, type, field, xml, headers }: status: "200", "2XX" or "default". field, headers: if the answer is a record of its own,
---     where in it the body and the headers go
+--   Body: { field, media, type, xml, write }: field: the argument that is the body; nil: all arguments that have no place, together. xml: the name
+--     of its element. write(value) -> the text, if none of the usual ways fits
+--   Reply: { status, media, type, field, headers, inside }: status: "200", "2XX" or "default". field, headers: if the answer is a record of its own,
+--     where in it the body and the headers go. inside: the XML element that has it, if it isn't the outermost
 local http = require("net.http")
 local json = require("web.json")
 local schema = require("net.schema")
@@ -29,12 +29,14 @@ local M = {}
 --: local Json = json.Json
 --: Place = { field = String, name = String, is = OneOf("path", "query", "header", "cookie", "headers"), style = String, is_exploded = Boolean, media = Optional(String) }
 --: XmlName = { name = String, space = String }
---: Body = { field = Optional(String), media = String, type = types.Type, xml = Optional(XmlName) }
---: Reply = { status = String, media = String, type = types.Type, field = Optional(String), headers = List(Place), xml = Optional(XmlName) }
---: Route = { method = String, path = String, places = List(Place), body = Optional(Body), answers = List(Reply), keys = List(List(String)), headers = List(http.Header) }
+--: Body = { field = Optional(String), media = String, type = types.Type, xml = Optional(XmlName), write = Optional(Function({ Json }, { String })) }
+--: Reply = { status = String, media = String, type = types.Type, field = Optional(String), headers = List(Place), inside = Optional(String) }
+--: Route = { method = String, path = String, places = List(Place), body = Optional(Body), answers = List(Reply), keys = List(List(String)), headers = List(http.Header), paging = Optional(Paging) }
+-- What an answer has in `found` is `given` in the next request. A "." leads into a record.
+--: Paging = { given = String, found = String }
 --: Routes = Map(String, Route)
 --: Sign = Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) })
---: Failure = Function({ http.Head, String }, { Optional(services.Refused) })
+--: Failure = Function({ http.Head, String }, { Optional(services.Outcome) })
 --: Options = { base = String, sign = Optional(Sign), headers = List(http.Header), failure = Optional(Failure), silent_ms = Optional(Number) }
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
 --: extends(Tools, http.Tools)
@@ -225,7 +227,9 @@ function M.request(route, arguments, names, base)
 		end
 		if value ~= nil then
 			local media, own = body.media, types.flat(body.type, names)
-			if is_json(media) then text = json.write(value)
+			local own_way = body.write
+			if own_way then text = own_way(value)
+			elseif is_json(media) then text = json.write(value)
 			elseif media:find("^application/x%-www%-form%-urlencoded") then
 				local parts = {}
 				--: is(parts, List(String))
@@ -246,7 +250,9 @@ function M.request(route, arguments, names, base)
 				local called = body.xml or { name = body.type.is == "named" and body.type.name or "root", space = "" }
 				text = type(value) == "string" and own.is ~= "record" and value or xml.write(xml_values.write(value, body.type, names, called.name, called.space))
 			else text = word(value) end
-			headers[#headers + 1] = { "Content-Type", media }
+			local is_said = false
+			for _, header in ipairs(headers) do if header[1]:lower() == "content-type" then is_said = true end end
+			if not is_said then headers[#headers + 1] = { "Content-Type", media } end
 		end
 	end
 	-- What follows a "#" is never sent (RFC 9110, section 4.2.5). Some descriptions tell operations with the same path apart by it.
@@ -295,7 +301,8 @@ local function read_body(text, media, reply, names)
 	elseif is_xml(media) then
 		local element, why = xml.read(text)
 		if not element then return text, { "not XML, though it says so: " .. (why or "") } end
-		result = xml_values.read(element, own, names)
+		local inside = reply and reply.inside
+		result = xml_values.read(inside and xml.child(element, inside) or element, own, names)
 	elseif media:find("^application/x%-www%-form%-urlencoded") then
 		local fields = {}
 		--: is(fields, services.Arguments)
@@ -497,15 +504,31 @@ function M.connect(tools, reach, about, list, options)
 						--: is(whole, Json)
 						value = whole
 					end
-					local following = http.links(headers.link or "").next
+					local following, paging = http.links(headers.link or "").next, route.paging
+					if paging then
+						local token = value
+						--: is(token, Optional(Json))
+						for part in paging.found:gmatch("[^%.]+") do
+							--: is(part, String)
+							token = (schema.fields(token) or {})[part]
+						end
+						local is_there = token ~= nil and token ~= "" and (type(token) ~= "table" or token.is ~= "null")
+						if is_there and token ~= nil then
+							local more = {}
+							--: is(more, services.Arguments)
+							for key, one in pairs(arguments) do more[key] = one end
+							more[paging.given] = token
+							return finish({ is = "answer", value = value, notes = notes, more = more })
+						end
+					end
 					return finish({ is = "answer", value = value, notes = notes, more = following and arguments_of(following, route, arguments) or nil })
+				end
+				if status == 429 or status == 503 or status == 408 or status == 425 then
+					return finish({ is = "not now", why = status .. " " .. got.reason, after_ms = http.after_ms(headers, tools.unix_time()) })
 				end
 				if options.failure then
 					local own = options.failure(got, table.concat(parts))
 					if own then return finish(own) end
-				end
-				if status == 429 or status == 503 or status == 408 or status == 425 then
-					return finish({ is = "not now", why = status .. " " .. got.reason, after_ms = http.after_ms(headers, tools.unix_time()) })
 				end
 				-- Something in between didn't get an answer from the service itself.
 				if status == 502 or status == 504 then return finish({ is = "unclear", why = status .. " " .. got.reason }) end
