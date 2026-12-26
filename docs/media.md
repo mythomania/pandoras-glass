@@ -321,6 +321,22 @@ In one of six runs with 1920×1080 at 90 pictures per second, the picture was 16
 | 4 | 2.8, 6 | 6.1, 14 | 5.6, 27 |
 | 8 | 2.3, 4 | 5.4, 9 | 5.5, 22 |
 
+## Films in the app
+
+`lua/everything/ways/film.lua` shows films, and files with sound alone. It has the page, size, shape and zoom of a picture (`lua/everything/on_plane.lua` has what both share), so moving, scaling, the lens and the transparency are the same.
+
+- **Opening:** a file on the disk is opened by its path and never read as a whole. A film that the user opens plays right away. One that is restored after a restart is paused at its position, with its volume, speed, sound track and subtitles.
+- **Drawing on the processor:** FFmpeg scales each picture to the size at which it's shown, in the media process, so the program only copies it. Scaling 1920×1080 to 1200×675 in Lua takes 44 ms per picture, more than the 33 ms that 30 per second allow. Copying 1920×1080 takes 2 ms. After the size has changed, pictures are requested in the new size
+  once it hasn't changed for 150 ms; until then, Lua scales them. If only a part is visible because the user has zoomed in, pictures are requested at most in their own size.
+- **Controls** are a toolbar (`lua/ui/toolbar.lua`) below the window, shown on hover: play or pause, single pictures, a timeline, mute and volume. Speed, sound tracks and subtitles are choosers (`lua/ui/chooser.lua`) above it, the latter two only if there's a choice. Buttons, keys and the marking menu run the same actions. `lua/everything/shipped.lua` has
+  the keys and the places.
+- **Timeline:** pointing at it shows the time and the picture there. A second process decodes it, because the one that plays would lose its position. It returns a key frame in about 30 ms at 1920×1080 (at most 120 ms), and is stopped a few seconds after the pointer has left. While the timeline is dragged, the window itself shows the picture.
+- **Subtitles** in files beside the film with the same name, such as `Film.srt` or `Film.en.srt`, are offered with those in the film. A file beside it is shown from the start, as in mpv and VLC.
+- **Bounded work:** while the window isn't drawn, such as on another workspace, no pictures are decoded and the sound goes on. Ten seconds after a film was paused, its processes are stopped and only the visible picture is kept; playing starts them again in about 0.1 s. Each film has its own processes and its own stream on the sound server.
+- **Measured** in the whole app, drawn on the processor, with 1920×1080 at 12 Mbit/s, in a headless sway that draws on the same 4 cores (Ryzen 9 9900X, 2026-12): at 30 pictures per second, all 30 are shown, both at 1200×675 and at 1920×1080. At 60 per second, it's 59.8 at 1200×675, and 57 to 59 at 1920×1080; the others are left out. The limit is the
+  program's own thread, which takes 10 ms per picture at 1920×1080; the decoder takes 7 ms, in another process. The program uses about 110 to 180 MB while playing, the decoders 130 MB more. Paused for ten seconds, only the program is left, and uses no processor time.
+- **Errors:** a film that can't be opened still gets a window, which says why, such as that the full FFmpeg is missing and how to build it. Reload tries again.
+
 ## The FFmpeg builds
 
 Both builds have the same version and functions, so `lua/c/ffmpeg.lua` works with either. `lua/film/libraries.lua` finds them.

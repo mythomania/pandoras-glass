@@ -68,6 +68,9 @@ local SIGNS = {
 	end,
 } --: is(SIGNS, Map(String, elements.Draw))
 SIGNS.filter_rows = SIGNS.filter
+SIGNS.speed = sign_of({ { 1.5, 10.5, 1.5, 7.5, 3, 4.5, 5.5, 3, 8.5, 3, 11, 4.5, 12.5, 7.5, 12.5, 10.5 }, { 7, 10, 9.5, 6.5 } })
+SIGNS.sound_track = sign_of({ { 1.5, 5.5, 3.5, 5.5, 6.5, 3, 6.5, 11, 3.5, 8.5, 1.5, 8.5, 1.5, 5.5 }, { 9, 5, 9.8, 7, 9, 9 }, { 11, 3.5, 12.5, 7, 11, 10.5 } })
+SIGNS.subtitles = sign_of({ { 1.5, 3, 12.5, 3, 12.5, 11, 1.5, 11, 1.5, 3 }, { 3.5, 8.5, 6, 8.5 }, { 8, 8.5, 10.5, 8.5 } })
 local function sign(name, colors, color)
 	--: is(name, String); is(colors, markings.Colors); is(color, Number)
 	return { kind = "drawing", w = SIGN, h = SIGN, draw = SIGNS[name] or line, args = { color, colors.halo and colors.halo.color or 0 } }
