@@ -316,7 +316,7 @@ local function open_one(system, o, where)
 			end
 		end
 		if e.down then
-			local is_open = input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl, time = e.time })
+			local is_open = input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time })
 			if name == "right" and not is_open then
 				open_menu(e.x, e.y)
 				if with then with.after(e) end

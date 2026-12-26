@@ -1555,3 +1555,22 @@
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-ucd-table.hh:5864")
 --      return u<125259u ? (uint8_t)(_hb_ucd_u8[
 --: end
+
+-- Both only write numbers into the font, and nothing if it is immutable. A slant is multiplied with a height of a glyph and becomes an int64, which
+-- up to 1 can't overflow.
+--: function c.hb_font_set_synthetic_bold(font, x_embolden, y_embolden, in_place)
+--:   keeps_nothing(font)
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_font_t *")
+--:   takes_any(x_embolden)
+--:     documented("harfbuzz 15.2.0", "src/hb-font.cc:2967-2969")
+--:   takes_any(y_embolden)
+--:     documented("harfbuzz 15.2.0", "src/hb-font.cc:2967-2969")
+--: end
+
+--: function c.hb_font_set_synthetic_slant(font, slant)
+--:   keeps_nothing(font)
+--:     seen_in_code("harfbuzz 15.2.0", "every field of type hb_font_t *")
+--:   is_between(slant, -1, 1)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-font.hh:247")
+--        int64_t x1 = (int64_t) extents->x_bearing + (int64_t) floorf (hb_min (y1 * slant_xy, y2 * slant_xy));
+--: end

@@ -17,7 +17,7 @@ local function new(text, opts)
 	return editor.new(edits.new(opts), style)
 end
 
-local function state(ed) return ed.on.text:sub(1, ed.on.caret) .. "|" .. ed.on.text:sub(ed.on.caret + 1) end
+local function state(ed) return ed.on:text():sub(1, ed.on.caret) .. "|" .. ed.on:text():sub(ed.on.caret + 1) end
 
 local T = {}
 
@@ -36,10 +36,10 @@ end
 
 function T.one_line_and_many()
 	local ed = new("a\nb")
-	eq(ed.on.text, "a b")
-	ed.on:paste("\r\nc\226\128\168d") eq(ed.on.text, "a b c d")
+	eq(ed.on:text(), "a b")
+	ed.on:paste("\r\nc\226\128\168d") eq(ed.on:text(), "a b c d")
 	ed = new("a\nb", { multiline = true })
-	ed.on:paste("\r\nc") eq(ed.on.text, "a\nb\nc")
+	ed.on:paste("\r\nc") eq(ed.on:text(), "a\nb\nc")
 end
 
 function T.words()
@@ -71,25 +71,26 @@ function T.bidirectional_movement()
 		assert(x > before, x .. " after " .. before)
 		ed:move_right()
 	end
-	eq(ed.on.caret, #ed.on.text)
+	eq(ed.on.caret, #ed.on:text())
 end
 
 function T.lines()
 	local ed = new("a long first line\nb\nanother long line", { multiline = true })
 	ed:move_lines(-1) eq(state(ed):match("[^\n]*|[^\n]*"), "b|")
-	ed:move_lines(9) eq(ed.on.caret, #ed.on.text)
+	ed:move_lines(9) eq(ed.on.caret, #ed.on:text())
 	ed.on:select(27, 27)
 	local x = ed:caret_rect()
 	ed:move_lines(-1) eq(state(ed):match("[^\n]*|[^\n]*"), "b|")
 	ed:move_lines(-1) assert(math.abs(ed:caret_rect() - x) < 10, "the x is kept past a short line")
 	ed:move_lines(2) eq(ed.on.caret, 27)
 	ed:move_line_start() eq(state(ed):match("|.*"), "|another long line")
-	ed:move_lines(-9, true) eq(ed.on.caret, 0) eq(ed.on.anchor, #ed.on.text - 17)
+	ed:move_lines(-9, true) eq(ed.on.caret, 0) eq(ed.on.anchor, #ed.on:text() - 17)
 	ed:move_line_end() eq(ed.on.caret, 17)
 end
 
 function T.the_pointer()
 	local ed = new("one two three\nnext", { multiline = true })
+	ed:show(0, 100)
 	local h = ed.layout.lines[1].height
 	local function x_of(pos) return (ed.layout:caret_rect(pos)) end
 	ed:press(x_of(5), 1, "char") eq(ed.on.caret, 5)
@@ -106,17 +107,17 @@ function T.undo_by_words_and_pauses()
 	for c in ("one two"):gmatch(".") do ed.on:type(c) end
 	ed.on:undo() eq(state(ed), "one |")
 	ed.on:undo() eq(state(ed), "|")
-	ed.on:undo() eq(ed.on.text, "")
+	ed.on:undo() eq(ed.on:text(), "")
 	ed.on:redo() ed.on:redo() eq(state(ed), "one two|")
 	clock = clock + 5000
 	ed.on:type("x")
-	ed.on:undo() eq(ed.on.text, "one two", "typed after a pause")
+	ed.on:undo() eq(ed.on:text(), "one two", "typed after a pause")
 	ed.on:type("y") ed:move_left() ed:move_right() ed.on:type("z")
-	ed.on:undo() eq(ed.on.text, "one twoy", "typed after a move")
+	ed.on:undo() eq(ed.on:text(), "one twoy", "typed after a move")
 	ed.on:select(0, 3) ed.on:type("1")
 	ed.on:undo() eq(ed.on:selected_text(), "one", "the selection comes back")
-	ed.on:type("2") ed.on:redo() eq(ed.on.text, "2 twoy", "an edit ends what could be redone")
-	ed.on:set_text("new") ed.on:undo() eq(ed.on.text, "2 twoy")
+	ed.on:type("2") ed.on:redo() eq(ed.on:text(), "2 twoy", "an edit ends what could be redone")
+	ed.on:set_text("new") ed.on:undo() eq(ed.on:text(), "2 twoy")
 end
 
 function T.preedit()
@@ -124,7 +125,7 @@ function T.preedit()
 	ed:move_left()
 	ed:ime({ preedit = { text = "にほん", cursor_begin = 3, cursor_end = 9,
 		segments = { { start = 3, finish = 9, style = "highlight" } } } })
-	eq(ed.on.text, "ab") eq(ed.layout.text, "aにほんb")
+	eq(ed.on:text(), "ab") eq(ed:shown_text(), "aにほんb")
 	local x = ed:caret_rect()
 	eq(x, (ed.layout:caret_rect(4)))
 	local shown = ed:visible(0, 10)
@@ -132,16 +133,16 @@ function T.preedit()
 	eq(shown.highlight[1].x, x)
 	eq(ed:position_at(1000, 0), 2, "positions are the text's")
 	ed:ime({ preedit = { text = "日本" } })
-	eq(ed.layout.text, "a日本b") eq(ed:caret_rect(), nil, "the caret is hidden")
+	eq(ed:shown_text(), "a日本b") eq(ed:caret_rect(), nil, "the caret is hidden")
 	ed:ime({ commit = "日本" })
-	eq(state(ed), "a日本|b") eq(ed.layout.text, ed.on.text)
+	eq(state(ed), "a日本|b") eq(ed:shown_text(), ed.on:text())
 	-- A click within it drops it where it was.
 	ed:ime({ preedit = { text = "xyz", cursor_begin = 3 } })
 	ed:press(0, 0, "char")
-	eq(ed.layout.text, "a日本b") eq(ed.on.caret, 0)
+	eq(ed:shown_text(), "a日本b") eq(ed.on.caret, 0)
 	-- Preedit replaces the selection, which undo gives back.
 	ed.on:select_all() ed:ime({ preedit = { text = "q" } }) ed:drop_preedit()
-	eq(ed.on.text, "") ed.on:undo() eq(ed.on:selected_text(), "a日本b")
+	eq(ed.on:text(), "") ed.on:undo() eq(ed.on:selected_text(), "a日本b")
 end
 
 function T.an_input_method_deletes_around_the_selection()
@@ -151,10 +152,10 @@ function T.an_input_method_deletes_around_the_selection()
 			if backward then ed.on:select(4, 2) else ed.on:select(2, 4) end
 			ed:ime({ delete = { before = d[1], after = d[2] } })
 			local a, b = math.min(ed.on.anchor, ed.on.caret), math.max(ed.on.anchor, ed.on.caret)
-			eq(ed.on.text:sub(1, a) .. "[" .. ed.on.text:sub(a + 1, b) .. "]" .. ed.on.text:sub(b + 1), d[3], "deleted " .. d[1] .. ", " .. d[2])
+			eq(ed.on:text():sub(1, a) .. "[" .. ed.on:text():sub(a + 1, b) .. "]" .. ed.on:text():sub(b + 1), d[3], "deleted " .. d[1] .. ", " .. d[2])
 			eq(ed.on.caret < ed.on.anchor, backward, "which end the caret is at")
 			ed.on:undo()
-			eq(ed.on.text, "abcdefg", "undone at once") eq(ed.on:selected_text(), "cd")
+			eq(ed.on:text(), "abcdefg", "undone at once") eq(ed.on:selected_text(), "cd")
 		end
 	end
 	-- What is committed with it takes the selection's place.
@@ -163,7 +164,7 @@ function T.an_input_method_deletes_around_the_selection()
 	ed:ime({ delete = { before = 0, after = 2 }, commit = "X" })
 	eq(state(ed), "abX|g")
 	-- Never part of a character.
-	ed = new("aé") ed:ime({ delete = { before = 1, after = 0 } }) eq(ed.on.text, "a")
+	ed = new("aé") ed:ime({ delete = { before = 1, after = 0 } }) eq(ed.on:text(), "a")
 end
 
 function T.what_the_input_method_is_told()
@@ -178,22 +179,23 @@ end
 
 function T.a_password_shows_and_gives_nothing()
 	local ed = new("pässword", { password = true })
-	eq(ed.layout.text, ("•"):rep(8))
+	eq(ed:shown_text(), ("•"):rep(8))
 	ed:move_left() eq(ed.on.caret, 8)
 	ed:move_word_left() eq(ed.on.caret, 0)
 	ed.on:select_all() eq(ed.on:selected_text(), nil)
 	eq(#ed:visible(0, 10).selection, 1)
 	local s = ed:text_input(0, 0, 1)
 	eq(s.purpose, "password") eq(s.text, "")
-	ed:move_end() ed.on:type("x") eq(ed.on.text, "pässwordx") eq(ed.layout.text, ("•"):rep(9))
-	ed:restyle(style, true) eq(ed.layout.text, "pässwordx")
-	ed.on:undo() eq(ed.on.text, "pässword") eq(ed.layout.text, "pässword")
+	ed:move_end() ed.on:type("x") eq(ed.on:text(), "pässwordx") eq(ed:shown_text(), ("•"):rep(9))
+	ed:restyle(style, true) eq(ed:shown_text(), "pässwordx")
+	ed.on:undo() eq(ed.on:text(), "pässword") eq(ed:shown_text(), "pässword")
 end
 
 -- The selection of a long text is worked out once, for the lines shown.
 function T.a_long_selection_costs_the_lines_shown()
 	local ed = new(("some words\n"):rep(3000), { multiline = true })
 	ed.on:select_all()
+	ed:show(0, 100)
 	local h = ed.layout.lines[1].height
 	local real, calls = layout.new("", style).selection_rects, 0
 	ed.layout.selection_rects = function(...)
@@ -217,10 +219,10 @@ function T.out_and_back()
 	local saved = ed.on:out()
 	ed.on:type("X") ed.on:undo() ed.on:undo()
 	local other = editor.new(edits.new({ text = "not this", now_ms = function() return 0 end, saved = saved }), style)
-	eq(other.on.text, "one two") eq(other.on:selected_text(), "o")
-	other.on:redo() eq(other.on.text, "one two three")
-	other.on:type("!") other.on:undo() eq(other.on.text, "one two three", "not joined to typing before")
-	other.on:undo() other.on:undo() eq(other.on.text, "one")
+	eq(other.on:text(), "one two") eq(other.on:selected_text(), "o")
+	other.on:redo() eq(other.on:text(), "one two three")
+	other.on:type("!") other.on:undo() eq(other.on:text(), "one two three", "not joined to typing before")
+	other.on:undo() other.on:undo() eq(other.on:text(), "one")
 	eq(edits.new({ password = true, now_ms = function() return 0 end }):out(), nil)
 end
 
@@ -232,15 +234,15 @@ function T.several_places_are_one_edit()
 	ed.on:select(3, 3)
 	ed.on:change({ part(3, "", "a"), part(13, "", "a") }, "type", at(15))
 	ed.on:change({ part(4, "", "b"), part(15, "", "b") }, "type", at(17))
-	eq(ed.on.text, "oneab two\nthreeab two") eq(ed.layout.text, ed.on.text) eq(#ed.on.done, 1)
-	local all = ed.on.text
-	ed.on:undo() eq(ed.on.text, "one two\nthree two") eq(ed.layout.text, ed.on.text) eq(ed.on.caret, 3)
-	ed.on:redo() eq(ed.on.text, all) eq(ed.layout.text, all) eq(ed.on.caret, 17)
+	eq(ed.on:text(), "oneab two\nthreeab two") eq(ed:shown_text(), ed.on:text()) eq(#ed.on.done, 1)
+	local all = ed.on:text()
+	ed.on:undo() eq(ed.on:text(), "one two\nthree two") eq(ed:shown_text(), ed.on:text()) eq(ed.on.caret, 3)
+	ed.on:redo() eq(ed.on:text(), all) eq(ed:shown_text(), all) eq(ed.on.caret, 17)
 	-- Deleted in both, backwards.
 	ed.on:change({ part(4, "b", ""), part(16, "b", "") }, "delete_before", at(15))
 	ed.on:change({ part(3, "a", ""), part(14, "a", "") }, "delete_before", at(13))
-	eq(ed.on.text, "one two\nthree two") eq(#ed.on.done, 2)
-	eq(edits.taken_back(ed.on.text, ed.on.done[2]), all)
+	eq(ed.on:text(), "one two\nthree two") eq(#ed.on.done, 2)
+	eq(edits.taken_back(ed.on:text(), ed.on.done[2]), all)
 	-- What is written down, and what was before edits had several places.
 	local read = kept_json.read_edits(kept_json.write_edits(ed.on.done))
 	eq(#read, 2) eq(#read[2].parts, 2) eq(read[2].parts[2].removed, "ab") eq(read[2].after[1].caret, 13) eq(read[2].kind, "delete_before")

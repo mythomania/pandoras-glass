@@ -738,7 +738,7 @@ local function typed_of(self)
 		-- Taking back is about what is typed, until it's in the table.
 		return e.ctrl and (e.key == "z" or e.key == "y")
 	end
-	local text = { kind = "text", key = "field", text = on.text, style = m.style, color = colors.ink, editor = ed, stamp = field:shown(), colored = field:colored(), selection = thin(colors.accent, 0.35), caret = colors.ink, is = is }
+	local text = { kind = "text", key = "field", text = on:text(), style = m.style, color = colors.ink, editor = ed, stamp = field:shown(), colored = field:colored(), selection = thin(colors.accent, 0.35), caret = colors.ink, is = is }
 	--: is(text, elements.Element)
 	local children = { { kind = "group", key = "cell", arrange = self.padded, clip = { border = 0, round = 0 }, children = { { kind = "drawing", w = 0, h = 0, draw = draw_typed, args = { colors.solid, colors.accent } }, text } } }
 	--: is(children, List(elements.Element))
