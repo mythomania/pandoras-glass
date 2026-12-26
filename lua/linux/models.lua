@@ -8,7 +8,7 @@
 --     card: linux.card's options, without new_writer. share(size): linux.descriptors' shared_memory
 --     preferred(): which file in /dev/dri "auto" means, as linux.card's preferred()
 --     which, choose(which): the card that draws windows, as linux.card's choose has it. Models are
---       drawn on the same one
+--       to be drawn on the same one; for now the software driver draws them (see `on`)
 --     drawing: model.card_drawer's Card
 local cards = require("linux.card")
 local card_drawers = require("model.card_drawer")
@@ -31,11 +31,13 @@ function M.new(o)
 	local card, writer, which = nil, nil, o.which
 	--: is(card, Optional(cards.Card)); is(writer, Optional(card_writers.Writer))
 	local memory = o.card.memory
-	-- The card that draws windows, and the software driver if none does. MODELS_ON in the environment names another, as
-	-- linux.card's choose has it, for trials.
+	-- Always the software driver: how long an order for a model takes has no strict bound yet, and one that takes too long makes
+	-- the kernel reset the card for all programs. Once there is such a bound, this is the card that draws windows (`chosen`),
+	-- and the software driver if that is "none". MODELS_ON in the environment names another, as linux.card's choose has it,
+	-- for trials.
 	local function on(chosen)
 		--: is(chosen, String)
-		return o.card.getenv("MODELS_ON") or chosen ~= "none" and chosen or "software"
+		return o.card.getenv("MODELS_ON") or "software"
 	end
 	--: is_function(on, { String }, { String })
 	local function started()
