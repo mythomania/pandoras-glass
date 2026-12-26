@@ -2,7 +2,7 @@
 --
 --   markdown.reader(tools, parts) -> a Reader whose Documents can be changed in place. parts: a Parts, or nil for markdown.usual
 --   markdown.writer(tools) -> a Writer. markdown.FORMAT
---   markdown.written(blocks, lose, first_note) -> the blocks as Markdown
+--   markdown.written(blocks, lose, first_note, around) -> the blocks as Markdown
 --
 -- Parts: what this Markdown consists of. Whoever wants another one makes another list, from these functions and own ones:
 --   blocks: a list of BlockRules, tried in this order at each line where a block can begin. The last has to take any line
@@ -10,6 +10,8 @@
 --     ends_paragraph(line) -> whether a paragraph ends where this begins, without an empty line
 --   spans: a list of SpanRules, tried in this order at each byte that is in `first`
 --     read(text, at, run, inside) -> where it goes on in text, or nil
+--   around(mark, under, text, lose): how a mark is written that this Markdown has and others don't, or nil: as in others
+--   is_front_certain: whether what is between two lines of "---" at the beginning is never text, whatever it looks like
 --   Lines are without what is around them, such as "> ", and know where they come from.
 --   Inside is what a BlockRule may use: put(block, from_line, to_line), fill(block, lines): with a text, once all links are known; blocks(lines, before) -> what is in them;
 --     reading, source, links, notes, before
@@ -43,7 +45,8 @@ local M = {}
 --: Make = Function({ Number, Number, String }, { Optional(Mark) })
 --: Run = { text = String, say = Function({ String, Number, Number, Boolean, Optional(String) }, {}), mark = Function({ Make, Number, Number, Number, Number }, {}), delimiter = Function({ Number, Number, Boolean, Boolean }, {}), at = Function({ Number }, { Number }), inside = Inside, can_link = Boolean }
 --: SpanRule = { first = String, read = Function({ String, Number, Run }, { Optional(Number) }) }
---: Parts = { blocks = List(BlockRule), spans = List(SpanRule) }
+--: Around = Function({ Mark, String, String, html.Lose }, { Optional(nesting.Written) })
+--: Parts = { blocks = List(BlockRule), spans = List(SpanRule), around = Optional(Around), is_front_certain = Optional(Boolean) }
 
 M.FORMAT = { name = "Markdown", file_extension = "md" } --: is(M.FORMAT, documents.Format)
 
@@ -1182,8 +1185,8 @@ local function lines_of(text)
 end
 
 -- What stands before the text between two lines of "---", as many programs write it: only the title and who wrote it are read.
-local function front(lines, reading)
-	--: is(lines, List(Line)); is(reading, Reading)
+local function front(lines, reading, is_certain)
+	--: is(lines, List(Line)); is(reading, Reading); is(is_certain, Boolean)
 	local first = lines[1]
 	if not first or not first.text:find("^%-%-%-%s*$") then return 1 end
 	local last, key = 2, ""
@@ -1191,10 +1194,10 @@ local function front(lines, reading)
 		local line = lines[last]
 		if not line then return 1 end
 		if line.text:find("^%-%-%-%s*$") or line.text:find("^%.%.%.%s*$") then break end
-		if last == 2 and not line.text:find("^[%w_%-]+%s*:") and not line.text:find("^#") then return 1 end
+		if last == 2 and not is_certain and not line.text:find("^[%w_%-]+%s*:") and not line.text:find("^#") then return 1 end
 		last = last + 1
 	end
-	if last == 2 then return 1 end
+	if last == 2 and not is_certain then return 1 end
 	local function said(value)
 		--: is(value, String)
 		return value:match('^"(.*)"%s*$') or value:match("^'(.*)'%s*$") or value:match("^(.-)%s*$") or value
@@ -1223,7 +1226,7 @@ local function read_with(parts)
 		local text, reading = texts[1] or "", source.reading()
 		if text:find("\0", 1, true) then return nil, "this isn't a text" end
 		local lines = lines_of(text)
-		local begin, top = front(lines, reading), {}
+		local begin, top = front(lines, reading, parts.is_front_certain == true), {}
 		--: is(top, List(Line))
 		for i = begin, #lines do top[#top + 1] = lines[i] end
 		local links, notes, queue = {}, {}, {}
@@ -1380,8 +1383,8 @@ function M.around(mark, under, text, lose)
 end
 --: is_function(M.around, { Mark, String, String, html.Lose }, { Optional(nesting.Written) })
 
-function M.written(blocks, lose, first_note)
-	--: is(blocks, List(Block)); is(lose, html.Lose); is(first_note, Number)
+function M.written(blocks, lose, first_note, around)
+	--: is(blocks, List(Block)); is(lose, html.Lose); is(first_note, Number); is(around, Optional(Around))
 	local count = first_note - 1
 	local function lines_with(text, first, others)
 		--: is(text, String); is(first, String); is(others, String)
@@ -1403,10 +1406,10 @@ function M.written(blocks, lose, first_note)
 			if mark.is == "note" then
 				count = count + 1
 				local name = "[^" .. count .. "]"
-				local inner = M.written(mark.blocks, lose, 1000 * count)
+				local inner = M.written(mark.blocks, lose, 1000 * count, around)
 				notes[#notes + 1] = lines_with(inner, name .. ": ", "    ")
 				return { opening = name, closing = "", instead = nil }
-			else return M.around(mark, under, own.text, lose) end
+			else return around and around(mark, under, own.text, lose) or M.around(mark, under, own.text, lose) end
 		end)
 	end
 	--: is_function(inline, { TextBlock, List(String), Boolean }, { String })
@@ -1483,7 +1486,7 @@ function M.written(blocks, lose, first_note)
 	--: is_function(one, { Block }, { Optional(String) })
 	return M.joined(blocks, one, true)
 end
---: is_function(M.written, { List(Block), html.Lose, Number }, { String })
+--: is_function(M.written, { List(Block), html.Lose, Number, Optional(Around) }, { String })
 
 function M.joined(blocks, one, is_loose)
 	--: is(blocks, List(Block)); is(one, Function({ Block }, { Optional(String) })); is(is_loose, Boolean)
@@ -1522,7 +1525,7 @@ function M.language(parts)
 		--: is(blocks, List(Block)); is(first, Number)
 		local lost = nil
 		--: is(lost, Optional(String))
-		local text = M.written(blocks, function(what, why) lost = lost or what .. ": " .. why end, first)
+		local text = M.written(blocks, function(what, why) lost = lost or what .. ": " .. why end, first, parts.around)
 		if lost then return nil, lost end
 		return text, nil
 	end
@@ -1575,7 +1578,12 @@ function M.language(parts)
 			end
 			local under, lost = block.text:sub(mark.from_byte + 1, mark.to_byte), nil
 			--: is(lost, Optional(String))
-			local own = M.around(mark, under, block.text, function(what, why) lost = lost or what .. ": " .. why end)
+			local around, own = parts.around, nil
+			--: is(own, Optional(nesting.Written))
+			local function lose(what, why) lost = lost or what .. ": " .. why end
+			--: is(lose, html.Lose)
+			if around then own = around(mark, under, block.text, lose) end
+			own = own or M.around(mark, under, block.text, lose)
 			if not own or lost then return nil, lost or "Markdown has nothing for this" end
 			local instead = own.instead
 			if instead then return source.instead(texts, block, place, mark, reading, own.opening .. instead .. own.closing) end
