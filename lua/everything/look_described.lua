@@ -147,7 +147,7 @@ return function(ids, cards)
 			field("light_side", { is = "number", is_whole = false, least = -180, most = 180 }, "Where the light comes from, in degrees to the right of the front of the scene (its +z axis), seen from above. Negative: from the left."),
 			field("light_height", { is = "number", is_whole = false, least = -90, most = 90 }, "How high the light stands, in degrees above the ground."),
 			field("field", { is = "number", is_whole = false, least = 1, most = 170 }, "Angle of view of the free camera, in degrees."),
-			field("file_camera", { is = "number", is_whole = true, least = 0, most = 1 }, "1: a model opens at the first camera of its file, if it has one. 0: at the free camera."),
+			field("file_camera", { is = "boolean" }, "Open a model at the first camera of its file."),
 		}), "3D models."),
 		field("layout", record({
 			field("as", { is = "text", choices = { "tiles", "list" } }, "Whether folders are shown as tiles or as a list."),

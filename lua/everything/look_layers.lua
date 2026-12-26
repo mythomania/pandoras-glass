@@ -23,7 +23,7 @@
 --   "controls": { "actions", "more", "tools", … }: false: this isn't shown beside windows. CONTROLS has all names
 --   "model": how 3D models are shown, each a number: "light", "around": how strong the light and the light from around are, 1 as usual.
 --     "light_side", "light_height": where the light comes from, in degrees: to the right of the front of the scene (its +z axis), seen from above, and above the ground.
---     "field": the angle of view of the free camera, in degrees. "file_camera": 1 (usual): a model opens at the first camera of its file, 0: at the free one
+--     "field": the angle of view of the free camera, in degrees. "file_camera": true (usual): a model opens at the first camera of its file, false: at the free one
 --   "crop": { "outside": how much what is left out is covered with the color "mask", 0 to 1; "outline": the width of the line around what is kept, relative to a normal one }
 --   "editor": { "line_numbers", "wrap", "indent_guides", "whitespace", "same_word", "position", "position_always" }: true or false. One that isn't set depends on the text (everything.open_text)
 --   "behind": "nothing", "color" or "checkerboard"
@@ -45,6 +45,7 @@ local M = {}
 local MOST_PREVIEW_MB = 512
 
 --: local Json = json.Json
+-- model: file_camera is 1 or 0 here.
 -- backdrop: by surface; "": for all that aren't there
 --: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean), controls = Map(String, Boolean), crop = Map(String, Number), model = Map(String, Number) }
 --: Layers = { views = Map(String, String), schemas = schema_settings.Settings, graphics_card = Optional(String), color_notation = Optional(String), preview_drops_mb = Optional(Number), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
@@ -204,7 +205,9 @@ local function read_partial(value, where, faults)
 	if model ~= nil then
 		for key, one in pairs(fields_of(model, where .. ": model", faults)) do
 			local size = MODEL[key]
-			if size then out.model[key] = number(one, key .. " of model", size[1] or 0, size[2] or 0) else wrong(("%s: unknown name in model: “%s”"):format(where, key)) end
+			if key == "file_camera" then
+				if type(one) == "boolean" then out.model[key] = one and 1 or 0 else wrong(where .. ": file_camera of model must be true or false") end
+			elseif size then out.model[key] = number(one, key .. " of model", size[1] or 0, size[2] or 0) else wrong(("%s: unknown name in model: “%s”"):format(where, key)) end
 		end
 	end
 	local crop = fields.crop
