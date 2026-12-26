@@ -100,5 +100,28 @@ Frequent operations should depend on the size of the result, not on the total nu
 - **TMSU** reads the tags of all tagged files if no condition names a tag or property.
 - **Mark files** are searched in memory in full, and read again when they change.
 - **Feeds** can only be requested whole, so finding in one requests it once for each part of the result.
-- **Find and replace in a folder** (`lua/everything/file_search.lua`) doesn't use the index yet either. It checks the text itself where it reads it, before anything is folded.
-- **The command palette** (`lua/everything/looking.lua`) doesn't use the index yet; each search reads everything in the opened places.
+- **Searching a folder that isn't indexed** reads all its files each time, both in the folder's search and in the command palette.
+- **Files that aren't in the index** of an indexed folder are read for each search: see the next section.
+
+## Indexed folders
+
+A folder of the disk is indexed when the user chooses "Index this folder", or after the first search in its files if they have turned that on in the window "Indexed folders". The settings are in `indexing.json`, the indexes in the program's cache folder, which only the user can read.
+
+A search gives the same results with an index as without one. It finds the files with all words or parts of the query in the index, reads those, and compares the text itself. A pattern without a fixed part goes through all files.
+
+**What isn't in the index:**
+
+- Hidden files and those that Git ignores. The index knows that they're there, so that they can be counted as skipped. A search that includes them reads all files.
+- Files that may contain passwords or keys, by their names (`never_index` in `indexing.json`; the default is `PRIVATE` in `lua/everything/indexed_folders.lua`) or because they contain a private key. They're read for each search.
+- Files over 4 MiB, also read for each search, up to the size that the app can open.
+- Changes that haven't been indexed yet. The files they're in are read, too.
+
+**Folders in folders:** indexing a folder deletes the separate indexes of the folders in it. Removing it removes those too.
+
+**Building** runs in processes with low priority for processor and disk (not on Windows yet). It pauses on battery, with less than 5 GB of free disk space and when the user says so. For this repository (3,800 files), it takes about 35 s and 62 MB. Searches then take 25 to 300 ms instead of 1 to 4 s.
+
+**Watches:** all indexes together use at most a quarter of what the system allows, and never more than 20,000. Folders without one are compared by size and time every 15 minutes and when somebody searches; the window says so.
+
+**Safety:** each index has a lock, so only one copy of the program writes it. Others read all files instead. An index that was interrupted continues where it was, and a damaged one is built again.
+
+**Shared folders** are always searched without an index, as it has properties of images that others aren't to see.

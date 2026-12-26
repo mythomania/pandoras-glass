@@ -4,7 +4,7 @@
 --     history: for `special`, copies.special has to be given to it. reach, path_of, shown, read_file, file_with: as in everything.program
 --     open_list(listed) -> the finder with this list. open(at, name): a window. confirm(asked): asks first (everything.confirm). settings(): opens the settings. say(text): next to the window in front
 --     front(): the path of what the window in front shows, or nil. place_of(path): whether it's on an encrypted or a removable disk
---     mark: a type that only this run of the program offers. others: whether copies from other programs are remembered: is_on(), and set(is_on), which says itself what goes wrong; nil: this system can't tell
+--     mark: a type that only this run of the program offers. others: whether copies from other programs are remembered: is_on(), set(is_on). needs_x11(): whether that only works through XWayland here. leaves_out(id): whether nothing from this program is remembered; leave_out(id, is_so). name_of(id): what people call it. The two that change something say themselves what goes wrong; nil: this system can't tell
 --     clear_clipboard(). small(at): how the thing at an address looks in a list, or nil. time_text(unix_time): such as "14:05" or "December 24, 14:05". now_ms, wake, unix_time
 --   Copies:
 --     tools: for every window: "clipboard_history" and "paste_as"
@@ -39,7 +39,7 @@ local M = {}
 --: local Copy = shelves.Copy
 --: local Json = json.Json
 --: Tool = { id = String, run = Function({ ui_windows.Inside }, {}) }
---: Others = { is_on = Function({}, { Boolean }), set = Function({ Boolean }, {}) }
+--: Others = { is_on = Function({}, { Boolean }), needs_x11 = Function({}, { Boolean }), set = Function({ Boolean }, {}), name_of = Function({ String }, { String }), leaves_out = Function({ String }, { Boolean }), leave_out = Function({ String, Boolean }, {}) }
 --: Options = { history = histories.History, reach = reaching.Reach, path_of = Function({ String }, { Optional(String) }), shown = Function({ String }, { String }), read_file = Function({ String }, { Optional(String), Optional(String) }), file_with = Function({ String, String }, { Optional(String) }),
 --:   open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), confirm = Function({ confirms.Asked }, {}), settings = Function({}, {}), say = Function({ String }, {}), front = Function({}, { Optional(String) }), place_of = Function({ String }, { indexed.Place }),
 --:   mark = String, others = Optional(Others), clear_clipboard = Function({}, {}), small = Function({ String }, { Optional(palettes.Small) }), time_text = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
@@ -191,6 +191,53 @@ function M.new(o)
 		return { key = "do " .. key, is_last = true, label = label, words = words, note = "", hint = nil, small = nil, run = run }
 	end
 	--: is_function(item, { String, String, String, Function({}, {}) }, { palettes.Item })
+	-- The last copy that was chosen from the list. It keeps where it came from.
+	local picked = nil --: is(picked, Optional({ copy = Copy, offered = selections.Offered }))
+	-- For the note of a copy.
+	local function source_of(copy)
+		--: is(copy, Copy)
+		local id, others = copy.program, o.others
+		if not id then return "" end
+		return (copy.is_guess and ", probably " or ", ") .. (others and others.name_of(id) or id)
+	end
+	--: is_function(source_of, { Copy }, { String })
+	-- The id of the program, or nil if it isn't the same one for all of these copies, or not known.
+	local function program_of(copies)
+		--: is(copies, List(Copy))
+		local id = copies[1] and copies[1].program
+		for _, one in ipairs(copies) do if one.program ~= id then return nil end end
+		return id
+	end
+	--: is_function(program_of, { List(Copy) }, { Optional(String) })
+	local function leave_out(id, is_guess)
+		--: is(id, String); is(is_guess, Boolean)
+		local others = o.others
+		if not others then return end
+		local name = others.name_of(id)
+		o.confirm({ question = "Don't remember copies from " .. name .. "?", about = "Copies that are already in the history stay there." .. (is_guess and " This desktop doesn't say which program copied something, so the one whose window has the focus counts. If " .. name .. " copies something in the background, it may still be remembered." or ""),
+			yes = "Don't remember", run = function() others.leave_out(id, true) end })
+	end
+	--: is_function(leave_out, { String, Boolean }, {})
+	-- For the programs of these copies.
+	local function about_programs(found, words)
+		--: is(found, List(Copy)); is(words, String)
+		local out, seen, others = {}, {}, o.others --: is(out, List(palettes.Item)); is(seen, Set(String))
+		if not others then return out end
+		for i, one in ipairs(found) do
+			local id = one.program
+			-- Without words, only for the last copy, so that the list stays short.
+			if not id or seen[id] or words == "" and i > 1 and not others.leaves_out(id) then continue end
+			seen[id] = true
+			local name = others.name_of(id)
+			if others.leaves_out(id) then
+				out[#out + 1] = item("program " .. id, "Remember copies from " .. name .. " again", "include program application " .. id:gsub("%p", " "), function() others.leave_out(id, false) end)
+			else
+				out[#out + 1] = item("program " .. id, "Don't remember copies from " .. name .. "…", "exclude ignore block program application " .. id:gsub("%p", " "), function() leave_out(id, one.is_guess) end)
+			end
+		end
+		return out
+	end
+	--: is_function(about_programs, { List(Copy), String }, { List(palettes.Item) })
 	local function commands()
 		local out = {} --: is(out, List(palettes.Item))
 		local function pause(seconds)
@@ -222,7 +269,7 @@ function M.new(o)
 			out[#out + 1] = item("others", "Stop remembering copies from other programs", "all applications system desktop off", function() others.set(false) end)
 		elseif others then
 			out[#out + 1] = item("others", "Remember copies from other programs…", "all applications system desktop on", function()
-				o.confirm({ question = "Remember copies from other programs?", about = "Whatever you copy in any program will be saved in the clipboard history, without encryption. Passwords are only left out if the program marks them as secret.",
+				o.confirm({ question = "Remember copies from other programs?", about = "Whatever you copy in any program will be saved in the clipboard history, without encryption. Passwords are only left out if the program marks them as secret." .. (others.needs_x11() and " On this desktop, XWayland will also keep running, which takes about 50 MB of memory." or ""),
 					yes = "Remember", run = function() others.set(true) end })
 			end)
 		end
@@ -236,6 +283,8 @@ function M.new(o)
 		local finder = nil --: is(finder, Optional(finders.Finder))
 		finder = o.open_list({ title = TITLE, help = "Text in a copy, or the name of a file", nothing = function(words) return words == "" and "Nothing has been copied yet" or "No copies with “" .. words .. "”" end, ask = function(words, add)
 			local all = commands()
+			history.find("", function(every)
+			for _, one in ipairs(about_programs(every, words)) do all[#all + 1] = one end
 			history.find(words, function(found)
 				local out = {} --: is(out, List(palettes.Item))
 				for _, one in ipairs(found) do
@@ -245,9 +294,10 @@ function M.new(o)
 						local _, addresses = handed.read(all_of(first) or "")
 						if #addresses == 1 then at = addresses[1] or at end
 					end
-					out[#out + 1] = { key = one.id, label = one.title, note = o.time_text(one.copied) .. (one.program and (one.is_guess and ", probably " or ", ") .. one.program or ""), hint = nil,
+					out[#out + 1] = { key = one.id, label = one.title, note = o.time_text(one.copied) .. source_of(one), hint = nil,
 						small = function() return o.small(at) end, run = function()
 							local now, offered = finder, offered_of(one)
+							picked = { copy = one, offered = offered }
 							if now then now.copy(offered) end
 							-- Where text can be typed, it's pasted right away. Everywhere else the user decides where it goes.
 							if not inside.input:paste(selections.from_here(offered, later)) then o.say("Copied: " .. (formats.line(one.title, 60) or "")) end
@@ -259,6 +309,7 @@ function M.new(o)
 					if is_wanted then out[#out + 1] = one end
 				end
 				add(out)
+			end)
 			end)
 			return nil
 		end })
@@ -313,10 +364,15 @@ function M.new(o)
 
 	return { tools = { { id = "clipboard_history", run = show_history }, { id = "paste_as", run = paste_as } }, heard = function(offered)
 		first_copy, was_put_back = nil, false
+		local again = picked and picked.offered == offered and picked.copy or nil
+		if again and again.origin == rules.ANOTHER and not (o.others and o.others.is_on()) then
+			history.put_back(again)
+			return offered
+		end
 		local path = o.front()
 		local place = path and o.place_of(path) or nil
 		local given = selections.from_here(offered, later)
-		history.heard({ types = offered.types, keeps = offered.keeps, origin = rules.THIS, program = nil, is_guess = false, is_encrypted = place ~= nil and place.is_encrypted == true, is_removable = place ~= nil and place.is_removable == true, read = function(type_, fn)
+		history.heard({ types = offered.types, keeps = offered.keeps, origin = again and again.origin or rules.THIS, program = again and again.program, is_guess = again ~= nil and again.is_guess, is_encrypted = place ~= nil and place.is_encrypted == true, is_removable = place ~= nil and place.is_removable == true, read = function(type_, fn)
 			if type_ == formats.TEXT then selections.read_text(given, fn) else given.read(type_, fn) end
 		end })
 		return is_watching and system_clipboard.marked(offered, o.mark) or offered
@@ -331,9 +387,18 @@ function M.new(o)
 				local types = {} --: is(types, List(String))
 				for type_ in pairs(given.types) do types[#types + 1] = type_ end
 				table.sort(types)
-				return history.heard({ types = types, keeps = nil, origin = rules.ANOTHER, program = change.program, is_guess = false, is_encrypted = false, is_removable = false, read = function(type_, fn)
-					if type_ == formats.TEXT then selections.read_text(given, fn) else given.read(type_, fn) end
-				end })
+				local function heard(program, is_guess)
+					--: is(program, Optional(String)); is(is_guess, Boolean)
+					-- What has been replaced since then can't be read anymore.
+					if mine ~= changed then return end
+					history.heard({ types = types, keeps = nil, origin = rules.ANOTHER, program = program, is_guess = is_guess, is_encrypted = false, is_removable = false, read = function(type_, fn)
+						if type_ == formats.TEXT then selections.read_text(given, fn) else given.read(type_, fn) end
+					end })
+				end
+				--: is_function(heard, { Optional(String), Boolean }, {})
+				-- While these copies aren't remembered, nobody has to be asked.
+				if not (o.others and o.others.is_on()) then return heard(nil, false) end
+				return change.find_program(heard)
 			end
 			if was_put_back then return end
 			o.wake(function()
@@ -351,7 +416,8 @@ function M.new(o)
 	end, actions_of = function(all, done)
 		local copies = copies_of(all)
 		if #copies == 0 then return {} end
-		return { { id = "delete_copy", needs = {}, run = function(_, context)
+		local others, id = o.others, program_of(copies)
+		local out = { { id = "delete_copy", needs = {}, run = function(_, context)
 			history.hide(copies, true, function(why)
 				if why then done(nil, "Can't delete: " .. why) else
 					local function hide(is_hidden)
@@ -366,7 +432,14 @@ function M.new(o)
 		end }, { id = "erase_copy", needs = {}, run = function(_, context)
 			erase(copies, o.say)
 			context.finish()
-		end } }
+		end } } --: is(out, List(invoking.Action))
+		if others and id and not others.leaves_out(id) then
+			out[3] = { id = "leave_out_program", needs = {}, run = function(_, context)
+				leave_out(id, copies[1] ~= nil and copies[1].is_guess)
+				context.finish()
+			end }
+		end
+		return out
 	end, restore = function(when_used)
 		o.wake(function()
 			when_used(function(win)

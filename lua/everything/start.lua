@@ -46,7 +46,7 @@ if #wanted > 0 or token then
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
 
-local program, sharing
+local program, sharing, indexes
 local function hear_asked(is_start)
 	local paths, by = {}, nil
 	for _, one in ipairs(asked.take()) do
@@ -103,6 +103,7 @@ if sys.files.make_private(stores_at) then keeper, why_no_store = sys.open_store(
 if not keeper then log("The clipboard history is only kept until the program ends: " .. tostring(why_no_store)) end
 local tools_ = { now_ms = sys.now_ms, wake = sys.wake }
 local clipboard_rules = require("clipboard.rules")
+local settings_text = require("clipboard.settings_text")
 local json = require("web.json")
 local NONE = { rules = {}, other_programs = false, most_format_bytes = 0, most_bytes = 0 }
 local first_rules = assert(clipboard_rules.read(json.read_any(shipped.clipboard), NONE))
@@ -211,7 +212,7 @@ local function write_look(bytes)
 	local ok, trouble = sys.replace_file(target, bytes)
 	return ok == true, trouble and "Can't save look.json: " .. trouble or ""
 end
-look = require("everything.look").new({ first = shipped.look, ids = { "folder", "picture", "data", "text", "unknown" }, problem = function()
+look = require("everything.look").new({ first = shipped.look, ids = { "folder", "picture", "film", "data", "text", "unknown" }, problem = function()
 	local _, why = look_target()
 	return why
 end, now_ms = sys.now_ms, wake = sys.wake, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
@@ -233,8 +234,8 @@ local clipboard_path = settings .. "/clipboard.json"
 -- The clipboard of the desktop, once it's open; nil: there is none that programs without focus can use.
 local desktop
 local function watch_desktop()
-	if desktop or not copies or not sys.open_clipboard then return end
-	desktop = sys.open_clipboard(own_rules.other_programs)
+	if desktop or not copies or not sys.clipboards then return end
+	desktop = sys.clipboards.open(own_rules.other_programs)
 	if desktop then copies.watch(desktop) end
 end
 local function read_rules()
@@ -261,40 +262,58 @@ end
 local function open_clipboard_settings()
 	if clipboard_file() then program.open(on_disk.at_of(reach, sys.files.realpath(clipboard_path) or clipboard_path), "clipboard.json") end
 end
--- Changes only this value in the file, so that the rest stays as the user wrote it.
-local function remember_others(is_on)
+-- Saves another text of the settings, if it's valid and `is_right` finds in it what was to be changed. Returns whether that worked.
+local function change_clipboard(change, is_right)
 	local path = clipboard_file()
-	if not path then return end
-	local text, value = sys.files.read_file(path) or "", tostring(is_on)
-	local new, count = text:gsub('("other_programs"%s*:%s*)%l+', "%1" .. value, 1)
-	if count == 0 then new = text:gsub("{(%s*)(.?)", function(space, next_) return '{\n\t"other_programs": ' .. value .. (next_ == "}" and "\n}" or "," .. space .. next_) end, 1) end
+	if not path then return false end
+	local new = change(sys.files.read_file(path) or "")
+	if not new then return program.say("The rule in clipboard.json was changed by hand, so please change it there") end
 	local read, why = clipboard_rules.read(json.read_any(new), first_rules)
-	if read and read.other_programs ~= is_on then why = "clipboard.json has an unexpected structure" end
+	if read and not is_right(read) then why = "clipboard.json has an unexpected structure" end
 	local ok = not why
 	if ok then ok, why = sys.replace_file(path, new) end
 	if not ok then return program.say("Can't save the clipboard settings: " .. tostring(why)) end
 	read_rules()
+	return true
+end
+local function remember_others(is_on)
+	if not change_clipboard(function(text) return settings_text.with_others(text, is_on) end, function(read) return read.other_programs == is_on end) then return end
 	program.say(not is_on and "Copies from other programs are no longer remembered" or desktop and "Copies from other programs are remembered now" or "This desktop doesn't tell programs what other programs copy")
 end
--- look.json can be a link, and other programs change the file that it leads to.
-local target, stop_target
-local function follow_target()
-	local now = sys.files.realpath(look_path)
-	if now == target then return end
-	if stop_target then stop_target() end
-	target, stop_target = now, nil
-	if now and now ~= look_path then stop_target = follow(on_disk.at_of(reach, (now:match("^(.*)/"))), now:match("[^/]+$"), look.again) end
+local function leave_out(id, is_so)
+	local name = sys.clipboards.name_of(id)
+	if not change_clipboard(function(text)
+		if is_so then return settings_text.excluding(text, id, shipped.clipboard) end
+		return settings_text.including(text, id)
+	end, function(read) return clipboard_rules.leaves_out(read, id) == is_so end) then return end
+	program.say(is_so and "Copies from " .. name .. " are no longer remembered" or "Copies from " .. name .. " are remembered again")
+end
+-- look.json can be a link, or be in a linked folder, and what it leads to can change at each step of the way.
+local leading = require("files.leading")
+local stop_links, links = {}, ""
+local function follow_links()
+	local all, said = leading.places(sys.files, look_path), {}
+	for index, one in ipairs(all) do said[index] = one.directory .. "\0" .. one.name end
+	local now = table.concat(said, "\0")
+	if now == links then return end
+	-- Folders in both are followed without a gap.
+	local before = stop_links
+	stop_links, links = {}, now
+	for index, one in ipairs(all) do
+		stop_links[index] = follow(on_disk.at_of(reach, one.directory), one.name, function()
+			look.again()
+			follow_links()
+		end)
+	end
+	for _, stop in ipairs(before) do stop() end
 end
 -- The folder may not be there yet.
 local function follow_look()
 	if sys.files.kind(settings) == "dir" then
 		follow(on_disk.at_of(reach, settings), "clipboard.json", read_rules)
 		follow(on_disk.at_of(reach, settings), "sharing.json", function() if sharing then sharing.again() end end)
-		follow_target()
-		return follow(on_disk.at_of(reach, settings), "look.json", function()
-			look.again()
-			follow_target()
-		end)
+		follow(on_disk.at_of(reach, settings), "indexing.json", function() if indexes then indexes.again() end end)
+		return follow_links()
 	end
 	local stop
 	stop = follow(on_disk.at_of(reach, (settings:match("^(.*)/"))), "everything", function()
@@ -343,15 +362,31 @@ local data_schemas = { known = known_schemas, path_of = on_disk.path_of, follow 
 	for _, one in ipairs(look.schemas().files) do if one.pattern == schema_files.pattern_of(path) then return true end end
 	return false
 end }
+-- Files with the name of a film and an ending of subtitles, also with something in between, such as a language.
+local SUBTITLES = { srt = true, ass = true, ssa = true, vtt = true }
+local function subtitles_beside(path)
+	local folder, name = path:match("^(.*)/([^/]*)$")
+	local stem, out = name and name:match("^(.+)%.[^.]*$"), {}
+	if not stem then return out end
+	for _, one in ipairs(sys.files.list(folder == "" and "/" or folder) or {}) do
+		local ending = one.name:sub(1, #stem + 1) == stem .. "." and one.name:match("%.([^.]+)$")
+		if ending and one.name ~= name and SUBTITLES[ending:lower()] then out[#out + 1] = { path = folder .. "/" .. one.name, name = one.name, tag = one.name:sub(#stem + 2, -#ending - 2) } end
+	end
+	table.sort(out, function(a, b) return a.name < b.name end)
+	return out
+end
 local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
 local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake })
 local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas)
 local ways = {
-	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at }), coloring = coloring }), draw_table = function(first, small)
+	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 	end }),
 	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping }) }),
+	require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
+		sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
+	end }),
 	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = look.view }),
 	data_way,
 	require("everything.ways.metadata")({ reading = metadata, data = data_way }),
@@ -414,6 +449,43 @@ local function keep_sharing()
 	return write_sharing(sharings.written(sharing.settings()))
 end
 
+local indexing_path, indexes_at = settings .. "/indexing.json", (sys.own_path("cache") or state) .. "/indexes"
+local function write_indexing(text)
+	local there, why = sys.files.make_private(settings)
+	if not there then return false, "Can't create " .. settings .. ": " .. tostring(why) end
+	local ok, trouble = sys.replace_file(sys.files.realpath(indexing_path) or indexing_path, text)
+	return ok == true, trouble and "Can't save indexing.json: " .. trouble or ""
+end
+-- Its process has low priority, and is only there once a folder is indexed.
+local slow_disk
+do
+	local text_files, open_text = require("everything.text_files"), require("everything.open_text")
+	local limit = sys.most_followed()
+	indexes = require("everything.indexed_folders").new({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time }, read = function() return (sys.files.read_file(indexing_path)) end, write = write_indexing,
+		folder_at = function(path)
+			slow_disk = slow_disk or sys.disk_folders(true)
+			return slow_disk.at(path)
+		end, is_folder = function(path) return sys.files.kind(path) == "dir" end, open_index = sys.open_index, place_of = function(path, directory) return sys.place_of(path, directory) end,
+		prepare = function()
+			local there, why = sys.files.make_private(indexes_at)
+			return not there and "Can't create " .. indexes_at .. ": " .. tostring(why) or nil
+		end, directory = indexes_at, list_files = function()
+			local names = {}
+			for i, one in ipairs(sys.files.kind(indexes_at) == "dir" and sys.files.list(indexes_at) or {}) do names[i] = one.name end
+			return names
+		end, remove_file = function(name) sys.files.remove(indexes_at .. "/" .. name) end, size_of = function(name)
+			local there = sys.files.status(indexes_at .. "/" .. name)
+			return there and there.size or 0
+		end, power = sys.power(), room = function() return sys.room(indexes_at) end,
+		-- Other programs need them as well: at most a quarter of what the system allows all together.
+		most_followed = limit and math.min(20000, math.floor(limit / 4)) or 20000,
+		read_text = function(bytes)
+			if not text_files.is_text(bytes) then return nil, "binary" end
+			local text = text_files.read(bytes)
+			return text, text and "" or "encoded"
+		end, most_searched = open_text.MOST_BYTES, read_properties = metadata.properties, log = log })
+end
+
 -- Another lens (lens.lens) is another line here.
 local lenses = { require("lens.kinds.magnifier"), require("lens.kinds.fisheye"), require("lens.kinds.glass"), require("lens.kinds.gravity") }
 local people, tools = {}, {}
@@ -429,7 +501,7 @@ for _, one in ipairs(commands.bindings) do keys[#keys + 1] = one end
 for _, one in ipairs(commands.list) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
 
 local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
-copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):gsub(".", function(c) return ("%02x"):format(c:byte()) end), others = sys.open_clipboard and { is_on = function() return own_rules.other_programs end, set = remember_others } or nil,
+copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):gsub(".", function(c) return ("%02x"):format(c:byte()) end), others = sys.clipboards and { is_on = function() return own_rules.other_programs end, needs_x11 = function() return desktop == nil end, set = remember_others, name_of = sys.clipboards.name_of, leaves_out = function(id) return clipboard_rules.leaves_out(own_rules, id) end, leave_out = leave_out } or nil,
 	history = history, reach = reach, path_of = on_disk.path_of, shown = sys.files.shown, read_file = sys.files.read_file, file_with = function(name, content)
 		local path = file_with(name, content)
 		return path and require("loose.handing").address_of(path)
@@ -457,6 +529,14 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 			return surface
 		end })
 	end,
+	indexes = { folders = indexes, open = function(bound, pending)
+		return require("everything.indexed_window").open({ folders = indexes, shown = sys.files.shown, bytes = require("everything.words").bytes, open_settings = function()
+			-- The file is there, so that it can be opened.
+			local ok, why = true, nil
+			if not sys.files.kind(indexing_path) then ok, why = write_indexing(indexes.written()) end
+			if ok then program.asked({ sys.files.realpath(indexing_path) or indexing_path }) else program.say(why) end
+		end, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, pending)
+	end },
 	share = function(path, bound)
 		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, open_settings = function()
 			local ok, why = keep_sharing()
@@ -466,7 +546,7 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
 	shipped = { people = people, bindings = keys, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
-	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties }) end })
+	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end }) end })
 
 local page
 if on_web then
@@ -515,6 +595,8 @@ program.finish()
 if desktop then desktop.close() end
 if keeper then keeper.close() end
 sharing.stop()
+indexes.close()
+if slow_disk then slow_disk.close() end
 if page then page:stop() end
 disk.close()
 free()

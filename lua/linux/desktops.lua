@@ -120,10 +120,10 @@ local function desktops(o)
 	if not other and names:find(":KDE:", 1, true) and runtime_directory then
 		local script, why = o.files.read_file(o.scripts .. "/kwin/placing.js")
 		if script then
-			other = scripted.new({ name = "KWin", keeps_press = false, popups_above = false, log = o.log, ask = kwin_desktop({ bus = o.bus(), script = script, files = o.files, directory = runtime_directory, pid = c.getpid(), wake = socket.wake, now_ms = o.now_ms }) })
+			other = scripted.new({ name = "KWin", tells_front = true, keeps_press = false, popups_above = false, log = o.log, ask = kwin_desktop({ bus = o.bus(), script = script, files = o.files, directory = runtime_directory, pid = c.getpid(), wake = socket.wake, now_ms = o.now_ms }) })
 		else o.log(why or "") end
 	elseif not other and names:find(":GNOME:", 1, true) then
-		other = scripted.new({ name = "GNOME", keeps_press = false, popups_above = false, log = o.log, ask = gnome_desktop({ bus = o.bus() }) })
+		other = scripted.new({ name = "GNOME", tells_front = false, keeps_press = false, popups_above = false, log = o.log, ask = gnome_desktop({ bus = o.bus() }) })
 	end
 
 	return { hyprland = function(again)

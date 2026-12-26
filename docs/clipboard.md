@@ -28,7 +28,9 @@ copied in the app, they said "the question is seldom a or b no?", so that is adj
   closed. "Delete copy permanently…" (Shift+Delete) asks first.
 - **Settings** are in `clipboard.json` next to `look.json`, with the rules as in `shipped.clipboard`; `clipboard/rules.lua` describes the format. The file is created when they are opened for the first time, and changes apply as soon as it's saved. With an error in it, the previous settings stay.
 - **Formats from our own program:** only the ones named in `keeps` of an `Offered` are stored, since the others can be produced from them: the addresses for files, the cells for tables.
-- **Not recorded:** text copied from a small field next to a window, such as the one for renaming (`ui/near.lua`), and what is dragged.
+- **Not recorded:** what is dragged, and passwords from our own password fields, which can't be copied at all.
+- **Tried in private sessions** on December 27, 2026: Hyprland 0.57.2, Sway 1.12 (both protocols), KWin 6.6.6 and Mutter 51.1.
+- **Which program copied something** is a guess on wlroots compositors, Hyprland and KDE: the one whose window had the focus. It's shown as "probably Firefox". With our own window in front, it isn't guessed, because then the copy comes from the background. "Don't remember copies from Firefox…" is in the list, and in the menu of a copy in the folder. It adds a rule to `clipboard.json`, and is only there if a program is known. On KDE a script in KWin is asked for each copy (`data/kwin/placing.js`), and only while copies from other programs are remembered.
 - **Copies from other programs** are switched on and off at the end of the list, which changes `other_programs` in `clipboard.json`. While it's off, the program knows that something was copied and in which formats, but reads none of it.
 - **Our own copies** get one more type, `application/x-everything-copy-` and a random number for each run. That's how the program recognizes them among what the desktop reports.
 - **After a start** the last copy is put back within a second. Without data control that takes the first key or press in one of our windows, since Wayland only lets a window set the clipboard in answer to one. It has all its formats again.
@@ -218,7 +220,7 @@ Mutter doesn't support data control, not even in 51.1 [T]. There are three other
 3. **The RemoteDesktop portal.** It only grants access to the clipboard together with a remote control session, which the user has to allow, and which GNOME displays the whole time. Not suitable.
 
 This needs an X11 client without any drawing: connecting with the authorization file, one invisible window, selections, and transfers in pieces (INCR). That's `x11/clipboard.lua`. Connecting starts XWayland if it isn't running, and
-then it stays; how much memory that takes wasn't measured. The connection fails if XWayland isn't installed, and then core Wayland is used.
+then it stays. In a private Mutter 51.1 without a graphics card, that took about 50 MB: 20 MB for XWayland, and the rest mostly for the program that draws the frames of X11 windows [T]. A complete GNOME session starts a few more helpers with it, which weren't measured. The question before switching it on says so. The connection fails if XWayland isn't installed, and then core Wayland is used.
 
 ### Windows
 
@@ -241,7 +243,7 @@ So in the page, the history shows the copies from the computer it's connected to
 ### Which program a copy came from
 
 On Wayland, no protocol says that, not even data control. The best guess is the program that had the focus: from `wlr-foreign-toplevel-management` on wlroots compositors and Hyprland, and from the extension on GNOME. KWin only gives this to
-programs that ask for it in their desktop file.
+programs that ask for it in their desktop file, but its scripts can tell, which is what we use.
 
 The guess is wrong when something copies in the background, such as a script. So it's stored as a guess, and displayed as one ("probably Firefox"). A rule that excludes a program applies to guesses as well. If nothing is known, it can't apply, and
 the settings say that such rules don't work reliably on this desktop.
@@ -299,6 +301,6 @@ bin/everything doesn't use the store yet, only its own file with what is open. S
 
 **To be tried before building:**
 
-- XWayland on GNOME 46, 48 and 50, and how much memory it takes.
+- XWayland on GNOME 46, 48 and 50.
 - Whether GNOME's experimental `autoclose-xwayland` setting closes XWayland while only our invisible client is connected.
 - How noticeable reading all formats is in programs that produce them slowly, such as spreadsheets and remote desktops.

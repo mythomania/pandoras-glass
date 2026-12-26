@@ -133,8 +133,8 @@ return function(o)
 		--: is(read, Function({ results.Told(String) }, {}))
 		--: is(side, Number)
 		--: is(told, Function({ Optional(way.Small) }, {}))
-		-- FFmpeg finds a picture in many files that aren't one, such as a texture in a model. For films (the first frame) and records (the cover), it's reliable.
-		if not recognizing.picture(begins) and not recognizing.film(begins) then return told(nil) end
+		-- FFmpeg finds a picture in many files that aren't one, such as a texture in a model.
+		if not recognizing.picture(begins) then return told(nil) end
 		read(function(content)
 			if content.is ~= "done" or content.value == "" then return told(nil) end
 			o.read({ bytes = content.value }, { fit = { width = side, height = side } }, function(image) told(image and { picture = image, is_shaped = is_shaped(image) } or nil) end)

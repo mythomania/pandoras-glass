@@ -2,7 +2,7 @@
 --
 --   seen.new(look, is_blurred) -> Seen. is_blurred: the desktop blurs what is behind the program's own windows, so less is needed to read what is on them
 --     Seen: folder(size), text(size), data(size), table(size): sheets for things, or letters, of that size. cells: the colors of the cells of a table. unknown, palette, sharing: sheets. picture(behind): "nothing", "color" or "checkerboard"; behind: which of them the look says
---       through: whether clicks on what is empty in the window go to what is behind it. sort, filter: of a folder, as everything.arranging has them
+--       through: whether clicks on what is empty in the window go to what is behind it. sort, filter: of a folder, as everything.arranging has them. help: what is shown by itself while typing
 --       marking: the colors of the marking menu
 --       colors: of what is drawn without a sheet: the marking menu and the controls. line: of the edge of a window. round: how round, in logical pixels: window, control. window: how opaque it is. blurs: whether what is behind a window, or the finder, is to be blurred
 --       seen_in(size): the rule for a small picture without a shape of its own, in a folder with things of that size, which is in one with the rule "middle_rounded". checkers: the colors of M.CHECKERS
@@ -20,8 +20,10 @@ local color = looks.color
 local HALO = 0.14
 local floor, max, min = math.floor, math.max, math.min
 
---: Look = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = String, blur = Optional(Boolean), through = Boolean, sort = Map(String, String), filter = Map(String, String) }
---: Seen = { search = Function({ Number }, { looks.Sheet }), folder = Function({ Number }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), colors = markings.Colors, marking = markings.Colors, marking_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, blurs = { window = Boolean, finder = Boolean }, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
+-- As ui.field_help has it, which isn't for pages.
+--: Help = { problems = Boolean, completion = Boolean, explanations = Boolean }
+--: Look = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = String, blur = Optional(Boolean), through = Boolean, sort = Map(String, String), filter = Map(String, String), help = Map(String, Boolean) }
+--: Seen = { search = Function({ Number }, { looks.Sheet }), folder = Function({ Number }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), help = Help, colors = markings.Colors, marking = markings.Colors, marking_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, blurs = { window = Boolean, finder = Boolean }, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
 
 -- How large a thing in a folder is, in heights of the text.
 M.SIDE = 8
@@ -275,12 +277,12 @@ function M.new(look, is_blurred)
 	--: is_function(picture, { String }, { looks.Sheet })
 	local own_button = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft }, { active = true, ring = accented } } } --: is(own_button, looks.Rule)
 	return {
-		search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, behind = look.behind, through = look.through, sort = look.sort, filter = look.filter,
+		search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, behind = look.behind, through = look.through, sort = look.sort, filter = look.filter, help = { problems = look.help.problems ~= false, completion = look.help.completion ~= false, explanations = look.help.explanations ~= false },
 		unknown = looks.sheet({ page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1, down = 1 }, text = {} }),
 		sharing = looks.sheet({
 			page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1.25 * space, down = 1.25 * space },
 			everything = { lay = { kind = "down", gap = 0.75 * space } }, heading = { size = 1.125 },
-			button = own_button, choice = own_button, about = { color = palest, size = 0.875 },
+			button = own_button, choice = own_button, box = { line = lined, round = 0.1875 * round }, about = { color = palest, size = 0.875 },
 			scan = { lay = { kind = "down", gap = 0.5 * space } }, address = { color = palest, size = 0.875 },
 			actions = { lay = { kind = "across", gap = 0.5 * space } }, device = { lay = { kind = "down", gap = 0.25 * space } },
 		}),

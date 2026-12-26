@@ -363,7 +363,9 @@ end, typed_of = function(text, entry)
 	--: is(text, String); is(entry, Entry)
 	local source = sub(text, entry.value_from + 1, entry.value_to)
 	if entry.kind ~= "text" then return source, true end
-	local node = value(source)
+	-- An entry ends before its last line break, which counts in a text in lines that keeps those at its end.
+	local is_lines = find(source, "^[|>]") ~= nil
+	local node = value(is_lines and source .. "\n" or source)
 	if not node or node.tag ~= "" then return source, true end
 	if find(node.value, "[%z\1-\31]") then return parts.quoted(node.value), true, node.value end
 	return node.value, false

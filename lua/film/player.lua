@@ -20,9 +20,13 @@
 --     read(n, from): the n-th of film.texts, or none if n is nil. from (optional): another film that has them, such as a file of
 --       subtitles for this one, which stays open too
 --     resize(size): { width, height } of the pictures from now on, or nil for their own
+--     see(is_seen): while nobody sees its pictures, such as on another workspace, none are decoded, but the sound goes on
 --     close(): ends it. The film stays open, but is closed only after this
 --     is_playing: whether it was told to and hasn't come to its end; is_over: whether it has
 --     problem: why pictures, sound or subtitles are missing though the film has them, or nil
+--     changed: a function that is called when there may be something else to see, for programs that don't draw all the time. It can be set
+--
+-- Ten seconds after it was paused, only the visible picture is kept, and the film's processes are ended (film.film's rest).
 --
 -- A program that waits (Window.poll, sys.wait) wakes up when there is another picture or line to see.
 -- Two players of one film would each make the other wait, as the film reads one thing after the other.
@@ -47,6 +51,8 @@ local LATE = 0.1
 local FAILURES, GOOD, AGAIN = 5, 20, 100
 -- After which time a hand that drags rests, and how often a player looks after everything (ms).
 local REST, STEP = 150, 100
+-- How long after it was paused, or was over, it lets go of what it doesn't show (ms).
+local SLEEP = 10000
 -- Times of pictures and of the clock are calculated in different ways (seconds).
 local SAME = 1e-6
 -- The most samples a second that sound.output takes.
@@ -160,7 +166,7 @@ function want_sound(self)
 	--: is(self, Player)
 	local n = self.track
 	local sound = n and self.film.sounds[n]
-	if not n or not sound or self.asking_sound or self.is_closed or self.is_dragged then return end
+	if not n or not sound or self.asking_sound or self.is_closed or self.is_dragged or self.is_asleep then return end
 	local from = sound_until(self)
 	if from >= self.used + READY * sound.rate * max(1, self.speed) then return end
 	local count = floor(CHUNK * sound.rate) + 1
@@ -266,7 +272,7 @@ function want_pictures(self)
 	--: is(self, Player)
 	local film, last, again_at = self.film, self.last, self.again_at
 	local pictures = film.pictures
-	if not pictures or self.asking_picture or self.no_more or self.is_closed or self.is_dragged or self.steps < 0 then return end
+	if not pictures or self.asking_picture or self.no_more or self.is_closed or self.is_dragged or self.is_asleep or self.is_unseen or self.steps < 0 then return end
 	local now, size = self.opts.now_ms(), self.size or pictures
 	if again_at and again_at > now then return end
 	local most = max(FEW, min(PICTURES, floor(BYTES / (size.width * size.height * 4))))
@@ -359,7 +365,7 @@ end
 local function want_lines(self)
 	--: is(self, Player)
 	local n, again_at = self.text, self.lines_again_at
-	if not n or self.asking_lines or self.is_closed or self.is_dragged and self.rests_at or self.line_failures >= FAILURES then return end
+	if not n or self.asking_lines or self.is_closed or self.is_asleep or self.is_dragged and self.rests_at or self.line_failures >= FAILURES then return end
 	local now = self.opts.now_ms()
 	if again_at and again_at > now then return run_in(self, again_at - now) end
 	local from = position(self)
@@ -433,7 +439,7 @@ function start(self)
 	--: is(self, Player)
 	if not self.is_playing or runs(self) or self.is_dragged or self.steps ~= 0 or self.is_closed then return end
 	local film, opts = self.film, self.opts
-	if film.pictures and not self.last and not self.no_more and self.picture_failures == 0 then return end
+	if film.pictures and not self.is_unseen and not self.last and not self.no_more and self.picture_failures == 0 then return end
 	local sound = film.sounds[self.track or 0]
 	if not sound then
 		self.since = opts.now_ms()
@@ -461,7 +467,9 @@ local function ends(self)
 	local film, last = self.film, self.last
 	local sound = film.sounds[self.track or 0]
 	local at = 0
-	if film.pictures then
+	if film.pictures and self.is_unseen then
+		at = film.length or math.huge
+	elseif film.pictures then
 		if not self.no_more or self.ahead[1] then return nil end
 		if last then at = last.at + (last.length or 0) end
 	end
@@ -475,6 +483,28 @@ local function ends(self)
 	return at
 end
 --: is_function(ends, { Player }, { Optional(Number) })
+
+-- Keeps nothing but what is seen.
+local function sleep(self)
+	--: is(self, Player)
+	local shown = self.shown
+	self.is_asleep = true
+	forget_pictures(self)
+	forget_sound(self)
+	self.last = shown
+	self.film:rest()
+	if self.text_film ~= self.film then self.text_film:rest() end
+end
+-- Whatever is done with it calls this first. After that, it's awake for SLEEP longer.
+local function awake(self)
+	--: is(self, Player)
+	self.sleeps_at = self.opts.now_ms() + SLEEP
+	if self.is_asleep then
+		self.is_asleep = false
+		sound_from(self)
+	end
+	run_in(self, 0)
+end
 
 local function turn(self)
 	--: is(self, Player)
@@ -490,6 +520,7 @@ local function turn(self)
 		if over_at and at >= over_at then
 			stand(self)
 			self.at, self.is_playing, self.is_over = over_at, false, true
+			awake(self)
 			return
 		end
 		local first, wait = self.ahead[1], STEP
@@ -504,6 +535,10 @@ local function turn(self)
 	want_pictures(self)
 	want_sound(self)
 	want_lines(self)
+	if self.is_playing or self.is_asleep or self.is_dragged or self.steps ~= 0 then return end
+	if now < self.sleeps_at then return run_in(self, self.sleeps_at - now) end
+	if self.asking_picture or self.asking_sound or self.asking_lines then return run_in(self, STEP) end
+	sleep(self)
 end
 
 -- For the program -----------------------------------------------------------
@@ -543,12 +578,14 @@ end
 --: is_function(Player.lines, { Player, Optional(Number) }, { List(films.Line) })
 
 function Player:play()
+	awake(self)
 	if self.is_over then self:go(0) end
 	self.is_playing = true
 	start(self)
 end
 
 function Player:pause()
+	awake(self)
 	stand(self)
 	advance(self, self.at)
 	self.is_playing = false
@@ -566,6 +603,7 @@ function Player:go(at, is_dragged)
 	--: is(is_dragged, Optional(Boolean))
 	if self.is_closed then error("the player is closed") end
 	if at ~= at then error("a film has no time that isn't a number") end
+	awake(self)
 	stand(self)
 	self.at, self.is_over, self.steps, self.later = max(0, min(at, self.film.length or at)), false, 0, {}
 	if is_dragged then
@@ -591,6 +629,7 @@ function Player:step(n)
 	--: is(n, Number)
 	if not self.film.pictures then error("this film has no pictures") end
 	if n % 1 ~= 0 then error("there are no " .. n .. " pictures") end
+	awake(self)
 	if runs(self) then self:pause() end
 	self.is_playing, self.is_over = false, false
 	local steps, later = self.steps, self.later
@@ -619,6 +658,7 @@ end
 function Player:set_speed(speed)
 	--: is(speed, Number)
 	if not (speed >= 0.25 and speed <= 4) then error("a film can be from 0.25 to 4 times as fast, not " .. speed) end
+	awake(self)
 	stand(self)
 	self.speed = speed
 	sound_from(self)
@@ -636,6 +676,7 @@ function Player:listen(n)
 	--: is(n, Optional(Number))
 	local sound = self.film.sounds[n or 0]
 	if n and not sound then error("this film has no sound " .. n) end
+	awake(self)
 	stand(self)
 	forget_sound(self)
 	self.track = n
@@ -650,6 +691,7 @@ function Player:read(n, from)
 	local film = from or self.film
 	local text = film.texts[n or 0]
 	if n and not text then error("this film has no subtitles " .. n) end
+	awake(self)
 	forget_lines(self)
 	self.text, self.text_film, self.known_lines, self.lines_from, self.lines_to = n, film, {}, 0, 0
 	want_lines(self)
@@ -659,9 +701,19 @@ end
 function Player:resize(size)
 	--: is(size, Optional(films.Size))
 	self.size = size
+	awake(self)
 	if runs(self) or self.is_dragged or self.steps ~= 0 then return end
 	forget_pictures(self)
 	want_pictures(self)
+end
+
+function Player:see(is_seen)
+	--: is(is_seen, Boolean)
+	if self.is_unseen == not is_seen then return end
+	self.is_unseen = not is_seen
+	-- Those that were decoded for a time that has passed aren't seen any more.
+	if runs(self) then forget_pictures(self) end
+	run_in(self, 0)
 end
 
 function Player:close()
@@ -680,7 +732,9 @@ return function(opts)
 		--: is(film, films.Film)
 		--: is(options, Optional(Wanted))
 		local self = setmetatable({ film = film, opts = opts, size = options and options.size, volume = 1, speed = 1,
-			is_playing = false, is_over = false, is_closed = false, problem = nil,
+			is_playing = false, is_over = false, is_closed = false, problem = nil, changed = function() end,
+			-- is_unseen: as see() said. is_asleep: only what is seen is kept. sleeps_at: when it is to be so, unless it plays (ms).
+			is_unseen = false, is_asleep = false, sleeps_at = opts.now_ms() + SLEEP,
 			-- The clock: the film was at `at` when `stream` began to be heard, or at `since` (ms) without a sound; without both it stands there.
 			at = 0, stream = nil, stream_rate = 1, since = nil,
 			-- shown: what is seen; ahead: what comes after it; last: the last of these, or nil if the first one after a jump isn't there yet.
@@ -701,7 +755,10 @@ return function(opts)
 		--: is(self.text, Optional(Number)); is(self.known_lines, List(films.Line)); is(self.seen_lines, List(films.Line))
 		--: is(self.asking_lines, Optional(films.Request)); is(self.lines_again_at, Optional(Number))
 		--: is(self.chunks, List(Chunk)); is(self.asking_sound, Optional(films.Request)); is(self.due_at, Optional(Number))
-		function self.turn() turn(self) end
+		function self.turn()
+			turn(self)
+			self.changed()
+		end
 		if options then
 			if options.volume then self:set_volume(options.volume) end
 			if options.speed then self:set_speed(options.speed) end

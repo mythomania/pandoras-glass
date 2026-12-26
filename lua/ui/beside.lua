@@ -2,11 +2,11 @@
 -- screen, they are placed over the edge instead. They appear when the pointer is over the content or when requested, and stay while the pointer moves to them or is on them (WCAG 1.4.13).
 --
 --   beside.new({ controls, place, open, told }) -> beside. controls(): the current ones, in order: those on the same side stand next to each other
---     place(control, before) -> its ui.near Place. before: the box of the one before it on that side, as near:box() has it
+--     place(control, before, above) -> its ui.near Place. before: the box of the one before it on that side, as near:box() has it. above: for a corner at the bottom, that of the one on the side "bottom", which is between it and the window
 --     open(control, place, pointer) -> a ui.near for it, or nil
---     told(what, key, x, y): pointer events on a control: "enter" and "leave"; for `raw` controls also "press", then "drag" when it has moved far enough and "move" from then on, and at the end "drop", or "click" if it hasn't been dragged
+--     told(what, key, x, y): pointer events on a control: "enter", "over" when it moves and "leave"; for `raw` controls also "press", then "drag" when it has moved far enough and "move" from then on, and at the end "drop", or "click" if it hasn't been dragged
 --   Control: key. side: "top", "right", "bottom", "left", or a corner such as "top_right". at: the box in the window that `side` refers to, instead of the whole window (logical pixels). make: creates its content. is_kept: it's shown wherever the pointer is
---   beside:over(is_over): whether the pointer is over the content. beside:hide(): until the pointer enters again. beside:call(): shows the controls without a pointer
+--   beside:over(is_over): whether the pointer is over the content, each time that it moves. beside:rest(): they disappear until it moves again. beside:hide(): until the pointer enters again. beside:call(): shows the controls without a pointer
 --   beside:event(e) -> whether it was for one of them. beside:moved(): has to be called when the window's size has changed. beside:near(key)
 --   beside:run(): opens and closes controls that are due. show(), is_drawn(), next_ms(), close(): for all of them
 local elements = require("ui.elements")
@@ -24,7 +24,7 @@ local COME_MS, GO_MS, SLOP = 180, 500, 4
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Control = { key = String, side = String, at = Optional(Box), make = Function({ String }, { elements.Element }), raw = Boolean, is_kept = Boolean }
 --: Told = Function({ String, String, Number, Number }, {})
---: PlaceOf = Function({ Control, Optional(popups.Rect) }, { nears.Place })
+--: PlaceOf = Function({ Control, Optional(popups.Rect), Optional(popups.Rect) }, { nears.Place })
 --: Open = Function({ Control, nears.Place, nears.Pointer }, { Optional(nears.Near) })
 --: Options = { controls = Function({}, { List(Control) }), place = PlaceOf, open = Open, told = Told, now_ms = Function({}, { Number }) }
 --: One = { near = nears.Near, side = String, dx = Number, dy = Number }
@@ -35,7 +35,7 @@ Beside.__index = Beside
 
 function M.new(o)
 	--: is(o, Options)
-	local self = setmetatable({ o = o, all = {}, is_over = false, on = nil, since = 0, is_called = false, is_hidden = false, pressed = nil, are_shown = false }, Beside)
+	local self = setmetatable({ o = o, all = {}, is_over = false, on = nil, since = 0, is_called = false, is_hidden = false, pressed = nil, are_shown = false, is_resting = false }, Beside)
 	--: is(self.all, Map(String, One)); is(self.on, Optional(String)); is(self.since, Number); is(self.pressed, Optional(Pressed))
 	return self
 end
@@ -45,12 +45,19 @@ local function wants(self) return not self.is_hidden and (self.is_over or self.o
 
 function Beside:over(is_over)
 	--: is(is_over, Boolean)
+	if self.is_resting then self.is_resting, self.is_hidden = false, false end
 	if self.is_over == is_over then return end
 	self.is_over, self.since = is_over, self.o.now_ms()
 	if is_over then self.is_hidden = false end
 end
 
 function Beside:hide() self.is_hidden, self.is_called, self.are_shown = true, false, false end
+
+function Beside:rest()
+	if self.is_hidden then return end
+	self:hide()
+	self.is_resting = true
+end
 
 function Beside:call() self.is_hidden, self.is_called, self.are_shown = false, true, true end
 
@@ -74,7 +81,10 @@ local function pointer_of(self, key)
 		end
 		local is_raw = false
 		for _, one in ipairs(self.o.controls()) do if one.key == key then is_raw = one.raw end end
-		if not is_raw then return false end
+		if not is_raw then
+			if what == "move" then self.o.told("over", key, x, y) end
+			return false
+		end
 		if what == "press" and e.type == "pointer_button" and e.button == 1 then
 			local new = { key = key, x = x, y = y, is_dragged = false } --: is(new, Pressed)
 			self.pressed = new
@@ -135,7 +145,12 @@ function Beside:run()
 				-- It goes next to where the other one really is, as the screen's edge can have moved that.
 				if not box then continue end
 			end
-			local place = self.o.place(control, box)
+			local bottom, above = control.side ~= "bottom" and control.side:find("^bottom") and not control.at and last.bottom or nil, nil --: is(above, Optional(popups.Rect))
+			if bottom then
+				above = bottom:box()
+				if not above then continue end
+			end
+			local place = self.o.place(control, box, above)
 			if there and (there.dx ~= (place.dx or 0) or there.dy ~= (place.dy or 0)) then
 				there.dx, there.dy = place.dx or 0, place.dy or 0
 				there.near:put(place)

@@ -128,6 +128,9 @@ function Popped:is_drawn() return self.gone or not (self.ui.hub.stale and self.p
 
 function Popped:next_ms() return self.kept:timers():run(self.now_ms()) end
 
-function Popped:close() self.popup:close() end
+function Popped:close()
+	self.ui:close()
+	self.popup:close()
+end
 
 return { open = open, Popped = Popped }

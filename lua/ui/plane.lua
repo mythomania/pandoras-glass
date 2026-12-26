@@ -61,7 +61,8 @@ local PATIENCE_MS = 200
 -- The marks on the plane. x, y, w, h: in whole units of the plane. look: a rule applied over the one for marks. states: as for ui.things.
 --: Mark = { key = String, look = Optional(looks.Rule), states = Optional(List(String)), x = Number, y = Number, w = Number, h = Number }
 -- marks: later ones are above earlier ones. list: their selection, by key, and the behavior of a press.
---: On = { label = String, marks = Optional(List(Mark)), list = Optional(lists.ListBox) }
+-- press: where there is no mark that does something.
+--: On = { label = String, marks = Optional(List(Mark)), list = Optional(lists.ListBox), press = Optional(Function({ controls.Press }, {})) }
 
 --: Within = Function({ popups.Rect }, { Optional(popups.Rect) })
 --: Frame = { reshape = Function({ Within, Function({}, {}) }, {}), after = Function({ Number, Function({}, {}) }, {}) }
@@ -641,10 +642,10 @@ function Plane:is(on)
 				if list and mark and x >= mark.x and y >= mark.y and x < mark.x + mark.w and y < mark.y + mark.h then
 					self.pressed = mark.key
 					local press = list:option(mark.key).press
-					if press then press(p) end
-					return
+					if press then return press(p) end
 				end
 			end
+			if on.press then on.press(p) end
 		end,
 		cursor = self.giving and "crosshair" or self.pans and "grab" or nil,
 		can_drag = function()

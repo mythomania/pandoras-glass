@@ -29,7 +29,7 @@ local M = {}
 -- box: nil: the desktop decides. workspace: nil: unchanged. is_new: it doesn't exist yet, and should be on screen `on`. floats, is_sticky: nil: unchanged
 --: To = { box = Optional(Box), workspace = Optional(String), is_new = Boolean, on = Optional(Screen), floats = Optional(Boolean), is_sticky = Optional(Boolean) }
 -- name: identifies the desktop. keeps_press, popups_above: as in window.stands.
---: Desktop = { name = String, keeps_press = Boolean, popups_above = Boolean, look = Function({ Function({ Optional(Seen) }, {}) }, {}), put = Function({ Shown, To, Function({}, {}) }, {}), focus = Function({ String }, {}) }
+--: Desktop = { name = String, keeps_press = Boolean, popups_above = Boolean, look = Function({ Function({ Optional(Seen) }, {}) }, {}), put = Function({ Shown, To, Function({}, {}) }, {}), focus = Function({ String }, {}), in_front = Optional(Function({ Function({ Optional(String) }, {}) }, {})) }
 --: Placer = { place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}) }
 
 -- Zero width space and zero width non-joiner.

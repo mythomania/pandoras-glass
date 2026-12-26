@@ -1,0 +1,180 @@
+-- Shows the popup of a field's help (ui.field_help) below the word that it's about, in a popup of its own, as a window can be smaller than a list of suggestions. The field keeps the keyboard focus.
+--
+--   help_popup.new({ person, colors, scale, open }) -> popup; one for each window. colors() -> ui.marking's. scale() -> device pixels per logical pixel
+--     open(root, place, pointer) -> a ui.near, or nil
+--   popup:show(field, x, y, w, h): call it before each frame. field: the one that has the focus, or nil; x, y: where its text begins; w, h: of the window (logical pixels)
+--   popup:event(e) -> whether it was for it. popup:is_drawn(), popup:next_ms(), popup:close()
+local arranges = require("ui.arrange")
+local code_colors = require("ui.code_colors")
+local controls = require("ui.control")
+local elements = require("ui.elements")
+local field_help = require("ui.field_help")
+local fields = require("ui.field")
+local markings = require("ui.marking")
+local nears = require("ui.near")
+local typing = require("ui.typing")
+local windows = require("window.window")
+
+local M = {}
+
+local floor, max, min = math.floor, math.max, math.min
+
+--: Options = { person = elements.Person, colors = Function({}, { markings.Colors }), scale = Function({}, { Number }), open = Function({ Function({ String }, { elements.Element }), nears.Place, Optional(nears.Pointer) }, { Optional(nears.Near) }) }
+
+-- Logical pixels: the letters, the width of a list and the most of a text, the height that the items get at most, and the room around everything.
+local LETTERS, WIDE, MOST_WIDE, MOST_HIGH, AROUND = 14, 340, 460, 260, 8
+
+local function sheet(list, w, h, args) list:round_rect(0, 0, w, h, args[3] or 0, args[1], 1, args[2]) end
+--: is(sheet, elements.Draw)
+local function row_back(list, w, h, args, status)
+	if args[3] == 1 or status.hovered then list:round_rect(0, 0, w, h, args[1] or 0, args[2]) end
+	-- Not only the background says which one it is.
+	if args[3] == 1 then list:round_rect(0, 3, 3, max(0, h - 6), 1.5, args[4]) end
+end
+--: is(row_back, elements.Draw)
+
+-- The second child, with room around it, on the first; as wide as it would like to be, within these bounds.
+local function around(across, down, least, most)
+	--: is(across, Number); is(down, Number); is(least, Number); is(most, Number)
+	return { widths = function(children)
+		local _, wide = children.at(2):widths()
+		wide = max(least, min(most, wide)) + 2 * across
+		return wide, wide
+	end, place = function(children, room)
+		local inner = children.at(2)
+		local _, h = inner:measure(max(1, room.w - 2 * across), nil)
+		inner:put(across, down)
+		children.at(1):measure(room.w, h + 2 * down)
+		children.at(1):put(0, 0)
+		return room.w, h + 2 * down
+	end }
+end
+--: is_function(around, { Number, Number, Number, Number }, { elements.Arrange })
+local LIST, TEXT, ROW = around(AROUND, AROUND, WIDE, WIDE), around(AROUND, AROUND, 0, MOST_WIDE), around(8, 4, 0, math.huge)
+local PARTS, LINES = arranges.column(6), arranges.column(1)
+-- As high as the items, up to MOST_HIGH.
+local LIMITED = { widths = function(children) return children.at(1):widths() end, place = function(children, room)
+	local one = children.at(1)
+	local w, h = one:measure(room.w, MOST_HIGH)
+	one:put(0, 0)
+	return max(w, room.w), h
+end } --: is(LIMITED, elements.Arrange)
+
+local Popup = {}
+Popup.__index = Popup
+
+function M.new(o)
+	--: is(o, Options)
+	local near, help, shown = nil, nil, nil --: is(near, Optional(nears.Near)); is(help, Optional(field_help.Help)); is(shown, Optional(field_help.Popup))
+	return setmetatable({ o = o, near = near, help = help, shown = shown, at = "" }, Popup)
+end
+
+local function described(o, help, popup)
+	--: is(o, Options); is(help, field_help.Help); is(popup, field_help.Popup)
+	local colors, person, items = o.colors(), o.person, popup.items
+	local children, by_kind = {}, code_colors.problems(colors.ink) --: is(children, List(elements.Element))
+	for i, one in ipairs(popup.texts) do
+		local kind = one.kind
+		children[i] = { kind = "text", key = "text " .. i, text = field_help.said(one), style = person.style(LETTERS), color = kind and by_kind[kind] or colors.ink, halo = colors.halo, wide = true }
+	end
+	if #items > 0 then
+		local source = { count = function() return #items end, key_at = function(i) return items[i] and tostring(i) or nil end, index_of = function(key)
+			local i = tonumber(key) or 1
+			return min(i, #items + 1), items[i] ~= nil
+		end, name = function(key)
+			local one = items[tonumber(key) or 0]
+			return one and one.label or ""
+		end } --: is(source, controls.Source)
+		local function item(key)
+			--: is(key, String)
+			local i = tonumber(key) or 0
+			local one, is_active = items[i], i == popup.active
+			if not one then return { kind = "drawing", w = 0, h = 0, draw = sheet, args = {} } end
+			local lines, about = { { kind = "text", text = one.label, style = person.style(LETTERS), color = colors.ink, halo = colors.halo, whole = true } }, one.about --: is(lines, List(elements.Element))
+			if is_active and about then lines[2] = { kind = "text", text = field_help.plain(about), style = person.style(LETTERS - 2), color = colors.pale, halo = colors.halo, wide = true } end
+			return { kind = "group", is = { role = "option", name = one.label, selected = is_active, cursor = "pointer", stays = true, press = function() help:choose(i) end }, arrange = ROW, children = {
+				{ kind = "drawing", w = 0, h = 0, draw = row_back, args = { colors.round, colors.active, is_active and 1 or 0, colors.active_line or colors.ink } },
+				{ kind = "group", arrange = LINES, children = lines } } }
+		end
+		--: is_function(item, { String }, { elements.Element })
+		children[#children + 1] = { kind = "group", arrange = LIMITED, children = { { kind = "view", key = "items", source = source, item = item, fill = arranges.lines, grows = true,
+			is = { role = "listbox", name = popup.kind == "completion" and "Suggestions" or "Fixes", active = popup.active > 0 and tostring(popup.active) or nil, asked = popup.active } } } }
+	end
+	return { kind = "group", arrange = #items > 0 and LIST or TEXT, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round } }, { kind = "group", arrange = PARTS, children = children } } }
+end
+--: is_function(described, { Options, field_help.Help, field_help.Popup }, { elements.Element })
+
+function Popup:close()
+	local near = self.near
+	self.near, self.shown, self.help = nil, nil, nil
+	if near then near:close() end
+end
+
+function Popup:show(field, x, y, w, h)
+	--: is(field, Optional(fields.Field)); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	local help = field and field.help
+	local now, near = help and help.popup, self.near
+	if near and near.gone then
+		-- The desktop has closed it.
+		if help and now and now == self.shown then help:close_popup() end
+		self:close()
+		return
+	end
+	if not field or not help or not now then return near and self:close() end
+	local left, top, high = typing.of(field):place_of(now.at)
+	if not left or not top or not high or x + left < 0 or x + left > w or y + top + high < 0 or y + top > h then
+		-- It was scrolled away, or is folded.
+		if near then self:close() end
+		return
+	end
+	local scale = self.o.scale()
+	local place = { rect = { x = floor((x + left) * scale), y = floor((y + top) * scale), w = 1, h = max(1, floor(high * scale)) }, anchor = "bottom_left", gravity = "bottom_right", dx = 0, dy = floor(2 * scale), adjust = { "flip_y", "slide_x" } } --: is(place, nears.Place)
+	local at = place.rect.x .. " " .. place.rect.y
+	-- Another kind of popup is another one, so that it isn't seen in the size of the one before.
+	local shown = self.shown
+	if near and shown and (shown.kind ~= now.kind or help ~= self.help) then
+		self:close()
+		near = nil
+	end
+	self.shown = now
+	if not near then
+		local function root()
+			help.changes:read("")
+			local popup = help.popup
+			if not popup then return { kind = "drawing", w = 1, h = 1, draw = function() end, args = {} } end
+			return described(self.o, help, popup)
+		end
+		--: is_function(root, { String }, { elements.Element })
+		near = self.o.open(root, place, function(what)
+			if what == "enter" then help:hold(true) elseif what == "leave" then help:hold(false) end
+			return false
+		end)
+		self.near, self.help, self.at = near, help, at
+	elseif at ~= self.at then
+		near:put(place)
+		self.at = at
+	end
+	if near then near:show() end
+end
+
+function Popup:event(e)
+	--: is(e, windows.Event)
+	local near = self.near
+	return near ~= nil and near:event(e)
+end
+--: is_function(Popup.event, { Popup, windows.Event }, { Boolean })
+
+function Popup:is_drawn()
+	local near = self.near
+	return not near or near:is_drawn()
+end
+
+function Popup:next_ms()
+	local near = self.near
+	return near and near:next_ms()
+end
+--: is_function(Popup.next_ms, { Popup }, { Optional(Number) })
+
+M.Popup = Popup
+
+return M

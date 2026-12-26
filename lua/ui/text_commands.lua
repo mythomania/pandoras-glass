@@ -4,6 +4,7 @@
 --     id. label: for users; without it, the command is only useful with a shortcut. keys: as in ui.bindings
 --     changes: only for editable texts. lines: only for texts with several lines. code: only for texts with a ui.field Code. compares: only while the text is compared with another version
 --     swaps: only if that other version can be edited too (ui.compared)
+--     helps: only where the field's help can do this now (ui.field_help's can)
 --     run(ed, field, e): returns whether it did something; if not, the key is passed to the elements around the text. e: the event, nil if it wasn't run by a key
 --   text_commands.bindings: the shortcuts, for bindings.bind, with the scope "text"
 local bindings = require("ui.bindings")
@@ -11,14 +12,15 @@ local brackets = require("text.brackets")
 local controls = require("ui.control")
 local editor = require("text.editor")
 local field = require("ui.field")
+local field_help = require("ui.field_help")
 local foldings = require("text.folding")
 local line_edits = require("text.line_edits")
 
 local M = {}
 
 --: Run = Function({ editor.Editor, field.Field, Optional(controls.Key) }, { Boolean })
---: Command = { id = String, label = Optional(String), keys = List(String), changes = Boolean, lines = Boolean, code = Boolean, compares = Boolean, swaps = Boolean, run = Run }
---: Needs = { changes = Optional(Boolean), lines = Optional(Boolean), code = Optional(Boolean), compares = Optional(Boolean), swaps = Optional(Boolean) }
+--: Command = { id = String, label = Optional(String), keys = List(String), changes = Boolean, lines = Boolean, code = Boolean, compares = Boolean, swaps = Boolean, helps = Optional(String), run = Run }
+--: Needs = { changes = Optional(Boolean), lines = Optional(Boolean), code = Optional(Boolean), compares = Optional(Boolean), swaps = Optional(Boolean), helps = Optional(String) }
 
 local list, keys_of = {}, {}
 --: is(list, List(Command))
@@ -26,7 +28,7 @@ local list, keys_of = {}, {}
 
 local function add(id, label, keys, needs, run)
 	--: is(id, String); is(label, Optional(String)); is(keys, List(String)); is(needs, Needs); is(run, Run)
-	list[#list + 1] = { id = id, label = label, keys = keys, changes = needs.changes == true, lines = needs.lines == true, code = needs.code == true, compares = needs.compares == true, swaps = needs.swaps == true, run = run }
+	list[#list + 1] = { id = id, label = label, keys = keys, changes = needs.changes == true, lines = needs.lines == true, code = needs.code == true, compares = needs.compares == true, swaps = needs.swaps == true, helps = needs.helps, run = run }
 	keys_of[#keys_of + 1] = { id = id, scope = "text", keys = keys, pointer = nil, in_text = true }
 end
 --: is_function(add, { String, Optional(String), List(String), Needs, Run }, {})
@@ -126,6 +128,24 @@ folds("fold", "Fold", "ctrl+shift+[", function(folding, at) return folding:fold(
 folds("unfold", "Unfold", "ctrl+shift+]", function(folding, at) return folding:unfold(at) end)
 folds("fold_all", "Fold all", "ctrl+alt+[", function(folding) return folding:fold_all() end)
 folds("unfold_all", "Unfold all", "ctrl+alt+]", function(folding) return folding:unfold_all() end)
+
+-- Help ---------------------------------------------------------------------------------------
+
+--: local Help = field_help.Help
+local function helps(id, label, key, what, run)
+	--: is(id, String); is(label, String); is(key, String); is(what, String); is(run, Function({ Help }, {}))
+	add(id, label, { key }, { helps = what, changes = what == "complete" or what == "fix" }, function(_, one)
+		local help = one.help
+		if help then run(help) end
+		return help ~= nil
+	end)
+end
+--: is_function(helps, { String, String, String, String, Function({ Help }, {}) }, {})
+helps("next_problem", "Next error", "f8", "problems", function(help) help:next_problem(1) end)
+helps("previous_problem", "Previous error", "shift+f8", "problems", function(help) help:next_problem(-1) end)
+helps("complete", "Show suggestions", "ctrl+space", "complete", function(help) help:complete() end)
+helps("fix", "Show fixes", "ctrl+.", "fix", function(help) help:fix() end)
+helps("explain", "Explain", "ctrl+shift+space", "explain", function(help) help:explain() end)
 
 -- Comparing ----------------------------------------------------------------------------------
 
