@@ -30,6 +30,8 @@ return function(ids)
 	--: is(color, Type)
 	local orders = {} --: is(orders, List(String))
 	for i, one in ipairs(arranging.orders) do orders[i] = one.id end
+	local parts = {} --: is(parts, List(String))
+	for i, one in ipairs(arranging.parts) do parts[i] = one.id end
 	local partial = record({
 		field("letters", number(0.5, 4), "Text size, relative to normal."),
 		field("space", size, "Spacing, relative to normal."),
@@ -57,6 +59,11 @@ return function(ids)
 			field("modified", { is = "text", choices = arranging.TIME_IDS }, "Date modified."),
 			field("size", { is = "text", choices = arranging.SIZE_IDS }, "File size."),
 		}), "What folders show at first."),
+		field("layout", record({
+			field("as", { is = "text", choices = { "tiles", "list" } }, "Whether folders are shown as tiles or as a list."),
+			field("tiles", { is = "text" }, "What is below the names of the tiles, separated by spaces: " .. table.concat(parts, ", ") .. "."),
+			field("list", { is = "text" }, "The columns of the list, separated by spaces: the same."),
+		}), "How folders are laid out."),
 		field("behind", { is = "text", choices = { "nothing", "color", "checkerboard" } }, "What is behind transparent pictures."),
 		field("colors", record({
 			field("paper", color, "Background."),
