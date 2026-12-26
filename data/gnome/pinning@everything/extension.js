@@ -1,5 +1,8 @@
 // Pins windows to the screen in GNOME, which has no way for programs to ask for that. A window says where it wants to be in its tag (xdg-toplevel-tag), as "pinned " and JSON:
-// window.places' Pinned (lua/window/places.lua) with a width and height, as lua/wayland/tagged.lua writes it. Windows without such a tag aren't touched.
+// window.places' Pinned (lua/window/places.lua) with a width and height, as lua/wayland/tagged.lua writes it.
+//
+// It also tells programs where their ordinary windows are, and puts them somewhere else when they ask: lua/linux/gnome_desktop.lua, for having them back after a new start. The questions and answers are those of
+// lua/wayland/scripted.lua. Whoever asks is only told titles of windows of its own process, and moves only those.
 // While this runs, somebody has the name BUS_NAME on the session bus: by that, programs know beforehand that it's there.
 //
 // Only what GNOME Shell and Mutter have for extensions is used, but for Main.layoutManager._trackedActors: which other panels keep room free. Without it, only GNOME's own panel is known.
@@ -13,6 +16,10 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const BUS_NAME = 'everything.Pinning';
 const PREFIX = 'pinned ';
+const PLACING_PATH = '/everything/Placing';
+const PLACING = '<node><interface name="everything.Placing"><method name="Ask"><arg type="s" direction="in"/><arg type="s" direction="out"/></method></interface></node>';
+// What was restored on a workspace that is still empty keeps it from being removed for so long (ms).
+const ALIVE_MS = 3000;
 
 function read(window) {
 	const tag = window.get_tag?.();
@@ -42,6 +49,79 @@ function shrink(area, monitor, rect, edge) {
 	else if (edge === 'left') area.x = Math.max(area.x, rect.x + rect.width);
 	area.width = (edge === 'right' ? Math.min(right, rect.x) : right) - area.x;
 	area.height = (edge === 'bottom' ? Math.min(bottom, rect.y) : bottom) - area.y;
+}
+
+class Placing {
+	constructor() {
+		this.object = Gio.DBusExportedObject.wrapJSObject(PLACING, this);
+		this.object.export(Gio.DBus.session, PLACING_PATH);
+	}
+
+	destroy() { this.object.unexport(); }
+
+	AskAsync([request], invocation) {
+		const answer = said => invocation.return_value(new GLib.Variant('(s)', [JSON.stringify(said)]));
+		Gio.DBus.session.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'GetConnectionUnixProcessID', new GLib.Variant('(s)', [invocation.get_sender()]), null, Gio.DBusCallFlags.NONE, -1, null, (bus, done) => {
+			try {
+				const [pid] = bus.call_finish(done).deepUnpack(), asked = JSON.parse(request);
+				answer({look: () => this.look(pid), put: () => this.put(pid, asked), focus: () => this.focus(pid, asked)}[asked.do]());
+			} catch (problem) {
+				answer({problem: String(problem)});
+			}
+		});
+	}
+
+	// From back to front.
+	windows() { return global.get_window_actors().map(actor => actor.meta_window).filter(window => window.get_window_type() === Meta.WindowType.NORMAL); }
+
+	own(pid, id) {
+		const window = this.windows().find(one => one.get_pid() === pid && String(one.get_id()) === id);
+		if (!window) throw new Error("the window isn't there");
+		return window;
+	}
+
+	// By number: which outputs a screen has.
+	connectors() {
+		const names = new Map();
+		for (const screen of global.backend.get_monitor_manager().get_logical_monitors?.() ?? []) {
+			const [first] = screen.get_monitors();
+			if (first) names.set(screen.get_number(), {name: first.get_connector(), about: [first.get_vendor(), first.get_product(), first.get_serial()].filter(Boolean).join(' ')});
+		}
+		return index => names.get(index) ?? {name: String(index), about: ''};
+	}
+
+	look(pid) {
+		const manager = global.workspace_manager, now = manager.get_active_workspace(), of = this.connectors(), box = r => ({x: r.x, y: r.y, w: r.width, h: r.height});
+		return {
+			screens: Main.layoutManager.monitors.map((one, i) => ({...box(one), ...of(i), work: box(now.get_work_area_for_monitor(i)), is_active: i === global.display.get_current_monitor()})),
+			visible: [String(now.index())],
+			windows: this.windows().map(window => {
+				const isOwn = window.get_pid() === pid, workspace = window.get_workspace(), isSticky = window.is_on_all_workspaces();
+				return {...box(window.get_frame_rect()), id: String(window.get_id()), title: isOwn ? window.get_title() ?? '' : '', tag: isOwn ? window.get_tag?.() ?? null : null, is_own: isOwn,
+					is_visible: !window.minimized && (isSticky || workspace === now), at: of(window.get_monitor()).name, workspace: isSticky || !workspace ? null : String(workspace.index()), floats: true, is_sticky: isSticky,
+					is_full: window.is_fullscreen() || window.maximized_horizontally || window.maximized_vertically};
+			})
+		};
+	}
+
+	put(pid, {id, to}) {
+		const window = this.own(pid, id);
+		if (to.is_sticky) window.stick();
+		else if (to.workspace) {
+			// Workspaces have no names here that a person gave them, and come and go with their windows.
+			const manager = global.workspace_manager, index = Math.min(Number(to.workspace) || 0, 35);
+			while (manager.n_workspaces <= index) manager.append_new_workspace(false, global.get_current_time());
+			for (let i = 0; i <= index; i++) Main.wm.keepWorkspaceAlive?.(manager.get_workspace_by_index(i), ALIVE_MS);
+			window.change_workspace(manager.get_workspace_by_index(index));
+		}
+		if (to.box) window.move_resize_frame(false, to.box.x, to.box.y, to.box.w, to.box.h);
+		return {};
+	}
+
+	focus(pid, {id}) {
+		Main.activateWindow(this.own(pid, id));
+		return {};
+	}
 }
 
 class Pinning {
@@ -271,10 +351,16 @@ class Pinning {
 }
 
 export default class PinningExtension extends Extension {
-	enable() { this.pinning = new Pinning(); }
+	enable() {
+		this.placing = new Placing();
+		// Its name on the bus says that all of this is there.
+		this.pinning = new Pinning();
+	}
 
 	disable() {
 		this.pinning?.destroy();
 		this.pinning = null;
+		this.placing?.destroy();
+		this.placing = null;
 	}
 }
