@@ -41,6 +41,8 @@ function M.wear(one, style)
 		ed:fold_with(one.folding)
 		ed.help, ed.coloring, ed.emphasis, ed.pairs = one.help, one.coloring, code_colors.emphasis, one.code ~= nil
 		one.worn = { style = style, editor = ed }
+		local begins, parts = one.begins, ed.parts
+		if begins and parts then parts:begin_at(begins) end
 		return ed
 	elseif known.style ~= style then
 		known.style = style

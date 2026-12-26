@@ -21,6 +21,7 @@ local languages = require("writing.languages")
 local looks = require("ui.looks")
 local results = require("results")
 local pieces = require("text.pieces")
+local long = require("text.long")
 local text_files = require("everything.text_files")
 local things = require("ui.things")
 local typing = require("ui.typing")
@@ -271,6 +272,11 @@ local function open(around, coloring, join, told, given_encoding)
 		else end
 		local anchor, caret = own.anchor, own.caret
 		if not (type(anchor) == "number" and type(caret) == "number" and on:select(anchor, caret)) and own.given == nil then on:select(0, 0) end
+		local top, over = own.top, own.top_over
+		if type(top) == "number" and type(over) == "number" and top > 0 then
+			local begins = { at = top, over = over } --: is(begins, long.Top)
+			on.begins = begins
+		end
 		-- What differs from the file, shown in the text itself.
 		local function compare(so)
 			--: is(so, Boolean)
@@ -353,6 +359,8 @@ local function open(around, coloring, join, told, given_encoding)
 			--: is(out, Map(String, json.Json))
 			out.given = text_files.digest_of(given)
 			out.anchor, out.caret = on:selection()
+			local top = on:top()
+			if top then out.top, out.top_over = top.at, top.over end
 			if is_comparing then out.compares = true end
 			local folding = on.folding
 			if folding and #folding.folded > 0 then

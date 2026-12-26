@@ -92,6 +92,8 @@ export class Field {
 				this.text = text;
 			},
 		};
+		/** @type {undefined} */
+		this.begins = undefined;
 		this.before = this.on.text;
 		/** What was selected when it was noted, as a window counts it. @type {[number, number] | undefined} */
 		this.kept = saved && [saved.anchor, saved.caret];
@@ -157,6 +159,11 @@ export class Field {
 	/** @param {string} version */
 	become(version) {
 		this.replace_with(version);
+	}
+
+	/** Where it is scrolled to: the element keeps that itself. */
+	top() {
+		return undefined;
 	}
 
 	/** Undoing is the browser's. @param {boolean} _is_forth */

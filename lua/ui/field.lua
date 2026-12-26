@@ -20,6 +20,7 @@
 --   field:version() -> a snapshot of the text for comparisons (Version); fields.version(text) -> the same for another text. field:is_at(version): whether the text is equal to it. fields.text_of(version), fields.text_within(version, most): nil if it has more bytes; fields.is_same(a, b), fields.sharing(a, b): of versions, as in text.pieces. field:go_to_change(): moves the caret to the first difference
 --   field:share(version): keeps its text, but no more of it than what differs from this one. Two versions made from strings share nothing
 --     field:know(version): this one is in memory anyway, so what undoing brings back shares it
+--   field.begins: a Top as from field:top(), of which line is to be the first visible one when it's shown for the first time. field:top() -> that of now, or nil if it isn't known
 --   field:show_place(place): selects it and requests the focus. If the text there is another one by now, the nearest place with it, or else only the caret goes there
 --   field.finds: set by what shows it, if it can be searched there: called with "find", "replace" or "line" to open the search bar for it
 --   field:recolored(): what is around its letters is drawn again, without scrolling to the caret
@@ -35,6 +36,7 @@ local field_help = require("ui.field_help")
 local foldings = require("text.folding")
 local layouts = require("text.layout")
 local line_edits = require("text.line_edits")
+local long = require("text.long")
 local pieces = require("text.pieces")
 
 local M = {}
@@ -79,13 +81,13 @@ function M.new(o, saved)
 	--: is(comparison, Optional(comparisons.Comparison))
 	local folding = nil
 	--: is(folding, Optional(foldings.Folding))
-	local worn, finds = nil, nil --: is(worn, Optional(Worn)); is(finds, Optional(Function({ String }, {})))
+	local worn, finds, begins = nil, nil, nil --: is(begins, Optional(long.Top)); is(worn, Optional(Worn)); is(finds, Optional(Function({ String }, {})))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
 	local help = nil
 	--: is(help, Optional(field_help.Help))
 	return setmetatable({ on = on, help = help, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
-		asks = false, worn = worn, finds = finds }, Field)
+		asks = false, worn = worn, finds = finds, begins = begins }, Field)
 end
 
 -- nil for a password, which must never be exposed.
@@ -94,6 +96,13 @@ function Field:out()
 	return saved and { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone } or nil
 end
 --: is_function(Field.out, { Field }, { Optional(Saved) })
+
+function Field:top()
+	local parts = self.worn and self.worn.editor.parts
+	if parts then return parts:top() end
+	return self.begins
+end
+--: is_function(Field.top, { Field }, { Optional(long.Top) })
 
 function Field:text() return self.on:text() end
 function Field:has_lines() return self.on.multiline end
