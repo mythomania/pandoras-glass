@@ -10,6 +10,7 @@
 --   all:height(): of the whole text, partly estimated
 --   all:replace(from, to, text), all:set_width(width): the first visible line stays where it is, except for what show then returns
 --   all:line_number(at): of the line with the byte at `at`, from 1
+--   all.emphasis(from, to) -> which bytes between these are bold or italic, in order; nil until somebody sets it. all:emphasize(): that says something else now
 --
 -- Estimates come from sums over the pieces of the text (text.pieces), so none of this depends on how long the text is.
 --
@@ -104,7 +105,8 @@ function M.new(content, style, before)
 	local other = nil --: is(other, Optional(layout.Layout))
 	local anchor = { at = before and before.anchor.at or 0, y = before and before.anchor.y or 0 } --: is(anchor, Anchor)
 	local width = nil --: is(width, Optional(Number))
-	return setmetatable({ content = content, style = style, seen = layout.part(style), other = other, asked = 0, width = width,
+	local emphasis = nil --: is(emphasis, Optional(Function({ Number, Number }, { List(layout.Emphasis) })))
+	return setmetatable({ content = content, emphasis = emphasis, style = style, seen = layout.part(style), other = other, asked = 0, width = width,
 		line_height = line or ascent + descent, letter = sample:intrinsic_width() / (#SAMPLE * 4 - 1), anchor = anchor, moved = 0, high = LEAST_HEIGHT }, Long)
 end
 
@@ -201,6 +203,30 @@ local function block_start(self, to)
 end
 --: is_function(block_start, { Long, Number }, { Number })
 
+-- In the paragraph or chunk from `from` to `to`, from its start.
+local function emphasis_in(self, from, to)
+	--: is(self, Long); is(from, Number); is(to, Number)
+	local emphasis, out = self.emphasis, {} --: is(out, List(layout.Emphasis))
+	if not emphasis then return out end
+	for _, one in ipairs(emphasis(from, to)) do
+		local a, b = max(one.from, from), min(one.to, to)
+		if a < b then out[#out + 1] = { from = a - from, to = b - from, kind = one.kind } end
+	end
+	return out
+end
+--: is_function(emphasis_in, { Long, Number, Number }, { List(layout.Emphasis) })
+
+local function is_same_emphasis(some, others)
+	--: is(some, List(layout.Emphasis)); is(others, List(layout.Emphasis))
+	if #some ~= #others then return false end
+	for i, one in ipairs(some) do
+		local other = others[i]
+		if not other or one.from ~= other.from or one.to ~= other.to or one.kind ~= other.kind then return false end
+	end
+	return true
+end
+--: is_function(is_same_emphasis, { List(layout.Emphasis), List(layout.Emphasis) }, { Boolean })
+
 local function make(self, from, to, reused)
 	--: is(self, Long); is(from, Number); is(to, Number); is(reused, Optional(layout.Para))
 	local start, begun, style = paragraph_start(self, from), nil, self.seen.style
@@ -209,7 +235,7 @@ local function make(self, from, to, reused)
 		local beginning = pieces.between(self.content, start, min(from, start + BEGINNING))
 		begun = { rtl = bidi.paragraph((utf8.decode(beginning)), style.direction).level % 2 == 1, indent = style.hangs and layout.indent_of(beginning, style) or 0 }
 	end
-	return layout.paragraph(pieces.between(self.content, from, to), style, reused, begun)
+	return layout.paragraph(pieces.between(self.content, from, to), style, reused, begun, emphasis_in(self, from, to))
 end
 --: is_function(make, { Long, Number, Number, Optional(layout.Para) }, { layout.Para })
 
@@ -376,6 +402,22 @@ function Long:set_width(width)
 	settle(self)
 end
 
+function Long:emphasize()
+	local seen, is_other = self.seen, false
+	for i, one in ipairs(seen.pars) do
+		local finish = one.start + #one.text
+		if not is_same_emphasis(one.emphasis, emphasis_in(self, one.start, finish)) then
+			local par = make(self, one.start, finish, one)
+			par:layout(self.width or huge)
+			seen.pars[i], is_other = par, true
+		end
+	end
+	if not is_other then return end
+	self.other = nil
+	place(self, seen)
+	settle(self)
+end
+
 -- How many blocks a change lays out at once; what is beyond is laid out when it is shown.
 local MOST = 200
 
@@ -423,7 +465,7 @@ function Long:replace(from, to, text)
 			end
 			local near = reused or is_last and old[#old] or #new == 0 and old[1] or nil
 			if near and taken[near] then near = nil end
-			local is_same = reused and near == reused and not reused.is_continued and paragraph_start(self, at) == at
+			local is_same = reused and near == reused and not reused.is_continued and paragraph_start(self, at) == at and is_same_emphasis(reused.emphasis, emphasis_in(self, at, finish))
 			local par = is_same and reused or make(self, at, finish, near)
 			if near then taken[near] = true end
 			par:layout(width)

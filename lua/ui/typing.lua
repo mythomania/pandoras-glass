@@ -4,6 +4,7 @@
 --   typing.wear(field, style) -> its text.editor, laid out in this style. A field is shown by one window at a time.
 --   typing.of(field) -> its text.editor; it has to have one
 --   typing.edit(options): what the field is for the person; it has to wear a style by then
+local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
 local editor = require("text.editor")
 local field = require("ui.field")
@@ -29,7 +30,7 @@ function M.wear(one, style)
 	local known = worn[one]
 	if not known then
 		local ed = editor.new(one.on, style)
-		ed.coloring = one.coloring
+		ed.coloring, ed.emphasis = one.coloring, code_colors.emphasis
 		worn[one] = { style = style, editor = ed }
 		return ed
 	elseif known.style ~= style then
@@ -37,7 +38,7 @@ function M.wear(one, style)
 		known.editor:restyle(style)
 		one:touched()
 	end
-	known.editor.coloring = one.coloring
+	known.editor.coloring, known.editor.emphasis = one.coloring, code_colors.emphasis
 	return known.editor
 end
 --: is_function(M.wear, { field.Field, layouts.Wanted }, { editor.Editor })

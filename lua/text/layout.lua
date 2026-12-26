@@ -46,7 +46,9 @@ local TAB, TAB_SPACES = 9, 8
 -- x0 > x1 when there is nothing in it.
 --: local Box = fonts.Box
 --: local Face = fonts.Face
---: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.Stretch) }) }
+--: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.Stretch) }), emphasized = Method({ String }, { Fonts }) }
+-- Bytes from `from` to before `to` of a paragraph that are "bold", "italic" or "bold italic". In order, and none overlaps another.
+--: Emphasis = { from = Number, to = Number, kind = String }
 -- stops: how far apart those of tabs are, and what is too near to one; once something was measured
 --: Stops = { step = Number, near = Number, space = Number }
 --: Style = { fonts = Fonts, size = Number, direction = Optional(String), language = Optional(String), tab = Optional(Number), hangs = Boolean, stops = Optional(Stops) }
@@ -342,10 +344,41 @@ end
 --: is_function(indent_of, { String, Style }, { Number })
 M.indent_of = indent_of
 
+-- faces, with those of the emphasized fonts where there is emphasis.
+function Para:emphasized(faces, scripts)
+	--: is(faces, List(fonts.Stretch))
+	--: is(scripts, Map(Number, String))
+	local style, chosen, by_kind = self.style, {}, {}
+	--: is(chosen, Map(Number, Face))
+	--: is(by_kind, Map(String, Map(Number, Face)))
+	local function spread(all)
+		--: is(all, List(fonts.Stretch))
+		local out = {}
+		--: is(out, Map(Number, Face))
+		for _, one in ipairs(all) do for k = one.first, one.last do out[k] = one.face end end
+		return out
+	end
+	chosen = spread(faces)
+	for _, one in ipairs(self.emphasis) do
+		local own = by_kind[one.kind] or spread(style.fonts:emphasized(one.kind):itemize(self.cps, scripts, self.gb, style.language))
+		by_kind[one.kind] = own
+		for k = self:cp_index(one.from), min(self.n, self:cp_index(one.to - 1)) do chosen[k] = own[k] or chosen[k] end
+	end
+	local out = {}
+	--: is(out, List(fonts.Stretch))
+	for k = 1, self.n do
+		local last, face = out[#out], chosen[k]
+		if last and last.face == face then last.last = k elseif face then out[#out + 1] = { first = k, last = k, face = face } end
+	end
+	return out
+end
+--: is_function(Para.emphasized, { Para, List(fonts.Stretch), Map(Number, String) }, { List(fonts.Stretch) })
+
 -- A paragraph of text, analyzed and shaped. from: the paragraph that it was
 -- edited from, whose shaping and lines it takes over where the text and its
 -- context didn't change. begun: if it is the rest of a paragraph.
-local function new_para(text, style, from, begun)
+local function new_para(text, style, from, begun, emphasis)
+	--: is(emphasis, Optional(List(Emphasis)))
 	--: is(text, String)
 	--: is(style, Style)
 	--: is(from, Optional(Para))
@@ -360,7 +393,8 @@ local function new_para(text, style, from, begun)
 		origin = { para = from, head = head, tail = tail }
 		--: is(origin, Origin)
 	end
-	local item_at, adv, unsafe, pieces = {}, {}, {}, {}
+	local item_at, adv, unsafe, pieces, emphasized = {}, {}, {}, {}, emphasis or {}
+	--: is(emphasized, List(Emphasis))
 	--: is(item_at, List(Item))
 	--: is(adv, Map(Number, Number))
 	--: is(unsafe, Map(Number, Boolean))
@@ -369,7 +403,7 @@ local function new_para(text, style, from, begun)
 		text = text, style = style, cps = cps, offs = offs, n = #cps, cls = cls, brk = linebreak.breaks(cps), gb = gb,
 		wb = nil, segs = nil, bidi = levels, rtl = levels.level % 2 == 1, item_at = item_at, adv = adv, unsafe = unsafe,
 		pieces = pieces, origin = origin, lines = nil, laid_width = nil, line_at = nil, height = 0, intrinsic = nil,
-		minimum = nil, index = 0, start = 0, top = 0, is_continued = begun ~= nil,
+		minimum = nil, index = 0, start = 0, top = 0, emphasis = emphasized, is_continued = begun ~= nil,
 		indent = style.hangs and (begun and begun.indent or not begun and indent_of(text, style)) or 0, has_tabs = text:find("\t", 1, true) ~= nil,
 	}, Para)
 	-- Scripts are resolved within each run of one level, so a Common
@@ -385,6 +419,7 @@ local function new_para(text, style, from, begun)
 		end
 	end
 	local faces = style.fonts:itemize(cps, resolved, gb, style.language)
+	if #self.emphasis > 0 then faces = self:emphasized(faces, resolved) end
 	local i = 1
 	for _, r in ipairs(scripts) do
 		local run = faces[i]
@@ -766,7 +801,7 @@ function M.new(text, style)
 	--: Wanted = { fonts = Fonts, size = Number, align = Optional(String), direction = Optional(String), language = Optional(String), tab = Optional(Number), hangs = Optional(Boolean) }
 	--: is(style, Wanted)
 	local self = M.part(style)
-	for i, t in ipairs(split(text, true)) do self.pars[i] = new_para(t, self.style, nil, nil) end
+	for i, t in ipairs(split(text, true)) do self.pars[i] = new_para(t, self.style, nil, nil, nil) end
 	self.text = text
 	self:assemble()
 	return self
@@ -903,7 +938,7 @@ function Layout:replace(a, b, s)
 			-- It takes over what it can from the old paragraph at the same end
 			-- of the changed region, unless another did.
 			local from = k == #texts and tail or head
-			p = new_para(t, self.style, not taken[from] and from or nil, nil)
+			p = new_para(t, self.style, not taken[from] and from or nil, nil, nil)
 			taken[from] = true
 		end
 		out[#out + 1] = p

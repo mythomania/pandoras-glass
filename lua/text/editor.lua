@@ -24,6 +24,7 @@
 --     caret. ed:sees_caret(): whether that is near what is visible; y is only estimated otherwise.
 --   ed.coloring: what is known of its colors (writing.coloring), or nil. ed:colors(first, last, colors) -> by the index of a line from first to last, what
 --     draw.list's text_line takes, where there is anything. colors: by the names of marks: who has none for "function.call" gets that of "function"
+--   ed.emphasis: which marks of its colors make text "bold", "italic" or "bold italic", by the names of marks as for colors, or nil
 --   ed:text_input(x, y, scale) -> the state a window's set_text_input takes,
 --     where the layout's origin is at device pixel (x, y).
 --
@@ -218,12 +219,26 @@ local function lay_out(on, style, revealed, before)
 end
 --: is_function(lay_out, { edits.Text, layout.Wanted, Boolean, Optional(long.Long) }, { Shown, layout.Layout, Optional(long.Long) })
 
+-- What a map has for the name of a mark: who has nothing for "function.call" means it as "function".
+local function named(all, name)
+	--: is(name, String)
+	local found = all[name]
+	while not found and name:find(".", 1, true) do
+		name = name:match("^(.*)%.") or ""
+		found = all[name]
+	end
+	return found
+end
+
 function M.new(on, style)
 	--: is(on, edits.Text)
 	local tl, drawn, parts = lay_out(on, style, false, nil)
 	local coloring = nil
 	--: is(coloring, Optional(colorings.Coloring))
-	local self = setmetatable({ on = on, coloring = coloring, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, goal_x = nil, pressed = nil }, Editor)
+	local emphasis, marks_seen = nil, nil
+	--: is(emphasis, Optional(Map(String, String)))
+	--: is(marks_seen, Optional(List(colorers.Mark)))
+	local self = setmetatable({ on = on, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, goal_x = nil, pressed = nil }, Editor)
 	on.shown = {
 		before = function()
 			self:drop_preedit()
@@ -231,9 +246,39 @@ function M.new(on, style)
 		end,
 		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
 	}
+	self:follow_marks()
 	return self
 end
 
+-- The marks between two places in what is laid out, which has the preedit that they don't know of. is_seen: whether that is drawn now.
+function Editor:marks(first, last, is_seen)
+	--: is(first, Number)
+	--: is(last, Number)
+	local coloring, pe, caret = self.coloring, self.preedit, self.on.caret
+	if not coloring or self.on.password then return {} end
+	local longer = pe and #pe.text or 0
+	local from = first <= caret and first or max(caret, first - longer)
+	local to = last <= caret and last or max(caret, last - longer)
+	if is_seen then coloring:seen(from, to) end
+	local marks = coloring:between(from, to)
+	return pe and colorers.moved(marks, { { at = caret, removed = 0, added = pe.text } }) or marks
+end
+--: is_function(Editor.marks, { Editor, Number, Number, Boolean }, { List(colorers.Mark) })
+
+function Editor:follow_marks()
+	local parts = self.parts
+	if not parts then return end
+	parts.emphasis = function(from, to)
+		local out, emphasis = {}, self.emphasis
+		--: is(out, List(layout.Emphasis))
+		if not emphasis then return out end
+		for _, one in ipairs(self:marks(from, to, false)) do
+			local kind = named(emphasis, one.name)
+			if kind then out[#out + 1] = { from = one.from_byte, to = one.to_byte, kind = kind } end
+		end
+		return out
+	end
+end
 
 function Editor:colors(first, last, colors)
 	--: is(first, Number)
@@ -243,25 +288,14 @@ function Editor:colors(first, last, colors)
 	--: is(out, Map(Number, List(layout.Colored)))
 	local top, bottom = lines[first], lines[last]
 	if not coloring or not top or not bottom or self.on.password then return out end
-	-- The preedit isn't in the text yet, and what comes after it is drawn further on.
-	local pe, caret = self.preedit, self.on.caret
-	local longer = pe and #pe.text or 0
-	local from = top.start <= caret and top.start or math.max(caret, top.start - longer)
-	local to = bottom.finish <= caret and bottom.finish or math.max(caret, bottom.finish - longer)
-	coloring:seen(from, to)
-	local marks = coloring:between(from, to)
-	if pe then marks = colorers.moved(marks, { { at = caret, removed = 0, added = pe.text } }) end
+	local marks = self:marks(top.start, bottom.finish, true)
 	local i = 1
 	for index = first, last do
 		local line, list = lines[index], {}
 		--: is(list, List(layout.Colored))
 		local one = marks[i]
 		while line and one and one.from_byte < line.finish do
-			local color, name = colors[one.name], one.name
-			while not color and name:find(".", 1, true) do
-				name = name:match("^(.*)%.") or ""
-				color = colors[name]
-			end
+			local color = named(colors, one.name)
 			if color and one.to_byte > line.start then
 				local par, base = line.par, line.start - line.rstart
 				local a, b = par:cp_index(max(one.from_byte, line.start) - base), par:cp_index(min(one.to_byte, line.finish) - 1 - base)
@@ -283,15 +317,21 @@ function Editor:restyle(style, revealed)
 	--: is(revealed, Optional(Boolean))
 	self:drop_preedit()
 	self.tl, self.layout, self.parts = lay_out(self.on, style, revealed == true, self.parts)
+	self:follow_marks()
 	self.tl:set_width(self.width)
 end
 
 function Editor:show(top, bottom)
 	--: is(top, Number)
 	--: is(bottom, Number)
-	local parts = self.parts
-	if parts then return parts:show(top, bottom) end
-	return 0
+	local parts, coloring = self.parts, self.coloring
+	if not parts then return 0 end
+	local marks = coloring and self.emphasis and coloring.marks or nil
+	if marks ~= self.marks_seen then
+		self.marks_seen = marks
+		parts:emphasize()
+	end
+	return parts:show(top, bottom)
 end
 
 function Editor:height()

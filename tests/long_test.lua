@@ -134,6 +134,35 @@ function T.wrapped_lines_hang_at_their_indentation()
 	for _, line in ipairs(layout.new(text, plain):set_width(200).lines) do eq(line.x, 0) end
 end
 
+function T.bold_and_italic_change_only_their_letters()
+	local text = "some bold and italic words\n" .. ("and more of them "):rep(20)
+	local all, now = long.new(pieces.of(text), style), {}
+	all:set_width(300)
+	all.emphasis = function() return now end
+	all:show(0, 300)
+	local function faces(par)
+		local out, seen = {}, {}
+		for _, line in ipairs(par.lines) do
+			for _, run in ipairs(line.runs) do
+				if not seen[run.face.id] then out[#out + 1], seen[run.face.id] = run.face.id, true end
+			end
+		end
+		return #out
+	end
+	eq(faces(all.seen.pars[1]), 1)
+	local second = all.seen.pars[2]
+	now = { { from = 5, to = 9, kind = "bold" }, { from = 14, to = 20, kind = "italic" } }
+	all:emphasize() check(all, text)
+	eq(faces(all.seen.pars[1]), 3) eq(all.seen.pars[2], second, "the others stay as they are")
+	local x = all:caret_rect(5, "down")
+	-- Also in what is typed anew.
+	now = { { from = 6, to = 10, kind = "bold" }, { from = 15, to = 21, kind = "italic" } }
+	all:replace(0, 0, "x")
+	eq(faces(all.seen.pars[1]), 3) assert(all:caret_rect(6, "down") > x)
+	now = {}
+	all:emphasize() eq(faces(all.seen.pars[1]), 1)
+end
+
 function T.numbers_of_lines()
 	local all = long.new(pieces.of("a\nb\r\nc\rd"), style)
 	eq(all:line_number(0), 1) eq(all:line_number(1), 1) eq(all:line_number(2), 2) eq(all:line_number(5), 3) eq(all:line_number(8), 4)

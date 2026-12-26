@@ -397,6 +397,9 @@ viewports away is dropped again.
 
 **Hanging indents:** a wrapped line starts at the indentation of the line it belongs to, by half the width at most. `hangs = true` on a field; for code.
 
+**Bold and italic** come from the same marks as the colors, by name (`code_colors.emphasis`): emphasis and headings in Markdown, and in other markup whose grammar has such names. The faces are those of the font's own family; if it has none, HarfBuzz
+makes them bolder or slanted. Letters can get wider when their marks arrive, so a paragraph may wrap anew then; the first visible line stays where it is. Marks don't overlap, so bold within italic is shown as bold alone.
+
 Not built: long lines without wrapping, which would need the same horizontally; folded lines; line numbers (`all:line_number(at)` is there). A field of one line is still laid out as a whole.
 
 ### Where the colors come from
@@ -537,7 +540,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 ### In which order
 
 1. **Colors,** on the text as it is now, up to 4 MB, and with them languages within others. Built.
-2. **Long texts:** the tree of pieces, layout of the viewport alone, and hanging indents. Built.
+2. **Long texts:** the tree of pieces, layout of the viewport alone, hanging indents, and bold and italic. Built.
 3. **Several selections, and what is done to lines:** commenting, moving, indenting, brackets, numbers of lines. All as actions.
 4. **Comparing, and seeing edits before they're made.** To be designed before it's built. What the user was told of it:
    - Comparing is one action on two things, or on a thing and an earlier one of itself: from a repository, from the program's history, or the file while something isn't saved. For texts: in one text or beside each other, by words within

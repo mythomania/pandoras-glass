@@ -258,8 +258,9 @@ local function apply(self, parts, is_back, selected)
 		local one, pos = parts[i], places[i]
 		if one and pos then
 			local from, to = is_back and one.inserted or one.removed, is_back and one.removed or one.inserted
-			if shown then shown.replaced(pos, pos + #from, to) end
+			-- The layout comes last, as it asks for what some of them keep, such as what is bold.
 			for _, hear in ipairs(following) do hear(pos, pos + #from, to) end
+			if shown then shown.replaced(pos, pos + #from, to) end
 		end
 	end
 end
