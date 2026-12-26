@@ -83,7 +83,7 @@ export class Drawn {
 			if (is === "press" && takes) held = { node, x, y };
 			else if (is === "release") held = undefined;
 			else if (held) Object.assign(held, { x, y });
-			settle();
+			if (is !== "move" || takes) settle();
 			return takes;
 		};
 		const between = () => {
@@ -107,6 +107,12 @@ export class Drawn {
 			if (two ? tell(node, "press", "middle", two) : down.size === 1 && tell(node, "press", BUTTONS[e.button], e)) node.setPointerCapture(e.pointerId);
 		}, { signal });
 		root.addEventListener("pointermove", (e) => {
+			if (down.size === 0) {
+				// As in a window: a view hears of the pointer before anything is pressed, and so how large it is, which `zoom` doesn't say.
+				const over = at(e.target);
+				if (over) tell(over, "move", undefined, e);
+				return;
+			}
 			if (!down.has(e.pointerId) || !held) return;
 			down.set(e.pointerId, e);
 			const { node } = held, two = pinch && between();
