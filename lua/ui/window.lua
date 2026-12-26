@@ -678,6 +678,9 @@ end
 function Windows:is_open() return #self.all > 0 end
 --: is_function(Windows.is_open, { Windows }, { Boolean })
 
+-- Something large isn't needed any more, as after closing a window: its memory is given back before the next wait.
+function Windows:freed() self.has_freed = true end
+
 function Windows:run()
 	-- again_ms: memory is given back a second time then, as what a closed window has begun only ends at its next turn, and keeps what it needs until then.
 	local has_closed, again_ms = false, nil --: is(again_ms, Optional(Number))
@@ -700,6 +703,7 @@ function Windows:run()
 			end
 		end
 		local before_waiting = self.system.before_waiting
+		if self.has_freed then self.has_freed, has_closed = false, true end
 		if wait ~= 0 and before_waiting then
 			local again = again_ms
 			if again and now >= again then again_ms = nil end

@@ -19,6 +19,7 @@
 --   field:can_step(is_forth), field:step(is_forth): undo and redo
 --   field:version() -> a snapshot of the text for comparisons (Version); fields.version(text) -> the same for another text. field:is_at(version): whether the text is equal to it. fields.text_of(version), fields.text_within(version, most): nil if it has more bytes; fields.is_same(a, b), fields.sharing(a, b): of versions, as in text.pieces. field:go_to_change(): moves the caret to the first difference
 --   field:share(version): keeps its text, but no more of it than what differs from this one. Two versions made from strings share nothing
+--     field:know(version): this one is in memory anyway, so what undoing brings back shares it
 --   field:show_place(place): selects it and requests the focus. If the text there is another one by now, the nearest place with it, or else only the caret goes there
 --   field:text(); field:has_lines(): whether it can have several lines
 local changes = require("things.changes")
@@ -221,6 +222,12 @@ function Field:share(version)
 	--: is(version, Version)
 	local shared = pieces.sharing(self.on.content, version)
 	self.on.content, self.before = shared, shared
+	self:know(version)
+end
+
+function Field:know(version)
+	--: is(version, Version)
+	self.on:know(version)
 end
 
 function Field:go_to_change()

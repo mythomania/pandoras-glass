@@ -200,6 +200,8 @@ export class Field {
 	}
 	/** @param {string} _version */
 	share(_version) {}
+	/** @param {string} _version */
+	know(_version) {}
 
 	/** Whoever does something to `on` calls it afterwards. */
 	touched() {

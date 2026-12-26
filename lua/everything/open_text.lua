@@ -82,6 +82,7 @@ local function open(around, coloring, join, told, given_encoding)
 		local function now_given(content)
 			--: is(content, Version)
 			given = content
+			if field then field:know(content) end
 			if is_comparing then show_difference() end
 		end
 		--: is_function(now_given, { Version }, {})

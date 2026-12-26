@@ -458,6 +458,7 @@ What had held the rest:
 
 - The text itself up to three times: as read, as pieces of 1 KB, and as the string that was last put together from them. The pieces with their measures were 400,000 tables, 120 MB.
 - After closing, everything. A closed window's parts were still told of changes to what outlives it, the window list remembered the window that was used last, and the editor of a field was in a weak table whose value led back to its key, which Lua never collects. LuaJIT's compiled code also keeps the functions that it was made for, and all that these hold; so when a window closes and much is left, that code is dropped.
+- Labels beside a window that has just begun: whoever opens one before the window is there is refused, and the content that was made for it went on listening. So each window that was restored with unsaved changes stayed in memory after it was closed.
 - Garbage, because LuaJIT only collects while it allocates, so a program that waits for a person keeps it. Now it's collected before waiting if there are more than 32 MB.
 - Holes. LuaJIT gives strings of more than 128 KB back to the system, but not the pages of small ones as long as anything on them is alive. So a long text is read, compared, hashed and written down in larger parts, and the file of a typed text has it as it is and not as JSON, whose escapes made millions of small strings.
 
@@ -470,7 +471,7 @@ What had held the rest:
 | UTF-8 with Windows line ends | 179 (257) | 242 (301) | 78 |
 | Latin-1 | 229 (277) | 287 (393) | 82 |
 
-**What only undo needs is on disk:** a removed or inserted text of 256 KB or more is in the file of unsaved texts anyway (program.md), so memory lets go of it once it's written. Undoing reads it from there. If it can't be read, the step isn't undone and nothing changes. Nothing is let go of in a page, or where that file can't be written.
+**What only undo needs is on disk:** a removed or inserted text of 256 KB or more is in the file of unsaved texts anyway (program.md), so memory lets go of it once it's written. Undoing reads it from there, and what comes back shares the memory of the file's own version where the two are the same. Without that it was there twice, and each look at whether something is unsaved compared all of it: 0.5 s for each key. If it can't be read, the step isn't undone and nothing changes. Nothing is let go of in a page, or where that file can't be written. All of a file of 97 MB deleted: 176 MB in memory and not 394; undone: 179 and not 369; closed after a restart: 77.
 
 **The parts of a text belong to `text/pieces.lua`.** Others ask with its functions, and of the fields only `bytes`: a reader of the inner ones had cut off every JSON file of more than 64 KB when they changed.
 

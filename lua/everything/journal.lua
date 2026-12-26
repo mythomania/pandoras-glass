@@ -4,6 +4,7 @@
 --     disk: the files in one directory. read(name) -> bytes or nil. replace(name, bytes) -> whether it worked, and why not. It's atomic
 --       begin(name) -> writer, or nil and why: creates the file or empties it. writer.add(text) -> whether it worked, and why not; writer.close(). remove(name). list() -> all names
 --       part(name, from, count) -> bytes, or nil if they can't be read: where it's missing, the long texts that only undo needs stay in memory
+--       freed(): called when much isn't needed in memory any more; optional
 --   journal:load() -> the saved state as JSON, or nil
 --   journal:keep(state): saves it. A JSON object
 --   journal:begin(of, name, state) -> number, or nil and why: starts the file of a text. state: as text.edit's on:state() has it. of: the thing. name: the field in it
@@ -21,7 +22,7 @@ local M = {}
 
 --: local Json = json.Json
 --: Writer = { add = Function({ String }, { Boolean, Optional(String) }), close = Function({}, {}) }
---: Disk = { read = Function({ String }, { Optional(String) }), replace = Function({ String, String }, { Boolean, Optional(String) }), begin = Function({ String }, { Optional(Writer), Optional(String) }), remove = Function({ String }, {}), part = Optional(Function({ String, Number, Number }, { Optional(String) })), list = Function({}, { List(String) }) }
+--: Disk = { read = Function({ String }, { Optional(String) }), replace = Function({ String, String }, { Boolean, Optional(String) }), begin = Function({ String }, { Optional(Writer), Optional(String) }), remove = Function({ String }, {}), part = Optional(Function({ String, Number, Number }, { Optional(String) })), freed = Optional(Function({}, {})), list = Function({}, { List(String) }) }
 -- "new": a new undo step. "more": replaces the last step, which it extends. "undo" and "redo": of the last step.
 --: New = { is = "new", edit = edits.Edit }
 --: More = { is = "more", edit = edits.Edit }
@@ -125,6 +126,8 @@ local function let_go(self, number, held, at)
 		if read then one.between = read end
 		at = at + one.bytes
 	end
+	local freed = self.disk.freed
+	if freed and #held > 0 and self.disk.part then freed() end
 end
 --: is_function(let_go, { Journal, Number, List(edits.Held), Number }, {})
 
@@ -227,43 +230,70 @@ local function do_again(on, step)
 end
 --: is_function(do_again, { edits.Text, Step }, {})
 
--- The first line, and where what follows it begins; nil if the program ended before it and the long text after it were written.
-local function first_line(all)
-	--: is(all, String)
-	local ends = all:find("\n", 1, true)
-	if not ends then return "", nil end
-	local first = all:sub(1, ends - 1)
-	-- Only that of a long text says so.
-	local bytes = first:match('"bytes":(%d+)')
-	if bytes then
-		local f = values.fields(attempt(function() return json.read_any(first) end))
-		if f.bytes then
-			local at = ends + 1 + values.number(f.bytes) + (f.held and values.number(f.held) or 0)
-			if all:sub(at, at) ~= "\n" then return first, nil end
-		end
+-- A file, read in parts where that's possible, as it can be some hundred MB.
+--   bytes(from, count): fewer at its end. line(from) -> the line that begins there, without its "\n", and where the next one begins; nil if there is no whole one
+--: Source = { bytes = Function({ Number, Number }, { String }), line = Function({ Number }, { Optional(String), Number }) }
+local function opened(self, number)
+	--: is(self, Journal); is(number, Number)
+	local name, part = PREFIX .. number, self.disk.part
+	local all = nil --: is(all, Optional(String))
+	if part then all = part(name, 0, 0) else all = self.disk.read(name) end
+	local whole = all
+	if not whole then return nil end
+	local function bytes(from, count)
+		--: is(from, Number); is(count, Number)
+		if part then return part(name, from, count) or "" end
+		return whole:sub(from + 1, from + count)
 	end
-	return first, ends + 1
+	--: is_function(bytes, { Number, Number }, { String })
+	return { bytes = bytes, line = function(from)
+		local parts, size = {}, 4096 --: is(parts, List(String))
+		while true do
+			local text = bytes(from, size)
+			local ends = text:find("\n", 1, true)
+			if ends then
+				parts[#parts + 1] = text:sub(1, ends - 1)
+				return table.concat(parts), from + ends
+			end
+			if #text < size then return nil, from end
+			parts[#parts + 1], from, size = text, from + size, PART
+		end
+	end }
 end
---: is_function(first_line, { String }, { String, Optional(Number) })
+--: is_function(opened, { Journal, Number }, { Optional(Source) })
+
+-- The first line, and where what follows it begins; nil if the program ended before it and the long text after it were written.
+local function first_line(source)
+	--: is(source, Source)
+	local first, after = source.line(0)
+	if not first then return "", nil end
+	-- Only that of a long text says so.
+	if first:find('"bytes":%d') then
+		local f = values.fields(attempt(function() return json.read_any(first) end))
+		if f.bytes and source.bytes(after + values.number(f.bytes) + (f.held and values.number(f.held) or 0), 1) ~= "\n" then return first, nil end
+	end
+	return first, after
+end
+--: is_function(first_line, { Source }, { String, Optional(Number) })
 
 function Journal:text(number)
 	--: is(number, Number)
-	local all = self.disk.read(PREFIX .. number)
-	if not all then return nil end
-	local first, from = first_line(all)
+	local source = opened(self, number)
+	if not source then return nil end
+	local first, from = first_line(source)
 	-- The program ended while the text was written.
 	if not from then return nil end
 	return (attempt(function()
-		local f = values.fields(json.read_any(first or ""))
+		local f = values.fields(json.read_any(first))
 		local bytes = f.bytes and values.number(f.bytes)
-		local text = bytes and all:sub(from, from + bytes - 1) or values.text(f.text)
+		local text = bytes and source.bytes(from, bytes) or values.text(f.text)
 		-- Where the next line begins, or the next long text behind one.
 		local at = bytes and from + bytes or from
 		local function take(count)
 			--: is(count, Number)
-			local begins = at - 1
+			local begins = at
 			at = at + count
-			return { bytes = count, between = reads(self, number, begins) or function(from, to) return all:sub(begins + from + 1, begins + to) end }
+			return { bytes = count, between = reads(self, number, begins) or function(one, other) return source.bytes(begins + one, other - one) end }
 		end
 		--: is(take, Take)
 		local done, undone = kept_json.read_edits(f.done, take), kept_json.read_edits(f.undone, take)
@@ -271,14 +301,13 @@ function Journal:text(number)
 		local on = edits.new({ multiline = true, now_ms = function() return 0 end, saved = { text = text, anchor = values.number(f.anchor), caret = values.number(f.caret), affinity = values.text(f.affinity), done = done, undone = undone } })
 		-- The last line is incomplete if the program ended while writing it. Stop at the first invalid line, because later edits apply to a text that includes it.
 		while true do
-			local ends = all:find("\n", at, true)
-			if not ends then break end
-			local line = all:sub(at, ends - 1)
-			at = ends + 1
+			local line, after = source.line(at)
+			if not line then break end
+			at = after
 			if not attempt(function()
 				local step = read_step(line, take)
-				if at > ends + 1 then
-					if all:sub(at, at) ~= "\n" then error("it isn't all there", 0) end
+				if at > after then
+					if source.bytes(at, 1) ~= "\n" then error("it isn't all there", 0) end
 					at = at + 1
 				end
 				do_again(on, step)
@@ -311,7 +340,9 @@ function Journal:others(known)
 			if one then out[#out + 1] = { of = one.of, name = one.name, number = number }
 			-- The program ended while it was begun, and what it was to replace is still there.
 			else
-				local _, at = first_line(self.disk.read(name) or "\n")
+				local source = opened(self, number)
+				local _, at = "", 0 --: is(at, Optional(Number))
+				if source then _, at = first_line(source) end
 				if not at then self.disk.remove(name) end
 			end
 		end

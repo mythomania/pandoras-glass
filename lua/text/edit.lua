@@ -24,6 +24,7 @@
 --     together with neighbors of their kind; any other stands alone. Without anchor and caret, the caret goes after s.
 --   on:change(parts, kind, after): several places as one edit, which is undone as one. parts: in the order of the text, which each speaks of as it is before the edit, and none overlaps another. after: the selections then
 --   on:undo(), on:redo()
+--   on:know(content): a version of the text that is in memory anyway, as the file has it. What undoing brings back shares it, so that it isn't there twice and comparing the two is fast. nil: none
 --   on.heard(how, edit): what was done just now, for whoever writes that down; there can be one. "new": this edit; "more": the last one goes on, and is this by now; "undo", "redo": of this one; "anew": it started over, and the edit says nothing
 --   on:follow(hear) -> stop: hear(a, b, s) runs after each change, also an undo: the bytes from a to before b have just become s. For who keeps something about the text, whether it's shown or not; there can
 --     be several. An edit with several parts tells of the last one first, when on.content has all of them already
@@ -56,7 +57,8 @@ local HELD = 262144
 --: State = { content = pieces.Pieces, anchor = Number, caret = Number, affinity = String, done = List(Edit), undone = List(Edit) }
 --: Edit = { kind = String, parts = List(Part), before = List(Selection), after = List(Selection), at = Number }
 --: Hearing = Function({ Number, Number, String }, {})
---: Showing = { before = Function({}, {}), replaced = Function({ Number, Number, String }, {}) }
+-- shares(content): the text it has by now, but sharing more with others in memory.
+--: Showing = { before = Function({}, {}), replaced = Function({ Number, Number, String }, {}), shares = Optional(Function({ pieces.Pieces }, {})) }
 
 local function one_line(s)
 	--: is(s, String)
@@ -355,11 +357,13 @@ local function apply(self, parts, is_back, selected)
 	--: Going = { from = Number, to = Number, text = String }
 	local places, shift = {}, 0
 	--: is(places, List(Going))
+	local is_long = false
 	for i, one in ipairs(parts) do
 		local gone, gone_held, text, text_held = one.removed, one.removed_held, one.inserted, one.inserted_held
 		if is_back then gone, gone_held, text, text_held = text, text_held, gone, gone_held end
 		local count, new = gone_held and gone_held.bytes or #gone, whole(text, text_held)
 		if not new then return false end
+		is_long = is_long or #new >= HELD
 		places[i] = { from = one.pos + shift, to = one.pos + shift + count, text = new }
 		if is_back then shift = shift + count - #new end
 	end
@@ -368,6 +372,9 @@ local function apply(self, parts, is_back, selected)
 		local one = places[i]
 		if one then content = pieces.replaced(content, one.from, one.to, one.text) end
 	end
+	-- What comes back is another string than the one that `known` may still have of the same text.
+	local known = self.known
+	if known and is_long then content = pieces.sharing(content, known) end
 	self.content = content
 	choose(self, selected)
 	local shown, following = self.shown, self.following
@@ -379,19 +386,35 @@ local function apply(self, parts, is_back, selected)
 			if shown then shown.replaced(one.from, one.to, one.text) end
 		end
 	end
+	local shares = shown and shown.shares
+	if shares and is_long then shares(content) end
 	return true
 end
 --: is_function(apply, { Text, List(Part), Boolean, List(Selection) }, { Boolean })
 
+-- Whether the text has at `at` what is held.
+local function has(text, at, own)
+	--: is(text, pieces.Pieces); is(at, Number); is(own, Held)
+	if at + own.bytes > text.bytes then return false end
+	for from = 0, own.bytes - 1, KEPT do
+		local to = min(from + KEPT, own.bytes)
+		if own.between(from, to) ~= pieces.between(text, at + from, at + to) then return false end
+	end
+	return true
+end
+--: is_function(has, { pieces.Pieces, Number, Held }, { Boolean })
 -- Whether all parts are in the text, in its order, and remove what is there.
 local function fits(text, parts)
 	--: is(text, pieces.Pieces)
 	--: is(parts, List(Part))
 	local at = 0
 	for _, one in ipairs(parts) do
-		local removed = whole(one.removed, one.removed_held)
-		if not removed or one.pos < at or one.pos + #removed > text.bytes or pieces.between(text, one.pos, one.pos + #removed) ~= removed then return false end
-		at = one.pos + #removed
+		local removed, own = one.removed, one.removed_held
+		if one.pos < at then return false end
+		if own then
+			if not has(text, one.pos, own) then return false end
+		elseif one.pos + #removed > text.bytes or pieces.between(text, one.pos, one.pos + #removed) ~= removed then return false end
+		at = one.pos + (own and own.bytes or #removed)
 	end
 	return #parts > 0
 end
@@ -505,6 +528,11 @@ function Text:start_over(text)
 	local last = self.done[#self.done]
 	self.done, self.undone, self.closed = {}, {}, true
 	if last then tell(self, "anew", last) end
+end
+
+function Text:know(content)
+	--: is(content, Optional(pieces.Pieces))
+	self.known = content
 end
 
 function Text:undo()
