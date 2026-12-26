@@ -30,6 +30,8 @@ local ARGUMENTS = { "--headless", "--remote-debugging-pipe", "--disable-gpu", "-
 --: is(ARGUMENTS, List(String))
 -- How long it may take until there's something to be seen (ms), and how large a picture can be (pixels).
 local PATIENCE_MS, MOST_PIXELS = 30000, 2 ^ 26
+-- The last of several changes isn't always told, so one more picture is taken this long after nothing changed any more (ms).
+local SETTLED_MS = 150
 
 -- Chromium's own names for roles, where they aren't ARIA's. false: only what is in it counts.
 local ROLES = { StaticText = "text", RootWebArea = "document", ListMarker = "text", DescriptionListTerm = "term", DescriptionListDetail = "definition", DescriptionList = "list", InlineTextBox = false, LineBreak = false, none = false,
@@ -90,6 +92,8 @@ return function(options)
 			end)
 		end
 
+		local function settled() shoot() end
+
 		local function reply(id, status, media_type, content, policy)
 			--: is(id, String); is(status, Number); is(media_type, String); is(content, String); is(policy, String)
 			tell("Fetch.fulfillRequest", { requestId = id, responseCode = status, body = hash.base64(content), responseHeaders = list({ object({ name = "Content-Type", value = media_type }),
@@ -135,6 +139,7 @@ return function(options)
 				if data ~= last_cast then
 					last_cast = data
 					if size.scale == 1 then drew(data) else shoot() end
+					tools.wake(settled, tools.now_ms() + SETTLED_MS)
 				end
 				tell("Page.screencastFrameAck", { sessionId = number(params, "sessionId") or 0 })
 			elseif method == "Fetch.requestPaused" then paused(params)
@@ -278,7 +283,10 @@ return function(options)
 		for _, one in ipairs(options.arguments or {}) do arguments[#arguments + 1] = one end
 		arguments[#arguments + 1] = "about:blank"
 		local started, why = asking.start({ program = options.program, place = options.place, environment = { "HOME=" .. folder, "XDG_CONFIG_HOME=" .. folder, "XDG_CACHE_HOME=" .. folder, "XDG_RUNTIME_DIR=" .. folder, "DBUS_SESSION_BUS_ADDRESS=disabled:" } },
-			arguments, { heard = heard, ended = function(reason) own.ended("Chromium " .. reason) end })
+			arguments, { heard = heard, ended = function(reason)
+				tools.wake(settled, nil)
+				own.ended("Chromium " .. reason)
+			end })
 		if not started then return results.later(tools, told, results.failed(why or "Chromium can't be started")) end
 		local program = started
 		asked = program
