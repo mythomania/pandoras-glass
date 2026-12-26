@@ -64,13 +64,17 @@ local M = {}
 -- What a person is drawing there (plane:give()) lies over them.
 --: Plane = { kind = "plane", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, w = Number, h = Number, picture = Optional(String), plane = planes.Plane, marks = Optional(List(planes.Mark)), list = Optional(lists.ListBox) }
 --: extends(Plane, planes.On)
---: Thing = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Unfold, Group, Table, Plane)
+-- What somebody wrote elsewhere, such as a page of HTML or a text with headings, which looks as it says itself, so there is no look for it. It scrolls by itself. As the main of the page it
+-- fills it; elsewhere it is as high as what is in it, up to 20.
+-- document: the name of one, which the program hands over to ui.shown (pages.part) and ui.page (the address of a frame, pages.framed). label: what it is called.
+--: Document = { kind = "document", key = String, look = Optional(looks.Rule), states = Optional(List(String)), document = String, label = String }
+--: Thing = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Unfold, Group, Table, Plane, Document)
 
 -- Something that has to be answered before anything else can be used. close(): Escape.
 --: Dialog = { kind = "dialog", key = String, look = Optional(looks.Rule), states = Optional(List(String)), name = String, open = Boolean, close = Function({}, {}), children = List(Thing) }
 
 -- look: all rules, by name. top: stays in sight. main: what the page is about; if it is longer than the page, that scrolls. A
--- field of several lines or a plane as main fills the page. side: stands beside such a main, or below it in a page that is narrower than 48 heights of the
+-- field of several lines, a plane or a document as main fills the page. side: stands beside such a main, or below it in a page that is narrower than 48 heights of the
 -- text, and scrolls by itself. menu(): what can be done with all that it shows. The keys of its items work without it being opened; opening it is up to who shows the page, as
 -- there can be more room beside it than in it.
 --: Page = { menu = Optional(Function({}, { List(Item) })), title = String, look = looks.Sheet, top = List(Thing), main = Thing, side = Optional(Group), dialogs = Optional(List(Dialog)) }
@@ -80,8 +84,8 @@ local M = {}
 function M.side_of(page)
 	--: is(page, Page)
 	local main, side = page.main, page.side
-	if side and not (main.kind == "plane" or main.kind == "field" and main.field:has_lines()) then
-		error("only what fills the page can have something beside it: a plane, or a field of several lines", 0)
+	if side and not (main.kind == "plane" or main.kind == "document" or main.kind == "field" and main.field:has_lines()) then
+		error("only what fills the page can have something beside it: a plane, a document, or a field of several lines", 0)
 	end
 	return side
 end

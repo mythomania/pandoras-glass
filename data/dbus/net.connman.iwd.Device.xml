@@ -1,0 +1,10 @@
+<node>
+ <!-- iwd 3.12, as the program says it -->
+ <interface name="net.connman.iwd.Device">
+  <property name="Name" type="s" access="read"/>
+  <property name="Address" type="s" access="read"/>
+  <property name="Powered" type="b" access="readwrite"/>
+  <property name="Adapter" type="o" access="read"/>
+  <property name="Mode" type="s" access="readwrite"/>
+ </interface>
+</node>

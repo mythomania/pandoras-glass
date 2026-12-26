@@ -7,7 +7,7 @@ local property_watched = require("finding.property_watched")
 local file = require("files.file")
 local file_watched = require("files.file_watched")
 
---: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "Text.text", "TextHasWords.words", "TextIs.text", "Wanted.words", "Writing.write")
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
 --: NewFile = { name = String, content = watching.Content }
 --: NewFileWriting_write = { does = "folder.NewFileWriting.write", on = folder.NewFileWriting, given = watching.Content, result = Optional(results.Result(results.Nothing)) }
 --: NewFileWriting_finish = { does = "folder.NewFileWriting.finish", on = folder.NewFileWriting, result = Optional(results.Result(folder.PlacedFile)) }
@@ -38,9 +38,9 @@ local file_watched = require("files.file_watched")
 --: InAnother_remove_if_empty = { does = "folder.InAnother.remove_if_empty", on = folder.InAnother, result = Optional(results.Result(results.Nothing)) }
 --: InAnother_rename = { does = "folder.InAnother.rename", on = folder.InAnother, given = String, result = Optional(results.Result(folder.Subfolder)) }
 --: InAnother_move_to = { does = "folder.InAnother.move_to", on = folder.InAnother, given = folder.NewPlace, result = Optional(results.Result(folder.Subfolder)) }
---: Call = OneOf(NewFileWriting_write, NewFileWriting_finish, NewFileWriting_give_up, PlacedFile_remove, PlacedFile_rename, PlacedFile_move_to, PlacedFile_make_separate, Folder_list, Folder_add_file, Folder_add_file_in_pieces, Folder_add_same_file, Folder_add_folder, Folder_add_link, Folder_follow_changes, Subfolder_remove_if_empty, Subfolder_rename, Subfolder_move_to, Subfolder_list, Subfolder_add_file, Subfolder_add_file_in_pieces, Subfolder_add_same_file, Subfolder_add_folder, Subfolder_add_link, Subfolder_follow_changes, Link_remove, Other_remove, InAnother_remove_if_empty, InAnother_rename, InAnother_move_to, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_details, file_watched.File_set_detail, file_watched.File_add_another_detail, file_watched.File_remove_detail)
+--: Call = OneOf(NewFileWriting_write, NewFileWriting_finish, NewFileWriting_give_up, PlacedFile_remove, PlacedFile_rename, PlacedFile_move_to, PlacedFile_make_separate, Folder_list, Folder_add_file, Folder_add_file_in_pieces, Folder_add_same_file, Folder_add_folder, Folder_add_link, Folder_follow_changes, Subfolder_remove_if_empty, Subfolder_rename, Subfolder_move_to, Subfolder_list, Subfolder_add_file, Subfolder_add_file_in_pieces, Subfolder_add_same_file, Subfolder_add_folder, Subfolder_add_link, Subfolder_follow_changes, Link_remove, Other_remove, InAnother_remove_if_empty, InAnother_rename, InAnother_move_to, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
+--: Visitor = { NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -61,9 +61,14 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
-	return { keeps_content = watcher.keeps_content }
+	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
 --: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
+local function property_visitor(visitor)
+	--: is(visitor, Visitor)
+	return { UnreadText = visitor.UnreadText }
+end
+--: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 
 local function file_watcher(watcher)
 	--: is(watcher, Watcher)
@@ -72,7 +77,7 @@ end
 --: is_function(file_watcher, { Watcher }, { file_watched.Watcher })
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
-	return { Writing = visitor.Writing, File = visitor.File }
+	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
 end
 --: is_function(file_visitor, { Visitor }, { file_watched.Visitor })
 local function walk_file_File(value, visitor)
@@ -700,7 +705,9 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
-	if call.does == "file.Writing.write" then
+	if call.does == "property.UnreadText.read" then
+		property_watched.visit(call, property_visitor(visitor))
+	elseif call.does == "file.Writing.write" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.Writing.finish" then
 		file_watched.visit(call, file_visitor(visitor))
@@ -718,13 +725,13 @@ function M.visit(call, visitor)
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.delete_everywhere" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.list_details" then
+	elseif call.does == "file.File.list_properties" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.set_detail" then
+	elseif call.does == "file.File.set_property" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.add_another_detail" then
+	elseif call.does == "file.File.add_another_property" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.remove_detail" then
+	elseif call.does == "file.File.remove_property" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "folder.NewFileWriting.write" then
 		walks.NewFileWriting(call.on, visitor)
@@ -814,7 +821,9 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
-	if call.does == "file.Writing.write" then
+	if call.does == "property.UnreadText.read" then
+		return property_watched.to_text(call)
+	elseif call.does == "file.Writing.write" then
 		return file_watched.to_text(call)
 	elseif call.does == "file.Writing.finish" then
 		return file_watched.to_text(call)
@@ -832,13 +841,13 @@ function M.to_text(call)
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.delete_everywhere" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.File.list_details" then
+	elseif call.does == "file.File.list_properties" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.File.set_detail" then
+	elseif call.does == "file.File.set_property" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.File.add_another_detail" then
+	elseif call.does == "file.File.add_another_property" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.File.remove_detail" then
+	elseif call.does == "file.File.remove_property" then
 		return file_watched.to_text(call)
 	elseif call.does == "folder.NewFileWriting.write" then
 		return texts.NewFileWriting(call.on) .. ": write(" .. watching.content_text(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)

@@ -2,13 +2,14 @@
 local mail = require("mails.mail")
 local results = require("results")
 local watching = require("watching")
+local property = require("finding.property")
+local property_watched = require("finding.property_watched")
 
---: Place = OneOf("Attachment.content", "Mail.subject", "MailContent.html", "MailContent.text", "NewMail.html", "NewMail.subject", "NewMail.text", "Search.subject", "Search.words")
+--: Place = OneOf("Attachment.content", "Mail.subject", "MailContent.html", "MailContent.text", "NewMail.html", "NewMail.subject", "NewMail.text", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read")
 --: Attachment = { name = String, content_type = String, content = watching.Content }
 --: MailContent = { text = Optional(watching.Content), html = Optional(watching.Content), attachments = List(Attachment) }
 --: Mail = { is_same_as = Function({ mail.Mail }, { Boolean }), sender = Optional(mail.Person), recipients = List(mail.Person), copy_recipients = List(mail.Person), hidden_recipients = List(mail.Person), subject = watching.Content, reference = Optional(mail.Reference), arrived_at_unix_seconds = Number, is_read = Boolean, is_flagged = Optional(Boolean), labels = List(String), read = Function({ results.Told(mail.MailContent) }, { results.Running }), mark_as_read = Function({ results.Told(mail.Mail) }, { results.Running }), mark_as_unread = Function({ results.Told(mail.Mail) }, { results.Running }), mark_as_flagged = Optional(Function({ results.Told(mail.Mail) }, { results.Running })), mark_as_unflagged = Optional(Function({ results.Told(mail.Mail) }, { results.Running })), set_labels = Optional(Function({ List(String), results.Told(mail.Mail) }, { results.Running })), move_to = Optional(Function({ mail.Mailbox, results.Told(results.Nothing) }, { results.Running })), move_to_trash = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), remove_for_good = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), draft = Optional(mail.Draft) }
 --: NewMail = { recipients = List(mail.Person), copy_recipients = List(mail.Person), hidden_recipients = List(mail.Person), subject = watching.Content, text = watching.Content, html = Optional(watching.Content), attachments = List(Attachment), replies_to = Optional(mail.Reference) }
---: Search = { words = Optional(watching.Content), sender = Optional(String), recipient = Optional(String), subject = Optional(watching.Content), label = Optional(String), is_read = Optional(Boolean), arrived_since_unix_seconds = Optional(Number), arrived_before_unix_seconds = Optional(Number) }
 --: SentCopy = { mail = NewMail, sent = mail.SentMail }
 --: Mail_read = { does = "mail.Mail.read", on = Mail, result = Optional(results.Result(MailContent)) }
 --: Mail_mark_as_read = { does = "mail.Mail.mark_as_read", on = Mail, result = Optional(results.Result(Mail)) }
@@ -23,7 +24,7 @@ local watching = require("watching")
 --: Draft_replace = { does = "mail.Draft.replace", on = mail.Draft, given = NewMail, result = Optional(results.Result(watching.SeenWithLosses(Mail))) }
 --: Mailbox_list_mails = { does = "mail.Mailbox.list_mails", on = mail.Mailbox, part = Number, result = Optional(results.Result(watching.SomeOf(Mail))) }
 --: Mailbox_follow_new_mails = { does = "mail.Mailbox.follow_new_mails", on = mail.Mailbox, heard = Optional(watching.Heard(Mail)) }
---: Mailbox_search = { does = "mail.Mailbox.search", on = mail.Mailbox, given = Search, part = Number, result = Optional(results.Result(watching.SomeOf(Mail))) }
+--: Mailbox_find = { does = "mail.Mailbox.find", on = mail.Mailbox, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.SomeOf(Mail))) }
 --: Mailbox_add_draft = { does = "mail.Mailbox.add_draft", on = mail.Mailbox, given = NewMail, result = Optional(results.Result(Mail)) }
 --: Mailbox_add_sent_mail = { does = "mail.Mailbox.add_sent_mail", on = mail.Mailbox, given = SentCopy, result = Optional(results.Result(Mail)) }
 --: Mailbox_rename = { does = "mail.Mailbox.rename", on = mail.Mailbox, given = String, result = Optional(results.Result(mail.Mailbox)) }
@@ -31,9 +32,9 @@ local watching = require("watching")
 --: MailAccount_list_mailboxes = { does = "mail.MailAccount.list_mailboxes", on = mail.MailAccount, result = Optional(results.Result(List(mail.Mailbox))) }
 --: MailAccount_add_mailbox = { does = "mail.MailAccount.add_mailbox", on = mail.MailAccount, given = String, result = Optional(results.Result(mail.Mailbox)) }
 --: MailSender_send_mail = { does = "mail.MailSender.send_mail", on = mail.MailSender, given = NewMail, result = Optional(results.Result(mail.SentMail)) }
---: Call = OneOf(Mail_read, Mail_mark_as_read, Mail_mark_as_unread, Mail_mark_as_flagged, Mail_mark_as_unflagged, Mail_set_labels, Mail_move_to, Mail_move_to_trash, Mail_remove_for_good, Draft_read, Draft_replace, Mailbox_list_mails, Mailbox_follow_new_mails, Mailbox_search, Mailbox_add_draft, Mailbox_add_sent_mail, Mailbox_rename, Mailbox_remove_with_all_mails, MailAccount_list_mailboxes, MailAccount_add_mailbox, MailSender_send_mail)
+--: Call = OneOf(Mail_read, Mail_mark_as_read, Mail_mark_as_unread, Mail_mark_as_flagged, Mail_mark_as_unflagged, Mail_set_labels, Mail_move_to, Mail_move_to_trash, Mail_remove_for_good, Draft_read, Draft_replace, Mailbox_list_mails, Mailbox_follow_new_mails, Mailbox_find, Mailbox_add_draft, Mailbox_add_sent_mail, Mailbox_rename, Mailbox_remove_with_all_mails, MailAccount_list_mailboxes, MailAccount_add_mailbox, MailSender_send_mail, property_watched.Call)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Mail = Optional(Function({ Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})) }
+--: Visitor = { Mail = Optional(Function({ Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -49,6 +50,21 @@ local function keeps(watcher, place)
 	--: is(place, Place)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
+end
+
+local function property_watcher(watcher)
+	--: is(watcher, Watcher)
+	return { began = watcher.began, keeps_content = watcher.keeps_content }
+end
+--: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
+local function property_visitor(visitor)
+	--: is(visitor, Visitor)
+	return { UnreadText = visitor.UnreadText }
+end
+--: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
+local function kind_property_Condition(watcher)
+	--: is(watcher, Watcher)
+	return property_watched.kinds.Condition(property_watcher(watcher))
 end
 
 function kinds.Person(_)
@@ -265,22 +281,6 @@ function texts.NewMail(value)
 	return watching.fields("NewMail", watching.field("recipients", watching.list_text(texts.Person)(value.recipients)) .. watching.field("copy_recipients", watching.list_text(texts.Person)(value.copy_recipients)) .. watching.field("hidden_recipients", watching.list_text(texts.Person)(value.hidden_recipients)) .. watching.field("subject", watching.content_text(value.subject)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("html", watching.optional_text(watching.content_text)(value.html)) .. watching.field("attachments", watching.list_text(texts.Attachment)(value.attachments)) .. watching.field("replies_to", watching.optional_text(texts.Reference)(value.replies_to)))
 end
 
-function kinds.Search(watcher)
-	--: is(watcher, Watcher)
-	local function note(value)
-		--: is(value, mail.Search)
-		local own = { words = watching.optional(watching.content(keeps(watcher, "Search.words"))).note(value.words), sender = value.sender, recipient = value.recipient, subject = watching.optional(watching.content(keeps(watcher, "Search.subject"))).note(value.subject), label = value.label, is_read = value.is_read, arrived_since_unix_seconds = value.arrived_since_unix_seconds, arrived_before_unix_seconds = value.arrived_before_unix_seconds } --: is(own, Search)
-		return own
-	end
-	--: is_function(note, { mail.Search }, { Search })
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
-end
---: is_function(kinds.Search, { Watcher }, { watching.Kind(mail.Search, Search) })
-function texts.Search(value)
-	--: is(value, Search)
-	return watching.fields("Search", watching.field("words", watching.optional_text(watching.content_text)(value.words)) .. watching.field("sender", watching.optional_text(watching.quoted)(value.sender)) .. watching.field("recipient", watching.optional_text(watching.quoted)(value.recipient)) .. watching.field("subject", watching.optional_text(watching.content_text)(value.subject)) .. watching.field("label", watching.optional_text(watching.quoted)(value.label)) .. watching.field("is_read", watching.optional_text(watching.boolean_text)(value.is_read)) .. watching.field("arrived_since_unix_seconds", watching.optional_text(watching.number_text)(value.arrived_since_unix_seconds)) .. watching.field("arrived_before_unix_seconds", watching.optional_text(watching.number_text)(value.arrived_before_unix_seconds)))
-end
-
 function kinds.MailboxUse(_)
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
@@ -301,7 +301,7 @@ function kinds.Mailbox(watcher)
 		--: is(value, mail.Mailbox)
 		local own_list_mails = value.list_mails
 		local own_follow_new_mails = value.follow_new_mails
-		local own_search = value.search
+		local own_find = value.find
 		local own_add_draft = value.add_draft
 		local own_add_sent_mail = value.add_sent_mail
 		local own_rename = value.rename
@@ -319,10 +319,10 @@ function kinds.Mailbox(watcher)
 				local call = { does = "mail.Mailbox.follow_new_mails", on = on(), heard = heard } --: is(call, Mailbox_follow_new_mails)
 				return call
 			end),
-			search = function(given, told)
-			local given_noted = kinds.Search(watcher).note(given)
-			return watching.listed(function(own_told) return own_search(kinds.Search(watcher).unwrap(given), own_told) end, kinds.Mail(watcher), watcher.began, function(part, result)
-				local call = { does = "mail.Mailbox.search", on = on(), given = given_noted, part = part, result = result } --: is(call, Mailbox_search)
+			find = function(given, told)
+			local given_noted = watching.list(kind_property_Condition(watcher)).note(given)
+			return watching.listed(function(own_told) return own_find(watching.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Mail(watcher), watcher.began, function(part, result)
+				local call = { does = "mail.Mailbox.find", on = on(), given = given_noted, part = part, result = result } --: is(call, Mailbox_find)
 				return call
 			end, 1)(told)
 		end,
@@ -534,7 +534,9 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
-	if call.does == "mail.Mail.read" then
+	if call.does == "property.UnreadText.read" then
+		property_watched.visit(call, property_visitor(visitor))
+	elseif call.does == "mail.Mail.read" then
 		walks.Mail(call.on, visitor)
 	elseif call.does == "mail.Mail.mark_as_read" then
 		walks.Mail(call.on, visitor)
@@ -569,7 +571,7 @@ function M.visit(call, visitor)
 	elseif call.does == "mail.Mailbox.follow_new_mails" then
 		walks.Mailbox(call.on, visitor)
 		watching.walk_heard(walks.Mail)(call.heard, visitor)
-	elseif call.does == "mail.Mailbox.search" then
+	elseif call.does == "mail.Mailbox.find" then
 		walks.Mailbox(call.on, visitor)
 		watching.walk_result(watching.walk_some(walks.Mail))(call.result, visitor)
 	elseif call.does == "mail.Mailbox.add_draft" then
@@ -596,7 +598,9 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
-	if call.does == "mail.Mail.read" then
+	if call.does == "property.UnreadText.read" then
+		return property_watched.to_text(call)
+	elseif call.does == "mail.Mail.read" then
 		return texts.Mail(call.on) .. ": read()" .. watching.result_text(texts.MailContent)(call.result)
 	elseif call.does == "mail.Mail.mark_as_read" then
 		return texts.Mail(call.on) .. ": mark_as_read()" .. watching.result_text(texts.Mail)(call.result)
@@ -622,8 +626,8 @@ function M.to_text(call)
 		return texts.Mailbox(call.on) .. ": list_mails(part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Mail))(call.result)
 	elseif call.does == "mail.Mailbox.follow_new_mails" then
 		return texts.Mailbox(call.on) .. ": follow_new_mails()" .. watching.heard_text(texts.Mail)(call.heard)
-	elseif call.does == "mail.Mailbox.search" then
-		return texts.Mailbox(call.on) .. ": search(" .. texts.Search(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Mail))(call.result)
+	elseif call.does == "mail.Mailbox.find" then
+		return texts.Mailbox(call.on) .. ": find(" .. watching.list_text(property_watched.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Mail))(call.result)
 	elseif call.does == "mail.Mailbox.add_draft" then
 		return texts.Mailbox(call.on) .. ": add_draft(" .. texts.NewMail(call.given) .. ")" .. watching.result_text(texts.Mail)(call.result)
 	elseif call.does == "mail.Mailbox.add_sent_mail" then

@@ -259,7 +259,7 @@ local function open_one(system, o)
 		if e.down then
 			local is_open = input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl, time = e.time })
 			if name == "right" and not is_open then open_menu(e.x, e.y) end
-		elseif name == "left" then input:up(x, y) end
+		else input:up(x, y, name) end
 	end
 	local function handle(e)
 		--: is(e, windows.Event)
@@ -290,9 +290,9 @@ local function open_one(system, o)
 			if shift and dx == 0 then dx, dy = dy, 0 end
 			input:wheel(e.x / win.scale, e.y / win.scale, dy, dx, ctrl)
 		elseif e.type == "key" then
-			if key_for_all(e) then return end
 			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time }
 			--: is(key, controls.Key)
+			if not input:keeps(key) and key_for_all(e) then return end
 			local is_taken = input:key(key)
 			if not is_taken and (e.key == "menu" or e.key == "f10" and e.shift) and not key.again then open_menu(win.w / 2, win.h / 2) end
 		elseif e.type == "ime" then

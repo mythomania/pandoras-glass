@@ -73,10 +73,12 @@ function M.service(texts, methods)
 	local reader = dtd.reader()
 	reader.read(texts.dav, DAV)
 	reader.read(texts.kinds, DAV)
-	reader.read(texts.added, DAV)
 	reader.read(texts.sync, DAV)
 	reader.read(texts.calendar, CALENDAR)
 	reader.read(texts.contacts, CONTACTS)
+	-- The last, as it says some of these differently.
+	reader.read(texts.added, DAV)
+
 	reader.finish()
 	local names = reader.names
 	local fields, known, spaces = {}, {}, {}

@@ -1,7 +1,7 @@
 -- Writes a Lua module with types from the description of a service (net.modules):
 --
 --   bin/luajit tools/net/module.lua KIND FILE [OPERATION ...] > lua/services/NAME.lua
---     KIND: openapi (JSON or YAML), discovery (Google's), smithy (AWS's), graphql (SDL, or the answer to graphql.QUESTION), or one of those that are here
+--     KIND: openapi (JSON or YAML), discovery (Google's), smithy (AWS's), butlerd (itch.io's), codex, graphql (SDL, or the answer to graphql.QUESTION), or one of those that are here
 --       already, without a FILE: dav, imap, ipp, irc, sftp. MCP has no file: a server says what it has when it's connected
 --     Without an OPERATION, all of them. What couldn't be understood of the description is told on stderr.
 local root = arg[0]:match("^(.*)tools/net/[^/]*$")
@@ -35,6 +35,8 @@ local FILES = {
 	openapi = function(path) return assert(R("net.openapi").read(document(path))).about end,
 	discovery = function(path) return assert(R("net.discovery").read(document(path))).about end,
 	smithy = function(path) return assert(R("net.smithy").read(document(path))).about end,
+	butlerd = function(path) return R("net.butlerd").read(document(path)) end,
+	codex = function(path) return R("net.codex").read(document(path)) end,
 	graphql = function(path)
 		local text = slurp(path)
 		local graphql = R("net.graphql")

@@ -64,8 +64,8 @@ function M.answer(status, headers, body, without_body)
 		if header[2]:find("[%z\1-\31\127]") then error("not a header's value", 0) end
 		out[#out + 1] = header[1] .. ": " .. header[2] .. "\r\n"
 	end
-	-- A 304 has the length of what the browser has already, or none (RFC 9110, section 8.6).
-	if status == 304 then out[#out + 1] = "Connection: close\r\n"
+	-- "No Content" doesn't say how long it is, and a 304 only of what the browser has already (RFC 9110, section 8.6).
+	if status == 204 or status == 304 then out[#out + 1] = "Connection: close\r\n"
 	elseif status ~= 101 then out[#out + 1] = ("Content-Length: %d\r\nConnection: close\r\n"):format(#body) end
 	return table.concat(out) .. "\r\n" .. (without_body and "" or body)
 end

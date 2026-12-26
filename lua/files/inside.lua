@@ -6,7 +6,7 @@
 --     look_inside(file, told): the Inside. Fails if it isn't that, or if it's broken
 --   Inside, by `is`:
 --     "one content": file: what was packed as a whole, such as with gzip. It knows no name
---     "folder": folder. "files": collection: parts that have no place, but details that say what they are
+--     "folder": folder. "files": collection: parts that have no place, but properties that say what they are
 --     problems: what is there and can't be shown as it's meant, for people, such as a name that leads out of the archive
 --     loses_if_changed: as with file.loses_if_changed, for changes that add or remove something
 --

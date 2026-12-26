@@ -11,6 +11,7 @@
 -- have marked to be; MOVE (RFC 6851); and PERMANENTFLAGS for flags and labels. All are part of RFC 9051 but the last. Labels are its keywords, but for
 -- those that begin with "$", which programs use among themselves.
 local json = require("web.json")
+local finding = require("mails.finding")
 local mails = require("mails.mail")
 local message = require("mails.message")
 local http = require("net.http")
@@ -600,68 +601,62 @@ local function mailbox_of(options, surroundings)
 	--: is_function(M.mail, { Number, Number, Map(String, Json) }, { Mail })
 
 	-- The mails with these numbers, from `at` on.
-	local function part(steps, own, numbers, at, search_, told)
+	local function part(steps, own, numbers, at, told)
 		--: is(steps, results.Steps)
 		--: is(own, Number)
 		--: is(numbers, List(Number))
 		--: is(at, Number)
-		--: is(search_, mails.Search)
 		--: is(told, results.Told(results.Part(Mail)))
 		local now = {}
 		--: is(now, List(Number))
 		for i = at, math.min(at + PART - 1, #numbers) do now[#now + 1] = numbers[i] end
 		mails_of(steps, own, now, told, function(found)
-			local all = {}
-			--: is(all, List(Mail))
-			for _, one in ipairs(found) do if mails.arrived_in(search_, one) then all[#all + 1] = one end end
-			told(results.part(all, at + PART <= #numbers and function(more)
+			told(results.part(found, at + PART <= #numbers and function(more)
 				local others = results.steps()
-				open_again(others, own, more, function() part(others, own, numbers, at + PART, search_, more) end)
+				open_again(others, own, more, function() part(others, own, numbers, at + PART, more) end)
 				return others.running
 			end or nil))
 		end)
 	end
-	--: is_function(part, { results.Steps, Number, List(Number), Number, mails.Search, results.Told(results.Part(Mail)) }, {})
+	--: is_function(part, { results.Steps, Number, List(Number), Number, results.Told(results.Part(Mail)) }, {})
 
-	local function find(keys, wanted, told)
+	local function list_by(keys, told)
 		--: is(keys, List(Json))
-		--: is(wanted, mails.Search)
 		--: is(told, results.Told(results.Part(Mail)))
 		local steps = results.steps()
 		open(steps, told, function(own)
-			search(steps, keys, told, function(numbers) part(steps, own, numbers, 1, wanted, told) end)
+			search(steps, keys, told, function(numbers) part(steps, own, numbers, 1, told) end)
 		end)
 		return steps.running
 	end
-	--: is_function(find, { List(Json), mails.Search, results.Told(results.Part(Mail)) }, { Running })
+	--: is_function(list_by, { List(Json), results.Told(results.Part(Mail)) }, { Running })
 
 	local around = surroundings
 	local is_for = around and around.is_for or name:upper() == "INBOX" and "inbox" or "ordinary"
 	local can_add = around ~= nil and around.add ~= nil
 	return {
 		name = name_for_people(name), is_for = is_for,
-		list_mails = function(told) return find({ "ALL" }, {}, told) end,
-		search = function(wanted, told)
-			--: is(wanted, mails.Search)
-			--: is(told, results.Told(results.Part(Mail)))
-			local problem = mails.problem_of_search(wanted)
-			if problem then return results.later(tools, told, results.failed(problem)) end
+		list_mails = function(told) return list_by({ "ALL" }, told) end,
+		find = function(conditions, told) return finding.find(true, function(narrowed, hear)
+			--: is(narrowed, finding.Narrowed)
+			--: is(hear, results.Told(results.Part(Mail)))
 			local keys = { "ALL" }
 			--: is(keys, List(Json))
 			local function add(key, value) if value then keys[#keys + 1] = object({ [key] = value }) end end
 			--: is_function(add, { String, Optional(Json) }, {})
-			add("TEXT", wanted.words)
-			add("FROM", wanted.sender)
-			add("SUBJECT", wanted.subject)
-			add("KEYWORD", wanted.label)
-			local recipient, since, before = wanted.recipient, wanted.arrived_since_unix_seconds, wanted.arrived_before_unix_seconds
-			if recipient then add("OR", items({ object({ TO = recipient }), object({ CC = recipient }) })) end
-			-- It knows only days, in the server's own time zone. part leaves out those of the days that are too many.
+			for _, one in ipairs(narrowed.texts) do
+				if one.where == "anywhere" then add("TEXT", one.text) elseif one.where == "text" then add("BODY", one.text) elseif one.where == "title" then add("SUBJECT", one.text)
+				elseif one.where == "sender" then add("FROM", one.text)
+				else add("OR", items({ object({ TO = one.text }), object({ OR = items({ object({ CC = one.text }), object({ BCC = one.text }) }) }) })) end
+			end
+			add("KEYWORD", narrowed.label)
+			local since, before = narrowed.arrived_since_unix_seconds, narrowed.arrived_before_unix_seconds
+			-- It knows only days, in the server's own time zone. Those of the days that are too many are left out later.
 			if since then add("SINCE", message.day(since - 86400)) end
 			if before then add("BEFORE", message.day(before + 2 * 86400)) end
-			if wanted.is_read ~= nil then keys[#keys + 1] = wanted.is_read and "SEEN" or "UNSEEN" end
-			return find(keys, wanted, told)
-		end,
+			if narrowed.is_read ~= nil then keys[#keys + 1] = narrowed.is_read and "SEEN" or "UNSEEN" end
+			return list_by(keys, hear)
+		end, conditions, told) end,
 		add_draft = can_add and is_for == "drafts" and function(mail, told)
 			--: is(mail, mails.NewMail)
 			--: is(told, results.Told(Mail))

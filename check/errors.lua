@@ -332,8 +332,7 @@ local function errors(source_of, types)
 	-- The type of the list or map whose item is wrong, or nil.
 	local function whole_of(site, to, rhs)
 		local whole = site.wanted and site.wanted.kind == "table" and site.wanted or to.wanted
-		return whole and rhs and whole.kind == "table" and whole.index and (rhs.copy_of or rhs) ~= (whole.copy_of or whole)
-			and whole or nil
+		return whole and rhs and whole.kind == "table" and whole.index and rhs ~= whole and whole or nil
 	end
 
 	-- If the value is a function: whether it is about what that returns ("returns") or what it is called with ("takes").
@@ -565,6 +564,8 @@ local function errors(source_of, types)
 				return messages.nil_again(what, text_of(from.node, from.file))
 			end
 			return messages.possibly_nil(what)
+		elseif kind == "no index" and rhs and rhs.shape then
+			return needs()
 		elseif site.kind == "index" or kind == "no index" then
 			local whole = site.whole or site.target_node
 			whole = whole and text_of(whole, site.file)

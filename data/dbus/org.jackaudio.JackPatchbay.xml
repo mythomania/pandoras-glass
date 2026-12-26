@@ -1,0 +1,102 @@
+<node>
+ <!-- jack2 1.9.22 -->
+ <interface name="org.jackaudio.JackPatchbay">
+  <method name="GetAllPorts">
+   <arg name="ports_list" type="as" direction="out"/>
+  </method>
+  <method name="GetGraph">
+   <arg name="known_graph_version" type="t" direction="in"/>
+   <arg name="current_graph_version" type="t" direction="out"/>
+   <arg name="clients_and_ports" type="a(tsa(tsuu))" direction="out"/>
+   <arg name="connections" type="a(tstststst)" direction="out"/>
+  </method>
+  <method name="ConnectPortsByName">
+   <arg name="client1_name" type="s" direction="in"/>
+   <arg name="port1_name" type="s" direction="in"/>
+   <arg name="client2_name" type="s" direction="in"/>
+   <arg name="port2_name" type="s" direction="in"/>
+  </method>
+  <method name="ConnectPortsByID">
+   <arg name="port1_id" type="t" direction="in"/>
+   <arg name="port2_id" type="t" direction="in"/>
+  </method>
+  <method name="DisconnectPortsByName">
+   <arg name="client1_name" type="s" direction="in"/>
+   <arg name="port1_name" type="s" direction="in"/>
+   <arg name="client2_name" type="s" direction="in"/>
+   <arg name="port2_name" type="s" direction="in"/>
+  </method>
+  <method name="DisconnectPortsByID">
+   <arg name="port1_id" type="t" direction="in"/>
+   <arg name="port2_id" type="t" direction="in"/>
+  </method>
+  <method name="DisconnectPortsByConnectionID">
+   <arg name="connection_id" type="t" direction="in"/>
+  </method>
+  <method name="GetClientPID">
+   <arg name="client_id" type="t" direction="in"/>
+   <arg name="process_id" type="x" direction="out"/>
+  </method>
+  <signal name="GraphChanged">
+   <arg name="new_graph_version" type="t"/>
+  </signal>
+  <signal name="ClientAppeared">
+   <arg name="new_graph_version" type="t"/>
+   <arg name="client_id" type="t"/>
+   <arg name="client_name" type="s"/>
+  </signal>
+  <signal name="ClientDisappeared">
+   <arg name="new_graph_version" type="t"/>
+   <arg name="client_id" type="t"/>
+   <arg name="client_name" type="s"/>
+  </signal>
+  <signal name="PortAppeared">
+   <arg name="new_graph_version" type="t"/>
+   <arg name="client_id" type="t"/>
+   <arg name="client_name" type="s"/>
+   <arg name="port_id" type="t"/>
+   <arg name="port_name" type="s"/>
+   <arg name="port_flags" type="u"/>
+   <arg name="port_type" type="u"/>
+  </signal>
+  <signal name="PortDisappeared">
+   <arg name="new_graph_version" type="t"/>
+   <arg name="client_id" type="t"/>
+   <arg name="client_name" type="s"/>
+   <arg name="port_id" type="t"/>
+   <arg name="port_name" type="s"/>
+  </signal>
+  <signal name="PortsConnected">
+   <arg name="new_graph_version" type="t"/>
+   <arg name="client1_id" type="t"/>
+   <arg name="client1_name" type="s"/>
+   <arg name="port1_id" type="t"/>
+   <arg name="port1_name" type="s"/>
+   <arg name="client2_id" type="t"/>
+   <arg name="client2_name" type="s"/>
+   <arg name="port2_id" type="t"/>
+   <arg name="port2_name" type="s"/>
+   <arg name="connection_id" type="t"/>
+  </signal>
+  <signal name="PortsDisconnected">
+   <arg name="new_graph_version" type="t"/>
+   <arg name="client1_id" type="t"/>
+   <arg name="client1_name" type="s"/>
+   <arg name="port1_id" type="t"/>
+   <arg name="port1_name" type="s"/>
+   <arg name="client2_id" type="t"/>
+   <arg name="client2_name" type="s"/>
+   <arg name="port2_id" type="t"/>
+   <arg name="port2_name" type="s"/>
+   <arg name="connection_id" type="t"/>
+  </signal>
+  <signal name="PortRenamed">
+   <arg name="new_graph_version" type="t"/>
+   <arg name="port_id" type="t"/>
+   <arg name="client_id" type="t"/>
+   <arg name="client_name" type="s"/>
+   <arg name="port_old_name" type="s"/>
+   <arg name="port_new_name" type="s"/>
+  </signal>
+ </interface>
+</node>

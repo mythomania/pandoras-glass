@@ -1,0 +1,47 @@
+<node>
+ <!-- jack2 1.9.22 -->
+ <interface name="org.jackaudio.JackControl">
+  <method name="IsStarted">
+   <arg name="started" type="b" direction="out"/>
+  </method>
+  <method name="StartServer"/>
+  <method name="StopServer"/>
+  <method name="SwitchMaster"/>
+  <method name="GetLoad">
+   <arg name="load" type="d" direction="out"/>
+  </method>
+  <method name="GetXruns">
+   <arg name="xruns_count" type="u" direction="out"/>
+  </method>
+  <method name="GetSampleRate">
+   <arg name="sample_rate" type="u" direction="out"/>
+  </method>
+  <method name="GetLatency">
+   <arg name="latency_ms" type="d" direction="out"/>
+  </method>
+  <method name="GetBufferSize">
+   <arg name="buffer_size_frames" type="u" direction="out"/>
+  </method>
+  <method name="SetBufferSize">
+   <arg name="buffer_size_frames" type="u" direction="in"/>
+  </method>
+  <method name="IsRealtime">
+   <arg name="realtime" type="b" direction="out"/>
+  </method>
+  <method name="ResetXruns"/>
+  <method name="LoadInternal">
+   <arg name="internal" type="s" direction="in"/>
+  </method>
+  <method name="UnloadInternal">
+   <arg name="internal" type="s" direction="in"/>
+  </method>
+  <method name="AddSlaveDriver">
+   <arg name="driver_name" type="s" direction="in"/>
+  </method>
+  <method name="RemoveSlaveDriver">
+   <arg name="driver_name" type="s" direction="in"/>
+  </method>
+  <signal name="ServerStarted"/>
+  <signal name="ServerStopped"/>
+ </interface>
+</node>

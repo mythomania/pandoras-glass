@@ -9,7 +9,7 @@ local property = require("finding.property")
 local results = require("results")
 
 --: local Running = results.Running
---: Part = { from_byte = Number, count_bytes = Number, details = List(property.Property) }
+--: Part = { from_byte = Number, count_bytes = Number, properties = List(property.Property) }
 --: Listing = { parts = List(Part), problems = List(String), loses_if_changed = List(results.Loss) }
 --: Options = { tools = results.Tools, name = String, recognize = Function({ files.File, results.Told(Boolean) }, { Running }), list = Function({ results.Steps, files.File, Number, Function({ results.Trouble }, {}), Function({ Listing }, {}) }, {}) }
 
@@ -31,7 +31,7 @@ return function(options)
 			return outer.read_part({ from_byte = part.from_byte + (count > 0 and range.from_byte or 0), count_bytes = count }, function(got)
 				if got.is == "done" and #got.value ~= count then told(results.failed("the file ended too early")) else told(got) end
 			end)
-		end, list_details = function(told) return results.later(tools, told, results.done(part.details)) end } --: is(file, files.File)
+		end, list_properties = function(told) return results.later(tools, told, results.done(part.properties)) end } --: is(file, files.File)
 		file.read = function(told) return files.read_whole(file, told) end
 		known[file] = { outer = outer, from_byte = part.from_byte, count_bytes = part.count_bytes }
 		return file
@@ -48,7 +48,7 @@ return function(options)
 				for i, part in ipairs(listing.parts) do all[i] = file_of(file, part) end
 				local function list(list_told) return results.later(tools, list_told, results.part(all, nil)) end
 				--: is_function(list, { results.Told(results.Part(files.File)) }, { Running })
-				local collection = { find = function(wanted, find_told) return collections.filter(list, wanted, find_told) end, list_detail_names = function(names_told) return collections.list_names(list, names_told) end } --: is(collection, collections.Collection)
+				local collection = { find = function(conditions, find_told) return collections.filter(list, conditions, find_told) end, list_property_names = function(names_told) return collections.list_names(list, names_told) end } --: is(collection, collections.Collection)
 				local loses = {}
 				--: is(loses, List(results.Loss))
 				for _, one in ipairs(file.loses_if_changed) do loses[#loses + 1] = one end

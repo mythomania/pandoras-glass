@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local property_carried = require("finding.property_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "39b34bd8"
+local VERSION = "ea75b46f"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Writing_of = weak.create() --: is(Writing_of, weak.Weak(carried.Entry, file.Writing))
@@ -146,31 +146,31 @@ function M.File(side)
 				return carried.give(own_delete_everywhere, carried.nothing, own_way, hear)
 			end }
 		end
-		local own_list_details = value.list_details
-		if own_list_details then
-			calls["list_details"] = { does = "reads", call = function(_, own_way, hear)
-				return carried.give(own_list_details, carried.list(property_carried.Property(side), side), own_way, hear)
+		local own_list_properties = value.list_properties
+		if own_list_properties then
+			calls["list_properties"] = { does = "reads", call = function(_, own_way, hear)
+				return carried.give(own_list_properties, carried.list(property_carried.Property(side), side), own_way, hear)
 			end }
 		end
-		local own_set_detail = value.set_detail
-		if own_set_detail then
-			calls["set_detail"] = { does = "can repeat", call = function(given, own_way, hear)
+		local own_set_property = value.set_property
+		if own_set_property then
+			calls["set_property"] = { does = "can repeat", call = function(given, own_way, hear)
 				local own_given = property_carried.Property(side).read(given)
-				return carried.give(function(told) return own_set_detail(own_given, told) end, carried.nothing, own_way, hear)
+				return carried.give(function(told) return own_set_property(own_given, told) end, carried.nothing, own_way, hear)
 			end }
 		end
-		local own_add_another_detail = value.add_another_detail
-		if own_add_another_detail then
-			calls["add_another_detail"] = { does = "can repeat", call = function(given, own_way, hear)
+		local own_add_another_property = value.add_another_property
+		if own_add_another_property then
+			calls["add_another_property"] = { does = "can repeat", call = function(given, own_way, hear)
 				local own_given = property_carried.Property(side).read(given)
-				return carried.give(function(told) return own_add_another_detail(own_given, told) end, carried.nothing, own_way, hear)
+				return carried.give(function(told) return own_add_another_property(own_given, told) end, carried.nothing, own_way, hear)
 			end }
 		end
-		local own_remove_detail = value.remove_detail
-		if own_remove_detail then
-			calls["remove_detail"] = { does = "can repeat", call = function(given, own_way, hear)
+		local own_remove_property = value.remove_property
+		if own_remove_property then
+			calls["remove_property"] = { does = "can repeat", call = function(given, own_way, hear)
 				local own_given = property_carried.Property(side).read(given)
-				return carried.give(function(told) return own_remove_detail(own_given, told) end, carried.nothing, own_way, hear)
+				return carried.give(function(told) return own_remove_property(own_given, told) end, carried.nothing, own_way, hear)
 			end }
 		end
 		local entry = side.add(way, carried.join({ carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("is_program", carried.optional(carried.boolean).write(value.is_program, way .. "/is_program")), carried.field("unpacks_before_bytes", carried.optional(carried.number).write(value.unpacks_before_bytes, way .. "/unpacks_before_bytes")), carried.field("loses_if_changed", carried.list(carried.loss, side).write(value.loses_if_changed, way .. "/loses_if_changed")), carried.field("is_size_needed_first", carried.optional(carried.boolean).write(value.is_size_needed_first, way .. "/is_size_needed_first")) }), calls)
@@ -201,10 +201,10 @@ function M.File(side)
 			is_size_needed_first = carried.optional(carried.boolean).read(f.is_size_needed_first),
 			set_is_program = can["set_is_program"] and function(given, told) return carried.ask(side, at, "set_is_program", "can repeat", carried.boolean.write(given, ""), M.File(side), told) end or nil,
 			delete_everywhere = can["delete_everywhere"] and function(told) return carried.ask(side, at, "delete_everywhere", "can repeat", nil, carried.nothing, told) end or nil,
-			list_details = can["list_details"] and function(told) return carried.ask(side, at, "list_details", "reads", nil, carried.list(property_carried.Property(side), side), told) end or nil,
-			set_detail = can["set_detail"] and function(given, told) return carried.ask(side, at, "set_detail", "can repeat", property_carried.Property(side).write(given, ""), carried.nothing, told) end or nil,
-			add_another_detail = can["add_another_detail"] and function(given, told) return carried.ask(side, at, "add_another_detail", "can repeat", property_carried.Property(side).write(given, ""), carried.nothing, told) end or nil,
-			remove_detail = can["remove_detail"] and function(given, told) return carried.ask(side, at, "remove_detail", "can repeat", property_carried.Property(side).write(given, ""), carried.nothing, told) end or nil,
+			list_properties = can["list_properties"] and function(told) return carried.ask(side, at, "list_properties", "reads", nil, carried.list(property_carried.Property(side), side), told) end or nil,
+			set_property = can["set_property"] and function(given, told) return carried.ask(side, at, "set_property", "can repeat", property_carried.Property(side).write(given, ""), carried.nothing, told) end or nil,
+			add_another_property = can["add_another_property"] and function(given, told) return carried.ask(side, at, "add_another_property", "can repeat", property_carried.Property(side).write(given, ""), carried.nothing, told) end or nil,
+			remove_property = can["remove_property"] and function(given, told) return carried.ask(side, at, "remove_property", "can repeat", property_carried.Property(side).write(given, ""), carried.nothing, told) end or nil,
 		} --: is(own, file.File)
 		File_at.set(own, at)
 		return own

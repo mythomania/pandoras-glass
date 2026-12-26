@@ -1,9 +1,9 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version musl 1.2.6
-entry libc musl 1.2.6 aarch64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
+entry libc musl 1.2.6 aarch64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file a2407ccede8e47850e8ee6af52d0f8cc2effa2e0
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input 087b0917f081e7e0 data/c/claims/libc/looked-up.claims
+input 12b494267363f23b data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -19,6 +19,8 @@ input 3b1c295fc87408bb data/c/libc/aarch64/bits/alltypes.h
 input b82a9a5a242eddd2 data/c/libc/aarch64/bits/dirent.h
 input 9a38f0ac6b92f162 data/c/libc/aarch64/bits/errno.h
 input ceb5428f7fbf13ab data/c/libc/aarch64/bits/fcntl.h
+input a5f831c79433abe0 data/c/libc/aarch64/bits/ioctl.h
+input f8bb92c91b3f5cc0 data/c/libc/aarch64/bits/ioctl_fix.h
 input f8bb92c91b3f5cc0 data/c/libc/aarch64/bits/limits.h
 input 4664b94f683a479d data/c/libc/aarch64/bits/mman.h
 input f8bb92c91b3f5cc0 data/c/libc/aarch64/bits/poll.h
@@ -28,6 +30,7 @@ input f8bb92c91b3f5cc0 data/c/libc/aarch64/bits/socket.h
 input 262d70819233e489 data/c/libc/aarch64/bits/stat.h
 input e6c9a4dc25c83d63 data/c/libc/aarch64/bits/stdint.h
 input 0312b3244b0f7f25 data/c/libc/aarch64/bits/syscall.h
+input 39247b2a31293d65 data/c/libc/aarch64/bits/termios.h
 input - data/c/libc/aarch64/dirent.h
 input - data/c/libc/aarch64/endian.h
 input - data/c/libc/aarch64/errno.h
@@ -55,7 +58,9 @@ input - data/c/libc/aarch64/stdio.h
 input - data/c/libc/aarch64/stdlib.h
 input - data/c/libc/aarch64/string.h
 input - data/c/libc/aarch64/strings.h
+input - data/c/libc/aarch64/sys/file.h
 input - data/c/libc/aarch64/sys/inotify.h
+input - data/c/libc/aarch64/sys/ioctl.h
 input - data/c/libc/aarch64/sys/mman.h
 input - data/c/libc/aarch64/sys/prctl.h
 input - data/c/libc/aarch64/sys/resource.h
@@ -68,6 +73,7 @@ input - data/c/libc/aarch64/sys/time.h
 input - data/c/libc/aarch64/sys/types.h
 input - data/c/libc/aarch64/sys/wait.h
 input - data/c/libc/aarch64/sys/xattr.h
+input - data/c/libc/aarch64/termios.h
 input - data/c/libc/aarch64/time.h
 input - data/c/libc/aarch64/unistd.h
 input 70b89f53b1b0ab53 data/c/libc/alloca.h
@@ -105,7 +111,9 @@ input 37137198317421b0 data/c/libc/stdio.h
 input e10c8ae7b4c98767 data/c/libc/stdlib.h
 input 4b8086f88151eee3 data/c/libc/string.h
 input 1e5d4b12666cc209 data/c/libc/strings.h
+input 7eb025840905b624 data/c/libc/sys/file.h
 input 0655d80b90cf1399 data/c/libc/sys/inotify.h
+input b805a578f25871d2 data/c/libc/sys/ioctl.h
 input 33ec5f9acc81a786 data/c/libc/sys/mman.h
 input 77fce72515a63c36 data/c/libc/sys/prctl.h
 input c4d2f0a91cca1c60 data/c/libc/sys/resource.h
@@ -118,6 +126,7 @@ input f24cc4cf40b34af8 data/c/libc/sys/time.h
 input d6ad81aa6c0ccefe data/c/libc/sys/types.h
 input 4b499e80ef9bf512 data/c/libc/sys/wait.h
 input 4cc71f2b4a3c9035 data/c/libc/sys/xattr.h
+input 18aaafe311b19f41 data/c/libc/termios.h
 input 7270d06eeea12e62 data/c/libc/time.h
 input 7b8aa8b34d5a07b0 data/c/libc/unistd.h
 input - data/c/linux/aarch64/asm-generic/bitsperlong.h
@@ -202,6 +211,7 @@ needs fcntl.F_GETPIPE_SZ	declare fcntl_F_GETPIPE_SZ;kind Descriptor;
 needs fcntl.F_GETSIG	declare fcntl_F_GETSIG;kind Descriptor;
 needs fcntl.F_GET_SEALS	declare fcntl_F_GET_SEALS;kind Descriptor;
 needs fcntl.F_SETFL	declare fcntl_F_SETFL;kind Descriptor;
+needs flock	declare flock;kind Descriptor;
 needs fsync	declare fsync;kind Descriptor;
 needs ftruncate	declare ftruncate;kind Descriptor;
 needs getcwd	declare getcwd;
@@ -236,6 +246,7 @@ needs opendir	declare release_closedir;declare opendir;kind DIR;release closedir
 needs pipe2	declare release_close;declare pipe2;kind Descriptor;release close;
 needs poll	declare type_pollfd;declare poll;layout pollfd;kind Descriptor;
 needs pollfd	declare type_pollfd;layout pollfd;kind Descriptor;
+needs posix_openpt	declare release_close;declare posix_openpt;kind Descriptor;release close;
 needs posix_spawn	declare posix_spawn;kind posix_spawn_file_actions_t;kind posix_spawnattr_t;
 needs posix_spawn_file_actions_addchdir_np	declare posix_spawn_file_actions_addchdir_np;kind posix_spawn_file_actions_t;
 needs posix_spawn_file_actions_addclose	declare posix_spawn_file_actions_addclose;kind posix_spawn_file_actions_t;
@@ -250,6 +261,7 @@ needs prctl.PR_SET_NO_NEW_PRIVS	declare prctl_PR_SET_NO_NEW_PRIVS;
 needs prctl.PR_SET_PDEATHSIG	declare prctl_PR_SET_PDEATHSIG;
 needs prctl.PR_SET_SECCOMP	declare type_sock_fprog;declare type_sock_filter;declare prctl_PR_SET_SECCOMP;layout sock_filter;layout sock_fprog;
 needs pread	declare pread;kind Descriptor;
+needs ptsname_r	declare ptsname_r;kind Descriptor;
 needs pwrite	declare pwrite;kind Descriptor;
 needs read	declare read;kind Descriptor;
 needs readdir	declare type_dirent;declare readdir;layout dirent;kind DIR;
@@ -262,6 +274,7 @@ needs rlimit	declare type_rlimit;layout rlimit;
 needs rmdir	declare rmdir;
 needs sendmsg	declare type_msghdr;declare type_iovec;declare type_cmsghdr;declare release_close;declare sendmsg;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
 needs setrlimit	declare type_rlimit;declare setrlimit;layout rlimit;
+needs setsid	declare setsid;
 needs setsockopt.NETLINK_ADD_MEMBERSHIP	declare setsockopt_NETLINK_ADD_MEMBERSHIP;kind Descriptor;
 needs setsockopt.SO_REUSEADDR	declare setsockopt_SO_REUSEADDR;kind Descriptor;
 needs setsockopt.TCP_NODELAY	declare setsockopt_TCP_NODELAY;kind Descriptor;
@@ -283,14 +296,20 @@ needs statvfs	declare type_statvfs;declare statvfs;layout statvfs;
 needs strerror	declare strerror;
 needs symlink	declare symlink;
 needs sync	declare sync;
+needs syscall.SYS_ioctl	declare release_close;declare syscall_SYS_ioctl;kind Descriptor;release close;
 needs syscall.SYS_landlock_create_ruleset	declare type_landlock_ruleset_attr;declare release_close;declare syscall_SYS_landlock_create_ruleset;layout landlock_ruleset_attr;kind Descriptor;release close;
 needs syscall.SYS_landlock_restrict_self	declare syscall_SYS_landlock_restrict_self;kind Descriptor;
 needs syscall.SYS_pidfd_open	declare release_close;declare syscall_SYS_pidfd_open;kind Descriptor;release close;
+needs tcgetattr	declare type_termios;declare tcgetattr;layout termios;kind Descriptor;
+needs tcsetwinsize	declare type_winsize;declare tcsetwinsize;layout winsize;kind Descriptor;
+needs termios	declare type_termios;layout termios;
 needs timespec	declare type_timespec;layout timespec;
 needs tzset	declare tzset;
 needs unlink	declare unlink;
+needs unlockpt	declare unlockpt;kind Descriptor;
 needs vhangup	declare vhangup;
 needs waitpid	declare waitpid;
+needs winsize	declare type_winsize;layout winsize;
 needs write	declare write;kind Descriptor;
 call accept4	0 768
 call access	769 584
@@ -310,86 +329,94 @@ call fcntl.F_GETPIPE_SZ	8186 569
 call fcntl.F_GETSIG	8756 555
 call fcntl.F_GET_SEALS	9312 566
 call fcntl.F_SETFL	9879 693
-call fsync	10573 494
-call ftruncate	11068 635
-call getcwd	11704 631
-call getegid	12336 272
-call geteuid	12609 272
-call getgid	12882 270
-call getpgrp	13153 411
-call getpid	13565 270
-call getppid	13836 272
-call getsockname	14109 1050
-call getuid	15160 270
-call inotify_add_watch	15431 674
-call inotify_init1	16106 668
-call inotify_rm_watch	16775 610
-call kill	17386 521
-call lgetxattr	17908 746
-call link	18655 477
-call listen	19133 580
-call llistxattr	19714 769
-call lremovexattr	20484 519
-call lseek	21004 726
-call lsetxattr	21731 862
-call lstat	22594 552
-call memfd_create	23147 714
-call mkdir	23862 605
-call open	24468 708
-call open.O_CREAT	25177 927
-call opendir	26105 549
-call pipe2	26655 856
-call poll	27512 893
-call posix_spawn	28406 1065
-call posix_spawn_file_actions_addchdir_np	29472 617
-call posix_spawn_file_actions_addclose	30090 607
-call posix_spawn_file_actions_adddup2	30698 1065
-call posix_spawn_file_actions_addopen	31764 928
-call posix_spawn_file_actions_destroy	32693 613
-call posix_spawn_file_actions_init	33307 590
-call posix_spawnattr_destroy	33898 567
-call posix_spawnattr_init	34466 555
-call posix_spawnattr_setflags	35022 668
-call prctl.PR_SET_NO_NEW_PRIVS	35691 901
-call prctl.PR_SET_PDEATHSIG	36593 515
-call prctl.PR_SET_SECCOMP	37109 992
-call pread	38102 885
-call pwrite	38988 837
-call read	39826 789
-call readdir	40616 555
-call readlink	41172 687
-call realpath	41860 662
-call recvmsg	42523 1071
-call rename	43595 485
-call renameat2	44081 892
-call rmdir	44974 441
-call sendmsg	45416 1083
-call setrlimit	46500 690
-call setsockopt.NETLINK_ADD_MEMBERSHIP	47191 1005
-call setsockopt.SO_REUSEADDR	48197 943
-call setsockopt.TCP_NODELAY	49141 937
-call setusershell	50079 227
-call sigaddset	50307 658
-call sigemptyset	50966 531
-call sigismember	51498 658
-call sigpending	52157 528
-call sigprocmask	52686 1024
-call sigtimedwait	53711 1104
-call socket	54816 945
-call socketpair	55762 1083
-call stat	56846 548
-call statvfs	57395 570
-call strerror	57966 357
-call symlink	58324 489
-call sync	58814 211
-call syscall.SYS_landlock_create_ruleset	59026 1091
-call syscall.SYS_landlock_restrict_self	60118 785
-call syscall.SYS_pidfd_open	60904 759
-call tzset	61664 213
-call unlink	61878 444
-call vhangup	62323 401
-call waitpid	62725 771
-call write	63497 740
+call flock	10573 635
+call fsync	11209 494
+call ftruncate	11704 635
+call getcwd	12340 631
+call getegid	12972 272
+call geteuid	13245 272
+call getgid	13518 270
+call getpgrp	13789 411
+call getpid	14201 270
+call getppid	14472 272
+call getsockname	14745 1050
+call getuid	15796 270
+call inotify_add_watch	16067 674
+call inotify_init1	16742 668
+call inotify_rm_watch	17411 610
+call kill	18022 521
+call lgetxattr	18544 746
+call link	19291 477
+call listen	19769 580
+call llistxattr	20350 769
+call lremovexattr	21120 519
+call lseek	21640 726
+call lsetxattr	22367 862
+call lstat	23230 552
+call memfd_create	23783 714
+call mkdir	24498 605
+call open	25104 708
+call open.O_CREAT	25813 927
+call opendir	26741 549
+call pipe2	27291 856
+call poll	28148 893
+call posix_openpt	29042 675
+call posix_spawn	29718 1065
+call posix_spawn_file_actions_addchdir_np	30784 617
+call posix_spawn_file_actions_addclose	31402 607
+call posix_spawn_file_actions_adddup2	32010 1065
+call posix_spawn_file_actions_addopen	33076 928
+call posix_spawn_file_actions_destroy	34005 613
+call posix_spawn_file_actions_init	34619 590
+call posix_spawnattr_destroy	35210 567
+call posix_spawnattr_init	35778 555
+call posix_spawnattr_setflags	36334 668
+call prctl.PR_SET_NO_NEW_PRIVS	37003 901
+call prctl.PR_SET_PDEATHSIG	37905 515
+call prctl.PR_SET_SECCOMP	38421 992
+call pread	39414 885
+call ptsname_r	40300 732
+call pwrite	41033 837
+call read	41871 789
+call readdir	42661 555
+call readlink	43217 687
+call realpath	43905 662
+call recvmsg	44568 1071
+call rename	45640 485
+call renameat2	46126 892
+call rmdir	47019 441
+call sendmsg	47461 1083
+call setrlimit	48545 690
+call setsid	49236 409
+call setsockopt.NETLINK_ADD_MEMBERSHIP	49646 1005
+call setsockopt.SO_REUSEADDR	50652 943
+call setsockopt.TCP_NODELAY	51596 937
+call setusershell	52534 227
+call sigaddset	52762 658
+call sigemptyset	53421 531
+call sigismember	53953 658
+call sigpending	54612 528
+call sigprocmask	55141 1024
+call sigtimedwait	56166 1104
+call socket	57271 945
+call socketpair	58217 1083
+call stat	59301 548
+call statvfs	59850 570
+call strerror	60421 357
+call symlink	60779 489
+call sync	61269 211
+call syscall.SYS_ioctl	61481 921
+call syscall.SYS_landlock_create_ruleset	62403 1091
+call syscall.SYS_landlock_restrict_self	63495 785
+call syscall.SYS_pidfd_open	64281 759
+call tcgetattr	65041 701
+call tcsetwinsize	65743 689
+call tzset	66433 213
+call unlink	66647 444
+call unlockpt	67092 503
+call vhangup	67596 401
+call waitpid	67998 771
+call write	68770 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -408,6 +435,7 @@ declare fcntl_F_GETPIPE_SZ	int32_t @fcntl_F_GETPIPE_SZ(int32_t, int32_t) __asm__
 declare fcntl_F_GETSIG	int32_t @fcntl_F_GETSIG(int32_t, int32_t) __asm__("fcntl");
 declare fcntl_F_GET_SEALS	int32_t @fcntl_F_GET_SEALS(int32_t, int32_t) __asm__("fcntl");
 declare fcntl_F_SETFL	int32_t @fcntl_F_SETFL(int32_t, int32_t, int32_t) __asm__("fcntl");
+declare flock	int32_t @flock(int32_t, int32_t) __asm__("flock");
 declare fsync	int32_t @fsync(int32_t) __asm__("fsync");
 declare ftruncate	int32_t @ftruncate(int32_t, int64_t) __asm__("ftruncate");
 declare getcwd	const char * @getcwd(void *, uint64_t) __asm__("getcwd");
@@ -438,6 +466,7 @@ declare open_O_CREAT	int32_t @open_O_CREAT(const char *, int32_t, uint32_t) __as
 declare opendir	void * @opendir(const char *) __asm__("opendir");
 declare pipe2	int32_t @pipe2(void *, int32_t) __asm__("pipe2");
 declare poll	int32_t @poll(void *, uint64_t, int32_t) __asm__("poll");
+declare posix_openpt	int32_t @posix_openpt(int32_t) __asm__("posix_openpt");
 declare posix_spawn	int32_t @posix_spawn(void *, const char *, void *, void *, void *, void *) __asm__("posix_spawn");
 declare posix_spawn_file_actions_addchdir_np	int32_t @posix_spawn_file_actions_addchdir_np(void *, const char *) __asm__("posix_spawn_file_actions_addchdir_np");
 declare posix_spawn_file_actions_addclose	int32_t @posix_spawn_file_actions_addclose(void *, int32_t) __asm__("posix_spawn_file_actions_addclose");
@@ -452,6 +481,7 @@ declare prctl_PR_SET_NO_NEW_PRIVS	int32_t @prctl_PR_SET_NO_NEW_PRIVS(int32_t, ui
 declare prctl_PR_SET_PDEATHSIG	int32_t @prctl_PR_SET_PDEATHSIG(int32_t, int64_t) __asm__("prctl");
 declare prctl_PR_SET_SECCOMP	int32_t @prctl_PR_SET_SECCOMP(int32_t, uint64_t, void *) __asm__("prctl");
 declare pread	int64_t @pread(int32_t, void *, uint64_t, int64_t) __asm__("pread");
+declare ptsname_r	int32_t @ptsname_r(int32_t, void *, uint64_t) __asm__("ptsname_r");
 declare pwrite	int64_t @pwrite(int32_t, void *, uint64_t, int64_t) __asm__("pwrite");
 declare read	int64_t @read(int32_t, void *, uint64_t) __asm__("read");
 declare readdir	void * @readdir(void *) __asm__("readdir");
@@ -467,6 +497,7 @@ declare renameat2	int32_t @renameat2(int32_t, const char *, int32_t, const char 
 declare rmdir	int32_t @rmdir(const char *) __asm__("rmdir");
 declare sendmsg	int64_t @sendmsg(int32_t, void *, int32_t) __asm__("sendmsg");
 declare setrlimit	int32_t @setrlimit(int32_t, void *) __asm__("setrlimit");
+declare setsid	int32_t @setsid(void) __asm__("setsid");
 declare setsockopt_NETLINK_ADD_MEMBERSHIP	int32_t @setsockopt_NETLINK_ADD_MEMBERSHIP(int32_t, int32_t, int32_t, void *, uint32_t) __asm__("setsockopt");
 declare setsockopt_SO_REUSEADDR	int32_t @setsockopt_SO_REUSEADDR(int32_t, int32_t, int32_t, void *, uint32_t) __asm__("setsockopt");
 declare setsockopt_TCP_NODELAY	int32_t @setsockopt_TCP_NODELAY(int32_t, int32_t, int32_t, void *, uint32_t) __asm__("setsockopt");
@@ -484,9 +515,12 @@ declare statvfs	int32_t @statvfs(const char *, void *) __asm__("statvfs");
 declare strerror	const char * @strerror(int32_t) __asm__("strerror");
 declare symlink	int32_t @symlink(const char *, const char *) __asm__("symlink");
 declare sync	void @sync(void) __asm__("sync");
+declare syscall_SYS_ioctl	int64_t @syscall_SYS_ioctl(int64_t, int32_t, int32_t, int32_t) __asm__("syscall");
 declare syscall_SYS_landlock_create_ruleset	int64_t @syscall_SYS_landlock_create_ruleset(int64_t, void *, uint64_t, uint32_t) __asm__("syscall");
 declare syscall_SYS_landlock_restrict_self	int64_t @syscall_SYS_landlock_restrict_self(int64_t, int32_t, uint32_t) __asm__("syscall");
 declare syscall_SYS_pidfd_open	int64_t @syscall_SYS_pidfd_open(int64_t, int32_t, uint32_t) __asm__("syscall");
+declare tcgetattr	int32_t @tcgetattr(int32_t, void *) __asm__("tcgetattr");
+declare tcsetwinsize	int32_t @tcsetwinsize(int32_t, void *) __asm__("tcsetwinsize");
 declare type_cmsghdr	typedef struct { uint32_t cmsg_len; int32_t __pad1; int32_t cmsg_level; int32_t cmsg_type; } @type_cmsghdr;
 declare type_dirent	typedef struct { uint64_t d_ino; int64_t d_off; uint16_t d_reclen; uint8_t d_type; uint8_t d_name[256]; } @type_dirent;
 declare type_iovec	typedef struct { void * iov_base; uint64_t iov_len; } @type_iovec;
@@ -502,9 +536,12 @@ declare type_sock_filter	typedef struct { uint16_t code; uint8_t jt; uint8_t jf;
 declare type_sock_fprog	typedef struct { uint16_t len; void * filter; } @type_sock_fprog;
 declare type_stat	typedef struct { uint64_t st_dev; uint64_t st_ino; uint32_t st_mode; uint32_t st_nlink; uint32_t st_uid; uint32_t st_gid; uint64_t st_rdev; uint64_t __pad; int64_t st_size; int32_t st_blksize; int32_t __pad2; int64_t st_blocks; struct { int64_t tv_sec; int32_t :0; int64_t tv_nsec; int32_t :0; } st_atim; struct { int64_t tv_sec; int32_t :0; int64_t tv_nsec; int32_t :0; } st_mtim; struct { int64_t tv_sec; int32_t :0; int64_t tv_nsec; int32_t :0; } st_ctim; uint32_t __unused[2]; } @type_stat;
 declare type_statvfs	typedef struct { uint64_t f_bsize; uint64_t f_frsize; uint64_t f_blocks; uint64_t f_bfree; uint64_t f_bavail; uint64_t f_files; uint64_t f_ffree; uint64_t f_favail; uint64_t f_fsid; uint32_t :0; uint64_t f_flag; uint64_t f_namemax; uint32_t f_type; int32_t __reserved[5]; } @type_statvfs;
+declare type_termios	typedef struct { uint32_t c_iflag; uint32_t c_oflag; uint32_t c_cflag; uint32_t c_lflag; uint8_t c_line; uint8_t c_cc[32]; uint32_t __c_ispeed; uint32_t __c_ospeed; } @type_termios;
 declare type_timespec	typedef struct { int64_t tv_sec; int32_t :0; int64_t tv_nsec; int32_t :0; } @type_timespec;
+declare type_winsize	typedef struct { uint16_t ws_row; uint16_t ws_col; uint16_t ws_xpixel; uint16_t ws_ypixel; } @type_winsize;
 declare tzset	void @tzset(void) __asm__("tzset");
 declare unlink	int32_t @unlink(const char *) __asm__("unlink");
+declare unlockpt	int32_t @unlockpt(int32_t) __asm__("unlockpt");
 declare vhangup	int32_t @vhangup(void) __asm__("vhangup");
 declare waitpid	int32_t @waitpid(int32_t, void *, int32_t) __asm__("waitpid");
 declare write	int64_t @write(int32_t, void *, uint64_t) __asm__("write");
@@ -512,25 +549,27 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	64238 466
-layout dirent	64705 864
-layout iovec	65570 1037
-layout landlock_ruleset_attr	66608 3979
-layout msghdr	70588 2792
-layout pollfd	73381 1642
-layout rlimit	75024 739
-layout siginfo_t	75764 2295
-layout sigset_t	78060 195
-layout sock_filter	78256 1692
-layout sock_fprog	79949 995
-layout stat	80945 3062
-layout statvfs	84008 1480
-layout timespec	85489 759
+layout cmsghdr	69511 466
+layout dirent	69978 864
+layout iovec	70843 1037
+layout landlock_ruleset_attr	71881 3979
+layout msghdr	75861 2792
+layout pollfd	78654 1642
+layout rlimit	80297 739
+layout siginfo_t	81037 2295
+layout sigset_t	83333 195
+layout sock_filter	83529 1692
+layout sock_fprog	85222 995
+layout stat	86218 3062
+layout statvfs	89281 1480
+layout termios	90762 817
+layout timespec	91580 759
+layout winsize	92340 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 86249
+values 93571
 
 -- accept4
 local core, library = ...
@@ -908,6 +947,29 @@ return function(fd, arg)
 		return nil, reason ~= 0 and reason or nil
 	end
 	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- flock
+local core, library = ...
+local C = library.find("flock")
+local op_masks = { 4 }
+local op_values = { [1] = true, [2] = true, [8] = true }
+
+return function(fd, op)
+	core.handle("flock, fd", library.kinds.Descriptor, fd)
+	core.flags("flock, op", op, op_masks, 0, op_values)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, op)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
 	core.raise()
 	return o1
 end
@@ -1552,6 +1614,29 @@ return function(fds, timeout)
 	return o1
 end
 
+-- posix_openpt
+local core, library = ...
+local C = library.find("posix_openpt")
+local flags_masks = { 256, 524288, 2048 }
+local flags_values = { [2] = true }
+
+return function(flags)
+	core.sweep()
+	core.flags("posix_openpt, flags", flags, flags_masks, 0, flags_values)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	core.errno[0] = 0
+	local result = call(flags)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.Descriptor, result, library.endings.close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
 -- posix_spawn
 local core, library = ...
 local C = library.find("posix_spawn")
@@ -1856,6 +1941,29 @@ return function(fd, buf, offset)
 	return o1
 end
 
+-- ptsname_r
+local core, library = ...
+local C = library.find("ptsname_r")
+
+return function(fd, buf)
+	core.handle("ptsname_r, fd", library.kinds.Descriptor, fd)
+	core.memory("ptsname_r, buf", library.layouts.Bytes, buf, 0)
+	core.writable(buf)
+	core.apart("ptsname_r, fd and buf", fd.cell, buf.store, false, true)
+	local len_size = buf.length
+	core.whole("ptsname_r, len", len_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back or buf.store.leads_back then call = core.calling(library, C, core.list(fd, buf)) end
+	local result = call(fd.cell.pointer, buf.p, len_size)
+	if result ~= 0 then
+		core.raise()
+		return false, tonumber(result)
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
 -- pwrite
 local core, library = ...
 local C = library.find("pwrite")
@@ -2120,6 +2228,25 @@ return function(res, rlim)
 		return false, reason ~= 0 and reason or nil
 	end
 	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- setsid
+local core, library = ...
+local C = library.find("setsid")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	core.errno[0] = 0
+	local result = call()
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
 	core.raise()
 	return o1
 end
@@ -2502,6 +2629,32 @@ return function()
 	core.raise()
 end
 
+-- syscall.SYS_ioctl, which is C's syscall
+local core, library = ...
+local C = library.find("syscall_SYS_ioctl")
+local op_values = { [21569] = true }
+local flags_masks = { 256, 524288 }
+local flags_values = { [2] = true }
+
+return function(fd, op, flags)
+	core.sweep()
+	core.handle("syscall.SYS_ioctl, fd", library.kinds.Descriptor, fd)
+	core.choice("syscall.SYS_ioctl, op", op, op_values)
+	core.flags("syscall.SYS_ioctl, flags", flags, flags_masks, 0, flags_values)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(29, fd.cell.pointer, op, flags)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.Descriptor, result, library.endings.close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
 -- syscall.SYS_landlock_create_ruleset, which is C's syscall
 local core, library = ...
 local C = library.find("syscall_SYS_landlock_create_ruleset")
@@ -2573,6 +2726,51 @@ return function(pid, flags)
 	return o1
 end
 
+-- tcgetattr
+local core, library = ...
+local C = library.find("tcgetattr")
+
+return function(fd, tio)
+	core.handle("tcgetattr, fd", library.kinds.Descriptor, fd)
+	core.memory("tcgetattr, tio", library.layouts.termios, tio, 1)
+	core.writable(tio)
+	core.apart("tcgetattr, fd and tio", fd.cell, tio.store, false, true)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back or tio.store.leads_back then call = core.calling(library, C, core.list(fd, tio)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, tio.p)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- tcsetwinsize
+local core, library = ...
+local C = library.find("tcsetwinsize")
+
+return function(fd, wsz)
+	core.handle("tcsetwinsize, fd", library.kinds.Descriptor, fd)
+	core.memory("tcsetwinsize, wsz", library.layouts.winsize, wsz, 1)
+	core.connect("tcsetwinsize, wsz", wsz, true, core.none, library)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back or wsz.store.leads_back then call = core.calling(library, C, core.list(fd, wsz)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, wsz.p)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
 -- tzset
 local core, library = ...
 local C = library.find("tzset")
@@ -2594,6 +2792,26 @@ return function(path)
 	if library.callback_count > 0 then call = core.calling(library, C, core.list(path)) end
 	core.errno[0] = 0
 	local result = call(path)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- unlockpt
+local core, library = ...
+local C = library.find("unlockpt")
+
+return function(fd)
+	core.handle("unlockpt, fd", library.kinds.Descriptor, fd)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer)
 	local reason = core.last_errno()
 	if result == -1 then
 		core.raise()
@@ -3385,6 +3603,39 @@ return {
 	offsets = { f_bsize = 0, f_frsize = 8, f_blocks = 16, f_bfree = 24, f_bavail = 32, f_files = 40, f_ffree = 48, f_favail = 56, f_fsid = 64, f_flag = 72, f_namemax = 80, f_type = 88 },
 }
 
+-- termios, 60 bytes
+local core, library = ...
+local class = {}
+
+function class:get_c_iflag(i)
+	core.index(self, i)
+	return tonumber(self.p[i].c_iflag)
+end
+function class:get_c_oflag(i)
+	core.index(self, i)
+	return tonumber(self.p[i].c_oflag)
+end
+function class:get_c_cflag(i)
+	core.index(self, i)
+	return tonumber(self.p[i].c_cflag)
+end
+function class:get_c_lflag(i)
+	core.index(self, i)
+	return tonumber(self.p[i].c_lflag)
+end
+function class:get_c_line(i)
+	core.index(self, i)
+	return tonumber(self.p[i].c_line)
+end
+function class:get_c_cc(i)
+	core.index(self, i)
+	return core.bytes_at(self, i, 17, 32, false)
+end
+return {
+	name = "termios", type = library.type("@type_termios"), size = 60, smallest = 18, class = class,
+	offsets = { c_iflag = 0, c_oflag = 4, c_cflag = 8, c_lflag = 12, c_line = 16, c_cc = 17 },
+}
+
 -- timespec, 16 bytes
 local core, library = ...
 local class = {}
@@ -3412,6 +3663,55 @@ end
 return {
 	name = "timespec", type = library.type("@type_timespec"), size = 16, smallest = 9, class = class,
 	offsets = { tv_sec = 0, tv_nsec = 8 },
+}
+
+-- winsize, 8 bytes
+local core, library = ...
+local class = {}
+
+function class:get_ws_row(i)
+	core.index(self, i)
+	return tonumber(self.p[i].ws_row)
+end
+function class:set_ws_row(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_ws_row", value, 0, 65535)
+	self.p[i].ws_row = value
+end
+function class:get_ws_col(i)
+	core.index(self, i)
+	return tonumber(self.p[i].ws_col)
+end
+function class:set_ws_col(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_ws_col", value, 0, 65535)
+	self.p[i].ws_col = value
+end
+function class:get_ws_xpixel(i)
+	core.index(self, i)
+	return tonumber(self.p[i].ws_xpixel)
+end
+function class:set_ws_xpixel(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_ws_xpixel", value, 0, 65535)
+	self.p[i].ws_xpixel = value
+end
+function class:get_ws_ypixel(i)
+	core.index(self, i)
+	return tonumber(self.p[i].ws_ypixel)
+end
+function class:set_ws_ypixel(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.whole("set_ws_ypixel", value, 0, 65535)
+	self.p[i].ws_ypixel = value
+end
+return {
+	name = "winsize", type = library.type("@type_winsize"), size = 8, smallest = 7, class = class,
+	offsets = { ws_row = 0, ws_col = 2, ws_xpixel = 4, ws_ypixel = 6 },
 }
 
 
@@ -3477,6 +3777,37 @@ constant AT_STATX_SYNC_AS_STAT	0
 constant AT_STATX_SYNC_TYPE	24576
 constant AT_SYMLINK_FOLLOW	1024
 constant AT_SYMLINK_NOFOLLOW	256
+constant B0	0
+constant B1000000	4104
+constant B110	3
+constant B115200	4098
+constant B1152000	4105
+constant B1200	9
+constant B134	4
+constant B150	5
+constant B1500000	4106
+constant B1800	10
+constant B19200	14
+constant B200	6
+constant B2000000	4107
+constant B230400	4099
+constant B2400	11
+constant B2500000	4108
+constant B300	7
+constant B3000000	4109
+constant B3500000	4110
+constant B38400	15
+constant B4000000	4111
+constant B460800	4100
+constant B4800	12
+constant B50	1
+constant B500000	4101
+constant B57600	4097
+constant B576000	4102
+constant B600	8
+constant B75	2
+constant B921600	4103
+constant B9600	13
 constant BC_BASE_MAX	99
 constant BC_DIM_MAX	2048
 constant BC_SCALE_MAX	99
@@ -3526,6 +3857,10 @@ constant BPF_TXA	128
 constant BPF_W	0
 constant BPF_X	8
 constant BPF_XOR	160
+constant BRKINT	2
+constant BS0	0
+constant BS1	8192
+constant BSDLY	8192
 constant BUFSIZ	1024
 constant BUS_ADRALN	1
 constant BUS_ADRERR	2
@@ -3533,16 +3868,20 @@ constant BUS_MCEERR_AO	5
 constant BUS_MCEERR_AR	4
 constant BUS_OBJERR	3
 constant BYTE_ORDER	1234
+constant CBAUD	4111
+constant CBAUDEX	4096
 constant CHARCLASS_NAME_MAX	14
 constant CHAR_BIT	8
 constant CHAR_MAX	255
 constant CHAR_MIN	0
+constant CIBAUD	269418496
 constant CLD_CONTINUED	6
 constant CLD_DUMPED	3
 constant CLD_EXITED	1
 constant CLD_KILLED	2
 constant CLD_STOPPED	5
 constant CLD_TRAPPED	4
+constant CLOCAL	2048
 constant CLOCKS_PER_SEC	1000000
 constant CLOCK_BOOTTIME	7
 constant CLOCK_BOOTTIME_ALARM	9
@@ -3556,7 +3895,21 @@ constant CLOCK_REALTIME_COARSE	5
 constant CLOCK_SGI_CYCLE	10
 constant CLOCK_TAI	11
 constant CLOCK_THREAD_CPUTIME_ID	3
+constant CMSPAR	1073741824
 constant COLL_WEIGHTS_MAX	2
+constant CR0	0
+constant CR1	512
+constant CR2	1024
+constant CR3	1536
+constant CRDLY	1536
+constant CREAD	128
+constant CRTSCTS	2147483648
+constant CS5	0
+constant CS6	16
+constant CS7	32
+constant CS8	48
+constant CSIZE	48
+constant CSTOPB	64
 constant DELAYTIMER_MAX	2147483647
 constant DN_ACCESS	1
 constant DN_ATTRIB	32
@@ -3593,6 +3946,13 @@ constant EBFONT	59
 constant EBUSY	16
 constant ECANCELED	125
 constant ECHILD	10
+constant ECHO	8
+constant ECHOCTL	512
+constant ECHOE	16
+constant ECHOK	32
+constant ECHOKE	2048
+constant ECHONL	64
+constant ECHOPRT	1024
 constant ECHRNG	44
 constant ECOMM	70
 constant ECONNABORTED	103
@@ -3713,6 +4073,9 @@ constant EXFULL	54
 constant EXIT_FAILURE	1
 constant EXIT_SUCCESS	0
 constant EXPR_NEST_MAX	32
+constant EXTA	14
+constant EXTB	15
+constant EXTPROC	65536
 constant EXTRA_MAGIC	1163416577
 constant FALLOC_FL_KEEP_SIZE	1
 constant FALLOC_FL_PUNCH_HOLE	2
@@ -3720,9 +4083,21 @@ constant FAPPEND	1024
 constant FASYNC	8192
 constant FD_CLOEXEC	1
 constant FD_SETSIZE	1024
+constant FF0	0
+constant FF1	32768
+constant FFDLY	32768
 constant FFSYNC	1052672
 constant FILENAME_MAX	4096
 constant FILESIZEBITS	64
+constant FIOASYNC	21586
+constant FIOCLEX	21585
+constant FIOGETOWN	35075
+constant FIONBIO	21537
+constant FIONCLEX	21584
+constant FIONREAD	21531
+constant FIOQSIZE	21600
+constant FIOSETOWN	35073
+constant FLUSHO	4096
 constant FNDELAY	2048
 constant FNONBLOCK	2048
 constant FOPEN_MAX	1000
@@ -3784,6 +4159,13 @@ constant F_ULOCK	0
 constant F_UNLCK	2
 constant F_WRLCK	1
 constant HOST_NAME_MAX	255
+constant HUPCL	1024
+constant ICANON	2
+constant ICRNL	256
+constant IEXTEN	32768
+constant IGNBRK	1
+constant IGNCR	128
+constant IGNPAR	4
 constant ILL_BADSTK	8
 constant ILL_COPROC	7
 constant ILL_ILLADR	3
@@ -3792,6 +4174,7 @@ constant ILL_ILLOPN	2
 constant ILL_ILLTRP	4
 constant ILL_PRVOPC	5
 constant ILL_PRVREG	6
+constant IMAXBEL	8192
 constant INADDR_ALLHOSTS_GROUP	3758096385
 constant INADDR_ALLRTRS_GROUP	3758096386
 constant INADDR_ALLSNOOPERS_GROUP	3758096490
@@ -3804,6 +4187,8 @@ constant INADDR_NONE	4294967295
 constant INADDR_UNSPEC_GROUP	3758096384
 constant INET6_ADDRSTRLEN	46
 constant INET_ADDRSTRLEN	16
+constant INLCR	64
+constant INPCK	16
 constant INT16_MAX	32767
 constant INT16_MIN	-32768
 constant INT32_MAX	2147483647
@@ -4028,9 +4413,16 @@ constant IP_TTL	2
 constant IP_UNBLOCK_SOURCE	37
 constant IP_UNICAST_IF	50
 constant IP_XFRM_POLICY	17
+constant ISIG	1
+constant ISTRIP	32
 constant ITIMER_PROF	2
 constant ITIMER_REAL	0
 constant ITIMER_VIRTUAL	1
+constant IUCLC	512
+constant IUTF8	16384
+constant IXANY	2048
+constant IXOFF	4096
+constant IXON	1024
 constant LANDLOCK_ACCESS_FS_EXECUTE	1
 constant LANDLOCK_ACCESS_FS_IOCTL_DEV	32768
 constant LANDLOCK_ACCESS_FS_MAKE_BLOCK	2048
@@ -4067,6 +4459,10 @@ constant LANDLOCK_SCOPE_SIGNAL	2
 constant LINE_MAX	4096
 constant LITTLE_ENDIAN	1234
 constant LLONG_MIN	-9.2233720368547758e+18
+constant LOCK_EX	2
+constant LOCK_NB	4
+constant LOCK_SH	1
+constant LOCK_UN	8
 constant LOGIN_NAME_MAX	256
 constant LONG_BIT	64
 constant LONG_MIN	-9.2233720368547758e+18
@@ -4184,6 +4580,7 @@ constant MS_ASYNC	1
 constant MS_INVALIDATE	2
 constant MS_SYNC	4
 constant NAME_MAX	255
+constant NCCS	32
 constant NETLINK_ADD_MEMBERSHIP	1
 constant NETLINK_AUDIT	9
 constant NETLINK_BROADCAST_ERROR	4
@@ -4224,11 +4621,14 @@ constant NETLINK_XFRM	6
 constant NET_MAJOR	36
 constant NFDBITS	64
 constant NGROUPS_MAX	32
+constant NL0	0
+constant NL1	256
 constant NLA_ALIGNTO	4
 constant NLA_F_NESTED	32768
 constant NLA_F_NET_BYTEORDER	16384
 constant NLA_HDRLEN	4
 constant NLA_TYPE_MASK	-49153
+constant NLDLY	256
 constant NLMSGERR_ATTR_COOKIE	3
 constant NLMSGERR_ATTR_MAX	6
 constant NLMSGERR_ATTR_MISS_NEST	6
@@ -4306,8 +4706,45 @@ constant NL_POLICY_TYPE_ATTR_TYPE	1
 constant NL_POLICY_TYPE_ATTR_UNSPEC	0
 constant NL_SETMAX	255
 constant NL_TEXTMAX	2048
+constant NOFLSH	128
 constant NSIG	65
 constant NZERO	20
+constant N_6PACK	7
+constant N_AX25	5
+constant N_CAIF	20
+constant N_GIGASET_M101	16
+constant N_GSM0710	21
+constant N_HCI	15
+constant N_HDLC	13
+constant N_IRDA	11
+constant N_MASC	8
+constant N_MOUSE	2
+constant N_NCI	25
+constant N_NULL	27
+constant N_PPP	3
+constant N_PPS	18
+constant N_PROFIBUS_FDL	10
+constant N_R3964	9
+constant N_SLCAN	17
+constant N_SLIP	1
+constant N_SMSBLOCK	12
+constant N_SPEAKUP	26
+constant N_STRIP	4
+constant N_SYNC_PPP	14
+constant N_TI_WL	22
+constant N_TRACEROUTER	24
+constant N_TRACESINK	23
+constant N_TTY	0
+constant N_V253	19
+constant N_X25	6
+constant OCRNL	8
+constant OFDEL	128
+constant OFILL	64
+constant OLCUC	2
+constant ONLCR	4
+constant ONLRET	32
+constant ONOCR	16
+constant OPOST	1
 constant O_ACCMODE	2097155
 constant O_APPEND	1024
 constant O_ASYNC	8192
@@ -4334,8 +4771,12 @@ constant O_TMPFILE	4210688
 constant O_TRUNC	512
 constant O_TTY_INIT	0
 constant O_WRONLY	1
+constant PARENB	256
+constant PARMRK	8
+constant PARODD	512
 constant PATH_MAX	4096
 constant PDP_ENDIAN	3412
+constant PENDIN	16384
 constant PF_ALG	38
 constant PF_APPLETALK	5
 constant PF_ASH	18
@@ -4797,6 +5238,11 @@ constant SECCOMP_FILTER_FLAG_TSYNC_ESRCH	16
 constant SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV	32
 constant SECCOMP_GET_ACTION_AVAIL	2
 constant SECCOMP_GET_NOTIF_SIZES	3
+constant SECCOMP_IOCTL_NOTIF_ADDFD	1075323139
+constant SECCOMP_IOCTL_NOTIF_ID_VALID	1074274562
+constant SECCOMP_IOCTL_NOTIF_RECV	3226476800
+constant SECCOMP_IOCTL_NOTIF_SEND	3222806785
+constant SECCOMP_IOCTL_NOTIF_SET_FLAGS	1074274564
 constant SECCOMP_IOC_MAGIC	33
 constant SECCOMP_MODE_DISABLED	0
 constant SECCOMP_MODE_FILTER	2
@@ -4879,6 +5325,65 @@ constant SIG_ATOMIC_MIN	-2147483648
 constant SIG_BLOCK	0
 constant SIG_SETMASK	2
 constant SIG_UNBLOCK	1
+constant SIOCADDDLCI	35200
+constant SIOCADDMULTI	35121
+constant SIOCADDRT	35083
+constant SIOCATMARK	35077
+constant SIOCDARP	35155
+constant SIOCDELDLCI	35201
+constant SIOCDELMULTI	35122
+constant SIOCDELRT	35084
+constant SIOCDEVPRIVATE	35312
+constant SIOCDIFADDR	35126
+constant SIOCDRARP	35168
+constant SIOCGARP	35156
+constant SIOCGIFADDR	35093
+constant SIOCGIFBR	35136
+constant SIOCGIFBRDADDR	35097
+constant SIOCGIFCONF	35090
+constant SIOCGIFCOUNT	35128
+constant SIOCGIFDSTADDR	35095
+constant SIOCGIFENCAP	35109
+constant SIOCGIFFLAGS	35091
+constant SIOCGIFHWADDR	35111
+constant SIOCGIFINDEX	35123
+constant SIOCGIFMAP	35184
+constant SIOCGIFMEM	35103
+constant SIOCGIFMETRIC	35101
+constant SIOCGIFMTU	35105
+constant SIOCGIFNAME	35088
+constant SIOCGIFNETMASK	35099
+constant SIOCGIFPFLAGS	35125
+constant SIOCGIFSLAVE	35113
+constant SIOCGIFTXQLEN	35138
+constant SIOCGPGRP	35076
+constant SIOCGRARP	35169
+constant SIOCGSTAMP	35078
+constant SIOCGSTAMPNS	35079
+constant SIOCPROTOPRIVATE	35296
+constant SIOCRTMSG	35085
+constant SIOCSARP	35157
+constant SIOCSIFADDR	35094
+constant SIOCSIFBR	35137
+constant SIOCSIFBRDADDR	35098
+constant SIOCSIFDSTADDR	35096
+constant SIOCSIFENCAP	35110
+constant SIOCSIFFLAGS	35092
+constant SIOCSIFHWADDR	35108
+constant SIOCSIFHWBROADCAST	35127
+constant SIOCSIFLINK	35089
+constant SIOCSIFMAP	35185
+constant SIOCSIFMEM	35104
+constant SIOCSIFMETRIC	35102
+constant SIOCSIFMTU	35106
+constant SIOCSIFNAME	35107
+constant SIOCSIFNETMASK	35100
+constant SIOCSIFPFLAGS	35124
+constant SIOCSIFSLAVE	35120
+constant SIOCSIFTXQLEN	35139
+constant SIOCSPGRP	35074
+constant SIOCSRARP	35170
+constant SIOGIFINDEX	35123
 constant SI_ASYNCIO	-4
 constant SI_ASYNCNL	-60
 constant SI_KERNEL	128
@@ -5440,6 +5945,22 @@ constant S_IWUSR	128
 constant S_IXGRP	8
 constant S_IXOTH	1
 constant S_IXUSR	64
+constant TAB0	0
+constant TAB1	2048
+constant TAB2	4096
+constant TAB3	6144
+constant TABDLY	6144
+constant TCFLSH	21515
+constant TCGETA	21509
+constant TCGETS	21505
+constant TCGETX	21554
+constant TCIFLUSH	0
+constant TCIOFF	2
+constant TCIOFLUSH	2
+constant TCION	3
+constant TCOFLUSH	1
+constant TCOOFF	0
+constant TCOON	1
 constant TCPI_OPT_ECN	8
 constant TCPI_OPT_SACK	2
 constant TCPI_OPT_TIMESTAMPS	1
@@ -5542,6 +6063,21 @@ constant TCP_ULP	31
 constant TCP_USER_TIMEOUT	18
 constant TCP_WINDOW_CLAMP	10
 constant TCP_ZEROCOPY_RECEIVE	35
+constant TCSADRAIN	1
+constant TCSAFLUSH	2
+constant TCSANOW	0
+constant TCSBRK	21513
+constant TCSBRKP	21541
+constant TCSETA	21510
+constant TCSETAF	21512
+constant TCSETAW	21511
+constant TCSETS	21506
+constant TCSETSF	21508
+constant TCSETSW	21507
+constant TCSETX	21555
+constant TCSETXF	21556
+constant TCSETXW	21557
+constant TCXONC	21514
 constant TFO_COOKIE_UNAVAILABLE	1
 constant TFO_DATA_NOT_ACKED	2
 constant TFO_STATUS_UNSPEC	0
@@ -5554,7 +6090,82 @@ constant TH_SYN	2
 constant TH_URG	32
 constant TIMER_ABSTIME	1
 constant TIME_UTC	1
+constant TIOCCBRK	21544
+constant TIOCCONS	21533
+constant TIOCEXCL	21516
+constant TIOCGDEV	2147767346
+constant TIOCGETD	21540
+constant TIOCGEXCL	2147767360
+constant TIOCGICOUNT	21597
+constant TIOCGISO7816	2150126658
+constant TIOCGLCKTRMIOS	21590
+constant TIOCGPGRP	21519
+constant TIOCGPKT	2147767352
+constant TIOCGPTLCK	2147767353
+constant TIOCGPTN	2147767344
+constant TIOCGPTPEER	21569
+constant TIOCGRS485	21550
+constant TIOCGSERIAL	21534
+constant TIOCGSID	21545
+constant TIOCGSOFTCAR	21529
+constant TIOCGWINSZ	21523
+constant TIOCINQ	21531
+constant TIOCLINUX	21532
+constant TIOCMBIC	21527
+constant TIOCMBIS	21526
+constant TIOCMGET	21525
+constant TIOCMIWAIT	21596
+constant TIOCMSET	21528
+constant TIOCM_CAR	64
+constant TIOCM_CD	64
+constant TIOCM_CTS	32
+constant TIOCM_DSR	256
+constant TIOCM_DTR	2
+constant TIOCM_LE	1
+constant TIOCM_LOOP	32768
+constant TIOCM_OUT1	8192
+constant TIOCM_OUT2	16384
+constant TIOCM_RI	128
+constant TIOCM_RNG	128
+constant TIOCM_RTS	4
+constant TIOCM_SR	16
+constant TIOCM_ST	8
+constant TIOCNOTTY	21538
+constant TIOCNXCL	21517
+constant TIOCOUTQ	21521
+constant TIOCPKT	21536
+constant TIOCPKT_DATA	0
+constant TIOCPKT_DOSTOP	32
+constant TIOCPKT_FLUSHREAD	1
+constant TIOCPKT_FLUSHWRITE	2
+constant TIOCPKT_IOCTL	64
+constant TIOCPKT_NOSTOP	16
+constant TIOCPKT_START	8
+constant TIOCPKT_STOP	4
+constant TIOCSBRK	21543
+constant TIOCSCTTY	21518
+constant TIOCSERCONFIG	21587
+constant TIOCSERGETLSR	21593
+constant TIOCSERGETMULTI	21594
+constant TIOCSERGSTRUCT	21592
+constant TIOCSERGWILD	21588
+constant TIOCSERSETMULTI	21595
+constant TIOCSERSWILD	21589
+constant TIOCSER_TEMT	1
+constant TIOCSETD	21539
+constant TIOCSIG	1074025526
+constant TIOCSISO7816	3223868483
+constant TIOCSLCKTRMIOS	21591
+constant TIOCSPGRP	21520
+constant TIOCSPTLCK	1074025521
+constant TIOCSRS485	21551
+constant TIOCSSERIAL	21535
+constant TIOCSSOFTCAR	21530
+constant TIOCSTI	21522
+constant TIOCSWINSZ	21524
+constant TIOCVHANGUP	21559
 constant TMP_MAX	10000
+constant TOSTOP	256
 constant TRAP_BRANCH	3
 constant TRAP_BRKPT	1
 constant TRAP_HWBKPT	4
@@ -5576,6 +6187,26 @@ constant UINT_MAX	4294967295
 constant USHRT_MAX	65535
 constant UTIME_NOW	1073741823
 constant UTIME_OMIT	1073741822
+constant VDISCARD	13
+constant VEOF	4
+constant VEOL	11
+constant VEOL2	16
+constant VERASE	2
+constant VINTR	0
+constant VKILL	3
+constant VLNEXT	15
+constant VMIN	6
+constant VQUIT	1
+constant VREPRINT	12
+constant VSTART	8
+constant VSTOP	9
+constant VSUSP	10
+constant VSWTC	7
+constant VT0	0
+constant VT1	16384
+constant VTDLY	16384
+constant VTIME	5
+constant VWERASE	14
 constant WCHAR_MAX	4294967295
 constant WCHAR_MIN	0
 constant WCONTINUED	8
@@ -5590,4 +6221,6 @@ constant WUNTRACED	2
 constant W_OK	2
 constant XATTR_CREATE	1
 constant XATTR_REPLACE	2
+constant XCASE	4
+constant XTABS	6144
 constant X_OK	1

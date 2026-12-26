@@ -23,6 +23,8 @@
 --     "note": blocks. "citation": cited: what is cited, and what is said before and after it
 --     "insertion", "deletion": suggested, and neither accepted nor rejected. The text has both. by, at_unix_seconds: nil if nobody says so
 --     "comment": text
+--     "tag": name, without the sign. The text under it is how it's written. "embedded": address: what is to be seen here comes from somewhere else, such as a part of another
+--       text. The text under it is what is said instead of it
 --     "unknown": as with blocks
 --   A Change is one of these. All of them speak of the document as it is before any of them:
 --     "new text": instead of the bytes from from_byte to before to_byte of the block. It gets the look of the first letter that it replaces, or if it replaces none, of the
@@ -48,7 +50,7 @@ local M = {}
 
 -- name: for people and to tell them apart. file_extension: without the dot
 --: Format = { name = String, file_extension = String }
---: LookOf = OneOf("emphasized", "strong", "struck", "underlined", "raised", "lowered")
+--: LookOf = OneOf("emphasized", "strong", "struck", "underlined", "raised", "lowered", "highlighted")
 --: Notation = OneOf("TeX", "MathML", "Office")
 --: Look = { is = "look", from_byte = Number, to_byte = Number, look = LookOf }
 --: InlineCode = { is = "code", from_byte = Number, to_byte = Number }
@@ -61,8 +63,10 @@ local M = {}
 --: Insertion = { is = "insertion", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), at_unix_seconds = Optional(Number) }
 --: Deletion = { is = "deletion", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), at_unix_seconds = Optional(Number) }
 --: Comment = { is = "comment", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), text = results.Content(String) }
+--: Tag = { is = "tag", from_byte = Number, to_byte = Number, name = results.Content(String) }
+--: Embedded = { is = "embedded", from_byte = Number, to_byte = Number, address = results.Content(String) }
 --: UnknownMark = { is = "unknown", from_byte = Number, to_byte = Number, what = results.Content(String) }
---: Mark = OneOf(Look, InlineCode, Link, Picture, Formula, Note, Citation, Insertion, Deletion, Comment, UnknownMark)
+--: Mark = OneOf(Look, InlineCode, Link, Picture, Formula, Note, Citation, Insertion, Deletion, Comment, Tag, Embedded, UnknownMark)
 --: Paragraph = { is = "paragraph", text = results.Content(String), marks = List(Mark) }
 --: Heading = { is = "heading", text = results.Content(String), marks = List(Mark), level = Number, name = Optional(String) }
 --: Code = { is = "code", text = results.Content(String), marks = List(Mark), language = Optional(String) }

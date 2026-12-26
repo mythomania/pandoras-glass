@@ -24,7 +24,7 @@ return function(options, kind)
 			if got.is ~= "done" then return fail(got) end
 			if got.value ~= beginning then return fail(results.failed("it isn't " .. kind .. " data")) end
 			local stream = entries(tools, function() return options.libarchive.read(file, nil, { "raw" }, { kind }) end)
-			next_({ size_bytes = nil, changed_at_unix_seconds = nil, details = {}, start = function()
+			next_({ size_bytes = nil, changed_at_unix_seconds = nil, properties = {}, start = function()
 				return stream(1)
 			end, pack = function() return options.libarchive.packer(kind) end })
 		end))

@@ -15,6 +15,7 @@ while read -r package variables; do
 		eval "[ -n \"\${${one%%=*}:-}\" ]" || missing="$missing $one"
 	done
 	[ -n "$missing" ] || continue
+	# "glib^bin" is another part of it than the usual one.
 	case $package in *^*) output=${package#*^} ;; *) output=out ;; esac
 	path=$(nix --extra-experimental-features "nix-command flakes" build $how --no-link --print-out-paths "nixpkgs#${package%^*}^$output" 2>/dev/null) || {
 		echo "tests/servers: there is no $package here" >&2
@@ -35,15 +36,69 @@ git GIT=bin/git
 jujutsu JJ=bin/jj
 pijul PIJUL=bin/pijul
 subversion SVN=bin/svn SVNADMIN=bin/svnadmin SVNSERVE=bin/svnserve
+mpd MPD=bin/mpd
+mpv MPV_WITH_MPRIS=bin/mpv
+mpvScripts.mpris MPV_MPRIS=share/mpv/scripts/mpris.so
+qemu_kvm QEMU=bin/qemu-system-x86_64
+gnome-keyring GNOME_KEYRING=bin/gnome-keyring-daemon
+keepassxc KEEPASSXC_CLI=bin/keepassxc-cli
+dunst DUNST=bin/dunst DUNSTIFY=bin/dunstify
+ntfy-sh NTFY=bin/ntfy
+pipewire PIPEWIRE=bin/pipewire PIPEWIRE_PULSE=bin/pipewire-pulse PW_DUMP=bin/pw-dump PW_CLI=bin/pw-cli PW_METADATA=bin/pw-metadata PW_CAT=bin/pw-cat PW_LINK=bin/pw-link
+pipewire^jack PIPEWIRE_JACK=lib
+wireplumber WIREPLUMBER=bin/wireplumber WPCTL=bin/wpctl
+pulseaudio PACTL=bin/pactl PACAT=bin/pacat PULSEAUDIO=bin/pulseaudio
+alsa-lib ALSA_LIBRARY=lib/libasound.so.2
+alsa-plugins ALSA_PLUGINS=lib/alsa-lib
+e2fsprogs^bin MKE2FS=bin/mke2fs
+dosfstools MKFS_FAT=bin/mkfs.fat
+util-linux^bin SFDISK=bin/sfdisk BLKID=bin/blkid
+sway SWAY=bin/sway
+jack2 JACKDBUS=bin/jackdbus JACKD=bin/jackd
+jack-example-tools JACK_METRO=bin/jack_metro JACK_THRU=bin/jack_thru_client JACK_REC=bin/jack_rec JACK_MIDISEQ=bin/jack_midiseq
+wlr-randr WLR_RANDR=bin/wlr-randr
+mutter MUTTER=bin/mutter
+chromedriver CHROMEDRIVER=bin/chromedriver
+ungoogled-chromium CHROMIUM=bin/chromium
+aria2^bin ARIA2=bin/aria2c
+transmission_4 TRANSMISSION=bin/transmission-daemon
+yt-dlp YT_DLP=bin/yt-dlp
+hledger HLEDGER=bin/hledger
+osrm-backend OSRM=bin/osrm-routed
+butler BUTLER=bin/butler
+llama-cpp LLAMA_SERVER=bin/llama-server
+radicale RADICALE=bin/radicale
+sqlite^bin SQLITE=bin/sqlite3
+xandikos XANDIKOS=bin/xandikos
+tzdata ZONEINFO=share/zoneinfo
 tmsu TMSU=bin/tmsu
+bubblewrap BWRAP=bin/bwrap
 zip ZIP_PROGRAM=bin/zip
 unzip UNZIP_PROGRAM=bin/unzip
+runit SV_PROGRAM=bin/sv
+systemd JOURNAL_REMOTE=lib/systemd/systemd-journal-remote JOURNALCTL=bin/journalctl
+cronie CRONNEXT=bin/cronnext
+dconf DCONF=bin/dconf DCONF_SERVICE=share/dbus-1/services/ca.desrt.dconf.service
+dconf^lib DCONF_MODULE=lib/gio/modules/libdconfsettings.so
+glib^bin GSETTINGS=bin/gsettings
+glib^dev GLIB_COMPILE_SCHEMAS=bin/glib-compile-schemas
+coreutils TEE=bin/tee MKDIR=bin/mkdir
+nix NIX=bin/nix NIX_ENV=bin/nix-env
+pkgsStatic.busybox STATIC_BUSYBOX=bin/busybox
+apk-tools APK=bin/apk
+opentofu TOFU=bin/tofu
+ansible ANSIBLE_PLAYBOOK=bin/ansible-playbook
+tmsu TMSU=bin/tmsu
 gnutar TAR=bin/tar
 asar ASAR=bin/asar
 _7zz SEVENZIP=bin/7zz
 zstd^bin ZSTD=bin/zstd
 libarchive^lib LIBARCHIVE=lib/libarchive.so.13
-bubblewrap BWRAP=bin/bwrap
+imagemagick MAGICK=bin/magick
+graphicsmagick GM=bin/gm
+ffmpeg^bin FFMPEG=bin/ffmpeg FFPROBE=bin/ffprobe
+vips VIPS_LIBRARY=lib/libvips.so
+librsvg RSVG_CONVERT=bin/rsvg-convert
 pandoc PANDOC=bin/pandoc
 typst TYPST=bin/typst
 libreoffice SOFFICE=bin/soffice
@@ -57,4 +112,37 @@ tree-sitter-grammars.tree-sitter-lua TREE_SITTER_LUA=parser
 tree-sitter-grammars.tree-sitter-python TREE_SITTER_PYTHON=parser
 lua-language-server LUA_LANGUAGE_SERVER=bin/lua-language-server
 harper HARPER_LS=bin/harper-ls
+chromium CHROMIUM=bin/chromium
+playwright-driver.components.webkit WEBKIT=minibrowser-wpe/bin/MiniBrowser
+bubblewrap BWRAP=bin/bwrap
+stix-two STIX_TWO_MATH=share/fonts/opentype/STIXTwoMath-Regular.otf
+libertinus LIBERTINUS_MATH=share/fonts/opentype/LibertinusMath-Regular.otf
+joplin-cli JOPLIN=lib/packages/app-cli/build/main.js
+emacs-nox EMACS=bin/emacs
+nodejs_22 NODE=bin/node
+python3 PYTHON=bin/python3
+anki ANKI=bin/anki
+ankiAddons.anki-connect ANKI_CONNECT=share/anki/addons/anki-connect
 END
+# A language model of 1 MB that tells children's stories, by Andrej Karpathy (MIT license): enough to see that a server of models is asked rightly.
+if [ -z "${LLAMA_MODEL:-}" ]; then
+	hash=0v95pp9jc10zv63y7h3kn56lcq2508309xjh6g8457qhsldvl317
+	model=$(nix-store --print-fixed-path sha256 $hash stories260K.gguf 2>/dev/null) || model=
+	[ -z "$model" ] || [ -e "$model" ] || [ "${1:-}" != get ] || nix-prefetch-url https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf $hash >&2 || true
+	if [ -n "$model" ] && [ -e "$model" ]; then echo "export LLAMA_MODEL='$model'"; else echo "tests/servers: there is no stories260K.gguf here" >&2; fi
+fi
+# run-game isn't published. It comes from its repository, which is beside that of this program or where RUN_GAME_SOURCE says, always at the same commit: other versions
+# tell other things. The repository is only read.
+if [ -z "${RUN_GAME:-}" ]; then
+	commit=4e46607541d89fbbbfc1b759d438d5c46b58970f
+	hash=0v9fb557g08cyswaahyjjnsdx0kmv7qvcn1akkn9ny8ppnbkfly3
+	path=$(nix-store --print-fixed-path --recursive sha256 $hash run-game 2>/dev/null) || path=
+	if [ -n "$path" ] && [ ! -e "$path" ] && [ "${1:-}" = get ]; then
+		here=$(cd "$(dirname "$0")" && pwd)
+		source=${RUN_GAME_SOURCE:-$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)/../../run-game}
+		unpacked=$(mktemp -d)
+		git -C "$source" archive --prefix=run-game/ $commit | tar x -C "$unpacked" && nix-store --add-fixed --recursive sha256 "$unpacked/run-game" >&2 || true
+		rm -r "$unpacked"
+	fi
+	if [ -n "$path" ] && [ -e "$path" ]; then echo "export RUN_GAME='$path/bin/run-game'"; else echo "tests/servers: there is no run-game here" >&2; fi
+fi

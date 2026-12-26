@@ -1,0 +1,65 @@
+<node>
+ <!-- upower 1.91.5 -->
+ <interface name="org.freedesktop.UPower.Device">
+  <method name="Refresh">
+   <annotation name="org.freedesktop.DBus.GLib.Async" value=""/>
+  </method>
+  <method name="GetHistory">
+   <arg name="type" type="s" direction="in"/>
+   <arg name="timespan" type="u" direction="in"/>
+   <arg name="resolution" type="u" direction="in"/>
+   <arg name="data" type="a(udu)" direction="out"/>
+   <annotation name="org.freedesktop.DBus.GLib.Async" value=""/>
+  </method>
+  <method name="GetStatistics">
+   <arg name="type" type="s" direction="in"/>
+   <arg name="data" type="a(dd)" direction="out"/>
+   <annotation name="org.freedesktop.DBus.GLib.Async" value=""/>
+  </method>
+  <method name="EnableChargeThreshold">
+   <arg name="chargeThreshold" type="b" direction="in"/>
+  </method>
+  <property name="NativePath" type="s" access="read"/>
+  <property name="Vendor" type="s" access="read"/>
+  <property name="Model" type="s" access="read"/>
+  <property name="Serial" type="s" access="read"/>
+  <property name="UpdateTime" type="t" access="read"/>
+  <property name="Type" type="u" access="read"/>
+  <property name="PowerSupply" type="b" access="read"/>
+  <property name="HasHistory" type="b" access="read"/>
+  <property name="HasStatistics" type="b" access="read"/>
+  <property name="Online" type="b" access="read"/>
+  <property name="Energy" type="d" access="read"/>
+  <property name="EnergyEmpty" type="d" access="read"/>
+  <property name="EnergyFull" type="d" access="read"/>
+  <property name="EnergyFullDesign" type="d" access="read"/>
+  <property name="EnergyRate" type="d" access="read"/>
+  <property name="Voltage" type="d" access="read"/>
+  <property name="ChargeCycles" type="i" access="read"/>
+  <property name="Luminosity" type="d" access="read">
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </property>
+  <property name="TimeToEmpty" type="x" access="read"/>
+  <property name="TimeToFull" type="x" access="read"/>
+  <property name="Percentage" type="d" access="read"/>
+  <property name="Temperature" type="d" access="read"/>
+  <property name="IsPresent" type="b" access="read"/>
+  <property name="State" type="u" access="read"/>
+  <property name="IsRechargeable" type="b" access="read"/>
+  <property name="Capacity" type="d" access="read"/>
+  <property name="Technology" type="u" access="read"/>
+  <property name="WarningLevel" type="u" access="read"/>
+  <property name="BatteryLevel" type="u" access="read"/>
+  <property name="IconName" type="s" access="read"/>
+  <property name="ChargeStartThreshold" type="u" access="read"/>
+  <property name="ChargeEndThreshold" type="u" access="read"/>
+  <property name="ChargeThresholdEnabled" type="b" access="read"/>
+  <property name="ChargeThresholdSupported" type="b" access="read"/>
+  <property name="ChargeThresholdSettingsSupported" type="u" access="read"/>
+  <property name="VoltageMinDesign" type="d" access="read"/>
+  <property name="VoltageMaxDesign" type="d" access="read"/>
+  <property name="CapacityLevel" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </property>
+ </interface>
+</node>

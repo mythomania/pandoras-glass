@@ -46,6 +46,16 @@ function T.hashes()
 	eq(hash.hex(hash.sha1(("a"):rep(1000))), "291e9a6c66994949b57ba5e650361e98fc36b1ba")
 	-- RFC 6455, section 1.3
 	eq(hash.base64(hash.sha1("dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11")), "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
+	-- From RFC 4648, and then of every length, as many bytes are done at once.
+	eq(hash.base64("foobar"), "Zm9vYmFy") eq(hash.base64("fooba"), "Zm9vYmE=") eq(hash.base64("foob"), "Zm9vYg==") eq(hash.base64(""), "")
+	eq(hash.from_base64("Zm9v\r\nYm Fy"), "foobar") eq(hash.from_base64("Zm9vYg"), "foob") eq(hash.from_base64("Zm9vYg==Zm9v"), "foob")
+	local all = {}
+	for i = 0, 60 do
+		local text = table.concat(all)
+		eq(hash.from_base64(hash.base64(text)), text)
+		eq(#hash.base64(text), math.ceil(i / 3) * 4)
+		all[#all + 1] = string.char(i * 97 % 256)
+	end
 	eq(hash.base64("a") .. hash.base64("ab") .. hash.base64("abc"), "YQ==YWI=YWJj")
 end
 
@@ -57,7 +67,7 @@ function T.json_from_strangers()
 	eq(json.read('"\\u0041\\ud83d\\ude00\\n"'), "A😀\n") eq(json.read(" -1.5e2 "), -150) eq(json.read("false"), false)
 	eq(1 / (json.read("-0") == 0 and 0 or 1) > 0, true)
 	assert(json.read(("["):rep(32) .. ("]"):rep(32)))
-	eq(json.text('a"\\\0\n'), '"a\\"\\\\\\u0000\\u000a"') eq(json.number(0.1), "0.10000000000000001") eq(json.number(2 ^ 52), "4503599627370496")
+	eq(json.text('a"\\\0\n'), '"a\\"\\\\\\u0000\\u000a"') eq(json.number(0.1), "0.1") eq(json.number(2 ^ 52), "4503599627370496")
 	for _, s in ipairs({ "\255", "\192\128", "\224\128\128", "\237\160\128", "\244\144\128\128", "a\195", "\128" }) do eq(json.is_utf8(s), false) end
 	for _, s in ipairs({ "", "abc", "é日😀x", "\237\159\191", "\244\143\191\191" }) do eq(json.is_utf8(s), true) end
 	for _, n in ipairs({ 0 / 0, 1 / 0, -1 / 0 }) do eq(attempt(function() return json.number(n) end), nil) end
@@ -772,6 +782,22 @@ function T.nobody_is_told_the_path_of_a_device()
 	house.handing:finish(device.id)
 	eq(fetch(house, request("GET", own .. "/", cookie)), no) eq(line_at(own, cookie):match("\r\n\r\n(.*)$"), frames.close(4001))
 	house.handing:stop() eq(#house.log, 0)
+end
+
+-- What a frame of the page shows has headers of its own, and what only tells something leaves the page where it is.
+function T.a_frame_in_the_page()
+	local own = { ["Content-Security-Policy"] = "sandbox; frame-ancestors 'self'" }
+	--: is(own, Map(String, String))
+	local house = house_of(nil, nil, function(path)
+		if path == "/frame/" then return { type = "text/html", body = "<p>In it", headers = own } end
+		return path == "/frame/1" and { type = "text/plain", body = "", status = 204 } or { type = "text/html", body = "<p>Songs" }
+	end)
+	local cookie = enter(house)
+	local page, frame, pressed = fetch(house, request("GET", at(cookie, "/"), cookie)), fetch(house, request("GET", at(cookie, "/frame/"), cookie)), fetch(house, request("GET", at(cookie, "/frame/1"), cookie))
+	has(page, "frame-ancestors 'none'; frame-src 'self'\r\n")
+	has(frame, "\r\nContent-Security-Policy: sandbox; frame-ancestors 'self'\r\n") has(frame, "\r\nX-Content-Type-Options: nosniff\r\n")
+	eq(frame:find("frame-src", 1, true), nil)
+	has(pressed, "HTTP/1.1 204 No Content\r\n") eq(pressed:find("Content-Length", 1, true), nil)
 end
 
 -- A request that fails is written down without its path.

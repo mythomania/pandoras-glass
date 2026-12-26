@@ -11,10 +11,11 @@
 --       steps can be told several times. What is told as added can be a name that a Writing has until it's finished
 --   What is in it is an Entry, by `is`. Each is as it was when it was told, and isn't changed by what happens later:
 --     "file" and "folder": is_same_place(other): whether both are at the same place, whatever is there by now
---       rename(name, told), move_to(place, told): in one step: there is no time at which it's neither here nor there. Fails if something has that name already, or if the
---         file isn't the one that was told any more. move_to fails for a folder of another place, such as another server; move_by_copying is for that
---     "file": a PlacedFile. file: what is there
---       remove(told): takes it out of this folder. The file is gone if it had no other place. Fails if it isn't the one that was told any more
+--       rename(name, told), move_to(place, told): in one step: there is no time at which it's neither here nor there. Fails if something has that name already, or if
+--         somebody else has changed the file since. move_to fails for a folder of another place, such as another server; move_by_copying is for that
+--     "file": a PlacedFile. file: what is there. What was changed through this very `file`, or through what came of it, isn't somebody else's change: remove, rename and
+--         move_to go on with it, and what they tell has the file as it is by then
+--       remove(told): takes it out of this folder. The file is gone if it had no other place. Fails if somebody else has changed it since
 --       count_places: how many it has, in this folder and in others; nil if nobody knows. If it has several, file.replace is nil, as it could only be replaced at one
 --       make_separate(told): this place gets a copy, and so a file of its own
 --     "folder": a Folder itself. remove_if_empty(told): fails if there is something in it. rename, move_to: with all that is in it. is_same_as(other): the same folder, also
@@ -24,7 +25,7 @@
 --   A name is bytes, without "/" and "\0", and isn't "", "." or "..". Some folders can't have every name: they fail, and say why.
 --
 -- What is made of these, for any folder. The Running of all that copies has progress:
---   folder.add_copy(file, place, told): a file with this content. Lost can be that it's a program, and its details. When it was changed is always lost
+--   folder.add_copy(file, place, told): a file with this content. Lost can be that it's a program, and its properties. When it was changed is always lost
 --   folder.copy_folder(from, place, most_bytes, told): a folder with all that is in `from`. Lost can be links, also those that lead out of what is copied, what is neither
 --     file, folder nor link, that several places had the same file, and what is lost with add_copy. most_bytes: it fails before there is more than that; nil: any amount. What
 --     was copied until then stays
@@ -34,6 +35,7 @@
 --   folder.leads_out(path, leads_to): whether a link in the folder `path` of something, "" or "a/b", leads out of it
 -- For impls:
 --   folder.problem_of_name(name) -> why nothing can be called that, or nil
+--   An impl of `file` lets its PlacedFile know what each change has made of it.
 --   folder.subfolder(name, folder, own) -> a Subfolder. own: what a Folder doesn't have
 local files = require("files.file")
 local results = require("results")
@@ -128,11 +130,11 @@ local function add_what_is_known(steps, from, to, next_)
 			next_(losses)
 		end))
 	end
-	local list_details = from.list_details
-	if not list_details then return add_program() end
-	steps.now(list_details(function(listed)
+	local list_properties = from.list_properties
+	if not list_properties then return add_program() end
+	steps.now(list_properties(function(listed)
 		if listed.is ~= "done" then
-			lose("its details", results.why(listed))
+			lose("its properties", results.why(listed))
 			return add_program()
 		end
 		local left, seen = listed.value, {}
@@ -140,19 +142,19 @@ local function add_what_is_known(steps, from, to, next_)
 		local at = 0
 		local function go_on()
 			at = at + 1
-			local detail = left[at]
-			if not detail then return add_program() end
-			local name = detail.name
-			local add = to.set_detail
-			if seen[name] then add = to.add_another_detail end
+			local this_property = left[at]
+			if not this_property then return add_program() end
+			local name = this_property.name
+			local add = to.set_property
+			if seen[name] then add = to.add_another_property end
 			seen[name] = true
 			if not add then
-				lose("the detail " .. name, "files there can't have it")
+				lose("the property " .. name, "files there can't have it")
 				return go_on()
 			end
-			steps.now(add(detail, function(added)
+			steps.now(add(this_property, function(added)
 				if added.is == "done" then return go_on() end
-				lose("the detail " .. name, results.why(added))
+				lose("the property " .. name, results.why(added))
 				go_on()
 			end))
 		end
@@ -245,7 +247,7 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 			end)
 		end
 		-- Without a size it's read in pieces.
-		local own = { is_same_as = file.is_same_as, size_bytes = nil, is_program = file.is_program, loses_if_changed = {}, list_details = file.list_details, read_part = read_part, read = file.read } --: is(own, files.File)
+		local own = { is_same_as = file.is_same_as, size_bytes = nil, is_program = file.is_program, loses_if_changed = {}, list_properties = file.list_properties, read_part = read_part, read = file.read } --: is(own, files.File)
 		own.read = function(content_told) return files.read_whole(own, content_told) end
 		return own
 	end

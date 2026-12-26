@@ -18,7 +18,9 @@
 --     run(is_done): until that is true, while sockets are heard; an error after a while
 --     ask(start) -> the Result that start(told) tells. An error if it's told before start returns, or twice
 --     value(start) -> its value, or an error with what else it was
+--     also_close(close): called by close, the last first
 --     close()
+--   neighbors.each(support, impls, checks) -> the tests: each check with each impl. neighbors.watched(impls, wrap): the same impls, each wrapped with the world's watcher
 local M = {}
 
 function M.new(support)
@@ -35,7 +37,7 @@ function M.new(support)
 	end
 	local tools = { now_ms = processes.now_ms, unix_time = processes.unix_time, wake = sockets.wake, decoder = support.zlib.decoder, random = random }
 	local dial = require("linux.dialing")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, read_file = function(path) return (support.files.read_file(path)) end, random = random })
-	local world = { tools = tools, program = require("linux.speaking")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
+	local world = { tools = tools, c = c, memory = memory, program = require("linux.speaking")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
 
 	-- What a log has of all that is wrapped with this watcher: the entries of watching.entries, but no content.
 	world.log = {}
@@ -144,6 +146,11 @@ function M.new(support)
 			or name == "Windows program" and require("files.formats.windows_program") or name == "Linux program" and require("files.formats.linux_program")
 		return make(own)
 	end
+	local shut_in = nil
+	function world.shut_in_commands()
+		shut_in = shut_in or commands({ path = world.need("bwrap", "BWRAP"), reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } })
+		return shut_in
+	end
 	function world.run(is_done, what)
 		local last = processes.now_ms() + PATIENCE_MS
 		while not is_done() do
@@ -224,6 +231,9 @@ function M.new(support)
 		if result.is ~= "done" then error(result.is .. ": " .. (result.why or ""), 2) end
 		return result.value
 	end
+	function world.also_close(close) closing[#closing + 1] = close end
+	-- What has to be done at the end besides, the last first.
+	function world.at_close(finish) closing[#closing + 1] = finish end
 	function world.close()
 		for i = #closing, 1, -1 do closing[i]() end
 		closing = {}
@@ -231,7 +241,30 @@ function M.new(support)
 	return world
 end
 
+-- One more of `impls`, as "name_watched": the same, but own[field] is wrapped with wrap(thing, watcher) (lua/watching.lua). So a wrapper is seen to be what
+-- it wraps.
+function M.add_watched(impls, name, wrap, field)
+	local make = impls[name]
+	impls[name .. "_watched"] = function(world)
+		local own = make(world)
+		own[field] = wrap(own[field], world.watcher)
+		return own
+	end
+end
+
 -- The tests of a file: each of `checks` for each of `impls`, as "check_name_of_impl". make(world) gives what the checks get after the world.
+-- wrap(impl, watcher): such as folder_watched.Folder. So the checks of an impl are those of its wrapper, too.
+function M.watched(impls, wrap)
+	local all = {}
+	for of, make in pairs(impls) do
+		all[of] = function(world)
+			local made = { make(world) }
+			return wrap(made[1], world.watcher), unpack(made, 2)
+		end
+	end
+	return all
+end
+
 function M.each(support, impls, checks)
 	local tests = {}
 	for of, make in pairs(impls) do

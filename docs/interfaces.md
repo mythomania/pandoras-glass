@@ -38,6 +38,7 @@ said on the way, there is none.
 
 **Done, but something was lost.** That isn't an outcome of its own, as most functions can't lose anything, and who asks them shouldn't have to
 think of it. A function that can tells `WithLosses(T)`: `{ value, losses }`. Whoever wants the value sees the losses beside it. Which one it is, in the words of whoever wrote it, is the `content` of a loss and nowhere else, so that a log can leave it out.
+A `Part` of a list has `losses`, too: what else would be there, but can't be read. Without them, whoever looks for an event would take "it can't be read" for "there is none".
 
 **Something has to be asked in between.** Nothing asks by itself. The function tells what it needs as its value, with a function to go on: a merge tells
 `conflicted`, with the conflicts and `finish`; sending versions tells `needs login`, with `go_on(login, told)`. So its type says that it can ask, the
@@ -97,21 +98,26 @@ Each is in its file, with what it promises. Why they are so:
 
 What a file is, what holds it, and what is in it are three questions, each with an interface of its own.
 
-**File** (`lua/files/file.lua`) has content, and what is known about it: how large it is, when it was changed, and any **details** that somebody or some
-program gave it, such as a tag, a rating or who is on a picture. A detail is a `property.Property` (docs/finding.md), as with everything that can be found. It knows no name and no place: the same file can be in two folders, have ten tags, and be a part of an
+**File** (`lua/files/file.lua`) has content, and what is known about it: how large it is, when it was changed, and any **properties** that somebody or some
+program gave it, such as a tag, a rating or who is on a picture. A property is a `property.Property` (docs/finding.md), as with everything that can be found. It knows no name and no place: the same file can be in two folders, have ten tags, and be a part of an
 album. `replace` fails if the file isn't the one that was told any more, so nothing is lost that nobody has seen. What only looks at files, such as a
 printer or a picture viewer, depends on this and nothing else.
 
 **What holds files:**
 
 - **Collection** (`lua/files/collection.lua`: our own store, TMSU, a disk with extended attributes, S3 with its tags, the parts of a program) is asked for files by what
-  is known about them, with `find(wanted, told)`. So it's a `finding.Findable(File)`, and one search over everything takes it as it is. A file can turn up in any number of them, and in one of them for any number of reasons.
+  is known about them, with `find(conditions, told)`. So it's a `finding.Findable(File)`, and one search over everything takes it as it is. A file can turn up in any number of them, and in one of them for any number of reasons.
 - **Folder** (`lua/folders/folder.lua`: disk, SFTP, WebDAV, S3, ZIP, tar, 7z, RAR, asar) is the special case in which each has one name, and folders are in each other.
   What is told is a **PlacedFile**: the name, what can be done with the place, such as `rename` and `move_to`, and in the field `file` the File. Only what is about folders
   depends on it.
 
-**Taking away and deleting.** `file.remove_detail(tag)` takes a tag from a file, and `placed.remove` takes it out of the folder. The file is only gone if it wasn't anywhere else.
+**Taking away and deleting.** `file.remove_property(tag)` takes a tag from a file, and `placed.remove` takes it out of the folder. The file is only gone if it wasn't anywhere else.
 `file.delete_everywhere` deletes the file, whatever has it. It isn't there where that can't be done, as for a file with several names on a disk: nobody knows the others.
+
+**Changing a file and then its place.** `file.replace` tells a new File, and knows nothing of places. `placed.rename`, `placed.move_to` and `placed.remove` still work after it,
+as they fail only for what somebody else has changed: a change through this very `placed.file` is one's own, also if it was made further inside, in an archive that the file is. So
+whoever is handed only the File can change it, and whoever has the place needn't be told. Another PlacedFile of the same place, told by listing once more, knows nothing of that and fails,
+as before.
 
 **One file, several names.** On a disk a file can be at several places (hard links). `is_same_as` asks for the same file, `is_same_place` for the same place: after
 renaming it's the same file at another place, and after deleting it and making a new one another file at the same place. `folder.add_same_file` gives a file one more place.
@@ -291,3 +297,44 @@ Only HTTP is built now, as only the page needs it.
 - **`is_same_as` and `is_same_place` answer at once,** and from afar nothing can. With a `Key`, comparing is `==`, and lists in the UI, addresses and the log use the same. `is_same_place` is used by tests only.
 - **`Mail.read` gives all attachments with their content,** so a phone would get 20 MB to show a text. They need a `read` of their own, as a file in a chat has.
 - **`follow_progress` can be missing on a Running,** which a page can't know when it calls. It should always be there, and say nothing where nothing can be said.
+
+**Game** (`lua/games/game.lua`: Steam, run-game, itch through its butler, desktop entries, and games of this program such as minesweeper). `game.launch()` starts
+it, and all that takes, such as Steam's number, a path or nothing at all, is in the function. Nothing is there that games are handed to. What is known about a game (`About`)
+is something else than the game: one can know a cover and a playtime without having it, so `entry.game` is nil until it's installed. `launch` is `unclear` where nobody can see
+whether it runs, as with a program from the menu that hands over to another one. Its saves are a Folder, so copying them is what copying folders is; `games.saves` only sees to it
+that the game isn't running, and that what was there is kept.
+
+**Calendar**, **TaskList** and **AddressBook** (CalDAV, CardDAV, one file, a folder of files, todo.txt; birthdays as a calendar; people from mails as an address book). An event that
+repeats is told as each time that it happens, and what is about all of them is in `event.series`: `event.change` is for this one, `series.change_all` and
+`series.change_from_here` for the others, so nobody is asked "this one or all" by a question that a program has to answer. A time says how it was planned: by the clocks of a place, by those on the wall wherever
+one is, or whole days. Free times and conflicts are functions over any calendars. An invitation is a mail with a calendar in it (`lua/calendars/invitations.lua`): made of a calendar and a sender, and
+no interface of its own. So is what a page announces: `lua/calendars/on_pages.lua` makes events of it.
+
+**Web** (`lua/pages/page.lua`: as the server sent it; in Chromium). A page is text, links, forms and facts, which is what it says for programs. A service on the web isn't
+one more page to its users: mail on the web is a Mailbox, and a shop a Store. This is what such an impl is made of where there is nothing better.
+
+**Downloads** (own; aria2; Transmission). They outlive the program, so they're a list and not a Running. For something that is only wanted now, there is `downloads.saving`.
+
+**Feed** (Atom, RSS, JSON Feed; yt-dlp). A blog, a podcast and a channel with videos are the same: entries, some with media that can be saved.
+
+**Store** (Steam; itch.io; any shop whose pages say what they sell). It finds and shows, and tells where a person can buy. Games one has are a Library, not a store.
+
+**Accounts** (statements of banks as CAMT.053, MT940, OFX and tables; hledger). Read only. An Amount has its currency and no fraction, and amounts of two currencies don't add up.
+
+**What costs something** isn't built, as no program here may pay. If it ever is: a function tells an Offer with its Amount and `go_on(amount, told)`, as with all that has to be asked in
+between, and it fails unless exactly that amount is given back, also if the price has changed since. So no code pays without having been told a price, and who
+answers is up to whoever calls.
+
+**Places**, **Ways** and **Weather** (a map in a file; Nominatim, OSRM; Open-Meteo, MET Norway). Three interfaces, as one can have each without the others. A Position is
+two numbers. Weather services learn it only to two digits, about a kilometer.
+
+**Model** (`lua/language_models/model.lua`: OpenAI's way of asking, which llama.cpp and others have, too; Anthropic's). A question with all that was said before, and an answer in parts. It says why it ended,
+since one that is too long or refused reads like a whole one. It can do nothing: what it writes is text, and no function of this program is called because of it.
+
+**Terminals** (`lua/terminals/terminal.lua`: kept by a process of their own; in this one; sessions of tmux). For programs that have nothing else. A Terminal is shown by whoever wants to, or by nobody, and says
+what is seen as rows of text with a look, not as bytes for an emulator. Whether it runs, waits or has ended is a part of what is seen, so nobody can miss it. `docs/terminals.md`.
+
+**Session**, **Permissions**, **SavedSessions** and **Agent** (`lua/agent_sessions/session.lua`: Claude Code and Codex, running and saved; what OpenCode saved): conversations with programs that run commands
+and change files. Allowing is a right apart from reading and talking, and nothing is ever allowed by itself. Why, and how these relate to Chat and Repository: docs/agent-sessions.md.
+
+**Finding and bookmarks** are the same for all of these: docs/finding.md.

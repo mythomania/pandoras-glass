@@ -9,7 +9,8 @@
 --   input.new(ui, now_ms, clipboard, dragged) -> input; coordinates are logical pixels in the UI
 --     dragged(what): the pointer that is down has moved, and nobody here has a use for that; or it was put down on a selected text. what: { text } of
 --     that, or { paths } of what it was put down on. True if the system has the pointer from here on. nil: nobody asks
---   input:down(x, y, button, how) -> whether somebody opened a menu for the right button; input:move(x, y), input:up(x, y), input:cancel(), input:leave()
+--   input:down(x, y, button, how) -> whether somebody opened a menu for the right button; input:move(x, y), input:up(x, y, button), input:cancel(), input:leave()
+--   input:keeps(e) -> whether what has the focus wants this key before anybody makes something of it (controls.Is)
 --   input:wheel(x, y, dy, dx, ctrl) -> whether something scrolled; input:key(e) -> whether somebody took it
 --   input:hover(): after drawing, as another element may lie under the pointer now; -> whether one does
 --   input:field() -> the field that has the focus, and where its text starts on the screen; or nil
@@ -34,6 +35,9 @@ local AGAIN_MS, HOLD_SCROLL_MS = 400, 150
 -- paths: from the inside out.
 --: Dragged = { text = Optional(String), paths = List(String) }
 
+-- Who has the pointer as it is, until that button is let go.
+--: Held = { path = String, button = String, how = How }
+
 local Input = {}
 Input.__index = Input
 
@@ -49,7 +53,7 @@ function M.new(ui, now_ms, clipboard, dragged)
 	--: is(clipboard, Clipboard)
 	--: is(dragged, Optional(Function({ Dragged }, { Boolean })))
 	return setmetatable({ dragged = dragged, ui = ui, now_ms = now_ms, clipboard = clipboard, gesture = nil, last_at = -huge, last_x = 0,
-		last_y = 0, last_count = 0, scroll_path = nil, scroll_at = -huge, inside = false, x = 0, y = 0, over = nil, held = nil }, Input)
+		last_y = 0, last_count = 0, scroll_path = nil, scroll_at = -huge, inside = false, x = 0, y = 0, over = nil, held = nil, pointing = nil }, Input)
 end
 
 -- x, y: from tree.place_in.
@@ -213,6 +217,38 @@ local function pressable(self, paths)
 end
 --: is_function(pressable, { Input, List(String) }, { Optional(String), Optional(controls.Is) })
 
+-- p.x, p.y: in the UI. Whether node took it.
+local function point_at(node, p)
+	--: is(node, Optional(tree.Node))
+	--: is(p, controls.Pointing)
+	local is = is_of(node)
+	local point = is and is.point
+	if not node or not is or not point or is.disabled then return false end
+	local x, y = tree.place_in(node, p.x, p.y)
+	p.x, p.y, p.w, p.h = x - node.sx, y - node.sy, node.w, node.h
+	return point(p)
+end
+--: is_function(point_at, { Optional(tree.Node), controls.Pointing }, { Boolean })
+
+local function pointing_of(what, x, y, button, how, count, dx, dy)
+	--: is(what, controls.PointingKind); is(x, Number); is(y, Number); is(button, Optional(String)); is(how, Optional(How)); is(count, Number); is(dx, Number); is(dy, Number)
+	return { is = what, button = button, x = x, y = y, w = 0, h = 0, dx = dx, dy = dy, count = count, shift = how ~= nil and how.shift, ctrl = how ~= nil and how.ctrl, device = how and how.device or "mouse" }
+end
+--: is_function(pointing_of, { controls.PointingKind, Number, Number, Optional(String), Optional(How), Number, Number, Number }, { controls.Pointing })
+
+-- The innermost that takes the pointer as it is, if nobody in it has a use for a press.
+local function pointed(self, nodes)
+	--: is(self, Input)
+	--: is(nodes, List(tree.Node))
+	for _, node in ipairs(nodes) do
+		local is = is_of(node)
+		if is and is.point then return node end
+		if node.el.kind == "view" or is and (is.press or is.drag or is.edit or is.bar) then return nil end
+	end
+	return nil
+end
+--: is_function(pointed, { Input, List(tree.Node) }, { Optional(tree.Node) })
+
 function Input:hover()
 	local gesture, hub = self.gesture, self.ui.hub
 	local hovered, pressed, over, held = nil, nil, nil, nil
@@ -354,7 +390,18 @@ function Input:down(x, y, button, how)
 	--: is(paths, List(String))
 	self.x, self.y, self.inside = x, y, how.device ~= "touch"
 	if not leave_tops(self, x, y) then return end
-	for _, node in ipairs(self:at(x, y)) do paths[#paths + 1] = node.path end
+	local under = self:at(x, y)
+	for _, node in ipairs(under) do paths[#paths + 1] = node.path end
+	local again = now >= self.last_at and now - self.last_at < AGAIN_MS and abs(x - self.last_x) < 4 and abs(y - self.last_y) < 4
+	local count, taker = again and self.last_count + 1 or 1, pointed(self, under)
+	if taker and not self.pointing and point_at(taker, pointing_of("press", x, y, button, how, count, 0, 0)) then
+		self.last_count, self.last_at, self.last_x, self.last_y = count, now, x, y
+		local held = { path = taker.path, button = button, how = how }
+		--: is(held, Held)
+		self.pointing = held
+		if taker.el.is and taker.el.is.focusable then self.ui:set_focus(taker.path, false) end
+		return true
+	end
 	if button == "middle" then
 		local path, is = pressable(self, paths)
 		local node = node_of(self, path)
@@ -370,8 +417,7 @@ function Input:down(x, y, button, how)
 	end
 	if button == "right" then return ask_menu(self:at(x, y)[1], x, y, how.device) end
 	if button ~= "left" then return end
-	local again = now >= self.last_at and now - self.last_at < AGAIN_MS and abs(x - self.last_x) < 4 and abs(y - self.last_y) < 4
-	self.last_count = again and self.last_count + 1 or 1
+	self.last_count = count
 	self.last_at, self.last_x, self.last_y = now, x, y
 	local pressed = node_of(self, (pressable(self, paths)))
 	local before = pressed and tree.laid(pressed)
@@ -448,9 +494,14 @@ function Input:move(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	self.x, self.y = x, y
-	local gesture = self.gesture
+	local gesture, pointing = self.gesture, self.pointing
+	if pointing then
+		point_at(node_of(self, pointing.path), pointing_of("move", x, y, pointing.button, pointing.how, 0, 0, 0))
+		return
+	end
 	if not gesture then
 		self.inside = true
+		point_at(pointed(self, self:at(x, y)), pointing_of("move", x, y, nil, nil, 0, 0, 0))
 		local before = self.ui.hub.hovered
 		self:hover()
 		local is = is_of(node_of(self, self.ui.hub.hovered))
@@ -495,10 +546,20 @@ function Input:move(x, y)
 	self:hover()
 end
 
-function Input:up(x, y)
+-- button: nil for the left one, or a finger.
+function Input:up(x, y, button)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: is(button, Optional(String))
 	catch_up(self)
+	local pointing = self.pointing
+	if pointing then
+		if (button or "left") ~= pointing.button then return end
+		self.pointing = nil
+		point_at(node_of(self, pointing.path), pointing_of("release", x, y, pointing.button, pointing.how, 0, 0, 0))
+		return self:hover()
+	end
+	if button and button ~= "left" then return end
 	local gesture = self.gesture
 	self.gesture = nil
 	if gesture and gesture.dragging and not gesture.over then drag(node_of(self, gesture.dragging), x, y, false, gesture.how.device, true) end
@@ -524,7 +585,10 @@ end
 
 -- The system took the gesture away.
 function Input:cancel()
-	self.gesture = nil
+	local pointing = self.pointing
+	self.gesture, self.pointing = nil, nil
+	-- Whoever was told of the press would wait for the end of it.
+	if pointing then point_at(node_of(self, pointing.path), pointing_of("release", self.x, self.y, pointing.button, pointing.how, 0, 0, 0)) end
 	self:hover()
 end
 
@@ -556,10 +620,15 @@ function Input:wheel(x, y, dy, dx, ctrl)
 	local now, path = self.now_ms(), self.scroll_path
 	if path and now - self.scroll_at < HOLD_SCROLL_MS and node_of(self, path) then
 		self.scroll_at = now
+		if point_at(node_of(self, path), pointing_of("wheel", x, y, nil, nil, 0, dx or 0, dy)) then return true end
 		return self.ui:scroll(path, dy, dx)
 	end
 	self.scroll_path = nil
 	for _, node in ipairs(self:at(x, y)) do
+		if point_at(node, pointing_of("wheel", x, y, nil, nil, 0, dx or 0, dy)) then
+			self.scroll_path, self.scroll_at = node.path, now
+			return true
+		end
 		local is = node.el.is
 		local bar = is and is.bar
 		local view = node.el.kind == "view" and node.path or bar and bar.view
@@ -666,10 +735,11 @@ local function hand_on(self, e)
 	--: is(self, Input)
 	--: is(e, controls.Key)
 	catch_up(self)
-	if common_key(self, e) then return true end
+	local is_kept = self:keeps(e)
+	if not is_kept and common_key(self, e) then return true end
 	local top, node = self.ui:blocking(), node_of(self, self.ui.hub.focus)
 	if not node or top and not tree.lies_inside(node, top) then node = outermost(top or self.ui.root) end
-	if node and (e.key == "menu" or e.key == "f10" and e.shift) and not e.again then
+	if node and not is_kept and (e.key == "menu" or e.key == "f10" and e.shift) and not e.again then
 		-- Under the active item, or whoever has the focus.
 		local is, items = node.el.is, node.seen and node.seen.items
 		local item = is and is.active and items and items[is.active] or node
@@ -697,13 +767,22 @@ local function hand_on(self, e)
 		end
 		node = node.parent
 	end
-	if e.key == "tab" and not e.ctrl then
+	local focus = is_of(node_of(self, self.ui.hub.focus))
+	if e.key == "tab" and (not e.ctrl or focus and focus.keeps) then
 		self:tab(e.shift)
 		return true
 	end
 	return false
 end
 --: is_function(hand_on, { Input, controls.Key }, { Boolean })
+
+function Input:keeps(e)
+	--: is(e, controls.Key)
+	local is = is_of(node_of(self, self.ui.hub.focus))
+	local keeps = is and is.keeps
+	return keeps ~= nil and keeps(e)
+end
+--: is_function(Input.keeps, { Input, controls.Key }, { Boolean })
 
 function Input:key(e)
 	--: is(e, controls.Key)

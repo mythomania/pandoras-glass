@@ -8,6 +8,9 @@
 -- isn't possible yet: it's left out where it's Optional.
 local M = {}
 
+-- Another one whenever something is written as JSON in another way, as pages keep what they got.
+local FORMAT = "1"
+
 local GIVEN = { String = "carried.text", Number = "carried.number", Boolean = "carried.boolean" }
 local OF_RESULTS = { Nothing = "carried.nothing", Login = "carried.login", Loss = "carried.loss", Content = "carried.content", Password = "carried.password" }
 local AROUND = { List = "carried.list(%s, side)", Optional = "carried.optional(%s)", ["results.WithLosses"] = "carried.with_losses(%s, side)" }
@@ -55,6 +58,7 @@ function M.write(watched, parse, name, read, hash)
 				if call.way == "compared" then reads[#reads + 1] = ("%s = function(other) return carried.is_same(at, %s_at.get(other)) end"):format(field, call.takes.name)
 				elseif call.way == "followed" then
 					if not is_optional then fail(value, "a follower that is always there") end
+				elseif call.way == "answered" or call.way == "begun" then fail(value, "a function that can't say how it went")
 				else
 					local gives, how = kind(call.gives), does(called.marks)
 					if call.way == "listed" then gives = ("carried.part(%s, side)"):format(gives) end
@@ -78,7 +82,9 @@ function M.write(watched, parse, name, read, hash)
 				written[#written + 1] = literals[#literals]
 				reads[#reads + 1] = ("%s = %q"):format(field, value.value)
 			else
-				if value.marks and value.marks.Key then key = field end
+				local around, inner = own.call_of(value)
+				local marks = value.marks or around == "Optional" and inner[1].marks
+				if marks and marks.Key then key = field end
 				local how = kind(value)
 				written[#written + 1] = ('carried.field("%s", %s.write(value.%s, way .. "/%s"))'):format(field, how, field, field)
 				reads[#reads + 1] = ("%s = %s.read(f.%s)"):format(field, how, field)
@@ -212,7 +218,7 @@ function M.write(watched, parse, name, read, hash)
 	end
 	add_annotations(own.declared)
 	put("-- Another one if the types are others, so that nothing old is read as something new.")
-	put("local VERSION = %q", hash(table.concat(annotations, "\n")))
+	put("local VERSION = %q", hash(FORMAT .. table.concat(annotations, "\n")))
 	put("local M = {}")
 	put("-- What each thing is that was given out, by its Entry; and in the page, where each came from.")
 	for _, own_name in ipairs(own.declared.order) do

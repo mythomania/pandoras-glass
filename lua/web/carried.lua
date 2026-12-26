@@ -205,21 +205,24 @@ end
 function M.part(kind, side)
 	--: is(kind, Carried(T))
 	--: is(side, Side)
-	local list = M.list(kind, side)
+	local list, losses = M.list(kind, side), M.list(M.loss, side)
 	return { write = function(value, way)
 		local more, text = value.list_more, '{"items":' .. list.write(value.items, way)
+		if #value.losses > 0 then text = text .. ',"losses":' .. losses.write(value.losses, way) end
 		if not more then return text .. "}" end
 		local entry = side.add(way .. "+", "", { list_more = { does = "reads", call = function(_, _, hear) return M.give(more, M.part(kind, side), way .. "+", hear) end } })
 		return text .. ',"more":' .. json.any_text(entry.at) .. "}"
 	end, read = function(value)
 		local f = values.fields(value)
-		local items, list_more = list.read(f.items), nil
+		local items, lost, list_more = list.read(f.items), {}, nil
+		--: is(lost, List(results.Loss))
+		if not values.is_nil(f.losses) then lost = losses.read(f.losses) end
 		--: is(list_more, Optional(Function({ results.Told(results.Part(T)) }, { results.Running })))
 		if not values.is_nil(f.more) then
 			local at = values.text(f.more)
 			list_more = function(told) return M.ask(side, at, "list_more", "reads", nil, M.part(kind, side), told) end
 		end
-		return { items = items, list_more = list_more }
+		return { items = items, losses = lost, list_more = list_more }
 	end, key = no_key, version = kind.version }
 end
 --: is_function(M.part, { Carried(T), Side }, { Carried(results.Part(T)) })
