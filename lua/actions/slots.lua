@@ -4,6 +4,7 @@
 --   slots.new({ count, usage, state, changed }) -> Slots. state: plain data that is kept, {} at first; changed(): it's to be kept
 --     arrange(contexts, available, initial) -> by slot, from 1 on: the action there, or nil. The slots are those of the first context. One that can't be done now leaves its slot empty.
 --       initial: by slot: what a context begins with. If that is another than it was, it holds again, unless the person has placed something in that context
+--       is_apart(id), an option: this one only gets a slot by place()
 --     place(context, id, slot): where the person wants it; it stays there, and what was there gets its old slot
 local usages = require("actions.usage")
 
@@ -12,7 +13,7 @@ local M = {}
 -- began: the initial slots that these come from, as text; nil: from before that was kept.
 --: Own = { ids = Map(Number, String), placed = Set(String), began = Optional(String) }
 --: State = Map(String, Own)
---: Options = { count = Number, usage = usages.Usage, state = State, changed = Function({}, {}) }
+--: Options = { is_apart = Function({ String }, { Boolean }), count = Number, usage = usages.Usage, state = State, changed = Function({}, {}) }
 --: Slots = { arrange = Function({ List(String), List(String), Map(Number, String) }, { Map(Number, String) }), place = Function({ String, String, Number }, {}) }
 
 -- So many times as much one is used before it takes another's slot; with so many uses' weight those set by hand begin.
@@ -56,7 +57,7 @@ function M.new(o)
 			for slot = 1, count do there[own.ids[slot] or ""] = true end
 			for _, id in ipairs(available) do
 				offered[id] = true
-				if not there[id] then waiting[#waiting + 1] = id end
+				if not there[id] and not o.is_apart(id) then waiting[#waiting + 1] = id end
 			end
 			local place = {} --: is(place, Map(String, Number))
 			for i, id in ipairs(waiting) do place[id] = i end

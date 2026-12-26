@@ -124,19 +124,29 @@ end
 local WHOLE, PART, STILL = beside_bar(nil), beside_bar(TABLE * 16), arrange.behind(0, 0)
 
 -- In a box of w by h. A mark without corners is a dot.
-local function draw_mark(list, mark, w, h, color)
+-- halo: the color of a line around it, or 0 for none.
+local function draw_mark(list, mark, w, h, color, halo)
 	--: is(list, display.DisplayList)
 	--: is(mark, marks.Mark)
 	--: is(w, Number)
 	--: is(h, Number)
 	--: is(color, Number)
+	--: is(halo, Number)
 	if #mark.points == 0 then return list:round_rect(w / 4, h / 4, w / 2, h / 2, min(w, h) / 4, color, 0, 0) end
 	local contour = {}
 	--: is(contour, harfbuzz.Contour)
-	for i, p in ipairs(mark.points) do contour[i] = { p[1] * w, p[2] * h, 1 } end
+	local around = {} --: is(around, List(Number))
+	for i, p in ipairs(mark.points) do
+		contour[i] = { p[1] * w, p[2] * h, 1 }
+		around[2 * i - 1], around[2 * i] = p[1] * w, p[2] * h
+	end
+	if halo > 0 then
+		around[#around + 1], around[#around + 2] = around[1], around[2]
+		list:stroke(around, 2, halo)
+	end
 	list:shape({ path = { contour } }, color)
 end
---: is_function(draw_mark, { display.DisplayList, marks.Mark, Number, Number, Number }, {})
+--: is_function(draw_mark, { display.DisplayList, marks.Mark, Number, Number, Number, Number }, {})
 
 local function draw_nothing() end
 --: is(draw_nothing, elements.Draw)
@@ -282,14 +292,14 @@ function M.new(o)
 	end
 	--: is_function(line, { Number, Number, Optional(Number) }, { elements.Arrange })
 
-	-- What draws a mark (ui.marks) into its square; args: the color
+	-- What draws a mark (ui.marks) into its square; args: the color, and that of its halo or 0
 	local function sign(name)
 		--: is(name, String)
 		local known = signs[name]
 		if known then return known end
 		local mark = marks.of(name, rtl)
 		local function draw(list, w, h, args)
-			draw_mark(list, mark, w, h, args[1] or 0)
+			draw_mark(list, mark, w, h, args[1] or 0, args[2] or 0)
 		end
 		--: is(draw, elements.Draw)
 		signs[name] = draw
@@ -302,7 +312,7 @@ function M.new(o)
 		--: is(name, Optional(String))
 		--: is(ink, Ink)
 		local size = marks.of(name or "tick", rtl).size * ink.size * em
-		return { kind = "drawing", w = size, h = size, draw = name and sign(name) or draw_nothing, args = { ink.color.value } }
+		return { kind = "drawing", w = size, h = size, draw = name and sign(name) or draw_nothing, args = { ink.color.value, ink.halo and ink.halo.color or 0 } }
 	end
 	--: is_function(mark_in, { Optional(String), Ink }, { elements.Element })
 
@@ -624,7 +634,7 @@ function M.new(o)
 		local mask, may = met(worn, near)
 		local ink = inked(around.ink, rule_of(worn, mask))
 		local size = BOX * ink.size * em
-		return dresser.square(worn, mask, may, ink, size, { kind = "drawing", w = 0, h = 0, draw = mark and sign(mark) or draw_nothing, args = { ink.color.value } })
+		return dresser.square(worn, mask, may, ink, size, { kind = "drawing", w = 0, h = 0, draw = mark and sign(mark) or draw_nothing, args = { ink.color.value, ink.halo and ink.halo.color or 0 } })
 	end
 	--: is_function(tick_box, { Dress, Around, String, Optional(String), Boolean, Boolean, List(String) }, { elements.Element })
 
