@@ -41,7 +41,7 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 local M = {}
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), bare = Optional(Boolean), floats = Optional(Boolean) }
---: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })) }
+--: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean }, {})) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
 -- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.edged), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
@@ -502,6 +502,7 @@ local function open_one(system, o, where, heard, uses)
 			close_menu()
 			if with then with.close() end
 			o.closed(win.dead)
+			ui:close()
 		end,
 		-- goes_on(e): somebody else has it.
 		handle = function(events, goes_on)
@@ -667,6 +668,7 @@ function Windows:is_open() return #self.all > 0 end
 --: is_function(Windows.is_open, { Windows }, { Boolean })
 
 function Windows:run()
+	local has_closed = false
 	while #self.all > 0 do
 		local nexts, time = {}, self.system.now_ms()
 		--: is(nexts, Map(Number, Number))
@@ -685,6 +687,11 @@ function Windows:run()
 				wait = wait < 0 and left or min(wait, left)
 			end
 		end
+		local before_waiting = self.system.before_waiting
+		if wait ~= 0 and before_waiting then
+			before_waiting(has_closed)
+			has_closed = false
+		end
 		-- ipairs also comes to those that are opened meanwhile.
 		local left = {}
 		--: is(left, List(Shown))
@@ -698,6 +705,8 @@ function Windows:run()
 				if self.reader then self.reader:remove(shown.ui) end
 				shown.closed()
 				shown.win:close()
+				-- Whoever is remembered keeps its whole view.
+				self.used, has_closed = nil, true
 			end
 		end
 		self.all = left

@@ -87,7 +87,8 @@ local M = {}
 --: Given = { name = String, type = String, write = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- What a View gets from its window:
 --   frame: the window, for planes that resize it when zooming; nil: the view doesn't control the size
---   begins: the first BEGINS bytes of the file, to check whether the Way supports it. read: the whole content, read once for all callers. read_again: the current content
+--   begins: the first BEGINS bytes of the file, to check whether the Way supports it. read: the whole content, read once for all Ways that are asked. read_again: the current content
+--   version(): which version of the file was read or written last; nil: nobody knows. is_still(version, hear): whether the file is that one. Then it needn't be read again
 --   replace: writes new content, but only if the file still has the content that was last read or written
 --   note(): saves the current out() immediately, even if the program ends right after
 --   label(id), key(id): an action's label, and its shortcut as shown to the user, or nil. at(): the current address of the thing

@@ -110,7 +110,7 @@ return function(tools, coloring, view_of, schemas_)
 			local chosen = nil --: is(chosen, Optional(String))
 			for _, one in ipairs({ "text", "tree", "table" }) do if saved.as == one then chosen = one end end
 			local wanted = chosen or view_of(format.id)
-			local is_large = wanted == nil and format.is_large(text.begun)
+			local is_large = wanted == nil and format.is_large(text.field:text())
 			local is_text = wanted == "text" or is_large
 			if type(saved.scale) == "number" then scale = saved.scale end
 			local opened = nil --: is(opened, Optional(List(String)))

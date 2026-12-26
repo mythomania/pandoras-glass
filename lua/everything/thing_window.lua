@@ -912,9 +912,8 @@ function M.open(program, first, saved, told, as)
 			local window = opened
 			if window then window.come_forward() end
 		end, view = new.out, out = function()
-			local out, spots = new.out(), kept:out()
 			-- What is typed is written down by itself (everything.written).
-			spots.fields = {}
+			local out, spots = new.out(), kept:out(true)
 			local fields_out = { at = mine.at, kept = kept_json.write(spots) } --: is(fields_out, Map(String, Json))
 			if out ~= nil then fields_out.view = out end
 			if as then fields_out.as = as end
@@ -1008,16 +1007,25 @@ function M.open(program, first, saved, told, as)
 		-- Which one it is that was read or written here last: only that one is ever replaced.
 		local exact_at = nil --: is(exact_at, Optional(String))
 		reads = false
+		-- hear(at, found, one): the address of the file as it is now, which changes with its content; nil: there is none.
+		local function find_now(hear)
+			--: is(hear, Function({ Optional(String), results.Result(reaching.Found), Optional(Thing) }, {}))
+			reach.find(mine.at, function(found)
+				if found.is ~= "done" then return hear(nil, found, nil) end
+				local one = thing.read(types, found.value.type, found.value.value)
+				local now = one and thing.part(types, one, by.shows)
+				local at = now and now.value.at
+				hear(type(at) == "string" and at or nil, found, one)
+			end)
+		end
+		--: is_function(find_now, { Function({ Optional(String), results.Result(reaching.Found), Optional(Thing) }, {}) }, {})
 		local function read_again(hear)
 			--: is(hear, results.Told(String))
 			reads = true
 			local own_thing = mine
-			reach.find(own_thing.at, function(found)
+			find_now(function(at, found, one)
 				if found.is ~= "done" then return hear(found) end
-				local one = thing.read(types, found.value.type, found.value.value)
-				local now = one and thing.part(types, one, by.shows)
-				local at = now and now.value.at
-				if type(at) ~= "string" then return hear(results.failed("The file was replaced by something else.")) end
+				if not at then return hear(results.failed("The file was replaced by something else.")) end
 				reach.call(at, "read", nil, function(got)
 					if got.is ~= "done" then return hear(got) end
 					local value = got.value.value
@@ -1073,7 +1081,7 @@ function M.open(program, first, saved, told, as)
 			local step, why = program.look.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
 		end, clock = program.clock, is_cut = function(one) return program.cut.has(one.at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = edit, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
-			read_again = read_again, replace = function(bytes, hear)
+			read_again = read_again, version = function() return exact_at end, is_still = function(version, hear) find_now(function(at) hear(at == version) end) end, replace = function(bytes, hear)
 				local at = exact_at
 				if not at then return hear(results.failed("The file hasn't been loaded.")) end
 				reach.call(at, "replace", bytes, function(got)
@@ -1106,7 +1114,11 @@ function M.open(program, first, saved, told, as)
 					for _, each in ipairs(readers) do each(result) end
 				end)
 			end }, function(new)
-				if new then return show(new, by) end
+				if new then
+					-- Only for the Ways that were asked: a view has the text in its own form, and this could be another long one.
+					content = nil
+					return show(new, by)
+				end
 				ask_way(i + 1)
 			end)
 	end

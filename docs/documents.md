@@ -437,7 +437,27 @@ Before, 3.9 MB took 2.2 s to open, 17.5 ms per keystroke and 1.3 GB.
 - The draft that a CSV table reads (`everything/drafted.lua`) was part of the saved session, which is written again at every change of a window. Now it's written down as typed text is.
 - What a change is given was written into an address that nobody used, as JSON, so saving took 6 s for 94 MB.
 
-A file of 94 MB opens in 2 s and is saved in 1, and the window doesn't react meanwhile. It costs memory: the program has 0.45 to 0.8 GB with such a file open, and 1 to 1.3 GB once it was changed and saved. Longer files aren't opened as text. *Not built:* searching in files still skips those above 4 MB.
+A file of 94 MB opens in 2 s and is saved in 1, and the window doesn't react meanwhile. Longer files aren't opened as text. *Not built:* searching in files still skips those above 4 MB.
+
+**A long text is in memory once.** Everything that needs it shares the one string that was read: `text/pieces.lua` is a tree of ranges of it, with what was typed as small pieces between them. What the file has, what is being saved, each undo step and what is still to be written down are such trees, too. With each comes an index: for every 2 KB, how many lines, characters and wrapped lines come before. It takes about 13 % of the size of the text. The memory of the whole program, in MB, in a private compositor with a second small window [T]; in brackets the highest since the step before:
+
+| | 1 MB | 10 MB | 97 MB | 97 MB before |
+|---|---|---|---|---|
+| before, with the small window | 43 | 43 | 43 | 47 |
+| opened | 62 | 78 (110) | 165 (448) | 587 |
+| at the end | 59 | 79 | 166 | 488 (601) |
+| one letter typed | 62 | 77 | 170 (220) | 948 |
+| saved | 71 | 69 (135) | 170 (654) | 922 (1110) |
+| closed | 63 | 68 | 64 | 923 |
+
+What had held the rest:
+
+- The text itself up to three times: as read, as pieces of 1 KB, and as the string that was last put together from them. The pieces with their measures were 400,000 tables, 120 MB.
+- After closing, everything. A closed window's parts were still told of changes to what outlives it, the window list remembered the window that was used last, and the editor of a field was in a weak table whose value led back to its key, which Lua never collects. LuaJIT's compiled code also keeps the functions that it was made for, and all that these hold; so when a window closes and much is left, that code is dropped.
+- Garbage, because LuaJIT only collects while it allocates, so a program that waits for a person keeps it. Now it's collected before waiting if there are more than 32 MB.
+- Holes. LuaJIT gives strings of more than 128 KB back to the system, but not the pages of small ones as long as anything on them is alive. So a long text is read, compared, hashed and written down in larger parts, and the file of a typed text has it as it is and not as JSON, whose escapes made millions of small strings.
+
+*Not built:* reading and saving in parts. Both still put the text together as one string, which with its parts and LuaJIT's buffer is what the brackets show. The file is also not mapped: if another program shortens a mapped file, the next look at the missing part ends the program with SIGBUS, and if it writes into the file, the text changes under the edits that refer to places in it. A copy of our own can't be changed by anybody. What is deleted from a text, or replaced by another program's version, stays in memory for undoing until the window is closed. That a file was changed is noticed by its version; only then is it read again.
 
 **The font is a choice, and nothing relies on a fixed width:** code uses the system's monospace font by default (`letters = "fixed"`), and even there Japanese, emoji and glyphs from fallback fonts are wider. So positions are
 measured, never counted. A tab goes to the next stop from the beginning of its line, also after wrapping; stops are 8 or `tab` spaces apart, as measured in the font, and one that is nearer than half a digit is skipped, as in CSS Text 3.
