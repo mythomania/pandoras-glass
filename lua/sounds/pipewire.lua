@@ -76,7 +76,7 @@ return function(options)
 		--: is(next_, Function({ Node }, {}))
 		look(steps, serial, fail, function(state)
 			for _, node in ipairs(state.nodes) do if node.serial == serial then return next_(node) end end
-			fail(results.failed("it isn't there any more"))
+			fail(results.failed("it no longer exists"))
 		end)
 	end
 	--: is_function(again, { Steps, Number, Function({ results.Trouble }, {}), Function({ Node }, {}) }, {})

@@ -62,11 +62,11 @@ function M.new(sys)
 		--: is(is_quick, Optional(Boolean))
 		film_file.rewind()
 		local ok, film, reason = f.avformat_open_input("fd:")
-		if not ok or not film then error(words("this isn't a file that can be read", reason), 0) end
+		if not ok or not film then error(words("this file can't be read", reason), 0) end
 		if is_quick then return film end
 		local found
 		found, reason = f.avformat_find_stream_info(film)
-		check(found, "what is in it can't be found out", reason)
+		check(found, "its content can't be recognized", reason)
 		return film
 	end
 	--: is_function(open, { Optional(Boolean) }, { ffmpeg.AVFormatContext })
@@ -156,7 +156,7 @@ function M.new(sys)
 		local packet = self.packet
 		local is_there, reason = f.av_read_frame(self.film, packet)
 		if not is_there then
-			if reason ~= f.AVERROR_EOF then self:trouble("the file can't be read any further", reason, self.fed_at) end
+			if reason ~= f.AVERROR_EOF then self:trouble("the rest of the file can't be read", reason, self.fed_at) end
 			self.is_draining = true
 			f.avcodec_send_packet(self.context, nil)
 			return
@@ -268,20 +268,20 @@ function M.new(sys)
 		if not stream or not about then error("there is no such track", 0) end
 		local id = f.AVCodecParameters_codec_id(about)
 		local codec = f.avcodec_find_decoder(id)
-		if not codec then error("nothing here can decode " .. f.avcodec_get_name(id), 0) end
+		if not codec then error("the format " .. f.avcodec_get_name(id) .. " isn't supported", 0) end
 		local context = f.avcodec_alloc_context3(codec)
 		if not context then error("there isn't enough memory", 0) end
 		local ok, reason = f.avcodec_parameters_to_context(context, about)
-		check(ok, "nothing can be decoded", reason)
+		check(ok, "it can't be decoded", reason)
 		local num, den = f.AVStream_time_base_num(stream), f.AVStream_time_base_den(stream)
-		if num <= 0 or den <= 0 then error("its times have no unit", 0) end
+		if num <= 0 or den <= 0 then error("its time unit is invalid", 0) end
 		f.AVCodecContext_set_thread_count(context, THREADS)
 		f.AVCodecContext_set_max_pixels(context, MOST_PIXELS)
 		f.AVCodecContext_pkt_timebase_set_num(context, num)
 		f.AVCodecContext_pkt_timebase_set_den(context, den)
 		local is_open
 		is_open, reason = f.avcodec_open2(context, codec)
-		check(is_open, "nothing can be decoded", reason)
+		check(is_open, "it can't be decoded", reason)
 		choose(film, number, clock)
 		local packet = f.av_packet_alloc()
 		if not packet then error("there isn't enough memory", 0) end
