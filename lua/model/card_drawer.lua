@@ -24,7 +24,7 @@ local writers = require("model.card_writer")
 --: extends(on_card.Draw, pieces.Drawn)
 --: Card = { writer = Function({}, { Optional(writers.Writer) }), send = Function({ Optional(Number), Function({ Boolean, Optional(memories.UInt32s) }, {}) }, {}) }
 --: Options = { memory = memories.Memory, card = Card, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Function({}, { Number }),
---:     longest_ms = Function({}, { Number }) }
+--:     longest_ms = Function({}, { Number }), most_textures = Function({}, { Number }) }
 
 -- How long checking goes on before others get their turn (ms), and how many indices and vertices are checked between
 -- two looks at the clock.
@@ -36,6 +36,8 @@ local STARTS_MS, LOOKS_MS = 15000, 30
 -- The most pixels of a picture that is drawn, and of a texture. Emptying, reading back and filling one aren't counted
 -- into what an order may cost (gpu.solid), so their size has a limit here: 8192 x 8192.
 local MOST_PIXELS = 2 ^ 26
+-- The most pixels of a picture that is drawn larger for smooth edges. A pixel takes 8 bytes with its depth: 256 MiB.
+local MOST_ENLARGED = 2 ^ 25
 -- Where the costs' `longest` is above gpu.solid.ON_CARD, nothing has to be strict, and what triangles cost at worst is
 -- far above what they cost: there an order is filled up to a count that follows how long the last one took, toward
 -- PIECE_MS (ms), at most GROWS times as much as before.
@@ -46,6 +48,31 @@ local BOXES = 8192
 local LIGHT, LIGHT_MUCH, ABOVE, BELOW = { -0.371, 0.743, 0.557 }, 0.8, 0.35, 0.15
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
+
+-- A picture at half the width and height: each pixel the mean of four, colors weighted by their alpha as they aren't
+-- multiplied with it.
+local function halve(memory, image)
+	--: is(memory, memories.Memory); is(image, raster.Image)
+	local w, h = max(1, floor(image.w / 2)), max(1, floor(image.h / 2))
+	local out = memory.UInt32s(w * h)
+	local from, to = image.px:bytes(), out:bytes()
+	local right, below = image.w > 1 and 4 or 0, image.h > 1 and 4 * image.w or 0
+	for y = 0, h - 1 do
+		for x = 0, w - 1 do
+			local at, into = 4 * (2 * y * image.w + 2 * x), 4 * (y * w + x)
+			local a1, a2, a3, a4 = from:get(at + 3), from:get(at + right + 3), from:get(at + below + 3), from:get(at + below + right + 3)
+			local alpha = a1 + a2 + a3 + a4
+			for part = 0, 2 do
+				local sum = alpha == 0 and from:get(at + part) + from:get(at + right + part) + from:get(at + below + part) + from:get(at + below + right + part)
+					or (from:get(at + part) * a1 + from:get(at + right + part) * a2 + from:get(at + below + part) * a3 + from:get(at + below + right + part) * a4) * 4 / alpha
+				to:set(into + part, floor(sum / 4 + 0.5))
+			end
+			to:set(into + 3, floor(alpha / 4 + 0.5))
+		end
+	end
+	return { px = out, w = w, h = h }
+end
+--: is_function(halve, { memories.Memory, raster.Image }, { raster.Image })
 
 local function megabytes(bytes)
 	--: is(bytes, Number)
@@ -85,6 +112,8 @@ return function(o)
 		-- and the textures (pictures[...].id), 0 for none. is_sent: it has the records. is_pictured: and every texture that
 		-- is here.
 		local process, is_sent, is_pictured, records, picture, picture_w, picture_h = nil, false, false, 0, 0, 0, 0
+		-- small: the picture that is read where `picture` is drawn larger for smooth edges, 0 for none.
+		local small, small_w, small_h = 0, 0, 0
 		--: is(process, Optional(writers.Writer))
 		local pictures, textures, draws, hears = {}, {}, {}, {}
 		--: is(pictures, Map(Number, on_card.Pictured)); is(textures, Map(Number, raster.Image)); is(draws, List(on_card.Draw)); is(hears, List(Function({}, {})))
@@ -129,7 +158,7 @@ return function(o)
 			end
 			if own ~= process then
 				for _, known in pairs(pictures) do known.id = 0 end
-				process, is_sent, is_pictured, records, picture = own, false, false, 0, 0
+				process, is_sent, is_pictured, records, picture, small = own, false, false, 0, 0, 0
 			end
 			if not is_sent then
 				send_all(own)
@@ -139,10 +168,22 @@ return function(o)
 				send_pictures(own)
 				is_pictured = true
 			end
-			if picture == 0 or w ~= picture_w or h ~= picture_h then
+			-- Edges are smooth as it's drawn `by` times as large and each pixel is the mean of by x by.
+			local by = min(3, max(1, floor((projection.smooth or 2) + 0.5)))
+			while by > 1 and by * by * w * h > MOST_ENLARGED do by = by - 1 end
+			local wide, high = by * w, by * h
+			if picture == 0 or wide ~= picture_w or high ~= picture_h then
 				if picture ~= 0 then orders.code.gone(own.steps, picture) end
-				picture, picture_w, picture_h = own:new_id(), w, h
-				orders.code.picture(own.steps, picture, "solid", w, h)
+				picture, picture_w, picture_h = own:new_id(), wide, high
+				orders.code.picture(own.steps, picture, "solid", wide, high)
+			end
+			if small ~= 0 and (by == 1 or w ~= small_w or h ~= small_h) then
+				orders.code.gone(own.steps, small)
+				small = 0
+			end
+			if by > 1 and small == 0 then
+				small, small_w, small_h = own:new_id(), w, h
+				orders.code.picture(own.steps, small, "color", w, h)
 			end
 			local constants = o.memory.UInt32s(solid.CONSTANTS)
 			local reals = constants:floats()
@@ -151,7 +192,7 @@ return function(o)
 			local light = projection.light or { LIGHT[1] or 0, LIGHT[2] or 0, LIGHT[3] or 0, LIGHT_MUCH, ABOVE, BELOW }
 			for i = 1, 3 do reals:set(start + 16 + i, projection.eye[i] or 0) end
 			for i = 1, 6 do reals:set(start + 19 + i, light[i] or 0) end
-			local walk, is_first, began = pieces.new(function(index) return draws[index] end, projection.to_screen, w, h), true, o.now_ms()
+			local walk, is_first, began = pieces.new(function(index) return draws[index] end, projection.to_screen, wide, high), true, o.now_ms()
 			local function cost(count, pixels) return solid.cost(own.costs, count, pixels) end
 			--: is(cost, pieces.Cost)
 			-- The draws of the next order, and how many numbers they are.
@@ -172,6 +213,29 @@ return function(o)
 				at = at + 11 + solid.CONSTANTS
 			end
 			--: is(add, pieces.Add)
+			-- The rows of the small picture from `y` on, as many in an order as its time allows.
+			local function lessen(y)
+				--: is(y, Number)
+				local now = o.card.writer()
+				if is_closed then return done(nil, nil) end
+				if not now or now ~= process then return done(nil, "the graphics card gave no picture") end
+				if o.now_ms() - began > o.longest_ms() then return done(nil, "it takes too long to draw") end
+				local longest = own.costs.longest
+				local rows = min(h - y, floor(longest / max(1e-9, solid.shrink_cost(own.costs, by, w, 1))))
+				while rows >= 1 and solid.shrink_cost(own.costs, by, w, rows) > longest do rows = rows - 1 end
+				if rows < 1 then return done(nil, "the graphics card is too slow for it") end
+				-- What is written in parts is emptied as a whole first (gpu.card).
+				if y == 0 then orders.code.draw(now.steps, small, 0, 0, w, h, true, 0, 0, {}, {}) end
+				orders.code.shrink(now.steps, picture, small, by, 0, y, w, rows)
+				local is_last = y + rows >= h
+				if is_last then orders.code.read(now.steps, small, 0, 0, w, h, 0) end
+				o.card.send(is_last and w * h or nil, function(is_done, px)
+					if not is_done or is_last and not px then return done(nil, "the graphics card gave no picture") end
+					if is_last and px then return done({ px = px, w = w, h = h }, nil) end
+					lessen(y + rows)
+				end)
+			end
+			--: is_function(lessen, { Number }, {})
 			local function piece()
 				local now = o.card.writer()
 				if is_closed then return done(nil, nil) end
@@ -186,14 +250,21 @@ return function(o)
 				orders.code.solid(now.steps, picture, is_first, list)
 				local filled, sent = counted, o.now_ms()
 				list, at, counted = {}, 0, 0
-				if is_last then orders.code.read(now.steps, picture, 0, 0, w, h, 0) end
+				-- reads: this order ends the picture. Otherwise the small one has orders of its own.
+				local reads = is_last
+				if is_last and by > 1 then
+					reads = filled + solid.shrink_cost(own.costs, by, w, h) <= longest
+					if reads then orders.code.shrink(now.steps, picture, small, by, 0, 0, w, h) end
+				end
+				if reads then orders.code.read(now.steps, by > 1 and small or picture, 0, 0, w, h, 0) end
 				is_first = false
-				o.card.send(is_last and w * h or nil, function(is_done, px)
-					if not is_done or is_last and not px then return done(nil, "the graphics card gave no picture") end
+				o.card.send(reads and w * h or nil, function(is_done, px)
+					if not is_done or reads and not px then return done(nil, "the graphics card gave no picture") end
 					local took = max(1, o.now_ms() - sent)
 					-- An order that wasn't filled says nothing about a larger one, unless it was slow already.
 					if filled >= most / 2 or took > PIECE_MS then following = max(solid.ON_CARD, most * max(1 / GROWS, min(GROWS, PIECE_MS / took))) end
-					if is_last and px then return done({ px = px, w = w, h = h }, nil) end
+					if reads and px then return done({ px = px, w = w, h = h }, nil) end
+					if is_last then return lessen(0) end
 					piece()
 				end)
 			end
@@ -218,6 +289,7 @@ return function(o)
 			if own and own == process then
 				if records ~= 0 then orders.code.gone(own.steps, records) end
 				if picture ~= 0 then orders.code.gone(own.steps, picture) end
+				if small ~= 0 then orders.code.gone(own.steps, small) end
 				for _, known in pairs(pictures) do
 					if known.id ~= 0 then orders.code.gone(own.steps, known.id) end
 				end
@@ -226,34 +298,64 @@ return function(o)
 		end
 
 		local awaited = 0
+		-- One after the other, so that those that are held and the one that arrives are all the memory they take.
 		local function ask_pictures()
-			local wanted, count = {}, 0
-			--: is(wanted, Set(Number))
+			local wanted, is_wanted = {}, {}
+			--: is(wanted, List(Number)); is(is_wanted, Set(Number))
 			for at, mesh in ipairs(scene.meshes) do
 				for number, primitive in ipairs(mesh.primitives) do
 					local material = has(at, number) and primitive.material and scene.materials[primitive.material]
 					local texture = material and material.base_color_texture
-					if texture and not wanted[texture.image] then wanted[texture.image], count = true, count + 1 end
+					if texture and not is_wanted[texture.image] then wanted[#wanted + 1], is_wanted[texture.image] = texture.image, true end
 				end
 			end
-			local missing = {}
-			--: is(missing, List(String))
-			awaited = count
-			for image in pairs(wanted) do
+			table.sort(wanted)
+			local missing, lessened, held, most = {}, {}, 0, o.most_textures()
+			--: is(missing, List(String)); is(lessened, Set(Number))
+			local function name_of(image)
+				local of = scene.images[image]
+				return of and of.name ~= "" and of.name or "picture " .. image
+			end
+			--: is_function(name_of, { Number }, { String })
+			awaited = #wanted
+			local function ask()
+				local image = wanted[#wanted - awaited + 1]
+				if not image then return end
 				source.picture(image, function(pixels)
 					awaited = awaited - 1
 					if is_closed then return end
 					if pixels and pixels.w * pixels.h <= MOST_PIXELS then
-						textures[image], pictures[image], is_pictured = pixels, { id = 0, w = pixels.w, h = pixels.h }, false
+						textures[image], pictures[image], is_pictured, held = pixels, { id = 0, w = pixels.w, h = pixels.h }, false, held + 4 * pixels.w * pixels.h
+						while held > most do
+							local largest, size = 0, 1
+							for at, one in pairs(textures) do
+								local pixels = one.w * one.h
+								if pixels > size or pixels == size and largest ~= 0 and at < largest then largest, size = at, pixels end
+							end
+							local before = textures[largest]
+							if not before then break end
+							local half = halve(o.memory, before)
+							textures[largest], lessened[largest], held = half, true, held - 4 * size + 4 * half.w * half.h
+							local known, own = pictures[largest], o.card.writer()
+							if known and known.id ~= 0 and own and own == process then orders.code.gone(own.steps, known.id) end
+							pictures[largest], is_pictured = { id = 0, w = half.w, h = half.h }, false
+						end
 					else
-						local of = scene.images[image]
-						missing[#missing + 1] = of and of.name ~= "" and of.name or "picture " .. image
+						missing[#missing + 1] = name_of(image)
 					end
-					if awaited > 0 then return end
+					if awaited > 0 then return ask() end
 					lack("texture", #missing == 1 and "One picture on it can't be read or is too large, so its plain color is shown." or #missing .. " pictures on it can't be read or are too large, so their plain colors are shown.", missing)
+					local smaller = {}
+					--: is(smaller, List(String))
+					for _, at in ipairs(wanted) do if lessened[at] then smaller[#smaller + 1] = name_of(at) end end
+					if #smaller > 0 then
+						lacks[#lacks + 1] = { kind = "texture size", text = (#smaller == 1 and "One picture on it is shown less sharp" or #smaller .. " pictures on it are shown less sharp") .. (", as the pictures of a model may take %d MB together."):format(floor(most / 2 ^ 20)), count = #smaller, is_minor = false, details = smaller }
+					end
 					for _, hear in ipairs(hears) do hear() end
 				end)
 			end
+			--: is_function(ask, {}, {})
+			ask()
 		end
 
 		local function finish()

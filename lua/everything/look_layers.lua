@@ -7,7 +7,7 @@
 --     seen(type, key) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. Whoever calls it while drawing is notified when it changes
 --
 -- The file is JSON, and all fields are optional. Later ones override earlier ones:
---   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "color_notation": an id of colors.notation, "preview_drops_mb": a number, "model_limits": { "memory_mb", "read_seconds": of the process that reads a 3D model; "geometry_mb": the most of a model's geometry that is drawn; "draw_seconds": the longest that one picture of a model may take }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
+--   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "color_notation": an id of colors.notation, "preview_drops_mb": a number, "model_limits": { "memory_mb", "read_seconds": of the process that reads a 3D model; "geometry_mb": the most of a model's geometry that is drawn; "draw_seconds": the longest that one picture of a model may take; "texture_side": the most pixels along the longer side of a picture on a model; "textures_mb": the most that all pictures on a model take }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
 -- Schemas: { "on": true or false, "formats": { "yaml": false, … }, "files": { a pattern: the address or path of a schema, or "none" }, "sites": { a host: true } }
 -- Partial:
 --   "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }
@@ -23,7 +23,8 @@
 --   "controls": { "actions", "more", "tools", … }: false: this isn't shown beside windows. CONTROLS has all names
 --   "model": how 3D models are shown, each a number: "light", "around": how strong the light and the light from around are, 1 as usual.
 --     "light_side", "light_height": where the light comes from, in degrees: to the right of the front of the scene (its +z axis), seen from above, and above the ground.
---     "field": the angle of view of the free camera, in degrees. "file_camera": true (usual): a model opens at the first camera of its file, false: at the free one
+--     "field": the angle of view of the free camera, in degrees. "file_camera": true (usual): a model opens at the first camera of its file, false: at the free one.
+--     "smooth": how many times as large it is drawn in each direction, so that edges are smooth: 1 (not at all), 2 (usual) or 3
 --   "crop": { "outside": how much what is left out is covered with the color "mask", 0 to 1; "outline": the width of the line around what is kept, relative to a normal one }
 --   "editor": { "line_numbers", "wrap", "indent_guides", "whitespace", "same_word", "position", "position_always" }: true or false. One that isn't set depends on the text (everything.open_text)
 --   "behind": "nothing", "color" or "checkerboard"
@@ -44,7 +45,7 @@ local M = {}
 -- The most that preview_drops_mb can be: this much is held in memory while something is dragged.
 local MOST_PREVIEW_MB = 512
 -- The least and the most that each of model_limits can be.
-local MODEL_LIMITS = { memory_mb = { 16, 16384 }, read_seconds = { 1, 3600 }, geometry_mb = { 1, 16384 }, draw_seconds = { 1, 600 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
+local MODEL_LIMITS = { memory_mb = { 16, 16384 }, read_seconds = { 1, 3600 }, geometry_mb = { 1, 16384 }, draw_seconds = { 1, 600 }, texture_side = { 1, 8192 }, textures_mb = { 1, 16384 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
 
 --: local Json = json.Json
 -- model: file_camera is 1 or 0 here.
@@ -68,7 +69,7 @@ local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHI
 M.CONTROLS = { "name", "handle", "copy_path", "info", "actions", "more", "tools", "changes", "player", "speed", "sound_track", "subtitles", "filter", "filter_rows", "sort", "layout" } --: is(M.CONTROLS, List(String))
 local CONTROLS = {} --: is(CONTROLS, Set(String))
 for _, one in ipairs(M.CONTROLS) do CONTROLS[one] = true end
-local MODEL = { light = { 0, 10 }, around = { 0, 10 }, light_side = { -180, 180 }, light_height = { -90, 90 }, field = { 1, 170 }, file_camera = { 0, 1 } } --: is(MODEL, Map(String, List(Number)))
+local MODEL = { light = { 0, 10 }, around = { 0, 10 }, light_side = { -180, 180 }, light_height = { -90, 90 }, field = { 1, 170 }, file_camera = { 0, 1 }, smooth = { 1, 3 } } --: is(MODEL, Map(String, List(Number)))
 local CROP = { outside = { 0, 1 }, outline = { 0, 4 } } --: is(CROP, Map(String, List(Number)))
 
 M.TOGETHER, M.SIZES = TOGETHER, SIZES

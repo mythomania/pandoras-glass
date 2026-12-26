@@ -148,6 +148,7 @@ return function(ids, cards)
 			field("light_height", { is = "number", is_whole = false, least = -90, most = 90 }, "How high the light stands, in degrees above the ground."),
 			field("field", { is = "number", is_whole = false, least = 1, most = 170 }, "Angle of view of the free camera, in degrees."),
 			field("file_camera", { is = "boolean" }, "Open a model at the first camera of its file."),
+			field("smooth", { is = "number", is_whole = true, least = 1, most = 3 }, "How smooth edges are. 1: as they are drawn. 2: as usual. 3: smoothest, and slowest."),
 		}), "3D models."),
 		field("layout", record({
 			field("as", { is = "text", choices = { "tiles", "list" } }, "Whether folders are shown as tiles or as a list."),
@@ -189,6 +190,8 @@ return function(ids, cards)
 			field("read_seconds", { is = "number", is_whole = false, least = 1, most = 3600 }, "How long reading a 3D model may take. Usually 20."),
 			field("geometry_mb", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most geometry of a 3D model, in MB, that is drawn. Usually 256."),
 			field("draw_seconds", { is = "number", is_whole = false, least = 1, most = 600 }, "How long one picture of a 3D model may take before it's given up. Usually 10."),
+			field("texture_side", { is = "number", is_whole = true, least = 1, most = 8192 }, "The most pixels along the longer side of a picture on a 3D model. A larger one is shown less sharp. Usually 2048."),
+			field("textures_mb", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most that all pictures on a 3D model take, in MB. Above it the largest are shown less sharp. Usually 256."),
 		}), "Limits for 3D models."),
 		field("preview_drops_mb", { is = "number", is_whole = false, least = 0, most = 512 }, "Largest picture, in MB, that is previewed in a folder while it's dragged from another application. 0: never."),
 		field("as", { is = "text", choices = { "dark", "light" } }, "Theme. Not set: as the system."),

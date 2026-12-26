@@ -64,6 +64,8 @@ return function(o)
 							drawn(image ~= nil, stops)
 						end)
 					end } --: is(out, model_way.Shown)
+					-- Textures that arrive bring what is missing of them.
+					now.changed(function() out.lacks = lacks_of(now.lacks) end)
 					done(out, nil)
 				end)
 			end

@@ -27,10 +27,10 @@ local sin, cos, tan, sqrt, max, min, pi = math.sin, math.cos, math.tan, math.sqr
 -- to_screen: from the scene to Vulkan's clip space (y down, depth 0 to 1). eye: where the viewer is.
 -- light: where the light comes from in the scene (x, y, z, of length 1), how strong it is, and how strong the light
 -- from around is from above and from below; without it, the drawer's own.
---: Projection = { to_screen = List(Number), eye = List(Number), light = Optional(List(Number)) }
+--: Projection = { to_screen = List(Number), eye = List(Number), light = Optional(List(Number)), smooth = Optional(Number) }
 -- How a model is seen when it opens: the light as a Projection has it, the free camera's angle of view (nil: the usual
 -- one), and whether it's seen from the first camera of its file if it has one.
---: How = { light = List(Number), field = Optional(Number), file_camera = Boolean }
+--: How = { light = List(Number), field = Optional(Number), file_camera = Boolean, smooth = Optional(Number) }
 
 -- The steepest that the viewer looks down or up: at the poles left and right have no meaning.
 local STEEPEST = pi / 2 - 0.01

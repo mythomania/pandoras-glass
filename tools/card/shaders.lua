@@ -32,7 +32,7 @@ end
 
 -- Those that are compiled from another one's source, with a macro
 local VARIANTS = { ["plain.frag"] = { "item.frag", "PLAIN" } }
-for name, stage in pairs({ ["quad.vert"] = "vertex", ["item.frag"] = "fragment", ["plain.frag"] = "fragment", ["planes.frag"] = "fragment", ["solid.vert"] = "vertex", ["solid.frag"] = "fragment" }) do
+for name, stage in pairs({ ["quad.vert"] = "vertex", ["item.frag"] = "fragment", ["plain.frag"] = "fragment", ["planes.frag"] = "fragment", ["solid.vert"] = "vertex", ["solid.frag"] = "fragment", ["solid_shrink.frag"] = "fragment" }) do
 	local variant = VARIANTS[name] or { name }
 	local like = name:find("^solid") and solid or nil
 	local source, result = directory .. "/" .. name, directory .. "/" .. name .. ".spv"
