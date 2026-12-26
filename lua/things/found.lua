@@ -2,7 +2,7 @@
 -- each, so any place in it is there at once.
 --
 -- A list of very many things can take longer to make than anybody should wait. So it's made in pieces, a few when it's asked for the
--- first time, which is all of it for some thousand things, and the others by `work`:
+-- first time, which is all of it if few fit, or for some thousand things, and the others by `work`:
 --   Until it's done, it has what was found so far, from the beginning: it only grows at its end.
 --   After a change it's right again at once. Only if very much was changed, or it's to be sorted by something new, it stays as it was
 --     until the new one is done; then things can be in it that don't belong there any more.
@@ -15,16 +15,17 @@
 --   lists:past(wanted, change) -> Result: as it was after that change
 --   lists:work(ms) -> whether there is more to do. Goes on with what was asked for last
 --   Wanted: kind, order: names, which may not be used yet; nil: any, and the title. links: all that it has to link to.
---     texts: what the index can be asked for: folded texts that a thing has to contain. condition: which one of all it's from, for meets. is_sure: whether containing it is all that is asked
---     has_more: whether something is asked for that the index knows nothing of. root: only this thing and what is on it; then nothing else is looked at, so not even the time that it
+--     leading: the conditions that things can be found by in kept.values, their texts folded. number: which one of all it is, for meets
+--     has_more: whether something is asked for that nothing can be found by. root: only this thing and what is on it; then nothing else is looked at, so not even the time that it
 --       takes says anything about the rest of the store
 --     with_parts: what is on it counts as its own. meets(thing, i): whether a thing by itself has the i-th link or, after those, meets the i-th condition
---     trying(thing, at, parts_then) -> step(most) -> whether it belongs in it, or nil: not known yet, as it has more than `most` parts to be
---       looked at. parts_then: for the past, what was on things and may not be any more
+--     trying(thing, at, parts_then, met) -> step(most) -> whether it belongs in it, or nil: not known yet, as it has more than `most` parts to be
+--       looked at. parts_then: for the past, what was on things and may not be any more. met: the link or condition that is known to be met, by it or a part of it
 --     can_reach(thing): whether anything may be said about it, fitting or not
 local controls = require("ui.control")
 local kept_things = require("things.kept")
 local memories = require("bind.memory")
+local property = require("finding.property")
 local rows = require("things.rows")
 
 local M = {}
@@ -35,9 +36,9 @@ local M = {}
 --: extends(Result, controls.Source)
 --: Try = Function({ Number }, { Optional(Boolean) })
 --: Link = { field = String, id = String }
---: Text = { text = String, condition = Number, is_sure = Boolean }
---: Wanted = { kind = Optional(String), order = Optional(String), links = List(Link), with_parts = Boolean, texts = List(Text), has_more = Boolean, root = Optional(String),
---:     trying = Function({ Number, Optional(Number), Optional(Map(Number, List(Number))) }, { Try }), meets = Function({ Number, Number, Optional(Number) }, { Boolean }), can_reach = Function({ Number }, { Boolean }) }
+--: Leading = { condition = property.Condition, number = Number }
+--: Wanted = { kind = Optional(String), order = Optional(String), links = List(Link), with_parts = Boolean, leading = List(Leading), has_more = Boolean, root = Optional(String),
+--:     trying = Function({ Number, Optional(Number), Optional(Map(Number, List(Number))), Optional(Number) }, { Try }), meets = Function({ Number, Number, Optional(Number) }, { Boolean }), can_reach = Function({ Number }, { Boolean }) }
 --: local Sorted = kept_things.Sorted
 --: Things = { things = memories.UInt32s, count = Number }
 -- step() -> whether it's done. into: what it has made so far
@@ -56,8 +57,12 @@ local AMOUNTS = M.AMOUNTS
 local FIRST_MS, MOST_FIRST_MS = 4, 12
 -- How often who shows a list that isn't done is told of what is new in it (ms).
 local TOLD_MS = 50
--- So many lists of all things of a kind are kept, as searches begin with them.
+-- So many lists of all things of a kind are kept, as searches begin with them for which much fits.
 local BASES = 6
+-- What fits is looked at one by one and sorted if it's no more than this, or this part of the things there are. Else going through all of them, which are sorted already, takes less than looking at each that fits.
+local FEW, PART = 500, 1 / 200
+-- So many are looked up at first.
+local FIRST = 64
 
 local Found = {}
 Found.__index = Found
@@ -383,20 +388,22 @@ local function choose(self, base, order)
 		if not name or not target then return job(self, order, function() return true end, into) end
 		fill(function(after, set) return mark(set, kept:linking(name, target, after, AMOUNTS.rows)) end)
 	end
-	local unread = nil
-	--: is(unread, Optional(memories.Bytes))
-	for _, one in ipairs(wanted.texts) do
-		fill(function(after, set)
-			local count, last = 0, 0
-			kept:matching(one.text, after, AMOUNTS.rows, function(number, thing)
-				count, last = count + 1, number
-				if thing < size then set:set(thing, 1) end
+	local unread, numbers = nil, {}
+	--: is(unread, Optional(memories.Bytes)); is(numbers, List(Number))
+	for i = 1, #wanted.links do numbers[i] = i end
+	for _, one in ipairs(wanted.leading) do
+		for _, lead in ipairs(kept.values:leads(one.condition)) do
+			numbers[#numbers + 1] = #wanted.links + one.number
+			-- 1 for what fits, 3 for what may.
+			fill(function(_, set)
+				local some, is_end, is_sure = lead.next(AMOUNTS.rows)
+				for _, thing in ipairs(some) do if thing < size and (is_sure or set:get(thing) == 0) then set:set(thing, is_sure and 1 or 3) end end
+				return not is_end and 0 or nil
 			end)
-			return count == AMOUNTS.rows and last or nil
-		end)
+		end
 	end
-	if #wanted.texts > 0 then
-		-- Before the texts: what is read meanwhile was unread then, or is found in the index, or both.
+	if #wanted.leading > 0 then
+		-- Before those: what is filed meanwhile was unread then, or is found there, or both.
 		local set, last = memory.Bytes(size), 0
 		unread = set
 		table.insert(gather, 1, function()
@@ -410,17 +417,16 @@ local function choose(self, base, order)
 	local function follow(i, set)
 		--: is(i, Number)
 		--: is(set, memories.Bytes)
-		local thing, text = 0, wanted.texts[i - #wanted.links]
-		local number = text and #wanted.links + text.condition or i
+		local thing, number, is_link = 0, numbers[i] or i, i <= #wanted.links
 		gather[#gather + 1] = function()
 			local most, followed = math.min(size - 1, thing + AMOUNTS.walked), 0
 			while thing < most and followed < AMOUNTS.read do
 				thing = thing + 1
-				local is_unread = text ~= nil and unread ~= nil and unread:get(thing) == 1
+				local is_unread = not is_link and unread ~= nil and unread:get(thing) == 1
 				local has = set:get(thing)
-				if has == 1 or has == 0 and is_unread then
+				if has == 1 or has == 3 or has == 0 and is_unread then
 					followed = followed + 1
-					local is_sure = not is_unread and (not text or text.is_sure)
+					local is_sure = not is_unread and has == 1
 					local on = (is_sure or wanted.meets(thing, number, nil)) and thing or nil
 					--: is(on, Optional(Number))
 					if not on then set:set(thing, 0) end
@@ -437,7 +443,6 @@ local function choose(self, base, order)
 	local at, from, count = 1, 0, 0
 	local source, try, are_sure = none(memory), nil, not wanted.has_more
 	--: is(try, Optional(Try))
-	if not wanted.with_parts then for _, one in ipairs(wanted.texts) do are_sure = are_sure and one.is_sure end end
 	return job(self, order, function()
 		local next_page = gather[at]
 		if next_page then
@@ -464,17 +469,17 @@ local function choose(self, base, order)
 				local set = sets[i]
 				if wanted.with_parts then
 					is_in = is_in and set ~= nil and thing < size and set:get(thing) == 2
-				-- The texts are the last sets. What isn't read yet has to be looked at.
+				-- The links are the first sets. What isn't filed yet has to be looked at.
 				elseif set and (thing >= size or set:get(thing) == 0) then
 					is_in = is_in and i > #wanted.links and unread ~= nil and (thing >= size or unread:get(thing) == 1)
 					is_sure = false
-				elseif set and i > #wanted.links and unread and unread:get(thing) == 1 then
+				elseif set and i > #wanted.links and (set:get(thing) == 3 or unread and unread:get(thing) == 1) then
 					is_sure = false
 				end
 			end
 			if is_in and not is_sure then
 				looked_at = looked_at + 1
-				local step = try or wanted.trying(thing, nil, nil)
+				local step = try or wanted.trying(thing, nil, nil, nil)
 				local belongs = step(AMOUNTS.read)
 				try = belongs == nil and step or nil
 				if try then return false end
@@ -506,6 +511,108 @@ local function pour(memory, streams, into)
 end
 --: is_function(pour, { memories.Memory, List(Stream), Things }, { Function({}, { Boolean }) })
 
+-- Those that fit, by the link or the condition that the fewest have, as long as these are few. All are looked up in turns, more each time, until one has no more. What it gave is looked at and sorted. Else it
+-- goes on as `choose`.
+local function shortest(self, base, order)
+	--: is(self, Found); is(base, Found); is(order, Number)
+	local kept, memory, wanted = self.lists.kept, self.lists.memory, self.wanted
+	local into, sort, most = none(memory), sorter(), math.max(FEW, kept:newest() * PART)
+	-- more(count) -> the next things, and whether that was all. number: which link or condition it's from
+	--: Way = { more = Function({ Number }, { List(Number), Boolean }), given = List(Number), number = Number }
+	local ways, unread = {}, {}
+	--: is(ways, List(Way)); is(unread, List(Number))
+	for i, link in ipairs(wanted.links) do
+		local name, target, last = kept:name(link.field), kept:find(link.id), 0
+		if not name or not target then return job(self, order, function() return true end, into) end
+		ways[#ways + 1] = { more = function(count)
+			local some = kept:linking(name, target, last, count)
+			last = some[#some] or last
+			return some, #some < count
+		end, given = {}, number = i }
+	end
+	for _, one in ipairs(wanted.leading) do
+		for _, lead in ipairs(kept.values:leads(one.condition)) do
+			ways[#ways + 1] = { more = function(count)
+				local some, is_end = lead.next(count)
+				return some, is_end
+			end, given = {}, number = #wanted.links + one.number }
+		end
+	end
+	local turn, size, is_any_left, last_unread, are_unread_known, chosen, finish, try = 0, FIRST, false, 0, #wanted.leading == 0, nil, nil, nil
+	--: is(is_any_left, Boolean); is(chosen, Optional(Way)); is(finish, Optional(Function({}, { Boolean }))); is(try, Optional(Try))
+	-- What may fit, each once: from the way, and with parts also what these are on.
+	local looked, at, all, known, read = {}, 0, {}, {}, 0
+	--: is(looked, Map(Number, Boolean)); is(all, List(Number)); is(known, Map(Number, Boolean))
+	local function give_up()
+		local next_job, own = choose(self, base, order), self.job
+		-- What was changed since this began comes back at the end of that one.
+		if own then next_job.version = own.version end
+		self.job = next_job
+		if self.is_partial then self.shown = next_job.into end
+		return false
+	end
+	return job(self, order, function()
+		if finish then return finish() end
+		if not are_unread_known then
+			local some = kept:unread(last_unread, AMOUNTS.rows)
+			for _, thing in ipairs(some) do unread[#unread + 1] = thing end
+			last_unread, are_unread_known = some[#some] or last_unread, #some < AMOUNTS.rows
+			if #unread > most then return give_up() end
+			return false
+		end
+		local way = chosen
+		if not way then
+			turn = turn + 1
+			if turn > #ways then
+				if not is_any_left then return give_up() end
+				turn, size, is_any_left = 1, size * 2, false
+			end
+			local own = ways[turn]
+			if not own or #own.given > most then return false end
+			is_any_left = true
+			local some, is_end = own.more(math.min(size, AMOUNTS.rows))
+			for _, thing in ipairs(some) do own.given[#own.given + 1] = thing end
+			if is_end and #own.given <= most then
+				chosen = own
+				for _, thing in ipairs(unread) do own.given[#own.given + 1] = thing end
+			end
+			return false
+		end
+		for _ = 1, AMOUNTS.read do
+			local thing = all[read + 1]
+			if thing then
+				local step = try or wanted.trying(thing, nil, nil, wanted.with_parts and way.number or nil)
+				local is_in = step(AMOUNTS.read)
+				try = is_in == nil and step or nil
+				if try then return false end
+				read = read + 1
+				if is_in then sort.add({ thing = thing, by = kept:sorted_by(thing, order, nil) }) end
+				continue
+			end
+			at = at + 1
+			local given = way.given[at]
+			if not given then
+				finish = pour(memory, sort.streams(), into)
+				return false
+			end
+			if looked[given] then continue end
+			looked[given] = true
+			if not wanted.with_parts then all[#all + 1] = given
+			elseif not kept:is_gone(given, nil) and wanted.meets(given, way.number, nil) then
+				local on = given
+				--: is(on, Optional(Number))
+				while on and not known[on] do
+					all[#all + 1], known[on] = on, true
+					on = not kept:is_gone(on, nil) and kept:on(on, nil) or nil
+				end
+			end
+		end
+		return false
+	end, into)
+end
+--: is_function(shortest, { Found, Found, Number }, { Job })
+
+
 -- What is on a thing, found from there, and what is on that.
 local function walk(self, root, order)
 	--: is(self, Found)
@@ -525,7 +632,7 @@ local function walk(self, root, order)
 		for _ = 1, AMOUNTS.read do
 			local thing = found[read + 1]
 			if not thing then break end
-			local step = try or trying(thing, nil, nil)
+			local step = try or trying(thing, nil, nil, nil)
 			local is_in = step(AMOUNTS.read)
 			try = is_in == nil and step or nil
 			if try then return false end
@@ -615,7 +722,7 @@ local function look_back(self, now, change, order)
 			for _ = 1, AMOUNTS.read do
 				local thing = changed[read + 1]
 				if not thing then break end
-				local step = try or wanted.trying(thing, change, parts_then)
+				local step = try or wanted.trying(thing, change, parts_then, nil)
 				local is_in = step(AMOUNTS.read)
 				try = is_in == nil and step or nil
 				if try then return false end
@@ -707,7 +814,8 @@ local function begin(self)
 	elseif wanted.root then
 		self.job = walk(self, wanted.root, order)
 	elseif base then
-		self.job = choose(self, base, order)
+		local is_led = #wanted.links + #wanted.leading > 0
+		self.job = is_led and shortest(self, base, order) or choose(self, base, order)
 	else
 		self.job = read_all(self, kinds, order)
 	end
@@ -766,7 +874,7 @@ local function put_right(self, few)
 	local fitting, most = {}, AMOUNTS.parts
 	--: is(fitting, List(Sorted))
 	for thing in pairs(few) do
-		local step = self.wanted.trying(thing, nil, nil)
+		local step = self.wanted.trying(thing, nil, nil, nil)
 		local is_in = step(AMOUNTS.read)
 		while is_in == nil do
 			most = most - AMOUNTS.read
@@ -848,10 +956,14 @@ function Found:look()
 		local before = { list = self, shown = self.shown, order = self.order, job = self.job, version = self.version, is_partial = self.is_partial }
 		--: is(before, Before)
 		lists.looked[#lists.looked + 1] = before
-		if self.base then self.base:look() end
+		self.is_partial = false
 		begin(self)
-		local job = self.job
-		while job and not job.step() do end
+		-- It can go on as another one.
+		local job, is_over = self.job, false
+		while job and not is_over do
+			is_over = job.step()
+			job = self.job
+		end
 		if job then self.shown, self.order = job.into, job.order end
 		self.job, self.version, self.is_partial = nil, -1, false
 		return
@@ -926,7 +1038,7 @@ function base_of(lists, wanted)
 		end
 	end
 	local kind = wanted.kind
-	local all = { kind = kind, order = wanted.order, links = {}, with_parts = false, texts = {}, has_more = false, root = nil,
+	local all = { kind = kind, order = wanted.order, links = {}, with_parts = false, leading = {}, has_more = false, root = nil,
 		trying = function(thing, at)
 			local own = kept:kind(thing, at)
 			local is_in = not kept:is_gone(thing, at) and (not kind or own ~= 0 and own == kept:name(kind)) and kept:was_there(thing, at)
@@ -996,7 +1108,7 @@ function Lists:wanted(wanted)
 	--: is(wanted, Wanted)
 	if wanted.root then return make(self, wanted, nil, nil) end
 	local base = base_of(self, wanted)
-	if #wanted.texts + #wanted.links == 0 and not wanted.has_more then return base end
+	if #wanted.leading + #wanted.links == 0 and not wanted.has_more then return base end
 	return make(self, wanted, base, nil)
 end
 
