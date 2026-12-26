@@ -1010,7 +1010,7 @@ local function begin_at(node, from)
 	if hidden > 0 then go_to(node, seen, top.key, seen.first, -hidden * high) end
 end
 
--- Whether the caret is in this node and visible there.
+-- Whether the caret is in this node and visible there. In the last line it is right at the edge, and sums of heights aren't exact.
 local function has_caret(self)
 	--: is(self, Node)
 	local hub = self.hub
@@ -1024,7 +1024,7 @@ local function has_caret(self)
 		if one.y == -huge or one.y == huge then return false end
 		y, one = y + one.y, one.parent
 	end
-	return y >= 0 and y + h <= self.h
+	return y > -1 and y + h < self.h + 1
 end
 --: is_function(has_caret, { Node }, { Boolean })
 
