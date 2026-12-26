@@ -138,6 +138,9 @@ return function(outside)
 		return taken()
 	end
 
+	-- LuaJIT ends the process ("bad callback") if C calls back into Lua while what called C runs compiled, and these all make libarchive read or write.
+	for _, call in pairs(CALLS) do outside.uncompiled(call, true) end
+
 	function library.call(_, name, given, done)
 		local call = CALLS[name]
 		if not call then fail("wrong", "there's no " .. name) end
