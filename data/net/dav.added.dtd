@@ -1,0 +1,4 @@
+<!-- What the RFCs of WebDAV, CalDAV and CardDAV have only as prose or as an example. By hand. -->
+<!ELEMENT resourcetype (collection?, urn:ietf:params:xml:ns:caldav:calendar?, urn:ietf:params:xml:ns:carddav:addressbook?)> <!-- property -->
+<!-- RFC 5397 and RFC 3744: where the calendars and address books of whoever asks begin. -->
+<!ELEMENT current-user-principal (href?)> <!-- property -->

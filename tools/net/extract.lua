@@ -4,6 +4,7 @@
 --
 -- kind: abnf: all rules, or those of the sections, such as 9 or 3.8
 --       dtd: all declarations of elements and attributes. After each, "<!-- property -->" if the text describes it as one of WebDAV's
+--       methods: IANA's registry of HTTP's methods, as XML: each with whether it's safe and whether it's idempotent
 --       rnc: a schema in RELAX NG's compact form, from the first "namespace" on
 -- What looks like it and can't be read is told on stderr.
 local root = arg[0]:match("^(.*)tools/net/[^/]*$")
@@ -105,5 +106,9 @@ elseif kind == "rnc" then
 		if line:find("^%s+namespace ") then is_in = true end
 		if is_in and line:find("^%S") then break end
 		if is_in and line:find("%S") then io.write((line:gsub("^   ", "")), "\n") end
+	end
+elseif kind == "methods" then
+	for record in text:gmatch("<record.->(.-)</record>") do
+		io.write(record:match("<value>(.-)</value>"), " ", record:match("<safe>(.-)</safe>"), " ", record:match("<idempotent>(.-)</idempotent>"), "\n")
 	end
 else error("unknown kind") end
