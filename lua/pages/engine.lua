@@ -4,19 +4,22 @@
 --   Source: html: the page. text_px: how large the person wants text that says nothing of it, CSS pixels
 --     load: everything that the page asks for goes through this, and nothing else leaves the engine, whatever is in the page. nil: nothing is loaded.
 --       What tells "failed" isn't there for the page. Pictures and styles that are in the page itself (data:) don't ask
---     runs_scripts: whether those in the page run. They ask through `load`, too
+--     runs_scripts: whether those in the page run. They ask through `load`, too, but only for what GET gets, and have no cookies and no storage
 --   Hearing: what comes by itself
---     drew(Picture): it looks like this now. w, h: device pixels; pixels: premultiplied, 4 bytes each: blue, green, red, alpha
---     asked_for(address): something was wanted that wasn't loaded, or somebody pressed a link: is_link. The page stays where it is
---     changed(): what read() would tell is another now
+--     drew(Image): it looks like this now, in device pixels, as draw.raster has it. After a resize, one or two of the old size may still come
+--     asked_for(Wish): something was wanted that wasn't loaded, told once, or somebody pressed a link: is_link. address: as it is written in the page, so it
+--       can be "../x.png", or whole if the page has a <base>. The page stays where it is. Links within the page aren't told, it scrolls there. What `load` is
+--       asked for is written in the same way. Frames, objects, sound and video that aren't in the page itself are never loaded, only told
+--     changed(): what read() would tell may be another now, also only where it is
 --     ended(why): it's gone, by itself. Nothing comes after that
 --   View: whoever has it closes it. Places are in logical pixels from its upper left corner
 --     resize(Size). point(Pointed): the pointer. key(Pressed). type(text): what an input method made
 --     find(wanted, told): how many there are; it goes to the next one after the last. "" ends it
 --     copy(told): what is selected, "" if nothing. select_all()
 --     read(told): what somebody who can't see it is told, as a tree. press(Spoken): as if they had pressed there. show(Spoken): it's scrolled there
---     place(): how far it is scrolled, 0 to 1. go(place)
+--     place(): how far it is scrolled, 0 to 1. go(place). The engine draws no scroll bar of the page, as whoever shows it can
 --     close()
+local raster = require("draw.raster")
 local results = require("results")
 
 local M = {}
@@ -25,9 +28,8 @@ local M = {}
 --: Load = Function({ String, results.Told(Loaded) }, { results.Running })
 --: Size = { w = Number, h = Number, scale = Number, is_dark = Boolean }
 --: Source = { html = results.Content(String), size = Size, text_px = Number, load = Optional(Load), runs_scripts = Boolean }
---: Picture = { w = Number, h = Number, pixels = String }
 --: Wish = { address = String, is_link = Boolean }
---: Hearing = { drew = Function({ Picture }, {}), asked_for = Function({ Wish }, {}), changed = Function({}, {}), ended = Function({ String }, {}) }
+--: Hearing = { drew = Function({ raster.Image }, {}), asked_for = Function({ Wish }, {}), changed = Function({}, {}), ended = Function({ String }, {}) }
 -- does: "down", "up", "move", "wheel" or "leave". by_x, by_y: of a wheel, how far it scrolls. count: 2 for the second press of a double one
 --: Pointed = { does = OneOf("down", "up", "move", "wheel", "leave"), x = Number, y = Number, button = OneOf("left", "middle", "right", "none"), count = Number, by_x = Number, by_y = Number, shift = Boolean, ctrl = Boolean, alt = Boolean }
 -- key, text: as in ui.control's Key
