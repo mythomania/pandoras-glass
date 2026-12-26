@@ -35,6 +35,10 @@ local lines = require("web.line")
 local memories = require("bind.memory")
 local json = require("web.json")
 local reaching = require("web.reaching")
+local telling = require("web.telling")
+
+--: extends(lines.Connection, telling.Listening)
+--: extends(telling.Wire, lines.Wire)
 
 local M = {}
 
@@ -280,7 +284,9 @@ local function next_message(self)
 end
 --: is_function(next_message, { Visitor }, { Optional(String) })
 
-local function open_line(self, request, device)
+-- connect(device, wire): who listens from then on, or nil
+local function open_line(self, request, device, connect)
+	--: is(connect, Function({ String, telling.Wire }, { Optional(telling.Listening) }))
 	--: is(self, Visitor)
 	--: is(request, http.Request)
 	--: is(device, Optional(String))
@@ -309,8 +315,10 @@ local function open_line(self, request, device)
 		unsent = function() return self.unsent end,
 		close = function(code) hang_up(self, code) end,
 	}
-	--: is(wire, lines.Wire)
-	self.line = handing.line:connect(device, wire)
+	--: is(wire, telling.Wire)
+	local line = connect(device, wire)
+	self.line = line
+	if not line then return hang_up(self, 1001) end
 	handing:soon()
 end
 
@@ -437,7 +445,11 @@ local function respond(self, request)
 	self.device = device
 	if path == "/line" then
 		if not is_own then return plain(self, 403, "This is only for its own page.") end
-		return open_line(self, request, device)
+		return open_line(self, request, device, function(id, wire) return handing.line:connect(id, wire) end)
+	end
+	if path == "/told" then
+		if not is_own then return plain(self, 403, "This is only for its own page.") end
+		return open_line(self, request, device, function(id, wire) return handing.telling:connect(id, wire) end)
 	end
 	if request.path == "/enter" then
 		if not is_own then return plain(self, 403, "This is only for its own page.") end
@@ -574,7 +586,7 @@ local function accept(self, connection)
 	local one = setmetatable({ handing = self, connection = connection, state = "request", text = "", reader = frames.new(self.memory, MOST), line = nil, leave = nil, coming = nil,
 		device = nil, out = out, at = 0, unsent = 0, moved = now, is_line = false, is_full = false, ends = now + REQUEST_MS, mode = nil,
 		now_ms = self.now_ms, log = self.log }, Visitor)
-	--: is(one.line, Optional(lines.Connection))
+	--: is(one.line, Optional(telling.Listening))
 	--: is(one.leave, Optional(Function({}, {})))
 	--: is(one.coming, Optional(Coming))
 	--: is(one.device, Optional(String))
@@ -600,6 +612,8 @@ local function turn(self)
 	local now, next_time = self.now_ms(), nil
 	--: is(next_time, Optional(Number))
 	if wait then next_time = now + wait end
+	local telling_wait = self.telling:turn()
+	if telling_wait then next_time = next_time and min(next_time, now + telling_wait) or now + telling_wait end
 	local called = {}
 	--: is(called, Map(String, calls_module.Calls))
 	for device, calls in pairs(self.calls) do called[device] = calls end
@@ -675,10 +689,14 @@ function Server:hand_out(what)
 	--: is(soon, Function({}, {}))
 	local function on_time() run() end
 	local line = lines.new({ things = what.things, stamp = what.stamp, now_ms = o.now_ms, log = o.log, soon = function() soon() end, records = what.records, is_going = what.is_going })
-	local one = setmetatable({ listener = listener, origins = origins, hosts = hosts, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, digest = digest, beginnings = what.reached, calls = calls, random = o.random, began_ms = o.now_ms(), packed = packed,
+	local find_calls = function() return nil end
+	--: is(find_calls, Function({ String }, { Optional(calls_module.Calls) }))
+	local tells = telling.new({ calls = function(device) return find_calls(device) end, now_ms = o.now_ms, log = o.log, soon = function() soon() end })
+	local one = setmetatable({ telling = tells, listener = listener, origins = origins, hosts = hosts, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, digest = digest, beginnings = what.reached, calls = calls, random = o.random, began_ms = o.now_ms(), packed = packed,
 		cookie = "key-" .. what.name, port = listener.port, is_over = false, is_soon = false, turn = on_time, wake = o.wake, memory = o.memory, now_ms = o.now_ms,
 		log = o.log }, Handing)
 	run, soon = function() turn(one) end, function() one:soon() end
+	find_calls = function(device) return calls_of(one, device) end
 	came = function(connection) accept(one, connection) end
 	return one
 end
@@ -701,6 +719,7 @@ function Handing:finish(id)
 	--: is(id, String)
 	self.devices:finish(id)
 	self.line:forget(id)
+	self.telling:forget(id)
 	local calls = self.calls[id]
 	self.calls[id] = nil
 	if calls then calls:close() end
@@ -717,6 +736,7 @@ function Handing:stop()
 	self.listener:close()
 	self.devices:close()
 	self.line:stop()
+	self.telling:stop()
 	for _, calls in pairs(self.calls) do calls:close() end
 	self.calls = {}
 	for _, one in ipairs(visitors_of(self)) do close(one) end

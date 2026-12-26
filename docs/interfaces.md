@@ -186,7 +186,7 @@ choose from, as far as the printer says that it has them.
 
 ## From elsewhere: HTTP, a command line, MCP
 
-*Built, over HTTP and in a page: what reads and what changes. Not yet: followers, progress, and answers that take long.* An interface is written once, and each way to reach it is made from its annotations. The basis is [server-less](https://github.com/rhi-zone/server-less) and [fractal](https://docs.rhi.zone/fractal/), which do this for functions in Rust and
+*Built, over HTTP and in a page. Not yet: server-sent events for others than our page, and the service worker.* An interface is written once, and each way to reach it is made from its annotations. The basis is [server-less](https://github.com/rhi-zone/server-less) and [fractal](https://docs.rhi.zone/fractal/), which do this for functions in Rust and
 TypeScript. The page is a client of the HTTP one like any other.
 
 **One rule: values are copied, and a function becomes something one can call.** Over HTTP that is an address. A function that is missing has none.
@@ -201,7 +201,7 @@ TypeScript. The page is a client of the HTTP one like any other.
 | a thing that is given back, as in `move_to` | its `at` | **new** |
 | `list_more` | the address of the next part | their `cursor`, but whole |
 | a follower | `follow` and `leave` over the page's one WebSocket. For others the same address as server-sent events | theirs is one stream for each call; `web.md`, section 5, has why a page can't: six connections |
-| `follow_progress` | over the same WebSocket | theirs is in the answer |
+| `follow_progress` | over the same WebSocket, from when something takes longer than 5 s | theirs is in the answer |
 | `stop` | a GET is hung up. Else `POST calls/{key}/stop`, as a phone that loses its network doesn't mean "stop" | theirs always hangs up |
 
 Only `Told`, `Follower` and `Running` get a treatment of their own, since HTTP has no way to call back. They are in `lua/results.lua`, once, and today no function of an interface takes any other function. One that does is refused when it's made.
@@ -223,6 +223,7 @@ As there: `ReadOnly` includes `Idempotent` and excludes `Destructive`, and **wha
 | `tools/carried/write.lua folders.folder` | writes `lua/folders/folder_carried.lua` from the annotations. Our checker checks it, and both sides use it, the page as JavaScript. So an interface that's written tomorrow needs this one command |
 | `lua/web/carried.lua` | what those modules are made of |
 | `lua/web/calls.lua` | what one device asks for, by its keys, and what became of it |
+| `lua/web/telling.lua`, `page/web/told.js` | the one WebSocket |
 | `lua/web/reaching.lua` | the computer's side: addresses, and going the way again |
 | `lua/web/server.lua`, `reached` | what a device begins at, and the answers with their `ETag` |
 | `page/web/asking.js` | the page's side |
@@ -253,8 +254,10 @@ that hour. So the page knows whether its call never came or may have been forgot
 | the browser is offline | `not now` |
 | a GET breaks | asked again, then `not now` |
 | a change breaks | the page asks `GET calls/{key}`. The result, if there is one. `not now`, if the key never came. `unclear`, if the program was started again since, or if nobody answers for a minute |
-| it takes longer than 5 s | 202, and the result comes over the WebSocket, so that long ones don't use up the six connections |
+| it takes longer than 5 s, also a GET | 202, if the page asks for that with `Prefer: respond-async` (RFC 7240), so that long ones don't use up the six connections. The WebSocket says when it's there and how far it is until then, and the page asks again. So what is long comes over HTTP, too, packed, and kept like all else |
 | a follower | `interrupted`; then the page follows again by itself: `started`, with `can_have_missed_some` |
+
+The WebSocket is only open while a page follows something or waits for something. Each side hears from the other at least every 25 s, or counts the connection as broken after a minute.
 
 Requests have no order among each other. The interfaces don't need one, as the next step begins when the last has told.
 
