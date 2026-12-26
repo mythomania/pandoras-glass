@@ -23,6 +23,9 @@ import { sheets } from "../sheets.js";
 /** Logical pixels: how far outside a window it's still resized; how far a pointer moves before it is a drag (as in planes.js); the size of new windows. */
 const EDGE = 10, SLOP = 4, FIRST_W = 640, FIRST_H = 480;
 
+/** The key of the row of buttons. */
+const BUTTONS = "buttons";
+
 /** Of what is behind a window, if its look says so. */
 const BLUR = "blur(16px)";
 
@@ -33,10 +36,13 @@ article[hidden] { display: none !important; }
 article:focus { outline: none; }
 /* The text of the window itself: there, the caret says enough. */
 article > main > textarea:focus, article > section > textarea:focus { outline: none; }
-.bar > nav { flex: 1 1 auto; }
+/* Beside ☰ and Close, with a line for each if it's long. */
+.bar > nav { flex: 1 1 0; min-width: 8rem; }
+.bar > .bar_buttons { flex: 1 0 100%; }
+.bar > [id$="bar/menu"] { display: contents; }
 .bar_above { text-decoration: underline color-mix(in srgb, currentcolor 40%, transparent); text-underline-offset: .2em; }
 @media (pointer: coarse) {
-	.bar_above, .bar_press { min-height: 44px; min-width: 44px; align-content: center; }
+	.bar_above, .bar_press, .bar_button { min-height: 44px; min-width: 44px; align-content: center; }
 }
 .desk > article { min-height: 100dvh; align-content: start; }
 .desk.overlaps {
@@ -111,12 +117,15 @@ function with_bar(sheet, seen) {
 	const press = { across: 0.625, down: 0.375, round: 0.375, when: [{ hovered: true, fill: looks.color("bar_pointed", 0x20808080) }] };
 	const out = looks.sheet(new Map([...sheet,
 		["bar", { lay: { kind: "across", gap: 0.25 }, across: 0.5, down: 0.25 }],
+		["bar_buttons", { lay: { kind: "across", gap: 0.25 } }],
 		["bar_path", { lay: { kind: "across", gap: 0.25 } }],
 		["bar_above", { down: 0.25, when: [{ hovered: true, solid: 0.7 }] }],
 		["bar_between", { down: 0.25, solid: 0.5 }],
 		["bar_name", { weight: 600, down: 0.25 }],
 		["bar_line", { size: 0.875, solid: 0.75, down: 0.25 }],
 		["bar_press", press],
+		// As opaque as what is beside a window on the desktop, whatever is behind the window.
+		["bar_button", { ...press, line: looks.color("bar_line", line), fill: looks.color("bar_menu", fill), halo: own_halo, when: [{ hovered: true, fill: looks.color("bar_active", active) }] }],
 		["changes", { lay: { kind: "down", gap: 0.75 }, across: 0.75, down: 0.5 }],
 		["change", { lay: { kind: "down" } }],
 		["added", { fill: looks.color("added", added), across: 0.25 }],
@@ -165,7 +174,7 @@ function panel_of(own, open, close, rule) {
 			if (is === "one") inside.push({ kind: "one_of", key: "choices", look: rule("bar_one"), label: label || own.label, source: source_of(choices), value: choices.find((one) => one.is_on)?.id, set: (id) => own.pick(id) });
 			else for (const { id, label, note, is_on } of choices) {
 				if (is === "any") inside.push({ kind: "check", key: id, text: note ? `${label} (${note})` : label, checked: String(is_on), set: () => own.pick(id) });
-				else inside.push({ kind: "button", key: id, look: rule("bar_press"), text: label, press() { own.pick(id); close(); } });
+				else inside.push({ kind: "button", key: id, look: rule("bar_press"), text: note ? `${label} (${note})` : label, label, press() { own.pick(id); close(); } });
 			}
 			if (choices.length > 0) (label ? groups : children).push({ kind: "group", key: at, look: rule("bar_group"), label: label || own.label, children: inside });
 		});
@@ -339,8 +348,8 @@ export function presentation(shared) {
 		root.tabIndex = -1;
 		let { title } = options;
 		root.setAttribute("aria-label", title);
-		/** What the menu has now, and whether it was asked for by the button, which it then stands at. */
-		let items = /** @type {Item[]} */ ([]), is_by_button = false;
+		/** What the menu has now. */
+		let items = /** @type {Item[]} */ ([]);
 		/** The ui.chooser whose panel is open. @type {string | undefined} */
 		let chooser;
 		const chooser_noted = new Changes();
@@ -370,7 +379,7 @@ export function presentation(shared) {
 		function page() {
 			const own = options.page(), sheet = with_bar(own.look, options.seen()), rule = (/** @type {string} */ name) => sheet.get(name);
 			/** @type {Thing[]} */
-			const path = [], bar = [];
+			const path = [], bar = [], first = [], choosers = [], actions = [], last = [];
 			/** @type {Dialog[]} */
 			const panels = [];
 			chooser_noted.read("open");
@@ -385,24 +394,23 @@ export function presentation(shared) {
 					if (one.lines.length > 0) bar.push({ kind: "text", key: "lines", look: rule("bar_line"), text: one.lines.join("\n") });
 				} else if (one.id === "said") bar.push({ kind: "text", key: "said", look: rule("bar_line"), text: one.label, live: "status" });
 				else if (one.id === "typed" && field) bar.push({ kind: "field", key: "typed", look: rule("bar_field"), label: one.label, field, done: (how) => done?.(how === "enter" ? field.text() : undefined) });
-				else if (one.id === "more") continue;
 				else if (one.chooser) {
-					const own = one.chooser, { id, label } = own, says = own.says();
-					bar.push({ kind: "button", key: `chooser ${id}`, look: rule("bar_press"), text: says ?? label, label: says ? `${label}: ${says}` : label, press: () => open_chooser(id) });
+					const own = one.chooser, { id, label } = own, says = own.says(), is_all = id === "more";
+					/** @type {Thing} */
+					const button = { kind: "button", key: `chooser ${id}`, look: rule("bar_button"), text: is_all ? "☰" : says ?? label, label: says ? `${label}: ${says}` : label, press: () => open_chooser(id) };
+					(is_all ? last : choosers).push(button);
 					panels.push(panel_of(own, chooser === id, () => open_chooser(undefined), rule));
-				} else if (one.buttons && (one.id === "tools" || one.id === "changes")) {
-					// The most used actions and the menu with all of them are in the menu, as there is little room in the bar.
-					for (const { id, label, is_on } of one.buttons()) bar.push({ kind: "button", key: `${one.id} ${id}`, look: rule("bar_press"), text: is_on ? `✓ ${label}` : label, label, press: () => one.run?.(id) });
+				} else if (one.buttons) for (const { id, label, is_on } of one.buttons()) {
+					if (id === "close") continue;
+					(one.id === "actions" ? actions : first).push({ kind: "button", key: `${one.id} ${id}`, look: rule("bar_button"), text: is_on ? `✓ ${label}` : label, label, press: () => one.run?.(id) });
 				}
 			}
-			bar.push({
-				kind: "button", key: "menu", look: rule("bar_press"), text: "Menu", menu: () => items,
-				press() {
-					is_by_button = true;
-					press("handle:click", false, { on: "handle" });
-					is_by_button = false;
-				},
-			}, { kind: "button", key: "close", look: rule("bar_press"), text: "×", label: "Close", press: () => close(false) });
+			bar.push(...last, { kind: "button", key: "close", look: rule("bar_button"), text: "×", label: "Close", press: () => close(false) },
+				// The menu that a right click opens, wherever that was.
+				{ kind: "group", key: "menu", label: "Menu", menu: () => items, children: [] });
+			// Those that don't fit are left out from the end (fit).
+			const buttons = [...first, ...choosers, ...actions];
+			if (buttons.length > 0) bar.push({ kind: "group", key: BUTTONS, look: rule("bar_buttons"), label: "Actions", children: buttons });
 			let { main, side } = own;
 			const difference = main.kind === "field" && main.field.has_lines() ? main.field.difference() : undefined;
 			if (difference) side = changes_of(difference, (line) => {
@@ -418,6 +426,22 @@ export function presentation(shared) {
 			if (main.kind === "field" && !main.field.can_change()) main = { kind: "text", key: main.key, look: main.look, letters: main.letters, text: main.field.text(), coloring: main.field.coloring };
 			return { ...own, look: sheet, main, side, dialogs: [...own.dialogs ?? [], ...panels], top: [{ kind: "group", key: "bar", look: rule("bar"), children: [{ kind: "group", is_navigation: true, key: "path", label: "Path", look: rule("bar_path"), children: path }, ...bar] }, ...own.top] };
 		}
+
+		/** The room and the buttons that were fitted last, and which of them were left out. */
+		let fitted = "";
+		/** Leaves out the buttons that would need a second line, as the menu with all actions has them, too. */
+		function fit() {
+			const row = document.getElementById(`${prefix}bar/${BUTTONS}`), all = /** @type {HTMLElement[]} */ (Array.from(row?.children ?? []));
+			const state = () => `${row?.clientWidth} ${all.map((one) => `${one.style.display}${one.textContent}`).join("\n")}`;
+			if (!row || state() === fitted) return;
+			for (const one of all) one.style.display = "";
+			const top = all[0]?.offsetTop;
+			for (const one of all.filter(({ offsetTop }) => offsetTop !== top)) one.style.display = "none";
+			fitted = state();
+		}
+		const watching = new ResizeObserver(fit);
+		watching.observe(root);
+		signal.addEventListener("abort", () => watching.disconnect());
 
 		const put_on = sheets((name) => view.pictures?.(name), root);
 		/** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -480,11 +504,14 @@ export function presentation(shared) {
 			},
 			pictures: (name) => view.large?.(name)?.picture ?? view.pictures?.(name),
 			stepped: (name) => view.large?.(name)?.stepped,
-			noted: () => timer ??= setTimeout(() => {
-				timer = undefined;
-				shown.keep();
-				options.used();
-			}, 300),
+			noted() {
+				fit();
+				timer ??= setTimeout(() => {
+					timer = undefined;
+					shown.keep();
+					options.used();
+				}, 300);
+			},
 			menu: ask_menu,
 		});
 		entry.keep = shown.keep;
@@ -617,7 +644,6 @@ export function presentation(shared) {
 				/** @type {(slot: number) => (one: MarkingItem) => Item} */
 				const item = (slot) => ({ id: key, label }) => ({ key, text: label, press: () => chosen("run", key, slot) });
 				items = [...[...in_slots].sort(([a], [b]) => a - b).map(([slot, one]) => item(slot)(one)), ...others.map(item(0))];
-				if (is_by_button) return;
 				const { left, top } = root.getBoundingClientRect();
 				shown.open_menu(`${prefix}bar/menu`, left + x, top + y);
 			},
@@ -631,7 +657,6 @@ export function presentation(shared) {
 			},
 			// The browser says itself when something is dragged.
 			drag: () => false,
-			open_chooser() {},
 			tools: takes_files ? [{ id: "upload", run() {
 				const input = document.createElement("input");
 				input.type = "file";
