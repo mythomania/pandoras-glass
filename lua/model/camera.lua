@@ -4,11 +4,13 @@
 -- A View circles a point: `target` is looked at from `distance` away. `yaw` turns the viewer around the Y axis (0: on
 -- the +Z side, positive: toward +X) and `pitch` lifts it (positive: above). `field` is the angle from the bottom to
 -- the top of the picture. `pose`: while it's there, the view is exactly that of a camera of the file, whose node has
--- this matrix; turning lets go of it, moving and zooming keep it.
+-- this matrix; turning lets go of it, moving and zooming keep it. `half`: while it's there, what is far is as large as
+-- what is near (orthographic), and this is half of the height that the picture shows, in the scene's units.
 --
 --   camera.measure(least, most) -> the diagonal of the box between these corners, 2 for one without a size
 --   camera.frame(least, most) -> the View at opening: all of the box between these corners, from the front right, a bit above
---   camera.stand(pose, field, least, most) -> the View of a camera of the file
+--   camera.stand(pose, field, least, most, half) -> the View of a camera of the file. half: of an orthographic one; then
+--     `field` only says how far away the viewer stands
 --   camera.turn(view, by_yaw, by_pitch) -> a View
 --   camera.move(view, right, up) -> a View moved by these parts of the picture's height
 --   camera.zoom(view, by, x, y) -> a View `by` times closer (by > 1) toward what is at x, y: -1 to 1 from the middle,
@@ -20,7 +22,7 @@ local sin, cos, tan, sqrt, max, min, pi = math.sin, math.cos, math.tan, math.sqr
 
 -- A camera of the file: where one can stand.
 --: Standing = { name = String, field = Number, pose = List(Number) }
---: View = { target = List(Number), yaw = Number, pitch = Number, distance = Number, field = Number, pose = Optional(List(Number)) }
+--: View = { target = List(Number), yaw = Number, pitch = Number, distance = Number, field = Number, pose = Optional(List(Number)), half = Optional(Number) }
 -- to_screen: from the scene to Vulkan's clip space (y down, depth 0 to 1). eye: where the viewer is.
 --: Projection = { to_screen = List(Number), eye = List(Number) }
 
@@ -83,14 +85,14 @@ end
 function M.frame(least, most)
 	--: is(least, List(Number)); is(most, List(Number))
 	local middle, radius = sphere(least, most)
-	return { target = { middle.x, middle.y, middle.z }, yaw = 0.5, pitch = 0.35, distance = radius / sin(FIELD / 2) / FILLS, field = FIELD, pose = nil }
+	return { target = { middle.x, middle.y, middle.z }, yaw = 0.5, pitch = 0.35, distance = radius / sin(FIELD / 2) / FILLS, field = FIELD, pose = nil, half = nil }
 end
 --: is_function(M.frame, { List(Number), List(Number) }, { View })
 
 -- pose: the matrix of the camera's node, to the scene. Its axes are brought to length 1; a node that is scaled to
 -- nothing gives the opening view.
-function M.stand(pose, field, least, most)
-	--: is(pose, List(Number)); is(field, Number)
+function M.stand(pose, field, least, most, half)
+	--: is(pose, List(Number)); is(field, Number); is(half, Optional(Number))
 	--: is(least, List(Number)); is(most, List(Number))
 	local own = {}
 	--: is(own, List(Number))
@@ -110,19 +112,19 @@ function M.stand(pose, field, least, most)
 	if not (distance > 0) then distance = 1 end
 	local target = add(eye, -distance, back)
 	return { target = { target.x, target.y, target.z }, yaw = math.atan2(back.x, back.z), pitch = math.asin(max(-1, min(1, back.y))), distance = distance,
-		field = max(0.01, min(pi - 0.01, field)), pose = own }
+		field = max(0.01, min(pi - 0.01, field)), pose = own, half = half and half > 0 and half < math.huge and half or nil }
 end
---: is_function(M.stand, { List(Number), Number, List(Number), List(Number) }, { View })
+--: is_function(M.stand, { List(Number), Number, List(Number), List(Number), Optional(Number) }, { View })
 
 function M.turn(view, by_yaw, by_pitch)
 	--: is(view, View); is(by_yaw, Number); is(by_pitch, Number)
 	return { target = view.target, yaw = (view.yaw + by_yaw) % (2 * pi), pitch = max(-STEEPEST, min(STEEPEST, view.pitch + by_pitch)),
-		distance = view.distance, field = view.field, pose = nil }
+		distance = view.distance, field = view.field, pose = nil, half = view.half }
 end
 --: is_function(M.turn, { View, Number, Number }, { View })
 
-local function moved(view, target, distance)
-	--: is(view, View); is(target, Point); is(distance, Number)
+local function moved(view, target, distance, half)
+	--: is(view, View); is(target, Point); is(distance, Number); is(half, Optional(Number))
 	local pose, old = view.pose, view.pose
 	if old then
 		local _, _, back = axes(view)
@@ -132,15 +134,15 @@ local function moved(view, target, distance)
 		for _, one in ipairs({ eye.x, eye.y, eye.z, 1 }) do new[#new + 1] = one end
 		pose = new
 	end
-	return { target = { target.x, target.y, target.z }, yaw = view.yaw, pitch = view.pitch, distance = distance, field = view.field, pose = pose }
+	return { target = { target.x, target.y, target.z }, yaw = view.yaw, pitch = view.pitch, distance = distance, field = view.field, pose = pose, half = half }
 end
---: is_function(moved, { View, Point, Number }, { View })
+--: is_function(moved, { View, Point, Number, Optional(Number) }, { View })
 
 function M.move(view, right, up)
 	--: is(view, View); is(right, Number); is(up, Number)
 	local across, above = axes(view)
-	local size = 2 * view.distance * tan(view.field / 2)
-	return moved(view, add(add(point(view.target, 1), size * right, across), size * up, above), view.distance)
+	local size = 2 * (view.half or view.distance * tan(view.field / 2))
+	return moved(view, add(add(point(view.target, 1), size * right, across), size * up, above), view.distance, view.half)
 end
 --: is_function(M.move, { View, Number, Number }, { View })
 
@@ -148,10 +150,11 @@ function M.zoom(view, by, x, y)
 	--: is(view, View); is(by, Number); is(x, Number); is(y, Number)
 	if not (by > 0) then return view end
 	local across, above = axes(view)
-	local half = view.distance * tan(view.field / 2)
+	local flat = view.half
+	local half = flat or view.distance * tan(view.field / 2)
 	-- What is under the pointer in the target's plane stays under it.
 	local keeps = 1 - 1 / by
-	return moved(view, add(add(point(view.target, 1), x * half * keeps, across), -y * half * keeps, above), view.distance / by)
+	return moved(view, add(add(point(view.target, 1), x * half * keeps, across), -y * half * keeps, above), flat and view.distance or view.distance / by, flat and flat / by)
 end
 --: is_function(M.zoom, { View, Number, Number, Number }, { View })
 
@@ -165,11 +168,23 @@ function M.project(view, w, h, least, most)
 	local away = sqrt(dot(from_middle, from_middle))
 	local far = (away + radius) * 1.01
 	local near = max((away - radius) * 0.99, far * NEAREST)
+	local ex, ey, ez = -dot(across, eye), -dot(above, eye), -dot(back, eye)
+	local flat = view.half
+	if flat then
+		-- The viewer may stand inside the box: nothing is cut away before it.
+		local first = away - radius * 1.01
+		local sx, sy, sz = h / w / flat, -1 / flat, -1 / (far - first)
+		return { to_screen = {
+			sx * across.x, sy * above.x, sz * back.x, 0,
+			sx * across.y, sy * above.y, sz * back.y, 0,
+			sx * across.z, sy * above.z, sz * back.z, 0,
+			sx * ex, sy * ey, sz * (ez + first), 1,
+		}, eye = { eye.x, eye.y, eye.z } }
+	end
 	local f = 1 / tan(view.field / 2)
 	local fx, fy = f * h / w, -f
 	local a, b = far / (near - far), near * far / (near - far)
 	-- clip = P * V * point, with V's rows the axes and the eye moved to the origin.
-	local ex, ey, ez = -dot(across, eye), -dot(above, eye), -dot(back, eye)
 	return { to_screen = {
 		fx * across.x, fy * above.x, a * back.x, -back.x,
 		fx * across.y, fy * above.y, a * back.y, -back.y,

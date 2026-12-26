@@ -28,7 +28,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **The view when a model opens.** Taken: from the front right and a bit above, all of it in the picture with a tenth of room around. The file's own cameras are choices beside the window, not the opening view.
 - **Behind a model.** Taken: nothing, as for pictures, so the desktop shows through; `behind` in look.json changes it, for all models or one.
 - **In a web page, the computer draws a model** and sends pictures, so turning it is as fast as the connection. Drawing it in the browser (WebGL) would be a second drawer, and the device would have to load the whole model. Taken: pictures.
-- **Which card draws models.** Taken: the one that the setting for windows names, and the driver that calculates on the processor while that says none. A picture of a model is drawn in pieces of about 50 ms, so that a model made to take long can't hold a real card until the kernel resets it for every program; that limit isn't strict. A picture that isn't done after 10 s is given up, and the window says that the model takes too long to draw: is 10 s right?
+- **Which card draws models.** Taken: they are to follow the setting for windows. For now the driver that calculates on the processor draws them whatever the setting says. A picture of a model is drawn in pieces of about 50 ms, but that limit isn't strict, and a model made to take long could still hold a real card until the kernel resets it for every program on it; a strict limit is designed and not built. A picture that isn't done after 10 s is given up, and the window says that the model takes too long to draw: is 10 s right?
 - **Other input on a model:** Ctrl+wheel and the keys for larger and smaller zoom toward the pointer, Home returns to the opening view, the arrow keys turn. Taken: these, all of them bindings.
 - **A model that can't be read** says why in the window, and is shown by the next way (a `.gltf` as data, a `.glb` as an unknown file). Taken: yes.
 
@@ -71,6 +71,8 @@ The design is docs/launcher.md; section 5 there has the reasons.
 - **The other actions of a result.** Taken: not built; planned as the menu of a right-click, for the selected result.
 - **What was typed and chosen is remembered,** to order results by use. Taken: yes, in the state file.
 - **An application entry for the app** (`everything.desktop` among the user's applications). The desktop's portal gives a key from anywhere only to a program that has one, and the desktop's menu and "Open with" of other programs need it too. Taken: nothing writes one; without it the app says which command to set a key for.
+- **Which folders are notebooks.** Taken: the person names each in the search window, with the folder in front; nothing looks for vaults by itself. Only Markdown folders (Obsidian) so far.
+- **The app's own actions when no window is open** (clipboard history, indexed folders). Taken: not reachable; the search then has only "Quit" and what is typed for.
 
 ## Publishing
 - **The repository `pterror/everything` is private.** The user's other repositories are mostly public. Taken: private, because the history holds built FFmpeg libraries (about 23 MB each, several versions), and publishing those means offering their sources too; once it's public, the history can't be cleaned quietly.

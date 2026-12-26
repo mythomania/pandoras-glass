@@ -18,6 +18,8 @@
 --   sources.chosen(state, changed) -> Chosen: what people chose for which text. state: plain data that is kept, sources.no_choices() at first
 --     choose(text, id). score(text, id) -> from 0 to 1: how much it was chosen for this text, and a little for any text. Recent choices outweigh old ones
 --     At most TEXTS typed texts are kept, and at most THINGS things for any text; the least recently chosen go first.
+local finding = require("finding.finding")
+local property = require("finding.property")
 local palettes = require("ui.palette")
 local readings = require("readings.reading")
 local results = require("results")
@@ -39,6 +41,35 @@ local M = {}
 local HALF_LIFE, HALFWAY = 30, 2
 local TEXTS, THINGS = 200, 1000
 M.TEXTS = TEXTS
+
+-- Asks something that can be searched (finding.Findable) and adds up to `most` of what it finds, each as entry_of makes it. ended(why) as a source's. -> a Running
+function M.found(findable, conditions, most, entry_of, add, ended)
+	--: is(findable, finding.Findable(T)); is(conditions, List(property.Condition)); is(most, Number); is(entry_of, Function({ T }, { Entry }))
+	--: is(add, Function({ List(Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
+	local count, running, is_stopped = 0, nil, false --: is(running, Optional(results.Running))
+	local function hear(part)
+		--: is(part, results.Result(results.Part(T)))
+		if is_stopped then return end
+		if part.is ~= "done" then return ended(results.why(part)) end
+		local out = {} --: is(out, List(Entry))
+		for _, one in ipairs(part.value.items) do
+			if count >= most then break end
+			count = count + 1
+			out[#out + 1] = entry_of(one)
+		end
+		if #out > 0 then add(out) end
+		local more = part.value.list_more
+		if more and count < most then running = more(hear) else ended(nil) end
+	end
+	--: is(hear, results.Told(results.Part(T)))
+	running = findable.find(conditions, hear)
+	return { stop = function()
+		local now = running
+		is_stopped = true
+		if now then now.stop() end
+	end }
+end
+--: is_function(M.found, { finding.Findable(T), List(property.Condition), Number, Function({ T }, { Entry }), Function({ List(Entry) }, {}), Function({ Optional(String) }, {}) }, { results.Running })
 
 function M.of_reading(id, label, scope, load)
 	--: is(id, String); is(label, String); is(scope, List(String)); is(load, Function({}, { readings.Reading }))

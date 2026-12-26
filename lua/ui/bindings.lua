@@ -13,7 +13,7 @@
 --   bindings.run(bound, commands, scope, press, is_in_text, event) -> whether a command handled it. press: a key in this notation, or a pointer input
 --   bindings.has(bound, id, scope, press): whether this input is bound to this command
 --   bindings.of_press(press) -> the notation of a press on something, such as "mouse:double"
---   bindings.shown(bound, id) -> the key of the command as shown to users, or nil
+--   bindings.shown(bound, id, is_in_text) -> the key of the command as shown to users, or nil. is_in_text: while a text is typed; a key that belongs to the text then, such as Delete, isn't shown
 local texts = require("unicode.texts")
 local controls = require("ui.control")
 
@@ -23,8 +23,8 @@ local M = {}
 --: Event = { x = Optional(Number), y = Optional(Number), is_held = Boolean, on = Optional(String) }
 --: Command = { run = Function({ Event }, { Boolean }), when = Optional(Function({}, { Boolean })) }
 --: Commands = Map(String, Command)
--- by_press: by scope and input, in the order of the list. by_id: the keys of each command.
---: Bound = { by_press = Map(String, List(Binding)), by_id = Map(String, String) }
+-- by_press: by scope and input, in the order of the list. by_id: the keys of each command. in_text: whether they apply in a text.
+--: Bound = { by_press = Map(String, List(Binding)), by_id = Map(String, String), in_text = Map(String, Boolean) }
 
 -- A command that always handles its input.
 function M.does(run)
@@ -62,13 +62,13 @@ function M.bind(list, own, own_pointer)
 	--: is(list, List(Binding))
 	--: is(own, Map(String, List(String)))
 	--: is(own_pointer, Optional(Map(String, List(String))))
-	local by_press, by_id = {}, {}
-	--: is(by_press, Map(String, List(Binding))); is(by_id, Map(String, String))
+	local by_press, by_id, in_text = {}, {}, {}
+	--: is(by_press, Map(String, List(Binding))); is(by_id, Map(String, String)); is(in_text, Map(String, Boolean))
 	for _, given in ipairs(list) do
 		local keys = own[given.id] or given.keys or {}
 		local pointer = own_pointer and own_pointer[given.id] or given.pointer or {}
 		local one = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = given.in_text } --: is(one, Binding)
-		by_id[one.id] = by_id[one.id] or keys[1]
+		if not by_id[one.id] and keys[1] then by_id[one.id], in_text[one.id] = keys[1], one.in_text == true end
 		for _, presses in ipairs({ keys, pointer }) do
 			for _, press in ipairs(presses) do
 				local at = one.scope .. " " .. press
@@ -77,7 +77,7 @@ function M.bind(list, own, own_pointer)
 			end
 		end
 	end
-	return { by_press = by_press, by_id = by_id }
+	return { by_press = by_press, by_id = by_id, in_text = in_text }
 end
 --: is_function(M.bind, { List(Binding), Map(String, List(String)), Optional(Map(String, List(String))) }, { Bound })
 
@@ -110,12 +110,15 @@ end
 local NAMES = { ctrl = "Ctrl", alt = "Alt", shift = "Shift", super = "Super", escape = "Esc", enter = "Enter", delete = "Delete", space = "Space", menu = "Menu", up = "↑", down = "↓", left = "←", right = "→" }
 --: is(NAMES, Map(String, String))
 
-function M.shown(bound, id)
+function M.shown(bound, id, is_in_text)
 	--: is(bound, Bound)
 	--: is(id, String)
+	--: is(is_in_text, Optional(Boolean))
 	local key, parts = bound.by_id[id], {}
 	--: is(parts, List(String))
 	if not key then return nil end
+	-- What a text does with other keys, such as Ctrl+Z, is what the command does, too.
+	if is_in_text and not bound.in_text[id] and not key:match("ctrl%+") and not key:match("alt%+") and not key:match("super%+") then return nil end
 	-- The key itself can be +.
 	local before, last = key:match("^(.*%+)(.+)$")
 	for part in (before or ""):gmatch("[^+]+") do parts[#parts + 1] = NAMES[part] or texts.capital(part) end
@@ -123,6 +126,6 @@ function M.shown(bound, id)
 	parts[#parts + 1] = NAMES[last] or texts.capital(last)
 	return table.concat(parts, "+")
 end
---: is_function(M.shown, { Bound, String }, { Optional(String) })
+--: is_function(M.shown, { Bound, String, Optional(Boolean) }, { Optional(String) })
 
 return M

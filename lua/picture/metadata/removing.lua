@@ -1,6 +1,7 @@
 -- Images without their metadata (docs/metadata.md says what is removed and what stays).
 --
---   removing({ reading (metadata.reading's), open (linux.system's open_picture), png (draw.png_file's write), cropping (picture.crop_file's) }) -> without(bytes, part, told)
+--   removing({ reading (metadata.reading's), open (linux.system's open_picture), png (draw.png_file's write), cropping (picture.crop_file's) }) -> without(bytes, part, over, told)
+--   over: what is drawn over the image, as in picture.crop_file, or nil
 --   told(new, is_png, said): new: the content of a file without metadata. part: only this part of the image, as it's seen; nil: all of it. is_png: it's a PNG now, whatever it was before. said: what was removed, for people
 --   told(nil, false, why): it isn't possible, or there is nothing to remove
 --     The new file is read again before that. If there is any metadata in it, or it isn't an image of the same size, that's an error
@@ -18,7 +19,7 @@ local tiffs = require("picture.metadata.tiff")
 local words = require("picture.metadata.words")
 
 --: Told = Function({ Optional(String), Boolean, String }, {})
---: Without = Function({ String, Optional(pictures.Part), Told }, {})
+--: Without = Function({ String, Optional(pictures.Part), Optional(crop_files.Over), Told }, {})
 --: Options = { reading = readings.Reading, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), cropping = crop_files.Cropping }
 
 -- What people care about most comes first.
@@ -90,8 +91,8 @@ return function(o)
 		end)
 	end
 	--: is_function(clean, { String, readings.Read, stealth.Hidden, Optional(pictures.Part), Told }, {})
-	local function without(bytes, part, told)
-		--: is(bytes, String); is(part, Optional(pictures.Part)); is(told, Told)
+	local function without(bytes, part, over, told)
+		--: is(bytes, String); is(part, Optional(pictures.Part)); is(over, Optional(crop_files.Over)); is(told, Told)
 		o.reading.read(bytes, function(read)
 			local container, hidden = read.container, read.hidden
 			if not container then return told(nil, false, FAILED .. "this file format isn't supported.") end
@@ -115,12 +116,13 @@ return function(o)
 				local w, h = part and part.width or picture.width, part and part.height or picture.height
 				if hidden then
 					picture:close()
+					if over then return told(nil, false, FAILED .. "it's also in the pixels. Save the drawing first.") end
 					return clean(bytes, read, hidden, part, function(new, is_png, trouble)
 						if new then verify(new, is_png, w, h) else told(nil, false, trouble) end
 					end)
 				end
-				if part then
-					return o.cropping.crop({ picture = picture, bytes = bytes, jpeg = o.cropping.look(bytes), part = part, is_bare = true }, function(new, trouble)
+				if part or over then
+					return o.cropping.crop({ picture = picture, bytes = bytes, jpeg = o.cropping.look(bytes), part = part or { x = 0, y = 0, width = w, height = h }, is_bare = true, over = over }, function(new, trouble)
 						picture:close()
 						if new then verify(new.bytes, new.is_png, w, h) else told(nil, false, FAILED .. (trouble or "") .. ".") end
 					end)

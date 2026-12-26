@@ -21,8 +21,9 @@ local floor, huge = math.floor, math.huge
 -- matrices: the word where the matrices begin. words: all of the records. draws, nodes: how many tables and matrices.
 --: Layout = { places = List(Number), tables = Number, matrices = Number, words = Number, draws = Number, nodes = Number }
 -- at: the word of its table. count: vertices. image: whose picture is its color, if it has one. blends: it's translucent,
--- and drawn after all others.
---: Draw = { at = Number, count = Number, image = Optional(Number), blends = Boolean }
+-- and drawn after all others. matrix: from the mesh's coordinates to the scene's. least, most, boxes: the primitive's.
+--: Draw = { at = Number, count = Number, image = Optional(Number), blends = Boolean, matrix = List(Number), least = Optional(List(Number)),
+--:     most = Optional(List(Number)), boxes = Optional(List(Number)) }
 --: Has = Function({ Number, Number }, { Boolean })
 --: Pictured = { id = Number, w = Number, h = Number }
 
@@ -45,16 +46,6 @@ local function named(name)
 	return NAMES[name] or error("the draws have no " .. name)
 end
 --: is_function(named, { String }, { Number })
-
--- How many vertices are drawn for a primitive: three for each triangle.
-local function count_drawn(primitive)
-	--: is(primitive, scenes.Primitive)
-	local indices = primitive.indices
-	local count = indices and indices.count or primitive.count
-	if primitive.mode == "triangles" then return count - count % 3 end
-	return count >= 3 and 3 * (count - 2) or 0
-end
---: is_function(count_drawn, { scenes.Primitive }, { Number })
 
 -- Calls f for each node below the roots that has a mesh, once, parents first.
 local function each_shown(scene, f)
@@ -145,7 +136,7 @@ function M.write(scene, layout, words, has, pictures)
 		for number, primitive in ipairs(mesh.primitives) do
 			local mode = MODES[primitive.mode]
 			if mode then
-				local at, count = table_at, count_drawn(primitive)
+				local at, count = table_at, scenes.count_drawn(primitive)
 				table_at = table_at + solid.DRAW
 				for word = at, at + solid.DRAW - 1 do words:set(word, 0) end
 				local attributes = primitive.attributes
@@ -182,7 +173,8 @@ function M.write(scene, layout, words, has, pictures)
 						local uv = { c * sx, s * sx, -s * sy, c * sy, texture.offset[1] or 0, texture.offset[2] or 0 }
 						for i = 1, 6 do floats:set(at + named("uv_a") + i - 1, uv[i] or 0) end
 					end
-					local draw = { at = at, count = count, image = image, blends = alpha == solid.alphas.blend }
+					local draw = { at = at, count = count, image = image, blends = alpha == solid.alphas.blend, matrix = matrix, least = primitive.least,
+						most = primitive.most, boxes = primitive.boxes }
 					--: is(draw, Draw)
 					if draw.blends then blended[#blended + 1] = draw else opaque[#opaque + 1] = draw end
 				end

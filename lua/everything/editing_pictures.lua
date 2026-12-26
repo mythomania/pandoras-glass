@@ -101,7 +101,7 @@ function M.new(o)
 			steps.now(file.read(function(got)
 				if got.is ~= "done" then return told(got) end
 				local own_part = part and { x = part.x, y = part.y, width = part.width, height = part.height } --: is(own_part, Optional(pictures.Part))
-				o.without(got.value, own_part, function(new, is_png, said)
+				o.without(got.value, own_part, nil, function(new, is_png, said)
 					if not new then return told(results.failed(said)) end
 					local out = { bytes = new, is_png = is_png, said = said, from = text_files.digest(got.value) } --: is(out, Rendered)
 					told(results.done(out))
