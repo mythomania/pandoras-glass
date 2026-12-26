@@ -413,6 +413,7 @@ return function(tools, coloring, view_of, schemas_)
 				--: is(as, String)
 				local now, was = view, seen
 				if was and not was.shown:end_typing() then return end
+				if was then was.grid:end_cut(nil) end
 				local key = as == "table" and list_here() or nil
 				if as == "table" and not key then return end
 				if as ~= "tree" or was then around.edited(false) end
@@ -516,7 +517,10 @@ return function(tools, coloring, view_of, schemas_)
 				return WIDE, math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, high)))
 			end, close = function(tell)
 				local now = seen
-				if now then now.shown:end_typing() end
+				if now then
+					now.shown:end_typing()
+					now.grid:end_cut(nil)
+				end
 				stop_following()
 				text.close(tell)
 			end, closing = text.closing, unsaved = text.unsaved, out = function()

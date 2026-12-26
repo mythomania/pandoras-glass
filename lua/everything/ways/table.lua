@@ -1004,6 +1004,7 @@ return function(o)
 				end, close = function(tell)
 					local own_text = text
 					is_closed = true
+					each(function(one) one.grid:end_cut(nil) end)
 					if own_text then
 						own_text.closing()
 						return own_text.close(function()

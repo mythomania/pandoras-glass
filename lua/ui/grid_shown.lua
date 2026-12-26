@@ -6,7 +6,7 @@
 --   shown:element(key, grows), shown.bar, shown.searched: as in ui.shown. grows: it's as high as its rows, up to the available height
 --   shown.menu(): the cell that a context menu applies to: grid.active. Set by the code that provides menus; nil: no menu
 --   shown:resize(size): sets the text size, in logical pixels. shown:natural() -> w, h: the size of the whole table, as far as it's known
---   shown:offered(cut) -> the selection for the clipboard, or nil
+--   shown:offered(cut) -> the selection for the clipboard, or nil. cut: pasting it in a grid moves the cells; until then they are shown dimmed
 --   shown:end_typing() -> whether no cell is being edited any more: the entered value was accepted, or there was none. false if it isn't valid
 --   shown:point_at(x, y): makes the cell there active, unless it's selected, as for a right click
 --   Colors: ink; ground: 0 if it's transparent; halo: around text, if the contrast is too low otherwise; solid: an opaque version of the ground; accent: for the selection
@@ -57,6 +57,8 @@ local abs = math.abs
 local SIZE, THUMB = 14, 28
 -- The distance from the edge of a column's name at which it can be dragged, and the interval for scrolling while dragging beyond the grid's edge.
 local NEAR, DRAG_MS = 5, 50
+-- The opacity of cells that were cut and not pasted yet.
+local DIMMED = 0.4
 -- The width of the arrow in a column header that sorts by the column.
 local ARROW = 8
 -- Text colors for cells that have a background color but no text color.
@@ -513,7 +515,12 @@ local function draw_cells(self, list, region, is_focused)
 
 			if text ~= "" then
 				local at = self.is_rtl and region.w - x - room or x
-				draw_value(list, self.laid, m, colors, value, look, one.column, text, at, top, self.is_rtl and room or w, h, room)
+				local wide = self.is_rtl and room or w
+				if grid:is_cut(line, one.index) then
+					local own = display.new()
+					draw_value(own, self.laid, m, colors, value, look, one.column, text, at, top, wide, h, room)
+					list:group(own, { solid = DIMMED })
+				else draw_value(list, self.laid, m, colors, value, look, one.column, text, at, top, wide, h, room) end
 			end
 			local unsaved = from.row.unsaved
 			if unsaved then
@@ -1022,26 +1029,42 @@ end
 --: is_function(cells_of, { Shown }, { controls.Cells })
 
 -- The selection in all clipboard formats. It's read once and immediately, because the cells can have changed when it's pasted.
+-- The cells that were cut last. There is only one clipboard.
+local cut_last, cuts = nil, 0 --: is(cut_last, Optional({ id = String, grid = grids.Grid }))
 local function offered_of(self, cut)
 	--: is(self, Shown); is(cut, Boolean)
-	local grid, values, waiting = self.grid, nil, {}
+	local grid, values, waiting, id, is_read = self.grid, nil, {}, nil, false
+	--: is(id, Optional(String))
 	--: is(values, Optional(results.Result(List(List(tables.Value))))); is(waiting, List(Function({}, {})))
 	if #grid.areas == 0 then return nil end
+	local before = cut_last
+	if before then before.grid:end_cut(before.id) end
+	cut_last = nil
+	if cut then
+		cuts = cuts + 1
+		-- Another instance of this program, or an earlier run, doesn't use the same one.
+		local new = grid.o.tools.now_ms() .. " " .. cuts
+		if grid:begin_cut(new) then id, cut_last = new, { id = new, grid = grid } end
+	end
 	grid:values(function(read)
 		values = read
-		if read.is == "done" then if cut then grid:empty("cutting") end
-		elseif read.is == "failed" then grid:tell_hint(read.why) else grid:tell_hint("Not copied.") end
+		if read.is == "done" then is_read = true elseif read.is == "failed" then grid:tell_hint(read.why) else grid:tell_hint("Not copied.") end
+		if not is_read then grid:end_cut(id) end
 		for _, go_on in ipairs(waiting) do go_on() end
 	end)
 	local types = { copied.OWN, "text/html" }
 	--: is(types, List(String))
 	local text = selections.text("")
 	for _, one in ipairs(text.types) do types[#types + 1] = one end
-	return { types = types, write = function(type_, give)
+	return { types = types, ended = id and function()
+		grid:end_cut(id)
+		local now = cut_last
+		if now and now.id == id then cut_last = nil end
+	end or nil, write = function(type_, give)
 		local function go_on()
 			local read = values
 			if not read or read.is ~= "done" then return give(nil) end
-			if type_ == copied.OWN then return give(copied.write(read.value)) elseif type_ == "text/html" then return give(copied.html(read.value)) end
+			if type_ == copied.OWN then return give(copied.write(read.value, id)) elseif type_ == "text/html" then return give(copied.html(read.value)) end
 			selections.text(grids.text_of_values(read.value)).write(type_, give)
 		end
 		if values then return go_on() end
@@ -1064,8 +1087,11 @@ function Shown:take(given)
 	--: is_function(as_text, {}, {})
 	if given.types[copied.OWN] then
 		return given.read(copied.OWN, function(text)
-			local rows = text and copied.read(text)
-			if rows then grid:paste_values(rows, nil) else as_text() end
+			local rows, id = nil, nil --: is(rows, Optional(List(List(tables.Value)))); is(id, Optional(String))
+			if text then rows, id = copied.read(text) end
+			local cut = cut_last
+			if rows and cut and cut.id == id and cut.grid.cut then grid:move_here(rows, cut.grid)
+			elseif rows then grid:paste_values(rows, nil) else as_text() end
 		end)
 	end
 	if not given.types["text/html"] then return as_text() end

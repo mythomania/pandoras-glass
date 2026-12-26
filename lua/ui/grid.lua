@@ -23,6 +23,8 @@
 --   grid:sort(column, how): "up", "down" or nil. The previous sorting applies to equal values. grid:only(conditions): only shows rows that meet all of them. grid:say(condition) -> its description for users
 --   grid.count: how many rows meet the conditions, grid.total: how many there are; nil while that isn't known
 --   grid:common(column, most) -> conditions for the most frequent values of this column among the loaded rows. grids.name_of(column): as users see it. grids.containing(column, text) -> the condition for cells that contain a text, or have this number
+--   grid:begin_cut(id) -> whether the selection can be cut. It stays until it's pasted with other:move_here(rows, grid). grid:end_cut(id): it isn't to be moved any more; nil: whichever it is. grid:is_cut(line, column).
+--     Sorting, filtering and changes of cells end it, too
 --   grid:about() -> what is active, and the number of rows if known
 --   grid:values(told): tells the selected values, immediately if they're loaded. grid:text(told): the same as tab-separated text, as spreadsheets exchange it. grids.text_of_values(rows)
 --   grid:paste_values(rows): pastes values with their types
@@ -70,6 +72,8 @@ local floor, huge, max, min = math.floor, math.huge, math.max, math.min
 -- How often a value occurs among the loaded rows, and in which of them first.
 --: Frequent = { condition = property.Condition, count = Number, at = Number }
 -- The last copied values, so that pasting them here keeps their types.
+-- Cells that are to be moved to where they are pasted.
+--: Cut = { id = String, area = Area }
 --: Copied = { text = String, values = List(List(tables.Value)) }
 --: Command = Function({ Function({}, {}) }, {})
 
@@ -185,9 +189,9 @@ end
 function M.new(o)
 	--: is(o, Options)
 	local self = setmetatable({ o = o, table = o.table, changes = changes.new(), order = {}, conditions = NONE, lines = {}, fixed = {}, top = 0, left = 0, is_first = false, is_last = false, from = 0, to = 1, rows = 20, letters = 80, shape = NO_SHAPE, extras = NO_EXTRAS, by_hand = {}, fitting = {}, offsets = { 0 },
-		first_column = 1, last_column = 0, active = nil, areas = {}, queue = {}, is_busy = false, is_begun = false, turn = 0, running = nil, waits = nil, answered = nil, trouble = nil, count = nil, high = nil, tops = { 0 }, by_number = {}, is_dragged = false, can_change = false, typed = nil, copied_last = nil, hint = nil, asks = false, changing = 0, sought = "", hits = nil, hit = nil, searched = nil, said = "", hint_told = nil, from_saved = nil }, Grid)
+		first_column = 1, last_column = 0, active = nil, areas = {}, queue = {}, is_busy = false, is_begun = false, turn = 0, running = nil, waits = nil, answered = nil, trouble = nil, count = nil, high = nil, tops = { 0 }, by_number = {}, is_dragged = false, can_change = false, typed = nil, copied_last = nil, cut = nil, hint = nil, asks = false, changing = 0, sought = "", hits = nil, hit = nil, searched = nil, said = "", hint_told = nil, from_saved = nil }, Grid)
 	--: is(self.table, tables.Table); is(self.order, List(tables.Order)); is(self.conditions, List(property.Condition)); is(self.lines, List(Line)); is(self.fixed, List(Line)); is(self.shape, tables.Shape); is(self.extras, tables.Extras); is(self.by_hand, Map(Number, Number)); is(self.fitting, Map(Number, Number)); is(self.offsets, List(Number))
-	--: is(self.active, Optional(Place)); is(self.areas, List(Area)); is(self.queue, List(Command)); is(self.running, Optional(results.Running)); is(self.trouble, Optional(String)); is(self.count, Optional(Number)); is(self.hits, Optional(Number)); is(self.hit, Optional(Number)); is(self.searched, Optional(searching.Searched)); is(self.typed, Optional(Typed)); is(self.copied_last, Optional(Copied)); is(self.hint, Optional(String)); is(self.high, Optional(Function({ Line }, { Number }))); is(self.tops, List(Number)); is(self.by_number, Map(Number, Number)); is(self.waits, Optional(Waits)); is(self.answered, Optional(Answered))
+	--: is(self.active, Optional(Place)); is(self.areas, List(Area)); is(self.queue, List(Command)); is(self.running, Optional(results.Running)); is(self.trouble, Optional(String)); is(self.count, Optional(Number)); is(self.hits, Optional(Number)); is(self.hit, Optional(Number)); is(self.searched, Optional(searching.Searched)); is(self.typed, Optional(Typed)); is(self.copied_last, Optional(Copied)); is(self.cut, Optional(Cut)); is(self.hint, Optional(String)); is(self.high, Optional(Function({ Line }, { Number }))); is(self.tops, List(Number)); is(self.by_number, Map(Number, Number)); is(self.waits, Optional(Waits)); is(self.answered, Optional(Answered))
 	--: is(self.from_saved, Optional(Saved)); is(self.hint_told, Optional(String))
 	local saved = o.saved
 	if saved then take_back(self, saved) end
@@ -814,7 +818,7 @@ end
 function Grid:show(table_)
 	--: is(table_, tables.Table)
 	local before, active, top, turned = self.table, self.active, self.lines[index_at(self, self.top)], self.top - (self.tops[index_at(self, self.top)] or 0)
-	self.table, self.active, self.areas, self.typed = table_, nil, {}, nil
+	self.table, self.active, self.areas, self.typed, self.cut = table_, nil, {}, nil, nil
 	local is_same_shape = #before.columns == #table_.columns and before.name == table_.name
 	if not is_same_shape then self.shape, self.extras, self.fixed = NO_SHAPE, NO_EXTRAS, {} end
 	-- Widths and the active cell move with their columns.
@@ -1287,7 +1291,7 @@ function Grid:takes(e)
 	if e.alt or e.super then return false end
 	local key, is_plain = e.key or "", not e.ctrl and not e.shift
 	if key == "up" or key == "down" or key == "left" or key == "right" or key == "home" or key == "end" then return true end
-	if key == "escape" and self:waiting() then return true end
+	if key == "escape" and (self:waiting() or self.cut) then return true end
 	if key == "page_up" or key == "page_down" then return not e.ctrl end
 	if key == "space" or e.text == " " then return e.shift ~= e.ctrl or not e.ctrl end
 	if key == "enter" then return is_plain and (self.can_change or self.o.open ~= nil and self.active ~= nil) end
@@ -1316,6 +1320,7 @@ function Grid:key(e)
 		self:press(0, 0, { is_more = false, is_further = false })
 	elseif (key == "space" or e.text == " ") and e.shift ~= e.ctrl then whole(self, e.shift, e.ctrl)
 	elseif key == "escape" and self:waiting() then self:cancel()
+	elseif key == "escape" and self.cut then self:end_cut(nil)
 	elseif key == "escape" and #self.areas > 0 then
 		local active = self.active
 		self.areas = active and { area_of(active, active, false, false) } or {}
@@ -1360,7 +1365,8 @@ function Grid:sort(column, how)
 	--: is(order, List(tables.Order))
 	if how then order[1] = { column = own.id, is_descending = how == "down" } end
 	for _, one in ipairs(self.order) do if one.column ~= own.id then order[#order + 1] = one end end
-	self.order = order
+	-- An area consists of other rows afterwards.
+	self.order, self.cut = order, nil
 	ask_anew(self, nil)
 	tell(self)
 end
@@ -1368,7 +1374,7 @@ end
 
 function Grid:only(conditions)
 	--: is(conditions, List(property.Condition))
-	self.conditions, self.count = conditions, nil
+	self.conditions, self.count, self.cut = conditions, nil, nil
 	-- Do this last, because it goes through all rows as well.
 	ask_anew(self, function() count_rows(self) end)
 	tell(self)
@@ -1387,6 +1393,7 @@ end
 -- Restores the sorting and filters of the rows that are still visible.
 function Grid:cancel()
 	if not self.waits then return end
+	self.cut = nil
 	local answered, line = self.answered, self.lines[index_at(self, self.top)]
 	self.order, self.conditions = answered and answered.order or {}, answered and answered.conditions or {}
 	begin(self, line and { is = "from", key = line.row.key } or { is = "first" }, function() count_rows(self) end)
@@ -1662,7 +1669,7 @@ end
 
 function Grid:let_change(so)
 	--: is(so, Boolean)
-	if not so then self.typed = nil end
+	if not so then self.typed, self.cut = nil, nil end
 	self.can_change, self.hint = so and self.o.writes ~= nil, nil
 	tell(self)
 end
@@ -1674,6 +1681,8 @@ function Grid:heard(what)
 	if not writes then return end
 	if what == "table" then return self:show(writes.table()) end
 	if what == "cells" or what == "rows" then
+		-- Pasting would remove what was typed since.
+		self.cut = nil
 		for _, all in ipairs({ self.lines, self.fixed }) do
 			for _, line in ipairs(all) do
 				local fixed = line.fixed
@@ -1789,22 +1798,15 @@ local function gather(self, area, from_column, to_column, most, told)
 end
 --: is_function(gather, { Grid, Area, Number, Number, Number, Function({ List(tables.Row), Optional(String) }, {}) }, {})
 
-function Grid:empty(what)
-	--: is(what, String)
-	local writes = writer(self)
-	if not writes then return end
-	local puts, areas = {}, self.areas
-	--: is(puts, List(tables.Put))
+-- told(puts, refused): what empties these areas, or why that isn't possible.
+local function emptied(self, areas, told)
+	--: is(self, Grid); is(areas, List(Area)); is(told, Function({ List(tables.Put), Optional(String) }, {}))
+	local puts = {} --: is(puts, List(tables.Put))
 	local refused = nil --: is(refused, Optional(String))
 	local function go(i)
 		--: is(i, Number)
 		local area = areas[i]
-		if not area then
-			-- All or nothing, as with pasting.
-			if refused then return hint(self, "Can't clear these cells: " .. refused) end
-			local _, why = writes.set(what, puts, {})
-			return hint(self, why)
-		end
+		if not area then return told(puts, refused) end
 		local _, _, first, last = bounds(self, area)
 		gather(self, area, first, last, floor(MOST_CELLS / (last - first + 1)), function(rows)
 			for _, row in ipairs(rows) do
@@ -1822,11 +1824,54 @@ function Grid:empty(what)
 	--: is_function(go, { Number }, {})
 	go(1)
 end
+--: is_function(emptied, { Grid, List(Area), Function({ List(tables.Put), Optional(String) }, {}) }, {})
+
+function Grid:empty(what)
+	--: is(what, String)
+	local writes = writer(self)
+	if not writes then return end
+	emptied(self, self.areas, function(puts, refused)
+		-- All or nothing, as with pasting.
+		if refused then return hint(self, "Can't clear these cells: " .. refused) end
+		local _, why = writes.set(what, puts, {})
+		hint(self, why)
+	end)
+end
 --: is_function(Grid.empty, { Grid, String }, {})
 
+function Grid:begin_cut(id)
+	--: is(id, String)
+	local area = self.areas[#self.areas]
+	if not area or not writer(self) then return false end
+	local cut = { id = id, area = area_of(area.from, area.to, area.is_rows, area.is_columns) } --: is(cut, Cut)
+	self.cut = cut
+	tell(self)
+	return true
+end
+--: is_function(Grid.begin_cut, { Grid, String }, { Boolean })
+function Grid:end_cut(id)
+	--: is(id, Optional(String))
+	local cut = self.cut
+	if not cut or id and cut.id ~= id then return end
+	self.cut = nil
+	tell(self)
+end
+--: is_function(Grid.end_cut, { Grid, Optional(String) }, {})
+function Grid:is_cut(line, column)
+	--: is(line, Line); is(column, Number)
+	local cut, at = self.cut, line.row.at or 0
+	if not cut then return false end
+	local from, to, first, last = bounds(self, cut.area)
+	return at >= from and at <= to and column >= first and column <= last
+end
+--: is_function(Grid.is_cut, { Grid, Line, Number }, { Boolean })
+
 -- values: the same with types, if known. as_typed: the cells whose text is interpreted as if it had been typed, by row and column.
-local function paste(self, given, values, as_typed)
-	--: is(self, Grid); is(given, List(List(String))); is(values, Optional(List(List(tables.Value)))); is(as_typed, List(Map(Number, Boolean)))
+-- puts: what empties the cells that are being moved. from: the grid that they are in
+--: Moved = { puts = List(tables.Put), from = Grid }
+-- moved: what is to be emptied once that has worked.
+local function paste(self, given, values, as_typed, moved)
+	--: is(moved, Optional(Moved)); is(self, Grid); is(given, List(List(String))); is(values, Optional(List(List(tables.Value)))); is(as_typed, List(Map(Number, Boolean)))
 	local writes = writer(self)
 	if not writes then return end
 	local area, columns, kinds = self.areas[#self.areas], self.table.columns, self.table.kinds
@@ -1883,7 +1928,22 @@ local function paste(self, given, values, as_typed)
 			if not row then added[#added + 1] = own end
 		end
 		if #added > 0 and not self.table.adds then return hint(self, ("Can't paste here: only %d rows are left, and rows can't be added"):format(#rows)) end
-		local _, why = writes.set("paste", puts, added)
+		if moved and moved.from == self then
+			-- One step to undo. The two areas can overlap.
+			local is_target = {} --: is(is_target, Set(String))
+			for _, one in ipairs(puts) do is_target[one.column .. " " .. one.row.key] = true end
+			for _, one in ipairs(moved.puts) do if not is_target[one.column .. " " .. one.row.key] then puts[#puts + 1] = one end end
+		end
+		local _, why = writes.set(moved and "move cells" or "paste", puts, added)
+		if moved and not why then
+			local from = moved.from
+			local others = from.o.writes
+			from:end_cut(nil)
+			if from ~= self and others then
+				local _, problem = others.set("move cells", moved.puts, {})
+				hint(from, problem)
+			end
+		end
 		if area and not why then
 			local begins, final = area.from.at <= area.to.at and area.from or area.to, rows[min(count, #rows)]
 			if final then self.areas = { area_of({ key = begins.key, at = begins.at, number = begins.number, column = first }, { key = final.key, at = final.at or 0, number = final.number, column = last }, false, false) } end
@@ -1909,18 +1969,31 @@ local function paste(self, given, values, as_typed)
 		put(chosen, #chosen)
 	end)
 end
---: is_function(paste, { Grid, List(List(String)), Optional(List(List(tables.Value))), List(Map(Number, Boolean)) }, {})
+--: is_function(paste, { Grid, List(List(String)), Optional(List(List(tables.Value))), List(Map(Number, Boolean)), Optional(Moved) }, {})
 function Grid:paste(text)
 	--: is(text, String)
 	local known = self.copied_last
-	paste(self, pasted.read(text), known and known.text == text and known.values or nil, {})
+	paste(self, pasted.read(text), known and known.text == text and known.values or nil, {}, nil)
 end
 --: is_function(Grid.paste, { Grid, String }, {})
 function Grid:paste_values(rows, as_typed)
 	--: is(rows, List(List(tables.Value))); is(as_typed, Optional(List(Map(Number, Boolean))))
-	paste(self, {}, rows, as_typed or {})
+	paste(self, {}, rows, as_typed or {}, nil)
 end
 --: is_function(Grid.paste_values, { Grid, List(List(tables.Value)), Optional(List(Map(Number, Boolean))) }, {})
+
+function Grid:move_here(rows, from)
+	--: is(rows, List(List(tables.Value))); is(from, Grid)
+	local cut = from.cut
+	if not cut then return paste(self, {}, rows, {}, nil) end
+	emptied(from, { cut.area }, function(puts, refused)
+		if refused then return hint(self, "Can't move these cells: " .. refused) end
+		-- It can have been changed while its rows were read.
+		if from.cut ~= cut then return hint(self, "The cells were changed in the meantime, so nothing was moved") end
+		paste(self, {}, rows, {}, { puts = puts, from = from })
+	end)
+end
+--: is_function(Grid.move_here, { Grid, List(List(tables.Value)), Grid }, {})
 
 function Grid:go_to(key, column)
 	--: is(key, String); is(column, Number)
