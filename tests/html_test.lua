@@ -474,7 +474,7 @@ function T.charsets()
 	reads('<META content="text/html; Charset = \'utf-8\'" http-equiv=content-type>ä', nil, '<META content="text/html; Charset = \'utf-8\'" http-equiv=content-type>ä')
 	-- As many replacements as browsers make: one for each beginning that could have been a letter.
 	reads("a\240\159\152b\192\175\237\160\128\255", "utf-8", "a\239\191\189b" .. ("\239\191\189"):rep(6))
-	for charset, why in pairs({ ["shift_jis"] = "Texts in the charset shift_jis can't be read yet.", ["gb2312"] = "Texts in the charset gbk can't be read yet.", ["klingon"] = "There is no charset called klingon." }) do
+	for charset, why in pairs({ ["shift_jis"] = "The character encoding shift_jis isn't supported yet.", ["gb2312"] = "The character encoding gbk isn't supported yet.", ["klingon"] = "Unknown character encoding “klingon”." }) do
 		local text, told = html.decoded("a", charset)
 		eq(text, nil)
 		eq(told, why)

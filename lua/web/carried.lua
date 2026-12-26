@@ -192,7 +192,7 @@ end
 
 -- What is followed can't be called.
 function M.only_followed(_, _, hear)
-	hear(results.failed("This can only be followed."))
+	hear(results.failed("This is only available as live updates."))
 	return { stop = function() end }
 end
 --: is_function(M.only_followed, { Optional(Json), String, Function({ Told }, {}) }, { results.Running })
@@ -221,7 +221,7 @@ function M.follow(side, at, name, kind, follower)
 	--: is(follower, results.Follower(T))
 	local follow = side.follow
 	if not follow then
-		follower.interrupted("This can't be followed from here yet.")
+		follower.interrupted("Live updates aren't supported here yet.")
 		return { stop = function() end }
 	end
 	return follow(at, name, function(heard)
@@ -231,7 +231,7 @@ function M.follow(side, at, name, kind, follower)
 			follower.heard(kind.read(heard.value))
 			return true
 		end)
-		if not ok then follower.interrupted("The computer said something that this page doesn't know.") end
+		if not ok then follower.interrupted("This page can't read the computer's response. Reload the page.") end
 	end)
 end
 --: is_function(M.follow, { Side, String, String, Carried(T), results.Follower(T) }, { results.Running })

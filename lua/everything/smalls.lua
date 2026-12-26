@@ -62,10 +62,10 @@ local function new(o)
 			--: is(hear, results.Told(String))
 			local there = content
 			if there then return hear(there) end
-			if type(size) ~= "number" or size > o.most_bytes then return hear(results.failed("It's too large.")) end
+			if type(size) ~= "number" or size > o.most_bytes then return hear(results.failed("The file is too large.")) end
 			reach.call(file_at, "read", nil, function(got)
 				local value = got.is == "done" and got.value.value or nil
-				if type(value) ~= "string" then return hear(results.failed("It can't be read.")) end
+				if type(value) ~= "string" then return hear(results.failed("Can't read the file.")) end
 				local result = results.done(value) --: is(result, results.Result(String))
 				content = result
 				hear(result)

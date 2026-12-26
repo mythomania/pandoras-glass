@@ -70,7 +70,7 @@ end
 local function words(state)
 	--: is(state, State)
 	local count, at = state.count, state.at
-	if count == 0 then return state.is_done and "Nothing found" or "Searching" end
+	if count == 0 then return state.is_done and "No results" or "Searching…" end
 	local all = ("%d"):format(count) .. (state.is_done and "" or " so far")
 	if not at then return all .. " found" end
 	return ("%d of "):format(at) .. all .. (state.said ~= "" and ": " .. state.said or "")

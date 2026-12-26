@@ -240,7 +240,7 @@ function M.open(program, first, saved, told)
 			is_stepping, failed = false, nil
 			if why then
 				failed, more = last, {}
-				say((is_forth and "Can't do again: " or "Can't undo: ") .. last.text .. ". " .. why)
+				say((is_forth and "Can't redo: " or "Can't undo: ") .. last.text .. ". " .. why)
 			else
 				-- It can be another list by now, if something was done meanwhile.
 				list = is_forth and undone or done
@@ -248,7 +248,7 @@ function M.open(program, first, saved, told)
 				other = is_forth and done or undone
 				other[#other + 1] = last
 				show_brought(last, is_forth)
-				say((is_forth and "Done again: " or "Undone: ") .. last.text)
+				say((is_forth and "Redone: " or "Undone: ") .. last.text)
 			end
 			noted:wrote("done")
 			if own then program.kept_at_once(own) end
@@ -264,7 +264,7 @@ function M.open(program, first, saved, told)
 		local history, last = view and view.history, list[#list]
 		if history and history.can(is_forth) then return history.text, function()
 			history.step(is_forth)
-			say((is_forth and "Done again: " or "Undone: ") .. history.text)
+			say((is_forth and "Redone: " or "Undone: ") .. history.text)
 		end end
 		if not last then return nil end
 		return last.text, function() step(is_forth) end
@@ -335,7 +335,7 @@ function M.open(program, first, saved, told)
 		end } --: is(new, Asked)
 		program.asked = new
 		asking.work.when_stopped(function() if program.asked == new then program.asked = nil end end)
-		say("Press the folder that it goes into")
+		say("Click the destination folder")
 		return true
 	end
 	--: is(ask_press, invoking.Ask)
@@ -479,7 +479,7 @@ function M.open(program, first, saved, told)
 			--: is(verb, String)
 			local now_open = opened
 			if now_open then now_open.copy(offered_of(what, verb)) end
-			say((verb == "take" and "Cut: " or "Copied: ") .. (#what == 1 and what[1] and what[1].name or #what .. " things"))
+			say((verb == "take" and "Cut: " or "Copied: ") .. (#what == 1 and what[1] and what[1].name or #what .. " items"))
 		end
 		add("copy", now(function() offer("copy") end))
 		local paths = {} --: is(paths, List(String))
@@ -533,8 +533,8 @@ function M.open(program, first, saved, told)
 		end
 		local reload = is_self and view and view.reload or nil
 		if reload then add("reload", now(function()
-			say("Reading it again")
-			reload(function(why) say(why or "Read again") end)
+			say("Reloading…")
+			reload(function(why) say(why or "Reloaded") end)
 		end)) end
 		if is_self then look_actions(add) end
 		add("find", now(function() program.find(own) end))
@@ -963,7 +963,7 @@ function M.open(program, first, saved, told)
 				if e.button == 1 and asked then
 					local one = what_at(given.at(x, y))[1]
 					local folder = one and thing.part(types, one, KIND)
-					if folder then asked.got(folder.seen) else say("That isn't a folder. " .. (bindings.shown(program.bindings, "cancel") or "") .. ": leave it") end
+					if folder then asked.got(folder.seen) else say("That isn't a folder. To cancel, press " .. (bindings.shown(program.bindings, "cancel") or "Esc") .. ".") end
 					return true
 				end
 				event = { x = x, y = y, is_held = true, on = nil }
@@ -1071,7 +1071,7 @@ function M.open(program, first, saved, told)
 			for _, id in ipairs(all) do
 				local what = is_here(id) and here or picked
 				local one = what[1]
-				out[#out + 1] = { key = "do " .. id, is_last = people[id] and people[id].is_last, label = label_of(id), note = one and (#what > 1 and #what .. " things" or one.name) or "", hint = bindings.shown(program.bindings, id), run = function() run(id, what, { via = "palette", at = nil }, nil) end }
+				out[#out + 1] = { key = "do " .. id, is_last = people[id] and people[id].is_last, label = label_of(id), words = people[id] and people[id].words, note = one and (#what > 1 and #what .. " items" or one.name) or "", hint = bindings.shown(program.bindings, id), run = function() run(id, what, { via = "palette", at = nil }, nil) end }
 			end
 			return out
 		end
@@ -1196,7 +1196,7 @@ function M.open(program, first, saved, told)
 	local function ask_way(i)
 		--: is(i, Number)
 		local by = program.ways[i]
-		if not by then return told(nil, "Nothing here can show " .. mine.name .. ".") end
+		if not by then return told(nil, "Can't show “" .. mine.name .. "”: unsupported file type.") end
 		local part = thing.part(types, mine, by.shows)
 		if not part then return ask_way(i + 1) end
 		-- Which one it is that was read or written here last: only that one is ever replaced.
@@ -1211,11 +1211,11 @@ function M.open(program, first, saved, told)
 				local one = thing.read(types, found.value.type, found.value.value)
 				local now = one and thing.part(types, one, by.shows)
 				local at = now and now.value.at
-				if type(at) ~= "string" then return hear(results.failed("It's something else now.")) end
+				if type(at) ~= "string" then return hear(results.failed("The file was replaced by something else.")) end
 				reach.call(at, "read", nil, function(got)
 					if got.is ~= "done" then return hear(got) end
 					local value = got.value.value
-					if type(value) ~= "string" then return hear(results.failed("It has no content.")) end
+					if type(value) ~= "string" then return hear(results.failed("It has no readable content.")) end
 					exact_at = at
 					if one then own_thing.seen, own_thing.value = found.value.at, one.value end
 					hear(results.done(value))
@@ -1226,7 +1226,7 @@ function M.open(program, first, saved, told)
 		by.open({ thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = edit, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, replace = function(bytes, hear)
 				local at = exact_at
-				if not at then return hear(results.failed("It wasn't read.")) end
+				if not at then return hear(results.failed("The file hasn't been loaded.")) end
 				reach.call(at, "replace", bytes, function(got)
 					if got.is ~= "done" then return hear(got) end
 					local value = got.value.value
@@ -1244,7 +1244,7 @@ function M.open(program, first, saved, told)
 				reach.call(part.at, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)
 					if got.is ~= "done" then return hear(got) end
 					local value = got.value.value
-					if type(value) ~= "string" then return hear(results.failed("It has no content.")) end
+					if type(value) ~= "string" then return hear(results.failed("It has no readable content.")) end
 					hear(results.done(value))
 				end)
 			end, read = function(hear)

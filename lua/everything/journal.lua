@@ -67,7 +67,7 @@ function Journal:load()
 		self.name = new
 		return self:load()
 	end
-	self.log("What was open can't be read. It stays in " .. self.name .. ", and from now on it's kept in " .. new .. ".")
+	self.log("Can't read the saved session. It stays in " .. self.name .. ", and the new session is saved in " .. new .. ".")
 	self.name = new
 	return nil
 end
@@ -81,7 +81,7 @@ function Journal:keep(state)
 	if new then ok, why = self.disk.replace(self.name, new) end
 	if ok and new then self.before = new
 	-- Once, and not each time.
-	elseif not self.is_failing then self.log("What is open couldn't be kept: " .. (why or "")) end
+	elseif not self.is_failing then self.log("Can't save the session: " .. (why or "")) end
 	self.is_failing = not ok
 end
 --: is_function(Journal.keep, { Journal, Json }, {})
@@ -94,7 +94,7 @@ function Journal:begin(of, name, saved)
 	local text = attempt(function()
 		return json.write_any(object({ of = of, name = name, text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = kept_json.write_edits(saved.done), undone = kept_json.write_edits(saved.undone) })) .. "\n"
 	end)
-	if not text then return nil, "it can't be written down" end
+	if not text then return nil, "it can't be written as JSON" end
 	local writer, why = self.disk.begin(PREFIX .. number)
 	if not writer then return nil, why end
 	local ok, trouble = writer.add(text)
@@ -111,13 +111,13 @@ end
 function Journal:add(number, step)
 	--: is(number, Number); is(step, Step)
 	local writer = self.writers[number]
-	if not writer then return false, "nothing was begun" end
+	if not writer then return false, "the journal file isn't open" end
 	local fields = { is = step.is } --: is(fields, Map(String, Json))
 	if step.is == "new" then fields.edit = kept_json.write_edits({ step.edit })
 	elseif step.is == "more" then fields.edit = kept_json.write_edits({ step.edit })
 	else fields.edit = nil end
 	local line = attempt(function() return json.write_any(object(fields)) .. "\n" end)
-	if not line then return false, "it can't be written down" end
+	if not line then return false, "it can't be written as JSON" end
 	return writer.add(line)
 end
 --: is_function(Journal.add, { Journal, Number, Step }, { Boolean, Optional(String) })

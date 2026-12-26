@@ -13,9 +13,9 @@ local function opening(o)
 		local path = where.path:match("^%s*(.-)%s*$") or ""
 		if path == "~" or path:sub(1, 2) == "~/" then path = o.home .. path:sub(2) end
 		if #path > 1 then path = path:gsub("/+$", "") end
-		if path:sub(1, 1) ~= "/" then return results.later(o.tools, told, results.failed("A path begins with “/” or “~/”.")) end
+		if path:sub(1, 1) ~= "/" then return results.later(o.tools, told, results.failed("A path must start with “/” or “~/”.")) end
 		local kind = o.kind(path)
-		if not kind then return results.later(o.tools, told, results.failed("There is nothing at " .. path .. ".")) end
+		if not kind then return results.later(o.tools, told, results.failed(path .. " doesn't exist.")) end
 		if kind ~= "dir" then return results.later(o.tools, told, results.failed(path .. " isn't a folder.")) end
 		return results.later(o.tools, told, results.done(o.at(path)))
 	end }
