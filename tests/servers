@@ -35,6 +35,7 @@ jujutsu JJ=bin/jj
 pijul PIJUL=bin/pijul
 subversion SVN=bin/svn SVNADMIN=bin/svnadmin SVNSERVE=bin/svnserve
 tmsu TMSU=bin/tmsu
+bubblewrap BWRAP=bin/bwrap
 zip ZIP_PROGRAM=bin/zip
 unzip UNZIP_PROGRAM=bin/unzip
 gnutar TAR=bin/tar
