@@ -142,6 +142,7 @@ local endings = require("linux.ending")
 local trash = require("linux.trash")
 local zones = require("times.zones")
 local desktop_shade = require("ui.desktop_shade")
+local raster = require("draw.raster")
 local portal_keys = require("keys.portal_keys")
 local result_types = require("results")
 local desktop_stillness = require("ui.desktop_stillness")
@@ -530,6 +531,16 @@ return function(opts)
 			return require("applications.on_linux")({ tools = tools, spawn = require("linux.apart")(opts.c, memory, tools), getenv = opts.getenv, kind = file.kind, read_file = file.read_file, folder_at = folder_at })
 		end,
 		keys = function() return portal_keys({ now_ms = process.now_ms, wake = socket.wake }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
+		take_screens = function(told)
+			--: is(told, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}))
+			local conn, why = start_connection()
+			if not conn then return told(nil, why) end
+			require("wayland.screen_pictures").take({ conn = conn, shared_memory = function(size) return descriptor.shared_memory("screen", size) end, memory = memory }, told)
+		end,
+		pick_color = function(told)
+			--: is(told, Function({ Optional(Number), Optional(String) }, {}))
+			require("screens.picked_color")(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+		end,
 		hear_stillness = function(told)
 			--: is(told, Function({ Boolean }, {}))
 			return desktop_stillness(open_bus("session").service("org.freedesktop.portal.Desktop"), told)

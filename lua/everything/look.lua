@@ -26,6 +26,7 @@ local effects = require("backdrop.effects")
 local descriptions = require("data.description")
 local languages = require("data.languages")
 local layered = require("everything.look_layers")
+local notations = require("colors.notation")
 local look_described = require("everything.look_described")
 local parts = require("data.parts")
 local selections = require("window.selections")
@@ -119,7 +120,7 @@ local function layers_json(layers)
 	--: is(layers, Layers)
 	local fields, as = {}, layers.as --: is(fields, Map(String, Json))
 	if as then fields.as = as end
-	fields.graphics_card = layers.graphics_card
+	fields.graphics_card, fields.color_notation = layers.graphics_card, layers.color_notation
 	local views = {} --: is(views, Map(String, Json))
 	for name, one in pairs(layers.views) do views[name] = one end
 	if next(views) then fields.views = object(views) end
@@ -426,7 +427,7 @@ function M.new(o)
 	local function holds(names)
 		--: is(names, List(String))
 		local first, name = names[1] or "", names[2] or ""
-		if first == "as" then return "system" elseif first == "graphics_card" then return "none" elseif first == "schemas" then return name == "on" and "true" or name == "formats" and names[3] and "true" or nil elseif first == "views" then return (name == "csv" or name == "tsv") and "table" or "by size" end
+		if first == "as" then return "system" elseif first == "graphics_card" then return "none" elseif first == "color_notation" then return notations.by_id(nil).id elseif first == "schemas" then return name == "on" and "true" or name == "formats" and names[3] and "true" or nil elseif first == "views" then return (name == "csv" or name == "tsv") and "table" or "by size" end
 		local all, at_ = none(), (first == "all" or first == "light" or first == "dark") and 2 or 3
 		for _, layers in ipairs({ o.first, look.own() }) do
 			lay(all, layers.all)

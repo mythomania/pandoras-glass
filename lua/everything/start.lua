@@ -100,6 +100,7 @@ local journal = require("everything.journal").new({
 local disk = sys.disk_folders()
 local trash = sys.trash(disk.at)
 local opener = require("everything.opening")({ at = disk.at, kind = function(path) return sys.files.kind(path) end, home = home, tools = { now_ms = sys.now_ms, wake = sys.wake } })
+local notations = require("colors.notation")
 local copying = require("everything.copies")
 local stores_at = state .. "/stores"
 local keeper, why_no_store
@@ -487,6 +488,16 @@ local metadata = require("picture.metadata.reading").new({ memory = sys.memory, 
 local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake })
 -- Without the size of the interface: a picture has its own.
 local function letters(size) return { fonts = person.style(16).fonts, size = size } end
+local function target_of(at)
+	local path = on_disk.path_of(at)
+	local real = path and sys.files.realpath(path)
+	return real and real ~= path and on_disk.at_of(reach, real) or at
+end
+local function picture_of(list, w, h, scale)
+	local surface = require("draw.raster").new(sys.memory, w, h)
+	list:replay(surface, 0, 0, scale, sys.glyphs)
+	return surface
+end
 local function pixels_of(shapes, area) return require("drawings.drawn").pixels(sys.memory, sys.glyphs, shapes, { x = area.x, y = area.y, w = area.width, h = area.height }, letters) end
 local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas, font_families)
 -- A file that a model names: only below the folder of the model's file, also where links lead.
@@ -516,7 +527,7 @@ local ways = {
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 	end }),
 	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of }), draw = function(wanted)
-		return require("drawings.tools").new({ plane = wanted.plane, origin = wanted.origin, shapes = wanted.shapes, edit = wanted.edit, size = wanted.size, say = wanted.say, ask = wanted.ask, saved = wanted.saved, style = letters, palette = shipped.palette })
+		return require("drawings.tools").new({ plane = wanted.plane, origin = wanted.origin, shapes = wanted.shapes, edit = wanted.edit, size = wanted.size, say = wanted.say, ask = wanted.ask, pick_color = wanted.pick_color, saved = wanted.saved, style = letters, palette = shipped.palette })
 	end }),
 	require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
 		sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
@@ -685,19 +696,29 @@ copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):
 	end, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time })
 for _, one in ipairs(copies.tools) do tools[#tools + 1] = one end
 tools[#tools + 1] = require("everything.font_shown")({ confirm = function(asked) program.confirm(asked) end, say = function(text) program.say(text) end, name_of = sys.fonts.name, shown = sys.files.shown })
+local pick = require("everything.eyedropper").new({ windows = windows, person = person, stands = sys.stands, take_screens = sys.take_screens, pick_elsewhere = sys.pick_color, picture_of = picture_of, style = letters,
+	colors = function() return look.seen(nil, nil).panel end, write = function(color) return notations.by_id(look.own().color_notation).write(color) end,
+	now_ms = sys.now_ms, wake = sys.wake, log = log, say = function(text) program.say(text) end })
+-- inside: the window that it was called from, or nil
+local function copy_color(inside)
+	pick(function(color, at)
+		local own = at or inside
+		if not color then return end
+		local text = notations.by_id(look.own().color_notation).write(color)
+		if own then own.copy_text("clipboard", text) end
+		program.say((own and "Copied " or "") .. text)
+	end)
+end
+tools[#tools + 1] = { id = "pick_color", run = copy_color }
 copies.restore(function(fn) windows:when_used(fn) end)
 watch_desktop()
 
 local endings = shipped.opens
 for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
 
-program = require("everything.program").new({ copies = copies, places = { [copying.PLACE] = "Clipboard history" }, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+program = require("everything.program").new({ target_of = target_of, pick_color = function(got) pick(function(color) if color then got(color) end end) end, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = "Clipboard history" }, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
-		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = function(list, w, h, scale)
-			local surface = require("draw.raster").new(sys.memory, w, h)
-			list:replay(surface, 0, 0, scale, sys.glyphs)
-			return surface
-		end })
+		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = picture_of })
 	end,
 	indexes = { folders = indexes, open = function(bound, pending)
 		return require("everything.indexed_window").open({ folders = indexes, shown = sys.files.shown, bytes = require("everything.words").bytes, open_settings = function()
@@ -713,7 +734,7 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 			if ok then program.asked({ sys.files.realpath(sharing_path) or sharing_path }) else program.say(why) end
 		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
-	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
+	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow, target_of = target_of }),
 	notebooks = notebooks,
 	anywhere = (function()
 		-- Starting the program again calls up the search window, which every desktop can bind a key to. Nothing is written into a desktop's settings from here.

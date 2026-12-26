@@ -7,7 +7,7 @@
 --     seen(type, key) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. Whoever calls it while drawing is notified when it changes
 --
 -- The file is JSON, and all fields are optional. Later ones override earlier ones:
---   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
+--   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "color_notation": an id of colors.notation, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
 -- Schemas: { "on": true or false, "formats": { "yaml": false, … }, "files": { a pattern: the address or path of a schema, or "none" }, "sites": { a host: true } }
 -- Partial:
 --   "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }
@@ -33,6 +33,7 @@ local json = require("web.json")
 local kinds = require("backdrop.kind")
 local looks = require("ui.looks")
 local schema_settings = require("data.schema_settings")
+local notations = require("colors.notation")
 local seens = require("everything.seen")
 
 local M = {}
@@ -40,7 +41,7 @@ local M = {}
 --: local Json = json.Json
 -- backdrop: by surface; "": for all that aren't there
 --: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean), controls = Map(String, Boolean), crop = Map(String, Number) }
---: Layers = { views = Map(String, String), schemas = schema_settings.Settings, graphics_card = Optional(String), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
+--: Layers = { views = Map(String, String), schemas = schema_settings.Settings, graphics_card = Optional(String), color_notation = Optional(String), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
 --: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), can_blur = Function({}, { Boolean }), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
 local COLORS = { mask = true, paper = true, ink = true, pale = true, line = true, accent = true } --: is(COLORS, Set(String))
@@ -217,7 +218,7 @@ local function read_layers(text, faults)
 	local value, why = json.read(text)
 	if value == nil then error(why or "it isn't valid JSON", 0) end
 	local fields = fields_of(value, "look.json", faults)
-	local out = { views = {}, schemas = schema_settings.none(), graphics_card = nil, as = nil, all = read_partial(fields.all, "all", faults), light = read_partial(fields.light, "light", faults), dark = read_partial(fields.dark, "dark", faults), types = {}, things = {} } --: is(out, Layers)
+	local out = { views = {}, schemas = schema_settings.none(), graphics_card = nil, color_notation = nil, as = nil, all = read_partial(fields.all, "all", faults), light = read_partial(fields.light, "light", faults), dark = read_partial(fields.dark, "dark", faults), types = {}, things = {} } --: is(out, Layers)
 	local as, types, things, views = fields.as, fields.types, fields.things, fields.views
 	if views ~= nil then for name, one in pairs(fields_of(views, "views", faults)) do
 		local usual = (name == "csv" or name == "tsv") and "table" or "tree"
@@ -245,10 +246,16 @@ local function read_layers(text, faults)
 	if type(as) == "string" and (as == "dark" or as == "light") then out.as = as elseif as ~= nil then faults[#faults + 1] = "as must be \"dark\" or \"light\"" end
 	local card = fields.graphics_card
 	if type(card) == "string" and (card == "none" or card == "auto" or card:find("^%x%x%x%x:%x%x%x%x$")) then out.graphics_card = card elseif card ~= nil then faults[#faults + 1] = "graphics_card must be \"none\", \"auto\" or a PCI ID such as \"1002:744c\"" end
+	local notation = fields.color_notation
+	if type(notation) == "string" and notations.by_id(notation).id == notation then out.color_notation = notation elseif notation ~= nil then
+		local ids = {} --: is(ids, List(String))
+		for i, one in ipairs(notations.all) do ids[i] = one.id end
+		faults[#faults + 1] = "color_notation must be one of: " .. table.concat(ids, ", ")
+	end
 	if types ~= nil then for name, one in pairs(fields_of(types, "types", faults)) do out.types[name] = read_partial(one, name, faults) end end
 	if things ~= nil then for name, one in pairs(fields_of(things, "things", faults)) do out.things[name] = read_partial(one, name, faults) end end
 	for name in pairs(fields) do
-		if name ~= "views" and name ~= "schemas" and name ~= "graphics_card" and name ~= "as" and name ~= "all" and name ~= "light" and name ~= "dark" and name ~= "types" and name ~= "things" then faults[#faults + 1] = ("unknown setting “%s”"):format(name) end
+		if name ~= "views" and name ~= "schemas" and name ~= "graphics_card" and name ~= "color_notation" and name ~= "as" and name ~= "all" and name ~= "light" and name ~= "dark" and name ~= "types" and name ~= "things" then faults[#faults + 1] = ("unknown setting “%s”"):format(name) end
 	end
 	table.sort(faults)
 	return out
@@ -280,7 +287,7 @@ local function lay(under, over)
 end
 --: is_function(lay, { Partial, Optional(Partial) }, {})
 
-local function empty() return { views = {}, schemas = schema_settings.none(), graphics_card = nil, as = nil, all = none(), light = none(), dark = none(), types = {}, things = {} } end
+local function empty() return { views = {}, schemas = schema_settings.none(), graphics_card = nil, color_notation = nil, as = nil, all = none(), light = none(), dark = none(), types = {}, things = {} } end
 --: is_function(empty, {}, { Layers })
 
 M.empty, M.lay, M.read, M.read_partial = empty, lay, read_layers, read_partial

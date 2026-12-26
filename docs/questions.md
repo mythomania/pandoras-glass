@@ -69,6 +69,10 @@ The design is docs/launcher.md; section 5 there has the reasons.
 - **What was typed and chosen is remembered,** to order results by use. Taken: yes, in the state file.
 - **An application entry for the app** (`everything.desktop` among the user's applications). The desktop's portal gives a key from anywhere only to a program that has one, and the desktop's menu and "Open with" of other programs need it too. Taken: nothing writes one; without it the app says which command to set a key for.
 
+## Picking colors
+- **Whether a color can be picked from other programs' windows as they are,** without what is behind them. Taken: no; no desktop gives a program another one's pixels before mixing without asking the user for each window.
+- **What a picked color becomes where only opaque colors are allowed,** as in the appearance settings. Taken: the alpha is dropped.
+
 ## Publishing
 - **The repository `pterror/everything` is private.** The user's other repositories are mostly public. Taken: private, because the history holds built FFmpeg libraries (about 23 MB each, several versions), and publishing those means offering their sources too; once it's public, the history can't be cleaned quietly.
 - **Which branches are pushed.** Taken: only `together`, as `master`. The local `master` is 976 commits behind it and wasn't moved, because the main checkout has an untracked `docs/everything.md`.
