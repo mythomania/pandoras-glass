@@ -35,14 +35,14 @@ place, and those around it are read as ever. What is known to be only bookkeepin
 ## Chat, Repository, Notifier
 
 **Is a session a Chat?** What is said in it is, and what is done isn't: actions change while they run, text comes in pieces, and there is a state, a cost and something to allow.
-Those who follow a Chat would have to be told of all that as messages. So Session is an interface of its own, and `as_chat` makes a Chat of one that runs: what person and agent said, for whatever
-shows chats.
+Those who follow a Chat would have to be told of all that as messages. So Session is an interface of its own. A Chat could be made of one that runs, with what person and agent said; that
+isn't built, as nothing needs it yet.
 
 **Which session wrote a line** isn't the same question as who wrote it: a repository says who saved a version, and the session knows nothing of versions. The two meet in the text.
-`writers.find(sessions, lines, …)` takes the lines as a Repository tells them, and finds the changes that put them there, not later than they were saved. Time alone would be a guess. Several can
-have written the same, and then all are told; none is told for lines that are too short to say anything.
+`writers.find(sessions, path, lines, told)` takes the lines as a Repository tells them, and finds the changes that put them into that file, not later than they were saved. Time alone would
+be a guess. Several can have written the same, and then all are told; none is told for lines that are too short to say anything. What a command wrote isn't found.
 
-**Being told when one waits** is an ordinary function over a Session and a Notifier (`waiting.notify`). Only who also has the Permissions can hand them in, and then the notification has "Allow" and
+**Being told when one waits**, on the phone, too, is an ordinary function over a Session and a Notifier (`waiting.notify`). Only who also has the Permissions can hand them in, and then the notification has "Allow" and
 "Refuse", but "Allow" only where all that would be done can be read in it.
 
 ## How they are reached
@@ -50,10 +50,15 @@ have written the same, and then all are told; none is told for lines that are to
 | | Running | Saved |
 |---|---|---|
 | Claude Code | `claude -p` with JSON lines in both directions, as its SDK does | a file with lines of JSON for each session, which are a tree |
-| Codex | `codex app-server`, JSON-RPC over lines, from its own description | the same, but a list; and by the app server |
+| Codex | `codex app-server`, JSON-RPC over lines, from its own description | the same, but a list |
 | OpenCode | not built; it has a server and speaks ACP | SQLite |
 
 - Claude Code's lines aren't described in any form that a program can read, so they are read by hand. Codex writes its own JSON Schema, and `lua/services/codex.lua` is made from that.
 - **Claude Code starts with only the settings that it's handed** (`setting_sources`). The settings of a directory can allow things beforehand and run programs, and in this mode nobody is asked whether the
   directory is trusted. Codex starts in its own sandbox, for reading only, and asks for all else.
 - What another program is writing is only opened for reading: a session in a file, and the database of OpenCode.
+
+## Not built
+
+OpenCode while it runs; Gemini CLI, Cline, Roo and exported chats; pictures and files in what is said to an agent; what an MCP server asks through the agent (it's refused, and a notice says so);
+finding by what was said; choosing the model or the rights of a session while it runs; the patterns and corrections that normalize works out of many sessions.

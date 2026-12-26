@@ -206,14 +206,23 @@ return function(options)
 
 		local function find_usage(told)
 			--: is(told, results.Told(sessions.Usage))
-			local steps, uses, cost = results.steps(), {}, nil
-			--: is(uses, Map(String, Use)); is(cost, Optional(Number))
+			local steps, uses, cost, counted = results.steps(), {}, nil, { input = 0, cached = 0, output = 0 }
+			--: is(uses, Map(String, Use)); is(cost, Optional(Number)); is(counted, Use)
 			local function take(text)
 				--: is(text, String)
 				local own = read_json(text)
 				if not own then return end
 				-- From the end on, so the first one is the last.
-				if own.type == "cost-state" then cost = cost or number_of(own.totalCostUSD) end
+				-- It's written when the program ends, and has what was delegated, too.
+				if own.type == "cost-state" and not cost then
+					cost = number_of(own.totalCostUSD)
+					for _, one in pairs(fields_of(own.modelUsage) or NONE) do
+						local use = fields_of(one) or NONE
+						local cached = number_of(use.cacheReadInputTokens) or 0
+						counted.input = counted.input + (number_of(use.inputTokens) or 0) + (number_of(use.cacheCreationInputTokens) or 0) + cached
+						counted.cached, counted.output = counted.cached + cached, counted.output + (number_of(use.outputTokens) or 0)
+					end
+				end
 				local message = own.type == "assistant" and fields_of(own.message)
 				local usage = message and fields_of(message.usage)
 				if not message or not usage then return end
@@ -238,6 +247,7 @@ return function(options)
 				for _, use in pairs(uses) do
 					usage.input_tokens, usage.cached_input_tokens, usage.output_tokens = usage.input_tokens + use.input, usage.cached_input_tokens + use.cached, usage.output_tokens + use.output
 				end
+				usage.input_tokens, usage.cached_input_tokens, usage.output_tokens = math.max(usage.input_tokens, counted.input), math.max(usage.cached_input_tokens, counted.cached), math.max(usage.output_tokens, counted.output)
 				told(results.done(usage))
 			end
 			--: is_function(next_one, {}, {})
@@ -247,7 +257,7 @@ return function(options)
 					if not inner then return next_one() end
 					steps.now(listing.newest_first(inner, "^agent%-.*%.jsonl$", 1, function(result)
 						if result.is ~= "done" then return told(result) end
-						for _, found in ipairs(result.value) do left[#left + 1] = found.source end
+						for _, found in ipairs(result.value.value) do left[#left + 1] = found.source end
 						next_one()
 					end))
 				end))
@@ -320,7 +330,7 @@ return function(options)
 
 	local function find_about(found, told)
 		--: is(found, listing.Found)
-		--: is(told, results.Told(sessions.Session))
+		--: is(told, results.Told(listing.Made(sessions.Session)))
 		local steps, source = results.steps(), found.source
 		local about = { program_name = "Claude Code", changed_at_unix_seconds = found.changed_at_unix_seconds } --: is(about, sessions.About)
 		local given, made = nil, nil
@@ -349,19 +359,21 @@ return function(options)
 					end
 				end
 				about.title = given or made or first and first:match("%S[^\n]*") or nil
-				told(results.done(open(source, (source.name:gsub("%.jsonl$", "")), about, nil)))
+				if #beginning.value == 0 then return told(results.failed("there is no whole line in it")) end
+				local listed = { item = open(source, (source.name:gsub("%.jsonl$", "")), about, nil) } --: is(listed, listing.Made(sessions.Session))
+				told(results.done(listed))
 			end))
 		end))
 		return steps.running
 	end
-	--: is_function(find_about, { listing.Found, results.Told(sessions.Session) }, { Running })
+	--: is_function(find_about, { listing.Found, results.Told(listing.Made(sessions.Session)) }, { Running })
 
 	return { list_sessions = function(told)
 		--: is(told, results.Told(results.Part(sessions.Session)))
 		local steps = results.steps()
 		steps.now(listing.newest_first(folder, "^%x+%-[%x%-]+%.jsonl$", 1, function(result)
 			if result.is ~= "done" then return told(result) end
-			steps.now(listing.parts(result.value, AT_ONCE, find_about, told))
+			steps.now(listing.parts(result.value.value, AT_ONCE, result.value.losses, find_about, told))
 		end))
 		return steps.running
 	end }

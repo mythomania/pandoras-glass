@@ -345,7 +345,7 @@ return function(options)
 
 	local function find_about(found, told)
 		--: is(found, listing.Found)
-		--: is(told, results.Told(sessions.Session))
+		--: is(told, results.Told(listing.Made(sessions.Session)))
 		local steps, source = results.steps(), found.source
 		local about = { program_name = "Codex", changed_at_unix_seconds = found.changed_at_unix_seconds } --: is(about, sessions.About)
 		steps.now(lines.beginning(source, BEGINNING, function(beginning)
@@ -366,23 +366,25 @@ return function(options)
 				elseif item and items.kind(item) == "usermessage" then first = first or output_of(item.content) end
 			end
 			about.title = first and first:match("%S[^\n]*") or nil
-			if is_delegated then return told(results.failed("it was delegated by another one")) end
-			told(results.done(open(source, id or (source.name:gsub("%.jsonl$", "")), about)))
+			if #beginning.value == 0 then return told(results.failed("there is no whole line in it")) end
+			local listed = {} --: is(listed, listing.Made(sessions.Session))
+			if not is_delegated then listed.item = open(source, id or (source.name:gsub("%.jsonl$", "")), about) end
+			told(results.done(listed))
 		end))
 		return steps.running
 	end
-	--: is_function(find_about, { listing.Found, results.Told(sessions.Session) }, { Running })
+	--: is_function(find_about, { listing.Found, results.Told(listing.Made(sessions.Session)) }, { Running })
 
 	return { list_sessions = function(told)
 		--: is(told, results.Told(results.Part(sessions.Session)))
 		local steps = results.steps()
 		steps.now(listing.newest_first(folder, "^rollout%-.*%.jsonl$", 3, function(result)
 			if result.is ~= "done" then return told(result) end
-			for _, found in ipairs(result.value) do
+			for _, found in ipairs(result.value.value) do
 				local id = found.source.name:match("(%x+%-%x+%-%x+%-%x+%-%x+)%.jsonl$")
 				if id then sources[id] = found end
 			end
-			steps.now(listing.parts(result.value, AT_ONCE, find_about, told))
+			steps.now(listing.parts(result.value.value, AT_ONCE, result.value.losses, find_about, told))
 		end))
 		return steps.running
 	end }

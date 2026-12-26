@@ -4,7 +4,7 @@
 --   Session: one conversation
 --     about: as it was when the Session was told. title: nil if it has none yet. directory: where the agent works. changed_at: when something was last said or done
 --     list_entries(told): what was said and done, the newest first. What somebody went back from isn't in it
---     find_usage(told): what it took of the service until now, with all that it delegated. estimated_us_dollars: what the program says about that, and no bill; nil if it says
+--     find_usage(told): what it took of the service until now, with all that it delegated. input_tokens: with the cached ones. estimated_us_dollars: what the program says about that, and no bill; nil if it says
 --       nothing
 --     follow(follower): what happens from now on. nil where nobody can say
 --     talk: nil for one that doesn't run here, or that is only for reading
@@ -31,7 +31,7 @@
 --     allow(told): this once. refuse(why, told): the agent is told why, and can go on. allow_alike: this and what is like it, as `covers` says, until the session ends; nil where
 --     that isn't possible. All fail if it isn't open any more
 --
---   SavedSessions: list_sessions(told): the last changed first
+--   SavedSessions: list_sessions(told): the last changed first. One that can't be read is a loss
 --   Agent: start_session(told), go_on(session, told), go_on_from(entry, told): a new session that knows all until then; the first stays as it is. go_on can fail for a session that
 --     is of another program, and that somebody else is talking to isn't always known: both would be told what the other says then
 --
