@@ -52,6 +52,7 @@ function M.write(note, properties)
 	--: is(items, List(json.Json))
 	for i, one in ipairs(properties) do
 		local fields = { name = one.name } --: is(fields, schema.Fields)
+		if one.is == "unread text" then return nil, "a text that isn't read yet can't be kept there" end
 		if one.is == "text" then fields.text = one.text elseif one.is == "number" then fields.number = one.number elseif one.is == "time" then fields.unix_seconds = one.unix_seconds else fields.is_so = one.is_so end
 		items[i] = { is = "object", fields = fields }
 	end

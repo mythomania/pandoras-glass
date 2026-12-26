@@ -107,9 +107,9 @@ return function(options)
 	--: is_function(walk, { results.Steps, folders.Folder, String, Function({ String }, { Boolean }), Map(String, folders.PlacedFile), Fail, Function({}, {}) }, {})
 
 	-- The names in TMSU of which a file must have one to fit, by the first condition that says so, or nil if none does. Queries fold letters, which TMSU doesn't.
-	local function needed(steps, wanted, fail, next_)
+	local function needed(steps, conditions, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(wanted, property.Wanted)
+		--: is(conditions, List(property.Condition))
 		--: is(fail, Fail)
 		--: is(next_, Function({ Optional(List(String)) }, {}))
 		local name, tag = nil, nil
@@ -124,7 +124,7 @@ return function(options)
 			end
 			if one.name ~= TAG then name = one.name end
 		end
-		for _, one in ipairs(wanted.conditions) do if not name and not tag then look(one) end end
+		for _, one in ipairs(conditions) do if not name and not tag then look(one) end end
 		if name then return next_({ name }) end
 		if not tag then return next_(nil) end
 		running.look(runner, steps, tmsu.tags.call({ tmsu.tags._1() }), fail, function(output)
@@ -136,7 +136,7 @@ return function(options)
 			next_(names)
 		end)
 	end
-	--: is_function(needed, { results.Steps, property.Wanted, Fail, Function({ Optional(List(String)) }, {}) }, {})
+	--: is_function(needed, { results.Steps, List(property.Condition), Fail, Function({ Optional(List(String)) }, {}) }, {})
 
 	-- The paths that TMSU has with one of these names, or with any if it's nil.
 	local function tagged(steps, names, fail, next_)
@@ -344,15 +344,15 @@ return function(options)
 	end
 	--: is_function(M.file, { String, files.File }, { files.File })
 
-	-- What the wanted finds, by path.
+	-- Those that fit, by path.
 	--: Described = { file = files.File, properties = List(property.Property), is_shared = Boolean }
-	local function find(steps, wanted, fail, next_)
+	local function find(steps, conditions, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(wanted, property.Wanted)
+		--: is(conditions, List(property.Condition))
 		--: is(fail, Fail)
 		--: is(next_, Function({ List(Described) }, {}))
-		needed(steps, wanted, fail, function(names) tagged(steps, names, fail, function(paths)
-			local found, on_the_way, has_untagged = {}, {}, property.fits({}, wanted)
+		needed(steps, conditions, fail, function(names) tagged(steps, names, fail, function(paths)
+			local found, on_the_way, has_untagged = {}, {}, property.fits({}, conditions) == true
 			--: is(found, Map(String, folders.PlacedFile)); is(on_the_way, Set(String))
 			if #paths == 0 and not has_untagged then return next_({}) end
 			for _, path in ipairs(paths) do
@@ -371,7 +371,7 @@ return function(options)
 					for path, placed in pairs(found) do
 						local properties = {} --: is(properties, List(property.Property))
 						for i, one in ipairs(tags[path] or {}) do properties[i] = named_texts.read(one) end
-						if (is_tagged[path] or has_untagged) and property.fits(properties, wanted) then
+						if (is_tagged[path] or has_untagged) and property.fits(properties, conditions) then
 							all[#all + 1] = { file = M.file(path, placed.file), properties = properties, is_shared = (placed.count_places or 1) > 1 }
 						end
 					end
@@ -380,11 +380,11 @@ return function(options)
 			end)
 		end) end)
 	end
-	--: is_function(find, { results.Steps, property.Wanted, Fail, Function({ List(Described) }, {}) }, {})
+	--: is_function(find, { results.Steps, List(property.Condition), Fail, Function({ List(Described) }, {}) }, {})
 
-	local own = { find = function(wanted, told)
+	local own = { find = function(conditions, told)
 		return running.queued(runner, function(steps, tell)
-			find(steps, wanted, tell, function(all)
+			find(steps, conditions, tell, function(all)
 				local found, shared = {}, {}
 				--: is(found, List(files.File)); is(shared, List(files.File))
 				for _, one in ipairs(all) do
@@ -400,7 +400,7 @@ return function(options)
 		end, told)
 	end, list_property_names = function(told)
 		return running.queued(runner, function(steps, tell)
-			find(steps, property.anything, tell, function(all)
+			find(steps, {}, tell, function(all)
 				local names, seen = {}, {}
 				--: is(names, List(String)); is(seen, Set(String))
 				for _, one in ipairs(all) do for _, this_property in ipairs(one.properties) do

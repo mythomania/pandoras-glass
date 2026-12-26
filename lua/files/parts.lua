@@ -48,7 +48,7 @@ return function(options)
 				for i, part in ipairs(listing.parts) do all[i] = file_of(file, part) end
 				local function list(list_told) return results.later(tools, list_told, results.part(all, nil)) end
 				--: is_function(list, { results.Told(results.Part(files.File)) }, { Running })
-				local collection = { find = function(wanted, find_told) return collections.filter(list, wanted, find_told) end, list_property_names = function(names_told) return collections.list_names(list, names_told) end } --: is(collection, collections.Collection)
+				local collection = { find = function(conditions, find_told) return collections.filter(list, conditions, find_told) end, list_property_names = function(names_told) return collections.list_names(list, names_told) end } --: is(collection, collections.Collection)
 				local loses = {}
 				--: is(loses, List(results.Loss))
 				for _, one in ipairs(file.loses_if_changed) do loses[#loses + 1] = one end

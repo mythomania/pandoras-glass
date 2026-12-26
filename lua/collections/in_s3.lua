@@ -63,13 +63,12 @@ return function(options)
 	local function making(key) return function(found) return objects.file(key, found, nil) end end
 	--: is_function(making, { String }, { Function({ Found }, { files.File }) })
 
-	local own = { find = function(wanted, told)
+	local own = { find = function(conditions, told)
 		local of_key = {} --: is(of_key, List(property.Condition))
-		for _, one in ipairs(wanted.conditions) do if name_of(one) == key_property then of_key[#of_key + 1] = one end end
-		local only = { words = "", conditions = of_key } --: is(only, property.Wanted)
+		for _, one in ipairs(conditions) do if name_of(one) == key_property then of_key[#of_key + 1] = one end end
 		return collections.filter(function(listed)
-			return list(function(key) return property.fits({ { is = "text", name = key_property, text = key } }, only) end, nil, listed)
-		end, wanted, told)
+			return list(function(key) return property.fits({ { is = "text", name = key_property, text = key } }, of_key) == true end, nil, listed)
+		end, conditions, told)
 	end, add_file = function(file, told)
 		local wanted, why = placed(file.properties)
 		if not wanted then return results.later(tools, told, results.failed(why or "")) end

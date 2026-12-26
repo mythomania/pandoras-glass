@@ -5,7 +5,7 @@
 --     price: nil: it can't be bought, or nobody said. Price.amount: what it costs now, with 0 for what is free. usual: what it costs otherwise, if it's less for now
 --     look(told): more of it: Details
 --   Details: text: without marks. tags: what kind of thing it is, in the store's words. released: when it came or comes out, as the store writes it, or ""
---   store.findable(tools, store) -> for finding, by words alone. store.properties_of(offer)
+--   store.findable(tools, store) -> for finding by what is in a text; without that a store can't be asked. store.properties_of(offer): "text" is that of its Details, unread
 local amounts = require("money.amount")
 local finding = require("finding.finding")
 local property = require("finding.property")
@@ -34,6 +34,9 @@ function M.properties_of(offer)
 	--: is(all, List(property.Property))
 	if offer.text ~= "" then all[#all + 1] = property.note(offer.text) end
 	for _, one in ipairs(offer.makers) do all[#all + 1] = property.person(one) end
+	all[#all + 1] = property.unread(property.names.text, function(told)
+		return offer.look(function(looked) if looked.is == "done" then told(results.done(looked.value.text)) else told(looked) end end)
+	end)
 	if price then all[#all + 1] = { is = "number", name = "price " .. price.amount.currency, number = price.amount.units / 10 ^ price.amount.digits } end
 	return all
 end
@@ -42,10 +45,23 @@ end
 function M.findable(tools, store)
 	--: is(tools, results.Tools)
 	--: is(store, Store)
-	return { find = function(wanted, told)
-		if not wanted.words:find("%S") then return results.later(tools, told, results.failed("a store can only be searched for words")) end
-		-- What fits the words, only the store knows, as it searches more than it shows.
-		return finding.by_looking(function(told_part) return store.search(wanted.words, told_part) end, M.properties_of).find({ words = "", conditions = wanted.conditions }, told)
+	return { find = function(conditions, told)
+		--: is(conditions, List(property.Condition))
+		--: is(told, results.Told(results.Part(Offer)))
+		local words, rest = {}, {}
+		--: is(words, List(String)); is(rest, List(property.Condition))
+		for _, one in ipairs(conditions) do
+			local is_all_asked = false
+			if one.is == "text has" or one.is == "text is" then
+				words[#words + 1] = one.text
+				-- What fits without saying where, only the store knows, as it searches more than it shows.
+				is_all_asked = one.is == "text has" and not one.name
+			else is_all_asked = false end
+			if not is_all_asked then rest[#rest + 1] = one end
+		end
+		local asked = table.concat(words, " ")
+		if not asked:find("%S") then return results.later(tools, told, results.failed("a store can only be searched for a text")) end
+		return finding.by_looking(function(told_part) return store.search(asked, told_part) end, M.properties_of).find(rest, told)
 	end }
 end
 --: is_function(M.findable, { results.Tools, Store }, { finding.Findable(Offer) })

@@ -106,7 +106,7 @@ printer or a picture viewer, depends on this and nothing else.
 **What holds files:**
 
 - **Collection** (`lua/files/collection.lua`: our own store, TMSU, a disk with extended attributes, S3 with its tags, the parts of a program) is asked for files by what
-  is known about them, with `find(wanted, told)`. So it's a `finding.Findable(File)`, and one search over everything takes it as it is. A file can turn up in any number of them, and in one of them for any number of reasons.
+  is known about them, with `find(conditions, told)`. So it's a `finding.Findable(File)`, and one search over everything takes it as it is. A file can turn up in any number of them, and in one of them for any number of reasons.
 - **Folder** (`lua/folders/folder.lua`: disk, SFTP, WebDAV, S3, ZIP, tar, 7z, RAR, asar) is the special case in which each has one name, and folders are in each other.
   What is told is a **PlacedFile**: the name, what can be done with the place, such as `rename` and `move_to`, and in the field `file` the File. Only what is about folders
   depends on it.

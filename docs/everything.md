@@ -52,6 +52,8 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
 - Files can hold files: "tar, tar.gz, zip, rar, 7z, asar, zstd, jar, exe". That is a way of looking at a file, not a kind.
 - "web email is still email, web messaging is still messaging", and "the web isn't just [web thing 1] [web thing 2]".
 - "history is just a graph of values". Undo "depends on ***INTENT***".
+- There is one way to look for things. Of "by text or by properties", the user said "wtf do you mean two", and of words and conditions as separate things "tf". So a text is a property, too, and
+  a condition can leave open which property it's about.
 - Pasting works without a target, "nowhere in general", and not in a program for it.
 
 ## The UI

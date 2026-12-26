@@ -7,8 +7,7 @@
 --     name: for people. is_for: "ordinary", if it's for nothing special
 --     list_mails(told): the newest first
 --     follow_new_mails(follower) -> a Running: hears each Mail that arrives from now on. What arrives during an interruption comes afterwards
---     find(wanted, told): the newest first (docs/finding.md). A Mailbox is a finding.Findable. mails.finding says which properties a mail has. A word can be anywhere in it, also in
---       its text. How a server looks for a text is up to it: some only find whole words, some know no word without its accents, and some find what has just arrived only a
+--     find(conditions, told): the newest first (docs/finding.md). A Mailbox is a finding.Findable. mails.finding says which properties a mail has. How a server looks for a text is up to it: some only find whole words, some know no word without its accents, and some find what has just arrived only a
 --       moment later
 --     add_draft(mail, told): only where drafts are kept. It isn't sent
 --     add_sent_mail(copy, told): only where mails are kept that one has sent. mail, sent: what a MailSender was given, and what it told. Some servers keep them there by themselves
@@ -55,7 +54,7 @@ local M = {}
 --: Draft = { read = Function({ results.Told(results.WithLosses(NewMail)) }, { Running }), replace = Optional(Function({ NewMail, results.Told(results.WithLosses(Mail)) }, { Running })) }
 --: NewMail = { recipients = List(Person), copy_recipients = List(Person), hidden_recipients = List(Person), subject = results.Content(String), text = results.Content(String), html = Optional(results.Content(String)), attachments = List(Attachment), replies_to = Optional(Reference) }
 --: MailboxUse = OneOf("ordinary", "inbox", "drafts", "sent", "trash", "junk", "archive")
---: Mailbox = { name = String, is_for = MailboxUse, list_mails = Function({ results.Told(results.Part(Mail)) }, { Running }), follow_new_mails = Function({ results.Follower(Mail) }, { Running }), find = Function({ property.Wanted, results.Told(results.Part(Mail)) }, { Running }), add_draft = Optional(Function({ NewMail, results.Told(Mail) }, { Running })), add_sent_mail = Optional(Function({ SentCopy, results.Told(Mail) }, { Running })), rename = Optional(Function({ String, results.Told(Mailbox) }, { Running })), remove_with_all_mails = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: Mailbox = { name = String, is_for = MailboxUse, list_mails = Function({ results.Told(results.Part(Mail)) }, { Running }), follow_new_mails = Function({ results.Follower(Mail) }, { Running }), find = Function({ List(property.Condition), results.Told(results.Part(Mail)) }, { Running }), add_draft = Optional(Function({ NewMail, results.Told(Mail) }, { Running })), add_sent_mail = Optional(Function({ SentCopy, results.Told(Mail) }, { Running })), rename = Optional(Function({ String, results.Told(Mailbox) }, { Running })), remove_with_all_mails = Optional(Function({ results.Told(Nothing) }, { Running })) }
 --: extends(Mailbox, finding.Findable(Mail))
 --: MailAccount = { list_mailboxes = Function({ results.Told(List(Mailbox)) }, { Running }), add_mailbox = Optional(Function({ String, results.Told(Mailbox) }, { Running })) }
 --: Unreached = { person = Person, why = String }
