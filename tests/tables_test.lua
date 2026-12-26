@@ -602,6 +602,27 @@ tests.a_sheet_written_otherwise = with_world(function(world, eq)
 	eq(seen.columns[1].id .. seen.columns[1].letter .. #rows_of(world, seen), "AA2", "the first row as one like the others")
 end)
 
+tests.the_beginning_and_a_window_that_is_too_low = with_world(function(world, eq)
+	local folder = world.folder(world.directory().path)
+	local lines = { "name,count" }
+	for i = 1, 40 do lines[i + 1] = ("row %d,%d"):format(i, i) end
+	lines[2] = ("x"):rep(500) .. ",1"
+	world.value(function(told) return folder.add_file({ name = "f.csv", content = table.concat(lines, "\n") }, told) end)
+	local these = require("tables.csv").file(world.tools, file_of(world, folder, "f.csv"), { name = "f" })
+	local first = world.value(function(told) return require("tables.first").read(world.tools, these, told) end)
+	local rows = rows_of(world, first)
+	eq(first.columns[2].name .. #rows .. " " .. #rows[1].values[1] .. rows[2].values[1], "count14 120row 2", "in memory, and only its beginning")
+	local grid = require("ui.grid").new({ tools = world.tools, table = first })
+	grid:room(0.2, 80)
+	local is_ready = false
+	grid:when_ready(function() is_ready = true end)
+	world.run(function() return is_ready end)
+	grid:start()
+	eq(grid.active and grid.active.column, 1, "a cell is active")
+	local version = grid.changes.version
+	grid:room(0.2, 80)
+	eq(grid.changes.version, version, "less room than a row is no change each time")
+end)
 tests.a_file_with_commas = with_world(function(world, eq)
 	local csv = require("tables.csv")
 	local guess = csv.guess("a;b\n1;2\n3;4\n")

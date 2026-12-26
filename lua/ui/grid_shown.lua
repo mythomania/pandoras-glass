@@ -2,10 +2,12 @@
 --
 --   shown.new(grid, { person, kept, colors, name }) -> Shown. colors(): as they are now. name: what it's called
 --     size: of its letters; nil: the usual one
---     small: for a small look, of a Grid that is one: how large its letters are. Nothing in it can be pressed or scrolled then
+--     small: for a small look, of a Grid that is one. Nothing in it can be pressed or scrolled then
 --   shown:element(key, grows), shown.bar, shown.searched: as ui.shown has them. grows: it's as high as its rows, up to the room there is
 --   shown.menu(): what a menu that was asked for on the grid is about: grid.active; whoever wants one sets it. nil: none
 --   shown:resize(size): how large its letters are, in logical pixels. shown:natural() -> w, h: how large all of it would be, as far as it's known
+--   shown:offered(cut) -> what is selected, for the clipboard, or nil
+--   shown:end_typing() -> whether nothing is being typed any more: what was typed is in the table now, unless it can't be there
 --   shown:point_at(x, y): makes the cell there active, unless it's selected, as a right click does
 --   Colors: ink; ground: 0 if one sees what is behind; halo: around letters, where there isn't enough contrast otherwise; solid: like the ground, but one sees nothing through it; accent: what is chosen
 --
@@ -36,7 +38,9 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 local abs = math.abs
 
 --: Colors = { ink = Number, ground = Number, solid = Number, accent = Number, halo = Optional(display.Halo) }
---: Options = { person = elements.Person, kept = keeping.Kept, colors = Function({}, { Colors }), name = String, small = Optional(Number), size = Optional(Number) }
+-- size: of its letters. high: of all of it, round: its corners; logical pixels
+--: Small = { size = Number, high = Number, round = Number }
+--: Options = { person = elements.Person, kept = keeping.Kept, colors = Function({}, { Colors }), name = String, small = Optional(Small), size = Optional(Number) }
 -- What is drawn as one: some of the columns by some of the rows. what: "names", "numbers", "corner" or "cells". dx, dy: where its room begins in that of the grid, from the first letter and below the names
 --: Region = { what = String, x = Number, y = Number, w = Number, h = Number, columns = List(grids.SeenColumn), rows = List(grids.SeenRow), dx = Number, dy = Number }
 --: extends(layouts.Layout, display.Layout)
@@ -363,7 +367,7 @@ local function draw_names(self, list, region)
 		if letter and (name == "" or room > 2 * m.letter) then
 			local layout = laid_in(self.laid, m, letter, false, nil)
 			local at = name == "" and x + (w - layout.width) / 2 or x + m.gap + (w - 2 * m.gap - room) + room - layout.width
-			list:text(layout, at, h / 2 + m.base - base_of(layout), thin(colors.ink, name == "" and 0.7 or 0.4), nil, colors.halo)
+			list:text(layout, at, h / 2 + m.base - base_of(layout), thin(colors.ink, colors.halo and 0.8 or name == "" and 0.7 or 0.4), nil, colors.halo)
 		end
 		list:fill(self.is_rtl and x or x + w - 1, 0, 1, h, thin(colors.ink, 0.12))
 	end
@@ -381,7 +385,7 @@ local function draw_numbers(self, list, region)
 		if grid:is_row_chosen(one.line) then list:fill(0, y, region.w, high, thin(colors.accent, 0.16)) end
 		if number and high >= m.line * 0.6 then
 			local layout = laid_in(self.laid, m, ("%d"):format(number), false, nil)
-			list:text(layout, self.is_rtl and m.gap or region.w - m.gap - layout.width, y + high / 2 + m.base - base_of(layout), thin(colors.ink, 0.5), nil, colors.halo)
+			list:text(layout, self.is_rtl and m.gap or region.w - m.gap - layout.width, y + high / 2 + m.base - base_of(layout), thin(colors.ink, colors.halo and 0.8 or 0.5), nil, colors.halo)
 		end
 		local mark = mark_of(one.line.row, colors)
 		if mark then list:fill(self.is_rtl and 0 or region.w - 4, y, 3, high - 1, mark) end
@@ -547,14 +551,14 @@ end
 
 function M.new(grid, options)
 	--: is(grid, grids.Grid); is(options, Options)
-	local own, laid = measures(options.person, options.small or options.size or SIZE, options.small ~= nil), { by = {}, count = 0 }
+	local own, laid = measures(options.person, options.small and options.small.size or options.size or SIZE, options.small ~= nil), { by = {}, count = 0 }
 	--: is(laid, Laid)
 	local bar, across = bars.new(), bars.new()
-	local self = setmetatable({ grid = grid, options = options, measures = own, colors = options.colors(), is_rtl = options.person.rtl, bar = bar, across = across, searched = grid:search(), regions = {}, draws = {}, seen = nil, places = "", laid = laid, w = 0, h = 0, new_w = 0, new_h = 0, gutter = 0, grows = false, is = nil, make = nil, arrange = nil,
+	local self = setmetatable({ grid = grid, options = options, measures = own, colors = options.colors(), is_rtl = options.person.rtl, bar = bar, across = across, is_still = options.small ~= nil, searched = not options.small and grid:search() or nil, regions = {}, draws = {}, seen = nil, places = "", laid = laid, w = 0, h = 0, new_w = 0, new_h = 0, gutter = 0, grows = false, is = nil, make = nil, arrange = nil,
 		menu = nil, resizing = nil, is_dragged = false, dragging = nil, pointer_x = 0, pointer_y = 0, is_near_edge = false, finger = nil, has_moved = false, sizing = nil, typed = nil, field = nil, typed_at = nil, named = nil, typed_place = "", typed_arrange = nil, padded = arranges.behind(own.gap, floor(own.pad + 0.5)) }, Shown)
 	--: is(self.typed, Optional(grids.Typed)); is(self.field, Optional(fields.Field)); is(self.typed_at, Optional(Box)); is(self.named, Optional(List(tables.Column))); is(self.typed_arrange, Optional(elements.Arrange))
 	--: is(self.regions, List(Region)); is(self.draws, List(elements.Draw)); is(self.seen, Optional(grids.Seen)); is(self.laid, Laid); is(self.is, Optional(controls.Is)); is(self.make, Optional(Function({ String }, { elements.Element }))); is(self.arrange, Optional(elements.Arrange)); is(self.menu, Optional(Function({ controls.Press }, {})))
-	--: is(self.resizing, Optional(Number)); is(self.dragging, Optional(timers.Timer)); is(self.finger, Optional(controls.Pointing)); is(self.sizing, Optional(timers.Timer)); is(self.searched, searching.Searched)
+	--: is(self.resizing, Optional(Number)); is(self.dragging, Optional(timers.Timer)); is(self.finger, Optional(controls.Pointing)); is(self.sizing, Optional(timers.Timer)); is(self.searched, Optional(searching.Searched)); is(self.is_still, Optional(Boolean))
 	grid.high = function(line) return high_of(self, line) end
 	grid:stack()
 	return self
@@ -637,7 +641,8 @@ local function arranged(self)
 		place = function(children, room)
 			--: is(children, elements.Items); is(room, elements.Room)
 			local all = self.measures.head + max(1, (self.grid.count or #self.grid.lines) - #self.grid.lines + (self.grid.tops[#self.grid.lines + 1] or 0)) * self.measures.line + 1 + dresses.BAR
-			local h = self.grows and min(all, room.h or all) or room.h or all
+			local small = self.options.small
+			local h = small and small.high or self.grows and min(all, room.h or all) or room.h or all
 			has_room(self, room.w, h)
 			for i = 1, children.count do
 				local child, region = children.at(i), self.regions[i]
@@ -970,6 +975,12 @@ local function offered_of(self, cut)
 end
 --: is_function(offered_of, { Shown, Boolean }, { Optional(selections.Offered) })
 
+function Shown:offered(cut)
+	--: is(cut, Boolean)
+	return offered_of(self, cut)
+end
+--: is_function(Shown.offered, { Shown, Boolean }, { Optional(selections.Offered) })
+
 function Shown:point_at(x, y)
 	--: is(x, Number); is(y, Number)
 	local row, column = under(self, x, y)
@@ -978,6 +989,13 @@ function Shown:point_at(x, y)
 	if row == 0 or column == 0 or line and not self.grid:is_chosen(line, column) then self.grid:press(row, column, only) end
 end
 --: is_function(Shown.point_at, { Shown, Number, Number }, {})
+
+function Shown:end_typing()
+	local grid, field = self.grid, self.field
+	if grid.typed and grid.typed == self.typed and field then grid:finish(field:text(), "stay") end
+	return grid.typed == nil
+end
+--: is_function(Shown.end_typing, { Shown }, { Boolean })
 
 function Shown:resize(size)
 	--: is(size, Number)
@@ -1037,7 +1055,7 @@ local function make(self)
 	-- The numbers beside the rows may have become wider.
 	if self.w > 0 then tell_room(self) end
 	local from, to = grid:shows()
-	bar:set("grid", from, to)
+	bar:set("grid", self.options.small and 0 or from, self.options.small and 1 or to)
 	from, to = grid:shows_across()
 	if self.is_rtl then from, to = 1 - to, 1 - from end
 	across:set("grid", from, to)
@@ -1079,7 +1097,7 @@ local function make(self)
 	is.value = about.column ~= "" and about.column .. (about.number and " " .. about.number or "") .. ": " .. about.text or nil
 	local back = { kind = "drawing", w = 0, h = 0, args = { colors.ground }, draw = draw_back }
 	--: is(back, elements.Element)
-	local cells = { kind = "group", key = "grid", is = not self.options.small and is or nil, arrange = WHOLE, clip = { border = 0, round = 0 }, children = { { kind = "group", key = "cells", arrange = arrange, children = children } } }
+	local cells = { kind = "group", key = "grid", is = not self.options.small and is or nil, arrange = WHOLE, clip = { border = 0, round = self.options.small and self.options.small.round or 0 }, children = { { kind = "group", key = "cells", arrange = arrange, children = children } } }
 	--: is(cells, elements.Element)
 	if #grid.conditions == 0 then return { kind = "group", key = "table", arrange = WHOLE, children = { back, cells } } end
 	local chips = {}
