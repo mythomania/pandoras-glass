@@ -526,7 +526,22 @@ function M.new(o)
 	local add, copy = pasted.add, pasted.copy
 	-- is_read: called once `given` isn't needed any more.
 	-- spot: where what is opened should be.
-	local held = helds.new({ small = o.smalls.of_bytes, most_bytes = function() return (o.look.own().preview_drops_mb or PREVIEW_DROPS_MB) * 1000000 end, now_ms = o.now_ms, wake = o.wake })
+	local function small_of(path, told)
+		--: is(path, String); is(told, Function({ way.Small }, {}))
+		local at, ask = disk.at_of(reach, path), nothing --: is(ask, Function({}, {}))
+		local reader = changes.reader(function() o.wake(ask, o.now_ms()) end)
+		ask = function()
+			local small = changes.reading(reader, function() return o.smalls.small_at(at) end)
+			if small then told(small) end
+		end
+		ask()
+		return function()
+			o.wake(ask, nil)
+			changes.forget(reader)
+		end
+	end
+	--: is_function(small_of, { String, Function({ way.Small }, {}) }, { Function({}, {}) })
+	local held = helds.new({ small_at = small_of, small = o.smalls.of_bytes, most_bytes = function() return (o.look.own().preview_drops_mb or PREVIEW_DROPS_MB) * 1000000 end, now_ms = o.now_ms, wake = o.wake })
 	local function take(given, folder, from, is_read, spot)
 		--: is(spot, Optional(presentations.Spot))
 		given = held.of(given)
@@ -777,7 +792,8 @@ function M.new(o)
 		--: is_function(open_found, { String, String }, {})
 		local function item_of(one, is_first)
 			--: is(one, finders.Known); is(is_first, Boolean)
-			return { is_first = is_first, key = one.at, label = one.name, note = one.note, hint = nil, small = function() return small_in_finder(one.at) end, run = function()
+			-- Two sources can know the same file by different addresses.
+			return { is_first = is_first, key = disk.path_of(one.at) or one.at, label = one.name, note = one.note, hint = nil, small = function() return small_in_finder(one.at) end, run = function()
 				if wants_folder then return picked(one.at) end
 				open_found(one.at, one.name)
 			end }

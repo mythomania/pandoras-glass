@@ -681,6 +681,7 @@ return function(o)
 				if now == held then return end
 				held, held_key = now, nil
 				arrange(by_name)
+				if held_key then noted:wrote("entry " .. held_key) end
 			end, renamed = function(from, to) if choice:has(from) then choice:only({ to }) end end, over = function(paths)
 				local now = nil --: is(now, Optional(String))
 				if searching then paths = nil end

@@ -620,8 +620,14 @@ function M.open(program, first, saved, told, as, spot)
 		end
 		local given, here = clipboard(), place_among(what)
 		if given and own and (is_self or here) then
-			local to = own
-			add("put", now(function() program.take(given, here, to, nil) end))
+			local to, window = own, opened
+			-- Asked for again: chosen in the search, this window doesn't have the keyboard, and what it had been offered is no longer valid.
+			add("put", now(function()
+				if not window then return end
+				window.copied(function(current)
+					if current and program.takes(current) then program.take(current, here, to, nil) else say("Nothing to paste.") end
+				end)
+			end))
 		end
 		-- What is just being done with a tool isn't a step yet.
 		local function put_away()
