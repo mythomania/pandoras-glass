@@ -5,6 +5,7 @@
 --   state:hovered(name), state:pressed(name): the pointer is over the element of that name, or something in it
 --   state:active(name) -> whether the keys go there, and whether they came there by Tab; also for the active item of a view
 --   state:holds(name): the keys go there or to something in it
+--   state:ask(name): the keys are to go there; state.wanted: until they do
 --   state:below(w): whether the window is narrower than that, logical pixels
 --   A name is that of ui.tree's nodes: the keys from the outermost element on, with "/" before each.
 local changes = require("things.changes")
@@ -29,7 +30,13 @@ function M.new()
 	--: is(over, Names)
 	--: is(down, Names)
 	--: is(asked, Set(Number))
-	return setmetatable({ over = over, down = down, asked = asked, w = 0, at = nil, by_key = false, changes = changes.new() }, State)
+	return setmetatable({ over = over, down = down, asked = asked, w = 0, at = nil, by_key = false, wanted = nil, changes = changes.new() }, State)
+end
+
+-- Has the keys go there, if it is there once all is described again.
+function State:ask(name)
+	--: is(name, String)
+	self.wanted = name
 end
 
 function State:hovered(name)

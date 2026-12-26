@@ -265,6 +265,17 @@ local function open(commands, name, variable)
 	return assert(commands.open(found(name, variable):match("^.*/") .. name))
 end
 
+-- A program that has its pipes at 3 and 4, also shut in, and also if these are open here.
+local function through_3_and_4(walled)
+	local commands, place, done = programs(walled)
+	local program = open(commands, "sh", "SH")
+	local got, _, ending = done(program, words.call("sh", {}, { words.raw("-c"), words.raw("read -r x <&3; echo \"got $x\" >&4; echo lost; exit 7") }), { directory = place, on_3_and_4 = true }, "a line\n")
+	eq(got, "got a line\n")
+	eq(ending.code, 7)
+end
+function T.pipes_at_3_and_4() through_3_and_4(false) end
+function T.pipes_at_3_and_4_in_a_wall() through_3_and_4(true) end
+
 function T.a_repository_of_git()
 	local commands, place, done, _, directory = programs()
 	local program = open(commands, "git", "GIT")

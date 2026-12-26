@@ -112,6 +112,11 @@ tree-sitter-grammars.tree-sitter-lua TREE_SITTER_LUA=parser
 tree-sitter-grammars.tree-sitter-python TREE_SITTER_PYTHON=parser
 lua-language-server LUA_LANGUAGE_SERVER=bin/lua-language-server
 harper HARPER_LS=bin/harper-ls
+chromium CHROMIUM=bin/chromium
+playwright-driver.components.webkit WEBKIT=minibrowser-wpe/bin/MiniBrowser
+bubblewrap BWRAP=bin/bwrap
+stix-two STIX_TWO_MATH=share/fonts/opentype/STIXTwoMath-Regular.otf
+libertinus LIBERTINUS_MATH=share/fonts/opentype/LibertinusMath-Regular.otf
 END
 # A language model of 1 MB that tells children's stories, by Andrej Karpathy (MIT license): enough to see that a server of models is asked rightly.
 if [ -z "${LLAMA_MODEL:-}" ]; then

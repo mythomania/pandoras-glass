@@ -147,7 +147,10 @@ end
 local Para = {}
 Para.__index = Para
 
+-- What drawing it takes of a line, which can also be one that something else has laid out. ascent: how far its baseline is below its top.
+--: Drawn = { runs = List(Run), ascent = Number, ink = Optional(Box) }
 --: Line = { par = Para, first = Number, last = Number, rstart = Number, rfinish = Number, rend = Number, width = Number, ascent = Number, descent = Number, height = Number, runs = List(Run), graphemes = Optional(Graphemes), ink = Optional(Box), index = Number, start = Number, finish = Number, content_end = Number, rtop = Number, top = Number, baseline = Number, x = Number }
+--: extends(Line, Drawn)
 -- The paragraph another was edited from, and how many bytes at the start and
 -- the end they share.
 --: Origin = { para = Para, head = Number, tail = Number }
@@ -1098,7 +1101,7 @@ end
 -- outline boxes grown by a pixel, which vertical hinting (half a pixel at
 -- most) and antialiasing stay within.
 function M.line_ink(line, size)
-	--: is(line, Line)
+	--: is(line, Drawn)
 	--: is(size, Number)
 	local known = line.ink
 	if known then return known end
@@ -1119,7 +1122,7 @@ function M.line_ink(line, size)
 	line.ink = box
 	return box
 end
---: is_function(M.line_ink, { Line, Number }, { Box })
+--: is_function(M.line_ink, { Drawn, Number }, { Box })
 
 -- The ink box of all the glyphs.
 function Layout:ink()

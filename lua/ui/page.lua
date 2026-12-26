@@ -17,8 +17,8 @@ M.BASE, M.css = styles.BASE, styles.css
 
 -- rows: how many lines of a table to write; the page says how many there are. rtl: from right to left. styles: the
 -- addresses of the style sheets, in order. others: those of further looks, which a script can put in place. scripts: of modules.
--- first: JSON for them, in a script element of that type. pictures: as for page.css.
---: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), first = Optional(String), scripts = Optional(List(String)), pictures = Optional(styles.Pictures) }
+-- first: JSON for them, in a script element of that type. pictures: as for page.css. documents: as for ui.markup.
+--: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), first = Optional(String), scripts = Optional(List(String)), pictures = Optional(styles.Pictures), documents = Optional(Function({ String }, { String })) }
 
 local ESCAPED = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;" }
 --: is(ESCAPED, Map(String, String))
@@ -87,7 +87,7 @@ function M.html(page, o)
 	for _, address in ipairs(o.others or {}) do head[#head + 1] = element("link", { { "rel", "stylesheet" }, { "href", address }, { "media", "not all" } }, {}) end
 	for _, address in ipairs(o.scripts or {}) do head[#head + 1] = element("script", { { "type", "module" }, { "src", address } }, {}) end
 	if o.first then head[#head + 1] = element("script", { { "type", "application/json" } }, { { kind = "words", text = o.first } }) end
-	local body, out = markup.page(page, { pictures = o.pictures, rows = function() return 1, o.rows end }), { "<!doctype html>" }
+	local body, out = markup.page(page, { pictures = o.pictures, documents = o.documents, rows = function() return 1, o.rows end }), { "<!doctype html>" }
 	--: is(out, List(String))
 	local ids = {}
 	--: is(ids, Map(String, Boolean))

@@ -3,23 +3,9 @@
 --
 --   shifted(into, list, x, y)
 local display = require("draw.list")
-local fonts = require("text.fonts")
 local harfbuzz = require("text.harfbuzz")
-local layouts = require("text.layout")
 local paints = require("draw.paint")
 local shapes = require("draw.shape")
-
--- One line as a layout.
-local Alone = {}
-Alone.__index = Alone
-function Alone:ink()
-	--: is(self.lines, List(layouts.Line))
-	return layouts.line_ink(self.lines[1] or error("no line", 0), self.size)
-end
---: is_function(Alone.ink, { Alone }, { fonts.Box })
---: extends(Alone, display.Layout)
-local function as_layout(line) return line end
---: is_function(as_layout, { Alone }, { display.Layout })
 
 local function solid(s, x, y)
 	--: is(s, shapes.Solid)
@@ -84,7 +70,7 @@ local function shift(into, ops, x, y)
 			into:stroke(points, op.t, op.color)
 		elseif op.kind == "text" then into:text(op.layout, op.x + x, op.y + y, op.color, op.over)
 		elseif op.kind == "line" then
-			into:text_line(as_layout(setmetatable({ size = op.size, lines = { op.line } }, Alone)), op.line, op.x + x, op.y + y, op.color, op.over)
+			into:text_line({ size = op.size }, op.line, op.x + x, op.y + y, op.color, op.over)
 		elseif op.kind == "image" then into:image(op.image, op.x + x, op.y + y, op.x1 - op.x0, op.y1 - op.y0)
 		elseif op.kind == "shape" then into:shape(shape(op.shape, x, y), paint(op.paint, x, y))
 		else
