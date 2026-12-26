@@ -31,6 +31,7 @@
 --   folder.copy_file(file, place, told): the File there. Lost can be that it's a program. When it was changed is always lost
 --   folder.copy_folder(subfolder, place, told): with all that is in it. Lost can be links, and what is neither file, folder nor link
 --   folder.move_by_copying(file, place, told): copies, and then removes. It can stop between the two; then both are there, and it's "failed" or "unclear"
+--   folder.find(folder, name, told): the Entry with this name, as it is now. "failed" if there is none
 --   folder.remove_with_contents(subfolder, told): removes one after the other, and stops at the first that it can't. Those before are gone then
 -- For impls:
 --   folder.problem_of_name(name) -> why nothing can be called that, or nil
@@ -271,6 +272,19 @@ function M.copy_folder(subfolder, place, told)
 	return steps.running
 end
 --: is_function(M.copy_folder, { Subfolder, NewPlace, results.Told(results.WithLosses(Subfolder)) }, { Running })
+
+function M.find(folder, name, told)
+	--: is(folder, Folder)
+	--: is(name, String)
+	--: is(told, results.Told(Entry))
+	return results.list_all(folder.list, function(listed)
+		--: is(listed, results.Result(List(Entry)))
+		if listed.is ~= "done" then return told(listed) end
+		for _, one in ipairs(listed.value) do if one.name == name then return told(results.done(one)) end end
+		told(results.failed("there is nothing called " .. name))
+	end)
+end
+--: is_function(M.find, { Folder, String, results.Told(Entry) }, { Running })
 
 function M.remove_with_contents(subfolder, told)
 	--: is(subfolder, Subfolder)

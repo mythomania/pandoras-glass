@@ -37,6 +37,19 @@ function T.texts_are_packed_and_unpacked()
 	holds(table.concat(bytes), "each byte once")
 end
 
+function T.parts_make_a_whole()
+	local text = support.read(support.root .. "/docs/javascript.md"):sub(1, 40000)
+	for _, size in ipairs({ 1, 7, 9999, 20000, 40000 }) do
+		local whole = size == 1 and text:sub(1, 300) or size == 7 and text:sub(1, 1000) or text
+		local parts = { "\31\139\8\0\0\0\0\0\0\255" }
+		--: is(parts, List(String))
+		for at = 1, #whole, size do parts[#parts + 1] = deflate.pack(whole:sub(at, at + size - 1), at + size > #whole) end
+		-- The end is the same as when it's packed at once.
+		parts[#parts + 1] = deflate.gzip(whole):sub(-8)
+		eq(inflate.decompress(table.concat(parts)) == whole, true, size .. " at once")
+	end
+end
+
 function T.a_match_reaches_as_far_as_it_may()
 	for _, gap in ipairs({ 1, 2, 3, 4, 5, 255, 256, 257, 258, 384, 385, 512, 513, 24576, 24577, 32765, 32766, 32767, 32768, 32769, 32770 }) do
 		for _, length in ipairs({ 3, 10, 11, 257, 258, 259 }) do

@@ -7,6 +7,13 @@ local text_of = function(name) return support.read(support.root .. "/data/net/" 
 
 local IMPLS, CHECKS = {}, {}
 
+-- things.zip in this directory, as a folder
+local function zip(world, own)
+	local outer, tools = world.folder(own.path), { memory = support.memory }
+	for key, value in pairs(world.tools) do tools[key] = value end
+	return require("folders.zip")({ tools = tools, look = function(told) return folders.find(outer, "things.zip", told) end })
+end
+
 -- make(world) -> { folder, put(name, content): puts a file there past the interface, as somebody else would; leave(): the server, if there is one;
 --   has: what only some folders can do and this one can }
 local ALL = "add_file_in_pieces add_link follow_changes move_to rename replace_in_pieces set_is_program"
@@ -54,6 +61,22 @@ function IMPLS.in_s3(world)
 		assert(ended.is == "answer", ended.why)
 	end
 	return { folder = require("folders.s3")({ tools = world.tools, connection = connection, bucket = "things", path = "in here/" }), put = put, leave = leave, has = "add_file_in_pieces replace_in_pieces" }
+end
+-- Somebody else is Info-ZIP.
+function IMPLS.in_zip(world)
+	local own, inside = world.directory(), world.directory()
+	own.write("things.zip", "")
+	local function pack(name)
+		local ok, printed = support.run(20, "sh", "-c", 'cd "$1" && [ -s "$2" ] || rm "$2"; cd "$1" && "$3" -q -r "$2" "$4"', "sh", inside.path, own.path .. "/things.zip", world.need("zip", "ZIP_PROGRAM"), name)
+		assert(ok, printed)
+	end
+	return { folder = zip(world, own), put = function(name, content)
+		inside.write(name, content)
+		pack(name)
+	end, has = "add_link move_to rename set_is_program", put_all = function(names)
+		for _, name in ipairs(names) do inside.write(name, "") end
+		pack(".")
+	end }
 end
 function IMPLS.on_disk(world)
 	local own = world.directory()
@@ -170,7 +193,9 @@ function CHECKS.much(world, own, eq)
 	local file = add(world, own.folder, "much", content)
 	eq(file.size_bytes, #content)
 	eq(read(world, file) == content, true)
-	for i = 1, 1100 do own.put(("%04d"):format(i), "") end
+	local all_names = {}
+	for i = 1, 1100 do all_names[i] = ("%04d"):format(i) end
+	if own.put_all then own.put_all(all_names) else for _, name in ipairs(all_names) do own.put(name, "") end end
 	local all, count = list(world, own.folder), 0
 	for _ in pairs(all) do count = count + 1 end
 	eq(count, 1101)
@@ -434,4 +459,49 @@ function CHECKS.a_server_that_is_gone(world, own, eq)
 	eq(world.ask(file.remove).is, "not now")
 end
 
-return neighbors.each(support, IMPLS, CHECKS)
+local M = neighbors.each(support, IMPLS, CHECKS)
+
+function M.zip_and_other_programs()
+	local world = neighbors.new(support)
+	local own, eq = world.directory(), support.eq
+	local zip_program, unzip = world.need("zip", "ZIP_PROGRAM"), world.need("unzip", "UNZIP_PROGRAM")
+	local function shell(script)
+		local ok, printed = support.run(20, "sh", "-c", 'cd "$1"; zip="$2" unzip="$3"; ' .. script, "sh", own.path, zip_program, unzip)
+		assert(ok, printed)
+		return printed
+	end
+	local text = ("a line that comes again\n"):rep(20000)
+	own.write("text", text)
+	-- Something before the archive, a comment, a folder that has no entry of its own, and one entry whose sizes come after it.
+	shell('mkdir -p in/deep; echo 1 > in/deep/a; chmod +x in/deep/a; ln -s deep/a in/link; "$zip" -q -y -D -r made.zip in text; printf piped | "$zip" -q made.zip -; echo a comment | "$zip" -q -z made.zip; printf "something else\n" | cat - made.zip > things.zip')
+	local folder = zip(world, own)
+	eq(names(world, folder), "file -, file text, folder in")
+	local all = list(world, folder)
+	eq(read(world, all.text) == text, true)
+	eq(read(world, all["-"]), "piped")
+	local inner = all["in"]
+	eq(names(world, inner), "folder deep, link link")
+	eq(list(world, inner).link.leads_to, "deep/a")
+	local a = list(world, list(world, inner).deep).a
+	eq(a.is_program, true)
+	eq(read(world, a), "1\n")
+	assert(math.abs(a.changed_at_unix_seconds - world.tools.unix_time()) < 60)
+	world.value(function(told) return inner.rename("the folder é", told) end)
+	world.value(function(told) return all["-"].rename("was piped", told) end)
+	world.value(function(told) return list(world, folder).text.replace(text .. "more", told) end)
+	add(world, folder, "noise", world.tools.random(5000):rep(60))
+	eq(shell('head -n 1 things.zip; "$unzip" -tqq things.zip || [ $? = 1 ]; "$unzip" -z things.zip | tail -n 1; "$unzip" -p things.zip "was piped"; echo'):match("^something else\n.*a comment\npiped$") ~= nil, true)
+	shell('mkdir out; cd out; "$unzip" -qq ../things.zip || [ $? = 1 ]; mv "the folder é" in; [ -x in/deep/a ] && [ "$(readlink in/link)" = deep/a ] && [ "$(cat in/deep/a)" = 1 ]')
+	eq(own.read("out/text") == text .. "more", true)
+	-- Encrypted: it's there, and can be called something else, but not be read.
+	shell('rm things.zip; "$zip" -q -P "made up" things.zip text')
+	local secret = list(world, folder).text
+	eq(world.ask(secret.read).is, "failed")
+	world.value(function(told) return secret.rename("b", told) end)
+	eq(shell('"$unzip" -P "made up" -p things.zip b') == text:gsub("\n$", ""), true)
+	own.write("things.zip", "not an archive")
+	eq(world.ask(folder.list).is, "failed")
+	world.close()
+end
+
+return M

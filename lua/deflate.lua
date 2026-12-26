@@ -1,6 +1,7 @@
 -- Compression to gzip data, without a C library. RFC 1951, 1952.
 --
---   deflate(memory) -> { gzip }. memory: bind.memory
+--   deflate(memory) -> { gzip, pack }. memory: bind.memory
+--   pack(data, is_last) -> a part of what is inside of gzip and ZIP. The parts of something are put one after the other, so nobody has to wait for all of it
 --   gzip(data) -> data that lua/inflate.lua and any browser decode. All of it is one block, so it's for texts and not for films
 local inflates = require("inflate")
 local memories = require("bind.memory")
@@ -139,8 +140,8 @@ return function(memory)
 		return 0
 	end
 
-	local function gzip(data)
-		--: is(data, String)
+	local function pack(data, is_last)
+		--: is(data, String); is(is_last, Boolean)
 		local size = #data
 		-- What is written, one after another: the length of a match and how far back it is, or 0 and a byte.
 		local pieces, lengths, values = 0, integers(size + 1), integers(size + 1)
@@ -252,7 +253,7 @@ return function(memory)
 				held, bits = floor(held / 256), bits - 8
 			end
 		end
-		put(1, 1)
+		put(is_last and 1 or 0, 1)
 		put(2, 2)
 		put(last - 257, 5)
 		put(last_far - 1, 5)
@@ -278,15 +279,22 @@ return function(memory)
 			end
 		end
 		put(codes:get(END), sizes:get(END))
+		-- An empty block of bytes as they are begins at a whole byte, and so does what comes after it (section 3.2.4).
+		if not is_last then put(0, 3) end
 		if bits > 0 then put(0, 8 - bits) end
+		return table.concat(out) .. (is_last and "" or "\0\0\255\255")
+	end
+	--: is_function(pack, { String, Boolean }, { String })
 
+	local function gzip(data)
+		--: is(data, String)
 		local function four(value)
 			--: is(value, Number)
 			return string.char(value % 256, floor(value / 256) % 256, floor(value / 65536) % 256, floor(value / 16777216) % 256)
 		end
-		return "\31\139\8\0\0\0\0\0\0\255" .. table.concat(out) .. four(crc32(0, data)) .. four(size)
+		return "\31\139\8\0\0\0\0\0\0\255" .. pack(data, true) .. four(crc32(0, data)) .. four(#data)
 	end
 	--: is_function(gzip, { String }, { String })
 
-	return { gzip = gzip }
+	return { gzip = gzip, pack = pack }
 end
